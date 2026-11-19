@@ -56,20 +56,22 @@ export const surveysMigrations: Migration[] = [
 
         -- Bulletins ANONYMES, propres au poste de l'urne : UNE LIGNE PAR RÉPONSE À UNE QUESTION, jamais une ligne par personne.
         -- Colonnes : identifiant aléatoire, sondage, question, valeur. Rien d'autre : ni identifiant de bulletin, ni lot, ni date,
-        -- ni auteur, ni compte, ni rang. WITHOUT ROWID : aucun numéro de ligne caché ne garde l'ordre d'arrivée. Aucune clé étrangère.
+        -- ni auteur, ni compte, ni rang. L'identifiant est un ENTIER ALÉATOIRE toujours fourni par le service : il EST le numéro de
+        -- ligne de SQLite (INTEGER PRIMARY KEY), donc aucun numéro caché ne garde l'ordre d'arrivée, et la lecture « par numéro de
+        -- ligne » des outils communs (export de l'espace) rend un ordre sans rapport avec l'arrivée. Aucune clé étrangère.
         CREATE TABLE survey_ballot_answers (
-          id TEXT PRIMARY KEY,
+          id INTEGER PRIMARY KEY,
           survey_id TEXT NOT NULL,
           question TEXT NOT NULL,
           value TEXT NOT NULL
-        ) WITHOUT ROWID;
+        );
         CREATE INDEX survey_ballot_answers_survey ON survey_ballot_answers (survey_id);
 
         -- Nombre de bulletins déposés, propre au poste de l'urne : seule trace du nombre avant la clôture.
         CREATE TABLE survey_ballot_counts (
           survey_id TEXT PRIMARY KEY,
           count INTEGER NOT NULL
-        ) WITHOUT ROWID;
+        );
       `);
     },
   },

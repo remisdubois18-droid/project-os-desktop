@@ -844,6 +844,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'survey.answer': w('Saisir une réponse nominative à un sondage', 'projects', moduleEntity('surveyId')),
   'survey.removeResponse': w('Retirer une réponse nominative d’un sondage', 'projects', moduleEntity()),
   'survey.castBallot': w('Déposer un bulletin anonyme (urne ou recopie)', 'projects', moduleEntity()),
+  'survey.exportResults': r('Exporter la synthèse ou les commentaires d’un sondage', 'projects', moduleEntity()),
+  'survey.exportResponses': w('Exporter les réponses nominatives d’un sondage', 'projects', moduleEntity('surveyId')),
   'survey.checkUrn': w('Vérifier qu’une urne peut s’ouvrir sur ce poste', 'projects', moduleEntity()),
   'survey.recordClosing': w('Appliquer la clôture d’un sondage anonyme reçue d’un autre poste (rejeu de la synchronisation)', 'projects', moduleEntity(), { equivalentTo: 'survey.close' }),
   // --- Fin du bloc SONDAGES. ---

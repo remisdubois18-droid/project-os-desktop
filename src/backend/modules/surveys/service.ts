@@ -4,7 +4,7 @@
  *
  * Sondage anonyme — ce que ce fichier tient (réponse du propriétaire du 2026-11-19, « Non, anonymat total ») :
  * - un bulletin (`castBallot`) n'écrit que les deux tables propres au poste (`survey_ballot_answers`, une ligne par réponse à une
- *   question, identifiant aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte le compte et
+ *   question, identifiant entier aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte le compte et
  *   l'heure) et n'écrit jamais `survey_defs`. Son écriture est faite **hors de l'opération** (`session.outsideOperation`) : le
  *   journal de la synchronisation n'ouvre une ligne (méthode, paramètres, compte, heure) que pour une transaction d'opération ;
  *   une écriture hors opération n'y laisse rien. L'essai `tests/integration/sondages-anonymat.test.ts` le prouve dans un espace
@@ -14,7 +14,7 @@
  *   puis écrite sur le sondage ; bulletins et compteur sont supprimés dans la même transaction (`secure_delete` actif) ;
  * - seul le poste de l'urne reçoit des bulletins et clôt.
  */
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import type { FieldValue, FieldValues, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
@@ -43,6 +43,9 @@ import type { WorkspaceSession } from '../../workspace/session';
 export const URN_ELSEWHERE = 'Les bulletins sont tenus sur le poste qui a ouvert le sondage.';
 const ANONYMOUS_NO_NAMED = 'Ce sondage est anonyme : une réponse y entre par l’urne ou par la recopie d’un bulletin, jamais sous un nom.';
 const NAMED_NO_BALLOT = 'Ce sondage est nominatif : une réponse y porte le nom du répondant.';
+
+/** Borne des identifiants aléatoires des lignes de bulletin (2^48, maximum de `randomInt`). */
+const BALLOT_ID_RANGE = 2 ** 48;
 
 interface DefRow {
   id: string;
@@ -470,6 +473,19 @@ export class SurveyService {
 
   /* ------------------------------------------------------------------ bulletins anonymes */
 
+  /**
+   * Une ligne de bulletin, sous un identifiant **entier aléatoire** (aléa du système, 48 bits) : jamais un identifiant horodaté
+   * (`newId`, `newEntityId`), jamais le numéro attribué par SQLite (il suivrait l'ordre d'arrivée). L'identifiant est toujours
+   * fourni ; s'il est déjà pris (hasard), un autre est tiré.
+   */
+  private insertBallotAnswer(surveyId: string, question: string, value: string): void {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const r = this.s.db.run('INSERT OR IGNORE INTO survey_ballot_answers (id, survey_id, question, value) VALUES (?, ?, ?, ?)', randomInt(1, BALLOT_ID_RANGE), surveyId, question, value);
+      if (r.changes === 1) return;
+    }
+    throw new PosError('INTERNAL', 'Le bulletin n’a pas pu être enregistré.');
+  }
+
   /** Garde commune de l'urne et de la recopie : sondage anonyme ouvert, projet modifiable, bulletins tenus ici. */
   private ballotTarget(id: string, station: string | null): DefRow {
     const row = this.row(id);
@@ -488,7 +504,7 @@ export class SurveyService {
 
   /**
    * Dépose un bulletin anonyme (urne ou recopie d'un bulletin papier). Une ligne par réponse à une question, identifiant
-   * aléatoire (jamais un identifiant horodaté), aucune colonne commune aux lignes d'un même bulletin ; le compteur monte de un.
+   * entier aléatoire (jamais un identifiant horodaté), aucune colonne commune aux lignes d'un même bulletin ; le compteur monte de un.
    * Aucun événement, aucune écriture de `survey_defs`, écriture hors de l'opération (voir l'en-tête). Rien n'est rendu de la réponse.
    */
   castBallot(p: ApiParsedParams<'survey.castBallot'>, station: string | null): { recorded: true } {
@@ -497,9 +513,7 @@ export class SurveyService {
     if ((this.ballotCount(row.id) ?? 0) >= SURVEY_MAX_RESPONSES) throw new PosError('VALIDATION', `Un sondage reçoit au plus ${SURVEY_MAX_RESPONSES} bulletins.`);
     this.s.outsideOperation(() =>
       this.s.tx(() => {
-        for (const [question, value] of Object.entries(answers)) {
-          this.s.db.run('INSERT INTO survey_ballot_answers (id, survey_id, question, value) VALUES (?, ?, ?, ?)', randomUUID(), row.id, question, JSON.stringify(value));
-        }
+        for (const [question, value] of Object.entries(answers)) this.insertBallotAnswer(row.id, question, JSON.stringify(value));
         this.s.db.run('INSERT INTO survey_ballot_counts (survey_id, count) VALUES (?, 1) ON CONFLICT (survey_id) DO UPDATE SET count = count + 1', row.id);
       }),
     );
