@@ -15,7 +15,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalLeave, WorkcalLeaves, WorkcalPart, WorkcalSelf } from '../../../core/contracts/api/workcal';
 import { newId } from '../../../core/domain/ids';
-import { LEAVE_PENDING_MAX, leaveRecorded, leaveSpanProblem, leaveTransition, mayDecideLeave, type LeaveAction, type LeaveStatus } from '../../../core/domain/leave';
+import { LEAVE_LIST_MAX, LEAVE_PENDING_MAX, leaveRecorded, leaveSpanProblem, leaveTransition, mayDecideLeave, type LeaveAction, type LeaveStatus } from '../../../core/domain/leave';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 import type { WorkcalService } from './service';
@@ -85,8 +85,12 @@ export class LeaveService {
     if (!self.team || self.accountId === null) return { team: self.team, accountId: null, admin: false, hasManager: false, requests: [] };
     const me = self.accountId;
     const accounts = this.accounts();
+    // Comptes dont ce compte lit les demandes à cet instant : le sien, et ceux qu'il peut valider. Le filtre est dans la requête, et la
+    // lecture est bornée aux plus récentes (rien n'est supprimé, D-64 : la table ne fait que grandir).
+    const readable = [...accounts.keys()].filter((id) => id === me || this.canDecide(self, me, id, accounts));
+    if (!readable.includes(me)) readable.push(me);
     const rows = this.s.db
-      .all<LeaveRow>(`SELECT ${COLUMNS} FROM workcal_leave_requests ORDER BY created_at DESC, rowid DESC`)
+      .all<LeaveRow>(`SELECT ${COLUMNS} FROM workcal_leave_requests WHERE account IN (${readable.map(() => '?').join(', ')}) ORDER BY created_at DESC, rowid DESC LIMIT ?`, ...readable, LEAVE_LIST_MAX)
       .filter((r) => r.account === me || this.canDecide(self, me, r.account, accounts));
     // « Inscrite » : relu dans les jours non travaillés actifs de la personne (le lecteur des jours de travail), jamais une marque à part.
     const offByAccount = new Map<string, ReturnType<typeof readPeople>['people'][number]['off']>();

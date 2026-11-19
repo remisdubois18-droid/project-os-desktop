@@ -12,7 +12,7 @@ import { readCalendarOf } from '../../src/backend/modules/workcal/read';
 import { LEAVE_FORBIDDEN, LEAVE_OWN_DECISION } from '../../src/backend/modules/workcal/leave';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import type { WorkcalLeave, WorkcalPart } from '../../src/core/contracts/api/workcal';
-import { LEAVE_PENDING_MAX, recordParamsWithLeave } from '../../src/core/domain/leave';
+import { LEAVE_LIST_MAX, LEAVE_PENDING_MAX, recordParamsWithLeave } from '../../src/core/domain/leave';
 import { isWorkday } from '../../src/core/domain/workdays';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -417,6 +417,43 @@ describe('BAO-27 : qui lit, qui décide (UC-36) — la confidentialité ne repos
     }
     expect(table(w.a).find((x) => x.id === r.id)).toMatchObject({ status: 'pending', rev: 1 });
   }, 120_000);
+
+  it('un compte choisi puis désactivé ne lit ni ne décide plus rien (le garde « aucun compte choisi » porte les quatre méthodes)', async () => {
+    const w = await team();
+    const r = await ask(w);
+    // Sur le poste du créateur de l'équipe : Paul (Administrateur) est choisi, puis son compte est désactivé sous lui.
+    await as(w.a, w.paul.id);
+    expect(await leaves(w.a)).toHaveLength(1);
+    const account = (await w.a.call('access.accounts')).find((x) => x.id === w.paul.id)!;
+    await w.a.call('access.updateAccount', { id: w.paul.id, rev: account.rev, active: false });
+    expect((await w.a.call('access.status')).currentAccount).toBeNull();
+    for (const call of [
+      () => w.a.call('workcal.leaves'),
+      () => w.a.call('workcal.leaveRequest', span('2031-06-02')),
+      () => w.a.call('workcal.leaveDecide', { id: r.id, rev: r.rev, decision: 'approve' }),
+      () => w.a.call('workcal.leaveWithdraw', { id: r.id, rev: r.rev }),
+    ]) await expect(call()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(table(w.a)).toEqual([expect.objectContaining({ id: r.id, status: 'pending', rev: 1 })]);
+  }, 60_000);
+
+  it('la lecture est bornée aux demandes les plus récentes, filtrées dans la requête', async () => {
+    const w = await team();
+    const db = w.a.requireSession().db;
+    const at = (i: number) => new Date(Date.parse('2026-01-01T00:00:00.000Z') + i * 60_000).toISOString();
+    for (let i = 0; i < LEAVE_LIST_MAX + 20; i++) {
+      // Demandes retirées de Zoé (que Rémi ne lit pas) et de Marie (qu'il lit, comme responsable), en alternance.
+      const who = i % 2 === 0 ? w.zoe.id : w.marie.id;
+      db.run(`INSERT INTO workcal_leave_requests (id, account, from_day, to_day, part, status, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, '2031-03-10', '2031-03-10', 'day', 'withdrawn', 2, ?, ?, ?, ?)`, `d-${i}`, who, at(i), who, at(i), who);
+    }
+    await as(w.a, w.remi.id);
+    const seen = await leaves(w.a);
+    expect(seen).toHaveLength((LEAVE_LIST_MAX + 20) / 2);
+    expect(new Set(seen.map((x) => x.account))).toEqual(new Set([w.marie.id]));
+    await as(w.a, w.paul.id);
+    const all = await leaves(w.a);
+    expect(all).toHaveLength(LEAVE_LIST_MAX);
+    expect(all[0]!.id).toBe(`d-${LEAVE_LIST_MAX + 19}`);
+  }, 60_000);
 
   it('`workcal.get` et `workcal.people` ne portent jamais de demande', async () => {
     const w = await team();
