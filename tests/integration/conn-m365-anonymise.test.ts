@@ -6,9 +6,8 @@
  * - Export anonymisé (`backup.exportData`, `privacy.anonymizeOthers`) : il emporte les deux tables Microsoft 365 ; ni
  *   l'adresse, ni le nom, ni le libellé du compte d'une autre personne, ni ses destinataires n'y restent en clair, et
  *   l'identifiant du compte Project OS qui a relié le compte (`owner_id`) est remplacé.
- * - Limite constatée et gardée par un essai « attendu en échec » : les adresses des destinataires citées dans le
- *   résumé partagé d'un envoi (`m365_send`) restent en clair — l'aide de l'export (`anonymize.ts`, zone SAV) relève une
- *   valeur de colonne entière, pas les éléments d'une liste JSON (demande M365-2-D2 de la fiche).
+ * - Les adresses des destinataires citées dans le résumé partagé d'un envoi (`m365_send`) sont remplacées par des adresses
+ *   fictives (SAV-ANON-COURRIELS, demande D1 versée à l'intégration D-260) : l'ancienne limite M365-2-D2 n'existe plus.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -105,7 +104,9 @@ describe('Microsoft 365 : export anonymisé (M365-D8)', () => {
     const row = accounts.rows[0]!;
     const text = JSON.stringify(accounts);
     for (const clear of ['camille.essai@exemple.test', 'Camille Essai', 'Boîte de Noémie Durand', 'Noémie', 'Bernard', bernardId]) expect(text).not.toContain(clear);
-    for (const column of ['username', 'display_name', 'label', 'owner_id', 'created_by', 'updated_by']) expect(row[column]).toMatch(/^Personne \d+$/);
+    for (const column of ['display_name', 'label', 'owner_id', 'created_by', 'updated_by']) expect(row[column]).toMatch(/^Personne \d+$/);
+    // L'adresse du compte devient une adresse fictive, au numéro de la personne Microsoft (son nom) : SAV-ANON-COURRIELS, D1.
+    expect(row.username).toBe(`personne-${String(row.display_name).slice('Personne '.length)}@anonyme.invalid`);
     // Le compte qui a relié garde un seul pseudonyme, celui de ses écritures.
     expect(row.owner_id).toBe(row.created_by);
     // L'adresse, le nom et le libellé du compte ne restent nulle part dans le document (historique compris).
@@ -129,24 +130,14 @@ describe('Microsoft 365 : export anonymisé (M365-D8)', () => {
     }
   });
 
-  // Limite connue (demande M365-2-D2, zone SAV) : cet essai passera au vert quand l'aide de l'export saura relever les
-  // éléments d'une liste JSON d'adresses ; `it.fails` le signalera alors (il faudra le rendre ordinaire).
-  // Seul motif d'échec admis : une adresse de destinataire encore en clair dans le résumé. Une préparation qui échoue,
-  // un nombre de résumés inattendu ou toute autre erreur font **sortir sans échec** : `it.fails` passe alors au rouge.
-  it.fails('historique : les adresses des destinataires ne sont plus dans le résumé partagé de l’envoi (limite connue)', async () => {
+  // Ancienne limite M365-2-D2, levée par SAV-ANON-COURRIELS (D1) : l'aide de l'export relève chaque élément de la liste JSON.
+  it('historique : les adresses des destinataires ne sont plus dans le résumé partagé de l’envoi', async () => {
     const RECIPIENTS = ['alice@exemple.test', 'bruno@exemple.test', 'chloe@exemple.test'];
-    let summaries: string;
-    try {
-      const { doc } = await exported(true);
-      const events = doc.events.filter((e) => e.entityKind === 'm365_send');
-      if (events.length !== 2) return;
-      summaries = events.map((e) => JSON.stringify(e)).join('\n');
-    } catch {
-      return;
-    }
-    const clear = RECIPIENTS.filter((address) => summaries.includes(address));
-    // Motif vérifié : exactement les trois adresses, et rien d'autre, font échouer.
-    if (clear.length !== 0 && clear.length !== RECIPIENTS.length) return;
-    expect(clear, 'adresses de destinataires encore en clair dans le résumé partagé').toEqual([]);
+    const { doc } = await exported(true);
+    const events = doc.events.filter((e) => e.entityKind === 'm365_send');
+    expect(events).toHaveLength(2);
+    const summaries = events.map((e) => JSON.stringify(e)).join('\n');
+    expect(RECIPIENTS.filter((address) => summaries.includes(address)), 'adresses de destinataires encore en clair dans le résumé partagé').toEqual([]);
+    expect(summaries).toMatch(/personne-\d+@anonyme\.invalid/);
   });
 });

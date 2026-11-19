@@ -487,6 +487,10 @@ export function BackupPage() {
             Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une
             personne ayant le droit de tout lire.
           </p>
+          <p className="muted small" data-testid="backup-save-station-data">
+            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export
+            n’en contient pas.
+          </p>
           <div className="form-field">
             <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
             <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />

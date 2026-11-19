@@ -1,7 +1,8 @@
 /**
  * EDITEUR, étape 6 — CONSTATS de l'export anonymisé (EC-61 bis) sur une description avec souligné et liens. `anonymize.ts` n'est
- * pas modifié par ce chantier (zone SAV). Deux attentes ci-dessous sont des LIMITES CONNUES, écrites pour être retournées quand
- * SAV-ANON-COURRIELS (CH-130) corrigera : un nom coupé par une marque, et l'adresse de courriel d'un lien `mailto:`.
+ * pas modifié par ce chantier (zone SAV). Une attente ci-dessous est une LIMITE CONNUE, écrite pour être retournée quand
+ * SAV corrigera : un nom coupé par une marque. L'adresse de courriel d'un lien `mailto:` est remplacée par une adresse fictive
+ * depuis SAV-ANON-COURRIELS (CH-130, demande D2 versée à l'intégration D-260) : constat retourné.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -75,11 +76,10 @@ describe('export anonymisé : description avec souligné et liens (constats)', (
     expect(descriptions.coupe).toBe('Relancer ++Jean++ Dupont lundi');
   }, 60_000);
 
-  it('LIMITE CONNUE (demande à SAV-ANON-COURRIELS) : le nom d’un lien de courriel est remplacé, son adresse reste en clair', async () => {
-    const { descriptions } = await exported();
-    expect(descriptions.courriel).toMatch(/^Écrire à \[Personne \d+\]\(mailto:/);
-    // À retourner quand SAV corrigera : l'adresse de courriel ne devra plus être lisible.
-    expect(descriptions.courriel).toContain('mailto:jean.dupont@mairie.example');
+  it('lien de courriel : le nom est remplacé, et son adresse devient une adresse fictive (SAV-ANON-COURRIELS, D2)', async () => {
+    const { raw, descriptions } = await exported();
+    expect(descriptions.courriel).toMatch(/^Écrire à \[Personne \d+\]\(mailto:personne-\d+@anonyme\.invalid\) avant jeudi$/);
+    expect(raw).not.toContain('jean.dupont@mairie.example');
   }, 60_000);
 });
 

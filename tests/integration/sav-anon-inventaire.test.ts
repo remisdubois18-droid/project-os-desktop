@@ -15,8 +15,13 @@
  *   un JSON qui range un identifiant → `JSON_IDENTIFIER_COLUMNS` ; un libellé de compte ou de connexion → `LABEL_COLUMNS`
  *   (fichier `src/backend/modules/backup/anonymize.ts`, chantier titulaire : SAV), avec un cas d'essai ;
  * - sinon, une ligne dans `INVENTAIRE` ci-dessous (`libre`, `technique` ou `limite`, raison écrite) ;
+ * - colonne à ne pas emporter du tout (montant, empreinte d'un nom) → `WITHHELD_COLUMNS` du même fichier ;
  * - table nouvelle : l'ajouter à `TABLES_FIGEES` après avoir répondu à la question, et à `INVENTAIRE` si elle garde un nom,
- *   une adresse ou un texte libre.
+ *   une adresse ou un texte libre ; une table propre au poste qui ne doit sortir dans **aucun** export va dans
+ *   `STATION_ONLY_TABLES` de `src/backend/modules/backup/export.ts` et dans `HORS_EXPORT` ci-dessous.
+ *
+ * Intégration D-260 : tables des vagues D-258 et D-259 classées (sondages, rapports, analyses, portefeuille, ressources,
+ * temps passés, marque « vu », demandes de congé) ; `sync_ops` classée colonne par colonne (paramètres des opérations locales).
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,13 +34,15 @@ import {
   PERSON_ID_TABLE_COLUMNS,
   PERSON_NAME_COLUMNS,
   PERSON_NAME_TABLE_COLUMNS,
+  WITHHELD_COLUMNS,
 } from '../../src/backend/modules/backup/anonymize';
+import { STATION_ONLY_TABLES } from '../../src/backend/modules/backup/export';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const ICI = 'tests/integration/sav-anon-inventaire.test.ts';
 const AIDE = 'src/backend/modules/backup/anonymize.ts';
 
-/** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration`). */
+/** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration` ; puis `integ-g54`, D-260). */
 const TABLES_FIGEES = [
   '_migrations', 'access_accounts', 'access_assignments', 'access_local_choices', 'access_roles', 'access_settings', 'access_station_settings',
   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
@@ -58,8 +65,23 @@ const TABLES_FIGEES = [
   'sync_copy_documents', 'sync_divergences', 'sync_entity_scope', 'sync_ops', 'sync_outbox_attempts', 'sync_point', 'sync_received',
   'sync_received_entities', 'sync_recovery_items', 'sync_state', 'sync_station_event_ranges', 'ui_meta', 'ui_preferences', 'ui_station_preferences',
   'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
-  'workcal_team_rhythms', 'workspace_meta'
+  'workcal_team_rhythms', 'workspace_meta',
+  // Vagues D-258 et D-259 (intégration D-260).
+  'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
+  'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
+  'workcal_leave_requests',
 ];
+
+/**
+ * Tables propres au poste qui ne sortent dans **aucun** export, complet ou anonymisé (`STATION_ONLY_TABLES` de `backup/export.ts`) ;
+ * la sauvegarde complète les garde. Elles n'ont donc aucune colonne à classer ici.
+ */
+const HORS_EXPORT: Record<string, string> = {
+  project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
+  survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
+  survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
+  workcal_leave_requests: 'demandes de congé, dates sans motif (BAO-27 D1 ; réponse du propriétaire D-260 : « Garder et le dire »)',
+};
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
 /** Texte libre : les noms connus de l'espace et toutes les adresses y sont remplacés par le passage général. */
@@ -74,6 +96,8 @@ const DATE = technique('date');
 const REV = technique('numéro de révision');
 const SHA = technique('empreinte ou taille');
 const ETAT = technique('valeur d’une liste fermée');
+const NOMBRE = technique('nombre');
+const PERSONNE = technique('identifiant d’une personne de la liste des personnes (`people.id`, tiré au hasard) : il ne désigne dans l’export qu’une ligne au nom remplacé (essai sav-anon-vague)');
 
 /**
  * Colonnes classées à la main, table par table. Une colonne « traitée » par une constante de l'aide n'y figure pas (elle y
@@ -217,6 +241,134 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     at: DATE,
     undone_at: DATE,
   },
+  // --- Vagues D-258 et D-259 (intégration D-260).
+  activity_seen: {
+    // BAO-21 D1 : marque « vu » du poste. `account_key` (« local » ou identifiant du compte) est reconnu par le motif général.
+    seq: technique('rang du dernier événement vu'),
+    updated_at: DATE,
+  },
+  analyses: {
+    id: ID,
+    project_id: ID,
+    kind: ETAT,
+    title: libre('titre de l’analyse, saisi'),
+    data: libre('JSON de l’analyse (cases, critères, notes saisies) : noms connus et adresses remplacés ; un nom inconnu de l’espace reste'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  portfolio_criteria: {
+    id: ID,
+    name: libre('nom du critère de priorisation, saisi'),
+    weight: NOMBRE,
+    direction: ETAT,
+    position: technique('rang du critère'),
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  portfolio_scores: {
+    project_id: ID,
+    criterion_id: ID,
+    score: NOMBRE,
+    updated_at: DATE,
+  },
+  progress_reports: {
+    id: ID,
+    project_id: ID,
+    report_date: DATE,
+    weather: ETAT,
+    weather_note: libre('note de météo saisie (BAO-7 D2) : noms connus et adresses remplacés (essai sav-anon-vague) ; un nom inconnu de l’espace reste'),
+    snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments'),
+    baseline_id: ID,
+    budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  resources_assignments: {
+    project_id: ID,
+    item_id: ID,
+    person_id: PERSONNE,
+    percent: NOMBRE,
+    updated_at: DATE,
+  },
+  resources_known_people: {
+    person_id: PERSONNE,
+  },
+  resources_rates: {
+    person_id: PERSONNE,
+    currency: technique('devise du taux (le montant est retiré)'),
+    unit: technique('unité de charge du taux'),
+    updated_at: DATE,
+  },
+  survey_defs: {
+    id: ID,
+    project_id: ID,
+    title: libre('titre du sondage, saisi'),
+    intro: libre('texte d’introduction, saisi'),
+    info: libre('texte d’information des répondants, saisi'),
+    questions: libre('JSON des questions (libellés saisis)'),
+    layout: libre('JSON de mise en page du questionnaire (titres de rubriques saisis)'),
+    mode: ETAT,
+    threshold: NOMBRE,
+    state: ETAT,
+    rev: REV,
+    urn_station: technique('identifiant du poste de l’urne (un ordinateur, pas un compte)'),
+    results: limite('JSON des résultats figés à la clôture : les commentaires anonymes y sont du texte libre — un nom inconnu de l’espace écrit dans un commentaire reste (SONDAGES D11)'),
+    form_key: technique('clé du questionnaire exporté en fichier'),
+    opened_at: DATE,
+    closed_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  survey_responses: {
+    id: ID,
+    survey_id: ID,
+    project_id: ID,
+    answers: limite('JSON des réponses d’un sondage nominatif : texte libre — noms connus et adresses remplacés ; un nom inconnu de l’espace écrit dans une réponse reste'),
+    nonce: technique('valeur à usage unique d’un fichier de réponse importé'),
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  timesheets_entries: {
+    project_id: ID,
+    item_id: ID,
+    person_id: PERSONNE,
+    day: DATE,
+    quantity: NOMBRE,
+    unit: technique('unité de charge'),
+    updated_at: DATE,
+  },
+  timesheets_remaining: {
+    item_id: ID,
+    project_id: ID,
+    remaining: NOMBRE,
+    unit: technique('unité de charge'),
+    updated_at: DATE,
+  },
+  // Journal local des opérations du poste (BAO-4 D12, BAO-5 D8) : `params` est retiré pour une opération jamais envoyée.
+  sync_ops: {
+    local_seq: technique('rang local de l’opération'),
+    id: ID,
+    method: technique('nom de la méthode appelée'),
+    created_ids: technique('JSON d’identifiants créés'),
+    base_revs: technique('JSON de numéros de révision'),
+    at: DATE,
+    hlc: technique('horloge logique'),
+    node: technique('identifiant du poste'),
+    state: ETAT,
+    reason: ETAT,
+    transactions: NOMBRE,
+    error: libre('cause d’un refus ou d’un échec'),
+    point_seq: technique('rang de l’opération au point'),
+    updated_at: DATE,
+    origin_at: DATE,
+    changes: libre('JSON des changements d’une opération envoyée (valeurs avant et après) : noms connus et adresses remplacés'),
+    base_seq: technique('rang de base au point'),
+    effect_absent: technique('marque d’un effet absent (0 ou 1)'),
+  },
   provider_formula_runs: {
     id: ID,
     config_id: ID,
@@ -240,6 +392,7 @@ function treated(table: string, column: string): string[] {
   if (ADDRESS_LIST_COLUMNS[table]?.has(column)) out.push('liste JSON d’adresses');
   if (JSON_IDENTIFIER_COLUMNS[table]?.[column]) out.push('JSON à identifiants');
   if (LABEL_COLUMNS[table]?.has(column)) out.push('libellé');
+  if (WITHHELD_COLUMNS[table]?.has(column)) out.push('retirée de l’export anonymisé');
   return out;
 }
 
@@ -300,7 +453,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
 
   it('les constantes par table de l’aide ne désignent que des tables et des colonnes réelles (aucune déclaration morte)', () => {
     const declared: [string, string, string][] = [];
-    for (const [name, constant] of Object.entries({ PERSON_NAME_TABLE_COLUMNS, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, LABEL_COLUMNS })) {
+    for (const [name, constant] of Object.entries({ PERSON_NAME_TABLE_COLUMNS, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS })) {
       for (const [table, cols] of Object.entries(constant)) for (const c of cols) declared.push([name, table, c]);
     }
     for (const [table, cols] of Object.entries(JSON_IDENTIFIER_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['JSON_IDENTIFIER_COLUMNS', table, c]);
@@ -309,7 +462,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
   });
 
   it('toute table qu’une constante de l’aide désigne pour une adresse, une liste, un JSON ou un libellé est dans l’inventaire', () => {
-    const named = new Set([ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, PERSON_ID_TABLE_COLUMNS].flatMap((c) => Object.keys(c)));
+    const named = new Set([ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, PERSON_ID_TABLE_COLUMNS, WITHHELD_COLUMNS].flatMap((c) => Object.keys(c)));
     expect([...named].filter((t) => !INVENTAIRE[t])).toEqual([]);
   });
 
@@ -326,5 +479,27 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('connector_m365_sends', 'account_id')).toEqual(['identifiant de compte']);
     expect(treated('connector_mail_sends', 'account_id')).toEqual(['identifiant de compte']);
     expect(treated('connector_mail_proposals', 'account_id')).toEqual(['identifiant de compte']);
+  });
+
+  it('tables jamais exportées : la liste écrite ici est celle de `STATION_ONLY_TABLES`, et aucune n’est dans l’inventaire des colonnes', () => {
+    expect([...STATION_ONLY_TABLES].sort()).toEqual(Object.keys(HORS_EXPORT).sort());
+    for (const t of Object.keys(HORS_EXPORT)) {
+      expect(tables, t).toContain(t);
+      expect(INVENTAIRE[t], t).toBeUndefined();
+    }
+  });
+
+  it('classement attendu des colonnes des vagues D-258 et D-259 (lu dans l’aide)', () => {
+    expect(treated('survey_responses', 'respondent_name')).toEqual(['nom de personne']);
+    expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
+    expect(treated('activity_seen', 'account_key')).toEqual(['identifiant de compte']);
+    expect(treated('resources_rates', 'amount')).toEqual(['retirée de l’export anonymisé']);
+    expect(treated('resources_known_people', 'name_key')).toEqual(['retirée de l’export anonymisé']);
+    expect(treated('sync_ops', 'params')).toEqual(['retirée de l’export anonymisé']);
+    expect(treated('sync_ops', 'account_id')).toEqual(['identifiant de compte']);
+    expect(treated('sync_ops', 'account_name')).toEqual(['nom de personne']);
+    for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores']) {
+      expect(treated(t, 'updated_by'), t).toEqual(['nom de personne']);
+    }
   });
 });

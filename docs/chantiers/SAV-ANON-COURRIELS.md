@@ -325,13 +325,13 @@ Tables plus anciennes, classées aussi (R5) :
   coupé par une marque) : versées par l'orchestrateur, pas par cette session.
 - L'orchestrateur ajoute `sav-anon-inventaire` à la liste des inventaires du moment A ; le message d'échec de l'essai dit
   quoi classer et où.
-- **D1 — `tests/integration/conn-m365-anonymise.test.ts` (CONN-M365-2, clos) à adapter** [résultat vérifié sur cette
+- **D1 — servie à l'intégration D-260 (voir le journal)** — `tests/integration/conn-m365-anonymise.test.ts` (CONN-M365-2, clos) à adapter [résultat vérifié sur cette
   branche : « 2 failed | 4 passed (6) »] : (a) l'`it.fails` « historique : les adresses des destinataires ne sont plus dans
   le résumé partagé de l'envoi » est rouge parce que son corps réussit désormais : le rendre ordinaire (`it`) ; (b) le cas
   « table des comptes » exige `^Personne \d+$` pour `username` : c'est maintenant l'adresse fictive
   `personne-N@anonyme.invalid` (N = numéro de `display_name`) ; les autres colonnes de ce cas restent « Personne N » ;
   (c) l'en-tête (l. 9-11) décrit une limite qui n'existe plus. Fichier non attribué : non touché.
-- **D2 — `editeur-anonymisation.test.ts` (EDITEUR, cette vague ; absent de cette branche)** : l'adresse d'un lien `mailto:`
+- **D2 — servie à l'intégration D-260 (voir le journal)** — `editeur-anonymisation.test.ts` (EDITEUR, cette vague ; absent de cette branche) : l'adresse d'un lien `mailto:`
   est désormais remplacée par une adresse fictive dans l'export anonymisé (cas prouvé ici, `sav-anon-courriels` et
   `sav-anon-balayage`) ; un constat « l'adresse reste » y deviendra rouge.
 - **D3 — à IA-REF (`src/core/providers/anonymize.ts`)** : `maskText` ne rend ni le genre ni la position d'une découverte
@@ -566,3 +566,81 @@ STATUS, DECISIONS, § 8 des contrats. Aucun e2e (aucun écran touché).
 
 **Décisions ouvertes** : Q1 à Q5 inchangées ; D1 à D6 inchangées. À intégrer et à vérifier par l'orchestrateur sur le
 produit assemblé.
+
+### 2026-11-19 — Intégration D-260 : relecture de suivi et demandes des vagues D-258 et D-259
+
+Travail fait dans l'arbre d'intégration (`integ-g54`), **sans commit** ; à relire et à verser par l'orchestrateur.
+
+**UC couverts** : UC-03 (export et export anonymisé, écran de sauvegarde) ; pour leur part dans l'export : UC-18 (temps
+passés, ressources), UC-39 (connexions), sondages, parties prenantes, rapports.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts`
+(`STATION_ONLY_TABLES`, exportée ; appel de `row` avant le passage général ; deux phrases de documentation embarquée) ;
+`src/renderer/features/backup/BackupPage.tsx` (une phrase) ; `docs/guide/02-espace-sauvegarde.md` ;
+`tests/integration/sav-anon-inventaire.test.ts` ; essais nouveaux `tests/integration/sav-anon-suivi.test.ts` (11 cas),
+`tests/integration/sav-anon-vague.test.ts` (9 cas), `tests/unit/sav-anon-ecran-sauvegarde.test.ts` (2 cas) ; essais
+d'autres chantiers adaptés à leur demande : `conn-m365-anonymise.test.ts` (D1), `editeur-anonymisation.test.ts` (D2),
+`bao12-anonymise.test.ts` (BAO-12 D2).
+
+**Relecture de suivi (résultats vérifiés, `sav-anon-suivi.test.ts`)**
+
+1. Nom entre guillemets devant une adresse dans un JSON rangé en texte : la barre oblique n'entre plus dans le nom, `\"` est
+   admis comme guillemet ; le JSON se relit. Un JSON rangé en texte est aussi lu de l'intérieur pour relever ces noms.
+2. `columnOnlyWord` : un nombre n'est gardé que s'il a un à trois chiffres ; un matricule ou un téléphone est remplacé
+   partout (URL comprise). Un identifiant gardé est remplacé dans les autres clés de sa colonne JSON et dans la colonne
+   qui recopie la valeur changée (`file_path`). **Limite gardée** : un identifiant d'un à trois chiffres ou un mot vide
+   reste dans le titre et le résumé des événements.
+3. Forme décomposée (NFD) de chaque valeur ajoutée au motif ; un nom sans accent ne remplace plus le début d'un nom
+   voisin écrit en forme décomposée ; nom placé juste après un échappement (`\n`) d'un JSON rangé en texte : remplacé.
+   Formes « Nom <adresse> » non reconnues : constatées par essai et écrites au guide 02.
+
+**Demandes versées (résultats vérifiés, `sav-anon-vague.test.ts`, `sav-anon-inventaire.test.ts`, essais des chantiers)**
+
+- SONDAGES D2, BAO-27 D1 : `survey_ballot_answers`, `survey_ballot_counts`, `workcal_leave_requests` dans
+  `STATION_ONLY_TABLES` : dans aucun export, complet ou anonymisé ; la sauvegarde complète les garde (essai de
+  restauration). Réponses du propriétaire (D-260) : « Garder et prévenir », « Garder et le dire » — phrase à l'écran,
+  carte « Sauvegarder cet espace », et au guide 02.
+- SONDAGES D1, D11 : `survey_responses.respondent_name` nom de personne ; lié au compte du répondant **sauf** si ce compte
+  est celui de l'exportateur (écart voulu à la demande, qui proposait `ID_NAME_BINDINGS` : une liaison simple aurait
+  laissé en clair un nom saisi par l'exportateur pour une autre personne).
+- BAO-5 D1 : `resources_rates.amount` et `resources_known_people.name_key` rendus `null` (`WITHHELD_COLUMNS`, appliquée
+  par `row`) ; `person_id` classé comme `people_aliases.person_id` (identifiant tiré au hasard, qui ne désigne dans
+  l'export qu'une ligne au nom remplacé).
+- BAO-4 D1 : lignes de temps gardées ; la personne ne se relie qu'à un pseudonyme ; `entityId` « projet:personne » ne
+  porte que l'identifiant de la liste.
+- BAO-4 D12, BAO-5 D8 : **constat** — l'export, complet ou anonymisé, contenait `sync_ops` et ses paramètres. Export
+  anonymisé : `params` rendu `null` pour une opération jamais envoyée (états `local`, `interrupted`, `open`) ; une
+  opération envoyée garde les siens. **Non corrigé** : la base du poste, la sauvegarde complète et l'export complet
+  gardent ces paramètres (zone SD) ; l'`it.fails` de `bao5-relance1.test.ts` reste donc tel quel.
+- BAO-12 D2 : titre d'un élément d'un type du bloc `modules.stakeholders` relevé comme un nom (titres d'avant un
+  renommage compris), sauf si la personne choisie y est citée ; `it.fails` devenu `it`.
+- BAO-7 D2, BAO-21 D1 : classement ; note de météo et « @Nom » sont du texte libre (nom connu remplacé, nom inconnu
+  de l'espace gardé : limite écrite).
+- Inventaire : 157 tables figées ; 13 tables de plus classées colonne par colonne (dont `sync_ops`) ; 4 tables jamais
+  exportées, comparées à `STATION_ONLY_TABLES`.
+
+**Vérifications exécutées**
+
+- Rouge d'abord (ancien `anonymize.ts` et ancien `export.ts`) : `npx vitest run tests/integration/sav-anon-vague.test.ts
+  tests/integration/sav-anon-suivi.test.ts` → « Test Files 2 failed (2) ; Tests 14 failed | 5 passed (19) » ; écran et
+  guide : « Tests 2 failed (2) » ; `bao12-anonymise` : « 1 failed | 3 passed » (« Expect test to fail ») avant le passage en `it`.
+- Vert : les mêmes fichiers → « 11 passed » et « 9 passed » ; 52 fichiers qui touchent l'export ou l'écran de sauvegarde →
+  « Test Files 1 failed | 51 passed (52) ; Tests 1 failed | 784 passed | 1 expected fail (786) ».
+- Mutations, une à la fois (`sav-anon-suivi`, `sav-anon-vague`, `bao12-anonymise`), **neuf tuées** : barre oblique dans
+  le nom ; garde des nombres non bornée ; colonnes non retirées ; paramètres jamais retirés ; titre non relevé ; forme
+  décomposée absente ; nom après un échappement ; autres clés du JSON ; répondant lié au compte de l'exportateur (les
+  deux gardes retirées ensemble : une seule ne suffit pas, elles se recouvrent).
+- `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes ». Aucun e2e.
+
+**Reste rouge, attendu** : `tests/integration/sondages-anonymat.test.ts`, « avant la clôture… », l. 134 — le constat
+« l'export contient les bulletins » (`toBe(true)`) est devenu faux ; fichier de SONDAGES, non touché : à retourner
+(`toBe(false)`) avec la phrase du guide 09 (« Sauvegarde et export de l'espace », qui dit encore que l'export les contient).
+
+**Décisions prises en attendant, à confirmer par le propriétaire**
+
+- `sync_ops.params` retiré de l'export anonymisé pour toute opération jamais envoyée (pas seulement les taux et les temps).
+- Montant d'un taux et empreinte d'un nom : rendus vides (`null`), la ligne est gardée.
+- Titre d'une partie prenante remplacé partout où il est écrit (même effet que Q1 : un titre fait d'un mot courant fait
+  remplacer ce mot dans tout le document).
+- Matricule ou téléphone servant d'identifiant : remplacé partout (même effet que Q4).
+Q1 à Q5 : inchangées.
