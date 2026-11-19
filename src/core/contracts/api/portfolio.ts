@@ -317,8 +317,11 @@ export interface PortfolioRoadmapPhase {
   label: string;
   /** Fin prévue de l'étape (jalon de sortie planifié), AAAA-MM-JJ ; null si non planifiée. */
   plannedEnd: string | null;
-  /** `passed` : avant l'étape en cours ; `current` : étape en cours ; `upcoming` : après. */
-  state: 'passed' | 'current' | 'upcoming';
+  /**
+   * `passed` : avant l'étape en cours (ou toutes, si le projet n'en a plus en cours) ; `current` : étape en cours ;
+   * `upcoming` : après ; `unknown` : l'étape en cours n'est pas parmi celles de la méthode (on ne dit rien).
+   */
+  state: 'passed' | 'current' | 'upcoming' | 'unknown';
   /** Libellé du jalon de sortie de l'étape. */
   milestoneLabel: string;
   /** Fin prévue dépassée de l'étape en cours, projet actif (même règle que le tableau de bord, `PortfolioMilestone.late`). */
