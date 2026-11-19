@@ -408,8 +408,10 @@ l'export). Aucune méthode d'API, aucun contrat, aucune migration, aucun écran.
   pas le nom quand il est celui de l'exportateur (sinon l'identité serait protégée) ; dans ce cas l'adresse prend le
   numéro de la ligne du compte, et les deux restent remplacées. Cas à part : si le nom Microsoft est aussi le nom d'un
   compte Project OS d'identifiant plus petit, le nom et l'adresse prennent le numéro de ce compte et la ligne garde le
-  sien. Une adresse qui est le nom d'un compte prend le numéro de ce compte. « Nom <adresse> » : refus constaté à
-  l'entrée (courriel et invitation), aucune liaison.
+  sien. Une adresse **enregistrée** qui est le nom d'un compte prend le numéro de ce compte (phrase corrigée à la
+  relance 1 : une adresse non enregistrée, seulement découverte dans un texte, recevait un second numéro ; corrigé,
+  voir « Relance 1 », point 5). « Nom <adresse> » : refus constaté à l'entrée (courriel et invitation), aucune liaison
+  pour un destinataire (le nom d'un expéditeur rangé sous cette forme est traité à la relance 1, point 2).
 - `connector_mail_sends.account_id` et `connector_mail_proposals.account_id` (ligne du compte de messagerie) : reconnus
   par le motif général, ils gardent comme avant un numéro « Personne N » à eux ; aucune adresse n'y est liée.
 - R3 ter : une seule passe sur le texte d'origine ; portées d'adresses et de noms relevées ensemble, la plus à gauche
@@ -479,3 +481,88 @@ l'export). Aucune méthode d'API, aucun contrat, aucune migration, aucun écran.
 
 **Décisions ouvertes** : Q1, Q2, Q3 (choix d'attente appliqués, inchangés) ; Q4 et Q5 (posées par la session) ;
 demandes D1 à D6.
+
+### 2026-11-19 — Relance 1 (corrections de la relecture adverse)
+
+Contrôles au début et à la fin : `npm run typecheck` → sans erreur (au début, après `npm ci` : le conteneur n'avait pas
+les dépendances) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SAV-ANON-COURRIELS` → « Verdict :
+aucun chevauchement trouvé » les deux fois (note `ATTRIBUTION_DOUBLE · CH-130` inchangée).
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `tests/integration/sav-anon-relance1.test.ts`
+(nouveau, 18 cas) ; `tests/integration/sav-anon-balayage.test.ts` (« Zoé Lambert » ajouté à `DISPARAIT`) ; cette fiche ;
+partagé, ajout seul : `docs/guide/02-espace-sauvegarde.md` (sept lignes ajoutées à la fin du même point, aucune ligne
+existante modifiée). `export.ts`, `mail-service.ts` et le guide 12 ne sont pas touchés.
+
+**Point par point** (résultats vérifiés par `sav-anon-relance1.test.ts`, sauf mention)
+
+1. **Bloquant, « \ » ou « " » dans une colonne JSON — fait.** Chaque valeur de la table de correspondance (noms tardifs,
+   mais aussi comptes et noms orphelins : dans le doute, le plus strict) reçoit sa forme `JSON.stringify(v).slice(1, -1)`,
+   même pseudonyme (`anonymize.ts:581-588`). Essais : `MAIRIE\jdupont` dans `connector_connections.remote`, dans
+   `connector_mail_accounts.imap` et `smtp`, libellé à guillemets cité dans un JSON rangé en texte, et une connexion WebDAV
+   créée par l'API réelle puis exportée.
+2. **Nom de l'expéditeur — fait**, sans toucher `mail-service.ts`. (a) Extrait d'une proposition venue d'un message
+   (`sourceKind: 'mail'`, « Message de … , objet « ») : l'expéditeur est lu en entier, quelle que soit la forme de son nom
+   (`anonymize.ts:398-407`) ; sans adresse, son nom reçoit un pseudonyme. (b) Dans tout texte : un nom entre guillemets, ou
+   deux à quatre mots à majuscule initiale, juste devant « <adresse> » (`anonymize.ts:409-412`, motif l. 202-203). Le nom
+   prend le numéro de la personne de l'adresse (`registerSender`, `anonymize.ts:386-395` ; numérotation l. 559-573) :
+   adresse déjà liée (compte Microsoft 365) → numéro de ce compte ; sinon nom et adresse partagent un numéro neuf.
+   « Zoé Lambert » est dans `DISPARAIT` de `sav-anon-balayage` (rouge avant, vert après).
+   **Limites écrites** : hors de l'extrait d'un message, un nom d'un seul mot devant une adresse n'est pas relevé (un mot
+   ordinaire à majuscule, « Voir <a@b> », serait remplacé dans tout le document), et un nom à particule (« de », « van »)
+   ou précédé d'un mot à majuscule (« Voir Zoé Lambert <…> ») n'est relevé qu'en partie ou avec ce mot.
+3. **Casse Microsoft 365 — fait.** `orphan()` n'écarte plus une écriture au seul motif qu'elle ressemble, sans la casse,
+   au nom d'un compte Microsoft 365 : il faut le nom d'un compte connu avant eux (`foldedAccountNames`,
+   `anonymize.ts:345`) ou la forme exacte (`exactKnown`, `anonymize.ts:432`). Essai : « Jean Dupont » à côté du compte
+   « Jean DUPONT » reçoit un pseudonyme à lui. La règle sans la casse des comptes Project OS est inchangée.
+4. **Accents décomposés — fait.** Chaque valeur est aussi cherchée sous sa forme NFC, même pseudonyme
+   (`anonymize.ts:582-584`). Essai : « Hélène Roux » enregistré en NFD, cité dans un texte qui porte « @ ».
+   Limite inchangée : un nom enregistré en forme composée et cité en forme décomposée dans un texte **sans** « @ » n'est
+   pas retrouvé (le texte n'est pas recomposé).
+5. **Compte dont le nom est une adresse non enregistrée — fait.** `addressOf` prend d'abord le pseudonyme de la valeur
+   connue (`pseudoByFoldedName`, tenu à jour par `put`) : `anonymize.ts:593-602` ; le balayage préalable passe par
+   `addressOf` (l. 694-699). Essais : même numéro pour l'identifiant du compte, son nom dans une colonne, son adresse
+   dans un texte (autre casse comprise) et une adresse lue hors du balayage préalable. Phrase du journal corrigée (R3 bis).
+6. **Mineurs.**
+   - Mot vide, nombre, mot réservé JSON, signe seul — **fait** : `columnOnlyWord` (`anonymize.ts:189`). Une telle valeur
+     reçoit un numéro (`anonymize.ts:565`) mais n'entre pas dans la table générale ; elle est remplacée dans sa colonne
+     seulement (libellé, `username`, clé lue dans le JSON : `column`, `anonymize.ts:735-752`), la ligne étant reconnue par
+     son identifiant (`deep` reçoit les lignes une à une, sans le nom de la table). Dit au guide 02. **Limite** : ce
+     libellé reste dans le titre et le résumé des événements, et l'identifiant dans le chemin de `remote.url`.
+   - `a@localhost` dans `anna@localhost` — **fait**, plus strict que la borne de mot : la portée est étendue à l'adresse
+     entière qui la contient (`whole`, `anonymize.ts:657-665`), qui reçoit sa propre adresse fictive (rien ne reste,
+     aucune confusion de personne). L'apostrophe n'étend pas (« d'alice@… » est une élision).
+   - Trouvé en chemin, **corrigé** : une adresse placée après « \n » dans un JSON rangé en texte était découverte avec
+     la lettre de l'échappement (« nalice@… ») et le JSON devenait illisible (essai rouge : « Bad escaped character in
+     JSON ») ; `escapeLetterAt` (`anonymize.ts:647-652`).
+   - `o'brien@…` — enregistrée : remplacée entière (essai). **Limite écrite** (guide, en-tête du fichier, essai de
+     constat) : citée seulement dans un texte libre, « O' » reste devant l'adresse fictive (la règle de découverte
+     d'IA-ANON n'admet pas l'apostrophe, et rien ne distingue « o'brien@ » de « d'alice@ »).
+   - « ſ » — **constat, rien à corriger** : l'écriture en s long reçoit une adresse fictive à elle (ce n'est pas la même
+     adresse), fixée d'avance par le balayage préalable (essai vert dès le passage rouge).
+
+Q1 à Q5 : propositions prudentes gardées telles quelles. La garde du point 6 est une exception étroite à Q1 (a) et Q4 (a),
+demandée par la relecture. **Numérotation** : inchangée pour un espace sans forme « Nom <adresse> » ni mot gardé (essais
+voisins verts) ; sinon le nom relevé devant une adresse se range parmi les identifiants et libellés, par ordre de nom.
+
+**Non fait, à l'orchestrateur** : D1, D2, classement des tables nouvelles de la vague, `STATION_ONLY_TABLES`, registre,
+STATUS, DECISIONS, § 8 des contrats. Aucun e2e (aucun écran touché).
+
+**Commandes exécutées et décomptes recopiés**
+
+- Rouge d'abord (code d'avant) :
+  `npx vitest run tests/integration/sav-anon-relance1.test.ts tests/integration/sav-anon-balayage.test.ts`
+  → « Test Files 2 failed (2) ; Tests 17 failed | 7 passed (24) » (relance1 : 16 rouges sur 18 ; balayage : 1 sur 6,
+  « valeurs encore en clair […] [ 'Zoé Lambert' ] »). Les 2 cas verts de relance1 sont des constats (« ſ », apostrophe).
+- Vert, les cinq fichiers `sav-anon-*` : « Test Files 5 passed (5) ; Tests 58 passed (58) » ; à la fin, avec
+  `backup-anonymisation` : « Test Files 6 passed (6) ; Tests 61 passed (61) ».
+- Voisins (36 fichiers en un passage : ceux qui appellent `anonymizeOthers` ou `buildExportAnonymizer`, plus la liste du
+  moment A) → « Test Files 1 failed | 35 passed (36) ; Tests 2 failed | 441 passed (443) » ; les 2 rouges sont ceux de
+  `conn-m365-anonymise` (demande D1), comme avant la relance.
+- Mutations (une à la fois, puis `sav-anon-relance1` et `sav-anon-balayage`, 24 cas), **huit tuées sur huit** : forme
+  JSON non ajoutée → 4 rouges ; nom d'expéditeur non relevé → 5 ; casse Microsoft 365 comme avant → 1 ; forme NFC non
+  ajoutée → 1 ; adresse d'un compte numérotée à part → 2 ; mot gardé remplacé partout → 1 ; adresse non étendue → 1 ;
+  échappement JSON non reconnu → 1.
+- `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes ».
+
+**Décisions ouvertes** : Q1 à Q5 inchangées ; D1 à D6 inchangées. À intégrer et à vérifier par l'orchestrateur sur le
+produit assemblé.
