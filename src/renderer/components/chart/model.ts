@@ -13,7 +13,8 @@ import { plural } from '../text';
 /** Rôle d'une couleur ; chaque rôle a son jeton `--chart-<rôle>` dans `styles.css` (clair et sombre). */
 export type ChartTone = 'planned' | 'committed' | 'actual' | 'envelope' | 'progress';
 
-export type ChartUnit = { kind: 'amount'; currency: string } | { kind: 'percent' };
+/** Unité : montant et devise ; part en pour cent ; quantité avec son libellé (BAO-19, ex. « 12 points »). */
+export type ChartUnit = { kind: 'amount'; currency: string } | { kind: 'percent' } | { kind: 'count'; label: string };
 
 export interface ChartSeries {
   key: string;
@@ -21,6 +22,10 @@ export interface ChartSeries {
   tone: ChartTone;
   /** Une valeur par catégorie, dans l'ordre de `categories` ; `null` = absente. */
   values: (number | null)[];
+  /** Forme du dessin (BAO-19, facultatif) : barre par défaut ; `line` = courbe, une valeur absente y est un trou. */
+  shape?: 'bar' | 'line';
+  /** Trait pointillé d'une courbe (BAO-19, facultatif) : distingue une série autrement que par la couleur (ex. ligne idéale). */
+  dashed?: boolean;
 }
 
 export interface ChartModel {
@@ -47,7 +52,14 @@ export interface ChartModel {
 
 /** Valeur mise en forme avec son unité : montant toujours suivi de la devise ; part en pour cent entier. */
 export function valueText(unit: ChartUnit, value: number): string {
-  return unit.kind === 'amount' ? `${formatAmount(value)} ${unit.currency}` : `${Math.round(value)} %`;
+  switch (unit.kind) {
+    case 'amount':
+      return `${formatAmount(value)} ${unit.currency}`;
+    case 'percent':
+      return `${Math.round(value)} %`;
+    case 'count':
+      return `${formatAmount(value)} ${unit.label}`;
+  }
 }
 
 const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
