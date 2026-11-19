@@ -10,6 +10,14 @@ import type { DeckSlide } from '../presentations/deck-build';
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
+/**
+ * Lignes d'une liste au plus dans le diaporama (quatre diapositives à dix puces) : au-delà, « … et N autres ». Ainsi aucune
+ * partie du rapport n'est coupée par la borne de l'écrivain (`DECK_MAX_SLIDES`), même après un gros import.
+ */
+export const DECK_LIST_MAX = 40;
+/** Lignes du tableau des retards au plus (quatre diapositives), même règle. */
+export const DECK_TABLE_MAX = 40;
+
 /** Texte d'une valeur (ligne), « à compléter » si absente. */
 function textOf(v: VariableValue | undefined): string {
   if (!v) return TO_COMPLETE;
@@ -22,7 +30,12 @@ function textOf(v: VariableValue | undefined): string {
 function listSlide(title: string, v: VariableValue | undefined): DeckSlide {
   if (v && v.kind === 'list') {
     if (v.items === null) return { kind: 'bullets', title, items: [TO_COMPLETE] };
-    return { kind: 'bullets', title, items: v.items.map(oneLine), empty: v.empty };
+    const items = v.items.map(oneLine);
+    if (items.length > DECK_LIST_MAX) {
+      const rest = items.length - DECK_LIST_MAX;
+      return { kind: 'bullets', title, items: [...items.slice(0, DECK_LIST_MAX), `… et ${rest} autre${rest > 1 ? 's' : ''} (liste complète dans le rapport Word)`], empty: v.empty };
+    }
+    return { kind: 'bullets', title, items, empty: v.empty };
   }
   return { kind: 'bullets', title, items: [textOf(v)] };
 }
@@ -48,7 +61,10 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
       kind: 'table',
       title: 'Retards',
       columns: ['Réf.', 'Titre', 'Échéance', 'Responsable'],
-      rows: input.overdue.map((e) => [e.ref, oneLine(e.title), e.date ? formatDateFr(e.date) : '', e.assignee ? oneLine(e.assignee) : '']),
+      rows: [
+        ...input.overdue.slice(0, DECK_TABLE_MAX).map((e) => [e.ref, oneLine(e.title), e.date ? formatDateFr(e.date) : '', e.assignee ? oneLine(e.assignee) : '']),
+        ...(input.overdue.length > DECK_TABLE_MAX ? [['…', `et ${input.overdue.length - DECK_TABLE_MAX} autres éléments en retard`, '', '']] : []),
+      ],
       empty: 'Aucun élément en retard.',
     },
     listSlide('Éléments bloqués', c.blocages),
