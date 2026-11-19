@@ -3,7 +3,7 @@
  * paramètres de l'inscription par `workcal.setPerson`. Aucune horloge.
  */
 import { describe, expect, it } from 'vitest';
-import { leaveRecorded, leaveSpanProblem, leaveStage, leaveTransition, LEAVE_STATUSES, mayDecideLeave, recordParamsWithLeave } from '../../src/core/domain/leave';
+import { leaveRecordHidesNameLine, leaveRecorded, leaveSpanProblem, leaveStage, leaveTransition, LEAVE_STATUSES, mayDecideLeave, recordParamsWithLeave } from '../../src/core/domain/leave';
 
 const span = (from: string, to: string = from, part: 'day' | 'am' | 'pm' = 'day') => ({ from, to, part });
 
@@ -61,5 +61,16 @@ describe('BAO-27 : inscrire par `workcal.setPerson` (valeurs absolues relues)', 
     expect(recordParamsWithLeave('compte-marie', null, span('2031-03-10'))).toEqual({ account: 'compte-marie', name: null, rhythms: [], off: [span('2031-03-10')], worked: [] });
     // Rien d'autre que les champs de l'écrivain d'aujourd'hui.
     expect(Object.keys(params).sort()).toEqual(['account', 'name', 'off', 'rhythms', 'worked']);
+  });
+});
+
+describe('BAO-27 : jours saisis par le nom avant le compte (relecture indépendante)', () => {
+  it('inscrire créerait la ligne du compte et masquerait la ligne par nom : signalé ; jamais quand la ligne du compte existe déjà', () => {
+    const byName = { name: ' Marie ', account: null };
+    const byAccount = { name: 'Marie', account: 'compte-marie' };
+    expect(leaveRecordHidesNameLine('compte-marie', 'Marie', [byName])).toBe(true);
+    expect(leaveRecordHidesNameLine('compte-marie', 'Marie', [byName, byAccount])).toBe(false);
+    expect(leaveRecordHidesNameLine('compte-marie', 'Marie', [])).toBe(false);
+    expect(leaveRecordHidesNameLine('compte-marie', 'Marie', [{ name: 'Paul', account: null }, { name: 'Marie', account: 'autre-compte' }])).toBe(false);
   });
 });

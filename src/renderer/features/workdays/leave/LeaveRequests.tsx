@@ -196,7 +196,9 @@ export function LeaveRequests() {
   const [message, setMessage] = useState<string | null>(null);
 
   const view = q.data;
-  if (!view) return q.error ? <ErrorBanner error={q.error} /> : null;
+  // Une relecture qui échoue (changement de compte compris) ne laisse jamais à l'écran les demandes lues avant.
+  if (q.error) return <ErrorBanner error={q.error} />;
+  if (!view) return null;
   if (view.leaves === null) return null;
   // Résultat du dernier geste, tant que la relecture n'est pas revenue et que le compte n'a pas changé.
   const leaves = fresh && fresh.account === view.account && q.loading ? fresh.leaves : view.leaves;

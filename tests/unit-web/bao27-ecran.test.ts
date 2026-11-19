@@ -125,6 +125,11 @@ describe('BAO-27 : câblage de l’écran', () => {
     expect([...apiFile.matchAll(/callFor\(view\.account, '([a-zA-Z.]+)'/g)].map((m) => m[1])).toEqual(['workcal.leaveRequest', 'workcal.leaveWithdraw', 'workcal.leaveDecide', 'workcal.get', 'workcal.setPerson', 'workcal.leaves']);
     expect(apiFile.indexOf("'workcal.get'")).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
     expect(apiFile).toContain('recordParamsWithLeave(');
+    // Jours saisis par le nom avant le compte : l'écran n'inscrit pas d'office (il le dit), et le contrôle précède l'écriture.
+    expect(apiFile.indexOf('leaveRecordHidesNameLine(')).toBeGreaterThan(apiFile.indexOf("'workcal.get'"));
+    expect(apiFile.lastIndexOf('leaveRecordHidesNameLine(')).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
+    // Une relecture en échec ne laisse pas les demandes lues avant à l'écran.
+    expect(viewFile).toContain('if (q.error) return <ErrorBanner error={q.error} />;');
     // L'écran n'écrit jamais les jours autrement, et ne lit aucune horloge.
     expect(viewFile).not.toMatch(/workcal\.setPerson'|Date\.now|new Date\(/);
   });

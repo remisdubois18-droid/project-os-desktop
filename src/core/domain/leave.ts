@@ -8,6 +8,7 @@
  */
 import type { WorkcalPart, WorkcalPerson, WorkcalRhythmPeriod, WorkcalSpan } from '../contracts/api/workcal';
 import { isIsoDate } from './dates';
+import { sameName } from './workcal-resolve';
 
 /** États gardés d'une demande. Rien n'est supprimé (D-64) : une demande retirée ou refusée reste, marquée par son état. */
 export const LEAVE_STATUSES = ['pending', 'approved', 'refused', 'withdrawn'] as const;
@@ -18,6 +19,9 @@ export const LEAVE_PARTS = ['day', 'am', 'pm'] as const satisfies readonly Workc
 
 /** Demandes en attente au plus par compte : borne technique (rien de métier). */
 export const LEAVE_PENDING_MAX = 100;
+
+/** Demandes rendues au plus par lecture, les plus récentes d'abord : borne technique (rien de métier). */
+export const LEAVE_LIST_MAX = 500;
 
 /** Gestes possibles : la personne retire ; qui valide accepte ou refuse. */
 export type LeaveAction = 'withdraw' | 'approve' | 'refuse';
@@ -96,4 +100,14 @@ export function recordParamsWithLeave(account: string, person: Pick<WorkcalPerso
     off,
     worked: (person?.worked ?? []).map((w) => ({ from: w.from, to: w.to, part: w.part })),
   };
+}
+
+/**
+ * Des jours ont-ils été saisis **par le nom** de cette personne, avant que son compte ait une ligne ? Inscrire l'absence créerait alors la ligne
+ * du compte, qui prend le pas sur la ligne par nom : son rythme et ses absences ne compteraient plus, bien au-delà de l'absence validée.
+ * Dans ce cas l'écran n'inscrit pas d'office : il le dit, et l'Administrateur règle d'abord les jours de la personne.
+ */
+export function leaveRecordHidesNameLine(account: string, accountName: string, people: readonly Pick<WorkcalPerson, 'name' | 'account'>[]): boolean {
+  if (people.some((p) => p.account === account)) return false;
+  return people.some((p) => p.account === null && sameName(p.name, accountName));
 }

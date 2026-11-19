@@ -30,7 +30,8 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
     }
     return service;
   };
-  const leave = (workcal: WorkcalService): LeaveService => ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => workcal));
+  // Le service des demandes relit le service des jours de **sa** session (jamais celui d'une session d'avant, gardé par une fermeture).
+  const leave = (_guarded: WorkcalService): LeaveService => ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => s.service('workcal', (x) => new WorkcalService(x))));
   return {
     'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
