@@ -1,0 +1,311 @@
+/**
+ * SONDAGES, tranche 2 — module `surveys` (résultats attendus 5 et 6 de la fiche) : inscription, états, saisie par le chef de
+ * projet (façon C), projet clos ou prêté.
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
+import { REPLAY_ONLY_METHODS } from '../../src/core/contracts/capture';
+import { buildRules } from '../../src/core/access/catalog';
+import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+import { surveyParams } from '../../src/core/contracts/api/surveys';
+import { PosError } from '../../src/core/contracts/errors';
+import { fromTemplate } from '../../src/core/surveys';
+import { testEnv, type TestEnv } from '../helpers/backend';
+import { createHash } from 'node:crypto';
+import { call, relayKit, type RelayKit } from './f3-montage';
+
+let env: TestEnv | undefined;
+let kit: RelayKit | undefined;
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+  kit?.env.cleanup();
+  kit = undefined;
+});
+
+/**
+ * Empreinte de toutes les tables de l'espace. Aide propre à ce fichier : `spaceFingerprint` (`f1a-montage.ts`) trie par `rowid`, que
+ * les tables de bulletins n'ont pas, exprès (Demande SONDAGES-D4 de la fiche).
+ */
+function spaceFingerprint(db: { all<T>(sql: string): T[] }, except: readonly string[] = []): string {
+  const h = createHash('sha256');
+  for (const { name } of db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
+    if (except.includes(name)) continue;
+    h.update(`#${name}\n`);
+    for (const row of db.all<unknown>(`SELECT * FROM "${name}"`).map((r) => JSON.stringify(r)).sort()) h.update(row + '\n');
+  }
+  return h.digest('hex');
+}
+
+async function setup() {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+  const project = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+  return { app, project };
+}
+
+async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
+  try {
+    await p;
+  } catch (e) {
+    expect((e as PosError).code, (e as Error).message).toBe(code);
+    return e as PosError;
+  }
+  throw new Error(`Refus ${code} attendu`);
+}
+
+const QUESTIONNAIRE = fromTemplate('satisfaction');
+const ANSWERS = { note: 4, duree: true, commentaire: 'Bien menée' };
+const events = (app: BackendApp) => app.requireSession().db.all<{ action: string; data: string | null; changes: string }>(`SELECT action, data, changes FROM events WHERE entity_kind = 'survey' ORDER BY rowid`);
+const count = (app: BackendApp, table: string) => Number(app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n);
+
+async function opened(app: BackendApp, projectId: string, mode: 'named' | 'anonymous') {
+  const draft = await app.call('survey.create', { projectId, mode, questionnaire: QUESTIONNAIRE });
+  return app.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+}
+
+describe('SONDAGES — module inscrit', () => {
+  it('migration unique `surveys.0001_init`, quatre tables, tables de bulletins propres au poste', async () => {
+    const mod = BACKEND_MODULES.find((m) => m.id === 'surveys')!;
+    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init']);
+    expect(mod.replication).toMatchObject({
+      replicatedTables: ['survey_defs', 'survey_responses'],
+      stationTables: ['survey_ballot_answers', 'survey_ballot_counts'],
+    });
+    expect(mod.replication!.uncapturedMethods).toContain('survey.castBallot');
+    expect(mod.tableScopes).toEqual({
+      survey_defs: { kind: 'project', project: { column: 'project_id' } },
+      survey_responses: { kind: 'project', project: { column: 'project_id' } },
+    });
+    const { app } = await setup();
+    const tables = app.requireSession().db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'survey_%' ORDER BY name`).map((t) => t.name);
+    expect(tables).toEqual(['survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses']);
+  });
+
+  it('méthodes `survey.*`, droits du groupe « Projets », classement de récupération, rejeu seul', () => {
+    const rules = buildRules(API_MODULE_PARAMS);
+    for (const method of Object.keys(surveyParams)) {
+      const rule = rules.get(method)!;
+      expect(rule, method).toBeTruthy();
+      expect(rule.group, method).toBe('projects');
+      if (rule.nature !== 'read') expect((RECOVERY_FIELDS as Record<string, unknown>)[method], method).toBeTruthy();
+    }
+    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.get', 'survey.list', 'survey.results']);
+    expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.castBallot']!.kind).toBe('no-replicated-effect');
+    expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.answer']!.kind).toBe('none');
+    expect(Object.values(RECOVERY_FIELDS).filter((f) => f.kind === 'whole')).toHaveLength(Object.entries(RECOVERY_FIELDS).filter(([m, f]) => f.kind === 'whole' && !m.startsWith('survey.')).length);
+    expect(REPLAY_ONLY_METHODS).toContain('survey.recordClosing');
+  });
+
+  it('`survey.recordClosing` n’est jamais appelable directement', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'anonymous');
+    const forged = { status: 'ok' as const, responses: 99, message: null, questions: [] };
+    const e = await rejected(app.call('survey.recordClosing', { id: s.id, rev: s.rev, results: forged }), 'FORBIDDEN');
+    expect(e.message).toContain('jamais directement');
+    expect((await app.call('survey.get', { id: s.id })).state).toBe('open');
+  });
+});
+
+describe('SONDAGES — états', () => {
+  it('brouillon → ouvert → clos ; ouvert, il n’est plus modifiable ; nominatif : se rouvre', async () => {
+    const { app, project } = await setup();
+    const draft = await app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: QUESTIONNAIRE });
+    expect(draft).toMatchObject({ state: 'draft', mode: 'named', threshold: 5, rev: 1, responses: 0, urn: 'none', title: QUESTIONNAIRE.title });
+    const renamed = await app.call('survey.update', { id: draft.id, rev: draft.rev, questionnaire: { ...QUESTIONNAIRE, title: 'Réunion du 4 mai' }, mode: 'anonymous', threshold: 7 });
+    expect(renamed).toMatchObject({ title: 'Réunion du 4 mai', mode: 'anonymous', threshold: 7, rev: 2 });
+    const back = await app.call('survey.update', { id: draft.id, rev: renamed.rev, mode: 'named' });
+    // Révision périmée : refusée.
+    await rejected(app.call('survey.open', { id: draft.id, rev: 1 }), 'CONFLICT');
+    await rejected(app.call('survey.close', { id: draft.id, rev: back.rev }), 'VALIDATION');
+    const open = await app.call('survey.open', { id: draft.id, rev: back.rev });
+    expect(open).toMatchObject({ state: 'open', openedAt: expect.any(String), closedAt: null });
+    const frozen = await rejected(app.call('survey.update', { id: draft.id, rev: open.rev, questionnaire: QUESTIONNAIRE }), 'IMMUTABLE');
+    expect(frozen.message).toContain('ne se modifie plus');
+    await rejected(app.call('survey.update', { id: draft.id, rev: open.rev, mode: 'anonymous' }), 'IMMUTABLE');
+    await rejected(app.call('survey.open', { id: draft.id, rev: open.rev }), 'VALIDATION');
+    const closed = await app.call('survey.close', { id: draft.id, rev: open.rev });
+    expect(closed).toMatchObject({ state: 'closed', closedAt: expect.any(String) });
+    await rejected(app.call('survey.update', { id: draft.id, rev: closed.rev, threshold: 9 }), 'IMMUTABLE');
+    const reopened = await app.call('survey.open', { id: draft.id, rev: closed.rev });
+    expect(reopened).toMatchObject({ state: 'open', closedAt: null });
+    expect(events(app).map((e) => e.action)).toEqual(['survey.created', 'survey.updated', 'survey.updated', 'survey.opened', 'survey.closed', 'survey.opened']);
+  });
+
+  it('un sondage anonyme clos ne se rouvre pas ; une copie repart en brouillon, sans réponse', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'anonymous');
+    expect(s).toMatchObject({ state: 'open', urn: 'here', responses: 0 });
+    for (let i = 0; i < 5; i++) await app.call('survey.castBallot', { id: s.id, answers: ANSWERS });
+    const closed = await app.call('survey.close', { id: s.id, rev: s.rev });
+    expect(closed).toMatchObject({ state: 'closed', urn: 'none', responses: 5 });
+    const e = await rejected(app.call('survey.open', { id: s.id, rev: closed.rev }), 'VALIDATION');
+    expect(e.message).toContain('ne se rouvre pas');
+    const copy = await app.call('survey.copy', { id: s.id });
+    expect(copy).toMatchObject({ state: 'draft', mode: 'anonymous', responses: 0, title: `${QUESTIONNAIRE.title} (copie)`, questions: QUESTIONNAIRE.questions });
+    expect((await app.call('survey.results', { id: copy.id })).status).toBe('not-closed');
+    expect((await app.call('survey.list', { projectId: project.id })).map((x) => [x.title, x.state]).sort()).toEqual([[QUESTIONNAIRE.title, 'closed'], [`${QUESTIONNAIRE.title} (copie)`, 'draft']].sort());
+  });
+
+  it('questionnaire refusé : type interdit, clé interdite, seuil sous 5', async () => {
+    const { app, project } = await setup();
+    const bad = (field: Record<string, unknown>) => ({ ...QUESTIONNAIRE, questions: [{ field }] });
+    await rejected(app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: bad({ key: 'qui', label: 'Qui', type: 'person' }) as never }), 'VALIDATION');
+    await rejected(app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: bad({ key: 'a', label: 'A', type: 'text', defaultValue: 'x' }) as never }), 'VALIDATION');
+    await rejected(app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: bad({ key: 'a', label: 'A', type: 'enum' }) as never }), 'VALIDATION');
+    await rejected(app.call('survey.create', { projectId: project.id, mode: 'anonymous', threshold: 4, questionnaire: QUESTIONNAIRE }), 'VALIDATION');
+    expect(count(app, 'survey_defs')).toBe(0);
+  });
+
+  it('retirer un sondage retire ses réponses et ses bulletins', async () => {
+    const { app, project } = await setup();
+    const named = await opened(app, project.id, 'named');
+    await app.call('survey.answer', { surveyId: named.id, respondentName: 'Ana', answers: ANSWERS });
+    const anonymous = await opened(app, project.id, 'anonymous');
+    await app.call('survey.castBallot', { id: anonymous.id, answers: ANSWERS });
+    expect([count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([1, 3, 1]);
+    await app.call('survey.remove', { id: named.id, rev: named.rev });
+    await app.call('survey.remove', { id: anonymous.id, rev: anonymous.rev });
+    expect([count(app, 'survey_defs'), count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([0, 0, 0, 0]);
+    await rejected(app.call('survey.get', { id: named.id }), 'NOT_FOUND');
+  });
+});
+
+describe('SONDAGES — saisie par le chef de projet (façon C)', () => {
+  it('nominatif : réponse posée en entier, remplacée et jamais fusionnée ; même nom : jamais en silence', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'named');
+    const first = await app.call('survey.answer', { surveyId: s.id, respondentName: '  Ana Dupont ', answers: ANSWERS });
+    expect(first).toMatchObject({ respondentName: 'Ana Dupont', respondentAccountId: null, answers: ANSWERS });
+    const dup = await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana Dupont', answers: { note: 2 } }), 'CONFLICT');
+    expect(dup.details).toMatchObject({ reason: 'duplicate_respondent' });
+    expect(count(app, 'survey_responses')).toBe(1);
+    // Remplacer : la réponse entière est posée ; le commentaire d'avant n'est pas gardé (aucune fusion).
+    const replaced = await app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana Dupont', answers: { note: 2 }, onDuplicate: 'replace' });
+    expect(replaced.answers).toEqual({ note: 2 });
+    expect((await app.call('survey.responses', { surveyId: s.id })).map((r) => [r.respondentName, r.answers])).toEqual([['Ana Dupont', { note: 2 }]]);
+    // Garder les deux (homonymes).
+    await app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana Dupont', answers: { note: 5 }, onDuplicate: 'keep' });
+    await app.call('survey.answer', { surveyId: s.id, respondentName: 'Bo', answers: { note: 3, duree: false } });
+    expect((await app.call('survey.get', { id: s.id })).responses).toBe(3);
+    const summary = await app.call('survey.results', { id: s.id });
+    expect(summary).toMatchObject({ status: 'ok', responses: 3 });
+    expect(summary.questions.find((x) => x.key === 'note')).toMatchObject({ kind: 'number', answered: 3, mean: 3.33, min: 2, max: 5 });
+    // Retirer une réponse.
+    await app.call('survey.removeResponse', { id: replaced.id });
+    expect((await app.call('survey.get', { id: s.id })).responses).toBe(2);
+  });
+
+  it('nominatif : réponse invalide refusée, rien d’écrit ; sondage non ouvert : refusé', async () => {
+    const { app, project } = await setup();
+    const draft = await app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: QUESTIONNAIRE });
+    await rejected(app.call('survey.answer', { surveyId: draft.id, respondentName: 'Ana', answers: ANSWERS }), 'VALIDATION');
+    const s = await app.call('survey.open', { id: draft.id, rev: draft.rev });
+    const missing = await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana', answers: { duree: true } }), 'VALIDATION');
+    expect(JSON.stringify(missing.details)).toContain('obligatoire');
+    await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana', answers: { note: 9 } }), 'VALIDATION');
+    await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana', answers: { note: 3, inconnue: 'x' } }), 'VALIDATION');
+    await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: '   ', answers: ANSWERS }), 'VALIDATION');
+    expect(count(app, 'survey_responses')).toBe(0);
+    const closed = await app.call('survey.close', { id: s.id, rev: s.rev });
+    await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana', answers: ANSWERS }), 'VALIDATION');
+    expect(closed.state).toBe('closed');
+  });
+
+  it('les événements d’un sondage nominatif ne portent ni nom de répondant ni contenu de réponse', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'named');
+    await app.call('survey.answer', { surveyId: s.id, respondentName: 'Zoé Repère-Nom', answers: { note: 4, commentaire: 'Texte repère du commentaire' } });
+    const text = JSON.stringify(events(app));
+    expect(text).toContain('survey.answered');
+    expect(text).not.toContain('Repère-Nom');
+    expect(text).not.toContain('Texte repère');
+  });
+
+  it('anonyme : « recopier un bulletin » sans aucun champ de nom ; la réponse sous un nom est refusée', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'anonymous');
+    expect(Object.keys(surveyParams['survey.castBallot'].shape).sort()).toEqual(['answers', 'id']);
+    await rejected(app.call('survey.castBallot', { id: s.id, answers: ANSWERS, respondentName: 'Ana' } as never), 'VALIDATION');
+    const e = await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana', answers: ANSWERS }), 'VALIDATION');
+    expect(e.message).toContain('anonyme');
+    await rejected(app.call('survey.responses', { surveyId: s.id }), 'VALIDATION');
+    expect(await app.call('survey.castBallot', { id: s.id, answers: ANSWERS })).toEqual({ recorded: true });
+    await rejected(app.call('survey.castBallot', { id: s.id, answers: { duree: true } }), 'VALIDATION');
+    await rejected(app.call('survey.castBallot', { id: s.id, answers: { note: 3.5 } }), 'VALIDATION');
+    expect((await app.call('survey.get', { id: s.id })).responses).toBe(1);
+    expect(count(app, 'survey_responses')).toBe(0);
+    // Tant que le sondage est ouvert : aucune synthèse, aucun chiffre.
+    expect(await app.call('survey.results', { id: s.id })).toMatchObject({ status: 'not-closed', responses: null, questions: [] });
+    // Un bulletin n'entre pas dans un sondage nominatif.
+    const named = await opened(app, project.id, 'named');
+    await rejected(app.call('survey.castBallot', { id: named.id, answers: ANSWERS }), 'VALIDATION');
+  });
+
+  it('anonyme, clôture sous le seuil : « pas assez de réponses », aucun chiffre, bulletins supprimés', async () => {
+    const { app, project } = await setup();
+    const s = await opened(app, project.id, 'anonymous');
+    for (let i = 0; i < 4; i++) await app.call('survey.castBallot', { id: s.id, answers: ANSWERS });
+    const closed = await app.call('survey.close', { id: s.id, rev: s.rev });
+    expect(closed.responses).toBeNull();
+    const summary = await app.call('survey.results', { id: s.id });
+    expect(summary).toMatchObject({ status: 'insufficient', responses: null, questions: [] });
+    expect(JSON.stringify(summary)).not.toMatch(/\d/);
+    expect([count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([0, 0]);
+    expect(events(app).at(-1)!.data).toContain('pas assez de réponses');
+  });
+});
+
+describe('SONDAGES — projet clos ou prêté : écriture refusée', () => {
+  it('projet clôturé : ni création, ni ouverture, ni réponse, ni bulletin, ni clôture', async () => {
+    const { app, project } = await setup();
+    const named = await opened(app, project.id, 'named');
+    const anonymous = await opened(app, project.id, 'anonymous');
+    const draft = await app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: QUESTIONNAIRE });
+    const p = (await app.call('projects.get', { id: project.id })).project;
+    await app.call('projects.close', { id: project.id, rev: p.rev, kind: 'approved', comment: 'Terminé' });
+    const before = spaceFingerprint(app.requireSession().db, []);
+    for (const attempt of [
+      app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: QUESTIONNAIRE }),
+      app.call('survey.update', { id: draft.id, rev: draft.rev, threshold: 6 }),
+      app.call('survey.copy', { id: draft.id }),
+      app.call('survey.open', { id: draft.id, rev: draft.rev }),
+      app.call('survey.answer', { surveyId: named.id, respondentName: 'Ana', answers: ANSWERS }),
+      app.call('survey.castBallot', { id: anonymous.id, answers: ANSWERS }),
+      app.call('survey.checkUrn', { id: anonymous.id }),
+      app.call('survey.close', { id: named.id, rev: named.rev }),
+      app.call('survey.close', { id: anonymous.id, rev: anonymous.rev }),
+      app.call('survey.remove', { id: draft.id, rev: draft.rev }),
+    ]) {
+      await rejected(attempt, 'FORBIDDEN');
+    }
+    expect(spaceFingerprint(app.requireSession().db, [])).toBe(before);
+    // La lecture reste permise.
+    expect((await app.call('survey.list', { projectId: project.id })).length).toBe(3);
+  });
+
+  it('projet prêté : création, réponse et bulletin refusés sans accord, rien d’écrit', async () => {
+    kit = await relayKit();
+    const app = kit.paul.app;
+    const projectId = kit.seed.projectId;
+    const named = await opened(app, projectId, 'named');
+    const anonymous = await opened(app, projectId, 'anonymous');
+    await call(app, 'projectfile.give', { projectId, plain: true, to: 'Marie', until: '2026-11-14' });
+    const db = app.requireSession().db;
+    const before = spaceFingerprint(db, []);
+    for (const attempt of [
+      () => app.call('survey.create', { projectId, mode: 'named', questionnaire: QUESTIONNAIRE }),
+      () => app.call('survey.answer', { surveyId: named.id, respondentName: 'Ana', answers: ANSWERS }),
+      () => app.call('survey.castBallot', { id: anonymous.id, answers: ANSWERS }),
+      () => app.call('survey.close', { id: anonymous.id, rev: anonymous.rev }),
+    ]) {
+      const e = await rejected(attempt(), 'FORBIDDEN');
+      expect(e.details).toMatchObject({ reason: 'lent_confirmation_required' });
+    }
+    expect(spaceFingerprint(db, [])).toBe(before);
+  });
+});

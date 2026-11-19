@@ -431,6 +431,31 @@ et signale-le. GANTT-LIENS et IA-REF : aucun fichier commun attendu hors du cata
 2. **SONDAGES-D2** (à SAV-ANON-COURRIELS, versée par la coordination) : tables de bulletins vidées dans l'export
    anonymisé (`backup/export.ts` l. 69-71 lit toutes les tables, tables du poste comprises).
 
+3. **SONDAGES-D3 — empreinte de la migration** (`tests/unit/migrations-frozen.test.ts`, hors de mes fichiers ; relevée par
+   `MIGRATIONS_FINGERPRINTS_OUT`). À placer dans `INTEGRATED`, après `'people.0002_distinct'` :
+   `// SONDAGES (2026-11-19, D-258) : sondages d'un projet ; la migration ne lit rien (CREATE TABLE et CREATE INDEX seulement).`
+   puis `'surveys.0001_init': '93adc969eeeb0a609f48d5c9047e298747a058edec68dff91c4ecbbcee5da9d9',`.
+   Tant que ce n'est pas fait, l'essai de complétude de ce fichier est **rouge sur cette branche** (1 essai).
+4. **SONDAGES-D4 — aide d'essai `spaceFingerprint`** (`tests/integration/f1a-montage.ts`, l. 70-79, chantier F1A ; 37 fichiers
+   d'essais l'emploient). Elle lit chaque table par `ORDER BY rowid`. Les deux tables de bulletins sont `WITHOUT ROWID`, comme la
+   fiche le prescrit (aucun numéro de ligne caché ne garde l'ordre d'arrivée) : tout essai qui appelle l'aide devient **rouge sur
+   cette branche** (« no such column: rowid » ; constaté sur les 19 sondes de `f3b-garde-inventaire.test.ts`). Correctif proposé,
+   deux lignes, vérifié localement sans être committé :
+   `const tables = db.all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");`
+   `for (const { name: t, sql: ddl } of tables) {` … puis
+   ``for (const row of db.all(`SELECT * FROM "${t}" ORDER BY ${/WITHOUT\s+ROWID/i.test(ddl) ? '1' : 'rowid'}`)) …``.
+   Aucun code du produit n'est gêné : seules les tables **à portée déclarée** doivent garder un `rowid`
+   (`sync/reduced.ts` l. 117) ; les tables de bulletins sont propres au poste et sans clé étrangère (`sync/realign.ts` l. 1144).
+5. **SONDAGES-D5 — constat pour la coordination et le module `people`** (aucun fichier touché). La fiche disait : « Une méthode
+   déclarée dans `uncapturedMethods` n'entre pas » dans `sync_ops`. **L'essai montre le contraire** : dans un espace d'équipe
+   inscrit, une méthode déclarée non captée qui écrit dans une transaction d'opération laisse une ligne `sync_ops` (état
+   `local`, motif `declared`) avec ses **paramètres entiers**, le compte, l'heure et un rang (`local_seq`) ;
+   `finalState` (`src/core/sync/journal.ts` l. 33-40) ne retire que les motifs `station` et `outside-call`. Pour les bulletins,
+   c'est réglé dans mes fichiers (écriture hors de l'opération, voir le journal). Les méthodes `people.*` (RES-PERS) sont dans
+   le même cas : les noms saisis entrent dans `sync_ops.params` du poste. À regarder par leur responsable.
+6. **SONDAGES-D6 — journal des contrats** (`docs/CONTRACTS.md` § 8), ligne à verser : voir « Ligne du journal des contrats » au
+   journal ci-dessous (mise à jour à chaque tranche).
+
 ## Questions au propriétaire
 
 Chaque question a une proposition prudente, **appliquée en attendant** la réponse.
@@ -461,3 +486,5 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
 - 2026-11-19 — fiche écrite au moment A (D-258).
 - 2026-11-19 — fiche corrigée après la relecture indépendante du moment A (B1-B4, I1-I7, M1-M3, M5) et la décision
   CH-130 (aucun passage sur `anonymize.ts`).
+- 2026-11-19 (session SONDAGES) — **tranches 1 et 2 poussées** (noyau, module, droits, saisie par le chef de projet). Rien
+  n'est intégré : tout est sur `claude/sondages`. Restitution complète en fin de mission, plus bas.
