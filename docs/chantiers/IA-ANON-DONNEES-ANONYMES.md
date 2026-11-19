@@ -287,7 +287,11 @@ Les deux inventaires des écritures (`recovery-fields-inventory`, `f3b-garde-inv
 
 **D2 — Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8).**
 
-> | 2026-11-18 | `src/core/contracts/api/assistantFill.ts` (neuf : `assistantFill.preview { configId, itemId, fieldKey, instruction? }`, `assistantFill.fill { …, fingerprint }`, `assistantFill.marks { projectId, itemId? }`, `assistantFill.undo { id, itemId }`, `assistantFill.formulaPreview { configId, typeLabel, fields[{ key, label, type }], targetKey, instruction }`, `assistantFill.formula { …, fingerprint }` ; `FillPreview`, `FillMark`, `FillResult`, `FormulaPreview`, `FormulaProposal`) ; inscription dans `api/index.ts` ; gestionnaires : module `providers` (chantier IA-ANON ; UC-41 ; D-256) | **Remplissage annulable et formule proposée.** Un champ de texte est rempli par l’assistant après aperçu, par une écriture ordinaire de l’élément ; une marque sans valeur permet d’annuler tant que le champ n’a pas changé ; aucune réponse gardée ; espace individuel seulement. Une formule est demandée à partir de la seule structure d’un type (aucune valeur dans le schéma) ; l’appel ne valide, n’écrit ni ne publie rien. | Additif |
+> | 2026-11-18 | `src/core/contracts/api/assistantFill.ts` (neuf : `assistantFill.preview { configId, itemId, fieldKey, instruction? }`, `assistantFill.fill { …, fingerprint }`, `assistantFill.marks { projectId, itemId? }`, `assistantFill.undo { id, itemId }`, `assistantFill.formulaPreview { configId, typeLabel, fields[{ key, label, type }], targetKey, instruction }`, `assistantFill.formula { …, fingerprint }` ; `FillPreview`, `FillMark`, `FillResult`, `FormulaPreview`, `FormulaProposal`) ; inscription dans `api/index.ts` ; gestionnaires : module `providers` (chantier IA-ANON ; UC-41 ; D-256) | **Remplissage annulable et formule proposée.** **Tout champ non calculé** d’un élément (texte court ou long, nombre, date, oui/non, liste, **personne**, adresse web ; sauf la référence à un autre élément) est rempli par l’assistant après aperçu, par une écriture ordinaire de l’élément ; la réponse est convertie selon le type du champ, et une réponse qui ne convient pas au type ou qui cite une étiquette que le poste n’a pas posée n’est jamais écrite ; une marque sans valeur permet d’annuler tant que le champ n’a pas changé ; aucune réponse gardée ; espace individuel seulement. Une formule est demandée à partir de la seule structure d’un type (aucune valeur dans le schéma) ; l’appel ne valide, n’écrit ni ne publie rien. | Additif |
+
+(Texte mis à jour à la relance 1 : « tous les champs », réponse du propriétaire à la question 4. Les **formes** du contrat n’ont pas
+changé depuis la première session : mêmes méthodes, mêmes paramètres, mêmes résultats ; seuls le commentaire d’en-tête du fichier et le
+commentaire de `FillPreview.notices` ont été réécrits.)
 
 Aucun autre contrat modifié : `providers.ts` n’est pas touché (les mentions du masquage passent par `AskPreview.notices` et, pour
 « Réunion — actions », par `AssistantPreview.dataSent`, deux listes de phrases existantes).
@@ -357,6 +361,22 @@ contrats ne sont pas touchés. Les captures des parcours (`ia-anon-01` à `ia-an
 
 ## Questions au propriétaire
 
+**Réponses du propriétaire (mot pour mot, 2026-11-18, D-256), transmises par l’orchestrateur à la relance 1 :**
+
+| Question | Réponse du propriétaire |
+|---|---|
+| 1. Montants | « Étiquette seule » |
+| 2. IA du PC | « Non, inutile » |
+| 3. Adresses postales | « Oui, les masquer » |
+| 4. Champs remplis par l’assistant | « **Tous les champs** » (champ « personne » compris) |
+| 5. Formule | « Je vérifie d’abord » (brouillon, conforme) |
+| 6. Marque propre au PC | « Oui, ça me va » |
+| 7. Transcription en ligne | « **Prévenir avant** » |
+
+Les questions 1 à 7 sont donc **closes** ; le texte d’origine de chacune est gardé ci-dessous. Restent **ouvertes** : 8
+(case d’accord propre au remplissage et à la formule), 9 (prénom ou nom seul), 10 (montant connu écrit sans devise), et
+les questions 11 et 12 nées de la relance 1, en fin de liste.
+
 1. **Montants** : étiquette seule (« Montant A ») ou ordre de grandeur (« Montant A, environ 10 000 € ») ? L'étiquette seule
    protège plus ; l'ordre de grandeur laisse l'IA comparer. **En attendant (choix prudent de l'orchestrateur, D-256)** : étiquette seule.
 2. **IA du PC** : faut-il aussi masquer quand la connexion est locale (Ollama, LM Studio) ? Proposé : non, les données
@@ -379,6 +399,13 @@ contrats ne sont pas touchés. Les captures des parcours (`ia-anon-01` à `ia-an
    préférez-vous ?
 10. **Montant connu écrit sans devise** : tout nombre égal à un montant d’une ligne budgétaire du projet est masqué, même hors
     budget (« 50 » dans « 50 jours » si une ligne vaut 50). C’est le choix le plus prudent ; faut-il le restreindre ?
+11. **Champ qui désigne un autre élément (relance 1)** : « Tous les champs » est appliqué à tout champ non calculé **sauf** le
+    champ « référence » (lien vers un autre élément du projet). Le remplir demanderait d’envoyer à l’IA la liste des autres
+    éléments (références et titres), ce que la demande actuelle n’envoie pas. Faut-il l’ouvrir, en envoyant cette liste
+    (masquée en ligne) ? **En attendant** : refusé, avec la raison dite à l’écran.
+12. **Remplissage par une IA de ce poste (relance 1)** : rien n’est masqué (réponse 2), mais une réponse qui contient un texte
+    en forme d’étiquette (« Personne 1 ») que la demande ne portait pas est refusée aussi, pour ne jamais écrire une
+    étiquette dans un champ. Cela vous convient-il ?
 
 ## Journal
 
