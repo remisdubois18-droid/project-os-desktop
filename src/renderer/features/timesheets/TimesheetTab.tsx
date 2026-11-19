@@ -144,7 +144,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
                         value={text}
                         onChange={(e) => type(r.itemId, d, e.target.value)}
                         onKeyDown={(e) => move(e, i, k)}
-                        disabled={!writable || busy}
+                        disabled={!writable || busy || (r.status !== 'open' && !r.cells.some((c) => c.day === d))}
+                        title={r.status !== 'open' && !r.cells.some((c) => c.day === d) ? `Élément ${r.status === 'done' ? 'terminé' : 'annulé'} : aucun temps nouveau ne s’y saisit.` : undefined}
                         aria-label={`${r.ref} ${r.title}, ${dayLongName(d)}, temps en ${unit}`}
                         aria-invalid={invalid ? true : undefined}
                         data-row={i}
@@ -472,7 +473,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             ? week.team
               ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
               : 'Vous saisissez les temps de toute personne de la liste.'
-            : 'Vous voyez et saisissez vos propres temps ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément — pour un élément porté par une seule personne, ce total est le sien.'}{' '}
+            : 'Vous voyez et saisissez vos propres temps ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.'}{' '}
           Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
         </p>
         <div className="timesheets-toolbar">
