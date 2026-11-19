@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/fmt-pptx2`
 - **UC** : UC-28
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; livré sur la branche, à intégrer par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Appliquer la réponse du propriétaire du 2026-11-18 (D-255, Question 1 de FMT-PPTX) : repères invisibles
   des présentations, « Les retirer » (à l'export PDF et à la copie). Une présentation `.pptx` produite par Project OS
@@ -162,7 +162,29 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Régénérer `docs/formats/MATRICE.md`** (limite `.pptx` de `src/core/formats/documents.ts` réécrite, passage borné) :
+   `UPDATE_FORMATS_CORPUS=1 npx vitest run tests/unit/formats-matrix.test.ts`, puis relancer l'essai. L'essai « MATRICE.md
+   est identique » est rouge sur la branche jusque-là (attendu, annoncé par la fiche).
+2. **Chemin de sortie hors de l'inventaire du moment A** : l'export du dossier de récupération
+   (`src/backend/modules/sync/recovery.ts:723`, `copyExportFile(step.source, …)`, responsable K / `sync`) copie hors de
+   l'espace le fichier d'un document gardé en récupération, **avec ses repères** s'il s'agit d'une présentation générée.
+   Non touché (fichier d'un autre chantier). À trancher : ce fichier est le travail de la personne, destiné à être
+   repris (et relu : les repères y servent) ; le nettoyer ou non relève du propriétaire. Si oui, l'aide
+   `withOutboundSource` (ou `outboundBytes`) de `src/backend/modules/documents/pptx-outbound.ts` s'y branche en une ligne
+   (passage borné à attribuer à la session responsable de `sync`).
+3. **CONN-M365-2** (« compte rendu : joindre le document », D-255) : une pièce jointe est une sortie ; l'aide
+   `outboundBytes(fileName, bytes, what)` de `src/backend/modules/documents/pptx-outbound.ts` rend les octets sans repère
+   (essayée, `tests/integration/fmt-pptx2-sortie.test.ts`). À brancher par la session responsable de l'envoi
+   (`connectors/mail-wire.ts`, `connectors/microsoft/service.ts`) ; aucune frontière nouvelle (module documents → port à
+   ouvrir par l'orchestrateur si le connecteur ne peut pas l'importer, `lint:boundaries`).
+4. **Ajouts annoncés hors des fichiers attribués** (passages bornés, à fusionner) : une ligne `import { withOutboundSource }`
+   ajoutée en tête de `conversions.ts` et de `office-export.ts`, une ligne `import { stripOutboundCopy }` en tête de
+   `service.ts` (nécessaires à l'appel ; aucune autre ligne d'en-tête touchée).
+5. **Classer le nouvel essai LibreOffice « Linux seulement »** : `tests/unit/d228-exigence-composants.test.ts` (non
+   attribué) tient la liste fermée `LINUX_SEULEMENT` ; `tests/integration/fmt-pptx2-sortie.test.ts` y manque (2 échecs :
+   « liste fermée LINUX_SEULEMENT » et « fichiers à garde LibreOffice = … exactement »). Entrée proposée :
+   `'tests/integration/fmt-pptx2-sortie.test.ts': 'FMT-PPTX2 (D-256) : en-tête « Linux seulement » ; texte du PDF lu par pdftotext (poppler-utils), que la recette Windows n’installe pas'`.
+   L'en-tête de l'essai porte déjà le motif exigé.
 
 ## Questions au propriétaire
 
@@ -171,7 +193,63 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
    de l'application). Voulez-vous un bouton « Exporter une copie sans repères (.pptx) » sur la fiche du document ? Il
    faudrait une méthode d'API nouvelle (contrat `documents.ts`, droit d'export comme `documents.exportPdf`). Sans votre
    accord, FMT-PPTX2 ne la construit pas et le guide dit la limite.
+2. **Présentation illisible ou trop grosse à l'export.** Pour ne jamais laisser sortir un repère, une présentation OOXML
+   que l'application ne sait pas lire (paquet abîmé, partie dans un encodage inconnu) ou qui dépasse la capacité de
+   lecture (50 Mo) n'est plus exportée en PDF ni en `.ppt` : « rien n'a été écrit », ouvrez-la dans l'éditeur du poste.
+   Avant FMT-PPTX2, LibreOffice la convertissait peut-être. Choix fait par prudence (règle de la fiche : jamais une sortie
+   douteuse) ; voulez-vous plutôt laisser sortir ces fichiers tels quels, avec un avertissement ?
+3. **Dossier de récupération** : voir la Demande 2 — un document gardé en récupération et exporté doit-il sortir sans
+   repères (comme les autres sorties) ou avec (pour être repris et relu) ?
 
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — session FMT-PPTX2. **UC couvert** : UC-28 (repères des présentations retirés de ce qui sort de l'espace).
+  - **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier FMT-PPTX2` au début
+    et à la fin : « aucun chevauchement trouvé » (une information : CH-125, `pptx-outbound.ts` sous `documents/**` de SD,
+    attribution double connue).
+  - **Inventaire revérifié** (`grep` de `convertFile(`, `writeExportFile(`, `copyExportFile(` dans `src/`) : conforme au
+    moment A, plus deux chemins : création d'extension (`extensions/service.ts:2225` → `exportTemplateFile`, donc couverte)
+    et export du dossier de récupération (`sync/recovery.ts:723`, non couvert : Demande 2, Question 3).
+  - **Fichiers créés (attribués)** : `src/core/documents/pptx-outbound.ts` (pur : `stripOutboundMarkers` — textes,
+    attributs, commentaires, CDATA, via `stripMarkers` de FMT-PPTX ; `rawXmlHasMarker` — caractère littéral ou référence
+    numérique ; `isOutboundPresentation`) ; `src/backend/modules/documents/pptx-outbound.ts` (`withOutboundSource`,
+    `stripOutboundCopy`, `outboundBytes` ; copie nettoyée dans un dossier de travail privé `runInWorkDirectory`, contrôle
+    final sur le fichier écrit, refus `UNSUPPORTED` « rien n'a été écrit », `details.markers = 'not_removed'`) ;
+    `tests/unit/fmt-pptx2-outbound.test.ts` ; `tests/integration/fmt-pptx2-sortie.test.ts` ;
+    `tests/e2e/fmt-pptx2-export-pdf.spec.ts`. Aucun ajout à `pptx-divergence.ts` (aides existantes suffisantes).
+  - **Passages bornés appliqués** : `conversions.ts` (`exportPdf`, `previewPdf`, `derivePdf` : l'appel `convertFile`
+    reçoit la copie sans repère via `withOutboundSource`) ; `office-export.ts` (même changement, l. 73-74, branche XLSB
+    intacte) ; `service.ts` (`exportTemplateFile` : `stripOutboundCopy(temp, t.format, …)` après la copie temporaire) ;
+    `src/core/formats/documents.ts` (fin de la limite `.pptx`) ; `docs/guide/08-documents-modeles.md` (phrase « Les repères
+    suivent le texte copié (…) » remplacée par ce qui sort nettoyé et ce qui ne l'est pas). Imports : Demande 4.
+  - **Aucun contrat, aucune méthode d'API, aucune migration, aucun droit** : réponses des API inchangées.
+  - **Essais rouges d'abord** (sortie gardée) : avant branchement, `fmt-pptx2-sortie.test.ts` → 5 échecs / 10 (texte du
+    PDF exporté et des `.ppt`/`.pot`/`.pps` portant les étiquettes U+E007B…U+E007F autour de « A-1 », « Recenser les
+    besoins » ; copie du fichier d'un modèle avec repères). Après : 10/10.
+  - **Mutations tuées** (6) : M1 export PDF non branché → intégration 1 échec et **e2e rouge** (PDF exporté depuis l'écran
+    avec étiquettes) ; M2 attributs non nettoyés → unitaire 1 + intégration 1 échecs ; M3 références numériques ignorées
+    → unitaire 1 + intégration 1 ; M4 copie de modèle non nettoyée → intégration 1 ; M5 copie non faite (source rendue)
+    → intégration 8 échecs.
+  - **Vérifications exécutées** : `npm run typecheck` (vert) ; `npm run lint:boundaries` (« conformes ») ;
+    `npx vitest run tests/unit/fmt-pptx2-outbound.test.ts` (6/6) ; `npx vitest run tests/integration/fmt-pptx2-sortie.test.ts`
+    (10/10, LibreOffice 24.2 réel et `pdftotext` présents ici, rien d'ignoré) ; essais voisins (29 fichiers citant
+    `exportPdf`, `previewPdf`, `viewVersion`, `derivePdf`, `exportOfficeFile`, `exportTemplateFile`) : 412 réussis,
+    2 ignorés (préexistants) ; `fmt-pptx-ecarts`, `fmt-pptx-libreoffice`, `formats-pdf`, `formats-office-export`,
+    `formats-libreoffice` : verts, inchangés ; `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/fmt-pptx2-export-pdf.spec.ts` : 1 réussi (LibreOffice
+    réel, export depuis le bouton « Exporter en PDF… », texte du PDF sans étiquette, empreinte de la version identique).
+  - **Essais rouges connus** : `tests/unit/formats-matrix.test.ts` « MATRICE.md est identique » (attendu : Demande 1) ;
+    « chaque case couverte est prouvée » rouge **aussi sur la base** `claude/scr-integration` (OneNote WebAssembly et ODB
+    absents de ce poste ; constaté par `git stash`), sans lien avec ce chantier.
+  - **Suite complète** `npx vitest run` (1627 s) : 17 825 réussis, 22 échoués, 202 ignorés, 2 échecs attendus. Échecs dus à
+    ce chantier : `formats-matrix` « MATRICE.md est identique » (Demande 1) et `d228-exigence-composants` (2, Demande 5).
+    Échecs sans lien, tous liés au composant OneNote WebAssembly absent de ce poste : `one-wasm-component` (10),
+    `one-wasm-parity` (2), `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` « chaque case
+    couverte » (1, rouge aussi sur la base, vérifié). Pour les autres échecs OneNote, je n'ai pas relancé la base.
+  - **Limites** : parties binaires incorporées (classeur d'un graphique, objet OLE) non nettoyées ; présentation illisible
+    ou au-delà de 50 Mo refusée à la sortie (Question 2) ; diapositive 1 de l'échantillon `note.pptx` non dessinée par
+    LibreOffice (espaces réservés sans disposition) : la preuve PDF porte sur le tableau de la diapositive 2, la
+    diapositive 1 est prouvée au niveau du paquet ; rendu après retrait (runs vides restants) non comparé au pixel ;
+    contrôle sous Linux seulement ; aucune copie `.pptx` sans repère (Question 1) ; sorties depuis l'éditeur du poste non
+    maîtrisables (écrit au guide).
