@@ -620,17 +620,17 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
 
   **Point par point**
   - **B1 — fait.** Une étiquette écrite n’est gardée que si aucune donnée reconnue ne déborde de sa portée
-    (`src/core/providers/anonymize.ts:183`, `keptLabels`) ; un rang à zéro initial n’est plus une étiquette (`:147`) ; un masquage qui
-    chevauche une zone protégée est **rogné**, plus jamais rejeté (`:209` `outsideGuards`, `:200` `fragment`). « Téléphone 06 12 34 56
+    (`src/core/providers/anonymize.ts:188`, `keptLabels`) ; un rang à zéro initial n’est plus une étiquette (`:152`) ; un masquage qui
+    chevauche une zone protégée est **rogné**, plus jamais rejeté (`:214` `outsideGuards`, `:205` `fragment`). « Téléphone 06 12 34 56
     78 », « Adresse 12 rue Victor Hugo 03100 Montluçon » et « Personne 12 500 € » partent sous étiquette : essais unitaires
     (`tests/unit/ia-anon-relance1-masquage.test.ts`) et un essai d’intégration de l’étape 1 (`tests/integration/ia-anon-relance1.test.ts`).
   - **B2 — fait.** Milliers séparés par espace, espace insécable, espace fine insécable, point, virgule, apostrophe droite ou
-    typographique (`:91`) ; devises sans égard à la casse, codes placés avant ou après (`:93-95`) ; un montant collé à un mot ou à une
-    date est relu après le premier groupe de chiffres (`:297`). Un essai par forme demandée, plus « 12’500 chf », « 12.500 € »,
+    typographique (`:96`) ; devises sans égard à la casse, codes placés avant ou après (`:98-100`) ; un montant collé à un mot ou à une
+    date est relu après le premier groupe de chiffres (`:343`). Un essai par forme demandée, plus « 12’500 chf », « 12.500 € »,
     « 12,500 € », « $1,234.56 », « EUR 12 500 », « 3 K€ ».
-  - **I1 — fait** (`:75` `PERMUTED_GAP`, `:270`) : les mots d’un nom connu dans un autre ordre, avec espace, virgule ou trait d’union ;
+  - **I1 — fait** (`:80` `PERMUTED_GAP`, `:306`) : les mots d’un nom connu dans un autre ordre, avec espace, virgule ou trait d’union ;
     jamais par-dessus un point. L’ordre exact l’emporte quand deux personnes ont des noms permutés.
-  - **I2 — fait** (`:346` au masquage, `:190` pour les textes protégés ; la réponse est composée aussi avant retraduction). Voir D13.
+  - **I2 — fait** (`:392` au masquage, `:195` pour les textes protégés ; la réponse est composée aussi avant retraduction). Voir D13.
   - **I3 — fait.** `src/backend/modules/providers/ask-service.ts:150` : le texte entier de l’assistant « Administration » (question
     comprise) est masqué en ligne ; `ADMIN_INTRO` corrigé (`src/renderer/features/providers/anonymize-texts.ts:12`) ;
     `AnonymizedPreview.tsx:14`. **Choix à connaître** : c’est le texte entier qui est masqué, pas la seule question ; un libellé de
@@ -644,8 +644,8 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
     modifications non enregistrées : `:122` (`FillSendButton`, message `FILL_UNSAVED_BLOCK`), aperçu, remplissage et « Annuler »
     compris. **Limite** : ce blocage est celui de l’écran ; côté serveur, la protection reste la révision de l’élément. L’e2e vérifie
     le champ affiché, la marque dans le formulaire, le blocage et son retrait.
-  - **M1 — fait** (`:368` : ce qui dépasse d’un masquage voisin est masqué aussi ; courriel accentué `:80` ; téléphone à espaces
-    insécables `:83`). **M2 — fait** (`:145`, `:148` ; une étiquette neuve ne s’écrit jamais « Montant HT », `:152`).
+  - **M1 — fait** (`:414` : ce qui dépasse d’un masquage voisin est masqué aussi ; courriel accentué `:85` ; téléphone à espaces
+    insécables `:88`). **M2 — fait** (`:150`, `:153` ; une étiquette neuve ne s’écrit jamais « Montant HT », `:157`).
   - **M4 — fait** : les cinq parcours `tests/e2e/ia-anon-etape{1..5}.spec.ts` (l. 62 du premier) et les deux nouveaux échouent sous
     `PROJECT_OS_REQUIRE_ACCESS=1` si l’interface réseau manque. **M5 — fait** : guide l. 453 (« ceux qu’il reconnaît ») et `MASKED_INTRO`.
   - **M6 — fait.** Remplissage : `src/backend/modules/providers/fill.ts:216` (refus, étiquette dite à l’écran, rien d’écrit, y compris
@@ -669,7 +669,7 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
     `.github/`.
 
   **Repris de l’existant (CH-12), et un écart à dire** : `parseNumber`, `isIsoDate`, `normalizeFieldValue`, `displayValue` pour la
-  valeur d’un champ ; `normalizeLabel` pour les noms. **Écart** : `numberReadings` (`anonymize.ts:117`) lit un nombre écrit pour le
+  valeur d’un champ ; `normalizeLabel` pour les noms. **Écart** : `numberReadings` (`anonymize.ts:122`) lit un nombre écrit pour le
   **masquer** et n’est pas `parseNumber` — celui-ci refuse les écritures ambiguës (« 12.500 », « 12'500 »), alors que le masquage
   doit, dans le doute, retenir les deux lectures. Elle ne sert à aucune saisie. À confirmer à la revue.
 
@@ -749,3 +749,14 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
     branche fusionnée (`2f32ec9`) : `node scripts/build.mjs` code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les
     six fichiers `tests/e2e/ia-anon-*.spec.ts` : `7 passed (17.8s)`, 0 échoué, 0 ignoré. **Non refaite ici** : la suite complète
     `npx vitest run`. Aucun parcours e2e n’éprouve le nom de famille seul (prouvé par les essais unitaires seulement).
+- 2026-11-19 — **Relance 1, fin de la première session — après fusion du travail de la seconde session.** Au dernier envoi, la
+  branche distante portait trois commits de plus (`253c942`, `2f32ec9`, `ad2b52f` : nom de famille seul, réponse du propriétaire à
+  la question 9) ; fusionnés ici sans réécriture d’historique (`d508cfd`), un seul conflit, dans cette fiche, résolu en gardant les
+  deux journaux. **Mon journal « Relance 1 » ci-dessus a été écrit avant cette fusion** : la question 9 y est encore dite ouverte
+  et « prénom ou nom seul » y figure parmi les limites — c’est le journal « nom de famille seul » qui fait foi sur ce point. Les
+  numéros de ligne d’`anonymize.ts` cités plus haut ont été recalculés après la fusion. Les décomptes des mutations, des essais
+  voisins et des 25 parcours e2e datent d’**avant** la fusion et n’ont pas été refaits après ; refaits après la fusion :
+  `npm run typecheck` code 0 ; `npx vitest run ia-anon guide c2-panneau` : `Test Files 23 passed (23)`, `Tests 285 passed (285)` ;
+  `check-overlaps --statique --chantier IA-ANON` (fait juste avant la fusion) : « Verdict : aucun chevauchement trouvé », bloquants
+  nouveaux 0, connus 0, à examiner 0, informations 13.
+
