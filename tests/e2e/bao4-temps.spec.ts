@@ -1,0 +1,221 @@
+/**
+ * BAO-4 étape 1 sur l'application assemblée (UC-18) — onglet « Temps » d'un projet : saisie d'une semaine dans la grille, correction,
+ * réestimation du reste à faire, tableau « prévu, réalisé, reste à faire, écart » juste ; puis, en espace d'équipe, chacun voit les
+ * siens, le Responsable de projet voit le détail, et aucune lecture de l'écran n'inscrit de refus au Journal.
+ * Semaine écrite en dur (lundi 16 au dimanche 22 novembre 2026), choisie à l'écran par « Aller à la semaine du ».
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { ACCESS_PRESETS } from '../../src/core/access/presets';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+
+async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(`${method} : ${r.error.message}`);
+      return r.data as unknown;
+    },
+    { method, params },
+  ) as Promise<T>;
+}
+
+const WED = '2026-11-18';
+const cell = (page: Page, item: string, day: string) => page.getByLabel(`${item}, ${day}, temps en j`);
+
+async function openSpace(page: Page, s: { workspaces: string }, name: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByLabel('Nom de l’espace').fill(name);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name.replace(/\s/g, '')));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
+  const action = (title: string, fields: Record<string, string | number>) => api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields });
+  const migration = await action('Migration', { responsable: 'Claire', charge: 10 });
+  const recette = await action('Recette', { responsable: 'Paul', charge: 2 });
+  await api(page, 'people.add', { name: 'Claire' });
+  const people = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Paul' })).people;
+  return { project, migration, recette, person: (n: string) => people.find((p) => p.name === n)!.id };
+}
+
+async function openTab(page: Page) {
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await page.getByRole('tab', { name: 'Temps', exact: true }).click();
+  await page.getByLabel('Aller à la semaine du').fill(WED);
+  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 16 au 22 novembre 2026');
+}
+
+test('onglet « Temps » : saisie d’une semaine, correction, réestimation, tableau juste ; clavier et en-têtes de la grille', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const w = await openSpace(page, s, 'Temps passes');
+  // Mercredi 18 novembre : fermeture de l'équipe. Un temps y est permis, et signalé.
+  await api(page, 'workcal.setTeam', { rhythm: null, closed: [{ from: WED, to: WED, part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+
+  await openTab(page);
+  // Espace individuel, aucune personne au nom du profil : la personne se choisit dans la liste.
+  await expect(page.locator('[data-timesheets="sans-personne"]')).toContainText('Choisissez la personne');
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Claire' });
+  const grid = page.locator('[data-timesheets="grille"]');
+  await expect(grid.locator('caption')).toHaveText('Temps de Claire, en j — Semaine du 16 au 22 novembre 2026');
+  // Lecteur d'écran : en-têtes de colonnes et de lignes ; le jour fermé est dit dans son en-tête, pas par la seule couleur.
+  await expect(grid.locator('thead th[scope="col"]')).toHaveCount(9);
+  await expect(grid.locator('tbody th[scope="row"]')).toHaveCount(2);
+  await expect(grid.locator(`thead th[data-day="${WED}"]`)).toContainText('(non travaillé)');
+  await expect(grid.locator('thead th[data-day="2026-11-17"]')).not.toContainText('non travaillé');
+
+  // Saisie de la semaine.
+  await cell(page, 'A-1 Migration', 'lundi 16 novembre').fill('1,5');
+  await cell(page, 'A-1 Migration', 'mardi 17 novembre').fill('2');
+  await cell(page, 'A-2 Recette', 'mercredi 18 novembre').fill('0,5');
+  await expect(grid.locator('tr[data-item="A-1"] [data-timesheets="total-element"]')).toHaveText('3,5');
+  await expect(grid.locator('[data-timesheets="total-jour"][data-day="2026-11-16"]')).toHaveText('1,5');
+  await expect(grid.locator('[data-timesheets="total-semaine"]')).toHaveText('4');
+  await expect(page.locator('[data-timesheets="jours-non-travailles"]')).toContainText('Le mercredi 18 novembre n’est pas un jour travaillé de Claire');
+  // Clavier : flèche bas, même jour de la ligne suivante ; flèche haut, retour.
+  await cell(page, 'A-1 Migration', 'mardi 17 novembre').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(cell(page, 'A-2 Recette', 'mardi 17 novembre')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(cell(page, 'A-1 Migration', 'mardi 17 novembre')).toBeFocused();
+  // Une saisie qui n'est pas un nombre : dite, et rien ne s'enregistre.
+  await cell(page, 'A-2 Recette', 'jeudi 19 novembre').fill('deux');
+  await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeDisabled();
+  await cell(page, 'A-2 Recette', 'jeudi 19 novembre').fill('');
+  await shot(page, 'bao4-temps-01-saisie', { hideNotifications: true });
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  await expect(page.getByText('Temps de la semaine enregistrés (3 cases modifiées)')).toBeVisible();
+
+  const table = page.locator('[data-timesheets="tableau"]');
+  const row = (ref: string) => table.locator(`tbody tr[data-item="${ref}"]`);
+  const values = async (ref: string) => Promise.all(['prevu', 'realise', 'reste', 'origine', 'ecart'].map((c) => row(ref).locator(`[data-col="${c}"]`).first().evaluate((el) => (el.firstChild?.textContent ?? '').trim())));
+  expect(await values('A-1')).toEqual(['10', '3,5', '6,5', 'calculé', '0']);
+  expect(await values('A-2')).toEqual(['2', '0,5', '1,5', 'calculé', '0']);
+  await expect(table.locator('tfoot [data-col="realise"]')).toHaveText('4');
+
+  // Correction : une case changée, une case vidée (le temps est retiré).
+  await cell(page, 'A-1 Migration', 'lundi 16 novembre').fill('1');
+  await cell(page, 'A-1 Migration', 'mardi 17 novembre').fill('');
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  await expect(page.getByText('Temps de la semaine enregistrés (2 cases modifiées)')).toBeVisible();
+  await expect.poll(() => values('A-1')).toEqual(['10', '1', '9', 'calculé', '0']);
+  const saved = await api<TimesheetWeek>(page, 'timesheets.week', { projectId: w.project.id, weekOf: WED, personId: w.person('Claire') });
+  expect(saved.rows.map((r) => [r.ref, r.cells])).toEqual([
+    ['A-1', [{ day: '2026-11-16', quantity: 1 }]],
+    ['A-2', [{ day: WED, quantity: 0.5 }]],
+  ]);
+
+  // Réestimation du reste à faire : elle passe avant le calcul, sa source est dite ; « Revenir au calcul » la retire.
+  await page.getByLabel('Reste à faire réestimé de A-1 Migration, en j').fill('4');
+  await row('A-1').getByRole('button', { name: 'Réestimer' }).click();
+  await expect(row('A-1').locator('[data-col="reste"]')).toHaveText('4');
+  await expect(row('A-1').locator('[data-col="origine"]')).toContainText('réestimé par ');
+  await expect(row('A-1').locator('[data-col="ecart"]')).toHaveText('− 5 (en deçà du prévu)');
+  await shot(page, 'bao4-temps-02-tableau', { hideNotifications: true });
+  await row('A-1').getByRole('button', { name: 'Revenir au calcul' }).click();
+  await expect.poll(() => values('A-1')).toEqual(['10', '1', '9', 'calculé', '0']);
+
+  // La semaine suivante est vide ; la semaine précédente retrouve la saisie.
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
+  await expect(cell(page, 'A-1 Migration', 'lundi 23 novembre')).toHaveValue('');
+  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('1');
+
+  // Thème sombre : les blocs suivent les jetons (fond et texte changent ensemble), rien n'est écrit en dur.
+  const colors = () =>
+    page.evaluate(`(() => {
+      const css = getComputedStyle(document.querySelector('.timesheets-block'));
+      const note = getComputedStyle(document.querySelector('.timesheets-notes'));
+      return [css.backgroundColor, css.color, note.backgroundColor];
+    })()`) as Promise<string[]>;
+  const setTheme = (t: string) => page.evaluate(`document.documentElement.setAttribute('data-theme', '${t}')`);
+  const light = await colors();
+  await setTheme('dark');
+  const dark = await colors();
+  expect(dark[0]).not.toBe(light[0]);
+  expect(dark[1]).not.toBe(light[1]);
+  expect(dark[2]).not.toBe(light[2]);
+  expect(dark[0]).not.toBe(dark[1]);
+  await shot(page, 'bao4-temps-04-sombre', { hideNotifications: true });
+  await setTheme('light');
+  await app.close();
+});
+
+test('espace d’équipe : chacun voit et saisit les siens, le Responsable de projet voit le détail ; aucun refus inscrit par l’écran', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const w = await openSpace(page, s, 'Temps equipe');
+  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
+  const account = async (name: string, preset: string) => {
+    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
+    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions: ACCESS_PRESETS.find((p) => p.key === preset)!.permissions });
+    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
+    // La personne de la liste, inscrite avant le passage en équipe, est liée à son compte.
+    await api(page, 'people.setAccount', { id: w.person(name), accountId: acc.id });
+    return acc.id;
+  };
+  const paul = await account('Paul', 'responsable-projet');
+  const claire = await account('Claire', 'contributeur');
+  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
+  const fromSeq = before[0]?.seq ?? 0;
+
+  // Paul, Responsable de projet : il saisit ses temps, et choisit une autre personne.
+  await api(page, 'access.selectAccount', { accountId: paul });
+  await expect(page.getByTestId('current-account')).toContainText('Paul');
+  await openTab(page);
+  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Paul');
+  await expect(page.getByLabel('Personne', { exact: true })).toHaveValue(w.person('Paul'));
+  await cell(page, 'A-1 Migration', 'lundi 16 novembre').fill('3');
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  await expect(page.getByText('Temps de la semaine enregistrés (1 case modifiée)')).toBeVisible();
+
+  // Claire, Contributrice : sa grille seulement, aucun choix de personne ; le tableau donne le cumul et sa part, jamais le détail.
+  await api(page, 'access.selectAccount', { accountId: claire });
+  await expect(page.getByTestId('current-account')).toContainText('Claire');
+  await openTab(page);
+  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Claire');
+  await expect(page.getByLabel('Personne', { exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez et saisissez vos propres temps');
+  await expect(page.locator('[data-timesheets="usage"]')).toContainText('pour un élément porté par une seule personne, ce total est le sien');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('');
+  await cell(page, 'A-1 Migration', 'mardi 17 novembre').fill('1');
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  // La notification de la saisie de Paul peut être encore affichée : deux notifications du même texte.
+  await expect(page.getByText('Temps de la semaine enregistrés (1 case modifiée)')).toHaveCount(2);
+  const table = page.locator('[data-timesheets="tableau"]');
+  const migration = table.locator('tbody tr[data-item="A-1"]');
+  await expect(migration.locator('[data-col="realise"]')).toHaveText('4');
+  await expect(migration.locator('[data-col="mes-temps"]')).toHaveText('1');
+  await expect(table.locator('details')).toHaveCount(0);
+  await expect(table).not.toContainText('Paul');
+  // Claire est en charge de « Migration » : elle peut en réestimer le reste, pas celui de « Recette ».
+  await expect(migration.getByRole('button', { name: 'Réestimer' })).toBeVisible();
+  await expect(table.locator('tbody tr[data-item="A-2"]').getByRole('button', { name: 'Réestimer' })).toHaveCount(0);
+  await shot(page, 'bao4-temps-03-contributrice', { hideNotifications: true });
+
+  // Paul lit le détail par personne, et la semaine de Claire.
+  await api(page, 'access.selectAccount', { accountId: paul });
+  await expect(page.getByTestId('current-account')).toContainText('Paul');
+  await openTab(page);
+  const detail = page.locator('[data-timesheets="tableau"] tbody tr[data-item="A-1"] details');
+  await detail.locator('summary').click();
+  await expect(detail.locator('li')).toHaveText(['Claire : 1 j', 'Paul : 3 j']);
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Claire' });
+  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Claire');
+  await expect(cell(page, 'A-1 Migration', 'mardi 17 novembre')).toHaveValue('1');
+
+  // Aucun refus inscrit au Journal par ces écrans.
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  const events = await api<{ seq: number; entityKind: string }[]>(page, 'history.list', { limit: 1000 });
+  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial')).toEqual([]);
+  await app.close();
+});
