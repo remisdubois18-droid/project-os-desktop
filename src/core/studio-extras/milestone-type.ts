@@ -9,7 +9,7 @@
  */
 import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { validateMethodDefinition } from '../domain/method-validation';
-import { uniqueFieldKey, uniqueKey, uniqueRefPrefix } from '../studio/editing';
+import { newObjectType, uniqueFieldKey, uniqueKey } from '../studio/editing';
 
 export const MILESTONE_TYPE_LABEL = 'Jalon';
 export const MILESTONE_TYPE_PLURAL = 'Jalons';
@@ -50,14 +50,12 @@ export function addMilestoneType(draft: MethodDefinition, viewKeys: readonly str
   };
   const date = uniqueFieldKey('Date', []);
   const assignee = uniqueFieldKey('Responsable', [{ key: date, label: 'Date', type: 'date' }]);
+  // Clé, préfixe de référence et contrôle d'unicité : ceux du Studio (`newObjectType`), sans les recopier.
   const type: ObjectTypeDef = {
-    key: uniqueKey('jalon', draft.objectTypes.map((t) => t.key)),
-    label: MILESTONE_TYPE_LABEL,
+    ...newObjectType(draft, MILESTONE_TYPE_LABEL, workflow.key),
     pluralLabel: MILESTONE_TYPE_PLURAL,
     description: 'Point de repère daté du projet (date ponctuelle), distinct des jalons d’étape.',
-    refPrefix: uniqueRefPrefix(MILESTONE_TYPE_LABEL, draft.objectTypes.map((t) => t.refPrefix)),
     traits: ['milestone'],
-    workflow: workflow.key,
     fields: [
       { key: date, label: 'Date', type: 'date' },
       { key: assignee, label: 'Responsable', type: 'person' },

@@ -9,7 +9,8 @@ import { applyFormulas } from '../../src/core/domain/expressions';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { evaluateRules } from '../../src/core/domain/rules';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { addThreePointEstimate, THREE_POINT_RULE_MESSAGE } from '../../src/core/studio-extras/three-point';
+import { toBuilder } from '../../src/core/studio/condition-builder';
+import { addThreePointEstimate, hasThreePointEstimate, THREE_POINT_RULE_MESSAGES } from '../../src/core/studio-extras/three-point';
 
 const base = (): MethodDefinition => structuredClone(simpleMethod) as MethodDefinition;
 
@@ -43,7 +44,10 @@ describe('BAO-26 étape 1 — estimation à trois points', () => {
       ['Charge estimée', 'number', true],
       ['Écart type', 'number', true],
     ]);
-    expect(t.rules!.at(-1)).toMatchObject({ key: k.rule, severity: 'error', message: THREE_POINT_RULE_MESSAGE });
+    expect(t.rules!.slice(-2)).toMatchObject([
+      { key: k.rule, severity: 'error', message: THREE_POINT_RULE_MESSAGES.optimisticLikely },
+      { key: k.ruleLikelyPessimistic, severity: 'error', message: THREE_POINT_RULE_MESSAGES.likelyPessimistic },
+    ]);
     // Les autres types ne changent pas ; l'entrée n'est pas modifiée.
     expect(r.definition!.objectTypes.filter((x) => x.key !== 'action')).toEqual(base().objectTypes.filter((x) => x.key !== 'action'));
     expect(typeOf(base()).fields.some((f) => f.key === 'optimiste')).toBe(false);
@@ -63,16 +67,56 @@ describe('BAO-26 étape 1 — estimation à trois points', () => {
     expect(applyFormulas(t.fields, { optimiste: 2, probable: 4 }).charge_estimee).toBeUndefined();
   });
 
-  it('contrôle : ne s’applique que si les trois champs sont remplis ; ordre faux refusé avec la phrase', () => {
+  it('contrôles : ne s’appliquent que si les trois champs sont remplis ; chaque ordre faux est refusé avec sa phrase', () => {
     const t = typeOf(addThreePointEstimate(base(), 'action').definition!);
-    expect(rulesOk(t, {}).errors).toEqual([]);
-    expect(rulesOk(t, { optimiste: 9 }).errors).toEqual([]);
-    expect(rulesOk(t, { optimiste: 9, pessimiste: 1 }).errors).toEqual([]);
-    expect(rulesOk(t, { optimiste: 2, probable: 4, pessimiste: 12 }).errors).toEqual([]);
-    expect(rulesOk(t, { optimiste: 4, probable: 4, pessimiste: 4 }).errors).toEqual([]);
-    expect(rulesOk(t, { optimiste: 5, probable: 4, pessimiste: 12 }).errors.map((e) => e.message)).toEqual([THREE_POINT_RULE_MESSAGE]);
-    expect(rulesOk(t, { optimiste: 2, probable: 13, pessimiste: 12 }).errors.map((e) => e.message)).toEqual([THREE_POINT_RULE_MESSAGE]);
-    expect(rulesOk(t, { optimiste: 0, probable: 0, pessimiste: 0 }).errors).toEqual([]);
+    const { optimisticLikely: m1, likelyPessimistic: m2 } = THREE_POINT_RULE_MESSAGES;
+    const msgs = (f: Record<string, number>) => rulesOk(t, f).errors.map((e) => e.message);
+    expect(msgs({})).toEqual([]);
+    expect(msgs({ optimiste: 9 })).toEqual([]);
+    expect(msgs({ optimiste: 9, pessimiste: 1 })).toEqual([]);
+    expect(msgs({ optimiste: 2, probable: 4, pessimiste: 12 })).toEqual([]);
+    expect(msgs({ optimiste: 4, probable: 4, pessimiste: 4 })).toEqual([]);
+    expect(msgs({ optimiste: 0, probable: 0, pessimiste: 0 })).toEqual([]);
+    expect(msgs({ optimiste: 5, probable: 4, pessimiste: 12 })).toEqual([m1]);
+    expect(msgs({ optimiste: 2, probable: 13, pessimiste: 12 })).toEqual([m2]);
+    // Les deux ordres faux à la fois : les deux phrases.
+    expect(msgs({ optimiste: 9, probable: 5, pessimiste: 1 }).sort()).toEqual([m1, m2].sort());
+  });
+
+  it('chaque contrôle est « à plat » : le constructeur simple du Studio le lit (aucun « Remplacer par le constructeur simple »)', () => {
+    const r = addThreePointEstimate(base(), 'action');
+    const [a, b] = typeOf(r.definition!).rules!.slice(-2);
+    const k = r.keys!;
+    expect(toBuilder([a!.condition])).toEqual({
+      combinator: 'or',
+      rows: [
+        { field: k.optimistic, op: 'empty' },
+        { field: k.likely, op: 'empty' },
+        { field: k.pessimistic, op: 'empty' },
+        { field: k.optimistic, op: 'lte', otherField: k.likely },
+      ],
+    });
+    expect(toBuilder([b!.condition])).toEqual({
+      combinator: 'or',
+      rows: [
+        { field: k.optimistic, op: 'empty' },
+        { field: k.likely, op: 'empty' },
+        { field: k.pessimistic, op: 'empty' },
+        { field: k.likely, op: 'lte', otherField: k.pessimistic },
+      ],
+    });
+  });
+
+  it('hasThreePointEstimate : vrai seulement quand le type porte déjà une règle estimation_trois_points*', () => {
+    const def = base();
+    expect(hasThreePointEstimate(typeOf(def))).toBe(false);
+    const once = addThreePointEstimate(def, 'action').definition!;
+    expect(hasThreePointEstimate(typeOf(once))).toBe(true);
+    // Un autre type du même brouillon n'est pas concerné ; une règle d'un autre nom non plus.
+    const other = once.objectTypes.find((t) => t.key !== 'action')!;
+    expect(hasThreePointEstimate(other)).toBe(false);
+    expect(hasThreePointEstimate({ ...typeOf(def), rules: [{ key: 'estimation', condition: { op: 'filled', field: 'title' }, severity: 'error', message: 'm' }] })).toBe(false);
+    expect(hasThreePointEstimate({ ...typeOf(def), rules: [{ key: 'estimation_trois_points_7', condition: { op: 'filled', field: 'title' }, severity: 'error', message: 'm' }] })).toBe(true);
   });
 
   it('clés libres choisies sans collision (champ « optimiste » existant, contrôle déjà présent)', () => {
@@ -81,7 +125,7 @@ describe('BAO-26 étape 1 — estimation à trois points', () => {
     expect(typeOf(once).fields.slice(-5).map((f) => f.key)).toEqual(['optimiste_2', 'probable', 'pessimiste', 'charge_estimee', 'ecart_type']);
     const twice = addThreePointEstimate(once, 'action');
     expect(twice.issues).toEqual([]);
-    expect(twice.keys).toMatchObject({ optimistic: 'optimiste_3', likely: 'probable_2', pessimistic: 'pessimiste_2', estimate: 'charge_estimee_2', deviation: 'ecart_type_2', rule: 'estimation_trois_points_2' });
+    expect(twice.keys).toMatchObject({ optimistic: 'optimiste_3', likely: 'probable_2', pessimistic: 'pessimiste_2', estimate: 'charge_estimee_2', deviation: 'ecart_type_2', rule: 'estimation_trois_points_2', ruleLikelyPessimistic: 'estimation_trois_points_suite_2' });
     const keys = typeOf(twice.definition!).fields.map((f) => f.key);
     expect(new Set(keys).size).toBe(keys.length);
     // La formule du second ajout lit ses propres champs.
