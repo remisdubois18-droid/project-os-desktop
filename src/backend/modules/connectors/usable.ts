@@ -20,7 +20,9 @@
  * 5. entrée de catalogue absente ou non activable (`designed`) ;
  * 6. (CF1a) source REST : descripteur absent du contexte, version différente, valeur de paramètre ou de filtre manquante,
  *    inconnue ou hors motif, valeur de paramètre égale à « . » ou « .. » (`sourceValuesProblem`). Le descripteur jugé est
- *    celui que rend `ctx.descriptorOf`, le même que lit la lecture de la source (`service.ts`).
+ *    celui que rend `ctx.descriptorOf`, le même que lit la lecture de la source (`service.ts`). CONN-JT2 (D-JT-3) :
+ *    l'authentification rangée est l'une de celles du descripteur (« aucune » reste admise : aucun secret ne part) ; `key-token` (clé d'API et jeton) ne vaut que pour une
+ *    source REST (refusé avant la règle 5 pour tout autre genre).
  *
  * Les valeurs sont lues telles que rangées (JSON de la base, jamais validé à la lecture) : la règle ne suppose aucune
  * forme et refuse tout ce qu'elle ne reconnaît pas.
@@ -63,6 +65,9 @@ const NOTHING_DONE = 'Rien n’est lu ni écrit.';
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isSourceKind = (k: string) => (SOURCE_REMOTE_KINDS as readonly string[]).includes(k);
 const shown = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v));
+/** Noms des authentifications dans un motif (ceux du formulaire). */
+const AUTH_NAMES: Record<string, string> = { none: 'Aucune', basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', 'key-token': 'clé d’API et jeton' };
+const authName = (v: unknown) => `« ${typeof v === 'string' && Object.hasOwn(AUTH_NAMES, v) ? AUTH_NAMES[v]! : shown(v)} »`;
 
 /**
  * Motif du refus d'usage d'une connexion, ou `null` si la version la traite. `remote` : configuration réseau rangée ou
@@ -103,6 +108,12 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
   if (remoteKind === 'rest' && !hasSource) return `Une source REST désigne son descripteur : connexion inutilisable. ${NOTHING_DONE}`;
   if (remoteKind !== 'rest' && hasSource) return `Seule une source REST désigne un descripteur : connexion inutilisable. ${NOTHING_DONE}`;
 
+  // « Clé et jeton » (CONN-JT2) : seulement pour une source REST ; l'en-tête composé de deux secrets ne part jamais vers un
+  // serveur de fichiers ni un agenda.
+  if (net && net.auth === 'key-token' && remoteKind !== 'rest') {
+    return `L’authentification « ${AUTH_NAMES['key-token']} » ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. ${NOTHING_DONE}`;
+  }
+
   // 5. Entrée de catalogue de la connexion : absente ou non activable → refus.
   let entry: string | null;
   if (remoteKind === null) entry = kind === 'spreadsheet' ? 'file-spreadsheet' : kind === 'calendar' ? 'file-calendar' : null;
@@ -117,6 +128,13 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
     const descriptor = (net!.source as Record<string, unknown>).descriptor as string;
     const available = ctx.descriptorOf?.(descriptor) ?? null;
     if (!available) return `Le descripteur « ${descriptor} » n’est pas disponible dans cette version : connexion inutilisable. ${NOTHING_DONE}`;
+    // D-JT-3 (CONN-JT2) : l'authentification rangée est l'une de celles du descripteur (le formulaire n'offre qu'elles ; un
+    // appel direct ou une forme rangée ne le contourne pas). « Aucune » reste admise : aucun secret ne part, et des
+    // connexions sans authentification existent (essais du coffre de CF-Ta) ; point ouvert à la fiche CONN-JT2.
+    const offered: readonly string[] = available.descriptor.auth;
+    if (net!.auth !== 'none' && (typeof net!.auth !== 'string' || !offered.includes(net!.auth))) {
+      return `L’authentification ${authName(net!.auth)} n’est pas offerte par ce connecteur (offerte : ${offered.map(authName).join(', ')}) : connexion inutilisable. ${NOTHING_DONE}`;
+    }
     const problem = sourceValuesProblem(available.descriptor, net!.source);
     if (problem) return problem;
   }

@@ -99,11 +99,11 @@ export function transportHint(transport: ConnectorTransport, isSource: boolean):
     : 'Aucun réseau ni compte.';
 }
 
-const AUTH_LABELS: Record<WebdavAuth, string> = { basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', none: 'Aucune' };
+const AUTH_LABELS: Record<WebdavAuth, string> = { basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', none: 'Aucune', 'key-token': 'Clé d’API et jeton' };
 
 /** Authentifications proposées : celles du descripteur de l'outil choisi (jamais « Aucune »), sinon les trois d'un serveur de fichiers. */
 export function authChoices(descriptor: Pick<RestSourceDescriptor, 'auth'> | undefined): WebdavAuth[] {
-  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' => a === 'basic' || a === 'bearer') : ['basic', 'bearer', 'none'];
+  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' | 'key-token' => a === 'basic' || a === 'bearer' || a === 'key-token') : ['basic', 'bearer', 'none'];
 }
 
 /** Le choix de la personne s'il est proposé, sinon la première authentification offerte. */

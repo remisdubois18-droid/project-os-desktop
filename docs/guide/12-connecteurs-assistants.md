@@ -184,40 +184,101 @@ par une synchronisation (garde « compte partiel »). Les messages « mot de pas
 
 ### Jira Cloud — simulé seulement
 
-**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil », connecteur « Jira Cloud : tickets »), en
-**lecture seule** : les tickets de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. État :
-**testé sur serveur simulé** (essai d’intégration `conn-jt-jira.test.ts`, parcours e2e `conn-jt-jira.spec.ts`) ; **aucun site
-Jira réel n’a été essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction : le chemin, la
-pagination et la règle « JQL bornée » viennent d’extraits et sont **à confirmer** lors du premier essai sur un compte réel.
+**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les tickets d’**un
+projet** de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. État : **testé sur serveur
+simulé** (essai d’intégration `conn-jt-jira.test.ts`, parcours e2e `conn-jt-jira.spec.ts`) ; **aucun site Jira réel n’a été
+essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction : le chemin, la pagination, la
+forme d’une clé de projet et les règles de la requête JQL viennent d’extraits et sont **à confirmer** lors du premier essai
+sur un compte réel.
 
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Jira Cloud :
-   tickets** : adresse de votre site (par exemple `https://ma-collectivite.atlassian.net`, sans `/rest/api/3`),
-   authentification **Identifiant et mot de passe d’application** (la seule offerte), identifiant : **l’adresse électronique de
-   votre compte Atlassian**.
-3. Filtre facultatif **Requête JQL** : par exemple `project = ABC ORDER BY created ASC` pour un seul projet. Laissé vide, la
-   connexion lit tous les tickets que votre compte voit (requête `created >= "1970-01-01"`). **Hypothèse, à confirmer sur un
-   site réel** (documentation d’Atlassian non ouverte) : Jira refuserait une requête sans restriction (par exemple
-   `ORDER BY created` seul) ; l’analyse afficherait alors « réponse inattendue de l’outil (400) ».
-4. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
-   reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Les messages
-   « mot de passe d’application » désignent ici ce jeton. **Tester la connexion** fait un seul `GET`.
-5. **Analyser** (aperçu exact : rien n’est écrit) puis **Appliquer** (accord explicite). Colonnes lues : Clé (« ABC-12 »), Titre,
+   tickets d’un projet** : adresse de votre site (par exemple `https://ma-collectivite.atlassian.net`, sans `/rest/api/3`),
+   authentification **Identifiant et mot de passe d’application** (la seule offerte ; toute autre est refusée), identifiant :
+   **l’adresse électronique de votre compte Atlassian**.
+3. **Projet Jira** (obligatoire) : la **clé** du projet (par exemple `ABC` : les lettres qui précèdent le numéro d’un ticket
+   « ABC-12 »), en majuscules, chiffres et « _ » admis après la première lettre, 2 à 10 caractères. **Sans projet, la connexion
+   n’est pas créée** et aucune requête ne part. La connexion lit les tickets de ce projet seulement
+   (`project = "ABC" ORDER BY created ASC`) ; pour plusieurs projets, créez une connexion par projet.
+4. **Requête JQL facultative** : choisissez à la place le connecteur **Jira Cloud : tickets d’un projet, filtrés par une requête
+   JQL**. La requête saisie **s’ajoute** au projet, entre parenthèses (`project = "ABC" AND (votre requête) ORDER BY created
+   ASC`) : elle ne peut pas lire hors du projet choisi. Exemples : `status = "En cours"`, `labels in (web, urgent)`. Sont
+   refusés, avec le message « hors de la forme attendue » : une requête qui contient `ORDER BY` (le tri est fixé), des
+   parenthèses non équilibrées ou imbriquées sur plus de trois niveaux, un texte entre apostrophes (employez les guillemets
+   doubles), une parenthèse ou une barre oblique inverse dans un texte entre guillemets. (Choix d’attente : la question de
+   savoir si la requête doit plutôt remplacer celle du projet est posée au propriétaire.)
+5. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
+   reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Sans jeton enregistré,
+   le message est « Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste ». **Tester la connexion** fait un
+   seul `GET`.
+6. **Analyser** (aperçu exact : rien n’est écrit) puis **Appliquer** (accord explicite). Colonnes lues : Clé (« ABC-12 »), Titre,
    Statut, Catégorie de statut (`new`, `indeterminate`, `done`, fixées par Jira), Type, Priorité Jira, Auteur, Responsable, Projet,
    Étiquettes, Échéance, Mis à jour. La description n’est pas lue (format riche d’Atlassian). Les **noms de statut, de type et de
    priorité sont ceux de votre site** : associez les statuts aux états du projet dans l’analyse. La colonne « Priorité Jira »
    n’est **pas** reliée d’office à la priorité de l’action : une priorité de Jira (« Moyenne », « Highest »…) n’est pas une
    valeur de la méthode et refuserait la ligne ; ne la reliez qu’avec une correspondance de valeurs.
 
+**Connexion Jira créée avant cette version** (sans projet) : elle affiche « Le connecteur a changé : vérifiez les
+correspondances » et ne lit plus rien tant qu’elle n’est pas réglée de nouveau : ouvrez-la, **Modifier**, saisissez le projet,
+enregistrez. **Limite** : si cette connexion portait une requête dans l’ancien filtre « Requête JQL », l’enregistrement est
+refusé (« Filtre « jql » inconnu de ce connecteur ») et l’écran ne permet pas d’ôter ce filtre ; retirez alors la connexion et
+créez-en une nouvelle. Les objets déjà créés restent en place ; **non essayé** : ce que la nouvelle connexion propose pour
+eux — lisez l’aperçu avant d’appliquer, pour ne pas créer de doublons. Correction demandée.
+
 Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. Un compte Project OS
 qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »).
 
-### Trello — non réalisé
+### Trello — simulé seulement
 
-Trello n’est **pas encore lisible** : son API attend deux secrets (une clé d’API et un jeton) dans l’adresse ou dans un en-tête
-`Authorization: OAuth …`, que les connexions actuelles ne savent pas porter sans mettre un secret hors du coffre. L’entrée
-« Trello » du catalogue reste **« Conçu »**, jamais activable. Aucun profil d’import par fichier n’est fourni pour Trello.
+**Trello** se lit par connexion directe (« Depuis un outil »), en **lecture seule** : **rien n’est jamais renvoyé à Trello**.
+État : **testé sur serveur simulé** (essai d’intégration `conn-jt2-trello.test.ts`, parcours e2e `conn-jt2-trello.spec.ts`) ;
+**aucun compte Trello réel n’a été essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction :
+les chemins, les champs, la forme de l’en-tête d’authentification et le comportement des tableaux très fournis sont des
+**hypothèses à confirmer** lors du premier essai sur un compte réel.
+
+Trois connecteurs, un par ressource :
+
+| Connecteur | Ce qu’il lit | Paramètre |
+|---|---|---|
+| **Trello : cartes d’un tableau** | les cartes ouvertes d’un tableau : Titre, Description, Liste (identifiant), Échéance, Échéance tenue, Début, Étiquettes, Adresse, Dernière activité | Tableau Trello |
+| **Trello : listes d’un tableau** | les listes ouvertes d’un tableau : Titre (nom de la liste), Tableau (identifiant), Position | Tableau Trello |
+| **Trello : tableaux du compte** | les tableaux ouverts du compte : Titre, Description, Adresse, Identifiant court, Dernière activité | aucun |
+
+1. **Prérequis côté Trello** : Trello attend **deux secrets** : une **clé d’API** (celle d’un « Power-Up » de votre espace de
+   travail Trello, page d’administration des Power-Ups) et un **jeton** créé depuis cette même page pour votre compte. Le
+   jeton voit ce que votre compte voit ; un jeton en lecture suffit.
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Trello : cartes
+   d’un tableau** : adresse `https://api.trello.com` (sans `/1`), authentification **Clé d’API et jeton** (la seule offerte ;
+   aucun identifiant n’est demandé).
+3. **Tableau Trello** : l’identifiant qui figure dans l’adresse du tableau (`https://trello.com/b/IDENTIFIANT/nom-du-tableau`),
+   lettres et chiffres seulement. Le connecteur « Trello : tableaux du compte » en donne la liste (colonne « Identifiant court »).
+4. Après la création, saisissez la clé dans **Clé d’API Trello** et le jeton dans **Jeton Trello** (deux champs masqués), puis
+   « Enregistrer dans le coffre » : les deux sont exigés ensemble. Ils sont gardés **ensemble, dans une seule entrée du coffre
+   du poste**, liée à l’adresse de l’API : « Effacer le secret » efface la clé et le jeton ; un changement d’adresse demande de
+   les ressaisir. Ils partent **dans un en-tête** de la requête (`Authorization`), **jamais dans l’adresse**, et ne sont jamais
+   écrits dans l’espace, ses sauvegardes, l’historique ni un message d’erreur. Une valeur de moins de 4 caractères, ou qui
+   contient un espace, un retour à la ligne, un guillemet, une barre oblique inverse ou un caractère accentué, est refusée (les
+   blancs d’un copier-coller en début et en fin sont retirés par l’écran).
+5. **Tester la connexion** (un seul `GET`), **Analyser** (aperçu exact : rien n’est écrit), puis **Appliquer** (accord explicite).
+   Un refus de Trello est rendu comme « accès refusé par l’outil (401) » : vérifiez la clé, le jeton et sa durée de validité.
+
+Limites connues :
+
+- **Liste d’une carte** : une carte ne porte que l’**identifiant** de sa liste, pas son nom. Pour suivre l’état, reliez la colonne
+  « Liste (identifiant) » au statut et associez chaque identifiant à un état du projet dans l’analyse. Le connecteur « Trello :
+  listes d’un tableau » lit le nom et l’identifiant de chaque liste ; **non vérifié à l’écran** : que l’aperçu montre cet
+  identifiant en face du nom. Les noms de liste ne sont donc pas encore lisibles directement sur une carte.
+- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Si Trello plafonnait le nombre
+  de cartes rendues (hypothèse non vérifiée : 1 000 ?), les cartes au-delà **ne seraient pas lues et rien ne le signalerait**.
+  Tant que l’essai réel n’a pas tranché, ne vous fiez pas à cette connexion pour un tableau de l’ordre du millier de cartes.
+- **Cartes, listes et tableaux archivés** : jamais lus. Une carte archivée après avoir été lue apparaît donc comme disparue à
+  l’analyse suivante.
+- **Échéance et début** : le jour retenu est celui de la date en temps universel ; une échéance tard le soir ou tôt le matin
+  (heure de Paris) peut être décalée d’un jour. L’heure n’est pas lue.
+- **Étiquettes** : les noms seulement ; une étiquette sans nom (couleur seule) n’est pas lue. Membres, commentaires, listes de
+  contrôle et pièces jointes ne sont pas lus.
+- Aucun profil d’import par fichier n’est fourni pour Trello.
 
 ## Messagerie — simulé seulement
 

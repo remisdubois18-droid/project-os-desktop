@@ -1,8 +1,9 @@
 /**
  * Parcours Jira Cloud de bout en bout (fiche CONN-JT, UC-39) contre le site Jira simulé local
- * (`tests/fixtures/conn-jt/jira-server.ts`) : choix du connecteur « Jira Cloud : tickets », adresse du site, identifiant
- * (adresse électronique) et jeton d'API au coffre, filtre JQL, test de connexion, analyse (aperçu, 2 pages), application
- * confirmée, relance sans doublon ; lecture seule (GET seulement, Basic, jeton jamais dans l'adresse).
+ * (`tests/fixtures/conn-jt/jira-server.ts`) : choix du connecteur « Jira Cloud : tickets d'un projet », **projet Jira exigé**
+ * (CONN-JT2 : sans lui, la connexion ne se crée pas), adresse du site, identifiant (adresse électronique) et jeton d'API au
+ * coffre, test de connexion, analyse (aperçu, 2 pages), application confirmée, relance sans doublon ; lecture seule (GET
+ * seulement, Basic, jeton jamais dans l'adresse) ; les tickets d'un autre projet ne sont pas lus.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -39,10 +40,13 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     await page.getByLabel('Nom de la connexion').fill('Tickets Jira');
     await page.getByLabel('Depuis un outil').click();
     // Choix du connecteur parmi les descripteurs fournis.
-    await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'Jira Cloud : tickets' });
-    await expect(page.getByText('Depuis un outil : Jira Cloud : tickets')).toBeVisible();
+    await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'Jira Cloud : tickets d’un projet' });
+    await expect(page.getByText('Depuis un outil : Jira Cloud : tickets d’un projet')).toBeVisible();
     await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
-    await page.getByLabel('Requête JQL (par exemple project = ABC ORDER BY created ASC) (filtre facultatif)').fill('project = INTRA ORDER BY created ASC');
+    // Projet exigé (CONN-JT2) : champ obligatoire, plus de requête libre qui lirait tout le site.
+    const projet = page.getByLabel('Projet Jira (clé, par exemple ABC)');
+    await expect(projet).toHaveAttribute('required', '');
+    await expect(page.getByLabel(/Requête JQL/)).toHaveCount(0);
     await page.getByLabel('Adresse de base de l’outil (API)').fill(jira.url);
     // Le descripteur n'offre que Basic : identifiant = adresse électronique, jeton d'API saisi après la création.
     await expect(page.getByLabel('Authentification').locator('option')).toHaveCount(1);
@@ -57,6 +61,12 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     await expect(page.getByLabel('Synchroniser « Priorité »')).not.toBeChecked();
     await expect(page.getByLabel('Synchroniser « Responsable »')).toBeChecked();
     await expect(page.getByLabel('Synchroniser « Échéance »')).toBeChecked();
+    // Sans projet, la connexion ne se crée pas (le champ obligatoire retient le formulaire) : aucune connexion, aucune requête.
+    await page.getByRole('button', { name: 'Créer la connexion' }).click();
+    await expect(page.getByRole('heading', { name: 'Connexion « Tickets Jira »' })).toHaveCount(0);
+    expect(await api<unknown[]>(page, 'connectors.list', { projectId: project.id })).toHaveLength(0);
+    expect(jira.log).toHaveLength(0);
+    await projet.fill('INTRA');
     await page.getByRole('button', { name: 'Créer la connexion' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Tickets Jira »' })).toBeVisible();
 
@@ -82,7 +92,7 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     expect(new Set(jira.log.map((l) => l.method))).toEqual(new Set(['GET']));
     const basic = `Basic ${Buffer.from(`${JIRA_EMAIL}:${JIRA_TOKEN}`, 'utf8').toString('base64')}`;
     expect(jira.log.every((l) => l.headers.authorization === basic && !l.path.includes(JIRA_TOKEN))).toBe(true);
-    expect(jira.log.every((l) => new URL(l.path, 'http://x').searchParams.get('jql') === 'project = INTRA ORDER BY created ASC')).toBe(true);
+    expect(jira.log.every((l) => new URL(l.path, 'http://x').searchParams.get('jql') === 'project = "INTRA" ORDER BY created ASC')).toBe(true);
     expect(jira.log.some((l) => new URL(l.path, 'http://x').searchParams.get('nextPageToken') === 'p100')).toBe(true);
   } finally {
     await app.close();
