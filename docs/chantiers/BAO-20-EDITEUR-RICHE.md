@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-20-editeur`
 - **UC** : UC-23, UC-24, UC-32 (à préciser)
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif depuis le 2026-11-18 (session lancée) ; étude écrite, **à relire par l'orchestrateur** avant toute construction
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Le propriétaire a choisi l'éditeur riche « Lexical » le 2026-11-18 (D-255). **Chantier d'étude seulement :
   aucun code produit, aucune dépendance ajoutée.** Étudier, avant toute construction : où mettre l'éditeur en premier ;
@@ -132,12 +132,46 @@ Aucun fichier du produit modifié.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **UC de la fiche** : l'étude propose UC-16 (description de carte, premier emplacement), puis UC-30 (notes de réunion) et
+   UC-32 (compte rendu) ; UC-23 et UC-24 ne sont pas rattachés (étude, § 2). À corriger dans l'en-tête et au registre à
+   l'intégration.
+2. **Demandes à transmettre** (étude, § 8) : T10 (recherche dans le texte sans marques) ; IA-ANON et RES-PERS2 (essai « nom
+   coupé par une marque ») ; PIL (forme de `cr.sections` dans PIL-CR-1) ; module des réunions (listes générées sans lignes
+   indentées qui cassent la liste) ; communications (deux découpages de marques coexistent).
+3. **Six questions au propriétaire** à verser dans `DECISIONS_OUVERTES_PROPRIETAIRE.md` (étude, § 7), dont la question 2,
+   qui revient sur P6 de T7 si une autre réponse que « garder les marques » est donnée.
 
 ## Questions au propriétaire
 
-(aucune ; l'étude écrit les siennes dans son document, dont le retour éventuel sur la décision P6 de T7)
+Écrites dans l'étude, § 7 (six questions). En bref : (1) premier emplacement (proposé : description des cartes, puis notes,
+puis compte rendu) ; (2) garder les marques actuelles comme format (proposé : oui ; toute autre réponse revient sur P6) ;
+(3) mise en forme des **nouvelles** versions publiées du compte rendu (anciennes jamais converties) ; (4) garder une saisie
+« avec les marques » à côté de l'éditeur ; (5) marques gardées à l'export (P6) ; (6) étoiles tapées comme texte sans
+échappement.
 
 ## Journal
 
 2026-11-18 — fiche écrite au moment A (D-256).
+
+2026-11-18 — **Étude écrite** (session BAO-20, branche `claude/bao-20-editeur` partie de `claude/scr-integration` à `558fa07`).
+- **UC visés** (proposition) : UC-16 (premier emplacement : description de carte), puis UC-30, UC-32 ; UC-23 et UC-24 non
+  rattachés.
+- **Fichiers modifiés** : `docs/conception/EDITEUR_RICHE_2026-11-18.md` (nouveau) ; cette fiche. Aucun fichier du produit,
+  aucune dépendance ajoutée, aucun fichier partagé.
+- **Sources lues** : `CLAUDE.md`, `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` § 7, `docs/USE_CASES.md` (UC-16,
+  23, 24, 30, 32), `docs/DECISIONS.md` (D-255, D-256), `docs/conception/BRIQUES_LIBRES_2026-11-18.md` (§ 2.4, point
+  juridique 5, annexe), fiche T7 (P6, étapes 12 à 15, limites), fiches PIL (§ 4.5), IA-ANON, CONN-M365-2, RES-PERS2,
+  registre (l. 526, 528, 664) ; code cité dans l'étude (rich-text, DescriptionField, réunions, fusion, recovery-fields,
+  recherche, anonymisation, exports, communications) ; inventaire des 52 `<textarea>` en deux relevés délégués,
+  contrôlés par sondage.
+- **Mesures** (hors dépôt, commandes dans l'annexe de l'étude) : Lexical 0.53.0 est la dernière version (2026-10-28) ;
+  fermeture de 35 paquets, tous MIT (dont `yjs`, dépendance pair, non embarqué) ; +92,5 Kio compressés avec Vite 8.3.8
+  (+147 Kio avec esbuild sans condition `production`) ; aller-retour par `@lexical/markdown` **non fidèle** aux marques
+  T7c ; JSON de Lexical 11 fois plus gros que le texte.
+- **Vérification** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-20` avant le premier changement
+  et à la fin : « aucun chevauchement trouvé », 0 bloquant, 0 à examiner, les deux fois.
+- **Limites** : aucun essai d'écran ni de lecteur d'écran (axe repris de BAO-0) ; reprise de l'`id` par la zone de Lexical
+  non essayée ; `ALTER TABLE` sur `meeting_minutes` (déclencheurs) non essayé ; mesures de poids sur une page d'essai, pas
+  sur le produit assemblé ; estimations de durée [H].
+- **Décisions ouvertes** : six questions au propriétaire (étude, § 7) ; cinq demandes à d'autres chantiers (§ 8) ; format des
+  sections publiées (ouvert depuis le 2026-10-05) ; UC de la fiche à corriger.
