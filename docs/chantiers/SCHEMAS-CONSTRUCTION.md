@@ -4,7 +4,7 @@
 - **UC** : UC-16, UC-21 (demande D7 de l'étude : aucun UC ne décrit les schémas ; vérifié le 2026-11-19 dans `docs/USE_CASES.md` :
   aucun des mots « schéma », « carte d'idées », « carte mentale », « tableau blanc » ; « diagrammes » n'y figure qu'au sujet des
   formats Visio d'UC-23, R-20. **Rattachement décidé par la coordination (D-258) : UC-16 et UC-21**)
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (fichiers hostiles, SVG injecté dans l'impression : sécurité, cas d ; décision de
   la coordination à la relecture du moment A)
 - **Mission** : construire les schémas, d'après l'étude `docs/conception/SCHEMAS_2026-11-18.md` (BAO-23, intégrée à D-257).
@@ -345,3 +345,86 @@ D6 reste ouverte (voir « `.vsdx` » plus bas).
 
 2026-11-19 — fiche corrigée après la relecture indépendante du moment A (« à corriger avant lancement ») : tableau blanc
 sorti vers TABLEAU-BLANC, niveau 3, UC décidés, T2b, B1, B2, I4 à I10, mineurs.
+
+2026-11-19 — session lancée. `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` avant tout changement :
+0 bloquant nouveau, 0 bloquant connu, 2 « à examiner » (UC-16 et UC-21 partagés sans découpage au registre), 1 information
+(CH-131, attribution double attendue de `documents/diagram-*.ts`).
+
+### 2026-11-19 — T0 contrats (UC-16, UC-21)
+
+**Décisions confirmées par la fiche, appliquées.** Voie A (schéma = document) ; extension `.posschema` ; `schemaVersion: 1` ;
+source de version `imported` ; aucune table, aucune migration, aucune ligne dans `sync/**` hors `recovery-fields.ts`.
+
+**Noms des méthodes (proposés par la fiche, confirmés ici, écrits au journal § 8 de `docs/CONTRACTS.md`).**
+`documents.createDiagram`, `documents.saveDiagramVersion`, `documents.readDiagram`, `documents.exportDiagram`
+(`format` : `svg`, `vsdx`, `pdf`), `documents.exportDiagramPng`.
+
+**Choix techniques de T0 (réversibles).**
+- Taille d'un fichier de schéma : **4 Mio** (`DIAGRAM_LIMITS.maxBytes`). Autres bornes : 2 000 nœuds, 10 000 liens (alignées sur
+  `VSDX_LIMITS`), 50 couloirs, 300 caractères par libellé, positions dans [-100 000 ; 100 000], largeur et hauteur d'un nœud dans
+  [20 ; 2 000] (plus strict que la fiche, qui borne à [-1e5 ; 1e5]), 20 figures par impression, PNG de 16 Mio et 16 384 px de côté.
+- Bornes avant analyse : à la lecture, taille du fichier contrôlée avant `JSON.parse` (au service, puis encore dans
+  `parseDiagramBytes`) ; à l'écriture, nombre de nœuds, de liens et de couloirs contrôlé avant l'analyse des éléments
+  (`countProblem`), puis octets écrits par le noyau et bornés avant toute écriture.
+- Structure refusée : identifiants en double, lien vers un nœud absent, lien d'un nœud vers lui-même, lien en double, cycle de
+  parents, couloir absent ; une carte d'idées n'a ni couloir ni forme de procédure ; une procédure n'a pas de parent.
+- Libellé : aucun caractère de contrôle ni saut de ligne (le dessin coupe les lignes lui-même).
+- Journal : actions existantes `documents.imported` et `documents.version_imported` avec les libellés propres « Schéma créé » et
+  « Version N du schéma enregistrée ». Une action nouvelle aurait demandé de modifier les inventaires d'`access/service.ts` et de
+  `backup/audit.ts` (hors de mes fichiers) ; la fiche dit « comme un import ».
+- Une copie de travail modifiée hors de l'application est d'abord conservée comme version (`external`), puis la nouvelle version
+  est écrite : même enchaînement qu'`importVersion`.
+- Exports : le contrat est posé en entier à T0 ; les gestionnaires répondent `UNSUPPORTED` jusqu'à la tranche de chaque format
+  (SVG : T2 ; `.vsdx` : T3 ; PNG et PDF : T4).
+- **Ordre T0 / T1.** Le contrat importe le schéma `zod` du noyau et l'impression appelle l'écrivain SVG : `src/core/diagrams/`
+  (modèle, géométrie, écrivain SVG, plan, conversion `.vsdx`) est donc livré dès T0. T1 apporte les essais propres aux écrivains
+  (`schemas-t1-*`), leurs mutations et les corrections qu'ils demandent. Ces fichiers du noyau n'ont pas eu d'essai rouge à eux
+  avant d'être écrits ; les essais de T0, eux, ont été lancés rouges d'abord (ci-dessous).
+
+**Fichiers.**
+- Nouveaux : `src/core/diagrams/{model,geometry,svg-writer,outline,vsdx,index}.ts` ;
+  `src/backend/modules/documents/diagram-store.ts`, `diagram-export.ts` ; `tests/fixtures/schemas/models.ts` ;
+  `tests/unit/schemas-t0-print-figures.test.ts` ; `tests/integration/schemas-t0-contrat.test.ts`,
+  `schemas-t0-deux-postes.test.ts`, `schemas-t0-anonymise.test.ts`.
+- Passages bornés et fichiers partagés, **ajouts seuls** (`git diff --numstat` : 0 ligne retirée dans chacun) :
+  `src/core/contracts/api/documents.ts` (+73 : un import, cinq entrées de `documentsParams` après `documents.exportTimelinePdf`,
+  cinq de `DocumentsResults`) ; `src/core/documents/print-html.ts` (+35 : un import, `figures?`, `PrintFigure`,
+  `PRINT_MAX_FIGURES`, le rendu après la boucle des tables) ; `src/backend/modules/documents/service.ts` (+82 : un import,
+  `createDiagram` après `importFile`, `saveDiagramVersion` après `importVersion`) ; `src/backend/modules/documents/index.ts`
+  (+13 : imports, cinq gestionnaires, trois lignes d'`uncapturedMethods`) ; `src/backend/modules/sync/recovery-fields.ts` (+3) ;
+  `src/core/access/catalog.ts` (+11 : bloc « SCHEMAS », après `documents.divergences`) ;
+  `tests/integration/f3b-garde-inventaire.test.ts` (+4 : bloc « SCHEMAS (ajout seul) », placé après CONN-M365 — les blocs
+  SONDAGES et GANTT-LIENS ne sont pas sur cette branche) ; `docs/CONTRACTS.md` (+2 lignes au journal § 8).
+
+**Essais rouges d'abord.** `tests/unit/schemas-t0-print-figures.test.ts` avant l'ajout à `print-html.ts` : 7 échecs sur 8 (les
+deux empreintes « sans figure » relevées à ce moment-là sur le fichier non modifié, puis figées dans l'essai).
+`tests/integration/schemas-t0-contrat.test.ts` avant le contrat et le service : 22 échecs sur 23.
+
+**Vérifications exécutées (résultats).**
+- `npx vitest run tests/unit/schemas-t0-print-figures.test.ts tests/integration/schemas-t0-contrat.test.ts` : 33 réussis, 0 échoué,
+  0 ignoré.
+- `npx vitest run tests/integration/schemas-t0-anonymise.test.ts tests/integration/schemas-t0-deux-postes.test.ts` : 2 réussis.
+  Hypothèses [H] de l'étude **vérifiées** : un schéma créé sur A se relit sur B, et sa version suivante sur A, sans ligne nouvelle
+  dans la réplication ; le plan textuel rangé dans `content_text` est couvert par l'anonymisation générique (« Relance par
+  Bernard » devient « Relance par Personne N »).
+- Inventaires : les 61 fichiers d'essai qui parcourent les méthodes d'API ou les règles d'accès (dont
+  `f3b-garde-inventaire`, `recovery-fields-inventory`) : 960 réussis, 0 échoué.
+- `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent. `node scripts/build.mjs` : « Build terminé »
+  (51 paquets regroupés, comme avant : aucun paquet ajouté à T0).
+- Mutations (une à la fois, fichier rétabli après chacune) : **11 tuées sur 12**. Tuées : modèle non revalidé par l'impression ;
+  figure non comptée dans la borne d'octets ; champ inconnu d'une figure accepté ; texte du SVG non échappé ; `baseVersion` non
+  contrôlée ; taille en octets non contrôlée à l'écriture ; clé inconnue d'un nœud acceptée ; extension du document non
+  contrôlée ; identifiant de tâche écrit dans le plan ; `assertDocWritable` retiré de la version ; validation du fichier retirée
+  à la lecture. **Survivante, équivalente** : `assertWritable` retiré de `createDiagram` — `items.create` du noyau refuse déjà un
+  projet clos avec le même message ; l'appel reste (même enchaînement qu'`importFile`, exigé par la fiche et par
+  `f3b-garde-inventaire`). Deux mutations avaient d'abord survécu (borne d'octets de la figure : le plan seul faisait dépasser ;
+  `assertDocWritable`) : les essais ont été durcis, puis relancés.
+
+**Limites de T0.**
+- L'essai « projet clos » par l'API reçoit `FORBIDDEN` du garde des droits avant le service ; le refus du service lui-même est
+  éprouvé par un appel direct au service.
+- Un plan textuel de plus de 1 Mio ne voyage pas avec l'opération (règle existante des documents) et, sur l'autre poste, le texte
+  de recherche d'un `.posschema` reste alors vide (aucun lecteur de texte pour cette extension dans `textOfReceived`, hors de mes
+  fichiers). Borne jamais atteinte par un schéma ordinaire.
+- `PROJECT_OS_REQUIRE_ACCESS=1` désigne le lecteur de fichiers Access (essais du composant), pas le contrôle des droits : les
+  droits sont éprouvés en équipe (comptes « Lecteur » et « Tiers »).
