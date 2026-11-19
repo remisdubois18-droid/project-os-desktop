@@ -112,23 +112,28 @@ export class TimesheetsService {
   }
 
   /**
-   * Projet et éléments lus par le compte ; refus unique sinon (aucun signe d'existence). La décision est prise **avant** de charger le
-   * projet par les services du noyau (qui valident chaque élément et lèveraient une erreur portant un identifiant) : lignes relues une à
-   * une (`readRow`, jamais d'exception), décision à blanc par élément.
+   * Projet et éléments lus par le compte ; refus unique sinon (aucun signe d'existence). La décision est prise **avant** de charger quoi
+   * que ce soit par les services du noyau (qui valident chaque élément et lèveraient une erreur portant un identifiant) : lignes relues
+   * une à une (`readRow`, jamais d'exception), décision à blanc par élément. Ensuite, **seuls les éléments lus** sont chargés
+   * (`items.list` borné à leurs identifiants) : un élément non lu qui ne se relit plus ne lève rien et ne dit rien. Un élément lu qui ne
+   * se relit plus lève l'erreur d'intégrité ordinaire, celle qu'`items.get` rendrait à ce compte.
    */
   private scope(projectId: string): Scope {
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
     if (!row || row.deleted_at) throw unknownProject();
     const d = readDecider(this.s);
-    const readsSome = (): boolean =>
-      this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).some((x) => {
+    const readIds = this.s.db
+      .all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId)
+      .filter((x) => {
         const r = readRow(this.s, x.id);
-        return r !== null && d.reads(r);
-      });
-    if (!d.project(projectId) && !readsSome()) throw unknownProject();
-    const items = this.s.items.list({ projectId }).filter((i) => d.reads(i));
+        return r !== null && !r.deleted && r.projectId === projectId && d.reads(r);
+      })
+      .map((x) => x.id);
+    if (readIds.length === 0 && !d.project(projectId)) throw unknownProject();
+    // La fiche du projet et sa méthode : une seule ligne de `projects`, d'un projet dont le compte lit la fiche ou au moins un élément.
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
+    const items = readIds.length > 0 ? this.s.items.list({ projectId, ids: readIds }) : [];
     return { project, def, workload: resolveFinanceConfig(def).config?.workload ?? null, items, d };
   }
 
@@ -276,7 +281,7 @@ export class TimesheetsService {
       const targets = new Map<string, ReadRow>();
       for (const c of cells) if (!targets.has(c.itemId)) targets.set(c.itemId, this.target(d, projectId, c.itemId));
       // 2. Projet modifiable, charge configurée, types qui portent une charge.
-      const { workload } = this.writable(projectId);
+      const { def, workload } = this.writable(projectId);
       const loadTypes = new Set(workload.types.map((t) => t.typeKey));
       const seen = new Set<string>();
       cells.forEach((c, i) => {
@@ -305,14 +310,28 @@ export class TimesheetsService {
         if (!found) throw new PosError('VALIDATION', 'Cette personne n’est pas dans la liste des personnes : choisissez une personne de la liste.', [{ path: 'personId', message: 'Personne hors liste.' }]);
         person = found;
       }
-      // 4. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
+      // 4. Élément terminé ou annulé : aucun temps nouveau (l'écran ne propose pas ces éléments) ; un temps déjà saisi pour cette
+      //    personne et ce jour se corrige ou se retire, une case vide sans temps reste sans effet.
+      const existing = (c: CellInput) => this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+      cells.forEach((c, i) => {
+        const t = targets.get(c.itemId)!;
+        const category = stateCategory(def, t.typeKey, t.state);
+        if (category !== 'done' && category !== 'cancelled') return;
+        if (c.quantity === null || roundAmount(c.quantity) <= 0 || existing(c)) return;
+        throw new PosError(
+          'VALIDATION',
+          `« ${t.title} » est ${category === 'done' ? 'terminé' : 'annulé'} : aucun temps nouveau ne s’y saisit. Un temps déjà saisi s’y corrige ou s’y retire.`,
+          [{ path: `entries.${i}.itemId`, message: category === 'done' ? 'Élément terminé.' : 'Élément annulé.' }],
+        );
+      });
+      // 5. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
       let written = 0;
       let removed = 0;
       const now = this.s.now();
       const by = this.s.actor.name;
       for (const c of cells) {
         const quantity = c.quantity === null ? 0 : roundAmount(c.quantity);
-        const before = this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+        const before = existing(c);
         if (quantity <= 0) {
           if (!before) continue;
           this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);

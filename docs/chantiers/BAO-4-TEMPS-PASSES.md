@@ -322,6 +322,25 @@
 - **D11 — étape 3** (feuille de la semaine tous projets dans « Mon travail ») : non construite, comme prévu ; elle demande des
   fichiers d'une autre zone.
 
+- **D12 — journal de synchronisation du poste (`sync_ops`, zone SD) et export (SAV-ANON-COURRIELS)** — constat de la relance 1,
+  **vérifié par exécution** (essai à deux postes, sonde lue puis retirée) : une méthode déclarée « non captée » n'est jamais envoyée,
+  mais `sync/service.ts` (`journalTransaction` puis `journalCallEnd`, l. 1225-1250 et 1323-1350) en garde une ligne **locale**
+  (`state = 'local'`, `reason = 'declared'`) avec **les paramètres de l'appel**. Pour `timesheets.set`, `setFor`, `setRemaining` et
+  `erasePerson`, cette ligne porte donc l'élément, l'identifiant de la personne, **le jour et la quantité** — ce que le Journal du
+  projet ne garde pas, par consigne. Elle reste après une correction, après `erasePerson`, et `purgeProject` ne la retire pas. Elle
+  n'existe que sur un poste relié à un point. L'export des données (`backup.exportData`, même avec `anonymizeOthers`) contient la
+  table `sync_ops` : les lignes `timesheets.set` et `timesheets.setFor` y ont été lues en entier, paramètres compris (sortie de la
+  sonde coupée ensuite : les deux autres non lues dans l'export, présentes dans la base). Même comportement pour
+  `people.*` (nom de la personne ajoutée en clair dans `params`). **Non vérifié** : si ces lignes locales sont un jour purgées ; ce
+  que l'export anonymisé fait de `account_name` et de `params` quand l'auteur est un autre compte. Demande : ne pas garder les
+  paramètres d'une méthode déclarée propre au poste (ou laisser un module le demander), et classer `sync_ops.params` dans l'export
+  anonymisé. Rien de corrigé ici : aucun de ces fichiers n'est attribué. La phrase de la fiche « rien n'est capté » se lit donc :
+  « rien n'est mis en attente d'envoi ni rejoué » ; une trace locale existe.
+- **D13 — `src/renderer/features/finance/index.tsx`** (Chantier E ; règle CH-12) : `hasWorkloadBlock` (l. 13-16) n'est pas exporté ;
+  `features/timesheets/index.tsx` (l. 10-17) en tient une copie identique. Demande : l'exporter (ou le placer dans un fichier commun
+  de l'interface), puis remplacer la copie par un import. À vérifier alors : que `lint:boundaries` admet l'import d'un module
+  d'interface par un autre (non vérifié).
+
 ## Questions au propriétaire
 
 1. **Répondue (2026-11-19, D-260).** À « Un compte Observateur (lecture seule) peut-il saisir ses propres temps passés ? », le
@@ -351,6 +370,10 @@
    enregistre des temps et quand.
 8. **Total du tableau : un élément annulé compte-t-il dans le prévu ?** *Appliqué en attendant* : son prévu et son réalisé entrent
    dans les totaux, il n'a ni reste ni écart ; le pied du tableau peut donc afficher un prévu sans écart correspondant.
+
+9. **Peut-on encore saisir un temps sur un élément terminé ou annulé** (par exemple, un temps saisi en retard, après la clôture de
+   l'élément) ? *Appliqué en attendant* (relance 1, le plus strict) : non, ni à l'écran ni par appel direct ; un temps déjà saisi
+   s'y corrige ou s'y retire. Pour ajouter un temps, il faut rouvrir l'élément.
 
 ## Journal
 
@@ -424,73 +447,151 @@
     - si la méthode ne configure plus du tout la charge, l'onglet disparaît et les temps restent, non comptés ;
     - visibilité des deux genres d'historique pour un lecteur partiel : lue dans le code par la relecture, non essayée.
   - **Décisions ouvertes** : questions 1 à 8 ; demandes D1 à D11.
+- 2026-11-19 — **Relance 1** (après la relecture adverse, qui a rendu « conforme »). Étape 2 non commencée. Rien n'est intégré :
+  **la suite complète doit être rejouée par l'orchestrateur sur le produit assemblé** ; elle n'a pas été relancée ici (seuls les
+  essais listés plus bas l'ont été).
+  - **Point 1 — fait.** `src/backend/modules/timesheets/service.ts:116-133` : `scope()` relit les lignes une à une, décide, puis ne
+    charge que les éléments lus (`items.list` borné à leurs identifiants, l. 131) ; `projects.get` ne lit que la ligne du projet.
+    Essai `tests/integration/bao4-droits.test.ts:221` (compte limité à un élément ; l'autre élément porte des valeurs qui ne se
+    relisent plus). Résultat vérifié : avant, `WORKSPACE_INVALID` rendu à ce compte ; après, sa ligne seule. À savoir : un compte qui
+    **lit** l'élément abîmé reçoit toujours l'erreur d'intégrité (comme par `items.get`) : tout l'onglet lui est alors fermé.
+  - **Point 2 — fait, avec un constat.** `tests/integration/bao4-deux-postes.test.ts:56` (point réel en boucle locale, postes
+    simulés) : les quatre écritures faites sur A n'arrivent ni au point ni sur B (tables, événements, `sync_ops`), un élément créé en
+    même temps y arrive. **L'affirmation « n'apparaît pas dans `sync_ops` » est fausse telle quelle** : le premier jet de l'essai
+    était rouge, A garde une ligne locale par appel, jamais mise en attente d'envoi, **avec les paramètres** (jour et quantité) ;
+    l'export la contient. Voir la demande **D12**. L'essai affirme donc « locale, jamais en attente, jamais appliquée ». Mutation
+    tuée : sans `uncapturedMethods`, l'essai échoue (`state: pending`, horodatage d'envoi posé).
+  - **Point 3 — non fait dans le code, demande écrite.** `hasWorkloadBlock` n'est pas exporté par `features/finance/index.tsx`
+    (fichier d'un autre chantier) : demande **D13** ; commentaire en tête de la copie, `src/renderer/features/timesheets/index.tsx:10-13`.
+  - **Point 4 — fait.** `service.ts:306-320` : sur un élément terminé ou annulé, un temps nouveau est refusé (`VALIDATION`, phrase
+    l. 316) ; corriger ou retirer un temps déjà saisi pour cette personne et ce jour reste permis ; tout l'enregistrement est refusé si
+    une case l'est. Écran mis d'accord : `TimesheetTab.tsx:147-148` (cases sans temps désactivées sur une ligne terminée ou
+    annulée). Essais : `tests/integration/bao4-temps.test.ts:113` ; e2e `tests/e2e/bao4-temps.spec.ts:149-162`. Choix métier
+    ouvert : **question 9**.
+  - **Point 5 — fait.** Guide `docs/guide/06-risques-budget.md:193-196` (le cumul relu chaque jour redonne le détail par jour d'un
+    élément porté par une seule personne) et `:202-208` (l'export, même « sans les noms des autres », garde les lignes des autres
+    sous un identifiant stable ; trace locale du journal de synchronisation) ; `:215-216` (élément terminé ou annulé). Écran :
+    `TimesheetTab.tsx:476`.
+  - **Point 6 — fait** (cette section).
+  - **Non touché**, comme demandé : D1, D3, D6, D7, D8, registre, STATUS, DECISIONS, `.github/`, liste des personnes (D10), réglages
+    des questions 1, 6 et 7, échecs du lecteur OneNote.
+  - **Sorties rouges gardées** (avant correction, `npx vitest run tests/integration/bao4-droits.test.ts
+    tests/integration/bao4-temps.test.ts -t "relance 1"`) : « Tests 2 failed | 23 skipped (25) » —
+    `bao4-droits.test.ts:230` : « PosError: Les champs enregistrés de cet élément sont invalides. » (rendu au compte qui ne lit pas
+    l'élément) ; `bao4-temps.test.ts:125` : « Error: Un refus était attendu. ». Essai à deux postes, premier jet : « AssertionError:
+    expected [ …(4) ] to deeply equal [] » (les quatre lignes `timesheets.*` de `sync_ops`, avec `"day":"2026-11-16","quantity":3`).
+  - **Commandes exécutées et décomptes recopiés** (2026-11-19, conteneur Linux) :
+    - `npm ci` : les dépendances étaient absentes du conteneur ; le `typecheck` lancé avant ne vérifiait rien (« Cannot find type
+      definition file for 'node' »). Relancé après installation.
+    - `npm run typecheck`, au début (après installation) et à la fin : sortie sans erreur, code 0.
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé ».
+    - `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+    - `npx vitest run` sur les six fichiers du chantier (`bao4-summary`, `bao4-grille`, `bao4-temps`, `bao4-droits`,
+      `bao4-envois-ia`, `bao4-deux-postes`) : « Test Files 6 passed (6) — Tests 43 passed (43) » (40 d'avant et 3 nouveaux).
+      `bao4-deux-postes` lancé trois fois de suite : « Tests 1 passed (1) » chaque fois.
+    - `npx vitest run` sur `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`,
+      `presets-sans-assistant`, `tl2-historique-api` : « Test Files 6 passed (6) — Tests 212 passed | 1 skipped (213) ».
+    - `npx vitest run` sur `access.test.ts`, `w4-1-journal-genres.test.ts`, `aud-8-journal-actions.test.ts` : « Test Files 3 failed
+      (3) — Tests 3 failed | 27 passed (30) » — les trois échecs connus (D3 : « expected 89 to be less than or equal to 85 » ; D7),
+      inchangés, non modifiés.
+    - `node scripts/build.mjs` : « Build terminé », code 0 ; puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao4-temps.spec.ts` : « 2 passed (6.0s) ».
+  - **Limites de cette relance** :
+    - suite complète non rejouée (voir plus haut) ; aucun essai sous Windows ;
+    - D12 : la trace locale de `sync_ops` n'est pas corrigée (hors de mes fichiers) ; le guide la dit ;
+    - constat hors chantier, **hypothèse non approfondie** : dans l'essai à deux postes, la comparaison des tables répliquées
+      (`identical`) a échoué deux fois sur trois sur `items` — `created_at` de l'élément décalé d'une milliseconde entre A et le
+      point. La comparaison a été retirée de mon essai (elle ne prouve rien sur les temps) ; à regarder par la zone SD ;
+    - le refus du point 4 n'a pas d'essai en espace d'équipe (même code que l'espace individuel) ;
+    - écran : la raison d'une case désactivée n'est dite que par une infobulle (`title`), pas par un texte lu à coup sûr par un
+      lecteur d'écran.
+  - **Décisions ouvertes** : questions 1 à 9 ; demandes D1 à D13.
 - 2026-11-19 — **Relance 2** (réponse du propriétaire à la question 1, D-260 ; mineurs de la relecture de suivi). Étape 2 non
-  commencée. À intégrer et à vérifier par l'orchestrateur sur le produit assemblé.
+  commencée. Rien n'est intégré : à intégrer et à vérifier par l'orchestrateur sur le produit assemblé.
+  - **Incident de la session, à savoir** : le conteneur avait extrait la branche à `0b8464d`, **sans le commit de la relance 1**
+    (`e081818`, pourtant déjà poussé). Le point 1 a donc été écrit sur cette base ancienne ; le premier envoi a été refusé, la
+    relance 1 a été fusionnée (commit de fusion, deux conflits résolus à la main : cette fiche et `TimesheetTab.tsx`), puis le point 2
+    a été repris sur l'écran de la relance 1 (cases désactivées d'une ligne terminée ou annulée). Tous les décomptes « à la fin »
+    ci-dessous sont ceux d'**après** la fusion.
   - **UC couverts** : UC-18, en partie (droits de la saisie des temps ; accessibilité de la grille).
   - **Point 1 — un compte en lecture seule ne saisit plus** (décision confirmée : D-260).
     - Catalogue, bloc BAO-4 seul : `timesheets.set` et `timesheets.setRemaining` deviennent des écritures ordinaires, groupe `items`
       (celui d'`items.update`), portée du projet (`src/core/access/catalog.ts:478` et `:479` ; commentaire du bloc l. 462-469). Choix
-      dit : la règle du catalogue plutôt qu'un contrôle du service, pour que le refus soit celui du contrôle d'accès (message et ligne
-      « Refus d'accès » au Journal). Portée « projet » et non « élément » : une saisie vise plusieurs éléments, et une cible « élément »
-      ferait répondre le contrôle d'accès avant le refus unique « inconnu ou non lu » du service. Aucun autre bloc touché.
+      dit : la règle du catalogue plutôt qu'un contrôle du service, pour que le refus soit celui du contrôle d'accès (son message et
+      sa ligne « Refus d'accès » au Journal). Portée « projet » et non « élément » : une saisie vise plusieurs éléments, et une cible
+      « élément » ferait répondre le contrôle d'accès avant le refus unique « inconnu ou non lu » du service. Aucun autre bloc touché.
     - Rôles prédéfinis (non modifiés) : Contributeur (écriture du groupe `items`), Responsable de projet et Administrateur saisissent ;
       Observateur et **Valideur** (il ne tient que `items.transition`) lisent seulement. Les lectures `timesheets.week` et
-      `timesheets.summary` restent « toujours permises » : `tests/unit/presets-sans-assistant.test.ts` reste vert, non modifié.
+      `timesheets.summary` restent « toujours permises » : `tests/unit/presets-sans-assistant.test.ts` reste vert, non modifié
+      (attention de la fiche sur les rôles prédéfinis respectée : aucune lecture n'est refusée par le catalogue).
     - Service : `canReestimate` d'une ligne du tableau exige aussi le droit de réestimer
-      (`src/backend/modules/timesheets/service.ts:217` et `:244`) ; en-tête et commentaires à jour. Les contrôles par élément (lu ou
+      (`src/backend/modules/timesheets/service.ts:222` et `:249`) ; en-tête et commentaires à jour. Les contrôles par élément (lu ou
       non, même refus qu'un inconnu) et par personne restent.
     - Écran : le droit est lu par `permissionFor` au chargement, sans appel « pour voir »
-      (`src/renderer/features/timesheets/TimesheetTab.tsx:451`) ; la règle pure est `entryAccess`
-      (`src/renderer/features/timesheets/model.ts:86`). Sans le droit : cases désactivées, ni « Enregistrer la semaine » ni
-      « Annuler les modifications », aucune réestimation offerte, raison écrite sous la grille, texte d'usage adapté.
-    - Guide : section « Temps passés » de `docs/guide/06-risques-budget.md` (« Qui saisit et qui voit quoi », flèches). Question 1 :
-      « répondue ». Demande D3 : **deux** méthodes toujours permises (`timesheets.week`, `timesheets.summary`) au lieu de quatre ;
-      `access.test.ts` dit 87 pour un plafond de 85.
+      (`src/renderer/features/timesheets/TimesheetTab.tsx:464`) ; règle pure `entryAccess`
+      (`src/renderer/features/timesheets/model.ts:90`). Sans le droit : cases désactivées, ni « Enregistrer la semaine » ni
+      « Annuler les modifications », aucune réestimation offerte, raison écrite sous la grille (`TimesheetTab.tsx:236`), texte d'usage
+      adapté.
+    - Essais : `tests/integration/bao4-droits.test.ts:84` (catalogue), `:102` (rôles prédéfinis), `:170` (Observatrice refusée par le
+      contrôle d'accès : même début de message que son refus d'`items.update`, « aucun rôle attribué à ce compte ne l'accorde », refus
+      inscrits au Journal, rien d'écrit ; Contributrice acceptée) ; `tests/unit-web/bao4-grille.test.ts:56` (lecture seule) ; e2e
+      `tests/e2e/bao4-temps.spec.ts:263` (écran de l'Observatrice).
+    - Guide : `docs/guide/06-risques-budget.md:190-195` (« Qui saisit et qui voit quoi »). Question 1 : « répondue ». Demande D3 :
+      **deux** méthodes toujours permises (`timesheets.week`, `timesheets.summary`) au lieu de quatre ; `access.test.ts` dit 87 pour
+      un plafond de 85.
   - **Point 2 — mineurs de la relecture de suivi.**
-    - Raison d'une case désactivée : dite par `aria-describedby` vers le paragraphe de la raison, visible à l'écran
-      (`TimesheetTab.tsx:162` et `:223`). Constat : il n'y avait aucun `title` sur les cases ; la raison n'était qu'un paragraphe sans
-      lien avec elles.
-    - Flèches haut et bas : la case active la plus proche de la colonne, les cases désactivées sont sautées (`TimesheetTab.tsx:86-95`,
-      règle pure `nextEnabledRow`, `model.ts:96`). Limite : aujourd'hui toutes les cases d'une grille sont actives ou désactivées
-      ensemble ; le saut n'est donc prouvé que par l'essai de la règle pure, pas par un parcours e2e.
+    - Raison d'une case désactivée : écrite sous la grille et rattachée à chaque case par `aria-describedby`
+      (`TimesheetTab.tsx:170` ; ligne terminée ou annulée : note l. 214, texte `CLOSED_CELL_REASON` `model.ts:75` ; compte en lecture
+      seule ou projet non modifiable : note l. 236). Le `title` de la relance 1 reste, en complément.
+    - Flèches haut et bas : la case active la plus proche de la colonne, les cases désactivées sont sautées (`TimesheetTab.tsx:91-100`,
+      règle pure `nextEnabledRow`, `model.ts:100`). Essais : `bao4-grille.test.ts:72` ; e2e `bao4-temps.spec.ts:164-192` (colonne
+      active, désactivée, active ; colonne sans autre case active : le curseur reste).
   - **Essais rouges d'abord** (sorties gardées pendant la session, lignes recopiées) :
     - avant le code, `npx vitest run tests/integration/bao4-droits.test.ts tests/unit-web/bao4-grille.test.ts` :
-      « Tests  7 failed | 10 passed (17) » — dont « Observateur (D-260) … : Error: Un refus était attendu. » (l'Observatrice
-      saisissait), « timesheets.set: expected { …(9) } to match object { status: 'precise', …(3) } », « contributeur timesheets.set:
-      expected false to be true », « expected [ false, true ] to deeply equal [ false, false ] » (réestimation offerte à
-      l'Observatrice), « TypeError: entryAccess is not a function », « TypeError: nextEnabledRow is not a function » ;
-    - e2e sur le produit construit **avant** la modification : « 1 failed, 1 passed » —
-      `expect(readOnly.locator('tbody input:disabled')).toHaveCount(14)` échoue (cases actives pour l'Observatrice).
-  - **Mutations tuées (4)** : groupe `finance` au lieu d'`items` pour `timesheets.set` (« 9 failed | 2 passed (11) ») ; réestimation
-    offerte sans le droit (« 1 failed | 10 passed (11) ») ; droit ignoré par `entryAccess` (« 1 failed | 5 passed (6) ») ; case
-    désactivée non sautée (« 1 failed | 5 passed (6) »).
+      « Tests  7 failed | 10 passed (17) » — dont « Error: Un refus était attendu. » (l'Observatrice saisissait),
+      « timesheets.set: expected { …(9) } to match object { status: 'precise', …(3) } », « contributeur timesheets.set: expected false
+      to be true », « expected [ false, true ] to deeply equal [ false, false ] » (réestimation offerte à l'Observatrice),
+      « TypeError: entryAccess is not a function », « TypeError: nextEnabledRow is not a function » ;
+    - e2e sur le produit construit avec l'écran de la relance 1 (`e081818`) : « 2 failed » — `[data-timesheets="cases-fermees"]` :
+      « element(s) not found » (aucune raison rattachée aux cases) ; `tbody input:disabled` attendu 14 : échec (cases actives pour
+      l'Observatrice).
+    - **Écart** : l'essai e2e des flèches a été écrit après le code (repris après la fusion) ; sa preuve est la mutation M5.
+  - **Mutations tuées (5)** : M1, groupe `finance` au lieu d'`items` pour `timesheets.set` (« 9 failed | 2 passed (11) ») ; M2,
+    réestimation offerte sans le droit (« 1 failed | 10 passed (11) ») ; M3, droit ignoré par `entryAccess` (« 1 failed | 5 passed
+    (6) ») ; M4, case désactivée non sautée dans `nextEnabledRow` (« 1 failed | 5 passed (6) ») ; M5, l'écran ne dit plus quelles
+    cases sont désactivées, e2e : « 1 failed, 1 passed », `expect(cell(page, 'A-3 Bilan', 'lundi 16 novembre')).toBeFocused()`.
+    M1 à M4 ont été jouées avant la fusion, M5 après.
   - **Commandes exécutées et décomptes réels** (2026-11-19, conteneur Linux, après `npm ci --ignore-scripts`) :
-    - `npm run typecheck`, au début et à la fin : sans erreur ; `npm run lint:boundaries` à la fin : « Frontières d'architecture :
-      conformes. » ;
+    - `npm run typecheck`, au début et à la fin : sans erreur, code 0 ;
     - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement
       trouvé » ;
-    - `npx vitest run` sur quatorze fichiers (`bao4-droits`, `bao4-temps`, `bao4-envois-ia`, `bao4-grille`, `bao4-summary`,
-      `presets-sans-assistant`, `access`, `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
-      `connectors-portees`, `tl2-historique-api`, `w4-1-journal-genres`, `aud-8-journal-actions`) :
-      « Test Files  3 failed | 11 passed (14) », « Tests  3 failed | 283 passed | 1 skipped (287) ». Les trois échecs sont ceux déjà
-      portés en demande, hors de mes fichiers, non modifiés : `access.test.ts` (D3, « expected 87 to be less than or equal to 85 »),
-      `w4-1-journal-genres.test.ts` et `aud-8-journal-actions.test.ts` (D7). `bao4-droits` : 11 essais ; `bao4-grille` : 6 ;
-    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-temps.spec.ts` :
-      « 2 passed (8.9s) » (l'essai d'équipe couvre maintenant l'Observatrice : feuille lue, 14 cases désactivées et décrites par la
-      raison, aucun bouton d'enregistrement ni de réestimation, aucun `access_denial` inscrit par l'écran) ;
-    - suite complète `npx vitest run` : **non relancée** à cette relance.
+    - `npm run lint:boundaries`, à la fin : « Frontières d'architecture : conformes. » ;
+    - `npx vitest run` sur les six fichiers du chantier (`bao4-droits`, `bao4-temps`, `bao4-envois-ia`, `bao4-deux-postes`,
+      `bao4-grille`, `bao4-summary`) : « Test Files  6 passed (6) », « Tests  47 passed (47) » ;
+    - `npx vitest run` sur `presets-sans-assistant`, `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+      `connectors-portees`, `tl2-historique-api` : « Test Files  6 passed (6) », « Tests  212 passed | 1 skipped (213) » ;
+    - `npx vitest run` sur `access.test.ts`, `w4-1-journal-genres.test.ts`, `aud-8-journal-actions.test.ts` : « Test Files  3 failed
+      (3) », « Tests  3 failed | 27 passed (30) » — les trois échecs connus, hors de mes fichiers, non modifiés : D3 (« expected 87 to
+      be less than or equal to 85 », 89 avant cette relance) et D7 ;
+    - `node scripts/build.mjs` (« Build terminé ») puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao4-temps.spec.ts`, sur le code final : « 2 passed (8.2s) » ;
+    - suite complète `npx vitest run` : **non relancée** ; aucun essai sous Windows.
   - **Fichiers modifiés** : `src/core/access/catalog.ts` (bloc BAO-4), `src/backend/modules/timesheets/service.ts`,
     `src/renderer/features/timesheets/{TimesheetTab.tsx,model.ts}`, `tests/integration/bao4-droits.test.ts`,
     `tests/unit-web/bao4-grille.test.ts`, `tests/e2e/bao4-temps.spec.ts`, `docs/guide/06-risques-budget.md` (section du chantier),
-    cette fiche.
+    cette fiche. Dans `bao4-droits.test.ts`, trois comptes d'essai ont changé de rôle pour garder leurs essais sous la nouvelle règle :
+    Sophie (Contributrice du seul projet Beta), Théo et Léa (lecture partielle **et** écriture des éléments d'Alpha).
   - **Limites et points ouverts** :
     - un compte dont l'écriture des éléments est limitée à un type ou à un élément (et non au projet) ne saisit pas ses temps : la
-      portée de la règle est le projet (choix le plus strict ; hypothèse lue dans `decision.ts`, **non essayée**) ;
+      portée de la règle est le projet (le plus strict ; **hypothèse** lue dans `src/core/access/decision.ts`, non essayée) ;
     - `timesheets.setFor` (saisir pour une autre personne) reste dans le groupe `finance`, inchangé : un rôle sur mesure qui tiendrait
       l'écriture « Budget et charge » sans l'écriture des éléments saisirait encore pour autrui. Aucun rôle prédéfini n'est dans ce
       cas. Point ouvert pour le propriétaire ou la coordination ;
-    - un Valideur ne saisit pas ses temps (conséquence de la règle, non demandée telle quelle au propriétaire) ;
+    - un Valideur ne saisit pas ses temps : conséquence de la règle, non demandée telle quelle au propriétaire ;
+    - un même refus répété (même compte, même méthode, même projet) n'est inscrit qu'une fois au Journal : comportement du contrôle
+      d'accès, constaté par l'essai (`access/service.ts`, `recordDenial`) ;
     - les entrées `station(...)` de `recovery-fields.ts` sont inchangées (les deux méthodes restent des écritures) ;
     - non faits, laissés à l'orchestrateur comme demandé : D1, D3 (plafond), D6 à D8, D12, lien personne-compte, registre, STATUS,
       DECISIONS, § 8 de `docs/CONTRACTS.md` ; échecs du lecteur OneNote non touchés.
-
+  - **Décisions ouvertes** : questions 2 à 9 (la 1 est répondue pour la saisie par un compte en lecture seule) ; demandes D1 à D13.

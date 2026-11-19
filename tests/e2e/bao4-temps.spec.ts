@@ -146,6 +146,50 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   expect(dark[0]).not.toBe(dark[1]);
   await shot(page, 'bao4-temps-04-sombre', { hideNotifications: true });
   await setTheme('light');
+
+  // Relance 1 — élément terminé : sa ligne reste affichée parce qu'elle porte un temps ; seule la case qui le porte se corrige, les
+  // autres ne se saisissent pas (même règle que le service). Un élément ouvert garde toutes ses cases.
+  let item = await api<{ rev: number }>(page, 'items.get', { id: w.migration.id });
+  item = await api<{ rev: number }>(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'terminee' });
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
+  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  await expect(grid.locator('tr[data-item="A-1"] th[scope="row"]')).toContainText('(terminé)');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('1');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toBeEnabled();
+  await expect(cell(page, 'A-1 Migration', 'dimanche 22 novembre')).toBeDisabled();
+  await expect(cell(page, 'A-2 Recette', 'dimanche 22 novembre')).toBeEnabled();
+
+  // Relance 2 — la raison d'une case désactivée est écrite sous la grille et rattachée à la case (`aria-describedby`), pas seulement
+  // dite par une infobulle ; une case active n'en porte pas.
+  const closedNote = page.locator('[data-timesheets="cases-fermees"]');
+  await expect(closedNote).toContainText('l’élément est terminé ou annulé, aucun temps nouveau ne s’y saisit');
+  expect(await cell(page, 'A-1 Migration', 'dimanche 22 novembre').getAttribute('aria-describedby')).toBe(await closedNote.getAttribute('id'));
+  await expect(cell(page, 'A-1 Migration', 'dimanche 22 novembre')).toHaveAccessibleDescription(/aucun temps nouveau ne s’y saisit/);
+  expect(await cell(page, 'A-1 Migration', 'lundi 16 novembre').getAttribute('aria-describedby')).toBeNull();
+  expect(await cell(page, 'A-2 Recette', 'dimanche 22 novembre').getAttribute('aria-describedby')).toBeNull();
+  // Flèches haut et bas : une case désactivée est sautée. « Recette » terminée à son tour (elle ne porte un temps que le mercredi),
+  // une troisième action ouverte : le lundi, la colonne est active (A-1), désactivée (A-2), active (A-3).
+  await api(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Bilan', fields: { charge: 1 } });
+  let recette = await api<{ rev: number }>(page, 'items.get', { id: w.recette.id });
+  recette = await api<{ rev: number }>(page, 'items.transition', { id: w.recette.id, rev: recette.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: w.recette.id, rev: recette.rev, to: 'terminee' });
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
+  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  await expect(grid.locator('tbody th[scope="row"]')).toHaveCount(3);
+  await expect(cell(page, 'A-2 Recette', 'lundi 16 novembre')).toBeDisabled();
+  await cell(page, 'A-1 Migration', 'lundi 16 novembre').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(cell(page, 'A-3 Bilan', 'lundi 16 novembre')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toBeFocused();
+  // Le dimanche, seule la case d'A-3 est active : la flèche haut n'a nulle part où aller, le curseur reste.
+  await cell(page, 'A-3 Bilan', 'dimanche 22 novembre').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(cell(page, 'A-3 Bilan', 'dimanche 22 novembre')).toBeFocused();
+  await shot(page, 'bao4-temps-06-cases-fermees', { hideNotifications: true });
   await app.close();
 });
 
