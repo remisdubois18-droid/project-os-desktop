@@ -50,8 +50,8 @@
   --swatch-border: rgba(0, 0, 0, 0.25);
   --swatch-border-soft: rgba(0, 0, 0, 0.2);
   --hatch: rgba(0, 0, 0, 0.32);
-  --timeline-todo: #5b7fc7;
-  --timeline-cancelled: #9aa3b0;
+  --timeline-todo: #4a6fb5;
+  --timeline-cancelled: #6b7686;
   /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
   --paper: #ffffff;
   --paper-text: #1c2330;
