@@ -234,6 +234,19 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   `^` ni `~` ; toute montée de version repasse par cette revue et par les essais de l'éditeur.
 - **Réseau** : aucune adresse extérieure appelée par ces paquets (BAO-0 § 2.4, étude) ; aucune police, aucune feuille de
   style livrée par Lexical.
+- **Paquet construit** (mesures du 2026-11-19, `node scripts/build.mjs`, Vite) : 12 paquets regroupés, tous dans le
+  morceau de l'éditeur, chargé à la demande à la première fiche ouverte (`RichEditorCore-*.js`) — `lexical`,
+  `@lexical/a11y`, `clipboard`, `dragon`, `extension`, `history`, `html`, `list`, `rich-text`, `selection`, `utils`, et
+  `@preact/signals-core` ; `@lexical/internal` et `@types/trusted-types` n'y entrent pas. `dist/THIRD_PARTY_NOTICES.txt`
+  reprend le texte MIT de chacun (« Copyright (c) Meta Platforms, Inc. and affiliates. » ; Preact Team). Aucune chaîne
+  `Lexical.dev` dans `dist/` (Vite prend la version de production), ni `yjs`, ni convertisseur Markdown : essai
+  `tests/e2e/editeur-produit-construit.spec.ts`. `@lexical/html` et `@lexical/clipboard` sont regroupés (tirés par
+  `@lexical/rich-text`) sans être importés par le produit : aucun de leurs lecteurs de HTML n'est atteint (gestionnaires de
+  l'éditeur à la priorité la plus haute, essais de collage, de dépôt et de format interne forgé dans
+  `tests/e2e/editeur-description.spec.ts`).
+- **Poids** (JavaScript, `gzip -9`) : premier chargement `index-*.js` 3 776 032 → 3 781 188 octets (983 556 → 985 645
+  compressés, **+2,0 Kio** : le lien en lecture et la bascule) ; morceau de l'éditeur 273 545 octets (**85 341 compressés,
+  83,3 Kio**), feuille 1 037 octets. L'étude annonçait +92,5 Kio avec `@lexical/react` et `@lexical/markdown`.
 
 ## Outils de développement (non distribués)
 
