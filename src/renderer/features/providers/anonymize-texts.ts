@@ -46,7 +46,11 @@ export const FILL_TITLE = 'Remplir un champ avec l’assistant';
 export const FILL_MARKS_TITLE = 'Champs remplis par l’assistant';
 export const FILL_INTRO =
   'Facultatif. L’assistant propose la valeur d’un champ (texte, nombre, date, liste, personne…) à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. Une réponse qui ne convient pas au type du champ n’est pas écrite.';
-export const FILL_UNSAVED_HINT = 'Enregistrez d’abord vos modifications en cours sur cette fiche : le remplissage écrit directement dans l’élément.';
+/** Fiche avec des modifications non enregistrées : le remplissage et son annulation sont bloqués (relance 1, I6). */
+export const FILL_UNSAVED_BLOCK =
+  'Cette fiche a des modifications non enregistrées. Enregistrez-les (ou annulez-les) d’abord : l’assistant écrit directement dans l’élément enregistré, et votre saisie en cours ne doit pas être perdue.';
+/** Marque montrée à côté d'un champ qui porte encore la valeur écrite par l'assistant. */
+export const FILL_FIELD_MARK = 'Rempli par l’assistant';
 export const FILL_NO_LONGER = 'modifié depuis : l’annulation n’est plus proposée, rien ne sera écrasé';
 
 /** Phrase d'une marque « rempli par l'assistant » (jamais une valeur). */
