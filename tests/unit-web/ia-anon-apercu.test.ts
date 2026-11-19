@@ -53,11 +53,19 @@ describe('aperçu', () => {
     expect(textOf(markup)).not.toContain(MASKED_CHECK);
   });
 
-  it('assistant Administration en ligne : dit qu’il n’envoie que des clés de méthode, sans masquage', () => {
+  it('assistant Administration en ligne (relance 1, I3) : la question est masquée, l’écran le dit et demande de relire', () => {
     const markup = html(preview({ sendsOutside: true, kind: 'administration' }));
-    expect(markup).toContain('data-anonymized-preview="sans-masquage"');
+    expect(markup).toContain('data-anonymized-preview="masque"');
     expect(textOf(markup)).toContain(ADMIN_INTRO);
-    expect(textOf(markup)).not.toContain(MASKED_INTRO);
+    expect(textOf(markup)).toContain(MASKED_CHECK);
+    expect(ADMIN_INTRO).toContain('votre question');
+    expect(ADMIN_INTRO).not.toContain('rien n’est remplacé');
+  });
+
+  it('assistant Administration sur ce poste : rien n’est remplacé', () => {
+    const markup = html(preview({ sendsOutside: false, kind: 'administration' }));
+    expect(markup).toContain('data-anonymized-preview="local"');
+    expect(textOf(markup)).toContain(LOCAL_INTRO);
   });
 
   it('aucune promesse : l’écran ne dit jamais que tout est masqué ni que rien n’est gardé', () => {
