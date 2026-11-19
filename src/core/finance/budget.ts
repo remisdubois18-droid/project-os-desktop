@@ -8,6 +8,7 @@ import type {
   BudgetAlert,
   BudgetAmounts,
   BudgetConfig,
+  BudgetExtra,
   BudgetGroup,
   BudgetLine,
   BudgetMeasure,
@@ -19,6 +20,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatAmount, roundAmount } from './format';
+import { computeBudgetOutlook, lineOutlook } from './budget-outlook';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
 const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
@@ -71,7 +73,11 @@ function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefine
   };
 }
 
-export function computeBudget(def: MethodDefinition, state: FinanceConfigState, items: Item[], projectFields: FieldValues = {}): BudgetSummary {
+/**
+ * `extra` (BAO-8, demande BAO-10-1) : montants venus d'ailleurs, par identifiant de ligne ; montrés à côté de la ligne
+ * (`linked`), jamais à la place d'une valeur saisie ni dans un total. Absent : résultat identique.
+ */
+export function computeBudget(def: MethodDefinition, state: FinanceConfigState, items: Item[], projectFields: FieldValues = {}, extra?: BudgetExtra): BudgetSummary {
   const config = state.config?.budget;
   if (!config) return emptySummary(state, config);
   const currency = config.currency ?? '€';
@@ -94,6 +100,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       const overruns: BudgetLine['overruns'] = [];
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
+      const linked = extra?.lines?.[i.id];
+      const finite = (x: number | undefined) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
       return {
         id: i.id,
         ref: i.ref,
@@ -110,6 +118,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         actual,
         excluded: st?.category === 'cancelled',
         overruns,
+        ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
+        ...(linked ? { linked: { committed: finite(linked.committed), actual: finite(linked.actual), sources: (linked.sources ?? []).map((x) => ({ itemId: x.itemId })) } } : {}),
       };
     })
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
@@ -268,6 +278,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     alerts,
     explanations,
     types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
+    outlook: computeBudgetOutlook({ def, cfgs, lines, totals, hasPlanned: has.planned, envelope, currency, addAmounts: add }),
   };
 }
 

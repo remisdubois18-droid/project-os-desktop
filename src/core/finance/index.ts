@@ -4,3 +4,4 @@ export * from './budget';
 export * from './workload';
 export * from './format';
 export * from './recommended';
+export * from './budget-outlook';

@@ -20,6 +20,9 @@ export const BudgetTypeConfigSchema = z.strictObject({
   committedField: keySchema.optional(),
   actualField: keySchema.optional(),
   categoryField: keySchema.optional(),
+  // BAO-8 : date de la ligne (année de la prévision) et nature (champ liste), facultatives.
+  dateField: keySchema.optional(),
+  natureField: keySchema.optional(),
 });
 
 export const BudgetConfigSchema = z.strictObject({
@@ -77,6 +80,8 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     check(type, cfg.committedField, ['number'], `${p}.committedField`, 'Montant engagé', issues);
     check(type, cfg.actualField, ['number'], `${p}.actualField`, 'Montant réalisé', issues);
     check(type, cfg.categoryField, ['enum'], `${p}.categoryField`, 'Catégorie', issues);
+    check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date de la ligne', issues); // BAO-8
+    check(type, cfg.natureField, ['enum'], `${p}.natureField`, 'Nature', issues); // BAO-8
   });
   const envelope = config.budget?.envelopeField;
   if (envelope) {
