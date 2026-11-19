@@ -425,6 +425,17 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     equivalentTo: ['documents.generate', 'documents.importVersion', 'documents.syncExternal', 'documents.setArchived'],
   }),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
+  /* ---------------------------------------------------------------- SCHEMAS — début du bloc du chantier */
+  // Schémas du projet (carte d'idées, procédure), rangés comme documents : groupe `documents` existant, aucun groupe nouveau.
+  // Créer : droit de créer un objet du type de document choisi (`newItem`, comme `documents.importFile`). Enregistrer une version : écriture
+  // sur le document visé (comme `documents.importVersion`). Lire et exporter : lecture du document visé (comme `documents.get` et
+  // `documents.exportPdf`) ; le PNG, dessiné par l'écran, exige la même lecture du document.
+  'documents.createDiagram': w('Créer un schéma', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
+  'documents.saveDiagramVersion': w('Enregistrer une version d’un schéma', 'documents', item('documentId')),
+  'documents.readDiagram': r('Lire un schéma', 'documents', item('documentId')),
+  'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
+  'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
+  /* ---------------------------------------------------------------- SCHEMAS — fin du bloc du chantier */
   // B3 : plan de reprise des valeurs d'un document. Cible = le document **écrit** (`documentId`, version précédente) puis
   // le projet où l'on génère ; le document d'origine (`fromDocumentId`) est décidé par le service, jamais comme cible.
   'documents.reusePlan': r('Lire le plan de reprise des valeurs d’un document', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
