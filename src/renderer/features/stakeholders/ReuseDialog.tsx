@@ -37,12 +37,14 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
       if (!sourceId) return null;
       const detail = await callIfAllowed('projects.get', { id: sourceId }, sourceId);
       const items = detail ? await callIfAllowed('items.list', { projectId: sourceId }, sourceId) : null;
-      if (!detail || !items) return { readable: false as const };
-      return { readable: true as const, definition: detail.method.definition, items };
+      if (!detail || !items) return { sourceId, readable: false as const };
+      return { sourceId, readable: true as const, definition: detail.method.definition, items };
     },
     [sourceId],
   );
-  const loaded = source.data;
+  // `useQuery` garde le dernier résultat pendant un rechargement et après une erreur : seul le résultat du projet CHOISI compte,
+  // jamais celui du projet précédent (ses parties prenantes seraient montrées, et copiées, sous le nom d'un autre projet).
+  const loaded = source.data && source.data.sourceId === sourceId && !source.loading && !source.error ? source.data : null;
   const sourceConfig = loaded?.readable ? resolveStakeholdersConfig(loaded.definition).config?.types[0] : undefined;
   const plan = useMemo(
     () => (loaded?.readable && sourceConfig ? planStakeholderReuse({ definition: loaded.definition, config: sourceConfig, items: loaded.items }, { definition: ctx.method.definition, config, items: ctx.items }) : null),
