@@ -21,8 +21,8 @@
  *   n'est plus proposée pour ces deux noms écrits ainsi ; `people.unmarkDistinct` lève le refus. **Un refus n'est jamais une fusion, sa
  *   levée non plus** : ni alias, ni personne, ni élément touché. Il n'empêche pas une fusion volontaire faite plus tard (`people.merge`,
  *   toujours confirmée), qui ne l'efface pas. `PeopleState.distinct` rend les refus ;
- * - **droits** (`core/access/catalog.ts`) : toutes les écritures sauf `people.remove` sont des écritures ordinaires de l'espace, tenues
- *   aussi par les responsables de projet ; `people.remove` reste d'administration.
+ * - **droits** (`core/access/catalog.ts`) : les huit écritures, `people.remove` comprise (D-256), sont des écritures ordinaires de
+ *   l'espace, tenues aussi par les responsables de projet ; plus aucune n'est d'administration.
  */
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';

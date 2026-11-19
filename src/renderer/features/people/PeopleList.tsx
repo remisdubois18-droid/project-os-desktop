@@ -29,7 +29,6 @@ import {
   PEOPLE_LIST_NO_RIGHT,
   PEOPLE_MERGE_RULE,
   PEOPLE_NO_RIGHT,
-  PEOPLE_REMOVE_NOTE,
   PEOPLE_SECTION_LABEL,
   PEOPLE_STATION_NOTE,
   proposalText,
@@ -92,7 +91,7 @@ function PersonRow({
   accounts: Accounts;
   team: boolean;
   canEdit: boolean;
-  /** RES-PERS2 : retirer reste à l'Administrateur — droit lu à part (`people.remove`). */
+  /** RES-PERS2 : droit de retirer lu à part (`people.remove`) — qui tient la liste l'a d'ordinaire (D-256), mais un rôle fait main peut ne pas l'accorder. */
   canRemove: boolean;
   busy: boolean;
   run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean>;
@@ -255,7 +254,7 @@ export function PeopleList() {
   const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const canMerge = useCanMerge();
   const canEdit = canMerge === true;
-  // RES-PERS2 : droits lus à part — retirer (Administrateur), lever un refus mémorisé.
+  // RES-PERS2 : droits lus à part, capacité par capacité — retirer, lever un refus mémorisé.
   const canRemove = usePeopleRight('people.remove') === true;
   const canUnmark = usePeopleRight('people.unmarkDistinct') === true;
   const [busy, setBusy] = useState(false);
@@ -311,11 +310,6 @@ export function PeopleList() {
       </p>
       <ErrorBanner error={list.error ?? error} />
       {list.data === null ? <NoRightNote>{PEOPLE_LIST_NO_RIGHT}</NoRightNote> : canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
-      {list.data && canEdit && !canRemove && people.length > 0 && (
-        <p className="small muted" data-people="note-retirer">
-          {PEOPLE_REMOVE_NOTE}
-        </p>
-      )}
       {!list.data ? (
         list.data !== null && !list.error && <Spinner />
       ) : (
