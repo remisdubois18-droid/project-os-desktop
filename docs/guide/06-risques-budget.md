@@ -55,6 +55,36 @@ fixe et le tableau des données est imprimé ouvert. Si le graphique ne peut pas
 tableau des données reste. Pas encore intégré ni vérifié sur le produit assemblé ; essayé sous Linux par le chantier
 (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
 
+### Prévision du budget
+
+Sous les totaux, la section **Prévision** donne, avec leur règle écrite :
+
+- l’**atterrissage**, montant attendu à la fin : pour chaque ligne, le plus grand des montants renseignés (prévu,
+  engagé, réalisé) ; une ligne sans aucun montant compte 0 et c’est écrit ;
+- le **reste à engager** (prévu − engagé) et le **reste à payer** (engagé − réalisé), ligne par ligne, ramenés à 0
+  quand ils seraient négatifs : le dépassement d’une ligne ne se compense jamais avec la marge d’une autre (une ligne
+  engagée 700 € pour 500 € prévus et une ligne engagée 600 € pour 1 000 € prévus laissent 400 € à engager, pas 200 €) ;
+- l’**écart à l’atterrissage** (prévu − atterrissage ; négatif : dépassement attendu).
+
+Ce sont des **propositions appliquées en attendant la décision du propriétaire** (l’écran le dit) : en particulier,
+« reste à faire » est lu comme le reste à engager. Un reste qu’aucun type de ligne ne permet de calculer (par exemple
+sans montant engagé suivi) n’est pas affiché. Les **alertes de prévision** (atterrissage au-delà du prévu, au-delà de
+l’enveloppe) sont dans cette section, à part des alertes de dépassement constaté, et sans seuil.
+
+Le tableau des lignes gagne les colonnes **Année**, **Nature** (si la méthode en désigne une), **Atterrissage**,
+**Reste à engager**, **Reste à payer** et **Écart à l’atterrissage**. Une ligne annulée reste exclue de tous les totaux.
+
+### Par année et par nature
+
+Chaque ligne compte pour l’**année civile de sa date** : le champ désigné par la méthode (Studio, bloc Finance,
+« Date de la ligne »), sinon la date ou l’échéance du type ; une dépense sur deux ans se saisit en deux lignes ; sans
+date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (l’atterrissage est
+dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît quand la méthode désigne un champ liste de
+nature (Studio, « Nature (liste) ») ; la méthode d’exemple propose « Investissement » et « Fonctionnement », options
+modifiables. Comme les ventilations par catégorie et par état, ces tableaux comptent toutes les lignes du projet,
+même celles qu’un compte d’équipe ne lit pas (les lignes et leurs montants détaillés, eux, restent filtrés).
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 1).
+
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
