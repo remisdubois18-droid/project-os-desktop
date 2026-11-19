@@ -2,7 +2,7 @@
  * RES-PERS (UC-18, UC-16, UC-36) — la liste des personnes contre le vrai serveur : inscription, renommage (aucun alias posé, relance 1),
  * fusion **confirmée** seulement, fusion défaite, aucun élément réécrit, aucun événement au Journal ; la charge du projet et la charge
  * partagée regroupent par personne, capacité et jours de travail compris ; en équipe, lecture pour tout compte, écriture pour
- * l'Administrateur, et le nom d'un compte fait foi. Dates écrites en dur (semaine du lundi 5 octobre 2026).
+ * l'Administrateur (et, depuis RES-PERS2, les responsables de projet : `res-pers2-suite.test.ts`), et le nom d'un compte fait foi. Dates écrites en dur (semaine du lundi 5 octobre 2026).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ const counts = (a: BackendApp) => ({
 describe('RES-PERS : la liste des personnes', () => {
   it('départ vide ; inscrire, refuser un doublon, renommer (aucun alias posé : l’ancien nom redevient libre), retirer', async () => {
     const { a } = await world();
-    expect(await a.call('people.list')).toEqual({ people: [] });
+    expect(await a.call('people.list')).toEqual({ people: [], distinct: [] });
     expect(names(await a.call('people.add', { name: '  Jean Martin ' }))).toEqual([['Jean Martin', []]]);
     await expect(a.call('people.add', { name: 'Jean Martin' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Une personne de la liste s’appelle déjà « Jean Martin ».' });
     await expect(a.call('people.add', { name: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -55,7 +55,7 @@ describe('RES-PERS : la liste des personnes', () => {
     // Reprendre comme nom cette écriture déjà fusionnée : les deux s'échangent, sans alias nouveau.
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin' }))).toEqual([['Jean Martin', ['Jean Martin-Dupont']]]);
     expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
-    expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [] });
+    expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [], distinct: [] });
     expect(counts(a)).toMatchObject({ people: 0, aliases: 0 });
     await expect(a.call('people.remove', { id: jean!.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
@@ -167,13 +167,14 @@ describe('RES-PERS : en équipe', () => {
     return { ...w, admin, other };
   }
 
-  it('catalogue : lecture ordinaire (toute portée), écritures d’administration, jamais la règle par défaut, « toujours permise » ni « tout compte »', () => {
+  // RES-PERS2 (D-255, « aussi les chefs de projet ») : les écritures sont devenues des écritures ordinaires, sauf retirer (voir `res-pers2-suite.test.ts`).
+  it('catalogue : lecture ordinaire (toute portée), écritures ordinaires de l’espace (retirer : administration), jamais la règle par défaut, « toujours permise » ni « tout compte »', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     expect(rules.get('people.list')).toMatchObject({ nature: 'read', group: 'access', anyScope: true });
     expect(rules.get('people.list')!.anyAccount).toBeUndefined();
     expect(rules.get('people.list')!.always).toBeUndefined();
     for (const m of ['people.add', 'people.rename', 'people.setAccount', 'people.remove', 'people.merge', 'people.unmerge']) {
-      expect(rules.get(m), m).toMatchObject({ nature: 'admin', group: 'access' });
+      expect(rules.get(m), m).toMatchObject(m === 'people.remove' ? { nature: 'admin', group: 'access' } : { nature: 'write', group: 'access', anyScope: true });
       expect(rules.get(m)!.always, m).toBeUndefined();
       expect(rules.get(m)!.anyAccount, m).toBeUndefined();
     }
@@ -232,10 +233,10 @@ describe('RES-PERS : en équipe', () => {
 });
 
 describe('RES-PERS : propre au poste', () => {
-  it('le module déclare ses deux tables propres au poste et aucune méthode captée', async () => {
+  it('le module déclare ses tables propres au poste (RES-PERS2 : les refus mémorisés aussi) et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases'], uncapturedMethods: ['people.*'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
     expect(m.tableScopes).toBeUndefined();
   });
 });

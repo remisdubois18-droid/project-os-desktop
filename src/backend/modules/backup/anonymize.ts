@@ -92,6 +92,8 @@ const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   // et qui a confirmé une fusion. `people.account_id` est déjà reconnu comme identifiant de compte (`PERSON_ID_COLUMN`).
   people: new Set(['name']),
   people_aliases: new Set(['alias', 'confirmed_by']),
+  // RES-PERS2 : refus mémorisés (« deux personnes différentes ») — les deux noms de la paire (souvent cités dans aucun élément) et qui a décidé.
+  people_distinct: new Set(['name_a', 'name_b', 'decided_by']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -266,6 +268,15 @@ export function buildExportAnonymizer(
   if (tableExists(s, 'people_aliases')) {
     for (const r of s.db.all<{ alias: string; confirmed_by: string | null }>('SELECT alias, confirmed_by FROM people_aliases')) {
       for (const v of [r.alias, r.confirmed_by]) {
+        if (typeof v === 'string' && v.trim() !== '' && norm(v) !== exporterName && !exactKnown.has(v)) orphans.add(v);
+      }
+    }
+  }
+  // Refus mémorisés (RES-PERS2) : même règle de forme EXACTE pour les deux noms de chaque paire et pour qui a décidé (deux écritures
+  // voisines reçoivent chacune leur pseudonyme : elles ont été dites deux personnes différentes).
+  if (tableExists(s, 'people_distinct')) {
+    for (const r of s.db.all<{ name_a: string; name_b: string; decided_by: string | null }>('SELECT name_a, name_b, decided_by FROM people_distinct')) {
+      for (const v of [r.name_a, r.name_b, r.decided_by]) {
         if (typeof v === 'string' && v.trim() !== '' && norm(v) !== exporterName && !exactKnown.has(v)) orphans.add(v);
       }
     }
