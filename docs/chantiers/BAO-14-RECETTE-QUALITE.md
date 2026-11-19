@@ -345,3 +345,68 @@ sans test et test sans exigence signalés, fiche ouverte depuis la cellule, thè
   « partiel » sur `items.create` cache « Préparer une campagne » (choix prudent, aucun refus inscrit) ; `EDITABLE_MODULES`
   reste à trois (le bloc passe par `studioInserts`) ; export Excel ou PDF de la matrice hors mission (BAO-16).
 - Décisions ouvertes : questions 1 et 2 ci-dessus (propositions appliquées en attendant) ; Demandes 1 à 4.
+
+### Relance 1 (2026-11-19) — corrections après la relecture adverse indépendante
+
+Partie de `claude/bao-14-recette` (tête `0d9dc27`). Étape 4 (procès-verbal) toujours non commencée ; aucun verdict prononcé
+par le logiciel. Hors de cette relance (orchestrateur) : D1 à D4, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
+Chaque point : essai rouge d'abord (sortie gardée : 15 essais en échec sur 34, 5 fichiers sur 5), puis vert.
+
+1. **Anomalie comptée dans plusieurs campagnes** — fait. La portée est lue dans la méthode (type visé par `anomalies.linkField`),
+   plus devinée d'après l'élément visé : `AnomalyScope` et `anomalyScopeOf` (`src/core/quality/campaigns.ts` l. 74 et l. 199),
+   comptage l. 177. Lien vers une exécution : comptée dans la campagne de cette exécution seulement. Lien vers le cas de test :
+   la colonne s'intitule « Anomalies ouvertes sur ses cas de test (toutes campagnes) » (`RecetteTab.tsx` l. 34 et l. 78) et une
+   phrase l'explique sous le tableau (l. 103, `data-quality="portee-anomalies"`) ; le total du projet compte chaque anomalie une
+   fois. Guide : `docs/guide/05-phases-jalons.md` l. 208-212. Essais : `bao14-campagnes.test.ts` l. 59 (adapté : portée dite,
+   double compte assumé et écrit), l. 108 (lien vers l'exécution : jamais compté par le cas de test) ; `bao14-onglet.test.ts`
+   l. 155 et l. 162 ; e2e : colonne et phrase lues à l'écran.
+2. **« Annuler » et le droit `items.delete`** — fait. `undoPreparation` prend la décision et ne fait aucun appel sans « oui »
+   (`prepare.ts` l. 98, phrase `NO_DELETE_RIGHT` l. 38) ; droit lu par `decisionFor('items.delete')` (`RecetteTab.tsx` l. 349) ;
+   bouton masqué sans ce droit (`PrepareOutcome`, l. 180 et l. 189). Essai : `bao14-onglet.test.ts` l. 140.
+3. **Matrice : « exigence non visible » ≠ « cas de test sans exigence »** — fait. `hiddenRequirementTests` (champ rempli,
+   exigence absente des éléments reçus) séparé de `orphanTests` (champ vide) (`traceability.ts` l. 55 et l. 126-129) ; liste à
+   part avec sa phrase (`TraceabilityMatrix.tsx` l. 19-20 et l. 152) ; le résumé lu par le lecteur d'écran le compte. Essais :
+   `bao14-matrice.test.ts` (unit) l. 72, (unit-web) l. 49.
+4. **Campagne sans date de fin** — fait (repli, pas seulement une limite écrite). `campaignDate` = fin, sinon début
+   (`campaigns.ts` l. 213, `compareCampaigns` l. 219) ; la matrice passe la date de début (`traceability.ts` l. 77). Une campagne
+   sans aucune date passe après les autres. Guide l. 221-223. Essais : `bao14-campagnes.test.ts` l. 119, `bao14-matrice.test.ts`
+   l. 79.
+5. **« Préparer » et un cas déjà préparé** — fait. Un cas de test qui a déjà une exécution non supprimée dans la campagne n'en
+   reçoit pas une seconde : `preparedTestIds` (`prepare.ts` l. 51), passé et rendu dans `skipped` (l. 76) ; à l'écran, sa case
+   est désactivée avec « déjà dans la campagne, non ajouté » (`RecetteTab.tsx` l. 257) et le compte rendu le dit. Une exécution
+   à la corbeille ou dans une autre campagne n'empêche rien. Essai : `bao14-onglet.test.ts` l. 121.
+6. **Mineurs** — faits. Un `<tbody>` par exigence, titré par l'en-tête `scope="rowgroup"` (`TraceabilityMatrix.tsx` l. 107 ;
+   essai unit-web l. 44). Dépendances des lectures de droit : `[projectId, writable, execType]` (`RecetteTab.tsx` l. 347-349).
+   Essai que l'onglet lit par `callIfAllowed` et `decisionFor`, sans appel direct, et ne demande aucun droit sur un projet en
+   lecture : `tests/unit-web/bao14-lectures.test.ts` (nouveau, 2 essais). Limite écrite ci-dessous (réserve de l'e2e).
+
+**Mutations tuées (10/10)**, chacune sur les 5 fichiers d'essai touchés : portée toujours « cas de test » (2 en échec) ; date
+de début ignorée (2) ; garde du droit de supprimer retirée (1) ; exécution à la corbeille comptée comme préparée (1) ; seconde
+exécution ajoutée (1) ; exigence non visible prise pour « sans exigence » (2) ; « Annuler » montré sans droit (1) ; droit de
+supprimer non lu (1) ; liens lus par un appel direct (2) ; un seul groupe de lignes sans `<tbody>` par exigence (1).
+
+**Commandes exécutées** (décomptes recopiés de la sortie) :
+- début : `npm ci` (dépendances absentes du conteneur), puis `npm run typecheck` : sortie 0 ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14` : « Verdict : aucun chevauchement trouvé ».
+- rouge : `npx vitest run tests/unit/bao14-campagnes.test.ts tests/unit/bao14-matrice.test.ts tests/unit-web/bao14-onglet.test.ts
+  tests/unit-web/bao14-matrice.test.ts tests/unit-web/bao14-lectures.test.ts` : « Test Files 5 failed (5) ; Tests 15 failed |
+  19 passed (34) ».
+- vert, même commande : « Test Files 5 passed (5) ; Tests 34 passed (34) ».
+- `npx vitest run tests/unit/bao14-*.test.ts tests/unit-web/bao14-*.test.ts tests/integration/bao14-*.test.ts
+  tests/integration/scr-p-pack.test.ts tests/unit/stu-bibliotheque.test.ts tests/unit/guide-*.test.ts
+  tests/unit/w3-2-guide-studio.test.ts tests/unit/dashboard.test.ts` : « Test Files 16 passed (16) ; Tests 227 passed (227) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. ».
+- `node scripts/build.mjs` : sortie 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` :
+  « 2 passed » (avant et après l'ajout de la vérification de la colonne « toutes campagnes »).
+- fin : `npm run typecheck` : sortie 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14` : « Verdict : aucun
+  chevauchement trouvé » (deux signes UC_PARTAGE déjà connus, UC-16 et UC-20, à découper au registre par l'orchestrateur).
+
+**Limites**
+- La réserve de l'e2e est **saisie par l'API** (`items.create` puis `items.transition` vers « bloquante »), pas par l'écran de
+  saisie ; seule sa **levée** est faite à l'écran, dans sa fiche, par la personne.
+- Un cas de test déjà préparé dans une campagne n'y est pas rejoué par « Préparer » : pour une seconde exécution dans la même
+  campagne, la personne la crée elle-même (dit à l'écran et au guide).
+- Sans droit `items.delete` acquis, les exécutions créées restent en place ; la personne les retire depuis leur fiche si elle
+  en a le droit ailleurs.
+- `tests/unit-web` entier n'a pas été relancé (seuls les fichiers BAO-14 y sont modifiés) ; les échecs connus du lecteur OneNote
+  (composant `build/one` absent du conteneur) ne sont pas touchés.

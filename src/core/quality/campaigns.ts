@@ -64,8 +64,18 @@ export interface ReserveRow {
   meetingIds: string[];
 }
 
+/**
+ * Portée des anomalies comptées par campagne, lue dans le champ de lien déclaré (`anomalies.linkField`) :
+ * - `campaign` : le lien vise une exécution ; une anomalie compte dans la campagne de cette exécution seulement ;
+ * - `tests` : le lien vise le cas de test ; on ne sait pas dans quelle campagne l'anomalie a été ouverte : elle compte dans
+ *   chaque campagne qui exécute ce cas de test (« toutes campagnes », dit à l'écran) ;
+ * - `null` : pas d'anomalies déclarées.
+ */
+export type AnomalyScope = 'campaign' | 'tests' | null;
+
 export interface QualityOverview {
   campaigns: CampaignSummary[];
+  anomalyScope: AnomalyScope;
   anomalies: AnomalyCounts;
   reserves: ReserveRow[];
   reserveCounts: ReserveCounts;
@@ -159,18 +169,13 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
   const exec = config.executions;
   const executions = ofType(exec?.typeKey);
   const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
+  const anomalyScope = anomalyScopeOf(def, config);
+  const linkField = config.anomalies?.linkField;
   const campaigns: CampaignSummary[] = ofType(config.campaigns?.typeKey).map((c) => {
     const own = exec ? executions.filter((e) => ref(e, exec.campaignField) === c.id) : [];
-    const ownIds = new Set(own.map((e) => e.id));
-    const testIds = new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
-    const linkField = config.anomalies?.linkField;
-    const campaignAnomalies = anomalies.filter((a) => {
-      const target = ref(a, linkField);
-      if (target === null) return false;
-      const t = byId.get(target);
-      if (exec && t?.typeKey === exec.typeKey) return ownIds.has(target);
-      return testIds.has(target);
-    });
+    // Portée lue dans la méthode (type visé par le champ de lien), jamais devinée d'après l'élément visé.
+    const targets = anomalyScope === 'campaign' ? new Set(own.map((e) => e.id)) : new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
+    const campaignAnomalies = anomalies.filter((a) => targets.has(ref(a, linkField) ?? ''));
     const ownReserves = reserves.filter((r) => r.campaignId === c.id);
     return {
       id: c.id,
@@ -185,17 +190,39 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
       reserves: countReserves(ownReserves),
     };
   });
-  // Campagne la plus récente d'abord (date de fin, puis référence) : même ordre que le « dernier résultat » de la matrice.
+  // Campagne la plus récente d'abord (date de fin, sinon de début, puis référence) : même ordre que le « dernier résultat » de la matrice.
   campaigns.sort(compareCampaigns);
-  return { campaigns, anomalies: countAnomalies(def, config, anomalies), reserves, reserveCounts: countReserves(reserves) };
+  return { campaigns, anomalyScope, anomalies: countAnomalies(def, config, anomalies), reserves, reserveCounts: countReserves(reserves) };
 }
 
-/** Ordre des campagnes : fin la plus récente d'abord ; sans date de fin, après ; à égalité, référence décroissante. */
-export function compareCampaigns(a: { end: string | null; ref: string }, b: { end: string | null; ref: string }): number {
-  if (a.end !== b.end) {
-    if (a.end === null) return 1;
-    if (b.end === null) return -1;
-    return a.end < b.end ? 1 : -1;
+/** Portée des anomalies par campagne, lue dans le type visé par le champ de lien déclaré (voir `AnomalyScope`). */
+export function anomalyScopeOf(def: MethodDefinition, config: QualityConfig): AnomalyScope {
+  const part = config.anomalies;
+  if (!part) return null;
+  const field = findType(def, part.typeKey)?.fields.find((f) => f.key === part.linkField);
+  return config.executions && field?.refType === config.executions.typeKey ? 'campaign' : 'tests';
+}
+
+export interface CampaignOrder {
+  end: string | null;
+  start?: string | null;
+  ref: string;
+}
+
+/** Date qui range une campagne : sa date de fin, sinon (campagne sans fin, en cours) sa date de début ; sans date : `null`. */
+export const campaignDate = (c: CampaignOrder): string | null => c.end ?? c.start ?? null;
+
+/**
+ * Ordre des campagnes : date (fin, sinon début) la plus récente d'abord ; sans aucune date, après ; à égalité, référence
+ * décroissante.
+ */
+export function compareCampaigns(a: CampaignOrder, b: CampaignOrder): number {
+  const da = campaignDate(a);
+  const db = campaignDate(b);
+  if (da !== db) {
+    if (da === null) return 1;
+    if (db === null) return -1;
+    return da < db ? 1 : -1;
   }
   return b.ref.localeCompare(a.ref, 'fr', { numeric: true });
 }

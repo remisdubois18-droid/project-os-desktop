@@ -56,12 +56,16 @@ describe('compteurs par campagne', () => {
     expect(c1!.executionIds.sort()).toEqual(['x1', 'x2']);
   });
 
-  it('anomalies ouvertes par gravité, par campagne et au total', () => {
+  it('anomalies reliées au cas de test : portée « cas de test, toutes campagnes », dite par `anomalyScope`', () => {
+    // Le lien de l'anomalie vise le cas de test, pas une exécution : on ne sait pas dans quelle campagne elle a été ouverte.
+    // a1 (sur t2) compte donc dans c1 ET dans c2, qui exécutent toutes deux t2 ; l'écran l'intitule « toutes campagnes ».
     const o = qualityOverview(def, config, jeu());
+    expect(o.anomalyScope).toBe('tests');
     const [c2, c1] = o.campaigns;
     expect(c1!.anomalies.open).toBe(1);
     expect(c1!.anomalies.bySeverity.filter((s) => s.count > 0)).toEqual([{ key: 'bloquante', label: 'Bloquante', count: 1 }]);
     expect(c2!.anomalies.open).toBe(3);
+    // Le total du projet compte chaque anomalie une seule fois.
     expect(o.anomalies.open).toBe(3);
     expect(o.anomalies.bySeverity).toEqual([
       { key: 'bloquante', label: 'Bloquante', count: 1 },
@@ -94,9 +98,28 @@ describe('compteurs par campagne', () => {
     d.objectTypes.find((t) => t.key === 'anomalie')!.fields.push({ key: 'execution', label: 'Exécution', type: 'reference', refType: 'execution' });
     const cfg = resolveQualityConfig({ ...d, modules: { ...d.modules, quality: { ...config, anomalies: { typeKey: 'anomalie', linkField: 'execution', severityField: 'gravite' } } } }).config!;
     const items = [...jeu().filter((i) => i.typeKey !== 'anomalie'), item('a9', 'anomalie', 'ouverte', { execution: 'x2', gravite: 'majeure' })];
-    const [c2, c1] = qualityOverview(d, cfg, items).campaigns;
+    const o = qualityOverview(d, cfg, items);
+    expect(o.anomalyScope).toBe('campaign');
+    const [c2, c1] = o.campaigns;
     expect(c1!.anomalies.open).toBe(1);
     expect(c2!.anomalies.open).toBe(0);
+  });
+
+  it('anomalie reliée à une exécution : jamais comptée par le cas de test dans une autre campagne', () => {
+    const d = methodeRecette('x', null);
+    d.objectTypes.find((t) => t.key === 'anomalie')!.fields.push({ key: 'execution', label: 'Exécution', type: 'reference', refType: 'execution' });
+    const cfg = resolveQualityConfig({ ...d, modules: { ...d.modules, quality: { ...config, anomalies: { typeKey: 'anomalie', linkField: 'execution', severityField: 'gravite' } } } }).config!;
+    // Champ rempli par erreur avec l'identifiant d'un cas de test (t2, exécuté dans c1 et c2) : rien n'est compté par campagne.
+    const items = [...jeu().filter((i) => i.typeKey !== 'anomalie'), item('a9', 'anomalie', 'ouverte', { execution: 't2', gravite: 'majeure' })];
+    const [c2, c1] = qualityOverview(d, cfg, items).campaigns;
+    expect(c1!.anomalies.open).toBe(0);
+    expect(c2!.anomalies.open).toBe(0);
+  });
+
+  it('campagne sans date de fin : rangée par sa date de début', () => {
+    const items = [...jeu(), item('c3', 'campagne', 'en_cours', { debut: '2026-11-17' }, { ref: 'CP-3' }), item('c4', 'campagne', 'en_cours', {}, { ref: 'CP-4' })];
+    // CP-3 (début 17/11, sans fin) passe avant CP-2 (fin 15/11) ; CP-4, sans aucune date, en dernier.
+    expect(qualityOverview(def, config, items).campaigns.map((c) => c.ref)).toEqual(['CP-3', 'CP-2', 'CP-1', 'CP-4']);
   });
 
   it('déterministe : même entrée, même sortie, entrée non modifiée', () => {
