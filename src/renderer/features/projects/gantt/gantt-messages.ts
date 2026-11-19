@@ -84,6 +84,8 @@ export const LINK_SAME = 'Un élément ne peut pas dépendre de lui-même.';
 export const LINK_EXISTS = 'Ce lien existe déjà.';
 export const CHANGED_SINCE = 'les dates ont été changées depuis';
 export const LINK_GONE = 'le lien n’existe plus';
+/** Relance 2 : le lien ajouté ici a été remplacé par le même lien posé sur un autre poste (règle du rejeu, plus petit identifiant). */
+export const LINK_REPLACED_UNDONE = 'Le lien ajouté ici avait été remplacé par le même lien posé sur un autre poste (avec le type et le décalage de ce poste) : c’est ce lien qui est retiré.';
 
 export const excludedReason = (reason: string): string =>
   reason === 'cycle' ? 'dépendances en boucle' : reason === 'out_of_range' ? 'date hors de 2000 à 2999' : reason === 'no_dates' ? 'sans dates' : reason;
@@ -146,9 +148,9 @@ export const SHIFT_NO_RIGHTS = 'Votre compte ne peut pas changer les dates : auc
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
   `Arrêt : ${failed} n’a pas été repoussé (${why}). Non écrits : ${notWritten.join(', ')}. « Annuler » remet ce qui a été écrit.`;
 /** Annulation d'un geste composé : « 3 remis, 1 gardé : R-15 changé à la main depuis. » */
-export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[], linkWhy?: string): string => {
-  const link = linkWhy ? ` Le lien n’a pas été remis : ${linkWhy}.` : '';
-  if (kept.length === 0) return linkWhy ? `${restored} remis.${link}` : announceUndone;
+export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[], linkWhy?: string, linkNote?: string): string => {
+  const link = (linkWhy ? ` Le lien n’a pas été remis : ${linkWhy}.` : '') + (linkNote ? ` ${linkNote}` : '');
+  if (kept.length === 0) return linkWhy ? `${restored} remis.${link}` : `${announceUndone}${link}`;
   return `${restored} remis, ${kept.length} gardé${kept.length > 1 ? 's' : ''} : ${kept.map((k) => `${k.ref} ${k.why}`).join(', ')}.${link}`;
 };
 export const CHANGED_BY_HAND = 'changé à la main depuis';
