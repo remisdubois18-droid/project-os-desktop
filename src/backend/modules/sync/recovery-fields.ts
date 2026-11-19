@@ -118,8 +118,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'items.reorder': none(),
   'items.delete': none(),
   'items.restore': none(),
-  'links.create': create('kind'),
+  'links.create': create('kind', 'dependencyType', 'lagDays'),
   'links.delete': none(),
+  // GANTT-LIENS (D-258) : `core/links.ts` inscrit `dependencyType` et `lagDays` (valeurs effectives, jamais `NULL`) dans `changes`.
+  'links.update': update('dependencyType', 'lagDays'),
   'proposals.create': none(),
   'proposals.accept': none(),
   'proposals.reject': none(),

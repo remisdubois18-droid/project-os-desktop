@@ -504,6 +504,14 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0018_link_timing',
+    description:
+      'Liens typés (GANTT-LIENS, UC-16, UC-21, D-258, CH-128) : colonnes facultatives `links.dep_type` (fs, ss, ff, sf) et `links.lag_days` (décalage en jours de travail) ; nulles pour tout lien existant, lues « fin → début, 0 jour » ; aucune ligne réécrite, aucune contrainte nouvelle ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`ALTER TABLE links ADD COLUMN dep_type TEXT; ALTER TABLE links ADD COLUMN lag_days INTEGER;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
