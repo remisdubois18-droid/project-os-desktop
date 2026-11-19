@@ -30,15 +30,16 @@ describe('RichText : éléments de texte seulement', () => {
 
 describe('DescriptionField', () => {
   it('garde les repères du champ (id, nom, aria) et une barre au clavier', () => {
+    // EDITEUR (D-258) : le champ s'ouvre sur l'éditeur riche, chargé à la demande. Le rendu statique montre la zone en attente : elle
+    // porte déjà l'`id` et le nom du champ, et offre la saisie « avec ses marques ». La barre, l'aide et les attributs de l'éditeur
+    // chargé sont essayés par `tests/unit-web/editeur-ecrans.test.ts` et `tests/e2e/editeur-description.spec.ts` ; la zone de texte de
+    // T7c (barre, aperçu, phrase d'aide), par `tests/e2e/t7-description.spec.ts`.
     const html = field({ 'aria-describedby': 'h', 'aria-labelledby': 'l', 'aria-invalid': true, value: 'abc' });
-    expect(html).toMatch(/<textarea[^>]*id="item-f-desc"/);
-    expect(html).toContain('aria-describedby="h"');
+    expect(html).toMatch(/<div[^>]*id="item-f-desc"/);
     expect(html).toContain('aria-labelledby="l"');
-    expect(html).toContain('aria-invalid="true"');
-    expect(html).toContain('role="toolbar"');
-    for (const n of ['Gras', 'Italique', 'Titre', 'Liste à puces', 'Liste numérotée', 'Voir la mise en forme']) expect(html).toContain(n);
+    expect(html).toContain('Modifier le texte avec ses marques');
     expect(html).toMatch(/aria-pressed="false"/);
-    expect(html).toContain('Ni image, ni lien cliquable');
+    expect(html).not.toContain('<textarea');
   });
   it('lecture seule : le rendu, sans barre ni zone de saisie', () => {
     const html = field({ readOnly: true, value: '**gras**' });

@@ -122,6 +122,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
 | echarts (+ zrender, tslib) | 6.1.0 (zrender 6.1.0, tslib 2.3.0) | Apache-2.0 (echarts, `NOTICE` livré ; contient du code de d3 sous BSD-3-Clause, `licenses/LICENSE-d3` livré) ; zrender BSD-3-Clause ; tslib 0BSD | **Distribué (BAO-6, D-255), regroupé dans `dist/`, déclaré en `devDependencies`** : graphiques en barres (onglet « Budget », encart « Budget » du tableau de bord, avancement du portefeuille) ; import découpé et français dans le seul `renderer/components/chart/echarts-setup.ts`, chargé à la demande (morceau séparé) ; voir la revue BAO-6 ci-dessous | 2026-11-18 |
 | SVAR React Gantt `@svar-ui/react-gantt` (+ 30 copies de dépendances : 24 paquets `@svar-ui/*`, dont `lib-react` et `lib-dom` en deux versions, et `date-fns`) | 2.8.3 | MIT (édition gratuite ; texte lu dans le paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Vue Gantt du Planning (BAO-3, D-255, D-256) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/features/projects/gantt/` l'importe ; aucune fonction de l'édition PRO employée (chemin critique et marges calculés par le noyau, `core/domain/critical-path.ts`) | 2026-11-18 |
+| Lexical `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history` (+ 10 dépendances : 8 paquets `@lexical/*`, `@preact/signals-core`, `@types/trusted-types`) | 0.53.0 (signals-core 1.14.5, trusted-types 2.0.7) | MIT (texte lu dans chaque paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Éditeur de texte riche de la description d'une carte (EDITEUR, D-255, D-258) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/components/rich-editor/` l'importe ; ni `@lexical/react`, ni `@lexical/link`, ni `@lexical/markdown`, ni `@lexical/yjs` installés | 2026-11-19 |
 
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
@@ -194,6 +195,58 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   `projects/gantt/gantt.css` ; les polices restent celles du produit. Contrôles : aucune chaîne `cdn.svar.dev` dans
   `dist/` après construction, et l'e2e de la vue relève toute requête qui ne vise pas le poste.
 - **Traduction** : le Gantt n'a pas de français (`en`, `cn`) ; libellés écrits dans `projects/gantt/gantt-messages.ts`.
+
+**Revue de Lexical du 2026-11-19 (chantier EDITEUR ; réponse du propriétaire « Lexical », D-255 ; étude
+`docs/conception/EDITEUR_RICHE_2026-11-18.md` § 5.2 ; relue sur les paquets réellement installés par
+`npm install --save-dev --save-exact lexical@0.53.0 @lexical/rich-text@0.53.0 @lexical/list@0.53.0 @lexical/history@0.53.0`).**
+- **Version épinglée** : 0.53.0 exactement pour les quatre paquets déclarés (`npm view lexical dist-tags` le 2026-11-19 :
+  `latest` 0.53.0 ; publiée le 2026-10-28). Intégrité npm (verrou) : `lexical`
+  `sha512-yAJJJsIkkfKVemlxC+akk1hJR+P7Zqzch+uTAJ1Wqq6H0o0TkjjaxCyaELd8M9OzWX07f9WOU6RJSyutcVewUw==` ; `@lexical/rich-text`
+  `sha512-Hz7Ari2IbuY/BEO/Q4wMToPClvOCjEoKSNdhFCJePDfdnGUVSMOXLl4SGvKgC7aQB302Pc5hTysLPuS8XwxlSw==` ; `@lexical/list`
+  `sha512-wW+ufz4W40v+/fk2F98yxS8fXfmP1qOrEf5EPCmmV+lqxZ3FEPgN0JwPv8XUPF6/IaC8SyndT9eZgf4mJ1HCrQ==` ; `@lexical/history`
+  `sha512-MyNM9jSVLlloKTrka+3X6tRtjAruzsSKkvezq/R/mvsjlXoxLW/6bi4QE0RZtba8Ma4ZwZs6/gpmN4O1P9T+EQ==`.
+- **Paquets déclarés : quatre, moins que la fiche n'en prévoyait.** `@lexical/react` et `@lexical/link` ne sont **pas
+  installés** : l'éditeur branche Lexical lui-même sur une zone React (`createEditor`, `registerRichText`, `registerList`,
+  `registerHistory`) et porte son propre nœud de lien, qui n'écrit jamais d'attribut `href`. Effet mesuré sur la fermeture
+  installée : 14 paquets au lieu de 35 ; `yjs`, `lib0`, `isomorphic.js`, `@floating-ui/*`, `tabbable`, `@lexical/markdown`,
+  `@lexical/yjs`, `@lexical/table`, `@lexical/code-core` et `@lexical/link` ne sont plus dans `node_modules`.
+- **Licence lue, paquet par paquet** (champ `license` du `package.json` installé et fichier `LICENSE` de chaque paquet) :
+  les **12 paquets Lexical** — `lexical`, `@lexical/a11y`, `@lexical/clipboard`, `@lexical/dragon`, `@lexical/extension`,
+  `@lexical/history`, `@lexical/html`, `@lexical/internal`, `@lexical/list`, `@lexical/rich-text`, `@lexical/selection`,
+  `@lexical/utils`, tous en 0.53.0 — déclarent `MIT` et portent le **même** fichier `LICENSE` : « MIT License », « Copyright
+  (c) Meta Platforms, Inc. and affiliates. », texte MIT standard, SHA-256
+  `da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93` (le même fichier que React, déjà livré). Aucune
+  clause ajoutée, aucun brevet, aucune mention à afficher à l'écran. (12 = `lexical` et 11 paquets `@lexical/*`.)
+- **Dépendances tierces** (2) : `@preact/signals-core` 1.14.5, `MIT`, « The MIT License (MIT) », « Copyright (c)
+  2022-present Preact Team », SHA-256 `a11fc89e4c6b118854c7a667734a0b2e6bf2af5e45c6686de31adbccc8f3ae8d` (tiré par
+  `@lexical/extension`) ; `@types/trusted-types` 2.0.7, `MIT`, « Copyright (c) Microsoft Corporation. », SHA-256
+  `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383` (déclarations de types seulement, tiré par
+  `@lexical/clipboard` ; aucun code exécutable). Pair **facultative** de chaque paquet Lexical : `typescript` `>=5.2`
+  (outil de développement déjà présent, Apache-2.0, jamais regroupé ; `npm run licenses` le suit comme pair installée).
+- **Paquets importés par le produit** : `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history`, dans
+  `src/renderer/components/rich-editor/` seulement (`SCOPED_EXTERNAL`, `npm run lint:boundaries`, contrôle après
+  regroupement). **Jamais importés par le code du produit** : `@lexical/html`, `@lexical/clipboard` (lecture de
+  `text/html` et du format interne `application/x-lexical-editor`), `@lexical/markdown`, `@lexical/yjs` ; garde
+  `tests/unit/editeur-balayage.test.ts`. `@lexical/html` et `@lexical/clipboard` restent dans la fermeture parce que
+  `@lexical/rich-text` et `@lexical/list` en dépendent : ils peuvent être regroupés, leur lecture de HTML est coupée par
+  les gestionnaires de l'éditeur (priorité la plus haute, `text/plain` seulement).
+- **Cadence** : 15 versions mineures en 12 mois (étude § 5.3), série 0.x : chaque version peut casser. Version exacte sans
+  `^` ni `~` ; toute montée de version repasse par cette revue et par les essais de l'éditeur.
+- **Réseau** : aucune adresse extérieure appelée par ces paquets (BAO-0 § 2.4, étude) ; aucune police, aucune feuille de
+  style livrée par Lexical.
+- **Paquet construit** (mesures du 2026-11-19, `node scripts/build.mjs`, Vite) : 12 paquets regroupés, tous dans le
+  morceau de l'éditeur, chargé à la demande à la première fiche ouverte (`RichEditorCore-*.js`) — `lexical`,
+  `@lexical/a11y`, `clipboard`, `dragon`, `extension`, `history`, `html`, `list`, `rich-text`, `selection`, `utils`, et
+  `@preact/signals-core` ; `@lexical/internal` et `@types/trusted-types` n'y entrent pas. `dist/THIRD_PARTY_NOTICES.txt`
+  reprend le texte MIT de chacun (« Copyright (c) Meta Platforms, Inc. and affiliates. » ; Preact Team). Aucune chaîne
+  `Lexical.dev` dans `dist/` (Vite prend la version de production), ni `yjs`, ni convertisseur Markdown : essai
+  `tests/e2e/editeur-produit-construit.spec.ts`. `@lexical/html` et `@lexical/clipboard` sont regroupés (tirés par
+  `@lexical/rich-text`) sans être importés par le produit : aucun de leurs lecteurs de HTML n'est atteint (gestionnaires de
+  l'éditeur à la priorité la plus haute, essais de collage, de dépôt et de format interne forgé dans
+  `tests/e2e/editeur-description.spec.ts`).
+- **Poids** (JavaScript, `gzip -9`) : premier chargement `index-*.js` 3 776 032 → 3 781 188 octets (983 556 → 985 645
+  compressés, **+2,0 Kio** : le lien en lecture et la bascule) ; morceau de l'éditeur 273 545 octets (**85 341 compressés,
+  83,3 Kio**), feuille 1 037 octets. L'étude annonçait +92,5 Kio avec `@lexical/react` et `@lexical/markdown`.
 
 ## Outils de développement (non distribués)
 

@@ -14,6 +14,7 @@ import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
 import type { SecretClipboard } from './secret-clipboard';
 import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
+import { RICH_LINK_REFUSAL, safeRichLink } from '../core/domain/rich-text-links';
 
 
 /** Partie de `dialog` utilisée : remplaçable dans les tests. */
@@ -62,6 +63,64 @@ export async function chooseSaveTarget(
   return answer.response === 0 ? { path, replaceConfirmed: true } : null;
 }
 
+/** Partie de `shell` utilisée pour ouvrir une adresse : remplaçable dans les tests. */
+export interface ExternalOpener {
+  openExternal(url: string): Promise<void>;
+}
+
+/**
+ * Confirmation avant d'ouvrir le lien d'une description (EDITEUR, EDITEUR-D1, CH-129), posée par le processus principal : elle tient
+ * même si l'écran est compromis. L'adresse est rejugée ici par la règle unique du noyau ; refusée, aucune fenêtre n'est posée. Le
+ * message montre l'hôte RÉEL (ou l'adresse de courriel), le détail l'adresse complète normalisée, jamais coupée ; « Ne pas ouvrir »
+ * est le choix par défaut et celui d'Échap. Rend l'adresse normalisée à ouvrir, ou `null`. Rien n'est ouvert ici.
+ */
+export async function confirmOpenExternal(dialogs: Pick<SaveDialogs, 'showMessageBox'>, window: BrowserWindow | undefined, href: string): Promise<string | null> {
+  const link = safeRichLink(href);
+  if (!link) return null;
+  const where = link.kind === 'mail' ? 'Ce lien ouvre votre messagerie.' : 'Ce lien ouvre votre navigateur.';
+  const box: MessageBoxOptions = {
+    type: link.insecure ? 'warning' : 'question',
+    buttons: ['Ouvrir', 'Ne pas ouvrir'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    title: 'Ouvrir un lien',
+    message: link.kind === 'mail' ? `Écrire à ${link.shown} ?` : `Ouvrir ${link.shown} ?`,
+    detail: `${link.href}\n\n${where}${link.insecure ? '\nAdresse non chiffrée : ce que vous y envoyez peut être lu en chemin.' : ''}`,
+  };
+  const answer = window ? await dialogs.showMessageBox(window, box) : await dialogs.showMessageBox(box);
+  return answer.response === 0 ? link.href : null;
+}
+
+/**
+ * Gestionnaire de `shell.openExternal` : adresse rejugée (refus `FORBIDDEN` sans fenêtre), une seule confirmation à la fois (un appel
+ * pendant qu'une est ouverte rend `{ opened: false }`), puis ouverture de la forme normalisée calculée ICI, jamais de la chaîne reçue.
+ */
+export function createOpenExternal(
+  dialogs: Pick<SaveDialogs, 'showMessageBox'>,
+  opener: ExternalOpener,
+  getWindow: () => BrowserWindow | null,
+): (p: { url: string }) => Promise<{ opened: boolean }> {
+  let confirming = false;
+  return async (p) => {
+    if (!safeRichLink(p.url)) throw new PosError('FORBIDDEN', `Cette adresse ne peut pas être ouverte. ${RICH_LINK_REFUSAL}`);
+    if (confirming) return { opened: false };
+    confirming = true;
+    try {
+      const href = await confirmOpenExternal(dialogs, getWindow() ?? undefined, p.url);
+      if (!href) return { opened: false };
+      try {
+        await opener.openExternal(href);
+      } catch {
+        throw new PosError('INTERNAL', 'Impossible d’ouvrir ce lien : aucune application du poste ne l’a pris en charge.');
+      }
+      return { opened: true };
+    } finally {
+      confirming = false;
+    }
+  };
+}
+
 /**
  * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
  * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
@@ -88,6 +147,8 @@ export function createShellHandlers(
   keyShortcuts?: KeyShortcuts,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
+  // Une seule confirmation de lien à la fois pour toute la fenêtre : l'état est tenu ici, dans le processus principal.
+  const openExternal = createOpenExternal(dialog, shell, getWindow);
   return {
     'shell.chooseDirectory': (p) =>
       withWindow(async (w) => {
@@ -122,6 +183,8 @@ export function createShellHandlers(
       if (error) throw new PosError('INTERNAL', `Impossible d’ouvrir le fichier : ${error}`);
       return null;
     },
+    // EDITEUR (EDITEUR-D1, CH-129) : lien d'une description, rejugé et confirmé ici avant toute ouverture.
+    'shell.openExternal': (p) => openExternal(p),
     'shell.showItemInFolder': (p) => {
       // Confiné (SEC-A-5) : fichiers de l'espace ouvert, ou aperçus produits par l'application (aperçu PDF).
       if (!canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
