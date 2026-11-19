@@ -1,0 +1,269 @@
+# BAO-24 — Valeur acquise (coût budgété, coût réel, CPI, SPI)
+
+- **Branche** : `claude/bao-24-valeur-acquise`
+- **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
+  seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen** ; les calculs du
+  **coût des personnes** (taux de BAO-5, réalisé valorisé de BAO-4) relèvent du **niveau 3** si la session y touche. Raison :
+  calcul pur et lecture d'un module ; le résultat ne rend que des agrégats, mais un total révèle le taux d'une personne
+  seule sur un projet (coût ÷ charge, fiche BAO-5). Un détail par tâche (filtre dans le module d'accès, zone UC08) est
+  hors mission.
+- **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Météo et budget complet » parmi les
+  outils primordiaux et « Maintenant aussi » pour les outils secondaires (dont la valeur acquise). Mission tirée de la ligne
+  BAO-24 du relevé `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` (l. 53) : « Valeur acquise (coût budgété, coût réel,
+  CPI, SPI) » ; constat : « aucune occurrence ; demande des montants datés (après BAO-4 et BAO-8) » ; taille : gros ; valeur ★.
+  À construire, en trois étapes **livrables seules**, dans l'ordre :
+  1. **Calcul pur (noyau).** À une date d'état donnée : valeur planifiée (coût budgété du travail prévu, VP), valeur acquise
+     (coût budgété du travail fait, VA), coût réel (CR), écarts de coût et de délai, indices CPI = VA / CR et
+     SPI = VA / VP, budget à l'achèvement, et les mêmes valeurs cumulées par période. Aucune base, aucune horloge.
+  2. **Lecture et écran.** Une méthode de lecture `finance.earnedValue` et une section « Valeur acquise » dans l'onglet
+     Budget : chiffres, règle de calcul écrite, tableau par période, graphique.
+  3. **Courbe en S.** Seulement quand la forme « courbe » de l'étape 3 de BAO-19 (seul titulaire) est intégrée.
+
+  Rien de propre à une organisation n'est codé. Les indices sont des constats, jamais une décision.
+- **Préalables** : **BAO-8 étape 1 intégrée** (lignes budgétaires datées) pour commencer l'étape 1 (calcul pur). Pour
+  l'étape 2 : **BAO-8 intégré et clos, étape 3 comprise** (même contrat `finance.ts`, mêmes gestionnaires
+  `finance/index.ts`, même `BudgetTab.tsx`, même endroit du catalogue : jamais deux chantiers sur ces fichiers) ;
+  **BAO-4 intégré** (temps passés datés, reste à faire, aide du réalisé valorisé) ; **BAO-5 intégré** (taux, aide
+  `src/core/resources/cost.ts`) **avec la forme « coût par élément, terminés compris »** de `cost.ts`, que la coordination
+  écrit dans la fiche BAO-5 (sans elle, la VA par tâche est impossible : demande). Pour l'étape 3 : la forme « courbe »
+  (`shape: 'line'`) de l'**étape 3 de BAO-19**, seul titulaire de cet ajout au modèle de graphique commun.
+  Sans BAO-5, le coût du travail des personnes n'est pas connu : la valeur acquise ne compterait que les lignes
+  budgétaires, et l'écran le dirait.
+
+## Résultats attendus
+
+- Étape 1 : `src/core/finance/earned-value.ts`, fonction pure. Entrées neutres (tâches avec coût budgété réparti par période,
+  avancement, coûts réels datés, lignes budgétaires datées, date d'état, périodes). Sorties : VP, VA, CR, écart de coût
+  (VA − CR), écart de délai (VA − VP), CPI, SPI, budget à l'achèvement, **projection par la valeur acquise = budget à
+  l'achèvement ÷ CPI** (question 3 ; CPI non calculable → projection non calculable), séries cumulées par période,
+  éléments écartés avec leur raison (sans date, sans coût, sans avancement), et une explication écrite par chiffre. Un
+  indice dont le diviseur est nul est « non calculable », jamais 0 ni l'infini. Preuve :
+  `tests/unit/bao24-valeur-acquise.test.ts`, valeurs **écrites à la main** : au moins le cas chiffré des précisions
+  (« Règles de calcul »), puis projet en avance, en retard, en dépassement, tâche terminée, tâche non commencée, date
+  d'état avant le début, après la fin, sans coût réel, période vide ; rouges d'abord, au moins trois mutations tuées.
+- Étape 2 : `finance.earnedValue` rend ces chiffres pour un projet à la date du jour (ou une date d'état donnée), pour un
+  compte qui lit tout le projet. Un compte qui ne lit qu'une partie du projet reçoit « valeur acquise non calculée :
+  lecture partielle du projet », **sans aucun appel refusé** (voir « Droits »). Preuve :
+  `tests/integration/bao24-valeur-acquise.test.ts` (projet seul ; en équipe : compte limité à un type → aucune erreur,
+  aucun chiffre, aucun `access.denied` au Journal ; compte sans droit de lire les taux → « coût des personnes non compté
+  (droit) », aucun `access.denied`).
+- Étape 2 : section « Valeur acquise » dans l'onglet Budget : quatre chiffres, deux indices avec une phrase simple (« moins de
+  1 : plus cher que prévu »), la règle de calcul, un tableau par période et un graphique en barres cumulées (tons existants).
+  Preuve : `tests/unit-web/bao24-*.test.tsx` et e2e `tests/e2e/bao24-valeur-acquise.spec.ts` sur le produit construit.
+- Étape 2 : guide, sous-section « Valeur acquise » dans `docs/guide/06-risques-budget.md`.
+- Étape 3 : la courbe en S (VP, VA, CR cumulés) remplace le graphique en barres ; le tableau reste. Preuve : `unit-web` et e2e.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/finance/earned-value.ts`
+- `src/backend/modules/finance/earned-value.ts`
+- `src/renderer/features/finance/EarnedValue*.tsx`
+- `tests/unit/bao24-*.test.ts`
+- `tests/integration/bao24-*.test.ts`
+- `tests/unit-web/bao24-*.test.ts`
+- `tests/unit-web/bao24-*.test.tsx`
+- `tests/e2e/bao24-*.spec.ts`
+- `tests/fixtures/bao24/**`
+- `docs/chantiers/BAO-24-VALEUR-ACQUISE.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/core/finance/index.ts` : une ligne `export * from './earned-value'`.
+- `src/renderer/features/finance/finance.css` : des classes nouvelles préfixées `finance-ev-`.
+- `docs/guide/06-risques-budget.md` : une sous-section nouvelle « Valeur acquise » sous « Budget », après celles de BAO-8.
+  Aucune phrase existante modifiée.
+
+## Passages bornés
+
+- `src/core/contracts/api/finance.ts` (zone COORD, contrat du module) — ajouts seulement : un type `EarnedValueSummary`
+  (agrégats et séries, **aucun identifiant ni titre d'élément**), une entrée `'finance.earnedValue'` dans `financeParams`
+  (`projectId`, `asOf` facultatif au format `AAAA-MM-JJ`) et son résultat dans `FinanceResults`. Seulement après BAO-8
+  intégré et clos (étape 3 comprise), seul autre chantier de la vague sur ce fichier (BAO-4 et BAO-5 n'y touchent pas).
+- `src/backend/modules/finance/index.ts` (module du chantier E, clos ; passage accordé par la coordination) : une ligne de
+  gestionnaire `'finance.earnedValue': (p) => earnedValue(ctx, p)` dans `createFinanceHandlers` et son import.
+- `src/core/access/catalog.ts` (zone COORD, file de `catalog.ts` avec UC08, SD et AP, à son rang) : un bloc commenté
+  `// --- BAO-24` … `// --- fin BAO-24` **juste après le bloc BAO-8** (lui-même après `'finance.setCapacity'`, l. 449) et
+  **avant le bloc BAO-10** (ordre fixé par la coordination : BAO-8, BAO-24, BAO-10), avec une seule ligne
+  `'finance.earnedValue': r('Lire la valeur acquise', 'finance', project())`. Aucun groupe nouveau.
+- `scripts/check-boundaries.mjs` (zone COORD) : une entrée ajoutée à côté de celle de `finance/service.ts` (l. 46), sur le
+  même modèle : `{ from: 'backend/modules/finance/earned-value.ts', to: 'backend/modules/workcal/read.ts', names:
+  ['readCalendars'] }`, avec une ligne de commentaire. Seulement si le calcul a besoin des jours de travail (voir les
+  précisions) ; sinon, aucun passage.
+- `src/renderer/features/finance/BudgetTab.tsx` (fichier de BAO-8, **intégré et clos à ton lancement**, préalable ;
+  passage accordé par la coordination, à inscrire au registre comme CH) : un import et une ligne qui rend
+  `<EarnedValueSection … />` après la section « Prévision » de BAO-8. Rien d'autre.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-24
+
+**Avant de commencer : lire ce qui a été intégré**
+
+- Vérifie dans `claude/scr-integration` que BAO-8 (étape 1), BAO-4 et BAO-5 sont intégrés, et lis leurs fiches et leurs
+  contrats : ce sont eux qui donnent les données datées. Noms exacts de leurs méthodes et fonctions : à relever au
+  lancement, la fiche ne les devine pas. Si une donnée manque (par exemple le reste à faire n'est pas daté, ou le taux
+  n'est pas lisible par une méthode), arrête cette partie et écris une demande.
+- Le relevé dit « aucune occurrence » de la valeur acquise : vérifie-le encore dans toutes les branches avant d'écrire
+  (`git grep -i -E 'valeur acquise|earned|\bCPI\b|\bSPI\b'` sur chaque branche ; vide le 2026-11-19).
+
+**Sources des montants (proposition, questions 1 et 2)**
+
+- **Coût budgété d'une tâche** : charge prévue × part × taux, tel que BAO-5 le calcule (aide pure `src/core/resources/cost.ts`,
+  figée à l'intégration de BAO-5 étape 1), **par élément, terminés compris** (forme exigée de BAO-5, écrite dans sa fiche
+  par la coordination). Ne le recalcule pas (règle CH-12) : importe-la. Si `cost.ts` ne rend que des totaux par personne
+  et par projet : arrête l'étape 2 et écris une demande.
+- **Réalisé valorisé** : l'aide de BAO-4 (étape 2, figée à son intégration ; fiche BAO-4 : « BAO-8 et BAO-24 l'importent »).
+  Le taux d'une personne est une donnée personnelle (fiche BAO-5, niveau 3 proposé) : la réponse de BAO-24 n'en contient
+  aucun, ni coût par personne ; seulement des totaux du projet.
+- **Répartition dans le temps (VP)** : la charge se répartit déjà par période, en jours de travail, par `distributeLoad`
+  (`src/core/finance/workload.ts` l. 161) avec `periodOf` et `periodsBetween` (l. 48 et l. 62) ; période d'un élément :
+  `planningSpan` (`src/core/domain/workday-spans.ts` l. 67-74). Réutilise-les, n'écris pas une seconde répartition.
+  - **Piège** : la charge de `finance.workload` ne compte pas les éléments terminés, sauf si la méthode le règle
+    (`includeDone`, `contracts/api/finance.ts` l. 61-62 ; texte l. 545 de `workload.ts`). La VP doit compter **toutes** les
+    tâches, terminées comprises. N'emploie donc pas la réponse de `finance.workload` comme source de la VP.
+  - **Dates d'une tâche** : la même résolution que la charge, `cfg.startField ?? type.roles?.start` et
+    `cfg.endField ?? type.roles?.due` (`computeWorkloadDetailed`, `workload.ts` l. 427-428), **pas** `planningSpan` (qui lit
+    aussi le rôle `date` et donnerait une autre répartition que l'onglet Charge).
+  - Jours de travail : ceux que le serveur lit (`readCalendars`, `src/backend/modules/workcal/read.ts`), comme
+    `FinanceService.workDays` (`src/backend/modules/finance/service.ts` l. 67-75, méthode privée). Ton fichier
+    `finance/earned-value.ts` ne peut les importer qu'avec le passage sur `scripts/check-boundaries.mjs`. Illisibles :
+    répartition sur les jours du calendrier, et l'écran le dit (même règle que la charge).
+- **Avancement d'une tâche (VA)** : proposition, avancement = temps passé ÷ (temps passé + reste à faire), lus dans BAO-4,
+  quand le reste à faire est saisi ; sinon règle 0/100 : 100 % si l'état est de la catégorie « terminé »
+  (`stateCategory`, `src/core/domain/method-model.ts` l. 21-23), 0 % sinon. Élément annulé : hors du calcul, et c'est dit.
+- **Coût réel (CR)** : temps passés datés jusqu'à la date d'état × taux (BAO-4 × BAO-5), plus le réalisé des lignes
+  budgétaires datées jusqu'à la date d'état (BAO-8 : champs `date`, `actual` de `BudgetLine`).
+- **Lignes budgétaires (coûts directs)** : VP = leur prévu à leur date ; CR = leur réalisé à leur date ; VA = leur prévu
+  quand la ligne est terminée (catégorie « terminé »), sinon 0. Une seule date par ligne : un paiement à une autre date que
+  la commande n'est pas vu (limite à écrire ; BAO-10 donnera les factures datées).
+- **Budget à l'achèvement** : somme des coûts budgétés des tâches et du prévu des lignes. Il ne remplace ni le prévu ni
+  l'atterrissage de BAO-8.
+- Date d'état : paramètre ; par défaut la date du jour lue par le serveur (`ctx.requireSession().now().slice(0, 10)` dans
+  ton fichier qui reçoit `ctx` ; même source que `service.ts` l. 71). Dates en chaînes `AAAA-MM-JJ`, comparées comme du
+  texte ; jamais `toISOString`.
+- Période des séries : celle de la charge de la méthode (`week` ou `month`) ; sans configuration de charge, le mois.
+- **Règles de calcul (fixées avant tout code)** :
+  - VP à la date d'état = somme des coûts budgétés des périodes **finies avant** la date d'état, plus la période en cours
+    **au prorata de ses jours de travail jusqu'à la date d'état incluse** (jours du calendrier si les jours de travail sont
+    illisibles, dit à l'écran) ;
+  - VA = Σ (avancement de la tâche × coût budgété total de la tâche) + Σ (prévu des lignes terminées) ;
+  - CR = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ réalisé des lignes datées jusqu'à cette date ;
+  - CPI = VA ÷ CR ; SPI = VA ÷ VP ; diviseur nul → « non calculable » ; projection = budget à l'achèvement ÷ CPI ;
+  - arrondis : montants par `roundAmount` (`src/core/finance/format.ts`) **avant** les indices ; indices calculés sur ces
+    montants arrondis, puis arrondis à deux décimales, affichés « 0,92 ». Montants affichés par `formatAmount` avec la
+    devise du budget.
+- **Cas chiffré (à reprendre tel quel dans `bao24-valeur-acquise.test.ts`)** — période mois, jours du calendrier, date
+  d'état 2026-03-31 :
+  - tâche T1 : coût budgété 3 000, réparti 1 000 en janvier, février et mars ; avancement 100 % (terminée) ; réalisé
+    valorisé 3 300 daté de janvier à mars ;
+  - tâche T2 : coût budgété 2 000, réparti 1 000 en mars et avril ; avancement 25 % (temps passé 1, reste à faire 3) ;
+    réalisé valorisé 600 daté de mars ;
+  - ligne L : prévu 1 000, datée 2026-02-15, non terminée, réalisé 400 ;
+  - résultat : VP = 3 000 + 1 000 + 1 000 = 5 000 ; VA = 3 000 + 0,25 × 2 000 + 0 = 3 500 ; CR = 3 300 + 600 + 400 = 4 300 ;
+    écart de coût = −800 ; écart de délai = −1 500 ; CPI = 3 500 ÷ 4 300 = 0,81 ; SPI = 3 500 ÷ 5 000 = 0,70 ; budget à
+    l'achèvement = 3 000 + 2 000 + 1 000 = 6 000 ; projection = 6 000 ÷ (3 500 ÷ 4 300) = 7 371,43 (calculée sur le CPI non arrondi,
+    puis arrondie par `roundAmount` : à écrire tel quel dans l'essai) ;
+  - même projet, date d'état 2026-03-16 (mi-mars, 16 jours sur 31) : la VP de mars de T1 et de T2 compte 16/31 de leurs
+    1 000 (prorata) ; valeurs à écrire à la main dans l'essai.
+
+**Droits : rien que ce que le compte lit, sans code d'accès**
+
+- **Piège** : un appel imbriqué refusé inscrit un refus au Journal (`src/backend/modules/types.ts` l. 97-98 : les appels
+  `ctx.app.call` passent par les mêmes contrôles). Or `items.list` sans `typeKeys`, ou avec plusieurs types, n'est permis
+  qu'à un compte qui lit tout le projet ; un compte limité à un type est refusé (`src/core/access/targets.ts` l. 144 ne
+  cible un type que pour une seule clé ; fiche A5B l. 17 ; `acces-fuites-balayage-complet.test.ts` l. 466).
+- Donc le service lit **d'abord** `access.myPermissions` (aucune trace de refus, modèle
+  `src/backend/modules/core/handlers.ts` l. 266-275) :
+  - si `items.list` n'est pas « always » ou « granted » pour le projet : réponse « valeur acquise non calculée : lecture
+    partielle du projet », **sans** aucun autre appel. Un calcul limité aux types lus serait une demande à UC08 (niveau 3) ;
+  - si la lecture des taux de BAO-5 n'est pas « always » ou « granted » : « coût des personnes non compté (droit) »,
+    aucun appel aux lectures de taux, aucun montant tiré des taux (seules les lignes budgétaires comptent, et c'est dit) ;
+  - sinon : lectures sous contrôle d'accès par `ctx.app.call` (comme `documents/export-view.ts` l. 77-82) : `items.list`,
+    `finance.budget` (lignes déjà filtrées), et les lectures de BAO-4 et BAO-5.
+- La réponse n'est faite que d'agrégats : aucun identifiant, titre ou nom de personne. **Aucune ligne dans
+  `src/backend/modules/access/service.ts`** (zone UC08). Ne lis pas `this.s.items.list` en direct pour la réponse : ce
+  serait tout le projet.
+- Exception permise : les jours de travail lus par `readCalendars` (ils ne sortent pas dans la réponse).
+- À l'écran, la section est montrée seulement si `permissionFor('finance.earnedValue', projectId)` rend `'yes'`, puis lue par
+  `callIfAllowed` (`src/renderer/components/permissions.ts` l. 70-84). Jamais un appel « pour voir » qui inscrirait un
+  refus au Journal en équipe (défaut trouvé à D-257).
+- Un détail par tâche (qui demanderait un filtre dans le module d'accès) est **hors mission** : demande si le besoin vient.
+
+**Graphique**
+
+- Le modèle neutre de BAO-6 (`src/renderer/components/chart/model.ts`) ne dessine que des barres. Ses tons suffisent :
+  `planned` pour la VP, `progress` pour la VA, `actual` pour le CR. Étape 2 : barres groupées des valeurs cumulées par
+  période, plus le tableau équivalent et la phrase lue (fournis par `Chart`). Ne modifie ni `components/chart/**` ni
+  `styles.css`.
+- Étape 3 : la courbe en S demande la forme « courbe ». L'**étape 3 de BAO-19** (agile, burndown ; fiche BAO-19 l. 3-5 et
+  97-106) l'ajoute au modèle commun par passage borné (`shape?: 'bar' | 'line'` dans `ChartSeries`, `LineChart` dans
+  `echarts-setup.ts`, branche dans `option.ts`) : BAO-19 en est le **seul titulaire** (décision de la coordination). Ne
+  l'ajoute pas toi-même ; si elle n'est pas intégrée à ton lancement, livre les étapes 1 et 2 seules et écris une demande.
+
+**Points de raccord (écrits, pas faits)**
+
+- BAO-15 (changements) : un changement approuvé qui modifie un coût passe par une ligne budgétaire (raccord de BAO-8) :
+  la valeur acquise le compte sans code de plus. Une « nouvelle référence de coût » datée (références, UC-19) est pour
+  BAO-15.
+- BAO-10 (achats) : les factures datées deviendront la source du coût réel des coûts directs ; le calcul prend déjà « des
+  coûts réels datés » en entrée.
+- Tableau de bord ou météo (BAO-7) : s'ils veulent CPI et SPI, ils appellent `finance.earnedValue` ; rien n'est ajouté à
+  l'encart Budget ici.
+
+**Inventaires et listes figées**
+
+- Aucune table, aucune migration, aucune donnée gardée : **rien à ajouter** dans
+  `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/unit/migrations-frozen.test.ts`, `tests/integration/connectors-portees.test.ts`, ni dans
+  `src/backend/modules/backup/anonymize.ts`.
+- `finance.earnedValue` est une lecture (`r`) : rien dans `tests/integration/f3b-garde-inventaire.test.ts`. Aucun montant
+  nouveau n'est saisi : rien pour la classe « montants » des données envoyées à l'IA.
+- Catalogue : un bloc commenté BAO-24, groupe `finance` existant. Rejoue `tests/unit/presets-sans-assistant.test.ts`,
+  `tests/unit/access.test.ts`.
+- Essais d'autres zones à rejouer, qui peuvent devenir rouges pour une raison légitime (à mettre en demande, l'orchestrateur
+  les adapte) : `tests/unit/finance.test.ts`, `tests/integration/finance.test.ts`, les essais `bao8-*`, `bao4-*` et `bao5-*`,
+  `tests/integration/acces-fuites-balayage-complet.test.ts` (une sonde pour la méthode nouvelle y serait une demande),
+  `tests/unit-web/bao-6-graphiques.test.ts`, e2e `finance.spec.ts`, `bao8-budget-complet.spec.ts`.
+- Fin : `node scripts/controle/check-overlaps.mjs --statique`.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **Comment mesurer l'avancement d'une tâche ?** Proposition appliquée en attendant : temps passé ÷ (temps passé + reste
+   à faire) quand le reste à faire est saisi (BAO-4) ; sinon 0 % ou 100 % selon que la tâche est terminée. Autres choix :
+   50 % dès qu'elle est commencée, ou un pourcentage saisi à la main.
+2. **Les lignes budgétaires (achats) entrent-elles dans la valeur acquise ?** Proposition appliquée : oui, comme des coûts
+   directs (prévu à leur date, réalisé à leur date, acquis quand la ligne est terminée). Autre choix : seulement le travail
+   des personnes.
+3. **Montrer une projection du coût final (budget ÷ CPI) ?** Proposition appliquée : oui, nommée « projection par la
+   valeur acquise », avec sa formule, à côté de l'atterrissage de BAO-8 et sans le remplacer. Autre choix : ne pas la
+   montrer, pour éviter deux montants de fin.
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-259).
+- 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

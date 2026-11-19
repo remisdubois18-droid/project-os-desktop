@@ -1,0 +1,295 @@
+# BAO-18 — Modèle ou duplication d'un projet géré par une méthode ; répétition des actions à statuts
+
+> **Réponse du propriétaire (2026-11-19, D-259, par bouton, mot pour mot) à Q1 élargie : « Oui, elle compte (Recommandé) »** — option : « L'action suivante est une vraie action du projet ; l'action terminée reste visible, avec son historique ; rien n'est créé sans le geste d'une personne. » Effet : **l'étape A part tout de suite** (elle n'attend plus rien) ; l'action suivante compte dans l'avancement, les retards, les rappels et le tableau de bord ; l'action terminée n'est pas archivée ; l'étape B attend toujours l'intégration de BAO-2 (et de GANTT-LIENS). Partout où la fiche dit « en attente de Q1 », lire « Q1 répondue ».
+
+- **Branche** : `claude/bao-18-duplication`
+- **UC** : UC-05 (« créer un projet avec aide adaptée », `docs/USE_CASES.md` l. 13) et UC-04 (la méthode et sa version
+  restent associées au projet, l. 12) pour la duplication ; UC-16 (« suivre actions et tâches », l. 34) pour la répétition ;
+  UC-36 et UC-42 en contrainte (droits, réplication, fichier du projet). Aucun autre UC n'est promis.
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : réemploi de moteurs
+  existants (copie de T9, échéance qui se répète de T11b) ; les droits et la réplication sont des contraintes à respecter,
+  pas un travail de sécurité neuf. Le niveau 3 n'est pas utile.
+- **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Exports et portefeuille » et
+  « Duplication, agile, alertes » parmi les outils utiles à lancer maintenant. Ce chantier tient la ligne BAO-18 du relevé
+  `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` (l. 47) : « Modèle ou duplication d'un projet géré par une méthode ;
+  répétition des actions à statuts » ; manque relevé : « modèles seulement pour « Tableau libre » (`board-copy.ts:53-55`) ;
+  répétition refusée pour une carte à statuts (`automations/service.ts:398`) » ; taille « moyen ». Lecture de la coordination : la coche « Duplication, agile, alertes » lève la réserve de
+  D-112 (2) (« copier un projet qui suit une méthode : **pas maintenant** », 2026-11-02). Deux étapes, chacune livrable
+  seule ; **ordre : étape B d'abord, étape A après la réponse du propriétaire à Q1** (voir « Préalables ») :
+  1. **Étape A — l'échéance qui se répète sur une action à statuts** (**en attente de la réponse du propriétaire à Q1 ;
+     rien n'est codé avant** ; le comportement ci-dessous est la proposition soumise, pas une décision). Quand une action à statuts d'une série passe à un
+     statut de catégorie « terminé », l'action suivante est créée (mêmes titre, champs, étiquettes, cases décochées ;
+     échéance suivante ; **statut de départ** de la méthode). L'action terminée **reste telle quelle** : jamais archivée,
+     jamais changée. « Annuler » est offert.
+  2. **Étape B — dupliquer un projet géré par une méthode.** « Dupliquer un projet… » crée un projet neuf de la **même
+     méthode et de la même version** : fiche du projet, éléments des types choisis (statut de départ), dates gardées,
+     décalées ou vidées, dépendances internes, parent d'un élément (BAO-2), fin prévue des étapes. Un projet clos ou
+     archivé sert de **modèle** : on le duplique (aucune galerie nouvelle, voir Q3).
+- **Préalables** (ordre fixé par la coordination au moment A) : **étape B** après l'intégration de **BAO-2** (contrat du
+  parent d'un élément) et de **GANTT-LIENS** (contrat des liens : `dependencyType`, `lagDays`) ; elle part de la tête
+  d'intégration qui les contient. **Étape A** : après la réponse du propriétaire à **Q1 élargie** (D-66, D-69, D-112 (5)) ;
+  la coordination pose la question maintenant. Le chantier **ne part donc pas tout de suite**.
+
+## Résultats attendus
+
+- **Étape A — répétition d'une action à statuts.**
+  - `automation.setDueRepeat` accepte une action à statuts **si son type a au moins un statut de catégorie `done`** ; sinon
+    refus dit (« Ce type n'a pas de statut terminé : son échéance ne se répète pas. »). Le refus d'aujourd'hui (l. 398)
+    disparaît pour ces types seulement. Preuve : essais d'intégration rouges d'abord (`tests/integration/bao18-*.test.ts`).
+  - `automation.beginRun` (`sourceKind: 'due'`) sur une action à statuts exige un statut de catégorie `done` (au lieu de la
+    marque `board_done`) ; mêmes gardes que pour une carte (série active, pas en pause, carte porteuse, échéance inchangée,
+    exécution déjà faite). Preuve : essais d'intégration (refus si l'action n'est pas terminée, deux appels → une avance).
+  - Une section « Échéance qui se répète » dans la fiche d'une action à statuts (nouveau composant), réglage comme pour une
+    carte (cadence, jours de travail, pause, mise de côté). Après « changer le statut » vers un statut terminé **dans la
+    fiche**, l'action suivante est créée par l'écran de cette personne ; un message dit la date suivante et propose
+    « Annuler ». Une action terminée ailleurs (autre écran, autre poste, import) : la section propose « Créer l'action
+    suivante » à l'ouverture de la fiche. Preuve : `tests/unit-web/bao18-*` et e2e sur le produit construit.
+  - L'action terminée garde son statut, ses commentaires, ses cases et son historique ; elle compte comme terminée dans
+    l'avancement. Rien d'autre ne change de statut. Preuve : essai d'intégration (empreinte de l'action terminée avant et
+    après ; avancement du projet = +1 élément compté, +1 terminé).
+  - Deux postes : la même échéance n'avance qu'une fois (clé série + ancienne échéance, réclamation existante). Preuve :
+    essai à deux postes sur le modèle de `tests/integration/t11-echeance-deux-postes.test.ts`.
+- **Étape B — duplication.**
+  - Calcul pur nouveau `src/core/domain/project-copy.ts` : d'après ce que l'écran a lu, le **plan** de la copie, vérifié
+    **avant toute écriture** (borne d'éléments, types choisis, dates, références, parents, liens). Au-delà d'une borne :
+    rien n'est créé. Preuve : essais unitaires rouges d'abord, au moins trois mutations tuées.
+  - Moteur nouveau (sans React, `call` injecté, modèle `board-copy-run.ts`) : suite d'opérations **existantes**, aucune
+    méthode de copie côté serveur. Non atomique, et dit : un arrêt laisse un projet partiel que la personne ouvre, complète
+    ou supprime ; le projet source n'est jamais touché. Preuve : essai d'intégration qui rejoue le moteur contre le vrai
+    module, avec deux postes (le projet copié arrive sur l'autre poste).
+  - Fenêtre « Dupliquer un projet… » (page des projets seulement) : choix des
+    types, des dates (garder, décaler de N jours, vider), nom « Copie de X ». Clavier, focus rendu, lecteur d'écran, thème
+    sombre. Preuve : `tests/unit-web/bao18-*` et e2e.
+  - Droits : avant d'écrire, `projects.create` et les droits de l'espace (sans projet), lus **sans trace**, comme T9
+    (`useBoardCopyRights`, `views/use-board-copy.ts` l. 38) ; un refus après la création arrête la copie, dit le projet
+    partiel et ne crée rien de plus. Seuls les éléments que le compte lit sont copiés. Preuve : essai d'intégration avec un
+    compte partiel (aucun événement `access.denied` ; un élément illisible n'est pas copié et le bilan le dit).
+- Guide : une section « L'échéance qui se répète sur une action à statuts » après la section « L'échéance qui se répète »
+  (`docs/guide/04-projets-vues.md` l. 792-808), et une section « Dupliquer un projet » à la fin du chapitre 4. Aucune
+  phrase existante modifiée.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/domain/project-copy.ts`
+- `src/core/domain/status-repeat.ts`
+- `src/renderer/features/projects/project-copy/**`
+- `src/renderer/features/projects/status-repeat/**`
+- `tests/unit/bao18-*.test.ts`
+- `tests/integration/bao18-*.test.ts`
+- `tests/unit-web/bao18-*.test.ts`
+- `tests/unit-web/bao18-*.test.tsx`
+- `tests/e2e/bao18-*.spec.ts`
+- `tests/fixtures/bao18/**`
+- `docs/chantiers/BAO-18-DUPLICATION-REPETITION.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `docs/guide/04-projets-vues.md` : les deux sections nouvelles décrites ci-dessus. Aucune phrase existante modifiée ;
+  la phrase de la l. 796 (« La carte doit être sans étapes… ») reste telle quelle : ta section dit l'exception.
+
+Aucune méthode, aucune table, aucun droit nouveaux : **rien** à ajouter à `catalog.ts`, `recovery-fields.ts`,
+`f3b-garde-inventaire.test.ts` ni `migrations-frozen.test.ts` (vérifie-le à la fin et dis-le au journal).
+
+## Passages bornés
+
+- `src/backend/modules/automations/service.ts` (module de T11, clos → COORD), **étape A** :
+  - l. 398 : la condition `!type || type.workflow` devient « type absent, ou type à statuts sans statut de catégorie
+    `done` » ; message nouveau pour ce second cas. La l. 396-397 et la suite ne changent pas.
+  - l. 577-578 (`beginDueRun`) : pour une action à statuts, la condition `type.workflow` est retirée de la l. 577 et la
+    l. 578 (marque `board_done`) est remplacée, **pour ce seul cas**, par « statut courant de catégorie `done` » (lu par
+    `stateCategory`, `core/domain/method-model.ts`). Pour une carte sans statuts, rien ne change.
+  - Les gardes restent sous `if (!this.replayed)` (l. 396 et 569) : un poste d'une version ancienne rejoue sans refus.
+    Aucune autre ligne ; aucun contrat changé (`automation.*` garde ses paramètres).
+- `src/renderer/features/projects/ItemEditor.tsx` (zone COORD), **étape A** : (1) l'import du composant de
+  `status-repeat/` et **une** ligne qui le rend **juste après** `<CardAutomations … />` (l. 494),
+  **après la ligne de BAO-2** (rendue après `<CardReuse … />`, l. 493 ; BAO-2 intégré d'abord) ; (2) **une** ligne juste après
+  `toast.success(…)` de la transition (l. 251) qui publie « action passée à un statut terminé » sur le petit canal propre
+  à `status-repeat/` (projet, élément, statut atteint). Rien d'autre. Ce fichier est aussi visé par BAO-2 (sous-tâches) :
+  lignes voisines, l'orchestrateur fusionne. BAO-4 n'y touche pas.
+- `src/renderer/features/projects/ProjectsPage.tsx` (zone COORD), **étape B** : un bouton « Dupliquer un projet… » ajouté
+  **après** celui de « Créer à partir d'un modèle ou d'un tableau… » (l. 183-185), son état et la ligne qui rend la fenêtre
+  (après la l. 197), avec les imports. Les boutons existants ne bougent pas.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-18
+
+**Pourquoi la répétition est refusée aujourd'hui (lu dans le code et les décisions)**
+
+- Le refus est dans `setDueRepeat` (`src/backend/modules/automations/service.ts` l. 398) : « Une carte à statuts ne se
+  répète pas : son échéance est celle du tableau de bord. » Le même interdit est dans `beginDueRun` (l. 577) et l'écran
+  cache toute la section pour un type à statuts (`CardAutomations.tsx` l. 31 : `!type.workflow`).
+- Raison 1 : l'avance part de la coche « Terminé » (`board_done`, l. 578 ; écran : `use-due-repeat.ts`, événement
+  `card.done`). Cette coche n'existe que pour une carte **sans statuts** (`cardHasDoneBox`, `core/domain/board-done.ts`
+  l. 25) : une action à statuts n'a donc aucun signal « terminée » pour ce moteur.
+- Raison 2 : l'avance d'une carte **archive l'occurrence** et laisse une carte propre (`automation-due.ts`, en-tête,
+  D-112 modifiée). Sur une action à statuts, archiver l'action terminée la retirerait du tableau ; et D-66 et D-69 disent
+  que le Kanban et ses automatisations **ne font jamais avancer le projet** (ni étape, ni avancement, ni tableau de bord).
+  D'où « son échéance est celle du tableau de bord ».
+- **Donc, pour une action à statuts** : le signal est le **statut** (catégorie `done`), changé par la personne là où il se
+  change déjà (volet « Statut » de la fiche, D-73) ; l'action terminée n'est **jamais** archivée ni modifiée ; l'action
+  suivante est une **action neuve** au statut de départ. Le logiciel ne change le statut d'aucune action. **Proposition
+  soumise au propriétaire, pas une décision** : la série reste une automatisation du Kanban (tableau obligatoire, l. 394-395),
+  et l'action neuve compterait dans l'avancement, les retards, les rappels, le tableau de bord et le portefeuille, ce que
+  D-66 (1) et D-69 (2) excluent pour le Kanban ; l'action terminée laissée telle quelle s'écarte de D-112 (5) (occurrence
+  rangée, une seule carte propre). D'où Q1 élargie ; l'étape A attend sa réponse.
+- Aucun essai existant ne fige le message de la l. 398 (`git grep "carte à statuts ne se répète" -- tests` : rien).
+
+**Étape A : réutilise (règle CH-12)**
+
+- Règle de cadence et calcul des dates : `validateRule` (`core/domain/automation-dates.ts` l. 55), `advanceDates` (l. 139),
+  `advanceWorkdayDates` (l. 233), `dueKeyOf` (l. 168), `judgeModeChange` (`core/domain/automation-repeat.ts`). Rien de neuf.
+- Stockage : la table existante `automation_due_repeats` (série, carte porteuse, cadence, pause, mise de côté) et
+  `automation_due_occurrences` (`automations.0002_due_repeats`). **Aucune migration.** Piège : `view_key` est obligatoire
+  (l. 393 : la carte doit être dans un tableau) ; les méthodes fournies ont un tableau qui porte le type « action »
+  (`core/methods/builtin/*` : `{ key: 'kanban', kind: 'kanban', typeKeys: ['action'] }`). Un type à statuts absent de tout
+  tableau : refus dit, inchangé, écrit en limite au guide.
+- Suite écran : prends `automation-due.ts` (`runDueRepeat` l. 116) comme modèle, **sans** l'étape d'archivage (d) : (a)
+  tout vérifier avant d'écrire ; (b) `automation.beginRun` ; (c) action neuve par `runCardCopy` / `planCopyPlacements`
+  (`views/card-copy-run.ts` l. 99 et 218 : la recette de T5, `core/domain/card-copy.ts`) ; (e) `automation.finishRun` avec
+  `nextCard` (la série passe à l'action neuve, `advanceSeries`). « Annuler » : modèle `automation-undo.ts` (`undoRun` l. 27) ;
+  l'action neuve va à la corbeille (`items.delete`, restaurable, A4) **seulement** si elle n'a pas changé depuis (relire par
+  `items.get`, comparer le `rev`) ; sinon le message dit pourquoi ; puis `automation.markUndone`.
+- État et droits à l'écran : `useAutomations` (`views/use-automations.ts` l. 150) importé tel quel ; droits lus sans trace
+  (`permissionFor` / `callIfAllowed`, `src/renderer/components/permissions.ts` l. 70 et 80 ; `readProjectRights` l. 148).
+  **Jamais un appel « pour voir »** qui inscrirait un refus au Journal en équipe (défaut trouvé à D-257).
+- La pause des automatisations du projet (l. 567) s'applique aussi : la section le dit. Un projet prêté, une copie
+  (`isCopy`, `projects/copy-text.ts`) ou un compte sans le droit : section en lecture seule, phrase qui le dit.
+- Le canal « action passée à un statut terminé » vit dans `status-repeat/` (même forme que `views/automation-events.ts`,
+  `publishCardEvent` l. 15) ; **n'ajoute pas** de genre à `CARD_EVENTS` (`core/domain/automation-events.ts` l. 7, contrat
+  de T11).
+
+**Étape B : réutilise (règle CH-12)**
+
+- Moteur de copie de T9 : `views/board-copy-run.ts` (ordre fixe, non atomique, arrêt, bilan), `core/domain/board-copy.ts`
+  (`cutName`, `COPY_PREFIX`, `PROJECT_NAME_MAX` ; `copyBoardName` l. 45). Recette d'un élément : `copyRecipe`
+  (`core/domain/card-copy.ts`) : titre, champs saisis (ni calculés ni vides), noms des étiquettes, listes à cocher
+  décochées. **N'écris pas une seconde recette.** Droits de la copie : modèle `useBoardCopyRights` (`views/use-board-copy.ts`).
+- `isFreeBoardProject` (`board-copy.ts` l. 53-55) **ne change pas** : la copie d'un tableau libre reste celle de T9 ; ta
+  fenêtre propose la duplication aux projets qui **ne sont pas** des tableaux libres (et renvoie vers « Copier le tableau »
+  sinon).
+- Ordre d'écriture proposé (vérifie chaque méthode et ses paramètres au code) :
+  1. `projects.create` (nom « Copie de X », description, champs de la fiche valides pour la même version, **sans code**,
+     `methodKey` et `methodVersion` de la source ; version dépréciée : refus dit, comme T9) ;
+  2. `phases.plan` pour la fin prévue de chaque étape (dates gardées, décalées ou vidées) ;
+  3. éléments, par `items.create` (`core/contracts/api/core.ts` l. 474-483 : `phase` et `methodElement` repris), **parents
+     d'abord** (ordre topologique du parent de BAO-2), chaque nouvel identifiant noté dans une table « ancien → neuf » ;
+  4. parent posé **à la création** par `parentId` de `items.create` (BAO-2.md l. 40), avec l'identifiant **neuf** du
+     parent ; `items.setParent` seulement si le contrat intégré l'exige ;
+  5. étiquettes (par leur nom) et listes à cocher (décochées), comme T9 (`label.create`, `label.attach`,
+     `checklist.addList`, `checklist.add`) ;
+  6. dépendances **internes** (`links.create`, `kind: 'depends_on'`) avec les identifiants neufs, **type et décalage
+     compris** (`dependencyType`, `lagDays` de GANTT-LIENS) ; une dépendance vers un autre projet n'est **pas** copiée
+     (dite au bilan) ;
+  7. champs `reference` : réécrits vers l'élément copié quand la cible est copiée, sinon vidés et dits au bilan.
+- **Jamais copiés** (dits dans la fenêtre avant le clic) : statuts (chaque élément part au statut de départ), historique,
+  commentaires, pièces jointes, documents et leurs versions, réunions, décisions de jalon, références (lignes de base),
+  budget du module Finance, temps passés, automatisations et répétitions, rôles de projet (personnes), colonnes propres
+  du tableau (le projet neuf a les colonnes de départ, K-LIBRE). Les champs `person` sont repris tels quels (recette T5).
+- Dates : « garder », « décaler de N jours » (jours du calendrier, `dayNumber` / `fromDayNumber`, `core/domain/dates.ts`,
+  jamais `toISOString`) ou « vider ». Le décalage s'applique à tous les champs `date` des éléments et aux fins prévues des
+  étapes. Le décalage en jours de travail n'est pas promis (limite).
+- Borne [H] : 500 éléments au plus, vérifiée avant toute écriture (sur le modèle de `BOARD_COPY_CARDS_MAX`, `board-copy.ts` l. 23, qui vaut 200 : la différence est dite au guide).
+
+**Droits, réplication, fichier du projet**
+
+- Lecture de la source : seulement ce que le compte lit (`items.list`, `phases.overview`, `links.list`) ; un élément refusé
+  n'est pas copié, et le bilan donne leur nombre. Écritures : avant d'écrire, `projects.create` et les droits de l'espace
+  (sans projet), comme T9 ; un refus après la création arrête la copie, dit le projet partiel et ne crée rien de plus.
+- Source refusée : une **copie partielle** reçue du point (`project.copy === true`, `entities.ts` l. 170) et une copie
+  **rendue** (`handedBack`, l. 176) ne se dupliquent pas (contenu incomplet ou plus à soi), ni un projet **prêté à ce
+  poste** (contenu seulement prêté) ; phrase dite (Q2).
+- Réplication : chaque opération est une méthode existante, déjà captée et rejouée ; le projet neuf voyage comme tout
+  projet. Aucune méthode composée nouvelle (donc aucun ajout aux inventaires).
+- Fichier du projet : le projet neuf est un projet ordinaire de ce poste ; le projet source n'est ni lu en fichier ni
+  changé. Duplication d'un projet **prêté** à ce poste : refusée (Q2, choix de la coordination en attendant la réponse).
+
+**Ordre avec BAO-2 et GANTT-LIENS (écrit pour l'orchestrateur)**
+
+- BAO-2 prépare un parent d'élément pendant la vague. **Ordre** : BAO-2 est intégré **avant** le début de l'étape B ;
+  l'étape B relit alors le contrat réel du parent (champ ou lien, méthode d'écriture) et le copie (point 4 ci-dessus).
+- Secours, **seulement sur décision écrite de la coordination** (l'ordre retenu est « après BAO-2 et GANTT-LIENS ») : si l'étape B doit partir avant BAO-2, elle copie sans parent **et le dit** dans la fenêtre ; à l'intégration de BAO-2,
+  une Demande de cette fiche ajoute la copie du parent (ou BAO-2 l'ajoute dans `project-copy/` par passage accordé). Aucune
+  copie ne perd un parent sans le dire.
+- Même règle pour GANTT-LIENS : sans son contrat, les liens sont copiés « fin → début » sans décalage, et la fenêtre le dit.
+
+**Inventaires et essais d'autres chantiers**
+
+- `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/integration/f3b-garde-inventaire.test.ts`, `tests/unit/migrations-frozen.test.ts`,
+  `tests/integration/connectors-portees.test.ts`, `tests/unit/presets-sans-assistant.test.ts` : aucune méthode, table ni
+  lecture nouvelle → rien à ajouter ; **lance-les** une fois et écris le résultat au journal.
+- Catalogue `src/core/access/catalog.ts` : aucun ajout (la duplication n'a pas de droit propre : elle demande ceux de
+  chaque méthode appelée, `projects.create` d'abord, l. 223 ; la répétition garde `automation.setDueRepeat`, l. 932).
+- Export anonymisé `src/backend/modules/backup/anonymize.ts` : aucune table nouvelle → non concerné.
+- Essais qui pourraient devenir rouges (à mettre en **Demande**, l'orchestrateur les adapte) :
+  `tests/integration/t11-echeance-*.test.ts` et `tests/e2e/t11-echeance.spec.ts` si l'un attend la section absente d'une
+  action à statuts ; `tests/e2e/t9-modeles-tableau.spec.ts` (clique `from-model-open` et vérifie le focus rendu, l. 31 et
+  73) si le bouton nouveau change l'ordre de tabulation.
+
+**Pièges**
+
+- Ne réécris pas le comportement d'une carte sans statuts : tous les essais T11 et CAL de l'échéance qui se répète
+  (`tests/integration/t11-echeance-*.test.ts`, `cal-echeance-repetee-jours.test.ts`, `cal-cadence-serveur.test.ts`) doivent
+  rester verts sans changement.
+- Mots simples : « action », « statut », « terminé », « dupliquer » ; pas « workflow », « template », « clone ».
+- La transition dans `MeetingView.tsx` (l. 50) ne publie rien : l'action suivante est alors proposée à l'ouverture de la
+  fiche (limite écrite au guide).
+
+**Risques de chevauchement dans la vague**
+
+- BAO-2 (sous-tâches) : `ItemEditor.tsx` et le contrat du parent ; ordre écrit ci-dessus.
+- GANTT-LIENS : contrat des liens ; l'étape B copie ses champs après son intégration.
+- BAO-19 (agile) et BAO-21 (notifications et visa) : peuvent toucher la fiche d'un élément, le Kanban ou les automatisations ;
+  la ligne 398 et les l. 577-578 de `automations/service.ts` sont à toi seul pendant l'étape A (à confirmer par la
+  coordination).
+- BAO-4 (temps passés), BAO-8 (budget complet), BAO-10 (marchés) : données non copiées par la duplication ; si elles
+  s'intègrent avant l'étape B, la liste « jamais copiés » les nomme.
+- BAO-13 (modèles de livrables) : « modèle » y désigne un modèle de document, pas de projet ; garde le mot « dupliquer ».
+
+## Demandes au coordinateur
+
+Demande déjà prévue au moment A, à confirmer ou retirer par la session :
+- **BAO-18-D1** (étape A, après Q1) — les commentaires du contrat `src/core/contracts/api/automations.ts` l. 173-174
+  (« La carte est sans étapes ») deviennent faux : correction du commentaire par la coordination (aucun schéma changé).
+
+## Questions au propriétaire
+
+- **Q1 (élargie, posée par la coordination ; l'étape A attend la réponse, rien n'est codé avant).** « L'échéance qui se
+  répète est un outil du Kanban (D-66, D-69 : il ne fait jamais avancer le projet). Pour une action à statuts, l'action
+  suivante qu'il crée peut-elle compter dans l'avancement, les retards, les rappels, le tableau de bord et le
+  portefeuille ? Et l'action terminée reste-t-elle telle quelle, ou est-elle rangée comme une carte (D-112 (5)) ? »
+  Proposition soumise (non appliquée) : l'action suivante n'est créée que par le geste d'une personne (statut terminé dans
+  la fiche, ou « Créer l'action suivante »), jamais en arrière-plan.
+- **Q2. Dupliquer un projet qu'on n'a pas en propre ?** (projet prêté à ce poste, copie partielle, copie rendue).
+  **Proposition prudente appliquée** : copie partielle, copie rendue **et projet prêté à ce poste** refusés (une copie
+  durable d'un contenu seulement prêté contournerait la copie rendue, F3D).
+- **Q3. Une galerie de modèles de projet ?** **Proposition prudente appliquée** : pas de galerie ; un projet clos ou archivé
+  sert de modèle et se duplique. Une galerie (comme les modèles de tableau de T9, propres au poste) serait un chantier à
+  part.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.

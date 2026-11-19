@@ -1,0 +1,265 @@
+# BAO-14 — Recette et qualité : campagnes, procès-verbal généré, réserves suivies jusqu'à leur levée, matrice de traçabilité
+
+- **Préalables** : étapes 1 à 3 : aucun, elles peuvent partir tout de suite. Étape 4 (procès-verbal) : **BAO-13 étape 1 intégré**
+  (liste des emplacements écrite à son journal) **et** SCHEMAS T0 intégré **et** BAO-14 titulaire unique de l'ajout `listItems` à
+  `documents.generate` et à `sources.ts`, rang écrit après SCHEMAS et BAO-16 (CH-131, CH-134 ; décision de la coordination).
+  BAO-13 étape 2 viendra ensuite, sur ce même ajout. Sans cet ordre écrit, livre les étapes 1 à 3 seules.
+- **Branche** : `claude/bao-14-recette`
+- **UC** : UC-16 (suivi des tests, anomalies et réserves dans le projet), UC-20 en partie (une réserve enregistrée avec son auteur
+  reste suivie jusqu'à sa levée), UC-11 en partie (résultats et matrice calculés, reproductibles), UC-25 (étape 4 : procès-verbal
+  prérempli depuis les données réelles, une valeur absente est signalée)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : plusieurs calculs purs, un
+  écran et un raccord à la génération des documents ; aucune sécurité, aucun droit nouveau, aucune donnée personnelle nouvelle
+  (pas de niveau 3) ; trop de choix de forme pour le niveau 2.
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259) : il a coché « Duplication, agile, alertes », option qui annonçait
+  « (+ BAO-14 recette) » : **la recette est choisie** (libellé de l'option écrit par la coordination dans
+  `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`). Ligne BAO-14 du relevé `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`
+  (l. 43) : « Recette et qualité : campagnes, procès-verbal généré, réserves suivies jusqu'à leur levée, matrice de traçabilité
+  exigences × tests × actions » ; ce qui manque : « cas de test et anomalies seulement dans « Cycle en V » » ; taille « moyen ».
+
+  Vérifié dans le code (tête `4963815d`) :
+  - Les cas de test et les anomalies existent **seulement** comme types de la méthode de bibliothèque « Cycle en V »
+    (`src/core/methods/library/cycle-v-1.0.0.ts` l. 74-125 et `cycle-v-2.0.0.ts` l. 73-124) : `cas_test` relié à une `exigence`
+    (champ `reference`, l. 81), résultat porté par l'état (workflow l. 330-341 : à exécuter, en échec, réussi, abandonné) ;
+    `anomalie` reliée à un `cas_test` (l. 110), avec une gravité. Aucune campagne, aucune exécution répétée, aucun calcul,
+    aucune matrice (`git grep -i "campagne\|traçabilité"` sur `src/` : rien d'utile). `agilepm-1.0.0.ts` a aussi un type `exigence`.
+  - Réserves, deux formes existantes :
+    1. **Réserve suivie** : type « Réserve » du pack facultatif SCR-P (`docs/packs/reunions-projet-brouillon.pack.json`, clé
+       `pack.reunions_projet_brouillon` 0.1.0, **brouillon à valider par le propriétaire**, `docs/packs/LISEZ-MOI.md`) : états
+       ouverte, bloquante, levée (catégorie `done`). En séance, une réserve se saisit vite (SCR-S1) et garde un lien
+       `produced_by` vers la réunion (`PRODUCED_BY_LINK_KIND`, `backend/modules/core/proposals.ts` l. 108) ; une réunion ne se
+       clôt pas s'il reste une réserve bloquante (condition `linked`, SCR-A1, SCR-A1c ; essai `tests/integration/scr-p-pack.test.ts`).
+    2. **Réserves d'une décision de jalon** (UC-20) : texte libre `reserves` d'une décision « validé avec réserves »
+       (`backend/modules/core/phases.ts` l. 524-561, `PhasesTab.tsx` l. 98). Ce texte n'est pas suivi jusqu'à une levée.
+  - Modèles de documents : seulement trois modèles génériques (`src/core/documents/library.ts` l. 30-66). Le modèle du
+    procès-verbal vient de BAO-13 (préparé par un autre agent) ; BAO-14 **le remplit**.
+  - Aucune branche non intégrée ne porte ce travail (`sm-30-studio-recette` et `*-qualite-*` traitent de la recette du Studio et
+    de la qualité du code, pas de cet outil).
+
+  **Principes imposés** : aucune règle d'une méthode n'est codée dans le noyau. Une méthode **déclare**, dans un bloc
+  `modules.quality`, quels types jouent les rôles (exigence, cas de test, campagne, exécution, anomalie, réserve) et quels états
+  valent « réussi » ou « en échec ». Aucun nom de type (`cas_test`, `reserve`…) n'apparaît dans le code. **La levée d'une réserve,
+  le verdict de recette et la signature d'un procès-verbal restent des gestes humains** : le logiciel ne fait jamais passer une
+  réserve à « levée », n'écrit jamais un verdict et ne marque jamais un document « signé » (CLAUDE.md).
+
+  À construire en **quatre étapes, chacune livrable seule**, dans cet ordre :
+  1. **Bloc `modules.quality`** : lecture et contrôle purs dans le noyau ; contrôle à la publication (module backend sans
+     méthode d'API) ; insertion guidée dans le brouillon du Studio, qui ajoute au besoin des types d'exemple « Campagne »,
+     « Exécution » et « Réserve », marqués « exemple, à valider ».
+  2. **Onglet « Recette » du projet** : campagnes et leurs résultats (réussis, en échec, à exécuter), anomalies ouvertes par
+     gravité, réserves ouvertes, bloquantes et levées, avec leur origine (réunion, campagne). « Préparer une campagne » crée une
+     exécution par cas de test choisi, par la méthode existante `items.create`, avec « Annuler ».
+  3. **Matrice de traçabilité** exigences × cas de test × dernier résultat × anomalies × actions et réserves reliées ; exigences
+     sans test et tests sans exigence signalés.
+  4. **Procès-verbal de recette rempli** : depuis une campagne, génération du document par le modèle de BAO-13, listes restreintes
+     à la campagne ; les emplacements `decision`, `signataires` et `date_decision` sont saisis par la personne dans le formulaire
+     de génération.
+
+## Résultats attendus
+
+- **Étape 1.** `src/core/quality/config.ts` lit et contrôle le bloc : chaque type désigné existe ; chaque champ de lien est un
+  champ `reference` vers le bon type ; chaque état cité existe dans le workflow du type. Essai : `tests/unit/bao14-config.test.ts`
+  (bloc absent, valide, chaque erreur avec son chemin `modules.quality.…`), rouge d'abord.
+- **Étape 1.** Une méthode dont le bloc est faux ne se publie pas ; une méthode sans bloc se publie comme avant. Essai :
+  `tests/integration/bao14-publication.test.ts` (`methods.validate`, `methods.publish`, `methods.importDefinition`).
+- **Étape 1.** L'emplacement « Recette et qualité » du Studio rend un brouillon valide (`validateMethodDefinition`) : types choisis
+  par la personne, types d'exemple ajoutés seulement s'ils manquent, clés uniques, autres blocs conservés. Une méthode de la
+  bibliothèque reste intacte. Essai : `tests/unit/bao14-insertion.test.ts`.
+- **Étape 2.** `src/core/quality/campaigns.ts` (pur) rend, par campagne : nombre d'exécutions réussies, en échec, à exécuter,
+  abandonnées ; anomalies ouvertes par gravité ; réserves par catégorie d'état. Essai : `tests/unit/bao14-campagnes.test.ts`, au
+  moins trois mutations tuées (ex. compter une exécution annulée, prendre une réserve levée pour ouverte, confondre deux campagnes).
+- **Étape 2.** L'onglet « Recette » s'affiche seulement si le bloc est valide. « Préparer une campagne » crée les exécutions
+  choisies ; « Annuler » les retire (corbeille, jamais une suppression définitive). Une réserve s'ouvre dans sa fiche ; **aucun
+  bouton « Lever »** dans l'onglet. Essai : `tests/e2e/bao14-recette.spec.ts` sur le produit construit (méthode avec bloc,
+  campagne préparée puis annulée, réserve saisie, levée par la personne dans sa fiche, compteurs relus ; thème sombre ; aucune
+  requête hors du poste) ; `tests/unit-web/bao14-*.test.tsx` : sans droit `items.create`, le bouton est absent et aucun appel ne part.
+- **Étape 3.** `src/core/quality/traceability.ts` (pur) rend une ligne par exigence : cas de test, dernier résultat (exécution la
+  plus récente, sinon état du cas de test), anomalies ouvertes, actions et réserves reliées ; plus les tests sans exigence. Essai :
+  `tests/unit/bao14-matrice.test.ts` (trois mutations tuées) et e2e (matrice lue à l'écran, tableau accessible).
+- **Étape 4.** Depuis une campagne, « Procès-verbal » ouvre la génération du modèle de BAO-13 ; les listes du document ne portent
+  que sur la campagne ; une valeur absente est signalée, jamais inventée ; `decision`, `signataires` et `date_decision` sont des
+  champs du formulaire, laissés vides par le produit ; `reserves` porte les réserves de la campagne (des faits). Le procès-verbal
+  d'une campagne est un **nouveau document** (pas de `documentId`). Essai : `tests/integration/bao14-proces-verbal.test.ts`
+  (contenu du fichier généré : seules les lignes de la campagne ; aucune décision écrite par le produit ; `decision`,
+  `signataires` et `date_decision` vides dans le formulaire même s'il existe un procès-verbal précédent ; mutations tuées, dont :
+  ligne hors campagne gardée, décision préremplie) et e2e.
+- **Toutes étapes.** `npm run typecheck`, `npm run lint:boundaries` et `tests/integration/scr-p-pack.test.ts` verts. Guide : une
+  section « La recette » au chapitre 5.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/quality/**`
+- `src/backend/modules/quality/**`
+- `src/renderer/features/quality/**`
+- `tests/unit/bao14-*.test.ts`
+- `tests/integration/bao14-*.test.ts`
+- `tests/unit-web/bao14-*.test.ts`
+- `tests/unit-web/bao14-*.test.tsx`
+- `tests/e2e/bao14-*.spec.ts`
+- `tests/fixtures/bao14/**`
+- `docs/chantiers/BAO-14-RECETTE-QUALITE.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/backend/modules/registry.ts` (coordination) : une ligne d'import `import { qualityModule } from './quality';` et une ligne
+  `qualityModule,` dans `BACKEND_MODULES`, toutes deux **après** celles de `peopleModule` (l. 37 et l. 74) et des modules ajoutés
+  par les chantiers déjà intégrés, avant `techLogModule`. Rien d'autre. Plusieurs chantiers de D-259 ajoutent ici une ligne :
+  l'orchestrateur fixe l'ordre à l'intégration.
+- `src/renderer/features/registry.ts` (coordination) : une ligne d'import de `qualityFeature` et `qualityFeature,` dans `FEATURES`,
+  après `peopleFeature` (l. 26 et l. 55) et les ajouts déjà intégrés. Rien d'autre.
+- `docs/guide/05-phases-jalons.md` : une section nouvelle « ## La recette » placée **après** la sous-section « ### Impacts, report
+  et dates réelles » de BAO-15 (fin de « Changements majeurs et références ») et avant « ## Clôturer, archiver, rouvrir » (l. 198).
+  Aucune phrase existante modifiée ; l'orchestrateur fusionne dans cet ordre.
+
+## Passages bornés
+
+- **Étape 4 seulement, après les préalables ci-dessus** (contrat partagé : un seul responsable à la fois ; SCHEMAS tient
+  `documents.ts` et `service.ts` pendant D-258, CH-131 ; BAO-16 passe ensuite, CH-134 ; BAO-14 après eux). Besoin : restreindre
+  une liste du document aux éléments d'une campagne. Proposition, sur le modèle de `itemIds` de `documents.exportView` (TL3B,
+  `src/core/contracts/api/documents.ts` l. 731-757) :
+  - `src/core/contracts/api/documents.ts` (contrat, coordination) : un paramètre **facultatif** de `documents.generate`
+    (l. 1003-1023), ex. `listItems: { slot, itemIds[] }[]` borné ; absent : génération identique, octet pour octet ;
+  - `src/core/documents/sources.ts` (`UC24.correspondances`, FORMATS clos) : dans `listItems` (l. 345-352), ne garder que les
+    identifiants reçus, parmi ceux que le compte lit ; rien d'autre ;
+  - `src/backend/modules/documents/service.ts` (zone SD, actif) : transmettre ce paramètre jusqu'à `listItems`, sans autre ligne ;
+  - `src/backend/modules/sync/recovery-fields.ts` (zone SD) : **aucune** ligne si le paramètre n'est pas une saisie à verser
+    (identifiants seulement) ; à confirmer par `tests/integration/recovery-fields-inventory.test.ts`.
+  BAO-14 est le **seul titulaire** de cet ajout ; BAO-13 étape 2 (bilan généré) s'appuiera dessus ensuite. Sans l'ordre écrit,
+  l'étape 4 ne commence pas : écris une demande, livre les étapes 1 à 3.
+- `src/renderer/components/icons.tsx` (coordination), seulement si une icône manque : des lignes d'export nommées nouvelles.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-14
+
+**Forme du bloc `modules.quality` (proposition, à fixer à l'étape 1)**
+
+- Suis le modèle des blocs `modules.risks` et `modules.finance` : lecture ouverte, contrôle strict, problèmes rendus comme des
+  données avec un chemin (`src/core/risks/config.ts` l. 39, `src/core/finance/config.ts` l. 56 et l. 104-139). Importe les aides
+  communes, ne les recopie pas (règle CH-12).
+- Rôles proposés, **tous déclarés par la méthode** : `requirements` (type) ; `tests` (type, champ de lien vers l'exigence, états
+  « réussi » et « en échec ») ; `campaigns` (type ; dates par les rôles `start`/`due`) ; `executions` (type, champ vers le cas de
+  test, champ vers la campagne, états « réussi » et « en échec ») ; `anomalies` (type, champ vers le cas de test ou l'exécution,
+  champ de gravité) ; `reserves` (type, champ facultatif vers la campagne). Chaque partie est facultative : avec seulement
+  `requirements` et `tests`, la matrice marche déjà sur « Cycle en V » (résultat lu dans l'état du cas de test).
+- « Ouvert », « levé », « annulé » : lis la **catégorie** d'état par `stateCategory` (`core/domain/method-model.ts` l. 21) ;
+  « réussi » / « en échec » : seulement les clés d'état **listées dans le bloc**. Aucune clé d'état écrite dans le code.
+- Types du bloc **sans contrat d'API** : ils vivent dans `src/core/quality/config.ts`.
+
+**Module backend sans méthode d'API (étape 1)**
+
+- `src/backend/modules/quality/index.ts` : `{ id: 'quality', migrations: [], validateMethodBlock }`, sans `createHandlers`
+  (`src/backend/modules/types.ts` l. 741-764 ; modèle `risks/index.ts` l. 27-35). Le contrôle est appelé par `methods.validate`,
+  `methods.publish` et `methods.importDefinition` (`src/backend/modules/core/methods.ts` l. 303-316).
+- Conséquences, à vérifier et à écrire au journal : aucune table, aucune migration, aucune méthode d'écriture nouvelle (les
+  écritures passent par `items.create`, `items.delete`, `links.create` existants). Donc **ne touche pas**
+  `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/integration/f3b-garde-inventaire.test.ts`, `tests/unit/migrations-frozen.test.ts`,
+  `tests/integration/connectors-portees.test.ts`, `tests/unit/presets-sans-assistant.test.ts`, le catalogue des droits
+  `src/core/access/catalog.ts`, ni l'export anonymisé `src/backend/modules/backup/anonymize.ts` (aucune table nouvelle qui
+  garde un nom ou un texte libre ; les réserves et exécutions sont des éléments, déjà couverts). Si l'étape 4 ou un besoin
+  imprévu change cela, applique la règle de chacun de ces fichiers (bloc commenté au nom du chantier ; aucun groupe nouveau
+  dans le catalogue) et annonce-le au journal. `anonymize.ts` a un seul titulaire en ce moment (SAV-ANON-COURRIELS) : passe
+  par une demande.
+
+**Insertion dans le Studio (étape 1)**
+
+- Emplacement `studioInserts` (cible `types`), contrat `StudioDraftContext` (`src/renderer/features/types.ts` l. 65-86) ; modèles
+  `features/packs/StudioInsert.tsx` et `features/providers/index.tsx` l. 32. La personne choisit les types existants ; pour un
+  rôle sans type, l'insertion propose d'ajouter un type d'exemple. Aides du Studio en lecture : `newObjectType`, `newWorkflow`,
+  `uniqueKey`, `uniqueRefPrefix` (`core/studio/editing.ts` l. 32-47, 192, 206), `setModuleBlock` (`core/studio/module-blocks.ts`
+  l. 39). Ne modifie pas `module-blocks.ts` (coordination ; `EDITABLE_MODULES` reste à trois : limite écrite). Aucun chantier ne
+  modifie `module-blocks.ts` ni `ModulesEditor.tsx` : les blocs passent par `studioInserts` (décision de la coordination).
+- Emplacement : `studioInserts` `{ key: 'quality', target: 'types', order: 50 }`.
+- Type d'exemple « Réserve » : reprends **la forme du pack SCR-P** (mêmes clés et catégories d'états : ouverte, bloquante
+  `blocked: true`, levée de catégorie `done`), pour qu'une réserve saisie en séance avec ce pack soit la même chose ; libellé
+  « Réserve (exemple, à valider) », sans reprendre « (à valider par le propriétaire) » du pack (voir la question 2). Ne modifie ni le pack ni `LISEZ-MOI.md`.
+- Méthodes de la bibliothèque **figées** (`tests/unit/stu-bibliotheque.test.ts`) : aucune modification, aucune version nouvelle.
+
+**Onglet « Recette » (étape 2)**
+
+- Onglet par `projectTabs` (modèle `features/risks/index.tsx` l. 12-24), groupe `pilotage`, order 37. **Pas d'encart de tableau de
+  bord** : il exigerait `MODULE_DASHBOARD_CARDS` (`core/domain/dashboard.ts`, coordination ; essai `tests/unit/dashboard.test.ts`
+  l. 189).
+- Lectures : entrée = `ctx.items` (`features/types.ts` l. 19-23, déjà lus par `ProjectPage.baseRead`, y compris sur une copie
+  invitée) ; aucun nouvel appel à `items.list`. Seuls `links.list` (liens `produced_by` vers une réunion, `relates` vers une
+  action) et `phases.overview` sont lus par `callIfAllowed` (`src/renderer/components/permissions.ts` l. 80) ; droit d'écrire lu sans trace par `decisionFor` (l. 59). **Jamais** un appel
+  « pour voir » qui inscrirait un refus au Journal en équipe (défaut trouvé à D-257). Copie partielle (`isCopy`,
+  `features/projects/copy-text.ts` l. 11) ou projet en lecture (`projectWritable`, `core/domain/project-writable.ts` l. 13) :
+  onglet en lecture, une phrase le dit ; les compteurs ne portent que sur les éléments visibles et le disent.
+- « Préparer une campagne » : un `items.create` par cas de test choisi, champs de lien remplis ; l'historique du projet inscrit
+  déjà chaque création. « Annuler » : `items.delete` de chaque élément créé, après relecture par `items.get` (modèle :
+  `undoChange` de `features/projects/gantt/gantt-write.ts` l. 88). Si un élément a changé depuis, il n'est pas retiré et une
+  phrase dit pourquoi. Un échec en cours de route dit ce qui a été créé.
+- Réserves : l'onglet montre l'état, l'auteur (`createdBy`), l'origine (réunion par le lien `produced_by`, campagne par le champ)
+  et ouvre la fiche. **Aucune transition n'est lancée par l'onglet** : la levée se fait dans la fiche, par la personne, avec les
+  règles du workflow de la méthode.
+- Les réserves texte d'une décision de jalon (UC-20) restent où elles sont : l'onglet peut les **citer en lecture** (lecture de
+  `phases.overview` par `callIfAllowed`), sans les transformer (question 1).
+
+**Matrice de traçabilité (étape 3)**
+
+- Fonction pure, sans base, sans horloge, sans exception ; liens lus par le champ `reference` déclaré et par les liens
+  `relates` / `produced_by`. « Dernier résultat » : exécution de la campagne la plus récente (date de fin de la campagne, puis
+  référence), sinon l'état du cas de test.
+- Tableau HTML accessible (en-têtes de ligne et de colonne, résumé lu par un lecteur d'écran) ; thème clair et sombre par les
+  jetons existants ; impression de l'onglet. Export Excel ou PDF de la matrice : hors mission (BAO-16, exports).
+
+**Procès-verbal (étape 4)**
+
+- Lis la fiche et le modèle de BAO-13 avant de commencer : les **noms des emplacements** du procès-verbal sont le contrat entre les
+  deux chantiers ; BAO-13 en est le responsable et les a fixés : `decision`, `reserves`, `signataires`, `date_decision`. Toute
+  différence va en demande, jamais en modification du modèle.
+- La génération passe par `documents.generate` et l'écran existant `features/documents/GenerateDialog.tsx` (ne le recopie pas ;
+  s'il faut l'ouvrir avec des valeurs, demande un point d'entrée). Champs saisis par la personne : `decision`, `signataires`,
+  `date_decision`. Le produit propose des **faits** (compteurs, `reserves`), jamais une décision. Nouveau document à chaque
+  procès-verbal (pas de `documentId`) : la reprise B3 (`carryOver`) ne repropose donc pas une ancienne décision.
+- Données personnelles : les noms des signataires et l'auteur d'une réserve (`createdBy`) en sont ; `anonymize.ts` ne
+  pseudonymise que les champs de type `person` (l. 216-225). Signataires : champ `person` demandé à BAO-13 (demande) ; sinon,
+  limite écrite au journal et demande à SAV-ANON-COURRIELS (seul titulaire de `anonymize.ts`).
+- La signature : statut du document par son workflow, posé par une personne. Le circuit de visa est l'affaire de BAO-21 : n'en
+  construis rien ici.
+
+**Essais d'autres chantiers qui figent une liste** (ne les modifie pas ; s'ils deviennent rouges, mets-les en Demande,
+l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P), `tests/unit/stu-bibliotheque.test.ts`
+(empreintes des méthodes fournies), les essais de génération des documents (`tests/unit/documents.test.ts` et e2e
+`documents.*`) pour l'étape 4.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **Réserves d'une décision de jalon.** Une décision « validé avec réserves » garde ses réserves en texte libre (UC-20). Faut-il
+   pouvoir en faire des réserves suivies (une par ligne, avec levée) ? **Proposition appliquée en attendant : non** ; l'onglet
+   « Recette » les cite en lecture, et la personne crée elle-même une réserve suivie si elle le veut.
+2. **Forme de la réserve** (rattachée au point 15 ouvert, pack SCR-P, `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` l. 34 : pas une
+   question nouvelle). Le type « Réserve » du pack SCR-P (ouverte, bloquante, levée) est toujours un brouillon à valider.
+   **Proposition appliquée en attendant** : l'exemple de l'insertion reprend exactement cette forme, marquée « exemple, à valider »,
+   pour qu'une réserve saisie en réunion et une réserve de recette soient la même chose.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
