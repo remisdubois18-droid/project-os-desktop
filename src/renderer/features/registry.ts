@@ -4,6 +4,7 @@ import { historyFeature } from './history';
 import { meetingsFeature } from './meetings';
 import { studioFeature } from './studio';
 import { documentsFeature } from './documents';
+import { diagramsFeature } from './diagrams';
 import { risksFeature } from './risks';
 import { financeFeature } from './finance';
 import { portfolioFeature } from './portfolio';
@@ -32,6 +33,7 @@ export const FEATURES: FeatureModule[] = [
   packsFeature,
   meetingsFeature,
   documentsFeature,
+  diagramsFeature,
   risksFeature,
   financeFeature,
   portfolioFeature,

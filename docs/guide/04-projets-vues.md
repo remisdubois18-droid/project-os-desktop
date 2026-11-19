@@ -1156,6 +1156,123 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 
 **Ce qui n'est pas essayé.** Windows, une imprimante réelle, un tableau de plusieurs milliers de cartes.
 
+## Les schémas
+
+L’onglet **Schémas** d’un projet sert à dessiner, au choix :
+
+- une **carte d’idées** : une idée centrale et ses branches ;
+- une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur.
+
+Il est présent dès que la méthode du projet a un type de document.
+
+Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’onglet « Documents », avec ses versions.
+**Chaque enregistrement fait une nouvelle version** ; les versions précédentes sont gardées.
+
+### Créer un schéma
+
+1. Ouvrez l’onglet **Schémas**, puis cliquez sur **Nouveau schéma**.
+2. Donnez un titre et choisissez la sorte : **Carte d’idées** ou **Procédure**. Si la méthode a plusieurs types de
+   document, choisissez-en un.
+3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une
+   procédure).
+
+### Ce que montre l’écran
+
+- À gauche, le **dessin**. Un nœud se déplace à la souris ; un lien se tire d’un nœud vers un autre.
+- À droite, le **plan du schéma** : la même carte, en liste. Il est toujours présent et se lit avec un lecteur
+  d’écran. C’est lui qui porte la sélection.
+- Sous le plan, le **nœud choisi** : son libellé, sa couleur, la tâche reliée, ses liens.
+
+### Tout faire au clavier
+
+Placez-vous dans le plan du schéma (touche Tab), puis :
+
+| Geste | Touches |
+|---|---|
+| Choisir un nœud | flèches haut et bas |
+| Ajouter une branche sous le nœud choisi | Alt + N, saisir le libellé, Entrée |
+| Renommer | F2, saisir, Entrée (Échap abandonne) |
+| Relier à un autre nœud | Alt + L, choisir le nœud, puis « Relier » |
+| Déplacer | Alt + flèches (avec Maj : grand pas) |
+| Supprimer | Suppr |
+| Annuler le dernier changement | Ctrl + Z |
+| Enregistrer | Ctrl + S |
+
+Chaque changement est annoncé par une courte phrase au-dessus du dessin. **Disposer automatiquement** range la carte
+de gauche à droite.
+
+Supprimer une branche supprime aussi ses sous-branches ; l’application le demande d’abord.
+
+### Relier une branche à une tâche
+
+Dans « Nœud choisi », la liste **Tâche reliée** propose les tâches du projet. La branche montre alors la référence et
+le titre de la tâche, et **ce titre suit la tâche** quand elle est renommée.
+
+- Le schéma ne garde qu’un **lien** vers la tâche, jamais son titre. Le plan rangé pour la recherche ne le contient pas
+  non plus.
+- Une tâche supprimée, ou que votre compte ne peut pas lire, s’affiche « Tâche non accessible », sans rien dire de plus.
+- Une branche peut rester libre : « Aucune (branche libre) ».
+- Une branche « fille » ne crée pas de sous-tâche : le lien dit seulement « cette branche désigne cette tâche ».
+
+**Créer une tâche depuis une branche.** Pour une branche libre, « Créer une tâche depuis cette branche » propose de créer
+la tâche dans le projet : choisissez son type, puis « Créer la tâche et relier la branche ». Le libellé de la branche
+devient le titre de la tâche. Deux opérations se suivent : la tâche est créée, puis le schéma est enregistré avec son
+lien (et avec vos changements en cours). Elles ne forment pas un tout : si l’enregistrement du schéma est refusé, **la
+tâche existe quand même** ; l’écran le dit, montre la branche reliée et vous laisse enregistrer de nouveau.
+
+### Dessiner une procédure
+
+Une procédure se lit par ses liens, dans le sens des flèches.
+
+- **Ajouter une étape** (Alt + N) crée l’étape suivante, reliée à l’étape choisie et placée dans le même couloir.
+- **Forme** donne son rôle à un nœud : **Début** et **Fin** sont arrondis (la fin a un trait épais), **Décision** est un
+  losange, **Étape** un rectangle.
+- Une décision a plusieurs sorties : reliez-la à chaque suite (« Relier à »), puis donnez un libellé à chaque lien
+  (« Oui », « Non »). Un lien peut revenir à une étape précédente.
+- **Couloirs** : ajoutez un couloir par acteur dans le panneau « Couloirs », puis rangez chaque étape dans le sien
+  (« Couloir (acteur) »). Retirer un couloir garde ses étapes, sans couloir.
+- **Disposer automatiquement** range la procédure de gauche à droite et chaque couloir en bande.
+
+Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions en clair : « 7. Décision : Avis favorable ?
+(couloir : Direction) — si « Oui » alors étape 8 ; si « Non » alors étape 4 ».
+
+### Enregistrer
+
+**Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,
+l’enregistrement est refusé et rien n’est écrasé : fermez, rouvrez le schéma, puis refaites vos changements sur la
+dernière version.
+
+Sans le droit de modifier le document, le schéma s’ouvre en **lecture seule**.
+
+### Exporter
+
+Les exports partent de la **version enregistrée** : enregistrez d’abord. Le fichier est écrit à l’emplacement de votre
+choix ; un fichier existant n’est remplacé qu’après votre confirmation.
+
+- **Exporter en SVG…** : une image vectorielle, fidèle au dessin.
+- **Exporter pour Visio (.vsdx)…** : un dessin Visio **simplifié**. Il garde les nœuds, les liens et leurs libellés. Il
+  **ne garde pas** la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs,
+  ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé (« Décision : Avis
+  favorable ? [Direction] »). L’application le rappelle avant d’exporter.
+- **Exporter en PDF…** : le dessin, puis le **plan textuel** du schéma, sur une page A4 en paysage, avec la référence
+  du document, sa version et la date de production. Un grand schéma est réduit pour tenir dans la largeur de la page.
+- **Exporter en PNG…** : une image du dessin, sur fond blanc, deux fois plus fine que l’affichage (une fois pour un
+  très grand schéma).
+
+### Limites à connaître
+
+- Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne. Une image ou un fichier ne se colle
+  pas dans un schéma ; d’un texte mis en forme, seul le texte est gardé.
+- Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
+- Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
+- Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à
+  chaque bout) ; leurs libellés et le plan les distinguent.
+- Un fichier de schéma modifié hors de l’application est relu avec méfiance : s’il n’est plus valide, l’application
+  refuse de l’ouvrir et le dit ; les versions précédentes restent dans l’onglet « Documents ».
+- Dans l’onglet « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
+  programme du poste, qui ne connaît pas ce format.
+- La mention « React Flow », en bas du dessin, nomme la bibliothèque qui l’affiche. Un clic dessus n’ouvre rien.
+
 ## Rappels et notifications
 
 Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de rappels du jour. Il ouvre le panneau

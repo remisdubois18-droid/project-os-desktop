@@ -12,6 +12,8 @@
 import { PosError } from '../contracts/errors';
 import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
+// SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
+import { checkDiagram, diagramSvg, outlineEntries, type DiagramModel } from '../diagrams';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -28,7 +30,22 @@ export interface PrintDocument {
   /** Par exemple « Produit par Project OS le 6 octobre 2026 à 14:52 ». */
   footer: string;
   orientation?: 'portrait' | 'landscape';
+  /**
+   * SCHEMAS (ajout) : figures placées après les tables. Chaque figure est un **modèle de schéma** (`DiagramModel`), jamais
+   * du SVG : `printHtml` revalide le modèle (une marque de type disparaît à l'exécution) et appelle lui-même l'écrivain SVG
+   * du noyau ; le plan textuel du schéma suit la figure (impression accessible). Absent ou vide : document inchangé à l'octet.
+   */
+  figures?: PrintFigure[];
 }
+
+/** Figure imprimée : un schéma validé du produit et son titre facultatif. Aucun autre champ n'est admis. */
+export interface PrintFigure {
+  heading?: string;
+  model: DiagramModel;
+}
+
+/** Nombre maximal de figures par impression (choix réversible). */
+export const PRINT_MAX_FIGURES = 20;
 
 /**
  * Bornes du document (choix réversibles, R-42) : `maxRows` 20 000 lignes par impression (MC87-B-3 : au-delà, le moteur
@@ -111,6 +128,24 @@ export function printHtml(doc: PrintDocument): string {
       push('</tr>');
     }
     push('</tbody></table>');
+  }
+  // SCHEMAS (ajout) : figures après les tables. Rien n'est écrit pour un document sans figure.
+  if (doc.figures !== undefined && doc.figures.length > 0) {
+    if (!Array.isArray(doc.figures) || doc.figures.length > PRINT_MAX_FIGURES) {
+      throw new PosError('VALIDATION', `Impression impossible : plus de ${PRINT_MAX_FIGURES} figures. Réduisez le contenu, puis recommencez.`, { maxFigures: PRINT_MAX_FIGURES });
+    }
+    for (const figure of doc.figures) {
+      const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model') : [''];
+      if (unknown.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${unknown.join(' », « ')} » (une figure est un modèle de schéma, jamais une image fournie).`);
+      // Le modèle est revalidé ici, quel que soit l'appelant ; le SVG vient du noyau et de lui seul.
+      const model = checkDiagram(figure.model);
+      if (figure.heading !== undefined) push(`<h2>${cell(String(figure.heading))}</h2>`);
+      const drawn = diagramSvg(model, figure.heading !== undefined ? { title: String(figure.heading) } : {});
+      push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
+      for (const entry of outlineEntries(model)) {
+        push(`<p style="margin: 0 0 1mm ${Math.min(entry.depth, 40) * 5}mm;">${cell(entry.text)}</p>`);
+      }
+    }
   }
   push(`<footer>${cell(doc.footer)}</footer></body></html>`);
   return parts.join('');

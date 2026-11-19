@@ -41,6 +41,8 @@ import type {
 } from '../../../core/contracts/api/documents';
 import type { FieldValue, FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
+// SCHEMAS (ajout) : un schéma est validé et écrit en octets par le noyau, jamais par l'écran.
+import { DIAGRAM_FILE_EXTENSION, diagramOutline, encodeDiagram } from '../../../core/diagrams';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { templateServes, type Serving } from '../../../core/documents/template-serving';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -3226,6 +3228,38 @@ export class DocumentService {
   }
 
   /**
+   * SCHEMAS (ajout, UC-16 et UC-21) : crée un schéma — document du type choisi, version 1 — depuis un contenu **en mémoire**. Même
+   * enchaînement qu'`importFile`, sans chemin : le contenu est validé par le noyau (`encodeDiagram` : bornes, forme stricte, structure,
+   * taille en octets) **avant toute écriture**, et ce sont les octets écrits par le noyau qui sont rangés, jamais ceux de l'appelant.
+   * Texte de recherche : le plan textuel (ni titre ni identifiant de tâche). Se journalise sous `documents.recordCreation`.
+   */
+  createDiagram(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; content: unknown }): DocumentDetail {
+    const encoded = encodeDiagram(p.content);
+    const content = Buffer.from(encoded.bytes);
+    const text = diagramOutline(encoded.model);
+    const written: string[] = [];
+    try {
+      const id = this.inOneInstant(() => {
+        const project = this.s.projects.get(p.projectId);
+        this.s.projects.assertWritable(project);
+        const def = this.s.projects.methodOf(project);
+        const type = this.documentType(def, p.typeKey);
+        const item = this.createDocumentItem(project, type, p.title, p.fields, null, DIAGRAM_FILE_EXTENSION);
+        const details = this.details(item.id)!;
+        const plan = this.planFileVersion(item, details, content, 'imported', text, null, 1);
+        this.declareCreation(project.id, item, type.key, p.title, p.fields, undefined, null, details, [plan]);
+        this.writeVersion(plan, details, written);
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', 'Schéma créé', { ref: item.ref });
+        return item.id;
+      });
+      return this.get(id);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  /**
    * Une seule transaction, à un seul instant (celui de l'opération : lignes identiques à l'octet sur tous les postes,
    * C9) : tout ce qu'écrit un geste de document l'est ici, relevé éventuel de la copie de travail compris (C3).
    */
@@ -3633,6 +3667,54 @@ export class DocumentService {
     } catch (e) {
       for (const f of written) removeQuietly(f);
       for (const undo of undoWorking.reverse()) undo();
+      throw e;
+    } finally {
+      for (const f of discard) removeTemp(f);
+    }
+  }
+
+  /**
+   * SCHEMAS (ajout) : enregistre une nouvelle version d'un schéma depuis un contenu **en mémoire**. Même enchaînement
+   * qu'`importVersion` (relevé d'une copie de travail modifiée hors application d'abord, dans la même transaction). `baseVersion` est
+   * exigée : si une version plus récente existe, rien n'est écrit (`CONFLICT`). Le contenu est validé par le noyau avant toute écriture.
+   */
+  saveDiagramVersion(p: { documentId: string; baseVersion: number; content: unknown; note?: string | undefined }): DocumentDetail {
+    const encoded = encodeDiagram(p.content);
+    const content = Buffer.from(encoded.bytes);
+    const text = diagramOutline(encoded.model);
+    const written: string[] = [];
+    const discard: string[] = [];
+    try {
+      const releve = this.prepareReleve(p.documentId, 'refuse');
+      if (releve) discard.push(releve.staged.path);
+      this.inOneInstant(() => {
+        const c = this.docContext(p.documentId);
+        this.assertDocWritable(c);
+        if (!c.details || extname(c.details.working_path).toLowerCase() !== DIAGRAM_FILE_EXTENSION) {
+          throw new PosError('VALIDATION', 'Ce document n’est pas un schéma : il ne peut pas recevoir une version de schéma.');
+        }
+        let next = this.nextVersion(c.item.id);
+        const latest = next - 1;
+        if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
+          throw new PosError(
+            'CONFLICT',
+            p.baseVersion < latest
+              ? `Ce schéma a déjà une version ${latest}, plus récente que la version ${p.baseVersion} que vous modifiez : rien n’a été enregistré. Rouvrez le schéma pour repartir de la dernière version.`
+              : `La version ${p.baseVersion} de ce schéma n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
+            { baseVersion: p.baseVersion, latestVersion: latest },
+          );
+        }
+        const plans: VersionPlan[] = [];
+        if (releve) plans.push(this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, next++));
+        plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, p.note ?? null, next));
+        this.declareVersions(c.project.id, c.item.id, plans);
+        for (const plan of plans) this.writeVersion(plan, c.details, written);
+        if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} du schéma enregistrée`, { ref: c.item.ref, version: next });
+      });
+      return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
       throw e;
     } finally {
       for (const f of discard) removeTemp(f);

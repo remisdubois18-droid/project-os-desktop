@@ -4,7 +4,7 @@
 - **UC** : UC-16, UC-21 (demande D7 de l'étude : aucun UC ne décrit les schémas ; vérifié le 2026-11-19 dans `docs/USE_CASES.md` :
   aucun des mots « schéma », « carte d'idées », « carte mentale », « tableau blanc » ; « diagrammes » n'y figure qu'au sujet des
   formats Visio d'UC-23, R-20. **Rattachement décidé par la coordination (D-258) : UC-16 et UC-21**)
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (fichiers hostiles, SVG injecté dans l'impression : sécurité, cas d ; décision de
   la coordination à la relecture du moment A)
 - **Mission** : construire les schémas, d'après l'étude `docs/conception/SCHEMAS_2026-11-18.md` (BAO-23, intégrée à D-257).
@@ -332,12 +332,39 @@ D6 reste ouverte (voir « `.vsdx` » plus bas).
   lignes existantes : la coordination les modifie. Sinon, la limite est écrite au guide (le rejeu d'un schéma exige le droit
   d'importer ou de générer un document).
 
+- **DS-2 (session, T2a) — lecture des titres des tâches reliées.** L'écran n'appelle rien : il prend les éléments déjà lus par
+  la page du projet (`ProjectContext.items`) au lieu d'un `callIfAllowed` avec décision en cache (fiche). Effet : aucune lecture
+  par nœud, aucun refus possible au Journal. À valider, ou à faire reprendre (`features/diagrams/task-labels.ts`).
+- **DS-3 (session, constat hors de mes fichiers) — page du projet.** `features/projects/ProjectPage.tsx` n'affiche aucun onglet
+  si le compte ne lit pas `items.list` du projet sans condition. Un compte qui ne lit que les documents (ou un type) ne peut donc
+  pas ouvrir l'onglet « Schémas », ni « Documents ». Constat existant avant le chantier ; rien n'a été changé.
+- **DS-4 (session, T0) — texte de recherche d'un schéma reçu sans son texte.** Une version dont le plan dépasse 1 Mio voyage
+  sans texte ; à la réception, `textOfReceived` (`documents/service.ts`, hors passage) n'a pas de lecteur pour `.posschema` : le
+  texte de recherche reste vide sur l'autre poste. Borne jamais atteinte par un schéma ordinaire. Un lecteur de trois lignes
+  (`parseDiagramBytes` puis `diagramOutline`) le réglerait, dans la zone SD.
+- **DS-5 (session, T3) — `.vsdx` fidèle (D6 de l'étude).** Non demandé : l'export garde la topologie et les libellés, pas le
+  dessin, et le dit avant l'export. À rouvrir seulement si le propriétaire veut un `.vsdx` fidèle (ajout à `vsdx-writer.ts`).
+- **DS-6 (session) — registre et UC.** Le contrôle des chevauchements signale UC-16 et UC-21 partagés sans découpage au registre
+  (« à examiner », non bloquant) : lignes proposées — `UC16.schemas` et `UC21.schemas` (schémas rangés comme documents : carte
+  d'idées, procédure, exports), responsable SCHEMAS. Aucun UC ne décrit encore les schémas dans `docs/USE_CASES.md` (D7).
+- **DS-7 (session) — fusion.** Conflits attendus avec EDITEUR sur `package.json`, le verrou, `SHIPPED` et la fin de
+  `SCOPED_EXTERNAL` ; le verrou est à régénérer après fusion. Le bloc « SCHEMAS (ajout seul) » de `f3b-garde-inventaire` est
+  placé après CONN-M365 (les blocs SONDAGES et GANTT-LIENS ne sont pas sur cette branche) : à replacer après eux à la fusion.
+
 ## Questions au propriétaire
 
 1. **Mention « React Flow » à l'écran** : la garder, la retirer (licence MIT : rien ne l'impose ; les auteurs demandent un
    abonnement à qui la retire, sans en faire une condition), ou s'abonner ? **Proposition prudente appliquée en attendant** :
    la mention reste, sans abonnement, avec un libellé français (`aria-label` traduit), et un clic n'ouvre rien ; `proOptions`
    n'est pas employé.
+2. **Carte reliée aux tâches — lecture de votre réponse (« il faut les deux »).** Construit : une branche peut rester libre,
+   désigner une tâche existante, ou créer une tâche (ajout retirable). Est-ce bien « les deux » que vous vouliez ? Si
+   « créer une tâche depuis une branche » n'était pas demandé, il se retire sans toucher au reste.
+3. **Export pour Visio.** Le fichier `.vsdx` garde les nœuds, les liens et les libellés, mais pas le dessin (colonnes,
+   rectangles seulement). Cela suffit-il, ou faut-il un export Visio fidèle au dessin (travail en plus, dans une autre zone) ?
+4. **Type de document d'un schéma.** Un schéma est rangé sous un type de document de la méthode, choisi à la création (un seul
+   type : il est pris sans question). Faut-il un type « Schéma » dans les méthodes fournies ? C'est un choix de méthode : rien
+   n'a été ajouté.
 
 ## Journal
 
@@ -345,3 +372,356 @@ D6 reste ouverte (voir « `.vsdx` » plus bas).
 
 2026-11-19 — fiche corrigée après la relecture indépendante du moment A (« à corriger avant lancement ») : tableau blanc
 sorti vers TABLEAU-BLANC, niveau 3, UC décidés, T2b, B1, B2, I4 à I10, mineurs.
+
+2026-11-19 — session lancée. `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` avant tout changement :
+0 bloquant nouveau, 0 bloquant connu, 2 « à examiner » (UC-16 et UC-21 partagés sans découpage au registre), 1 information
+(CH-131, attribution double attendue de `documents/diagram-*.ts`).
+
+### 2026-11-19 — T0 contrats (UC-16, UC-21)
+
+**Décisions confirmées par la fiche, appliquées.** Voie A (schéma = document) ; extension `.posschema` ; `schemaVersion: 1` ;
+source de version `imported` ; aucune table, aucune migration, aucune ligne dans `sync/**` hors `recovery-fields.ts`.
+
+**Noms des méthodes (proposés par la fiche, confirmés ici, écrits au journal § 8 de `docs/CONTRACTS.md`).**
+`documents.createDiagram`, `documents.saveDiagramVersion`, `documents.readDiagram`, `documents.exportDiagram`
+(`format` : `svg`, `vsdx`, `pdf`), `documents.exportDiagramPng`.
+
+**Choix techniques de T0 (réversibles).**
+- Taille d'un fichier de schéma : **4 Mio** (`DIAGRAM_LIMITS.maxBytes`). Autres bornes : 2 000 nœuds, 10 000 liens (alignées sur
+  `VSDX_LIMITS`), 50 couloirs, 300 caractères par libellé, positions dans [-100 000 ; 100 000], largeur et hauteur d'un nœud dans
+  [20 ; 2 000] (plus strict que la fiche, qui borne à [-1e5 ; 1e5]), 20 figures par impression, PNG de 16 Mio et 16 384 px de côté.
+- Bornes avant analyse : à la lecture, taille du fichier contrôlée avant `JSON.parse` (au service, puis encore dans
+  `parseDiagramBytes`) ; à l'écriture, nombre de nœuds, de liens et de couloirs contrôlé avant l'analyse des éléments
+  (`countProblem`), puis octets écrits par le noyau et bornés avant toute écriture.
+- Structure refusée : identifiants en double, lien vers un nœud absent, lien d'un nœud vers lui-même, lien en double, cycle de
+  parents, couloir absent ; une carte d'idées n'a ni couloir ni forme de procédure ; une procédure n'a pas de parent.
+- Libellé : aucun caractère de contrôle ni saut de ligne (le dessin coupe les lignes lui-même).
+- Journal : actions existantes `documents.imported` et `documents.version_imported` avec les libellés propres « Schéma créé » et
+  « Version N du schéma enregistrée ». Une action nouvelle aurait demandé de modifier les inventaires d'`access/service.ts` et de
+  `backup/audit.ts` (hors de mes fichiers) ; la fiche dit « comme un import ».
+- Une copie de travail modifiée hors de l'application est d'abord conservée comme version (`external`), puis la nouvelle version
+  est écrite : même enchaînement qu'`importVersion`.
+- Exports : le contrat est posé en entier à T0 ; les gestionnaires répondent `UNSUPPORTED` jusqu'à la tranche de chaque format
+  (SVG : T2 ; `.vsdx` : T3 ; PNG et PDF : T4).
+- **Ordre T0 / T1.** Le contrat importe le schéma `zod` du noyau et l'impression appelle l'écrivain SVG : `src/core/diagrams/`
+  (modèle, géométrie, écrivain SVG, plan, conversion `.vsdx`) est donc livré dès T0. T1 apporte les essais propres aux écrivains
+  (`schemas-t1-*`), leurs mutations et les corrections qu'ils demandent. Ces fichiers du noyau n'ont pas eu d'essai rouge à eux
+  avant d'être écrits ; les essais de T0, eux, ont été lancés rouges d'abord (ci-dessous).
+
+**Fichiers.**
+- Nouveaux : `src/core/diagrams/{model,geometry,svg-writer,outline,vsdx,index}.ts` ;
+  `src/backend/modules/documents/diagram-store.ts`, `diagram-export.ts` ; `tests/fixtures/schemas/models.ts` ;
+  `tests/unit/schemas-t0-print-figures.test.ts` ; `tests/integration/schemas-t0-contrat.test.ts`,
+  `schemas-t0-deux-postes.test.ts`, `schemas-t0-anonymise.test.ts`.
+- Passages bornés et fichiers partagés, **ajouts seuls** (`git diff --numstat` : 0 ligne retirée dans chacun) :
+  `src/core/contracts/api/documents.ts` (+73 : un import, cinq entrées de `documentsParams` après `documents.exportTimelinePdf`,
+  cinq de `DocumentsResults`) ; `src/core/documents/print-html.ts` (+35 : un import, `figures?`, `PrintFigure`,
+  `PRINT_MAX_FIGURES`, le rendu après la boucle des tables) ; `src/backend/modules/documents/service.ts` (+82 : un import,
+  `createDiagram` après `importFile`, `saveDiagramVersion` après `importVersion`) ; `src/backend/modules/documents/index.ts`
+  (+13 : imports, cinq gestionnaires, trois lignes d'`uncapturedMethods`) ; `src/backend/modules/sync/recovery-fields.ts` (+3) ;
+  `src/core/access/catalog.ts` (+11 : bloc « SCHEMAS », après `documents.divergences`) ;
+  `tests/integration/f3b-garde-inventaire.test.ts` (+4 : bloc « SCHEMAS (ajout seul) », placé après CONN-M365 — les blocs
+  SONDAGES et GANTT-LIENS ne sont pas sur cette branche) ; `docs/CONTRACTS.md` (+2 lignes au journal § 8).
+
+**Essais rouges d'abord.** `tests/unit/schemas-t0-print-figures.test.ts` avant l'ajout à `print-html.ts` : 7 échecs sur 8 (les
+deux empreintes « sans figure » relevées à ce moment-là sur le fichier non modifié, puis figées dans l'essai).
+`tests/integration/schemas-t0-contrat.test.ts` avant le contrat et le service : 22 échecs sur 23.
+
+**Vérifications exécutées (résultats).**
+- `npx vitest run tests/unit/schemas-t0-print-figures.test.ts tests/integration/schemas-t0-contrat.test.ts` : 33 réussis, 0 échoué,
+  0 ignoré.
+- `npx vitest run tests/integration/schemas-t0-anonymise.test.ts tests/integration/schemas-t0-deux-postes.test.ts` : 2 réussis.
+  Hypothèses [H] de l'étude **vérifiées** : un schéma créé sur A se relit sur B, et sa version suivante sur A, sans ligne nouvelle
+  dans la réplication ; le plan textuel rangé dans `content_text` est couvert par l'anonymisation générique (« Relance par
+  Bernard » devient « Relance par Personne N »).
+- Inventaires : les 61 fichiers d'essai qui parcourent les méthodes d'API ou les règles d'accès (dont
+  `f3b-garde-inventaire`, `recovery-fields-inventory`) : 960 réussis, 0 échoué.
+- `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent. `node scripts/build.mjs` : « Build terminé »
+  (51 paquets regroupés, comme avant : aucun paquet ajouté à T0).
+- Mutations (une à la fois, fichier rétabli après chacune) : **11 tuées sur 12**. Tuées : modèle non revalidé par l'impression ;
+  figure non comptée dans la borne d'octets ; champ inconnu d'une figure accepté ; texte du SVG non échappé ; `baseVersion` non
+  contrôlée ; taille en octets non contrôlée à l'écriture ; clé inconnue d'un nœud acceptée ; extension du document non
+  contrôlée ; identifiant de tâche écrit dans le plan ; `assertDocWritable` retiré de la version ; validation du fichier retirée
+  à la lecture. **Survivante, équivalente** : `assertWritable` retiré de `createDiagram` — `items.create` du noyau refuse déjà un
+  projet clos avec le même message ; l'appel reste (même enchaînement qu'`importFile`, exigé par la fiche et par
+  `f3b-garde-inventaire`). Deux mutations avaient d'abord survécu (borne d'octets de la figure : le plan seul faisait dépasser ;
+  `assertDocWritable`) : les essais ont été durcis, puis relancés.
+
+**Limites de T0.**
+- L'essai « projet clos » par l'API reçoit `FORBIDDEN` du garde des droits avant le service ; le refus du service lui-même est
+  éprouvé par un appel direct au service.
+- Un plan textuel de plus de 1 Mio ne voyage pas avec l'opération (règle existante des documents) et, sur l'autre poste, le texte
+  de recherche d'un `.posschema` reste alors vide (aucun lecteur de texte pour cette extension dans `textOfReceived`, hors de mes
+  fichiers). Borne jamais atteinte par un schéma ordinaire.
+- `PROJECT_OS_REQUIRE_ACCESS=1` désigne le lecteur de fichiers Access (essais du composant), pas le contrôle des droits : les
+  droits sont éprouvés en équipe (comptes « Lecteur » et « Tiers »).
+
+### 2026-11-19 — T1 modèle et écrivains purs (UC-16, UC-21)
+
+**Livré.** Essais propres au noyau `src/core/diagrams/**` (livré à T0, voir plus haut) et une correction :
+- `tests/unit/schemas-t1-modele.test.ts` (64 essais) : modèles valides, bornes exactes, 32 refus de forme, 16 refus de structure,
+  octets (taille avant décodage, non UTF-8, JSON coupé, imbrication de 2 000 000 de crochets), arbre de 2 000 niveaux, cycle au
+  bout d'une chaîne de 1 999 nœuds, clé `__proto__`, copie rendue.
+- `tests/unit/schemas-t1-ecrivains.test.ts` (26 essais) : SVG (balises et attributs relevés un à un contre une grammaire stricte,
+  aucun `<script>`, `foreignObject`, `href`, `xlink:href`, `style`, `url(`, ressource ; libellés hostiles rendus en texte ;
+  apostrophe ; caractères interdits en XML ; cadre et nombres finis), géométrie, plan textuel (carte, procédure, ordre de
+  lecture, boucle, 2 000 niveaux, ni identifiant ni titre de tâche), conversion `.vsdx` passée à `vsdxParts` **inchangé**.
+- `src/core/diagrams/outline.ts` : garde `seen` du plan d'une carte retirée (code mort, trouvé par mutation : un nœud n'a qu'un
+  parent, il n'est atteint qu'une fois ; les nœuds d'un cycle n'ont pas de racine).
+
+**Vérifications exécutées.** `npx vitest run tests/unit/schemas-t1-modele.test.ts tests/unit/schemas-t1-ecrivains.test.ts
+tests/unit/schemas-t0-print-figures.test.ts` : 98 réussis, 0 échoué, 0 ignoré. `tsc -p tsconfig.node.json` et
+`npm run lint:boundaries` : passent.
+
+**Mutations (une à la fois, sur une base verte).** 14 lancées, **10 tuées** : taille non contrôlée avant le décodage ; cycle de
+parents non cherché ; identifiants en double acceptés ; lien vers un nœud absent accepté ; position non bornée ; caractères de
+contrôle admis ; titre du SVG non échappé ; attribut entre apostrophes ; libellé du lien de décision oublié dans le plan ;
+identifiant de tâche écrit dans le `.vsdx`. **4 survivantes, expliquées** :
+- nombre de liens non contrôlé avant l'analyse (`countProblem`) : `zod` 4.6.7 refuse déjà une liste trop longue sans lire ses
+  éléments (essai « aucun élément n'est lu avant le refus » : 0 lecture, avec et sans le contrôle). Le contrôle reste, pour ne
+  pas dépendre d'un comportement interne de la bibliothèque ;
+- valeur d'attribut du SVG non échappée, et `<desc>` non échappé : **aucune valeur d'attribut ni le `<desc>` ne portent de
+  donnée du fichier** (nombres et constantes du code seulement ; les libellés ne sont écrits qu'en texte). L'échappement reste,
+  en garde ;
+- garde `seen` du plan : code mort, **retiré**.
+Une première passe de mutations avait été lancée alors qu'un essai était encore rouge (résultats faussés) : elle a été refaite
+en entier sur une base verte ; ce sont ces résultats-ci.
+
+**Limites de T1.** La largeur des caractères est estimée (7 px à 13 px de corps) : l'écrivain n'a pas de moteur de rendu ; un
+libellé long est coupé et fini par « … » dans le dessin (le plan textuel le porte en entier). Les liens sont des segments droits
+de bord à bord.
+
+### 2026-11-19 — Paquets (commit isolé `d72446b`)
+
+`npm install --save-dev --save-exact --ignore-scripts @xyflow/react@12.12.1 @dagrejs/dagre@3.1.3` : 22 paquets ajoutés au verrou.
+Licences **lues dans les paquets installés** et écrites dans `docs/DEPENDENCIES.md` (deux lignes au tableau, un paragraphe de
+revue) : MIT 13, ISC 8, BSD-3-Clause 1. **Écart avec la fiche** : `d3-ease` 3.0.2 est sous BSD-3-Clause, pas sous ISC ; et
+`use-sync-external-store` 1.7.0 (MIT, dépendance de `zustand`) n'était pas dans la liste du moment A. Empreintes des licences
+identiques à celles de l'étude pour React Flow (`023119ac…`) et dagre (`6a349742…`). Aucun `eval`, `new Function`, WebAssembly,
+`fetch`, `XMLHttpRequest`, `Worker` dans les seize paquets de code ; `style.css` sans `url(`, `@font-face` ni adresse.
+`npm audit` : 6 alertes « moderate » avant comme après, toutes dans la chaîne d'`electron-builder`. Le commit ne contient que
+`package.json`, `package-lock.json`, `scripts/licences-lib.mjs` (`SHIPPED`), `scripts/dependency-scopes.mjs`
+(`SCOPED_EXTERNAL` et une ligne d'en-tête), `docs/DEPENDENCIES.md`. Seule ligne existante modifiée : le tableau `SHIPPED`
+(passage accordé). `tests/unit/licences-lib.test.ts` et `paquet-sans-dependance-execution.test.ts` : 24 réussis.
+
+### 2026-11-19 — T2a carte d'idées, libre ou reliée à une tâche (UC-16, UC-21)
+
+**Livré.**
+- Onglet « Schémas » du projet (`features/diagrams/`), disponible si la méthode a un type d'usage « document » : liste, « Nouveau
+  schéma » (titre, sorte, type de document de la méthode — aucun type codé en dur), éditeur.
+- Éditeur : dessin (React Flow, `components/diagram/`), **plan du schéma** toujours présent (liste `listbox`, équivalent pour un
+  lecteur d'écran), panneau du nœud choisi (libellé, couleur parmi les jetons, tâche reliée, liens). **Clavier seul** : flèches
+  dans le plan, Alt + N (ajouter), F2 (renommer), Alt + L (relier), Alt + flèches (déplacer, Maj : grand pas), Suppr, Ctrl + Z,
+  Ctrl + S ; chaque changement annoncé (`aria-live`). Les raccourcis de la brique sont coupés (`disableKeyboardA11y`) : une touche
+  n'a jamais deux effets.
+- Opérations d'édition pures (`model-ops.ts`), chacune revalidée par le noyau ; disposition automatique par dagre
+  (`layout.ts`), positions **rangées dans le modèle** ; passage à sens unique du modèle vers la brique (`flow.ts`) : le format de
+  la brique n'est jamais rangé.
+- Enregistrer fait une version (`baseVersion` = version ouverte) ; refus affiché tel quel ; garde de sortie sans enregistrer.
+- Thème clair et sombre : `colorMode` suit `data-theme` ; 18 jetons `--diagram-…` ajoutés dans les deux blocs de `styles.css`.
+- Libellés de la brique en français (`ariaLabelConfig`) ; mention « React Flow » gardée, nom accessible français, `proOptions`
+  non employé ; un clic n'ouvre rien.
+- Collage et dépôt d'image, de fichier ou de HTML refusés ; d'un contenu mis en forme collé dans un champ, seul le texte simple
+  est gardé (le HTML n'entre jamais). Libellés rendus par React, en texte.
+- **Carte reliée** : une branche désigne une tâche existante (`itemId` seul rangé). Son libellé de tâche suit le renommage.
+- Export SVG par le service, depuis la version rangée (`diagram-export.ts`).
+- Bouton facultatif « Ouvrir dans Schémas » dans `DocumentView.tsx` (passage accordé), pour un fichier `.posschema`.
+- Guide : section « Les schémas » dans `docs/guide/04-projets-vues.md`, avant « Rappels et notifications ».
+
+**Écart avec la fiche, à valider par la coordination — lecture des titres des tâches.** La fiche demande une lecture facultative
+par `callIfAllowed` avec une décision de droit en cache par projet. L'écran fait **mieux avec moins** : il ne fait **aucun appel**
+pour les titres ; il prend les éléments que la page du projet a déjà lus pour le compte courant (`ProjectContext.items`, une
+lecture groupée sous contrôle d'accès, rechargée après chaque écriture, d'où le suivi du renommage). Donc : aucune lecture par
+nœud, aucun appel « pour voir », aucun refus possible au Journal. Garde : `schemas-t2-garde-paquets` tient la liste fermée des
+méthodes appelées par l'écran et refuse `items.get` / `items.list` dans ses sources. Si la coordination préfère
+`callIfAllowed('items.list')`, le changement tient dans `features/diagrams/task-labels.ts` et l'appelant.
+
+**Constat (hors de mes fichiers).** La page du projet ne s'affiche que si le compte lit `items.list` du projet sans condition
+(`ProjectPage.tsx` : `ctx` exige `items.data`). Un compte qui lit les documents mais pas les éléments, ou seulement un type, ne
+voit donc aucun onglet — « Schémas » compris. Le cas « lit le schéma, pas la tâche » n'existe à l'écran que pour une tâche
+supprimée, ou d'un autre projet (fichier venu d'ailleurs) : c'est ce que l'e2e éprouve.
+
+**Contrat ajouté à T2** : `documents.listDiagrams` (lecture, journal § 8 de `docs/CONTRACTS.md`) — `DocumentSummary` ne porte pas
+le nom du fichier ; la méthode passe par `documents.list` au travers du répartiteur (mêmes droits, même filtrage du résultat).
+
+**Fichiers.**
+- Nouveaux : `src/renderer/components/diagram/{DiagramCanvas.tsx,flow.ts,layout.ts,open-request.ts,diagram.css}` ;
+  `src/renderer/features/diagrams/{index.tsx,DiagramsTab.tsx,DiagramEditor.tsx,NewDiagramDialog.tsx,ExportActions.tsx,extras.tsx,
+  model-ops.ts,task-labels.ts,kinds.ts,diagrams.css}` ; `tests/unit/schemas-t2-garde-paquets.test.ts` ;
+  `tests/unit-web/schemas-t2-{operations,disposition,taches}.test.ts` ; `tests/integration/schemas-t2-export-svg.test.ts` ;
+  `tests/e2e/schemas-t2-carte.spec.ts`, `tests/e2e/schemas-t2-carte-reliee.spec.ts`.
+- Modifiés (mes fichiers) : `src/backend/modules/documents/diagram-store.ts` (`listDiagrams`), `diagram-export.ts` (SVG).
+- Passages et fichiers partagés, **ajouts seuls** : `src/core/contracts/api/documents.ts` (+6) ;
+  `src/backend/modules/documents/index.ts` (+2 et un import complété sur ma ligne) ; `src/core/access/catalog.ts` (+1, dans le
+  bloc SCHEMAS) ; `src/renderer/features/registry.ts` (+2) ; `src/renderer/styles.css` (+38, jetons dans les deux blocs) ;
+  `src/renderer/features/documents/DocumentView.tsx` (+15) ; `docs/guide/04-projets-vues.md` (+76) ; `docs/CONTRACTS.md` (+1) ;
+  `docs/DEPENDENCIES.md` (+7 dans mon paragraphe de revue : avis construit, `graphlib` inclus dans le fichier de dagre).
+
+**Essais rouges d'abord.** `schemas-t2-operations` : rouge (module absent), puis 17 verts. `schemas-t2-export-svg` : 5 rouges
+sur 6, puis 6 verts. Premier passage de l'e2e : rouge sur un **vrai défaut** (première lettre perdue en tapant le libellé juste
+après Alt + N : le champ recevait le focus trop tard) — corrigé (focus posé au rendu, `useLayoutEffect`). Autre défaut trouvé
+par l'e2e : « Ouvrir dans Schémas » n'ouvrait rien (la demande d'ouverture était relue puis effacée) — corrigé.
+`schemas-t2-disposition` et `schemas-t2-taches` ont été écrits avec leur code (pas de passage rouge) ; ils sont couverts par
+les mutations ci-dessous.
+
+**Vérifications exécutées (résultats).**
+- `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent.
+- `npx vitest run` sur 85 fichiers (tous les `schemas-*`, les inventaires d'API, de droits, d'onglets et de styles, licences,
+  paquet, migrations figées) : **1 719 réussis, 0 échoué, 1 ignoré** (ignoré existant, hors chantier).
+- `node scripts/build.mjs` : « Build terminé », 66 paquets regroupés (51 avant), contrôle après regroupement passé.
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/schemas-t2-carte.spec.ts
+  tests/e2e/schemas-t2-carte-reliee.spec.ts tests/e2e/bao3-gantt.spec.ts --trace off` : **8 réussis, 0 échoué**. Les e2e
+  relèvent toute requête de la fenêtre (aucune hors du poste), toute violation de la politique de contenu (aucune) et toute
+  erreur de console (aucune).
+- Mutations : 15 au niveau unitaire et intégration, **15 tuées** (une avait d'abord survécu : contrôle de l'extension à la
+  lecture — essai durci avec un fichier `.json` au contenu de schéma) ; 1 au niveau e2e (collage non refusé, produit
+  reconstruit) : tuée.
+
+**Limites de T2a.**
+- Pas de repli de branche, pas de sélection multiple, pas de coupe automatique du libellé à l'écran au-delà de trois lignes.
+- Les liens sont des segments droits ; un lien tiré à la souris part du bord droit d'un nœud vers le bord gauche d'un autre.
+- La liste des schémas ne dit pas la sorte (carte, procédure) : elle n'est connue qu'à l'ouverture (aucune lecture de fichier).
+- Annuler (Ctrl + Z) garde 50 états, le temps de l'ouverture du schéma ; il n'y a pas de « Rétablir ».
+- Contrastes des jetons sombres choisis à la main (encre claire sur fonds foncés), non mesurés par un outil (le dépôt n'a pas
+  axe-core) ; les attributs d'accessibilité sont prouvés par l'e2e.
+- Poids : deux morceaux chargés à la demande, `DiagramCanvas` 188 Kio et `layout` 48 Kio (non compressés).
+
+### 2026-11-19 — T2b créer une tâche depuis une branche (ajout de la coordination, retirable)
+
+**Livré, dans des fichiers à part.** `features/diagrams/task-from-branch-run.ts` (suite pure, `call` injecté, ne lève jamais,
+échecs dans `failures` ; modèle `case-convert-run.ts`) et `features/diagrams/TaskFromBranch.tsx` (bouton du panneau du nœud,
+pour une branche libre). Un seul chemin de création : `items.create` (droit lu sans trace par `permissionFor`) ; type choisi par
+la personne parmi les types de la méthode qui ne sont ni des documents ni des réunions (aucun type codé en dur) ; titre = libellé
+de la branche. Puis `documents.saveDiagramVersion` avec l'`itemId`. **Non atomiques, dit avant et après le geste.** Si la
+seconde opération échoue : la tâche existe, la branche est reliée à l'écran seulement, le schéma est marqué « non enregistré ».
+Aucune hiérarchie : une branche fille ne crée pas de sous-tâche.
+
+**Pour retirer T2b sans reprise** : supprimer ces deux fichiers, `tests/unit-web/schemas-t2b-suite.test.ts`,
+`tests/e2e/schemas-t2b-tache.spec.ts`, les deux lignes de `features/diagrams/extras.tsx` (import et `nodeActions`),
+`items.create` dans la liste fermée de `tests/unit/schemas-t2-garde-paquets.test.ts`, et le paragraphe « Créer une tâche
+depuis une branche » du guide. L'éditeur ne connaît pas T2b (emplacement `nodeActions`).
+
+**Essais rouges d'abord.** `schemas-t2b-suite` : rouge (module absent), puis 6 verts.
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries` : passent. `npx vitest run tests/unit/schemas-*
+tests/unit-web/schemas-*` : 147 réussis. `node scripts/build.mjs` : passe. e2e `schemas-t2-carte`, `schemas-t2-carte-reliee`,
+`schemas-t2b-tache` : **6 réussis, 0 échoué**. Mutations : 5 lancées, **5 tuées** (enregistrement tenté après une création
+refusée ; branche déjà reliée acceptée ; échec de l'enregistrement tu ; `baseVersion` faussée ; documents proposés comme tâches).
+
+**Limites de T2b.** Le droit de créer est lu pour le projet : s'il dépend du type (permission « selon l'élément »), l'action est
+proposée et un refus du noyau est alors affiché tel quel (c'est un vrai essai de la personne). La tâche créée n'a que son titre
+et son type ; ses autres champs se remplissent dans sa fiche. L'action n'est pas annulable d'un geste (la tâche se supprime
+depuis sa fiche).
+
+### 2026-11-19 — T3 procédure simple (UC-16, UC-21)
+
+**Livré.**
+- « Nouveau schéma » propose **Procédure** (premier nœud « Début »). Formes début, étape, décision (losange), fin (trait
+  épais : jamais la seule couleur) ; couloirs par acteur (ajout, renommage, retrait ; une étape se range dans un couloir) ;
+  liens libellés (« Oui », « Non ») et retour vers une étape précédente ; « Ajouter une étape » relie l'étape suivante et garde
+  le couloir. `features/diagrams/ProcedureControls.tsx` (champs du nœud et panneau « Couloirs », rien pour une carte d'idées).
+- Disposition dagre de gauche à droite, couloirs en bandes horizontales dans l'ordre des couloirs (`layout.ts`, livré à T2).
+- Plan numéroté dans l'ordre de lecture, avec couloir et « si… alors… ».
+- Export SVG (losange, couloirs nommés, flèches) et **export `.vsdx`** par le service : `diagramToVsdxGraph` puis `vsdxParts`
+  **inchangé**, archive composée par `packageBytes` et écrite par l'aide R-41. Les pertes sont **dites à l'écran avant
+  l'export** (fenêtre « Exporter pour Visio ? », « Annuler » n'écrit rien) et au guide.
+
+**Demande D6 de l'étude (garder la disposition en `.vsdx`) : non jugée nécessaire pour cette tranche**, donc aucune demande
+nouvelle. L'export `.vsdx` est un brouillon honnête (topologie et libellés) ; le SVG et le PDF portent le dessin fidèle. Si le
+propriétaire veut un `.vsdx` fidèle, il faudra un ajout à `vsdx-writer.ts` (positions et formes facultatives), zone COORD.
+
+**Fichiers.** Nouveaux : `src/renderer/features/diagrams/ProcedureControls.tsx` ; `tests/integration/schemas-t3-export.test.ts` ;
+`tests/e2e/schemas-t3-procedure.spec.ts`. Modifiés (mes fichiers) : `features/diagrams/{kinds.ts,extras.tsx,ExportActions.tsx}`,
+`backend/modules/documents/diagram-export.ts`. Partagés, ajouts seuls : `docs/guide/04-projets-vues.md` (procédure, export
+Visio ; trois de mes paragraphes de T2 réécrits), `docs/CONTRACTS.md` (+1 ligne). `vsdx-writer.ts` : **non touché**.
+
+**Essais rouges d'abord.** `tests/integration/schemas-t3-export.test.ts` : 5 rouges sur 5 avant l'export `.vsdx`, puis 5 verts
+(une attente de l'essai SVG corrigée : un libellé plus large que son nœud est coupé en lignes).
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries` : passent. `npx vitest run` sur les 13 fichiers
+`schemas-*` et les 16 fichiers qui lisent le guide : 394 réussis, 0 échoué. `node scripts/build.mjs` : passe. e2e
+`schemas-t2-carte`, `schemas-t2-carte-reliee`, `schemas-t2b-tache`, `schemas-t3-procedure` : **7 réussis, 0 échoué** (la
+procédure de dix étapes est construite à l'écran, étapes saisies au clavier ; le `.vsdx` écrit est rouvert et relu).
+Le `.vsdx` est ouvert par le lecteur vsdx du produit (`readerFor`) dans l'essai d'intégration. Mutations : 8 lancées,
+**7 tuées** ; 1 survivante équivalente (contrôle explicite « forme réservée à la procédure » dans `setNodeShape` : sans lui,
+la revalidation du noyau refuse de même, avec une phrase voisine).
+
+**Limites de T3.** Pas de BPMN (hors mission). Les liens sont droits : un retour traverse le dessin. Un couloir sans étape
+n'est pas dessiné (il reste listé dans le panneau). Une procédure large est affichée réduite pour tenir dans le cadre (boutons
+de zoom). Aucun logiciel Visio n'a ouvert le fichier ici : seul le lecteur du produit l'a relu.
+
+### 2026-11-19 — T4 export PNG et impression PDF (UC-16, UC-21)
+
+**Livré.**
+- **PDF** par le port d'impression existant (`diagram-export.ts`) : `printHtml({ figures: [{ model }] })` — le modèle relu par
+  le service, jamais du SVG ; `printHtml` le revalide et le dessine ; le plan textuel suit la figure ; A4 paysage ; `%PDF-`
+  contrôlé avant écriture ; sous-titre « référence · sorte · version » (aucun nom de projet lu, aucun appel de plus).
+- **PNG** : dessiné dans la fenêtre (`features/diagrams/png-export.ts` : SVG du noyau → image en `data:` → `canvas`), pour la
+  version **relue au service** juste avant ; aucune fenêtre cachée nouvelle. Le service (`documents.exportDiagramPng`) relit le
+  schéma, contrôle que les octets sont un PNG et rien d'autre (`src/core/diagrams/png.ts` : taille, signature, `IHDR` en tête,
+  morceaux bien formés jusqu'au dernier octet, sommes de contrôle, aucun octet après `IEND`, côté borné) et que ses dimensions
+  sont celles du dessin du noyau pour cette version, à un facteur entier (1 à 4) près ; puis il écrit par l'aide R-41.
+- Boutons « Exporter en PDF… » et « Exporter en PNG… » ; guide complété.
+
+**Hypothèses de l'étude éprouvées.** Un SVG **en ligne** passe `PRINT_CSP` (`img-src 'none'`) : le PDF réel porte la figure
+(captures relues à l'œil : couloirs, losange, couleurs, flèches, puis le plan). La chaîne SVG → `<img>` en `data:` → `canvas`
+fonctionne sous la politique de contenu inchangée de la fenêtre : aucune violation relevée.
+
+**Fichiers.** Nouveaux : `src/core/diagrams/png.ts` ; `src/renderer/features/diagrams/png-export.ts` ;
+`tests/unit/schemas-t4-png.test.ts` ; `tests/integration/schemas-t4-export.test.ts` ; `tests/e2e/schemas-t4-exports.spec.ts`.
+Modifiés (mes fichiers) : `src/core/diagrams/index.ts`, `backend/modules/documents/diagram-export.ts`,
+`features/diagrams/ExportActions.tsx`, `tests/unit/schemas-t2-garde-paquets.test.ts` (liste fermée des méthodes appelées).
+Partagés, ajouts seuls : `docs/guide/04-projets-vues.md`, `docs/CONTRACTS.md` (+1 ligne).
+
+**Essais rouges d'abord.** `tests/integration/schemas-t4-export.test.ts` : 15 rouges sur 20, puis 20 verts (deux attentes
+d'essai corrigées). `schemas-t4-png` a été écrit avec son code ; il est couvert par les mutations.
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent.
+`node scripts/build.mjs` : « Build terminé », 66 paquets regroupés. e2e `schemas-t4-exports` : 1 réussi — **impression réelle**
+(`printToPDF`), PDF relu par `pdfjs-dist` (libellés présents deux fois : dans la figure puis dans le plan ; tracés de la figure ;
+plan numéroté), PNG relu (signature, dimensions doubles de celles du dessin, pixels décompressés non uniformes). Mutations : 9
+lancées, **9 tuées**.
+
+**Limites de T4.**
+- Le PDF tient la figure sur la largeur d'une page A4 paysage : un très grand schéma y devient petit (pas de découpe en pages).
+- Le PNG n'est pas décodé par le service (pixels non relus) : il contrôle la forme du fichier et ses dimensions.
+- Deux liens de sens opposés entre les mêmes nœuds se superposent dans le dessin (traits droits) ; libellés et plan les
+  distinguent. Dit au guide.
+- Lecture du texte d'un PDF par pdfjs sur ce poste d'essai : « : », « - » et l'apostrophe ne ressortent pas tels quels (polices
+  du poste) ; l'e2e compare sur lettres et chiffres. Le rendu, lui, est correct à l'œil.
+
+### 2026-11-19 — Fin de session : synthèse
+
+**UC couverts** : UC-16 et UC-21 (rattachement décidé par D-258 ; aucun UC ne décrit encore les schémas).
+
+**Étapes livrées, chacune vérifiée et poussée seule sur `claude/schemas`** : T0 contrats ; T1 modèle et écrivains purs ;
+paquets (commit isolé) ; T2a carte d'idées, libre ou reliée ; T2b tâche depuis une branche (retirable) ; T3 procédure et
+`.vsdx` ; T4 PNG et PDF. Le tableau blanc n'est pas dans la mission.
+
+**Décisions confirmées, appliquées** : voie A (schéma = document versionné) ; React Flow 12.12.1 et dagre 3.1.3 épinglés ;
+mention « React Flow » gardée ; écrivain `.vsdx` inchangé ; politique de contenu inchangée ; aucune table, aucune migration.
+**Hypothèses vérifiées** : réplication sans ligne nouvelle (deux postes) ; anonymisation du plan ; SVG en ligne sous `PRINT_CSP` ;
+PNG par `canvas`. **Propositions à valider** : DS-2 (titres des tâches), questions 1 à 4. **Points ouverts** : DS-1 (rejeu,
+`equivalentTo`), DS-3 à DS-7.
+
+**Vérification d'ensemble finale (dernier état de la branche).**
+- `npm run typecheck` : passe. `npm run lint:boundaries` : « conformes ». `npm run licenses` : passe.
+- `npx vitest run` sur 128 fichiers — tous les `schemas-*` (17 fichiers), les inventaires d'API, de droits, d'onglets, de styles,
+  du guide, d'impression et de `.vsdx`, licences, paquet, migrations figées, `recovery-fields-inventory`,
+  `f3b-garde-inventaire`, `connectors-portees`, `presets-sans-assistant` : **2 293 réussis, 2 échoués, 2 ignorés**. Les deux
+  échecs sont dans `formats-pieces` (unitaire et intégration), sur le **lecteur OneNote facultatif, absent de ce conteneur**
+  (« Le lecteur OneNote facultatif est absent ») : ils ne touchent aucun fichier du chantier. La suite complète
+  (`npm test`, 814 fichiers d'intégration) n'a **pas** été lancée en entier.
+- `node scripts/build.mjs` : passe (contrôle après regroupement, 66 paquets).
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les cinq fichiers `schemas-*` et cinq fichiers voisins existants
+  (`print-port`, `plan-pdf-frise`, `t9-imprimer-colonnes`, `documents-pdf`, `bao3-gantt`) : **18 réussis, 0 échoué**. La suite
+  e2e complète n'a pas été lancée.
+- Mutations sur l'ensemble du chantier : 74 lancées, 69 tuées, 5 survivantes expliquées (équivalentes ou gardes redondantes
+  avec la revalidation du noyau), 1 code mort retiré.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` à la fin : 0 bloquant nouveau, 0 connu, 2 « à
+  examiner » (UC-16, UC-21 partagés), 1 information (CH-131). Fichiers partagés : ajouts seuls (0 ligne retirée), sauf le
+  tableau `SHIPPED` (passage accordé).
+
+**Limites d'ensemble.** Rien n'a été essayé sous Windows ni sur l'application empaquetée. Aucun outil d'accessibilité n'a mesuré
+les contrastes. Aucun logiciel Visio n'a ouvert un `.vsdx` exporté. L'intégration sur le produit assemblé (avec EDITEUR,
+SONDAGES, GANTT-LIENS) reste à faire par l'orchestrateur.

@@ -28,6 +28,9 @@ import { viewVersion } from './view';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
+// SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
+import { listDiagrams, readDiagram } from './diagram-store';
+import { exportDiagram, exportDiagramPng } from './diagram-export';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -186,6 +189,13 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportView': (p) => exportView(ctx, p),
     'documents.exportBoardPdf': (p) => exportBoard(ctx, p),
     'documents.exportTimelinePdf': (p) => exportTimeline(ctx, p),
+    // SCHEMAS (ajout) : créer, enregistrer une version, lire et exporter un schéma.
+    'documents.createDiagram': (p) => d().createDiagram(p),
+    'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
+    'documents.readDiagram': (p) => readDiagram(d(), p),
+    'documents.listDiagrams': (p) => listDiagrams(ctx, p),
+    'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
+    'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
@@ -439,6 +449,11 @@ export const documentsModule: BackendModule = {
       'documents.exportView',
       'documents.exportBoardPdf',
       'documents.exportTimelinePdf',
+      // SCHEMAS (ajout) : lecture et exports d'un schéma, jamais captés.
+      'documents.readDiagram',
+      'documents.listDiagrams',
+      'documents.exportDiagram',
+      'documents.exportDiagramPng',
       'documents.exportProjectXml',
       'documents.exportPlanningPdf',
       'documents.exportTemplateFile',
