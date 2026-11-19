@@ -294,7 +294,12 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       await assertLinkKindCreatable(p.kind);
       return write(() => s().links.create(p));
     },
-    'links.update': (p) => write(() => s().links.update(p)),
+    // GANTT-LIENS (relance 1) : même garde que le retrait d'un lien `produced_by` vers une réunion, avant le service.
+    'links.update': (p) =>
+      write(() => {
+        assertProducedByRemovable(p.id);
+        return s().links.update(p);
+      }),
     'links.delete': (p) =>
       write(() => {
         assertProducedByRemovable(p.id);

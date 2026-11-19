@@ -3,6 +3,7 @@
  * quand ils valent le défaut (« fin → début, 0 jour ») ; migration `core.0018_link_timing` (colonnes nulles pour l'existant) ; `links.create` accepte
  * les quatre types et un décalage entier borné ; méthode nouvelle `links.update` (mêmes gardes que `links.create` et `links.delete`). Rouges d'abord.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -239,7 +240,7 @@ describe('links.update : droits et copies', () => {
     const a = await item(p1, 'A');
     const b = await item(p1, 'B');
     const link = await app.call('links.create', { projectId: p1, fromId: b, toId: a, kind: 'depends_on' });
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
+    const camille = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!.id;
     const lou = await app.call('access.createAccount', { name: 'Lou' });
     const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
     await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
@@ -252,8 +253,62 @@ describe('links.update : droits et copies', () => {
     await app.call('access.selectAccount', { accountId: lou.id });
     await expect(call(app, 'links.update', { id: link.id, dependencyType: 'ss' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(call(app, 'links.create', { projectId: p1, fromId: a, toId: b, kind: 'relates' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(call(app, 'links.update', { id: 'lien-de-la-copie', dependencyType: 'ss' })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
     expect(rows(app)).toEqual([{ id: link.id, dep_type: null, lag_days: null }]);
+    // Une copie détenue ne porte que des documents d'objets, de projets et de réunions (`sync_copy_documents`, aucun lien) : il n'y a pas de lien de la
+    // copie à changer. Constat écrit tel quel (relance 1, point 3) : on ne peut pas y poser un lien, et `links.update` sur un identifiant absent rend NOT_FOUND.
+    await app.call('access.selectAccount', { accountId: camille });
+    await expect(call(app, 'links.create', { projectId: 'p-copie', fromId: 'itm-c1', toId: a, kind: 'depends_on' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Ce projet n’existe sur ce poste') });
     expect(await app.call('links.list', { projectId: 'p-copie' })).toEqual([]);
+    await expect(call(app, 'links.update', { id: 'aucun-lien-dans-une-copie', dependencyType: 'ss' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(rows(app)).toEqual([{ id: link.id, dep_type: null, lag_days: null }]);
+  });
+});
+
+describe('links.update : relance 1 (point 5)', () => {
+  it('refuse un lien dont une extrémité est supprimée (comme links.create), rien n’est écrit', async () => {
+    const a = await item(p1, 'A');
+    const b = await item(p1, 'B');
+    const link = await app.call('links.create', { projectId: p1, fromId: b, toId: a, kind: 'depends_on' });
+    const got = await app.call('items.get', { id: a });
+    await app.call('items.delete', { id: a, rev: got.rev });
+    await expect(call(app, 'links.update', { id: link.id, dependencyType: 'ss' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Impossible de lier un élément supprimé.' });
+    expect(rows(app)).toEqual([{ id: link.id, dep_type: null, lag_days: null }]);
+  });
+
+  it('applique la garde de links.delete sur un lien produced_by vers une réunion (même refus que le retrait, avant tout autre contrôle)', async () => {
+    const copil = (await app.call('meetings.schedule', { projectId: p1, title: 'Copil', date: '2026-10-10' })).meeting;
+    const prop = await app.call('meetings.createProposal', { meetingId: copil.id, targetTypeKey: 'action', title: 'Produite' });
+    const { item: produced } = await app.call('meetings.acceptProposal', { id: prop.proposal.id });
+    const link = (await app.call('links.list', { projectId: p1, itemId: produced.id, kind: 'produced_by' })).find((l: { toId: string }) => l.toId === copil.id)!;
+    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
+    const lia = await app.call('access.createAccount', { name: 'Lia' });
+    const role = await app.call('access.createRole', {
+      name: 'Liens',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'reunion' } },
+        { grant: { kind: 'group', group: 'links', nature: 'write' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    await app.call('access.assign', { accountId: lia.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: lia.id });
+    const deleted = await call(app, 'links.delete', { id: link.id }).catch((e: { code: string; message: string }) => ({ code: e.code, message: e.message }));
+    const updated = await call(app, 'links.update', { id: link.id, lagDays: 1 }).catch((e: { code: string; message: string }) => ({ code: e.code, message: e.message }));
+    expect(deleted).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Retrait refusé : ce lien rattache') });
+    expect(updated).toEqual(deleted);
+  });
+
+  it('un changement de lien émet un avis « link / updated » ; l’onglet Dépendances relit ses deux lectures à chaque avis (aucun filtre)', async () => {
+    const a = await item(p1, 'A');
+    const b = await item(p1, 'B');
+    const link = await app.call('links.create', { projectId: p1, fromId: b, toId: a, kind: 'depends_on' });
+    const seen: { entityKind: string; entityId: string; projectId: string | null; action: string }[] = [];
+    const off = app.requireSession().onChange((n) => seen.push(...n));
+    await app.call('links.update', { id: link.id, dependencyType: 'ss' });
+    off();
+    expect(seen).toContainEqual(expect.objectContaining({ entityKind: 'link', entityId: link.id, projectId: p1, action: 'updated' }));
+    const dependenciesTabSource = readFileSync(join(__dirname, '../../src/renderer/features/portfolio/DependenciesTab.tsx'), 'utf8');
+    // `useQuery` sans troisième argument relit à chaque avis `data.changed` (`api/hooks.ts`, défaut `() => true`).
+    expect(dependenciesTabSource).toContain("useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, projectId: ctx.project.id }), [ctx.project.id, today]);");
+    expect(dependenciesTabSource).toContain("useQuery(() => callIfAllowed('links.list', { projectId: ctx.project.id, kind: 'depends_on' }, ctx.project.id), [ctx.project.id]);");
   });
 });
