@@ -23,6 +23,9 @@ export const NO_ROUTE_MESSAGE = 'Aucune messagerie reliée à ce projet ni compt
 /** Longueur maximale du texte d'un courriel (contrat `mailSendInput.body`). */
 export const MAIL_BODY_MAX = 200_000;
 
+/** Nombre maximal de destinataires d'un envoi (contrat `mailSendInput.to`). */
+export const MAIL_RECIPIENTS_MAX = 50;
+
 /**
  * Comptes SMTP utilisables pour un projet : du projet, non retirés, avec un serveur d'envoi et un mot de passe au coffre
  * (`MailAccount`, mêmes conditions que le service de messagerie).
@@ -68,7 +71,7 @@ export interface MailDraft {
 /**
  * Raison qui empêche de demander l'aperçu, ou `null`. Vérifié avant tout appel : objet vide (le contrat exige un objet),
  * texte vide ou trop long, valeur « à compléter » (Q2 de BAO-9, proposition prudente appliquée en attendant), aucun
- * destinataire.
+ * destinataire ou plus de 50.
  */
 export function sendBlock(draft: MailDraft, recipients: readonly string[]): string | null {
   if (draft.pending.length > 0) return `Envoi impossible tant qu’il reste des valeurs à compléter : ${draft.pending.join(', ')}. « Copier » reste possible.`;
@@ -76,6 +79,7 @@ export function sendBlock(draft: MailDraft, recipients: readonly string[]): stri
   if (!draft.body.trim()) return 'Le texte du message est vide.';
   if (draft.body.length > MAIL_BODY_MAX) return `Le texte du message dépasse 200 000 caractères : il ne peut pas être envoyé par courriel.`;
   if (recipients.length === 0) return 'Saisissez au moins un destinataire (adresse complète).';
+  if (recipients.length > MAIL_RECIPIENTS_MAX) return `Trop de destinataires : ${MAIL_RECIPIENTS_MAX} au plus par envoi (${recipients.length} saisis).`;
   return null;
 }
 

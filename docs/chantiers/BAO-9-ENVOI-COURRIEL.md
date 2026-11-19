@@ -271,6 +271,13 @@ Posées par la session de l'étape 1 (2026-11-19) :
   `docs/guide/15-communications.md` (phrase l. 18 corrigée ; section « Envoyer par courriel » avant « ## Droits » ; un
   paragraphe-puce ajouté à « ## Droits »). Aucun autre fichier hors de la liste attribuée.
 - D1 et D3 : restent à poser au lancement de l'étape 2.
+- **D7 (posée, relance 1 — adresses en clair au Journal)** : l'événement `sent` de la messagerie du projet
+  (`mail-service.ts` l. 389, zone CF, non touché) écrit dans son résumé les adresses des destinataires en clair
+  (`mail.to.join(', ')`). Ce résumé est un événement du Journal du projet : il suit l'export et la réplication. Avec
+  BAO-9, cette voie sert depuis l'onglet Communications, donc plus souvent. Demande : **pseudonymiser le résumé `sent`**
+  (ou n'y laisser que le nombre de destinataires, comme le fait déjà `send_failed`, l. 382), et confirmer que l'export
+  anonymisé le couvre (SAV-ANON-COURRIELS, règle R2, état « prévu »). Décision et changement : coordination et CF, pas
+  BAO-9. En attendant, la limite est écrite au guide 15 (« Adresses dans le Journal »).
 
 À poser par la session si besoin, préparées au moment A :
 - D1 (étape 2) : contrat `connectors.mailPreviewSend` / `connectors.mailSend` élargi (`meetingId` et `minutes`, sans
@@ -338,3 +345,80 @@ Posées par la session de l'étape 1 (2026-11-19) :
   --target wasm --cargo … » et « Le lecteur OneNote facultatif est absent » : composant non préparé dans ce conteneur
   (cargo et rustc requis), sans lien avec BAO-9, qui ne touche aucun de ces fichiers. Aucun essai de communications, de
   connecteurs ou d'écran n'échoue. `check-overlaps --statique --chantier BAO-9` en fin de session : aucun chevauchement.
+- 2026-11-19 — **Relance 1** (corrections de la relecture adverse « conforme, sous réserve » ; étape 1 seulement). À
+  intégrer et vérifier par l'orchestrateur sur le produit assemblé. UC : UC-39, UC-25, UC-32 (inchangés).
+  - **Point 1 — accord d'un compte réutilisé par un autre : corrigé (résultat vérifié).**
+    - État et gestes de la boîte sortis dans un fichier nouveau de la zone attribuée,
+      `src/renderer/components/send-by-mail/consent.ts` (pas de DOM dans la suite `unit-web` : c'est ce fichier qui est
+      essayé, le composant ne fait que l'appeler).
+    - Compte dans la clé de l'aperçu et de l'accord : `consent.ts:55` (`inputKeyOf` ; hors équipe, aucun compte et compte
+      nommé sont distincts) ; le composant lui passe le compte des voies : `SendByMail.tsx:68` et `:101`.
+    - Aperçu et accord vidés sur tout avis `access.*` : `consent.ts:82` (`afterNotices`), écouté dans `SendByMail.tsx:111`.
+    - Aperçu et envoi par `callFor` avec le compte de la décision (D-116) : `consent.ts:88`, `:108`, `:109` ; plus aucun
+      `call` nu dans la boîte. Le compte vient de `routes.ts:43-52` (`loadSendRoutes` rend `{ account, routes }`) ;
+      `routes.ts:33` : une décision lue pour un autre compte que celui de la première lecture vaut « non » (compte changé
+      pendant la lecture : aucune voie) ; lecture des comptes épinglée : `routes.ts:39`.
+    - Essais : `tests/unit-web/bao9-accord-compte.test.ts:89`, `:99`, `:121`, `:135`, `:144` (pont simulé) ;
+      `tests/integration/bao9-voies-droits.test.ts:180` (**vrai noyau**, deux administrateurs : envoi épinglé refusé
+      `account_changed`, rien au serveur simulé, aucune trace, aucun refus inscrit ; le second doit revoir et cocher).
+  - **Point 2 — guide 15, limites : écrit.** `docs/guide/15-communications.md:89-93` (événement « envoyé » du Journal avec
+    les adresses en clair, export et synchronisation, export anonymisé = SAV-ANON-COURRIELS, état « prévu ») ; demande
+    **D7** posée plus haut (pseudonymiser le résumé `sent`). `mail-service.ts` n'est pas touché.
+  - **Point 3 — mineurs.**
+    - Accord vidé à chaque changement de saisie, sans retour : `consent.ts:76` (`afterInput`), `SendByMail.tsx:109` et
+      `:131` (saisie changée pendant l'attente de l'aperçu) ; guide `:72-75`. Essais : `bao9-accord-compte.test.ts:158` ;
+      e2e `tests/e2e/bao9-envoi-courriel.spec.ts:103-114`.
+    - Aperçu et accord vidés après un refus d'envoi : `consent.ts:103-113` (`attemptSend`), `SendByMail.tsx:135-137`.
+      Essai : `bao9-accord-compte.test.ts:180`.
+    - Pas de `NO_ROUTE_MESSAGE` quand `routesError` est présent : `SendByMail.tsx:159-166` ; guide `:66-67`. Essai :
+      `tests/unit-web/bao9-boite-envoi.test.ts:41`.
+    - Borne de 50 destinataires avec phrase : `src/core/connectors/send-choice.ts:27` et `:82` ; guide `:68-69`. Essai :
+      `tests/unit/bao9-voies-envoi.test.ts:92-95`.
+    - Essai « décision partielle = voie non proposée » : `bao9-accord-compte.test.ts:192`, `:200`, `:207` (pont simulé :
+      aucun rôle à règle n'est monté contre le vrai noyau ; limite gardée).
+    - Limite de l'égalité octet pour octet avec pièce jointe Outlook : guide `:95-98`.
+  - **Rouge d'abord (sorties gardées, extraits).**
+    - Unitaires, avant correction (état extrait encore fautif) : « Test Files 2 failed | 1 passed (3) ; Tests 9 failed |
+      34 passed (43) ». Extraits : « expected '["smtp",{"id":"m1",…' not to be '["smtp",{"id":"m1",…' » (clé sans
+      compte) ; « promise resolved … instead of rejecting » (aperçu non épinglé) ; « expected null to be 'Trop de
+      destinataires : 50 au plus pa…' ». Après : « Test Files 3 passed (3) ; Tests 43 passed (43) ».
+    - Intégration, vrai noyau, défaut remis (envoi non épinglé) : « Tests 1 failed | 3 passed (4) », « AssertionError:
+      expected { …(3) } to be null » : le message partait sous le second administrateur avec l'accord du premier.
+      Correction : « Test Files 1 passed (1) ; Tests 4 passed (4) ». Ce rouge est obtenu en remettant le défaut, l'essai
+      ayant été écrit après la correction.
+    - e2e, produit construit avec `afterInput` neutralisé : « Expected: 0 / Received: 1 » à
+      `expect(box.getByLabel('Message exact')).toHaveCount(0)` (l'aperçu revenait). Un premier rouge venait de mon
+      sélecteur ambigu (« Destinataires » lu deux fois) : corrigé dans l'essai, rouge refait.
+    - Essais verts dès leur écriture, prouvés par mutation : `!== 'yes'` → `=== 'no'` dans `routes.ts` : « Tests 5 failed
+      | 11 passed (16) » ; contrôle du compte retiré de `routes.ts` : « 1 failed | 15 passed (16) » ; phrase d'erreur de
+      lecture retirée : « 1 failed | 12 passed (13) » (la correction de l'écran avait précédé cet essai). Code restauré
+      après chaque mutation.
+  - **Commandes exécutées et décomptes (recopiés des sorties).**
+    - Début : `npm ci` (conteneur neuf, `node_modules` absent) ; `npm run typecheck` : code de sortie 0 ;
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` : « Verdict : aucun chevauchement trouvé ».
+    - `npx vitest run tests/unit/bao9-voies-envoi.test.ts tests/unit-web/bao9-boite-envoi.test.ts
+      tests/unit-web/bao9-accord-compte.test.ts tests/integration/bao9-voies-droits.test.ts` : « Test Files 4 passed (4) ;
+      Tests 47 passed (47) ».
+    - `npx vitest run` (suite complète, 1 914 s) : « Test Files 6 failed | 1646 passed | 5 skipped (1657) ; Tests 19 failed
+      | 18549 passed | 2 expected fail | 202 skipped (18772) ». Les 19 échecs sont ceux, connus, du lecteur OneNote
+      (`one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces` unité 1 et intégration 1,
+      `formats-matrix` 1) ; aucun autre fichier en échec.
+    - `node scripts/build.mjs` : « Build terminé : dist/ (51 paquets regroupés…) » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-envoi-courriel.spec.ts
+      tests/e2e/communications.spec.ts tests/e2e/aud-3-communications.spec.ts` : « 4 passed (19.9s) ».
+    - Fin : `npm run typecheck` : code de sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture :
+      conformes. » ; `check-overlaps --statique --chantier BAO-9` : « Verdict : aucun chevauchement trouvé ».
+  - **Fichiers modifiés** : `consent.ts` (nouveau), `SendByMail.tsx`, `routes.ts`, `send-choice.ts`, les quatre essais
+    `bao9-*` existants plus `bao9-accord-compte.test.ts` (nouveau), guide 15 (ma section seulement), cette fiche. Aucun
+    fichier hors de la liste attribuée ; `mail-service.ts`, registre, STATUS, DECISIONS, CONTRACTS § 8 non touchés.
+  - **Limites et points ouverts.**
+    - Le composant React lui-même n'est pas piloté dans un essai à deux comptes (pas de DOM en `unit-web`, pas d'e2e en
+      équipe) : la preuve porte sur `consent.ts`, `routes.ts` et le vrai noyau, plus un contrôle de source du câblage
+      (`bao9-accord-compte.test.ts:229`). Un e2e en équipe à deux comptes reste à faire (proposition).
+    - Fenêtre connue (`permissions.ts`, en-tête) : entre la demande de changement de compte et sa notification, la boîte
+      garde les voies du premier compte ; un envoi lancé alors est refusé par le noyau (`account_changed`), sans effet.
+    - Observation (hypothèse, non expliquée) : le parcours e2e Outlook avec pièce a échoué une fois sur sept exécutions
+      (« envoyé avec la pièce jointe » absent), lors d'une exécution où le premier parcours rougissait exprès ; non
+      reproduit. Piste : l'accord ne vaut que dans la minute de l'aperçu et la marge de l'essai est de 15 secondes.
+    - `SendRoutes` change la forme rendue par `loadSendRoutes` (seul appelant : la boîte).
+    - Décisions ouvertes inchangées : Q2, Q3 ; demandes D2, D4, D5, D6 (orchestrateur) et D7 (nouvelle).
