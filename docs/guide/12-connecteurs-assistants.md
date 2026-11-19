@@ -683,8 +683,9 @@ connaît pas, écrit dans un titre, part donc tel quel : si vous en voyez un, n�
 poste, la liste part sans étiquettes. La réponse est **contrôlée avant toute écriture** : elle doit être **une seule
 référence de la liste envoyée** (« A-12 » ou « [A-12] »), d’un élément du bon type. Une référence absente de la liste,
 un titre à la place d’une référence, deux références, ou une étiquette : **rien n’est écrit**, l’écran dit pourquoi.
-Si la liste a changé entre l’aperçu et l’envoi (élément ajouté, renommé ou supprimé), rien n’est envoyé : revoyez
-l’aperçu. La valeur actuelle du champ part par la référence de l’élément désigné, jamais autrement.
+Si la liste a changé entre l’aperçu et l’envoi (élément ajouté, renommé, modifié ou supprimé), rien n’est envoyé :
+revoyez l’aperçu — la liste part dans l’ordre des dernières modifications, donc modifier un de ses éléments, même
+sans toucher à son titre, la change le plus souvent. La valeur actuelle du champ part par la référence de l’élément désigné, jamais autrement.
 
 Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
 date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
@@ -695,7 +696,10 @@ ne contient aucune valeur. Limites : **tant que la fiche a des modifications non
 annulation sont bloqués** — enregistrez d’abord, l’écran le rappelle ; la connexion doit être accordée à l’assistant
 « Projet » (cet accord couvre aussi le champ qui désigne un autre élément, sans case de plus) ; si l’élément désigné
 avant le remplissage a été supprimé depuis, « Annuler » est refusé et rien n’est écrit — choisissez alors la valeur à
-la main ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
+la main ; un champ qui désigne un type d’élément **dont le titre est un nom de personne** (méthode sur mesure : contact,
+fournisseur) peut envoyer jusqu’à 200 noms que ce poste ne reconnaît pas comme des noms connus, donc en clair vers une
+connexion hors du poste — la mention de l’aperçu le dit (« relisez la liste »), n’envoyez pas si ces noms ne doivent
+pas partir ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
 
 **Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
 **Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
