@@ -1,0 +1,250 @@
+/**
+ * Onglet « Changements » (BAO-15, UC-19) : chaque demande de changement (état, impacts), le cumul des impacts
+ * approuvés et, à part, celui des demandes en attente ; les éléments que chaque demande concerne (lien
+ * `changes.affects`) ; les dates réelles de fin des éléments terminés comparées au prévu.
+ *
+ * L'approbation reste la transition existante de la demande (geste humain) : cet onglet ne la fait jamais. « Approuvée »
+ * = état de catégorie `done` (règle unique `core/changes/impacts.ts`). Les impacts sur le délai sont comptés en jours de
+ * travail (proposition prudente en attendant la réponse du propriétaire, question 5 de la fiche BAO-15).
+ */
+import { useState } from 'react';
+import { resolveChangesConfig } from '../../../core/changes/config';
+import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
+import type { Item, Link } from '../../../core/contracts/entities';
+import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { plural } from '../../../core/domain/text';
+import { formatAmount } from '../../../core/finance/format';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { useToast } from '../../components/toast';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
+
+export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
+export const DELAY_UNIT_NOTE = 'Les impacts sur le délai sont comptés en jours de travail.';
+
+export const days = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''} de travail`;
+
+export function signed(n: number, unit: (n: number) => string): string {
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${unit(Math.abs(n))}`;
+}
+
+function impactText(v: ImpactValue, unit: (n: number) => string): string {
+  if (v.kind === 'unset') return 'non réglé';
+  if (v.kind === 'empty') return 'non chiffré';
+  return signed(v.value, unit);
+}
+
+function TotalLine({ label, total, unit, testId }: { label: string; total: ImpactTotal; unit: (n: number) => string; testId: string }) {
+  return (
+    <li data-total={testId}>
+      <strong>{label} :</strong> <span data-value>{total.counted > 0 ? signed(total.total, unit) : unit(0)}</span>
+      {total.negatives.length > 0 && (
+        <span className="small" data-negatives>
+          {' '}
+          · à part, {plural(total.negatives.length, 'impact négatif', 'impacts négatifs')} ({signed(total.negativeTotal, unit)}, jamais reporté) : {total.negatives.map((r) => r.ref).join(', ')}
+        </span>
+      )}
+      {total.unrated.length > 0 && (
+        <span className="small text-warning" data-unrated>
+          {' '}
+          · non chiffré : {total.unrated.map((r) => r.ref).join(', ')}
+        </span>
+      )}
+      {total.unset.length > 0 && (
+        <span className="small muted" data-unset>
+          {' '}
+          · non réglé : {total.unset.map((r) => r.ref).join(', ')}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function stateLabel(ctx: ProjectContext, row: ChangeRow): string {
+  return findState(findWorkflow(ctx.method.definition, row.typeKey), row.state)?.label ?? row.state ?? '(sans état)';
+}
+
+const STATUS_LABEL: Record<ChangeRow['status'], string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
+
+function AffectsCell({
+  ctx,
+  row,
+  links,
+  rights,
+  writable,
+}: {
+  ctx: ProjectContext;
+  row: ChangeRow;
+  links: Link[];
+  rights: { link: boolean; unlink: boolean };
+  writable: boolean;
+}) {
+  const toast = useToast();
+  const [target, setTarget] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mine = links.filter((l) => l.fromId === row.id);
+  const linked = new Set(mine.map((l) => l.toId));
+  const byId = new Map(ctx.items.map((i) => [i.id, i]));
+  const changeTypes = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
+  const candidates = ctx.items.filter((i) => !changeTypes.has(i.typeKey) && !linked.has(i.id));
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+      toast.success(done);
+      setTarget('');
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div data-affects={row.ref}>
+      <ErrorBanner error={error} />
+      {mine.length === 0 ? (
+        <span className="muted small">aucun</span>
+      ) : (
+        <ul className="changes-affects">
+          {mine.map((l) => {
+            const it: Item | undefined = byId.get(l.toId);
+            return (
+              <li key={l.id} data-affected={it?.ref ?? l.toId}>
+                {it ? (
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(it.id)}>
+                    <span className="ref">{it.ref}</span> {it.title}
+                  </button>
+                ) : (
+                  <span className="muted">(élément non lisible)</span>
+                )}
+                {writable && rights.unlink && (
+                  <Button size="sm" variant="ghost" disabled={busy} aria-label={`Délier ${it?.ref ?? 'l’élément'} de ${row.ref}`} onClick={() => void run(() => call('links.delete', { id: l.id }), 'Lien retiré')}>
+                    Délier
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {writable && rights.link && candidates.length > 0 && (
+        <div className="changes-link-form">
+          <label className="sr-only" htmlFor={`changes-target-${row.id}`}>
+            Élément concerné par {row.ref}
+          </label>
+          <select id={`changes-target-${row.id}`} value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">— élément concerné —</option>
+            {candidates.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.ref} — {i.title}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            disabled={busy || !target}
+            aria-label={`Lier à ${row.ref}`}
+            onClick={() => void run(() => call('links.create', { projectId: ctx.project.id, fromId: row.id, toId: target, kind: AFFECTS_LINK }), 'Élément lié à la demande')}
+          >
+            Lier
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
+  const def = ctx.method.definition;
+  const state = resolveChangesConfig(def);
+  const impacts = computeChangeImpacts(def, state.config, ctx.items);
+  const currency = resolveFinanceConfig(def).config?.budget?.currency ?? '';
+  const money = (n: number) => `${formatAmount(n)}${currency ? ` ${currency}` : ''}`;
+  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
+  const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
+  const rights = useQuery(() => loadChangeRights(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.entityKind.startsWith('access')));
+  const writable = projectWritable(ctx.project);
+  const r = rights.data ?? { link: false, unlink: false };
+  return (
+    <div className="changes-tab">
+      <section className="card" aria-labelledby="changes-title">
+        <h2 id="changes-title">Demandes de changement</h2>
+        <p className="small muted">
+          L’approbation d’une demande se fait sur sa fiche (transition de son statut). Une demande est comptée « approuvée » quand son statut est de catégorie « terminé » ; les demandes
+          refusées ou annulées ne comptent pas. {DELAY_UNIT_NOTE}
+        </p>
+        {state.config === null && state.source === 'none' && (
+          <p className="banner banner-info" role="note" data-changes="non-regle">
+            {UNSET_NOTE}
+          </p>
+        )}
+        {state.issues.length > 0 && (
+          <div className="banner banner-error" role="alert" data-changes="bloc-invalide">
+            <strong>Réglage des impacts invalide pour cette méthode :</strong>
+            <ul>
+              {state.issues.map((i, n) => (
+                <li key={n}>{i.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {state.config && (
+          <div className="changes-totals" data-changes="cumul">
+            <h3>Cumul des demandes approuvées</h3>
+            <ul>
+              <TotalLine label="Délai" total={impacts.approved.delay} unit={days} testId="approuve-delai" />
+              <TotalLine label="Coût" total={impacts.approved.cost} unit={money} testId="approuve-cout" />
+            </ul>
+            <h3>En attente (non comptées dans le cumul)</h3>
+            <ul>
+              <TotalLine label="Délai" total={impacts.pending.delay} unit={days} testId="attente-delai" />
+              <TotalLine label="Coût" total={impacts.pending.cost} unit={money} testId="attente-cout" />
+            </ul>
+          </div>
+        )}
+        {links.error && <ErrorBanner error={links.error} />}
+        {impacts.rows.length === 0 ? (
+          <p className="muted">Aucune demande de changement dans ce projet.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table changes-list">
+              <caption className="sr-only">Demandes de changement du projet</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Demande</th>
+                  <th scope="col">Statut</th>
+                  <th scope="col">Impact sur le délai</th>
+                  <th scope="col">Impact sur le coût</th>
+                  {links.data !== null && <th scope="col">Éléments concernés</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {impacts.rows.map((row) => (
+                  <tr key={row.id} data-change-ref={row.ref} data-status={row.status}>
+                    <td>
+                      <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>
+                        <span className="ref">{row.ref}</span> {row.title}
+                      </button>
+                    </td>
+                    <td>
+                      {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>
+                    </td>
+                    <td data-col="delai">{impactText(row.delay, days)}</td>
+                    <td data-col="cout">{impactText(row.cost, money)}</td>
+                    {links.data !== null && <td>{links.data === undefined ? <Spinner /> : <AffectsCell ctx={ctx} row={row} links={links.data} rights={r} writable={writable} />}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

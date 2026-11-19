@@ -6,7 +6,7 @@
   lecture : les jalons d'étape ne sont jamais déplacés (question 3).
 - **Préalables** : étapes 1 et 2 : aucun. Étape 3 (report au planning) : **GANTT-LIENS intégré** (plan de décalage des
   successeurs et aides du Gantt). Étape 4 (report au budget) : **BAO-8 intégré** (refonte du budget pendant la vague).
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étape 1 poussée sur la branche ; étape 2 en cours ; 3 et 4 en attente de leurs préalables
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen, confirmé par la coordination** (relecture du moment A).
   Raison : calculs purs et écrans ; aucune méthode d'API nouvelle ; les écritures passent par `items.update`,
   `items.create`, `items.delete`, `links.create` et `links.delete`, déjà contrôlées ; les dates réelles sont tirées à
@@ -274,7 +274,18 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **CH-12, règle « approuvée » (zone COORD)** : la copie privée `approvedChanges` de
+   `src/renderer/features/projects/BaselinesTab.tsx` (l. 29-33) peut importer `approvedChanges` (ou `isApprovedChange`)
+   de `src/core/changes/impacts.ts`, où la règle « approuvée = catégorie `done` » est écrite une seule fois. Non touché par
+   BAO-15.
+2. **Nom de l'onglet** : la fiche dit « Changements », mais la méthode « par phases » a déjà une **vue** nommée
+   « Changements » (onglet du même groupe), et `tests/e2e/baselines.spec.ts` l. 50, `fin-b1-cout-references.spec.ts`
+   l. 61 et `w3-1-parcours-sans-ia.spec.ts` l. 229 la cherchent par nom non exact (sous-chaîne, sans casse) : tout libellé
+   contenant « changements » les casserait. Libellé appliqué : **« Impacts et fins réelles »**. À confirmer ou renommer
+   par la coordination.
+3. **Extension des essais d'écran** : la fiche nomme `tests/unit-web/changements-*.test.tsx`, mais la configuration des
+   essais (`tests/helpers/config-essais.mts`, `INCLUDE`) ne ramasse que `*.test.ts` : les essais d'écran sont écrits en
+   `.test.ts` (rendu par `createElement`), dans le motif attribué `tests/unit-web/changements-*.test.ts`.
 
 ## Questions au propriétaire
 
@@ -298,3 +309,40 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 poussée** (bloc `modules.changes`, cumul des impacts, éléments concernés ; UC-19).
+- Contrôle des chevauchements avant le premier changement : `node scripts/controle/check-overlaps.mjs --statique
+  --chantier BAO-15` → « aucun chevauchement trouvé ».
+- Fichiers attribués créés : `src/core/changes/{config,impacts,index}.ts` ; `src/backend/modules/changes/index.ts`
+  (module sans table, sans migration, sans méthode d'API ; `validateMethodBlock` seul) ;
+  `src/renderer/features/changes/{index.tsx,ChangesTab.tsx,StudioInsert.tsx,load.ts,changes.css}` ; essais
+  `tests/unit/changements-config.test.ts`, `tests/unit/changements-cumul.test.ts`,
+  `tests/unit-web/changements-onglet.test.ts`, `tests/integration/changements-methode.test.ts`,
+  `tests/integration/changements-liens.test.ts`, `tests/e2e/changements.spec.ts`.
+- Ajouts dans les fichiers partagés (lignes nouvelles seules) : `src/backend/modules/registry.ts` (import de
+  `changesModule` après `peopleModule`, et `changesModule,` après `peopleModule,`) ; `src/renderer/features/registry.ts`
+  (import de `changesFeature` après `peopleFeature`, et `changesFeature,` après `peopleFeature,`) ;
+  `docs/guide/05-phases-jalons.md` : sous-section « ### Impacts, report et dates réelles » à la fin de « Changements
+  majeurs et références », avant « ## Clôturer, archiver, rouvrir ».
+- Bloc retenu (celui proposé par la fiche) : `{ types: { typeKey, delayField?, costField? }[], budgetTypeKey? }` ;
+  `delayField`/`costField` : champs `number` du type ; `budgetTypeKey` : type de trait `cost` réglé dans
+  `modules.finance.budget.types` (contrôlé dès maintenant, utilisé à l'étape 4). Aucune clé de méthode codée.
+- Statuts : approuvée = catégorie `done` (règle unique `src/core/changes/impacts.ts`, `isApprovedChange` /
+  `approvedChanges`) ; en attente = `todo`, `active` ; `cancelled` exclue ; état absent ou inconnu du workflow : listé
+  « état inconnu », non compté (choix de la session).
+- Écran : onglet de projet **« Impacts et fins réelles »** (groupe « pilotage » ; voir demande 2 sur le nom) ;
+  emplacement du Studio « Impacts des demandes de changement… » (onglet des types du brouillon, `studioInserts`,
+  `setModuleBlock` et `fieldsOfType` en lecture). Liens `changes.affects` par `links.create`/`links.delete` ; lecture
+  `links.list` par `callIfAllowed` ; droits des boutons lus sans trace (`permissionFor`).
+- Essais rouges d'abord : `npx vitest run tests/unit/changements-config.test.ts tests/unit/changements-cumul.test.ts`
+  sans `src/core/changes` → 2 fichiers en échec (« no tests », import introuvable) ; puis 12 réussis.
+- Mutations tuées (5) : `cancelled` compté en attente (cumul : 2 échecs) ; impact négatif compté dans le total (cumul :
+  2 échecs) ; `changesModule` retiré du registre (méthode : 1 échec) ; bouton « Délier » sans le droit (onglet :
+  1 échec) ; champ non nombre accepté (config : 1 échec).
+- Vérifications : `npm run typecheck` (réussi) ; `npm run lint:boundaries` (« conformes ») ; vitest (un seul à la fois)
+  sur les 5 fichiers de l'étape + `capture-declarations`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+  `migrations-frozen` : 9 fichiers, 224 réussis, 1 ignoré (préexistant), 0 échec ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/changements.spec.ts` : 1 réussi ;
+  `baselines.spec.ts` et `fin-b1-cout-references.spec.ts` rejoués : 2 réussis (onglet « Références » inchangé) ;
+  `w3-1-parcours-sans-ia.spec.ts` (balayage des onglets, onglet nouveau compris) rejoué : 5 réussis.
+- Limites : le Journal lit le genre `changes.affects` « lien » (limite acceptée par la fiche) ; un élément lié puis
+  devenu illisible pour le compte est montré « (élément non lisible) ».

@@ -1,0 +1,10 @@
+/* Onglet « Changements » (BAO-15). */
+.changes-tab { display: flex; flex-direction: column; gap: 1rem; }
+.changes-totals ul { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.changes-totals li { margin: 0.25rem 0; }
+.changes-affects { list-style: none; padding: 0; margin: 0; }
+.changes-affects li { display: flex; gap: 0.5rem; align-items: center; }
+.changes-link-form { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+.changes-studio { margin: 0.5rem 0; }
+.changes-studio-type { margin: 0.5rem 0; }
+.changes-studio-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }

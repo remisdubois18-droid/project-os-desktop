@@ -1,0 +1,111 @@
+/**
+ * BAO-15, étape 1 — onglet « Changements » et emplacement du Studio, rendus réels (client et lectures simulés, comme
+ * `aud-2-references.test.ts`) : bloc absent (phrase « impacts non réglés », demandes listées), cumul des approuvées et
+ * des demandes en attente, impacts négatifs et non chiffrés nommés, gestes de lien selon les droits, colonne absente
+ * sans lecture des liens.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { phasesMethod } from '../../src/core/methods/builtin';
+
+let links: unknown = [];
+let rights: unknown = { link: true, unlink: true };
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}), callFor: async () => ({}) }));
+vi.mock('../../src/renderer/api/hooks', async (orig) => ({
+  ...(await orig<object>()),
+  useQuery: (fn: () => Promise<unknown>) => {
+    const src = fn.toString();
+    const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
+    if (src.includes('loadAffectsLinks')) return q(links);
+    if (src.includes('loadChangeRights')) return q(rights);
+    return q(undefined);
+  },
+}));
+
+const { ToastProvider } = await import('../../src/renderer/components/toast');
+const { ChangesTab, UNSET_NOTE } = await import('../../src/renderer/features/changes/ChangesTab');
+const { ChangesStudioInsert, changesBlockOf } = await import('../../src/renderer/features/changes/StudioInsert');
+
+const BLOCK = { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] };
+const withBlock = (block?: unknown): MethodDefinition => (block ? { ...phasesMethod, modules: { changes: block } } : phasesMethod);
+const it_ = (id: string, typeKey: string, state: string, fields: Record<string, unknown> = {}) => ({ id, ref: id.toUpperCase(), title: `T ${id}`, typeKey, state, fields }) as unknown as Item;
+const ITEMS = [
+  it_('c1', 'changement', 'approuvee', { impact_delai: 5, impact_cout: 1000 }),
+  it_('c2', 'changement', 'approuvee', { impact_delai: -2 }),
+  it_('c3', 'changement', 'demandee', { impact_delai: 3, impact_cout: 200 }),
+  it_('c4', 'changement', 'rejetee', { impact_delai: 40 }),
+  it_('a1', 'action', 'a_faire'),
+];
+const ctx = (def: MethodDefinition, status = 'active') =>
+  ({
+    project: { id: 'p1', name: 'P', status, rev: 1, fields: {}, methodKey: def.key, methodVersion: def.version },
+    method: { definition: def },
+    items: ITEMS,
+    openItem: () => undefined,
+  }) as never;
+const render = (def: MethodDefinition, status?: string) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(ChangesTab, { ctx: ctx(def, status) })));
+
+describe('onglet Changements', () => {
+  it('bloc absent : phrase « impacts non réglés », demandes listées, aucun cumul', () => {
+    links = [];
+    const html = render(withBlock());
+    expect(UNSET_NOTE).toContain('Impacts non réglés pour cette méthode');
+    expect(html).toContain('Impacts non réglés pour cette méthode');
+    expect(html).toContain('data-changes="non-regle"');
+    for (const r of ['C1', 'C2', 'C3', 'C4']) expect(html).toContain(`data-change-ref="${r}"`);
+    expect(html).not.toContain('data-changes="cumul"');
+    expect(html).toContain('non réglé');
+  });
+
+  it('cumul : approuvées +5 jours de travail et 1 000, négatif à part, en attente séparées, refusée non comptée', () => {
+    const html = render(withBlock(BLOCK));
+    const total = (key: string) => new RegExp(`data-total="${key}"[^]*?data-value="?[^>]*>([^<]*)<`).exec(html)?.[1];
+    expect(total('approuve-delai')).toBe('+5 jours de travail');
+    expect(total('attente-delai')).toBe('+3 jours de travail');
+    expect(html).toMatch(/data-total="approuve-delai"[^]*?data-negatives[^>]*>[^<]*1 impact négatif \(−2 jours de travail, jamais reporté\) : C2/);
+    expect(html).toMatch(/data-total="approuve-cout"[^]*?non chiffré : C2/);
+    expect(html).toContain('data-status="excluded"');
+    expect(html).toContain('Les impacts sur le délai sont comptés en jours de travail.');
+  });
+
+  it('gestes de lien : présents avec les droits, absents sans eux, absents sur un projet non modifiable', () => {
+    links = [{ id: 'l1', projectId: 'p1', fromId: 'c1', toId: 'a1', kind: 'changes.affects', createdAt: '', createdBy: '' }];
+    rights = { link: true, unlink: true };
+    const yes = render(withBlock(BLOCK));
+    expect(yes).toContain('aria-label="Délier A1 de C1"');
+    expect(yes).toContain('aria-label="Lier à C2"');
+    expect(yes).toMatch(/data-affected="A1"/);
+    rights = { link: false, unlink: false };
+    const no = render(withBlock(BLOCK));
+    expect(no).not.toContain('Délier');
+    expect(no).not.toContain('aria-label="Lier');
+    expect(no).toMatch(/data-affected="A1"/);
+    rights = { link: true, unlink: true };
+    expect(render(withBlock(BLOCK), 'archived')).not.toContain('Délier');
+  });
+
+  it('sans lecture des liens : pas de colonne « Éléments concernés »', () => {
+    links = null;
+    const html = render(withBlock(BLOCK));
+    expect(html).not.toContain('Éléments concernés');
+    links = [];
+  });
+});
+
+describe('emplacement du Studio', () => {
+  it('bloc proposé : seulement les types ayant un champ choisi ; aucun champ → aucun bloc', () => {
+    expect(changesBlockOf([{ typeKey: 'changement' }], '')).toBeNull();
+    expect(changesBlockOf([{ typeKey: 'changement', delayField: 'impact_delai' }, { typeKey: 'autre' }], 'ligne')).toEqual({ types: [{ typeKey: 'changement', delayField: 'impact_delai' }], budgetTypeKey: 'ligne' });
+  });
+
+  it('rendu : rien sans type de trait change ; bouton d’ouverture sinon', () => {
+    const noChange: MethodDefinition = { ...phasesMethod, objectTypes: phasesMethod.objectTypes.filter((t) => !t.traits.includes('change')) };
+    expect(renderToStaticMarkup(createElement(ChangesStudioInsert, { draft: noChange, apply: () => undefined }))).toBe('');
+    const html = renderToStaticMarkup(createElement(ChangesStudioInsert, { draft: phasesMethod, apply: () => undefined }));
+    expect(html).toContain('Impacts des demandes de changement…');
+    expect(html).toContain('non réglés');
+  });
+});
