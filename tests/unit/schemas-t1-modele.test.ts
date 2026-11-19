@@ -56,7 +56,8 @@ describe('SCHEMAS T1 — refus de forme', () => {
     ['pas un objet', 'du texte', /forme inattendue/],
     ['un tableau', [], /forme inattendue/],
     ['nul', null, /forme inattendue/],
-    ['version 2', { ...sampleMindmap(), schemaVersion: 2 }, /Version de format inconnue/],
+    ['version 2 (format plus récent, relance 2)', { ...sampleMindmap(), schemaVersion: 2 }, /écrit par une version plus récente de l’application/],
+    ['version 0', { ...sampleMindmap(), schemaVersion: 0 }, /Version de format inconnue/],
     ['version en texte', { ...sampleMindmap(), schemaVersion: '1' }, /Version de format inconnue/],
     ['sorte inconnue', { ...sampleMindmap(), kind: 'whiteboard' }, /Sorte de schéma inconnue/],
     ['clé inconnue à la racine', mind([node()], [], { elements: [] }), /Schéma : champ inconnu « elements »/],
@@ -167,7 +168,7 @@ describe('SCHEMAS T1 — octets : bornes avant analyse', () => {
   });
 
   it('JSON valide mais schéma non valide : même refus qu’à l’écriture', () => {
-    expect(() => parseDiagramBytes(bytes({ ...sampleMindmap(), schemaVersion: 7 }))).toThrowError(/Version de format inconnue/);
+    expect(() => parseDiagramBytes(bytes({ ...sampleMindmap(), schemaVersion: 7 }))).toThrowError(/écrit par une version plus récente de l’application/);
     expect(() => parseDiagramBytes(bytes(mind([node({ onclick: 'alert(1)' })])))).toThrowError(/champ inconnu « onclick »/);
   });
 

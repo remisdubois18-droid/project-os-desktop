@@ -4,7 +4,7 @@
  * (`img-src 'self' data:`) le permet telle qu'elle est. Le SVG du noyau n'a ni script, ni lien, ni ressource : le canevas n'est
  * jamais « souillé ». Le service contrôle ensuite l'image (PNG et rien d'autre, dimensions du dessin) avant de l'écrire.
  */
-import { DIAGRAM_PNG_LIMITS, diagramSvg, pngScaleFor, pngSize, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_PNG_LIMITS, diagramSvg, PNG_MAX_PIXELS, pngScaleFor, pngSize, type DiagramModel } from '../../../core/diagrams';
 
 export interface DrawnPng {
   base64: string;
@@ -16,9 +16,18 @@ export interface DrawnPng {
 
 const SIDE = DIAGRAM_PNG_LIMITS.maxSide.toLocaleString('fr-FR');
 /** Phrase dite quand un grand schéma est réduit pour tenir dans l'image. */
-export const PNG_REDUCED = `Schéma trop grand pour une image à sa taille : il a été réduit pour tenir dans ${SIDE} points de côté. Le SVG et le PDF gardent tout le détail.`;
+export const PNG_REDUCED = `Schéma trop grand pour une image à sa taille : il a été réduit pour tenir dans ${SIDE} points de côté et ${PNG_MAX_PIXELS.toLocaleString('fr-FR')} points de surface. Le SVG et le PDF gardent tout le détail.`;
 /** Phrase dite quand l'image ne peut pas être faite. */
 export const PNG_TOO_LARGE = 'Ce schéma est trop grand pour une image PNG sur ce poste. Exportez-le en SVG ou en PDF : ces formats gardent tout le dessin.';
+
+/**
+ * Phrase d'un refus de l'export PNG : le renvoi au SVG ou au PDF n'est ajouté qu'à un refus **de taille ou de dimensions** du
+ * service (`details.reason = 'png_too_large'`) ; un PNG altéré, un désaccord avec le dessin ou un droit gardent le seul message.
+ */
+export function pngRefusalSentence(error: { message: string; details?: unknown }): string {
+  const reason = typeof error.details === 'object' && error.details !== null ? (error.details as { reason?: unknown }).reason : undefined;
+  return reason === 'png_too_large' && error.message !== PNG_TOO_LARGE ? `${error.message} ${PNG_TOO_LARGE}` : error.message;
+}
 
 export async function drawDiagramPng(model: DiagramModel, title: string): Promise<DrawnPng> {
   const drawing = diagramSvg(model, { title });

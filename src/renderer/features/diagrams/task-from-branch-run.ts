@@ -12,7 +12,7 @@
  */
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DiagramModel } from '../../../core/diagrams';
-import { setNodeItem } from './model-ops';
+import { setNodeItem, type OpResult } from './model-ops';
 
 export type BranchCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -97,4 +97,14 @@ export function taskFromBranchSentence(r: TaskFromBranchResult): string {
   if (r.item && r.linked) return `Tâche ${r.item.ref} créée et reliée à la branche ; version ${r.version} du schéma enregistrée.`;
   if (r.item) return `La tâche ${r.item.ref} a été créée, mais le schéma n’a pas pu être enregistré avec son lien : ${failure?.message ?? 'échec inattendu.'} La tâche existe dans le projet ; la branche est reliée à l’écran seulement.`;
   return `La tâche n’a pas été créée : ${failure?.message ?? 'échec inattendu.'} Le schéma n’a pas changé.`;
+}
+
+/**
+ * Tâche créée mais schéma non enregistré : la branche est reliée **à l'écran**. L'opération est calculée sur `base` (le modèle
+ * fondu, libellé en cours de saisie compris) et rendue avec elle : c'est `base`, et elle seule, qui part dans la pile d'annulation
+ * (relance 2 : pas de doublon de l'état d'avant le fond). `null` : rien à appliquer (rien créé, ou lien déjà enregistré).
+ */
+export function unsavedLink(r: TaskFromBranchResult, base: DiagramModel, nodeId: string): { op: OpResult; base: DiagramModel } | null {
+  if (!r.item || r.linked) return null;
+  return { op: setNodeItem(base, nodeId, r.item.id), base };
 }
