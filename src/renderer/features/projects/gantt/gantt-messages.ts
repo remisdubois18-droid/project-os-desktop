@@ -10,9 +10,9 @@ export const SWITCH_GANTT = 'Gantt';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_CHART_HINT =
-  'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger ; tirez d’un rond au bout d’une barre vers le début d’une autre pour créer un lien fin → début. Au clavier, utilisez la liste sous le diagramme.';
+  'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers le début d’une autre pour créer un lien fin → début. Au clavier, utilisez la liste sous le diagramme.';
 export const KEYBOARD_HINT =
-  'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail.';
+  'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail de la personne en charge, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail.';
 export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowLeft';
 
 export const READONLY_COPY = 'Copie partielle : le Gantt est en lecture seule.';
@@ -23,7 +23,8 @@ export const LINKS_UNREAD = 'Les dépendances ne sont pas lues pour votre compte
 
 export const CALENDAR_UNREAD =
   'Les jours de travail de l’équipe ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
-export const CALENDAR_SENTENCE = 'Marges et chemin critique comptés en jours de travail de l’équipe du projet ; jours non travaillés hachurés.';
+export const CALENDAR_SENTENCE =
+  'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
   'Le calcul ne déplace aucune date. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
@@ -89,3 +90,10 @@ export const lateLine = (succ: string, pred: string, n: number) => `${succ} comm
 
 export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const WEEKDAYS_SHORT = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
+
+/* Relance 1 : jours de la personne en charge de chaque ligne. */
+export const COL_DAYS = 'Jours comptés';
+/** Repli sur l'équipe faute de lire les jours de la personne. */
+export const teamFallback = (team: string, name: string): string => `${team} : jours de ${name} non lus`;
+export const externalPred = (ref: string, other: string | null) => `${ref} dépend de ${other ?? OTHER_PROJECT_END}, dans un autre projet.`;
+export const externalSucc = (ref: string, other: string | null) => `${other ? `${other}, dans un autre projet,` : `Un ${OTHER_PROJECT_END}`} dépend de ${ref}.`;

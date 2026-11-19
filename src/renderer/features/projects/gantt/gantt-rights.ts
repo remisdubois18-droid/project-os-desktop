@@ -1,0 +1,27 @@
+/**
+ * Droits de la vue Gantt (BAO-3) : lus sans trace (`decisionFor`, D-121), jamais par un appel d'essai. Copie partielle, projet non modifiable
+ * (`projectWritable`) : lecture seule **sans aucune lecture de droit**. Un droit « selon l'élément » (`partial`) ou absent vaut « non » : le Gantt ne
+ * propose pas un geste qu'il ne peut pas garantir.
+ */
+import { READONLY_COPY, READONLY_PROJECT, READONLY_RIGHTS } from './gantt-messages';
+
+export interface GanttRights {
+  items: boolean;
+  linkCreate: boolean;
+  linkDelete: boolean;
+}
+export const NO_RIGHTS: GanttRights = { items: false, linkCreate: false, linkDelete: false };
+
+type Decide = (method: string, projectId: string) => Promise<{ permission: string }>;
+
+export async function ganttRights(a: { projectId: string; copy: boolean; writable: boolean; decide: Decide }): Promise<GanttRights> {
+  if (a.copy || !a.writable) return NO_RIGHTS;
+  const [u, c, d] = await Promise.all([a.decide('items.update', a.projectId), a.decide('links.create', a.projectId), a.decide('links.delete', a.projectId)]);
+  return { items: u.permission === 'yes', linkCreate: c.permission === 'yes', linkDelete: d.permission === 'yes' };
+}
+
+/** Vrai quand aucun geste d'écriture n'est offert. */
+export const isReadonly = (r: GanttRights): boolean => !r.items && !r.linkCreate && !r.linkDelete;
+
+/** Phrase de la lecture seule : copie, projet non modifiable, sinon droits du compte. */
+export const readOnlySentence = (copy: boolean, writable: boolean): string => (copy ? READONLY_COPY : !writable ? READONLY_PROJECT : READONLY_RIGHTS);

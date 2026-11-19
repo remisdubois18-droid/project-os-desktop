@@ -42,10 +42,20 @@ export interface LinkDeletedUndo {
 }
 export type GanttUndo = DatesUndo | LinkCreatedUndo | LinkDeletedUndo;
 
-/** Écrit les dates d'un élément avec son `rev` (le serveur refuse un `rev` dépassé). */
-export async function writeDates(call: GanttCall, item: Pick<Item, 'id' | 'rev'>, fields: Record<string, string>, before: Record<string, string | null>): Promise<Outcome<DatesUndo>> {
+/**
+ * Écrit les dates d'un élément avec son `rev` (le serveur refuse un `rev` dépassé). `onSaved` reçoit l'élément rendu par `items.update` (son `rev` neuf) :
+ * la vue le garde pour qu'un second geste rapide parte du bon `rev` avant que la liste des éléments soit relue (I1, relance 1).
+ */
+export async function writeDates(
+  call: GanttCall,
+  item: Pick<Item, 'id' | 'rev'>,
+  fields: Record<string, string>,
+  before: Record<string, string | null>,
+  onSaved?: (saved: Item) => void,
+): Promise<Outcome<DatesUndo>> {
   try {
-    await call('items.update', { id: item.id, rev: item.rev, fields });
+    const saved = await call('items.update', { id: item.id, rev: item.rev, fields });
+    if (saved && onSaved) onSaved(saved);
     return { ok: true, value: { kind: 'dates', itemId: item.id, written: { ...fields }, before: { ...before } } };
   } catch (e) {
     return { ok: false, why: why(e) };
@@ -74,8 +84,8 @@ export async function deleteLink(call: GanttCall, a: { projectId: string; linkId
   }
 }
 
-/** Annule le dernier changement ; `ok: false` avec la raison si l'annulation n'est pas possible ou échoue. */
-export async function undoChange(call: GanttCall, undo: GanttUndo): Promise<Outcome<null>> {
+/** Annule le dernier changement ; `ok: false` avec la raison si l'annulation n'est pas possible ou échoue. `onSaved` : comme pour `writeDates`. */
+export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void): Promise<Outcome<null>> {
   try {
     if (undo.kind === 'dates') {
       const fresh = await call('items.get', { id: undo.itemId });
@@ -84,7 +94,8 @@ export async function undoChange(call: GanttCall, undo: GanttUndo): Promise<Outc
         const now = fresh.fields[key];
         if ((typeof now === 'string' ? now : null) !== value) return { ok: false, why: CHANGED_SINCE };
       }
-      await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before } });
+      const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before } });
+      if (saved && onSaved) onSaved(saved);
       return { ok: true, value: null };
     }
     if (undo.kind === 'link-created') {

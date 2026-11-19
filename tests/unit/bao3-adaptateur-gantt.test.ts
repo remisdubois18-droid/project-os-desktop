@@ -13,7 +13,7 @@ import { NO_START_ROLE, NO_START_VALUE, END_BEFORE_START, NO_DATE_ROLE } from '.
 
 const def = {
   objectTypes: [
-    { key: 'carte', label: 'Carte', traits: [], fields: [], roles: { start: 'debut', due: 'echeance' }, workflow: 'wf' },
+    { key: 'carte', label: 'Carte', traits: [], fields: [], roles: { start: 'debut', due: 'echeance', assignee: 'qui' }, workflow: 'wf' },
     { key: 'jalon', label: 'Jalon', traits: ['milestone'], fields: [], roles: { due: 'le' } },
     { key: 'evt', label: 'Évènement', traits: [], fields: [], roles: { date: 'jour' } },
     { key: 'note', label: 'Note', traits: [], fields: [], roles: { due: 'pour' } },
@@ -76,7 +76,7 @@ describe('modèle de la vue', () => {
   });
 
   it('lignes par planningSpan, sans date → non planifiés ; lien depends_on : toId prédécesseur, fromId successeur ; autre projet en mention', () => {
-    const a = item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17' });
+    const a = item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17', qui: 'Paule' });
     const b = item('b', 'carte', { debut: '2031-10-24', echeance: '2031-10-20' }); // inversées : remises dans l'ordre pour l'affichage
     const j = item('j', 'jalon', { le: '2031-10-24' });
     const n = item('n', 'carte', {});
@@ -86,7 +86,7 @@ describe('modèle de la vue', () => {
       viewItems: [a, b, j, n, x],
       kept: [a, b, j, n, x],
       projectItems: [a, b, j, n, x],
-      links: [link('l1', 'b', 'a'), link('l2', 'j', 'b'), link('l3', 'a', 'ailleurs', { toEnd: { itemId: 'ailleurs', projectId: 'q', ref: 'Q-9', title: 'T', stateLabel: null } as never }), link('l4', 'b', 'a', { kind: 'relates' })],
+      links: [link('l1', 'b', 'a'), link('l2', 'j', 'b'), link('l3', 'a', 'ailleurs', { toEnd: { itemId: 'ailleurs', projectId: 'q', ref: 'Q-9', title: 'T', stateLabel: null } as never }), link('l4', 'b', 'a', { kind: 'relates' }), link('l5', 'dehors', 'b')],
       phases: [{ key: 'cadrage', label: 'Cadrage', status: 'active', enteredAt: null, exitedAt: null, plannedEnd: '2031-10-31' }, { key: 'suite', label: 'Suite', status: 'pending', enteredAt: null, exitedAt: null, plannedEnd: null }],
     });
     expect(m.rows.map((r) => [r.id, r.start, r.end, r.milestone, r.phase])).toEqual([
@@ -101,15 +101,20 @@ describe('modèle de la vue', () => {
       { id: 'l1', pred: 'a', succ: 'b' },
       { id: 'l2', pred: 'b', succ: 'j' },
     ]);
-    expect(m.external).toEqual([{ id: 'l3', itemId: 'a', otherRef: 'Q-9', direction: 'pred' }]);
-    expect(m.cpmLinks).toEqual([{ pred: 'a', succ: 'b' }, { pred: 'b', succ: 'j' }, { pred: 'ailleurs', succ: 'a', external: true }]);
+    expect(m.external).toEqual([
+      { id: 'l3', itemId: 'a', otherRef: 'Q-9', direction: 'pred' },
+      { id: 'l5', itemId: 'b', otherRef: null, direction: 'succ' },
+    ]);
+    expect(m.cpmLinks).toEqual([{ pred: 'a', succ: 'b' }, { pred: 'b', succ: 'j' }, { pred: 'ailleurs', succ: 'a', external: true }, { pred: 'b', succ: 'dehors', external: true }]);
+    // Personne en charge (rôle « responsable », `assigneeOf`) : ses jours servent au calcul.
+    expect(m.rows.find((r) => r.id === 'a')?.assignee).toBe('Paule');
     // Annulé : hors du calcul ; sans date : passé au calcul qui l'écarte ; jalon marqué.
     expect([...m.cancelled]).toEqual(['x']);
     expect(m.cpmTasks).toEqual([
-      { id: 'a', start: '2031-10-13', end: '2031-10-17', milestone: false },
-      { id: 'b', start: '2031-10-20', end: '2031-10-24', milestone: false },
-      { id: 'j', start: '2031-10-24', end: '2031-10-24', milestone: true },
-      { id: 'n', start: null, end: null, milestone: false },
+      { id: 'a', start: '2031-10-13', end: '2031-10-17', milestone: false, assignee: 'Paule' },
+      { id: 'b', start: '2031-10-20', end: '2031-10-24', milestone: false, assignee: null },
+      { id: 'j', start: '2031-10-24', end: '2031-10-24', milestone: true, assignee: null },
+      { id: 'n', start: null, end: null, milestone: false, assignee: null },
     ]);
   });
 

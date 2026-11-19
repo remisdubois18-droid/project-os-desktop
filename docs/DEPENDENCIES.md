@@ -167,10 +167,18 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   2.6.2, react-core 2.6.2, react-editor 2.7.1, react-filter 2.6.2, react-gantt 2.8.3, react-grid 2.7.7, react-menu
   2.6.2, react-tasklist 2.6.2, react-toolbar 2.6.2, tasklist-locales 2.6.2 ; `date-fns` 3.6.0 (MIT, Sasha Koss et
   Lesha Koss). Pair : `react` et `react-dom` `>=18`, satisfait par React 19.3 du produit (aucune copie de React ajoutée).
-  Fichiers de licence : 15 paquets `@svar-ui/*` portent un `license.txt` MIT (XB Software, quatre empreintes : l'année
-  et un point final changent) ; **10 paquets `@svar-ui/*` n'en portent aucun** (`*-locales` sauf editor et gantt,
-  `lib-*`, `grid-data-provider`, `lib-data-provider`) : leur champ `license` dit MIT, mais l'avis de licence construit
-  ne peut pas reprendre un texte absent du paquet (demande au coordinateur, fiche BAO-3).
+  Fichiers de licence (compte exact, relance 1 de BAO-3) : 30 copies `@svar-ui/*` installées, soit 25 noms et 27
+  `nom@version`. **15 noms** portent un `license.txt` MIT (XB Software, quatre empreintes : l'année et un point final
+  changent). **10 noms (12 `nom@version`) n'en portent aucun**, leur champ `license` dit MIT : comments-locales 2.6.2,
+  core-locales 2.6.2, filter-locales 2.6.2, grid-locales 2.7.6, tasklist-locales 2.6.2, grid-data-provider 2.7.6,
+  lib-data-provider 1.7.4, lib-dom 0.14.2 et 0.12.2, lib-react 1.3.0 et 1.3.1, lib-state 1.10.1. Parmi eux, **7
+  `nom@version` sont livrés** (regroupés dans le code construit) : core-locales 2.6.2, grid-locales 2.7.6, lib-dom 0.12.2
+  et 0.14.2, lib-react 1.3.0 et 1.3.1, lib-state 1.10.1 ; les cinq autres ne sont pas regroupés et n'entrent pas dans
+  l'avis. Pour ces sept seulement (liste fermée `SVAR_WITHOUT_LICENSE` de `scripts/licences-lib.mjs`, passage borné
+  accordé à BAO-3), `dist/THIRD_PARTY_NOTICES.txt` reprend le texte MIT de XB Software lu dans
+  `@svar-ui/react-gantt/license.txt` (SHA-256 `fea7a9fb…99d6`), avec la mention de cette reprise ; essais
+  `tests/unit/bao3-avis-licence.test.ts` et `tests/e2e/bao3-gantt.spec.ts` (avis construit). L'écart « 7 » (fiche) /
+  « 10 » (ce paragraphe) venait de là : 10 noms sans fichier installés, 7 `nom@version` sans fichier livrés.
 - **Édition PRO exclue** : aucun paquet PRO ni commercial de SVAR n'est installé (garde `tests/unit/bao3-garde-licence.test.ts`
   sur `package-lock.json`). Le paquet gratuit déclare pourtant dans ses types des fonctions de l'édition PRO
   (`criticalPath`, `schedule`, `baselines`, `slack`, calendriers, export par un service en ligne `url`) et porte
