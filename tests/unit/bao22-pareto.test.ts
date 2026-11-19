@@ -3,7 +3,7 @@
  * (jamais recalculées par la fonction essayée).
  */
 import { describe, expect, it } from 'vitest';
-import { computePareto, countableFields, countParetoFromItems } from '../../src/core/analyses/pareto';
+import { computePareto, countableFields, countParetoFromItems, paretoCountProblem } from '../../src/core/analyses/pareto';
 import { parseAnalysisData } from '../../src/core/analyses/model';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -124,6 +124,33 @@ describe('countParetoFromItems', () => {
     expect(parseAnalysisData('pareto', { source: r.source, categories: r.categories }).ok).toBe(true);
   });
 
+  it('relance 1 : une valeur hors méthode écrite « Sans valeur » reste distincte des champs vides', () => {
+    const items = [item('action', { priorite: 'Sans valeur' }), item('action', { priorite: 'sans valeur' }), item('action', {}), item('action', { priorite: 'haute' })];
+    const r = countParetoFromItems(METHOD, items, 'action', 'priorite', new Set(), 'x')!;
+    expect(r.categories).toEqual([
+      { label: 'Haute', count: 1 },
+      { label: 'Sans valeur', count: 2 },
+      { label: 'Sans valeur (champ vide)', count: 1 },
+    ]);
+    expect(r.withoutValue).toBe(1);
+    expect(parseAnalysisData('pareto', { source: r.source, categories: r.categories }).ok).toBe(true);
+  });
+
+  it('relance 1 : plus de 50 catégories comptées : dit tout de suite, rien n’est regroupé', () => {
+    const options = Array.from({ length: 60 }, (_, i) => ({ key: `o${i}`, label: `Option ${i}` }));
+    const big = { objectTypes: [{ ...METHOD.objectTypes[0]!, fields: [{ key: 'f', label: 'Champ', type: 'enum', options }] }] } as unknown as MethodDefinition;
+    const many = countParetoFromItems(big, options.map((o) => item('action', { f: o.key })), 'action', 'f', new Set(), 'x')!;
+    expect(many.categories).toHaveLength(60);
+    expect(paretoCountProblem(many)).toBe(
+      'Ce champ donne 60 catégories ; une Pareto en garde 50 au plus. Le comptage n’est pas recopié : choisissez un autre champ, ou saisissez les catégories à la main.',
+    );
+    // 60 options, dont 50 seulement ont un élément : catégories à zéro non rendues, comptage accepté.
+    const fifty = countParetoFromItems(big, options.slice(0, 50).map((o) => item('action', { f: o.key })), 'action', 'f', new Set(), 'x')!;
+    expect(fifty.categories).toHaveLength(50);
+    expect(paretoCountProblem(fifty)).toBeNull();
+    expect(parseAnalysisData('pareto', { source: fifty.source, categories: fifty.categories }).ok).toBe(true);
+  });
+
   it('type ou champ inconnu, ou champ sans options : rien', () => {
     expect(countParetoFromItems(METHOD, [], 'inconnu', 'priorite', new Set(), 'x')).toBeNull();
     expect(countParetoFromItems(METHOD, [], 'action', 'inconnu', new Set(), 'x')).toBeNull();
@@ -151,6 +178,10 @@ describe('schémas stricts de l’étape 2', () => {
       'Pareto : la catégorie « retard » est écrite deux fois ; regroupez-la en une seule ligne.',
     );
     expect(refused('pareto', { source: null, categories: Array.from({ length: 51 }, (_, i) => ({ label: `C${i}`, count: 1 })) })).toBe('Pareto : 50 catégories au plus.');
+    // Relance 1 : l'origine d'un comptage partiel porte `partial: true`, jamais `false`.
+    const src = { typeKey: 'action', typeLabel: 'Actions', fieldKey: 'priorite', fieldLabel: 'Priorité', countedAt: '2026-11-19T10:00:00.000Z' };
+    expect(parseAnalysisData('pareto', { source: { ...src, partial: true }, categories: [] }).ok).toBe(true);
+    expect(refused('pareto', { source: { ...src, partial: false }, categories: [] })).toBe('Pareto : origine du comptage illisible.');
     expect(refused('pareto', { source: null, categories: [{ label: '  ', count: 1 }] })).toBe('Pareto, catégorie : une ligne vide n’est pas gardée ; écrivez un texte ou retirez la ligne.');
   });
   it('Ishikawa : familles distinctes, 12 au plus, 50 causes au plus par famille ; effet borné', () => {

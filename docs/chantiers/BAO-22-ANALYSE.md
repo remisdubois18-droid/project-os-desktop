@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relance 1 appliquée (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -300,6 +300,10 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
 2. **Où voir les analyses ?** Proposition appliquée en attendant : un onglet « Analyses » dans chaque projet, quelle que soit sa
    méthode (aucun réglage du Studio), à la fin du groupe « Pilotage » (ordre 38). Autre choix : seulement si la méthode l'active, comme le
    budget et les risques.
+3. **Pareto comptée : plus de 50 catégories ?** (relance 1, 2026-11-19) Un champ à options qui donne plus de 50 catégories ne tient pas dans une
+   Pareto (borne de 50). Appliqué en attendant : le comptage est **refusé tout de suite**, avec une phrase (« choisissez un autre champ, ou saisissez
+   les catégories à la main »), et **rien n'est regroupé**. Autre choix possible : garder les 49 premières et regrouper le reste dans une catégorie
+   « Autres » (avec sa composition dite à l'écran), ou relever la borne. Décision au propriétaire.
 
 ## Journal
 
@@ -378,3 +382,58 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
   qui ne lit qu'une partie des éléments compte cette partie) ; « écartés » ne compte que les cartes archivées (les éléments à la corbeille ne sont
   pas dans les éléments de l'écran) ; libellés du Journal et de l'historique toujours en attente (D4).
 - Décisions ouvertes : questions 1 et 2 au propriétaire ; étape 1b (après l'étape 2 de BAO-17) ; étape 3 (après D1).
+2026-11-19 — **relance 1** (relecture adverse indépendante « à corriger »), partie de `claude/bao-22-analyse` (`f473596`). Étapes 1b et 3 non
+touchées. Conteneur sans dépendances au départ : `npm ci` (fichier de verrouillage inchangé) avant le premier `npm run typecheck`.
+- **1. `assertWritable` au rejeu** — fait. `src/backend/modules/analyses/service.ts:92` (`replayed` = `callInfo().replayed`), `:103` (projet lu,
+  `assertWritable` à l'origine seulement, comme `boards/service.ts:96`), `:132` (borne des 200 analyses à l'origine seulement). Essai
+  `tests/integration/bao22-analyses.test.ts:280` (« rejeu : projet clos… ») par le module de synchronisation réel (`capture.replay`, source
+  `received`) : modification, archivage, restauration et création rejoués sur un projet clos, appliqués ; hors rejeu toujours `FORBIDDEN` ; création
+  rejouée au-delà de 200 appliquée, hors rejeu refusée. Rouge d'abord : **2 échecs sur 12** (`ok: false` aux deux rejeux) ; vert 12/12.
+  Limite : comme `boards`, une copie rendue ou un projet à la corbeille ne refusent pas non plus une opération rejouée (règle « jamais au rejeu »).
+- **2. Second « Enregistrer »** — fait. `src/renderer/features/analyses/editors.tsx:41` (l'éditeur garde la dernière version connue), `:73` (et
+  archiver, restaurer : révision `current.rev`, version rendue reprise), `:56` (version plus récente reçue d'ailleurs : reprise si rien n'est saisi,
+  sinon saisie gardée, message et bouton « Reprendre la version enregistrée », `:96`) ; `AnalysesTab.tsx:115` (clé `selected.id`, l'éditeur n'est
+  plus recréé à chaque révision : « Enregistré. » reste visible). Essai e2e `tests/e2e/bao22-analyses.spec.ts` (premier parcours) : « Enregistré. »
+  visible après le rechargement de la liste, puis deux enregistrements de suite sans rouvrir (`data-rev` 3 puis 4, aucun « modifiée entre-temps »),
+  valeur relue. Rouge d'abord (construit avec l'ancien éditeur) : **1 échec, 1 réussi** (« Enregistré. » introuvable) ; vert **2/2**. Pas de DOM
+  simulé dans les essais d'écran : la preuve est l'e2e sur le produit construit.
+- **3. Pareto de plus de 50 catégories** — fait, sans regroupement. `src/core/analyses/pareto.ts:173` (`paretoCountProblem`), appelé au comptage
+  `ParetoContent.tsx:147` : la phrase est dite tout de suite, rien n'est recopié. Question 3 au propriétaire inscrite. Essai
+  `tests/unit/bao22-pareto.test.ts:139` (60 catégories refusées avec la phrase ; 60 options dont 50 comptées : acceptées et valides au schéma).
+- **4a. Essai du projet clos** — fait : `tests/integration/bao22-analyses.test.ts:167-168` attend `FORBIDDEN` et `PROJECT_CLOSED_PHRASE`.
+  Resserrement d'une attente : vert dès l'écriture (le code rendait déjà ce refus), donc pas de rouge propre.
+- **4b. Taille de `events.changes`** — vérifié : **aucune borne** (`src/backend/workspace/session.ts:441-460`, `JSON.stringify(input.changes)` sans
+  contrôle ; rien côté réplication pour ce champ). Fait : le contenu d'avant n'est plus gardé (`before: null`), l'après l'est
+  (`service.ts:166-169`) : au plus ≈ 64 Kio au lieu de ≈ 128 Kio. Le résumé seul n'a pas été retenu : le dossier de récupération verse `after` pour
+  `data` (règle `update`, `recovery-fields.ts`) ; recette D3 **réessayée localement avec `before: null` : verte (1 réussi, 21 sautés), puis
+  retirée** (fichier inchangé). Essai `bao22-analyses.test.ts:173` : rouge d'abord **1 échec sur 13**, vert 13/13. Limite : l'historique ne montre
+  plus l'ancien contenu (il montrait déjà le résumé du module).
+- **4c. Date locale** — fait : `analyses-text.ts:13` (`localDayText`, jour du fuseau du poste par `toIsoDate`), employé `ParetoContent.tsx:32`,
+  `AnalysesTab.tsx:79`, `editors.tsx:89-90` (même défaut dans l'en-tête de l'éditeur). L'heure du comptage reste rangée en ISO (instant exact).
+  Essais `tests/unit-web/bao22-pareto-ecran.test.ts:135` (fuseau `Europe/Paris` par `vi.stubEnv` dans l'essai : 23 h 30 UTC le 19 → « 20/11/2026 ») et
+  garde de source (aucun `At.slice(0, 10)` dans les écrans des analyses).
+- **4d. « Sans valeur » écrit** — fait : `pareto.ts:155` ; une valeur écrite « Sans valeur » (option ou hors méthode) reste sa catégorie, les champs
+  vides vont alors dans « Sans valeur (champ vide) » (`model.ts:138`). Essai `bao22-pareto.test.ts:127`.
+- **4e. Instantané partiel** — fait : `data.ts:37` (`readsAllItems` : `items.list` accordé sans condition par `permissionFor`, sans appel
+  `items.list`, et projet qui n'est pas une copie) ; origine marquée `partial: true` (`model.ts:126`, schéma strict `:154`, jamais `false`) ;
+  phrase à l'écran au comptage et dans l'analyse (`ParetoContent.tsx:36`, `analyses-text.ts:40`). Essais `bao22-pareto-ecran.test.ts` (relance 1) et
+  `bao22-pareto.test.ts` (schéma). Limite : dans le produit actuel, un compte à lecture partielle n'ouvre pas la page du projet (`PartialReadNotice`) ;
+  le marquage vaut pour la vue partielle à venir et pour une copie.
+- Rouges de la relance (sortie gardée) : `tests/unit/bao22-pareto.test.ts` **3 échecs sur 12** ; `tests/unit-web/bao22-pareto-ecran.test.ts`
+  **4 échecs sur 14** ; puis verts 12/12 et 14/14.
+- Mutations tuées (6) : `!this.replayed` retiré de `writableProject` (1 échec) ; retiré de la borne (1) ; `before` entier remis (1) ; `<=` → `<`
+  dans `paretoCountProblem` (1) ; libellé « champ vide » retiré (1) ; copie non dite partielle (1).
+- Commandes exécutées (décomptes recopiés de la sortie) :
+  - `npm run typecheck` au début (après `npm ci`) : sortie 0 ; à la fin : sortie 0. `npm run lint:boundaries` : « Frontières d'architecture :
+    conformes. »
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` au début et à la fin : « Verdict : aucun chevauchement trouvé » (deux
+    points « à examiner par la revue », déjà connus).
+  - `npx vitest run` sur `bao22-pareto`, `bao22-analyses`, `bao22-pareto-ishikawa`, `bao22-droits`, `bao22-pareto-ecran`, `f3b-garde-inventaire`,
+    `recovery-fields-inventory`, `f1a-classement-tables`, `connectors-portees` : **9 fichiers, 98 essais réussis**.
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts` : **2 passed**.
+  - `npx vitest run tests/unit tests/unit-web` : **6 fichiers en échec, 851 réussis, 2 sautés (859) ; 16 essais en échec, 10 542 réussis, 72 sautés**.
+    Les mêmes qu'avant : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-matrix`, `formats-pieces` (lecteur OneNote, composant
+    `build/one` absent du conteneur, connus), `migrations-frozen` (D2), `aud-8-journal-actions` (D4). Aucun nouveau.
+- Non fait ici (orchestrateur) : D1 à D6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Guide : section « Analyses du projet »
+  complétée (enregistrements successifs, version reprise, « champ vide », plus de 50 catégories, comptage partiel, date du poste, rejeu, historique).
+- Décisions ouvertes : questions 1, 2 et 3 au propriétaire ; étape 1b (après l'étape 2 de BAO-17) ; étape 3 (après D1).

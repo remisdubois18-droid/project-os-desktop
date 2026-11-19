@@ -6,12 +6,11 @@
 import { useId, useState } from 'react';
 import { ANALYSIS_KIND_LABELS, type AnalysisKind } from '../../../core/analyses/model';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
-import { formatDateFr } from '../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ANALYSES_EMPTY, ANALYSES_INTRO, ANALYSES_NO_READ, ANALYSES_READ_ONLY, creatableKinds, defaultTitle } from './analyses-text';
+import { ANALYSES_EMPTY, ANALYSES_INTRO, ANALYSES_NO_READ, ANALYSES_READ_ONLY, creatableKinds, defaultTitle, localDayText } from './analyses-text';
 import { loadAnalyses } from './data';
 import { AnalysisEditor } from './editors';
 
@@ -77,7 +76,7 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
                 <button type="button" className="analyses-item" aria-current={r.id === selectedId} onClick={() => setSelectedId(r.id)} data-analysis-id={r.id}>
                   <span className="analyses-item-title">{r.title}</span>
                   <span className="small muted">
-                    {ANALYSIS_KIND_LABELS[r.kind]} · modifiée le {formatDateFr(r.updatedAt.slice(0, 10))}
+                    {ANALYSIS_KIND_LABELS[r.kind]} · modifiée le {localDayText(r.updatedAt)}
                   </span>
                   {r.archived && <Badge>archivée</Badge>}
                 </button>
@@ -113,7 +112,7 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
       </aside>
       <section className="analyses-main" aria-label="Analyse">
         {selected ? (
-          <AnalysisEditor key={`${selected.id}:${selected.rev}`} ctx={ctx} record={selected} canWrite={canWrite} />
+          <AnalysisEditor key={selected.id} ctx={ctx} record={selected} canWrite={canWrite} />
         ) : (
           <p className="muted">{records.length > 0 ? 'Choisissez une analyse dans la liste.' : canWrite ? 'Créez une première analyse.' : ANALYSES_EMPTY}</p>
         )}

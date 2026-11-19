@@ -1,15 +1,19 @@
 /**
  * Éditeurs des analyses par sorte (BAO-22) : en-tête commun (titre, enregistrement avec la révision lue, archivage et
  * restauration), puis le contenu de la sorte. En lecture seule : aucun champ ni bouton, le contenu seul.
+ *
+ * Révision (relance 1) : l'éditeur garde la dernière version connue de l'analyse, celle rendue par `analysis.update`,
+ * `archive` ou `restore`, sans attendre le rechargement de la liste : un second « Enregistrer » envoie la révision à jour
+ * (jamais un `CONFLICT` à tort), et « Enregistré. » reste affiché (l'éditeur n'est plus recréé à chaque révision). Une version
+ * plus récente reçue d'ailleurs est reprise si rien n'est en cours de saisie ; sinon la saisie est gardée et l'écran le dit.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
-import { formatDateFr } from '../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { BLANK_LINES_NOTE, cleanIshikawa, cleanPareto, cleanSwot } from './analyses-text';
+import { BLANK_LINES_NOTE, cleanIshikawa, cleanPareto, cleanSwot, localDayText } from './analyses-text';
 import { IshikawaContent } from './IshikawaContent';
 import { ParetoContent } from './ParetoContent';
 
@@ -33,14 +37,24 @@ const KIND_EDITORS: Partial<Record<AnalysisRecord['kind'], KindEditor<any>>> = {
 
 export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
   const editor = KIND_EDITORS[record.kind];
-  const editable = canWrite && !record.archived && editor !== undefined;
+  // Dernière version connue : celle reçue, ou celle rendue par la dernière écriture de cet éditeur.
+  const [current, setCurrent] = useState(record);
   const [title, setTitle] = useState(record.title);
   const [data, setData] = useState<AnalysisData>(record.data);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const titleId = useId();
-  const dirty = title !== record.title || JSON.stringify(data) !== JSON.stringify(record.data);
+  const editable = canWrite && !current.archived && editor !== undefined;
+  const dirty = title !== current.title || JSON.stringify(data) !== JSON.stringify(current.data);
+  const adopt = (r: AnalysisRecord) => {
+    setCurrent(r);
+    setTitle(r.title);
+    setData(r.data);
+  };
+  // Version plus récente reçue (écriture faite ailleurs) : reprise si rien n'est en cours de saisie.
+  const newerElsewhere = record.rev > current.rev;
+  if (newerElsewhere && !dirty && !busy) adopt(record);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -56,12 +70,12 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
     }
   };
   const save = () =>
-    run(() => call('analysis.update', { projectId: record.projectId, id: record.id, rev: record.rev, title, data: editor ? editor.clean(data) : data }));
-  const archive = () => run(() => call('analysis.archive', { projectId: record.projectId, id: record.id, rev: record.rev }));
-  const restore = () => run(() => call('analysis.restore', { projectId: record.projectId, id: record.id, rev: record.rev }));
+    run(async () => adopt(await call('analysis.update', { projectId: current.projectId, id: current.id, rev: current.rev, title, data: editor ? editor.clean(data) : data })));
+  const archive = () => run(async () => adopt(await call('analysis.archive', { projectId: current.projectId, id: current.id, rev: current.rev })));
+  const restore = () => run(async () => adopt(await call('analysis.restore', { projectId: current.projectId, id: current.id, rev: current.rev })));
 
   return (
-    <article className="analyses-editor" data-analyses="editeur" data-kind={record.kind}>
+    <article className="analyses-editor" data-analyses="editeur" data-kind={current.kind} data-rev={current.rev}>
       <header className="analyses-head">
         {editable ? (
           <div className="analyses-field">
@@ -69,15 +83,23 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
             <input id={titleId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           </div>
         ) : (
-          <h2>{record.title}</h2>
+          <h2>{current.title}</h2>
         )}
         <p className="small muted">
-          {ANALYSIS_KIND_LABELS[record.kind]} · créée par {record.createdBy} le {formatDateFr(record.createdAt.slice(0, 10))} · modifiée par {record.updatedBy} le{' '}
-          {formatDateFr(record.updatedAt.slice(0, 10))} {record.archived && <Badge>archivée</Badge>}
+          {ANALYSIS_KIND_LABELS[current.kind]} · créée par {current.createdBy} le {localDayText(current.createdAt)} · modifiée par {current.updatedBy} le{' '}
+          {localDayText(current.updatedAt)} {current.archived && <Badge>archivée</Badge>}
         </p>
       </header>
       {editor ? editor.render({ data, editable, onChange: setData, ctx }) : <p className="muted">Cette sorte d’analyse n’est pas encore affichée dans cette version.</p>}
       <ErrorBanner error={error} />
+      {newerElsewhere && dirty && (
+        <div className="analyses-row" role="status" data-analyses="version-recente">
+          <span className="small">Cette analyse a été modifiée ailleurs entre-temps ; votre saisie est gardée à l’écran, mais l’enregistrer serait refusé.</span>
+          <Button size="sm" disabled={busy} onClick={() => (setError(null), setSaved(false), adopt(record))}>
+            Reprendre la version enregistrée
+          </Button>
+        </div>
+      )}
       {canWrite && (
         <div className="analyses-row" data-analyses="actions">
           {editable && (
@@ -85,7 +107,7 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
               Enregistrer
             </Button>
           )}
-          {record.archived ? (
+          {current.archived ? (
             <Button size="sm" disabled={busy} onClick={() => void restore()}>
               Restaurer
             </Button>

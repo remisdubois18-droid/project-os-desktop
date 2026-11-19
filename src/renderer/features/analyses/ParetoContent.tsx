@@ -6,13 +6,12 @@
  */
 import { useId, useMemo, useState } from 'react';
 import type { ParetoData } from '../../../core/analyses/model';
-import { computePareto, countableFields, countParetoFromItems } from '../../../core/analyses/pareto';
-import { formatDateFr } from '../../../core/domain/dates';
+import { computePareto, countableFields, countParetoFromItems, paretoCountProblem } from '../../../core/analyses/pareto';
 import { Chart } from '../../components/chart/Chart';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { PARETO_MARKER_NOTE, PARETO_NO_ARCHIVE_READ, PARETO_SCOPE_NOTE, percentText } from './analyses-text';
-import { loadArchivedIds } from './data';
+import { localDayText, PARETO_MARKER_NOTE, PARETO_NO_ARCHIVE_READ, PARETO_PARTIAL_NOTE, PARETO_SCOPE_NOTE, percentText } from './analyses-text';
+import { loadArchivedIds, readsAllItems } from './data';
 import { paretoChartModel } from './pareto-chart';
 
 interface Props {
@@ -30,7 +29,12 @@ export function ParetoContent({ data, editable, onChange, ctx }: Props) {
       {editable && <ParetoCounter ctx={ctx} data={data} onChange={onChange} />}
       {data.source && (
         <p className="small" data-pareto="origine">
-          Compté le {formatDateFr(data.source.countedAt.slice(0, 10))} depuis {data.source.typeLabel}, champ « {data.source.fieldLabel} ». {PARETO_SCOPE_NOTE}
+          Compté le {localDayText(data.source.countedAt)} depuis {data.source.typeLabel}, champ « {data.source.fieldLabel} ». {PARETO_SCOPE_NOTE}
+        </p>
+      )}
+      {data.source?.partial && (
+        <p className="small" role="note" data-pareto="partiel">
+          <strong>{PARETO_PARTIAL_NOTE}</strong>
         </p>
       )}
       {editable && (
@@ -136,11 +140,18 @@ function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: Par
         setMessage(PARETO_NO_ARCHIVE_READ);
         return;
       }
+      const full = await readsAllItems(ctx.project);
       const r = countParetoFromItems(ctx.method.definition, ctx.items, f.typeKey, f.fieldKey, archived, new Date().toISOString());
       if (!r) return;
-      onChange({ source: r.source, categories: r.categories });
+      // Trop de catégories : dit tout de suite, rien n'est recopié ni regroupé (l'enregistrement le refuserait).
+      const problem = paretoCountProblem(r);
+      if (problem) {
+        setMessage(problem);
+        return;
+      }
+      onChange({ source: full ? r.source : { ...r.source, partial: true }, categories: r.categories });
       setMessage(
-        `${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
+        `${full ? '' : `${PARETO_PARTIAL_NOTE} `}${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
       );
     } catch {
       setMessage('Le comptage n’a pas pu lire les cartes archivées : réessayez.');

@@ -29,6 +29,16 @@ export async function loadAnalyses(project: WritableProject, includeArchived: bo
  * Cartes archivées du projet (identifiants), pour les écarter d'un comptage : lecture par `callIfAllowed` seulement. `null` : le
  * compte ne peut pas les lire (aucun appel fait) ; le comptage est alors refusé à l'écran plutôt que de compter des cartes archivées.
  */
+/**
+ * Vrai si le compte lit **tous** les éléments du projet (`items.list` accordé sans condition, aperçu des droits sans trace,
+ * aucun appel `items.list`) et si le projet n'est pas une copie (une copie ne porte qu'une partie des éléments). Sinon, un
+ * comptage fait depuis `ctx.items` est marqué partiel.
+ */
+export async function readsAllItems(project: Pick<Project, 'id'> & { copy?: true | undefined }): Promise<boolean> {
+  if (project.copy) return false;
+  return (await permissionFor('items.list', project.id)) === 'yes';
+}
+
 export async function loadArchivedIds(projectId: string): Promise<Set<string> | null> {
   const state = await callIfAllowed('board.getArchive', { projectId }, projectId);
   if (state === null) return null;
