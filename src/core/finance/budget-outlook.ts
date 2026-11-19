@@ -1,0 +1,234 @@
+/**
+ * BAO-8 — prévision du budget (UC-18) : atterrissage, reste à engager, reste à payer, écart à l'atterrissage par ligne,
+ * puis totaux du projet, ventilations par année et par nature, alertes de prévision et leurs explications.
+ * Fonctions pures, appelées par `computeBudget` : les montants, l'exclusion des lignes annulées et l'arrondi sont ceux
+ * de `budget.ts` (aucune seconde façon de compter). Règles écrites dans `docs/chantiers/BAO-8-BUDGET-COMPLET.md`
+ * (« Règles de calcul retenues pour l'étape 1 ») ; ce sont des propositions appliquées en attendant les réponses du
+ * propriétaire (questions 1, 2 et 4), dites à l'écran.
+ */
+import type { FieldValues } from '../contracts/entities';
+import type {
+  BudgetAmounts,
+  BudgetExplanation,
+  BudgetLine,
+  BudgetOutlook,
+  BudgetOutlookAlert,
+  BudgetOutlookAmounts,
+  BudgetOutlookGroup,
+  BudgetTypeConfig,
+} from '../contracts/api/finance';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { isIsoDate } from '../domain/dates';
+import { findType, roleDate } from '../domain/method-model';
+import { plural } from '../domain/text';
+import { formatAmount, roundAmount } from './format';
+
+/** Champs de prévision d'une ligne (ajoutés à `BudgetLine`). */
+export interface BudgetLineOutlook {
+  date: string | null;
+  year: number | null;
+  nature: string | null;
+  natureLabel: string | null;
+  forecast: number | null;
+  toCommit: number | null;
+  toPay: number | null;
+  forecastVariance: number | null;
+}
+
+/** Paramètres d'une ligne (un seul objet : l'étape 3 y ajoutera ses entrées). */
+export interface LineOutlookInput {
+  type: ObjectTypeDef | undefined;
+  cfg: BudgetTypeConfig;
+  fields: FieldValues;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+}
+
+/** Date de la ligne : champ désigné seul s'il l'est (sans repli), sinon rôle `date` puis rôle `due` ; valide ou `null`. */
+export function budgetLineDate(type: ObjectTypeDef | undefined, cfg: BudgetTypeConfig, fields: FieldValues): string | null {
+  if (cfg.dateField) {
+    const v = fields[cfg.dateField];
+    return isIsoDate(v) ? v : null;
+  }
+  return roleDate(type, fields, 'date', 'due');
+}
+
+/** Année civile d'une date AAAA-MM-JJ, lue sur ses quatre premiers caractères (jamais par `Date` : pas de fuseau). */
+export const yearOf = (date: string | null): number | null => (date === null ? null : Number(date.slice(0, 4)));
+
+export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
+  const { cfg, planned, committed, actual } = p;
+  const date = budgetLineDate(p.type, cfg, p.fields);
+  const natureDef = cfg.natureField ? p.type?.fields.find((f) => f.key === cfg.natureField) : undefined;
+  const raw = natureDef ? p.fields[natureDef.key] : undefined;
+  const nature = typeof raw === 'string' && raw !== '' ? raw : null;
+  const filled = [planned, committed, actual].filter((x): x is number => x !== null);
+  const forecast = filled.length ? Math.max(...filled) : null;
+  const both = (a: string | undefined, b: string | undefined) => !!a && !!b;
+  return {
+    date,
+    year: yearOf(date),
+    nature,
+    natureLabel: nature === null ? null : natureDef?.options?.find((o) => o.key === nature)?.label ?? nature,
+    forecast,
+    toCommit: both(cfg.plannedField, cfg.committedField) ? roundAmount(Math.max(0, (planned ?? 0) - (committed ?? 0))) : null,
+    toPay: both(cfg.committedField, cfg.actualField) ? roundAmount(Math.max(0, (committed ?? 0) - (actual ?? 0))) : null,
+    forecastVariance: cfg.plannedField ? roundAmount((planned ?? 0) - (forecast ?? 0)) : null,
+  };
+}
+
+/** Paramètres de la prévision du projet (un seul objet : l'étape 3 y ajoutera le coût des ressources et le réalisé valorisé). */
+export interface BudgetOutlookInput {
+  def: MethodDefinition;
+  cfgs: BudgetTypeConfig[];
+  /** Toutes les lignes (les annulées portent `excluded`). */
+  lines: BudgetLine[];
+  /** Totaux prévu, engagé, réalisé de `computeBudget`. */
+  totals: BudgetAmounts;
+  hasPlanned: boolean;
+  envelope: { label: string; value: number | null } | null;
+  currency: string;
+  /** Addition des montants d'une ligne de `budget.ts` (même arrondi, une seule façon de compter). */
+  addAmounts: (totals: BudgetAmounts, line: BudgetLine) => void;
+}
+
+const NONE = '__none__';
+
+function sumOf(lines: BudgetLine[], key: 'forecast' | 'toCommit' | 'toPay' | 'forecastVariance', measurable: boolean): number | null {
+  if (!measurable) return null;
+  let t = 0;
+  for (const l of lines) t = roundAmount(t + (l[key] ?? 0));
+  return t;
+}
+
+export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
+  const money = (n: number) => `${formatAmount(n)} ${p.currency}`;
+  const counted = p.lines.filter((l) => !l.excluded);
+  const excluded = p.lines.length - counted.length;
+  const can = {
+    toCommit: p.cfgs.some((c) => c.plannedField && c.committedField),
+    toPay: p.cfgs.some((c) => c.committedField && c.actualField),
+    variance: p.cfgs.some((c) => c.plannedField),
+  };
+  const amounts = (ls: BudgetLine[]): BudgetOutlookAmounts => ({
+    forecast: sumOf(ls, 'forecast', true)!,
+    toCommit: sumOf(ls, 'toCommit', can.toCommit),
+    toPay: sumOf(ls, 'toPay', can.toPay),
+    variance: sumOf(ls, 'forecastVariance', can.variance),
+  });
+  const totals = amounts(counted);
+
+  const group = (key: string, label: string, ls: BudgetLine[]): BudgetOutlookGroup => {
+    const t: BudgetAmounts = { planned: 0, committed: 0, actual: 0 };
+    for (const l of ls) p.addAmounts(t, l);
+    return { key, label, count: ls.length, totals: t, ...amounts(ls) };
+  };
+
+  /* Par année : croissantes, puis « Sans année ». */
+  const years = [...new Set(counted.map((l) => l.year ?? null).filter((y): y is number => y !== null))].sort((a, b) => a - b);
+  const byYear = years.map((y) => group(String(y), String(y), counted.filter((l) => l.year === y)));
+  const undated = counted.filter((l) => (l.year ?? null) === null);
+  if (undated.length) byYear.push(group(NONE, 'Sans année', undated));
+
+  /* Par nature : options des champs de nature, puis clés inconnues, puis « Sans nature ». */
+  const natureLabels = new Map<string, string>();
+  for (const c of p.cfgs) {
+    const f = c.natureField ? findType(p.def, c.typeKey)?.fields.find((x) => x.key === c.natureField) : undefined;
+    for (const o of f?.options ?? []) if (!natureLabels.has(o.key)) natureLabels.set(o.key, o.label);
+  }
+  for (const l of counted) if (l.nature && !natureLabels.has(l.nature)) natureLabels.set(l.nature, l.natureLabel ?? l.nature);
+  const byNature = [...natureLabels].map(([k, label]) => group(k, label, counted.filter((l) => l.nature === k))).filter((g) => g.count > 0);
+  const unnatured = counted.filter((l) => (l.nature ?? null) === null);
+  if (unnatured.length) byNature.push(group(NONE, 'Sans nature', unnatured));
+
+  /* Explications. */
+  const base = plural(counted.length, 'ligne non annulée', 'lignes non annulées');
+  const excl = excluded ? [plural(excluded, 'ligne annulée exclue', 'lignes annulées exclues')] : [];
+  const explanations: BudgetExplanation[] = [];
+  const empty = counted.filter((l) => l.forecast === null).length;
+  explanations.push({
+    key: 'forecast',
+    label: 'Atterrissage',
+    value: totals.forecast,
+    text: [
+      `Montant attendu à la fin : pour chaque ligne, le plus grand des montants renseignés (prévu, engagé, réalisé) — règle proposée en attendant la décision du propriétaire ; somme de ${base}`,
+      ...(empty ? [`${plural(empty, 'ligne sans aucun montant comptée', 'lignes sans aucun montant comptées')} pour 0`] : []),
+      ...excl,
+    ].join(' ; ') + ` = ${money(totals.forecast)}.`,
+  });
+  const restText = (key: 'toCommit' | 'toPay') => {
+    const isCommit = key === 'toCommit';
+    const value = totals[key];
+    const notMeasured = counted.filter((l) => l[key] === null).length;
+    const over = counted.filter((l) => l[key] !== null && (isCommit ? (l.committed ?? 0) > (l.planned ?? 0) : (l.actual ?? 0) > (l.committed ?? 0))).length;
+    const parts = [
+      isCommit
+        ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − engagé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
+        : `Montant commandé pas encore payé : pour chaque ligne, engagé − réalisé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
+    ];
+    if (over) {
+      parts.push(
+        isCommit
+          ? `${plural(over, 'ligne engagée au-delà du prévu, ramenée à 0', 'lignes engagées au-delà du prévu, ramenées à 0')} (le dépassement d’une ligne ne se compense pas avec une autre)`
+          : `${plural(over, 'ligne dont le réalisé dépasse l’engagé, ramenée à 0', 'lignes dont le réalisé dépasse l’engagé, ramenées à 0')} (non compensé par une autre ligne)`,
+      );
+    }
+    if (notMeasured) {
+      parts.push(
+        plural(
+          notMeasured,
+          `ligne dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptée`,
+          `lignes dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptées`,
+        ),
+      );
+    }
+    parts.push(...excl);
+    return value === null
+      ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'} : non calculé.`
+      : `${parts.join(' ; ')} = ${money(value)}.`;
+  };
+  explanations.push({ key: 'to_commit', label: 'Reste à engager', value: totals.toCommit, text: restText('toCommit') });
+  explanations.push({ key: 'to_pay', label: 'Reste à payer', value: totals.toPay, text: restText('toPay') });
+  explanations.push({
+    key: 'forecast_variance',
+    label: 'Écart à l’atterrissage',
+    value: totals.variance,
+    text:
+      totals.variance === null
+        ? 'Aucun type de ligne ne suit le montant prévu : écart non calculé.'
+        : `Pour chaque ligne, prévu (vide = 0) − atterrissage ; somme de ${base} = ${money(totals.variance)}${totals.variance < 0 ? ' (négatif : dépassement attendu)' : ' (marge attendue)'}.`,
+  });
+  explanations.push({
+    key: 'by_year',
+    label: 'Ventilation par année',
+    value: null,
+    text: 'Chaque ligne compte pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une dépense sur deux ans se saisit en deux lignes ; sans date : « Sans année ». La somme des années égale les totaux.',
+  });
+  const natureConfigured = p.cfgs.some((c) => !!c.natureField);
+  explanations.push({
+    key: 'by_nature',
+    label: 'Ventilation par nature',
+    value: null,
+    text: natureConfigured
+      ? 'Sommes par option du champ de nature désigné par la méthode (ex. investissement, fonctionnement) ; sans valeur : « Sans nature ». La somme des natures égale les totaux.'
+      : 'La méthode ne désigne pas de champ de nature : toutes les lignes sont « Sans nature ».',
+  });
+
+  /* Alertes de prévision (projet seulement, aucun élément cité, aucun seuil). */
+  const alerts: BudgetOutlookAlert[] = [];
+  if (p.hasPlanned && totals.forecast > p.totals.planned) {
+    alerts.push({
+      level: 'warning',
+      message: `Atterrissage au-delà du prévu : l’atterrissage (${money(totals.forecast)}) dépasse le total prévu (${money(p.totals.planned)}) de ${money(roundAmount(totals.forecast - p.totals.planned))}.`,
+    });
+  }
+  if (p.envelope && p.envelope.value !== null && totals.forecast > p.envelope.value) {
+    alerts.push({
+      level: 'warning',
+      message: `Atterrissage au-delà de l’enveloppe : l’atterrissage (${money(totals.forecast)}) dépasse « ${p.envelope.label} » (${money(p.envelope.value)}) de ${money(roundAmount(totals.forecast - p.envelope.value))}.`,
+    });
+  }
+
+  return { totals, byYear, byNature, natureConfigured, alerts, explanations };
+}

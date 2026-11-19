@@ -27,6 +27,10 @@ export interface BudgetTypeConfig {
   actualField?: string | undefined;
   /** Champ `enum` de catégorie (ventilation). */
   categoryField?: string | undefined;
+  /** BAO-8 : champ `date` de la ligne (année de la prévision) ; par défaut le rôle `date`, puis le rôle `due` du type. */
+  dateField?: string | undefined;
+  /** BAO-8 : champ `enum` de nature (ex. investissement, fonctionnement : options saisies par la méthode). */
+  natureField?: string | undefined;
 }
 
 export interface BudgetConfig {
@@ -99,6 +103,68 @@ export interface BudgetLine {
   excluded: boolean;
   /** Montants qui dépassent le prévu de la ligne. */
   overruns: ('committed' | 'actual')[];
+  /* BAO-8 — prévision (toujours remplis par `computeBudget` ; facultatifs pour les lecteurs plus anciens). */
+  /** Date de la ligne (AAAA-MM-JJ) et son année civile ; `null` sans date. */
+  date?: string | null;
+  year?: number | null;
+  /** Clé et libellé de la nature (champ `natureField`) ; `null` sans valeur. */
+  nature?: string | null;
+  natureLabel?: string | null;
+  /** Atterrissage : plus grand montant renseigné (prévu, engagé, réalisé) ; `null` si aucun. */
+  forecast?: number | null;
+  /** Reste à engager (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
+  toCommit?: number | null;
+  toPay?: number | null;
+  /** Écart à l'atterrissage : prévu − atterrissage (négatif : dépassement attendu) ; `null` sans prévu configuré. */
+  forecastVariance?: number | null;
+  /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
+  linked?: BudgetLinkedAmounts;
+}
+
+/** BAO-8 (demande BAO-10-1) : montants d'une ligne venus d'ailleurs (pièces liées), montrés à côté de la ligne. */
+export interface BudgetLinkedAmounts {
+  committed: number | null;
+  actual: number | null;
+  sources: { itemId: string }[];
+}
+
+/** BAO-8 (demande BAO-10-1) : dernier paramètre facultatif de `computeBudget`, clé = identifiant de la ligne. */
+export interface BudgetExtra {
+  lines?: Record<string, { committed?: number; actual?: number; sources: { itemId: string }[] }>;
+}
+
+/** BAO-8 : montants de prévision d'un ensemble de lignes non annulées (projet, année ou nature). */
+export interface BudgetOutlookAmounts {
+  /** Toujours un nombre : une ligne sans aucun montant compte 0. */
+  forecast: number;
+  /** `null` quand aucun type ne permet la mesure. */
+  toCommit: number | null;
+  toPay: number | null;
+  variance: number | null;
+}
+
+export interface BudgetOutlookGroup extends BudgetOutlookAmounts {
+  key: string;
+  label: string;
+  count: number;
+  totals: BudgetAmounts;
+}
+
+/** BAO-8 : alerte de prévision, au niveau du projet seulement (jamais d'élément cité). */
+export interface BudgetOutlookAlert {
+  level: 'danger' | 'warning';
+  message: string;
+}
+
+/** BAO-8 : prévision du budget (atterrissage, restes, années, natures), calculée à la lecture, avec ses explications. */
+export interface BudgetOutlook {
+  totals: BudgetOutlookAmounts;
+  byYear: BudgetOutlookGroup[];
+  byNature: BudgetOutlookGroup[];
+  /** Au moins un type désigne un champ de nature. */
+  natureConfigured: boolean;
+  alerts: BudgetOutlookAlert[];
+  explanations: BudgetExplanation[];
 }
 
 export interface BudgetGroup {
@@ -139,6 +205,8 @@ export interface BudgetSummary {
   explanations: BudgetExplanation[];
   /** Types budgétaires configurés, pour la création. */
   types: { typeKey: string; label: string }[];
+  /** BAO-8 : prévision ; présente dès que le budget est configuré. */
+  outlook?: BudgetOutlook;
 }
 
 /* ------------------------------------------------------------------ Charge */
