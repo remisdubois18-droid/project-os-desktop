@@ -806,4 +806,18 @@ export class PortfolioService {
     });
     return this.capacities();
   }
+
+  /**
+   * Chantier BAO-17 (D-259, passage borné) : ce que lisent la feuille de route et les priorités (`roadmap.ts`,
+   * `priorities.ts`), par la **même** règle « projet vu » que la synthèse (`selected`, `seenProjects`, `seenItems`), sans
+   * décision nouvelle ni refus inscrit : projets vus avec leur marque `card`, éléments lus, définition de la méthode, et
+   * vue des étapes (`phaseViews`) **des seuls projets dont la fiche est lue** (null sinon). Rien n'est écrit ni recompté
+   * (conflits de dépendance : lus dans `overview`).
+   */
+  seenForPlanning(includeClosed: boolean): { project: ProjectSummary; card: boolean; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
+    const cache = new ReadCache(this.s);
+    const seen = this.seenProjects(cache, this.selected(cache, includeClosed), this.decider());
+    const phases = this.phaseViews(seen.filter((x) => x.card).map((x) => x.project), cache);
+    return seen.map(({ project, card, items }) => ({ project, card, def: cache.def(project), items, phases: card ? (phases.get(project.id) ?? null) : null }));
+  }
 }

@@ -4,7 +4,7 @@
 - **UC** : UC-21 (« Responsable : suivre le portefeuille », `docs/USE_CASES.md` l. 39 : indicateurs qui remontent aux projets
   sources, dépendances visibles) ; UC-36 en contrainte (droits du groupe « portfolio », règle « projet vu ») ; UC-42 en
   contrainte (réplication des tables nouvelles). Aucun autre UC n'est promis.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : écrans et calculs
   purs, mais lectures du portefeuille sous la règle « projet vu » (SEC-2a) et deux tables répliquées ; aucun travail de
   sécurité neuf : la règle existante est réutilisée telle quelle, pas réécrite. Le niveau 3 n'est pas utile.
@@ -270,7 +270,13 @@ accordés par la coordination.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **DEM-BAO17-1 (balayage des fuites, `tests/integration/acces-fuites-balayage-complet.test.ts`, chantier SEC/fuites).**
+  La liste des lectures balayées est écrite à la main : `portfolio.roadmap` (et `portfolio.priorities` à l'étape 2) n'y
+  sont pas. Ligne proposée dans la table des appels (après `'portfolio.capacities'`) :
+  `'portfolio.roadmap': () => app.call('portfolio.roadmap', { today: '2026-10-19' }),`. La règle « projet vu » est
+  appliquée dans le service (`seenForPlanning`) ; `portfolio.roadmap` n'est pas dans `MODULE_VIEWS` du module `access`
+  (pas de second filtre de réponse) : si la coordination veut ce second filtre, c'est une demande au titulaire
+  d'`access/service.ts`, hors de ce chantier.
 
 ## Questions au propriétaire
 
@@ -289,3 +295,44 @@ accordés par la coordination.
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 (feuille de route) livrée sur la branche**, vérifiée, poussée seule. UC-21 (portefeuille :
+  période, étapes, jalons, conflits qui remontent aux projets sources) ; UC-36 en contrainte (règle « projet vu »
+  réutilisée, aucun refus inscrit). Aucun autre UC.
+  - Fichiers attribués créés : `src/core/portfolio/roadmap.ts` (calcul pur), `src/backend/modules/portfolio/roadmap.ts`,
+    `src/renderer/features/portfolio/roadmap/{RoadmapPanel.tsx,layout.ts,roadmap.css}`,
+    `tests/unit/bao17-feuille-de-route.test.ts`, `tests/integration/bao17-feuille-de-route.test.ts`,
+    `tests/unit-web/bao17-feuille-de-route.test.ts`, `tests/e2e/bao17-feuille-de-route.spec.ts`,
+    `tests/fixtures/bao17/methods.ts` (méthode d'essai : « par phases » 1.3.0 + type « Jalon »).
+  - Passages bornés (ajouts seuls) : `src/core/contracts/api/portfolio.ts` (interfaces `PortfolioRoadmap*` avant
+    `portfolioParams`, entrée `portfolio.roadmap` à la fin de `portfolioParams` et de `PortfolioResults`) ;
+    `src/backend/modules/portfolio/index.ts` (une ligne de handler et son import) ;
+    `src/backend/modules/portfolio/service.ts` (une méthode publique `seenForPlanning` à la fin de la classe, qui appelle
+    `selected`, `seenProjects` (donc `seenItems`) et `phaseViews` sans les modifier) ;
+    `src/renderer/features/portfolio/PortfolioPage.tsx` (`PanelKey`, un onglet à la fin, une ligne de rendu, un import).
+  - Fichiers partagés (ajouts annoncés) : `src/core/access/catalog.ts`, bloc `// --- Chantier BAO-17 (D-259) …` /
+    `// --- Fin du bloc BAO-17. ---` après `'portfolio.setCapacity'` : `'portfolio.roadmap': r(…, 'portfolio')` (aucun bloc
+    BAO-5 ni BAO-4 présent sur la tête de départ) ; `docs/guide/07-portefeuille.md` : section « Feuille de route » à la
+    fin.
+  - Vérifications exécutées : `npx vitest run tests/unit/bao17-feuille-de-route.test.ts` **rouge d'abord** (module absent,
+    sortie gardée), puis 9/9 vert ; mutations du calcul pur **5/5 tuées** (bornes inversées, élément supprimé compté,
+    jalon sans date placé, dépassement sans statut du projet, étapes sans fiche) ; `tests/integration/bao17-feuille-de-route.test.ts`
+    3/3 (mode individuel, deux comptes : le compte partiel ne voit ni la ligne ni les dates de Voirie, Travaux sans
+    étape, fin prévue ni code, aucun `access.denied` écrit, aucune écriture ; compte lecteur de Travaux : étapes ;
+    compte sans le groupe : refus) ; mutations du backend : 3 tuées (conflits non lus dans la synthèse, filtre des
+    clôturés ignoré, étapes de tout projet vu), **1 survivante expliquée** (B2 : passer la vue des étapes sans fiche dans
+    `roadmap.ts` n'a pas d'effet, car le calcul pur et `seenForPlanning` gardent déjà la règle — défense en profondeur) ;
+    `tests/unit-web/bao17-feuille-de-route.test.ts` 7/7 (chargement, erreur, droit refusé, vide, lignes, phrase du
+    lecteur d'écran, placement) — **écrit après le composant** (limite) : sa portée est prouvée par 5 mutations tuées
+    sur l'écran et le placement ; e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao17-feuille-de-route.spec.ts`
+    après `node scripts/build.mjs` : 1/1 (onglets dans l'ordre, lignes, ▲!, ◆, aujourd'hui, « Aucune date », phrase
+    lue, thème sombre, case des clôturés, conflit → onglet « Dépendances », Entrée → projet ouvert) ; essais voisins :
+    `access`, `access-precisions-mission3`, `presets-sans-assistant`, `sec2a-portefeuille-totaux`,
+    `sec-portfolio-lectures`, `acces-fuites-balayage-complet`, `connectors-portees`, `recovery-fields-inventory`,
+    `capture-precablage`, `f3b-garde-inventaire`, `recovery-fields-ecrans`, `portfolio` : verts ;
+    `npm run typecheck` et `npm run lint:boundaries` : conformes. `node docs/guide/verifier-guide.mjs` : sortie
+    **identique** avant et après l'ajout (échecs préexistants : commit de référence absent du clone, captures d'autres
+    e2e non produites ici).
+  - Limites : la feuille de route ne dessine pas de flèches entre projets (hors mission) ; l'échelle est en pour cent de
+    la période (pas de zoom) ; le banc `portfolio-perf.test.ts` n'est pas relancé (la lecture existante n'est pas
+    modifiée ; `portfolio.roadmap` relit la synthèse gardée et les projets vus une fois).
+

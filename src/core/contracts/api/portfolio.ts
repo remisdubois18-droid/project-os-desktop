@@ -309,6 +309,59 @@ export interface SharedCapacity {
   updatedBy: string;
 }
 
+/* ------------------------------------------------------------------ Feuille de route (BAO-17, D-259) */
+
+/** Étape d'un projet sur la feuille de route : seulement pour un projet dont la fiche est lue. */
+export interface PortfolioRoadmapPhase {
+  key: string;
+  label: string;
+  /** Fin prévue de l'étape (jalon de sortie planifié), AAAA-MM-JJ ; null si non planifiée. */
+  plannedEnd: string | null;
+  /** `passed` : avant l'étape en cours ; `current` : étape en cours ; `upcoming` : après. */
+  state: 'passed' | 'current' | 'upcoming';
+  /** Libellé du jalon de sortie de l'étape. */
+  milestoneLabel: string;
+  /** Fin prévue dépassée de l'étape en cours, projet actif (même règle que le tableau de bord, `PortfolioMilestone.late`). */
+  late: boolean;
+}
+
+/** Jalon daté : élément de trait `milestone` lu par le compte, avec sa date (rôles `date`, `due`, `start`). */
+export interface PortfolioRoadmapMilestone {
+  itemId: Id;
+  ref: string;
+  title: string;
+  date: string;
+}
+
+export interface PortfolioRoadmapRow {
+  projectId: Id;
+  /** Code du projet ; null sans lecture de la fiche (résumé projeté de la liste des projets). */
+  code: string | null;
+  name: string;
+  status: ProjectStatus;
+  /** Période du projet : plus petit début et plus grande fin des éléments datés lus ; null : « Aucune date ». */
+  span: { start: string; end: string } | null;
+  /** Éléments lus qui ont une période (dénominateur de `span`). */
+  datedItems: number;
+  /** Étapes et leur fin prévue ; non applicables sans étapes à la méthode ou sans lecture de la fiche (« Étapes non lues »). */
+  phases: Indicator<PortfolioRoadmapPhase[]>;
+  /** Jalons datés, par date puis référence. */
+  milestones: PortfolioRoadmapMilestone[];
+  /** Dépendances en conflit de ce projet (lues dans `portfolio.overview`, jamais recomptées). */
+  dependencyConflicts: number;
+}
+
+export interface PortfolioRoadmap {
+  today: string;
+  includeClosed: boolean;
+  rows: PortfolioRoadmapRow[];
+  /** Échelle commune : du plus petit au plus grand jour dessiné (périodes, fins prévues, jalons, aujourd'hui). */
+  range: { start: string; end: string };
+  /** Projets vus écartés par le filtre (clôturés ou archivés). */
+  excluded: { count: number };
+  rules: string[];
+}
+
 /* ------------------------------------------------------------------ Méthodes */
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
@@ -352,6 +405,8 @@ export const portfolioParams = {
     period: periodKind,
     capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
   }),
+  /** Feuille de route (BAO-17) : une ligne par projet vu, période, étapes, jalons datés, conflits ; lecture seule. */
+  'portfolio.roadmap': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
 } as const;
 
 export interface PortfolioResults {
@@ -362,6 +417,7 @@ export interface PortfolioResults {
   'portfolio.workload': SharedWorkload;
   'portfolio.capacities': SharedCapacity[];
   'portfolio.setCapacity': SharedCapacity[];
+  'portfolio.roadmap': PortfolioRoadmap;
 }
 
 export type PortfolioApi = ModuleApi<typeof portfolioParams, PortfolioResults>;
