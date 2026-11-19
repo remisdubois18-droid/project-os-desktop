@@ -10,7 +10,8 @@ export const timesheetsMigrations: Migration[] = [
         -- Un temps saisi : élément, personne de la liste (identifiant, jamais un nom), jour, quantité dans l'unité de charge de la méthode au
         -- moment de la saisie (gardée : un temps d'une autre unité n'est ni compté ni converti). Minimisation : qui a saisi et quand, rien
         -- d'autre — aucune note libre, aucune heure de début ni de fin, aucune localisation. Une ligne par (élément, personne, jour) ; une
-        -- quantité nulle retire la ligne. Aucune clé étrangère : les temps d'un élément supprimé restent, ne comptent plus, et reviennent
+        -- quantité nulle retire la ligne. updated_at, updated_by : la dernière saisie de la case (colonnes déjà reconnues par l'export anonymisé).
+        -- Aucune clé étrangère : les temps d'un élément supprimé restent, ne comptent plus, et reviennent
         -- à sa restauration ; ceux d'une personne retirée de la liste restent comptés, sans nom.
         CREATE TABLE timesheets_entries (
           project_id TEXT NOT NULL,
@@ -19,8 +20,8 @@ export const timesheetsMigrations: Migration[] = [
           day TEXT NOT NULL,
           quantity REAL NOT NULL CHECK (quantity > 0),
           unit TEXT NOT NULL,
-          entered_at TEXT NOT NULL,
-          entered_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
           PRIMARY KEY (item_id, person_id, day)
         );
         CREATE INDEX timesheets_entries_project ON timesheets_entries (project_id, person_id, day);
@@ -32,8 +33,8 @@ export const timesheetsMigrations: Migration[] = [
           project_id TEXT NOT NULL,
           remaining REAL NOT NULL CHECK (remaining >= 0),
           unit TEXT NOT NULL,
-          estimated_at TEXT NOT NULL,
-          estimated_by TEXT NOT NULL
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
         );
         CREATE INDEX timesheets_remaining_project ON timesheets_remaining (project_id);
       `);

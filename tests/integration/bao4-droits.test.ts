@@ -4,6 +4,7 @@
  * ne reçoivent que le total cumulé par élément ; chaque lecture et chaque écriture est décidée par projet et par élément ; un élément
  * ou un projet non lu reçoit le même refus qu'un inconnu ; aucune lecture facultative n'inscrit un refus au Journal.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -215,6 +216,31 @@ describe('BAO-4 : droits en équipe', () => {
     expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
     expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: TUE, quantity: 0.25 }] })).toEqual({ written: 1, removed: 0 });
     expect(w.denials()).toBe(0);
+  }, 120_000);
+
+  it('export « sans les noms des autres » : ni le nom de qui a saisi, ni celui de la personne citée au Journal ; l’identifiant de la personne reste', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a1.id, day: MON, quantity: 2 }] });
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 3 });
+    await w.as(w.ids.marc);
+    type Dump = { tables: { name: string; rows: Record<string, unknown>[] }[]; events: { action: string; data: { summary?: string } | null }[] };
+    const read = async (anonymized: boolean) => {
+      const dest = join(env!.root, `export-${anonymized}.json`);
+      await w.a.call('backup.exportData', { destination: dest, plain: true, ...(anonymized ? { privacy: { anonymizeOthers: true } } : {}) });
+      const doc = JSON.parse(readFileSync(dest, 'utf8')) as Dump;
+      const mine = doc.tables.filter((t) => t.name.startsWith('timesheets_'));
+      return { rows: mine.flatMap((t) => t.rows), summaries: doc.events.filter((e) => e.action.startsWith('timesheets.')).map((e) => e.data?.summary ?? '') };
+    };
+    const plain = await read(false);
+    expect(plain.rows.map((r) => r.updated_by)).toEqual(['Paul', 'Paul']);
+    expect(plain.summaries).toContain('Temps passés de Hugo saisis');
+    const anonymous = await read(true);
+    expect(anonymous.rows).toHaveLength(2);
+    const text = JSON.stringify(anonymous);
+    for (const name of ['Paul', 'Hugo']) expect(text, name).not.toContain(name);
+    expect(anonymous.rows[0]).toMatchObject({ person_id: w.person('Hugo'), quantity: 2 });
+    expect(anonymous.summaries.some((x) => /^Temps passés de Personne \d+ saisis$/.test(x))).toBe(true);
   }, 120_000);
 
   it('réestimer le reste à faire : la personne en charge de l’élément ou le Responsable de projet ; tout autre compte est refusé', async () => {

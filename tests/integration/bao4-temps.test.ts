@@ -48,7 +48,7 @@ const setFor = (personId: string, entries: { itemId: string; day: string; quanti
 const week = (personId?: string, weekOf = WED) => app.call('timesheets.week', { projectId: alpha, weekOf, ...(personId ? { personId } : {}) });
 const summary = (projectId = alpha) => app.call('timesheets.summary', { projectId });
 const rowOf = async (itemId: string) => (await summary()).rows.find((r) => r.itemId === itemId)!;
-const entries = () => db().all<{ item_id: string; person_id: string; day: string; quantity: number; unit: string; entered_by: string }>('SELECT * FROM timesheets_entries ORDER BY item_id, person_id, day');
+const entries = () => db().all<{ item_id: string; person_id: string; day: string; quantity: number; unit: string; updated_by: string }>('SELECT * FROM timesheets_entries ORDER BY item_id, person_id, day');
 const refused = async (p: Promise<unknown>) => {
   try {
     await p;
@@ -63,7 +63,7 @@ describe('BAO-4 : saisie des temps', () => {
     const a = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10 });
     expect(await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1.5 }, { itemId: a.id, day: TUE, quantity: 2 }])).toEqual({ written: 2, removed: 0 });
     expect(entries().map((e) => [e.day, e.quantity, e.unit, e.person_id])).toEqual([[MON, 1.5, 'j', claire], [TUE, 2, 'j', claire]]);
-    expect(entries()[0]!.entered_by).toBeTruthy();
+    expect(entries()[0]!.updated_by).toBeTruthy();
     // Correction d'une case, retrait d'une autre (0), case inchangée non réécrite.
     expect(await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1 }, { itemId: a.id, day: TUE, quantity: 0 }])).toEqual({ written: 1, removed: 1 });
     expect(await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1 }, { itemId: a.id, day: WED, quantity: null }])).toEqual({ written: 0, removed: 0 });
@@ -296,7 +296,7 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     for (const m of ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson']) expect(RECOVERY_FIELDS[m], m).toMatchObject({ kind: 'no-replicated-effect' });
     // Minimisation : colonnes des deux tables, aucune note, aucune heure, aucun nom de personne.
     const columns = (t: string) => db().all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
-    expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'entered_at', 'entered_by']);
-    expect(columns('timesheets_remaining')).toEqual(['item_id', 'project_id', 'remaining', 'unit', 'estimated_at', 'estimated_by']);
+    expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by']);
+    expect(columns('timesheets_remaining')).toEqual(['item_id', 'project_id', 'remaining', 'unit', 'updated_at', 'updated_by']);
   });
 });
