@@ -3,6 +3,7 @@
  * pures : les autres blocs de modules et les autres réglages du bloc sont conservés ; un bloc vidé est retiré.
  */
 import type { MethodDefinition } from '../contracts/method';
+import { validateMethodDraft } from '../domain/method-validation';
 import { setModuleBlock } from '../studio/module-blocks';
 import { RAID_MODULE_ID, type RaidConfig, type RaidRiskReviewConfig } from './config';
 
@@ -51,4 +52,15 @@ export function setDecisionReason(def: MethodDefinition, typeKey: string, reason
   const block = raidBlockOf(def);
   const list = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
   return withRaidBlock(def, { ...block, decisions: reasonField ? [...list, { typeKey, reasonField }] : list });
+}
+
+/**
+ * Brouillon vérifié avant d'être transmis au Studio (`apply`) : le juge des brouillons (`validateMethodDraft`, celui de
+ * l'exemple « Problème » et des packs ; il accepte un brouillon déclaré au format 1 qui porte un membre plus récent, que
+ * `validateMethodDefinition`, juge « tel que déclaré », refuserait). Invalide : refus écrit, rien n'est transmis.
+ */
+export function checkedDraft(next: MethodDefinition): { ok: true } | { ok: false; message: string } {
+  const v = validateMethodDraft(next);
+  if (v.ok) return { ok: true };
+  return { ok: false, message: `Le brouillon deviendrait invalide : ${v.issues.map((i) => i.message).join(' ; ')}` };
 }

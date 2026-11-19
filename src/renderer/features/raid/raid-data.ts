@@ -30,6 +30,13 @@ export async function loadRiskLevels(projectId: string): Promise<RiskLevels> {
 /** Jour local du poste (date civile), même source que les autres écrans ; jamais lu dans `src/core/**`. */
 export const raidToday = (): string => toIsoDate(new Date());
 
+/** Millisecondes jusqu'au prochain minuit local : l'onglet relit « aujourd'hui » à ce moment (onglet laissé ouvert). */
+export function msUntilMidnight(now: Date): number {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  return next.getTime() - now.getTime();
+}
+
 export interface ReviewCalendar {
   calOf: CalendarOfPerson;
   originOf: (assignee: string | null) => 'person' | 'team';
@@ -58,8 +65,8 @@ export async function loadReviewCalendar(projectId: string, today: string): Prom
   }
 }
 
-/** Droit d'écrire un élément du projet : « oui » seulement (« selon l'élément » vaut « non » : aucun bouton, aucun appel pour voir). */
-export async function canWrite(method: 'items.update' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
+/** Droit de créer, modifier ou lier dans le projet : « oui » seulement (« selon l'élément » vaut « non » : aucun bouton, aucun appel pour voir). */
+export async function canWrite(method: 'items.create' | 'items.update' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
   return (await permissionFor(method, projectId)) === 'yes';
 }
 

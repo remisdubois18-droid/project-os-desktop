@@ -10,8 +10,16 @@ import type { Item, MethodVersionRecord, Project } from '../../src/core/contract
 import { departureCalendarOf } from '../../src/core/reminders/compute';
 import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
-const state = vi.hoisted(() => ({ queue: [] as unknown[], calls: [] as string[], permission: 'yes' as string }));
-vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => state.queue.shift() ?? { data: undefined, error: null, loading: true } }));
+const state = vi.hoisted(() => ({ levels: undefined as unknown, side: undefined as unknown, calls: [] as string[], permission: 'yes' as string }));
+// Chaque lecture est reconnue par ce qu'elle demande, jamais par son rang d'appel dans l'onglet.
+vi.mock('../../src/renderer/api/hooks', () => ({
+  useQuery: (fetcher: () => unknown) => {
+    const src = String(fetcher);
+    if (src.includes('loadRiskLevels')) return state.levels;
+    if (src.includes('loadReviewCalendar')) return state.side;
+    return { data: undefined, error: null, loading: true };
+  },
+}));
 vi.mock('../../src/renderer/api/client', () => ({ call: async (m: string) => void state.calls.push(m), callFor: async (_a: unknown, m: string) => void state.calls.push(m) }));
 vi.mock('../../src/renderer/components/permissions', () => ({
   callIfAllowed: async (m: string) => void state.calls.push(m),
@@ -21,6 +29,7 @@ vi.mock('../../src/renderer/components/permissions', () => ({
 
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
 const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
+const { ReviewForm } = await import('../../src/renderer/features/raid/RaidReviews');
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue', residualProbabilityField: 'probabilite_residuelle', residualImpactField: 'impact_residuel', reviewEveryDays: 30 };
 const def = raidMethod({ problems: [{ typeKey: 'probleme' }], riskReviews: [REVIEW] });
@@ -35,7 +44,8 @@ const items = (): Item[] => {
 const ctx = { project: { id: 'p1', name: 'P', status: 'active' } as Project, method: { definition: def } as unknown as MethodVersionRecord, items: items(), moduleData: {}, openItem: () => undefined, createItem: () => undefined, showTab: () => undefined, showView: () => undefined } as never;
 const ready = { data: { status: 'ready', scoreLabel: 'Criticité', scores: new Map(), levels: new Map() }, error: null, loading: false };
 const render = (levels: unknown, side: unknown) => {
-  state.queue = [levels, side];
+  state.levels = levels;
+  state.side = side;
   return renderToStaticMarkup(createElement(RaidTab, { ctx }));
 };
 
@@ -76,5 +86,14 @@ describe('revues dans l’onglet RAID', () => {
       expect(await canWrite('items.update', 'p1')).toBe(ok);
     }
     state.permission = 'yes';
+  });
+
+  it('« La dernière revue sera datée d’aujourd’hui » seulement si le bloc règle la dernière revue', () => {
+    const form = (config: Record<string, unknown>) =>
+      renderToStaticMarkup(createElement(ReviewForm, { row: { id: 'id-RQ-2', ref: 'RQ-2', config } as never, item: { id: 'id-RQ-2', rev: 1 } as never, today: '2026-11-19', onDone: () => undefined }));
+    expect(form(REVIEW)).toContain('La dernière revue sera datée d’aujourd’hui (19/11/2026).');
+    const sans = form({ typeKey: 'risque', nextReviewField: 'prochaine_revue' });
+    expect(sans).not.toContain('dernière revue sera datée');
+    expect(sans).toContain('Confirmer la revue');
   });
 });

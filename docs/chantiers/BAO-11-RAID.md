@@ -370,3 +370,68 @@ corps changé (diff : trois lignes).
 prudente (b) appliquée ; « Marquer revu » refuse une prochaine date passée (choix d'écran à confirmer) ; signal du
 « pourquoi » manquant aussi pour une décision abandonnée (à confirmer).
 
+
+### Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante
+
+Étape 4 toujours non commencée (après BAO-21). Chaque point : essai rouge d'abord (sortie gardée), puis vert. Rien dans D1, D2,
+le registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`, ni `.github/`.
+
+**Point 1 — bouton « Nouvel élément : Problème » sans droit** : fait. `src/renderer/features/raid/raid-data.ts:69` (`canWrite`
+accepte `items.create`, lu par `permissionFor`, « oui » seulement) ; `RaidTab.tsx:122` (lecture du droit) et `:186` (bouton
+affiché seulement si la réponse est « oui » ; pas encore lue = pas de bouton, rien n'est appelé). Essais :
+`tests/unit-web/raid-onglet.test.ts` (« oui » / « non » / pas lu ; `permissionFor` « oui », « selon l'élément », « non »).
+Rouge : 1 échec (« Nouvel élément » encore affiché avec le droit à « non »), puis vert.
+
+**Mineurs**
+- « Décisions sans Pourquoi » : fait, compté sur les lignes affichées : `src/core/raid/decisions.ts:82` (`countMissingAmong`),
+  `RaidTab.tsx:200` ; la phrase dit « décision(s) affichée(s) » et la portée. `computeDecisions().missing` reste le total de
+  toutes les décisions lues (documenté `decisions.ts:46`). Essais : `tests/unit/raid-decisions.test.ts`,
+  `tests/unit-web/raid-onglet.test.ts`. L'essai e2e `tests/e2e/raid-decisions.spec.ts:49` attendait l'ancienne phrase : mis à jour.
+- « La dernière revue sera datée d'aujourd'hui » seulement si `lastReviewField` est réglé : fait, `RaidReviews.tsx:53` (formulaire
+  exporté, `ReviewForm`, pour l'essai). Cohérent avec `markReviewedFields` (`review.ts:162`, n'écrit la dernière revue que si réglée).
+  Essai : `tests/unit-web/raid-revue.test.ts`.
+- `checkField` refuse un champ date calculé (formule) comme prochaine ou dernière revue : fait, `src/core/raid/config.ts:74` et `:85`
+  (paramètre `stored`, appliqué aux deux champs de revue). Les champs résiduels (listes) ne sont pas concernés : la revue ne les écrit pas.
+  Essai : `tests/unit/raid-config.test.ts`.
+- Libellé « pourquoi » porté par ligne : fait, `decisions.ts:33` (`DecisionRow.reasonLabel`), repris par `RaidDecisions.tsx:103` ; l'en-tête de
+  colonne réunit les libellés distincts (« Pourquoi / Motif »), `decisions.ts:78`. Essai : `tests/unit/raid-decisions.test.ts` (deux types).
+- `overview.ts` exclut les copies : fait, `src/core/raid/overview.ts:141`. Constat : `computeDecisions` ne les excluait pas non plus (seul
+  `meetingChoices` le faisait) ; corrigé aussi, `decisions.ts:60`. Raison : une copie partielle n'est jamais une ligne réelle (même règle
+  que `reminders/compute.ts:150`). Essais : `tests/unit/raid-vue.test.ts`, `tests/unit/raid-decisions.test.ts`.
+- `RaidStudio.tsx` valide le brouillon avant `apply` : fait, `RaidStudio.tsx:16` et `:81` (`checkedApply`) avec `checkedDraft`
+  (`src/core/raid/edit.ts:62`) ; invalide : refus écrit (« Le brouillon deviendrait invalide : … »), rien n'est transmis.
+  **Écart à la consigne, à confirmer** : j'emploie `validateMethodDraft` (juge des brouillons, déjà celui de `withProblemExample` et des
+  packs, SM-13) et non `validateMethodDefinition` (juge « tel que déclaré », qui refuserait un brouillon déclaré au format 1 portant un
+  membre plus récent). Limite : le clic dans le Studio n'est pas essayé en rendu (pas de DOM dans la configuration des essais) ; la
+  fonction pure l'est (`tests/unit/raid-exemple.test.ts`) ; un brouillon déjà invalide pour une autre raison bloque aussi ces réglages
+  (comme l'exemple « Problème » déjà), la raison est écrite.
+- Faux `useQuery` indépendant de l'ordre des appels : fait dans les deux essais qui en avaient un, `tests/unit-web/raid-onglet.test.ts:22`
+  et `tests/unit-web/raid-revue.test.ts:14` (lecture reconnue par ce qu'elle demande). La rupture de `raid-revue.test.ts` quand j'ai
+  ajouté une lecture a montré le défaut (2 échecs avant correction).
+- `today` recalculé : fait, `RaidTab.tsx:97` (`useRaidToday` : relu au prochain minuit local et au retour sur la fenêtre) et
+  `raid-data.ts:34` (`msUntilMidnight`). Essai : `tests/unit-web/raid-onglet.test.ts` (minuit, début de journée, 31 décembre) ; le
+  minuteur lui-même n'est pas essayé (pas de DOM) — limite.
+
+**Questions ouvertes**
+- « Marquer revu » refuse une prochaine date passée : gardé, `review.ts:161` ; essai existant `tests/unit/raid-revue.test.ts:149`. À
+  confirmer par le propriétaire (reste ouvert).
+- « Pourquoi » manquant limité aux décisions ouvertes et prises : fait, `decisions.ts:74` (catégorie `cancelled` non signalée) et dit au
+  guide (`docs/guide/06-risques-budget.md`, section « Décisions »). Cela remplace le choix du bilan d'étape 3 (signal aussi pour une
+  abandonnée) ; à confirmer par le propriétaire.
+
+**Commandes exécutées (décomptes recopiés de la sortie)**
+- Début : `npm run typecheck` → échec à vide (`Cannot find type definition file for 'node'`, pas de `node_modules` dans le conteneur) ;
+  `npm ci --ignore-scripts` (sortie 0) puis `npm run typecheck` → sortie 0. `node scripts/controle/check-overlaps.mjs --statique
+  --chantier BAO-11` → « aucun chevauchement trouvé ».
+- Rouges gardés : `raid-onglet.test.ts` 1 échec sur 7 (bouton) puis 1 échec sur 8 (`msUntilMidnight is not a function`) ; lot des mineurs
+  8 échecs sur 5 fichiers (`raid-config` 1, `raid-decisions` 4 sur 8, `raid-revue` 1 sur 5, `raid-exemple` 1 sur 5, `raid-vue` 1 sur 7).
+- Mutations tuées (chacune : 1 échec, fichier restauré) : copie non exclue de la vue ; décision abandonnée signalée ; bouton montré
+  sur `writable` seul ; mention de la dernière revue toujours affichée ; champ calculé accepté.
+- Fin : `npx vitest run tests/unit/raid-*.test.ts tests/unit-web/raid-*.test.ts tests/integration/raid-*.test.ts` → 12 fichiers, 77 essais
+  réussis, 0 échec ; `tests/unit/risks.test.ts` + `tests/integration/risks.test.ts` → 2 fichiers, 25 réussis ; `npm run typecheck` → sortie 0 ;
+  `npm run lint:boundaries` → « conformes » ; `check-overlaps.mjs --statique --chantier BAO-11` → « aucun chevauchement trouvé » ;
+  `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/raid.spec.ts
+  tests/e2e/raid-revue.spec.ts tests/e2e/raid-decisions.spec.ts` → 1er passage 2 réussis, 1 échec (ancienne phrase attendue, corrigée),
+  2e passage 3 réussis, 0 échec.
+- Non lancée : la suite élargie du bilan d'étape 3 (220 fichiers) ; non rejouée dans cette relance. Échecs du lecteur OneNote (`build/one`) :
+  non touchés, non observés dans les essais lancés.

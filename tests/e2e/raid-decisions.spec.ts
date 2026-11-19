@@ -46,7 +46,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   const section = page.locator('[data-raid-section="decisions"]');
   const row = section.locator('tr[data-item-ref="D-1"]');
   await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveText('« Pourquoi » manquant');
-  await expect(section.locator('[data-raid="decisions-note"]')).toContainText('1 décision sans « Pourquoi »');
+  await expect(section.locator('[data-raid="decisions-note"]')).toContainText('1 décision affichée sans « Pourquoi »');
   await expect(row).toContainText('Aucune réunion liée');
 
   // Lier à une réunion du projet (seuls les éléments de trait « réunion » sont proposés).

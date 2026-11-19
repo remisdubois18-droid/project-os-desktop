@@ -25,7 +25,7 @@ function calendarText(r: RiskReviewRow): string | null {
   return r.calendar === 'person' && r.assignee ? `jours de travail de ${r.assignee}` : 'jours de travail de l’équipe';
 }
 
-function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; item: Item; today: string; onDone: () => void }) {
+export function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; item: Item; today: string; onDone: () => void }) {
   const [next, setNext] = useState(suggestNextReview(today, row.config) ?? '');
   const [error, setError] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; item: It
         Confirmer la revue
       </Button>{' '}
       <Button onClick={onDone}>Annuler</Button>
-      <p className="small muted">La dernière revue sera datée d’aujourd’hui ({formatDateFr(today)}).</p>
+      {row.config.lastReviewField && <p className="small muted">La dernière revue sera datée d’aujourd’hui ({formatDateFr(today)}).</p>}
       <ErrorBanner error={error} title="Revue non enregistrée." />
     </div>
   );
