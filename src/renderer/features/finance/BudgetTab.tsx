@@ -1,6 +1,8 @@
 /**
  * Onglet « Budget » d'un projet (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement,
  * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
+ * BAO-8 : section « Prévision » (atterrissage, restes, écart, alertes de prévision), par année, par nature et colonnes
+ * de prévision des lignes (`BudgetOutlookSection.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -12,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
+import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 
@@ -105,6 +108,15 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   ];
   const measures = s.measures.filter((m) => m.available);
   const others = s.explanations.filter((e) => !kpis.some((k) => k.key === e.key));
+  const o = s.outlook;
+  const lineCols = o
+    ? [
+        { key: 'forecast' as const, label: 'Atterrissage', shown: true },
+        { key: 'toCommit' as const, label: 'Reste à engager', shown: o.totals.toCommit !== null },
+        { key: 'toPay' as const, label: 'Reste à payer', shown: o.totals.toPay !== null },
+        { key: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: o.totals.variance !== null },
+      ].filter((c) => c.shown)
+    : [];
 
   return (
     <div className="finance">
@@ -128,6 +140,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           </section>
         ))}
       </div>
+
+      <BudgetOutlookSection summary={s} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -154,6 +168,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
       <BudgetChart summary={s} />
 
+      <BudgetOutlookYears summary={s} />
+
       <section className="finance-block" aria-labelledby="finance-lines-title" data-finance="lignes">
         <h2 id="finance-lines-title">Lignes ({s.lines.length})</h2>
         {s.lines.length === 0 ? (
@@ -167,9 +183,16 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Objet</th>
                   <th scope="col">État</th>
                   <th scope="col">Catégorie</th>
+                  {o && <th scope="col">Année</th>}
+                  {o?.natureConfigured && <th scope="col">Nature</th>}
                   {measures.map((m) => (
                     <th scope="col" key={m.key} className="finance-num">
                       {m.label}
+                    </th>
+                  ))}
+                  {lineCols.map((c) => (
+                    <th scope="col" key={c.key} className="finance-num">
+                      {c.label}
                     </th>
                   ))}
                   <th scope="col">Alerte</th>
@@ -189,9 +212,16 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
                     </td>
                     <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
+                    {o && <td>{l.year ?? <span className="muted">—</span>}</td>}
+                    {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
                     {measures.map((m) => (
                       <td key={m.key} className="finance-num">
                         <Amount value={l[m.key]} currency={s.currency} />
+                      </td>
+                    ))}
+                    {lineCols.map((c) => (
+                      <td key={c.key} className="finance-num">
+                        <OutlookAmount value={l[c.key]} currency={s.currency} />
                       </td>
                     ))}
                     <td>
@@ -212,6 +242,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       <div className="finance-grid">
         {s.byCategory.length > 0 && <GroupTable title="Par catégorie" groups={s.byCategory} summary={s} testId="par-categorie" />}
         <GroupTable title="Par état" groups={s.byState} summary={s} testId="par-etat" />
+        <BudgetOutlookNatures summary={s} />
       </div>
 
       {others.length > 0 && (
