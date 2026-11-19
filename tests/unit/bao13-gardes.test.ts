@@ -8,6 +8,16 @@ export const TERMES_INTERDITS = ['montlucon', 'mairie', 'dsi', 'expression de be
 export function textesDe(t: LibraryTemplate): string[] {
   return [t.name, t.description, ...t.blocks.flatMap((b) => ('text' in b ? [b.text, ...('label' in b ? [b.label] : [])] : b.columns.flatMap((c) => [c.header, c.column]).concat(b.list)))];
 }
+/** R2 : tout emplacement (simple, liste, colonne) s'écrit `^[a-z_]+$` — plus strict que `^[a-z_]+(\.[a-z_]+)?$`, que le service accepte. */
+export function nomsInvalides(catalogue: readonly LibraryTemplate[]): string[] {
+  const out: string[] = [];
+  for (const t of catalogue)
+    for (const b of t.blocks) {
+      const noms = b.kind === 'table' ? [b.list, ...b.columns.map((c) => c.column)] : 'text' in b ? [...b.text.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]!) : [];
+      for (const n of noms) if (!/^[a-z_]+$/.test(n)) out.push(`${t.key}: ${n}`);
+    }
+  return out;
+}
 export function termesTrouves(catalogue: readonly LibraryTemplate[]): string[] {
   const out: string[] = [];
   for (const t of catalogue) for (const x of [t.key, ...textesDe(t)]) for (const w of TERMES_INTERDITS) if (fold(x).includes(w)) out.push(`${t.key}: ${w}`);
@@ -37,10 +47,19 @@ describe('BAO-13 — neutralité du catalogue', () => {
     expect(termesTrouves([...LIBRARY, { ...base, key: 'generique.expression_besoin' }]).length).toBeGreaterThan(0);
     expect(termesTrouves([...LIBRARY, { ...base, blocks: [{ kind: 'text', text: '{{expressionX}}' }] }]).length).toBeGreaterThan(0);
   });
-  it('mutation : un emplacement accentué est refusé par la règle de nom neutre', () => {
-    const accentue: LibraryTemplate = { ...base, blocks: [{ kind: 'text', text: '{{périmètre}}' }] };
-    const noms = [...accentue.blocks.flatMap((b) => ('text' in b ? [...b.text.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]!) : []))];
-    expect(noms.every((n) => /^[a-z_]+$/.test(n))).toBe(false);
-    for (const t of LIBRARY) for (const b of t.blocks) if ('text' in b) for (const m of b.text.matchAll(/\{\{([^}]+)\}\}/g)) expect(m[1]).toMatch(/^[a-z_]+(\.[a-z_]+)?$/);
+  it('le catalogue réel : tous les emplacements (simples, listes, colonnes) respectent ^[a-z_]+$', () => {
+    expect(nomsInvalides(LIBRARY)).toEqual([]);
+  });
+  it('mutation : un emplacement simple accentué, en majuscule ou à point est refusé (R2 : ^[a-z_]+$, plus strict que le contrôle du service)', () => {
+    for (const mauvais of ['périmètre', 'Perimetre', 'perimetre.sous', 'perimetre2', 'peri metre']) {
+      const noms = nomsInvalides([{ ...base, blocks: [{ kind: 'text', text: `{{${mauvais}}}` }] }]);
+      expect(noms, mauvais).toEqual([`${base.key}: ${mauvais}`]);
+    }
+  });
+  it('mutation : un nom de liste ou de colonne accentué est refusé', () => {
+    const t = (list: string, column: string): LibraryTemplate => ({ ...base, blocks: [{ kind: 'table', list, columns: [{ header: 'H', column }] }] });
+    expect(nomsInvalides([t('risqués', 'ref')])).toEqual([`${base.key}: risqués`]);
+    expect(nomsInvalides([t('risques', 'référence')])).toEqual([`${base.key}: référence`]);
+    expect(nomsInvalides([t('risques', 'ref')])).toEqual([]);
   });
 });

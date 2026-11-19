@@ -1,12 +1,13 @@
 /**
  * BAO-13 — parcours réel sur le produit construit : les sept modèles fournis sont visibles, l'aperçu de la note de
- * cadrage, « Ajouter à mes modèles », « Choisir la méthode », correspondances, génération dans un projet : version 1 et
- * compte rendu qui signale les valeurs absentes.
+ * cadrage, « Ajouter à mes modèles », « Choisir la méthode » sur une méthode fournie qui a le type Document (cycle hybride
+ * 1.0.0), « Relier automatiquement les champs de même nom » (liaison par le nom, par l'écran), génération dans un projet :
+ * version 1 et compte rendu qui signale les valeurs absentes.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { noteMethod } from '../fixtures/documents/method';
+import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -27,8 +28,8 @@ test('modèles de livrables : sept modèles, aperçu, ajout, méthode, générat
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace livrables'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace livrables');
-  await api(page, 'methods.importDefinition', { definition: noteMethod() });
-  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet livrables', methodKey: 'test.documents' });
+  await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet livrables', methodKey: hybride_1_0_0.key, fields: { objectifs: 'Objectifs du projet livrables' } });
 
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -44,30 +45,50 @@ test('modèles de livrables : sept modèles, aperçu, ajout, méthode, générat
 
   const tpl = page.locator('.documents-template[data-template="Note de cadrage (modèle générique)"]');
   await expect(tpl.locator('.documents-header')).toContainText('Bibliothèque générique (generique.note_cadrage v1)');
-  await tpl.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
+  await tpl.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Hybride : jalons et itérations (1.0.0)' });
   await tpl.getByRole('button', { name: 'Choisir la méthode', exact: true }).click();
-  await expect(tpl.locator('.documents-header')).toContainText('Note · méthode Méthode de test documentaire');
+  await expect(tpl.locator('.documents-header')).toContainText('Document · méthode Hybride : jalons et itérations');
 
-  // Correspondances (par l'API, comme les autres parcours documentaires), publication, génération.
-  type Detail = { id: string; versions: { id: string; slots: { slot: string; kind: string; columns?: string[] }[] }[] };
+  // Liaison par le nom, par l'écran : les emplacements qui portent le nom d'une donnée de la méthode se relient seuls.
+  await tpl.getByRole('button', { name: 'Relier automatiquement les champs de même nom' }).click();
+  const AUTO: Record<string, string> = { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs', perimetre: 'project.fields.perimetre', enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire' };
+  for (const [slot, source] of Object.entries(AUTO)) await expect(tpl.getByLabel(`Donnée pour « ${slot} »`, { exact: true })).toHaveValue(source);
+  await expect(tpl.getByLabel('Donnée pour « contexte »', { exact: true })).toHaveValue('');
+  await expect(tpl.locator('[data-auto-bind]')).not.toContainText('ambigu');
+  await tpl.getByRole('button', { name: 'Enregistrer les liens' }).click();
+  await expect(tpl.getByText('Modifications non enregistrées')).toBeHidden();
+
+  type Detail = { id: string; versions: { id: string; bindings: { slot: string; kind: string; source?: string }[]; slots: { slot: string; kind: string; columns?: string[] }[] }[] };
   const found = (await api<{ id: string; name: string }[]>(page, 'documents.listTemplates', {})).find((x) => x.name.startsWith('Note de cadrage'))!;
   const t = await api<Detail>(page, 'documents.getTemplate', { templateId: found.id });
   const v = t.versions[0]!;
-  const bindings = v.slots.map((x) =>
-    x.kind === 'list'
-      ? { slot: x.slot, kind: 'list', typeKey: 'action', label: 'Actions', filter: 'all', columns: x.columns!.map((c) => ({ column: c, source: c === 'ref' ? 'ref' : c === 'statut' ? 'state' : c === 'titre' ? 'title' : `fields.${c}`, label: c })) }
-      : x.slot === 'nom'
-        ? { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' }
-        : { slot: x.slot, kind: 'scalar', source: 'doc.fields.redacteur', label: 'Note — Rédacteur' },
-  );
+  // Ce que l'écran a enregistré : exactement les sept liaisons attendues (écrites à la main), aucune autre.
+  expect(Object.fromEntries(v.bindings.map((b) => [b.slot, b.source]))).toEqual(AUTO);
+
+  // Le reste (emplacements à saisir ou à relier à la main) est relié par l'API, comme les autres parcours documentaires, pour publier.
+  const bindings = [
+    ...v.bindings,
+    ...v.slots
+      .filter((x) => !(x.slot in AUTO))
+      .map((x) =>
+        x.kind === 'list'
+          ? { slot: x.slot, kind: 'list', typeKey: 'risque', label: 'Risques', filter: 'all', columns: x.columns!.map((c) => ({ column: c, source: c === 'ref' ? 'ref' : c === 'statut' ? 'state' : c === 'titre' ? 'title' : `fields.${c}`, label: c })) }
+          : { slot: x.slot, kind: 'scalar', source: 'doc.fields.nature', label: 'Document — Nature du document' },
+      ),
+  ];
   await api(page, 'documents.setBindings', { versionId: v.id, bindings });
   await api(page, 'documents.publishTemplateVersion', { versionId: v.id });
   const g = await api<{ version: { version: number }; report: { missing: { slot: string }[] } }>(page, 'documents.generate', { projectId: project.id, templateId: t.id, title: 'Note de cadrage du projet' });
   expect(g.version.version).toBe(1);
   expect(g.report.missing.length).toBeGreaterThan(0);
+  // Les valeurs reliées par le nom et présentes ne sont pas signalées absentes ; une valeur sans donnée l'est.
+  const absents = g.report.missing.map((m) => m.slot);
+  expect(absents).toEqual(expect.arrayContaining(['chef_projet', 'perimetre']));
+  expect(absents).not.toContain('nom');
+  expect(absents).not.toContain('objectifs');
 
   await page.getByRole('button', { name: 'Projet livrables' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
-  await expect(page.locator('.documents-row').first()).toContainText('Note de cadrage du projet');
+  await page.locator('[role="tab"][data-tab="view:documents"]').click(); // sur cette méthode, le type Document a son propre onglet : le document généré y est un élément
+  await expect(page.getByRole('row', { name: /DOC-1 Note de cadrage du projet/ })).toBeVisible();
   await app.close();
 });
