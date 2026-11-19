@@ -82,6 +82,7 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
     // Étape 2 : rapport du point (lectures, présents pour tout lecteur).
     expect((html.match(/>Préparer le rapport</g) ?? []).length).toBe(2);
     expect((html.match(/>Exporter en Word</g) ?? []).length).toBe(2);
+    expect((html.match(/>Exporter le diaporama</g) ?? []).length).toBe(2);
   });
   it('sans droit de modifier : aucun bouton d’écriture, la liste reste lue', () => {
     state.data = [summary()];
