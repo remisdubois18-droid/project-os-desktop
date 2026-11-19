@@ -483,6 +483,9 @@ Chaque question porte une proposition prudente, **appliquée en attendant** la r
    choix : une règle par méthode (types parents permis), qui changerait le contrat des méthodes.
 6. **Nombre de niveaux.** Plus une question : **décision de la coordination (moment A de D-259) : 10 niveaux** au plus ;
    un planning plus profond s'importe avec les niveaux du bas rattachés au 10ᵉ, et un avertissement.
+8. **Élément annulé qui a des sous-éléments** (posée par la session, étape 2). Proposition appliquée : chaque élément
+   annulé est hors des cumuls **pour lui-même** ; ses sous-éléments vivants comptent encore dans les cumuls de ses
+   ancêtres. Autre choix : un parent annulé retire toute sa branche des cumuls.
 7. **Où voir l'arbre ?** Proposition appliquée : une bascule « Liste | Arbre » dans chaque vue Liste, la liste restant
    affichée par défaut (même forme que « Frise | Gantt »). Autre choix : un onglet « Découpage » à part, qui touche la
    navigation du projet.
@@ -552,3 +555,35 @@ Chaque question porte une proposition prudente, **appliquée en attendant** la r
   d'un élément réel (`VALIDATION`, « introuvable »).
 - Compte partiel : `items.setParent` refusé même dans sa réunion (règle 8) ; `items.create` avec `parentId` permis dans sa
   réunion (essai sur `partialWriteRule`, pas sur un compte réel).
+
+### 2026-11-19 — Étape 2 livrée (arbre et cumuls, noyau pur)
+
+**UC** : UC-16 (une vue de plus sur les mêmes éléments), UC-18 (cumul de la charge, en lecture).
+
+**Fichiers** : `src/core/domain/wbs-tree.ts` (ajouts : `buildWbsTree`, `visibleWbsRows`, `compareWbsSiblings` qui reprend
+`compareItemsByRank` de `rank.ts`, motifs `cycle` / `parent_deleted` / `parent_outside` / `parent_missing`) ;
+`src/core/domain/wbs-rollup.ts` (nouveau : `computeWbsRollups`, `WBS_NO_LOAD_TEXT`) ; essais
+`tests/unit/bao2-arbre.test.ts`, `tests/unit/bao2-cumuls.test.ts`. Aucune dépendance nouvelle. Dates par `planningSpan`,
+charge par `resolveFinanceConfig(def).config.workload` (champ par type, une seule unité), catégories par `stateCategory` :
+aucune seconde règle.
+
+**Règles appliquées** (propositions des questions 1 à 3, en attendant les réponses ; question 8 nouvelle) : charge = somme
+des sous-éléments (un sous-élément parent compte pour sa somme), valeur propre rendue à part avec un drapeau d'écart ; dates
+= début le plus tôt, fin la plus tardive, drapeau quand les dates propres ne couvrent pas ; avancement = feuilles terminées
+sur feuilles à statut, pondéré par la charge en plus si la méthode la suit ; annulés et supprimés hors des cumuls ; sans
+configuration de charge : `load: null` et la phrase « La méthode ne suit pas la charge : pas de cumul de charge. ».
+
+**Vérifications** :
+- **Rouge d'abord** : `npx vitest run tests/unit/bao2-arbre.test.ts tests/unit/bao2-cumuls.test.ts` → 2 fichiers en échec
+  (`buildWbsTree is not a function` ×4 ; module `wbs-rollup` introuvable).
+- **Vert** : 10/10 (arbre 5, cumuls 5) ; `bao2-parent` rejoué 14/14 ; `npm run typecheck` vert ; `npm run lint:boundaries`
+  « conformes ».
+- **Mutations** : arbre — 5 tuées (motif « parent supprimé » dans la liste, numéro hiérarchique, tri des frères, motif
+  « hors de la vue », choix du premier de la boucle) ; cumuls — 6 tuées (annulés comptés, supprimés comptés, début le plus
+  tard, drapeau de dates sur le début seul, valeur propre ajoutée à la somme, pondération par toute la charge). Deux
+  mutants avaient d'abord **survécu** (premier de la boucle ; fin propre trop tôt) : deux cas écrits à la main les ont
+  tués.
+
+**Limites** : les cumuls portent sur les éléments passés à l'aide (ceux que l'écran a lus) ; un sous-élément invisible au
+compte n'y entre pas (la phrase « cumul des éléments que vous voyez » est à l'écran, étape 3). Rien n'est écrit dans un
+champ. `finance/workload.ts` n'est pas touché (double compte possible dans l'onglet « Charge », demande 7).

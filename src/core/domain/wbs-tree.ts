@@ -2,9 +2,10 @@
  * Découpage du projet (BAO-2, D-259, UC-16) : un élément peut avoir un parent dans le même projet (`Item.parentId`).
  * Règle unique du cycle et de la profondeur (CH-12), employée par le service (`core/items.ts`) et par l'écran.
  *
- * Fonctions pures, sans importation : le service lit la chaîne des parents et la hauteur du sous-arbre par SQL, puis
- * passe ces valeurs ici ; l'écran les tire des éléments qu'il a lus.
+ * Fonctions pures. Le service lit la chaîne des parents et la hauteur du sous-arbre par SQL, puis passe ces valeurs ici ;
+ * l'écran les tire des éléments qu'il a lus. L'arbre (étape 2) range les frères par la règle unique de `rank.ts`.
  */
+import { compareItemsByRank } from './rank';
 
 /** Nombre de niveaux au plus (décision de la coordination, moment A de D-259). La racine est le niveau 1. */
 export const WBS_MAX_DEPTH = 10;
@@ -46,4 +47,133 @@ export function judgeParentMove(input: ParentMoveInput): ParentMoveVerdict {
   const deepest = parentLevel + Math.max(1, input.subtreeHeight);
   if (deepest > WBS_MAX_DEPTH) return { ok: false, reason: 'depth', message: WBS_DEPTH_MESSAGE };
   return { ok: true, level };
+}
+
+/* ------------------------------------------------------------------ Arbre (étape 2) */
+
+/** Ce que l'arbre lit d'un élément : identité, ordre (`rank`, puis `ref`), parent, suppression. */
+export interface WbsTreeInput {
+  id: string;
+  ref: string;
+  typeKey: string;
+  rank?: string | undefined;
+  parentId?: string | undefined;
+  deletedAt?: string | null | undefined;
+}
+
+/**
+ * Motif d'un élément rangé à la racine alors qu'il porte un parent (données fausses ou vue partielle) :
+ * - `cycle` : boucle reçue (aucun élément de la boucle n'est atteignable depuis la racine) ;
+ * - `parent_deleted` : parent supprimé (dans la liste, ou connu supprimé par `deletedIds`) ;
+ * - `parent_outside` : parent du projet, mais hors de la liste (vue limitée à des types, filtre) — `outsideIds` ;
+ * - `parent_missing` : parent introuvable (hors de la vue du compte, ou absent).
+ */
+export type WbsDetachReason = 'cycle' | 'parent_deleted' | 'parent_outside' | 'parent_missing';
+
+export interface WbsNode<T extends WbsTreeInput> {
+  item: T;
+  /** Niveau : 1 à la racine. */
+  level: number;
+  /** Numéro hiérarchique lisible (« 1.2.3 »). */
+  number: string;
+  /** Rang parmi ses frères (1 d'abord) et nombre de frères (`aria-posinset`, `aria-setsize`). */
+  posInSet: number;
+  setSize: number;
+  children: WbsNode<T>[];
+  /** Présent quand l'élément porte un parent mais est rangé à la racine. */
+  detached?: WbsDetachReason;
+}
+
+export interface WbsTree<T extends WbsTreeInput> {
+  roots: WbsNode<T>[];
+  byId: Map<string, WbsNode<T>>;
+}
+
+/** Ordre des frères : règle unique de `rank.ts` (`compareItemsByRank`) — rang, sans rang après, puis `ref` (CH-12). */
+export const compareWbsSiblings = (a: WbsTreeInput, b: WbsTreeInput): number => compareItemsByRank(a, b);
+
+/**
+ * Construit l'arbre d'une liste d'éléments (pur, jamais de boucle infinie). Un élément dont le parent manque, est supprimé,
+ * est hors de la liste, ou qui forme une boucle, remonte à la racine avec son motif. Dans une boucle reçue, l'élément rangé
+ * le premier (ordre des frères) est détaché ; les autres restent sous lui.
+ */
+export function buildWbsTree<T extends WbsTreeInput>(
+  items: readonly T[],
+  opts: { deletedIds?: ReadonlySet<string>; outsideIds?: ReadonlySet<string> } = {},
+): WbsTree<T> {
+  const byItemId = new Map(items.map((i) => [i.id, i]));
+  const parentOf = new Map<string, string | null>();
+  const detached = new Map<string, WbsDetachReason>();
+  for (const i of items) {
+    const p = i.parentId;
+    if (!p) {
+      parentOf.set(i.id, null);
+      continue;
+    }
+    const parent = byItemId.get(p);
+    let reason: WbsDetachReason | null = null;
+    if (p === i.id) reason = 'cycle';
+    else if (parent) reason = parent.deletedAt ? 'parent_deleted' : null;
+    else if (opts.deletedIds?.has(p)) reason = 'parent_deleted';
+    else if (opts.outsideIds?.has(p)) reason = 'parent_outside';
+    else reason = 'parent_missing';
+    if (reason) {
+      parentOf.set(i.id, null);
+      detached.set(i.id, reason);
+    } else parentOf.set(i.id, p);
+  }
+  // Boucles : un élément dont la remontée ne finit pas à une racine. On détache le premier de chaque boucle (ordre des frères).
+  const settled = new Set<string>();
+  for (const start of [...items].sort(compareWbsSiblings)) {
+    if (settled.has(start.id)) continue;
+    const path: string[] = [];
+    const onPath = new Set<string>();
+    let cur: string | null = start.id;
+    while (cur !== null && !settled.has(cur) && !onPath.has(cur)) {
+      path.push(cur);
+      onPath.add(cur);
+      cur = parentOf.get(cur) ?? null;
+    }
+    if (cur !== null && onPath.has(cur)) {
+      const loop = path.slice(path.indexOf(cur)).map((id) => byItemId.get(id)!);
+      const first = loop.sort(compareWbsSiblings)[0]!;
+      parentOf.set(first.id, null);
+      detached.set(first.id, 'cycle');
+    }
+    for (const id of path) settled.add(id);
+  }
+  const childrenOf = new Map<string | null, T[]>();
+  for (const i of items) {
+    const p = parentOf.get(i.id) ?? null;
+    const list = childrenOf.get(p) ?? [];
+    list.push(i);
+    childrenOf.set(p, list);
+  }
+  const byId = new Map<string, WbsNode<T>>();
+  const build = (parentKey: string | null, level: number, prefix: string): WbsNode<T>[] => {
+    const list = [...(childrenOf.get(parentKey) ?? [])].sort(compareWbsSiblings);
+    return list.map((item, k) => {
+      const number = prefix ? `${prefix}.${k + 1}` : String(k + 1);
+      const node: WbsNode<T> = { item, level, number, posInSet: k + 1, setSize: list.length, children: [] };
+      const reason = detached.get(item.id);
+      if (reason) node.detached = reason;
+      byId.set(item.id, node);
+      node.children = build(item.id, level + 1, number);
+      return node;
+    });
+  };
+  return { roots: build(null, 1, ''), byId };
+}
+
+/** Lignes visibles d'un arbre, dans l'ordre d'affichage : un nœud replié cache ses descendants. */
+export function visibleWbsRows<T extends WbsTreeInput>(roots: readonly WbsNode<T>[], isExpanded: (id: string) => boolean): WbsNode<T>[] {
+  const out: WbsNode<T>[] = [];
+  const walk = (nodes: readonly WbsNode<T>[]) => {
+    for (const n of nodes) {
+      out.push(n);
+      if (n.children.length && isExpanded(n.item.id)) walk(n.children);
+    }
+  };
+  walk(roots);
+  return out;
 }
