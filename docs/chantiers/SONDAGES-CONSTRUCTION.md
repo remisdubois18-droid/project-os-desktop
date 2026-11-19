@@ -998,6 +998,63 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   `tests/integration/sondages-deux-postes.test.ts` ; `tests/unit-web/sondages-ecrans.test.ts` ;
   `tests/e2e/sondages-relance1.spec.ts` ; `docs/guide/09-reunions-enregistrements.md` ; cette fiche.
 
-  **Commandes exécutées et décomptes** : *à compléter dans le commit suivant* — la suite complète `npx vitest run` tourne encore
-  au moment de ce commit ; ses décomptes réels, ceux des essais du chantier, des e2e et des mutations seront recopiés ici.
+  **Commandes exécutées (2026-11-19, conteneur Linux, `npm ci --ignore-scripts` d'abord) et décomptes recopiés des sorties**
+  - Début : `npm run typecheck` — passe (0 erreur) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` —
+    « Verdict : aucun chevauchement trouvé ».
+  - Rouges gardés, avant le code :
+    - `npx vitest run tests/integration/sondages-deux-postes.test.ts` — « Tests 5 failed | 9 passed (14) » (le cinquième, « au
+      point… », n'échouait que sur le champ `closingUndone` encore absent : c'est un garde, pas un défaut reproduit) ;
+    - `npx vitest run tests/unit-web/sondages-ecrans.test.ts` — « Tests 4 failed | 22 passed (26) » ;
+    - `node scripts/build.mjs` (anciens écrans) puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-relance1.spec.ts --trace off` — « 1 failed,
+      1 passed (17.1s) » : « element(s) not found — waiting for locator('[data-survey="urne-refus"]') ».
+  - Verts, sur l'état final :
+    - `npx vitest run tests/unit/sondages-*.test.ts tests/unit-web/sondages-*.test.ts tests/unit-web/c2-procedure.test.ts tests/integration/sondages-*.test.ts`
+      — « Test Files 12 passed (12) ; Tests 141 passed (141) » (132 avant la relance ; dont les 4 essais de `c2-procedure`) ;
+    - `node scripts/build.mjs` — « Build terminé » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-creer.spec.ts tests/e2e/sondages-urne.spec.ts tests/e2e/sondages-synthese.spec.ts tests/e2e/sondages-fichier.spec.ts tests/e2e/sondages-relance1.spec.ts --trace off`
+      — « 6 passed (24.2s) ». Un premier passage vert avait donné « 1 failed, 5 passed » pour une erreur **de l'essai** :
+      Playwright compte `aria-disabled` comme inactif, `toBeEnabled()` attendait donc la fin du délai ; l'essai lit maintenant
+      la propriété `disabled` elle-même.
+  - Mutations de `service.ts`, une à la fois, fichier restauré après chacune
+    (`npx vitest run tests/integration/sondages-deux-postes.test.ts tests/integration/sondages-module.test.ts tests/integration/sondages-fichier.test.ts`,
+    33 essais) : **9 tuées sur 9.** Clôture locale jamais défaite (2 échoués) ; le point arbitre comme un poste (6) ; compteur
+    gardé à la clôture rejouée sur le poste de l'urne (1) ; nominatif non arbitré (1) ; synthèse locale gardée (2) ; révision
+    locale plus un (5) ; aucun témoin (2) ; clé tirée à l'ouverture (1) ; témoin pris pour le compteur d'une urne — **d'abord
+    survivante** (« Tests 33 passed »), un contrôle a été ajouté à l'essai (`:346-353`), puis tuée (2). *Non mutés* : les
+    écrans (les parcours rouges sur les anciens écrans en tiennent lieu).
+  - Suite complète `npx vitest run` (1 864,19 s), lancée après les corrections du service et des écrans : « Test Files 12 failed |
+    1647 passed | 5 skipped (1664) ; Tests 26 failed | 18632 passed | 2 expected fail | 202 skipped (18862) ». Les 26 échecs
+    sont **les mêmes qu'avant**, dans les mêmes douze fichiers :
+    - 19 du conteneur (lecteur OneNote et moteur absents, connus, non touchés) : `one-wasm-component` (10), `one-wasm-parity` (2),
+      `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1) ;
+    - 7 dus au chantier, déjà en Demande et laissés à l'orchestrateur : `migrations-frozen` (1, D3) ; `access.test.ts` (1) et
+      `collab-doc-contrats` (2) (D7) ; `cal-pret-fichier` (1, D8) ; `tl2-historique-api` (1) et `w4-1-journal-genres` (1) (D9).
+    Aucun échec nouveau. **Après ce passage**, trois retouches sans effet sur le comportement du serveur : le typage d'une
+    ligne de `tests/e2e/sondages-relance1.spec.ts`, un commentaire du contrat (`surveys.ts:148`), et une clé React sur la
+    phrase de refus de l'urne (deux refus de suite sont annoncés deux fois). Relancés ensuite : les 141 essais du chantier, la
+    construction et les 6 e2e ci-dessus ; **pas la suite complète**.
+  - Fin : `npm run typecheck` — passe (0 erreur) ; `npm run lint:boundaries` — « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` — « Bloquants nouveaux (0) », « Bloquants déjà
+    connus (registre) (0) », « À examiner par la revue (0) », « Verdict : aucun chevauchement trouvé ».
 
+  **Limites de la relance 2**
+  - Vérifié sous Linux seulement. Aucun parcours e2e **en équipe** : l'avertissement « clôture défaite » est prouvé côté serveur
+    (`closingUndone`, deux postes et un point réels) et par un essai d'écran sur le texte et le branchement, **pas cliqué** sur
+    le produit construit. L'annonce unique et le focus sont prouvés par le DOM (attributs, élément actif), **pas avec un
+    lecteur d'écran réel**.
+  - Le poste dont la clôture a été défaite garde dans son historique local l'événement « Sondage clos » de son propre geste ;
+    seules les lignes `survey_defs` sont prouvées égales entre les postes (ce que la consigne demandait).
+  - Clôture locale sous le seuil : le nombre de bulletins perdus n'est pas connu (aucun chiffre n'a jamais été gardé) ; l'écran
+    dit « moins que le seuil ».
+  - Une clôture **sans** `station` sur un sondage qui désigne un poste reste acceptée au rejeu (poste qui n'a pas pu lire son
+    identifiant) : dit dans le texte proposé pour le § 8.
+  - Sondage nominatif : si un poste a ouvert **puis clos** de son côté avant de se synchroniser pendant qu'un autre ouvrait, le
+    point accepte sa clôture et ce poste reçoit ensuite l'ouverture de l'autre ; je n'ai pas essayé ce cas (il n'y a aucune
+    synthèse figée ni bulletin en jeu, un sondage nominatif se rouvre et se reclôt).
+  - Limites (b) et (c) de la relance 1 : inchangées.
+
+  **Décisions ouvertes** : les questions 1 à 10 au propriétaire et les deux points de la relance 1, inchangés. **À valider par
+  la coordination** : (1) l'arbitrage par la source du rejeu plutôt que par la condition littérale de la consigne (voir point 1) ;
+  (2) la clé du formulaire tirée à la création (un brouillon anonyme en porte une, inutilisée, jusqu'à son ouverture) ;
+  (3) le témoin gardé en négatif dans le compteur du poste, faute de colonne (sinon : migration retouchée, nouvelle empreinte).
