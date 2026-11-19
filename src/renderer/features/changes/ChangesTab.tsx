@@ -15,7 +15,6 @@ import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
-import { resolveFinanceConfig } from '../../../core/finance/config';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
@@ -160,8 +159,9 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = resolveChangesConfig(def);
   const impacts = computeChangeImpacts(def, state.config, ctx.items);
-  const currency = resolveFinanceConfig(def).config?.budget?.currency ?? '';
-  const money = (n: number) => `${formatAmount(n)}${currency ? ` ${currency}` : ''}`;
+  // Montant sans devise : la devise du budget se lit dans la configuration du budget (zone BAO-8), lecture permise
+  // seulement à l'étape 4 ; demande 4 au coordinateur.
+  const money = (n: number) => formatAmount(n);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
   const rights = useQuery(() => loadChangeRights(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.entityKind.startsWith('access')));

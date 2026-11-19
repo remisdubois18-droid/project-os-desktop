@@ -1,7 +1,12 @@
 /**
  * Dates réelles de fin (BAO-15, étape 2 ; question 4 de la fiche : déduites de l'historique, en lecture seule).
- * Fonction pure : pour chaque élément **actuellement** dans un état de catégorie `done`, la date (jour civil local) du
- * dernier événement où son état est passé d'un état non terminé à un état terminé. Élément rouvert et non terminé :
+ * Fonction pure : pour chaque élément **actuellement** dans un état de catégorie `done`, la date (jour civil local) de la
+ * dernière **transition** (`action: 'transitioned'`, geste de la personne) qui a fait passer son état d'un état non
+ * terminé à un état terminé. Un passage d'état écrit par une migration de méthode (`migrated`) ou par son retour arrière
+ * (`migration_reverted`) n'est pas une fin réelle : il est ignoré. « Dernière » : l'instant de l'événement (`at`) le plus
+ * tardif, puis, à instant égal, le numéro d'ordre (`seq`) le plus grand ; le numéro d'ordre est local au poste (une
+ * opération rejouée depuis un autre poste garde l'heure de son origine sous un numéro plus tardif). Limite : l'instant est
+ * l'horloge du poste qui a fait la transition. Élément rouvert et non terminé :
  * aucune date. Élément terminé sans telle entrée dans l'historique lu (créé terminé, par exemple à l'import) : « date
  * réelle inconnue ». Les événements sont ceux que le compte lit (`history.list`, déjà filtré par les droits) : un
  * élément absent de `items` est ignoré. Limite écrite : un élément marqué terminé en retard montre la date du marquage.
@@ -15,7 +20,23 @@ import { findType, roleDate, stateCategory } from '../domain/method-model';
 
 export type ActualEnd = { kind: 'date'; date: string } | { kind: 'unknown' };
 
-export type ActualEndEvent = Pick<HistoryEvent, 'seq' | 'at' | 'entityKind' | 'entityId' | 'changes'>;
+export type ActualEndEvent = Pick<HistoryEvent, 'seq' | 'at' | 'action' | 'entityKind' | 'entityId' | 'changes'>;
+
+/** Seule action de l'historique qui marque une fin réelle : la transition d'état faite par une personne. */
+export const TRANSITION_ACTION = 'transitioned';
+
+/** Instant comparable d'un événement ; un instant illisible passe après tous les autres. */
+function instantOf(at: string): number {
+  const t = isStrictIsoInstant(at) ? Date.parse(at) : NaN;
+  return Number.isFinite(t) ? t : -Infinity;
+}
+
+/** `true` si `a` est plus tardif que `b` : instant d'abord, numéro d'ordre local ensuite. */
+function later(a: { seq: number; at: string }, b: { seq: number; at: string }): boolean {
+  const ta = instantOf(a.at);
+  const tb = instantOf(b.at);
+  return ta !== tb ? ta > tb : a.seq > b.seq;
+}
 
 function stateChange(changes: readonly Change[] | null | undefined): Change | undefined {
   return Array.isArray(changes) ? changes.find((c) => c.field === 'state') : undefined;
@@ -27,7 +48,7 @@ export function actualEnds(def: MethodDefinition, items: readonly Pick<Item, 'id
   for (const i of items) if (stateCategory(def, i.typeKey, i.state) === 'done') done.set(i.id, i);
   const last = new Map<string, { seq: number; at: string }>();
   for (const e of events) {
-    if (e.entityKind !== 'item') continue;
+    if (e.entityKind !== 'item' || e.action !== TRANSITION_ACTION) continue;
     const item = done.get(e.entityId);
     if (!item) continue;
     const ch = stateChange(e.changes);
@@ -35,7 +56,7 @@ export function actualEnds(def: MethodDefinition, items: readonly Pick<Item, 'id
     const before = typeof ch.before === 'string' ? stateCategory(def, item.typeKey, ch.before) : null;
     if (stateCategory(def, item.typeKey, ch.after) !== 'done' || before === 'done') continue;
     const prev = last.get(e.entityId);
-    if (!prev || e.seq > prev.seq) last.set(e.entityId, { seq: e.seq, at: e.at });
+    if (!prev || later(e, prev)) last.set(e.entityId, { seq: e.seq, at: e.at });
   }
   const out = new Map<string, ActualEnd>();
   for (const id of done.keys()) {
