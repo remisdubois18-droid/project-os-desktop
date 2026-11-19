@@ -606,6 +606,7 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
     guide, résolu en gardant les deux textes : écritures de montants et « MARTIN Jean » de l’autre session, nom de famille seul
     de celle-ci) : `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes » ; `npx vitest run ia-anon guide c2-panneau` :
     `Test Files 23 passed (23)`, `Tests 284 passed (284)` (l’échec noté plus haut a été corrigé par `6b4e38d`) ;
-    `check-overlaps --statique --chantier IA-ANON` à la fin : « Verdict : aucun chevauchement trouvé ». **Non refaits ici après
-    la fusion** : `node scripts/build.mjs`, les parcours e2e et la suite complète — à la charge de l’autre session ou de
-    l’intégration ; le parcours e2e de l’étape 1 n’a pas d’essai du nom de famille seul.
+    `check-overlaps --statique --chantier IA-ANON` à la fin : « Verdict : aucun chevauchement trouvé ». Puis, sur cette
+    branche fusionnée (`2f32ec9`) : `node scripts/build.mjs` code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les
+    six fichiers `tests/e2e/ia-anon-*.spec.ts` : `7 passed (17.8s)`, 0 échoué, 0 ignoré. **Non refaite ici** : la suite complète
+    `npx vitest run`. Aucun parcours e2e n’éprouve le nom de famille seul (prouvé par les essais unitaires seulement).
