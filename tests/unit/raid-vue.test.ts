@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { computeRaidOverview, resolveRaidConfig } from '../../src/core/raid';
-import { raidItems, raidMethod } from '../fixtures/raid/projet';
+import { item, raidItems, raidMethod } from '../fixtures/raid/projet';
 
 const def = raidMethod(true);
 const view = (opts: Parameters<typeof computeRaidOverview>[3] = {}) => computeRaidOverview(def, resolveRaidConfig(def), raidItems(), opts);
@@ -64,5 +64,12 @@ describe('vue RAID', () => {
     expect(v.issues).toHaveLength(1);
     expect(v.sections[1]!.note).toContain('invalide');
     expect(refs(v).risks).toEqual(['RQ-2', 'RQ-1', 'RQ-4']);
+  });
+
+  it('élément copié (copie partielle) exclu, comme dans les revues, les décisions et les rappels', () => {
+    const all = [...raidItems(), item('action', 'A-77', 'Copie', 'a_faire', { echeance: '2026-11-22' }, { copy: true })];
+    const v = computeRaidOverview(def, resolveRaidConfig(def), all, { scope: 'all' });
+    expect(v.sections.flatMap((s) => s.rows).some((r) => r.ref === 'A-77')).toBe(false);
+    expect(v.sections.find((s) => s.key === 'actions')!.total).toBe(4);
   });
 });
