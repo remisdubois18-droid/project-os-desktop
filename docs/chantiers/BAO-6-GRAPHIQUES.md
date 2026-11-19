@@ -344,3 +344,75 @@ endroits distincts.
   d'équivalent clavier dans le graphique (le lien de la synthèse le donne) ; « motifs » `decal` vérifiés présents (SVG
   `<pattern>`), lisibilité jugée par personne ; un nouveau thème ou une montée d'ECharts repassent par la revue.
   **Décisions ouvertes** : aucune question nouvelle au propriétaire ; Demandes 1 à 7 au coordinateur.
+
+### Relance 1 (2026-11-19)
+
+Partie de `claude/bao-6-graphiques` à `2a5b556`, suite à une relecture adverse indépendante (« conforme », corrections non
+bloquantes). Contrôle des chevauchements (statique, `--chantier BAO-6`) au début : verdict « aucun chevauchement trouvé ».
+Chaque correction a son essai, rouge d'abord (sorties gardées pendant la session), puis vert.
+
+- **I1 — erreurs rattrapées [résultat vérifié]** : nouvelle fonction `startChart` (`src/renderer/components/chart/Chart.tsx:118`)
+  qui crée, dessine et branche le clic dans un `try/catch` ; le geste du clic, le redessin au changement de thème
+  (abonné de `subscribeTheme`) et le redessin au changement de données sont rattrapés aussi ; en cas d'erreur, l'instance est
+  libérée et `failed` met l'état « failed » (`Chart.tsx:199-206`) : message « Le graphique n’a pas pu s’afficher ; les données
+  sont dans le tableau. » et tableau ouvert. Une erreur de dessin dans l'abonné au thème n'interrompt plus les autres abonnés
+  de `shell/theme.ts` (non modifié). Essai : `tests/unit-web/bao-6-graphiques.test.ts:179` (7 cas : création, premier dessin,
+  branchement du clic, geste du clic, thème avec un second abonné réellement servi par `setThemeChoice`, redessin des données,
+  cas normal). Rouge : `TypeError: startChart is not a function` (7 échecs).
+- **I2 — montant négatif [résultat vérifié]** : `option.ts:48`, `min: (e) => Math.min(0, e.min)` pour les montants (0 gardé
+  pour les pour cent). Essais : `bao-6-graphiques.test.ts:107` (rouge : `option.yAxis.min is not a function`) et rendu SVG réel
+  `bao-6-echarts-rendu.test.ts:63` (axe gradué sous 0, « −… EUR » ; rouge avant correction).
+- **I3 — e2e renforcé [résultat vérifié]** (`tests/e2e/bao-6-graphiques.spec.ts`) : la catégorie « Logiciel » de la méthode
+  d'essai porte le libellé hostile `<img src=x onerror=alert(1)>` (l. 27-29) ; au survol du budget, l'info-bulle est visible et
+  dit ce qui est affiché (« Matériel », « Montant prévu 10 000 € », « Montant engagé 12 500 € », puis la catégorie hostile
+  **en clair** avec « Montant prévu 3 000 € »), aucun `img` créé, le libellé hostile aussi dans le texte SVG et dans le tableau
+  existant (l. 177-192) ; sous `emulateMedia('print')`, compte d'info-bulles ≥ 1 exigé avant de les juger cachées (l. 200) ;
+  au portefeuille, survol de la barre du projet hostile : info-bulle visible contenant le nom en clair et « 100 % », aucun
+  `img` (l. 280-287). Ces vérifications nouvelles sont passées du premier coup (renforcement de preuve, pas de défaut trouvé).
+- **I4 — honnêteté [fait]** : `docs/DEPENDENCIES.md:185-188` (revue BAO-6, § 4 c) reformulé : les avis de droits d'auteur
+  sont portés par `THIRD_PARTY_NOTICES.txt` ; les en-têtes **ne sont pas** conservés dans le morceau minifié (relevé : 0
+  occurrence de « Licensed to the Apache Software Foundation » dans `dist/renderer/assets/echarts-setup-*.js`). Guide ch. 6
+  (`06-risques-budget.md:55-56`) et ch. 7 (`07-portefeuille.md:33-35`) : « Pas encore intégré ni vérifié sur le produit
+  assemblé ; essayé sous Linux par le chantier (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié. » (mes paragraphes
+  seulement). [Point ouvert pour la revue des licences : juger si l'avis seul suffit pour la forme objet au regard du § 4 c.]
+- **Mineur — formatter fonction [résultat vérifié]** : `option.ts:73` (libellé du repère). Essais
+  `bao-6-graphiques.test.ts:98-102` (rouge : `expected 'string' to be 'function'`) et `bao-6-echarts-rendu.test.ts:60`
+  (libellé `{a} {b}` affiché tel quel dans le SVG ; rouge avant correction).
+- **Mineur — `aria-hidden` [fait]** : `Chart.tsx:82`, `aria-hidden="true"` sur le `<p class="sr-only">` cible
+  d'`aria-describedby`. Essai `bao-6-graphiques.test.ts:152` ; ici le code a été changé avant l'essai (l'essai existant est
+  devenu rouge, puis mis à jour) : pas d'essai rouge d'abord au sens strict pour ce point.
+- **Mineur — tableau imprimé non coupé [résultat vérifié]** : `chart.css:19`, sous `@media print`,
+  `.chart-data .table-wrap { max-height: none; overflow: visible; }`. E2e l. 202-203 : rouge avant correction
+  (`["634.14px", "auto"]` reçu au lieu de `["none", "visible"]`), vert après.
+- **Mineur — `LICENSE` lien symbolique [résultat vérifié]** : `scripts/licences-lib.mjs:176-177` (lien suivi s'il mène à un
+  fichier, jamais à un dossier) ; essai `tests/unit/bao-6-echarts-adoption.test.ts:77` (rouge : texte absent de l'avis).
+  **Ligne d'import touchée** (`licences-lib.mjs:3`, ajout de `statSync`), au-delà du passage borné de la fiche : à fusionner
+  par l'orchestrateur avec la Demande 4 ; `SHIPPED` et `SCOPED_EXTERNAL` non touchés (fusion BAO-3 laissée à l'orchestrateur).
+
+**Mutations tuées (relance)** : rattrapage du redessin retiré (`Chart.tsx`) → 2 échecs ; `try/catch` de création retiré → 3
+échecs ; `min: 0` (avant correction) → 1 échec unitaire + 1 rendu ; formatter chaîne (avant correction) → 2 échecs ; règle
+d'impression `.table-wrap` absente (avant correction) → e2e rouge. Chaque fichier rétabli.
+
+**Commandes exécutées (décomptes recopiés de la sortie)** :
+- `npx vitest run tests/unit/bao-6-echarts-adoption.test.ts` (rouge) : `Tests 1 failed | 16 passed (17)`.
+- `npx vitest run tests/unit-web/bao-6-graphiques.test.ts tests/unit-web/bao-6-echarts-rendu.test.ts` (rouge) :
+  `Test Files 2 failed (2)`, `Tests 11 failed | 47 passed (58)`.
+- `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-6-graphiques.spec.ts`
+  (rouge) : `1 failed` (`.table-wrap` à l'impression).
+- Les trois fichiers BAO-6 (vitest, vert) : `Test Files 3 passed (3)`, `Tests 75 passed (75)`.
+- Voisins (vitest : BAO-6 ×3, `licences-lib`, `bundle-net`, `paquet-sans-dependance-execution`, `migrations-frozen`,
+  `b1-portee-pdfjs`, `ui-sombre-couleurs`, `ux-portefeuille-priorites`, `aud-3-filtres-accents`, `g46-filtres-ligatures`) :
+  `Test Files 12 passed (12)`, `Tests 529 passed | 1 skipped (530)`.
+- Essais lisant le guide ou `DEPENDENCIES.md` (16 fichiers) : `Test Files 16 passed (16)`, `Tests 210 passed (210)`.
+- `npm run typecheck` : 0 erreur (après correction d'un `getComputedStyle` hors page dans l'e2e) ; `npm run lint:boundaries` :
+  « Frontières d’architecture : conformes. » ; `npm run licenses` : code de sortie 0.
+- `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-6-graphiques.spec.ts
+  tests/e2e/finance.spec.ts tests/e2e/cockpit.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/portfolio.spec.ts
+  tests/e2e/baselines-cost.spec.ts tests/e2e/fin-b1-cout-references.spec.ts tests/e2e/ui-sombre-contrastes.spec.ts` :
+  `9 passed` (relevés : clair texte SVG 7.64, axe 3.79 ; sombre 9.93, 5.33).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-6` en fin : 2 « à examiner » (UC-18, UC-21, déjà
+  connus), verdict « aucun chevauchement trouvé ».
+
+**Limites** : `tests/unit` et `tests/unit-web` complets non relancés dans cette relance (seuls les fichiers touchés et voisins) ;
+l'échec de dessin est prouvé par une fabrique simulée (essai unitaire), pas provoqué dans l'application construite ;
+Linux seulement, Windows non vérifié ; pas encore intégré ni vérifié sur le produit assemblé.
