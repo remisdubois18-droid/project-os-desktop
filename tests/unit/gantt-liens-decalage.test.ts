@@ -30,10 +30,11 @@ describe('repoussement des successeurs', () => {
   });
 
   it('branches qui se rejoignent : le plus grand repoussement l’emporte', () => {
-    // A 13-17 → 15-21 (+ 2). B 20-21 → 22-23. C 20-24 → 22-28. D 27-28 : depuis B (fin 23) écart ]23, 26] = 1 (vendredi 24) ; depuis C (fin 28) ]28, 26] = −2 → D 29-30.
+    // A 13-17 → 15-21 (+ 2). B 20-21 → 22-23 (écart ]21, 19] = −2). C 20-24 → 22-28. D 23-24 après B et après C :
+    // depuis B (fin 23) écart ]23, 22] = −1 → 1 jour ; depuis C (fin 28) ]28, 22] = −4 (23, 24, 27, 28) → 4 jours. Le plus grand : D 29-30.
     const r = plan(
       { id: 'A', start: '2031-10-15', end: '2031-10-21' },
-      [task('A', '2031-10-13', '2031-10-17'), task('B', '2031-10-20', '2031-10-21'), task('C', '2031-10-20', '2031-10-24'), task('D', '2031-10-27', '2031-10-28')],
+      [task('A', '2031-10-13', '2031-10-17'), task('B', '2031-10-20', '2031-10-21'), task('C', '2031-10-20', '2031-10-24'), task('D', '2031-10-23', '2031-10-24')],
       [l('A', 'B'), l('A', 'C'), l('B', 'D'), l('C', 'D')],
     );
     expect(r.status).toBe('ok');
@@ -41,7 +42,7 @@ describe('repoussement des successeurs', () => {
     expect(r.shifts).toEqual([
       { id: 'B', days: 2, start: '2031-10-22', end: '2031-10-23', mention: null },
       { id: 'C', days: 2, start: '2031-10-22', end: '2031-10-28', mention: null },
-      { id: 'D', days: 2, start: '2031-10-29', end: '2031-10-30', mention: null },
+      { id: 'D', days: 4, start: '2031-10-29', end: '2031-10-30', mention: null },
     ]);
   });
 
