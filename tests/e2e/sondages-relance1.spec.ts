@@ -106,9 +106,17 @@ test('urne : le sondage retiré pendant l’urne ne la démonte pas ; délai apr
   await page.keyboard.press('Escape');
   await expect(urn).toBeVisible();
   // Un envoi est refusé par une phrase, dans l'urne : le répondant n'arrive nulle part ailleurs.
+  // Relance 2 : la phrase est neutre (elle ne dit ni « introuvable », ni un droit), et le formulaire est vidé — la réponse
+  // refusée ne reste pas affichée pour la personne suivante ni pour l'organisateur.
   await urn.locator('[data-survey-scale="note"]').getByText('4', { exact: true }).click();
+  await comment.fill('Réponse refusée, à ne pas laisser affichée');
   await urn.getByRole('button', { name: 'Envoyer ma réponse' }).click();
-  await expect(urn.locator('[data-survey="urne-erreur"]')).toContainText('Sondage introuvable');
+  const refusal = urn.locator('[data-survey="urne-refus"]');
+  await expect(refusal).toHaveText('Votre réponse n’a pas pu être enregistrée, et rien n’en a été gardé. Prévenez la personne qui tient l’urne.');
+  await expect(urn).not.toContainText('introuvable');
+  await expect(urn.locator('textarea')).toHaveValue('');
+  expect(await urn.evaluate((el) => el.outerHTML.includes('à ne pas laisser affichée'))).toBe(false);
+  await expect(urn.locator('[data-survey="urne-accuse"]')).toHaveCount(0);
   await expect(urn).toBeVisible();
 
   // 3. Code faux : délai croissant (1 s, puis 2 s) pendant lequel aucun code n'est accepté, même le bon.
@@ -119,19 +127,38 @@ test('urne : le sondage retiré pendant l’urne ne la démonte pas ; délai apr
   await close.click();
   let t0 = Date.now();
   await expect(urn).toContainText('Ce n’est pas le code de l’urne.');
-  await expect(code).toBeDisabled();
-  await expect(close).toBeDisabled();
-  await expect(urn.locator('[data-survey="urne-delai"]')).toContainText('Nouvel essai possible dans');
-  await expect(code).toBeEnabled({ timeout: 3000 });
+  // Relance 2 : pendant le délai le champ est en lecture seule et dit inactif (`aria-disabled`), jamais `disabled` — il reste
+  // atteignable au clavier et au lecteur d'écran ; l'annonce est faite une seule fois (le décompte affiché n'est pas annoncé).
+  await expect(code).toHaveAttribute('readonly', '');
+  await expect(code).toHaveAttribute('aria-disabled', 'true');
+  await expect(close).toHaveAttribute('aria-disabled', 'true');
+  // Ni l'un ni l'autre n'est `disabled` (Playwright compte `aria-disabled` comme inactif : on lit la propriété elle-même).
+  expect(await urn.evaluate((el) => [...el.querySelectorAll('#survey-urn-code, [data-survey="urne-fermeture"] button[type="submit"]')].map((x) => (x as unknown as { disabled: boolean }).disabled))).toEqual([false, false]);
+  const countdown = urn.locator('[data-survey="urne-delai"]');
+  await expect(countdown).toContainText('Nouvel essai possible dans');
+  await expect(countdown).toHaveAttribute('aria-hidden', 'true');
+  expect(await countdown.getAttribute('role')).toBeNull();
+  await expect(urn.locator('#survey-urn-code-error')).toHaveText('Ce n’est pas le code de l’urne. Nouvel essai possible dans 1 s.');
+  // Aucun code n'est accepté pendant le délai, même le bon, même par la touche Entrée.
+  await code.focus();
+  await page.keyboard.type('2468');
+  await page.keyboard.press('Enter');
+  await expect(code).toHaveValue('');
+  await expect(urn).toBeVisible();
+  await expect(code).not.toHaveAttribute('readonly', '', { timeout: 3000 });
   expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
+  // À la fin du délai, le focus est rendu au champ du code.
+  await expect(code).toBeFocused();
   await code.fill('1111');
   await close.click();
   t0 = Date.now();
-  await expect(code).toBeDisabled();
+  await expect(code).toHaveAttribute('readonly', '');
+  await expect(urn.locator('#survey-urn-code-error')).toHaveText('Ce n’est pas le code de l’urne. Nouvel essai possible dans 2 s.');
   await page.waitForTimeout(1300);
-  await expect(code).toBeDisabled(); // le second délai dépasse le premier
-  await expect(code).toBeEnabled({ timeout: 3000 });
+  await expect(code).toHaveAttribute('readonly', ''); // le second délai dépasse le premier
+  await expect(code).not.toHaveAttribute('readonly', '', { timeout: 3000 });
   expect(Date.now() - t0).toBeGreaterThanOrEqual(1900);
+  await expect(code).toBeFocused();
   await expect(urn).toBeVisible();
 
   // 4. Le code reste la seule sortie.

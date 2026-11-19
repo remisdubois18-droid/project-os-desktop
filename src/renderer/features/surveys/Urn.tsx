@@ -15,8 +15,13 @@
  *   l'application, sur une **copie figée** du sondage. Rien de ce que l'application recharge derrière elle (sondage retiré ou
  *   droit changé depuis un autre poste, liste relue, erreur d'une lecture) ne peut la démonter : sinon le répondant se
  *   retrouverait dans la session de l'organisateur. Le code reste la seule sortie ; un envoi refusé le dit dans l'urne ;
+ * - **bulletin refusé parce que le sondage a été retiré ou un droit changé** (relance 2) : le formulaire est vidé comme après
+ *   un envoi (nouvelle clé) et l'urne dit une phrase neutre, qui ne donne pas la raison ; la réponse refusée ne reste pas
+ *   affichée. Un refus qui tient à la saisie (réponse à corriger) garde la saisie, avec sa phrase ;
  * - **code de l'urne** : après chaque code faux, un délai qui double (1 s, 2 s, 4 s… 30 s au plus) pendant lequel aucun code
- *   n'est accepté ;
+ *   n'est accepté. Pendant ce délai le champ est en lecture seule et dit inactif (`aria-disabled`), jamais `disabled` : il
+ *   garde le focus et reste lu par un lecteur d'écran ; le délai est annoncé **une seule fois**, avec l'erreur (le décompte
+ *   affiché n'est pas annoncé) ; à la fin, le focus est rendu au champ ;
  * - **presse-papiers** : copier, couper, coller, glisser-déposer et menu contextuel sont refusés dans l'urne — un texte copié
  *   par un répondant ne passe pas au suivant, et rien n'y entre d'ailleurs.
  */
@@ -28,8 +33,8 @@ import { call, toApiError } from '../../api/client';
 import { confirmLeaveGuards, registerClosePresenter } from '../../components/leave-guard';
 import type { NavigationApi } from '../../shell/navigation';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
-import { URN_CODE_WRONG, URN_NOTICE, URN_RECORDED, URN_WINDOW_CLOSE, urnRetryNotice } from './messages';
-import { urnLockDelayMs } from './urn-lock';
+import { URN_CODE_WRONG, URN_NOTICE, URN_RECORDED, URN_REFUSED, URN_WINDOW_CLOSE, urnRetryNotice } from './messages';
+import { urnLockDelayMs, urnRefusalClearsForm } from './urn-lock';
 
 /** Gestes du presse-papiers et de la souris refusés dans l'urne. */
 const BLOCKED_EVENTS = ['copy', 'cut', 'paste', 'drop', 'dragstart', 'contextmenu'] as const;
@@ -37,7 +42,7 @@ const BLOCKED_EVENTS = ['copy', 'cut', 'paste', 'drop', 'dragstart', 'contextmen
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Le formulaire d'un passage : monté neuf à chaque réponse (clé React), donc sans rien de la réponse précédente. */
-function Ballot({ survey, onRecorded }: { survey: Survey; onRecorded: () => void }) {
+function Ballot({ survey, onRecorded, onRefused }: { survey: Survey; onRecorded: () => void; onRefused: () => void }) {
   const [values, setValues] = useState<Answers>({});
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +64,11 @@ function Ballot({ survey, onRecorded }: { survey: Survey; onRecorded: () => void
       onRecorded();
     } catch (err) {
       const api = toApiError(err);
+      // Sondage retiré ou droit perdu pendant l'urne : ce formulaire est démonté, rien de la réponse ne reste affiché.
+      if (urnRefusalClearsForm(api.code)) {
+        onRefused();
+        return;
+      }
       setIssues(issuesByPath(api.details));
       setError(api.message);
       setBusy(false);
@@ -109,12 +119,18 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
   /** Numéro du passage : change à chaque réponse enregistrée, et démonte le formulaire précédent. */
   const [turn, setTurn] = useState(0);
   const [recorded, setRecorded] = useState(false);
+  /** Dernier bulletin refusé sans que la saisie y soit pour rien (sondage retiré, droit perdu) : phrase neutre. */
+  const [refused, setRefused] = useState(false);
   const [closing, setClosing] = useState(false);
   const [typed, setTyped] = useState('');
   const [wrong, setWrong] = useState(false);
   /** Codes faux depuis l'ouverture de l'urne (ne retombe jamais) et instant avant lequel aucun code n'est accepté. */
   const [failures, setFailures] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(0);
+  /** Durée entière du délai en cours, en secondes : dite une fois avec l'erreur, sans décompte. */
+  const [lockSeconds, setLockSeconds] = useState(0);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const wasLocked = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   const locked = now < lockedUntil;
   const [windowNotice, setWindowNotice] = useState(false);
@@ -185,6 +201,12 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
     return () => window.clearInterval(timer);
   }, [locked]);
 
+  // Fin du délai : le focus revient au champ du code (il a pu rester sur le bouton, inactif pendant le délai).
+  useEffect(() => {
+    if (wasLocked.current && !locked) codeInput.current?.focus();
+    wasLocked.current = locked;
+  }, [locked]);
+
   // Navigation du produit : refusée tant que l'urne est ouverte. Fermeture de la fenêtre : refusée, l'urne le dit.
   useEffect(() => {
     nav?.setLeaveGuard?.(() => false);
@@ -214,6 +236,7 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
       setTyped('');
       setFailures(failures + 1);
       setLockedUntil(at + urnLockDelayMs(failures + 1));
+      setLockSeconds(Math.ceil(urnLockDelayMs(failures + 1) / 1000));
       setNow(at);
       return;
     }
@@ -241,11 +264,22 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
             {URN_WINDOW_CLOSE}
           </p>
         )}
+        {refused && (
+          <p className="banner banner-error" role="alert" data-survey="urne-refus">
+            {URN_REFUSED}
+          </p>
+        )}
         <Ballot
           key={turn}
           survey={survey}
           onRecorded={() => {
+            setRefused(false);
             setRecorded(true);
+            setTurn((n) => n + 1);
+          }}
+          onRefused={() => {
+            setRecorded(false);
+            setRefused(true);
             setTurn((n) => n + 1);
           }}
         />
@@ -264,8 +298,8 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
           ) : (
             <form className="survey-urn-close" autoComplete="off" onSubmit={tryClose} data-survey="urne-fermeture">
               <label htmlFor="survey-urn-code">Code de l’urne</label>
-              <input id="survey-urn-code" type="password" autoComplete="off" value={typed} disabled={locked} onChange={(e) => setTyped(e.target.value)} aria-describedby={wrong ? 'survey-urn-code-error' : undefined} aria-invalid={wrong || undefined} />
-              <button type="submit" className="btn btn-secondary btn-sm" disabled={locked}>
+              <input id="survey-urn-code" ref={codeInput} type="password" autoComplete="off" value={typed} readOnly={locked} aria-disabled={locked || undefined} onChange={(e) => { setTyped(e.target.value); setWrong(false); }} aria-describedby={wrong ? 'survey-urn-code-error' : undefined} aria-invalid={wrong || undefined} />
+              <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={locked || undefined}>
                 Fermer l’urne
               </button>
               <button
@@ -282,10 +316,12 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
               {wrong && (
                 <span className="field-error" role="alert" id="survey-urn-code-error">
                   {URN_CODE_WRONG}
+                  {/* Le délai est dit une fois, ici, pour le lecteur d'écran ; à l'écran, c'est le décompte ci-dessous. */}
+                  {lockSeconds > 0 && <span className="sr-only"> {urnRetryNotice(lockSeconds)}</span>}
                 </span>
               )}
               {locked && (
-                <span className="small muted" role="status" data-survey="urne-delai">
+                <span className="small muted" aria-hidden="true" data-survey="urne-delai">
                   {urnRetryNotice(Math.ceil((lockedUntil - now) / 1000))}
                 </span>
               )}
