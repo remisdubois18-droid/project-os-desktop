@@ -50,7 +50,10 @@ function phasesOf(input: RoadmapProjectInput, today: string): Indicator<Portfoli
   return {
     applicable: true,
     value: view.phases.map((p, i) => {
-      const state: PortfolioRoadmapPhase['state'] = currentIndex < 0 || i < currentIndex ? 'passed' : i === currentIndex ? 'current' : 'upcoming';
+      // Étape en cours nommée mais introuvable parmi les étapes de la méthode : état neutre (on ne sait pas), jamais « toutes
+      // passées » ; aucune étape en cours (`null`) : le projet est arrivé au bout, toutes sont passées.
+      const state: PortfolioRoadmapPhase['state'] =
+        currentIndex < 0 ? (view.current === null ? 'passed' : 'unknown') : i < currentIndex ? 'passed' : i === currentIndex ? 'current' : 'upcoming';
       const defPhase = input.def.phases.find((d) => d.key === p.key);
       const milestoneLabel = defPhase?.exit?.label ?? `Fin de l’étape « ${p.label} »`;
       // Même règle que le jalon de phase du tableau de bord (`PortfolioMilestone.late`) : étape en cours, projet actif.
