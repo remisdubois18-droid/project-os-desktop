@@ -78,8 +78,9 @@ export function ChartView({ model, name, status, height, compact, canvasRef }: {
   return (
     <figure className={`chart${compact ? ' chart-compact' : ''}`} data-chart={name} data-chart-status={status}>
       {!empty && status !== 'failed' && <div className="chart-canvas" role="img" aria-label={ariaLabel(model)} aria-describedby={descId} ref={canvasRef} style={{ height }} data-chart-canvas="" />}
-      {/* Lue par `aria-describedby` seulement : cachée de la lecture linéaire pour ne pas être dite deux fois. */}
-      <p id={descId} className="sr-only" aria-hidden="true" data-chart-description="">
+      {/* Lue par `aria-describedby` quand la zone du dessin est rendue : cachée alors de la lecture linéaire pour ne pas être dite
+          deux fois ; sans dessin (aucune catégorie, échec), elle reste lisible (coordination, relecture de suivi de D-256). */}
+      <p id={descId} className="sr-only" aria-hidden={!empty && status !== 'failed' ? 'true' : undefined} data-chart-description="">
         {describe(model)}
       </p>
       {status === 'failed' && (

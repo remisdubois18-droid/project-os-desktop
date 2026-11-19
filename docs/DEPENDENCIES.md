@@ -222,10 +222,11 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
   `zrender` 6.1.0 (publié le 2026-05-04) : « BSD-3-Clause », `LICENSE` « Copyright (c) 2017, Baidu Inc. » ; `tslib` **2.3.0**
   (copie propre à echarts et à zrender, pas la 2.9.1 déjà présente) : « 0BSD », `LICENSE.txt` « Copyright (c) Microsoft
   Corporation ». Aucune licence copyleft ; `npm run licenses` vert (echarts, zrender, tslib « OK »).
-- **Conditions du § 4 d'Apache-2.0**, remplies par l'avis livré `dist/THIRD_PARTY_NOTICES.txt` (écrit à chaque
+- **Conditions du § 4 d'Apache-2.0** (a à d), remplies par l'avis livré `dist/THIRD_PARTY_NOTICES.txt` (écrit à chaque
   construction, empaqueté dans `app.asar`) : (a) copie de la licence : le `LICENSE` d'echarts y est repris ; (b) mention
   des fichiers modifiés : **aucun fichier du paquet n'est modifié** (regroupé tel quel ; ne jamais corriger un fichier du
-  paquet) ; (c) avis de droits d'auteur gardés : portés par l'avis `THIRD_PARTY_NOTICES.txt`, qui reprend les textes
+  paquet) ; (c) **sans objet** : le § 4 c) ne vise que la forme source d'une œuvre dérivée distribuée ; seul le morceau minifié (forme objet)
+  est livré, les cartes `.map` étant exclues du paquet (`electron-builder.yml`) ; l'avis `THIRD_PARTY_NOTICES.txt` reprend tout de même les textes
   (`LICENSE` et `NOTICE` d'echarts, `LICENSE` de zrender et de tslib, texte de d3) ; les en-têtes des fichiers source ne
   sont **pas** conservés dans le morceau minifié (relance 1 : 0 occurrence de « Licensed to the Apache Software
   Foundation » dans `echarts-setup-*.js`) ; (d) `NOTICE` : repris tel quel. Le texte BSD-3-Clause de d3 (`licenses/LICENSE-d3`, sous-dossier) n'était pas

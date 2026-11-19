@@ -260,6 +260,8 @@ const INTEGRATED: Record<string, string> = {
   'people.0001_init': '6a4f3e785b87f5bdafbfc060e5c8d5e2fc7293cc5f3dba93c4e65e12a34da5b3',
   // IA-ANON (2026-11-18, D-256) : marques « rempli par l'assistant », propres au poste (demande D1 de la fiche).
   'providers.0006_fills': '423c69d67f71a52309cc52e740bd5cf499a506ae596d93ddde3caa04579a107d',
+  // IA-ANON relance 1 (2026-11-19, D-256) : trace des demandes de formule, sans contenu, propre au poste (demande D10).
+  'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).

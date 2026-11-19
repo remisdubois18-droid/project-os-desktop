@@ -43,6 +43,19 @@ function refusal(what: string, detail: string): PosError {
   );
 }
 
+/**
+ * Refus d'une sortie : la présentation n'a pas pu être lue, on ne peut donc pas vérifier qu'elle ne porte pas de repères ; rien
+ * n'a été écrit (coordination, relecture de suivi de D-256 : message distinct de « repères non retirés », qui serait faux pour un
+ * fichier qui n'en porte peut-être aucun).
+ */
+function unreadable(what: string, detail: string): PosError {
+  return new PosError(
+    'UNSUPPORTED',
+    `${what} : cette présentation n’a pas pu être lue pour vérifier qu’elle ne porte pas de repères invisibles (${detail}) ; rien n’a été écrit. Ouvrez-la dans l’éditeur du poste.`,
+    { detail, markers: 'unverified' },
+  );
+}
+
 /** Repères possibles dans les **octets** d'une partie que l'application ne sait pas décoder (encodage inconnu). */
 const UTF8_MARK = [Buffer.from('\u{E007B}', 'utf8'), Buffer.from('\u{E007D}', 'utf8'), Buffer.from('\u{E0023}', 'utf8')];
 const UTF16_MARK = ['\u{E007B}', '\u{E007D}', '\u{E0023}'].flatMap((c) => {
@@ -60,7 +73,7 @@ const UTF16_MARK = ['\u{E007B}', '\u{E007D}', '\u{E0023}'].flatMap((c) => {
  */
 function rawBytesMayHaveMarker(data: Buffer): boolean {
   if (UTF8_MARK.some((m) => data.includes(m)) || UTF16_MARK.some((m) => data.includes(m))) return true;
-  return /&#(?:[xX]0*[eE]00(?:7[bBdD]|23)|0*9176(?:2[79]|39));/.test(data.toString('latin1'));
+  return /&#(?:[xX]0*[eE]00(?:7[bBdD]|23)|0*(?:91762[79]|917539));/.test(data.toString('latin1'));
 }
 
 /** Vrai si une partie XML porte (ou, illisible, peut porter) un repère. */
@@ -83,7 +96,7 @@ function markedParts(file: string, what: string): string[] {
   try {
     zip = ZipReader.open(file);
   } catch (e) {
-    throw refusal(what, `présentation illisible : ${message(e)}`);
+    throw unreadable(what, `présentation illisible : ${message(e)}`);
   }
   try {
     const types = zip.find(CONTENT_TYPES);
@@ -104,7 +117,7 @@ function markedParts(file: string, what: string): string[] {
     }
     return out;
   } catch (e) {
-    throw refusal(what, `présentation illisible : ${message(e)}`);
+    throw unreadable(what, `présentation illisible : ${message(e)}`);
   } finally {
     zip.close();
   }
