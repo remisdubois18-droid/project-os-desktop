@@ -89,6 +89,10 @@ describe('blocages avant tout appel', () => {
     expect(sendBlock({ ...draft, body: 'x'.repeat(MAIL_BODY_MAX) }, to)).toBeNull();
     expect(sendBlock({ ...draft, body: 'x'.repeat(MAIL_BODY_MAX + 1) }, to)).toMatch(/dépasse 200 000 caractères/);
     expect(sendBlock(draft, [])).toBe('Saisissez au moins un destinataire (adresse complète).');
+    // Borne du contrat (`mailSendInput.to`, 50 au plus) : dite avant tout appel.
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `p${i}@exemple.test`);
+    expect(sendBlock(draft, many(50))).toBeNull();
+    expect(sendBlock(draft, many(51))).toBe('Trop de destinataires : 50 au plus par envoi (51 saisis).');
   });
 });
 
