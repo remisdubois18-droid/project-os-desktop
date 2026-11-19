@@ -140,6 +140,8 @@ export interface ItemFieldMarksContext {
   projectId: string;
   item: Item;
   type: ObjectTypeDef;
+  /** Chantier IA-ANON (relance 1) : vrai si la fiche a des modifications non enregistrées (le module peut alors bloquer une écriture). */
+  dirty?: boolean;
 }
 
 /** Chantier IA-ANON (étape 3) — encart d'un module dans la fiche d'un élément (rien n'est rendu si le module n'a rien à dire). */
@@ -147,6 +149,8 @@ export interface ItemFieldMarks {
   key: string;
   order: number;
   render(ctx: ItemFieldMarksContext): ReactNode;
+  /** Chantier IA-ANON (relance 1) : marque rendue **à côté d'un champ** de la fiche (facultatif ; rien si le module n'a rien à dire). */
+  renderField?(ctx: ItemFieldMarksContext & { fieldKey: string }): ReactNode;
 }
 
 export interface MeetingPanel {
