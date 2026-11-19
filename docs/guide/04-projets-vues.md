@@ -1191,6 +1191,12 @@ le titre de la tâche, et **ce titre suit la tâche** quand elle est renommée.
 - Une branche peut rester libre : « Aucune (branche libre) ».
 - Une branche « fille » ne crée pas de sous-tâche : le lien dit seulement « cette branche désigne cette tâche ».
 
+**Créer une tâche depuis une branche.** Pour une branche libre, « Créer une tâche depuis cette branche » propose de créer
+la tâche dans le projet : choisissez son type, puis « Créer la tâche et relier la branche ». Le libellé de la branche
+devient le titre de la tâche. Deux opérations se suivent : la tâche est créée, puis le schéma est enregistré avec son
+lien (et avec vos changements en cours). Elles ne forment pas un tout : si l’enregistrement du schéma est refusé, **la
+tâche existe quand même** ; l’écran le dit, montre la branche reliée et vous laisse enregistrer de nouveau.
+
 ### Enregistrer
 
 **Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,

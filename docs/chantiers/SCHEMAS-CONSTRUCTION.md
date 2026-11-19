@@ -558,3 +558,30 @@ les mutations ci-dessous.
 - Contrastes des jetons sombres choisis à la main (encre claire sur fonds foncés), non mesurés par un outil (le dépôt n'a pas
   axe-core) ; les attributs d'accessibilité sont prouvés par l'e2e.
 - Poids : deux morceaux chargés à la demande, `DiagramCanvas` 188 Kio et `layout` 48 Kio (non compressés).
+
+### 2026-11-19 — T2b créer une tâche depuis une branche (ajout de la coordination, retirable)
+
+**Livré, dans des fichiers à part.** `features/diagrams/task-from-branch-run.ts` (suite pure, `call` injecté, ne lève jamais,
+échecs dans `failures` ; modèle `case-convert-run.ts`) et `features/diagrams/TaskFromBranch.tsx` (bouton du panneau du nœud,
+pour une branche libre). Un seul chemin de création : `items.create` (droit lu sans trace par `permissionFor`) ; type choisi par
+la personne parmi les types de la méthode qui ne sont ni des documents ni des réunions (aucun type codé en dur) ; titre = libellé
+de la branche. Puis `documents.saveDiagramVersion` avec l'`itemId`. **Non atomiques, dit avant et après le geste.** Si la
+seconde opération échoue : la tâche existe, la branche est reliée à l'écran seulement, le schéma est marqué « non enregistré ».
+Aucune hiérarchie : une branche fille ne crée pas de sous-tâche.
+
+**Pour retirer T2b sans reprise** : supprimer ces deux fichiers, `tests/unit-web/schemas-t2b-suite.test.ts`,
+`tests/e2e/schemas-t2b-tache.spec.ts`, les deux lignes de `features/diagrams/extras.tsx` (import et `nodeActions`),
+`items.create` dans la liste fermée de `tests/unit/schemas-t2-garde-paquets.test.ts`, et le paragraphe « Créer une tâche
+depuis une branche » du guide. L'éditeur ne connaît pas T2b (emplacement `nodeActions`).
+
+**Essais rouges d'abord.** `schemas-t2b-suite` : rouge (module absent), puis 6 verts.
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries` : passent. `npx vitest run tests/unit/schemas-*
+tests/unit-web/schemas-*` : 147 réussis. `node scripts/build.mjs` : passe. e2e `schemas-t2-carte`, `schemas-t2-carte-reliee`,
+`schemas-t2b-tache` : **6 réussis, 0 échoué**. Mutations : 5 lancées, **5 tuées** (enregistrement tenté après une création
+refusée ; branche déjà reliée acceptée ; échec de l'enregistrement tu ; `baseVersion` faussée ; documents proposés comme tâches).
+
+**Limites de T2b.** Le droit de créer est lu pour le projet : s'il dépend du type (permission « selon l'élément »), l'action est
+proposée et un refus du noyau est alors affiché tel quel (c'est un vrai essai de la personne). La tâche créée n'a que son titre
+et son type ; ses autres champs se remplissent dans sa fiche. L'action n'est pas annulable d'un geste (la tâche se supprime
+depuis sa fiche).
