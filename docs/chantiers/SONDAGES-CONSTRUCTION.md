@@ -2,8 +2,9 @@
 
 - **Branche** : `claude/sondages`
 - **UC** : UC-22, en partie
-- **État** : actif — session lancée le 2026-11-19 ; tranches 1-2, 3, 6 et 4 poussées sur `claude/sondages`, **à intégrer et à vérifier
-  sur le produit assemblé par l'orchestrateur** (rien n'est intégré)
+- **État** : actif — session lancée le 2026-11-19 ; tranches 1-2, 3, 6 et 4 poussées sur `claude/sondages`, puis **relance 1**
+  (corrections de la relecture adverse, voir le journal), **à intégrer et à vérifier sur le produit assemblé par
+  l'orchestrateur** (rien n'est intégré)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (anonymat et données personnelles, droits d'accès, cas d), signalé au propriétaire
 - **Mission** : construire les sondages dans le produit, en code maison, sur la base de l'étude
   `docs/conception/SONDAGES_2026-11-18.md` (BAO-25, intégrée à D-257).
@@ -47,6 +48,10 @@
 ## Résultats attendus
 
 Chaque résultat est prouvé par l'essai nommé (rouge d'abord, puis vert ; sortie gardée au journal).
+
+> *Corrigé à la relance 1* : « rouge d'abord » n'a été tenu, à la première session, que pour le **noyau** (résultats 1 à 4).
+> Les essais d'intégration, d'écran et e2e des résultats 5 à 18 ont été écrits avec ou après le code ; leur valeur repose sur
+> les mutations. Les corrections de la relance 1 ont, elles, chacune leur essai rouge gardé.
 
 **Tranches 1 et 2 — noyau et module**
 
@@ -575,9 +580,11 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     bulletin, vérification et clôture sont refusés (« Les bulletins sont tenus sur le poste qui a ouvert le sondage. ») et
     `survey.get` ne rend aucun nombre de bulletins ; le rejeu de l'ouverture ne crée aucun compteur ailleurs ; la clôture reçue
     est appliquée telle quelle (rien n'est recalculé) ; une clôture reçue en second ne remplace ni ne vide la synthèse.
+    *Corrigé à la relance 1* : deux postes qui ouvrent le même brouillon n'étaient pas couverts (voir « Relance 1 », point 4).
     *Comment le module lit le poste* : `sync.node`, appelée **hors de l'opération** (un appel imbriqué à une méthode du poste
     rendrait l'opération entière non répliquée) ; aucun import de `sync`, aucune Demande nécessaire. Le compteur local fait foi
-    si l'identifiant du poste a changé depuis l'ouverture.
+    si l'identifiant du poste a changé depuis l'ouverture. *Remplacé à la relance 1* : le sondage désigne le poste de l'urne ;
+    le compteur local ne fait plus foi que si aucun poste n'est désigné ou si ce poste ne lit pas son identifiant.
   - *Urne* (e2e sur le produit construit) : couche plein écran, application inerte derrière ; après l'envoi le texte saisi
     n'est plus nulle part dans le DOM ; Échap, raccourcis, navigation et fermeture de la fenêtre ne la ferment pas (aucune
     touche ne parvient au produit ; la fermeture de la fenêtre est refusée par la garde commune de `leave-guard.ts`, **sans
@@ -587,7 +594,8 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     écritures et sur les réponses nominatives une à une ; un compte sans accès au projet est refusé partout ; le partage
     « Modification » fait tout.
   - *Export* : écrivains communs (`toCsv`, `odsTablePackage`) et `export-target.ts` ; nominatif : réponses (une ligne par
-    réponse, pseudonymes « Personne N » au choix) ou synthèse ; anonyme : synthèse et commentaires seuls, mélangés à chaque
+    réponse ; *corrigé à la relance 1* : les pseudonymes « Personne N » ne sont offerts que par l'API — paramètre `pseudonyms`
+    de `survey.exportResponses` —, **l'écran n'offre pas ce choix**) ou synthèse ; anonyme : synthèse et commentaires seuls, mélangés à chaque
     export, refusé avant la clôture et sous le seuil ; jamais dans le dossier de l'espace.
   - *Réponse par fichier* : le fichier de questionnaire ne porte ni identifiant du sondage ni du projet ; la personne répond
     dans un autre espace, où rien n'est écrit (toutes les tables identiques avant et après) ; second import du même fichier
@@ -709,8 +717,10 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     rend le fichier importable de nouveau (une seule colonne dans la migration unique). Pas d'ouverture par double clic ;
     « Répondre à un questionnaire reçu » demande au moins un projet (demande D10).
   - Le Journal montre les lignes d'un sondage sous la clé « survey » tant que D9 n'est pas versée.
-  - Poste de l'urne perdu, restauré ou réaligné avant la clôture : bulletins perdus ; le sondage reste ouvert sur les autres
-    postes et ne peut qu'être retiré ou copié. Retirer un sondage anonyme ouvert depuis un autre poste supprime, au rejeu, les
+  - Poste de l'urne perdu avant la clôture : bulletins perdus ; le sondage reste ouvert sur les autres postes et ne peut
+    qu'être retiré ou copié. *Corrigé à la relance 1* : j'avais écrit « perdu, restauré ou réaligné » ; **un poste réaligné
+    garde ses bulletins** (vérifié par essai) ; un poste restauré depuis une sauvegarde ne perd que les bulletins déposés après
+    elle (déduction, non essayée). Retirer un sondage anonyme ouvert depuis un autre poste supprime, au rejeu, les
     bulletins du poste de l'urne.
   - Hors mission, non faits : tranche 5 (réunions, compte rendu), tranche 7 (réponse d'un compte depuis un autre poste),
     écran public, graphiques, courriel.
@@ -719,3 +729,175 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   d'autres responsables ; D4 : écart à valider ; D5 : constat pour `people` ; D6 : journal des contrats ; D10 : proposition).
 
   **Décisions ouvertes** : les questions 1 à 10 au propriétaire (les choix prudents sont appliqués en attendant).
+
+- 2026-11-19 (session SONDAGES, **relance 1**) — corrections après la relecture adverse indépendante (« à corriger »). Poussé sur
+  `claude/sondages` (commit `d0cccd5`, puis le commit de ce journal). **Rien n'est intégré** ; à vérifier sur le produit
+  assemblé par l'orchestrateur. UC : inchangé (UC-22 en partie ; aucun UC clos).
+
+  **Point 1 — doublon de nom créé en silence : corrigé.**
+  - *Constat reproduit* sur les anciens écrans (e2e, sortie gardée) : Échap sur la fenêtre « Une réponse existe déjà sous ce
+    nom » enregistrait une seconde réponse (« Expected length: 1 — Received length: 2 »).
+  - *Fait* : choix explicite à trois gestes — « Remplacer la réponse », « Garder les deux », « Annuler l’envoi » (bouton sûr,
+    qui reçoit le focus) ; Échap, la croix et le fond annulent l'envoi : aucun second appel, la saisie reste à l'écran, l'écran
+    dit « Envoi annulé : rien n’a été enregistré. ». `src/renderer/features/surveys/duplicate.tsx:14` (fenêtre), `:56`
+    (`sendWithDuplicateChoice`) ; appelé par `SurveysTab.tsx:209` (saisie) et `FileResponses.tsx:64` (import d'un fichier). La
+    confirmation commune à deux boutons (`askConfirm`, zone d'un autre) n'est pas modifiée : elle ne sert plus pour un doublon.
+  - *Essais* : `tests/e2e/sondages-relance1.spec.ts` (Échap, la croix, « Annuler l’envoi » : une seule réponse reste ; puis
+    « Garder les deux » : deux ; puis « Remplacer la réponse » : une, la nouvelle) ; `tests/unit-web/sondages-ecrans.test.ts`
+    (aucun second envoi quand la fenêtre se ferme sans choix ; gardes de source sur les deux écrans).
+
+  **Point 2 — urne dépendante des rechargements : corrigé, plus strict que demandé.**
+  - *Constat reproduit* sur les anciens écrans (e2e, sortie gardée) : sondage retiré pendant l'urne → l'urne disparaissait
+    (« expect(locator).toBeVisible() failed — element(s) not found »).
+  - *Fait* : l'urne n'est plus rendue dans l'arbre de l'onglet. `openUrn` (`Urn.tsx:89`) la monte dans **sa propre racine
+    React**, hors de l'application, sur une **copie figée** du sondage (`structuredClone`, `Urn.tsx:92`) ; elle ne lit aucun
+    `useQuery` et n'en dépend d'aucun, ni dans l'onglet ni au-dessus de lui (un retour anticipé de l'onglet, de la page du projet
+    ou une erreur de lecture ne peut pas la démonter). *Écart assumé à la consigne* (« à la racine de l'onglet ») : une racine à
+    part est plus sûre, l'onglet lui-même a un retour anticipé pendant son chargement. Appel : `SurveysTab.tsx:423`. La sortie par
+    le code reste la seule sortie ; un envoi fait après le retrait est refusé par une phrase **dans** l'urne.
+  - *Essai* : `tests/e2e/sondages-relance1.spec.ts` — le sondage est retiré par l'API pendant l'urne (ce que ferait le rejeu d'un
+    retrait venu d'un autre poste) : la liste derrière se vide, l'urne reste, l'application reste inerte, Échap ne sort pas,
+    l'envoi dit « Sondage introuvable… », seul le code ferme. *Non essayé* : un droit retiré depuis un autre poste (même
+    mécanisme : l'urne ne lit plus rien ; pas de parcours e2e en équipe).
+
+  **Point 3 — code de l'urne : fait.**
+  - Délai croissant après chaque code faux : 1 s, 2 s, 4 s, 8 s, 16 s, puis 30 s au plus ; pendant ce délai le champ et le bouton
+    sont inactifs et aucun code n'est accepté, même le bon ; le nombre d'échecs ne retombe jamais tant que l'urne est ouverte.
+    `src/renderer/features/surveys/urn-lock.ts` (fonction pure) ; `Urn.tsx:211` et `:216`.
+  - Copier, couper, coller, glisser-déposer et menu contextuel refusés dans l'urne (`Urn.tsx:35`, écouteurs en capture sur la
+    fenêtre) ; Ctrl + C, X, V ne passent plus (seuls Ctrl + A, Z, Y restent).
+  - Guide : « Réponse abandonnée » — une réponse commencée puis laissée reste affichée jusqu'au répondant suivant
+    (`docs/guide/09-reunions-enregistrements.md:461`) ; le délai et le presse-papiers y sont dits aussi (`:455`).
+  - *Essais* : unitaire (suite des délais, plafond) ; e2e (le presse-papiers du système reste intact après Ctrl + C et Ctrl + X,
+    Ctrl + V ne colle rien, les six événements sont refusés ; premier délai ≥ 0,9 s, second ≥ 1,9 s, champ inactif pendant).
+
+  **Point 4 — deux ouvertures concurrentes du même brouillon anonyme : rendu sûr.**
+  - *Constat reproduit* (essai à deux postes et un point réels, sortie rouge gardée : 4 échoués sur 8). Les deux postes se
+    croyaient chacun poste de l'urne et **ne convergeaient jamais** : l'ouverture du second était refusée par le point, celle
+    du premier échouait au rejeu sur le second (« Ce sondage est déjà ouvert. »), chaque poste gardait sa propre ligne. La
+    clôture faite par l'un était ensuite acceptée par le point et supprimait au rejeu, sans rien dire, les bulletins de l'autre.
+  - *Règle retenue, la plus simple que j'ai su justifier* : **le sondage désigne le poste de l'urne** (`urn_station`), et le
+    point arbitre — la première ouverture qui lui arrive gagne. Un compteur local ne suffit plus à se dire poste de l'urne
+    quand le sondage désigne un poste et que ce poste connaît son identifiant (`service.ts:148`). Justification : la ligne du
+    sondage est la seule chose que tous les postes partagent ; toute règle fondée sur le compteur local laisse deux postes se
+    croire chacun l'urne. Les bulletins du poste non retenu ne peuvent pas être comptés (ils ne quittent jamais le poste, et
+    la synthèse est calculée une fois, ailleurs) : la règle garantit donc qu'ils ne sont **jamais supprimés sans que ce soit
+    dit**, et que les bulletins du poste de l'urne ne sont jamais supprimés par un autre poste.
+  - *Fait*, dans `src/backend/modules/surveys/service.ts` :
+    - `:361` — l'ouverture reçue d'un autre poste s'applique sur le poste qui avait ouvert le même brouillon (il en tient le
+      compteur) : les postes convergent dès la synchronisation ; au point et partout ailleurs, une seconde ouverture reste
+      refusée (mutation « dernier arrivé gagne » tuée) ;
+    - `:148` et `:591` — le poste non retenu ne reçoit plus de bulletin, ne vérifie plus l'urne, ne clôt plus (`:400`) ;
+    - `:158` — `Survey.uncounted` (contrat, `surveys.ts:72`) dit le nombre de bulletins que ce poste tient sans pouvoir les
+      compter ; l'écran l'affiche en avertissement dans les trois états (`SurveysTab.tsx:436`) ;
+    - `:408` et `:448` — la clôture porte le poste qui a clos ; une clôture venue d'un poste que le sondage ne désigne pas est
+      refusée au rejeu, donc au point, donc pour toute l'équipe : rien n'est supprimé sur le poste de l'urne ;
+    - `:456` et `:470` — à la clôture reçue du poste de l'urne, les bulletins bruts du poste non retenu partent (rien de brut
+      ne survit à un sondage clos), leur **nombre reste** dans le compteur de ce poste et reste affiché sur le sondage clos ;
+    - `:372` — rouvrir un brouillon dont ce poste tient encore des bulletins (ouverture non retenue) est refusé tant que
+      l'appel ne dit pas `discardBallots` ; l'écran le dit avant, dans la confirmation d'ouverture.
+    - Retrait d'un sondage anonyme ouvert : la confirmation dit désormais que les bulletins déjà déposés seront supprimés sans
+      être comptés (`SurveysTab.tsx:410`).
+  - *Contrat touché* (`src/core/contracts/api/surveys.ts`, à moi) : `Survey.uncounted` (`:72`) ; `survey.open { …,
+    discardBallots? }` (`:111`) ; `survey.recordClosing { …, station? }` (`:141`). **La ligne du journal des contrats (D6) est à
+    compléter par l'orchestrateur** avec ces trois ajouts. **Migration non touchée** : l'empreinte de D3 ne change pas ; le
+    compteur existant sert de témoin, sans colonne nouvelle.
+  - *Essais* (`tests/integration/sondages-deux-postes.test.ts`, deux postes et un point réels) : `:237` le point arbitre, le
+    poste non retenu le sait à sa synchronisation, 14 lignes de bulletins intactes, puis clôture du poste de l'urne — synthèse
+    sur ses six bulletins seulement, sur l'autre poste 0 bulletin brut et compteur à 7, `uncounted: 7` ; `:270` clôture faite
+    hors ligne par le poste non retenu : refusée par le point (2 opérations refusées), poste de l'urne et point intacts ; `:86`
+    poste non désigné ; `:114` nouvelle ouverture.
+  - **Ce que la règle défait, à valider** : la retouche du commit `e0f01c3` (« le compteur local fait foi si l'identifiant du
+    poste a changé ») ne vaut plus que si le sondage ne désigne aucun poste (ouvert hors équipe) ou si ce poste ne peut pas lire
+    son identifiant. Un poste **réinscrit au point sous un autre identifiant** pendant qu'un sondage anonyme est ouvert ne peut
+    donc plus clore ; son écran dit combien de bulletins il tient ; issue : copier le sondage et recommencer. Sans mémoire
+    locale de l'identifiant annoncé à l'ouverture (il faudrait une colonne, donc toucher la migration), ce cas ne se distingue
+    pas d'une ouverture non retenue : j'ai pris le plus strict.
+  - **Limites du point 4** : (a) un poste non retenu qui **clôt chez lui avant de s'être synchronisé** garde sa propre
+    synthèse (calculée sur ses seuls bulletins, qu'il a supprimés par son propre geste) ; le point refuse sa clôture et la
+    synchronisation le signale, mais ce poste reste différent de l'équipe — je n'ai pas vérifié ce que le produit propose
+    ensuite (réalignement) ; (b) l'avertissement « bulletins non comptés » est prouvé côté serveur (`uncounted`) et par des
+    gardes de source, **pas cliqué** sur le produit construit (aucun parcours e2e en équipe) ; (c) le retrait d'un sondage
+    anonyme ouvert depuis un autre poste supprime toujours, au rejeu, les bulletins du poste de l'urne : c'est dit à celui qui
+    retire, pas au poste de l'urne ; (d) **constat non traité** : deux ouvertures concurrentes d'un sondage **nominatif**
+    échouent de la même façon au rejeu (« déjà ouvert ») ; je n'ai pas essayé ce cas (clé du formulaire des fichiers de
+    réponse peut-être différente d'un poste à l'autre).
+
+  **Point 5 — trois affirmations du journal plus fortes que le code : corrigées en place (marquées « corrigé à la relance 1 »).**
+  - « pseudonymes au choix » : seule l'API l'offre (`pseudonyms` de `survey.exportResponses`) ; l'écran n'envoie jamais ce
+    paramètre et n'offre aucun choix.
+  - « poste réaligné = bulletins perdus » : **faux, vérifié par essai** (`tests/integration/sondages-deux-postes.test.ts:292`,
+    réalignement réel du poste de l'urne) : `sync/realign.ts` (l. 1092-1114) reporte les tables propres au poste sans colonne
+    `project_id` ; bulletins et compteur sont gardés à l'identique et le poste clôt sur tous ses bulletins. Corrigé au journal,
+    à l'écran (`messages.ts`, limites de l'anonymat : huit lignes au lieu de sept) et au guide (`:489`). Les « Précisions du
+    moment A » (l. 311 et 415 de cette fiche) disent encore « réaligné » : texte de la coordination, laissé tel quel.
+    « Restauré depuis une sauvegarde : les bulletins déposés après elle sont perdus » est une déduction (la sauvegarde contient
+    les bulletins, essai du repère), **non vérifiée par un essai de restauration**.
+  - « rouges d'abord » : vrai pour le noyau seulement lors de la première session (note ajoutée sous « Résultats attendus »).
+    **À la relance 1**, chaque correction a eu son essai rouge avant le code : sorties gardées ci-dessous.
+
+  **Point 6 — limites ajoutées au guide (`docs/guide/09-reunions-enregistrements.md`), chacune vérifiée.**
+  - `:500` projet clos ou prêté avec un sondage anonyme ouvert : bulletins bruts gardés, ni clôture ni retrait possibles tant
+    que le projet n'est pas de nouveau modifiable. Essai : `tests/integration/sondages-module.test.ts` (projet clôturé : clôture
+    et retrait du sondage anonyme refusés, bulletins intacts). Projet prêté : refus déjà prouvé (« sans accord ») ; je n'ai
+    pas essayé la clôture **avec** l'accord d'écrire sur un projet prêté.
+  - `:496` commentaires figés dans l'historique de rejeu. Essai (`sondages-anonymat.test.ts`) : après le **retrait** du sondage
+    clos, le repère reste dans `sync_ops` du poste de l'urne et dans `sync_authority_log` du point (lignes de
+    `survey.recordClosing`), et nulle part sur l'autre poste. Le guide dit exactement cela.
+  - `:563` le nom porté par un fichier de réponse est libre (rien ne le vérifie), le nom du fichier aussi.
+
+  **Point 7 — `CHECK (threshold >= 5)` gardé** : `src/backend/modules/surveys/migrations.ts:23`, non touché ; le seuil 5 reste
+  (question 1 toujours ouverte).
+
+  **Non fait, comme demandé** : D1, D2, D11, D3, D6, D7 à D9, registre, STATUS, DECISIONS, `backup/export.ts`
+  (`STATION_ONLY_TABLES`), sauvegarde complète, lecteur OneNote, `.github/`. Aucune exécution GitHub Actions.
+
+  **Fichiers modifiés (tous attribués, ou section du guide qui est la mienne)** : `src/backend/modules/surveys/service.ts` ;
+  `src/core/contracts/api/surveys.ts` ; `src/renderer/features/surveys/{SurveysTab.tsx,Urn.tsx,FileResponses.tsx,messages.ts}` ;
+  neufs : `src/renderer/features/surveys/{duplicate.tsx,urn-lock.ts}`, `tests/e2e/sondages-relance1.spec.ts` ;
+  `tests/e2e/sondages-creer.spec.ts` (huit limites) ; `tests/integration/sondages-{deux-postes,anonymat,module}.test.ts` ;
+  `tests/unit-web/sondages-ecrans.test.ts` ; `docs/guide/09-reunions-enregistrements.md` (ma section seulement) ; cette fiche.
+  Aucun fichier partagé ni passage borné touché à cette relance.
+
+  **Commandes exécutées (2026-11-19, conteneur Linux, `npm ci` d'abord) et décomptes recopiés des sorties**
+  - Début : `npm run typecheck` — passe (0 erreur) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` —
+    « Verdict : aucun chevauchement trouvé ».
+  - Rouges gardés, avant le code :
+    - `npx vitest run tests/integration/sondages-deux-postes.test.ts` — « Tests 4 failed | 4 passed (8) » ;
+    - `npx vitest run tests/unit-web/sondages-ecrans.test.ts` — « Tests 5 failed | 15 passed (20) » ;
+    - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-relance1.spec.ts --trace off` (après
+      `node scripts/build.mjs`, anciens écrans) — « 2 failed » ;
+    - les deux défauts eux-mêmes, sur les anciens écrans remis le temps d'un parcours (fichier d'essai provisoire, supprimé
+      ensuite) : « 2 failed » — doublon : « Expected length: 1, Received length: 2 » ; urne : « element(s) not found ».
+  - Verts :
+    - `npx vitest run tests/unit/sondages-*.test.ts tests/unit-web/sondages-*.test.ts tests/unit-web/c2-procedure.test.ts tests/integration/sondages-*.test.ts`
+      — « Test Files 12 passed (12) ; Tests 132 passed (132) » (dont les 4 essais de `c2-procedure`, qui contrôle les textes
+      du guide ; les essais du chantier seuls : 128, contre 115 avant la relance) ;
+    - `node scripts/build.mjs` — « Build terminé » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-creer.spec.ts tests/e2e/sondages-urne.spec.ts tests/e2e/sondages-synthese.spec.ts tests/e2e/sondages-fichier.spec.ts tests/e2e/sondages-relance1.spec.ts --trace off`
+      — « 6 passed (23.7s) ».
+  - Mutations, une à la fois, fichier restauré après chacune : **12 tuées sur 12.** Serveur (7) : compteur local seul fait foi ;
+    clôture d'un poste non désigné acceptée ; compteur témoin supprimé à la clôture reçue ; nouvelle ouverture qui supprime
+    sans le dire ; ouverture reçue non appliquée sur le poste non retenu ; « dernier arrivé gagne » au point ; `uncounted`
+    jamais dit. Écran, par essai d'écran (3) : fenêtre fermée = « garder les deux » ; délai constant ; délai sans plafond.
+    De bout en bout, avec reconstruction (2) : presse-papiers non bloqué ; aucun délai après un code faux. *Non mutée de bout
+    en bout* : l'urne remise dans l'arbre de l'onglet (le parcours rouge sur les anciens écrans en tient lieu).
+  - Fin : `npm run typecheck` — passe (0 erreur) ; `npm run lint:boundaries` — « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` — « Bloquants déjà connus (0) », « À examiner
+    par la revue (0) », « Verdict : aucun chevauchement trouvé ».
+  - Suite complète `npx vitest run`, **sur l'état poussé `d0cccd5`** (1 734,66 s) : « Test Files 12 failed | 1647 passed |
+    5 skipped (1664) ; Tests 26 failed | 18623 passed | 2 expected fail | 202 skipped (18853) ». Les 26 échecs sont **les mêmes
+    qu'avant la relance**, dans les mêmes douze fichiers :
+    - 19 du conteneur (moteur ONE et lecteur ODB absents, connus, non touchés) : `one-wasm-component` (10), `one-wasm-parity` (2),
+      `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1) ;
+    - 7 dus au chantier, déjà en Demande et laissés à l'orchestrateur : `migrations-frozen` (1, D3) ; `access.test.ts` (1) et
+      `collab-doc-contrats` (2) (D7) ; `cal-pret-fichier` (1, D8) ; `tl2-historique-api` (1) et `w4-1-journal-genres` (1) (D9).
+    Aucun échec nouveau. Après ce passage : une phrase du guide remaniée (deux limites séparées de la liste « l'écran le dit »)
+    et ce journal ; `tests/unit-web/c2-procedure.test.ts` relancé seul ensuite (résultat ci-dessous), **pas la suite complète**.
+  - `npx vitest run tests/unit-web/c2-procedure.test.ts tests/unit-web/sondages-ecrans.test.ts`, après la retouche du guide :
+    « Test Files 2 passed (2) ; Tests 26 passed (26) ».
+
+  **Décisions ouvertes** : les questions 1 à 10 au propriétaire, inchangées. **Deux points nouveaux à trancher par la
+  coordination ou le propriétaire** : (1) la règle du point 4 retire au poste réinscrit sous un autre identifiant la
+  possibilité de clore (voir « Ce que la règle défait ») ; (2) faut-il, pour ce cas et pour le poste qui clôt chez lui hors
+  ligne, une colonne locale « identifiant annoncé à l'ouverture » (migration retouchée, nouvelle empreinte) ? Non fait.

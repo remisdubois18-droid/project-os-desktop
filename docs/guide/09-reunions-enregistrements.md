@@ -488,7 +488,10 @@ synchronisation. Déposer un bulletin, ouvrir ou fermer l’urne n’écrit aucu
 - en équipe, si le poste de l’urne est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde,
   il perd les bulletins déposés après elle. Un poste **réaligné** par la synchronisation garde ses bulletins ;
 - en équipe, si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins
-  déposés sur l’autre ne sont pas comptés, et cet autre poste le dit (voir « En équipe ») ;
+  déposés sur l’autre ne sont pas comptés, et cet autre poste le dit (voir « En équipe »).
+
+Deux autres limites, dites ici seulement :
+
 - les **commentaires figés à la clôture** font partie de la synthèse : en équipe, ils restent, avec elle, dans l’historique
   de la synchronisation (l’opération de clôture, gardée sur le poste de l’urne et au point de synchronisation pour être
   rejouée sur les autres postes), sans nom, sans heure de dépôt et dans un ordre tiré au hasard. Retirer le sondage ensuite
