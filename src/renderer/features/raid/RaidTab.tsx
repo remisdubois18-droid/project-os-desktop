@@ -1,0 +1,201 @@
+/**
+ * Onglet « RAID » d'un projet (BAO-11 ; UC-17, UC-15) : risques, problèmes, décisions et actions en un seul endroit,
+ * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
+ * viennent de `risks.register` (aucune seconde règle), lu par `callIfAllowed` : sans le droit, aucun appel, donc aucun
+ * refus inscrit au Journal, et la section le dit.
+ */
+import { useMemo, useState } from 'react';
+import type { RiskLevelRef } from '../../../core/contracts/api/risks';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { formatDateFr } from '../../../core/domain/dates';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { computeDecisions, computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
+import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { StateBadge } from '../projects/StateBadge';
+import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, raidToday, type RiskLevels } from './raid-data';
+import { decisionColumns } from './RaidDecisions';
+import { RaidReviews } from './RaidReviews';
+import { resolveRisksConfig } from '../../../core/risks/config';
+import type { ProjectContext } from '../types';
+
+function LevelText({ level }: { level: RiskLevelRef | null | undefined }) {
+  if (!level) return <span className="muted small">Non classé</span>;
+  return (
+    <span className="raid-level" data-level={level.key}>
+      {level.color && <span className="raid-swatch" aria-hidden="true" style={{ background: level.color }} />}
+      {level.label}
+    </span>
+  );
+}
+
+function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
+  if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  return (
+    <div className="table-wrap">
+      <table className="table raid-table">
+        <thead>
+          <tr>
+            <th scope="col">Réf.</th>
+            <th scope="col">Titre</th>
+            <th scope="col">Type</th>
+            <th scope="col">État</th>
+            <th scope="col">Personne en charge</th>
+            <th scope="col">Date</th>
+            {extra?.head.map((h) => (
+              <th scope="col" key={h}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {section.rows.map((r) => (
+            <tr key={r.id} data-item-ref={r.ref}>
+              <td className="ref">
+                <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
+                  {r.ref}
+                </button>
+              </td>
+              <td>{r.title}</td>
+              <td>{r.typeLabel}</td>
+              <td>
+                <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
+              </td>
+              <td>{r.assignee ?? <span className="muted">—</span>}</td>
+              <td>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
+              {extra?.cells(r).map((c, i) => <td key={i}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
+  if (levels?.status !== 'ready') return undefined;
+  return { head: [levels.scoreLabel, 'Niveau'], cells: (r) => [levels.scores.get(r.id) ?? <span className="muted">—</span>, <LevelText level={levels.levels.get(r.id)} />] };
+}
+
+function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
+  if (!levels) return <Spinner label="Lecture du registre des risques…" />;
+  if (levels.status === 'denied') {
+    return (
+      <p className="small muted" data-raid="risques-sans-droit">
+        Votre compte ne peut pas lire le registre des risques de ce projet : la criticité, le niveau et les revues ne sont pas affichés.
+      </p>
+    );
+  }
+  if (levels.status === 'unconfigured') return <p className="small muted">{levels.explanation}</p>;
+  return null;
+}
+
+export function RaidTab({ ctx }: { ctx: ProjectContext }) {
+  const [scope, setScope] = useState<RaidScope>('open');
+  const [sort, setSort] = useState<RaidSort>('date');
+  const def = ctx.method.definition;
+  const state = useMemo(() => resolveRaidConfig(def), [def]);
+  const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort }), [def, state, ctx.items, scope, sort]);
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
+  const levels = useQuery(() => loadRiskLevels(ctx.project.id), [ctx.project.id], concerns);
+  const writable = projectWritable(ctx.project);
+  const today = useMemo(() => raidToday(), []);
+  const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
+  const side = useQuery(
+    async () => (reviewsWanted ? { calendar: await loadReviewCalendar(ctx.project.id, today), canReview: writable && (await canWrite('items.update', ctx.project.id)) } : null),
+    [ctx.project.id, reviewsWanted, writable, today],
+    concerns,
+  );
+  const hasDecisions = view.sections.some((x) => x.key === 'decisions' && x.configured);
+  const links = useQuery(
+    async () =>
+      hasDecisions
+        ? {
+            links: await loadDecisionLinks(ctx.project.id),
+            create: writable && (await canWrite('links.create', ctx.project.id)),
+            remove: writable && (await canWrite('links.delete', ctx.project.id)),
+          }
+        : null,
+    [ctx.project.id, hasDecisions, writable],
+    concerns,
+  );
+  const decisions = useMemo(() => (links.data ? computeDecisions(def, state.config, ctx.items, links.data.links) : null), [links.data, def, state.config, ctx.items]);
+  const reviews = useMemo(
+    () =>
+      reviewsWanted && side.data
+        ? computeRiskReviews(def, state.config, resolveRisksConfig(def).config, ctx.items, today, side.data.calendar?.calOf ?? null, side.data.calendar?.originOf)
+        : null,
+    [reviewsWanted, side.data, def, state.config, ctx.items, today],
+  );
+  const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
+
+  return (
+    <div className="raid" data-raid="vue">
+      <div className="raid-toolbar">
+        <FormField label="Sélection" htmlFor="raid-scope">
+          <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
+            <option value="open">Ouverts (à faire et en cours)</option>
+            <option value="all">Tous les états (y compris terminés et annulés)</option>
+          </select>
+        </FormField>
+        <FormField label="Tri" htmlFor="raid-sort">
+          <select id="raid-sort" value={sort} onChange={(e) => setSort(e.target.value as RaidSort)}>
+            <option value="date">Par date (sans date à la fin)</option>
+            <option value="ref">Par référence</option>
+          </select>
+        </FormField>
+      </div>
+      {view.issues.length > 0 && (
+        <div className="banner banner-warning" role="status" data-raid="anomalies">
+          <strong>Le bloc « modules.raid » de la méthode est invalide.</strong>
+          <ul>
+            {view.issues.map((i, k) => (
+              <li key={k}>
+                <code>{i.path}</code> : {i.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {view.sections.map((s) => (
+        <section key={s.key} className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
+          <h2 id={`raid-${s.key}-title`}>
+            {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
+          </h2>
+          {s.note && <p className="small muted">{s.note}</p>}
+          {s.key === 'problems' && writable && (
+            <div className="raid-create">
+              {problemTypes.map((t) => (
+                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
+                  Nouvel élément : {t.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
+          {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
+          {s.key === 'decisions' && decisions && (
+            <p className="small muted" data-raid="decisions-note">
+              {decisions.missing > 0 && `${plural(decisions.missing, 'décision sans', 'décisions sans')} « ${decisions.reasonLabel} ». `}
+              {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
+            </p>
+          )}
+          {s.configured && (
+            <Rows
+              section={s}
+              ctx={ctx}
+              {...(s.key === 'risks' ? { extra: RisksExtra(levels.data) } : s.key === 'decisions' && decisions && links.data ? { extra: decisionColumns(ctx, decisions, links.data) } : {})}
+            />
+          )}
+          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
+        </section>
+      ))}
+      <p className="small muted">
+        {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, problème, décision, action).
+      </p>
+    </div>
+  );
+}

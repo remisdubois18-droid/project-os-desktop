@@ -1,0 +1,165 @@
+/**
+ * Emplacement du module RAID dans le brouillon de méthode du Studio (`studioInserts`, onglet « Types d'objets ») :
+ * réglage du bloc `modules.raid` (types de problème) et ajout, sur demande, de l'exemple « Problème » (à valider).
+ * Le brouillon complet modifié est transmis à `apply` : rien n'est enregistré avant « Enregistrer ».
+ */
+import { useState } from 'react';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { newRiskReview, raidBlockOf, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
+import { resolveRisksConfig } from '../../../core/risks/config';
+import { Button } from '../../components/ui';
+import type { StudioDraftContext } from '../types';
+
+export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [done, setDone] = useState<string[] | null>(null);
+  const block = raidBlockOf(draft);
+  const present = draft.modules?.raid !== undefined;
+  const issues = present ? validateRaidConfig(draft.modules!.raid, draft).issues : [];
+  const problemKeys = new Set((block.problems ?? []).map((p) => p.typeKey));
+  const candidates = draft.objectTypes.filter((t) => !t.traits.includes('risk') && !t.traits.includes('decision'));
+
+  const addExample = () => {
+    const r = withProblemExample(draft);
+    setRefusal(r.refusal);
+    setDone(r.definition ? r.additions : null);
+    if (r.definition) apply(r.definition);
+  };
+
+  return (
+    <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
+      <h3 id="raid-studio-title">Module RAID : risques, actions, problèmes, décisions</h3>
+      <p className="small muted">
+        Réglages du bloc « modules.raid ». Sans bloc, l’onglet « RAID » d’un projet montre les risques, les décisions et les actions, sans section
+        « Problèmes ».
+      </p>
+      <fieldset className="raid-studio-problems">
+        <legend>Types de problème</legend>
+        {candidates.length === 0 ? (
+          <p className="small muted">Aucun type ne peut être un problème (un type de risque ou de décision ne le peut pas).</p>
+        ) : (
+          candidates.map((t) => (
+            <label key={t.key} className="raid-check">
+              <input type="checkbox" checked={problemKeys.has(t.key)} onChange={(e) => apply(setProblemType(draft, t.key, e.target.checked))} /> {t.label}
+            </label>
+          ))
+        )}
+      </fieldset>
+      <RiskReviewSettings draft={draft} apply={apply} />
+      <DecisionSettings draft={draft} apply={apply} />
+      <div className="raid-studio-example">
+        <Button onClick={addExample}>Ajouter un registre des problèmes (exemple à valider)</Button>
+        {refusal && (
+          <p className="banner banner-error" role="alert">
+            {refusal}
+          </p>
+        )}
+        {done && (
+          <p className="small" role="status">
+            Ajouté au brouillon : {done.join(', ')}. Rien n’est enregistré avant « Enregistrer ».
+          </p>
+        )}
+      </div>
+      {issues.length > 0 && (
+        <div className="banner banner-warning" role="status" data-raid="studio-anomalies">
+          <strong>Bloc « modules.raid » à corriger avant la publication :</strong>
+          <ul>
+            {issues.map((i, k) => (
+              <li key={k}>
+                <code>{i.path}</code> : {i.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FieldSelect({ id, label, value, fields, optional, onChange }: { id: string; label: string; value: string | undefined; fields: FieldDef[]; optional: boolean; onChange: (v: string) => void }) {
+  return (
+    <span className="raid-field">
+      <label htmlFor={id}>{label}</label>{' '}
+      <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+        {optional && <option value="">— aucun —</option>}
+        {!optional && !value && <option value="">— choisir —</option>}
+        {fields.map((f) => (
+          <option key={f.key} value={f.key}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** Revue des risques : par type de risque configuré dans `modules.risks`, champs de la revue et du résiduel. */
+function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: (next: MethodDefinition) => void }) {
+  const types = (resolveRisksConfig(draft).config?.types ?? []).map((c) => draft.objectTypes.find((t) => t.key === c.typeKey)).filter((t) => !!t);
+  const reviews = raidBlockOf(draft).riskReviews ?? [];
+  return (
+    <fieldset className="raid-studio-reviews">
+      <legend>Revue des risques</legend>
+      {types.length === 0 ? (
+        <p className="small muted">Réglez d’abord le module Risques (bloc « modules.risks » valide) : la revue porte sur ses types de risque.</p>
+      ) : (
+        types.map((t) => {
+          const cfg = reviews.find((r) => r.typeKey === t.key);
+          const set = (patch: Partial<RaidRiskReviewConfig>) => apply(setRiskReview(draft, t.key, { ...cfg!, ...patch }));
+          const dates = t.fields.filter((f) => f.type === 'date');
+          const enums = t.fields.filter((f) => f.type === 'enum');
+          return (
+            <div key={t.key} className="raid-review-type">
+              <label className="raid-check">
+                <input type="checkbox" checked={!!cfg} onChange={(e) => apply(setRiskReview(draft, t.key, e.target.checked ? newRiskReview(draft, t.key) : undefined))} /> Revue des
+                « {t.pluralLabel} »
+              </label>
+              {cfg && (
+                <div className="raid-review-fields">
+                  <FieldSelect id={`raid-next-${t.key}`} label="Prochaine revue" value={cfg.nextReviewField} fields={dates} optional={false} onChange={(v) => set({ nextReviewField: v })} />
+                  <FieldSelect id={`raid-last-${t.key}`} label="Dernière revue" value={cfg.lastReviewField} fields={dates} optional onChange={(v) => set({ lastReviewField: v || undefined })} />
+                  <FieldSelect id={`raid-rp-${t.key}`} label="Probabilité résiduelle" value={cfg.residualProbabilityField} fields={enums} optional onChange={(v) => set({ residualProbabilityField: v || undefined })} />
+                  <FieldSelect id={`raid-ri-${t.key}`} label="Impact résiduel" value={cfg.residualImpactField} fields={enums} optional onChange={(v) => set({ residualImpactField: v || undefined })} />
+                  <span className="raid-field">
+                    <label htmlFor={`raid-every-${t.key}`}>Écart proposé (jours, modifiable à chaque revue)</label>{' '}
+                    <input
+                      id={`raid-every-${t.key}`}
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={cfg.reviewEveryDays ?? ''}
+                      onChange={(e) => set({ reviewEveryDays: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    />
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })
+      )}
+    </fieldset>
+  );
+}
+
+/** Décisions : champ texte du « pourquoi », par type de trait `decision`. */
+function DecisionSettings({ draft, apply }: { draft: MethodDefinition; apply: (next: MethodDefinition) => void }) {
+  const types = draft.objectTypes.filter((t) => t.traits.includes('decision'));
+  const decisions = raidBlockOf(draft).decisions ?? [];
+  if (types.length === 0) return null;
+  return (
+    <fieldset className="raid-studio-decisions">
+      <legend>Décisions : champ du « pourquoi »</legend>
+      {types.map((t) => (
+        <FieldSelect
+          key={t.key}
+          id={`raid-reason-${t.key}`}
+          label={`« Pourquoi » des « ${t.pluralLabel} »`}
+          value={decisions.find((d) => d.typeKey === t.key)?.reasonField}
+          fields={t.fields.filter((f) => f.type === 'text' || f.type === 'longtext')}
+          optional
+          onChange={(v) => apply(setDecisionReason(draft, t.key, v))}
+        />
+      ))}
+    </fieldset>
+  );
+}
