@@ -7,7 +7,10 @@
  * réduit aux éléments que le compte lit (`filterHistoryEvents`). Aucun `items.get` : titres et références viennent des événements.
  * Une lecture sautée (droit manquant, échec) est **dite**, jamais une liste vide trompeuse.
  *
- * Identité : `readScreenScope` (compte courant en équipe, nom du profil hors équipe). Personnes (pour reconnaître une mention) : la
+ * Identité : la règle de `readScreenScope` (compte courant en équipe, nom du profil hors équipe), appliquée à **une seule** lecture de
+ * `access.status`, celle dont viennent aussi le compte et les personnes (relance 1 : deux lectures pouvaient nommer deux comptes). Si
+ * le compte de la lecture des droits n'est plus celui-là (changement de compte pendant le chargement), le chargement s'arrête sans autre
+ * appel (`SupersededLoadError`) : l'avis du changement de compte en relance un. Personnes (pour reconnaître une mention) : la
  * même composition que les écrans des projets — `access.status` et `profile.get` passés à `peopleFrom`, complétés par la liste des
  * personnes (`people.list`, lue seulement avec le droit) ; le centre des rappels est monté hors du contexte des personnes. L'acteur
  * du poste hors équipe est l'identifiant du profil (`profile.get`), celui que l'historique garde pour les gestes du poste.
@@ -17,7 +20,6 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { call, callFor } from '../../api/client';
 import { peopleFrom, withPeopleList } from '../../components/people-context';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
-import { readScreenScope } from '../projects/views/use-current-person';
 
 /** Horizon lu : 14 jours, et au plus 200 événements par projet (l'écran le dit). */
 export const ACTIVITY_DAYS = 14;
@@ -41,6 +43,8 @@ export interface ActivityLoad {
   mark: number | null;
   /** La marque peut s'écrire (compte choisi). */
   markAvailable: boolean;
+  /** Lecture de la marque « vu » en échec : toutes les lignes paraissent nouvelles, et c'est dit. */
+  seenFailed?: boolean;
   /** Plus grand numéro d'ordre lu (ce que « Tout marquer comme vu » pose). */
   lastSeq: number | null;
   skipped: ActivitySkipped;
@@ -67,26 +71,33 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   const ensure = () => {
     if (!isLatest()) throw new SupersededLoadError();
   };
-  const scope = await readScreenScope();
-  ensure();
   const access = await call('access.status');
   ensure();
   const profile = await call('profile.get');
   ensure();
   const team = access.team;
   const accountId = team ? (access.currentAccount?.id ?? null) : null;
-  if (scope.me === null || (team && accountId === null)) return { ...EMPTY_ACTIVITY, team };
+  // Même règle que `readScreenScope`, sur cette lecture-ci : le compte choisi en équipe, le nom du profil hors équipe.
+  const profileName = profile.name.trim();
+  const meName = team ? (access.currentAccount?.name ?? null) : profileName ? profileName : null;
+  if (meName === null || (team && accountId === null)) return { ...EMPTY_ACTIVITY, team };
   const peopleList = await callIfAllowed('people.list', undefined).catch((e: unknown) => {
     if (e instanceof SupersededLoadError) throw e;
     return null;
   });
   ensure();
   const people = withPeopleList(peopleFrom(access, profile.name), peopleList);
-  const seen = await call('activity.seen').catch(() => ({ available: false, seq: null }));
+  let seenFailed = false;
+  const seen = await call('activity.seen').catch(() => {
+    seenFailed = true;
+    return { available: false, seq: null };
+  });
   ensure();
 
   const rights = await readProjectRights(RIGHTS, isLatest);
   rights.ensureCurrent();
+  // Le compte des droits (relu par `readProjectRights`) doit être celui de la lecture ci-dessus.
+  if (rights.account !== (team ? accountId : undefined)) throw new SupersededLoadError();
   const skipped: ActivitySkipped = { projects: 0, failed: 0 };
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
@@ -112,9 +123,9 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   }
   rights.ensureCurrent();
   const since = new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000).toISOString();
-  const me = { team, accountId, actorId: team ? accountId : profile.id, name: scope.me };
+  const me = { team, accountId, actorId: team ? accountId : profile.id, name: meName };
   const result = computeForYou(inputs, me, people, { since });
   let lastSeq: number | null = null;
   for (const p of inputs) for (const e of p.events) lastSeq = lastSeq === null ? e.seq : Math.max(lastSeq, e.seq);
-  return { identified: true, team, result, mark: seen.seq, markAvailable: seen.available, lastSeq, skipped };
+  return { identified: true, team, result, mark: seen.seq, markAvailable: seen.available, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped };
 }

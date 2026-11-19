@@ -1217,6 +1217,11 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
 - Si la liste des personnes ne peut pas être lue, les mentions ne sont pas comptées, et le panneau le dit.
 - Une action dont la création est plus ancienne que la période lue n’est reconnue comme vous désignant que si un changement de
   son champ « personne » a été lu dans la période : rien n’est deviné.
+- Si la marque « vu » ne peut pas être lue, toutes les lignes sont montrées comme nouvelles, et le panneau le dit.
+- Gestes faits **avant le passage en équipe** : sur un poste seul, l’historique retient l’identifiant du poste, pas celui d’un
+  compte. Le compte créé au passage en équipe reprend cet identifiant : ses gestes d’avant restent les siens. Mais une personne
+  qui a travaillé seule sur **un autre poste** puis a reçu un compte n’est pas reconnue dans ses gestes d’avant : dans la période
+  lue, ils peuvent apparaître dans son « Pour vous » comme venant d’une autre personne.
 
 ## Mon travail : « À faire cette semaine »
 
