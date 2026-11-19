@@ -29,6 +29,9 @@ import {
   type Skipped,
 } from './reminders-model';
 import './reminders.css';
+import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data';
+import { activityBadgeCount, withActivityName } from './activity-model';
+import { ActivitySection, InReminderPanel } from './activity-section';
 
 export interface SettingsView {
   /** Faux hors application de bureau (`shell.getReminderSettings` non pris en charge). */
@@ -215,6 +218,57 @@ export function ReminderCenter() {
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const dayRef = useRef('');
+  // « Pour vous » (BAO-21) : chargement séparé des rappels (il ne les retarde pas), annulé à la sortie de l'espace.
+  const [activity, setActivity] = useState<ActivityLoad | null>(null);
+  const [activityError, setActivityError] = useState<ApiError | null>(null);
+  const [activityBusy, setActivityBusy] = useState(false);
+  const activityRead = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const read = () => {
+      loadActivity().then(
+        (a) => {
+          if (!live) return;
+          setActivity(a);
+          setActivityError(null);
+        },
+        (e) => {
+          if (!live || (e instanceof Error && e.name === 'SupersededLoadError')) return;
+          setActivityError(toApiError(e));
+        },
+      );
+    };
+    activityRead.current = read;
+    read();
+    const off = onAppEvent('data.changed', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(read, 400);
+    });
+    return () => {
+      live = false;
+      off();
+      if (timer) clearTimeout(timer);
+      cancelActivity();
+    };
+  }, []);
+  const markSeen = () => {
+    const seq = activity?.lastSeq;
+    if (seq === null || seq === undefined || activityBusy) return;
+    setActivityBusy(true);
+    setActivityError(null);
+    call('activity.markSeen', { seq }).then(
+      (m) => {
+        setActivity((a) => (a ? { ...a, mark: m.seq, markAvailable: m.available } : a));
+        setActivityBusy(false);
+      },
+      (e) => {
+        setActivityError(toApiError(e));
+        setActivityBusy(false);
+        activityRead.current();
+      },
+    );
+  };
 
   useEffect(() => {
     let live = true;
@@ -319,6 +373,7 @@ export function ReminderCenter() {
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
+  const forYou = activityBadgeCount(activity);
   return (
     <div
       className="reminders"
@@ -336,7 +391,7 @@ export function ReminderCenter() {
         className="btn btn-secondary btn-sm reminders-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={boardBadgeName(total, boardAll)}
+        aria-label={withActivityName(boardBadgeName(total, boardAll), forYou)}
         data-testid="reminders-button"
         onClick={() => setOpen((v) => !v)}
       >
@@ -347,6 +402,11 @@ export function ReminderCenter() {
         {boardAll > 0 && (
           <span className="reminders-cards-count" aria-hidden="true">
             Cartes {boardAll}
+          </span>
+        )}
+        {forYou > 0 && (
+          <span className="reminders-cards-count reminders-activity-count" aria-hidden="true" data-testid="activity-count">
+            Pour vous {forYou}
           </span>
         )}
       </button>
@@ -376,6 +436,12 @@ export function ReminderCenter() {
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>
           )}
+          {activity && (
+            <InReminderPanel regionId={panelId}>
+              <ActivitySection load={activity} busy={activityBusy} error={activityError} onMarkSeen={markSeen} onOpen={(route) => { setOpen(false); navigate(route); }} />
+            </InReminderPanel>
+          )}
+          {!activity && activityError && <ErrorBanner error={activityError} />}
         </div>
       )}
     </div>

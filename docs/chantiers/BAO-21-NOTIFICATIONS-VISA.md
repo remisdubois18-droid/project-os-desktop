@@ -10,7 +10,7 @@
 - **UC** : UC-16 (assignation d'une action à une personne, vue par elle), UC-37 (activité lue dans l'historique : auteur,
   date, avant et après), UC-42 (même fonctionnement sur un poste seul et en équipe), UC-27 (le visa porte sur une version du
   document ; aucun cycle documentaire imposé), UC-36 (qui peut poser un visa)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — étapes 1 et 2 livrées sur la branche le 2026-11-19 (à intégrer et vérifier par l'orchestrateur) ; étape 3 à venir (session à part, niveau 3)
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étapes 1 et 2, niveau 1** (Opus 5.5, effort
   moyen) : lecture de données existantes, aucun droit nouveau ; **étape 3, niveau 3** (Fable 5.2), plus tard : droits d'accès (seul le
   relecteur désigné pose son visa, garde rejouée sur chaque poste), noms des relecteurs = données personnelles.
@@ -312,7 +312,27 @@ autres et dis-le au journal.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **D1 (posée le 2026-11-19, étape 2) — à SAV-ANON-COURRIELS** (ou à SAV après sa clôture) : (a) inscrire la table nouvelle
+  `activity_seen` (module `activity`, **propre au poste**, colonnes `account_key` = `local` ou identifiant du compte, `seq`,
+  `updated_at` ; ni nom ni texte) dans l'essai d'inventaire `tests/integration/sav-anon-inventaire.test.ts` (absent de la base
+  `claude/scr-integration` au moment de la session : non lancé) ; (b) dire comment l'export anonymisé traite les « @Nom » du texte des
+  commentaires et de leurs événements (`card_comments.text`, `events.data["Texte avant"/"Texte après"]`). **Lu, non essayé** : l'en-tête
+  de `backup/anonymize.ts` dit que le remplacement générique couvre les noms **des comptes** dans les textes libres ; un « @Nom »
+  d'une personne **sans compte** (liste des personnes) n'y est pas relevé ; (c) à l'étape 3 : tables du circuit de visa et données
+  des événements `document_review` (noms des relecteurs et des auteurs, motifs).
+- **D2 (étape 3, inchangée)** : l'orchestrateur ajoute `'document_review',` dans `HISTORY_KINDS`.
+- **D3 (2026-11-19) — `tests/unit/access.test.ts` l. 178** (fichier d'un autre responsable) : la borne « méthodes toujours permises »
+  passe de 85 à **87** avec les deux entrées que la fiche impose (`activity.seen`, `activity.markSeen` : `always(…, 'workspace',
+  POSTE)`, comme `profile.get`). Essai rouge sur la branche tant que la borne n'est pas relevée (« expected 87 to be less than or
+  equal to 85 ») ; commentaire proposé : « 85 + 2 = 87 (BAO-21, D-259) : `activity.seen` et `activity.markSeen` — marque « vu » de
+  « Pour vous », propre au poste et au compte (comme `profile.get`) ».
+- **D4 (2026-11-19) — guide `04-projets-vues.md`, phrase existante** de « Ce que ces deux blocs ne font pas » (section des
+  commentaires) : « pas de « @nom », pas de rappel ni de notification » est devenue fausse avec l'étape 1 et l'étape 2. La session ne
+  modifie aucune phrase existante : à reformuler par la coordination (proposition : « pas de réponse à un commentaire ; une mention
+  « @Nom » ne prévient que par « Pour vous », sans notification de bureau »).
+- **D5 (2026-11-19) — registre** : inscrire les fichiers nouveaux `reminders/activity-*` dans `UC15.centre-rappels` (prévu par la
+  fiche) et `src/renderer/components/mentions/**`, `src/core/mentions/**`, `src/core/activity/**`, `src/backend/modules/activity/**`
+  au nom de BAO-21.
 
 À poser par la session si besoin, préparée au moment A :
 - D1 (dès l'étape 2) : à SAV-ANON-COURRIELS (ou à SAV après sa clôture) : inscrire la table de la marque « vu » dans
@@ -335,6 +355,11 @@ autres et dis-le au journal.
   propriétaire ; préréglages inchangés, le droit de poser un visa suit l'écriture des documents.
 - **Q4 — « Pour vous » change-t-il le nombre du bouton « Rappels » ou la notification de bureau ?** *Appliqué en
   attendant* : non ; un compteur distinct « Pour vous N » à côté, comme « Cartes N ».
+- **Q6 (2026-11-19, ouverte) — Compte qui ne lit qu'une partie d'un projet.** L'aperçu des droits n'accorde pas `history.list`
+  sur le projet entier à un compte qui ne lit qu'une carte : « Pour vous » saute ce projet (et le dit), il ne lit rien et n'inscrit
+  aucun refus. Un tel compte ne reçoit donc pas les mentions ni les assignations de ce projet. *Proposition* : le laisser ainsi
+  (aucune lecture de plus) ; ou, plus tard, lire l'historique carte par carte (`history.list` avec `entityId`) pour les seules
+  cartes lues — plus d'appels à chaque ouverture d'écran. Choix du propriétaire.
 - **Q5 — Mots du visa.** *Appliqué en attendant* : « Favorable », « Favorable avec réserves », « Défavorable » ; motif
   obligatoire pour les deux derniers.
 
@@ -343,3 +368,85 @@ autres et dis-le au journal.
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.
+- 2026-11-19 — **session BAO-21, étapes 1 et 2** (branche `claude/bao-21-notifications`, partie de `claude/scr-integration` à
+  `9f965d0c`). Étape 3 (visa) non commencée : session à part, niveau 3.
+  - **UC couverts (en partie)** : UC-16 (une assignation et une mention vues par la personne désignée), UC-37 (activité lue dans
+    l'historique : auteur, date ; dernier état d'un commentaire), UC-42 (même calcul sur un poste seul et en équipe ; essai à deux
+    postes et un point réels). UC-27 et UC-36 : étape 3, non commencée.
+  - **Formes vérifiées sur des événements réels** (sonde jetable sur l'API, puis essais d'intégration) : `item` `created` porte
+    `data.ref`, `data.typeKey`, `data.title`, `data.fields` (`changes` vide) ; `item` `updated` porte `changes`
+    `{ field: 'fields.<clé>' | 'title', before, after }` et `data.ref` **seul** (ni titre ni type) ; `comment.added|edited|removed`
+    portent `data.ref`, `data.title`, `data.commentId`, `data["Texte avant"]`, `data["Texte après"]` (`removed` : pas de « Texte
+    après ») ; `entityId` = la carte. En équipe, `actorId` = identifiant du compte ; hors équipe, `actorId` = identifiant du profil
+    du poste (`profile.get`). D'où : le type d'un élément dont la création n'est pas lue se déduit de la méthode **seulement** si
+    tous les types qui ont ce champ « personne » portent le trait `action` (essai et mutation M9) ; sinon rien n'est deviné.
+  - **Étape 1 livrée** : `src/core/mentions/index.ts` (pur : `findMentions`, `mentionSegments`, `mentionedPeople` ; `sameName`
+    seulement, alias confirmés, nom le plus long, « @ » collé à un mot ignoré, homonymes non reconnus) ;
+    `src/renderer/components/mentions/` (`MentionTextarea` : `<textarea>` inchangé + liste au clavier, `aria-autocomplete`,
+    `aria-controls`, `aria-activedescendant`, zone d'état ; le choix passe par l'événement natif `input`, donc par le `onChange` du
+    parent ; `MentionText` : `<mark class="mention">` en gras souligné, aucun HTML) ; passage borné `CardComments.tsx` (import, deux
+    `<textarea>` → `MentionTextarea` mêmes propriétés, `<p className="card-comment-text">` → `MentionText` même balise et classe).
+  - **Étape 2 livrée** : `src/core/activity/index.ts` (pur : `computeForYou`, `unseenCount`) ; contrat
+    `src/core/contracts/api/activity.ts` (`activity.seen`, `activity.markSeen`) ; module `src/backend/modules/activity/` (table du
+    poste `activity_seen`, `stationTables`, `uncapturedMethods: ['activity.*']`, aucun événement, migration `activity.0001_seen`) ;
+    `src/renderer/features/reminders/activity-data.ts` (chargeur séparé, annulé à la sortie, `readProjectRights` + `callFor`, 14 jours
+    et 200 événements par projet actif, lectures sautées dites), `activity-model.ts` (textes, compteur, nom accessible),
+    `activity-section.tsx` (section et `InReminderPanel`) ; passage borné `ReminderCenter.tsx` : (a) imports, (b) chargement séparé
+    et « Tout marquer comme vu », (c) compteur « Pour vous N » après « Cartes N » et ajout « ; N nouveautés pour vous » au nom
+    accessible seulement si N > 0 (`boardBadgeName` inchangé), (d) section déclarée après `<ReminderPanel … />` et **rendue dans le
+    panneau flottant** par un portail (`InReminderPanel`) : sans cela elle s'affichait hors du panneau (`.reminders-panel` est en
+    position absolue) ; `total`, `ReminderPanel`, réglages et notification de bureau inchangés.
+  - **Fichiers partagés (ajouts seuls)** : `src/backend/modules/registry.ts` (import et `activityModule,` après `peopleModule,`,
+    avant `techLogModule`) ; `src/core/contracts/api/index.ts` (import, `& ActivityApi` au bout de `ApiSpec`, `activity:
+    activityParams,` avec commentaire à la fin de `API_MODULE_PARAMS`, noms au bout des deux lignes d'export — **exception accordée**
+    pour `ApiSpec` et les lignes d'export) ; `src/core/access/catalog.ts` (bloc BAO-21 après `'checklist.counts'`, aucun autre bloc
+    D-258/D-259 présent sur la base : placé juste après) ; `src/backend/modules/sync/recovery-fields.ts` (bloc BAO-21 après
+    `'checklist.markConverted': none(),`, `activity.markSeen: station(…)`) ; `tests/unit/migrations-frozen.test.ts` (empreinte
+    `activity.0001_seen` = `a612d58b…4974` dans `INTEGRATED`, après `people.0002_distinct`) ; `docs/guide/04-projets-vues.md`
+    (paragraphe « Mentionner une personne » à la fin de la section des commentaires, sous-section « ### Pour vous » à la fin de
+    « ## Rappels et notifications » ; aucune phrase existante modifiée — voir D4).
+  - **Vérifications exécutées** (résultats) :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21` avant le premier changement : « aucun chevauchement
+      trouvé » (4 UC partagés « à examiner », sans découpage au registre) ; à la fin : voir l'entrée suivante.
+    - Rouges d'abord : `tests/unit/bao21-mentions.test.ts` et `tests/unit/bao21-pour-vous.test.ts` en échec à l'import (module
+      absent) avant le code ; les essais d'écran et d'intégration ont été écrits après le code (dit tel quel), éprouvés par les
+      mutations ci-dessous et par l'e2e.
+    - `npx vitest run` des essais BAO-21 : `bao21-mentions` 13 ✓, `bao21-pour-vous` 28 ✓, `bao21-mentions-ecrans` 13 ✓,
+      `bao21-pour-vous-ecrans` 9 ✓, `bao21-pour-vous-deux-postes` 4 ✓ (deux postes et un point réels), `bao21-pour-vous-droits` 3 ✓.
+    - Mutations (9 tuées sur 9) : M1 « @ » collé à un mot accepté, M2 premier nom au lieu du plus long, M3 fin de nom non contrôlée,
+      M4 homonymes acceptés (`bao21-mentions` rouge) ; M5 propres gestes non exclus (7 rouges), M6 suppression ignorée, M7 mention
+      retirée ignorée, M8 réassignation à un autre ignorée, M9 déduction du type sans exclure les autres types (`bao21-pour-vous`
+      rouge). Fichiers rétablis après chaque mutation.
+    - `npm run typecheck` : vert. `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+    - Voisins : `migrations-frozen`, `recovery-fields-*`, `presets-sans-assistant` (vert : lectures nouvelles toujours accordées),
+      `sync-portees*`, `access-replay-scope`, `a4-rappels*`, `tl1b-*`, `t7-rappels-*`, `t4-rappels-*`, `d2b-commentaires-*`,
+      `tl2-historique-*`, `scr-a4-fingerprint`, `backup-anonymisation`, `acces-fuites-balayage-complet`, `f3b-garde-inventaire`,
+      `ui-sombre-couleurs` : verts. **Rouge** : `tests/unit/access.test.ts` (borne 85 des méthodes toujours permises, 87 avec les
+      deux entrées imposées par la fiche) : demande D3.
+    - Suite `tests/unit` + `tests/unit-web` entière : seuls rouges hors BAO-21 = `one-wasm-component` (8), `formats-pieces` (3),
+      `formats-matrix` (1) — **mêmes échecs sur la base propre** (`git stash -u`, 11 rouges sur les deux premiers) : composant ONE
+      non préparé dans ce conteneur ; plus `access.test.ts` (D3).
+    - e2e (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`) : `bao21-mentions.spec.ts` ✓
+      (liste au clavier, Échap sans fermer la fiche, annonce, publication et modification avec mention, texte publié = texte montré,
+      aucune balise interprétée, « Pour vous 1 » chez Lucie, nom accessible du bouton inchangé chez l'auteur, « Tout marquer comme
+      vu », la ligne ouvre la carte) ; `a4-rappels` (6), `rappels` (3), `tl1b-rappels-cartes` (8), `d2b-kanban-commentaires-pieces`
+      (4), `t10-commentaires` (1) : verts (première passe, avant le portail ; seconde passe : entrée suivante).
+  - **Limites** : « Pour vous » ne lit que les projets **actifs** (ni copies, ni copies rendues), 14 jours et 200 événements par
+    projet ; un compte qui ne lit qu'une partie d'un projet n'en a pas l'historique : projet sauté et dit (Q6) ; une action créée
+    avant l'horizon n'est reconnue comme me désignant que par un changement lu ; la mention est relue avec les noms d'aujourd'hui
+    (compte renommé, homonyme créé plus tard) ; liste des personnes non lue = mentions non comptées (dit). L'itinéraire d'une ligne
+    vers le projet **déjà ouvert** ne rouvre pas la fiche (comportement existant de `ProjectPage`, le même pour les lignes des
+    rappels) : constaté en e2e, non corrigé (hors zone). Pas de lecteur d'écran réel essayé (attributs et annonces vérifiés). Windows
+    non essayé.
+  - **Décisions ouvertes** : Q4 et Q5 (appliquées en attendant), Q6 (nouvelle) ; demandes D1, D3, D4, D5.
+- 2026-11-19 — **BAO-21, fin de session (étapes 1 et 2)** : après le portail, la section « Pour vous » est rendue dans le panneau
+  flottant, dans un emplacement posé **juste avant « Réglages des rappels »** (capture vérifiée : lisible sans défiler) ; l'e2e le
+  vérifie (`activity-section` immédiatement avant `reminders-settings`). Seconde passe e2e après construction : `bao21-mentions` (1),
+  `a4-rappels` (6), `rappels` (3), `tl1b-rappels-cartes` (8), `d2b-kanban-commentaires-pieces` (4), `t10-commentaires` (1) :
+  **27 verts sur 27** (puis `bao21-mentions` relancé seul après le dernier ajout : vert). Essais vitest BAO-21 et
+  `ui-sombre-couleurs` : 318 verts (couleurs codées en dur retirées de `mentions.css`). `npm run typecheck` : vert (les essais
+  d'intégration n'importent plus `people-context.tsx` : la couche interface dans le projet TypeScript des essais faisait échouer les
+  types DOM des e2e d'autres chantiers ; la règle de `peopleFrom` y est réécrite à l'identique). `npm run lint:boundaries` :
+  conformes. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21` : « aucun chevauchement trouvé » (mêmes 4 UC
+  partagés « à examiner »). Toujours rouge, hors zone : `tests/unit/access.test.ts` (D3). Rien poussé ailleurs que sur la branche ;
+  aucun `.github/`, aucune exécution GitHub Actions.

@@ -424,6 +424,19 @@ même commentaire en même temps ne se mettent pas d’accord tout de suite** : 
 rouvre pas avec une version plus ancienne, et en équipe **tous les postes doivent être à jour** avant d’y écrire des commentaires
 ou d’y joindre des fichiers.
 
+**Mentionner une personne.** Dans « Votre commentaire » (et en modifiant un commentaire), tapez **@** : une liste propose les
+personnes de l’écran (les comptes actifs de l’équipe, ou votre nom hors équipe, complétés par la liste des personnes). Elle se
+resserre à mesure que vous tapez ; **flèches haut et bas** pour choisir, **Entrée** (ou Tab) pour écrire le nom, **Échap** pour fermer
+la liste sans fermer la fiche ; Ctrl + Entrée publie toujours. Le choix écrit **« @Nom » en clair** dans le texte : le commentaire
+reste du texte simple, rien d’autre n’est gardé, la limite de 2 000 signes ne change pas. À l’affichage, une mention reconnue est
+**en gras et soulignée** (ce n’est ni un lien ni une mise en forme). Une mention ne compte que si le nom suit « @ » **exactement**
+(même casse, mêmes accents) ou si c’est une autre écriture confirmée de la personne dans la liste des personnes ; « @ » au milieu
+d’une adresse (« lucie@exemple.fr ») n’est pas une mention ; un nom inconnu, ou porté par deux personnes, n’est pas reconnu : rien
+n’est deviné. La personne mentionnée la retrouve dans **« Pour vous »**, dans le panneau du bouton « Rappels » (voir « Pour vous »
+plus bas). **Limites** : la mention n’est pas gardée à part, elle est relue dans le texte avec les noms d’aujourd’hui — un compte
+renommé perd ses mentions passées et un compte créé plus tard sous le même nom en hérite (dans la période affichée) ; une personne
+mentionnée qui ne lit pas la carte ne reçoit rien. La liste ne s’ouvre que dans les écrans des projets (pas dans le Studio).
+
 ### Listes à cocher d'une carte
 
 Une **action** (une carte qui suit un type d'action) peut porter **plusieurs listes à cocher** : par exemple « Avant la réunion » et « Après la réunion ». Dans la fiche, le bloc **Liste à cocher** montre chaque liste avec son titre, son compteur (« 2/5 ») et ses cases ; en bas, un champ « Nom de la nouvelle liste » et le bouton **Créer la liste** (100 signes au plus). Une carte porte **20 listes** au plus et **200 cases en tout**.
@@ -1175,6 +1188,35 @@ poste. » et « Ce réglage vaut pour ce poste. » Hors de l’application de bu
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
 - Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
 - Le réglage vaut pour le poste, pas pour un compte, et n’est jamais synchronisé.
+
+### Pour vous
+
+Dans le panneau du bouton **Rappels**, après les rappels du jour, la section **Pour vous** liste ce qui vous concerne directement :
+
+- les **commentaires qui vous mentionnent** (« Paul vous a mentionné ») ;
+- les **actions qu’une autre personne vous a assignées** : à la création, ou quand un champ « personne » d’une action (par exemple
+  « Responsable ») prend exactement votre nom (« Paul vous a désigné ») ; si le champ passe ensuite à un autre nom, la ligne
+  disparaît ;
+- les **commentaires d’une autre personne sur une action qui vous désigne** (« Paul a commenté un élément qui vous désigne »).
+
+Vos propres gestes n’y figurent jamais. Un commentaire supprimé, ou une mention retirée en modifiant le commentaire, ne vous
+concerne plus. Chaque ligne ouvre l’élément. Les lignes que vous n’avez pas encore vues sont marquées **« Nouveau »** et comptées à
+côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues. Ce compteur est **à part** : le nombre du bouton
+« Rappels » et la notification de bureau ne changent pas.
+
+À savoir :
+
+- **Tout est calculé à partir de l’historique que votre compte peut lire** (les 14 derniers jours, et au plus les 200 derniers
+  changements de chaque projet actif) ; rien n’est envoyé hors du poste. Seule la marque « vu » est gardée, **sur ce poste et pour
+  votre compte** : elle n’est pas synchronisée et n’entre pas dans le fichier d’un projet.
+- En équipe, « Pour vous » marche avec la synchronisation actuelle : les gestes des autres arrivent avec leur historique.
+- **Sur un poste seul, « Pour vous » est normalement vide** : tous les gestes y sont les vôtres (sauf un projet reçu d’une autre
+  personne).
+- Une personne mentionnée sur une carte qu’elle ne lit pas ne reçoit rien. Un projet dont votre compte ne lit pas l’historique en
+  entier (par exemple s’il ne lit qu’une carte) n’est pas lu : le panneau le dit, au lieu d’une liste vide.
+- Si la liste des personnes ne peut pas être lue, les mentions ne sont pas comptées, et le panneau le dit.
+- Une action dont la création est plus ancienne que la période lue n’est reconnue comme vous désignant que si un changement de
+  son champ « personne » a été lu dans la période : rien n’est deviné.
 
 ## Mon travail : « À faire cette semaine »
 
