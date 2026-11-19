@@ -15,6 +15,9 @@ import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from 
 import { PreviewFileAction } from './PreviewFileAction';
 import { GenerateDialog } from './GenerateDialog';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
+// SCHEMAS (ajout) : un schéma s'ouvre dans l'onglet « Schémas », pas dans un programme du poste.
+import { isDiagramFileName } from '../../../core/diagrams';
+import { requestOpenDiagram } from '../../components/diagram/open-request';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -260,6 +263,18 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire et historique">
             Fiche et statut
           </Button>
+          {latest && isDiagramFileName(latest.fileName) && (
+            <Button
+              onClick={() => {
+                requestOpenDiagram(ctx.project.id, d.item.id);
+                ctx.showTab('diagrams');
+              }}
+              title="Ce document est un schéma : il se dessine et se lit dans l’onglet « Schémas »"
+              data-testid="document-open-diagram"
+            >
+              Ouvrir dans Schémas
+            </Button>
+          )}
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />

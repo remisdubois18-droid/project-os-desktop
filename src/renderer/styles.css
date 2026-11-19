@@ -100,6 +100,25 @@
   line-height: 1.45;
   color: var(--text);
   background: var(--bg);
+  /* SCHEMAS — jetons des schémas (canevas `components/diagram/`) : fond et trait par couleur de nœud, encre, liens, couloirs. */
+  --diagram-ink: #111111;
+  --diagram-line: #5f6b7a;
+  --diagram-lane-bg: #fafbfc;
+  --diagram-lane-border: #c5cbd3;
+  --diagram-neutral-bg: #f4f5f7;
+  --diagram-neutral-border: #5f6b7a;
+  --diagram-blue-bg: #dbeafe;
+  --diagram-blue-border: #1d4ed8;
+  --diagram-green-bg: #dcfce7;
+  --diagram-green-border: #15803d;
+  --diagram-yellow-bg: #fef9c3;
+  --diagram-yellow-border: #a16207;
+  --diagram-orange-bg: #ffedd5;
+  --diagram-orange-border: #c2410c;
+  --diagram-red-bg: #fee2e2;
+  --diagram-red-border: #b91c1c;
+  --diagram-purple-bg: #f3e8ff;
+  --diagram-purple-border: #7e22ce;
 }
 
 /* Thème sombre (UI-SOMBRE) : mêmes jetons, valeurs sombres ; posé par `shell/theme.ts` (data-theme). Contrastes AA vérifiés
@@ -177,6 +196,25 @@
   --label-rouge-bg: #451d1a; --label-rouge-fg: #fbc9c3; --label-rouge-border: #ff9a90;
   --label-violet-bg: #2f2250; --label-violet-fg: #d9ccf7; --label-violet-border: #b194ee;
   --label-rose-bg: #471b32; --label-rose-fg: #f9c9de; --label-rose-border: #f08ab4;
+  /* SCHEMAS — jetons des schémas, valeurs sombres (encre claire sur fonds foncés). */
+  --diagram-ink: #f2f4f8;
+  --diagram-line: #aab4c3;
+  --diagram-lane-bg: #1b212b;
+  --diagram-lane-border: #4b5566;
+  --diagram-neutral-bg: #2a313d;
+  --diagram-neutral-border: #aab4c3;
+  --diagram-blue-bg: #1c3558;
+  --diagram-blue-border: #8ab4ff;
+  --diagram-green-bg: #163a28;
+  --diagram-green-border: #6fd39a;
+  --diagram-yellow-bg: #443a10;
+  --diagram-yellow-border: #f0cf5a;
+  --diagram-orange-bg: #4a2b12;
+  --diagram-orange-border: #ffad70;
+  --diagram-red-bg: #4a1f1f;
+  --diagram-red-border: #ff9a9a;
+  --diagram-purple-bg: #37224f;
+  --diagram-purple-border: #cfa6ff;
 }
 
 * { box-sizing: border-box; }
