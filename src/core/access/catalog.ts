@@ -261,6 +261,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'items.availableTransitions': r('Lire les transitions possibles', 'items', item()),
   'items.transition': w('Changer l’état d’un objet', 'items', item()),
   'items.reorder': w('Changer la place d’une carte', 'items', item()),
+  /* BAO-2 (D-259) : découpage du projet (sous-éléments). */
+  'items.setParent': w('Changer le parent d’un objet', 'items', item()),
   'items.delete': w('Supprimer un objet', 'items', item()),
   'items.restore': w('Restaurer un objet', 'items', item()),
   'links.list': r('Lister les liens', 'links', project()),
