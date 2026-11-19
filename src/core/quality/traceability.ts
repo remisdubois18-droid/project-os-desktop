@@ -3,8 +3,8 @@
  * dernier résultat de chacun, les anomalies ouvertes, les actions et les réserves reliées ; plus les cas de test sans exigence.
  * Fonction pure, sans base, sans horloge, sans exception : mêmes entrées, même résultat, quel que soit l'ordre reçu.
  *
- * « Dernier résultat » d'un cas de test : son exécution dans la campagne la plus récente (date de fin de la campagne, puis
- * référence ; une exécution abandonnée est passée), sinon l'état du cas de test lui-même. Liens lus par les champs `reference`
+ * « Dernier résultat » d'un cas de test : son exécution dans la campagne la plus récente (date de fin de la campagne, sinon sa
+ * date de début, puis référence ; une exécution abandonnée est passée), sinon l'état du cas de test lui-même. Liens lus par les champs `reference`
  * déclarés dans `modules.quality` et par les liens `relates` / `produced_by` (dans un sens ou dans l'autre). Aucun nom de type ni
  * clé d'état n'est écrit ici ; une action est un élément d'un type de trait « action » (usage déclaré par la méthode).
  */
@@ -46,8 +46,13 @@ export interface TraceRow {
 
 export interface TraceMatrix {
   rows: TraceRow[];
-  /** Cas de test sans exigence (champ vide ou exigence non visible), signalés. */
+  /** Cas de test sans exigence (champ de lien vide), signalés. */
   orphanTests: TraceTest[];
+  /**
+   * Cas de test dont l'exigence n'est pas visible (champ rempli, exigence absente des éléments reçus : hors du périmètre d'une
+   * copie partielle, ou à la corbeille). Signalés à part : ce ne sont pas des cas de test sans exigence.
+   */
+  hiddenRequirementTests: TraceTest[];
 }
 
 export const TRACE_LINK_KINDS: readonly string[] = ['relates', 'produced_by'];
@@ -63,13 +68,13 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
   const byId = new Map(live.map((i) => [i.id, i]));
   const ofType = (key: string | undefined) => (key ? live.filter((i) => i.typeKey === key) : []);
   const tests = config.tests;
-  if (!tests || !config.requirements) return { rows: [], orphanTests: [] };
+  if (!tests || !config.requirements) return { rows: [], orphanTests: [], hiddenRequirementTests: [] };
 
   const exec = config.executions;
   const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
   const campaignOrder = (id: string | null) => {
     const c = id ? byId.get(id) : undefined;
-    return { end: c ? roleDate(campaignType, c.fields, 'due') : null, ref: c?.ref ?? '' };
+    return { end: c ? roleDate(campaignType, c.fields, 'due') : null, start: c ? roleDate(campaignType, c.fields, 'start') : null, ref: c?.ref ?? '' };
   };
   const executions = ofType(exec?.typeKey);
   const anomalies = ofType(config.anomalies?.typeKey).filter((a) => isOpen(def, a));
@@ -118,6 +123,8 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
       untested: mine.length === 0,
     };
   });
-  const orphanTests = allTests.filter((t) => !reqIds.has(refOf(t, tests.requirementField) ?? '')).map(traceTest);
-  return { rows, orphanTests };
+  const unlinked = allTests.filter((t) => !reqIds.has(refOf(t, tests.requirementField) ?? ''));
+  const orphanTests = unlinked.filter((t) => refOf(t, tests.requirementField) === null).map(traceTest);
+  const hiddenRequirementTests = unlinked.filter((t) => refOf(t, tests.requirementField) !== null).map(traceTest);
+  return { rows, orphanTests, hiddenRequirementTests };
 }

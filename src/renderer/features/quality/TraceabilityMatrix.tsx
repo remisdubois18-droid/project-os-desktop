@@ -16,11 +16,15 @@ export const OUTCOME_LABELS: Record<Outcome, string> = { passed: 'Réussi', fail
 const OUTCOME_TONE: Record<Outcome, string> = { passed: 'success', failed: 'danger', todo: 'neutral', cancelled: 'muted' };
 export const UNTESTED_TEXT = 'Aucun cas de test';
 export const ORPHANS_TITLE = 'Cas de test sans exigence';
+export const HIDDEN_REQUIREMENT_TITLE = 'Cas de test dont l’exigence n’est pas visible';
+export const HIDDEN_REQUIREMENT_HINT = 'Leur exigence est hors de votre périmètre (copie partielle) ou à la corbeille : ce ne sont pas des cas de test sans exigence.';
 
 /** Phrase lue par un lecteur d'écran avant le tableau. */
 export function matrixSummary(m: TraceMatrix): string {
   const untested = m.rows.filter((r) => r.untested).length;
-  return `${plural(m.rows.length, 'exigence', 'exigences', 'Aucune exigence')} ; ${plural(untested, 'exigence sans cas de test', 'exigences sans cas de test', 'toutes ont un cas de test')} ; ${plural(m.orphanTests.length, 'cas de test sans exigence', 'cas de test sans exigence', 'aucun cas de test sans exigence')}.`;
+  const n = m.hiddenRequirementTests.length;
+  const hidden = n > 0 ? ` ; ${plural(n, 'cas de test dont l’exigence n’est pas visible', 'cas de test dont l’exigence n’est pas visible', '')}` : '';
+  return `${plural(m.rows.length, 'exigence', 'exigences', 'Aucune exigence')} ; ${plural(untested, 'exigence sans cas de test', 'exigences sans cas de test', 'toutes ont un cas de test')} ; ${plural(m.orphanTests.length, 'cas de test sans exigence', 'cas de test sans exigence', 'aucun cas de test sans exigence')}${hidden}.`;
 }
 
 function Ref({ ctx, item, id }: { ctx: Pick<ProjectContext, 'openItem'>; item: Item | undefined; id: string }) {
@@ -81,52 +85,54 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
                 <th scope="col">Réserves</th>
               </tr>
             </thead>
-            <tbody>
-              {m.rows.flatMap((r) => {
-                const span = Math.max(1, r.tests.length);
-                const head = (
-                  <th scope="rowgroup" rowSpan={span}>
-                    <Ref ctx={ctx} item={byId.get(r.id)} id={r.id} /> <span className="small">{r.title}</span>
-                  </th>
-                );
-                const tail = (
-                  <>
-                    <td rowSpan={span}>
-                      <Refs ctx={ctx} ids={r.actionIds} byId={byId} />
-                    </td>
-                    <td rowSpan={span}>
-                      <Refs ctx={ctx} ids={r.reserveIds} byId={byId} />
-                    </td>
-                  </>
-                );
-                if (r.untested) {
-                  return [
-                    <tr key={r.id} data-requirement={r.ref} data-untested="true">
+            {m.rows.map((r) => {
+              const span = Math.max(1, r.tests.length);
+              const head = (
+                <th scope="rowgroup" rowSpan={span}>
+                  <Ref ctx={ctx} item={byId.get(r.id)} id={r.id} /> <span className="small">{r.title}</span>
+                </th>
+              );
+              const tail = (
+                <>
+                  <td rowSpan={span}>
+                    <Refs ctx={ctx} ids={r.actionIds} byId={byId} />
+                  </td>
+                  <td rowSpan={span}>
+                    <Refs ctx={ctx} ids={r.reserveIds} byId={byId} />
+                  </td>
+                </>
+              );
+              // Un groupe de lignes (`<tbody>`) par exigence : l'en-tête `rowgroup` couvre exactement ce groupe.
+              return (
+                <tbody key={r.id}>
+                  {r.untested ? (
+                    <tr data-requirement={r.ref} data-untested="true">
                       {head}
                       <td colSpan={3}>
                         <span className="quality-flag">{UNTESTED_TEXT}</span>
                       </td>
                       {tail}
-                    </tr>,
-                  ];
-                }
-                return r.tests.map((t, i) => (
-                  <tr key={`${r.id}-${t.id}`} data-requirement={r.ref} data-test={t.ref}>
-                    {i === 0 && head}
-                    <th scope="row">
-                      <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> <span className="small">{t.title}</span>
-                    </th>
-                    <td>
-                      <Result t={t} byId={byId} />
-                    </td>
-                    <td>
-                      <Refs ctx={ctx} ids={t.openAnomalyIds} byId={byId} />
-                    </td>
-                    {i === 0 && tail}
-                  </tr>
-                ));
-              })}
-            </tbody>
+                    </tr>
+                  ) : (
+                    r.tests.map((t, i) => (
+                      <tr key={t.id} data-requirement={r.ref} data-test={t.ref}>
+                        {i === 0 && head}
+                        <th scope="row">
+                          <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> <span className="small">{t.title}</span>
+                        </th>
+                        <td>
+                          <Result t={t} byId={byId} />
+                        </td>
+                        <td>
+                          <Refs ctx={ctx} ids={t.openAnomalyIds} byId={byId} />
+                        </td>
+                        {i === 0 && tail}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              );
+            })}
           </table>
         </div>
       )}
@@ -135,6 +141,19 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
           <h3 className="quality-flag">{ORPHANS_TITLE}</h3>
           <ul>
             {m.orphanTests.map((t) => (
+              <li key={t.id} data-test={t.ref}>
+                <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> {t.title} — <Result t={t} byId={byId} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {m.hiddenRequirementTests.length > 0 && (
+        <div data-quality="exigence-non-visible">
+          <h3>{HIDDEN_REQUIREMENT_TITLE}</h3>
+          <p className="small muted">{HIDDEN_REQUIREMENT_HINT}</p>
+          <ul>
+            {m.hiddenRequirementTests.map((t) => (
               <li key={t.id} data-test={t.ref}>
                 <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> {t.title} — <Result t={t} byId={byId} />
               </li>

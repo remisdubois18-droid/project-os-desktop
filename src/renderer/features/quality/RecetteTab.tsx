@@ -6,7 +6,7 @@
  * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion », liens de la
  * matrice de traçabilité, étape 3) et
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) par `callIfAllowed` ; droit d'écrire lu sans trace
- * par `decisionFor`. Jamais un appel « pour voir ». AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
+ * par `decisionFor` (`items.create` pour préparer, `items.delete` pour annuler). Jamais un appel « pour voir ». AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
  * la personne, selon le workflow de la méthode ; le logiciel n'écrit ni verdict, ni levée, ni signature.
  */
 import { useMemo, useState, type ReactNode } from 'react';
@@ -25,12 +25,15 @@ import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
-import { prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
+import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
 export const RESERVE_STATUS_LABELS: Record<ReserveStatus, string> = { open: 'Ouvertes', blocked: 'Bloquantes', lifted: 'Levées', cancelled: 'Annulées' };
 export const READ_ONLY_TEXT = 'Ce projet est en lecture : l’onglet montre la recette sans rien modifier.';
 export const PARTIAL_TEXT = 'Copie partielle : les compteurs ne portent que sur les éléments visibles dans votre périmètre.';
 export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne, selon les statuts de la méthode.';
+export const ANOMALIES_ALL_CAMPAIGNS = 'Anomalies ouvertes sur ses cas de test (toutes campagnes)';
+export const ANOMALIES_SCOPE_HINT =
+  'La méthode relie une anomalie au cas de test, pas à une exécution : on ne sait pas dans quelle campagne elle a été ouverte. Une anomalie ouverte compte donc dans chaque campagne qui exécute son cas de test ; le total des anomalies ouvertes du projet, plus bas, la compte une seule fois.';
 
 /** La méthode du projet a-t-elle un bloc `modules.quality` valide ? */
 export function qualityAvailable(def: MethodDefinition): boolean {
@@ -72,7 +75,7 @@ function CampaignsTable({ ctx, overview, byId }: { ctx: Pick<ProjectContext, 'op
             <th scope="col">En échec</th>
             <th scope="col">À exécuter</th>
             <th scope="col">Abandonnés</th>
-            <th scope="col">Anomalies ouvertes</th>
+            <th scope="col">{overview.anomalyScope === 'tests' ? ANOMALIES_ALL_CAMPAIGNS : 'Anomalies ouvertes'}</th>
             <th scope="col">Réserves ouvertes</th>
           </tr>
         </thead>
@@ -96,6 +99,11 @@ function CampaignsTable({ ctx, overview, byId }: { ctx: Pick<ProjectContext, 'op
           ))}
         </tbody>
       </table>
+      {overview.anomalyScope === 'tests' && (
+        <p className="small muted" data-quality="portee-anomalies">
+          {ANOMALIES_SCOPE_HINT}
+        </p>
+      )}
     </div>
   );
 }
@@ -168,8 +176,37 @@ function MilestoneReserves({ decisions }: { decisions: MilestoneDecision[] }) {
   );
 }
 
+/** Compte rendu de « Préparer » et de « Annuler ». « Annuler » n'est montré qu'avec le droit `items.delete` acquis. */
+export function PrepareOutcome({ done, undone, busy, canUndo, onUndo }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; canUndo: boolean; onUndo: () => void }) {
+  return (
+    <div role="status" aria-live="polite">
+      {done && (
+        <p>
+          {plural(done.created.length, 'exécution créée', 'exécutions créées', 'Aucune exécution créée')}
+          {done.created.length > 0 && ` : ${done.created.map((i) => i.ref).join(', ')}`}.{' '}
+          {done.skipped.length > 0 && <span data-quality="deja-prepares">{`${done.skipped.join(', ')} : ${ALREADY_PREPARED}${done.skipped.length > 1 ? 's' : ''}.`} </span>}
+          {done.error && <span className="quality-error">{done.error}</span>}{' '}
+          {done.created.length > 0 && canUndo && (
+            <Button disabled={busy} onClick={onUndo}>
+              Annuler
+            </Button>
+          )}
+        </p>
+      )}
+      {undone && (
+        <p>
+          {plural(undone.removed.length, 'exécution mise à la corbeille', 'exécutions mises à la corbeille', 'Aucune exécution retirée')}.
+          {undone.kept.map((k) => ` ${k.ref} : ${k.why}.`).join('')}
+          {undone.error && <span className="quality-error"> {undone.error}</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel({ projectId, config, campaigns, tests, decision, call }: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; decision: Decision; call: QualityCall }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; decision: Decision; deleteDecision: Decision; call: QualityCall }) {
+  const { projectId, config, campaigns, tests, executions, decision, deleteDecision, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -177,10 +214,13 @@ export function PreparePanel({ projectId, config, campaigns, tests, decision, ca
   const [undone, setUndone] = useState<UndoResult | null>(null);
   if (decision.permission !== 'yes' || !config.executions) return null;
   const campaign = campaigns.find((c) => c.id === campaignId);
+  // Cas de test qui ont déjà une exécution dans la campagne choisie : non cochables, dit à côté.
+  const already = preparedTestIds(config, executions, campaignId);
+  const toCreate = chosen.filter((id) => !already.has(id));
   const prepare = async () => {
     setBusy(true);
     setUndone(null);
-    const r = await prepareCampaign(call, decision, { projectId, config, campaignId, tests: tests.filter((t) => chosen.includes(t.id)) });
+    const r = await prepareCampaign(call, decision, { projectId, config, campaignId, tests: tests.filter((t) => chosen.includes(t.id)), executions });
     setDone(r);
     setChosen([]);
     setBusy(false);
@@ -188,7 +228,7 @@ export function PreparePanel({ projectId, config, campaigns, tests, decision, ca
   const undo = async () => {
     if (!done) return;
     setBusy(true);
-    setUndone(await undoPreparation(call, done.created));
+    setUndone(await undoPreparation(call, deleteDecision, done.created));
     setDone(null);
     setBusy(false);
   };
@@ -214,36 +254,17 @@ export function PreparePanel({ projectId, config, campaigns, tests, decision, ca
             <legend>Cas de test à exécuter</legend>
             {tests.map((t) => (
               <label key={t.id} className="quality-check">
-                <input type="checkbox" checked={chosen.includes(t.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, t.id] : chosen.filter((x) => x !== t.id))} /> {t.ref} — {t.title}
+                <input type="checkbox" disabled={already.has(t.id)} checked={chosen.includes(t.id) && !already.has(t.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, t.id] : chosen.filter((x) => x !== t.id))} /> {t.ref} — {t.title}
+                {already.has(t.id) && <span className="muted small"> ({ALREADY_PREPARED})</span>}
               </label>
             ))}
           </fieldset>
-          <Button variant="primary" disabled={busy || !campaign || chosen.length === 0} onClick={() => void prepare()}>
-            Préparer {plural(chosen.length, 'exécution', 'exécutions', 'les exécutions')}
+          <Button variant="primary" disabled={busy || !campaign || toCreate.length === 0} onClick={() => void prepare()}>
+            Préparer {plural(toCreate.length, 'exécution', 'exécutions', 'les exécutions')}
           </Button>
         </>
       )}
-      <div role="status" aria-live="polite">
-        {done && (
-          <p>
-            {plural(done.created.length, 'exécution créée', 'exécutions créées', 'Aucune exécution créée')}
-            {done.created.length > 0 && ` : ${done.created.map((i) => i.ref).join(', ')}`}.{' '}
-            {done.error && <span className="quality-error">{done.error}</span>}{' '}
-            {done.created.length > 0 && (
-              <Button disabled={busy} onClick={() => void undo()}>
-                Annuler
-              </Button>
-            )}
-          </p>
-        )}
-        {undone && (
-          <p>
-            {plural(undone.removed.length, 'exécution mise à la corbeille', 'exécutions mises à la corbeille', 'Aucune exécution retirée')}.
-            {undone.kept.map((k) => ` ${k.ref} : ${k.why}.`).join('')}
-            {undone.error && <span className="quality-error"> {undone.error}</span>}
-          </p>
-        )}
-      </div>
+      <PrepareOutcome done={done} undone={undone} busy={busy} canUndo={deleteDecision.permission === 'yes'} onUndo={() => void undo()} />
     </section>
   );
 }
@@ -322,12 +343,18 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const links = useQuery(() => callIfAllowed('links.list', { projectId }, projectId), [projectId], concerns);
   const hasPhases = (def.phases?.length ?? 0) > 0;
   const phases = useQuery(() => (hasPhases && !isCopy(ctx.project) ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, hasPhases], concerns);
-  const decision = useQuery<Decision>(() => (writable && config?.executions ? decisionFor('items.create', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable]);
+  // Dépendances complètes : le type des exécutions (une méthode republiée peut l'ajouter ou le retirer) relance la lecture du droit.
+  const execType = config?.executions?.typeKey ?? null;
+  const decision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.create', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
+  const deleteDecision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.delete', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
   const overview = useMemo(() => (config ? qualityOverview(def, config, ctx.items, links.data ?? []) : null), [def, config, ctx.items, links.data]);
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const d = decision.data;
   const call: QualityCall = (m, p) => (callFor as (a: unknown, m: unknown, p: unknown) => Promise<never>)(d?.account, m, p);
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
-  const prepare = d ? <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} decision={d} call={call} /> : null;
+  const del: Decision = deleteDecision.data ?? { permission: 'no', account: undefined };
+  const prepare = d ? (
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
+  ) : null;
   return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} links={links.data ?? []} prepare={prepare} />;
 }

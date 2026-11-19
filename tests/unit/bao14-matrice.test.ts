@@ -69,9 +69,18 @@ describe('matrice', () => {
     expect(e2!.actionIds).toEqual([]);
   });
 
-  it('tests sans exigence signalés (champ vide ou exigence absente)', () => {
-    const items = [...jeu(), item('t4', 'cas_test', 'a_executer', { exigence: 'supprimee' }, { ref: 'CT-4' })];
-    expect(traceabilityMatrix(def, config, items, liens).orphanTests.map((t) => t.ref)).toEqual(['CT-3', 'CT-4']);
+  it('cas de test sans exigence (champ vide) distingué de « exigence non visible » (copie partielle, corbeille)', () => {
+    const items = [...jeu(), item('t4', 'cas_test', 'a_executer', { exigence: 'hors_perimetre' }, { ref: 'CT-4' })];
+    const m = traceabilityMatrix(def, config, items, liens);
+    expect(m.orphanTests.map((t) => t.ref)).toEqual(['CT-3']);
+    expect(m.hiddenRequirementTests.map((t) => t.ref)).toEqual(['CT-4']);
+  });
+
+  it('dernier résultat : une campagne sans date de fin est rangée par sa date de début', () => {
+    // c_late : sans fin, commencée le 2026-12-01, après la fin de c_new (2026-11-30) : son exécution est la dernière.
+    const items = [...jeu(), item('c_late', 'campagne', 'en_cours', { debut: '2026-12-01' }, { ref: 'CP-0' }), item('x9', 'execution', 'en_echec', { cas_test: 't1', campagne: 'c_late' }, { ref: 'EXE-9' })];
+    const [t1] = traceabilityMatrix(def, config, items, liens).rows[0]!.tests;
+    expect(t1!.last).toEqual({ outcome: 'failed', source: 'execution', executionId: 'x9', campaignId: 'c_late' });
   });
 
   it('déterministe et sans effet sur l’entrée ; sans exigences déclarées, matrice vide', () => {
@@ -79,6 +88,6 @@ describe('matrice', () => {
     const snap = JSON.stringify(items);
     expect(traceabilityMatrix(def, config, items, liens)).toEqual(traceabilityMatrix(def, config, [...items].reverse(), [...liens].reverse()));
     expect(JSON.stringify(items)).toBe(snap);
-    expect(traceabilityMatrix(def, { tests: config.tests }, items)).toEqual({ rows: [], orphanTests: [] });
+    expect(traceabilityMatrix(def, { tests: config.tests }, items)).toEqual({ rows: [], orphanTests: [], hiddenRequirementTests: [] });
   });
 });
