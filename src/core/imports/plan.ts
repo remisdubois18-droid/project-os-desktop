@@ -421,27 +421,56 @@ export function buildPlan(input: PlanInput): Plan {
   });
 
   // BAO-2 : hiérarchie gardée (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
-  const levelColumn = table.headers.indexOf(OUTLINE_LEVEL_HEADER);
-  if (settings.keepHierarchy === true && levelColumn >= 0) {
-    const h = hierarchyOf(
-      rows.map((row, i) => ({ level: readOutlineLevel(table.rows[i]!.cells[levelColumn]), kept: row.status !== 'error' && row.status !== 'skip', line: row.line })),
-    );
-    rows.forEach((row, i) => {
-      const parent = h.parentIndex[i];
-      const warning = h.warnings[i];
-      if (row.status === 'create' && parent !== null && parent !== undefined) {
-        row.parentIndex = parent;
-        row.parentLine = rows[parent]!.line;
-      }
-      // Avertissement non bloquant, par le canal existant (code générique `method_rule`, comme les dates ambiguës ; demande 11).
-      if (row.status === 'create' && warning) {
-        row.warnings.push(warning);
-        row.warningDetails.push({ code: 'method_rule', message: warning });
-      }
-    });
-  }
+  assignHierarchy(rows, table, settings);
 
   return { columns, targets, valueChoices, rows, problems };
+}
+
+/** Avertissement de hiérarchie posé sur chaque ligne (pour le retirer quand la hiérarchie est refaite). */
+const hierarchyWarningOf = new WeakMap<PlannedRow, string>();
+
+/**
+ * BAO-2 (D-259) : parent de chaque création d'après le niveau hiérarchique, quand `keepHierarchy` est vrai. Refaite par le
+ * service après chaque passage qui met des lignes en erreur (NULL d'Access/ODB, bornes du partage, simulation du noyau) :
+ * une ligne en erreur n'est jamais parent, son enfant est rattaché à l'ancêtre importé le plus proche, avec un avertissement.
+ * Rend vrai si le parent d'une ligne écrite a changé (le service refait alors la simulation). Sans le réglage : aucun effet.
+ */
+export function assignHierarchy(rows: PlannedRow[], table: CsvTable, settings: ImportSettings): boolean {
+  const levelColumn = table.headers.indexOf(OUTLINE_LEVEL_HEADER);
+  if (settings.keepHierarchy !== true || levelColumn < 0) return false;
+  const h = hierarchyOf(
+    rows.map((row, i) => ({ level: readOutlineLevel(table.rows[i]!.cells[levelColumn]), kept: row.status !== 'error' && row.status !== 'skip', line: row.line })),
+  );
+  let changed = false;
+  rows.forEach((row, i) => {
+    const previous = row.parentIndex;
+    delete row.parentIndex;
+    delete row.parentLine;
+    // Ligne en erreur ou ignorée : jamais parent ni enfant ; son dernier avertissement de hiérarchie reste (il dit à quoi
+    // elle aurait été rattachée).
+    if (row.status === 'error' || row.status === 'skip') return;
+    const old = hierarchyWarningOf.get(row);
+    if (old !== undefined) {
+      hierarchyWarningOf.delete(row);
+      const k = row.warningDetails.findIndex((w) => w.code === 'method_rule' && w.message === old);
+      if (k >= 0) row.warningDetails.splice(k, 1);
+      row.warnings = row.warningDetails.map((w) => w.message);
+    }
+    const parent = h.parentIndex[i];
+    const warning = h.warnings[i];
+    if (row.status === 'create' && parent !== null && parent !== undefined) {
+      row.parentIndex = parent;
+      row.parentLine = rows[parent]!.line;
+    }
+    if (row.parentIndex !== previous) changed = true;
+    // Avertissement non bloquant, par le canal existant (code générique `method_rule`, comme les dates ambiguës ; demande 11).
+    if (row.status === 'create' && warning) {
+      row.warningDetails.push({ code: 'method_rule', message: warning });
+      row.warnings = row.warningDetails.map((w) => w.message);
+      hierarchyWarningOf.set(row, warning);
+    }
+  });
+  return changed;
 }
 
 /** Compte des lignes par statut. */

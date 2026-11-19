@@ -162,6 +162,28 @@ describe('BAO-2 : parent sur deux postes et un point (UC-16, UC-42)', () => {
     await noConflict(w);
   }, 300_000);
 
+  it('relance 1 — N supprime P pendant que A crée C sous P : au rejeu, la création est acceptée partout (C sous P supprimé)', async () => {
+    const w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    const pp = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'P' });
+    await settle(w);
+    await w.n.call('items.delete', { id: pp.id, rev: pp.rev });
+    const c = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'C', parentId: pp.id });
+    const opA = lastOp(w.a, 'items.create');
+    await sync(w.n); // le point reçoit d'abord la suppression
+    const runA = await w.a.call('sync.syncNow');
+    expect(runA).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+    expect(opState(w.a, opA)!.state).not.toBe('refused');
+    await settle(w);
+    const view = sameEverywhere(w);
+    expect(view.find((r) => r.ref === c.ref)).toMatchObject({ parent: pp.ref });
+    for (const s of [w.a, w.n, w.p]) noCycle(s);
+    // Hors rejeu, un parent supprimé reste refusé (inchangé).
+    await expect(w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'D', parentId: pp.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await noConflict(w);
+  }, 300_000);
+
   it('déplacements croisés avant synchronisation : jamais de boucle ; le second est refusé au rejeu et tracé', async () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });

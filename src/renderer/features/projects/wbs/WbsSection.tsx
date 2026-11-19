@@ -4,7 +4,7 @@
  * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable et que le compte a le droit
  * (`permissionFor`, sans appel « pour voir »). Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
  */
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
@@ -15,17 +15,22 @@ import { useQuery } from '../../../api/hooks';
 import { callIfAllowed, permissionFor } from '../../../components/permissions';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
+import { createDeletedItemsLoader } from '../deleted-items';
 import { ADD_CHILD, ADD_CHILD_TITLE, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, SECTION_TITLE, UNDO } from './wbs-messages';
-import { ancestorsIn, subtreeHeightIn } from './wbs-model';
+import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
 import './wbs.css';
 
-/** Éléments qui peuvent devenir parent de `item` (règle unique, comme le service) : ni lui, ni un descendant, profondeur bornée. */
-export function parentChoices(item: Item, items: readonly Item[]): Item[] {
-  const height = subtreeHeightIn(items, item.id);
+/**
+ * Éléments qui peuvent devenir parent de `item` (règle unique, comme le service) : ni lui, ni un descendant, profondeur bornée.
+ * `deleted` : éléments supprimés lus, comptés dans les niveaux comme le fait le service, jamais proposés. Une seule table.
+ */
+export function parentChoices(item: Item, items: readonly Item[], deleted: readonly Item[] = []): Item[] {
+  const index = wbsIndex(items, deleted);
+  const height = subtreeHeightIn(index, item.id);
   return items
     .filter((c) => !c.deletedAt && c.id !== item.id)
-    .filter((c) => judgeParentMove({ itemId: item.id, itemRef: item.ref, parentId: c.id, parentRef: c.ref, ancestorsOfParent: ancestorsIn(items, c.id), subtreeHeight: height }).ok)
+    .filter((c) => judgeParentMove({ itemId: item.id, itemRef: item.ref, parentId: c.id, parentRef: c.ref, ancestorsOfParent: ancestorsIn(index, c.id), subtreeHeight: height }).ok)
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
 }
 
@@ -38,6 +43,8 @@ export function childrenWarning(items: readonly Item[], id: string): string {
 export interface WbsSectionViewProps {
   item: Item;
   items: readonly Item[];
+  /** Éléments supprimés du projet (comptés dans les niveaux, jamais proposés). */
+  deleted?: readonly Item[] | undefined;
   canMove: boolean;
   canCreate: boolean;
   busy: boolean;
@@ -53,7 +60,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const [title, setTitle] = useState('');
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
-  const choices = p.canMove ? parentChoices(p.item, p.items) : [];
+  const choices = useMemo(() => (p.canMove ? parentChoices(p.item, p.items, p.deleted) : []), [p.canMove, p.item, p.items, p.deleted]);
   const selectId = `wbs-parent-${p.item.id}`;
   const addId = `wbs-add-${p.item.id}`;
   return (
@@ -131,6 +138,10 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
     async () => (writable ? { move: (await permissionFor('items.setParent', projectId)) === 'yes', create: (await permissionFor('items.create', projectId)) === 'yes' } : { move: false, create: false }),
     [projectId, writable],
   );
+  // Supprimés du projet, lus sans trace (droit vérifié avant l'appel) seulement si le geste est permis : niveaux comptés comme le service.
+  const loader = useMemo(createDeletedItemsLoader, []);
+  useEffect(() => () => loader.cancel(), [loader]);
+  const deleted = useQuery(() => (rights.data?.move && project.data ? loader.load(project.data) : Promise.resolve([] as Item[])), [rights.data?.move, project.data, items]);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
   if (!findType(def, item.typeKey) || item.copy) return null;
@@ -168,6 +179,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
     <WbsSectionView
       item={item}
       items={all}
+      deleted={deleted.data ?? undefined}
       canMove={!!rights.data?.move}
       canCreate={!!rights.data?.create}
       busy={busy}

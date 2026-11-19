@@ -403,7 +403,7 @@ e2e pour l'étape 3) ; écris au journal l'étape atteinte. L'étape 2 ne dépen
 ## Demandes au coordinateur
 
 Recopiées et complétées par la session (2026-11-19). Les demandes 1 à 7 sont celles préparées au moment A (ci-dessous) ;
-8 à 10 sont nouvelles.
+8 à 12 sont nouvelles ; 13 vient de la relance 1.
 
 1. **Contrat des éléments** : entrée au journal § 8 de `docs/CONTRACTS.md` à l'intégration (`Item.parentId?`,
    `items.create.parentId`, `items.setParent`, migration `core.0019_item_parent`).
@@ -439,6 +439,20 @@ Recopiées et complétées par la session (2026-11-19). Les demandes 1 à 7 sont
 12. **Colonne « Niveau hiérarchique » d'un MPX à libellés propres — nouveau.** Un MPX dont l'enregistrement 60 nomme la
     colonne autrement (ex. « Outline Level ») n'est pas hiérarchisé (la fiche interdit de chercher un autre texte). Si un
     export réel le montre, lire le niveau par le numéro de champ 3 dans `mpx.ts` (titulaire du lecteur).
+13. **Déplacements croisés : divergence sans conflit présenté — nouveau (relance 1, zone SD).** Constat
+    (`tests/integration/bao2-replication.test.ts`, essai « déplacements croisés ») : X sous Y sur A, Y sous X sur N ; le point
+    garde Y sous X et refuse X sous Y ; A refuse l'opération reçue (« reçue non appliquée ici ») et **garde X sous Y**.
+    `items.setParent` est classé `none()` (`sync/recovery-fields.ts` l. 120) : aucun conflit n'est présenté, aucune valeur
+    n'est versée ; A montre un arbre différent des autres postes jusqu'à un geste de la personne. BAO-2 ne touche pas
+    `recovery-fields.ts`. Demande au titulaire de SD, au choix :
+    (a) **réaligner sur le point** : quand une opération locale `items.setParent` est refusée par le point, relire la
+    valeur du point pour cet élément (`parent_id` seul) et l'écrire localement sans opération nouvelle (même chemin que
+    l'abandon d'une écriture refusée, si SD en a un pour les rangements comme `items.reorder`) ;
+    (b) **présenter un conflit** : classer `items.setParent` en `update({ path: 'parentId', key: 'parentId' })` pour que la
+    réception refusée sur A ouvre un conflit « Parent » (valeur locale / valeur du point) dans la liste des conflits.
+    Proposition de BAO-2 : (a), car un parent n'est pas un texte saisi et (b) demande un libellé de conflit pour un
+    identifiant (références à lire). Essai prêt à adapter : la fin de l'essai « déplacements croisés » (`ROWS(w.a)` doit
+    alors valoir `pointView` sans les deux gestes). En attendant : limite écrite au guide (`04-projets-vues.md`, « Limites »).
 
 Demandes **préparées au moment A**, à recopier ici par la session au lancement si elles restent utiles :
 
@@ -685,3 +699,85 @@ seulement) ; avertissements sous le code `method_rule` (demande 11) ; un MPX à 
   coordination ; numéro de migration `core.0019` à confirmer à l'intégration (GANTT-LIENS prend `core.0018`).
 - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` en fin de session : « aucun chevauchement
   trouvé » ; 0 bloquant ; les trois mêmes alertes `UC_PARTAGE` (UC-06, UC-16, UC-18) qu'au début, à examiner par la revue.
+
+### 2026-11-19 — Relance 1 (relecture adverse « à corriger »)
+
+Partie de `claude/bao-2-sous-taches` (`fbd1bca`). Migration inchangée (`core.0019_item_parent` ; l'orchestrateur fixe
+l'ordre `core.0018_link_timing` puis `core.0019_item_parent`). Non faits ici (orchestrateur) : D1, D4, D5, D8, registre,
+STATUS, DECISIONS. Conteneur neuf : `npm ci` lancé avant le premier `npm run typecheck` (dépendances absentes).
+
+**1. Bloquant — import : enfant créé à la racine en silence. Fait.**
+- `src/core/imports/plan.ts` l. 424 et l. 428-475 : la hiérarchie sort de `buildPlan` dans une aide exportée
+  `assignHierarchy(rows, table, settings)`, qu'on peut refaire : elle efface `parentIndex` / `parentLine` de chaque ligne,
+  retire l'avertissement de hiérarchie qu'elle avait posé (table `hierarchyWarningOf`, l. 430), puis recalcule ; une
+  ligne en erreur ou ignorée n'est jamais parent (son enfant va à l'ancêtre importé, avec l'avertissement « La ligne N
+  (parent) n'est pas importée : rattachée à la ligne M. ») ; rend vrai si le parent d'une ligne écrite a changé.
+- `src/backend/modules/imports/service.ts` l. 732 : refaite après l'état NULL d'Access/ODB et `refuseOverApplyLimits` ;
+  l. 736-757 : simulation refaite tant que `assignHierarchy` change un parent (chaque tour ajoute au moins une erreur ;
+  avertissements du noyau pris au premier tour seulement, l. 742).
+- Exécution et rejeu : `parentOf` (l. 1221-1232) ; un enfant dont le parent n'est pas résolu est refusé **même sans garde**
+  (l. 1239, « parent non importé sur ce poste », identifiant consommé) : jamais créé à la racine.
+- Essais : `bao2-import.test.ts` l. 135 (parent refusé par le noyau à la simulation — 11ᵉ niveau — : l'enfant n'a plus
+  « sous la ligne N », il est rattaché à L10 avec l'avertissement, refusé lui aussi ; l'exécution est refusée entière, rien
+  écrit) ; l. 308 (parent refusé par les bornes du partage : aperçu « sous la ligne » de l'ancêtre, avertissement une seule
+  fois, même arbre sur A et B).
+
+**2. Rejeu et parent supprimé. Fait.** `src/backend/modules/core/items.ts` l. 506-508 (`checkParent`) : au rejeu
+(`callInfo().replayed`), un parent supprimé est accepté ; introuvable, autre projet, cycle et profondeur restent refusés.
+Vaut pour `items.create` et `items.setParent` rejoués. Hors rejeu : inchangé (refus). Essai à deux postes et un point :
+`bao2-replication.test.ts` l. 165 (N supprime P, A crée C sous P ; le point et N acceptent ; C sous P supprimé partout ;
+hors rejeu, D sous P est refusé).
+
+**3. Import et rejeu : parent « mettre à jour » refusé par la garde. Fait.** `parentOf` (`service.ts` l. 1221-1232) :
+ligne parent créée ici → son élément ; ligne parent « mettre à jour » (même refusée par la garde) ou inchangée → `itemId` ;
+l'élément doit exister dans le projet (supprimé accepté, comme au point 2). Essais : `bao2-import.test.ts` l. 285 (B modifie
+le lot ; sa mise à jour est « skipped » sur B, « Cadrer » est créé sous le lot sur B comme sur A) ; l. 267 (lot inchangé
+supprimé sur B : « Cadrer » rangé sous lui partout). **Changement d'essai assumé** : l'ancien « piège du rejeu » reposait
+sur ce cas (lot inchangé supprimé sur B → enfant refusé) ; il est réécrit (l. 233) sur le vrai piège qui reste : la ligne
+parent est une **création** refusée sur B (numéro de ticket en double) → l'enfant aussi, même motif, identifiants suivis.
+
+**4. Déplacements croisés. Non corrigé dans le code (zone SD) ; demande 13 écrite** (réaligner sur le point, proposé, ou
+présenter un conflit), `recovery-fields.ts` non modifié. Limite écrite au guide : `docs/guide/04-projets-vues.md` l. 100-101
+(« Aucun conflit n'est présenté… ») ; l. 102-103 : sous-élément créé sous un parent supprimé ailleurs (point 2).
+`docs/guide/10-import.md` (ma puce) : parent refusé à l'aperçu, parent rapproché non mis à jour ou supprimé sur un poste.
+
+**5. Mineurs. Fait.** `wbs-model.ts` l. 85-130 : `wbsIndex(items, deleted)` construit **une seule** table (par
+identifiant, enfants), le vivant gagne ; `ancestorsIn` / `subtreeHeightIn` acceptent l'index ; `moveTarget` (l. 157) le
+construit une fois. `WbsSection.tsx` l. 28-35 : `parentChoices(item, items, deleted)` compte les ancêtres et descendants
+supprimés comme le service, ne les propose jamais ; l. 63 : `useMemo` ; l. 142-145 : supprimés lus par
+`createDeletedItemsLoader` (droit vérifié sans trace, seulement si le geste est permis). Essai : `bao2-gestes.test.ts`
+l. 117 (chaîne sous deux ancêtres supprimés : le 10ᵉ niveau n'est plus proposé).
+
+**Commandes exécutées et décomptes (recopiés de la sortie)** :
+- Début : `npm run typecheck` → exit 0 (après `npm ci`) ; `node scripts/controle/check-overlaps.mjs --statique
+  --chantier BAO-2` → « Verdict : aucun chevauchement trouvé ».
+- **Rouge** : `npx vitest run tests/unit-web/bao2-gestes.test.ts tests/integration/bao2-import.test.ts
+  tests/integration/bao2-replication.test.ts` → « Test Files 3 failed (3) », « Tests 6 failed | 19 passed (25) » : simulation
+  (`expected 'create' to be 'error'`), parent supprimé rejoué à l'import (`expected [ { …(4) } ] to deeply equal [ { …(4) },
+  { …(4) } ]`), mise à jour refusée (`expected 'skipped' to be 'created'`), bornes du partage (`expected 3 to be 2`),
+  réplication (`refused` ≠ 0), choix du parent (`to not include 'A-108'`). Le « piège » réécrit passait déjà (comportement
+  conservé).
+- **Vert** : même commande → « Test Files 3 passed (3) », « Tests 25 passed (25) ». (Une première passe verte avait montré
+  que l'exécution est refusée « Aucune ligne à importer » quand plus rien n'est à créer : l'essai l'attend désormais.)
+- **Mutations** (une à la fois, fichier restauré) : 8 tuées — simulation non refaite ; résolution par `itemId` d'une ligne
+  « mettre à jour » retirée ; refus « parent non importé » sans garde retiré ; parent supprimé refusé au rejeu ; contrôle du
+  supprimé retiré partout ; supprimés ignorés dans `parentChoices` ; avertissement de hiérarchie non retiré (avait
+  **survécu**, assertion « une seule fois » ajoutée, puis tuée). 1 **équivalente** : retirer l'appel de `assignHierarchy`
+  avant la simulation (`service.ts` l. 732) — la boucle après la simulation corrige au tour suivant ; l'appel évite ce tour.
+- Voisins : 51 fichiers (`bao2-*`, `imports*`, `imp-mpp-*`, `aud-4-imports-*`, `acces-fuites-imports-apercu*`,
+  `sm18-import*`, `sec-imports-oracle*`, `tests/unit/import*`, `recovery-fields-inventory`, `d1a-ordre-deux-postes`,
+  `sync-conflicts`, `guide-*`) → « Test Files 50 passed | 1 skipped (51) », « Tests 487 passed | 92 skipped (579) »
+  (ignorés : lecteur `.mpp` non préparé et essais conditionnels du poste).
+- `npx vitest run tests/unit tests/unit-web` → « Test Files 5 failed | 856 passed | 2 skipped (863) », « Tests 15 failed |
+  10546 passed | 72 skipped (10633) » : `migrations-frozen` (1, attendu, demande 5) et 14 connus du lecteur OneNote
+  (`formats-matrix` 1, `formats-pieces` 1, `one-wasm-component` 10, `one-wasm-parity` 2), non touchés.
+- `node scripts/build.mjs` → exit 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao2-arbre.spec.ts
+  tests/e2e/imports.spec.ts tests/e2e/imports-formats-extra.spec.ts --trace off` → « 7 passed ».
+- Fin : `npm run typecheck` → exit 0 ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` → « Verdict : aucun chevauchement trouvé », avec les
+  trois mêmes alertes `UC_PARTAGE` (UC-06, UC-16, UC-18).
+
+**Limites et points ouverts** : point 4 en attente de SD (demande 13) ; `.mpp` toujours non prouvé (lecteur absent) ;
+aucun e2e nouveau pour ces cas (essais d'intégration à deux postes et un point) ; la règle « parent supprimé accepté au
+rejeu » laisse un sous-élément rangé à la racine « parent supprimé » sur tous les postes (dit au guide) ; demandes 1 à 12
+inchangées. Rien n'est déclaré « terminé » : l'intégration sur le produit assemblé revient à l'orchestrateur.
