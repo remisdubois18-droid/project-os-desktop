@@ -490,3 +490,5 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   CH-130 (aucun passage sur `anonymize.ts`).
 - 2026-11-19 (session SONDAGES) — **tranches 1 et 2 poussées** (noyau, module, droits, saisie par le chef de projet). Rien
   n'est intégré : tout est sur `claude/sondages`. Restitution complète en fin de mission, plus bas.
+- 2026-11-19 (session SONDAGES) — **tranche 3 poussée** (écrans : onglet « Sondages », quatre modèles, éditeur léger, urne plein
+  écran à sortie protégée, synthèse, export CSV et ODS ; section du guide). Trois parcours e2e passent sur le produit construit.
