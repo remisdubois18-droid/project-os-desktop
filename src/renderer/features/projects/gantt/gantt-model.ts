@@ -14,6 +14,7 @@ import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain
 import { isIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
+import { assigneeOf } from '../../../../core/reminders/compute';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE } from './gantt-messages';
 
@@ -28,6 +29,8 @@ export interface GanttRow {
   /** Jalon de phase (`phases.overview`) : en lecture. */
   phase: boolean;
   category: StateCategory | null;
+  /** Personne en charge (rôle « responsable », `assigneeOf`) ; `null` : l'équipe. */
+  assignee: string | null;
 }
 
 /** Jalon de phase : identifiant de ligne réservé, jamais celui d'un élément. */
@@ -56,7 +59,7 @@ export interface GanttModel {
   /** Liens vers ou depuis un autre projet : mention, hors du calcul. */
   external: { id: string; itemId: string; otherRef: string | null; direction: 'pred' | 'succ' }[];
   /** Entrée du calcul : tous les éléments datés du Planning (indépendamment du filtre d'affichage), annulés exclus. */
-  cpmTasks: CriticalPathTask[];
+  cpmTasks: (CriticalPathTask & { assignee: string | null })[];
   cpmLinks: CriticalPathLink[];
   /** Éléments annulés, hors du calcul. */
   cancelled: Set<string>;
@@ -99,11 +102,12 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
       milestone,
       phase: false,
       category: stateCategory(a.def, item.typeKey, item.state),
+      assignee: assigneeOf(a.def, item),
     });
   }
   for (const p of a.phases ?? []) {
     if (!p.plannedEnd || !isIsoDate(p.plannedEnd)) continue;
-    rows.push({ id: phaseRowId(p.key), ref: p.label, title: '', start: p.plannedEnd, end: p.plannedEnd, milestone: true, phase: true, category: null });
+    rows.push({ id: phaseRowId(p.key), ref: p.label, title: '', start: p.plannedEnd, end: p.plannedEnd, milestone: true, phase: true, category: null, assignee: null });
   }
 
   const shown = new Set(rows.map((r) => r.id));
@@ -128,14 +132,14 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   }
 
   const cancelled = new Set<string>();
-  const cpmTasks: CriticalPathTask[] = [];
+  const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
       continue;
     }
     const span = planningSpan(a.def, item);
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey) });
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
   }
   return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled };
 }

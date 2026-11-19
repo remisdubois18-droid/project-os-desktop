@@ -3,7 +3,8 @@
  * `docs/DEPENDENCIES.md`) ; tout le reste vient du produit :
  * - période d'un élément : `planningSpan`, la même règle que la frise ; filtre commun des vues : `useViewFilter` ;
  * - dépendances : liens `depends_on` lus par `links.list`, écrits par `links.create` / `links.delete` (fin → début seulement) ;
- * - chemin critique et marges : `criticalPath` du noyau, sur les jours de travail de l'équipe (`loadTeamCalendar`) ; aucune fonction PRO de SVAR ;
+ * - chemin critique et marges : `criticalPath` du noyau, chaque élément sur les jours de la personne en charge (`loadDueDays`, relance 1, D-256), sinon
+ *   sur ceux de l'équipe (`loadTeamCalendar`, aussi pour les hachures) ; l'origine des jours est dite sur chaque ligne ; aucune fonction PRO de SVAR ;
  * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; jamais un recalcul des successeurs ;
  * - droits : lus sans trace (`decisionFor`, `callIfAllowed`), `projectWritable`, `isCopy` ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent
@@ -15,29 +16,27 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'reac
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
-import { formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { planningSpan } from '../../../../core/domain/workday-spans';
 import { projectWritable } from '../../../../core/domain/project-writable';
-import { workParts } from '../../../../core/domain/workdays';
+import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
+import { loadDueDays } from '../views/use-automations';
+import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
-import { isoOf, localDate, shiftDays, stepper, svarEnd } from './gantt-dates';
+import { rowDaysOf, type RowDays } from './gantt-row-days';
+import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
+import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, writeDates, type GanttCall, type GanttUndo, type Outcome } from './gantt-write';
 import './gantt.css';
-
-interface Rights {
-  items: boolean;
-  linkCreate: boolean;
-  linkDelete: boolean;
-}
-const NO_RIGHTS: Rights = { items: false, linkCreate: false, linkDelete: false };
 
 const accessChanged = (n: readonly ChangeNotice[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
 
@@ -60,30 +59,57 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
   const team = useQuery(() => loadTeamCalendar(projectId), [projectId], planRefresh(projectId));
   const calendar = team.data?.calendar ?? null;
-  const rights = useQuery<Rights>(
+  // Jours de chaque personne en charge (relance 1) : même lecture que les échéances en jours de travail (`loadDueDays`), aucune méthode nouvelle.
+  const dueDays = useQuery(
     async () => {
-      if (copy || !writableProject) return NO_RIGHTS;
-      const [u, c, d] = await Promise.all([decisionFor('items.update', projectId), decisionFor('links.create', projectId), decisionFor('links.delete', projectId)]);
-      return { items: u.permission === 'yes', linkCreate: c.permission === 'yes', linkDelete: d.permission === 'yes' };
+      const scope = await readScreenScope();
+      // Enveloppé : une fonction rendue telle quelle serait prise par React pour une fonction de mise à jour de l'état.
+      return { of: await loadDueDays(scope.me ?? '', toIsoDate(new Date()), projectId) };
     },
-    [projectId, copy, writableProject],
-    accessChanged,
+    [projectId],
+    planRefresh(projectId),
   );
+  const rights = useQuery<GanttRights>(() => ganttRights({ projectId, copy, writable: writableProject, decide: decisionFor }), [projectId, copy, writableProject], accessChanged);
   const can = rights.data ?? NO_RIGHTS;
+  const readOnlySentence = readOnlyOf(copy, writableProject);
 
   const model = useMemo(
     () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, phases: phases.data?.phases ?? null }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data],
   );
-  const cpm = useMemo(() => criticalPath({ tasks: model.cpmTasks, links: model.cpmLinks, calendar }), [model, calendar]);
+  // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des
+  // personnes n'est pas revenue, l'équipe sans mention.
+  const rowDays = useMemo(() => {
+    const t = team.data ? { calendar: team.data.calendar, origin: team.data.origin } : null;
+    const read = dueDays.data?.of;
+    return new Map<string, RowDays>(model.cpmTasks.map((x) => [x.id, read === undefined ? rowDaysOf(null, null, t) : rowDaysOf(x.assignee, read, t)]));
+  }, [model, team.data, dueDays.data]);
+  const calOf = (id: string): WorkCalendar | null => rowDays.get(id)?.calendar ?? calendar;
+  const cpm = useMemo(
+    () => criticalPath({ tasks: model.cpmTasks.map((x) => ({ ...x, calendar: rowDays.get(x.id)?.calendar ?? null })), links: model.cpmLinks, calendar }),
+    [model, rowDays, calendar],
+  );
   const scheduled = useMemo(() => new Map<string, ScheduledTask>(cpm.tasks.map((t) => [t.id, t])), [cpm]);
   const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
+  /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
+  const say = useCallback((text: string) => setMessage((prev) => ({ text, undo: prev.undo })), []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  // Éléments rendus par `items.update` : un second geste rapide part de leur `rev`, même si la liste du projet n'est pas encore relue (I1, relance 1).
+  const saved = useRef(new Map<string, Item>());
+  const keep = useCallback((item: Item) => {
+    const known = saved.current.get(item.id);
+    if (!known || item.rev > known.rev) saved.current.set(item.id, item);
+  }, []);
+  const currentItem = (id: string): Item | undefined => {
+    const listed = itemById.get(id);
+    const kept = saved.current.get(id);
+    return !kept ? listed : !listed || kept.rev > listed.rev ? kept : listed;
+  };
 
   const run = useCallback(
     async <T,>(work: () => Promise<Outcome<T>>, done: (value: T) => { text: string; undo: GanttUndo | null }) => {
@@ -92,23 +118,24 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       setBusy(true);
       try {
         const r = await work();
-        setMessage(r.ok ? done(r.value) : { text: M.announceFailed(r.why), undo: null });
+        if (r.ok) setMessage(done(r.value));
+        else say(M.announceFailed(r.why));
       } finally {
         busyRef.current = false;
         setBusy(false);
       }
     },
-    [],
+    [say],
   );
   const gcall = call as unknown as GanttCall;
 
   /** Applique un plan de dates (souris ou clavier). */
   const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize') => {
-    if (!plan.ok) return setMessage({ text: plan.why, undo: null });
-    const item = itemById.get(row.id);
+    if (!plan.ok) return say(plan.why);
+    const item = currentItem(row.id);
     if (!item) return;
     void run(
-      () => writeDates(gcall, item, plan.fields, plan.before),
+      () => writeDates(gcall, item, plan.fields, plan.before, keep),
       (undo) => ({
         text: row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end),
         undo,
@@ -117,14 +144,17 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
   const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !can.items ? readOnlySentence : null);
 
-  const step = stepper(calendar);
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
+    if (busyRef.current) return;
     const refused = refusal(row);
-    if (refused) return setMessage({ text: refused, undo: null });
-    const item = itemById.get(row.id);
+    if (refused) return say(refused);
+    const item = currentItem(row.id);
     if (!item) return;
+    // Un jour de travail de la personne en charge (sinon de l'équipe) ; la fin montrée est relue sur l'élément le plus récent.
+    const step = stepper(calOf(row.id));
     const shift = (iso: string) => step(iso, n);
-    if (resize && !row.milestone) applyPlan(row, planResizeEnd(def, item, row.end, shift), 'resize');
+    const end = planningSpan(def, item)?.end ?? row.end;
+    if (resize && !row.milestone) applyPlan(row, planResizeEnd(def, item, end, shift), 'resize');
     else applyPlan(row, planMove(def, item, shift), 'move');
   };
   const onRowKey = (row: GanttRow) => (e: KeyboardEvent<HTMLElement>) => {
@@ -144,8 +174,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
-  const live = useRef({ model, can, itemById, applyPlan, setMessage, refusal, addLink, removeLink, ctx });
-  live.current = { model, can, itemById, applyPlan, setMessage, refusal, addLink, removeLink, ctx };
+  const live = useRef({ model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx });
+  live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx };
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
       if (ev.inProgress) return false;
@@ -154,27 +184,29 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       if (!row || !ev.diff) return false;
       const refused = L.refusal(row);
       if (refused) {
-        L.setMessage({ text: refused, undo: null });
+        L.say(refused);
         return false;
       }
-      const item = L.itemById.get(row.id);
+      const item = L.currentItem(row.id);
       if (!item) return false;
+      const def = L.ctx.method.definition;
       const diff = ev.diff;
-      const shift = (iso: string) => shiftDays(iso, diff);
+      // La dépose s'aligne sur les jours de travail de la personne en charge (question 5 de la fiche, relance 1).
+      const cal = L.calOf(row.id);
       const hasStart = ev.task.start !== undefined;
       const hasEnd = ev.task.end !== undefined;
-      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, planMove(def, item, shift), 'move');
-      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, row.end, shift), 'resize');
-      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, row.start, row.end, shift), 'resize');
+      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, planMove(def, item, dropShift(cal, row.start, diff)), 'move');
+      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, row.end, dropShift(cal, row.end, diff)), 'resize');
+      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, row.start, row.end, dropShift(cal, row.start, diff)), 'resize');
       return false;
     });
     api.intercept('add-link', (ev: { link: { source?: string | number; target?: string | number; type?: string } }) => {
       const L = live.current;
       const pred = String(ev.link.source);
       const succ = String(ev.link.target);
-      if (!L.can.linkCreate) L.setMessage({ text: M.LINKS_READONLY, undo: null });
-      else if (ev.link.type !== 'e2s') L.setMessage({ text: M.LINK_TYPE_REFUSED, undo: null });
-      else if (isPhaseRow(pred) || isPhaseRow(succ)) L.setMessage({ text: M.PHASE_READONLY, undo: null });
+      if (!L.can.linkCreate) L.say(M.LINKS_READONLY);
+      else if (ev.link.type !== 'e2s') L.say(M.LINK_TYPE_REFUSED);
+      else if (isPhaseRow(pred) || isPhaseRow(succ)) L.say(M.PHASE_READONLY);
       else L.addLink(pred, succ);
       return false;
     });
@@ -182,7 +214,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const L = live.current;
       const link = L.model.links.find((l) => l.id === String(ev.id));
       if (!link) return false;
-      if (!L.can.linkDelete) L.setMessage({ text: M.LINKS_READONLY, undo: null });
+      if (!L.can.linkDelete) L.say(M.LINKS_READONLY);
       else L.removeLink(link.id, link.pred, link.succ);
       return false;
     });
@@ -201,7 +233,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoChange(gcall, u);
+      const r = await undoChange(gcall, u, keep);
       setMessage(r.ok ? { text: M.announceUndone, undo: null } : { text: M.undoRefused(r.why), undo: null });
     } finally {
       busyRef.current = false;
@@ -253,8 +285,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     [calendar],
   );
 
-  const readOnlySentence = copy ? M.READONLY_COPY : !writableProject ? M.READONLY_PROJECT : M.READONLY_RIGHTS;
-  const readonly = !can.items && !can.linkCreate && !can.linkDelete;
+  const readonly = isReadonly(can);
   const linkable = model.rows.filter((r) => !r.phase);
   const [succSel, setSuccSel] = useState('');
   const [predSel, setPredSel] = useState('');
@@ -342,6 +373,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               <th scope="col">{M.COL_FREE}</th>
               <th scope="col">{M.COL_CRITICAL}</th>
               <th scope="col">{M.COL_PREDECESSORS}</th>
+              <th scope="col">{M.COL_DAYS}</th>
             </tr>
           </thead>
           <tbody>
@@ -400,6 +432,21 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </ul>
                     )}
                   </td>
+                  <td data-testid="gantt-days">
+                    {r.phase || model.cancelled.has(r.id) || calendar === null ? (
+                      '—'
+                    ) : (
+                      <>
+                        {rowDays.get(r.id)?.origin ?? ''}
+                        {rowDays.get(r.id)?.mention && (
+                          <span className="muted" data-testid="gantt-days-mention">
+                            {' '}
+                            ({rowDays.get(r.id)?.mention})
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -444,6 +491,18 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           </form>
         )}
 
+        {model.external.length > 0 && (
+          <section data-testid="gantt-external">
+            <h3 className="small">{M.OTHER_PROJECT_TITLE}</h3>
+            <ul>
+              {model.external.map((x) => (
+                <li key={`${x.id}-${x.direction}`}>
+                  {x.direction === 'pred' ? M.externalPred(refOf(x.itemId), x.otherRef) : M.externalSucc(refOf(x.itemId), x.otherRef)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {cpm.lateLinks.length > 0 && (
           <section data-testid="gantt-late">
             <h3 className="small">{M.LATE_TITLE}</h3>

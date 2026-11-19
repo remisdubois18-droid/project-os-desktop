@@ -106,10 +106,19 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.pos-gantt .wx-delete-button-icon::before {
-  content: '×';
+/* Icônes de SVAR : la police « wxi » vient d'un CDN, jamais chargé. Le bouton qui retire un lien porte « × » et un nom lu par les lecteurs
+   d'écran ; toute autre icône (repli, drapeau d'échéance, menus : non employés) est masquée plutôt que montrée vide. */
+.pos-gantt [class*='wxi-'] {
+  display: none;
+}
+.pos-gantt i.wx-delete-button-icon {
+  display: inline;
+  font-family: inherit;
   font-style: normal;
   font-weight: 700;
+}
+.pos-gantt .wx-delete-button-icon::before {
+  content: '×' / 'Retirer le lien';
 }
 .gantt-status {
   display: flex;
