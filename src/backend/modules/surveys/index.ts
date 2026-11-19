@@ -16,6 +16,7 @@ import type { SurveysApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveSurveyAccessTarget } from './access';
 import { exportResponses, exportResults } from './export';
+import { readForm, readSurveyFile, writeFormFile, writeResponseFile } from './files';
 import { surveysMigrations } from './migrations';
 import { SurveyService } from './service';
 
@@ -48,6 +49,10 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
     'survey.castBallot': async (p) => svc().castBallot(p, await station()),
     'survey.exportResults': (p) => exportResults(ctx.requireSession(), svc(), p),
     'survey.exportResponses': (p) => exportResponses(ctx.requireSession(), svc(), p),
+    'survey.exportForm': (p) => writeFormFile(ctx.requireSession().info.directory, svc().formFile(p.id).text, p),
+    'survey.readForm': (p) => readForm(p),
+    'survey.writeResponseFile': (p) => writeResponseFile(ctx.app.currentSession?.info.directory ?? null, p),
+    'survey.importResponse': (p) => svc().importResponse(p, readSurveyFile(p.filePath)),
     'survey.checkUrn': async (p) => svc().checkUrn(p.id, await station()),
     'survey.recordClosing': (p) => svc().recordClosing(p),
   };

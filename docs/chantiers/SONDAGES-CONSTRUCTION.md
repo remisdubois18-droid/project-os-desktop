@@ -456,7 +456,33 @@ et signale-le. GANTT-LIENS et IA-REF : aucun fichier commun attendu hors du cata
    c'est réglé dans mes fichiers (écriture hors de l'opération, voir le journal). Les méthodes `people.*` (RES-PERS) sont dans
    le même cas : les noms saisis entrent dans `sync_ops.params` du poste. À regarder par leur responsable.
 6. **SONDAGES-D6 — journal des contrats** (`docs/CONTRACTS.md` § 8), ligne à verser : voir « Ligne du journal des contrats » au
-   journal ci-dessous (mise à jour à chaque tranche).
+   journal ci-dessous.
+7. **SONDAGES-D7 — listes fermées des méthodes de rejeu** (essais d'autres chantiers, rouges sur cette branche : 3 essais).
+   - `tests/unit/access.test.ts`, liste des l. 44-52 : ajouter `'survey.recordClosing',` après `'packs.record',`.
+   - `tests/unit/collab-doc-contrats.test.ts` : l. 107, `expect(REPLAY_ONLY_METHODS).toHaveLength(2 + RECORD_METHODS.length);`
+     devient `…toHaveLength(3 + RECORD_METHODS.length);` précédé de `expect(REPLAY_ONLY_METHODS).toContain('survey.recordClosing'); // SONDAGES : clôture d'un sondage anonyme` ;
+     l. 174, la liste attendue devient `['baselines.apply', 'imports.apply', 'survey.recordClosing', ...RECORD_METHODS].sort()`.
+8. **SONDAGES-D8 — nombre de tables du fichier du projet** (`tests/integration/cal-pret-fichier.test.ts`, l. 78 et l. 84, 1 essai
+   rouge) : deux tables de portée projet s'ajoutent (`survey_defs`, `survey_responses`) ; `53` devient `55` (titre et
+   `toHaveLength(55)`), toujours sous le plafond de 64. Les deux tables de bulletins, propres au poste, n'y entrent pas.
+9. **SONDAGES-D9 — genre « survey » au Journal** (2 essais rouges : `tests/integration/tl2-historique-api.test.ts` l. 181 et
+   `tests/integration/w4-1-journal-genres.test.ts` l. 39). Les événements d'un sondage portent le genre `survey` :
+   - `src/core/contracts/api/core.ts`, `HISTORY_KINDS` (l. 66 et suivantes) : ajouter `'survey',` à sa place alphabétique ;
+   - `src/backend/modules/backup/audit.ts`, `ENTITY_KIND_LABELS` (l. 94 et suivantes) : ajouter `survey: 'Sondage',`.
+   Tant que ce n'est pas fait, le Journal montre ces lignes sous la clé « survey » et le filtre par genre ne les propose pas.
+10. **SONDAGES-D10 — entrée de menu pour répondre à un questionnaire reçu** (proposition, rien de touché). Aujourd'hui
+    « Répondre à un questionnaire reçu » est un bouton de l'onglet « Sondages » d'un projet : la personne qui répond doit avoir
+    au moins un projet. Une rubrique de l'espace l'en dispenserait, mais une rubrique nouvelle tombe dans « Autres rubriques »
+    du modèle « Personne seule » et casse `tests/unit-web/a1-menu-defaut.test.ts` et `tests/e2e/a1-menu-simple.spec.ts`
+    (constat de RES-PERS, demande 5 de sa fiche) : à ranger dans `src/core/ui/templates.ts` par la coordination. L'ouverture
+    d'un fichier `.possondage` par double clic demande `src/main` : non faite, limite écrite au guide.
+11. **SONDAGES-D11 — précision pour D1 et D2** (SAV-ANON-COURRIELS). Colonnes à classer : `survey_defs` — `created_by`,
+    `updated_by` (noms de comptes, déjà dans `PERSON_NAME_COLUMNS`), `title`, `intro`, `info`, `questions`, `layout`, `results`
+    (texte libre : les commentaires anonymes figés y sont), `urn_station` (identifiant de poste) ; `survey_responses` —
+    `respondent_name` (nom de personne, **non couvert aujourd'hui**), `respondent_account_id` (identifiant de compte),
+    `answers` (texte libre), `created_by`, `updated_by` ; `survey_ballot_answers` — `value` (texte libre, bulletins d'un sondage
+    ouvert) : table à **vider** dans l'export anonymisé, avec `survey_ballot_counts`. Constat de l'essai du repère : tant que le
+    sondage est ouvert, `backup.exportData` contient les bulletins, **avec et sans** `anonymizeOthers` (sans nom ni date).
 
 ## Questions au propriétaire
 

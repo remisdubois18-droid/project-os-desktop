@@ -101,3 +101,15 @@ export function dump(x: BackendApp, except: readonly string[] = []): Record<stri
   }
   return out;
 }
+
+/** Tables d'un espace dont au moins une ligne contient `needle` (ligne lue en JSON). */
+export function tablesWith(x: BackendApp, needle: string): string[] {
+  return Object.entries(dump(x))
+    .filter(([, rows]) => rows.some((r) => r.includes(needle)))
+    .map(([table]) => table);
+}
+
+/** Lignes d'une table qui contiennent `needle`. */
+export function rowsWith(x: BackendApp, table: string, needle: string): string[] {
+  return (dump(x)[table] ?? []).filter((r) => r.includes(needle));
+}
