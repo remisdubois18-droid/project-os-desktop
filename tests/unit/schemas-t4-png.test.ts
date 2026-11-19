@@ -50,7 +50,8 @@ describe('SCHEMAS T4 — accord entre l’image et le dessin', () => {
   it('mêmes dimensions à un facteur entier de 1 à 4 ; tout autre rapport refusé', () => {
     const drawing = { width: 300, height: 120 };
     for (const k of PNG_SCALES) expect(pngMatchesDrawing({ width: 300 * k, height: 120 * k }, drawing)).toBe(true);
-    for (const image of [{ width: 301, height: 120 }, { width: 600, height: 360 }, { width: 1500, height: 600 }, { width: 150, height: 60 }, { width: 120, height: 300 }]) expect(pngMatchesDrawing(image, drawing)).toBe(false);
+    // Relance 1 : la moitié (150 × 60) est une réduction admise (grands schémas) ; elle est éprouvée dans `schemas-r1-png`.
+    for (const image of [{ width: 301, height: 120 }, { width: 600, height: 360 }, { width: 1500, height: 600 }, { width: 200, height: 80 }, { width: 120, height: 300 }]) expect(pngMatchesDrawing(image, drawing)).toBe(false);
   });
 
   it('facteur choisi par l’écran : 2, sauf pour un dessin très grand', () => {

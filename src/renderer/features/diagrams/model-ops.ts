@@ -15,14 +15,16 @@ export const MOVE_BIG_STEP = 100;
 const GAP_X = 80;
 const GAP_Y = 16;
 
-/** Texte simple d'un libellé : caractères de contrôle et sauts de ligne en espaces, espaces réunies, 300 caractères au plus. */
+/** Texte simple d'un libellé : caractères de contrôle et sauts de ligne en espaces, espaces réunies, 300 unités au plus (borne du
+ * modèle), coupé **entre deux signes** : un caractère hors du plan de base à cheval sur la borne est retiré entier. */
 export function cleanLabel(text: string): string {
-  return text
+  const flat = text
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
     .replace(/ {2,}/g, ' ')
-    .trim()
-    .slice(0, DIAGRAM_LIMITS.labelChars)
     .trim();
+  let cut = Math.min(flat.length, DIAGRAM_LIMITS.labelChars);
+  if (cut < flat.length && /[\uD800-\uDBFF]/.test(flat.charAt(cut - 1))) cut -= 1;
+  return flat.slice(0, cut).trim();
 }
 
 const q = (text: string) => `« ${displayLabel(text)} »`;

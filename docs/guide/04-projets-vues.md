@@ -1388,7 +1388,10 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 - **Exporter en PDF…** : le dessin, puis le **plan textuel** du schéma, sur une page A4 en paysage, avec la référence
   du document, sa version et la date de production. Un grand schéma est réduit pour tenir dans la largeur de la page.
 - **Exporter en PNG…** : une image du dessin, sur fond blanc, deux fois plus fine que l’affichage (une fois pour un
-  très grand schéma).
+  grand schéma). L’image a au plus 16 384 points de côté : un schéma plus grand (une procédure d’une soixantaine
+  d’étapes en ligne, par exemple) est **réduit** pour y tenir, et l’application le dit ; ses libellés peuvent alors être
+  petits. Pour un très grand schéma, préférez le **SVG** ou le **PDF**, qui gardent tout le détail. Si l’image ne peut
+  pas être faite sur le poste, l’application le dit et renvoie à ces deux formats.
 
 ### Limites à connaître
 
@@ -1398,8 +1401,18 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 - Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
 - Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à
   chaque bout) ; leurs libellés et le plan les distinguent.
-- Un fichier de schéma modifié hors de l’application est relu avec méfiance : s’il n’est plus valide, l’application
-  refuse de l’ouvrir et le dit ; les versions précédentes restent dans l’onglet « Documents ».
+- Un fichier de schéma modifié hors de l’application est relu avec méfiance. Si la dernière version n’est plus un
+  schéma valide, l’application ouvre la **dernière version valide** (parmi les vingt précédentes) et le dit en haut de
+  l’éditeur ; **Enregistrer** fait alors la version suivante à partir d’elle, rien d’ancien n’est réécrit. Les exports
+  attendent cet enregistrement. Si aucune n’est valide, ou si le fichier a été altéré sur le disque, l’application
+  refuse de l’ouvrir et dit pourquoi ; les versions restent dans l’onglet « Documents ».
+- Un libellé en cours de saisie compte : ajouter un nœud (Alt + N), enregistrer (Ctrl + S) ou créer une tâche depuis
+  la branche le prennent tel qu’il est tapé, sans attendre Entrée.
+- **En équipe** (quand le partage est actif), un schéma créé ou enregistré sur un poste est repris sur les autres
+  **comme un document importé**. Si les droits sont attribués capacité par capacité, le droit « Créer un schéma » ou
+  « Enregistrer une version d’un schéma » ne suffit pas à cette reprise : la personne doit aussi avoir le droit
+  d’importer un document (ou d’en générer un) pour une création, et d’importer une version (ou de générer le
+  document) pour une nouvelle version. Sinon, la reprise est refusée sur les autres postes.
 - Dans l’onglet « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
   programme du poste, qui ne connaît pas ce format.
 - La mention « React Flow », en bas du dessin, nomme la bibliothèque qui l’affiche. Un clic dessus n’ouvre rien.
