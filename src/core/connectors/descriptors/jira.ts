@@ -24,12 +24,13 @@
  *   paramètre « Requête JQL » **s'ajoute** au projet : `project = "{projet}" AND ({requete}) ORDER BY created ASC` (choix
  *   d'attente de l'orchestrateur, question Q-JT2-1 de la fiche CONN-JT2 : la lecture reste dans le projet choisi). Le
  *   moteur ne sait pas rendre facultatif un fragment de requête : d'où deux descripteurs plutôt qu'un filtre. Motif de la
- *   requête saisie (`JQL_ADDED`) : pas de `ORDER BY` ; parenthèses équilibrées (trois niveaux au plus) ; texte entre
- *   guillemets doubles seulement, sans parenthèse ni barre oblique inverse dedans ; ni apostrophe ni barre oblique inverse
- *   ailleurs. Ainsi une parenthèse saisie ne peut pas fermer celle qui enferme la requête, et la requête ne sort pas du
+ *   requête saisie (`JQL_ADDED`) : pas les mots `ORDER BY` (toute casse, même entre guillemets ; « border by » est admis) ;
+ *   parenthèses équilibrées (trois niveaux au plus) ; texte entre guillemets doubles seulement, où tout est admis
+ *   (apostrophe comprise) sauf guillemet double, parenthèse et barre oblique inverse ; ni apostrophe ni barre oblique
+ *   inverse ailleurs. Ainsi une parenthèse saisie ne peut pas fermer celle qui enferme la requête, et la requête ne sort pas du
  *   projet [H : règles de citation de JQL non lues à la source].
  * - Version 2 (CONN-JT2) : une connexion réglée en version 1 reçoit « Le connecteur a changé » et se règle de nouveau
- *   (Modifier : choisir le projet).
+ *   (Modifier : saisir le projet ; le formulaire n'envoie que les valeurs déclarées ici, l'ancien filtre « jql » n'est pas repris).
  * - Identifiant distant = `id` (numéro interne, stable même si le ticket change de projet) ; la clé visible (« ABC-12 ») est
  *   la colonne « Clé ».
  * - Les colonnes portent le nom des champs d'une action de Project OS (Titre, Statut, Responsable, Échéance…) :
@@ -43,8 +44,8 @@ import type { RestSourceDescriptor } from '../descriptor';
 
 /** Texte hors parenthèses d'une requête saisie : tout caractère sauf parenthèse, guillemet, apostrophe et « \\ », ou un texte entre guillemets doubles sans parenthèse ni « \\ ». */
 const JQL_TEXT = String.raw`[^\(\)"'\\]|"[^"\(\)\\]*"`;
-/** Requête JQL ajoutée au projet : sans `ORDER BY`, parenthèses équilibrées sur trois niveaux au plus (voir l'en-tête). */
-export const JQL_ADDED = String.raw`(?![\s\S]*[Oo][Rr][Dd][Ee][Rr]\s+[Bb][Yy])(?:${JQL_TEXT}|\((?:${JQL_TEXT}|\((?:${JQL_TEXT}|\((?:${JQL_TEXT})*\))*\))*\))+`;
+/** Requête JQL ajoutée au projet : sans les mots `ORDER BY`, parenthèses équilibrées sur trois niveaux au plus (voir l'en-tête). */
+export const JQL_ADDED = String.raw`(?![\s\S]*\b[Oo][Rr][Dd][Ee][Rr]\s+[Bb][Yy]\b)(?:${JQL_TEXT}|\((?:${JQL_TEXT}|\((?:${JQL_TEXT}|\((?:${JQL_TEXT})*\))*\))*\))+`;
 
 const PROJECT = { key: 'projet', label: 'Projet Jira (clé, par exemple ABC)', pattern: '[A-Z][A-Z0-9_]{1,9}' };
 const FIELDS = 'summary,status,issuetype,priority,reporter,assignee,project,labels,duedate,updated';

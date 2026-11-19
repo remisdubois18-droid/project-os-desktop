@@ -238,16 +238,18 @@ describe('projet exigé ; requête saisie contrôlée : refus avant toute requê
     expect(await items()).toHaveLength(0);
   });
 
-  it('connexion réglée en version 1 : réglée de nouveau par une modification qui donne le projet ; un ancien filtre « jql » gardé la fait refuser', async () => {
+  it('connexion réglée en version 1 : réglée de nouveau par une modification qui donne le projet ; le formulaire n’envoie plus l’ancien filtre « jql », qu’un appel direct fait toujours refuser', async () => {
     jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
     const id = await createSource();
     const remoteOf = async () => (await g.app.call('connectors.get', { id })).remote!;
     const update = async (source: Record<string, unknown>) => g.app.call('connectors.update', { id, rev: (await g.app.call('connectors.get', { id })).rev, remote: { ...(await remoteOf()), source } as never });
     storeForm(g, id, { remote: (r) => ({ ...r, source: { descriptor: 'jira-cloud-issues', version: 1, params: {}, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } }) });
-    // Ce qu'envoie le formulaire d'aujourd'hui pour une telle connexion : le projet ajouté, l'ancien filtre gardé.
+    // Appel direct qui garderait l'ancien filtre (ce qu'envoyait le formulaire avant la relance 1) : toujours refusé.
     expect(await thrown(update({ ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } }))).toContain('Filtre « jql » inconnu de ce connecteur');
     expect(jira.log).toHaveLength(0);
-    // Sans l'ancien filtre : acceptée, et la lecture reste dans le projet donné.
+    // Ce qu'envoie le formulaire depuis la relance 1 (D-JT2-3) pour cette connexion, une fois le projet saisi : les seules
+    // clés que le descripteur déclare, à sa version — soit `SOURCE`, sans l'ancien filtre (prouvé sur la vue par
+    // `tests/unit-web/conn-jt2-ecrans.test.ts`). Acceptée, et la lecture reste dans le projet donné.
     await update(SOURCE);
     const a = await analyse(id);
     expect(a.problems).toEqual([]);

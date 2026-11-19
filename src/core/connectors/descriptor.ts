@@ -136,6 +136,12 @@ export const restSourceDescriptorSchema = z
       offsetParam: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/).optional(),
       /** Format interne jusqu'à CF-X : paramètre de requête du curseur (`body-cursor`, défaut : dernier segment du pointeur). */
       cursorParam: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/).optional(),
+      /**
+       * « Une page pleine sans page suivante n'est pas une fin sûre » (CONN-JT2, relance 1) : pour un outil qui plafonne sa
+       * réponse à `pageSize` enregistrements sans annoncer de suite, une réponse qui atteint ce plafond est refusée (lecture
+       * peut-être incomplète) au lieu de passer pour la fin de la liste. Absent ou faux : comportement ordinaire.
+       */
+      fullPageIsNotEnd: z.boolean().optional(),
     }),
     records: z.strictObject({
       at: pointer,
