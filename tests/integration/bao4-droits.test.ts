@@ -1,0 +1,238 @@
+/**
+ * BAO-4 étape 1 (UC-18) — droits des temps passés en espace d'équipe (appliqués en attendant la réponse à la question 1 de la fiche) :
+ * chacun saisit et lit les siens ; le Responsable de projet saisit pour une personne de la liste et lit le détail ; les autres comptes
+ * ne reçoivent que le total cumulé par élément ; chaque lecture et chaque écriture est décidée par projet et par élément ; un élément
+ * ou un projet non lu reçoit le même refus qu'un inconnu ; aucune lecture facultative n'inscrit un refus au Journal.
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { buildRules } from '../../src/core/access/catalog';
+import { ACCESS_PRESETS } from '../../src/core/access/presets';
+import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { UNKNOWN_ITEM, UNKNOWN_PROJECT } from '../../src/core/timesheets';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const RULES = buildRules(API_MODULE_PARAMS);
+const WS = { kind: 'workspace' } as const;
+const READ = { kind: 'nature', nature: 'read' } as const;
+const MON = '2026-11-16';
+const TUE = '2026-11-17';
+
+let env: TestEnv | undefined;
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+});
+
+const refused = async (p: Promise<unknown>) => {
+  try {
+    await p;
+  } catch (e) {
+    return e as { code: string; message: string; details?: unknown };
+  }
+  throw new Error('Un refus était attendu.');
+};
+
+async function team() {
+  env = testEnv();
+  const a: BackendApp = env.makeApp();
+  await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+  const beta = (await a.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id;
+  const a1 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire', charge: 10 } });
+  const a2 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul', charge: 4 } });
+  const b1 = await a.call('items.create', { projectId: beta, typeKey: 'action', title: 'Ailleurs', fields: { charge: 2 } });
+  const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
+  const account = async (name: string, permissions: readonly AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) => {
+    const acc = await a.call('access.createAccount', { name });
+    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions: [...permissions] });
+    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
+    return acc.id;
+  };
+  const preset = (key: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
+  const ids = {
+    marc: admin.id,
+    paul: await account('Paul', preset('responsable-projet')),
+    claire: await account('Claire', preset('contributeur')),
+    olga: await account('Olga', preset('observateur')),
+    // Compte limité à un autre projet ; compte limité à un type d'élément ; compte limité à un seul élément ; compte sans personne liée.
+    sophie: await account('Sophie', [{ grant: READ, scope: { kind: 'project', projectId: beta } }], { kind: 'project', projectId: beta }),
+    theo: await account('Théo', [{ grant: READ, scope: { kind: 'type', typeKey: 'action' } }]),
+    lea: await account('Léa', [{ grant: READ, scope: { kind: 'object', objectId: a1.id } }]),
+    nina: await account('Nina', preset('contributeur')),
+  };
+  // Liste des personnes : le nom d'un compte actif désigne ce compte (la personne lui est liée). Nina n'y est pas ; Hugo n'a pas de compte.
+  let people = (await a.call('people.list')).people;
+  for (const name of ['Marc', 'Paul', 'Claire', 'Olga', 'Sophie', 'Théo', 'Léa', 'Hugo']) people = (await a.call('people.add', { name })).people;
+  const person = (name: string) => people.find((p) => p.name === name)!.id;
+  const as = (accountId: string) => a.call('access.selectAccount', { accountId });
+  const denials = () => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'`)!.n;
+  const entries = () => a.requireSession().db.all<{ item_id: string; person_id: string; day: string; quantity: number }>('SELECT item_id, person_id, day, quantity FROM timesheets_entries ORDER BY item_id, person_id, day');
+  return { a, alpha, beta, a1, a2, b1, ids, person, as, denials, entries };
+}
+
+describe('BAO-4 : catalogue', () => {
+  it('lectures et « ses propres temps » toujours permises avec contrôle de l’appelant ; « pour une autre personne » : écriture du projet, groupe Budget et charge', () => {
+    for (const m of ['timesheets.week', 'timesheets.summary', 'timesheets.set', 'timesheets.setRemaining']) {
+      expect(RULES.get(m), m).toMatchObject({ status: 'always', group: 'finance', callerChecked: true });
+      expect(RULES.get(m)!.always!.length, m).toBeGreaterThan(40);
+    }
+    for (const m of ['timesheets.setFor', 'timesheets.erasePerson']) expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
+    // Aucune méthode du module ne relève de la règle par défaut.
+    expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'always', 'always', 'precise', 'precise']);
+  });
+});
+
+describe('BAO-4 : droits en équipe', () => {
+  it('chacun saisit et lit les siens ; le Contributeur ne saisit ni ne lit pour une autre personne et ne reçoit que le cumul par élément', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }] })).toEqual({ written: 1, removed: 0 });
+    await w.as(w.ids.claire);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 1 }, { itemId: w.a1.id, day: TUE, quantity: 0.5 }] })).toEqual({ written: 2, removed: 0 });
+    const who = new Map([[w.person('Claire'), 'Claire'], [w.person('Paul'), 'Paul']]);
+    expect(w.entries().map((e) => `${who.get(e.person_id)} ${e.day} ${e.quantity}`).sort()).toEqual([`Claire ${MON} 1`, `Claire ${TUE} 0.5`, `Paul ${MON} 3`]);
+    const before = w.denials();
+    // Sa semaine : ses cases seulement ; elle ne peut afficher qu'elle-même.
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week).toMatchObject({ team: true, canManage: false, self: { name: 'Claire' }, person: { name: 'Claire' }, people: [{ name: 'Claire' }] });
+    expect(week.rows.find((r) => r.itemId === w.a1.id)!.cells).toEqual([{ day: MON, quantity: 1 }, { day: TUE, quantity: 0.5 }]);
+    // La semaine d'une autre personne, existante ou non : le même refus, rien n'est dit d'elle.
+    const other = await refused(w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Paul') }));
+    const nobody = await refused(w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: 'personne-inconnue' }));
+    expect(other).toMatchObject({ code: 'FORBIDDEN' });
+    expect(nobody).toMatchObject({ code: other.code, message: other.message });
+    // Le tableau : réalisé cumulé par élément (4,5 = 3 de Paul + 1,5 d'elle), sa part, jamais le détail par personne.
+    const s = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(s.canManage).toBe(false);
+    expect(s.removedPeople).toBeUndefined();
+    const row = s.rows.find((r) => r.itemId === w.a1.id)!;
+    expect(row).toMatchObject({ actual: 4.5, mine: 1.5, remaining: 5.5 });
+    expect(row.byPerson).toBeUndefined();
+    const text = JSON.stringify([s, week]);
+    expect(text).not.toContain('Paul');
+    expect(text).not.toContain(w.person('Paul'));
+    expect(text).not.toContain(MON.slice(5) + '","quantity":3');
+    // Aucune de ces lectures n'a inscrit de refus au Journal.
+    expect(w.denials()).toBe(before);
+    // Saisir pour une autre personne : vrai refus du contrôle d'accès (inscrit), rien d'écrit.
+    expect(await refused(w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Paul'), entries: [{ itemId: w.a1.id, day: TUE, quantity: 9 }] }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await refused(w.a.call('timesheets.erasePerson', { projectId: w.alpha, personId: w.person('Paul') }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.entries()).toHaveLength(3);
+    expect(w.denials()).toBe(before + 2);
+  }, 120_000);
+
+  it('Responsable de projet et Administrateur : saisissent pour une personne de la liste (même sans compte), lisent le détail de toutes', async () => {
+    const w = await team();
+    await w.as(w.ids.claire);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 1 }] });
+    for (const id of [w.ids.paul, w.ids.marc]) {
+      await w.as(id);
+      await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a1.id, day: TUE, quantity: 2 }] });
+      const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Claire') });
+      expect(week).toMatchObject({ canManage: true, person: { name: 'Claire' } });
+      expect(week.people.map((p) => p.name)).toEqual(['Claire', 'Hugo', 'Léa', 'Marc', 'Olga', 'Paul', 'Sophie', 'Théo']);
+      expect(week.rows.find((r) => r.itemId === w.a1.id)!.cells).toEqual([{ day: MON, quantity: 1 }]);
+      const row = (await w.a.call('timesheets.summary', { projectId: w.alpha })).rows.find((r) => r.itemId === w.a1.id)!;
+      expect(row.byPerson).toEqual([
+        { personId: w.person('Claire'), name: 'Claire', actual: 1 },
+        { personId: w.person('Hugo'), name: 'Hugo', actual: 2 },
+      ]);
+    }
+    expect(w.denials()).toBe(0);
+  }, 120_000);
+
+  it('Observateur : saisit ses propres temps comme tout compte (appliqué en attendant, question 1) ; compte sans personne liée : refusé, personne n’est créée', async () => {
+    const w = await team();
+    await w.as(w.ids.olga);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 0.5 }] })).toEqual({ written: 1, removed: 0 });
+    expect(w.entries().map((e) => e.person_id)).toEqual([w.person('Olga')]);
+    await w.as(w.ids.nina);
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week).toMatchObject({ self: null, person: null, people: [], canManage: false });
+    expect(week.rows.every((r) => r.cells.length === 0)).toBe(true);
+    const r = await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 1 }] }));
+    expect(r).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('rattaché à aucune personne') });
+    expect(w.entries()).toHaveLength(1);
+    await w.as(w.ids.marc);
+    expect((await w.a.call('people.list')).people.some((p) => p.name === 'Nina')).toBe(false);
+    expect(w.denials()).toBe(0);
+  }, 120_000);
+
+  it('compte limité à un autre projet : même refus qu’un projet ou un élément inconnu, à la lecture comme à l’écriture, sans refus inscrit', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }] });
+    await w.as(w.ids.sophie);
+    for (const read of [
+      (projectId: string) => w.a.call('timesheets.week', { projectId, weekOf: MON }),
+      (projectId: string) => w.a.call('timesheets.summary', { projectId }),
+    ]) {
+      const real = await refused(read(w.alpha));
+      const fake = await refused(read('projet-inconnu'));
+      expect(real).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_PROJECT });
+      expect(JSON.stringify(real)).toBe(JSON.stringify(fake));
+    }
+    for (const write of [
+      (itemId: string) => w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId, day: MON, quantity: 1 }] }),
+      (itemId: string) => w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId, remaining: 1 }),
+    ]) {
+      const real = await refused(write(w.a1.id));
+      const fake = await refused(write('element-inconnu'));
+      expect(real).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+      expect(JSON.stringify(real)).toBe(JSON.stringify(fake));
+    }
+    // Un élément de son projet, présenté sous l'autre projet : même refus encore.
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.b1.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+    expect(w.entries()).toHaveLength(1);
+    expect(w.a.requireSession().db.all('SELECT * FROM timesheets_remaining')).toEqual([]);
+    expect(w.denials()).toBe(0);
+    // Dans son projet, elle saisit ses temps.
+    expect(await w.a.call('timesheets.set', { projectId: w.beta, entries: [{ itemId: w.b1.id, day: MON, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+  }, 120_000);
+
+  it('lecture partielle : compte limité à un type lit et saisit sur ce type ; compte limité à un élément ne reçoit ni ligne ni total des autres', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }, { itemId: w.a2.id, day: MON, quantity: 2 }] });
+    // Limité au type « action » (ne lit pas la fiche du projet) : les deux actions, et sa propre saisie.
+    await w.as(w.ids.theo);
+    expect((await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON })).rows.map((r) => r.title)).toEqual(['Migration', 'Recette']);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: TUE, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).totals).toMatchObject({ planned: 14, actual: 6 });
+    // Limitée à l'élément « Migration » : une seule ligne, des totaux sans l'autre élément ; saisir sur l'autre : même refus qu'un inconnu.
+    await w.as(w.ids.lea);
+    const s = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(s.rows.map((r) => r.title)).toEqual(['Migration']);
+    expect(s.totals).toEqual({ planned: 10, actual: 3, remaining: 7, variance: 0 });
+    expect(JSON.stringify(s)).not.toContain('Recette');
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week.rows.map((r) => r.title)).toEqual(['Migration']);
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: TUE, quantity: 0.25 }] })).toEqual({ written: 1, removed: 0 });
+    expect(w.denials()).toBe(0);
+  }, 120_000);
+
+  it('réestimer le reste à faire : la personne en charge de l’élément ou le Responsable de projet ; tout autre compte est refusé', async () => {
+    const w = await team();
+    await w.as(w.ids.claire);
+    // Claire est en charge de « Migration », pas de « Recette ».
+    const mine = await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 8 });
+    expect(mine.rows.map((r) => [r.title, r.remaining, r.remainingSource, r.canReestimate])).toEqual([
+      ['Migration', 8, 'reestimated', true],
+      ['Recette', 4, 'computed', false],
+    ]);
+    expect(mine.rows[0]!.estimate).toMatchObject({ estimatedBy: 'Claire' });
+    expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a2.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('personne en charge') });
+    await w.as(w.ids.olga);
+    expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN' });
+    await w.as(w.ids.paul);
+    const all = await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: null });
+    expect(all.rows.map((r) => [r.remaining, r.remainingSource, r.canReestimate])).toEqual([[10, 'computed', true], [4, 'computed', true]]);
+    expect(w.denials()).toBe(0);
+  }, 120_000);
+});

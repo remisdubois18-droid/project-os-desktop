@@ -458,6 +458,31 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
   'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
+  /* BAO-4 — début du bloc du chantier (temps passés, UC-18) */
+  // Lectures et « ses propres temps » : toujours permises, le service décide pour le compte de l'appel, à blanc et sans trace
+  // (`timesheets/service.ts`) : par élément (décision de lecture d'`items.get` : rien d'un élément non lu ; élément ou projet inconnu ou
+  // non lu, même refus), et par personne (le détail d'une autre personne exige « Saisir les temps d'une autre personne » sur le projet).
+  // Sans cela, un compte limité à un type d'élément ne lirait pas sa propre feuille, et le Contributeur ou l'Observateur (aucune
+  // écriture du groupe « Budget et charge ») ne saisiraient pas leurs temps.
+  'timesheets.week': {
+    ...always('Lire sa feuille de temps de la semaine dans un projet', 'finance', 'Le service ne rend que les temps de la personne du compte, sur les seuls éléments que ce compte lit ; ceux d’une autre personne exigent « Saisir les temps d’une autre personne » sur le projet.'),
+    callerChecked: true,
+  },
+  'timesheets.summary': {
+    ...always('Lire le prévu, le réalisé et le reste à faire des éléments', 'finance', 'Le service ne rend que les éléments que ce compte lit, avec un réalisé cumulé par élément ; le détail par personne exige « Saisir les temps d’une autre personne » sur le projet.'),
+    callerChecked: true,
+  },
+  'timesheets.set': {
+    ...always('Saisir ses propres temps passés', 'finance', 'Chacun saisit les siens : la personne est celle du compte de l’appel (aucun paramètre de personne), sur les seuls éléments que ce compte lit, dans un projet modifiable.', 'write'),
+    callerChecked: true,
+  },
+  'timesheets.setRemaining': {
+    ...always('Réestimer le reste à faire d’un élément dont on a la charge', 'finance', 'Le service refuse tout autre compte que la personne en charge de l’élément et qui tient « Saisir les temps d’une autre personne » sur le projet ; élément non lu : même refus qu’un élément inconnu.', 'write'),
+    callerChecked: true,
+  },
+  'timesheets.setFor': w('Saisir les temps d’une autre personne (et lire le détail de toutes)', 'finance', project()),
+  'timesheets.erasePerson': w('Effacer les temps d’une personne retirée de la liste', 'finance', project()),
+  /* BAO-4 — fin du bloc du chantier */
 
   /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
   // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer

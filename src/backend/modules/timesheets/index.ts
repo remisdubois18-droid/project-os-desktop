@@ -1,0 +1,52 @@
+/**
+ * Module backend « timesheets » — responsable : chantier BAO-4 (temps passés : feuille de temps, prévu contre réalisé, reste à faire ;
+ * UC-18). Migrations : identifiants `timesheets.NNNN_nom`. Méthodes d'API : `timesheets.*` (contrat : src/core/contracts/api/timesheets.ts).
+ *
+ * **Propre au poste** tant que le partage en équipe est en pause (réponse du propriétaire, D-259) : les deux tables ne sont ni
+ * répliquées ni dans le fichier d'un projet, aucune méthode n'est captée ni rejouée, et les deux genres d'historique du module
+ * (`timesheet`, `timesheet_remaining`) restent sur le poste. Un temps saisi sur un poste ne se voit pas sur un autre.
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type { TimesheetsApi } from '../../../core/contracts/api';
+import { TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { timesheetsMigrations } from './migrations';
+import { TimesheetsService, type Caller } from './service';
+
+const SERVICE = 'timesheets';
+const TABLES = ['timesheets_entries', 'timesheets_remaining'] as const;
+
+function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof TimesheetsApi & string> {
+  const svc = () => ctx.requireSession().service(SERVICE, (s) => new TimesheetsService(s));
+  /**
+   * Quatre méthodes sont toujours permises au catalogue : le dispatcher sort avant de résoudre le compte. En équipe, ce garde refait ce
+   * que toute méthode ordinaire subit (comme `workcal.get`) : sans compte choisi sur ce poste, aucun droit ; le refus d'un compte protégé
+   * dont le code a perdu son vérificateur vient du contrôle d'accès lui-même (`callerChecked`). Lu par `access.status`, toujours permise.
+   */
+  const caller = async (): Promise<Caller> => {
+    const status = await ctx.app.call('access.status');
+    if (status.team && !status.currentAccount) throw new PosError('FORBIDDEN', 'Aucun compte n’est choisi sur ce poste : choisissez votre compte pour lire ou saisir des temps.');
+    return { team: status.team };
+  };
+  return {
+    'timesheets.week': async (p) => svc().week(p.projectId, p.weekOf, p.personId, await caller()),
+    'timesheets.summary': async (p) => svc().summary(p.projectId, await caller()),
+    'timesheets.set': async (p) => svc().set(p.projectId, undefined, p.entries, await caller()),
+    'timesheets.setFor': async (p) => svc().set(p.projectId, p.personId, p.entries, await caller()),
+    'timesheets.setRemaining': async (p) => svc().setRemaining(p.projectId, p.itemId, p.remaining, await caller()),
+    'timesheets.erasePerson': async (p) => svc().erasePerson(p.projectId, p.personId, await caller()),
+  };
+}
+
+export const timesheetsModule: BackendModule = {
+  id: 'timesheets',
+  migrations: timesheetsMigrations,
+  createHandlers: createTimesheetsHandlers,
+  /** Port de la liste des personnes : après une fusion confirmée, les temps suivent la personne gardée (clé de service, sans import). */
+  onSessionOpen(session) {
+    session.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, (s) => ({
+      personMerged: (absorbedId, keepId) => s.service(SERVICE, (x) => new TimesheetsService(x)).personMerged(absorbedId, keepId),
+    }));
+  },
+  replication: { stationTables: [...TABLES], uncapturedMethods: ['timesheets.*'], stationEventKinds: [TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND] },
+};
