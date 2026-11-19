@@ -9,7 +9,7 @@ import { ACCESS_PRESETS, buildRules, selectorCovers } from '../../src/core/acces
 const RULES = buildRules(API_MODULE_PARAMS);
 // AP-T15 (D-253, relance 1) : la lecture du réglage des données envoyées à l'IA suit l'assistant (groupe de l'IA), en attendant
 // la réponse du propriétaire à sa question 5 ; Contributeur, Valideur et Observateur ne la lisent donc pas.
-const ASSISTANT_READS = ['providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns', 'assistantSettings.dataClasses'];
+const ASSISTANT_READS = ['providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns', 'assistantSettings.dataClasses', 'assistantFill.preview', 'assistantFill.marks'];
 
 const covered = (key: string): Set<string> => {
   const preset = ACCESS_PRESETS.find((p) => p.key === key)!;

@@ -133,7 +133,7 @@ describe('clé absente, refusée, droit manquant : message clair, jeton absent d
     op.workPackages.push(...openProjectWorkPackages(2));
     const id = await createSource(null);
     const out = await refusal(id);
-    expect(out).toContain('Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
+    expect(out).toContain('Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste pour cette connexion.');
     expect(op.log).toHaveLength(0);
     expect(await items()).toHaveLength(0);
   });
