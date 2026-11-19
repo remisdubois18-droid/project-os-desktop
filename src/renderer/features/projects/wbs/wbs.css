@@ -1,0 +1,87 @@
+/*
+ * Arbre du découpage (BAO-2) : jetons du produit seulement (`styles.css`, thèmes clair et sombre). La bascule reprend la
+ * forme de « Frise | Gantt » (BAO-3).
+ */
+.wbs-switch {
+  float: right;
+  display: inline-flex;
+  margin: 0 0 var(--space-1) var(--space-3);
+  font-size: 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.wbs-switch-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.wbs-switch-option + .wbs-switch-option {
+  border-left: 1px solid var(--border-strong);
+}
+.wbs-switch-option.is-checked {
+  background: var(--primary-soft);
+  font-weight: 600;
+}
+.wbs-switch-option:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.wbs-tree tr[role='row']:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.wbs-tree tr.is-out-of-filter td {
+  color: var(--muted);
+}
+.wbs-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.wbs-toggle {
+  width: 1.5em;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 0;
+}
+.wbs-toggle-spacer {
+  display: inline-block;
+  width: 1.5em;
+}
+.wbs-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.wbs-mark {
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+}
+.wbs-flag {
+  font-size: 12px;
+  color: var(--warning-text);
+}
+.wbs-live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5em;
+}
+.wbs-section-children {
+  margin: var(--space-1) 0;
+  padding-left: var(--space-4);
+}
+.wbs-section-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}

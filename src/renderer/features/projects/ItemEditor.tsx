@@ -28,6 +28,7 @@ import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
+import { childrenWarning, WbsSection } from './wbs/WbsSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -288,7 +289,7 @@ export function ItemEditor({
     const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
-    const warning = incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '';
+    const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
     if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
       await call('items.delete', { id: item.id, rev: item.rev });
@@ -491,6 +492,7 @@ export function ItemEditor({
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+            <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}

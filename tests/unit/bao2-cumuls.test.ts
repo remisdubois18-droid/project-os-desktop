@@ -103,6 +103,25 @@ describe('BAO-2 — cumuls', () => {
     expect(r.byId.get('P')!.dates).toEqual({ start: '2026-02-20', end: '2026-03-20', ownOutside: true });
   });
 
+  it('sous-élément intermédiaire dont les enfants n’ont ni charge ni dates : il apporte sa valeur et ses dates propres', () => {
+    const r = computeWbsRollups(
+      withLoad,
+      buildWbsTree([
+        item('T', null, 'a_faire', {}),
+        item('I', 'T', 'a_faire', { charge: 3, debut: '2026-03-05', echeance: '2026-03-10' }),
+        item('F', 'I', 'a_faire', {}),
+        item('S', 'T', 'terminee', { charge: 2, debut: '2026-03-02', echeance: '2026-03-04' }),
+      ]).roots,
+    );
+    expect(r.byId.get('I')).toEqual({ childCount: 1, load: { sum: null, own: 3, differs: false }, dates: null, progress: { done: 0, total: 1, ratio: 0, weighted: null } });
+    expect(r.byId.get('T')).toEqual({
+      childCount: 2,
+      load: { sum: 5, own: null, differs: false },
+      dates: { start: '2026-03-02', end: '2026-03-10', ownOutside: false },
+      progress: { done: 1, total: 2, ratio: 0.5, weighted: 1 },
+    });
+  });
+
   it('un parent annulé reste hors du cumul de son propre parent ; ses sous-éléments vivants comptent pour lui', () => {
     const r = computeWbsRollups(
       withLoad,

@@ -1,0 +1,39 @@
+/** Textes de l'arbre du découpage (BAO-2, D-259) : un seul endroit, en français. */
+export const SWITCH_LABEL = 'Affichage de la liste';
+export const SWITCH_LIST = 'Liste';
+export const SWITCH_TREE = 'Arbre';
+export const TREE_LABEL = 'Découpage du projet';
+export const COL_NUMBER = 'N°';
+export const COL_LOAD = 'Charge cumulée';
+export const COL_DATES = 'Dates cumulées';
+export const COL_PROGRESS = 'Avancement';
+export const OUT_OF_FILTER = 'hors filtre';
+export const SEEN_ONLY = 'Cumuls des éléments que vous voyez dans cette vue ; rien n’est écrit dans les champs.';
+export const COPY_FLAT = 'Copie partielle : le découpage n’est pas transmis, l’arbre est à plat.';
+export const KEYS_HELP =
+  '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche ; Alt + Maj + → : abaisser sous la ligne au-dessus ; Alt + Maj + ← : remonter d’un niveau.';
+export const KEYS_HELP_READ = '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche.';
+export const UNDO = 'Annuler';
+export const SECTION_TITLE = 'Découpage';
+export const PARENT_LABEL = 'Parent';
+export const PARENT_NONE = '(aucun : à la racine)';
+export const CHILDREN_LABEL = 'Sous-éléments';
+export const CHILDREN_NONE = 'Aucun sous-élément.';
+export const ADD_CHILD = 'Ajouter un sous-élément';
+export const ADD_CHILD_TITLE = 'Titre du sous-élément';
+
+export const DETACHED_TEXT: Readonly<Record<string, string>> = {
+  cycle: 'boucle reçue : rangé à la racine',
+  parent_deleted: 'parent supprimé ou hors de votre vue',
+  parent_missing: 'parent supprimé ou hors de votre vue',
+  parent_outside: 'parent hors de cette vue',
+};
+
+export const movedText = (ref: string, parentRef: string | null): string =>
+  parentRef ? `${ref} est maintenant sous ${parentRef}.` : `${ref} est maintenant à la racine.`;
+export const undoneText = (ref: string): string => `Annulé : ${ref} est revenu à sa place.`;
+export const undoRefusedText = (ref: string, why: string): string => `Impossible d’annuler pour ${ref} : ${why}`;
+export const indentImpossible = 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.';
+export const outdentImpossible = 'Déjà à la racine : impossible de remonter.';
+export const deleteChildrenText = (n: number): string =>
+  n === 1 ? '1 sous-élément remontera à la racine (il garde son parent, qui pourra être restauré).' : `${n} sous-éléments remonteront à la racine (ils gardent leur parent, qui pourra être restauré).`;
