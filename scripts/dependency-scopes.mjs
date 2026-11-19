@@ -29,4 +29,9 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },
   // @svar-ui/react-gantt : vue Gantt du Planning (BAO-3), composant `Gantt` et sa feuille sans police (`style.css`), dans `renderer/features/projects/gantt/` seulement.
   { pkg: '@svar-ui/react-gantt', re: /^@svar-ui\/react-gantt(\/style\.css)?$/, where: 'renderer/features/projects/gantt/', allows: (f) => f.startsWith('renderer/features/projects/gantt/') },
+  // lexical, @lexical/rich-text, @lexical/list, @lexical/history : éditeur de texte riche de la description d'une carte (EDITEUR, D-255, D-258), dans `renderer/components/rich-editor/` seulement ; jamais `@lexical/markdown`, `@lexical/html`, `@lexical/clipboard` ni `@lexical/yjs`.
+  { pkg: 'lexical', re: /^lexical$/, where: 'renderer/components/rich-editor/', allows: (f) => f.startsWith('renderer/components/rich-editor/') },
+  { pkg: '@lexical/rich-text', re: /^@lexical\/rich-text$/, where: 'renderer/components/rich-editor/', allows: (f) => f.startsWith('renderer/components/rich-editor/') },
+  { pkg: '@lexical/list', re: /^@lexical\/list$/, where: 'renderer/components/rich-editor/', allows: (f) => f.startsWith('renderer/components/rich-editor/') },
+  { pkg: '@lexical/history', re: /^@lexical\/history$/, where: 'renderer/components/rich-editor/', allows: (f) => f.startsWith('renderer/components/rich-editor/') },
 ];

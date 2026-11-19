@@ -53,6 +53,8 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
   await expect(dialog.getByRole('toolbar', { name: 'Mise en forme de la description' })).toBeVisible();
+  // EDITEUR (D-258) : la fiche s'ouvre sur l'éditeur riche ; la zone de texte de T7c est derrière ce bouton.
+  await dialog.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
 
   // La barre pose des marques de texte autour de la sélection.
   await area.fill('mot');
@@ -93,7 +95,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
 
   // Carte B : aucun reste de la carte A (aperçu, texte).
   await card(page, 'A-2').locator('.kanban-card-open').click();
-  await expect(dialog.locator('#item-f-description')).toHaveValue('');
+  await expect(dialog.getByTestId('rich-editor-input')).toHaveText('');
   await expect(dialog.getByTestId('rich-text')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
@@ -106,6 +108,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await page.getByRole('tab', { name: 'Kanban' }).click();
   await expect(card(page, 'A-1').locator('[data-count="description"]')).toContainText('Description');
   await card(page, 'A-1').locator('.kanban-card-open').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
   await expect(page.getByRole('dialog').locator('#item-f-description')).toHaveValue(TEXT);
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   await app.close();
@@ -117,6 +120,7 @@ test('description : barre et bascule au clavier seul', async () => {
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
+  await dialog.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
   await area.fill('texte');
   await area.press('Control+a');
   await area.press('Shift+Tab'); // sort de la zone vers le contrôle précédent : la barre est atteignable au Tab

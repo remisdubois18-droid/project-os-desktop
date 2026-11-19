@@ -3,12 +3,19 @@
  * Aucun HTML n'est écrit à partir du texte, aucun lien, aucune image : une balise écrite s'affiche telle quelle.
  */
 import { parseRichText, type RichSpan } from '../../../core/domain/rich-text';
+import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import './rich-text.css';
 
 function Spans({ spans }: { spans: readonly RichSpan[] }) {
   return (
     <>
-      {spans.map((s, i) => (s.kind === 'strong' ? <strong key={i}>{s.text}</strong> : s.kind === 'em' ? <em key={i}>{s.text}</em> : s.text))}
+      {spans.map((s, i) =>
+        s.kind === 'strong' ? <strong key={i}>{s.text}</strong>
+        : s.kind === 'em' ? <em key={i}>{s.text}</em>
+        : s.kind === 'u' ? <u key={i}>{s.text}</u>
+        : s.kind === 'link' ? <RichLinkButton key={i} text={s.text} address={s.href} />
+        : s.text,
+      )}
     </>
   );
 }
