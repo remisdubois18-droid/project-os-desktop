@@ -82,9 +82,30 @@ export function wbsModel(input: {
   return { rows, rollups, full: tree.byId };
 }
 
-/** Ancêtres d'un élément dans l'arbre de la vue (du plus proche au plus lointain). */
-export function ancestorsIn(items: readonly Item[], id: string): string[] {
-  const byId = new Map(items.map((i) => [i.id, i]));
+/**
+ * Index des éléments lus, construit une fois (relance 1) : par identifiant et enfants de chacun. Les éléments supprimés
+ * (`deleted`) y entrent pour compter les niveaux comme le service (qui suit toutes les lignes, supprimées comprises) ;
+ * le vivant gagne toujours.
+ */
+export interface WbsIndex {
+  byId: ReadonlyMap<string, Item>;
+  children: ReadonlyMap<string, readonly string[]>;
+}
+
+export function wbsIndex(items: readonly Item[], deleted: readonly Item[] = []): WbsIndex {
+  const byId = new Map<string, Item>();
+  for (const i of deleted) byId.set(i.id, i);
+  for (const i of items) byId.set(i.id, i);
+  const children = new Map<string, string[]>();
+  for (const i of byId.values()) if (i.parentId) children.set(i.parentId, [...(children.get(i.parentId) ?? []), i.id]);
+  return { byId, children };
+}
+
+const asIndex = (x: readonly Item[] | WbsIndex): WbsIndex => ('byId' in x ? x : wbsIndex(x));
+
+/** Ancêtres d'un élément (du plus proche au plus lointain), supprimés compris s'ils sont dans l'index. */
+export function ancestorsIn(source: readonly Item[] | WbsIndex, id: string): string[] {
+  const { byId } = asIndex(source);
   const out: string[] = [];
   const seen = new Set([id]);
   let cur = byId.get(id)?.parentId;
@@ -96,10 +117,9 @@ export function ancestorsIn(items: readonly Item[], id: string): string[] {
   return out;
 }
 
-/** Hauteur du sous-arbre d'un élément, lui compris, d'après les éléments lus. */
-export function subtreeHeightIn(items: readonly Item[], id: string): number {
-  const children = new Map<string, string[]>();
-  for (const i of items) if (i.parentId) children.set(i.parentId, [...(children.get(i.parentId) ?? []), i.id]);
+/** Hauteur du sous-arbre d'un élément, lui compris, d'après les éléments lus (supprimés compris s'ils sont dans l'index). */
+export function subtreeHeightIn(source: readonly Item[] | WbsIndex, id: string): number {
+  const { children } = asIndex(source);
   const seen = new Set<string>();
   const h = (x: string, depth: number): number => {
     if (seen.has(x) || depth > WBS_MAX_DEPTH) return 1;
@@ -134,13 +154,14 @@ export function moveTarget(
     parentId = items.find((i) => i.id === row.parentId)?.parentId ?? null;
   }
   if (parentId === null) return { ok: true, parentId: null, parentRef: null };
+  const tree = wbsIndex(items);
   const verdict = judgeParentMove({
     itemId: row.item.id,
     itemRef: row.item.ref,
     parentId,
     parentRef: refOf(parentId),
-    ancestorsOfParent: ancestorsIn(items, parentId),
-    subtreeHeight: subtreeHeightIn(items, row.item.id),
+    ancestorsOfParent: ancestorsIn(tree, parentId),
+    subtreeHeight: subtreeHeightIn(tree, row.item.id),
   });
   return verdict.ok ? { ok: true, parentId, parentRef: refOf(parentId) } : { ok: false, message: verdict.message };
 }

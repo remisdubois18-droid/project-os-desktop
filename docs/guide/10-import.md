@@ -104,11 +104,13 @@ fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-le
 - **Hiérarchie** (BAO-2) : pour la table **Tâches** d'un `.mpp`, d'un XML de projet ou d'un MPX, la case **Garder la
   hiérarchie** est cochée par défaut. Chaque tâche est rangée sous la tâche du niveau au-dessus (colonne « Niveau
   hiérarchique ») ; l'aperçu l'indique (« sous la ligne N ») avant toute écriture. Une tâche dont la tâche parente est
-  ignorée ou en erreur est rangée sous l'ancêtre importé le plus proche ; un saut de niveau ou un planning de plus de
+  ignorée ou en erreur (y compris refusée au contrôle de l'aperçu) est rangée sous l'ancêtre importé le plus proche ; un saut de niveau ou un planning de plus de
   10 niveaux est rattaché au dernier niveau permis ; chaque cas porte un avertissement. Une tâche rapprochée d'un élément
   existant devient le parent des tâches créées sous elle, mais **garde son propre parent**. Décochée, l'import reste à
-  plat, comme avant. « Annuler le lot » retire aussi les sous-éléments créés. En équipe, un poste qui n'applique pas la
-  ligne parent n'applique pas non plus ses sous-tâches (« parent non importé sur ce poste »).
+  plat, comme avant. « Annuler le lot » retire aussi les sous-éléments créés. En équipe, un poste qui n'a pas créé la
+  tâche parente ne crée pas non plus ses sous-tâches (« parent non importé sur ce poste ») ; une tâche parente rapprochée
+  d'un élément existant reste le parent même si sa mise à jour n'est pas appliquée sur ce poste, ou si l'élément y a été
+  supprimé entre-temps.
 
 ## Importer l'export d'un outil de gestion de projet
 

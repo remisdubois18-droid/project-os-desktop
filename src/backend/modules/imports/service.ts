@@ -42,6 +42,7 @@ import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/met
 import { evaluateRules } from '../../../core/domain/rules';
 import { plural } from '../../../core/domain/text';
 import {
+  assignHierarchy,
   buildPlan,
   countStatuses,
   dateStyles,
@@ -726,13 +727,19 @@ export class ImportService {
     if (!loaded.refused) for (const issue of table.issues) problems.push(issue.message);
     if (project && project.status !== 'active') problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, l’import est impossible.');
 
-    // Contrôle par le noyau, dans une transaction annulée.
-    if (problems.length === 0) {
+    // BAO-2 (relance 1) : la hiérarchie est refaite après les passages qui mettent des lignes en erreur (NULL, bornes du
+    // partage) : une ligne en erreur n'est jamais parent ; son enfant est rattaché à l'ancêtre importé, avec un avertissement.
+    assignHierarchy(plan.rows, table, settings);
+
+    // Contrôle par le noyau, dans une transaction annulée. BAO-2 : refait tant qu'une ligne en erreur change le parent d'une
+    // autre (chaque tour ajoute au moins une erreur : il finit) ; les avertissements du noyau ne sont pris qu'au premier tour.
+    for (let round = 0; problems.length === 0; round++) {
       const simulation = this.simulate(context, p.target, plan.rows);
       if (simulation.projectError) problems.push(simulation.projectError);
       for (const row of plan.rows) {
         const r = simulation.rows.get(row.index);
         if (!r) continue;
+        if (round > 0 && !('errors' in r)) continue;
         if ('errors' in r) {
           row.errors.push(...r.errors.map((message) => ({ column: null, message })));
           row.status = 'error';
@@ -746,6 +753,7 @@ export class ImportService {
           row.warnings = row.warningDetails.map((w) => w.message);
         }
       }
+      if (!assignHierarchy(plan.rows, table, settings)) break;
     }
 
     const rows = plan.rows.map(toPreviewRow);
@@ -1201,19 +1209,34 @@ export class ImportService {
     const notApplied = new Map<number, string>();
     const guard = replayed ? this.replayGuard(projectId, context) : null;
     const touched = new Set<string>();
-    // BAO-2 : index de ligne → élément écrit (ou rapproché, pour une ligne inchangée), pour résoudre `parentIndex`.
-    const itemOfRow = new Map<number, string>(p.rows.flatMap((r) => (r.itemId ? [[r.index, r.itemId] as [number, string]] : [])));
+    // BAO-2 : index de ligne → élément écrit ici, pour résoudre `parentIndex`.
+    const itemOfRow = new Map<number, string>();
+    const rowOfIndex = new Map(p.rows.map((r) => [r.index, r] as const));
+    /**
+     * Parent d'une création (BAO-2, relance 1). Ligne parent créée ici : son élément ; ligne parent « mettre à jour » (même
+     * refusée ici par la garde) ou inchangée : l'élément rapproché (`itemId`). Sinon (création non appliquée ici, ligne en
+     * erreur ou ignorée, ligne absente) : non résolu, et l'enfant est refusé, même sans garde — jamais rangé à la racine en
+     * silence. Au rejeu, un parent supprimé entre-temps est accepté (comme `items.create` rejoué) ; il doit exister dans le projet.
+     */
+    const parentOf = (w: NonNullable<ImportApplyParams['rows'][number]['write']>): { id: string | null; ok: boolean } => {
+      if (w.parentIndex === undefined) return { id: null, ok: true };
+      const pr = rowOfIndex.get(w.parentIndex);
+      const id = !pr
+        ? null
+        : (itemOfRow.get(pr.index) ?? ((pr.write?.decision === 'update' || (!pr.write && pr.outcome === 'unchanged')) && pr.itemId ? pr.itemId : null));
+      if (!id) return { id: null, ok: false };
+      const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', id);
+      return row && row.project_id === projectId ? { id, ok: true } : { id: null, ok: false };
+    };
     for (const row of p.rows) {
       const w = row.write;
       if (!w) continue;
       let why = guard ? guard.refuse(w, row.itemId, touched) : null;
-      // BAO-2 : si la ligne parent n'est pas appliquée sur ce poste (ou son élément manque), l'enfant ne l'est pas non plus :
-      // un poste a les deux ou aucun, jamais un enfant rangé ailleurs.
-      const parentId = w.parentIndex !== undefined && !notApplied.has(w.parentIndex) ? (itemOfRow.get(w.parentIndex) ?? null) : null;
-      if (!why && guard && w.parentIndex !== undefined) {
-        const alive = parentId ? this.s.db.get<{ deleted_at: string | null; project_id: string }>('SELECT deleted_at, project_id FROM items WHERE id = ?', parentId) : undefined;
-        if (!alive || alive.deleted_at || alive.project_id !== projectId) why = 'parent non importé sur ce poste';
-      }
+      // BAO-2 : si la ligne parent ne désigne aucun élément sur ce poste, l'enfant n'est pas appliqué non plus : un poste a
+      // les deux ou aucun, jamais un enfant rangé ailleurs.
+      const parent = parentOf(w);
+      const parentId = parent.id;
+      if (!why && !parent.ok) why = 'parent non importé sur ce poste';
       if (why) {
         // La création ignorée consomme tout de même son identifiant imposé : les identifiants suivent les lignes, quelle
         // que soit la décision de chaque poste (sinon « rejeu divergent » dès qu'un poste ignore une ligne que l'autre applique).

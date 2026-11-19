@@ -495,7 +495,7 @@ export class ItemService {
     return height;
   }
 
-  /** Contrôles d'un parent (BAO-2) : existant, du même projet, non supprimé ; ni cycle ni profondeur au-delà de la borne. Rend sa référence. */
+  /** Contrôles d'un parent (BAO-2) : existant, du même projet, non supprimé (sauf au rejeu) ; ni cycle ni profondeur au-delà de la borne. Rend sa référence. */
   private checkParent(projectId: string, item: { id: string; ref: string }, parentId: string, subtreeHeight: number): string {
     const refuse = (message: string): never => {
       throw new PosError('VALIDATION', message, [{ path: 'parentId', message }]);
@@ -503,7 +503,9 @@ export class ItemService {
     const row = this.s.db.get<{ project_id: string; ref: string; deleted_at: string | null }>('SELECT project_id, ref, deleted_at FROM items WHERE id = ?', parentId);
     if (!row) return refuse('Le parent choisi est introuvable.');
     if (row.project_id !== projectId) return refuse('Le parent doit appartenir au même projet.');
-    if (row.deleted_at) return refuse(`Le parent choisi (${row.ref}) est supprimé : restaurez-le d’abord.`);
+    // Au rejeu (relance 1), un parent supprimé entre-temps sur un autre poste est accepté : refuser ferait diverger les postes
+    // (l'élément existe là où il a été créé). L'arbre le montre « parent supprimé » ; cycle et profondeur restent contrôlés.
+    if (row.deleted_at && !this.s.callInfo().replayed) return refuse(`Le parent choisi (${row.ref}) est supprimé : restaurez-le d’abord.`);
     const verdict = judgeParentMove({
       itemId: item.id,
       itemRef: item.ref,
