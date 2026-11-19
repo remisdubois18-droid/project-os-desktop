@@ -14,7 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
-import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount } from './BudgetOutlookSection';
+import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount, hasLineDates, outlookColumns } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 
@@ -109,14 +109,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const measures = s.measures.filter((m) => m.available);
   const others = s.explanations.filter((e) => !kpis.some((k) => k.key === e.key));
   const o = s.outlook;
-  const lineCols = o
-    ? [
-        { key: 'forecast' as const, label: 'Atterrissage', shown: true },
-        { key: 'toCommit' as const, label: 'Reste à engager', shown: o.totals.toCommit !== null },
-        { key: 'toPay' as const, label: 'Reste à payer', shown: o.totals.toPay !== null },
-        { key: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: o.totals.variance !== null },
-      ].filter((c) => c.shown)
-    : [];
+  const lineCols = outlookColumns(s);
+  const showYear = hasLineDates(s);
 
   return (
     <div className="finance">
@@ -183,7 +177,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Objet</th>
                   <th scope="col">État</th>
                   <th scope="col">Catégorie</th>
-                  {o && <th scope="col">Année</th>}
+                  {showYear && <th scope="col">Année</th>}
                   {o?.natureConfigured && <th scope="col">Nature</th>}
                   {measures.map((m) => (
                     <th scope="col" key={m.key} className="finance-num">
@@ -212,7 +206,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
                     </td>
                     <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
-                    {o && <td>{l.year ?? <span className="muted">—</span>}</td>}
+                    {showYear && <td>{l.year ?? <span className="muted">—</span>}</td>}
                     {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
                     {measures.map((m) => (
                       <td key={m.key} className="finance-num">
@@ -221,7 +215,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     ))}
                     {lineCols.map((c) => (
                       <td key={c.key} className="finance-num">
-                        <OutlookAmount value={l[c.key]} currency={s.currency} />
+                        <OutlookAmount value={l[c.lineKey]} currency={s.currency} />
                       </td>
                     ))}
                     <td>

@@ -3,16 +3,25 @@
  * ventilations par année et par nature, alertes de prévision, paramètre `extra` (demande BAO-10-1).
  * Valeurs écrites À LA MAIN d'après les cas chiffrés de la fiche (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`).
  *
- * Fuseau forcé à UTC−3 : une année lue par `new Date('2027-01-01').getFullYear()` y donnerait 2026 (mutation à tuer).
+ * Fuseau forcé à UTC−3 le temps de l'essai (restauré ensuite) : une année lue par `new Date('2027-01-01').getFullYear()`
+ * y donnerait 2026 (mutation à tuer).
  */
-process.env.TZ = 'America/Sao_Paulo';
-
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { computeBudget, formatAmount, resolveFinanceConfig, validateFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
+
+let savedTz: string | undefined;
+beforeAll(() => {
+  savedTz = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+});
+afterAll(() => {
+  if (savedTz === undefined) delete process.env.TZ;
+  else process.env.TZ = savedTz;
+});
 
 const base: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao8', version: '1.0.0' });
 
@@ -81,7 +90,10 @@ const money = (n: number) => `${formatAmount(n)} €`;
 
 describe('BAO-8 — prévision par ligne (cas A à E de la fiche)', () => {
   const def = method();
-  const s = run(def, [A, B, C, D, E]);
+  let s!: BudgetSummary;
+  beforeAll(() => {
+    s = run(def, [A, B, C, D, E]);
+  });
 
   it('la méthode d’essai est valide (dateField et natureField acceptés)', () => {
     expect(resolveFinanceConfig(def).issues).toEqual([]);
@@ -114,8 +126,12 @@ describe('BAO-8 — prévision par ligne (cas A à E de la fiche)', () => {
 });
 
 describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
-  const s = run(method(), [A, B, C, D, E]);
-  const o = s.outlook!;
+  let s!: BudgetSummary;
+  let o!: NonNullable<BudgetSummary['outlook']>;
+  beforeAll(() => {
+    s = run(method(), [A, B, C, D, E]);
+    o = s.outlook!;
+  });
 
   it('totaux : somme des valeurs par ligne déjà ramenées à 0 (reste à payer 700, et non 1 600 − 950 = 650)', () => {
     expect(s.totals).toEqual({ planned: 1500, committed: 1600, actual: 950 });
@@ -164,13 +180,19 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
 
   it('les totaux, alertes, ventilations et explications existants ne bougent pas (méthode sans date ni nature désignées)', () => {
     const sans = run(method({ nature: false }), [A, B, C, D, E]);
-    const { outlook: o1, lines: l1, ...rest1 } = s;
-    const { outlook: o2, lines: l2, ...rest2 } = sans;
-    expect(rest2).toEqual(rest1);
-    expect(o2!.natureConfigured).toBe(false);
-    expect(o2!.byNature.map((g) => [g.label, g.count])).toEqual([['Sans nature', 4]]);
-    expect(l2.map((l) => l.nature)).toEqual([null, null, null, null, null]);
-    expect([o1, l1].length).toBe(2);
+    // Valeurs écrites à la main (cas A à E) : les mêmes avec ou sans nature désignée.
+    for (const x of [s, sans]) {
+      expect(x.totals).toEqual({ planned: 1500, committed: 1600, actual: 950 });
+      expect(x.alerts.map((a) => [a.level, a.itemId ?? null])).toEqual([['danger', null], ['danger', 'id-B-2'], ['danger', 'id-B-2'], ['warning', 'id-B-3']]);
+    }
+    expect(sans.alerts).toEqual(s.alerts);
+    expect(sans.explanations).toEqual(s.explanations);
+    expect(sans.byCategory).toEqual(s.byCategory);
+    expect(sans.byState).toEqual(s.byState);
+    expect(sans.variances).toEqual({ committed: -100, actual: 550 });
+    expect(sans.outlook!.natureConfigured).toBe(false);
+    expect(sans.outlook!.byNature.map((g) => [g.label, g.count])).toEqual([['Sans nature', 4]]);
+    expect(sans.lines.map((l) => l.nature)).toEqual([null, null, null, null, null]);
   });
 });
 
@@ -258,5 +280,47 @@ describe('BAO-8 — paramètre extra (demande BAO-10-1)', () => {
     expect(line(withExtra, 'B-1').committed).toBe(600);
     const strip = (x: BudgetSummary) => ({ ...x, lines: x.lines.map(({ linked: _l, ...l }) => l) });
     expect(strip(withExtra)).toEqual(without);
+  });
+});
+
+describe('BAO-8 — type qui ne suit pas le prévu (écart non compté, dit)', () => {
+  /** Deux types : « ligne_budgetaire » (prévu, engagé, réalisé) et « frais » qui ne suit que le payé (K sans `plannedField`). */
+  const twoTypes = () => {
+    const def = method({ second: true });
+    const types = (def.modules!.finance as { budget: { types: Record<string, unknown>[] } }).budget.types;
+    delete types[1]!.plannedField;
+    return def;
+  };
+  const K = item('frais', 'F-2', { paye: 40, echeance: '2027-03-05' }, null);
+
+  it('l’atterrissage de la ligne entre dans le total, son écart compte 0 : l’explication dit la ligne non comptée', () => {
+    const s = run(twoTypes(), [A, B, C, D, K]);
+    const l = line(s, 'F-2');
+    expect([l.forecast, l.forecastVariance]).toEqual([40, null]);
+    expect(s.outlook!.totals.forecast).toBe(2090);
+    expect(s.outlook!.totals.variance).toBe(-550);
+    const text = s.outlook!.explanations.find((e) => e.key === 'forecast_variance')!.text;
+    expect(text).toContain('1 ligne dont le type ne suit pas le prévu, non comptée');
+    expect(text).toContain(`= ${money(-550)}`);
+  });
+
+  it('« marge attendue » n’est pas affirmée quand une ligne est non comptée ; elle l’est sinon', () => {
+    const avec = run(twoTypes(), [A, K]).outlook!;
+    expect(avec.totals.variance).toBe(0);
+    expect(avec.alerts.map((a) => a.message.split(' :')[0])).toEqual(['Atterrissage au-delà du prévu']);
+    const t = avec.explanations.find((e) => e.key === 'forecast_variance')!.text;
+    expect(t).toContain('1 ligne dont le type ne suit pas le prévu, non comptée');
+    expect(t).not.toContain('marge attendue');
+    const sans = run(method(), [A]).outlook!.explanations.find((e) => e.key === 'forecast_variance')!.text;
+    expect(sans).toContain('(marge attendue)');
+    expect(sans).not.toContain('non comptée');
+  });
+});
+
+describe('BAO-8 — nature hors liste', () => {
+  it('une valeur absente de la liste prend le libellé « Valeur hors liste », jamais la valeur brute', () => {
+    const s = run(method(), [item('ligne_budgetaire', 'B-20', { montant_prevu: 10, nature: 'secret-interne' })]);
+    expect(s.outlook!.byNature.map((g) => [g.key, g.label, g.count])).toEqual([['secret-interne', 'Valeur hors liste', 1]]);
+    expect(JSON.stringify(s.outlook)).not.toContain('Secret');
   });
 });
