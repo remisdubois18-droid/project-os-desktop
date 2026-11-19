@@ -110,12 +110,13 @@ describe('remplir un champ', () => {
     expect(await app.call('providers.answers', { projectId })).toEqual([]);
   });
 
-  it('seulement un texte court ou long : un champ « personne », une date ou un champ inconnu sont refusés avant tout envoi', async () => {
+  it('tous les champs non calculés (décision du 2026-11-18) : « personne », date, nombre et liste ont un aperçu ; un champ inconnu est refusé', async () => {
     const c = await connect();
-    for (const key of ['responsable', 'echeance', 'inexistant']) {
-      const refusal = await rejected(app.call('assistantFill.preview', input(c.id, key)));
-      expect(refusal.code, key).toBe('VALIDATION');
+    for (const key of ['responsable', 'echeance', 'charge', 'priorite']) {
+      const preview = await app.call('assistantFill.preview', input(c.id, key));
+      expect(preview.field.key, key).toBe(key);
     }
+    expect((await rejected(app.call('assistantFill.preview', input(c.id, 'inexistant')))).code).toBe('VALIDATION');
     expect(chats()).toHaveLength(0);
   });
 
@@ -187,10 +188,133 @@ describe('annuler', () => {
     const empty = (await app.call('items.create', { projectId, typeKey: 'action', title: 'Sans description', fields: {} })).id;
     const c = await connect();
     const p = { configId: c.id, itemId: empty, fieldKey: 'description' };
+    server.set({ mode: 'ok', delayMs: 0, reply: () => 'Texte proposé pour un champ vide.' });
     const preview = await app.call('assistantFill.preview', p);
     const result = await app.call('assistantFill.fill', { ...p, fingerprint: preview.fingerprint });
     const undone = await app.call('assistantFill.undo', { id: result.mark!.id, itemId: empty });
     expect(undone.item.fields.description ?? null).toBeNull();
+  });
+});
+
+describe('tous les champs, « personne » compris (relance 1)', () => {
+  const OTHER = 'Octave Lemaitre';
+  const reply = (text: string) => server.set({ mode: 'ok', delayMs: 0, reply: () => text });
+  const marksOf = () => app.call('assistantFill.marks', { projectId, itemId });
+  const field = async (key: string) => (await app.call('items.get', { id: itemId })).fields[key] ?? null;
+
+  it('« personne » en ligne : aucun nom dans le corps, le vrai nom est écrit, la marque est posée, « Annuler » rend la valeur d’avant', async () => {
+    await app.call('people.add', { name: OTHER });
+    const item = await app.call('items.get', { id: itemId });
+    await app.call('items.update', { id: itemId, rev: item.rev, title: `Relancer le prestataire avec ${OTHER}` });
+    const c = await connect();
+    // Étiquettes dans l'ordre du texte qui part : le nom du titre d'abord, puis la valeur actuelle du champ.
+    reply('Personne 1');
+    const { preview, result } = await fillOnce(c.id, 'responsable');
+    const body = chats().at(-1)!.body;
+    expect(body).toBe(preview.request.body);
+    for (const secret of [PERSON, 'Durand', OTHER, 'Lemaitre']) expect(body, secret).not.toContain(secret);
+    // Valeur actuelle (non textuelle au sens du champ) jointe et masquée ; consigne du type dans le texte.
+    expect(body).toContain('avec Personne 1');
+    expect(body).toContain('Valeur actuelle du champ : Personne 2');
+    expect(body).toContain('le nom d’une seule personne');
+    expect(result.error).toBeNull();
+    expect(await field('responsable')).toBe(OTHER);
+    const marks = await marksOf();
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toMatchObject({ fieldKey: 'responsable', undoable: true });
+    const stored = JSON.stringify(db().all('SELECT * FROM provider_fills'));
+    for (const value of [PERSON, OTHER, 'Personne 1']) expect(stored, value).not.toContain(value);
+    const undone = await app.call('assistantFill.undo', { id: result.mark!.id, itemId });
+    expect(undone.item.fields.responsable).toBe(PERSON);
+  });
+
+  it('« Personne 9 », étiquette que ce poste n’a pas posée : refusée, dite à l’écran, jamais écrite', async () => {
+    const c = await connect();
+    reply('Personne 9');
+    const { result } = await fillOnce(c.id, 'responsable');
+    expect(result.item).toBeNull();
+    expect(result.error).toContain('Personne 9');
+    expect(result.error).toContain('rien n’a été écrit');
+    expect(await field('responsable')).toBe(PERSON);
+    expect(await marksOf()).toEqual([]);
+    expect(JSON.stringify(await app.call('history.list', { entityId: itemId }))).not.toContain('Personne 9');
+  });
+
+  it('étiquette inconnue dans un texte long : même refus, rien n’est écrit', async () => {
+    const c = await connect();
+    reply('Personne 1 voit cela avec Personne 7 et Montant Q.');
+    const { result } = await fillOnce(c.id, 'description');
+    expect(result.error).toContain('Personne 7');
+    expect(result.error).toContain('Montant Q');
+    expect(await field('description')).toBe(BEFORE);
+  });
+
+  it('nombre : écrit comme un nombre ; réponse qui n’est pas un nombre : refusée sans écriture', async () => {
+    const c = await connect();
+    reply('2,5');
+    expect((await fillOnce(c.id, 'charge')).result.error).toBeNull();
+    expect(await field('charge')).toBe(2.5);
+    reply('environ trois jours');
+    const { result } = await fillOnce(c.id, 'charge');
+    expect(result.item).toBeNull();
+    expect(result.error).toContain('rien n’a été écrit');
+    expect(await field('charge')).toBe(2.5);
+    reply('-4');
+    expect((await fillOnce(c.id, 'charge')).result.item).toBeNull();
+    expect(await field('charge')).toBe(2.5);
+    expect(await marksOf()).toHaveLength(1);
+  });
+
+  it('date : écrite au format AAAA-MM-JJ ; date invalide ou autre forme : refusée sans écriture', async () => {
+    const c = await connect();
+    reply('2026-12-24');
+    expect((await fillOnce(c.id, 'echeance')).result.error).toBeNull();
+    expect(await field('echeance')).toBe('2026-12-24');
+    for (const bad of ['2026-02-30', '24/12/2026', 'le 24 décembre']) {
+      reply(bad);
+      const { result } = await fillOnce(c.id, 'echeance');
+      expect(result.item, bad).toBeNull();
+      expect(result.error, bad).toContain('rien n’a été écrit');
+    }
+    expect(await field('echeance')).toBe('2026-12-24');
+  });
+
+  it('liste : seule l’option exacte est écrite (sa clé) ; les options partent sans être masquées ; autre réponse refusée', async () => {
+    const c = await connect();
+    reply('Haute');
+    const { preview, result } = await fillOnce(c.id, 'priorite');
+    for (const option of ['Basse', 'Normale', 'Haute']) expect(preview.request.body).toContain(option);
+    expect(result.error).toBeNull();
+    expect(await field('priorite')).toBe('haute');
+    for (const bad of ['haute priorité', 'Urgente', 'Haute.']) {
+      reply(bad);
+      expect((await fillOnce(c.id, 'priorite')).result.item, bad).toBeNull();
+    }
+    expect(await field('priorite')).toBe('haute');
+  });
+
+  it('champ calculé : toujours refusé avant tout envoi ; champ « référence » : refusé, avec la raison', async () => {
+    const c = await connect();
+    const risk = (await app.call('items.create', { projectId, typeKey: 'risque', title: 'Retard du prestataire', fields: { probabilite: 'possible', impact: 'fort' } })).id;
+    const computed = await rejected(app.call('assistantFill.preview', { configId: c.id, itemId: risk, fieldKey: 'criticite' }));
+    expect(computed.code).toBe('VALIDATION');
+    expect(computed.message).toContain('calculé');
+    const task = (await app.call('items.create', { projectId, typeKey: 'tache', title: 'Écrire le courrier', fields: {} })).id;
+    const reference = await rejected(app.call('assistantFill.preview', { configId: c.id, itemId: task, fieldKey: 'histoire' }));
+    expect(reference.code).toBe('VALIDATION');
+    expect(reference.message).toContain('autre élément');
+    expect(chats()).toHaveLength(0);
+  });
+
+  it('connexion de ce poste : rien n’est masqué, le nom rendu est écrit tel quel ; une étiquette rendue est refusée', async () => {
+    const c = await connect(server.base.openai);
+    reply(PERSON);
+    const { preview, result } = await fillOnce(c.id, 'responsable');
+    expect(preview.request.body).toContain(PERSON);
+    expect(result.error).toBeNull();
+    reply('Personne 1');
+    expect((await fillOnce(c.id, 'responsable')).result.error).toContain('Personne 1');
+    expect(await field('responsable')).toBe(PERSON);
   });
 });
 

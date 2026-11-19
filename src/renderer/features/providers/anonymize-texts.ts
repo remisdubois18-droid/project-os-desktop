@@ -45,7 +45,7 @@ export function sentTextOf(body: string): string | null {
 export const FILL_TITLE = 'Remplir un champ avec l’assistant';
 export const FILL_MARKS_TITLE = 'Champs remplis par l’assistant';
 export const FILL_INTRO =
-  'Facultatif. L’assistant rédige la valeur d’un champ de texte à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant.';
+  'Facultatif. L’assistant propose la valeur d’un champ (texte, nombre, date, liste, personne…) à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. Une réponse qui ne convient pas au type du champ n’est pas écrite.';
 export const FILL_UNSAVED_HINT = 'Enregistrez d’abord vos modifications en cours sur cette fiche : le remplissage écrit directement dans l’élément.';
 export const FILL_NO_LONGER = 'modifié depuis : l’annulation n’est plus proposée, rien ne sera écrasé';
 
@@ -54,9 +54,12 @@ export function fillMarkText(m: { fieldLabel: string; byName: string; configLabe
   return `${ref ? `${ref} — ` : ''}« ${m.fieldLabel} » : rempli par l’assistant (${m.configLabel}, ${m.destination}), à la demande de ${m.byName}`;
 }
 
-/** Champs qu'un assistant peut remplir : textes courts et longs non calculés (choix prudent de D-256). */
+/**
+ * Champs qu'un assistant peut remplir (décision du propriétaire, 2026-11-18 : « Tous les champs », « personne » compris) :
+ * tout champ non calculé, sauf la référence à un autre élément (même règle que le serveur, qui fait autorité).
+ */
 export function fillableFields(fields: readonly { key: string; label: string; type: string; formula?: unknown }[]): { key: string; label: string }[] {
-  return fields.filter((f) => (f.type === 'text' || f.type === 'longtext') && f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
+  return fields.filter((f) => f.type !== 'reference' && f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
 }
 
 /* ------------------------------------------------- Étape 5 : formule proposée par l'assistant */

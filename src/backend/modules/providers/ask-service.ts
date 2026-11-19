@@ -161,7 +161,7 @@ export class AskService {
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
       sent: context.sent,
       notSent: context.notSent,
-      // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps dit de la demande « ne rien conserver » (étape 2).
+      // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
       notices: [...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
       request: built.shown,
       size: built.shown.body.length,

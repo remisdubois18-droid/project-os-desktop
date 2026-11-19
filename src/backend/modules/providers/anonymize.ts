@@ -24,7 +24,7 @@ import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { personResolver, type PeopleDirectory } from '../../../core/people';
-import { maskNotices, maskText, unmaskReply, unmaskText, type KnownData, type TextMask } from '../../../core/providers/anonymize';
+import { labelsWrittenIn, maskNotices, maskText, unmaskReply, unmaskReplyChecked, unmaskText, type KnownData, type TextMask } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 
@@ -105,6 +105,24 @@ export interface MaskedForSend {
   restore(reply: string): string;
   /** Retraduit un texte simple (partie du texte envoyé, par exemple). */
   restoreText(text: string): string;
+  /** Retraduit un texte simple et rend à part les étiquettes que ce poste n'a pas posées (à refuser ou à dire). */
+  restoreChecked(text: string): Restored;
+  /** Comme `restore` (JSON ou texte simple), sans mention ajoutée : les étiquettes inconnues sont rendues à part. */
+  restoreReplyChecked(reply: string): Restored;
+}
+
+/** Texte retraduit et étiquettes que ce poste n'a pas posées (jamais à écrire dans une donnée). */
+export interface Restored {
+  text: string;
+  unknown: string[];
+}
+
+/**
+ * Contrôle d'une réponse **sans masquage** (connexion de ce poste) : rien n'est retraduit, mais une étiquette que le
+ * texte envoyé ne portait pas est rendue comme inconnue — elle n'a pas à être écrite dans un champ.
+ */
+export function checkedWithoutMask(sent: string, reply: string): Restored {
+  return unmaskText(reply, { table: new Map(), literals: labelsWrittenIn(sent) });
 }
 
 /** Balises du délimiteur d'un texte de contexte (`<donnees-…>`), à ne jamais masquer. */
@@ -117,6 +135,8 @@ export function maskForSend(text: string, known: KnownData, protect: readonly st
     notices: maskNotices(mask),
     restore: (reply) => unmaskReply(reply, mask),
     restoreText: (t) => unmaskText(t, mask).text,
+    restoreChecked: (t) => unmaskText(t, mask),
+    restoreReplyChecked: (reply) => unmaskReplyChecked(reply, mask),
   };
 }
 
@@ -130,4 +150,23 @@ export async function maskIfOutside(
 ): Promise<MaskedForSend | null> {
   if (!target.sendsOutside) return null;
   return maskForSend(text, await knownData(session, call, target.projectId), protect);
+}
+
+/**
+ * Propositions lues dans une réponse retraduite (« Réunion — actions ») : celles qui citent encore une étiquette que ce
+ * poste n'a pas posée ne sont **pas créées** (relance 1, M6) ; un avertissement le dit à l'écran, sans autre contenu que
+ * l'étiquette. Les autres propositions restent.
+ */
+export function withoutUnknownLabels<A, P extends { actions: A[]; warnings: string[] }>(parsed: P | null, unknown: readonly string[]): P | null {
+  if (!parsed || unknown.length === 0) return parsed;
+  const cites = (flat: string, label: string) => new RegExp(`${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(flat);
+  const actions: A[] = [];
+  const warnings = [...parsed.warnings];
+  for (const action of parsed.actions) {
+    const flat = JSON.stringify(action);
+    const cited = unknown.filter((label) => cites(flat, label));
+    if (cited.length === 0) actions.push(action);
+    else warnings.push(`Une proposition n’a pas été créée : la réponse y cite ${cited.map((l) => `« ${l} »`).join(', ')}, ${cited.length > 1 ? 'des étiquettes que ce poste n’a pas posées' : 'une étiquette que ce poste n’a pas posée'}. Relisez la transcription et créez l’action à la main si besoin.`);
+  }
+  return { ...parsed, actions, warnings };
 }

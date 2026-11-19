@@ -227,4 +227,30 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0007_formula_runs',
+    description:
+      'UC-41 (chantier IA-ANON, étape 5, relance 1) : trace des demandes de formule envoyées à un assistant — table propre au poste, sans aucun contenu (ni consigne, ni structure, ni réponse), sans clé étrangère',
+    up(db) {
+      // Une ligne par envoi : `proposed` (expression lisible rendue), `unreadable` (réponse refusée par le schéma des
+      // expressions) ou `failed` (échec de l'envoi). Seulement la connexion, la destination, les tailles et l'empreinte.
+      db.exec(`
+        CREATE TABLE provider_formula_runs (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL,
+          config_label TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          model TEXT NOT NULL,
+          sent_chars INTEGER NOT NULL,
+          sent_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('proposed', 'unreadable', 'failed')),
+          error_kind TEXT,
+          at TEXT NOT NULL,
+          account_id TEXT,
+          by_name TEXT NOT NULL
+        );
+        CREATE INDEX provider_formula_runs_at ON provider_formula_runs (at);
+      `);
+    },
+  },
 ];

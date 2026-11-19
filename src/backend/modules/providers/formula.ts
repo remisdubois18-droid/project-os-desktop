@@ -3,8 +3,10 @@
  *
  * La demande ne porte que ce que l'écran a donné : libellé du type, **clé, libellé et type** de chaque champ, champ à
  * calculer, consigne (`core/providers/formula-request.ts`). Ce service **ne lit aucun élément, aucun projet, aucune
- * méthode** : il ne peut donc joindre aucune valeur. Pour une connexion hors du poste, le texte passe en plus par le
- * masquage d'IA-ANON (un nom ou un montant écrit dans la consigne part sous étiquette).
+ * méthode** : il ne peut donc joindre aucune valeur. Pour une connexion hors du poste, **la consigne de la personne**
+ * passe en plus par le masquage d'IA-ANON (un nom ou un montant qu'elle y écrit part sous étiquette) ; les clés, les
+ * libellés et les types — la structure — ne sont jamais masqués : la formule rendue doit citer les clés exactes.
+ * Trace (relance 1, D6) : une ligne par envoi dans `provider_formula_runs`, sans aucun contenu.
  * Accord exigé : celui de l'assistant « Administration » de la connexion (il couvre la configuration des méthodes).
  * Envoi par le registre des envois ; corps envoyé = aperçu (jeton repris une fois, empreinte). La réponse est lue par le
  * schéma des expressions ; **rien n'est écrit ni publié** : l'écran valide la formule, montre son résultat calculé sur
@@ -13,10 +15,11 @@
 import { randomBytes } from 'node:crypto';
 import type { FormulaPreview, FormulaProposal } from '../../../core/contracts/api/assistantFill';
 import { PosError } from '../../../core/contracts/errors';
-import { checkConsent, checkPreviewConsent } from '../../../core/providers';
+import { newId } from '../../../core/domain/ids';
+import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core/providers';
 import { buildFormulaRequest, FORMULA_SYSTEM, readFormulaReply, type FormulaStructureField } from '../../../core/providers/formula-request';
 import { retentionNotice } from '../../../core/providers/retention';
-import { checksumOf } from '../../util/hash';
+import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
@@ -51,9 +54,10 @@ export class FormulaService {
     if (moment === 'run') checkConsent(conn.consent, CONSENT);
     else checkPreviewConsent(conn.consent, CONSENT);
     if (!p.fields.some((f) => f.key === p.targetKey)) throw new PosError('VALIDATION', 'Le champ à calculer ne fait pas partie des champs du type.');
-    const { text } = buildFormulaRequest({ ...p, token });
-    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: null }, text);
-    const built = this.ledger.chatRequest(conn, { system: FORMULA_SYSTEM, messages: [{ role: 'user', content: masked ? masked.text : text }], maxTokens: conn.maxTokens });
+    // Seule la consigne de la personne est masquée : une clé ou un libellé de la structure ne doit jamais être altéré.
+    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: null }, p.instruction);
+    const { text } = buildFormulaRequest({ ...p, instruction: masked ? masked.text : p.instruction, token });
+    const built = this.ledger.chatRequest(conn, { system: FORMULA_SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const preview: FormulaPreview = {
       config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
@@ -81,19 +85,30 @@ export class FormulaService {
     if (!kept || Date.now() - kept.at > PREVIEW_TTL_MS) throw new PosError('CONFLICT', FORMULA_CHANGED);
     const { preview, conn, built, masked } = await this.#prepare(p, 'run', kept.token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    // Trace de l'envoi, sans contenu : connexion, destination, taille et empreinte du corps, issue.
+    const body = built.shown.body;
+    const trace = (outcome: 'proposed' | 'unreadable' | 'failed', errorKind: string | null) =>
+      this.session.db.run(
+        `INSERT INTO provider_formula_runs (id, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, at, account_id, by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        newId(), conn.configId, conn.label, conn.destination, conn.model, body.length, sha256(body), outcome, errorKind, this.session.now(), this.session.actor.id, this.session.actor.name,
+      );
     let text: string;
     try {
       text = (await this.ledger.send(conn, built.spec)).text;
-    } catch {
+    } catch (e) {
+      trace('failed', e instanceof AssistantError ? e.kind : 'network');
       return { expression: null, error: FORMULA_FAILED };
     }
     try {
-      if (!this.ledger.unchanged(conn)) return { expression: null, error: FORMULA_CHANGED };
+      if (!this.ledger.unchanged(conn)) throw new PosError('CONFLICT', FORMULA_CHANGED);
       checkConsent(this.ledger.connection(conn.configId).consent, CONSENT);
     } catch {
+      trace('failed', 'bad_request');
       return { expression: null, error: FORMULA_CHANGED };
     }
     const read = readFormulaReply(masked ? masked.restore(text) : text);
+    trace(read.ok ? 'proposed' : 'unreadable', read.ok ? null : 'invalid_response');
     return read.ok ? { expression: read.expression, error: null } : { expression: null, error: read.message };
   }
 }
