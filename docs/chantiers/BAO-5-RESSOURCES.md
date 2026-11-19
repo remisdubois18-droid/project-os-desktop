@@ -484,3 +484,115 @@
 
   **Décisions encore ouvertes** : questions 1 à 4 du moment A (réponses appliquées en attendant, inchangées) ; questions 5, 6 et 7 de
   la session ; demandes D1 à D7.
+
+- 2026-11-19 — **Relance 1** (corrections de la relecture adverse indépendante, « à corriger » ; étape 1 seulement ; à intégrer et à
+  vérifier sur le produit assemblé par l'orchestrateur).
+
+  **UC couverts** : UC-18, en partie (inchangé). **Forme encore à figer** : `ProjectResources` a un champ de plus, `loads`
+  (`PersonLoad`), ajouté avant l'intégration ; `cost.ts` n'est pas modifié.
+
+  **Point 1 — second calcul de la charge à l'écran : fait.**
+  - Contrat : `PersonLoad` et `ProjectResources.loads` (`src/core/contracts/api/resources.ts:74` et `:94`) — `personId`, `name`,
+    `load`, rien d'autre (ni coût, ni taux, ni « charge sans taux », qui dirait qui a un taux).
+  - Serveur : un seul calcul, celui du coût (`computeResourceCost`), fait **sans aucun taux** quand le compte n'a pas le droit ;
+    seuls les trois champs sont recopiés (`src/backend/modules/resources/service.ts:198-199`, rendu `:206` ; `cost` reste `null`
+    sans le droit, `:210`).
+  - Écran : `personRows` recopie `loads` et ne calcule plus (`src/renderer/features/resources/resources-messages.ts:113`) ; la
+    mention « hors de la liste des personnes » ne vise plus la charge sans ressource (`ResourcesTab.tsx:242`).
+  - Essais : `tests/unit-web/bao5-ecran.test.ts:86` (adapté : lignes recopiées, mêmes sans les éléments ; garde de source « aucun
+    produit ni arrondi dans `personRows` ») ; `tests/integration/bao5-relance1.test.ts:65` (`includeDone`, compte sans le droit des
+    taux : élément terminé compté, autre écriture rattachée à sa personne, 0,33 + 0,33 = 0,66 par part, même charge que l'onglet
+    « Charge » et que le lecteur des taux, aucun refus inscrit) et `:99` (nom hors liste, sans ressource, personne retirée).
+
+  **Point 2 — taux effacé sans geste : fait.** `reconcile` n'efface plus rien (`service.ts:292` ; commentaires `:14-18` et `:270`).
+  Le taux d'une personne retirée reste dans `resources_rates`, ni rendu ni appliqué. Essai `bao5-relance1.test.ts:115` (écriture par
+  un Responsable limité à un projet, puis par l'Administrateur : ligne gardée, aucun événement de taux, montant jamais rendu) ;
+  l'ancien essai `bao5-ressources.test.ts:368` est mis à jour. Question 5 réécrite (trois choix). Non changé : l'**empreinte** du nom
+  d'une personne retirée est toujours retirée à la première écriture du module (`syncKnown`) — c'est une donnée dérivée, et la
+  garder laisserait ouvert le rattachement décrit en limite.
+
+  **Point 3 — écran à droit partiel : fait autrement que demandé, et pourquoi.** Résultat vérifié avant de corriger
+  (`bao5-relance1.test.ts:171`, trois cas) : quand l'aperçu des droits dit « partial » pour `resources.project` — droits sur un
+  élément, sur un type, **ou sur un autre projet seulement** — le centre des droits **refuse** l'appel avant le service
+  (`FORBIDDEN`) et **inscrit un refus au Journal** ; il en va de même pour `finance.workload`. Lire sur « partiel » aurait donc
+  remis le défaut de D-257 (un refus inscrit à chaque ouverture de l'onglet), y compris pour un compte sans aucun droit sur le
+  projet. Le service ne filtre élément par élément que lorsque la lecture « Budget et charge » du projet est accordée : l'aperçu dit
+  alors « granted » et l'écran lisait déjà (`bao5-relance1.test.ts:149`). Ce qui est fait : `readProjectResources`
+  (`src/renderer/features/resources/resources-read.ts:17`) lit le droit sans trace, n'appelle que sur « oui », et distingue
+  « partiel » de « non » ; l'onglet dit alors « Vos droits ne couvrent pas tout ce projet… » au lieu de « Vous n'avez pas le
+  droit… » (`resources-messages.ts:22` et `:26`, `ResourcesTab.tsx:134` et `:146`). Essai d'écran
+  `tests/unit-web/bao5-lecture.test.ts:36-54` (5 essais : acquis, individuel, partiel sans appel, refusé). Servir ces comptes
+  demande un changement du centre : **demande D9**.
+
+  **Point 4 — mineurs : faits.**
+  - « Rien n'a changé » indépendant de l'ordre des parts (`service.ts:372`) ; essai `bao5-relance1.test.ts:187`.
+  - `person` écarte la corbeille et les archives (`service.ts:227`) ; essai `bao5-relance1.test.ts:204`. *Interprétation de la
+    session* : la consigne est lue comme « doit écarter » ; un projet **clos** reste dans la fiche.
+  - Limites écrites au guide (`docs/guide/06-risques-budget.md:140-147`) : taux d'une personne retirée gardé sans écran pour
+    l'effacer ; nom d'une personne retirée repris comme autre écriture d'une autre personne avant toute saisie (ses affectations et
+    son taux suivent alors cette personne) ; arrondi par part ; onglet non lu en droit partiel. La phrase « puis il est effacé » du
+    guide est retirée.
+
+  **Point 5 — suites jouées et essai à deux postes : fait.** `tests/integration/bao5-deux-postes.test.ts:58` (deux postes et un
+  point réels) : les trois écritures du module restent « local / declared » au journal du poste A (jamais en attente d'envoi, aucun
+  numéro du point), rien n'est reçu ni écrit au point ni sur le poste N (aucune ligne, aucun événement), l'élément, lui, est
+  répliqué, et N lit la charge du champ « personne ». **Trouvé par cet essai** : le journal local du poste garde les paramètres,
+  donc le montant du taux, en clair (`sync_ops.params`) — **demande D8**, essai « échec attendu » `bao5-relance1.test.ts:228`.
+
+  **Fichiers modifiés** (tous attribués, sauf le guide, section du chantier seulement) : `src/core/contracts/api/resources.ts`,
+  `src/backend/modules/resources/service.ts`, `src/renderer/features/resources/{ResourcesTab.tsx,resources-messages.ts}`,
+  `src/renderer/features/resources/resources-read.ts` (nouveau), `tests/integration/bao5-relance1.test.ts`,
+  `tests/integration/bao5-deux-postes.test.ts`, `tests/unit-web/bao5-lecture.test.ts` (nouveaux),
+  `tests/integration/bao5-ressources.test.ts`, `tests/unit-web/bao5-ecran.test.ts`, `docs/guide/06-risques-budget.md`, cette fiche.
+  Non touchés, comme demandé : D1, D2, D3, D4, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`, `.github/`.
+
+  **Commandes exécutées et décomptes recopiés de la sortie** (un seul vitest à la fois ; dépendances réinstallées par `npm ci`,
+  le conteneur n'en avait aucune)
+  - Début : `npm run typecheck` → sans erreur ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` →
+    « Verdict : aucun chevauchement trouvé ».
+  - Rouge d'abord, intégration : `npx vitest run tests/integration/bao5-relance1.test.ts` avant toute correction →
+    « Test Files 1 failed (1) ; Tests 6 failed | 3 passed (9) ». Les 6 rouges : les deux essais du point 1 et celui du point 3
+    « granted » (`expected undefined to deeply equal […]` : `loads` absent), le point 2 (`expected [ {…} ] to deeply equal
+    [ {…}, {…} ]` : ligne du taux effacée), l'ordre des parts (lignes réécrites), la fiche (`expected [ 'Alpha', 'Delta', 'Gamma' ]
+    to deeply equal [ 'Alpha', 'Delta' ]`). Les 3 verts : les faits du centre des droits sur « partial », qui ne dépendent pas du
+    chantier.
+  - Rouge d'abord, écran : `npx vitest run tests/unit-web/bao5-ecran.test.ts tests/unit-web/bao5-lecture.test.ts` →
+    « Test Files 2 failed (2) ; Tests no tests » (module `resources-read` absent).
+  - Exploration des droits (essai jetable, non gardé) : pour les comptes « objet », « type » et « groupes au type »,
+    `resources.project : aperçu projet=partial … appel=refus FORBIDDEN refus inscrits=1` ; pour « groupe finance sur l'espace +
+    objet », `aperçu projet=granted … appel=servi refus inscrits=0`.
+  - Vert, essais du chantier après correction : les huit fichiers `bao5-*` d'alors → « Test Files 8 passed (8) ; Tests 92 passed
+    (92) ».
+  - Essai à deux postes : premier passage rouge sur l'attendu « aucune ligne `resources.*` dans `sync_ops` » (3 lignes
+    « local / declared » : fait relevé, attendu corrigé, demande D8) ; puis `npx vitest run
+    tests/integration/bao5-deux-postes.test.ts tests/integration/bao5-relance1.test.ts` → « Test Files 2 passed (2) ; Tests 10
+    passed | 1 expected fail (11) ».
+  - Mutations, **3 sur 3 tuées**, sources restaurées ensuite : `uncapturedMethods` vidé → essai à deux postes « 1 failed » ;
+    lecture sur « partial » → `bao5-lecture` « 1 failed | 4 passed (5) » ; `loads` rendu avec les champs du coût →
+    `bao5-relance1` « 3 failed | 6 passed | 1 expected fail (10) ».
+  - Produit assemblé : `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao5-ressources.spec.ts` → « 2 passed (6.7s) ». Aucun parcours e2e ne couvre un compte à droit partiel (il n'ouvre
+    pas la page du projet).
+  - Les 34 fichiers des suites demandées, en un seul vitest (`api-guard`, `module-hooks`, `sec-d2-objets-schema`,
+    `sync-portees-declarees`, `sync-portees-coordination`, `sync-historique-poste`, `sync-realign`, `sync-etat-reduit`,
+    `sync-etat-reduit-fichiers-objets`, `sync-join-reduit`, `sync-station-lecture-seule`, `sync-station-retraits-asynchrones`,
+    `sync-station-verrou`, `sync-station-verrou-suites`, `backup`, `backup-restore-dossier-cree`, `backup-restore-lecture-seule`,
+    `access` (unitaire et intégration), `access-precisions-m`, `access-ui-precisions`, `access-review-m2`, `-m2r1`, `-r1`, `-r2`,
+    `-r3`, `access-service-writes`, `sm05-journal-technique` (unitaire et intégration), `secrets-context`, `pil-voir-tout`,
+    `partage-projet` (unitaire et intégration), `partage-projet-deux-postes`) → « Test Files 34 passed (34) ; Tests 277 passed
+    (277) ».
+  - Fin, essais du chantier et gardes : les dix fichiers `bao5-*`, `migrations-frozen`, `f3b-garde-inventaire`,
+    `recovery-fields-inventory`, `presets-sans-assistant`, `connectors-portees`, `finance*`, `res-pers*`, `backup-anonymisation*`,
+    `aud-8-journal-actions` → « Test Files 1 failed | 20 passed (21) ; Tests 1 failed | 355 passed | 1 expected fail | 1 skipped
+    (358) ». Le seul rouge : `aud-8-journal-actions` (demande D3, à l'orchestrateur, inchangé). L'échec attendu : D8. L'ignoré :
+    celui d'origine de `migrations-frozen`.
+  - Fin : `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` → « Verdict : aucun chevauchement trouvé » (2 « à
+    examiner », les mêmes).
+  - Non rejoués à cette relance : la suite unitaire entière et la suite d'intégration entière.
+
+  **Limites ajoutées** : taux d'une personne retirée gardé sans moyen de l'effacer (question 5) ; rattachement possible à une autre
+  personne si le nom d'une personne retirée devient son autre écriture avant toute écriture du module ; arrondi par part ; onglet
+  non lu en droit partiel (D9) ; montant du taux gardé au journal local du poste (D8).
+
+  **Décisions encore ouvertes** : questions 1 à 7 (la 5 réécrite) ; demandes D1 à D9.
