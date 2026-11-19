@@ -4,7 +4,8 @@ import { resolveChangesConfig, validateChangesBlock, validateChangesConfig } fro
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { withRecommendedFinance } from '../../src/core/finance/recommended';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const base: MethodDefinition = { ...phasesMethod, key: 'test.changements', version: '1.0.0' };
 const BLOCK = { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] };
@@ -50,15 +51,14 @@ describe('bloc modules.changes', () => {
     expect(resolveChangesConfig(withBlock({ types: [{ typeKey: 'inconnu' }] }, base))).toMatchObject({ config: null, source: 'method', issues: [{ path: 'modules.changes.types.0.typeKey' }] });
   });
 
-  it('ligne budgétaire : type inconnu, sans trait cost, absent du budget, puis accepté', () => {
-    const p = (key: string) => validateChangesConfig({ ...BLOCK, budgetTypeKey: key }, base).issues.map((i) => i.message);
-    expect(p('inconnu')).toEqual(['Type de ligne budgétaire inconnu : inconnu.']);
-    expect(p('action')[0]).toContain('doit porter l’usage « Ligne budgétaire');
-    const fin = withRecommendedFinance(base);
-    const costType = fin.objectTypes.find((t) => t.traits.includes('cost'))!;
-    expect(validateChangesConfig({ ...BLOCK, budgetTypeKey: costType.key }, fin).issues).toEqual([]);
-    const noBudget: MethodDefinition = { ...fin, modules: {} };
-    expect(validateChangesConfig({ ...BLOCK, budgetTypeKey: costType.key }, noBudget).issues[0]!.message).toContain('n’est pas réglé dans le budget');
+  it('étape 4 non commencée : aucune ligne budgétaire dans le bloc (propriété inconnue refusée)', () => {
+    expect(validateChangesConfig({ ...BLOCK, budgetTypeKey: 'ligne' }).issues).toEqual([{ path: 'modules.changes', message: expect.stringContaining('budgetTypeKey') }]);
+  });
+
+  it('étape 4 non commencée : ni le noyau ni l’écran du chantier ne lisent la configuration du budget (zone BAO-8)', () => {
+    const files = [...readdirSync('src/core/changes').map((f) => join('src/core/changes', f)), ...readdirSync('src/renderer/features/changes').map((f) => join('src/renderer/features/changes', f))];
+    const offenders = files.filter((f) => /finance\/config|budgetTypeKey|resolveFinanceConfig/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 
   it('variante du module : définition illisible refusée', () => {

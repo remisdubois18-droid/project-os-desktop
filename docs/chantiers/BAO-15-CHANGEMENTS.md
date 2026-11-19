@@ -286,6 +286,11 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
 3. **Extension des essais d'écran** : la fiche nomme `tests/unit-web/changements-*.test.tsx`, mais la configuration des
    essais (`tests/helpers/config-essais.mts`, `INCLUDE`) ne ramasse que `*.test.ts` : les essais d'écran sont écrits en
    `.test.ts` (rendu par `createElement`), dans le motif attribué `tests/unit-web/changements-*.test.ts`.
+4. **Devise du cumul des coûts (relance 1)** : la devise du budget ne se lit que par `resolveFinanceConfig`
+   (`src/core/finance/config.ts`, zone de BAO-8), lecture permise seulement à l'étape 4. Aucune autre lecture déjà
+   permise ne la donne. En attendant, l'onglet montre les montants **sans devise** (`ChangesTab.tsx` l. 164). Demande :
+   autoriser cette seule lecture (devise) avant l'étape 4, ou la laisser à l'étape 4. `formatAmount`
+   (`src/core/finance/format.ts`, mise en forme seule, importée depuis l'étape 1) est gardé : à confirmer.
 
 ## Questions au propriétaire
 
@@ -390,3 +395,71 @@ UC-16 et UC-20 en lecture seulement. Étapes 3 (report au planning, après GANTT
 BAO-8) non commencées. Aucune méthode d'API, table, migration ni permission nouvelle ; aucune méthode fournie modifiée ;
 aucune dépendance nouvelle. Décisions ouvertes : questions 1 à 5 au propriétaire (propositions prudentes appliquées) ;
 demandes 1 à 3 au coordinateur. L'orchestrateur intègre et vérifie sur le produit assemblé.
+
+### Relance 1 (2026-11-19) — corrections de la relecture adverse
+
+Partie de `claude/bao-15-changements` (`acff51f`). Étapes 3 et 4 non commencées ; aucune demande acceptée ou refusée par
+le logiciel. Dépendances absentes du conteneur au départ : `npm ci` lancé avant tout (le premier `npm run typecheck`
+échouait sur « Cannot find type definition file for 'node' », faute de `node_modules`).
+
+1. **Fin réelle prise à la date d'une migration — corrigé.** Seule `action === 'transitioned'` compte :
+   `src/core/changes/actual-ends.ts` l. 23 (`action` ajouté à `ActualEndEvent`), l. 26 (`TRANSITION_ACTION`), l. 51
+   (filtre). Essai `tests/unit/changements-fins-reelles.test.ts` « seule une transition compte… » (`migrated` et
+   `migration_reverted`, dont un élément terminé seulement par migration → « date réelle inconnue »).
+2. **Ordre local — corrigé.** Tri par instant `at` puis par `seq` à instant égal : `actual-ends.ts` l. 28-39 (`instantOf`,
+   `later`), l. 56. Essai « ordre : l'instant de l'événement d'abord… » (opération rejouée : heure d'origine plus ancienne
+   sous un `seq` plus grand, dans les deux ordres de liste). Limite écrite au guide (`docs/guide/05-phases-jalons.md`
+   l. 220, « Limite d'ordre » : l'heure est celle du poste qui a changé le statut) et dans l'en-tête de `actual-ends.ts`.
+3. **Étape 4 anticipée — corrigé.** `budgetTypeKey` retiré du type, du schéma strict (`config.ts` l. 46 : la propriété
+   est désormais refusée comme inconnue), du contrôle croisé et de l'import de `src/core/finance/config.ts` ;
+   sélecteur « Ligne budgétaire… » et paramètre retirés du Studio (`StudioInsert.tsx` l. 19). Devise : aucune lecture
+   déjà permise ne la donne → retirée de l'onglet (`ChangesTab.tsx` l. 164, montant sans devise) et **demande 4** écrite
+   ci-dessus ; phrase ajoutée au guide. Essais `tests/unit/changements-config.test.ts` (propriété refusée ; aucun fichier
+   de `src/core/changes` ni de `src/renderer/features/changes` ne contient `finance/config`, `resolveFinanceConfig` ni
+   `budgetTypeKey`) ; `tests/unit-web/changements-onglet.test.ts` (`changesBlockOf` sans ligne budgétaire).
+4. **Mineurs.**
+   - Droit `partial` : `loadItemEvents` rend `'no'` ou `'partial'` au lieu de `null` (`load-ends.ts` l. 11, 34) ; phrase
+     distincte `PARTIAL_HISTORY_NOTE` (`ActualEndsSection.tsx` l. 20, 60). Essais : écran (`changements-fins.test.ts`)
+     et intégration réelle (`changements-droits.test.ts` l. 62-73 : rôle avec `history.list` limité à un type →
+     `'partial'`, aucun refus inscrit).
+   - Relecture seulement sur `item:transitioned` du projet : `historyRefresh` (`load-ends.ts` l. 17), utilisé
+     `ActualEndsSection.tsx` l. 38 (la liste lue suit aussi la clé des éléments terminés). Essai de la règle à l'écran.
+   - Jours de travail : en cours de lecture → `TEAM_LOADING_NOTE` ; non lus (refus ou échec, que `loadTeamCalendar`
+     confond en `null`) → « n'ont pas pu être lus (droit absent ou lecture en échec) », plus de « depuis ce poste »
+     (`ActualEndsSection.tsx` l. 22-24, 47). Essai d'écran.
+   - `REPORTED_LINK` retiré de `load.ts` (il reviendra avec l'étape 3) ; essai d'écran qui vérifie l'export.
+   - e2e : coût exact `toHaveText('+2\u00a0500')` (`tests/e2e/changements.spec.ts` l. 92).
+   - Intégration à des jours différents (horloge du poste d'essai) : `tests/integration/changements-fins-reelles.test.ts`
+     l. 96 (A le 2027-03-01 puis modifiée le 29 ; B terminée le 3, rouverte le 8, terminée le 15 ; C le 22 ; valeurs
+     écrites à la main).
+
+**Commandes exécutées et décomptes recopiés de la sortie.**
+- Début : `npm run typecheck` → réussi (après `npm ci`) ; `node scripts/controle/check-overlaps.mjs --statique
+  --chantier BAO-15` → « **Verdict : aucun chevauchement trouvé** ».
+- Rouge puis vert, points 1-2 : `npx vitest run tests/unit/changements-fins-reelles.test.ts` → rouge « Tests 2 failed |
+  5 passed (7) » (reçu `2027-04-20` au lieu de `2027-04-01` ; `2027-09-10` au lieu de `2027-09-20`) ; vert « Tests 7
+  passed (7) ».
+- Point 3 : `npx vitest run tests/unit/changements-config.test.ts` → rouge « Tests 2 failed | 5 passed (7) » (fichiers en
+  cause : `config.ts`, `ChangesTab.tsx`, `StudioInsert.tsx`) ; vert « Tests 7 passed (7) ».
+- Point 4, écran : `npx vitest run tests/unit-web/changements-fins.test.ts` → rouge « Tests 4 failed | 3 passed (7) » ;
+  vert « Tests 7 passed (7) ».
+- Point 4, intégration : `npx vitest run tests/integration/changements-droits.test.ts
+  tests/integration/changements-fins-reelles.test.ts` → rouge « Tests 1 failed | 4 passed (5) » (« expected null to be
+  'no' ») ; vert « Test Files 2 passed (2) », « Tests 5 passed (5) ». L'essai « jours différents » passait déjà avant
+  correction (la règle était juste pour ce cas) : c'est une couverture ajoutée, prouvée par la mutation M3. De même,
+  l'e2e au coût exact n'était pas rouge avant (méthode d'essai sans devise) : contrôle renforcé.
+- Mutations tuées (5), chacune restaurée ensuite : M1 filtre `action` retiré → « 1 failed | 6 passed (7) » ; M2 ordre par
+  `seq` seul → « 1 failed | 6 passed (7) » ; M3 première fin au lieu de la dernière → intégration « 1 failed | 3 passed
+  (4) » ; M4 relecture à chaque écriture → écran « 1 failed | 6 passed (7) » ; M5 phrase `partial` confondue → écran
+  « 1 failed | 6 passed (7) ».
+- Fin : `npm run typecheck` → réussi ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ; un seul
+  vitest sur les 9 fichiers `changements-*` + `capture-declarations`, `recovery-fields-inventory`,
+  `f3b-garde-inventaire`, `migrations-frozen`, `unit-web/aud-2-references` → « Test Files 14 passed (14) », « Tests 245
+  passed | 1 skipped (246) » ; `node scripts/build.mjs` → réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/changements.spec.ts tests/e2e/changements-fins.spec.ts tests/e2e/baselines.spec.ts
+  tests/e2e/fin-b1-cout-references.spec.ts tests/e2e/w3-1-parcours-sans-ia.spec.ts` → « 9 passed (2.0m) » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-15` → « **Verdict : aucun chevauchement trouvé** ».
+
+Non fait (réservé à l'orchestrateur) : demandes 1 à 3, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Le bloc
+du journal de l'étape 1 qui décrit `budgetTypeKey` est un historique : le bloc en vigueur est `{ types: { typeKey,
+delayField?, costField? }[] }`. Points ouverts : demande 4 (devise) ; questions 1 à 5 au propriétaire inchangées.

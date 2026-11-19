@@ -210,10 +210,17 @@ Quelques précisions de lecture :
 - **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. Les
   boutons n’apparaissent que si vous avez le droit de créer et de retirer des liens.
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
-- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé », lue
-  dans l’historique, à côté de l’échéance prévue à la **dernière référence** et de l’échéance actuelle, avec les écarts
-  en jours de travail. Un élément marqué terminé en retard montre la date du marquage ; un élément créé déjà terminé
-  (import) montre « date réelle inconnue ». Sans le droit de lire l’historique, la colonne n’est pas affichée.
+- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
+  un changement de statut fait par une personne, lue dans l’historique, à côté de l’échéance prévue à la **dernière
+  référence** et de l’échéance actuelle, avec les écarts en jours de travail. Un statut changé par le passage du projet
+  à une autre version de méthode (ou par son retour arrière) ne compte pas comme une fin. Un élément marqué terminé en
+  retard montre la date du marquage ; un élément créé déjà terminé (import) montre « date réelle inconnue ». Sans le
+  droit de lire l’historique, la colonne n’est pas affichée ; si ce droit dépend des éléments, la page le dit et ne
+  l’affiche pas non plus, par prudence.
+- **Limite d’ordre** : « dernier » passage = l’heure la plus tardive inscrite dans l’historique, celle de l’ordinateur où
+  le statut a été changé (une modification venue d’un autre poste garde son heure d’origine). Si les horloges de deux
+  postes diffèrent, l’ordre suit ces heures.
+- Les montants du cumul sont affichés **sans devise** pour l’instant (la devise vient du réglage du budget, lu plus tard).
 
 ## Clôturer, archiver, rouvrir
 
