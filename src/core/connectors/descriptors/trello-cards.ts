@@ -18,10 +18,11 @@
  *   ressources. La colonne « Liste (identifiant) » se relie au statut par une correspondance de valeurs ; le descripteur
  *   « Trello : listes d'un tableau » donne le nom de chaque identifiant. Limite écrite au guide.
  * - **Pagination** : aucune. [H] Trello rendrait toutes les cartes ouvertes d'un tableau en une réponse, mais un plafond
- *   (1 000 ?) n'est pas exclu, et la pagination de Trello (`limit`, `before`) n'est exprimée par aucun genre du moteur :
- *   au-delà d'un tel plafond, la lecture serait **incomplète sans être signalée**. Limite écrite au guide et demande au
- *   coordinateur (fiche CONN-JT2, D-JT2-2). `link-header` est déclaré parce qu'un genre est obligatoire : sans en-tête
- *   `Link`, la lecture s'arrête après la première réponse.
+ *   (1 000 ? [H]) n'est pas exclu, et la pagination de Trello (`limit`, `before`) n'est exprimée par aucun genre du moteur.
+ *   `link-header` est déclaré parce qu'un genre est obligatoire : sans en-tête `Link`, la lecture s'arrête après la
+ *   première réponse. Drapeau `fullPageIsNotEnd` (relance 1, D-JT2-2) : une réponse qui atteint `pageSize` (1 000,
+ *   cartes archivées comprises) sans page suivante est **refusée** (« lecture peut-être incomplète »), jamais présentée
+ *   comme complète. Limite restante, écrite au guide : un plafond réel inférieur à 1 000 ne serait pas détecté.
  * - Échéance et début : dates rendues par Trello en temps universel [H] ; la colonne garde le jour de cette forme (une
  *   échéance de fin de soirée, heure de Paris, peut ainsi tomber la veille ou le lendemain). Limite écrite.
  * - Étiquettes : les noms seulement ; une étiquette sans nom (couleur seule) n'est pas lue.
@@ -50,7 +51,7 @@ export const TRELLO_CARDS_DESCRIPTOR: RestSourceDescriptor = {
     params: [TRELLO_BOARD_PARAM],
     query: { fields: 'name,desc,idList,due,dueComplete,start,closed,dateLastActivity,labels,shortUrl' },
   },
-  pagination: { kind: 'link-header', pageSize: 1000 },
+  pagination: { kind: 'link-header', pageSize: 1000, fullPageIsNotEnd: true },
   records: {
     at: '',
     id: '/id',

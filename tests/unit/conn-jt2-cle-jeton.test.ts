@@ -335,8 +335,8 @@ describe('règle d’usage : authentification offerte par le descripteur (D-JT-3
   it('« key-token » sur un fichier WebDAV ou un agenda CalDAV : refusé (aucun en-tête composé ne part vers un serveur de fichiers)', () => {
     const file = { spreadsheet: { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }] } };
     const p = usageProblem('spreadsheet', { kind: 'webdav', url: 'https://dav.example/f.csv', auth: 'key-token' }, file, ctx);
-    expect(p).toMatch(/« clé d’API et jeton ».*source REST.*Rien n’est lu ni écrit\.$/);
-    expect(usageProblem('calendar', { kind: 'caldav', url: 'https://dav.example/cal/', auth: 'key-token' }, { calendar: {} }, ctx)).toMatch(/« clé d’API et jeton »/);
+    expect(p).toMatch(/« Clé d’API et jeton ».*source REST.*Rien n’est lu ni écrit\.$/);
+    expect(usageProblem('calendar', { kind: 'caldav', url: 'https://dav.example/cal/', auth: 'key-token' }, { calendar: {} }, ctx)).toMatch(/« Clé d’API et jeton »/);
     expect(usageProblem('spreadsheet', { kind: 'webdav', url: 'https://dav.example/f.csv', auth: 'basic', username: 'a' }, file, ctx)).toBeNull();
   });
 });

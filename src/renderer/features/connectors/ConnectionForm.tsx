@@ -33,6 +33,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { AUTH_LABELS } from '../../../core/connectors/auth-labels';
 import { descriptorHeaders, type RestSourceDescriptor } from '../../../core/connectors/descriptor';
 import { plural } from '../../components/text';
 
@@ -98,8 +99,6 @@ export function transportHint(transport: ConnectorTransport, isSource: boolean):
     ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
     : 'Aucun réseau ni compte.';
 }
-
-const AUTH_LABELS: Record<WebdavAuth, string> = { basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', none: 'Aucune', 'key-token': 'Clé d’API et jeton' };
 
 /** Authentifications proposées : celles du descripteur de l'outil choisi (jamais « Aucune »), sinon les trois d'un serveur de fichiers. */
 export function authChoices(descriptor: Pick<RestSourceDescriptor, 'auth'> | undefined): WebdavAuth[] {
