@@ -62,8 +62,8 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
             .map((p) => (
               <span
                 key={p.key}
-                className={`roadmap-mark roadmap-phase${p.late ? ' roadmap-late' : ''}`}
-                data-roadmap-phase={p.key}
+                className={`roadmap-mark roadmap-step${p.late ? ' roadmap-late' : ''}`}
+                data-roadmap-step={p.key}
                 style={{ left: `${markOf(scale, p.plannedEnd!)}%` }}
                 title={`${p.milestoneLabel} : ${formatDateFr(p.plannedEnd)}${p.late ? ' (dépassée)' : ''}`}
               >
@@ -106,7 +106,7 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
       ) : (
         <>
           <p className="roadmap-legend muted small" aria-hidden="true">
-            <span className="roadmap-legend-bar" /> période des éléments datés · <span className="roadmap-phase">▲</span> fin prévue d’une étape (▲! dépassée) ·{' '}
+            <span className="roadmap-legend-bar" /> période des éléments datés · <span className="roadmap-step">▲</span> fin prévue d’une étape (▲! dépassée) ·{' '}
             <span className="roadmap-milestone">◆</span> jalon · <span className="roadmap-legend-today" /> aujourd’hui ({formatDateFr(d.today)})
           </p>
           <div className="roadmap-scale" aria-hidden="true">
