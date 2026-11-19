@@ -184,7 +184,9 @@ describe('CAL-c, fuite 5 : dossier de récupération', () => {
     expect(RECOVERY_FIELDS['workcal.setPerson']).toEqual({ kind: 'none' });
     expect(RECOVERY_FIELDS['workcal.setTeam']).toEqual({ kind: 'none' });
     // `workcal.people` et `workcal.get` sont des lectures : aucune entrée n'est requise.
-    expect(Object.keys(RECOVERY_FIELDS).filter((m) => m.startsWith('workcal.')).sort()).toEqual(['workcal.setPerson', 'workcal.setTeam']);
+    // BAO-27 (D3) : les trois écritures des demandes d'absence, propres au poste, ne versent rien non plus.
+    for (const m of ['workcal.leaveDecide', 'workcal.leaveRequest', 'workcal.leaveWithdraw']) expect(RECOVERY_FIELDS[m], m).toEqual({ kind: 'none' });
+    expect(Object.keys(RECOVERY_FIELDS).filter((m) => m.startsWith('workcal.')).sort()).toEqual(['workcal.leaveDecide', 'workcal.leaveRequest', 'workcal.leaveWithdraw', 'workcal.setPerson', 'workcal.setTeam']);
     expect(BACKEND_MODULES.some((m) => m.id === 'workcal')).toBe(true);
   });
   it('deux postes écrivent la même personne en même temps : le refus de B est présenté au dossier sans date ni nom de la personne', async () => {

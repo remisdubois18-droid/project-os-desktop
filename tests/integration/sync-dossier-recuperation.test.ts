@@ -872,6 +872,15 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
     const phase = phases[0]!;
     const deltaItem = (await a.call('items.create', { projectId: delta, typeKey: 'action', title: 'Action Delta', phase })).id;
     const agendaPoint = (await a.call('meetings.addAgendaPoint', { meetingId: s.meetingAlpha, title: 'Point initial' })).id;
+    // GANTT-LIENS (demande 3) : un lien à retyper.
+    const amont = (await a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Amont' })).id;
+    const lien = await a.call('links.create', { projectId: s.alpha, fromId: decision, toId: amont, kind: 'depends_on' });
+    // BAO-22 (D3) : une analyse à changer.
+    const analysis = await a.call('analysis.create', { projectId: s.alpha, kind: 'swot', title: 'Analyse initiale' });
+    // BAO-7 (D11) : un point d'avancement à changer.
+    const point = await a.call('report.create', { projectId: s.alpha, reportDate: '2026-11-19', weather: 'good', weatherNote: 'Note initiale' });
+    // BAO-17 (DEM-BAO17-6) : un critère de priorité à changer.
+    const criterion = await a.call('portfolio.saveCriterion', { name: 'Critère initial', weight: 1, direction: 'higher_better', position: 0 });
     // Une recette par méthode `update` : paramètres d'un appel réel qui change chaque champ déclaré.
     const recipes: Record<string, () => Record<string, unknown>> = {
       'items.update': () => ({ id: deltaItem, rev: rev('items', deltaItem), title: '  Titre changé  ', fields: { priorite: 'haute' }, phase: phases[1]! }),
@@ -886,6 +895,10 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
       'meetings.updateNotes': () => ({ meetingId: s.meetingAlpha, generalNotes: 'Notes générales saisies' }),
       'meetings.updateAgendaPoint': () => ({ id: agendaPoint, title: '  Titre du point changé  ', notes: 'Notes du point changées' }),
       'communications.update': () => ({ projectId: s.alpha, id: communication.id, rev: rev('communications', communication.id), title: 'Message changé', subject: 'Objet changé', body: 'Corps changé' }),
+      'links.update': () => ({ id: lien.id, dependencyType: 'ss', lagDays: 2 }),
+      'analysis.update': () => ({ projectId: s.alpha, id: analysis.id, rev: rev('analyses', analysis.id), title: '  Analyse changée  ', data: { strengths: ['Force saisie'], weaknesses: [], opportunities: [], threats: [] } }),
+      'report.update': () => ({ id: point.id, rev: rev('progress_reports', point.id), weather: 'bad', weatherNote: 'Note changée' }),
+      'portfolio.saveCriterion': () => ({ id: criterion.id, name: '  Critère changé  ', weight: 5, direction: 'higher_worse' }),
     };
     const updates = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'update').map(([m]) => m).sort();
     // Rouge si une méthode `update` est ajoutée à la liste sans recette ici (sa clé ne serait jamais vérifiée).

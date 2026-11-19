@@ -2,7 +2,8 @@
  * Bibliothèque des communications standard (COM-1a) : textes génériques fournis en code, sans règle propre à une
  * organisation. **Brouillon à valider par le propriétaire** (liste D1 du cadrage P2-COMM) : jamais une règle. La
  * personne qui pilote le projet les copie dans son espace « Communications », puis les modifie ou les remplace.
- * Seize communications : les six de COM-1a, puis les dix de COM-1b (liste D1 complète). Les passages entre crochets
+ * Dix-sept communications : les six de COM-1a, puis les dix de COM-1b (liste D1 complète), puis le rapport d'avancement ou de
+ * comité de BAO-7. Les passages entre crochets
  * « [à compléter : …] » sont du texte libre que la personne remplit ; une variable absente est rendue « à compléter ».
  */
 import type { StandardCommunication } from './model';

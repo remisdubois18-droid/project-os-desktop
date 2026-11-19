@@ -111,9 +111,14 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   meeting: 'Réunion',
   finance_capacity: 'Capacité',
   communication: 'Communication',
+  // BAO-7 (D8) : points d'avancement.
+  report: 'Point d’avancement',
   document: 'Document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
+  // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
+  portfolio_criterion: 'Critère de priorité',
+  portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',
   connector: 'Connecteur',
@@ -144,6 +149,13 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   m365_send: 'Envoi par Microsoft 365',
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
+  // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
+  survey: 'Sondage',
+  analysis: 'Analyse',
+  timesheet: 'Temps passés',
+  timesheet_remaining: 'Reste à faire réestimé',
+  resource_rate: 'Taux d’une personne',
+  resource_assignment: 'Affectation des personnes',
 };
 
 interface Row {

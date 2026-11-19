@@ -37,9 +37,11 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(page.getByText(/Par défaut : Avancement, Prochaine action/)).toBeVisible();
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
   const list = page.getByRole('list', { name: 'Encarts du tableau de bord' });
-  // Défaut : dix encarts du logiciel et « Documents à examiner », possible pour toute méthode (NOUVEAU-C-9).
-  await expect(list.locator(':scope > li')).toHaveCount(11);
+  // Défaut : dix encarts du logiciel, « Documents à examiner » (NOUVEAU-C-9) et « Météo du projet » (BAO-7, D-259),
+  // possibles pour toute méthode.
+  await expect(list.locator(':scope > li')).toHaveCount(12);
   await expect(list.locator('li[data-dashboard-card="module:documents"]')).toHaveCount(1);
+  await expect(list.locator('li[data-dashboard-card="module:reports"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Retirer l’encart Dernières modifications' }).click();
   await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Actions »' });
   await page.getByRole('button', { name: 'Ajouter l’encart' }).click();

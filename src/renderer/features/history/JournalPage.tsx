@@ -41,9 +41,14 @@ export const KIND_LABELS: Record<string, string> = {
   meeting: 'Réunion',
   finance_capacity: 'Capacité',
   communication: 'Communication',
+  // BAO-7 (D8) : points d'avancement.
+  report: 'Point d’avancement',
   document: 'Document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
+  // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
+  portfolio_criterion: 'Critère de priorité',
+  portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',
   connector: 'Connecteur',
@@ -81,6 +86,13 @@ export const KIND_LABELS: Record<string, string> = {
   // Jours de travail (calendrier de l'équipe et des personnes) : même libellés que le serveur (`journal-kinds.ts`).
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
+  // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
+  survey: 'Sondage',
+  analysis: 'Analyse',
+  timesheet: 'Temps passés',
+  timesheet_remaining: 'Reste à faire réestimé',
+  resource_rate: 'Taux d’une personne',
+  resource_assignment: 'Affectation des personnes',
 };
 
 /** Date locale AAAA-MM-JJ → borne ISO (début du jour local ; `end` = début du jour suivant). */

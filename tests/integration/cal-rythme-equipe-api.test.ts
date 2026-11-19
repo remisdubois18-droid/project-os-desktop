@@ -189,7 +189,7 @@ describe('CAL-k : droit (Q8) et Journal avec les dates', () => {
 
 describe('CAL-k : stockage et migration', () => {
   it('migration `workcal.0003_team_rhythms` : une table répliquée de portée espace, `id` d’une seule colonne, créée vide', async () => {
-    expect(workcalMigrations.map((m) => m.id)).toEqual(['workcal.0001_init', 'workcal.0002_person_accounts_rhythms', 'workcal.0003_team_rhythms', 'workcal.0004_project_copies']);
+    expect(workcalMigrations.map((m) => m.id)).toEqual(['workcal.0001_init', 'workcal.0002_person_accounts_rhythms', 'workcal.0003_team_rhythms', 'workcal.0004_project_copies', 'workcal.0005_leave_requests']); // 0005 : BAO-27 (D3)
     expect([...(workcalModule.replication?.replicatedTables ?? [])]).toContain('workcal_team_rhythms');
     expect(workcalModule.tableScopes).toMatchObject({ workcal_team_rhythms: { kind: 'workspace' } });
     const db = new SqliteDb(':memory:');
