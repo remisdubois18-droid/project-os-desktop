@@ -100,14 +100,12 @@ const ADDED_OK: Record<string, string> = {
 };
 
 /**
- * Écarts voulus par rapport à la base (clé → ancienne valeur, seule valeur nouvelle admise). Raison : D-255, contraste AA des barres de
+ * Écarts voulus par rapport à la base (clé = chemin de la feuille :: déclaration → ancienne valeur, seule valeur nouvelle admise). Raison : D-255, contraste AA des barres de
  * frise en clair (`--timeline-todo` / `--timeline-cancelled`, texte blanc ≥ 4,5 : 1). Toute autre valeur reste rouge.
  */
-/** Seule feuille où ces exceptions s'appliquent. */
-const CHANGED_OK_FILE = 'src/renderer/styles.css';
 const CHANGED_OK: Record<string, { ancien: string; nouveau: string }> = {
-  '.timeline-bar.cat-todo | background #1': { ancien: '#5b7fc7', nouveau: '#4a6fb5' },
-  '.timeline-bar.cat-cancelled | background #1': { ancien: '#9aa3b0', nouveau: '#6b7686' },
+  'src/renderer/styles.css :: .timeline-bar.cat-todo | background #1': { ancien: '#5b7fc7', nouveau: '#4a6fb5' },
+  'src/renderer/styles.css :: .timeline-bar.cat-cancelled | background #1': { ancien: '#9aa3b0', nouveau: '#6b7686' },
 };
 
 describe('thème clair : valeurs calculées identiques à la base', () => {
@@ -123,7 +121,7 @@ describe('thème clair : valeurs calculées identiques à la base', () => {
     for (const [k, v] of a.values) {
       if (k.startsWith(':root | --') && !(k in b.tokens)) { /* jeton de base supprimé */ }
       const nv = b.values.get(k);
-      const ok = path === CHANGED_OK_FILE ? CHANGED_OK[k] : undefined; // bornée à styles.css : aucune autre feuille
+      const ok = CHANGED_OK[`${path} :: ${k}`]; // clé = chemin de la feuille + déclaration : aucune autre feuille n'en profite
       if (ok && v === ok.ancien && nv === ok.nouveau) continue; // D-255 : contraste AA des barres de frise en clair
       if (nv !== v) diffs.push(`${k}\n   base : ${v}\n   clair : ${nv ?? '(absent)'}`);
     }
