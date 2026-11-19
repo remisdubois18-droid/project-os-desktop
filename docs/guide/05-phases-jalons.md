@@ -206,14 +206,23 @@ propres états « réussi » et « en échec ».
   d’exemple, marqué « exemple, à valider » : relisez-le avant de publier. Une méthode dont ce réglage est faux ne se publie
   pas ; le Studio dit pourquoi.
 - **Campagnes** : pour chaque campagne, le nombre d’exécutions réussies, en échec, à exécuter et abandonnées, et les
-  anomalies ouvertes par gravité. **Préparer une campagne** crée une exécution par cas de test coché ; **Annuler** les
-  met à la corbeille, sauf celles déjà modifiées (la page le dit).
+  anomalies ouvertes par gravité. Si la méthode relie une anomalie à une **exécution**, elle compte dans la campagne de
+  cette exécution seulement. Si elle la relie au **cas de test**, on ne sait pas dans quelle campagne elle a été ouverte :
+  la colonne s’intitule alors « Anomalies ouvertes sur ses cas de test (toutes campagnes) » et une anomalie compte dans
+  chaque campagne qui exécute son cas de test ; le total du projet la compte une seule fois.
+- **Préparer une campagne** crée une exécution par cas de test coché ; un cas de test qui a déjà une exécution dans la
+  campagne n’en reçoit pas une seconde (la page le dit ; pour le rejouer, créez l’exécution vous-même). **Annuler** met
+  les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). Ces boutons n’apparaissent qu’avec le
+  droit de créer (Préparer) et de supprimer (Annuler) des éléments du projet.
 - **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
   dans une décision de jalon « validé avec réserves » sont citées telles quelles ; créez une réserve pour en suivre une.
 - **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
-  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées. Une exigence sans
-  cas de test et un cas de test sans exigence sont signalés. La matrice s’imprime avec l’onglet.
+  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées. La campagne la plus
+  récente est celle dont la date de fin est la plus tardive ; une campagne sans date de fin est rangée par sa date de
+  début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans
+  exigence sont signalés ; un cas de test dont l’exigence n’est pas visible (hors de votre périmètre ou à la corbeille)
+  est signalé à part. La matrice s’imprime avec l’onglet.
 
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
