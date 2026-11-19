@@ -837,14 +837,14 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     **À la relance 1**, chaque correction a eu son essai rouge avant le code : sorties gardées ci-dessous.
 
   **Point 6 — limites ajoutées au guide (`docs/guide/09-reunions-enregistrements.md`), chacune vérifiée.**
-  - `:500` projet clos ou prêté avec un sondage anonyme ouvert : bulletins bruts gardés, ni clôture ni retrait possibles tant
+  - `:499` projet clos ou prêté avec un sondage anonyme ouvert : bulletins bruts gardés, ni clôture ni retrait possibles tant
     que le projet n'est pas de nouveau modifiable. Essai : `tests/integration/sondages-module.test.ts` (projet clôturé : clôture
     et retrait du sondage anonyme refusés, bulletins intacts). Projet prêté : refus déjà prouvé (« sans accord ») ; je n'ai
     pas essayé la clôture **avec** l'accord d'écrire sur un projet prêté.
-  - `:496` commentaires figés dans l'historique de rejeu. Essai (`sondages-anonymat.test.ts`) : après le **retrait** du sondage
+  - `:495` commentaires figés dans l'historique de rejeu. Essai (`sondages-anonymat.test.ts`) : après le **retrait** du sondage
     clos, le repère reste dans `sync_ops` du poste de l'urne et dans `sync_authority_log` du point (lignes de
     `survey.recordClosing`), et nulle part sur l'autre poste. Le guide dit exactement cela.
-  - `:563` le nom porté par un fichier de réponse est libre (rien ne le vérifie), le nom du fichier aussi.
+  - `:562` le nom porté par un fichier de réponse est libre (rien ne le vérifie), le nom du fichier aussi.
 
   **Point 7 — `CHECK (threshold >= 5)` gardé** : `src/backend/modules/surveys/migrations.ts:23`, non touché ; le seuil 5 reste
   (question 1 toujours ouverte).
