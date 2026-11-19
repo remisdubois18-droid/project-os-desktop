@@ -204,6 +204,8 @@ describe('liste changée entre l’aperçu et l’envoi', () => {
   const changes: [string, () => Promise<unknown>][] = [
     ['élément ajouté', () => app.call('items.create', { projectId, typeKey: 'histoire', title: 'Histoire ajoutée', fields: {} })],
     ['élément renommé', async () => app.call('items.update', { id: h2.id, rev: (await app.call('items.get', { id: h2.id })).rev, title: 'Annuaire renommé' })],
+    // Relance 1, point 2 : l'ordre d'envoi suit la date de modification ; un élément modifié (autre chose que son titre) remonte en tête.
+    ['élément modifié (autre champ que le titre), qui remonte dans l’ordre d’envoi', async () => app.call('items.update', { id: h1.id, rev: (await app.call('items.get', { id: h1.id })).rev, fields: { description: 'Description ajoutée' } })],
     ['élément supprimé', async () => app.call('items.delete', { id: h1.id, rev: (await app.call('items.get', { id: h1.id })).rev })],
   ];
   for (const [name, change] of changes) {
@@ -218,6 +220,18 @@ describe('liste changée entre l’aperçu et l’envoi', () => {
       expect(fills()).toEqual([]);
     });
   }
+
+  it('élément modifié sans que le texte à envoyer change (il était déjà le plus récemment modifié : ordre gardé) : l’envoi part, et c’est le corps de l’aperçu', async () => {
+    const c = await connect();
+    // Date posée par l'essai : h2 est déjà en tête ; sa modification ne change ni l'ordre ni une ligne de la liste.
+    db().run('UPDATE items SET updated_at = ? WHERE id = ?', '2020-01-01T00:00:00.000Z', h1.id);
+    const preview = await app.call('assistantFill.preview', input(c.id));
+    await app.call('items.update', { id: h2.id, rev: (await app.call('items.get', { id: h2.id })).rev, fields: { description: 'Description ajoutée' } });
+    const result = await app.call('assistantFill.fill', { ...input(c.id), fingerprint: preview.fingerprint });
+    expect(result.error).toBeNull();
+    expect(chats()).toHaveLength(1);
+    expect(chats()[0]!.body).toBe(preview.request.body);
+  });
 
   it('témoin : liste inchangée, l’envoi part et le corps reçu est celui de l’aperçu', async () => {
     const c = await connect();
