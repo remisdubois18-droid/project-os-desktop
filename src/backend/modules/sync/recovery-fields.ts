@@ -490,6 +490,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'communications.copyStandard': none(),
   'communications.update': update('title', 'subject', 'body'),
   'communications.archive': none(),
+  /* ------------------------------------------------------------ BAO-7 — Points d'avancement (`progress_reports`) ; ajouts seulement */
+  // `report.create` se journalise sous `report.record` : seul le commentaire est saisi (la météo est un choix, le cliché est pris par le serveur).
+  'report.create': create('weatherNote'),
+  'report.record': create('weatherNote'),
+  // L'événement porte ses changements par clé (`weather`, `weatherNote`).
+  'report.update': update('weatherNote'),
+  'report.remove': none(),
   /* ------------------------------------------------------------ RES-PERS — Liste des personnes (tables propres au poste `people`, `people_aliases`) */
   'people.add': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
   'people.rename': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),

@@ -1017,6 +1017,26 @@ dit.
 
 ![Tableau de bord composé par la méthode](images/ec13-02-projet.webp)
 
+### Météo et points d’avancement
+
+L’encart **Météo du projet** montre la météo du dernier **point d’avancement** : un symbole et un mot — « ☀ Bon »,
+« ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, son auteur et son commentaire. Sans point, il affiche
+« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre l’onglet du même nom (groupe Pilotage).
+
+La météo est **choisie par la personne** qui fait le point : le logiciel ne la calcule jamais et n’en propose aucune
+d’avance ; les retards et l’avancement restent à côté, dans les autres encarts. Pour faire un point : **Nouveau point**,
+la date (aujourd’hui par défaut), la météo, un commentaire facultatif (2 000 signes au plus), puis **Enregistrer le
+point**. Plusieurs points le même jour sont permis ; le plus récent donne la météo du projet.
+
+À l’enregistrement, le logiciel garde un **cliché** du projet à cette date : pour chaque élément non supprimé, sa
+référence, son titre, son type, s’il est à faire, en cours, terminé ou annulé, et son échéance — aucun autre champ, aucun
+nom. Ce cliché ne change plus. **Modifier la météo** ne change que la météo et le commentaire ; si quelqu’un l’a modifiée
+entre-temps, l’enregistrement est refusé et il faut recharger. Une personne ne voit du cliché que les éléments qu’elle
+peut lire aujourd’hui.
+
+Faire ou modifier un point demande le droit de modifier le projet ; un projet clos ne reçoit plus de point, mais ses
+points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
+
 ## Fiche projet et historique
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et

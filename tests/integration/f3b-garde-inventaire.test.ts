@@ -88,6 +88,11 @@ const BY_SERVICE: Record<string, string[]> = {
 // (`connectors/microsoft/service.ts`, `deliver`) passe par `assertWritable` avant tout envoi (balayage statique, comme `connectors.mailSend`).
 BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSend');
 
+// BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
+// toute écriture (création, rejeu `report.record`, mise à jour de la météo, suppression).
+MODULE_DIR.report = 'src/backend/modules/reports';
+BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.remove'];
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),

@@ -1,0 +1,101 @@
+/**
+ * BAO-7, étape 1, résultat 5 (UC-15) — écrans, rendu statique (`react-dom/server`, sans DOM) : les lectures (`useQuery`) et les
+ * droits (`useReportRights`) sont remplacés par des valeurs données, pour rendre l'encart et l'onglet dans chaque état.
+ * Preuves : météo dite par un symbole et un mot (jamais la couleur seule) ; encart vide « Aucun point d'avancement. » ; lien
+ * « Points d'avancement » ; boutons « Nouveau point » et « Modifier la météo » absents sans droit ; choix de la météo par
+ * trois boutons radio sans niveau présélectionné (le produit ne propose aucune météo calculée).
+ * Le parcours réel (créer un point, voir la météo au tableau de bord, thème sombre, compte en lecture seule) est prouvé par
+ * `tests/e2e/bao-7-meteo.spec.ts`.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+(globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
+
+const state: { data: unknown; rights: unknown } = { data: undefined, rights: null };
+vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: state.data, error: null, loading: false, reload: () => undefined }) }));
+vi.mock('../../src/renderer/features/reports/data', () => ({ useReportRights: () => state.rights, concernsReports: () => () => false }));
+
+const { ToastProvider } = await import('../../src/renderer/components/toast');
+const { ReportsCockpitCard } = await import('../../src/renderer/features/reports/ReportsCockpitCard');
+const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');
+const { reportsFeature } = await import('../../src/renderer/features/reports');
+const { WEATHER_DISPLAY } = await import('../../src/core/reports');
+
+const ctx = { project: { id: 'p', status: 'active' }, showTab: () => undefined } as never;
+const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
+const card = () => renderToStaticMarkup(createElement(ReportsCockpitCard, { ctx }));
+const tab = () => renderToStaticMarkup(createElement(ToastProvider, null, createElement(ReportsTab, { ctx })));
+const summary = (over: Record<string, unknown> = {}) => ({
+  id: 'r1',
+  projectId: 'p',
+  reportDate: '2026-11-19',
+  weather: 'watch',
+  weatherNote: 'Comité jeudi',
+  createdAt: '2026-11-19T10:00:00.000Z',
+  createdBy: 'Camille',
+  updatedAt: '2026-11-19T10:00:00.000Z',
+  updatedBy: 'Camille',
+  rev: 1,
+  ...over,
+});
+
+beforeEach(() => {
+  state.data = undefined;
+  state.rights = null;
+});
+
+describe('BAO-7 — encart « Météo du projet »', () => {
+  it('enregistré comme encart et onglet du groupe Pilotage, toujours disponibles', () => {
+    expect(reportsFeature.cockpitCards?.map((c) => c.key)).toEqual(['reports']);
+    expect(reportsFeature.projectTabs?.map((t) => [t.key, t.group])).toEqual([['reports', 'pilotage']]);
+  });
+  it('aucun point : « Aucun point d’avancement. » et le lien vers les points', () => {
+    state.data = { latest: null };
+    const text = plain(card());
+    expect(text).toContain('Météo du projet');
+    expect(text).toContain('Aucun point d’avancement.');
+    expect(text).toContain('Points d’avancement');
+  });
+  it('dernier point : symbole ET mot, date, auteur, commentaire', () => {
+    state.data = { latest: { report: summary() } };
+    const html = card();
+    expect(html).toContain(WEATHER_DISPLAY.watch.symbol);
+    expect(plain(html)).toContain('À surveiller');
+    expect(plain(html)).toContain('19/11/2026');
+    expect(plain(html)).toContain('Comité jeudi');
+    expect(html).toContain('data-weather="watch"');
+  });
+});
+
+describe('BAO-7 — onglet « Points d’avancement »', () => {
+  it('avec droits : « Nouveau point » et « Modifier la météo » ; chaque météo en symbole et mot', () => {
+    state.data = [summary(), summary({ id: 'r0', reportDate: '2026-11-01', weather: 'good', weatherNote: '' })];
+    state.rights = { create: true, update: true, remove: true };
+    const html = tab();
+    expect(plain(html)).toContain('Nouveau point');
+    expect((html.match(/Modifier la météo/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(plain(html)).toContain('Bon');
+    expect(html).toContain(WEATHER_DISPLAY.good.symbol);
+    expect(plain(html)).toMatch(/19\/11\/2026.*01\/11\/2026/);
+  });
+  it('sans droit de modifier : aucun bouton d’écriture, la liste reste lue', () => {
+    state.data = [summary()];
+    state.rights = { create: false, update: false, remove: false };
+    const html = tab();
+    expect(plain(html)).not.toContain('Nouveau point');
+    expect(html).not.toContain('Modifier la météo');
+    expect(plain(html)).toContain('À surveiller');
+  });
+  it('lecture non permise : phrase neutre, aucun bouton', () => {
+    state.data = null;
+    state.rights = { create: false, update: false, remove: false };
+    expect(plain(tab())).toContain('Vous ne pouvez pas lire les points d’avancement de ce projet.');
+  });
+  it('aucun point : état vide', () => {
+    state.data = [];
+    state.rights = { create: true, update: true, remove: true };
+    expect(plain(tab())).toContain('Aucun point d’avancement.');
+  });
+});

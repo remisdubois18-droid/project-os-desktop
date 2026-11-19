@@ -70,6 +70,8 @@ export const REPLAY_ONLY_METHODS: readonly string[] = [
   'documents.recordTemplate',
   'documents.recordTemplateVersion',
   'packs.record',
+  // Point d'avancement (BAO-7, D-259) : `report.create` se journalise sous cette méthode, cliché compris.
+  'report.record',
 ];
 
 /**
