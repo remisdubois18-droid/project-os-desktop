@@ -480,6 +480,8 @@ export const coreParams = {
     phase: methodLocalKey.nullable().optional(),
     /** Document attendu de la méthode que porte l'élément (SM-17) ; refusé si la méthode du projet ne le demande pas. */
     methodElement: MethodElementIdSchema.optional(),
+    /** Parent dans le découpage du projet (BAO-2) : un élément du même projet, non supprimé ; absent : à la racine. */
+    parentId: idSchema.optional(),
   }),
   'items.update': z.strictObject({
     id: idSchema,
@@ -502,6 +504,8 @@ export const coreParams = {
   }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
+  /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
+  'items.setParent': z.strictObject({ id: idSchema, parentId: idSchema.nullable() }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -661,6 +665,7 @@ export interface CoreResults {
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
   'items.reorder': Item;
+  'items.setParent': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

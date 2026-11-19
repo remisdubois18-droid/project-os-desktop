@@ -15,6 +15,11 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Import en équipe (réplication entre postes) — UC-06, UC-42 | `STATUS.md`, UC-06 et UC-42 (2026-10-26) : **essais d’intégration seulement** (`imports-replication-deux-postes.test.ts`, `imports-replication-durcissement.test.ts`), ni e2e ni deux postes réels ; fichier source jamais partagé ; lot de plus de 4 Mio refusé en équipe ; ligne périmée ignorée et comptée |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
+Hiérarchie d'un planning (BAO-2, non encore intégré au produit assemblé à cette révision) : pour un XML de projet, un MPX
+ou un `.mpp`, la case **Garder la hiérarchie** (cochée par défaut) range chaque tâche sous la tâche du niveau au-dessus ;
+prouvé par des essais d'intégration sur un XML de projet et un MPX écrits pour l'essai (`bao2-import.test.ts`), pas par un
+parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
+
 ## Importer un tableau de suivi
 
 1. Menu **Import** : « Importer un projet déjà commencé ».
@@ -96,6 +101,14 @@ fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-le
 - L'application installée ne contient pas ce lecteur (empaquetage et diffusion du composant LGPL : décision
   ouverte, `docs/formats/MPP.md`) : l'import d'un `.mpp` y répond que le lecteur n'est pas fourni avec cette
   installation, et qu'il faut enregistrer le planning en XML depuis Microsoft Project.
+- **Hiérarchie** (BAO-2) : pour la table **Tâches** d'un `.mpp`, d'un XML de projet ou d'un MPX, la case **Garder la
+  hiérarchie** est cochée par défaut. Chaque tâche est rangée sous la tâche du niveau au-dessus (colonne « Niveau
+  hiérarchique ») ; l'aperçu l'indique (« sous la ligne N ») avant toute écriture. Une tâche dont la tâche parente est
+  ignorée ou en erreur est rangée sous l'ancêtre importé le plus proche ; un saut de niveau ou un planning de plus de
+  10 niveaux est rattaché au dernier niveau permis ; chaque cas porte un avertissement. Une tâche rapprochée d'un élément
+  existant devient le parent des tâches créées sous elle, mais **garde son propre parent**. Décochée, l'import reste à
+  plat, comme avant. « Annuler le lot » retire aussi les sous-éléments créés. En équipe, un poste qui n'applique pas la
+  ligne parent n'applique pas non plus ses sous-tâches (« parent non importé sur ce poste »).
 
 ## Importer l'export d'un outil de gestion de projet
 
