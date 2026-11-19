@@ -8,7 +8,7 @@ export const LOCAL_TITLE = 'Texte exact envoyé à l’IA de ce poste';
 export const MASKED_INTRO =
   'Avant l’envoi, ce poste remplace par des étiquettes (« Personne 1 », « Montant A »…) ceux qu’il reconnaît : noms connus, adresses de courriel, téléphones, montants, IBAN et adresses postales. Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
 export const MASKED_CHECK =
-  'Relisez ce texte : un nom que ce poste ne connaît pas, un nom ou un prénom de moins de quatre lettres écrit seul, ou une tournure inhabituelle ne sont pas reconnus. À l’inverse, un mot courant qui est aussi le mot d’un nom connu peut être remplacé : la réponse le rendra tel qu’il était écrit. Si un nom y figure encore, n’envoyez pas.';
+  'Relisez ce texte : un nom que ce poste ne connaît pas, un prénom écrit seul, un nom de famille de moins de quatre lettres écrit seul, ou une tournure inhabituelle ne sont pas reconnus. À l’inverse, un mot courant qui est aussi le mot d’un nom connu peut être remplacé : la réponse le rendra tel qu’il était écrit. Si un nom y figure encore, n’envoyez pas.';
 export const LOCAL_INTRO = 'Cette connexion est sur ce poste : les données ne le quittent pas, rien n’est remplacé par des étiquettes.';
 export const ADMIN_INTRO =
   'L’assistant « Administration » envoie des clés et des libellés de méthode, sans donnée de projet, et votre question. Avant l’envoi, ce poste remplace dans votre question seulement ceux qu’il reconnaît : noms de la liste des personnes et des comptes, adresses de courriel, téléphones, montants, IBAN et adresses postales ; les clés et les libellés de méthode partent tels quels. Voici, mot pour mot, le texte qui partira.';
