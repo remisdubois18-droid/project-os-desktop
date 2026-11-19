@@ -5,7 +5,7 @@
  * ni ratio n'est saisi (liste de seuils vide), aucun horizon n'est imposé. La méthode les saisit.
  */
 import type { ProcurementConfig, ProcurementPieceTypeConfig } from '../contracts/api/procurement';
-import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import { validateFinanceConfig } from '../finance/config';
 
 const MONTANT_AIDE = 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.';
@@ -184,6 +184,14 @@ export function recommendedProcurementBlock(budgetType: string | null): Procurem
   };
 }
 
+export const RECOMMENDED_REGISTER_VIEW: ViewDef = {
+  key: 'registre_marches',
+  label: 'Registre des marchés',
+  kind: 'list',
+  typeKeys: ['marche'],
+  columns: ['ref', 'title', 'state', 'numero', 'titulaire', 'montant_initial', 'plafond', 'date_fin', 'date_limite_preavis'],
+};
+
 /** Préfixe libre : celui proposé, sinon suivi d'un chiffre (2, 3…). */
 function freePrefix(def: MethodDefinition, prefix: string): string {
   const used = new Set(def.objectTypes.map((t) => t.refPrefix));
@@ -193,7 +201,7 @@ function freePrefix(def: MethodDefinition, prefix: string): string {
 }
 
 /**
- * Ajoute l'exemple à une définition (copie) : types, statuts et bloc `modules.procurement`. Aucun élément de même clé
+ * Ajoute l'exemple à une définition (copie) : types, statuts, vue « Registre des marchés » et bloc `modules.procurement`. Aucun élément de même clé
  * n'est remplacé ; un bloc existant est conservé. Le bloc `modules.finance` n'est jamais ajouté : sans budget, les
  * pièces n'ont pas de champ « Ligne budgétaire ».
  */
@@ -214,6 +222,10 @@ export function withRecommendedProcurement(def: MethodDefinition): MethodDefinit
   }
   for (const w of [RECOMMENDED_CONTRACT_WORKFLOW, RECOMMENDED_PIECE_WORKFLOW]) {
     if (!out.workflows.some((x) => x.key === w.key)) out.workflows.push(structuredClone(w));
+  }
+  // Registre des marchés : vue liste générique du type (impression et exports des vues existants).
+  if (out.objectTypes.find((t) => t.key === 'marche')?.label === 'Marché ou contrat' && !out.views.some((v) => v.key === RECOMMENDED_REGISTER_VIEW.key)) {
+    out.views.push(structuredClone(RECOMMENDED_REGISTER_VIEW));
   }
   out.modules = { ...(out.modules ?? {}) };
   if (out.modules.procurement === undefined) out.modules.procurement = recommendedProcurementBlock(budgetType);
