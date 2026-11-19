@@ -115,7 +115,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     // L'action suivante change : « Annuler » la laisse en place et ne touche pas la série.
     const n = await app.call('items.get', { id: r.next!.id });
     await app.call('items.update', { id: n.id, rev: n.rev, title: 'Relevé de mars' });
-    expect(await undo()).toMatchObject({ ok: false, trashed: false, why: 'L’action suivante a changé depuis sa création : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.' });
+    expect(await undo()).toMatchObject({ ok: false, trashed: false, why: 'L’action suivante a été modifiée depuis sa création (titre, informations ou statut) : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.' });
     expect((await app.call('items.get', { id: n.id })).deletedAt).toBeNull();
     expect((await app.call('automation.list', { projectId })).dueRepeats[0]!.cardId).toBe(n.id);
     const fresh = await app.call('items.get', { id: n.id });

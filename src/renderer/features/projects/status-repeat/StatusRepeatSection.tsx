@@ -83,7 +83,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
     writable &&
     ui.state !== null &&
     !ui.state.paused &&
-    offerNextAction({ def, item, repeat, occurrences: ui.state.dueOccurrences });
+    offerNextAction({ def, item, repeat, occurrences: ui.state.dueOccurrences, runs: ui.state.runs });
 
   const save = async (rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean) => {
     setBusy(true);

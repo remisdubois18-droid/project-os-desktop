@@ -3,6 +3,7 @@
  * dates de l'action suivante (calendrier et jours de travail), champs, et quand « Créer l'action suivante » est proposé. Dates fixes.
  */
 import { describe, expect, it } from 'vitest';
+import type { FieldValues } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { blankMethod } from '../../src/core/methods/builtin/blank';
 import { doneStatesOf, hasDoneState, isDoneStatus, nextActionFields, NO_DONE_STATE, offerNextAction, planNextAction, STATUS_NO_DATE, STATUS_NOT_ON_BOARD, statusRepeatApplies } from '../../src/core/domain/status-repeat';
@@ -10,7 +11,7 @@ import { createWorkCalendar } from '../../src/core/domain/workdays';
 
 const def = structuredClone(blankMethod) as MethodDefinition;
 const RULE = { unit: 'month', every: 1, anchorDay: 10 } as const;
-const item = (state: string | null, fields: Record<string, unknown> = { echeance: '2026-03-10' }) => ({ id: 'a1', typeKey: 'action', state, fields, deletedAt: null });
+const item = (state: string | null, fields: FieldValues = { echeance: '2026-03-10' }): { id: string; typeKey: string; state: string | null; fields: FieldValues; deletedAt: string | null } => ({ id: 'a1', typeKey: 'action', state, fields, deletedAt: null });
 const repeat = (over: Partial<{ series: string; cardId: string; paused: boolean; archivedAt: string | null }> = {}) => ({ series: 's1', cardId: 'a1', paused: false, archivedAt: null, ...over });
 
 describe('statut terminé', () => {

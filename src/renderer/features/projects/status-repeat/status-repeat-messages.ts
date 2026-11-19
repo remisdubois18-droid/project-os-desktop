@@ -21,7 +21,7 @@ export const STATUS_CLOSE = 'Fermer le message';
 export const STATUS_UNDO_NO_RIGHT = 'Votre compte ne peut pas mettre l’action suivante à la corbeille : rien n’a été annulé.';
 export const STATUS_UNDO_NEWER = 'Une action plus récente de cette série existe : annulez-la d’abord. Rien n’a été annulé.';
 export const STATUS_UNDO_GONE = 'L’action suivante est déjà dans la corbeille : rien n’a été annulé.';
-export const STATUS_UNDO_CHANGED = 'L’action suivante a changé depuis sa création : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.';
+export const STATUS_UNDO_CHANGED = 'L’action suivante a été modifiée depuis sa création (titre, informations ou statut) : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.';
 export const STATUS_UNDO_KEPT = (why: string): string => `La série est revenue sur l’action terminée, mais l’action suivante n’a pas pu aller à la corbeille (${why.replace(/[.]$/, '')}) : supprimez-la vous-même si vous n’en voulez pas.`;
 export const STATUS_UNDONE = 'C’est annulé : l’action suivante est dans la corbeille du projet (vous pouvez la restaurer). L’action terminée n’a pas changé.';
 
