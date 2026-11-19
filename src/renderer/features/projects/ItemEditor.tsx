@@ -23,6 +23,8 @@ import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
 import { CardAutomations } from './CardAutomations';
+import { StatusRepeatSection } from './status-repeat/StatusRepeatSection';
+import { publishStatusReached } from './status-repeat/status-events';
 import { CardComments } from './CardComments';
 import { CardFiles } from './CardFiles';
 import { ItemDoneSection } from './views/KanbanDoneBox';
@@ -250,6 +252,7 @@ export function ItemEditor({
         ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
       });
       toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
+      publishStatusReached({ projectId, itemId: r.id, state: r.state });
       setPendingTransition(null);
     } catch (err) {
       setError(toApiError(err));
@@ -494,6 +497,7 @@ export function ItemEditor({
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+            <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>
