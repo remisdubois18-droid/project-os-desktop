@@ -4,7 +4,7 @@
  */
 import type { MethodDefinition } from '../contracts/method';
 import { setModuleBlock } from '../studio/module-blocks';
-import { RAID_MODULE_ID, type RaidConfig } from './config';
+import { RAID_MODULE_ID, type RaidConfig, type RaidRiskReviewConfig } from './config';
 
 /** Bloc brut du brouillon, lu comme un objet (un bloc qui n'en est pas un est traité comme vide par l'édition). */
 export function raidBlockOf(def: MethodDefinition): RaidConfig {
@@ -24,4 +24,24 @@ export function setProblemType(def: MethodDefinition, typeKey: string, on: boole
   const block = raidBlockOf(def);
   const list = (block.problems ?? []).filter((p) => p.typeKey !== typeKey);
   return withRaidBlock(def, { ...block, problems: on ? [...list, { typeKey }] : list });
+}
+
+/** Remplace (ou retire, `undefined`) le réglage de revue d'un type de risque ; les propriétés vides sont retirées. */
+export function setRiskReview(def: MethodDefinition, typeKey: string, cfg: RaidRiskReviewConfig | undefined): MethodDefinition {
+  const block = raidBlockOf(def);
+  const list = (block.riskReviews ?? []).filter((r) => r.typeKey !== typeKey);
+  if (!cfg) return withRaidBlock(def, { ...block, riskReviews: list });
+  const clean = Object.fromEntries(Object.entries(cfg).filter(([, v]) => v !== undefined && v !== '')) as RaidRiskReviewConfig;
+  const at = (block.riskReviews ?? []).findIndex((r) => r.typeKey === typeKey);
+  const next = [...list];
+  next.splice(at < 0 ? next.length : at, 0, clean);
+  return withRaidBlock(def, { ...block, riskReviews: next });
+}
+
+/** Réglage de revue proposé pour un type : premier champ date pour la prochaine revue, second pour la dernière. */
+export function newRiskReview(def: MethodDefinition, typeKey: string): RaidRiskReviewConfig {
+  const dates = def.objectTypes.find((t) => t.key === typeKey)?.fields.filter((f) => f.type === 'date') ?? [];
+  const cfg: RaidRiskReviewConfig = { typeKey, nextReviewField: dates[0]?.key ?? '' };
+  if (dates[1]) cfg.lastReviewField = dates[1].key;
+  return cfg;
 }

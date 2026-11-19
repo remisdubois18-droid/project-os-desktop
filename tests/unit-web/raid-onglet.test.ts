@@ -9,9 +9,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodVersionRecord, Project } from '../../src/core/contracts/entities';
 import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
-const state = vi.hoisted(() => ({ query: { data: undefined as unknown, error: null as unknown, loading: false }, allowed: null as unknown, calls: [] as string[] }));
-vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => state.query }));
+const state = vi.hoisted(() => ({ query: { data: undefined as unknown, error: null as unknown, loading: false }, allowed: null as unknown, calls: [] as string[], n: 0 }));
+// Première lecture de l'onglet : les niveaux du registre ; la seconde (revues, étape 2) reste sans donnée ici.
+vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => (state.n++ % 2 === 0 ? state.query : { data: undefined, error: null, loading: true }) }));
 vi.mock('../../src/renderer/components/permissions', () => ({
+  decisionFor: async () => ({ permission: 'yes', account: null }),
+  permissionFor: async () => 'yes',
   callIfAllowed: async (method: string) => {
     state.calls.push(method);
     return state.allowed;
@@ -34,7 +37,10 @@ const ctx = (items = raidItems()) =>
     showTab: () => undefined,
     showView: () => undefined,
   }) as never;
-const html = () => renderToStaticMarkup(createElement(RaidTab, { ctx: ctx() }));
+const html = () => {
+  state.n = 0;
+  return renderToStaticMarkup(createElement(RaidTab, { ctx: ctx() }));
+};
 
 beforeEach(() => {
   state.calls.length = 0;

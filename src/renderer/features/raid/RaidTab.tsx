@@ -9,13 +9,15 @@ import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { computeRaidOverview, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { loadRiskLevels, type RiskLevels } from './raid-data';
+import { canWrite, loadReviewCalendar, loadRiskLevels, raidToday, type RiskLevels } from './raid-data';
+import { RaidReviews } from './RaidReviews';
+import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
 function LevelText({ level }: { level: RiskLevelRef | null | undefined }) {
@@ -99,6 +101,20 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
   const levels = useQuery(() => loadRiskLevels(ctx.project.id), [ctx.project.id], concerns);
   const writable = projectWritable(ctx.project);
+  const today = useMemo(() => raidToday(), []);
+  const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
+  const side = useQuery(
+    async () => (reviewsWanted ? { calendar: await loadReviewCalendar(ctx.project.id, today), canReview: writable && (await canWrite('items.update', ctx.project.id)) } : null),
+    [ctx.project.id, reviewsWanted, writable, today],
+    concerns,
+  );
+  const reviews = useMemo(
+    () =>
+      reviewsWanted && side.data
+        ? computeRiskReviews(def, state.config, resolveRisksConfig(def).config, ctx.items, today, side.data.calendar?.calOf ?? null, side.data.calendar?.originOf)
+        : null,
+    [reviewsWanted, side.data, def, state.config, ctx.items, today],
+  );
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
 
   return (
@@ -147,6 +163,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
           {s.configured && <Rows section={s} ctx={ctx} {...(s.key === 'risks' ? { extra: RisksExtra(levels.data) } : {})} />}
+          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
         </section>
       ))}
       <p className="small muted">

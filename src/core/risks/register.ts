@@ -35,11 +35,11 @@ export function levelOf(levels: RiskLevelConfig[], score: number | null): RiskLe
   return found ? { key: found.key, label: found.label, color: found.color ?? null } : null;
 }
 
-function scale(field: FieldDef | undefined): RiskOptionRef[] {
+export function scale(field: FieldDef | undefined): RiskOptionRef[] {
   return (field?.options ?? []).map((o, i) => ({ key: o.key, label: o.label, rank: i + 1 }));
 }
 
-function optionOf(scaleRefs: RiskOptionRef[], value: FieldValue | undefined): RiskOptionRef | null {
+export function optionOf(scaleRefs: RiskOptionRef[], value: FieldValue | undefined): RiskOptionRef | null {
   return typeof value === 'string' ? scaleRefs.find((o) => o.key === value) ?? null : null;
 }
 
@@ -51,7 +51,7 @@ function fieldOf(type: ObjectTypeDef, key: string | undefined): FieldDef | undef
  * Criticité d'une combinaison : champ configuré (sa formule évaluée sur la probabilité et l'impact seuls pour une
  * case de matrice, sa valeur stockée pour un objet), ou produit des rangs sans champ configuré.
  */
-function cellScore(type: ObjectTypeDef, cfg: RiskTypeConfig, p: RiskOptionRef, i: RiskOptionRef): number | null {
+export function cellScore(type: ObjectTypeDef, cfg: RiskTypeConfig, p: RiskOptionRef, i: RiskOptionRef): number | null {
   if (!cfg.scoreField) return p.rank * i.rank;
   const formula = fieldOf(type, cfg.scoreField)?.formula;
   if (!formula) return null;

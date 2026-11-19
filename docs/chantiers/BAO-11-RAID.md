@@ -277,3 +277,6 @@ place est un point de coordination, tranché : étape 4, point d'extension « é
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — **Étape 1 livrée sur la branche** (bloc `modules.raid`, vue RAID, exemple « Problème »). Détail au bilan de session
 ci-dessous (fichiers, preuves, limites).
+2026-11-19 — **Étape 2 livrée sur la branche** (revue des risques, résiduel, « Marquer revu », réglage dans le Studio).
+Passage borné appliqué : `export` devant `scale`, `optionOf` et `cellScore` de `src/core/risks/register.ts` (aucun corps
+changé) ; `tests/unit/risks.test.ts` et `tests/integration/risks.test.ts` rejoués : 25 réussis.
