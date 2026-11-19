@@ -310,6 +310,14 @@ atteint par `studioInserts`), ni `src/core/methods/**` (méthodes fournies et bi
   l'original », `links.create` rendant le lien déjà là sous un autre identifiant). Les deux postes ne tiennent plus le même
   lien. Vaut pour tout genre, `depends_on` compris. Reproduit par `tests/integration/bao12-raci-deux-postes.test.ts`
   (`it.fails`, « la même lettre posée sur deux postes »). BAO-12 ne touche ni `links.ts` ni la synchronisation.
+  **Second cas joint (relance 1, 2026-11-19) — le même retrait sur deux postes.** Deux postes synchronisés voient « AC » dans
+  une case et choisissent chacun « Garder C seulement » avant de se synchroniser : deux `links.delete` du **même** lien. Le
+  second est « refusé par le point » et le retrait reçu de l'autre poste échoue : `sync.syncNow` rend « 0 opération envoyée,
+  1 refusée par le point, 0 reçue et appliquée, 1 reçue non appliquée ici » (`refused: 1`, `receivedFailed: 1`) et
+  `sync_received` porte `links.delete` → `{"code":"NOT_FOUND","message":"Lien introuvable."}`. L'état final est juste (même
+  lien et lettre « C » sur les deux postes et au point : essai vert « la matrice et les liens finissent identiques partout ») ;
+  ce qui manque est un **retrait idempotent au rejeu**. Reproduit par le même fichier d'essai (`it.fails`, « le même retrait
+  fait sur deux postes avant synchronisation »). Correctif confié au titulaire du contrat des liens (GANTT-LIENS).
 - **D8 — Droit par type et liens.** `links.create` est de portée « projet » au catalogue : un rôle qui n'écrit que le type
   « Partie prenante » (aperçu « partial ») est refusé avant le contrôle par type du service des liens (`links.ts` l. 140).
   La fiche supposait que le droit du type source suffisait. Constat prouvé (`bao12-raci`, « droit partial ») ; la matrice
@@ -509,9 +517,12 @@ comme permettant d'essayer ; aucun lecteur d'écran réel ni poste Windows ou ma
 
 - **UC couverts** : UC-07, UC-08 (registre, carte, reprise), UC-09 (RACI), UC-16 (plan dans les rappels).
 - **Étapes livrées sur la branche** : 1 (registre et carte — **non close**, D2 ouverte), 2 (RACI), 3 (plan), 4 (reprise) ;
-  cinq commits poussés sur `claude/bao-12-parties-prenantes` (un par étape, puis les corrections de relecture).
+  six commits poussés sur `claude/bao-12-parties-prenantes` (un par étape, les corrections de relecture, puis ce journal et
+  le guide ; corrigé à la relance 1 : la ligne disait « cinq »).
 - **Fichiers** : `src/core/stakeholders/**` (7), `src/backend/modules/stakeholders/index.ts`,
-  `src/renderer/features/stakeholders/**` (8), `tests/{unit,integration,e2e}/bao12-*` (5 + 6 + 4), `tests/fixtures/bao12/**`
+  `src/renderer/features/stakeholders/**` (8 à ce bilan, recomptés à la relance 1 par `git ls-tree a727682` : `index.tsx`,
+  `StakeholdersTab.tsx`, `NewStakeholderDialog.tsx`, `StudioInsert.tsx`, `RaciMatrix.tsx`, `CommunicationPlan.tsx`,
+  `ReuseDialog.tsx`, `stakeholders.css` ; 10 après la relance 1), `tests/{unit,integration,e2e}/bao12-*` (5 + 6 + 4), `tests/fixtures/bao12/**`
   (2), cette fiche ; partagé : `docs/guide/15-communications.md` (ajouts seuls, avant « ## Limites connues ») ; passages
   bornés : deux lignes dans chacun des deux `registry.ts`. Rien d'autre (`git diff --stat 9f965d0`).
 - **Vérifications finales exécutées** :
@@ -534,3 +545,110 @@ comme permettant d'essayer ; aucun lecteur d'écran réel ni poste Windows ou ma
   essai sur deux postes réels, sous Windows, ni avec un lecteur d'écran.
 - **Décisions ouvertes** : Q1 à Q4 (propriétaire), réponses prudentes appliquées en attendant ; D1 à D9 (coordination et
   autres chantiers).
+
+2026-11-19 — **Relance 1** (corrections après la relecture adverse indépendante ; verdict reçu : « conforme »).
+
+Résultats **vérifiés** sur la branche ; rien n'est annoncé clos : l'orchestrateur intègre et vérifie sur le produit assemblé.
+Fichiers attribués seulement ; fichier partagé `docs/guide/15-communications.md` : une sous-section ajoutée (« Précisions
+ajoutées après la seconde relecture (relance 1) », 26 lignes, avant « ## Limites connues », aucune ligne existante modifiée).
+Aucun passage borné nouveau. Nouveaux fichiers : `src/renderer/features/stakeholders/raci-write.ts`,
+`src/renderer/features/stakeholders/creation-right.tsx`, `tests/unit/bao12-droits.test.ts`,
+`tests/unit-web/bao12-raci-ecriture.test.ts`.
+
+**Point par point**
+
+1. **Retrait concurrent — fait (essai) ; défaut du noyau, non corrigé ici.** Deux essais ajoutés à
+   `tests/integration/bao12-raci-deux-postes.test.ts` : l. 168, vert — après deux « Garder C seulement » concurrents, la
+   matrice et les liens finissent identiques sur les deux postes et au point ; l. 187, `it.fails` — la synchronisation
+   devrait passer sans opération refusée ni reçue en échec. Rouge observé (sortie gardée) : `sync.syncNow` du second poste
+   rend « 0 opération envoyée, 1 refusée par le point, 0 reçue et appliquée, 1 reçue non appliquée ici » et `sync_received`
+   porte `links.delete` → « Lien introuvable. ». Le défaut est au noyau des liens et de la synchronisation : joint à **D7**
+   (ci-dessus), correctif confié au titulaire du contrat des liens (GANTT-LIENS). Aucun fichier du noyau touché.
+2. **Export anonymisé en équipe — fait (essai), vert dès le premier passage valide.** `tests/integration/bao12-anonymise.test.ts`
+   l. 82 : `access.enableTeam`, puis création, modification, lettre RACI et suppression faites en équipe. Témoins : le Journal
+   (`backup.auditQuery`) porte bien les deux noms, et l'export complet aussi ; l'export anonymisé n'en garde aucun (balayage
+   du fichier entier). Pas de rouge à montrer : l'essai couvre un comportement existant de `anonymize.ts` (premier passage
+   en échec pour une faute de l'essai lui-même, `items.delete` sans `rev`, corrigée). **Hypothèse non vérifiée** : le cas
+   « titre seul » (D2) en équipe laisse sans doute aussi le nom dans le Journal exporté ; il reste couvert par le `it.fails`
+   existant (l. 75), sans équipe.
+3. **Écran.**
+   - *Retrait sur droit « partiel » traité comme la création « partielle »* — fait. Règle pure `raciWriteRights`
+     (`src/core/stakeholders/raci.ts` l. 186), employée par `RaciMatrix.tsx` l. 237 ; phrase et bouton « Essayer de changer ou
+     de retirer quand même » l. 271. Sans geste explicite, une case remplie ne propose que sa lettre : aucun retrait tenté.
+   - *Message quand l'activité ou la partie prenante a disparu* — fait. `raci-write.ts` l. 49 et l. 52 : rien n'est écrit,
+     aucun appel, et l'écran dit laquelle manque. L'écran passe les éléments **du moment de l'écriture** (`RaciMatrix.tsx`
+     l. 132 et l. 177). **Limite** : ce sont les éléments que l'écran tient (rechargés à chaque avis de changement), pas une
+     relecture par l'API ; une suppression non encore reçue reste jugée par le noyau (`links.create` refusé, dit à l'écran).
+   - *Écritures par `callFor` avec le compte de la décision* — fait. `raci-write.ts` l. 55, 65, 66 (relecture, création,
+     retrait) ; droits lus par `decisionFor` (`RaciMatrix.tsx` l. 136) ; la lecture des liens et « Lire la matrice » sont
+     épinglées aussi. Par cohérence, les créations de la reprise le sont également (`ReuseDialog.tsx` l. 87).
+   - *Boutons de création selon `items.create`* — fait. Règle pure `creationOffer` (`raci.ts` l. 208), lecture sans trace
+     `useCreationRight` (`creation-right.tsx`) ; `StakeholdersTab.tsx` l. 203, 231, 236 (création et reprise) ;
+     `CommunicationPlan.tsx` l. 171, 180. Droit refusé : aucun bouton, phrase « Vous n’avez pas le droit de créer un élément
+     dans ce projet ». **Choix de la session, à confirmer** : avec un droit « selon l'élément », le bouton reste offert avec un
+     avertissement (un rôle limité au type « Partie prenante » doit pouvoir créer ; l'enregistrement est le geste explicite).
+   - *`ReuseDialog.tsx` ≈ l. 48* — fait, les deux : **tous** les types du projet d'origine sont proposés (`reuseSourceTypes`,
+     `src/core/stakeholders/reuse.ts` l. 161 ; liste de choix `ReuseDialog.tsx` l. 166, montrée s'il y en a plusieurs, avec
+     le type de destination écrit) ; le `useMemo` sert désormais (l. 56 : la configuration d'origine garde son identité d'un
+     rendu à l'autre ; avant, elle était recalculée à chaque rendu et le plan avec elle).
+   - *Doublon d'un lien dans une case* — fait. `RaciCell.duplicates` et `RaciMatrix.duplicates` (`raci.ts` l. 66 et l. 85) ;
+     à l'écran : mention « en double » dans la case, bandeau (`RaciMatrix.tsx` l. 296) et choix « Retirer le doublon »
+     (l. 98). **Limite** : non prouvé en e2e — sur un seul poste, `links.create` rend le lien déjà là, un doublon ne peut
+     donc pas être fabriqué par l'API ; prouvé par les essais unitaires et par l'essai d'écriture simulée.
+4. **Échelles mixtes (`recommended.ts`)** — corrigé. Le bloc reçoit deux champs facultatifs, `influenceScale` et
+   `interestScale` (`config.ts` l. 55 et l. 103), qui l'emportent sur `scale` (`map.ts` l. 70) ; l'exemple les pose quand une
+   seule des deux échelles est écrite de la plus forte à la plus faible (`recommended.ts` l. 181-185). Une méthode « Cinq
+   temps » reçoit toujours `scale: 'descending'` (essai existant inchangé). **Limite écrite** (code et guide) : le sens n'est
+   reconnu que sur les clés d'options de l'exemple (`faible`, `forte`, `fort`). **Ajout à la forme du bloc** : à porter au
+   § 8 de `docs/CONTRACTS.md` par l'orchestrateur s'il y tient la forme des blocs (je n'y touche pas).
+5. **Journal de la fiche** — corrigé : « six commits » (`git log --oneline 9f965d0..a727682` : 6) ; fichiers de
+   `src/renderer/features/stakeholders/**` recomptés par `git ls-tree a727682` : 8 à ce commit (liste écrite au bilan),
+   10 après cette relance.
+
+**Non fait, comme demandé** : D2, D3, D4, D6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` ; lecteur OneNote ;
+`.github/` ; aucune exécution GitHub Actions ; aucune pull request.
+
+**Rouge d'abord (sorties gardées pendant la session)**
+
+- Points 1 et 2, `npx vitest run tests/integration/bao12-raci-deux-postes.test.ts tests/integration/bao12-anonymise.test.ts`,
+  essais écrits sans `it.fails` : « Tests 2 failed | 3 passed | 2 expected fail (7) » — le retrait concurrent
+  (`receivedFailed: 1` au lieu de 0) et la faute de mon essai d'équipe (paramètres invalides).
+- Points 3 et 4, essais écrits avant le code, `npx vitest run tests/unit/bao12-{raci,droits,carte,recommande,reprise}.test.ts
+  tests/unit-web/bao12-raci-ecriture.test.ts` : « Test Files 6 failed (6) ; Tests 22 failed | 47 passed (69) ». Après le code :
+  « Test Files 6 passed (6) ; Tests 69 passed (69) ».
+- **Écart à la règle, dit ici** : les ajouts au parcours e2e (`tests/e2e/bao12-raci.spec.ts` l. 171-190 et l. 214) ont été
+  écrits après le code ; leur sensibilité est prouvée par mutation (ci-dessous), pas par un rouge préalable.
+
+**Mutations** : 10 tuées sur 10 par les essais unitaires (retrait partiel tenu pour acquis ; création refusée offerte ;
+doublon non compté ; activité disparue muette ; partie prenante disparue muette ; retrait non épinglé au compte ; retrait
+lancé sans le droit ; sens propre à l'axe ignoré ; échelles mixtes à l'ancienne règle ; premier type d'origine seulement).
+Une mutation de l'écran (droit de créer tenu pour acquis et geste explicite ignoré), produit reconstruit :
+`bao12-raci.spec.ts` → « 1 failed, 1 passed » (phrase « creation-refusee » absente), puis code remis et produit reconstruit.
+
+**Commandes exécutées et décomptes recopiés de la sortie**
+
+- Début : `npm ci` (conteneur neuf, aucune dépendance installée) ; `npm run typecheck` : vert ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-12` : « Verdict : aucun chevauchement trouvé ».
+- `npx vitest run tests/unit/bao12-*.test.ts tests/integration/bao12-*.test.ts tests/unit-web/bao12-*.test.ts` :
+  « Test Files 13 passed (13) ; Tests 111 passed | 3 expected fail (114) » (les trois `it.fails` : D2, D7 même lettre, D7 même
+  retrait).
+- `npx vitest run tests/unit tests/unit-web` : « Test Files 4 failed | 857 passed | 2 skipped (863) ; Tests 14 failed |
+  10587 passed | 72 skipped (10673) ». Les 14 échecs sont ceux, connus, du lecteur OneNote absent du conteneur
+  (`formats-matrix` 1, `formats-pieces` 1, `one-wasm-component` 10, `one-wasm-parity` 2) ; non touchés.
+- `npx vitest run tests/integration tests/qualite tests/security` : « Test Files 2 failed | 798 passed |
+  3 skipped (803) ; Tests 5 failed | 8026 passed | 5 expected fail | 130 skipped (8166) », 1 511 s. Les 5 échecs sont ceux,
+  connus, du lecteur OneNote absent (`documents-one` 4, `formats-pieces` 1) ; les 5 échecs attendus : les 4 d'avant et le
+  nouveau `it.fails` du retrait concurrent.
+- `node scripts/build.mjs` : « Build terminé », puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao12-raci.spec.ts tests/e2e/bao12-registre-carte.spec.ts tests/e2e/bao12-plan.spec.ts
+  tests/e2e/bao12-reprise.spec.ts` : « 5 passed » (5 parcours dans 4 fichiers).
+- Fin : `npm run typecheck` : vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-12` : « Bloquants nouveaux (0) », « À examiner par la
+  revue (2) » (UC-08 et UC-16, les mêmes : D6), « Verdict : aucun chevauchement trouvé ».
+- `git diff --stat 9f965d0 -- src/core/reminders src/renderer/features/communications src/core/contracts src/core/studio
+  src/core/methods src/core/access src/backend/modules/sync src/backend/modules/backup src/backend/modules/providers .github` :
+  vide.
+
+**Limites et points ouverts de la relance** : D7 élargie (même retrait sur deux postes), à GANTT-LIENS ; D2 inchangée ;
+doublon et retrait « partiel » non essayés sur deux postes réels ; le choix « bouton offert avec un droit selon l'élément »
+est une proposition ; aucun essai sous Windows, macOS, ni avec un lecteur d'écran.

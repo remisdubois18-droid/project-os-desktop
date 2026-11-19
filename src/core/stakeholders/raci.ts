@@ -62,6 +62,8 @@ export interface RaciCell {
   letters: RaciCellLetter[];
   /** Vrai si la cellule porte plusieurs lettres différentes : à corriger. */
   conflict: boolean;
+  /** Liens en trop : la même lettre portée par plusieurs liens (le même lien posé sur deux postes). 0 : aucun doublon. */
+  duplicates: number;
 }
 
 export interface RaciRow {
@@ -79,6 +81,8 @@ export interface RaciMatrix {
   rows: RaciRow[];
   /** Nombre de cellules à plusieurs lettres. */
   conflicts: number;
+  /** Nombre de cellules où une même lettre est portée par plusieurs liens (doublon). */
+  duplicates: number;
   /** Activités terminées ou annulées non montrées (sélection « ouvertes »). */
   hiddenClosed: number;
 }
@@ -87,7 +91,7 @@ export type RaciScope = 'open' | 'all';
 
 /** Matrice sur les éléments reçus (ceux que le compte lit) et les liens reçus ; ordre des éléments conservé. */
 export function computeRaciMatrix(def: MethodDefinition, config: StakeholdersConfig, items: readonly Item[], links: readonly RaciLink[], options: { scope?: RaciScope } = {}): RaciMatrix {
-  if (!config.raci) return { columns: [], rows: [], conflicts: 0, hiddenClosed: 0 };
+  if (!config.raci) return { columns: [], rows: [], conflicts: 0, duplicates: 0, hiddenClosed: 0 };
   const stakeholderTypes = new Set(config.types.map((t) => t.typeKey));
   const activityTypes = new Set(config.raci.activityTypes);
   const live = items.filter((i) => !i.deletedAt);
@@ -113,13 +117,16 @@ export function computeRaciMatrix(def: MethodDefinition, config: StakeholdersCon
   }
 
   let conflicts = 0;
+  let duplicated = 0;
   const rows: RaciRow[] = shown.map((activity) => {
     const cells: RaciCell[] = stakeholders.map((s) => {
       const found = byCell.get(`${s.id}\u0000${activity.id}`);
       const letters = RACI_LETTERS.flatMap((letter) => (found?.has(letter) ? [{ letter, linkIds: found.get(letter)! }] : []));
       const conflict = letters.length > 1;
       if (conflict) conflicts++;
-      return { activityId: activity.id, stakeholderId: s.id, letters, conflict };
+      const duplicates = letters.reduce((n, l) => n + l.linkIds.length - 1, 0);
+      if (duplicates > 0) duplicated++;
+      return { activityId: activity.id, stakeholderId: s.id, letters, conflict, duplicates };
     });
     const accountable = cells.filter((c) => c.letters.some((l) => l.letter === 'A')).length;
     const empty = cells.every((c) => c.letters.length === 0);
@@ -135,6 +142,7 @@ export function computeRaciMatrix(def: MethodDefinition, config: StakeholdersCon
     columns: stakeholders.map((s) => ({ id: s.id, ref: s.ref, title: s.title })),
     rows,
     conflicts,
+    duplicates: duplicated,
     hiddenClosed: activities.length - shown.length,
   };
 }
@@ -154,4 +162,52 @@ export function planRaciChange(cell: RaciCell, target: RaciLetter | null): RaciS
     for (const linkId of linkIds) steps.push({ op: 'delete', linkId });
   }
   return steps;
+}
+
+/** Droit lu par l'aperçu des droits : acquis, refusé, ou « selon l'élément » (droit par type, à règle…). */
+export type RightLevel = 'yes' | 'no' | 'partial';
+
+export interface RaciWriteRights {
+  /** Poser une lettre dans une case vide. */
+  canCreate: boolean;
+  /** Changer ou retirer une lettre (demande de retirer un lien). */
+  canRemove: boolean;
+  /**
+   * Ce que l'écran doit dire : projet en lecture seule ; création refusée ; création « selon l'élément », à essayer sur un
+   * geste explicite ; retrait « selon l'élément », à essayer sur un geste explicite ; retrait refusé ; `null` : rien.
+   */
+  notice: 'read-only' | 'no-create' | 'ask-create' | 'ask-remove' | 'no-remove' | null;
+}
+
+/**
+ * Ce que le compte peut écrire dans la matrice. Un droit « selon l'élément » n'est **jamais** tenu pour acquis, ni pour créer ni
+ * pour retirer : rien n'est tenté sans un geste explicite (`tryAnyway`), car un essai refusé est inscrit au Journal.
+ */
+export function raciWriteRights(input: { writable: boolean; create: RightLevel; remove: RightLevel; tryAnyway: boolean }): RaciWriteRights {
+  const none = { canCreate: false, canRemove: false };
+  if (!input.writable) return { ...none, notice: 'read-only' };
+  if (input.create === 'no') return { ...none, notice: 'no-create' };
+  if (input.create === 'partial' && !input.tryAnyway) return { ...none, notice: 'ask-create' };
+  if (input.remove === 'no') return { canCreate: true, canRemove: false, notice: 'no-remove' };
+  if (input.remove === 'partial' && !input.tryAnyway) return { canCreate: true, canRemove: false, notice: 'ask-remove' };
+  return { canCreate: true, canRemove: true, notice: null };
+}
+
+export interface CreationOffer {
+  /** Vrai : le bouton de création est montré. */
+  offered: boolean;
+  /** Projet en lecture seule ; droit refusé ; droit « selon l'élément » (l'enregistrement peut être refusé) ; `null` : rien à dire. */
+  notice: 'read-only' | 'no-right' | 'by-type' | null;
+}
+
+/**
+ * Offre d'un bouton de création d'élément (registre, plan, reprise) selon le droit `items.create` lu sans trace. `undefined` :
+ * droit pas encore lu — aucun bouton. « Selon l'élément » : le bouton est offert (un rôle limité au type « Partie prenante » doit
+ * pouvoir créer), avec un avertissement ; c'est l'enregistrement, geste explicite, qui est contrôlé par le noyau.
+ */
+export function creationOffer(writable: boolean, permission: RightLevel | undefined): CreationOffer {
+  if (!writable) return { offered: false, notice: 'read-only' };
+  if (permission === undefined) return { offered: false, notice: null };
+  if (permission === 'no') return { offered: false, notice: 'no-right' };
+  return { offered: true, notice: permission === 'partial' ? 'by-type' : null };
 }

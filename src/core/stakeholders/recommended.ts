@@ -158,7 +158,8 @@ const hasOption = (f: FieldDef | undefined, key: string): boolean => !!f?.option
 
 /**
  * Sens d'écriture d'une échelle existante de mêmes clés que l'exemple : `descending` si l'option la plus forte de l'exemple
- * y est écrite avant la plus faible (méthodes « Cinq temps »). Clés inconnues : sens par défaut.
+ * y est écrite avant la plus faible (méthodes « Cinq temps »). Clés inconnues : sens par défaut (limite : une échelle
+ * existante dont les options ne portent pas les clés de l'exemple n'est pas devinée ; son sens se règle dans le bloc).
  */
 function scaleOf(field: FieldDef | undefined, weakest: string, strongest: string): 'ascending' | 'descending' {
   const keys = (field?.options ?? []).map((o) => o.key);
@@ -175,7 +176,13 @@ function typeConfigFor(type: ObjectTypeDef): StakeholderTypeConfig {
   if (fieldOf(type, 'personne')?.type === 'person') cfg.personField = 'personne';
   const expectations = fieldOf(type, 'attentes');
   if (expectations && (expectations.type === 'longtext' || expectations.type === 'text')) cfg.expectationsField = 'attentes';
-  if (scaleOf(influence, 'faible', 'forte') === 'descending' && scaleOf(interest, 'faible', 'fort') === 'descending') cfg.scale = 'descending';
+  // Deux échelles écrites de la plus forte à la plus faible (« Cinq temps ») : sens commun. Une seule : le sens de cet axe seul
+  // (sans cela, la carte d'un type à échelles de sens différents aurait un axe à l'envers).
+  const influenceDown = scaleOf(influence, 'faible', 'forte') === 'descending';
+  const interestDown = scaleOf(interest, 'faible', 'fort') === 'descending';
+  if (influenceDown && interestDown) cfg.scale = 'descending';
+  else if (influenceDown) cfg.influenceScale = 'descending';
+  else if (interestDown) cfg.interestScale = 'descending';
   const cells = RECOMMENDED_CELLS.filter((c) => hasOption(influence, c.influence) && hasOption(interest, c.interest));
   if (cells.length > 0) cfg.cells = structuredClone(cells);
   return cfg;

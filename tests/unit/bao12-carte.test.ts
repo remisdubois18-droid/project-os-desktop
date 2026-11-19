@@ -152,6 +152,24 @@ describe('registre et carte', () => {
     expect(reg2.map.interests.map((o) => o.key)).toEqual(['faible', 'moyen', 'fort']);
   });
 
+  it('échelles de sens différents (relance 1) : chaque axe suit son propre sens, la carte reste juste', () => {
+    const mixte = structuredClone(def);
+    const t = mixte.objectTypes.find((x) => x.key === 'partie_prenante')!;
+    t.fields.find((x) => x.key === 'influence')!.options!.reverse(); // influence : forte → faible ; intérêt : faible → fort
+    (mixte.modules!.stakeholders as { types: { influenceScale?: string }[] }).types[0]!.influenceScale = 'descending';
+    const state = resolveStakeholdersConfig(mixte);
+    expect(state.issues).toEqual([]);
+    const reg2 = computeStakeholderRegister(mixte, state.config!.types[0]!, [a, b]);
+    expect(reg2.map.influences.map((o) => o.key)).toEqual(['forte', 'moyenne', 'faible']);
+    expect(reg2.map.interests.map((o) => o.key)).toEqual(['faible', 'moyen', 'fort']);
+    // Le sens d'un axe l'emporte sur le sens commun.
+    (mixte.modules!.stakeholders as { types: { scale?: string; interestScale?: string }[] }).types[0]!.scale = 'descending';
+    (mixte.modules!.stakeholders as { types: { scale?: string; interestScale?: string }[] }).types[0]!.interestScale = 'ascending';
+    const reg3 = computeStakeholderRegister(mixte, resolveStakeholdersConfig(mixte).config!.types[0]!, [a, b]);
+    expect(reg3.map.influences.map((o) => o.key)).toEqual(['forte', 'moyenne', 'faible']);
+    expect(reg3.map.interests.map((o) => o.key)).toEqual(['faible', 'moyen', 'fort']);
+  });
+
   it('type sans champ « personne » configuré : personne absente, signalée par personLabel nul', () => {
     const sans = structuredClone(def);
     delete (sans.modules!.stakeholders as { types: { personField?: string }[] }).types[0]!.personField;

@@ -7,7 +7,14 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { cinqTemps_2_0_0 } from '../../src/core/methods/library/cinq-temps-2.0.0';
-import { recommendedStakeholderAdditions, resolveStakeholdersConfig, withRecommendedStakeholders } from '../../src/core/stakeholders';
+import {
+  RECOMMENDED_STAKEHOLDER_TYPE,
+  RECOMMENDED_STAKEHOLDER_WORKFLOW,
+  computeStakeholderRegister,
+  recommendedStakeholderAdditions,
+  resolveStakeholdersConfig,
+  withRecommendedStakeholders,
+} from '../../src/core/stakeholders';
 
 const simple = (): MethodDefinition => structuredClone(simpleMethod_1_3_0);
 const cinq = (): MethodDefinition => structuredClone(cinqTemps_2_0_0);
@@ -91,5 +98,33 @@ describe('exemple recommandé des parties prenantes', () => {
     const d = simple();
     d.modules = { autre: { a: 1 } };
     expect(withRecommendedStakeholders(d).modules!.autre).toEqual({ a: 1 });
+  });
+
+  it('type existant à échelles de sens différents (relance 1) : le bloc donne le sens de chaque axe', () => {
+    const before = simple();
+    const type = structuredClone(RECOMMENDED_STAKEHOLDER_TYPE);
+    type.fields.find((f) => f.key === 'influence')!.options!.reverse(); // influence : forte → faible ; intérêt inchangé
+    before.objectTypes.push(type);
+    before.workflows.push(structuredClone(RECOMMENDED_STAKEHOLDER_WORKFLOW));
+    const after = withRecommendedStakeholders(before);
+    expect(validateMethodDefinition(after).issues).toEqual([]);
+    const cfg = resolveStakeholdersConfig(after).config!.types[0]!;
+    expect(cfg.scale).toBeUndefined();
+    expect(cfg).toMatchObject({ influenceScale: 'descending' });
+    expect(cfg.interestScale).toBeUndefined();
+    const reg = computeStakeholderRegister(after, cfg, []);
+    expect(reg.map.influences.map((o) => o.key)).toEqual(['forte', 'moyenne', 'faible']);
+    expect(reg.map.interests.map((o) => o.key)).toEqual(['faible', 'moyen', 'fort']);
+
+    // L'inverse : intérêt seul écrit du plus fort au plus faible.
+    const autre = simple();
+    const type2 = structuredClone(RECOMMENDED_STAKEHOLDER_TYPE);
+    type2.fields.find((f) => f.key === 'interet')!.options!.reverse();
+    autre.objectTypes.push(type2);
+    autre.workflows.push(structuredClone(RECOMMENDED_STAKEHOLDER_WORKFLOW));
+    const cfg2 = resolveStakeholdersConfig(withRecommendedStakeholders(autre)).config!.types[0]!;
+    expect(cfg2.scale).toBeUndefined();
+    expect(cfg2.influenceScale).toBeUndefined();
+    expect(cfg2).toMatchObject({ interestScale: 'descending' });
   });
 });

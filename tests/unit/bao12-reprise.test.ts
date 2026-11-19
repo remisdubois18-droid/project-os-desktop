@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { cinqTemps_2_0_0 } from '../../src/core/methods/library/cinq-temps-2.0.0';
-import { buildReuseCreations, planStakeholderReuse, resolveStakeholdersConfig, withRecommendedStakeholders } from '../../src/core/stakeholders';
+import { buildReuseCreations, planStakeholderReuse, resolveStakeholdersConfig, reuseSourceTypes, withRecommendedStakeholders } from '../../src/core/stakeholders';
 import { NOMS, methodeEssai, partie } from '../fixtures/bao12/methode';
 
 const def = methodeEssai();
@@ -130,3 +130,34 @@ describe('créations', () => {
     expect(JSON.stringify(dropped)).not.toMatch(/moyenne/i);
   });
 });
+
+describe('types de partie prenante du projet d’origine (relance 1)', () => {
+  it('tous les types du bloc d’origine sont proposés, avec leur libellé ; pas seulement le premier', () => {
+    const deux = structuredClone(def);
+    const second = structuredClone(deux.objectTypes.find((t) => t.key === 'partie_prenante')!);
+    second.key = 'partenaire';
+    second.label = 'Partenaire';
+    second.pluralLabel = 'Partenaires';
+    second.refPrefix = 'PA';
+    deux.objectTypes.push(second);
+    const block = deux.modules!.stakeholders as { types: Record<string, unknown>[] };
+    block.types.push({ ...block.types[0]!, typeKey: 'partenaire' });
+    expect(resolveStakeholdersConfig(deux).issues).toEqual([]);
+    const types = reuseSourceTypes(deux);
+    expect(types.map((t) => [t.typeKey, t.label])).toEqual([
+      ['partie_prenante', 'Parties prenantes'],
+      ['partenaire', 'Partenaires'],
+    ]);
+    // Le plan fait avec le second type ne propose que ses éléments.
+    const items = [partie(NOMS.claire, { personne: NOMS.claire }), { ...partie('Association des riverains'), typeKey: 'partenaire' }];
+    const p = planStakeholderReuse({ definition: deux, config: types[1]!.config, items }, { definition: def, config: cfg, items: [] });
+    expect(p.candidates.map((c) => c.title)).toEqual(['Association des riverains']);
+  });
+
+  it('méthode sans parties prenantes configurées : aucun type', () => {
+    const sans = structuredClone(def);
+    delete sans.modules!.stakeholders;
+    expect(reuseSourceTypes(sans)).toEqual([]);
+  });
+});
+
