@@ -218,6 +218,26 @@ propres états « réussi » et « en échec ».
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
 
+### Impacts, report et dates réelles
+
+- **Régler les impacts** (une fois par méthode) : dans le Studio, onglet **Types d’éléments** du brouillon,
+  **Impacts des demandes de changement…** : pour chaque type de demande de changement, choisissez le champ nombre qui
+  porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
+  **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
+  compté en **jours de travail**.
+- Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
+  approuvées** et, à part, celui des demandes **en attente**. Une demande compte « approuvée » quand son statut est de
+  catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
+  impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
+  « Impacts non réglés pour cette méthode » et liste quand même les demandes.
+- **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. Les
+  boutons n’apparaissent que si vous avez le droit de créer et de retirer des liens.
+- L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
+- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé », lue
+  dans l’historique, à côté de l’échéance prévue à la **dernière référence** et de l’échéance actuelle, avec les écarts
+  en jours de travail. Un élément marqué terminé en retard montre la date du marquage ; un élément créé déjà terminé
+  (import) montre « date réelle inconnue ». Sans le droit de lire l’historique, la colonne n’est pas affichée.
+
 ## Clôturer, archiver, rouvrir
 
 Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).

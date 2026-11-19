@@ -42,6 +42,7 @@ import { reportsModule } from './reports';
 import { raidModule } from './raid';
 import { stakeholdersModule } from './stakeholders';
 import { qualityModule } from './quality';
+import { changesModule } from './changes';
 import { techLogModule } from '../app/tech-log';
 import { resourcesModule } from './resources';
 import type { BackendModule } from './types';
@@ -86,6 +87,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   raidModule,
   stakeholdersModule,
   qualityModule,
+  changesModule,
   techLogModule,
   timesheetsModule,
   resourcesModule,
