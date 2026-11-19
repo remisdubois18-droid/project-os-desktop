@@ -1,0 +1,277 @@
+# BAO-11 — RAID : registre des problèmes, vue risques-actions-problèmes-décisions, revue des risques
+
+- **Branche** : `claude/bao-11-raid`
+- **UC** : UC-17 (suivre les risques : revue, date, résiduel ; `docs/USE_CASES.md` l. 35) ; UC-15 (vue consolidée et rappels
+  tirés des données réelles, l. 33) ; UC-35 en lien seulement (une décision reste liée à la réunion où elle a été prise,
+  l. 63) ; UC-16 en lecture (actions montrées, jamais changées par ce chantier, l. 34).
+- **Préalables** : aucun pour les étapes 1 à 3. Étape 4 (point d'extension « échéances des modules » du centre
+  « Rappels ») : **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx`) ; l'orchestrateur le dit par une relance.
+  Décision de la coordination (relecture du moment A, D-259) : BAO-11 est le **titulaire unique** des fichiers des rappels
+  pendant la vague ; BAO-10 (étape 5) emploie ensuite ce point d'extension, sans passage propre.
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **proposé : niveau 1, Opus 5.5, effort moyen.** Raison : calculs purs et écrans ; aucune méthode
+  d'écriture nouvelle, aucune table, aucun droit nouveau, aucune donnée personnelle nouvelle (les écritures passent par
+  `items.update`, `links.create` et `links.delete`, déjà contrôlées). **Niveau 1 confirmé par la coordination** (relecture du
+  moment A).
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « RAID et changements » parmi les
+  outils utiles à lancer maintenant. Mission tirée de la ligne BAO-11 du relevé
+  (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` l. 40) : « RAID : registre des problèmes d'office, vue consolidée
+  risques-actions-problèmes-décisions, revue des risques (date, rappel, résiduel), décision avec « pourquoi » et lien à une
+  réunion » ; constat du relevé : « « Problème » seulement dans des méthodes de la bibliothèque ; aucune revue des
+  risques ». Taille estimée : moyen. Le chantier livre, en **quatre étapes livrables seules**, dans cet ordre :
+  1. **Bloc `modules.raid` et vue RAID.** Un bloc de méthode dit quels types sont des « problèmes » (aucun trait nouveau,
+     voir les précisions). Un onglet « RAID » du projet montre en un seul endroit les risques, les actions, les problèmes et
+     les décisions, ouverts par défaut, chacun une seule fois, avec son état, sa personne en charge et sa date. Un exemple de
+     type « Problème » s'ajoute au brouillon d'une méthode dans le Studio, sur demande, comme les autres exemples.
+  2. **Revue des risques.** Le bloc désigne, par type de risque, la date de la prochaine revue, la date de la dernière
+     revue et la probabilité et l'impact résiduels. La vue RAID montre les revues à faire et en retard, et la criticité
+     résiduelle calculée par la même règle que le registre des risques. « Marquer revu » écrit la date du jour et la
+     prochaine date choisie par la personne, par une écriture ordinaire de l'élément.
+  3. **Décisions : « pourquoi » et réunion.** Le bloc désigne le champ du « pourquoi » d'un type de décision. La vue montre
+     ce champ et signale une décision sans « pourquoi ». Elle montre la réunion liée (lien `decided_in`, déjà posé quand
+     une décision naît d'une réunion) et permet de lier ou de délier une décision à une réunion du projet.
+  4. **Point d'extension « échéances des modules » et rappel des revues** (après l'intégration de BAO-21) : le centre
+     « Rappels » reçoit un groupe nouveau « Échéances des modules », alimenté par des aides pures de modules ; la première
+     est celle des revues de risques. Passage borné décrit plus bas (décision de la coordination).
+
+  Hors mission : nouvelle version des méthodes fournies (voir la question 1) ; export ou impression de la vue RAID (BAO-16,
+  BAO-8) ; changement du registre ou de la matrice des risques existants.
+
+## Résultats attendus
+
+**Étape 1 — bloc et vue RAID**
+
+1. Le bloc `modules.raid` est validé par le module `raid` (`validateMethodBlock`) : type inconnu, type de problème qui porte
+   déjà le trait `risk` ou `decision`, type en double, champ inconnu ou de mauvais genre → problème écrit, avec son chemin.
+   Bloc absent : la vue fonctionne sans section « Problèmes » et le dit. — `tests/unit/raid-config.test.ts`.
+2. Une méthode publiée avec un bloc invalide est refusée comme pour `modules.risks` ; un poste qui ne connaît pas le module
+   garde la méthode lisible (bloc ignoré). — `tests/integration/raid-methode.test.ts`.
+3. Vue RAID calculée par une fonction pure : quatre sections ; un élément apparaît une seule fois (ordre : risque, problème,
+   décision, action) ; « ouverts » par défaut, « tous les états » sur demande ; nombres par section ; tri écrit et essayé.
+   Valeurs **écrites à la main** sur un projet d'essai d'au moins douze éléments. — `tests/unit/raid-vue.test.ts`.
+4. La section « Risques » reprend les niveaux rendus par `risks.register` (aucune seconde règle) ; sans droit de lire les
+   risques, la section le dit et **aucun refus n'est inscrit au Journal** (lecture par `callIfAllowed`). Sans droit
+   `risks.register` : ni criticité brute ni résiduelle, ni revue ; seule la phrase s'affiche. —
+   `tests/unit-web/raid-onglet.test.tsx`, `tests/integration/raid-droits.test.ts` (Observateur et Contributeur sans le
+   groupe `risks` : Journal relu, aucun refus).
+5. Studio : « Ajouter un registre des problèmes (exemple à valider) » ajoute au brouillon le type, son workflow et le bloc ;
+   rien n'est remplacé si une clé existe déjà (refus écrit) ; rien n'est enregistré avant « Enregistrer ». —
+   `tests/unit/raid-exemple.test.ts`, `tests/unit-web/raid-studio.test.tsx`.
+6. Parcours sur le produit construit : régler le bloc dans le Studio, créer un problème, le voir dans l'onglet RAID. —
+   `tests/e2e/raid.spec.ts`.
+
+**Étape 2 — revue des risques**
+
+7. Criticité et niveau résiduels calculés par la règle du registre (`cellScore`, `levelOf`) : avec formule de criticité,
+   sans formule (produit des rangs), valeur résiduelle absente (« non coté »), échelle résiduelle différente de l'échelle
+   brute → problème de configuration. Valeurs écrites à la main. — `tests/unit/raid-revue.test.ts`.
+8. Revues : « à planifier » (pas de date), « à faire » (dans `SOON_DAYS` jours de travail), « en retard » ; compte par
+   `reminderWork` (aucune seconde règle) ; même calendrier que les rappels (`src/core/reminders/compute.ts` l. 138-140 :
+   celui de la personne en charge si le compte le lit, sinon celui de l'équipe, avec la mention), dans l'onglet comme dans
+   le centre « Rappels » ; mention quand aucun ne se lit. —
+   `tests/unit/raid-revue.test.ts`.
+9. « Marquer revu » : un seul `items.update` (dernière revue = aujourd'hui, prochaine = date choisie) ; l'historique
+   l'inscrit ; sans droit de modifier l'élément, le bouton n'existe pas et rien n'est appelé « pour voir ». —
+   `tests/integration/raid-revue.test.ts`, `tests/unit-web/raid-revue.test.tsx`, `tests/e2e/raid-revue.spec.ts`.
+
+**Étape 3 — décisions**
+
+10. « Pourquoi » montré ; décision ouverte ou close sans « pourquoi » signalée (seulement si le bloc désigne le champ). —
+    `tests/unit/raid-decisions.test.ts`.
+11. Réunion liée lue par `links.list` (genre `decided_in`) ; lier une décision à une réunion du projet par `links.create`
+    (genre `decided_in`) et délier par `links.delete` ; refus d'une réunion d'un autre projet (règle existante des liens) ;
+    Journal : l'événement de lien existant. `links.list` lu par `callIfAllowed` ; boutons lier et délier seulement si
+    `links.create` / `links.delete` sont permis (`src/core/access/catalog.ts` l. 267-268). L'écran ne propose que des
+    éléments de trait `meeting` : le serveur ne le contrôle pas (`links.ts` l. 122-160), limite écrite. —
+    `tests/integration/raid-decisions.test.ts`, `tests/e2e/raid-decisions.spec.ts`.
+
+**Étape 4 — point d'extension « échéances des modules » (après l'intégration de BAO-21)**
+
+12. Groupe « Échéances des modules » dans le centre « Rappels », placé après les groupes existants, alimenté par une liste
+    fermée d'aides pures de modules dans `compute.ts` (la première : revues de risques de `src/core/raid/review.ts`) ; un
+    élément déjà dans un groupe précédent n'y revient pas ; projet en copie et élément copié exclus comme pour les autres
+    groupes ; les nombres de la notification de bureau suivent (une seule fonction). Sans aide de module ou sans bloc,
+    résultat identique à aujourd'hui (essai d'égalité). — `tests/unit/raid-rappels.test.ts`,
+    `tests/unit-web/raid-rappels.test.tsx`.
+
+**Pour toutes les étapes** : essais rouges d'abord ; trois mutations tuées au moins par étape ; `npm run typecheck`,
+`npm run lint:boundaries` ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après
+`node scripts/build.mjs` ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-11` : « aucun chevauchement
+trouvé » au début et à la fin ; section du guide tenue à jour.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/raid/**` (nouveau : `src/core/raid/config.ts` bloc et validation, `overview.ts` vue, `review.ts` revues et résiduel,
+  `decisions.ts`, `recommended.ts` exemple « Problème »)
+- `src/backend/modules/raid/**` (nouveau : module sans table ni méthode d'API ; `validateMethodBlock` seulement)
+- `src/renderer/features/raid/**` (nouveau : onglet « RAID », emplacement du Studio `studioInserts`, styles)
+- `tests/unit/raid-*.test.ts`
+- `tests/unit-web/raid-*.test.ts`, `tests/unit-web/raid-*.test.tsx`
+- `tests/integration/raid-*.test.ts`
+- `tests/e2e/raid*.spec.ts`
+- `tests/fixtures/raid/**`
+- `docs/chantiers/BAO-11-RAID.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/backend/modules/registry.ts` : une ligne d'import après `import { peopleModule } from './people';` (l. 37) et
+  `raidModule,` après `peopleModule,` (l. 74), avant `techLogModule`. D'autres chantiers de la vague ajoutent au même
+  endroit : lignes ajoutées seules, l'orchestrateur range l'ordre à l'intégration. Rien d'autre.
+- `src/renderer/features/registry.ts` : une ligne d'import après celle de `peopleFeature` (l. 26) et `raidFeature,` après
+  `peopleFeature,` (l. 54). Même remarque. Rien d'autre.
+- `docs/guide/06-risques-budget.md` : une section nouvelle « ## RAID : risques, actions, problèmes, décisions » **juste
+  avant `## Budget` (l. 35)**, après la section « Risques ». Aucune phrase existante modifiée (BAO-8 et BAO-5 écrivent plus
+  bas dans ce chapitre).
+
+## Passages bornés
+
+- `src/core/risks/register.ts` (chantier E, clos ; la coordination accorde le passage) : ajouter le mot `export` devant
+  `function scale` (l. 38), `function optionOf` (l. 42) et `function cellScore` (l. 54). Rien d'autre : aucun corps changé.
+  Ces trois aides servent la criticité résiduelle (règle CH-12 : pas de seconde formule). Rejoue `tests/unit/risks.test.ts`
+  et `tests/integration/risks.test.ts`.
+- **Étape 4, accordée par la coordination, après l'intégration de BAO-21** (titulaire unique des rappels pendant la
+  vague) — `src/core/reminders/compute.ts` (A4-CORBEILLE-RAPPELS, clos) : `'modules'` ajouté **à la fin** de
+  `REMINDER_GROUP_ORDER` (l. 82) ; `modules: []` dans l'initialisation de `lines` (l. 144) ; une liste fermée et exportée
+  d'aides pures « échéances des modules » (forme proposée : `(definition, items, today, calOf) => ReminderLine[]`, la
+  session peut l'ajuster et l'écrit au journal), contenant la seule aide de `src/core/raid/review.ts` ; dans la boucle des
+  projets, l'appel de chaque aide (pas de copie de projet, `copy` respecté comme pour les autres groupes). Rien d'autre.
+  BAO-10 (étape 5) y ajoutera ensuite sa propre aide, une ligne, sans autre passage.
+  `src/renderer/features/reminders/reminders-model.ts` (A4, clos) : une entrée `modules: 'Échéances des modules'` dans
+  `GROUP_LABELS` (l. 20). `src/renderer/features/reminders/ReminderCenter.tsx` (A4, clos ; relu **après** l'intégration
+  de BAO-21, numéros de ligne à reprendre) : `modules: 0` dans l'objet `counts` vide (l. 199 à `4963815d`). Rien d'autre.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-11
+
+**Ce qui existe déjà (vérifié dans le code de la tête `4963815d`, à réutiliser, jamais à réécrire — règle CH-12).**
+
+- Un risque est un élément d'un type de trait `risk` ; le module `risks` ne stocke rien
+  (`src/backend/modules/risks/index.ts`, l. 1-5). Registre et matrice : `computeRiskRegister`
+  (`src/core/risks/register.ts` l. 92), niveaux `levelOf` (l. 31), criticité d'une case `cellScore` (l. 54, privée),
+  échelles `scale` et `optionOf` (l. 38 et 42, privées). Configuration : `resolveRisksConfig`
+  (`src/core/risks/config.ts` l. 122). L'écran lit `risks.register` (`src/renderer/features/risks/RisksTab.tsx`).
+- Traits du noyau : `action`, `decision`, `meeting`, `risk`… (`src/core/contracts/method.ts` l. 282-292). **Aucun trait
+  « problème ».** Types « Problème » existants : seulement dans la bibliothèque (`src/core/methods/library/etapes-1.0.0.ts`
+  l. 106, `etapes-2.0.0.ts` l. 110). Aucune méthode fournie n'a de bloc `modules` (`src/core/methods/builtin/simple.ts`
+  l. 12-16 : versions 1.4.0 et 1.5.0 retirées, en attente d'une décision humaine).
+- Une décision née d'une réunion reçoit déjà le lien `decided_in` vers la réunion
+  (`src/backend/modules/meetings/service.ts` l. 1098-1100) ; `links.create` accepte tout genre conforme à
+  `LINK_KIND_PATTERN` (`src/backend/modules/core/links.ts` l. 59, 122-160) ; le Journal lit déjà « décision prise en
+  réunion » (`src/backend/modules/backup/audit.ts` l. 83). Les réunions sont des éléments de trait `meeting`, présents dans
+  `ctx.items`.
+- Rappels : calcul pur `computeReminders` (`src/core/reminders/compute.ts` l. 141), compte en jours de travail
+  `reminderWork` (l. 55), horizon `SOON_DAYS` (l. 18). Calendrier de l'équipe à l'écran : `loadTeamCalendar`
+  (`src/renderer/features/projects/views/use-plan-days.ts` l. 64), importable (le module `projects` est permis).
+- Studio : emplacements des modules `studioInserts` (`src/renderer/features/types.ts` l. 66-85 ; exemple :
+  `src/renderer/features/packs/index.tsx`) ; aides pures `setModuleBlock` et `fieldsOfType`
+  (`src/core/studio/module-blocks.ts` l. 39 et 90), `uniqueKey` (`src/core/studio/editing.ts` l. 32). **Ne touche pas**
+  `module-blocks.ts` ni `ModulesEditor.tsx` (zone COORD, active) : ton réglage vit dans ton emplacement du Studio.
+- Validation des blocs : le noyau appelle `validateMethodBlock` du module dont l'`id` est la clé du bloc
+  (`src/backend/workspace/manager.ts` l. 125). Un bloc de module inconnu est accepté (`modules: z.record(...)`,
+  `src/core/contracts/method.ts` l. 530).
+- Lectures facultatives d'un écran : `callIfAllowed` et `permissionFor` (`src/renderer/components/permissions.ts` l. 80 et
+  suivantes) ; jamais un appel « pour voir » qui inscrirait un refus au Journal (défaut trouvé à D-257).
+- Branche non intégrée cherchée : `origin/claude/chantier-e-risques-budget` ne contient ni revue ni résiduel.
+
+**Pourquoi un bloc `modules.raid` et pas un trait « problème ».** Les traits sont une liste fermée (`z.enum(TRAITS)`) :
+une méthode qui porte un trait inconnu est **refusée** par un poste d'une version plus ancienne (équipes à versions
+mêlées). Un bloc de module inconnu est ignoré sans erreur. De même, **ne rajoute rien** à `modules.risks` (schéma strict,
+`RisksConfigSchema`, l. 34) : un ancien poste rejetterait le bloc et perdrait son registre des risques. Forme proposée
+(la session peut l'ajuster et l'écrit au journal) :
+`{ problems?: { typeKey }[], riskReviews?: { typeKey, nextReviewField, lastReviewField?, residualProbabilityField?,
+residualImpactField?, reviewEveryDays? }[], decisions?: { typeKey, reasonField }[] }`. Règles : le type d'un problème
+n'a ni le trait `risk` ni `decision` ; un type de `riskReviews` est configuré dans `modules.risks` ; les champs résiduels
+sont des listes avec **les mêmes options** que la probabilité et l'impact ; `reviewEveryDays` ne sert qu'à proposer la
+prochaine date (modifiable), jamais imposé. **Aucune valeur métier codée** : ni périodicité, ni seuil, ni libellé d'une
+méthode particulière.
+
+**Vue RAID.** Calcul pur dans `src/core/raid/overview.ts`, sur `ctx.items` et la définition de la méthode ; un élément
+n'apparaît qu'une fois. Colonnes tirées des rôles du type (`assignee`, `due` ou `date`, `priority`) par
+`roleValue`/`roleDate` (`src/core/domain/method-model.ts` l. 26 et 35) ; état par `stateCategory` (l. 21). L'onglet est
+dans le groupe `pilotage`, disponible si la méthode a un type de trait `risk`, `action` ou `decision`, ou un bloc
+`modules.raid`. Un clic sur une référence ouvre la fiche (`ctx.openItem`).
+
+**Exemple « Problème »** (`src/core/raid/recommended.ts`) : générique, comme `src/core/risks/recommended.ts` (description,
+personne en charge, échéance, résolution ; workflow ouvert → en cours → résolu, et annulé). Sans trait. Il s'applique
+**seulement sur demande**, dans le brouillon du Studio. Il n'entre dans aucune méthode fournie (question 1).
+
+**Écritures.** Aucune méthode d'API nouvelle. « Marquer revu » = `items.update` (avec `rev`) ; lier ou délier une réunion =
+`links.create` / `links.delete` (genre `decided_in`). Les boutons ne s'affichent que si `permissionFor` le permet.
+
+**Inventaires (aucun ajout attendu, à vérifier au début et à la fin).**
+
+- `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/integration/f3b-garde-inventaire.test.ts` : aucune méthode d'écriture nouvelle → rien à ajouter.
+- `tests/unit/migrations-frozen.test.ts` : aucune migration → rien.
+- `src/core/access/catalog.ts` : aucune méthode nouvelle → rien. Si la session croit en avoir besoin, elle s'arrête et
+  écrit une demande (bloc commenté « BAO-11 », aucun groupe nouveau).
+- `src/backend/modules/backup/anonymize.ts` : aucune table → rien (fichier tenu par SAV-ANON-COURRIELS pendant la vague).
+- `tests/integration/connectors-portees.test.ts`, `tests/unit/presets-sans-assistant.test.ts` : non concernés.
+
+**Pièges.**
+
+- Étape 4 : plusieurs essais écrivent l'objet `counts` ou l'ordre des groupes du centre « Rappels » en entier et
+  deviendront **rouges** avec le groupe nouveau. Liste exacte tirée au début de l'étape 4 par
+  `git grep -nE "decisions: 0|REMINDER_GROUP_ORDER|'decisions'\]" tests` et par les dix `tests/integration/*.test.ts` qui
+  appellent `computeReminders` (à `4963815d`, « decisions: 0 » : `tests/unit/tl1b-notification.test.ts`,
+  `tests/unit/a4-rappels-notification.test.ts`, `tests/unit/reminder.test.ts`, `tests/unit-web/a4-rappels-declencheur.test.ts`,
+  `tests/unit-web/cal-e-integration.test.ts`, `tests/unit-web/tl1b-centre.test.ts`,
+  `tests/unit-web/t7-rappels-cases-centre.test.ts`). Ne les modifie pas : jointe à la demande, l'orchestrateur les adapte.
+- Le résiduel ne se calcule pas en recopiant le registre sur une copie des risques : un champ de criticité **stocké** y
+  garderait la valeur brute. Passe par `cellScore` sur les options résiduelles.
+- Champ de criticité stocké sans formule : `cellScore` rend `null` (`src/core/risks/register.ts` l. 55-57) ; le résiduel
+  s'affiche « non coté (criticité saisie, sans formule) ». Cas écrit dans `tests/unit/raid-revue.test.ts`. Aucune formule
+  de repli.
+- La date du jour de « Marquer revu » vient de l'écran (même source que les autres écrans), jamais d'une horloge lue dans
+  `src/core/**`.
+- Une méthode de la bibliothèque (Étapes) a déjà un type « probleme » : sans bloc `modules.raid`, il n'est pas reconnu.
+  Le réglage dans le Studio (copie de la méthode) suffit ; ne modifie aucune méthode de la bibliothèque.
+
+**Chevauchements connus dans la vague D-259.** Rappels (tranché par la coordination à la relecture du moment A) : BAO-11
+est le **titulaire unique** de `compute.ts`, `reminders-model.ts` et `ReminderCenter.tsx` pour la vague ; son étape 4 crée
+le point d'extension « échéances des modules » **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx` :
+compteur et section « Pour vous ») ; BAO-10 (étape 5, préavis) l'emploie ensuite, sans passage propre. BAO-8 (budget et
+export des risques) et BAO-16 (exports) : ne touche pas à l'export. Aucun chantier ne modifie `module-blocks.ts` ni
+`ModulesEditor.tsx` : les blocs se règlent par `studioInserts`.
+BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registres. BAO-12 (parties prenantes) et BAO-22
+(analyse) peuvent aussi ajouter un emplacement au Studio : clés d'emplacement distinctes (`raid-…`).
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **« Registre des problèmes d'office » : dans les méthodes fournies ?** Les méthodes fournies n'ont aucun bloc de module
+   tant que la méthode d'exemple n'est pas validée (BAO-1 attend votre validation). Options : (a) attendre BAO-1 et ajouter
+   alors le type « Problème » et le bloc RAID aux méthodes fournies, dans une version nouvelle ; (b) le laisser seulement
+   comme exemple à ajouter dans le Studio. — **Proposition prudente appliquée en attendant** : (b) ; aucune méthode
+   fournie n'est changée par ce chantier.
+
+(Ancienne question 2, rappel des revues : retirée. Le rappel est dans la ligne du relevé cochée par le propriétaire ; sa
+place est un point de coordination, tranché : étape 4, point d'extension « échéances des modules ».)
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

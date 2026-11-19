@@ -1,0 +1,337 @@
+# BAO-10 — Marchés et contrats (avenants, plafond, échéances) et achats détaillés (devis, commandes, factures, fournisseurs)
+
+- **Préalables** : aucun pour les étapes 1 à 3 (fichiers neufs) ; l'étape 4 (raccord au budget) attend l'intégration de
+  BAO-8 (extension par BAO-8 de `computeBudget`, paramètre facultatif `extra` : Demande 1) ; l'étape 5 (préavis dans le
+  centre « Rappels ») attend le point d'extension « échéances des modules » créé par BAO-11 étape 4, lui-même après
+  l'intégration de BAO-21.
+- **Branche** : `claude/bao-10-marches-achats`
+- **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
+  UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
+  sur le modèle de `finance.budget`)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
+  corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
+  aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans
+  titre ni n°) et classement des montants pour l'IA (Demande 2).
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Courriel et marchés » parmi les
+  outils primordiaux à lancer maintenant. Mission tirée de la ligne BAO-10 du relevé
+  (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`, l. 39) : « Marchés et contrats (numéro, montants, avenants, plafond,
+  alertes d’échéance) et achats détaillés (devis, commandes, factures, fournisseurs) » ; constat du relevé : « aucun
+  objet marché ou contrat ; un seul objet par dépense (`recommended.ts:70-88`) » ; taille estimée « moyen à gros ».
+  Vérifié au moment A : aucun objet ni code de marché, d'avenant, de devis ou de facture dans `src/` ni dans les branches
+  poussées (le mot « facture » n'apparaît que dans des textes d'aide : `recommended.ts`, description du montant réalisé,
+  et `fields-help.tsx`) ;
+  le mot « fournisseur » du produit désigne aujourd'hui les **fournisseurs d'IA et de stockage** (`providers.*`), pas
+  les fournisseurs d'achats.
+
+  **Principe proposé (à confirmer par la coordination)** : comme le budget, tout est porté par des **objets de la
+  méthode** (types d'éléments configurables dans le Studio), désignés par un bloc nouveau `modules.procurement`. Le
+  module calcule à la lecture ; il n'a **aucune table**. Historique, équipe, vues, export des vues, corbeille et rappels
+  viennent donc du noyau, sans code nouveau. Le registre des marchés est la vue liste du type « Marché ».
+
+  À construire, en étapes **livrables seules**, dans l'ordre :
+  1. **Contrat et calcul pur.** Bloc `modules.procurement` validé ; calcul de chaque marché (montant initial, avenants,
+     montant actuel, commandé, facturé, reste sur plafond, échéance, préavis) ; alertes ; exemple recommandé
+     (types et statuts génériques) ; **contrat du raccord au budget** publié (fonction pure, sans branchement).
+  2. **Module en lecture.** `procurement.config`, `procurement.validateConfig`, `procurement.summary` ; droits ; filtre
+     des objets illisibles.
+  3. **Écran.** Onglet « Marchés et achats », encart du tableau de bord, réglage guidé et « Partir de l'exemple recommandé »
+     au Studio par un emplacement `studioInserts` ;
+     échéance de fin visible dans les rappels existants (sans code : rôle « échéance » du type).
+  4. **Raccord au budget** (après BAO-8) : engagé et réalisé des pièces montrés **à côté** des lignes budgétaires liées,
+     avec une alerte d'écart ; la saisie n'est jamais remplacée.
+  5. **Préavis dans le centre « Rappels »** (après BAO-11 étape 4) : une ligne à la date limite de préavis, par le point
+     d'extension « échéances des modules » de BAO-11.
+
+  Aucune règle d'une collectivité particulière (CLAUDE.md : pas de règle Montluçon dans le noyau). Seuils et procédures
+  des marchés publics : **des champs et des alertes seulement**, jamais une décision juridique. Aucun seuil légal codé :
+  les seuils sont saisis par l'organisation dans sa méthode, et l'alerte dit « à vérifier par une personne ».
+
+## Résultats attendus
+
+- Étape 1 : `validateProcurementConfig` refuse un bloc incohérent (type inconnu, champ absent ou de mauvais type, champ
+  « référence » qui ne vise pas le type de marché) avec un chemin `modules.procurement.…` ; essai unitaire
+  `tests/unit/bao10-config.test.ts`.
+- Étape 1 (postes anciens) : un poste sans le module publie le bloc sans le contrôler (`core/methods.ts` l. 307-308,
+  `if (!validate) continue`). `resolveProcurementConfig` ne lève donc jamais : un bloc invalide donne « configuration
+  invalide » et ses problèmes, comme `resolveFinanceConfig`. Essai sur un bloc d'une version future (clé inconnue) dans
+  `bao10-config.test.ts`.
+- Étape 1 : `computeProcurement` rend, par marché : montant initial, somme des avenants, montant actuel, part des avenants
+  (en % du montant initial), commandé, facturé, reste sous le plafond, devis non suivis de commande ; chaque nombre a son
+  **explication** (champs lus, nombre d'objets retenus, valeurs vides comptées pour 0, objets annulés exclus), comme
+  `computeBudget` (budget.ts l. 128-150). Les explications ne contiennent que des nombres et des libellés de champs,
+  **jamais un titre ni un n° d'objet**. Essai `tests/unit/bao10-calcul.test.ts`.
+- Étape 1 : alertes — plafond atteint au seuil choisi par la méthode (`warningRatio`, facultatif) puis dépassé ; facturé
+  supérieur au commandé ; date limite de préavis proche (horizon de la méthode) ou passée, marché encore ouvert ; montant
+  supérieur ou égal à un **seuil saisi par la méthode** (« à vérifier par une personne ») ; part des avenants au-delà d'un
+  ratio **saisi par la méthode**. Sans réglage : aucune alerte de seuil (R-06). Essai `tests/unit/bao10-alertes.test.ts`.
+- Étape 1 : `procurementBudgetFeed` rend, par ligne budgétaire liée, l'engagé (commandes) et le réalisé (factures) avec
+  leur explication, plus les pièces liées à aucune ligne ; aucun appel à `computeBudget`. Sa sortie a la forme du
+  paramètre `extra` de la Demande 1. Essai `tests/unit/bao10-raccord-budget.test.ts`.
+- Étape 1 : `withRecommendedProcurement(def)` ajoute les types et statuts d'exemple sans remplacer une clé existante ; la
+  définition obtenue passe `validateMethodDraft` ; la « date limite de préavis » est un champ calculé (`add_days`,
+  existant). Essai `tests/unit/bao10-exemple.test.ts`.
+- Étape 2 : en mode individuel, `procurement.summary` rend le calcul de l'étape 1 ; en équipe, un compte qui ne lit pas
+  un type (droit par type) ne reçoit aucune désignation d'un objet illisible (ligne, alerte, pièce, fournisseur), comme
+  `finance.budget` : un fournisseur et un devis illisibles sont absents de **toute la réponse sérialisée** (explications
+  comprises) ; un administrateur reçoit la même réponse qu'en mode individuel (`toEqual`). Essais
+  `tests/integration/bao10-module.test.ts` et `tests/integration/bao10-droits.test.ts`.
+- Étape 3 : e2e `tests/e2e/bao10-marches.spec.ts` — méthode avec l'exemple, un marché, un avenant créé depuis le marché
+  (référence préremplie), une commande et une facture liées ; l'onglet montre les montants et l'alerte de plafond ;
+  l'encart du tableau de bord la reprend ; le marché dont la fin tombe dans trois jours de travail est dans
+  « Échéances proches » du centre « Rappels » ; projet clos : lecture seule ; compte sans droit sur le module : ni onglet
+  appelé, ni refus inscrit au Journal.
+- Étape 4 : lignes budgétaires liées : engagé et réalisé selon les pièces montrés **à côté** de la saisie, avec une
+  alerte d'écart ; totaux saisis inchangés, aucune valeur saisie écrasée ; essais à écrire avec BAO-8 (voir précisions).
+- Étape 5 : une ligne « Préavis du marché … » dans le centre « Rappels », par le point d'extension « échéances des
+  modules » de BAO-11, comptée en jours de travail par `reminderWork` ; essai unitaire et e2e.
+- Chaque étape : essais rouges puis verts, trois mutations tuées, guide `06-risques-budget.md` complété.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/procurement/**`
+- `src/core/contracts/api/procurement.ts`
+- `src/backend/modules/procurement/**`
+- `src/renderer/features/procurement/**`
+- `tests/unit/bao10-*.test.ts`
+- `tests/integration/bao10-*.test.ts`
+- `tests/unit-web/bao10-*.test.ts`
+- `tests/e2e/bao10-*.spec.ts`
+- `docs/chantiers/BAO-10-MARCHES-ACHATS.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/core/contracts/api/index.ts` : une ligne d'import de `procurement.ts`, l'entrée `procurement: procurementParams`
+  dans `API_MODULE_PARAMS` (vers l. 64) ; `ProcurementApi` ajouté aux lignes `ApiSpec` (l. 47), d'export des paramètres
+  (l. 118) et des types (l. 119) — prolongement de ligne admis, comme AP-T15 D8 ; dis-le au journal.
+- `src/backend/modules/registry.ts` (COORD) : une ligne d'import et `procurementModule` dans `BACKEND_MODULES`, juste après
+  `financeModule` (l. 49).
+- `src/renderer/features/registry.ts` (COORD) : une ligne d'import et `procurementFeature` juste après `financeFeature`
+  (l. 35).
+- `src/core/access/catalog.ts` : trois entrées en lecture, dans un bloc commenté « Chantier BAO-10 », groupe existant
+  `finance` (« Budget et charge »), **après le bloc de BAO-24, lui-même placé après celui de BAO-8** (après
+  `finance.setCapacity`, l. 449) : `procurement.config` (`project()`), `procurement.validateConfig` (sans portée, comme
+  `finance.validateConfig`), `procurement.summary` (`project()`). Aucun groupe nouveau.
+- `docs/guide/06-risques-budget.md` : une section nouvelle « ## Marchés et achats » après « ## Au tableau de bord »
+  (l. 173-177), **avant la section « Analyses du projet » de BAO-22** ; aucune ligne des sections « Budget » ou « Charge
+  et capacité » (BAO-8).
+
+## Passages bornés
+
+- `src/backend/modules/access/service.ts` (zone UC08 et SEC, actives) : ajouter `'procurement.summary'` à
+  `MODULE_VIEWS` (l. 266-292) et un `case 'procurement.summary'` dans `filterModuleView` (l. 1450 et suivantes), écrit
+  sur le modèle exact de `case 'finance.budget'` (l. 1526-1530) : `itemReader` sur tous les identifiants désignés
+  (marchés, avenants, pièces, alertes), objets illisibles retirés. Rien d'autre.
+- **Studio : aucun passage** (décision de la coordination pour toute la vague) : ni `src/core/studio/module-blocks.ts`,
+  ni `src/renderer/features/studio/ModulesEditor.tsx`. Un `ModulesEditor` qui importerait `features/procurement/`
+  échouerait d'ailleurs à `npm run lint:boundaries` (`scripts/check-boundaries.mjs` l. 122-126). Le formulaire guidé du bloc
+  et « Partir de l'exemple recommandé » passent par un emplacement `studioInserts` (`src/renderer/features/types.ts`
+  l. 66-86) de `procurementFeature`, qui rend un brouillon complet validé par `validateMethodDefinition` avant `apply`.
+  Les erreurs du bloc viennent de `validateMethodBlock` du module (`core/methods.ts` l. 303-316). Limite écrite : le bloc
+  figure dans « Autres blocs conservés tels quels » de `ModulesEditor` (l. 692).
+
+Après BAO-8 seulement (étape 4), sur accord de la coordination qui donnera les lignes exactes à ce moment :
+`src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts` (l. 46-49, `budget`) et l'écran du budget —
+voir précisions. Avant cela, aucun fichier de BAO-8 n'est touché.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-10
+
+**À lire d'abord** : `src/core/finance/budget.ts` (en entier), `src/core/finance/config.ts`, `src/core/finance/recommended.ts`,
+`src/core/contracts/api/finance.ts` (l. 1-12 : principes), `src/backend/modules/finance/index.ts` et `service.ts`
+(l. 37-49), `src/core/reminders/compute.ts`, `src/core/studio/module-blocks.ts`. Le module `finance` est celui du
+chantier E (clos) : BAO-8 le refond pendant la vague. **Tu le lis, tu ne le modifies pas.**
+
+**Ordre et livraison.** Livre et pousse les étapes dans l'ordre 1, 2, 3. Pousse l'étape 1 **dès qu'elle est verte** :
+BAO-8 lit le contrat du raccord (`src/core/procurement/budget-feed.ts`) sur ta branche. Une étape est close par ses
+essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les étapes 4 et 5 ne commencent que sur accord
+écrit de la coordination dans cette fiche. Si le temps manque, 1 et 2 livrées valent mieux que trois étapes à moitié.
+
+**Modèle de données (proposé, générique).** Rien n'est imposé : tout est désigné par le bloc `modules.procurement`.
+- `contracts` : types de marché ou contrat — `typeKey`, `numberField` (texte), `supplierField` (référence ou texte),
+  `initialAmountField` (nombre), `ceilingField` (nombre, plafond ou maximum, facultatif), `startField`, `endField`
+  (dates), `noticeDaysField` (nombre de jours de préavis, facultatif), `procedureField` (liste d'options **saisies par la
+  méthode**, facultatif). Le rôle « échéance » (`roles.due`) du type d'exemple est la date de fin : c'est ce qui le fait
+  entrer dans les rappels existants.
+- `amendments` : types d'avenant — `typeKey`, `contractField` (champ `reference` vers un type de marché), `amountField`
+  (nombre, positif ou négatif), `dateField`.
+- `pieces` : types de pièces d'achat — `typeKey`, `kind` (`quote` devis, `order` commande, `invoice` facture),
+  `amountField`, `contractField` (facultatif), `budgetLineField` (facultatif, champ `reference` vers un type de trait
+  `cost` du bloc `modules.finance`), `supplierField`, `dateField`. Un même type peut avoir un champ « nature » à la place
+  de trois types : dans ce cas, `kindField` + correspondance d'options → choisis la forme la plus simple et dis-la au
+  journal.
+- `suppliers` : types de fournisseur — `typeKey` seulement (le titre est le nom). Contact : champ de type `person`
+  (il est alors pseudonymisé par l'export anonymisé existant, `backup/anonymize.ts` l. 216-225). Un courriel ou un
+  téléphone saisi dans un champ texte n'est **pas** couvert par cet export : limite à écrire au guide et au journal
+  (SAV-ANON-COURRIELS traite les courriels de l'export ; ne touche pas `anonymize.ts`).
+- Réglages facultatifs : `currency` (sinon celle du bloc `modules.finance`, sinon « € »), `warningRatio` (0 < r ≤ 1,
+  même règle que `BudgetConfigSchema`, `config.ts` l. 23-30), `noticeHorizonDays`, `thresholds` (liste `{ label, amount }`
+  **vide par défaut**), `amendmentRatio` (facultatif). Aucun nombre légal dans le code ni dans l'exemple.
+- Pas de nouveau **trait** (`TRAITS`, `src/core/contracts/method.ts` l. 282-293, contrat de la coordination) : le bloc
+  désigne les types par leur clé, comme `budget.types`. Pas de nouveau type de champ : `reference` existe (l. 58,
+  « identifiant d'un objet du même projet, du type `refType` »).
+
+**Étape 1 — points d'appui (CH-12 : ne réécris aucune de ces aides).**
+- Lecture d'un montant : `num` et `fieldIn` (`budget.ts` l. 28-36) sont privées : copie locale de ces deux aides de
+  trois lignes **assumée et signalée au journal** (pas de passage sur `budget.ts`, tenu par BAO-8) ; arrondis et affichage :
+  `roundAmount`, `formatAmount` (`src/core/finance/format.ts` l. 4-9) — importés, jamais recopiés.
+- Statut et exclusion des annulés : `findType`, `findWorkflow`, `findState` (`src/core/domain/method-model.ts`) ; un objet
+  dont la catégorie d'état est `cancelled` est exclu, comme `budget.ts` l. 112.
+- Explications et pluriels : `plural` (`src/core/domain/text.ts`), même forme que `budget.ts` l. 128-150.
+- Dates : `dayNumber`, `addDays`, `isIsoDate` (`src/core/domain/dates.ts` l. 4-35) ; date d'un rôle : `roleDate`
+  (`method-model.ts` l. 35). Le préavis est compté en **jours du calendrier** (terme d'un contrat) ; l'affichage « dans
+  N jours de travail » reprend `reminderWork` (`src/core/reminders/compute.ts` l. 55), jamais un second compte.
+- Validation : schéma zod strict comme `FinanceConfigSchema` (`config.ts` l. 12-54), puis contrôle croisé avec la
+  définition comme `crossCheckFinanceConfig` (l. 69-104) ; `validateProcurementBlock(block, definition?)` sur le modèle de
+  `validateFinanceBlock` (l. 131-137, lecteur `readDeclared`). Paramètres de `procurement.validateConfig` :
+  `jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES)` pour `block` et `definition`, comme `finance.validateConfig`
+  (`contracts/api/finance.ts` l. 248) ; la ligne correspondante de `tests/unit/contrats-bornes-sec-d7.test.ts` est une
+  Demande (Demande 3).
+- Exemple : `withRecommendedProcurement` sur le modèle de `withRecommendedFinance` (`recommended.ts` l. 125-136) : ne
+  remplace aucune clé existante ; si le bloc `modules.finance` manque, **ne l'ajoute pas** (le raccord est alors sans
+  objet, et l'écran le dit). Types d'exemple : Marché ou contrat, Avenant, Devis, Commande, Facture, Fournisseur ; statuts
+  d'exemple génériques (par exemple « En préparation », « Notifié », « En cours », « Soldé », « Annulé »). Les options de
+  « Procédure » de l'exemple restent neutres (« Procédure 1 »…) ou vides : **aucun libellé ni seuil d'un droit national ou
+  d'une collectivité** ; la méthode les saisit.
+- **Contrat du raccord** (`src/core/procurement/budget-feed.ts`) : `procurementBudgetFeed(def, state, items)` →
+  `{ lines: { lineId, committed, actual, sources: { itemId, ref, kind, amount }[], explanation }[], unattached: … }`,
+  convertible sans perte vers le paramètre `extra` de `computeBudget` (Demande 1).
+  Fonction pure, sans dépendance au module `finance` hormis les **types** de `contracts/api/finance.ts`. Documente-la
+  dans `contracts/api/procurement.ts` ; demande sa ligne au journal § 8 de `docs/CONTRACTS.md` (Demande, l'orchestrateur
+  l'écrit).
+
+**Étape 2 — points d'appui.**
+- Module : sur le modèle exact de `src/backend/modules/finance/index.ts` (l. 11-26) — `validateMethodBlock`, gestionnaires,
+  **sans** `migrations`, `replication` ni `tableScopes` (aucune table). Service : `this.s.projects.get`,
+  `this.s.projects.methodOf(project)`, `this.s.items.list({ projectId })` comme `FinanceService.budget` (l. 46-49).
+- Un module backend n'importe pas un autre module backend (`scripts/check-boundaries.mjs`) : importe seulement
+  `src/core/**`. Pas de lecture des calendriers côté serveur (sinon une exception de plus à `check-boundaries.mjs`,
+  l. 46 : à éviter).
+- Méthodes en lecture seule : aucune entrée dans `src/backend/modules/sync/recovery-fields.ts`, aucune dans
+  `tests/integration/f3b-garde-inventaire.test.ts` (ils ne classent que les écritures) ; aucune migration
+  (`tests/unit/migrations-frozen.test.ts` inchangé) ; aucune table (`tests/integration/connectors-portees.test.ts`
+  inchangé) ; aucune table nouvelle pour `backup/anonymize.ts`. **Vérifie-le** en lançant ces quatre essais à la fin de
+  l'étape 2, et écris le résultat au journal. Si tu ajoutes une écriture, arrête et écris une Demande.
+- Droits : les trois lectures du groupe `finance` sont accordées aux préréglages qui lisent le budget ;
+  `tests/unit/presets-sans-assistant.test.ts` (l. 28-31 : « toutes les autres lectures restent accordées ») doit rester
+  vert sans modification — lance-le.
+- Filtre (passage borné `access/service.ts`) : `itemReader` aussi sur les **fournisseurs** désignés ; aucune explication
+  ne cite un titre ni un n° d'objet (sinon retirer les lignes ne suffirait pas). Essai calqué sur
+  `tests/integration/acces-fuites-listes.test.ts`
+  (l. 195-240, membre `group('finance')` + `readType(...)`) dans **ton** fichier `bao10-droits.test.ts`. Les totaux d'un
+  marché restent ceux du projet entier pour un lecteur partiel : même **limite écrite** que le budget (en attente de D9,
+  `acces-fuites-listes.test.ts` l. 9-12) ; dis-le au guide et au journal.
+- Essais d'autres chantiers qui figent une liste et pourraient rougir (à mettre en **Demande**, l'orchestrateur les
+  adapte ; ne les modifie pas) : `tests/integration/acces-fuites-balayage-complet.test.ts` (l. 554 : liste des groupes ;
+  l. 586 : vues de modules filtrées), `tests/unit/access.test.ts` (l. 511 : groupes), et tout essai qui compte les
+  méthodes du catalogue. `tests/unit/providers-admin-context.test.ts` (l. 55, 65, 115) fige `['finance', 'meetings',
+  'risks']` : **ne touche pas** `ADMIN_MODULE_BLOCKS` (`src/backend/modules/providers/admin-context.ts` l. 32, zone AP) ;
+  l'assistant d'administration ne connaîtra pas le bloc (limite écrite).
+- IA (AP-T15) : `src/backend/modules/providers/contexts/classes.ts` (l. 52-63) ne classe comme « montants » que les champs
+  désignés par `modules.finance` ; sans correction, les montants des marchés et des pièces partiraient vers une IA même
+  case « montants » décochée. **Demande 2** (zone AP, après le passage de BAO-8 sur la l. 52). Sans accord : limite écrite
+  au guide et au journal ; ne la contourne pas.
+
+**Étape 3 — points d'appui.**
+- Onglet : sur le modèle de `src/renderer/features/finance/index.tsx` (l. 18-46) ; `isAvailable` = la méthode a un bloc
+  `modules.procurement` ; groupe `pilotage`, **ordre 34** (32 : BAO-5, 33 : BAO-4) ; encart du tableau de bord aussi
+  ordre 34. Ouverture d'un objet : `ctx.openItem` ;
+  création d'un avenant ou d'une pièce depuis un marché : `ctx.createItem(typeKey, { fields: { <référence>: id } })`
+  (`src/renderer/features/types.ts` l. 30-32) — aucun formulaire neuf : la fiche d'élément existante.
+- Encart du tableau de bord (`cockpitCards`) : c'est une lecture facultative → `callIfAllowed` ou `permissionFor`
+  (`src/renderer/components/permissions.ts` l. 70-92), **jamais** un appel « pour voir » qui inscrirait un refus au Journal
+  en équipe (défaut trouvé à D-257). Même règle pour toute lecture du budget faite par l'onglet.
+- Projet clos, archivé ou copie reçue : boutons de création absents (`projectWritable`, comme `BudgetTab.tsx` l. 98).
+- Rappels : **aucun code**. Le marché d'exemple a `roles.due` = date de fin ; `computeReminders`
+  (`src/core/reminders/compute.ts` l. 136-228) le place en « Échéances proches » (`SOON_DAYS` = 3 jours de travail) puis
+  « En retard » par `computeCockpit`. **Piège** : un marché terminé doit passer à un état de catégorie `done` (« Soldé »),
+  sinon il reste « en retard » au tableau de bord ; dis-le au guide. L'e2e le prouve.
+- Registre des marchés, impression et export : la vue liste générique du type et ses exports existants (TL3B, TL3C) ;
+  vérifie-le dans l'e2e et dis-le au guide. Un export PDF ou Excel propre aux marchés relève de BAO-16 : hors mission.
+- Studio : formulaire guidé du bloc dans un composant neuf de `src/renderer/features/procurement/`, monté par
+  l'emplacement `studioInserts` de `procurementFeature` (modèles : `features/packs/index.tsx`, `features/providers/index.tsx`) ;
+  écriture du bloc par `setModuleBlock` et choix des champs par `fieldsOfType` (`module-blocks.ts` l. 39-47, 90-92), importés
+  en lecture, jamais copiés.
+
+**Étape 4 — raccord au budget (après BAO-8).**
+- BAO-8 étend `computeBudget` (`budget.ts` l. 74-277) pendant la vague (partie `outlook`, totaux existants inchangés).
+  Ordre retenu : (a) BAO-10 pousse le contrat du raccord à l'étape 1 ; (b) BAO-8, dans son étape 1, ajoute le
+  **paramètre facultatif `extra`** (sans lui, résultat identique) — Demande 1 ; (c) après l'intégration de BAO-8, la coordination accorde à
+  BAO-10 (ou à BAO-8 s'il est encore actif) le branchement : lecture du bloc `modules.procurement` dans
+  `FinanceService.budget` par `src/core/procurement` (un module backend peut importer `src/core/**`), passage du résultat
+  de `procurementBudgetFeed` à `computeBudget`, mention « dont N € par commandes et factures liées » à l'écran.
+- Règle de cumul : celle de la question 1, appliquée en attendant : pièces montrées **à côté** (engagé et réalisé selon
+  les pièces), alerte d'écart, totaux saisis inchangés. Jamais une valeur saisie écrasée ; jamais une écriture dans une
+  ligne budgétaire (calcul à la lecture seulement). L'exemple du budget exige `montant_engage` et `montant_realise`
+  remplis pour « Commander » et « Payer » (`recommended.ts` l. 81-83) : une règle « seulement si le champ est vide » ne
+  compterait jamais les pièces, d'où ce choix.
+- Toute modification du `case 'finance.budget'` de `access/service.ts` (pièces sources à filtrer) passe par une demande
+  à UC08 ; pas de passage propre.
+- La forme `extra` est **commune à BAO-10 seulement** : BAO-5 reste dans `outlook` (BAO-8 étape 3, à côté des lignes) et
+  BAO-15 reste sur `items.create` / `items.update` d'une ligne (décision de la coordination, moment A).
+
+**Étape 5 — préavis dans le centre « Rappels » (après BAO-11 étape 4).**
+- Titulaire unique des rappels (décision de la coordination) : BAO-11 étape 4 crée un point d'extension « échéances des
+  modules » (dans `src/core/reminders/compute.ts`, `reminders-model.ts`, `ReminderCenter.tsx`), après l'intégration de
+  BAO-21. L'étape 5 de BAO-10 l'emploie ensuite, **sans passage propre sur ces fichiers** : les dates de préavis sont
+  fournies depuis `src/core/procurement/`, comptées par `reminderWork`. Tant que ce point n'est pas intégré : ne fais pas
+  l'étape 5 ; la date limite de préavis reste visible dans l'onglet, l'encart et les vues (champ calculé).
+
+**Pièges.**
+- Montants HT ou TTC : le produit ne convertit rien ; la méthode nomme ses champs (« Montant HT »…). Le raccord additionne
+  ce que la méthode désigne : l'écran affiche le libellé des champs lus.
+- Un avenant négatif est permis (moins-value) ; le montant actuel ne descend jamais en dessous de 0 sans alerte.
+- Facture sans commande liée : comptée en réalisé du marché, signalée « sans commande ».
+- Une pièce liée à un marché d'un autre type que ceux du bloc : ignorée et dite dans l'explication.
+- Champ `reference` vers un objet supprimé (corbeille) : traité comme absent, dit dans l'explication.
+- Fournisseur entrepreneur individuel : son nom (titre de l'objet) reste en clair dans l'export anonymisé ; limite à
+  écrire au guide et au journal.
+
+## Demandes au coordinateur
+
+1. **À BAO-8 (son étape 1) — paramètre `extra` de `computeBudget`** (retenue par la coordination au moment A) :
+   `computeBudget(def, state, items, projectFields, extra?: { lines?: Record<lineId, { committed?: number; actual?: number;
+   sources: { itemId: string }[] }> })`. Sans `extra`, résultat identique (essai `toEqual`). Forme commune à BAO-10
+   seulement ; BAO-5 reste dans `outlook`, BAO-15 sur `items.create`.
+2. **À AP (après le passage de BAO-8 sur `classes.ts` l. 52)** : classer comme « montants » les champs désignés par
+   `modules.procurement` (montant initial, plafond, avenants, pièces). Sans accord : limite écrite.
+3. **À l'orchestrateur** : une ligne pour `procurement.validateConfig` (document trop grand refusé) dans
+   `tests/unit/contrats-bornes-sec-d7.test.ts`.
+
+## Questions au propriétaire
+
+1. **Commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi.** Proposition prudente appliquée en
+   attendant : les pièces liées sont montrées **à côté** de la ligne (engagé et réalisé selon les pièces) ; la valeur
+   saisie n'est **jamais remplacée** et une alerte « écart entre le montant saisi et les pièces liées » est montrée.
+   Rien n'est écrasé ; les totaux du budget restent ceux des montants saisis.
+2. **Fournisseurs communs à tous les projets ?** Proposition prudente appliquée en attendant : un type « Fournisseur »
+   dans chaque projet (aucune table, aucun annuaire partagé). Un annuaire commun demanderait une table, sa réplication,
+   ses droits et l'export anonymisé : chantier à part, sur votre accord.
+3. **Un marché qui sert plusieurs projets (accord-cadre partagé) ?** Proposition prudente appliquée en attendant : un
+   marché appartient à un projet ; un autre projet le cite par un lien ordinaire, sans cumul des commandes entre projets.
+   Une vue des marchés au portefeuille serait un chantier suivant.
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-259).
+- 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

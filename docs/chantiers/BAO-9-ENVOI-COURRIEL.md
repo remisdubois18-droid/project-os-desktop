@@ -1,0 +1,281 @@
+# BAO-9 — Envoi par courriel des communications et des comptes rendus depuis leur onglet
+
+- **Préalables** : aucun pour l'étape 1 (elle n'emploie que des méthodes d'API existantes) : **lancée maintenant**.
+  Étape 2 : **plus tard, dans une session à part** ; la demande D1 (contrat `connectors.mailPreviewSend` /
+  `connectors.mailSend` élargi par la coordination) doit être acceptée et le contrat publié ; l'entrée CH de la
+  coordination (fichiers nouveaux dans la zone CF et passages sur `mail-service.ts`, `mail-wire.ts`,
+  `microsoft/service.ts`, `microsoft/handlers.ts`, `index.ts`) doit être inscrite au registre ; l'étape 2 se règle aussi
+  avec SAV-ANON-COURRIELS (résumé `sent` de la messagerie, voir « Précisions »).
+- **Branche** : `claude/bao-9-envoi-courriel`
+- **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
+  réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
+  écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
+  (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
+  travail temporaire, adresses des destinataires = données personnelles envoyées hors du poste).
+- **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Courriel et marchés » parmi les
+  outils primordiaux et « Duplication, agile, alertes » parmi les outils utiles. Ligne BAO-9 du relevé
+  (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`, l. 38) : « Envoi par courriel des communications et des comptes rendus
+  depuis leur onglet (destinataires, pièce jointe) » ; manque relevé : « SMTP existant mais non relié (`mail-service.ts`) ; à
+  relier aussi à Outlook (déjà validé) » ; valeur ★★★.
+
+  Ce qui existe déjà [V, tête `4963815d`] et **ne se réécrit pas** (règle CH-12) :
+  - la messagerie SMTP d'un projet (`connectors/mail-service.ts`) : aperçu exact, envoi avec accord et empreinte, accord à
+    usage unique, trace sans le texte. Elle n'est appelée que depuis la page « Connecteurs » (`MailPanel.tsx`) et n'envoie
+    **aucune pièce jointe** ;
+  - Microsoft 365 (CONN-M365, CONN-M365-2, clos) : courriel depuis le compte de la personne, avec, **sur l'écran d'une
+    réunion**, une version publiée du compte rendu en pièce jointe (`MicrosoftMeetingPanel.tsx`, panneau « Outlook ») ;
+  - l'onglet « Communications » (COM-1a, COM-1b, clos) : textes aux valeurs réelles du projet, bouton **Copier** seulement.
+
+  À construire, en deux étapes **livrables seules**, dans l'ordre :
+  1. **Envoyer une communication depuis son onglet.** À côté de « Copier », un bouton « Envoyer par courriel ». La personne
+     choisit la voie : la messagerie du projet (SMTP) ou son compte Outlook (Microsoft 365), selon ce qui est relié. Elle saisit
+     les destinataires (adresses complètes), voit l'aperçu exact du message rendu par le serveur, coche son accord, puis envoie.
+     Avec Outlook, si la communication cite une réunion qui a un compte rendu publié, elle peut le joindre (option existante
+     `minutes` de `connectors.m365MailPreview`). Aucune voie d'envoi nouvelle : seulement les méthodes existantes.
+  2. **Compte rendu par la messagerie du projet (SMTP), en pièce jointe.** Sur l'écran d'une réunion, un panneau « Envoyer
+     le compte rendu (messagerie du projet) » joint une version publiée, Word ou page web, comme le fait déjà Outlook. Le
+     chemin SMTP existant reçoit la pièce jointe ; la fabrication du fichier est **la même** que pour Outlook (partagée, pas
+     recopiée). Après l'étape 2, la communication peut aussi joindre le compte rendu par SMTP.
+
+  Règles fixes (consignes de la coordination) : **aucun envoi sans accord de la personne** (aperçu exact, case d'accord,
+  empreinte, à chaque envoi) ; l'envoi reste **facultatif** : sans compte relié, « Copier » marche comme aujourd'hui et rien
+  d'essentiel ne dépend d'un serveur ; aucune seconde voie d'envoi.
+
+## Résultats attendus
+
+- Étape 1 — Sans aucun compte relié : le bouton « Envoyer par courriel » dit pourquoi il ne peut pas envoyer (« Aucune
+  messagerie reliée à ce projet ni compte Outlook connecté : voyez la page Connecteurs ») ; « Copier » est inchangé. Essai :
+  `tests/unit-web/bao9-*.test.tsx` (rendu sans compte) et l'e2e `communications.spec.ts` existant reste vert.
+- Étape 1 — Avec un compte SMTP du projet (serveur simulé `tests/helpers/simulated/mail-server.ts`) : l'aperçu montre le
+  message que le serveur reçoit **octet pour octet** ; sans case cochée, aucun appel `connectors.mailSend` ; après accord,
+  le serveur simulé reçoit un seul message ; la trace (`connectors.mailSends`) a les destinataires et l'objet, jamais le
+  texte. Essai : `tests/e2e/bao9-*.spec.ts` (parcours complet sur le produit construit).
+- Étape 1 — Même parcours par Outlook (faux service Graph des essais de CONN-M365-2,
+  `tests/fixtures/conn-m365/simulated-m365.ts`, lu sans le modifier), avec et sans compte rendu joint quand
+  la communication cite une réunion publiée. Essai : `tests/e2e/bao9-*.spec.ts` ou `tests/integration/bao9-*.test.ts`.
+- Étape 1 — Le texte envoyé est celui du format « Mail (objet + corps) » (`renderCommunication(…, 'mail')`) ; un objet vide
+  est refusé avant tout appel ; une valeur « à compléter » bloque l'envoi (proposition prudente, Q2). Essais unitaires.
+- Étape 1 — Les adresses des destinataires ne sont gardées nulle part par l'écran : rouvrir la boîte d'envoi donne un
+  champ vide. Essai `tests/unit-web/bao9-*.test.tsx`.
+- Étape 1 — Un compte sans droit d'envoi (en équipe, `connectors.mailSend` est de nature « admin ») ne voit pas la voie
+  SMTP proposée (une décision « partielle » vaut « voie non proposée » : `callIfAllowed` exige « oui »), et **aucun refus n'est inscrit au Journal** (lectures par `permissionFor` / `callIfAllowed`). Essai
+  d'intégration à deux comptes, avec relecture de `history.list` (genre `access_denial`).
+- Étape 2 — SMTP avec pièce jointe : message `multipart/mixed` produit par `buildMessageWithAttachment` (même fonction
+  qu'Outlook) ; le message reçu par le serveur simulé est égal, **octet pour octet**, au `message` de l'aperçu, pièce
+  comprise ; l'empreinte couvre la pièce et la dernière version publiée : un compte rendu republié entre l'aperçu et
+  l'envoi fait refuser l'envoi ; version non publiée refusée ; pièce de plus de `M365_ATTACHMENT_MAX_BYTES` refusée ; le
+  dossier de travail temporaire est effacé dans tous les cas (succès, refus, erreur). Essais : `tests/integration/bao9-*`
+  (serveur SMTP simulé), rouges d'abord.
+- Étape 2 — La fabrication du fichier joint n'existe qu'une fois : Outlook et SMTP appellent la même aide ; les essais
+  existants de CONN-M365-2 (`conn-m365-*`) restent verts sans changement.
+- Les deux étapes : guide mis à jour (sections ci-dessous) ; `npm run typecheck`, `npm run lint:boundaries` verts.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/renderer/components/send-by-mail/**` (nouveau : boîte d'envoi commune, choix de la voie, aperçu, accord)
+- `src/core/connectors/send-choice.ts` (nouveau, pur : voies d'envoi disponibles, blocages, libellés)
+- `src/renderer/features/mailsend/**` (nouveau module d'interface, étape 2 : panneau de réunion « messagerie du projet »)
+- `src/backend/modules/connectors/minutes-piece.ts` (nouveau, étape 2 : fabrication de la pièce jointe, sortie de
+  `microsoft/service.ts`)
+- `tests/unit/bao9-*.test.ts`
+- `tests/unit-web/bao9-*.test.ts`
+- `tests/unit-web/bao9-*.test.tsx`
+- `tests/integration/bao9-*.test.ts`
+- `tests/e2e/bao9-*.spec.ts`
+- `tests/fixtures/bao9/**`
+- `docs/chantiers/BAO-9-ENVOI-COURRIEL.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/renderer/features/registry.ts` (étape 2) : une ligne d'import et `mailsendFeature,` dans la liste, à l'emplacement
+  que fixe l'orchestrateur pour les modules de D-258 et D-259 (après `peopleFeature`, à la suite des autres). Rien d'autre.
+- `docs/guide/15-communications.md` : une section nouvelle « Envoyer par courriel », placée **avant** « ## Droits »
+  (l. 57) ; une puce ajoutée à « ## Droits » sur le droit d'envoi. Seule phrase existante modifiable : voir « Passages
+  bornés ». **Ordre fixé avec les voisins** (même point d'insertion, l. 59-62) : la puce de BAO-9 dans le paragraphe
+  « Droits », puis la section de BAO-12 (« avant ## Limites connues »), puis celle de BAO-7 en fin de chapitre. La section
+  dit aussi les limites : les adresses ne sont pas gardées par l'écran ; la trace d'un envoi par la messagerie du projet
+  (destinataires et objet) suit le projet d'un poste à l'autre, comme aujourd'hui.
+- `docs/guide/12-connecteurs-assistants.md` (étape 2) : un paragraphe ajouté à la fin de « ## Messagerie — simulé
+  seulement » (l. 295-312) : envoi d'un compte rendu en pièce jointe depuis l'écran de la réunion.
+- `docs/guide/09-reunions-enregistrements.md` (étape 2) : une ou deux phrases ajoutées à la fin de « ## Rédiger et publier
+  le compte rendu » (avant la l. 237) qui renvoient au panneau d'envoi.
+
+## Passages bornés
+
+- `src/renderer/features/communications/CommunicationsTab.tsx` (COM-1a et COM-1b, clos ; la coordination accorde le
+  passage) : (a) une ligne d'import du composant de `components/send-by-mail/` ; (b) dans `Editor`, **dans** le
+  `<div className="comm-row">` du bouton « Copier » (l. 316-321), le composant d'envoi ajouté **après** le bouton, avec le
+  projet, `renderCommunication(draft, context, 'mail')`, `rendered.missing` / `rendered.unknown`, `meetingId` et `published`
+  (déjà rendus par `useCommunicationContext`, l. 190) ; (c) l'en-tête l. 1-5, qui dit « Aucun envoi ni planification » :
+  phrase corrigée. Rien d'autre ; le format de copie et « Copier » ne changent pas.
+- `src/renderer/features/communications/index.tsx` (même zone) : seulement l'en-tête l. 1-5 (« Aucun envoi » corrigé).
+- `docs/guide/15-communications.md` (même zone) : seulement la phrase l. 18 (« L'application **n'envoie rien** … ») :
+  corrigée pour dire que l'envoi est possible, facultatif, toujours après aperçu et accord.
+- Étape 2 — `docs/guide/12-connecteurs-assistants.md` (section « ## Messagerie — simulé seulement ») : seulement les deux
+  phrases que l'étape 2 rend fausses : « pas de pièces jointes » (l. 297-299) et « Lire des messages […] et envoyer un
+  message après accord, sont prouvés seulement par des tests d'intégration » (l. 310-311). Rien d'autre.
+- Étape 2 — `src/backend/modules/connectors/mail-service.ts` (zone CF, actif en pause ; passage par la coordination) :
+  `outgoing` (l. 289-297), `stampOf` (l. 299-305), `previewSend` (l. 307-320) et `sendReserved` (l. 358-392) reçoivent
+  la pièce jointe facultative ; `send` (l. 322-340) : seulement `await` de l'aperçu (qui devient asynchrone, l. 323) et
+  passage de la pièce ; avec `buildMessageWithAttachment` de `mail-wire.ts` (l. 622) et l'aide `minutes-piece.ts` ;
+  l'empreinte (l. 318) couvre la pièce et la dernière version publiée. Le constructeur (l. 76-79) reçoit les ports de lecture
+  de la réunion. **Le résumé `sent` (l. 389) et `send_failed` (l. 382) ne changent pas** ; la pièce (nom, version, format,
+  empreinte) va dans `data` de l'événement. Aucune migration, aucune colonne nouvelle dans `connector_mail_sends`.
+- Étape 2 — `src/backend/modules/connectors/mail-wire.ts` (zone CF) : `smtpSendSession` refabrique aujourd'hui le message
+  par `buildMessage(m)` (l. 698) : sans ce passage, le serveur recevrait le texte seul alors que l'aperçu montre la pièce.
+  `OutgoingMail` (l. 581-588) reçoit `attachment?` et `boundary?` facultatifs ; l. 698, `buildMessageWithAttachment`
+  quand ils sont là, sinon `buildMessage` inchangé. Rien d'autre.
+- Étape 2 — `src/backend/modules/connectors/microsoft/service.ts` (zone CF ; CONN-M365-2 clos) : `minutesPiece`
+  (l. 878-899) remplacé par un appel à `minutes-piece.ts` (même comportement, mêmes messages, même préfixe du dossier de
+  travail) et l'import correspondant ; `Piece` (l. 169) et `MINUTES_CONTENT_TYPES` (l. 107-110) déplacés **sans
+  changement** dans `minutes-piece.ts` et importés. Rien d'autre.
+- Étape 2 — `src/backend/modules/connectors/microsoft/handlers.ts` (zone CF) : seulement `export` devant `ports` (l. 63),
+  pour que la messagerie reprenne les mêmes ports sans les recopier. Rien d'autre.
+- Étape 2 — `src/backend/modules/connectors/index.ts` (zone CF) : la fabrique `mail` (l. 20) et ses dix appels
+  (l. 70-79, troisième argument), qui passent à `MailService` les mêmes ports de lecture que `microsoft/handlers.ts`
+  (l. 63-69 : `meetings.get`, `meetings.exportMinutes` par `ctx.app.call`, contrôle d'accès du compte qui envoie compris).
+  Rien d'autre.
+- `src/renderer/components/icons.tsx` (zone COORD), seulement si une icône manque : des lignes d'export nommées nouvelles.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-9
+
+**Ce qui existe et se réutilise tel quel (CH-12)**
+
+- Méthodes d'API (contrat `src/core/contracts/api/connectors.ts`) : `connectors.mailAccounts` (l. 337, filtre `projectId`),
+  `connectors.mailPreviewSend` (l. 359), `connectors.mailSend` (l. 361, `consent: true`), `connectors.mailSends` (l. 362) ;
+  `connectors.m365Accounts` (l. 371), `connectors.m365MailPreview` (l. 422), `connectors.m365MailSend` (l. 424),
+  `connectors.m365Sends` (l. 426). Entrées : `mailSendInput` (l. 227-232) et `m365MailInput` (l. 242-251, avec `projectId`,
+  `meetingId`, `minutes`). **L'étape 1 n'ajoute aucune méthode** : pas de bloc au catalogue des droits, pas d'entrée dans
+  `recovery-fields.ts`, `f3b-garde-inventaire.test.ts`, `migrations-frozen.test.ts` ni `connectors-portees.test.ts`.
+- Comptes utilisables : SMTP = compte du projet non retiré, avec `smtp !== null` et `hasSecret` (`MailAccount`,
+  `mail-service.ts` l. 125-140) ; Outlook = compte `mine`, `state === 'connected'`, `uses.mail` (même filtre que
+  `MicrosoftMeetingPanel.tsx` l. 262).
+- Aides pures à reprendre, sans les recopier : `mimeForDisplay` (`core/connectors/microsoft/mime.ts` l. 15, aperçu lisible
+  du message, pièce masquée) ; `minutesReadState` et `previewBlocked` (`core/connectors/microsoft/minutes-read.ts` l. 13 et
+  23) ; `renderCommunication` (`core/communications/render.ts` l. 168). Côté serveur : `validAddress`, `buildMessage`,
+  `buildMessageWithAttachment` (`connectors/mail-wire.ts` l. 581-660).
+- **Piège d'isolement** : `splitAddresses` et `useRun` sont dans `features/connectors/microsoft/shared.ts`, qu'un autre
+  module d'interface ne peut pas importer (`scripts/check-boundaries.mjs` l. 122-127). Ne les recopie pas : demande D2
+  (déplacement vers `src/core/connectors/` par la coordination). En attendant, ta boîte d'envoi n'a pas besoin de `useRun`
+  (gère l'état dans le composant) ; pour `splitAddresses`, attends D2 ou écris l'appel derrière une fonction de
+  `send-choice.ts` que la coordination remplacera — dis-le au journal.
+- La boîte d'envoi vit dans `src/renderer/components/send-by-mail/` (pas dans un module d'interface) : elle est importée
+  par l'onglet Communications (passage borné) et, à l'étape 2, par le panneau de réunion de `features/mailsend/`, monté
+  par le point d'extension `meetingPanels` (`features/types.ts`, `features/registry.ts`), comme le panneau « Outlook ».
+- Limite connue : `features/connectors/MailPanel.tsx` (l. 252, zone CF) garde son propre formulaire d'aperçu et d'accord ;
+  ne le modifie pas. Écris au journal une demande à CF pour qu'il reprenne plus tard la boîte commune.
+- Registre : `send-choice.ts` et `minutes-piece.ts` sont des fichiers nouveaux dans la zone de CF (actif, en pause) ; la
+  coordination inscrit l'entrée CH correspondante (fichiers nouveaux et passages de l'étape 2).
+
+**Droits et lectures sans trace**
+
+- `connectors.mailPreviewSend` et `connectors.mailSend` sont de nature **admin** (`src/core/access/catalog.ts` l. 557-558) ;
+  `connectors.m365MailPreview` / `m365MailSend` de nature écriture sur le projet (l. 577-578). En équipe, un responsable de
+  projet n'envoie donc pas par la messagerie du projet : c'est la règle actuelle, **ne la change pas** (la grille des
+  droits est reportée par le propriétaire : « on verra une fois tout le reste terminé »). Une décision « partielle »
+  vaut « voie non proposée ».
+- Toute lecture facultative de l'écran (comptes, droits, traces) passe par `permissionFor` / `callIfAllowed`
+  (`src/renderer/components/permissions.ts` l. 70 et 80), jamais un appel « pour voir » qui inscrirait un refus au Journal
+  en équipe (défaut trouvé à D-257). Note : `MicrosoftMeetingPanel.tsx` l. 258 appelle `connectors.m365Accounts` sans cette
+  garde ; ne copie pas ce geste (signale-le en demande si un essai le montre).
+
+**Contenu envoyé**
+
+- Le texte envoyé est celui du format « Mail (objet + corps) » : objet = `rendered.subject`, corps = `rendered.body`.
+  L'aperçu affiché avant l'accord est **celui que rend le serveur** (`message`), pas celui de l'écran.
+- Objet vide (une communication peut en avoir un) : refus clair avant l'appel (le contrat exige `min(1)`). Corps limité à
+  200 000 caractères (`mailSendInput`).
+- Valeurs « à compléter » (`rendered.missing`, `rendered.unknown`) : envoi bloqué avec le message de l'onglet (Q2).
+- Destinataires : adresses complètes saisies à chaque envoi (réponse « Adresses complètes » du propriétaire pour
+  CONN-M365-2). La liste des personnes de l'espace n'a pas d'adresse (`core/people/index.ts`, `PersonEntry`) : n'en invente
+  pas. Rien n'est gardé en plus des traces existantes (Q3) : les adresses ne sont gardées ni en `localStorage`, ni en
+  préférence, ni proposées depuis `connectors.mailSends` ou `connectors.m365Sends` ; champ vide à chaque ouverture.
+- Outlook : `projectId` = projet de l'onglet ; `meetingId` et `minutes` seulement si la communication cite une réunion
+  publiée (`meetingId` et `published` de `useCommunicationContext`). Format proposé : Word, puis page web
+  (`M365_MINUTES_FORMATS`).
+
+**Étape 2 — pièce jointe par SMTP**
+
+- La fabrication du fichier joint (`minutesPiece`, `microsoft/service.ts` l. 878-899 : version publiée vérifiée,
+  `meetings.exportMinutes` imbriqué avec les droits du compte, dossier de travail privé effacé dans `finally`, taille lue
+  sur le disque puis en mémoire) **sort** dans `connectors/minutes-piece.ts` et sert aux deux voies. Même limite
+  `M365_ATTACHMENT_MAX_BYTES` (contrat l. 235-240) pour les deux, et même liste de types (`MINUTES_CONTENT_TYPES`,
+  l. 107-110) : une seule règle.
+- Contrat : l'élargissement de `connectors.mailPreviewSend` / `mailSend` (champs facultatifs `meetingId` et `minutes`
+  seulement, et `attachment` dans `MailSendPreview`) est une **demande** (D1) : `mailSendInput` est aussi étalé dans
+  `m365MailInput` (l. 243) ; ne le modifie pas toi-même. **Pas de `projectId`** : le projet est celui du compte
+  (`project_id`, compte de portée projet, `index.ts` l. 45) ; une réunion d'un autre projet est refusée avant toute lecture.
+- Limite à écrire et à prouver par un essai : la garde « déjà envoyé » (`mail-service.ts` l. 362-371) ne connaît pas la
+  pièce ; le même texte renvoyé dans la minute aux mêmes destinataires avec une autre pièce est refusé.
+- Garde `connectors-portees.test.ts` : « aucune méthode de `connectors` captée » ; ne change rien à la réplication. Le
+  compte SMTP est de portée projet : vérifie que la réunion appartient au projet du compte avant toute lecture (même
+  contrôle que `sender`, `microsoft/service.ts` l. 824-837).
+- PIL (actif, comptes rendus) prévoit d'autres fabrications du compte rendu (modèle, PDF : `documents.createMinutesFile`,
+  pas encore dans le code). BAO-9 ne joint que ce que rend `meetings.exportMinutes` (Word, page web) ; aucun autre format.
+- SAV-ANON-COURRIELS (D-258) pseudonymise les destinataires et le résumé `sent` de la messagerie
+  (`mail-service.ts` l. 389, citée par sa fiche) : ne change pas ce résumé. Le nom du fichier joint peut porter le titre de
+  la réunion : il va dans `data` ; signale-le en demande pour l'export anonymisé (D3).
+
+**Essais d'autres chantiers qui peuvent devenir rouges (à mettre en Demande, l'orchestrateur les adapte)**
+
+- `tests/e2e/communications.spec.ts` et `tests/e2e/aud-3-communications.spec.ts` (rangée du bouton « Copier ») ;
+  `tests/unit/conn-m365-*.test.ts` et `tests/e2e/conn-m365-ecrans.spec.ts` (étape 2, sortie de `minutesPiece`) ;
+  `tests/e2e/connectors-mail.spec.ts` (constructeur de `MailService`).
+
+**Voisins de la vague D-259**
+
+- BAO-7 (météo et rapport) ajoute dans `CommunicationsTab.tsx` et `communications/data.ts` (lecture du dernier point,
+  ouverture d'un texte précis) : ailleurs que la rangée du bouton « Copier » (l. 316-321) et que l'en-tête ; l'orchestrateur
+  fusionne. Guide 15 : ordre fixé plus haut (BAO-9, puis BAO-12, puis BAO-7).
+- BAO-16 (exports et impression) ajoute au guide 09 à la fin de « ### Exporter un compte rendu publié » (l. 219) ; BAO-9
+  ajoute à la fin de « ## Rédiger et publier le compte rendu » (avant la l. 237). BAO-16 passe sur
+  `features/meetings/MinutesPanel.tsx` : BAO-9 ne le touche pas.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+À poser par la session si besoin, préparées au moment A :
+- D1 (étape 2) : contrat `connectors.mailPreviewSend` / `connectors.mailSend` élargi (`meetingId` et `minutes`, sans
+  `projectId` ; voir « Étape 2 »), avec une entrée
+  au journal des contrats (`docs/CONTRACTS.md` § 8).
+- D2 : déplacer `splitAddresses` (et, si utile, `useRun`) de `features/connectors/microsoft/shared.ts` vers une aide
+  commune importable par `components/`.
+- D3 : export anonymisé — nom du fichier joint dans `data` de l'événement `sent` (à remettre à SAV-ANON-COURRIELS).
+
+## Questions au propriétaire
+
+- Q1 (qui envoie par la messagerie du projet) : **retirée** par la coordination le 2026-11-19 : la grille des droits est
+  reportée par le propriétaire ; la règle actuelle est gardée (la voie SMTP n'est proposée qu'à qui a le droit).
+- **Q2 — Envoi quand il reste une valeur « à compléter » ?** *Appliqué en attendant* : envoi bloqué, avec la liste des
+  valeurs manquantes (« Copier » reste permis).
+- **Q3 — Garder une liste de destinataires par communication ?** *Appliqué en attendant* : non ; les adresses sont saisies à
+  chaque envoi ; seules les traces existantes (destinataires et objet) sont gardées.
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-259).
+- 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

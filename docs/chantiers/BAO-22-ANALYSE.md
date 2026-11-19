@@ -1,0 +1,287 @@
+# BAO-22 — Outils d'analyse : SWOT, Ishikawa, Pareto, matrice de décision par score, dossier d'opportunité et retour sur investissement
+
+- **Préalables** : étape 1a (socle et SWOT) : aucun. Étape 1b (matrice de décision) : **étape 2 de BAO-17 intégrée** (le score
+  pondéré est le sien, dans le chemin neutre `src/core/domain/weighted-score.ts` ; voir « Matrice de décision et BAO-17 »). Étape 2 : aucun (sans courbe si
+  BAO-19 n'est pas intégré). Étape 3 : **demande BAO-22-D1 accordée** (`PRINT_MODULES`, voir « Demandes au coordinateur ») ;
+  lecture facultative du budget, rien d'autre.
+- **Branche** : `claude/bao-22-analyse`
+- **UC** : rattachement décidé par la coordination le 2026-11-19 (UC-17, UC-18, UC-19, comme au registre ; aucun UC ne décrit
+  ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
+  « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
+  « instruire un changement majeur » (l. 35, 37).
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
+  neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
+  donnée personnelle au-delà des textes libres d'un projet.
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : « Maintenant aussi », pour le groupe des outils
+  secondaires (analyse, valeur acquise, petits compléments, congés avec motif). Source : ligne BAO-22 du relevé
+  `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` (l. 51) : « Outils d'analyse : SWOT, Ishikawa, Pareto, matrice de décision par
+  score, dossier d'opportunité et retour sur investissement » ; constat « aucune occurrence » ; taille « moyen » ; valeur ★.
+  Le relevé dit aussi (l. 70) qu'un type « SWOT » peut se fabriquer dans le Studio sans être une fonction du produit.
+  **Vérifié au moment A** : aucune méthode fournie, aucun pack et aucune branche ne contient de type SWOT ou Ishikawa
+  (`git grep -i swot` dans `src/` : rien ; `git log --all -G "swot|ishikawa"` : seul le relevé). Il n'y a donc rien à reprendre.
+
+  Le chantier ajoute, dans chaque projet, un onglet « Analyses » qui range des analyses du projet. Trois étapes, **dans cet
+  ordre, chacune livrable seule** (vérifiée, poussée, notée au journal) :
+  1. **Socle, SWOT et matrice de décision**, en deux temps :
+     - **1a (sans préalable) — socle et SWOT.** Contrat `analysis.*`, table de portée projet, droits, inventaires. Une analyse
+       SWOT : quatre cases (forces, faiblesses, opportunités, menaces), des lignes de texte dans chacune.
+     - **1b (après l'intégration de l'étape 2 de BAO-17) — matrice de décision.** Des options, des critères avec un poids, une
+       note par option et par critère, un score pondéré calculé sur le poste **par l'aide de BAO-17, importée** (BAO-22 n'écrit
+       aucun calcul de score). **La matrice est une aide, jamais une décision** : l'écran le dit ; rien n'est écrit dans le
+       registre des décisions ; aucune option n'est « retenue » par le produit.
+  2. **Pareto et Ishikawa.** Pareto : des catégories et leurs nombres, saisis à la main ou comptés depuis les éléments du
+     projet (un type et un champ à options choisis) ; tri décroissant, part et part cumulée, repère des 80 %. Ishikawa :
+     un effet, des familles de causes (six familles proposées d'office, modifiables), des causes dans chaque famille. Les
+     deux sont des **tableaux** (proposition prudente, question 1).
+  3. **Dossier d'opportunité et retour sur investissement.** Sections de texte courtes (contexte et enjeux, options
+     étudiées, risques principaux, recommandation), un calcul du retour sur investissement (investissement, gains et
+     coûts par année, durée) : gain net, retour en pour cent, délai de retour ; valeur actuelle nette seulement si un taux
+     est saisi. Le dossier peut citer une matrice de décision du projet. Export en PDF par le chemin d'impression existant.
+     Le dossier d'opportunité **n'est pas** l'ancienne « Expression_Besoin » : il ne reprend pas le besoin détaillé, que la
+     Note de cadrage absorbe (consigne de `CLAUDE.md`).
+
+  Rien n'est propre à une organisation : aucune règle de la méthodologie Montluçon, aucun seuil imposé.
+
+## Résultats attendus
+
+- Étape 1 :
+  - `analysis.create`, `analysis.update` (contrôle par `rev`), `analysis.archive`, `analysis.restore`, `analysis.list`,
+    `analysis.get` existent, validés par des schémas stricts du noyau. Essai d'intégration
+    `tests/integration/bao22-analyses.test.ts` : création, lecture, mise à jour avec un `rev` dépassé refusée, archivage et
+    restauration (jamais de suppression, D-64), projet clos ou copie rendue refusés (`assertWritable`).
+  - Score pondéré (étape 1b) : **celui de BAO-17, importé** (`src/core/domain/weighted-score.ts`) ; aucun calcul de score dans
+    `src/core/analyses/`. Essai `tests/unit/bao22-score.test.ts` sur l'emploi qu'en fait la matrice, avec valeurs attendues
+    **écrites à la main** : note absente (jamais comptée comme 0 : l'option est dite « incomplète »), égalité de score (ordre
+    de saisie, et l'écran dit « à égalité »), bornes des notes et des poids (celles de BAO-17) refusées avec une phrase.
+  - Onglet « Analyses » : créer une SWOT et une matrice, les modifier, les archiver. E2E `tests/e2e/bao22-analyses.spec.ts`
+    sur le produit construit, relancé (les données restent après redémarrage). La phrase « Ce score aide à comparer ; il ne
+    décide pas. » est visible à côté du score.
+  - Un compte sans le droit d'écrire voit l'onglet en lecture, sans bouton, sans appel refusé inscrit au Journal (essai
+    `tests/unit-web/bao22-*.test.tsx` sur `callIfAllowed`/`permissionFor`).
+- Étape 2 :
+  - Calcul de Pareto pur (tri, part, cumul, repère des 80 %, catégories à égalité, total nul) : `tests/unit/bao22-pareto.test.ts`,
+    valeurs écrites à la main. Le comptage depuis les éléments ne lit que ce que l'écran a déjà (`ctx.items`) et ignore les
+    éléments archivés et ceux de la corbeille (essai).
+  - Pareto montré en tableau et en graphique par l'enveloppe commune de BAO-6 (`components/chart/**`), avec sa description
+    lisible et son tableau équivalent. Ishikawa montré en tableau. E2E : une Pareto comptée depuis les éléments, une
+    Ishikawa saisie, relues après relance.
+- Étape 3 :
+  - Calcul du retour sur investissement pur : `tests/unit/bao22-roi.test.ts` (gain net, pour cent, délai de retour au mois
+    près, jamais remboursé, investissement nul, taux absent : aucune valeur actuelle nette, taux saisi : valeur écrite à la
+    main). Montants mis en forme par `formatAmount` (`core/finance/format.ts`), devise toujours écrite.
+  - Reprise facultative du « prévu » du budget comme investissement de départ, modifiable, marquée « repris du budget
+    prévu le … » ; lecture par `callIfAllowed('finance.budget', …)` seulement (aucun appel « pour voir »).
+  - Export PDF du dossier (après la demande BAO-22-D1) : `tests/integration/bao22-dossier-pdf.test.ts` (texte échappé, bornes
+    de `PRINT_HTML_LIMITS` respectées, refus expliqué au-delà) et e2e qui enregistre le fichier.
+- Toutes étapes : trois mutations tuées au moins par étape, notées au journal ; `npm run typecheck`, `npm run lint:boundaries`
+  et les essais touchés verts ; guide mis à jour (section « Analyses du projet »).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/analyses/**`
+- `src/core/contracts/api/analyses.ts`
+- `src/backend/modules/analyses/**`
+- `src/renderer/features/analyses/**`
+- `tests/unit/bao22-*.test.ts`
+- `tests/integration/bao22-*.test.ts`
+- `tests/unit-web/bao22-*.test.ts`
+- `tests/unit-web/bao22-*.test.tsx`
+- `tests/e2e/bao22-*.spec.ts`
+- `tests/fixtures/bao22/**`
+- `docs/chantiers/BAO-22-ANALYSE.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+Plusieurs chantiers de D-258 et D-259 ajoutent un module dans les mêmes listes. Place ton ajout **à la fin de la liste
+concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
+
+- `src/backend/modules/registry.ts` : une ligne d'import et `analysesModule,` dans `BACKEND_MODULES`, avant `techLogModule`
+  (l. 74-75 aujourd'hui). Rien d'autre.
+- `src/renderer/features/registry.ts` : une ligne d'import et `analysesFeature,` à la fin de `FEATURES` (après `peopleFeature`,
+  l. 55 aujourd'hui). Rien d'autre.
+- `src/core/contracts/api/index.ts` : l'import de `analyses.ts` après la l. 45 ; `& AnalysesApi` au bout de la ligne `ApiSpec`
+  (l. 47) ; `analysis: analysisParams,` avec une ligne de commentaire à la fin de `API_MODULE_PARAMS` (après
+  `assistantFill`, l. 112) ; `analysisParams` et `AnalysesApi` au bout des deux lignes d'export (l. 118-119). Prolonger ces
+  lignes est permis ; dis-le au journal.
+- `src/core/access/catalog.ts` : un bloc `// --- Chantier BAO-22 (D-259) …` / `// --- Fin du bloc BAO-22. ---` après le dernier
+  bloc de chantier ajouté avant le bloc des colonnes du Kanban (aujourd'hui juste après `'checklist.counts'`, l. 829 ; SONDAGES
+  s'y place aussi). Lectures `r(…, 'projects', project())`, écritures `w(…, 'projects', project())`. **Aucun groupe nouveau**
+  dans `ACCESS_GROUPS` (l. 68-99).
+- `src/backend/modules/sync/recovery-fields.ts` (zone SD) : un bloc commenté « BAO-22 (D-259) » de tes seules méthodes
+  d'écriture, juste après `'checklist.markConverted': none(),` (l. 377), à la suite des autres blocs de la vague. Jamais en fin
+  de table.
+- `tests/integration/f3b-garde-inventaire.test.ts` : à la suite des blocs d'ajout existants (après la l. 89 et ceux de
+  SONDAGES, GANTT-LIENS, SCHEMAS), un bloc commenté « BAO-22 (ajout seul) » : `MODULE_DIR.analysis = 'src/backend/modules/analyses';`
+  et `BY_SERVICE.analysis = [...]` (tes écritures qui passent par `assertWritable`). Rien d'autre.
+- `tests/unit/migrations-frozen.test.ts` : rien à ajouter tant que la migration n'est pas intégrée (règle 11 : l'orchestrateur
+  la fige à l'intégration). Ne modifie aucune empreinte.
+- `docs/guide/06-risques-budget.md` : une section nouvelle « Analyses du projet » **à la fin du chapitre** (après la l. 177).
+  Aucune phrase existante modifiée.
+
+## Passages bornés
+
+- `src/renderer/components/icons.tsx` (zone COORD), seulement si une icône manque : des lignes d'export nommées nouvelles.
+- `src/backend/modules/projectfile/select.ts` (F1A, clos) : **aucun** passage prévu. La table `analyses` est de portée projet :
+  le classement la reprend d'office dans le fichier du projet (`classifyTables`, l. 75-95), ce qui est voulu (une analyse
+  voyage avec le projet prêté). Ne l'ajoute pas à `PRINCIPLE_EXCLUSIONS`.
+- `src/renderer/features/projects/history-text.ts` (zone COORD) : **aucun** passage accordé. Si l'historique du projet n'a
+  pas de phrase lisible pour tes événements (vérifie d'abord le repli existant), écris une demande.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-22
+
+**Ce qui existe déjà (vérifié au moment A, tête `4963815d`)**
+
+- Aucun outil d'analyse : ni type, ni module, ni écran, ni pack (voir « Mission »).
+- Modèle à suivre pour un module qui calcule à la lecture : `src/backend/modules/risks/index.ts` (l. 11-35) et
+  `src/core/contracts/api/risks.ts` (en-tête, schémas stricts). Modèle d'onglet de projet : `src/renderer/features/risks/index.tsx`
+  (l. 12-25 : `projectTabs`, `order`, `group: 'pilotage'`). **Ordre de l'onglet « Analyses » : 38** (fixé par la coordination ;
+  risques 20, finance 30 et 31, BAO-5 32).
+- Modèle d'un module **qui stocke** dans une table de portée projet, avec réplication, portée, `assertWritable` et inventaires :
+  lis la fiche `docs/chantiers/SONDAGES-CONSTRUCTION.md` (même vague, même forme de passages) et un module existant comme
+  `src/backend/modules/checklists/**`. `assertWritable` : `this.s.projects.assertWritable(project)` (exemple
+  `src/backend/modules/boards/service.ts` l. 96), jamais au rejeu.
+
+**Forme proposée (à confirmer par la session sur le code)**
+
+- Une seule table `analyses` : `id`, `project_id`, `kind` (`swot`, `decision_matrix`, `pareto`, `ishikawa`, `opportunity`, borné
+  par `CHECK`), `title`, `data` (JSON validé par un schéma strict **par sorte**, dans `src/core/analyses/`), `rev`,
+  `created_at`, `created_by`, `updated_at`, `updated_by`, `archived_at`, `archived_by`. Migration `analyses.0001_init`.
+  Les sortes des étapes 2 et 3 entrent dans le `CHECK` dès l'étape 1 (une seule migration), mais leurs schémas et écrans
+  viennent à leur étape ; un `kind` sans schéma livré est refusé par le service avec une phrase.
+- Bornes écrites dans le noyau (refus expliqué) : nombre de lignes par case, d'options, de critères, de catégories,
+  longueur d'un texte, taille de `data`. Notes et poids de la matrice : **bornes alignées sur BAO-17** (note entière de 1 à 5,
+  poids entier de 1 à 10, `docs/chantiers/BAO-17-PORTEFEUILLE.md` l. 180-189). Écris-les au guide.
+- La sorte s'appelle `decision_matrix` (jamais `decision`, qui prêterait à confusion avec le registre des décisions).
+- Portée : `tableScopes: { analyses: { kind: 'project', project: { column: 'project_id' } } }` ; `replication` avec
+  `replicatedTables: ['analyses']`. Lis `src/backend/modules/types.ts` (l. 407-426, `TableScope`) **sans le modifier**.
+- Textes libres : une analyse garde des noms et des montants saisis. Dis-le au guide. Rien n'est envoyé à une IA : le
+  module n'est pas une source de l'assistant (aucun ajout dans `providers`).
+
+**Aides communes à réutiliser (règle CH-12 : ne rien réécrire)**
+
+- Montants : `formatAmount`, `roundAmount` (`src/core/finance/format.ts`). Textes au pluriel : `plural`
+  (`src/core/domain/text.ts`, et `renderer/components/text.ts` côté écran). Dates : `formatDateFr`, `isIsoDate`
+  (`src/core/domain/dates.ts`).
+- Graphique de Pareto : l'enveloppe de BAO-6 (`src/renderer/components/chart/model.ts` l. 26-47, `Chart.tsx`, `option.ts`).
+  **Piège** : `ChartUnit` ne connaît que `amount` et `percent` (l. 16), sans série « ligne » ni unité « nombre ». Ne modifie pas
+  ces fichiers (BAO-6 est clos ; BAO-24, BAO-19 et BAO-7 de cette vague peuvent aussi en avoir besoin). La forme « courbe » et
+  une unité « quantité » sont ajoutées au modèle commun par **BAO-19** seul (passage borné, `docs/chantiers/BAO-19-AGILE.md`
+  l. 93-104). Si BAO-19 est intégré à ton lancement, emploie sa courbe pour la part cumulée et son unité pour les nombres ;
+  sinon, pour cent seulement par l'enveloppe, nombres et cumul dans le tableau, livre sans courbe et écris une demande. Aucune
+  unité ni forme n'est ajoutée par toi.
+- Impression PDF (étape 3) : `printHtml` et `PrintDocument` (`src/core/documents/print-html.ts` l. 23-60), puis
+  `ctx.print.htmlToPdf`. **Constat du moment A** : le port d'impression est réservé au module `documents`
+  (`PRINT_MODULES = new Set(['documents'])`, `src/backend/app/print-gate.ts` l. 41-42) : le module `analyses` recevrait
+  `FORBIDDEN`. « Comme `src/backend/modules/documents/export-board.ts` l. 67 » ne vaut donc qu'**après la demande BAO-22-D1**
+  (voir « Demandes au coordinateur ») ; sinon l'export PDF attend BAO-16. Écriture du fichier par `writeExportFile`
+  (`src/backend/util/export-target.ts` l. 97) ; méthode `analysis.exportPdf` en lecture `r(…)`, comme
+  `documents.exportBoardPdf` (`src/core/access/catalog.ts` l. 370). **Lecture seule** de `print-html.ts` : SCHEMAS (D-258) y
+  ajoute une figure pendant la vague. Ne touche pas `print-gate.ts` toi-même.
+- Droits à l'écran : `callIfAllowed`, `permissionFor` (`src/renderer/components/permissions.ts` l. 70-80). Toute lecture
+  facultative (budget prévu, éléments d'un autre type) passe par eux, jamais par un appel « pour voir » qui inscrirait un
+  refus au Journal en équipe (défaut trouvé à D-257). Lecture seule d'un projet : `projectWritable`
+  (`core/domain/project-writable.ts`) et `isCopy` (`projects/copy-text.ts`).
+
+**Matrice de décision et BAO-17 (risque de doublon)**
+
+- **Décision de la coordination (2026-11-19)** : le score pondéré du produit est une **aide unique, tenue par BAO-17**, dans le
+  chemin neutre `src/core/domain/weighted-score.ts` (et non `src/core/portfolio/scoring.ts`) : aide pure **générique**
+  (lignes × critères), avec en paramètres les bornes des notes et des poids, le sens du critère, le « score incomplet » quand
+  une note manque et les égalités. Un score pondéré n'existe qu'une fois (CH-12). BAO-22 n'écrit **aucun** calcul de score :
+  ni ce fichier, ni un `weighted-score.ts` dans `src/core/analyses/`.
+- Étape 1b (matrice) : **après l'intégration de l'étape 2 de BAO-17**, par import de cette aide. Si sa signature ne convient
+  pas ou si `npm run lint:boundaries` refuse l'import, **arrête-toi et écris une demande** : ne recopie rien. Bornes de la
+  matrice alignées sur BAO-17 (note 1 à 5, poids 1 à 10), passées en paramètres. Écris au journal la fonction importée.
+- La matrice ne crée ni décision, ni proposition, ni changement d'état. Elle ne « retient » rien. Pas de bouton « Décider ».
+
+**Ishikawa et matrice, et SCHEMAS (préparé pendant la vague)**
+
+- SCHEMAS (D-258) construit un modèle de graphe et un dessin SVG dans `src/core/diagrams/**`, et une figure dans
+  `print-html.ts`. **Ne touche à aucun de ses fichiers** et n'en importe rien tant qu'il n'est pas intégré.
+- Proposition : Ishikawa et matrice restent des **tableaux** dans ce chantier (lisibles au clavier et au lecteur d'écran, sans
+  dépendance). Un dessin en arêtes de poisson pourra venir plus tard, en s'appuyant sur le modèle de SCHEMAS une fois intégré :
+  ce serait un petit chantier suivant (question 1).
+
+**Pareto compté depuis les éléments**
+
+- Source : un type d'objet du projet et un de ses champs à options (`enum`), lus dans la méthode
+  (`findType`, `core/domain/method-model.ts`). Catégorie vide : « Sans valeur », dite à part. Élément archivé ou à la corbeille :
+  ignoré. Le filtre commun des vues n'est **pas** appliqué (une Pareto compte tout le projet ; l'écran le dit).
+- Le résultat compté est **recopié** dans l'analyse au moment du clic « Compter », avec la date du comptage ; il ne se met pas
+  à jour seul (proposition : une analyse est un instantané ; bouton « Compter à nouveau »).
+
+- Après BAO-2 (sous-tâches, même vague) : un parent et ses sous-tâches sont des éléments distincts de `ctx.items`. Dis à
+  l'écran et au guide ce qui est compté (proposition : tous les éléments du type choisi, parents et sous-tâches) et écris-le
+  en limite ; aucun cumul refait ici.
+**Retour sur investissement**
+
+- Définitions écrites au guide et à l'écran : gain net = somme des gains − somme des coûts − investissement ; retour en pour
+  cent = gain net ÷ (investissement + coûts) ; délai de retour = premier mois où le cumul devient positif (gains répartis
+  également dans l'année, proposition) ; valeur actuelle nette seulement avec un taux saisi. Aucun taux par défaut.
+- Une seule devise, celle du budget du projet si elle est lue, sinon celle saisie ; jamais de conversion.
+- BAO-8 (budget complet, même vague) ajoute investissement et fonctionnement au budget : **lecture seule** de `finance.budget`,
+  aucun fichier de `finance` touché.
+
+**Inventaires et listes figées à tenir**
+
+- `src/backend/modules/sync/recovery-fields.ts` et `tests/integration/recovery-fields-inventory.test.ts` : chaque méthode
+  d'écriture classée (`update('title', 'data')` pour `analysis.update` par exemple ; clés de changement vérifiées par
+  `sync-dossier-recuperation.test.ts`).
+- `tests/integration/f3b-garde-inventaire.test.ts` : bloc d'ajout (voir « Fichiers partagés »).
+- `tests/unit/migrations-frozen.test.ts` : rien (figée à l'intégration).
+- `tests/integration/connectors-portees.test.ts` : à rejouer (portées sur un espace réel).
+- `tests/unit/f1a-classement-tables.test.ts` : rejoue-le ; la table doit être classée « reprise ».
+- `tests/unit/presets-sans-assistant.test.ts` et les essais des préréglages : à rejouer (nouvelles lectures dans le groupe
+  `projects`).
+- Catalogue des droits `src/core/access/catalog.ts` : bloc commenté au nom du chantier, aucun groupe nouveau.
+- Export anonymisé `src/backend/modules/backup/anonymize.ts` : la table garde des textes libres (noms possibles). Ce fichier est
+  tenu **seul** par SAV-ANON-COURRIELS pendant la vague : n'y touche pas. **Essai d'abord ; demande seulement s'il échoue** :
+  les colonnes `created_by`, `updated_by`, `archived_by` sont déjà traitées par nom de colonne (`PERSON_NAME_COLUMNS`, l. 52 et
+  suivantes) et le texte libre de `data` devrait être couvert par le remplacement générique des noms connus. Vérifie-le par un
+  essai d'intégration `bao22-*` (export anonymisé d'un espace qui a une analyse citant un autre compte).
+- Essais d'autres chantiers qui figent une liste et peuvent rougir : listes de modules (`registry`), de tables, de méthodes
+  du catalogue, nombre de tables (`f1a-classement-tables`, `classes.size`). Ne les modifie pas : écris une demande, l'orchestrateur
+  les adapte.
+- Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22`.
+
+## Demandes au coordinateur
+
+- **BAO-22-D1 (à accorder avant l'étape 3)** : ajouter `analyses` à `PRINT_MODULES` (`src/backend/app/print-gate.ts` l. 42 ;
+  coordination, une ligne, plus les essais qui figent cette liste). Sans cet accord, `ctx.print.htmlToPdf` refuse le module
+  (`FORBIDDEN`) et l'export PDF du dossier attend BAO-16. Constat de la relecture indépendante du moment A.
+
+## Questions au propriétaire
+
+1. **Ishikawa et matrice : tableau, ou dessin ?** Proposition appliquée en attendant : des tableaux dans ce chantier (rapides,
+   accessibles, sans dépendance). Un dessin en arêtes de poisson pourrait venir plus tard, sur la base des schémas (SCHEMAS),
+   dans un petit chantier à part.
+2. **Où voir les analyses ?** Proposition appliquée en attendant : un onglet « Analyses » dans chaque projet, quelle que soit sa
+   méthode (aucun réglage du Studio), à la fin du groupe « Pilotage » (ordre 38). Autre choix : seulement si la méthode l'active, comme le
+   budget et les risques.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

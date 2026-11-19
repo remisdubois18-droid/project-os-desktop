@@ -1,0 +1,300 @@
+# BAO-15 — Changements complets : cumul des impacts approuvés, report au budget et au planning, dates réelles de fin
+
+- **Branche** : `claude/bao-15-changements`
+- **UC** : UC-19 (instruire un changement majeur : demande, impacts, arbitrage conservés ; `docs/USE_CASES.md` l. 37) ;
+  UC-16 pour le report au planning (dates des éléments, l. 34) ; UC-18 pour le report au budget (l. 36). UC-20 seulement en
+  lecture : les jalons d'étape ne sont jamais déplacés (question 3).
+- **Préalables** : étapes 1 et 2 : aucun. Étape 3 (report au planning) : **GANTT-LIENS intégré** (plan de décalage des
+  successeurs et aides du Gantt). Étape 4 (report au budget) : **BAO-8 intégré** (refonte du budget pendant la vague).
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen, confirmé par la coordination** (relecture du moment A).
+  Raison : calculs purs et écrans ; aucune méthode d'API nouvelle ; les écritures passent par `items.update`,
+  `items.create`, `items.delete`, `links.create` et `links.delete`, déjà contrôlées ; les dates réelles sont tirées à
+  l'écran de `history.list`, déjà filtré par les droits événement par événement (UC-08).
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « RAID et changements » parmi les
+  outils utiles à lancer maintenant. Mission tirée de la ligne BAO-15 du relevé
+  (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` l. 44) : « Changements complets : cumul des impacts approuvés, report
+  dans le budget et le planning, dates réelles de fin » ; constat du relevé : « l'approbation ne change ni planning ni
+  budget ». Taille estimée : moyen. Rappels qui cadrent la mission : **une approbation reste un geste humain** (la
+  transition existante de la demande ; ce chantier ne la fait jamais) ; **le report se propose et s'annule** (aperçu, accord
+  de la personne, un seul « Annuler ») ; décision du propriétaire sur le Gantt (D-258, mot pour mot) : « Non, seulement
+  repousser (Recommandé) », **appliquée par analogie au report** : rien n'est jamais avancé automatiquement. Le chantier livre, en **quatre étapes livrables seules**, dans
+  cet ordre :
+  1. **Bloc `modules.changes`, cumul des impacts, éléments concernés.** Le bloc dit, par type de demande de changement
+     (trait `change`), quel champ porte l'impact sur le délai (en jours de travail) et quel champ porte l'impact sur le coût.
+     Un onglet « Changements » montre chaque demande (état, impacts) et le **cumul des impacts approuvés**, à part ceux en
+     attente ; les refusées et annulées ne comptent pas. La personne lie une demande aux éléments qu'elle concerne (lien
+     `changes.affects`).
+  2. **Dates réelles de fin.** Une règle pure (`src/core/changes/actual-ends.ts`), appliquée à l'écran sur `history.list`
+     lu par `callIfAllowed` (aucune méthode d'API nouvelle), rend, pour chaque élément terminé que le compte lit, la date
+     où il est passé pour la dernière fois dans un état « terminé ». L'onglet
+     compare la date prévue de la dernière référence, la date prévue actuelle et la date réelle, avec l'écart en jours de
+     travail.
+  3. **Report au planning** (après GANTT-LIENS). Pour une demande approuvée dont l'impact sur le délai est positif :
+     aperçu des éléments concernés repoussés de ce nombre de jours de travail, puis de leurs successeurs (règle de
+     GANTT-LIENS) ; la personne confirme ; une seule action annulable ; la demande garde la trace du report.
+  4. **Report au budget** (après BAO-8). Pour une demande approuvée dont l'impact sur le coût est positif : aperçu d'une
+     **ligne budgétaire nouvelle** (montant prévu = impact), la personne confirme, « Annuler » la retire ; l'enveloppe
+     n'est jamais changée (question 2).
+
+  Hors mission : changer l'approbation ou le workflow des demandes ; changer `BaselinesTab.tsx`, `baselines.ts` ou une
+  référence (zone COORD) ; nouvelle version des méthodes fournies (question 1) ; déplacer un jalon d'étape (question 3).
+
+## Résultats attendus
+
+**Étape 1 — bloc, cumul, éléments concernés**
+
+1. Bloc `modules.changes` validé par le module `changes` (`validateMethodBlock`) : type inconnu ou sans trait `change`,
+   champ inconnu ou qui n'est pas un nombre, type en double → problème écrit avec son chemin. Bloc absent : l'onglet dit
+   « impacts non réglés pour cette méthode » et liste quand même les demandes. — `tests/unit/changements-config.test.ts`,
+   `tests/integration/changements-methode.test.ts` (méthode invalide refusée ; poste qui ne connaît pas le module : bloc
+   ignoré).
+2. Cumul calculé par une fonction pure : approuvées = état de catégorie `done` (même règle que la capture d'une référence,
+   `stateCategory`) ; en attente = `todo` et `active` ; refusées et annulées exclues ; impact vide compté « non chiffré »
+   et nommé ; impact négatif montré et compté à part, jamais reporté. Valeurs **écrites à la main** sur au moins huit
+   demandes. La règle « approuvée = catégorie `done` » est écrite **une seule fois**, dans `src/core/changes/impacts.ts` ;
+   la copie privée `approvedChanges` (`BaselinesTab.tsx` l. 29-33, zone COORD) est signalée en demande pour qu'elle
+   l'importe plus tard (CH-12), sans la toucher. — `tests/unit/changements-cumul.test.ts`.
+3. Éléments concernés : lier par `links.create` (genre `changes.affects`) un élément du même projet, délier par
+   `links.delete` ; un élément d'un autre projet est refusé (règle existante des liens). Boutons absents sans le droit ;
+   lecture de `links.list` par `callIfAllowed` (aucun refus inscrit au Journal). — `tests/integration/changements-liens.test.ts`,
+   `tests/unit-web/changements-onglet.test.tsx`.
+4. Parcours sur le produit construit : régler le bloc dans le Studio (emplacement du module), créer et approuver une
+   demande **à la main** (transition existante), voir le cumul changer. — `tests/e2e/changements.spec.ts`.
+
+**Étape 2 — dates réelles de fin**
+
+5. Règle pure `actual-ends.ts` : dernière entrée dans un état `done` ; élément rouvert puis terminé de nouveau → la
+   dernière date ; élément rouvert et non terminé → aucune date ; élément créé terminé (import) → « date réelle
+   inconnue ». — `tests/unit/changements-fins-reelles.test.ts`. Lecture à l'écran par `history.list` (`callIfAllowed`),
+   par élément (`entityId`) ou par pages (`beforeSeq`) : plus de 200 événements dans le projet → toutes les dates
+   trouvées (la borne par défaut de l'historique ne coupe rien) ; élément qu'un compte ne lit pas → **absent** (filtre
+   existant `filterHistoryEvents`, équipe, UC-08). — `tests/integration/changements-fins-reelles.test.ts`.
+6. Droit : sans `history.list` (groupe `history`, `catalog.ts` l. 282), l'onglet s'affiche sans la colonne « Fin
+   réelle », sans refus inscrit. — `tests/integration/changements-droits.test.ts`.
+7. Écarts « prévu (référence) / prévu (actuel) / réel » en jours de travail par `workdayGap` (aucune seconde règle). —
+   `tests/unit-web/changements-fins.test.tsx`, `tests/e2e/changements-fins.spec.ts`.
+
+**Étape 3 — report au planning (après GANTT-LIENS)**
+
+8. Plan : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) du nombre de jours
+   de travail de l'impact, au calendrier de sa personne en charge, sinon de l'équipe avec la mention (calendriers
+   résolus à l'écran et passés en données) ; ses successeurs suivent la règle de GANTT-LIENS (`successor-shift.ts`,
+   importée telle quelle), appelée **en boucle** sur chaque élément concerné, le plus grand repoussement l'emportant ;
+   **borne de 200 éléments repoussés sur le total du report** (au-delà, rien n'est écrit et la phrase le dit). Impact nul
+   ou négatif : rien ne bouge, la phrase le dit. Jalons d'étape jamais déplacés. Valeurs écrites à la main. —
+   `tests/unit/changements-report-planning.test.ts`.
+9. Écriture : aperçu d'abord ; confirmation de la personne ; écritures par `items.update` (chacune contrôlée par ses
+   droits) ; message « N éléments repoussés » ; un seul « Annuler » remet les dates (ou dit ce qui n'a pas pu revenir et
+   pourquoi). Un élément refusé par les droits ou changé entre-temps (`rev`) arrête le report et le dit. Après le report, la
+   demande porte un lien `changes.reported` vers chaque élément repoussé ; un second report de la même demande est refusé
+   à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter la même demande avant
+   synchronisation). « Annuler » supprime aussi ces liens. Le bouton de report n'existe que si `items.update` **et**
+   `links.create` sont permis. — `tests/integration/changements-report-planning.test.ts`,
+   `tests/unit-web/changements-report.test.tsx`, `tests/e2e/changements-report-planning.spec.ts`.
+
+**Étape 4 — report au budget (après BAO-8)**
+
+10. Aperçu d'une ligne du type budgétaire désigné par le bloc (trait `cost`, réglé dans `modules.finance`) : titre tiré de
+    la demande, montant prévu = impact sur le coût, champs obligatoires du type demandés à la personne ; création par
+    `items.create` ; lien `changes.reported` de la demande vers la ligne ; « Annuler » = `items.delete` (corbeille,
+    restaurable) et suppression du lien `changes.reported`. L'enveloppe et les autres lignes ne changent pas ; le budget relu par `finance.budget` montre la ligne.
+    — `tests/integration/changements-report-budget.test.ts`, `tests/e2e/changements-report-budget.spec.ts`.
+
+**Pour toutes les étapes** : essais rouges d'abord ; trois mutations tuées au moins par étape ; `npm run typecheck`,
+`npm run lint:boundaries` ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après
+`node scripts/build.mjs` ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-15` : « aucun chevauchement
+trouvé » au début et à la fin ; section du guide tenue à jour.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/changes/**` (nouveau : `src/core/changes/config.ts` bloc, ses types et sa validation, `impacts.ts` cumul,
+  `actual-ends.ts` règle de la date réelle, `report-plan.ts` aperçu du report)
+- `src/backend/modules/changes/**` (nouveau : module sans table, sans migration et sans méthode d'API ;
+  `validateMethodBlock` seulement)
+- `src/renderer/features/changes/**` (nouveau : onglet « Changements », dialogues de report, emplacement du Studio)
+- `tests/unit/changements-*.test.ts`
+- `tests/unit-web/changements-*.test.ts`, `tests/unit-web/changements-*.test.tsx`
+- `tests/integration/changements-*.test.ts`
+- `tests/e2e/changements*.spec.ts`
+- `tests/fixtures/changements/**`
+- `docs/chantiers/BAO-15-CHANGEMENTS.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/backend/modules/registry.ts` : une ligne d'import après `import { peopleModule } from './people';` (l. 37) et
+  `changesModule,` après `peopleModule,` (l. 74), avant `techLogModule`. D'autres chantiers de la vague (dont BAO-11)
+  ajoutent au même endroit : lignes ajoutées seules, l'orchestrateur range l'ordre à l'intégration. Rien d'autre.
+- `src/renderer/features/registry.ts` : une ligne d'import après celle de `peopleFeature` (l. 26) et `changesFeature,`
+  après `peopleFeature,` (l. 54). Même remarque. Rien d'autre.
+- `docs/guide/05-phases-jalons.md` : une sous-section nouvelle « ### Impacts, report et dates réelles » **à la fin de la
+  section « Changements majeurs et références »**, juste avant `## Clôturer, archiver, rouvrir` (l. 198). Aucune phrase
+  existante modifiée. BAO-14 insère « ## La recette » au même point : **ordre fixé à l'intégration** — la sous-section de
+  BAO-15 d'abord (fin de « Changements majeurs et références »), puis « ## La recette » de BAO-14, puis « ## Clôturer ».
+
+Rien dans `src/core/contracts/api/index.ts` ni dans `src/core/access/catalog.ts` (aucune méthode d'API nouvelle).
+
+## Passages bornés
+
+Aucun au moment A. Les fichiers des autres zones sont **importés, jamais modifiés** :
+
+- étape 3, **seulement après l'intégration de GANTT-LIENS** (ni `successor-shift.ts` ni `link-timing.ts` n'existent à
+  `4963815d`) : de GANTT-LIENS, le noyau (`src/core/changes/report-plan.ts`) n'importe que
+  `src/core/domain/successor-shift.ts` (et `shiftWorkdays` tel que `link-timing.ts` l'exporte après intégration ; le
+  noyau n'importe jamais `src/renderer/**`, `scripts/check-boundaries.mjs` l. 10). Les calendriers sont résolus à l'écran
+  par `rowDaysOf` (`projects/gantt/gantt-row-days.ts`) et passés en données. Écriture et annulation : l'aide exportée par
+  GANTT-LIENS (`gantt-write.ts` ou son successeur), **sinon une demande, jamais une copie** (CH-12). Zone GANTT-LIENS,
+  seul titulaire pendant la vague (CH-128) ;
+- étape 4 : `resolveFinanceConfig` et le contrat `src/core/contracts/api/finance.ts` **tels que BAO-8 les laisse** (zone de
+  BAO-8 pendant la vague).
+
+Si une aide manque ou doit changer, écris une demande ; n'en écris pas une copie (règle CH-12).
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-15
+
+**Ordre et livraison.** Livre et pousse les étapes 1 puis 2 tout de suite. L'étape 3 ne commence qu'après l'intégration de
+GANTT-LIENS ; l'étape 4 qu'après celle de BAO-8 (l'orchestrateur le dit par une relance). Une étape est close par ses
+essais et son e2e ; écris au journal l'étape atteinte. Si le temps manque, 1 et 2 livrées valent mieux que quatre étapes à
+moitié.
+
+**Ce qui existe déjà (vérifié dans le code de la tête `4963815d`, à réutiliser — règle CH-12).**
+
+- Une demande de changement est un élément d'un type de trait `change` (`src/core/contracts/method.ts` l. 289). La méthode
+  fournie « par phases » en a un, avec les champs `impact_delai`, `impact_cout`, `impact_perimetre`
+  (`src/core/methods/builtin/phases-1.3.0.ts` l. 98-114) et le workflow Demandée → En instruction → Approuvée (`done`) /
+  Rejetée (`cancelled`) (l. 197-210). **Ces clés sont propres à cette méthode : le noyau ne les lit jamais** ; seul le bloc
+  `modules.changes` dit quel champ porte quel impact. La méthode fournie n'a pas ce bloc (question 1).
+- « Approuvée » = état de catégorie `done` : règle de `baselines.capture` (`src/backend/modules/core/baselines.ts`
+  l. 122-130) ; aide `stateCategory` (`src/core/domain/method-model.ts` l. 21). Onglet des références et
+  `hasChangeType` (`src/renderer/features/projects/BaselinesTab.tsx` l. 25-27) : à lire, jamais à modifier (zone COORD,
+  active).
+- Références : `baselines.list` et `baselines.compare` (prévu à la référence, `BaselineItem.due`) ; lis-les par
+  `callIfAllowed`. Écart en jours de travail : `workdayGap` (`src/core/domain/workday-spans.ts` l. 210) et
+  `loadTeamCalendar` (`src/renderer/features/projects/views/use-plan-days.ts` l. 64), comme `gapOf` (`BaselinesTab.tsx` l. 55).
+- Historique : méthode `history.list` (groupe `history`, `src/core/access/catalog.ts` l. 282 ; serveur
+  `src/backend/modules/core/history.ts` l. 83), lue **à l'écran** par `callIfAllowed`. Une transition s'inscrit
+  `action: 'transitioned'`, `changes: [{ field: 'state', before, after }]` (`src/backend/modules/core/items.ts`
+  l. 400-407). **Borne par défaut : 200 événements** (`params.limit ?? 200`) : parcours par élément (`entityId`) ou par
+  pages (`beforeSeq`), jamais une seule lecture bornée. En équipe, le résultat est déjà filtré événement par événement
+  (`filterHistoryEvents`, `src/backend/modules/access/service.ts` l. 1304) : **aucune méthode de module ne relit
+  l'historique ni `s.items.list`** (ce dernier rend tous les éléments du projet, sans filtre par compte : `items.ts`
+  l. 131-143 ; seul le dispatcher filtre). Jour tiré de l'heure de l'événement : même conversion que `doneDateSentence`
+  (`src/core/domain/board-done.ts` l. 75-77).
+- Liens : un genre de module préfixé est accepté (`LINK_KIND_PATTERN`, `src/backend/modules/core/links.ts` l. 59 ;
+  `src/core/contracts/entities.ts` l. 651-654). Le Journal lit un genre inconnu « lien »
+  (`src/backend/modules/backup/audit.ts` l. 79-88) : limite acceptée, pas de passage.
+- Studio : emplacement `studioInserts` (`src/renderer/features/types.ts` l. 66-85), aides `setModuleBlock`, `fieldsOfType`
+  (`src/core/studio/module-blocks.ts` l. 39, 90) en lecture. Ne touche pas `module-blocks.ts` ni `ModulesEditor.tsx`
+  (décision de la coordination : aucun chantier de la vague ne les modifie ; les blocs se règlent par `studioInserts`).
+- Création préremplie d'un élément : `ctx.createItem(typeKey, preset)` (`src/renderer/features/types.ts` l. 32) ; elle ne
+  rend pas l'identifiant créé : pour poser le lien `changes.reported`, l'étape 4 crée la ligne par `items.create` dans son
+  propre dialogue (champs obligatoires du type demandés avec les composants de saisie de `features/projects/**`, importables).
+- Lectures facultatives d'un écran : `callIfAllowed` et `permissionFor` (`src/renderer/components/permissions.ts` l. 80) ;
+  jamais un appel « pour voir » qui inscrirait un refus au Journal (défaut trouvé à D-257).
+
+**Bloc proposé** (la session peut l'ajuster et l'écrit au journal) :
+`{ types: { typeKey, delayField?, costField? }[], budgetTypeKey? }`. `delayField` et `costField` : champs `number` du
+type ; `budgetTypeKey` : type de trait `cost` présent dans `modules.finance`. Aucun bloc nouveau dans `modules.finance` ni
+`modules.risks` (schémas stricts : un ancien poste rejetterait le bloc). **Aucune règle d'une méthode particulière** :
+aucune clé, aucun seuil, aucun libellé codé.
+
+**Point de raccord avec GANTT-LIENS (étape 3).** GANTT-LIENS écrit le plan de décalage des successeurs (pur,
+`src/core/domain/successor-shift.ts`), les types de liens (`link-timing.ts`) et le geste annulable du Gantt. BAO-15 :
+(1) calcule le repoussement des éléments concernés (`shiftWorkdays` du noyau, calendriers résolus à l'écran par
+`rowDaysOf` et passés en données) ; (2) passe chaque déplacement, **en boucle**, au plan de GANTT-LIENS pour les
+successeurs, **sans le recopier** (le plan prend une seule tâche bougée : le plus grand repoussement d'un successeur
+l'emporte ; **borne de 200 sur le total** du report ; boucle et limites écrites au journal et au guide ; **aucune demande
+à GANTT-LIENS pendant qu'il tourne**) ; (3) écrit et annule avec l'aide exportée par GANTT-LIENS, sinon écrit une
+demande, **jamais une copie**. Règles reprises de GANTT-LIENS : seulement repousser ; terminé ou annulé jamais déplacé ;
+jours non lus → aucun repoussement, et la phrase le dit.
+Écritures faites depuis l'écran par `items.update` (comme le Gantt) : chaque élément est contrôlé par ses propres droits.
+**Aucune méthode d'écriture nouvelle** : aucune voie du serveur qui écrirait un élément au nom d'un module.
+
+**Point de raccord avec BAO-8 (étape 4).** BAO-8 refond le budget (atterrissage, années, investissement et fonctionnement).
+BAO-15 n'écrit **rien** dans `src/core/finance/**`, `src/backend/modules/finance/**`, `src/renderer/features/finance/**`
+ni dans `finance.ts`. Il crée une ligne ordinaire du type budgétaire, avec les champs que la configuration du budget
+intégrée par BAO-8 désigne ; un champ que BAO-8 rendrait obligatoire (année, nature) est demandé dans l'aperçu. La ligne
+est comptée par `finance.budget` comme toute autre ligne.
+
+**Inventaires.**
+
+- `src/core/access/catalog.ts` : aucune méthode nouvelle → rien (aucun groupe nouveau). Si la session croit en avoir
+  besoin, elle s'arrête et écrit une demande. `tests/unit/presets-sans-assistant.test.ts` : non concerné.
+- `src/backend/modules/access/service.ts` (`MODULE_VIEWS`, `filterModuleView`) : aucune méthode de module → rien.
+- `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/integration/f3b-garde-inventaire.test.ts` : aucune méthode d'écriture nouvelle → rien à ajouter ; rejoue-les.
+- `tests/unit/migrations-frozen.test.ts` : aucune migration → rien.
+- `src/backend/modules/backup/anonymize.ts` : aucune table → rien (fichier tenu par SAV-ANON-COURRIELS). Les liens
+  `changes.*` ne portent ni nom ni texte libre.
+- `tests/integration/connectors-portees.test.ts` : non concerné.
+- `tests/unit/capture-declarations.test.ts` : aucune méthode nouvelle ; rejoue-le (module nouveau inscrit au registre).
+
+**Pièges.**
+
+- Ne déduis jamais « approuvée » d'un libellé ou d'une clé d'état : seulement de la catégorie `done`.
+- Un impact sur le délai est compté en **jours de travail** (comme les décalages de GANTT-LIENS) — **proposition
+  prudente appliquée en attendant la réponse à la question 5** (le champ de la méthode « par phases » dit seulement
+  « Impact sur le délai (jours) », `phases-1.3.0.ts` l. 109) ; dis-le dans l'aide du bloc, à l'écran et dans le guide. Un
+  nombre décimal est refusé à l'aperçu, avec une phrase.
+- Le report ne change ni l'état de la demande ni une référence : une nouvelle référence reste le geste existant
+  « Prendre une référence » (`baselines.capture`).
+- Rejoue les essais des références (`tests/e2e/baselines.spec.ts`) : l'onglet « Références » ne doit pas changer.
+
+**Chevauchements connus dans la vague D-259.** GANTT-LIENS (vague D-258) : étape 3 après son intégration, import seul.
+BAO-8 : étape 4 après son intégration, aucun fichier du budget touché ; sa fiche (« Points de raccord pour BAO-15 »)
+propose la même voie (`items.create` / `items.update` d'une ligne). **Atterrissage dans les références
+(`BaselineBudgetSnapshot`, `src/core/contracts/entities.ts`) et `compareBudgetSnapshots` : non attribué ; point ouvert de
+coordination (zone COORD), ni BAO-8 ni BAO-15** (décision de la coordination, écrite aussi dans la fiche BAO-8). BAO-10 (sa demande 1) propose une seule forme
+de « montants venus d'ailleurs » pour BAO-5, BAO-10 et BAO-15 : si la coordination la retient, l'étape 4 la suit au lieu
+d'une ligne créée. BAO-11 et les autres modules nouveaux : lignes
+ajoutées aux deux registres. BAO-14 : même point d'insertion du guide 05, ordre fixé plus haut. BAO-24 (valeur acquise) et BAO-17 (portefeuille) peuvent lire les mêmes dates : la règle
+de la date réelle est dans `src/core/changes/actual-ends.ts` ; s'ils en ont besoin, ils l'importent (demande à la
+coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élément « terminé » : à vérifier à l'intégration.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **Impacts réglés dans la méthode fournie « par phases » ?** Elle a déjà les champs d'impact, mais aucune méthode fournie
+   n'a de bloc de module tant que la méthode d'exemple n'est pas validée (BAO-1). Options : (a) ajouter le bloc
+   `modules.changes` dans une version nouvelle de la méthode, avec BAO-1 ; (b) le laisser au réglage dans le Studio. —
+   **Proposition prudente appliquée en attendant** : (b) ; aucune méthode fournie n'est changée par ce chantier.
+2. **Report au budget : ligne nouvelle ou hausse de l'enveloppe ?** — **Proposition prudente appliquée en attendant** :
+   une ligne budgétaire nouvelle, montant prévu = impact, annulable ; l'enveloppe ne change jamais ; un impact négatif
+   (économie) est montré mais pas reporté.
+3. **Le report au planning repousse-t-il aussi la date prévue des jalons d'étape ?** — **Proposition prudente appliquée en
+   attendant** : non ; les jalons restent en lecture (comme dans le Gantt) ; la personne les replanifie elle-même.
+4. **« Date réelle de fin » : déduite ou saisie ?** — **Proposition prudente appliquée en attendant** : déduite de
+   l'historique (dernier passage à « terminé »), en lecture seule, sans champ nouveau ; limite écrite : un élément marqué
+   terminé en retard dans l'outil montre la date du marquage.
+5. **Unité de l'impact sur le délai : jours de travail ou jours du calendrier ?** Le champ de la méthode « par phases »
+   dit « Impact sur le délai (jours) » (`phases-1.3.0.ts` l. 109). — **Proposition prudente appliquée en attendant** :
+   jours de travail, dit dans l'aide, à l'écran et dans le guide.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
