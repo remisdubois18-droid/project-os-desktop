@@ -211,6 +211,10 @@ export const ACTION_LABELS: Record<string, string> = {
   // Pièces jointes d'une carte (D2B) : le nom du fichier est dans le résumé, jamais un chemin du poste.
   'cardfile.added': 'Pièce jointe ajoutée',
   'cardfile.removed': 'Pièce jointe retirée',
+  // Temps passés (BAO-4, D7).
+  'timesheets.entries_set': 'Temps passés saisis',
+  'timesheets.remaining_set': 'Reste à faire réestimé',
+  'timesheets.person_erased': 'Temps d’une personne retirée effacés',
   // Fichier du projet repris dans cet espace (F1A) : genre d'élément `project_file`.
   received: 'Fichier du projet reçu',
   // Dépôt du fichier du projet dans le dossier partagé (F2) : genre `project_file_out` ; le libellé du genre (`KIND_ACTION_LABELS`) a priorité.
@@ -275,6 +279,9 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   label: 'Étiquette',
   comment: 'Commentaire',
   cardfile: 'Pièce jointe',
+  // BAO-5 (D3) et BAO-22 (D4).
+  resources: 'Ressources',
+  analysis: 'Analyse',
 };
 
 /**

@@ -170,6 +170,12 @@ const READERS = [
   // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau
   // (`board.get`) et seulement avec la case « les cartes archivées » (filtre de `access/service.ts`) ; déclaré à l'intégration par ORCH.
   'src/backend/modules/search/sources.ts',
+  // BAO-18 (étape A) : ne lit que le **droit** `board.getArchive` (décision sans trace) avant de tenter l'action suivante ; aucun appel
+  // de lecture ni d'écriture de l'archive dans ce fichier (le geste passe par `automation-run.ts`, déjà déclaré).
+  'src/renderer/features/projects/status-repeat/status-repeat-screen.ts',
+  // BAO-22 (analyses, Pareto) : lecture seule `board.getArchive` par `callIfAllowed` (`loadArchivedIds`), pour écarter les cartes
+  // archivées du comptage montré dans l'analyse ; aucune écriture de l'archive, aucun calcul du projet (cockpit, rappels, portefeuille).
+  'src/renderer/features/analyses/data.ts',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 

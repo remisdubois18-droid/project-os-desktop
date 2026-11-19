@@ -132,6 +132,9 @@ const READERS = [
   // dans le chargeur de l'écran des rappels ; le calcul du projet (cockpit, rappels du projet, portefeuille…) ne cite toujours jamais la marque
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
+  // BAO-18 (étape A, action suivante d'une action à statuts) : ne lit que le **droit** `board.getDone` (décision sans trace), transmis à
+  // `readButtonContext` d'`automation-run.ts` (déjà déclaré) ; aucun appel de `board.getDone` dans ce fichier, jamais un calcul du projet.
+  'src/renderer/features/projects/status-repeat/status-repeat-screen.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

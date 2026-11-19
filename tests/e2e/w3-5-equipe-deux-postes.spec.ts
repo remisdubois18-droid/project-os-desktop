@@ -335,7 +335,8 @@ test('4 · saisies croisées entre les deux postes ; conflit sur un même champ,
   await synchroniser(pageA);
   await ouvrirProjet(pageA, 'Alpha');
   await pageA.getByRole('button', { name: 'Action de A' }).click();
-  await expect(pageA.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveValue('Version du poste B');
+  // La description est la zone de l'éditeur riche (EDITEUR, D-258), pas un champ de formulaire (EDITEUR-D2).
+  await expect(pageA.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveText('Version du poste B');
   await pageA.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 });
 
