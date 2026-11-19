@@ -313,6 +313,25 @@
 - **D11 — étape 3** (feuille de la semaine tous projets dans « Mon travail ») : non construite, comme prévu ; elle demande des
   fichiers d'une autre zone.
 
+- **D12 — journal de synchronisation du poste (`sync_ops`, zone SD) et export (SAV-ANON-COURRIELS)** — constat de la relance 1,
+  **vérifié par exécution** (essai à deux postes, sonde lue puis retirée) : une méthode déclarée « non captée » n'est jamais envoyée,
+  mais `sync/service.ts` (`journalTransaction` puis `journalCallEnd`, l. 1225-1250 et 1323-1350) en garde une ligne **locale**
+  (`state = 'local'`, `reason = 'declared'`) avec **les paramètres de l'appel**. Pour `timesheets.set`, `setFor`, `setRemaining` et
+  `erasePerson`, cette ligne porte donc l'élément, l'identifiant de la personne, **le jour et la quantité** — ce que le Journal du
+  projet ne garde pas, par consigne. Elle reste après une correction, après `erasePerson`, et `purgeProject` ne la retire pas. Elle
+  n'existe que sur un poste relié à un point. L'export des données (`backup.exportData`, même avec `anonymizeOthers`) contient la
+  table `sync_ops` : les lignes `timesheets.set` et `timesheets.setFor` y ont été lues en entier, paramètres compris (sortie de la
+  sonde coupée ensuite : les deux autres non lues dans l'export, présentes dans la base). Même comportement pour
+  `people.*` (nom de la personne ajoutée en clair dans `params`). **Non vérifié** : si ces lignes locales sont un jour purgées ; ce
+  que l'export anonymisé fait de `account_name` et de `params` quand l'auteur est un autre compte. Demande : ne pas garder les
+  paramètres d'une méthode déclarée propre au poste (ou laisser un module le demander), et classer `sync_ops.params` dans l'export
+  anonymisé. Rien de corrigé ici : aucun de ces fichiers n'est attribué. La phrase de la fiche « rien n'est capté » se lit donc :
+  « rien n'est mis en attente d'envoi ni rejoué » ; une trace locale existe.
+- **D13 — `src/renderer/features/finance/index.tsx`** (Chantier E ; règle CH-12) : `hasWorkloadBlock` (l. 13-16) n'est pas exporté ;
+  `features/timesheets/index.tsx` (l. 10-17) en tient une copie identique. Demande : l'exporter (ou le placer dans un fichier commun
+  de l'interface), puis remplacer la copie par un import. À vérifier alors : que `lint:boundaries` admet l'import d'un module
+  d'interface par un autre (non vérifié).
+
 ## Questions au propriétaire
 
 1. **Qui saisit et qui voit les temps d'une personne ?** *Appliqué en attendant* : chacun saisit et voit les siens ; le Responsable
@@ -337,6 +356,10 @@
    enregistre des temps et quand.
 8. **Total du tableau : un élément annulé compte-t-il dans le prévu ?** *Appliqué en attendant* : son prévu et son réalisé entrent
    dans les totaux, il n'a ni reste ni écart ; le pied du tableau peut donc afficher un prévu sans écart correspondant.
+
+9. **Peut-on encore saisir un temps sur un élément terminé ou annulé** (par exemple, un temps saisi en retard, après la clôture de
+   l'élément) ? *Appliqué en attendant* (relance 1, le plus strict) : non, ni à l'écran ni par appel direct ; un temps déjà saisi
+   s'y corrige ou s'y retire. Pour ajouter un temps, il faut rouvrir l'élément.
 
 ## Journal
 
@@ -410,3 +433,63 @@
     - si la méthode ne configure plus du tout la charge, l'onglet disparaît et les temps restent, non comptés ;
     - visibilité des deux genres d'historique pour un lecteur partiel : lue dans le code par la relecture, non essayée.
   - **Décisions ouvertes** : questions 1 à 8 ; demandes D1 à D11.
+- 2026-11-19 — **Relance 1** (après la relecture adverse, qui a rendu « conforme »). Étape 2 non commencée. Rien n'est intégré :
+  **la suite complète doit être rejouée par l'orchestrateur sur le produit assemblé** ; elle n'a pas été relancée ici (seuls les
+  essais listés plus bas l'ont été).
+  - **Point 1 — fait.** `src/backend/modules/timesheets/service.ts:116-133` : `scope()` relit les lignes une à une, décide, puis ne
+    charge que les éléments lus (`items.list` borné à leurs identifiants, l. 131) ; `projects.get` ne lit que la ligne du projet.
+    Essai `tests/integration/bao4-droits.test.ts:221` (compte limité à un élément ; l'autre élément porte des valeurs qui ne se
+    relisent plus). Résultat vérifié : avant, `WORKSPACE_INVALID` rendu à ce compte ; après, sa ligne seule. À savoir : un compte qui
+    **lit** l'élément abîmé reçoit toujours l'erreur d'intégrité (comme par `items.get`) : tout l'onglet lui est alors fermé.
+  - **Point 2 — fait, avec un constat.** `tests/integration/bao4-deux-postes.test.ts:56` (point réel en boucle locale, postes
+    simulés) : les quatre écritures faites sur A n'arrivent ni au point ni sur B (tables, événements, `sync_ops`), un élément créé en
+    même temps y arrive. **L'affirmation « n'apparaît pas dans `sync_ops` » est fausse telle quelle** : le premier jet de l'essai
+    était rouge, A garde une ligne locale par appel, jamais mise en attente d'envoi, **avec les paramètres** (jour et quantité) ;
+    l'export la contient. Voir la demande **D12**. L'essai affirme donc « locale, jamais en attente, jamais appliquée ». Mutation
+    tuée : sans `uncapturedMethods`, l'essai échoue (`state: pending`, horodatage d'envoi posé).
+  - **Point 3 — non fait dans le code, demande écrite.** `hasWorkloadBlock` n'est pas exporté par `features/finance/index.tsx`
+    (fichier d'un autre chantier) : demande **D13** ; commentaire en tête de la copie, `src/renderer/features/timesheets/index.tsx:10-13`.
+  - **Point 4 — fait.** `service.ts:306-320` : sur un élément terminé ou annulé, un temps nouveau est refusé (`VALIDATION`, phrase
+    l. 316) ; corriger ou retirer un temps déjà saisi pour cette personne et ce jour reste permis ; tout l'enregistrement est refusé si
+    une case l'est. Écran mis d'accord : `TimesheetTab.tsx:147-148` (cases sans temps désactivées sur une ligne terminée ou
+    annulée). Essais : `tests/integration/bao4-temps.test.ts:113` ; e2e `tests/e2e/bao4-temps.spec.ts:149-162`. Choix métier
+    ouvert : **question 9**.
+  - **Point 5 — fait.** Guide `docs/guide/06-risques-budget.md:193-196` (le cumul relu chaque jour redonne le détail par jour d'un
+    élément porté par une seule personne) et `:202-208` (l'export, même « sans les noms des autres », garde les lignes des autres
+    sous un identifiant stable ; trace locale du journal de synchronisation) ; `:215-216` (élément terminé ou annulé). Écran :
+    `TimesheetTab.tsx:476`.
+  - **Point 6 — fait** (cette section).
+  - **Non touché**, comme demandé : D1, D3, D6, D7, D8, registre, STATUS, DECISIONS, `.github/`, liste des personnes (D10), réglages
+    des questions 1, 6 et 7, échecs du lecteur OneNote.
+  - **Sorties rouges gardées** (avant correction, `npx vitest run tests/integration/bao4-droits.test.ts
+    tests/integration/bao4-temps.test.ts -t "relance 1"`) : « Tests 2 failed | 23 skipped (25) » —
+    `bao4-droits.test.ts:230` : « PosError: Les champs enregistrés de cet élément sont invalides. » (rendu au compte qui ne lit pas
+    l'élément) ; `bao4-temps.test.ts:125` : « Error: Un refus était attendu. ». Essai à deux postes, premier jet : « AssertionError:
+    expected [ …(4) ] to deeply equal [] » (les quatre lignes `timesheets.*` de `sync_ops`, avec `"day":"2026-11-16","quantity":3`).
+  - **Commandes exécutées et décomptes recopiés** (2026-11-19, conteneur Linux) :
+    - `npm ci` : les dépendances étaient absentes du conteneur ; le `typecheck` lancé avant ne vérifiait rien (« Cannot find type
+      definition file for 'node' »). Relancé après installation.
+    - `npm run typecheck`, au début (après installation) et à la fin : sortie sans erreur, code 0.
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé ».
+    - `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+    - `npx vitest run` sur les six fichiers du chantier (`bao4-summary`, `bao4-grille`, `bao4-temps`, `bao4-droits`,
+      `bao4-envois-ia`, `bao4-deux-postes`) : « Test Files 6 passed (6) — Tests 43 passed (43) » (40 d'avant et 3 nouveaux).
+      `bao4-deux-postes` lancé trois fois de suite : « Tests 1 passed (1) » chaque fois.
+    - `npx vitest run` sur `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`,
+      `presets-sans-assistant`, `tl2-historique-api` : « Test Files 6 passed (6) — Tests 212 passed | 1 skipped (213) ».
+    - `npx vitest run` sur `access.test.ts`, `w4-1-journal-genres.test.ts`, `aud-8-journal-actions.test.ts` : « Test Files 3 failed
+      (3) — Tests 3 failed | 27 passed (30) » — les trois échecs connus (D3 : « expected 89 to be less than or equal to 85 » ; D7),
+      inchangés, non modifiés.
+    - `node scripts/build.mjs` : « Build terminé », code 0 ; puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao4-temps.spec.ts` : « 2 passed (6.0s) ».
+  - **Limites de cette relance** :
+    - suite complète non rejouée (voir plus haut) ; aucun essai sous Windows ;
+    - D12 : la trace locale de `sync_ops` n'est pas corrigée (hors de mes fichiers) ; le guide la dit ;
+    - constat hors chantier, **hypothèse non approfondie** : dans l'essai à deux postes, la comparaison des tables répliquées
+      (`identical`) a échoué deux fois sur trois sur `items` — `created_at` de l'élément décalé d'une milliseconde entre A et le
+      point. La comparaison a été retirée de mon essai (elle ne prouve rien sur les temps) ; à regarder par la zone SD ;
+    - le refus du point 4 n'a pas d'essai en espace d'équipe (même code que l'espace individuel) ;
+    - écran : la raison d'une case désactivée n'est dite que par une infobulle (`title`), pas par un texte lu à coup sûr par un
+      lecteur d'écran.
+  - **Décisions ouvertes** : questions 1 à 9 ; demandes D1 à D13.
