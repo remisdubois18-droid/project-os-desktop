@@ -220,6 +220,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'workcal.setTeam': none(),
   // CAL-c : jours d'une personne, valeurs absolues d'une liste de dates et de rythmes datés : rien de simple à verser, jamais un nom ni une date.
   'workcal.setPerson': none(),
+  // --- BAO-27 (D-259) : demandes d'absence propres au poste (méthodes non captées, jamais envoyées au point) : rien à verser.
+  'workcal.leaveRequest': none(),
+  'workcal.leaveWithdraw': none(),
+  'workcal.leaveDecide': none(),
+  // --- Fin du bloc BAO-27. ---
   /* ------------------------------------------------------------ Imports (REP-IMP : `execute` journalisée sous `apply`) */
   'imports.execute': create('sourcePath'),
   'imports.apply': none(['rows']),

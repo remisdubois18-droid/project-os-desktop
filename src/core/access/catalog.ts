@@ -546,6 +546,34 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     ),
     callerChecked: true,
   },
+  // --- Chantier BAO-27 (D-259) : demande d'absence et validation, sans motif, propres au poste. Toujours permises : le droit réel est jugé par
+  // le service (la personne, ou qui valide à cet instant), jamais par le catalogue — une lecture ordinaire serait accordée à tout préréglage.
+  'workcal.leaves': {
+    ...always(
+      'Lire ses demandes d’absence et celles que l’on peut valider',
+      'workcal',
+      'Le service ne rend que les demandes du compte lui-même et celles qu’il a le droit de valider à cet instant (Administrateur, ou responsable (N+1) direct) ; aucun rôle ni aucune lecture de tout l’espace ne donne les demandes d’autrui.',
+    ),
+    callerChecked: true,
+  },
+  'workcal.leaveRequest': {
+    ...always('Demander une absence pour soi-même (sans motif)', 'workcal', 'Chacun demande pour soi : le service rattache la demande au compte qui appelle, jamais à un autre ; la demande reste sur ce poste et ne change aucun calcul.', 'write'),
+    callerChecked: true,
+  },
+  'workcal.leaveWithdraw': {
+    ...always('Retirer sa propre demande d’absence', 'workcal', 'Le service refuse tout autre compte que la personne qui a fait la demande.', 'write'),
+    callerChecked: true,
+  },
+  'workcal.leaveDecide': {
+    ...always(
+      'Valider ou refuser la demande d’absence d’un autre compte',
+      'workcal',
+      'Le service refuse tout compte qui n’est ni Administrateur ni responsable (N+1) direct de la personne, droit relu à chaque appel ; personne ne valide sa propre demande ; le produit ne valide jamais seul.',
+      'write',
+    ),
+    callerChecked: true,
+  },
+  // --- Fin du bloc BAO-27. ---
 
   /* ---------------------------------------------------------------- Imports */
   'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),

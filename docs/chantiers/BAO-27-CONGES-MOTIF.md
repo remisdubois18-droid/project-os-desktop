@@ -17,7 +17,7 @@
 - **UC** : UC-18 (ressources et charge : une absence validée compte comme aujourd'hui) ; UC-36 (droits : qui valide, qui lit
   une demande) ; UC-37 (trace de la demande et de la décision, lue par les seuls intéressés) ; UC-03 (export). D'après
   `docs/USE_CASES.md` l. 11, 36, 69, 70. Aucun UC n'est clos par ce chantier.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : **niveau 3, Fable 5.2 (confirmé par la coordination le 2026-11-19).** Raison : droits d'accès (lecture
   réservée à la personne et à qui valide, décision par un autre compte, piège des préréglages) et données propres au poste.
 - **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : « Maintenant aussi », pour le groupe des outils
@@ -263,7 +263,35 @@ Le module `workcal` appartient à CAL-JOURS-DE-TRAVAIL, **clos** : la coordinati
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant ; l'exclusion de l'export, `export.ts`, est à demander à SAV dès le lancement)
+1. **À SAV, par la coordination — `src/backend/modules/backup/export.ts` (bloquant pour l'intégration).** Ajouter
+   `'workcal_leave_requests'` à `STATION_ONLY_TABLES` (l. 54), la sauvegarde complète la gardant. Sans cela l'export JSON
+   porte la table et les dates des demandes : l'essai `tests/integration/bao27-export.test.ts` (« export JSON et export
+   anonymisé : aucune demande ») est **rouge** sur cette branche, exprès. Vérifié à blanc le 2026-11-19 : avec cette seule
+   ligne (posée puis retirée, non versée), les quatre essais du fichier sont verts, export anonymisé compris ;
+   `anonymize.ts` n'a rien à traiter et n'a pas été touché.
+2. **À l'orchestrateur — `tests/unit/migrations-frozen.test.ts`.** L'essai de complétude rougit pour
+   `workcal.0005_leave_requests` (attendu : la migration est figée à l'intégration, fiche « Inventaires »).
+3. **À l'orchestrateur (essais du chantier CAL, clos) — deux listes figées rougissent pour une raison légitime :**
+   - `tests/integration/cal-rythme-equipe-api.test.ts` l. 192 : liste des migrations de `workcal` (ajouter
+     `workcal.0005_leave_requests`) ;
+   - `tests/integration/cal-personnes-fuites.test.ts` l. 187 : liste des méthodes `workcal.*` de `RECOVERY_FIELDS`
+     (ajouter `workcal.leaveDecide`, `workcal.leaveRequest`, `workcal.leaveWithdraw`, toutes `none()`).
+   Aucun autre essai `cal-*` ne rougit ; je n'y ai pas touché.
+4. **Constat pour la coordination (zone SD), sans demande de changement.** Une méthode déclarée dans `uncapturedMethods`
+   qui écrit laisse quand même une ligne au journal de synchronisation du poste (`sync_ops`, état « locale », avec la
+   méthode et ses paramètres), dès que le poste est inscrit. La fiche attendait « aucune ligne de `sync_ops` ne porte une
+   méthode `workcal.leave*` » : pour le tenir sans toucher à `sync`, le service écrit **hors opération**
+   (`session.outsideOperation`, déjà employé par le refus de `setPerson`). La déclaration `uncapturedMethods` est gardée
+   en plus.
+5. **À la coordination (zone du catalogue) — `tests/unit/access.test.ts` l. 177.** Le plafond des méthodes « toujours
+   permises » (85) est dépassé de quatre : `workcal.leaves`, `workcal.leaveRequest`, `workcal.leaveWithdraw`,
+   `workcal.leaveDecide`, inscrites sous la forme que la fiche propose (`always(…)`, `callerChecked: true`). Demande :
+   relever le plafond à 89 avec le motif : « BAO-27 (D-259) : demandes d'absence propres au poste ; permises à tout
+   compte au catalogue, le **service** ne rend que les demandes de l'appelant et celles qu'il peut valider à cet
+   instant, et refuse toute décision d'un compte qui n'est ni Administrateur ni responsable (N+1) direct ; jamais un
+   contenu de projet ». Si la coordination préfère une autre forme d'entrée au catalogue, la confidentialité n'en
+   dépend pas (elle est dans le service), mais une lecture ordinaire `r(…)` afficherait un droit que le service
+   n'honore pas.
 
 ## Questions au propriétaire
 
@@ -285,3 +313,86 @@ réponse « Sans motif, sur un poste » : les questions sur le motif, sa durée 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — périmètre réécrit d'après la réponse du propriétaire « Sans motif, sur un poste » (D-259).
+2026-11-19 — session BAO-27 : étapes 1 à 5 livrées sur `claude/bao-27-conges` (rien n'est intégré : l'orchestrateur intègre
+et vérifie sur le produit assemblé).
+
+**UC visés (aucun clos)** : UC-18 (une absence inscrite compte comme aujourd'hui ; une demande ne compte jamais), UC-36 (qui
+lit, qui valide), UC-37 (trace gardée dans la demande, lue par les seuls intéressés), UC-03 (export : en attente de SAV).
+
+**Étapes livrées**
+1. Rien ne part du poste : table `workcal_leave_requests` déclarée `stationTables`, quatre méthodes nommées une à une dans
+   `uncapturedMethods`, écritures faites hors opération (aucune ligne au journal de synchronisation).
+2. Demander (pour soi, dates et partie de journée), retirer tant que rien n'est décidé.
+3. Valider ou refuser, sans texte : Administrateur ou responsable (N+1) direct, relus à chaque appel ; jamais sa propre
+   demande ; aucun délai ni minuteur.
+4. Inscrire par `workcal.setPerson`, inchangée, après relecture de l'état : l'Administrateur dans la foulée, sinon la
+   personne. « Inscrite » est calculé en relisant les jours.
+5. Écran dans « Mes jours de travail » (aucune rubrique nouvelle), qui dit que la validation n'est pas exigée et que la
+   demande reste sur ce poste ; section du guide 13.
+
+**Fichiers attribués** : `src/core/domain/leave.ts` ; `src/backend/modules/workcal/leave.ts`, `leave-migration.ts` ;
+`src/renderer/features/workdays/leave/` (`LeaveRequests.tsx`, `leave-api.ts`, `leave-messages.ts`, `leave.css`) ;
+`tests/unit/bao27-domaine.test.ts`, `bao27-schema.test.ts` ; `tests/integration/bao27-poste.test.ts`,
+`bao27-conges.test.ts`, `bao27-export.test.ts` ; `tests/unit-web/bao27-ecran.test.ts` ; `tests/e2e/bao27-conges.spec.ts` ;
+cette fiche.
+**Fichiers partagés (ajouts seuls, aucune ligne existante modifiée)** : `src/core/access/catalog.ts` (bloc BAO-27 après
+`workcal.setPerson`, quatre entrées `always`, `callerChecked`) ; `src/backend/modules/sync/recovery-fields.ts` (trois entrées
+`none()`) et `tests/integration/f3b-garde-inventaire.test.ts` (trois exceptions) : leurs essais d'inventaire l'exigeaient,
+joués rouges d'abord ; `docs/guide/13-comptes-equipe.md` (section nouvelle avant « Refus et aperçu des permissions »).
+**Passages bornés employés** : `src/core/contracts/api/workcal.ts` (une ligne d'en-tête, types et quatre schémas stricts) ;
+`src/backend/modules/workcal/index.ts` (gestionnaires par `guard()`, déclaration de réplication ; la ligne `replication`
+existante a été réécrite sur plusieurs lignes pour recevoir les deux déclarations) ; `migrations.ts` (migration
+`workcal.0005_leave_requests` en fin de tableau, un import) ; `src/renderer/features/workdays/index.tsx` (composant et
+import). `service.ts`, `export.ts`, `anonymize.ts` : non touchés.
+
+**Vérifications exécutées (2026-11-19, Linux, conteneur de la session)**
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-27`, avant le premier changement et à la fin : aucun
+  bloquant, « aucun chevauchement trouvé » (trois « UC partagé » à examiner par la revue, déjà là au départ).
+- `npm run typecheck`, `npm run lint:boundaries` : passent.
+- Rouge d'abord, étape 1 : `bao27-poste` joué avant le branchement des gestionnaires : 2 échecs (« Opération inconnue :
+  workcal.leaveRequest », `stationTables` absent) ; puis, gestionnaires branchés, encore rouge (six lignes `workcal.leave*`
+  dans `sync_ops`) jusqu'à l'écriture hors opération. Les essais des étapes 2 à 4 ont été écrits après le service : leur
+  mordant est prouvé par les mutations ci-dessous, pas par un rouge initial.
+- Essais du chantier (`tests/integration/bao27*`, `tests/unit/bao27*`, `tests/unit-web/bao27*`), dernier passage avec
+  `cal-workcal-*` et `cal-personnes-api` : 78 réussis, 1 échoué (l'export, attendu : demande 1), 0 ignoré.
+- Passage large (125 fichiers : `cal-*` intégration, unité et écrans, inventaires, accès, sauvegarde, portées de
+  synchronisation), avant les corrections de la relecture : 1772 réussis, 5 échoués, 1 ignoré (un essai d'écriture
+  d'empreintes de `migrations-frozen`, ignoré d'origine). Les 5 échecs sont ceux des demandes 1, 2, 3 (deux) et 5 ; aucun
+  autre.
+- e2e, après `node scripts/build.mjs`, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` :
+  `tests/e2e/bao27-conges.spec.ts` (trois comptes, relance, validation au clavier, responsable puis inscription par la
+  personne, retrait) réussi ; rejoués avec lui et réussis : `cal-jours-comptes`, `cal-jours-personne`, `cal-jours-equipe`,
+  `cal-c-integration`.
+- Mutations : serveur, 10 tuées sur 11 (filtre de lecture, sa propre demande côté règle et côté service, droit non
+  revérifié, écriture dans l'opération, révision et état ignorés, retrait par un tiers, « inscrite » dès la validation,
+  méthode captée, responsable indirect) ; la onzième, qui retire le second filtre de lecture seul, survit comme prévu
+  (le premier filtre, dans la requête, fait le même travail). Écran, 4 tuées sur 4.
+- Export : essai rouge sur la branche ; avec la ligne demandée à SAV posée à blanc puis retirée, les 4 essais de
+  `bao27-export` sont verts, export anonymisé compris.
+
+**Relecture indépendante (lecture seule, sans mes conclusions)** : aucun défaut de droits ni de fuite trouvé côté serveur.
+Quatre défauts secondaires corrigés et essayés : (1) inscrire une absence quand les jours de la personne avaient été saisis
+par son nom avant son compte aurait masqué ces jours : l'écran n'inscrit plus d'office et le dit ; (2) une relecture en
+échec laissait les demandes lues avant à l'écran : plus rien n'est montré ; (3) le service des demandes relit le service
+des jours de sa propre session ; (4) la lecture est filtrée dans la requête et bornée aux 500 demandes les plus récentes.
+Essai ajouté à sa demande : un compte choisi puis désactivé ne lit ni ne décide plus rien.
+
+**Limites**
+- La demande n'existe que sur le poste où elle est faite ; qui valide ouvre son compte sur ce poste (dit à l'écran et au
+  guide).
+- Le garde de `index.ts` (« aucun compte choisi ») porte les quatre méthodes : sans lui, un compte désactivé agirait sous
+  l'identité du profil du poste. Ne pas le retirer.
+- « Inscrite » est calculé sur les jours de la personne : un responsable non administrateur apprend ainsi si l'absence
+  qu'il a validée figure dans les jours de la personne, et si elle en est retirée ensuite. Conforme à la fiche.
+- Entre la relecture (`workcal.get`) et l'écriture (`workcal.setPerson`), une saisie reçue d'un autre poste peut être
+  retirée (marquée, restaurable) : propre aux valeurs absolues de l'écrivain d'aujourd'hui, inchangé.
+- Après un changement de compte, les demandes du compte d'avant restent affichées le temps de la relecture ; les gestes,
+  eux, sont refusés (appels épinglés au compte lu).
+- Assistant : prouvé par un essai statique (un seul service nomme la table ; rien dans les fournisseurs, l'assistant, la
+  recherche ni le fichier du projet), pas par un envoi réel à un assistant simulé.
+- Au-delà de 500 demandes lisibles, les plus anciennes ne sont plus montrées (elles restent en base) ; pas de pagination.
+- Non vérifié sous Windows ; aucune capture ajoutée au guide.
+
+**Décisions ouvertes** : les quatre questions au propriétaire de cette fiche (propositions appliquées, réversibles) ; les
+demandes 1, 2, 3 et 5 à la coordination. L'intégration est interdite tant que la demande 1 (export) n'est pas versée et
+son essai vert.

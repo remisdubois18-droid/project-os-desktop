@@ -293,6 +293,38 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 
 **Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.**
 
+### Demander une absence et la faire valider (sur ce poste)
+
+En **espace d’équipe**, la rubrique **Mes jours de travail** propose aussi, sous vos jours, de **demander une absence** et de la
+faire **valider** par un autre compte du même poste. **La validation est une aide ; elle n’est pas exigée** : chacun écrit toujours
+ses propres jours directement, sans rien demander.
+
+- **Demander.** Vous indiquez le premier jour, le dernier jour et la partie de journée (journée, matin, après-midi). **Aucun motif**
+  n’est demandé ni gardé, sous aucune forme. Vous demandez pour vous-même seulement. Tant qu’elle n’est pas décidée, vous pouvez
+  **retirer** votre demande ; elle reste gardée, marquée « retirée ».
+- **Valider ou refuser.** Un **Administrateur**, ou votre **responsable (N+1)** direct s’il est renseigné sur votre compte, clique
+  « Valider » ou « Refuser », sans texte : un refus est donné sans commentaire. **Personne ne valide sa propre demande**, même un
+  Administrateur. L’application ne valide **jamais automatiquement**, même après un délai. Le droit de valider est relu à chaque
+  geste : un Administrateur qui ne l’est plus, un responsable remplacé, ne lisent plus la demande.
+- **Inscrire.** Une demande validée **ne compte dans aucun calcul** (échéances, charge, planning) tant que l’absence n’est pas
+  **inscrite** dans les jours de la personne. L’Administrateur qui valide l’inscrit dans la foulée. Un responsable qui n’est pas
+  Administrateur n’écrit pas les jours d’autrui : la personne voit « validée par … — à inscrire » et clique **Inscrire dans mes
+  jours**. L’absence inscrite est une absence comme les autres : si vous la retirez de vos jours, la demande redevient « à inscrire ».
+- **Qui voit la demande.** Vous, et les comptes qui peuvent la valider à cet instant. Aucun autre rôle, même celui qui lit tout
+  l’espace, ne lit une demande. Rien n’est inscrit au Journal pour une demande, un retrait, un refus ou une validation : qui a
+  demandé, qui a décidé et quand sont gardés dans la demande. L’absence inscrite laisse au Journal la ligne habituelle (qui a changé
+  les jours de qui, sans les dates).
+- **La demande reste sur ce poste.** Elle n’est copiée sur aucun autre ordinateur et ne figure ni dans l’export, ni dans l’export
+  anonymisé, ni dans un fichier de projet ; seule la **sauvegarde complète** de ce poste la garde. Dans une équipe à plusieurs
+  postes, la demande n’est visible que sur le poste où elle a été faite : la personne qui valide doit ouvrir son compte sur ce
+  poste. Seule l’absence inscrite est copiée sur les autres postes, comme toute autre absence.
+
+**Limites.** Un Administrateur seul dans l’équipe et sans responsable ne peut faire valider sa demande par personne : il écrit ses
+jours directement. Une personne sans compte ne fait pas de demande : l’Administrateur écrit ses jours. Aucune notification n’est
+envoyée : la personne qui valide voit le nombre de demandes en attente en ouvrant la rubrique. Comme pour tous les droits de ce
+chapitre, ces règles sont appliquées par l’application, sur des comptes **sans authentification** tant qu’aucun code n’est
+exigé, et les fichiers de l’espace se lisent hors de l’application : les comptes d’un même poste partagent le même disque.
+
 ## Refus et aperçu des permissions
 
 Tout ce qui n’est pas accordé est refusé. Le refus est expliqué et tracé au journal :

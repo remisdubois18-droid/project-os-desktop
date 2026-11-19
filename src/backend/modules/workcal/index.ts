@@ -5,6 +5,8 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { LeaveService } from './leave';
+import { LEAVE_REQUESTS_TABLE } from './leave-migration';
 import { workcalMigrations } from './migrations';
 import { WorkcalService } from './service';
 
@@ -28,11 +30,18 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
     }
     return service;
   };
+  // Le service des demandes relit le service des jours de **sa** session (jamais celui d'une session d'avant, gardé par une fermeture).
+  const leave = (_guarded: WorkcalService): LeaveService => ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => s.service('workcal', (x) => new WorkcalService(x))));
   return {
     'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
     'workcal.setTeam': (p) => svc().setTeam(p),
     'workcal.setPerson': async (p) => (await guard()).setPerson(p),
+    // BAO-27 (D-259) : demandes d'absence, propres au poste. Toujours permises au catalogue, donc par le même garde ; le service décide qui lit et qui valide.
+    'workcal.leaves': async () => leave(await guard()).list(),
+    'workcal.leaveRequest': async (p) => leave(await guard()).request(p),
+    'workcal.leaveWithdraw': async (p) => leave(await guard()).withdraw(p),
+    'workcal.leaveDecide': async (p) => leave(await guard()).decide(p),
   };
 }
 
@@ -52,7 +61,13 @@ export const workcalModule: BackendModule = {
    * CAL-k : `workcal_team_rhythms` (rythmes datés de l'équipe, migration `workcal.0003_team_rhythms`) est de même portée ; un poste sans cette migration
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
-  replication: { replicatedTables: [...TABLES], unservedTables: ['workcal_project_copies'] },
+  // BAO-27 (D-259) : la table des demandes d'absence est propre au poste et ses quatre méthodes, nommées une à une, ne sont jamais captées (`setTeam` et `setPerson` le restent).
+  replication: {
+    replicatedTables: [...TABLES],
+    unservedTables: ['workcal_project_copies'],
+    stationTables: [LEAVE_REQUESTS_TABLE],
+    uncapturedMethods: ['workcal.leaves', 'workcal.leaveRequest', 'workcal.leaveWithdraw', 'workcal.leaveDecide'],
+  },
   tableScopes: {
     ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),
     // CAL-i : la copie des jours portée par un prêt est de portée projet directe (le fichier du projet la reprend, F1A). Elle n'est
