@@ -8,14 +8,14 @@
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { converterStatus, CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { derivePdf } from '../../src/backend/modules/documents/conversions';
-import { outboundBytes, stripOutboundCopy, withOutboundSource } from '../../src/backend/modules/documents/pptx-outbound';
+import { stripOutboundCopy, withOutboundSource } from '../../src/backend/modules/documents/pptx-outbound';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { openCfb } from '../../src/core/documents/cfb';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -78,6 +78,26 @@ function pptStreamText(bytes: Buffer): string {
   const data = stream.read();
   return `${Buffer.from(data).toString('utf16le')}\n${Buffer.from(data.subarray(1)).toString('utf16le')}`;
 }
+
+
+/** Taille au-delà de la capacité de lecture (50 Mo) : une partie binaire (média) incompressible. */
+const BIG_MEDIA = 51 * 1024 * 1024;
+let bigMedia: Buffer | null = null;
+/** Copie de `from` avec une partie média de plus de 50 Mo (non référencée, sans effet sur le rendu). */
+function withBigMedia(from: string, name: string): string {
+  bigMedia ??= randomBytes(BIG_MEDIA);
+  const file = join(mkdtempSync(join(dir, 'gros-')), name);
+  writeZip(file, [...zipEntries(from).map((e) => ({ name: e.name, data: e.data })), { name: 'ppt/media/gros.bin', data: bigMedia }]);
+  return file;
+}
+/** Copie de `from` avec une partie XML déclarée en ISO-8859-1 (encodage que l'application ne lit pas). */
+function withLatin1Part(from: string, name: string, body = 'caf\u00e9'): string {
+  const file = join(mkdtempSync(join(dir, 'latin1-')), name);
+  const part = Buffer.from(`<?xml version="1.0" encoding="ISO-8859-1"?><x>${body}</x>`, 'latin1');
+  writeZip(file, [...zipEntries(from).map((e) => ({ name: e.name, data: e.data })), { name: 'ppt/legacy/ancien.xml', data: part }]);
+  return file;
+}
+const NOTE_PPTX = join(CORPUS_DIR, 'presentation', 'note.pptx');
 
 let env: TestEnv;
 let app: BackendApp;
@@ -150,8 +170,6 @@ describe('aides de sortie (sans convertisseur)', () => {
     copyFileSync(join(CORPUS_DIR, 'presentation', 'note.pptx'), copy);
     expect(stripOutboundCopy(copy, 'pptx', 'Essai')).toBe(false);
     expect(sha(copy)).toBe(sha(join(CORPUS_DIR, 'presentation', 'note.pptx')));
-    const bytes = readFileSync(copy);
-    expect(await outboundBytes('m.pptx', bytes, 'Essai')).toBe(bytes);
   });
 
   it('repères en références numériques, dans un attribut descr, un commentaire et une partie UTF-16 : tous retirés ; encodage gardé', async () => {
@@ -180,11 +198,6 @@ describe('aides de sortie (sans convertisseur)', () => {
       expect(packageTexts(p).get('ppt/slides/slide1.xml')).toContain('descr="Logo PRJ"');
       return null;
     });
-    // Mêmes octets pour une pièce jointe (aide prête pour CONN-M365-2).
-    const out = await outboundBytes('p.pptx', readFileSync(file), 'Essai');
-    const outFile = join(mkdtempSync(join(dir, 'piece-')), 'p.pptx');
-    writeFileSync(outFile, out);
-    expectNoMarkerInPackage(outFile);
   });
 
   it('drapeau emoji d’une valeur : sort intact, les repères autour sont retirés', async () => {
@@ -199,6 +212,41 @@ describe('aides de sortie (sans convertisseur)', () => {
       expect(slide).toContain(`Équipe ${flag}`);
       expect(slide).not.toMatch(MARK);
       return null;
+    });
+  });
+
+  it('I1 (D-256, Q2) : présentation de plus de 50 Mo sans repère : chemin d’origine rendu tel quel, aucune lecture limitante', async () => {
+    const big = withBigMedia(NOTE_PPTX, 'gros.pptx');
+    expect(readFileSync(big).length).toBeGreaterThan(50 * 1024 * 1024);
+    expect(await withOutboundSource({ path: big, fileName: 'gros.pptx' }, 'Export PDF', async (p) => p)).toBe(big);
+    const before = sha(big);
+    expect(stripOutboundCopy(big, 'pptx', 'Export du fichier du modèle')).toBe(false);
+    expect(sha(big)).toBe(before);
+  }, 120_000);
+
+  it('I1 (D-256, Q2) : présentation de plus de 50 Mo avec repères : refusée, message rattaché à l’export concerné', async () => {
+    const { versionPath } = await generatedWithDivergence();
+    const big = withBigMedia(versionPath, 'gros.pptx');
+    let called = false;
+    for (const what of ['Export PDF', 'Export PowerPoint 97-2003']) {
+      await expect(withOutboundSource({ path: big, fileName: 'gros.pptx' }, what, async () => { called = true; })).rejects.toMatchObject({
+        code: 'UNSUPPORTED',
+        message: expect.stringMatching(new RegExp(`^${what} : les repères invisibles .* rien n’a été écrit`)),
+        details: expect.objectContaining({ markers: 'not_removed' }),
+      });
+    }
+    expect(called).toBe(false);
+  }, 120_000);
+
+  it('I1 (D-256, Q2) : partie XML d’encodage inconnu sans repère : chemin d’origine ; avec un repère (référence numérique) : refusée', async () => {
+    const plain = withLatin1Part(NOTE_PPTX, 'ancien.pptx');
+    expect(await withOutboundSource({ path: plain, fileName: 'ancien.pptx' }, 'Export PDF', async (p) => p)).toBe(plain);
+    expect(stripOutboundCopy(plain, 'pptx', 'Export du fichier du modèle')).toBe(false);
+    const marked = withLatin1Part(NOTE_PPTX, 'marque.pptx', 'caf\u00e9 &#xE007B;&#xE0070;&#xE007F;');
+    await expect(withOutboundSource({ path: marked, fileName: 'marque.pptx' }, 'Export PDF', async (p) => p)).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Export PDF : .*ppt\/legacy\/ancien\.xml/),
+      details: expect.objectContaining({ markers: 'not_removed' }),
     });
   });
 
@@ -236,7 +284,9 @@ describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : 'L
     await unchanged();
 
     const preview = await app.call('documents.previewPdf', { documentId, versionId });
-    expect(TAG.test(pdfFileText(preview.path))).toBe(false);
+    const previewed = pdfFileText(preview.path);
+    expect(previewed).toContain('A-1 Recenser les besoins');
+    expect(TAG.test(previewed)).toBe(false);
     await unchanged();
 
     const view = await app.call('documents.viewVersion', { documentId, versionId });
@@ -246,7 +296,9 @@ describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : 'L
     await unchanged();
 
     const slides = await derivePdf({ path: versionPath, fileName: 'support.pptx' }, 'Diapositives', 'presentation');
-    expect(TAG.test(pdfBytesText(slides.pdf))).toBe(false);
+    const derived = pdfBytesText(slides.pdf);
+    expect(derived).toContain('A-1 Recenser les besoins');
+    expect(TAG.test(derived)).toBe(false);
     await unchanged();
   }, 300_000);
 
@@ -259,4 +311,32 @@ describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : 'L
     expect(TAG.test(text)).toBe(false);
     await unchanged();
   }, 300_000);
+
+  it('I1 (D-256, Q2) par l’API : version de plus de 50 Mo ou à partie d’encodage inconnu, sans repère : exportée en PDF ; avec repères : refusée (PDF et .ppt)', async () => {
+    const { documentId, versionPath } = await generatedWithDivergence();
+    const versionOf = async (source: string) => {
+      const d = await app.call('documents.importVersion', { documentId, sourcePath: source });
+      return d.versions.reduce((a, b) => (b.version > a.version ? b : a)).id;
+    };
+    for (const source of [withBigMedia(NOTE_PPTX, 'gros.pptx'), withLatin1Part(NOTE_PPTX, 'ancien.pptx')]) {
+      const versionId = await versionOf(source);
+      const target = join(mkdtempSync(join(dir, 'pdf-')), 'p.pdf');
+      const r = await app.call('documents.exportPdf', { documentId, versionId, targetPath: target });
+      expect(r.size).toBeGreaterThan(0);
+      expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    }
+    const markedBig = await versionOf(withBigMedia(versionPath, 'gros-marque.pptx'));
+    const target = join(mkdtempSync(join(dir, 'pdf-')), 'refus.pdf');
+    await expect(app.call('documents.exportPdf', { documentId, versionId: markedBig, targetPath: target })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Export PDF : les repères invisibles .* rien n’a été écrit/),
+    });
+    expect(existsSync(target)).toBe(false);
+    const ppt = join(mkdtempSync(join(dir, 'office-')), 'refus.ppt');
+    await expect(app.call('documents.exportOfficeFile', { documentId, versionId: markedBig, targetPath: ppt, format: 'ppt' })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Export [^:]+ : les repères invisibles .* rien n’a été écrit/),
+    });
+    expect(existsSync(ppt)).toBe(false);
+  }, 600_000);
 });

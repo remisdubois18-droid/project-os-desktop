@@ -10,26 +10,31 @@
  * Règles :
  * - présentation OOXML (`OUTBOUND_PRESENTATION_EXTENSIONS`) qui porte au moins un repère : toutes ses parties XML sont
  *   nettoyées (`stripOutboundMarkers` : textes, attributs, commentaires), réencodées comme à l'origine (`encodeLike`) ;
- * - sinon (autre format, présentation sans repère) : le chemin d'origine est rendu tel quel, aucune copie ;
- * - **contrôle final** sur le fichier écrit : une partie XML qui porte encore un début ou une fin de repère fait refuser
- *   la sortie (« rien n'a été écrit ») ; une présentation illisible (paquet abîmé, partie dans un encodage inconnu) est
- *   refusée de même : on ne sait pas dire qu'elle est sans repère. Jamais une sortie douteuse.
+ * - sinon (autre format, présentation sans repère) : le chemin d'origine est rendu tel quel, aucune copie, **quelle que
+ *   soit la taille du fichier et l'encodage de ses parties** (décision Q2 de l'orchestrateur, 2026-11-18 : la détection
+ *   ne lit que les parties XML, sans plafond de taille du fichier) ;
+ * - présentation qui porte des repères mais qu'on ne peut pas nettoyer (trop grosse pour l'outil de lecture, partie
+ *   illisible qui peut porter un repère) : sortie refusée, message rattaché à l'export concerné ; un paquet qu'on ne sait
+ *   pas ouvrir est refusé de même (on ne peut pas dire qu'il est sans repère) ;
+ * - **contrôle final** sur le fichier écrit : une partie XML qui porte encore un repère fait refuser la sortie (« rien
+ *   n'a été écrit »). Jamais une sortie douteuse.
  *
  * Limite : une partie binaire incorporée (classeur d'un graphique, objet OLE) n'est pas nettoyée.
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isOutboundPresentation, OUTBOUND_PRESENTATION_FORMATS, rawXmlHasMarker, stripOutboundMarkers } from '../../../core/documents/pptx-outbound';
 import { serializeXml } from '../../../core/documents/xml';
 import { runInWorkDirectory } from '../../util/files';
-import { decodeXmlPart, encodeLike, isToolCapacityError, ooxmlXmlParts, parsePart, readEntries, writeEntries, type Entry } from './package';
+import { ZipReader } from '../../util/zip';
+import { decodeXmlPart, encodeLike, isRelsPart, isToolCapacityError, ooxmlXmlParts, PACKAGE_EXPANDED_MAX_BYTES, parsePart, readEntries, writeEntries, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORK_PREFIX = 'project-os-sortie-';
 
-/** Refus d'une sortie : la présentation n'a pas pu être lue ou nettoyée ; rien n'a été écrit. */
+/** Refus d'une sortie : la présentation porte (ou peut porter) des repères qui n'ont pas pu être retirés ; rien n'a été écrit. */
 function refusal(what: string, detail: string): PosError {
   return new PosError(
     'UNSUPPORTED',
@@ -38,48 +43,109 @@ function refusal(what: string, detail: string): PosError {
   );
 }
 
-/** Parties XML d'une présentation, nettoyées ; `null` si aucune ne porte de repère (rien à faire). */
-function cleanedEntries(entries: Entry[], what: string): Entry[] | null {
+/** Repères possibles dans les **octets** d'une partie que l'application ne sait pas décoder (encodage inconnu). */
+const UTF8_MARK = [Buffer.from('\u{E007B}', 'utf8'), Buffer.from('\u{E007D}', 'utf8'), Buffer.from('\u{E0023}', 'utf8')];
+const UTF16_MARK = ['\u{E007B}', '\u{E007D}', '\u{E0023}'].flatMap((c) => {
+  const le = Buffer.from(c, 'utf16le');
+  const be = Buffer.from(le);
+  be.swap16();
+  return [le, be];
+});
+
+/**
+ * Détection **prudente** sur les octets bruts d'une partie illisible (relance 1, I1 ; décision Q2 du 2026-11-18) :
+ * vrai dès qu'un début, une fin ou un `#` de repère peut s'y trouver — caractère en UTF-8 ou UTF-16 (deux ordres
+ * d'octets), ou référence numérique écrite en ASCII (tout encodage compatible ASCII). Faux : la partie ne porte aucun
+ * repère et sort telle quelle. Un faux positif ne fait que refuser la sortie (jamais une sortie douteuse).
+ */
+function rawBytesMayHaveMarker(data: Buffer): boolean {
+  if (UTF8_MARK.some((m) => data.includes(m)) || UTF16_MARK.some((m) => data.includes(m))) return true;
+  return /&#(?:[xX]0*[eE]00(?:7[bBdD]|23)|0*9176(?:2[79]|39));/.test(data.toString('latin1'));
+}
+
+/** Vrai si une partie XML porte (ou, illisible, peut porter) un repère. */
+function partMayHaveMarker(data: Buffer): boolean {
+  const d = decodeXmlPart(data);
+  return 'text' in d ? rawXmlHasMarker(d.text) : rawBytesMayHaveMarker(data);
+}
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Parties XML qui portent (ou peuvent porter) un repère — relance 1, I1 (décision Q2 du 2026-11-18). **Aucun plafond de
+ * taille du fichier** : seules les parties XML sont décompressées et lues (jamais les médias ni les parties binaires),
+ * une à une ; leur total décompressé reste borné (`PACKAGE_EXPANDED_MAX_BYTES`, garde contre une archive piégée). Une
+ * partie d'encodage inconnu est examinée sur ses octets (`rawBytesMayHaveMarker`). Un paquet qu'on ne sait pas ouvrir
+ * est refusé : on ne peut pas dire qu'il est sans repère.
+ */
+function markedParts(file: string, what: string): string[] {
+  let zip: ZipReader;
+  try {
+    zip = ZipReader.open(file);
+  } catch (e) {
+    throw refusal(what, `présentation illisible : ${message(e)}`);
+  }
+  try {
+    const types = zip.find(CONTENT_TYPES);
+    let isXml: (name: string) => boolean;
+    try {
+      isXml = ooxmlXmlParts(types ? [{ name: CONTENT_TYPES, data: zip.read(types) }] : []);
+    } catch {
+      // Types illisibles ou démesurés : toutes les parties nommées en XML et les relations sont lues.
+      isXml = (name) => /\.xml$/i.test(name) || isRelsPart(name);
+    }
+    let total = 0;
+    const out: string[] = [];
+    for (const entry of zip.entries) {
+      if (!isXml(entry.name)) continue;
+      total += entry.size;
+      if (total > PACKAGE_EXPANDED_MAX_BYTES) throw new Error('parties XML trop volumineuses une fois décompressées');
+      if (partMayHaveMarker(zip.read(entry))) out.push(entry.name);
+    }
+    return out;
+  } catch (e) {
+    throw refusal(what, `présentation illisible : ${message(e)}`);
+  } finally {
+    zip.close();
+  }
+}
+
+/** Parties XML d'une présentation, nettoyées (seules celles qui portent un repère sont réécrites). */
+function cleanedEntries(entries: Entry[], what: string): Entry[] {
   let isXml: (name: string) => boolean;
   try {
     isXml = ooxmlXmlParts(entries);
   } catch (e) {
-    throw refusal(what, e instanceof Error ? e.message : String(e));
+    throw refusal(what, message(e));
   }
-  let changed = false;
-  const out = entries.map((e) => {
-    if (!isXml(e.name)) return e;
+  return entries.map((e) => {
+    if (!isXml(e.name) || !partMayHaveMarker(e.data)) return e;
     const d = decodeXmlPart(e.data);
     if ('error' in d) throw refusal(what, `partie ${e.name} illisible : ${d.error}`);
-    if (!rawXmlHasMarker(d.text)) return e;
     const doc = parsePart(e, (detail) => refusal(what, `partie ${e.name} illisible : ${detail}`));
     stripOutboundMarkers(doc);
-    changed = true;
     return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
   });
-  return changed ? out : null;
 }
 
-/** Entrées d'un paquet ; un paquet illisible est refusé (sauf la capacité de l'outil, dite telle quelle). */
+/**
+ * Entrées d'un paquet **qui porte des repères**, pour le nettoyer ; un paquet trop gros pour l'outil de lecture ou
+ * illisible est refusé, avec le message rattaché à l'export concerné (`what`).
+ */
 function entriesOf(file: string, what: string): Entry[] {
   try {
     return readEntries(file, (detail) => refusal(what, `présentation illisible : ${detail}`), [CONTENT_TYPES]);
   } catch (e) {
-    if (isToolCapacityError(e)) throw e;
     if (PosError.is(e) && (e.details as { markers?: string } | undefined)?.markers === 'not_removed') throw e;
-    throw refusal(what, `présentation illisible : ${e instanceof Error ? e.message : String(e)}`);
+    if (isToolCapacityError(e)) throw refusal(what, `présentation trop grosse pour être nettoyée : ${message(e)}`);
+    throw refusal(what, `présentation illisible : ${message(e)}`);
   }
 }
 
-/** Contrôle final du fichier écrit : aucune partie XML ne porte encore un début ou une fin de repère. */
+/** Contrôle final du fichier écrit : aucune partie XML ne porte encore un repère (même lecture que la détection). */
 function checkOutbound(file: string, what: string): void {
-  const entries = entriesOf(file, what);
-  const isXml = ooxmlXmlParts(entries);
-  for (const e of entries) {
-    if (!isXml(e.name)) continue;
-    const d = decodeXmlPart(e.data);
-    if ('error' in d || rawXmlHasMarker(d.text)) throw refusal(what, `la partie ${e.name} porte encore un repère`);
-  }
+  const left = markedParts(file, what);
+  if (left.length) throw refusal(what, `la partie ${left[0]} porte encore un repère`);
 }
 
 /** Écrit la copie nettoyée puis la contrôle (`checkOutbound`). */
@@ -93,13 +159,15 @@ const leftoverNotice = (directory: string): string =>
 
 /**
  * Exécute `task` sur le fichier qui sort de l'espace : la copie sans repère d'une présentation OOXML qui en porte
- * (dossier de travail privé, retiré avant de rendre la main), sinon `source.path` tel quel. Le fichier `source.path`
- * n'est jamais modifié. `what` : début des messages (« Export PDF », « Aperçu fidèle »…).
+ * (dossier de travail privé, retiré avant de rendre la main), sinon `source.path` tel quel — **quelle que soit sa taille
+ * et l'encodage de ses parties** (décision Q2). Une présentation qui porte des repères mais qu'on ne peut pas nettoyer
+ * (trop grosse pour l'outil de lecture, partie illisible) est refusée ; le message commence par `what` (« Export PDF »,
+ * « Aperçu fidèle »…). Le fichier `source.path` n'est jamais modifié.
  */
 export async function withOutboundSource<T>(source: { path: string; fileName: string }, what: string, task: (path: string) => Promise<T>): Promise<T> {
   if (!isOutboundPresentation(source.fileName)) return task(source.path);
+  if (markedParts(source.path, what).length === 0) return task(source.path);
   const entries = cleanedEntries(entriesOf(source.path, what), what);
-  if (!entries) return task(source.path);
   const { value, leftover } = await runInWorkDirectory(
     mkdtempSync(join(tmpdir(), WORK_PREFIX)),
     async (dir) => {
@@ -116,36 +184,12 @@ export async function withOutboundSource<T>(source: { path: string; fileName: st
 
 /**
  * Nettoie **en place** une copie temporaire déjà faite par l'appelant (fichier d'un modèle de présentation exporté :
- * `exportTemplateFile`) ; `format` : format de l'adaptateur du modèle. Rend `true` si des repères ont été retirés.
- * Ne jamais l'appeler sur un fichier de l'espace.
+ * `exportTemplateFile`) ; `format` : format de l'adaptateur du modèle. Rend `true` si des repères ont été retirés ; sans
+ * repère, le fichier n'est pas touché. Ne jamais l'appeler sur un fichier de l'espace.
  */
 export function stripOutboundCopy(file: string, format: string, what: string): boolean {
   if (!OUTBOUND_PRESENTATION_FORMATS.includes(format)) return false;
-  const entries = cleanedEntries(entriesOf(file, what), what);
-  if (!entries) return false;
-  writeCleaned(file, entries, what);
+  if (markedParts(file, what).length === 0) return false;
+  writeCleaned(file, cleanedEntries(entriesOf(file, what), what), what);
   return true;
-}
-
-/**
- * Octets qui sortent de l'espace (pièce jointe d'un envoi, prête pour CONN-M365-2) : ceux d'une copie sans repère pour
- * une présentation OOXML qui en porte, sinon les octets donnés (même objet). Dossier de travail privé retiré ensuite.
- */
-export async function outboundBytes(fileName: string, bytes: Buffer, what: string): Promise<Buffer> {
-  if (!isOutboundPresentation(fileName)) return bytes;
-  const { value, leftover } = await runInWorkDirectory(
-    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
-    async (dir) => {
-      const file = join(dir, `presentation${extname(fileName).toLowerCase()}`);
-      writeFileSync(file, bytes, { mode: 0o600 });
-      const entries = cleanedEntries(entriesOf(file, what), what);
-      if (!entries) return bytes;
-      const clean = join(dir, `sortie${extname(fileName).toLowerCase()}`);
-      writeCleaned(clean, entries, what);
-      return readFileSync(clean);
-    },
-    leftoverNotice,
-  );
-  if (leftover) console.warn(`[documents:nettoyage] ${what} : ${leftover}`);
-  return value;
 }
