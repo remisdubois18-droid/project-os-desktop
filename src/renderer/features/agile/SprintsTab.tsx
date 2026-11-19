@@ -2,9 +2,10 @@
  * Onglet « Sprints » d'un projet (BAO-19, étape 2 ; UC-16, UC-11). Lecture seule : totaux par sprint (engagé, fait, restant),
  * carnet hors sprint, vélocité des sprints terminés (tableau, et barres « engagé / fait » par l'enveloppe de BAO-6 avec son
  * tableau équivalent). Entrée : `ctx.items` déjà lus par la page du projet ; aucun appel nouveau. Un clic sur un sprint ou un
- * élément ouvre sa fiche (ranger un élément dans un sprint passe par sa fiche, champ de référence).
+ * élément ouvre sa fiche (ranger un élément dans un sprint passe par sa fiche, champ de référence). Burndown du sprint choisi
+ * (étape 3, `Burndown.tsx`) : par défaut le sprint en cours, sinon le plus récent.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { resolveAgileConfig, type AgileConfig } from '../../../core/agile/config';
 import { computeSprints, pointsOf, type SprintTotals } from '../../../core/agile/sprints';
 import { CATEGORY_LABELS } from '../../../core/domain/conditions';
@@ -17,6 +18,7 @@ import { plural } from '../../components/text';
 import { EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import type { ProjectContext } from '../types';
+import { Burndown } from './Burndown';
 import { COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, velocitySentence } from './agile-texts';
 import './agile.css';
 
@@ -35,7 +37,7 @@ export function velocityChartModel(finished: SprintTotals[], unit: string): Char
       { key: 'engage', label: 'Engagé', tone: 'planned', values: finished.map((s) => s.committed) },
       { key: 'fait', label: 'Fait', tone: 'actual', values: finished.map((s) => s.completed) },
     ],
-    unit: { kind: 'amount', currency: unit },
+    unit: { kind: 'count', label: unit },
   };
 }
 
@@ -68,7 +70,11 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
   const state = resolveAgileConfig(def);
   const config = state.config;
   const summary = useMemo(() => (config ? computeSprints(def, config, ctx.items) : null), [def, config, ctx.items]);
+  const [chosen, setChosen] = useState<string>('');
   if (!config || !summary) return null;
+  const fallback = summary.sprints.find((s) => s.category === 'active') ?? summary.sprints[summary.sprints.length - 1];
+  const burndownSprint = summary.sprints.find((s) => s.id === chosen) ?? fallback;
+  const burndownItem = burndownSprint ? ctx.items.find((i) => i.id === burndownSprint.id) : undefined;
   const unit = config.unit;
   const copy = isCopy(ctx.project);
   const cancelled = summary.sprints.reduce((n, s) => n + s.cancelled, 0);
@@ -138,9 +144,15 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
       <section aria-labelledby="agile-carnet-titre" data-agile="carnet">
         <h3 id="agile-carnet-titre">Carnet hors sprint</h3>
         <p data-total="carnet">
+          {summary.backlog.count === 0 ? (
+            'Aucun élément du carnet hors sprint.'
+          ) : (
+            <>
           {pointsText(summary.backlog.points, unit)} pour{' '}
           {plural(summary.backlog.count, 'élément ni fait ni annulé, rangé dans aucun sprint', 'éléments ni faits ni annulés, rangés dans aucun sprint')}
           {summary.backlog.withoutPoints > 0 && <> (dont {plural(summary.backlog.withoutPoints, 'élément', 'éléments')} sans points)</>}.
+            </>
+          )}
         </p>
         {summary.unlinked.count > 0 && (
           <p className="muted small">
@@ -148,6 +160,22 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
           </p>
         )}
       </section>
+      {burndownSprint && burndownItem && (
+        <section aria-labelledby="agile-burndown-titre" data-agile="burndown">
+          <h3 id="agile-burndown-titre">Burndown</h3>
+          <div className="studio-label">
+            <label htmlFor="agile-burndown-sprint">Sprint du burndown</label>
+            <select id="agile-burndown-sprint" value={burndownSprint.id} onChange={(e) => setChosen(e.target.value)}>
+              {summary.sprints.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {sprintName(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Burndown projectId={ctx.project.id} copy={copy} def={def} config={config} sprint={burndownItem} items={ctx.items} name={sprintName(burndownSprint)} />
+        </section>
+      )}
       <section aria-labelledby="agile-velocite-titre" data-agile="velocite">
         <h3 id="agile-velocite-titre">Vélocité</h3>
         <p data-agile="velocite-phrase">{velocitySentence(summary.velocity.average, summary.velocity.counted, summary.velocity.window, unit)}</p>
