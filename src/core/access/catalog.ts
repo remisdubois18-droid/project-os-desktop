@@ -1136,6 +1136,24 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // La copie ne modifie rien dans l'espace : même droit que la lecture du projet dont le texte est tiré.
   'communications.copy': r('Copier une communication du projet dans le presse-papiers', 'communications', project()),
 
+  // --- Chantier BAO-7 (UC-15, UC-21, D-259) : météo et points d'avancement ; ajouts seulement, groupe existant. ---
+  // Groupe « Projets » : écritures comme `projects.update`, lectures comme la lecture du projet. Un point (`id`) est résolu
+  // par le module (`reports/access.ts` : projet de la ligne).
+  'report.list': r('Lire les points d’avancement du projet', 'projects', project()),
+  'report.get': r('Lire un point d’avancement', 'projects', moduleEntity()),
+  'report.latest': r('Lire la météo du projet (dernier point d’avancement)', 'projects', project()),
+  'report.create': w('Poser la météo du projet (nouveau point d’avancement)', 'projects', project()),
+  'report.update': w('Changer la météo d’un point d’avancement', 'projects', moduleEntity()),
+  'report.remove': w('Supprimer un point d’avancement', 'projects', moduleEntity()),
+  'report.record': w('Enregistrer un point d’avancement reçu d’un autre poste (rejeu de la synchronisation)', 'projects', project(), { equivalentTo: 'report.create' }),
+  // Fichier écrit hors de l'espace au chemin choisi (R-41) : rien n'est écrit dans l'espace, même droit que la lecture du projet.
+  'report.exportWord': r('Exporter le rapport d’un point d’avancement (Word)', 'projects', project()),
+  'report.exportDeck': r('Exporter le diaporama de comité d’un point d’avancement', 'projects', project()),
+  // Portefeuille (étape 3) : liste utile à qui lit au moins un projet ; le résultat est réduit par le service aux projets que le
+  // compte lit (décision à blanc par projet, sans trace).
+  'report.latestByProject': r('Lire la météo des projets (portefeuille)', 'projects', WS, { anyScope: true }),
+  // --- Fin du bloc BAO-7. ---
+
   /* ---------------------------------------------------------------- Recherche globale (module `search`, T10) */
   // Lecture seule, accordée à tout compte actif (comme `projects.list`) : sans cela, chaque rôle déjà créé devrait être réédité
   // pour que la recherche existe en équipe. Elle n'ouvre rien par elle-même : le résultat est **filtré objet par objet et champ par

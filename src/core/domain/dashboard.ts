@@ -31,6 +31,8 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   { key: 'risks', label: 'Risques principaux', trait: 'risk' },
   { key: 'finance', label: 'Budget', trait: 'cost' },
   { key: 'documents', label: 'Documents à examiner', trait: 'document', anyMethod: true },
+  // BAO-7 (D-259) : météo posée par une personne sur un point d'avancement ; tout projet peut en avoir (`anyMethod`).
+  { key: 'reports', label: 'Météo du projet', trait: 'milestone', anyMethod: true },
 ];
 
 /**
