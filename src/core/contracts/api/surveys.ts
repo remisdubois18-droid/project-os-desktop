@@ -70,6 +70,13 @@ export interface Survey {
    * ces bulletins ont été supprimés à la clôture reçue ; leur nombre reste dit. Jamais supprimés en silence.
    */
   uncounted: number | null;
+  /**
+   * Ce poste avait **clos ce sondage anonyme de son côté** sans être le poste de l'urne (deux postes l'avaient ouvert, il a clos
+   * avant de se synchroniser) : sa clôture et sa synthèse locale ont été défaites à la synchronisation, et seule la synthèse du
+   * poste de l'urne vaut. `uncounted` dit alors le nombre de bulletins que sa synthèse locale comptait, `null` si elle ne disait
+   * aucun nombre (clôture sous le seuil). Toujours `false` ailleurs.
+   */
+  closingUndone: boolean;
   /** Identifiant de ce poste (jamais d'une personne), à renvoyer à `survey.open` ; `null` hors d'une équipe inscrite. */
   station: string | null;
   createdAt: Timestamp;

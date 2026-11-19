@@ -6,6 +6,16 @@
 export const URN_LOCK_FIRST_MS = 1000;
 export const URN_LOCK_MAX_MS = 30_000;
 
+/**
+ * Refus d'un bulletin qui ne dépend pas de la saisie (relance 2) : le sondage a été retiré (`NOT_FOUND`) ou le droit d'y déposer
+ * un bulletin n'existe plus (`FORBIDDEN`) pendant que l'urne était ouverte. Le répondant n'y peut rien : l'urne vide alors le
+ * formulaire (la réponse refusée ne reste pas affichée) et dit une phrase neutre. Tout autre refus (réponse à corriger) garde
+ * la saisie à l'écran, avec sa phrase.
+ */
+export function urnRefusalClearsForm(code: string): boolean {
+  return code === 'NOT_FOUND' || code === 'FORBIDDEN';
+}
+
 export function urnLockDelayMs(failures: number): number {
   if (!Number.isFinite(failures) || failures < 1) return 0;
   // 2^15 s dépasse déjà largement le plafond : l'exposant est borné pour ne jamais déborder.
