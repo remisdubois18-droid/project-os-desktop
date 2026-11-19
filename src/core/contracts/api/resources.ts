@@ -64,6 +64,19 @@ export interface ResourceItem {
   rest: number;
 }
 
+/**
+ * Charge prévue d'une personne dans un projet, sur les éléments que le compte lit : la même que celle du coût prévu et de l'onglet
+ * « Charge » (parts et restes, charge de chaque part arrondie au centième, éléments terminés comptés si la méthode le demande, autre
+ * écriture rattachée à sa personne). **Jamais un coût, un taux, ni une « charge sans taux »** (elle dirait qui a un taux) : rendue à
+ * tout lecteur. `personId: null` avec un nom : nom écrit sur un élément, hors de la liste des personnes ; sans nom : charge sans
+ * ressource (non attribuée, ou part d'une personne retirée de la liste).
+ */
+export interface PersonLoad {
+  personId: string | null;
+  name: string | null;
+  load: number;
+}
+
 export interface ProjectResources {
   /** Faux : la méthode du projet ne configure pas la charge (rien à affecter). */
   configured: boolean;
@@ -74,6 +87,11 @@ export interface ProjectResources {
   items: ResourceItem[];
   /** Personnes de la liste, triées par nom : celles qu'on peut affecter. */
   people: { personId: string; name: string }[];
+  /**
+   * Charge prévue par personne, calculée par le serveur pour tout lecteur (l'écran ne calcule rien) : personnes de la liste triées
+   * par nom, puis noms hors liste, puis la charge sans ressource. Aucun coût.
+   */
+  loads: PersonLoad[];
   /** Vrai si le compte lit et écrit les taux (droit `resources.setRate` sur l'espace). */
   rateAccess: boolean;
   /** Taux des personnes de la liste qui en ont un ; `null` sans le droit. */

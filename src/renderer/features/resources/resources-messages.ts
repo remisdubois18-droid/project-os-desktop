@@ -19,6 +19,13 @@ export const NO_RATE_ACCESS =
   'Les taux et les coûts ne sont visibles que de l’Administrateur et du Responsable de projet de l’espace : vous voyez les affectations et la charge, sans taux ni coût.';
 
 export const NO_READ_RIGHT = 'Vous n’avez pas le droit de lire les ressources de ce projet.';
+export const LIMITED_READ =
+  'Vos droits ne couvrent pas tout ce projet (ils portent sur certains éléments, sur un type d’élément ou sur un autre projet) : les ressources du projet ne vous sont pas rendues. La lecture « Budget et charge » de ce projet se demande à une personne qui gère les droits de l’espace.';
+
+/** Phrase d'un onglet non lu : droits qui ne couvrent pas tout le projet, ou aucun droit. */
+export function readNote(state: 'read' | 'limited' | 'none'): string {
+  return state === 'limited' ? LIMITED_READ : NO_READ_RIGHT;
+}
 export const NO_ASSIGN_RIGHT = 'Vous pouvez consulter les affectations ; vous n’avez pas le droit de les modifier.';
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
@@ -85,43 +92,37 @@ export function checkDraft(draft: readonly DraftPart[]): DraftCheck {
   return { ok: true, parts, total };
 }
 
-/** Lignes du tableau « Personnes » : chaque personne qui porte une charge ou un coût, puis les personnes de la liste qui ont un taux. */
+/** Lignes du tableau « Personnes » : chaque personne qui porte une charge, puis les personnes de la liste qui ont un taux sans charge. */
 export interface PersonRow {
   key: string;
   personId: string | null;
   label: string;
+  /** Nom écrit sur un élément, hors de la liste des personnes. */
+  outside: boolean;
   load: number | null;
   rate: PersonRate | undefined;
   cost: { cost: number; unratedLoad: number } | null;
 }
 
+const rowKey = (p: { personId: string | null; name: string | null }): string => p.personId ?? (p.name !== null ? `n:${p.name}` : '-');
+
 /**
- * Sans le droit du taux (`cost: null`), le serveur ne rend aucun coût : les lignes viennent alors des affectations et des champs
- * « personne » des éléments lus, avec la charge seule.
+ * La charge par personne vient du serveur (`loads`), pour tout lecteur : elle est recopiée, jamais recalculée ici. Avec le droit du
+ * taux, le coût rendu par le serveur est posé sur la même ligne.
  */
 export function personRows(r: ProjectResources): PersonRow[] {
   const names = new Map(r.people.map((p) => [p.personId, p.name]));
   const rates = new Map((r.rates ?? []).map((x) => [x.personId, x]));
-  const rows: PersonRow[] = [];
-  if (r.cost) {
-    for (const p of r.cost.people) {
-      rows.push({ key: p.personId ?? `n:${p.name ?? ''}`, personId: p.personId, label: p.name ?? 'Sans ressource', load: p.load, rate: p.personId ? rates.get(p.personId) : undefined, cost: { cost: p.cost, unratedLoad: p.unratedLoad } });
-    }
-    for (const [id, rate] of rates) if (!rows.some((x) => x.personId === id)) rows.push({ key: id, personId: id, label: names.get(id) ?? id, load: null, rate, cost: null });
-    return rows;
-  }
-  const loads = new Map<string, { personId: string | null; label: string; load: number }>();
-  const add = (personId: string | null, label: string, load: number) => {
-    const key = personId ?? `n:${label}`;
-    const row = loads.get(key);
-    if (row) row.load += load;
-    else loads.set(key, { personId, label, load });
-  };
-  const byName = new Map(r.people.map((p) => [p.name, p.personId]));
-  for (const it of r.items) {
-    if (it.load === null || it.done) continue;
-    for (const p of it.parts) add(p.personId, p.name ?? 'Sans ressource', (it.load * p.percent) / 100);
-    if (it.rest > 0) add(it.person ? byName.get(it.person) ?? null : null, it.person ?? 'Sans ressource', (it.load * it.rest) / 100);
-  }
-  return [...loads.entries()].map(([key, v]) => ({ key, personId: v.personId, label: v.label, load: Math.round(v.load * 100) / 100, rate: undefined, cost: null })).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const costs = new Map((r.cost?.people ?? []).map((p) => [rowKey(p), { cost: p.cost, unratedLoad: p.unratedLoad }]));
+  const rows: PersonRow[] = r.loads.map((l) => ({
+    key: rowKey(l),
+    personId: l.personId,
+    label: l.name ?? 'Sans ressource',
+    outside: l.personId === null && l.name !== null,
+    load: l.load,
+    rate: l.personId ? rates.get(l.personId) : undefined,
+    cost: costs.get(rowKey(l)) ?? null,
+  }));
+  for (const [id, rate] of rates) if (!rows.some((x) => x.personId === id)) rows.push({ key: id, personId: id, label: names.get(id) ?? id, outside: false, load: null, rate, cost: null });
+  return rows;
 }
