@@ -19,6 +19,7 @@ import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import type { ConvertedPieceText, DocumentService } from './service';
 import { slideNotes } from './pptx';
+import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
 
 const WHAT = 'Export PDF';
@@ -100,7 +101,7 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
   const family = converterFamilyOf(v.fileName);
   if (!family) throw unsupportedPdfFormat(WHAT, v.fileName);
   const converter = await requireConverter(family, WHAT);
-  const pdf = await convertFile(converter.path, v.path, 'pdf', WHAT);
+  const pdf = await withOutboundSource(v, WHAT, (src) => convertFile(converter.path, src, 'pdf', WHAT));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${WHAT} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
   // Un fichier apparu depuis le contrôle n'est jamais remplacé sans confirmation (`writeExportFile`, R-7).
   const w = writeExportFile(target, pdf, 'Le fichier PDF n’a pas pu être écrit à cet emplacement.');
@@ -119,7 +120,7 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   const converter = await requireConverter(family, what);
   let pdf: Buffer;
   try {
-    pdf = await convertFile(converter.path, v.path, 'pdf', what);
+    pdf = await withOutboundSource(v, what, (src) => convertFile(converter.path, src, 'pdf', what));
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
     throw e;
@@ -161,7 +162,7 @@ export async function derivePdf(source: { path: string; fileName: string }, what
   }
   let pdf: Buffer;
   try {
-    pdf = await convertFile(converter.path, source.path, 'pdf', what);
+    pdf = await withOutboundSource(source, what, (src) => convertFile(converter.path, src, 'pdf', what));
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(source.fileName);
     // Phrase pour la personne (le message d'origine, technique, reste dans `details.cause`) ; le code d'origine est gardé.
