@@ -268,24 +268,17 @@ describe('connexion sur ce poste : rien n’est masqué (les données restent su
   });
 });
 
-describe('assistant « Administration » : clés de méthode seulement, aucun masquage', () => {
-  it('le corps en ligne est le même que le corps local, au jeton et à l’adresse près', async () => {
+describe('assistant « Administration » : sans donnée personnelle dans la question, le corps en ligne est celui du poste', () => {
+  it('le corps en ligne est le même que le corps local, au jeton et à l’adresse près (question masquée : voir ia-anon-relance1)', async () => {
     const admin = (configId: string) => ({ configId, assistant: 'administration' as const, task: 'admin.question' as const, question: 'Quels types existent ?' });
     const online = await connect(onlineBase());
     const local = await connect(server.base.openai);
-    let a: { request: { body: string }; notices: string[] };
-    let b: { request: { body: string } };
-    try {
-      a = await app.call('providers.askPreview', admin(online.id) as never);
-      b = await app.call('providers.askPreview', admin(local.id) as never);
-    } catch (e) {
-      // La forme exacte de la demande d'administration est relue ci-dessous : un refus de forme ferait échouer l'essai.
-      throw new Error(`Aperçu de l’assistant Administration refusé : ${(e as Error).message}`);
-    }
-    // Seule différence permise : la demande « ne rien conserver » de l'étape 2 (service OpenAI en ligne).
+    const a = await app.call('providers.askPreview', admin(online.id) as never);
+    const b = await app.call('providers.askPreview', admin(local.id) as never);
+    // Seule différence permise : le paramètre « store: false » de l’étape 2 (service OpenAI en ligne).
     const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X').replace(',"store":false}', '}');
     expect(a.request.body).toContain(',"store":false}');
     expect(strip(a.request.body)).toBe(strip(b.request.body));
-    expect(a.notices.join(' ')).not.toContain('étiquettes');
+    expect(a.notices.join(' ')).toContain('Masquage avant l’envoi : aucun nom connu');
   });
 });

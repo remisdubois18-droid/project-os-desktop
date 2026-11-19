@@ -59,6 +59,8 @@ async function startOnlineServer(reply: () => string) {
 
 test('assistant Projet en ligne : aperçu sous étiquettes, corps reçu = aperçu, réponse aux vrais noms', async () => {
   const address = lanAddress();
+  // Relance 1 (M4) : jamais ignoré sans bruit — sous PROJECT_OS_REQUIRE_ACCESS=1 (recette), l'absence d'interface réseau est un échec.
+  expect(address !== null || process.env.PROJECT_OS_REQUIRE_ACCESS !== '1', 'PROJECT_OS_REQUIRE_ACCESS=1 : ce parcours exige une interface réseau hors boucle locale (connexion « hors du poste ») ; aucune sur cette machine.').toBe(true);
   test.skip(address === null, 'Aucune interface réseau hors boucle locale sur cette machine : la connexion « hors du poste » ne peut pas être simulée.');
   let ref = '';
   const server = await startOnlineServer(() => JSON.stringify({ answer: `Personne 1 doit être relancée (Courriel 1). Voir [${ref}].`, sources: [ref] }));

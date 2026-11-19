@@ -113,6 +113,34 @@ describe('« Réunion — actions »', () => {
     for (const label of ['Personne 1', 'Personne 2', 'Courriel 1', 'Montant A', 'Téléphone 1']) expect(stored, label).not.toContain(label);
   });
 
+  it('relance 1 (M6) — une étiquette que ce poste n’a pas posée : la proposition n’est pas créée, l’écran le dit, rien n’est écrit', async () => {
+    const c = await connect('openai', online(server.base.openai), ['meeting-actions']);
+    server.set({
+      reply: () =>
+        JSON.stringify({
+          actions: [
+            { title: 'Envoyer le compte rendu à Courriel 1', assignee: 'Personne 1', due: null, excerpt: null },
+            { title: 'Relancer Personne 9 pour le devis', assignee: 'Personne 2', due: null, excerpt: null },
+            { title: 'Préparer la salle', assignee: 'Personne 7', due: null, excerpt: null },
+          ],
+        }),
+    });
+    const preview = await app.call('providers.preview', input(c.id));
+    const run = await app.call('providers.run', { ...input(c.id), fingerprint: preview.fingerprint });
+    expect(run.proposals).toHaveLength(1);
+    expect(JSON.stringify(run.proposals)).toContain(`Envoyer le compte rendu à ${EMAIL}`);
+    const warnings = run.run.warnings.join(' | ');
+    expect(warnings).toContain('« Personne 9 »');
+    expect(warnings).toContain('« Personne 7 »');
+    expect(warnings).toContain('n’a pas été créée');
+    const db = app.requireSession().db;
+    const stored = db
+      .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'provider_runs'")
+      .map((t) => JSON.stringify(db.all(`SELECT * FROM "${t.name}"`)))
+      .join('\n');
+    for (const label of ['Personne 9', 'Personne 7', 'Relancer', 'Préparer la salle']) expect(stored, label).not.toContain(label);
+  });
+
   it('sur ce poste : le texte part tel quel, l’aperçu ne parle pas d’étiquettes', async () => {
     const c = await connect('openai', server.base.openai, ['meeting-actions']);
     const preview = await app.call('providers.preview', input(c.id));
