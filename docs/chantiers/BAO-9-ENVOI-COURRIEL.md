@@ -331,3 +331,10 @@ Posées par la session de l'étape 1 (2026-11-19) :
     décodée dépend de la forme des messages de `mail-wire.ts` (forme autre : seul le message exact est montré) ; serveurs
     simulés seulement ; compte rendu par SMTP : étape 2.
   - **Décisions ouvertes** : Q2 et Q3 (appliquées en attendant, inchangées) ; demandes D2, D4, D5, D6 ci-dessus.
+- 2026-11-19 — Suite vitest complète (`npx vitest run`, 1 759 s) : 1 645 fichiers réussis, 6 échoués, 5 ignorés ;
+  18 531 essais réussis, **19 échoués**, 202 ignorés, 2 échecs attendus. Les 19 échecs sont tous ceux du lecteur OneNote
+  facultatif (`one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix`, `documents-one`,
+  `formats-pieces` d'intégration) : « Module absent (build/one/win32-x64/project-os-one.wasm) : node scripts/one/build.mjs
+  --target wasm --cargo … » et « Le lecteur OneNote facultatif est absent » : composant non préparé dans ce conteneur
+  (cargo et rustc requis), sans lien avec BAO-9, qui ne touche aucun de ces fichiers. Aucun essai de communications, de
+  connecteurs ou d'écran n'échoue. `check-overlaps --statique --chantier BAO-9` en fin de session : aucun chevauchement.
