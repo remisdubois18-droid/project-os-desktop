@@ -282,6 +282,27 @@ describe('BAO-4 : droits en équipe', () => {
     expect(w.denials()).toBe(0);
   }, 120_000);
 
+  it('relance 1 : lecture partielle — seuls les éléments lus sont chargés ; un élément non lu dont les valeurs ne se relisent plus ne lève rien et ne dit rien', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }, { itemId: w.a2.id, day: MON, quantity: 2 }] });
+    // « Recette » (que Léa ne lit pas) porte des valeurs que la méthode n'admet plus : le chargement ordinaire de l'élément lève une
+    // erreur qui porte son identifiant.
+    w.a.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ charge: { cassé: true } }), w.a2.id);
+    expect(await refused(w.a.call('items.get', { id: w.a2.id }))).toMatchObject({ code: 'WORKSPACE_INVALID' });
+    await w.as(w.ids.lea);
+    const s = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(s.rows.map((r) => r.title)).toEqual(['Migration']);
+    expect(s.totals).toEqual({ planned: 10, actual: 3, remaining: 7, variance: 0 });
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week.rows.map((r) => r.title)).toEqual(['Migration']);
+    expect(JSON.stringify([s, week])).not.toContain(w.a2.id);
+    // Compte limité au type : il lit « Recette » ; l'erreur d'intégrité de l'élément qu'il lit lui est dite, comme par `items.get`.
+    await w.as(w.ids.theo);
+    expect(await refused(w.a.call('timesheets.summary', { projectId: w.alpha }))).toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(w.denials()).toBe(0);
+  }, 120_000);
+
   it('export « sans les noms des autres » : ni le nom de qui a saisi, ni celui de la personne citée au Journal ; l’identifiant de la personne reste', async () => {
     const w = await team();
     await w.as(w.ids.paul);

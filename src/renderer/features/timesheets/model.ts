@@ -71,6 +71,10 @@ export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: 
   return { entries, invalid };
 }
 
+/** Raison des cases désactivées d'une ligne terminée ou annulée (même règle que le service) : écrite sous la grille, liée à chaque case. */
+export const CLOSED_CELL_REASON =
+  'Case désactivée : l’élément est terminé ou annulé, aucun temps nouveau ne s’y saisit. Un temps déjà saisi s’y corrige ou s’y retire ; pour en ajouter, rouvrez l’élément.';
+
 /** Droit du compte courant lu dans l'aperçu de ses droits (`permissionFor`), sans appel « pour voir ». */
 export type EntryPermission = 'yes' | 'partial' | 'no';
 

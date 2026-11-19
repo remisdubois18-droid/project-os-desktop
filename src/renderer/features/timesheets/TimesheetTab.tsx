@@ -29,7 +29,7 @@ import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
+import { CLOSED_CELL_REASON, cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
 
 interface Loaded {
   account: AccountPin;
@@ -67,6 +67,11 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const access = entryAccess({ projectWritable: projectWritable(ctx.project), permission: data.entry });
   const writable = access.editable;
   const reasonId = `timesheets-readonly-${useId()}`;
+  // Ligne terminée ou annulée : seules les cases qui portent déjà un temps se corrigent ; la raison des autres est écrite sous la grille
+  // et rattachée à chacune (`aria-describedby`), l'infobulle (`title`) ne restant qu'un complément.
+  const closedId = `timesheets-closed-${useId()}`;
+  const closedCell = (r: TimesheetWeek['rows'][number], d: string): boolean => r.status !== 'open' && !r.cells.some((c) => c.day === d);
+  const anyClosed = writable && week.rows.some((r) => week.days.some((d) => closedCell(r, d)));
   const changes = useMemo(() => draftChanges(week, draft), [week, draft]);
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
@@ -148,6 +153,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
                 {week.days.map((d, k) => {
                   const text = cellText(r, d, draft);
                   const invalid = parseQuantity(text) === 'invalid';
+                  const closed = closedCell(r, d);
+                  const describedBy = [access.reason ? reasonId : null, closed && anyClosed ? closedId : null].filter((x) => x !== null).join(' ');
                   return (
                     <td key={d} className="timesheets-num">
                       <input
@@ -157,9 +164,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
                         value={text}
                         onChange={(e) => type(r.itemId, d, e.target.value)}
                         onKeyDown={(e) => move(e, i, k)}
-                        disabled={!writable || busy}
+                        disabled={!writable || busy || closed}
+                        title={closed ? `Élément ${r.status === 'done' ? 'terminé' : 'annulé'} : aucun temps nouveau ne s’y saisit.` : undefined}
                         aria-label={`${r.ref} ${r.title}, ${dayLongName(d)}, temps en ${unit}`}
-                        aria-describedby={access.reason ? reasonId : undefined}
+                        aria-describedby={describedBy === '' ? undefined : describedBy}
                         aria-invalid={invalid ? true : undefined}
                         data-row={i}
                         data-day={k}
@@ -201,6 +209,11 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
             <li key={n}>{n}</li>
           ))}
         </ul>
+      )}
+      {anyClosed && (
+        <p className="muted small" role="note" id={closedId} data-timesheets="cases-fermees">
+          {CLOSED_CELL_REASON}
+        </p>
       )}
       {otherUnitText(week.otherUnitEntries, unit) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite">
@@ -490,7 +503,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             ? week.team
               ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
               : 'Vous saisissez les temps de toute personne de la liste.'
-            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (votre rôle lit ce projet sans le modifier)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément — pour un élément porté par une seule personne, ce total est le sien.`}{' '}
+            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (votre rôle lit ce projet sans le modifier)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.`}{' '}
           Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
         </p>
         <div className="timesheets-toolbar">
