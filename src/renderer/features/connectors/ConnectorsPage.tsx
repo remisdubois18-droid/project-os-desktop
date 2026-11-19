@@ -14,6 +14,7 @@ import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
+import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
 import { SyncHistory } from './SyncHistory';
@@ -216,6 +217,7 @@ export function ConnectorsPage() {
       )}
 
       <MailPanel />
+      <MicrosoftPanel />
       {/* Emplacement de la publication vers un wiki (tranche CF0, vide ; rempli par CF4). */}
       <PagesPanel />
 

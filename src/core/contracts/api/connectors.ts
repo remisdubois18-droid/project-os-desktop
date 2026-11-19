@@ -231,7 +231,20 @@ const mailSendInput = {
   body: z.string().min(1).max(200_000),
 };
 /** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
-const m365MailInput = { ...mailSendInput, projectId: idSchema, meetingId: idSchema.optional() };
+/** Formats du compte rendu publié qui se joint à un courriel : ceux de `meetings.exportMinutes` (Word, page web). */
+export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
+/** Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux. */
+export const M365_ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
+const m365MailInput = {
+  ...mailSendInput,
+  projectId: idSchema,
+  meetingId: idSchema.optional(),
+  /**
+   * CONN-M365-2 : joint au courriel une version **publiée** du compte rendu de la réunion `meetingId` (obligatoire dans
+   * ce cas), au format choisi. Le fichier est celui de `meetings.exportMinutes`. Même valeur à l'aperçu et à l'envoi.
+   */
+  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+};
 const m365InviteInput = {
   id: idSchema,
   projectId: idSchema,
@@ -716,7 +729,7 @@ export interface ConnectorsResults {
   'connectors.m365Agenda': M365AgendaReading;
   'connectors.m365InvitePreview': M365InvitePreview;
   'connectors.m365InviteSend': M365SendTrace;
-  'connectors.m365MailPreview': MailSendPreview;
+  'connectors.m365MailPreview': M365MailPreview;
   'connectors.m365MailSend': M365SendTrace;
   'connectors.m365Sends': M365SendTrace[];
 }
@@ -891,6 +904,30 @@ export interface M365InvitePreview {
   fingerprint: string;
 }
 
+/** Pièce jointe d'un courriel Microsoft 365 (CONN-M365-2) : le compte rendu publié d'une réunion, tel qu'exporté. */
+export interface M365MailAttachment {
+  /** Nom du fichier joint (`CR-<référence>-v<n>.<ext>`). */
+  fileName: string;
+  format: (typeof M365_MINUTES_FORMATS)[number];
+  /** Version publiée jointe. */
+  version: number;
+  /** Dernière version publiée à l'instant de l'aperçu : si elle dépasse `version`, une version plus récente existe. */
+  latestVersion: number;
+  /** Taille du fichier joint, en octets (avant encodage). */
+  size: number;
+  /** Empreinte SHA-256 du fichier joint. */
+  sha256: string;
+}
+
+/**
+ * Aperçu d'un courriel Microsoft 365 (CONN-M365-2) : celui de la messagerie, plus la pièce jointe s'il y en a une.
+ * `message` reste le message exact remis à Graph, pièce encodée comprise ; `fingerprint` couvre ce message entier et la
+ * dernière version publiée du compte rendu (un compte rendu republié depuis l'aperçu rend l'accord sans valeur).
+ */
+export interface M365MailPreview extends MailSendPreview {
+  attachment: M365MailAttachment | null;
+}
+
 /** Trace d'un envoi par Microsoft 365 : celle de la messagerie, avec le genre et le projet ; jamais le texte. */
 export interface M365SendTrace extends MailSendTrace {
   kind: 'mail' | 'invitation';
@@ -902,6 +939,8 @@ export interface M365SendTrace extends MailSendTrace {
    */
   eventId: string | null;
   eventICalUId: string | null;
+  /** Courriel avec pièce jointe (CONN-M365-2) : nom, taille et empreinte du fichier joint — jamais son contenu ; `null` sinon. */
+  attachment: { fileName: string; size: number; sha256: string } | null;
 }
 
 export type ConnectorsApi = ModuleApi<typeof connectorsParams, ConnectorsResults>;

@@ -84,6 +84,10 @@ const PERSON_NAME_COLUMNS = new Set([
 const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   meeting_participants: new Set(['name']),
   connector_mail_accounts: new Set(['name']),
+  // CONN-M365-2 (demande M365-D8) : compte Microsoft 365 d'une personne — son adresse, son nom et le libellé du compte (souvent un
+  // nom) ; destinataires d'un envoi (liste JSON d'adresses, relevée telle quelle : la liste entière reçoit un pseudonyme).
+  connector_m365_accounts: new Set(['username', 'display_name', 'label']),
+  connector_m365_sends: new Set(['recipients']),
   // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
   workcal_people: new Set(['name']),
   // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).

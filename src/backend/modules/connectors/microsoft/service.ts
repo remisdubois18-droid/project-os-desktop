@@ -19,10 +19,20 @@
  *   ne sert qu'une fois » de `mail-service.ts` est privée et liée à SMTP : elle est rejouée ici à l'identique sur la
  *   table des envois Microsoft 365 (demande M365-D3 de la fiche : la partager).
  * - **Sans connexion** : chaque méthode qui lirait ou enverrait refuse nettement, avant tout réseau.
+ * - **À qui est le compte** (CONN-M365-2 ; réponse du propriétaire du 2026-11-18, « Aussi les chefs de projet ») : le
+ *   compte Microsoft 365 est celui de la personne qui l'a relié (`owner_id`). Elle seule s'en sert (`assertMine`) ; elle
+ *   seule le déconnecte ou le retire, sauf un compte qui administre les connecteurs sur tout l'espace
+ *   (`assertMineOrAdmin`), qui garde ce geste sûr sans jamais se servir du compte ; la liste ne rend à un compte que
+ *   les siens, sauf à cette même administration.
+ * - **Compte rendu joint** (CONN-M365-2, « Joindre le document ») : le fichier d'une version **publiée** est obtenu par
+ *   l'appel imbriqué `meetings.exportMinutes` (contrôle d'accès du compte qui envoie compris), dans un dossier de
+ *   travail privé créé puis effacé ici ; il part en pièce jointe d'un message `multipart/mixed`. L'empreinte de
+ *   l'accord couvre le message entier, pièce comprise, et la dernière version publiée.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, isAbsolute } from 'node:path';
-import { CONNECTOR_MAX_BYTES } from '../../../../core/contracts/api/connectors';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, isAbsolute, join } from 'node:path';
+import { CONNECTOR_MAX_BYTES, M365_ATTACHMENT_MAX_BYTES } from '../../../../core/contracts/api/connectors';
 import type {
   ConnectorRemoteTest,
   IncomingCalendarConfig,
@@ -30,11 +40,13 @@ import type {
   M365AgendaEntry,
   M365AgendaReading,
   M365InvitePreview,
+  M365MailAttachment,
+  M365MailPreview,
   M365SendTrace,
   M365State,
-  MailSendPreview,
   SyncChoices,
 } from '../../../../core/contracts/api/connectors';
+import type { MeetingDetail, MinutesExport } from '../../../../core/contracts/api/meetings';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, type M365Uses } from '../../../../core/connectors/microsoft/config';
 import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, selectAgendaEvents, type GraphEvent } from '../../../../core/connectors/microsoft/events';
@@ -52,7 +64,7 @@ import { parseJson } from '../../../util/json';
 import { isWithinDirectory } from '../../../util/paths';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
-import { OUTCOME_UNKNOWN, buildMessage, validAddress } from '../mail-wire';
+import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
 import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
 import { openAuthorization } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
@@ -74,6 +86,29 @@ const NOT_CONNECTED = 'Ce compte Microsoft 365 n’est pas connecté sur ce post
 const RECONNECT = 'Reconnexion nécessaire : la connexion de ce compte Microsoft 365 n’est plus valable sur ce poste (jeton refusé ou expiré, application ou adresse modifiée, ou coffre en échec). Reconnectez-le depuis « Connecteurs ». Rien n’a été lu ni envoyé.';
 
 const secretKey = (id: string) => `connectors/m365-${id}`;
+
+/**
+ * Ce que le service demande au reste du produit, fourni par `handlers.ts` : toujours par l'API (`ctx.app.call`), donc
+ * avec le contrôle d'accès du compte de l'appel — jamais autour.
+ */
+export interface MicrosoftPorts {
+  /**
+   * Vrai si le compte de l'appel administre les connecteurs sur tout l'espace (ou si l'espace est individuel, sans
+   * contrôle de droits) : il voit tous les comptes Microsoft 365 du poste, peut déconnecter et retirer celui d'un autre.
+   */
+  administers(): Promise<boolean>;
+  /** Réunion et ses versions publiées (`meetings.get`). */
+  meeting(meetingId: string): Promise<MeetingDetail>;
+  /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
+  exportMinutes(p: { meetingId: string; version: number; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+}
+
+/** Type de contenu de la pièce jointe, par format du compte rendu exporté. */
+const MINUTES_CONTENT_TYPES = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  html: 'text/html; charset=utf-8',
+} as const;
+const MINUTES_FORMAT_LABELS = { docx: 'document Word', html: 'page web' } as const;
 
 interface AccountRow {
   id: string;
@@ -110,6 +145,9 @@ interface SendRow {
   error: string | null;
   event_id: string | null;
   event_ical_uid: string | null;
+  attachment_name: string | null;
+  attachment_size: number | null;
+  attachment_sha256: string | null;
 }
 
 interface Pending {
@@ -124,6 +162,13 @@ interface MailInput {
   to: string[];
   subject: string;
   body: string;
+  minutes?: { version: number; format: 'docx' | 'html' } | undefined;
+}
+
+/** Pièce jointe prête : ce que l'aperçu en dit, et ses octets. */
+interface Piece {
+  info: M365MailAttachment;
+  content: Buffer;
 }
 
 interface InviteInput extends Omit<InvitationInput, 'location'> {
@@ -144,6 +189,8 @@ interface Outgoing {
   request: GraphRequest;
   /** Stamp de minute de l'aperçu (un accord vaut dans sa minute). */
   minute: string;
+  /** Pièce jointe du courriel, pour la trace et le résumé (jamais son contenu). */
+  attachment?: M365MailAttachment | undefined;
 }
 
 /**
@@ -170,6 +217,7 @@ export class MicrosoftService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
+    private readonly ports: MicrosoftPorts,
   ) {}
 
   /* ------------------------------------------------------------------------------------------ Comptes */
@@ -265,10 +313,16 @@ export class MicrosoftService {
     this.s.record({ projectId, entityKind: M365_SEND_ENTITY, entityId: sendId, action, data: { ref: 'Microsoft 365', title, summary, sendId, ...(meetingId ? { meetingId } : {}) } });
   }
 
-  list(p: { includeArchived?: boolean | undefined } = {}): M365Account[] {
+  /**
+   * Comptes du poste. Un compte ne voit que ceux qu'il a reliés (adresse et nom de la personne compris) ; seul un compte
+   * qui administre les connecteurs sur tout l'espace les voit tous (choix prudent, question 2 de la fiche CONN-M365-2).
+   */
+  async list(p: { includeArchived?: boolean | undefined } = {}): Promise<M365Account[]> {
+    const all = await this.ports.administers();
+    const me = this.s.actor.id;
     return this.s.db
       .all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id')
-      .filter((r) => p.includeArchived || !r.archived_at)
+      .filter((r) => (p.includeArchived || !r.archived_at) && (all || r.owner_id === me))
       .map((r) => this.toAccount(r));
   }
 
@@ -332,7 +386,19 @@ export class MicrosoftService {
     this.refreshing.clear();
   }
 
-  disconnect(p: { id: string }): M365Account {
+  /**
+   * Déconnecter ou retirer : la personne qui a relié le compte, ou un compte qui administre les connecteurs sur tout
+   * l'espace (geste sûr : il efface des jetons, il ne s'en sert pas). Contrôlé **avant** tout effet : ni jeton effacé,
+   * ni connexion en attente fermée, ni ligne écrite pour le compte d'un autre.
+   */
+  private async assertMineOrAdmin(r: AccountRow): Promise<void> {
+    if (r.owner_id === this.s.actor.id) return;
+    if (await this.ports.administers()) return;
+    throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié par ${r.created_by} : lui seul, ou une personne qui administre les connecteurs de l’espace, peut le déconnecter ou le retirer. Rien n’a été modifié.`);
+  }
+
+  async disconnect(p: { id: string }): Promise<M365Account> {
+    await this.assertMineOrAdmin(this.row(p.id));
     const r = this.row(p.id);
     this.forget(r.id);
     this.s.tx(() => {
@@ -342,7 +408,8 @@ export class MicrosoftService {
     return this.toAccount(this.row(r.id));
   }
 
-  archive(p: { id: string; rev: number }): M365Account {
+  async archive(p: { id: string; rev: number }): Promise<M365Account> {
+    await this.assertMineOrAdmin(this.row(p.id));
     this.s.tx(() => {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
@@ -773,20 +840,64 @@ export class MicrosoftService {
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.map((b) => b.replace(/[\r\n]+/g, ' ')).join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     const subject = p.subject.trim();
+    // Pièce jointe : après tous les contrôles sans lecture (compte, usage, projet, réunion du projet, adresses, objet).
+    const piece = p.minutes ? await this.minutesPiece(p.meetingId, p.minutes) : null;
     const minute = this.minute();
     const bodySha256 = sha256(new TextEncoder().encode(p.body));
-    const stamp = checksumOf({ a: r.id, to, s: subject, b: bodySha256, minute }).slice(0, 24);
+    const stamp = checksumOf({ a: r.id, to, s: subject, b: bodySha256, minute, ...(piece ? { piece: piece.info.sha256 } : {}) }).slice(0, 24);
     const domain = (from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
+    const mail = { from, to, subject, body: p.body, date: minute, messageId: `<${stamp}@${domain}>` };
     // Même message que la messagerie (`buildMessage`) : c'est lui qui est montré, puis remis tel quel à Graph (MIME, base64).
-    const message = buildMessage({ from, to, subject, body: p.body, date: minute, messageId: `<${stamp}@${domain}>` });
-    const fingerprint = checksumOf({ kind: 'mail', account: [r.id, r.client_id, r.graph, from], project: p.projectId, meeting: p.meetingId ?? null, message });
+    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (stable dans la minute).
+    const message = piece
+      ? buildMessageWithAttachment(mail, { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, `=_ProjectOS_${stamp}`)
+      : buildMessage(mail);
+    // L'accord couvre le message entier (pièce encodée comprise) et, avec une pièce, la dernière version publiée : un
+    // compte rendu republié depuis l'aperçu change l'empreinte, donc l'envoi est refusé.
+    const fingerprint = checksumOf({
+      kind: 'mail',
+      account: [r.id, r.client_id, r.graph, from],
+      project: p.projectId,
+      meeting: p.meetingId ?? null,
+      message,
+      ...(piece ? { minutes: { version: piece.info.version, latest: piece.info.latestVersion, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
+    });
     const request: GraphRequest = { method: 'POST', target: 'me/sendMail', headers: { 'content-type': 'text/plain' }, body: Buffer.from(message, 'utf8').toString('base64') };
-    return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute } };
+    return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute, attachment: piece?.info } };
   }
 
-  async mailPreview(p: MailInput): Promise<MailSendPreview> {
+  /**
+   * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe. Lecture de la réunion et fabrication du
+   * fichier par l'API (`meetings.get`, `meetings.exportMinutes`) : droits du compte de l'appel, version non publiée
+   * refusée, aucune seconde fabrication du document. Le fichier passe par un dossier de travail privé du poste, hors
+   * de l'espace, effacé dans tous les cas.
+   */
+  private async minutesPiece(meetingId: string | undefined, want: { version: number; format: 'docx' | 'html' }): Promise<Piece> {
+    if (!meetingId) throw new PosError('VALIDATION', 'Le compte rendu joint est celui d’une réunion : envoyez-le depuis l’écran de cette réunion. Rien n’a été envoyé.');
+    const versions = (await this.ports.meeting(meetingId)).minutesVersions.map((v) => v.version);
+    if (versions.length === 0) throw new PosError('VALIDATION', 'Cette réunion n’a pas de compte rendu publié. Publiez le compte rendu avant de l’envoyer. Rien n’a été envoyé.');
+    if (!versions.includes(want.version)) throw new PosError('VALIDATION', `La version ${want.version} du compte rendu n’est pas publiée. Rien n’a été envoyé.`);
+    const tooBig = (size: number) =>
+      new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 3 Mo, Microsoft Graph demande un envoi en plusieurs morceaux, que Project OS ne fait pas. Rien n’a été envoyé.`);
+    const dir = mkdtempSync(join(tmpdir(), 'pos-m365-cr-'));
+    try {
+      const out = await this.ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
+      // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).
+      if (!out.written || !isWithinDirectory(dir, out.written.path)) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
+      // Taille lue sur le fichier lui-même, avant de le charger.
+      const onDisk = statSync(out.written.path).size;
+      if (onDisk > M365_ATTACHMENT_MAX_BYTES) throw tooBig(onDisk);
+      const content = readFileSync(out.written.path);
+      if (content.length > M365_ATTACHMENT_MAX_BYTES) throw tooBig(content.length);
+      return { content, info: { fileName: out.fileName, format: want.format, version: want.version, latestVersion: Math.max(...versions), size: content.length, sha256: sha256(content) } };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  async mailPreview(p: MailInput): Promise<M365MailPreview> {
     const { r, from, message, out } = await this.mailOutgoing(p);
-    return { destination: new URL(this.apiBase(r)).host, from, to: out.recipients, subject: out.subject, message, size: out.size, fingerprint: out.fingerprint };
+    return { destination: new URL(this.apiBase(r)).host, from, to: out.recipients, subject: out.subject, message, size: out.size, fingerprint: out.fingerprint, attachment: out.attachment ?? null };
   }
 
   private async inviteOutgoing(p: InviteInput): Promise<{ r: AccountRow; from: string; out: Outgoing }> {
@@ -849,7 +960,7 @@ export class MicrosoftService {
     let created: { id: string | null; iCalUId: string | null } = { id: null, iCalUId: null };
     const trace = (outcome: 'sent' | 'failed', error: string | null) =>
       this.s.db.run(
-        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         r.id,
         p.projectId,
@@ -866,6 +977,9 @@ export class MicrosoftService {
         error,
         outcome === 'sent' ? created.id : null,
         outcome === 'sent' ? created.iCalUId : null,
+        out.attachment?.fileName ?? null,
+        out.attachment?.size ?? null,
+        out.attachment?.sha256 ?? null,
       );
     try {
       let failure: PosError | null = null;
@@ -909,7 +1023,7 @@ export class MicrosoftService {
           'sent',
           out.subject,
           out.kind === 'mail'
-            ? `Courriel « ${out.subject} » envoyé à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} par Microsoft 365 (accord explicite ; texte non conservé)`
+            ? `Courriel « ${out.subject} » envoyé à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} par Microsoft 365${out.attachment ? `, avec le compte rendu joint « ${out.attachment.fileName} » (version ${out.attachment.version}, ${MINUTES_FORMAT_LABELS[out.attachment.format]})` : ''} (accord explicite ; texte non conservé)`
             : `Invitation « ${out.subject} » envoyée par Outlook à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} (accord explicite ; texte non conservé)`,
           p.meetingId,
         );
@@ -926,6 +1040,6 @@ export class MicrosoftService {
     this.s.projects.get(p.projectId);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_m365_sends WHERE project_id = ? ORDER BY at DESC, id DESC', p.projectId)
-      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, eventId: x.event_id ?? null, eventICalUId: x.event_ical_uid ?? null }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, eventId: x.event_id ?? null, eventICalUId: x.event_ical_uid ?? null, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null }));
   }
 }
