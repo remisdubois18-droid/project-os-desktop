@@ -585,3 +585,40 @@ refusée ; branche déjà reliée acceptée ; échec de l'enregistrement tu ; `b
 proposée et un refus du noyau est alors affiché tel quel (c'est un vrai essai de la personne). La tâche créée n'a que son titre
 et son type ; ses autres champs se remplissent dans sa fiche. L'action n'est pas annulable d'un geste (la tâche se supprime
 depuis sa fiche).
+
+### 2026-11-19 — T3 procédure simple (UC-16, UC-21)
+
+**Livré.**
+- « Nouveau schéma » propose **Procédure** (premier nœud « Début »). Formes début, étape, décision (losange), fin (trait
+  épais : jamais la seule couleur) ; couloirs par acteur (ajout, renommage, retrait ; une étape se range dans un couloir) ;
+  liens libellés (« Oui », « Non ») et retour vers une étape précédente ; « Ajouter une étape » relie l'étape suivante et garde
+  le couloir. `features/diagrams/ProcedureControls.tsx` (champs du nœud et panneau « Couloirs », rien pour une carte d'idées).
+- Disposition dagre de gauche à droite, couloirs en bandes horizontales dans l'ordre des couloirs (`layout.ts`, livré à T2).
+- Plan numéroté dans l'ordre de lecture, avec couloir et « si… alors… ».
+- Export SVG (losange, couloirs nommés, flèches) et **export `.vsdx`** par le service : `diagramToVsdxGraph` puis `vsdxParts`
+  **inchangé**, archive composée par `packageBytes` et écrite par l'aide R-41. Les pertes sont **dites à l'écran avant
+  l'export** (fenêtre « Exporter pour Visio ? », « Annuler » n'écrit rien) et au guide.
+
+**Demande D6 de l'étude (garder la disposition en `.vsdx`) : non jugée nécessaire pour cette tranche**, donc aucune demande
+nouvelle. L'export `.vsdx` est un brouillon honnête (topologie et libellés) ; le SVG et le PDF portent le dessin fidèle. Si le
+propriétaire veut un `.vsdx` fidèle, il faudra un ajout à `vsdx-writer.ts` (positions et formes facultatives), zone COORD.
+
+**Fichiers.** Nouveaux : `src/renderer/features/diagrams/ProcedureControls.tsx` ; `tests/integration/schemas-t3-export.test.ts` ;
+`tests/e2e/schemas-t3-procedure.spec.ts`. Modifiés (mes fichiers) : `features/diagrams/{kinds.ts,extras.tsx,ExportActions.tsx}`,
+`backend/modules/documents/diagram-export.ts`. Partagés, ajouts seuls : `docs/guide/04-projets-vues.md` (procédure, export
+Visio ; trois de mes paragraphes de T2 réécrits), `docs/CONTRACTS.md` (+1 ligne). `vsdx-writer.ts` : **non touché**.
+
+**Essais rouges d'abord.** `tests/integration/schemas-t3-export.test.ts` : 5 rouges sur 5 avant l'export `.vsdx`, puis 5 verts
+(une attente de l'essai SVG corrigée : un libellé plus large que son nœud est coupé en lignes).
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries` : passent. `npx vitest run` sur les 13 fichiers
+`schemas-*` et les 16 fichiers qui lisent le guide : 394 réussis, 0 échoué. `node scripts/build.mjs` : passe. e2e
+`schemas-t2-carte`, `schemas-t2-carte-reliee`, `schemas-t2b-tache`, `schemas-t3-procedure` : **7 réussis, 0 échoué** (la
+procédure de dix étapes est construite à l'écran, étapes saisies au clavier ; le `.vsdx` écrit est rouvert et relu).
+Le `.vsdx` est ouvert par le lecteur vsdx du produit (`readerFor`) dans l'essai d'intégration. Mutations : 8 lancées,
+**7 tuées** ; 1 survivante équivalente (contrôle explicite « forme réservée à la procédure » dans `setNodeShape` : sans lui,
+la revalidation du noyau refuse de même, avec une phrase voisine).
+
+**Limites de T3.** Pas de BPMN (hors mission). Les liens sont droits : un retour traverse le dessin. Un couloir sans étape
+n'est pas dessiné (il reste listé dans le panneau). Une procédure large est affichée réduite pour tenir dans le cadre (boutons
+de zoom). Aucun logiciel Visio n'a ouvert le fichier ici : seul le lecteur du produit l'a relu.

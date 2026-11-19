@@ -7,19 +7,28 @@
  * (`prepareExportTarget`, `writeExportFile`) ; le nom est contrôlé d'abord (ni « : », ni nom réservé de Windows, ni nom de
  * programme), rien n'est lu ni écrit si la destination est refusée.
  *
- * Tranches : SVG (T2). `.vsdx` (T3), PNG et PDF (T4) répondent `UNSUPPORTED` jusqu'à leur tranche.
+ * `.vsdx` : conversion du modèle vers le graphe de l'écrivain existant (`diagramToVsdxGraph`), puis `vsdxParts` **inchangé** ;
+ * l'archive est composée en mémoire (`packageBytes`, comme `documents/vsdx.ts`) et écrite par l'aide R-41. L'écrivain recalcule la
+ * disposition et ne dessine que des rectangles : positions, losanges, couleurs et couloirs dessinés sont perdus (dit à l'écran et au guide).
+ *
+ * Tranches : SVG (T2), `.vsdx` (T3). PNG et PDF (T4) répondent `UNSUPPORTED` jusqu'à leur tranche.
  */
 import { existsSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { diagramSvg, type DiagramExportFormat } from '../../../core/diagrams';
+import { diagramSvg, diagramToVsdxGraph, type DiagramExportFormat } from '../../../core/diagrams';
+import { vsdxParts } from '../../../core/formats/vsdx-writer';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { prepareExportTarget, writeExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { loadDiagram } from './diagram-store';
+import { packageBytes } from './package';
 import type { DocumentService } from './service';
+
+/** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
+const FIRST_PART = '[Content_Types].xml';
 
 const notYet = (what: string) => new PosError('UNSUPPORTED', `${what} n’est pas encore disponible dans cette version de l’application.`);
 
@@ -66,7 +75,10 @@ export async function exportDiagram(ctx: ModuleContext, documents: DocumentServi
   const stored = loadDiagram(documents, p.documentId, p.versionId);
   let content: Uint8Array | string;
   if (p.format === 'svg') content = diagramSvg(stored.model, { title: stored.title }).svg;
-  else throw notYet(p.format === 'vsdx' ? 'L’export d’un schéma en .vsdx' : 'L’export d’un schéma en PDF');
+  else if (p.format === 'vsdx') {
+    const parts = vsdxParts(diagramToVsdxGraph(stored.model, stored.title));
+    content = packageBytes(parts.map((part) => ({ name: part.name, data: Buffer.from(part.data, 'utf8') })), [FIRST_PART]);
+  } else throw notYet('L’export d’un schéma en PDF');
   const written = writeExport(target, content, WHAT[p.format].subject);
   return { path: written.path, format: p.format, version: stored.version, sha256: written.sha256, size: written.size, replaced: written.replaced };
 }

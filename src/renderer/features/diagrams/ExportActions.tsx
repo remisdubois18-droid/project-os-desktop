@@ -1,11 +1,12 @@
 /**
  * Exports d'un schéma (chantier SCHEMAS). Le fichier est produit **par le service depuis la version enregistrée** (relue et
  * validée), jamais depuis ce que l'écran affiche : tant que des changements ne sont pas enregistrés, l'export attend.
- * T2 : SVG. Les autres formats arrivent avec leur tranche (`.vsdx` : T3 ; PNG et PDF : T4).
+ * T2 : SVG. T3 : `.vsdx`, dont les pertes sont dites **avant** l'export. PNG et PDF arrivent avec T4.
  */
 import { useState } from 'react';
 import type { DiagramExportFormat } from '../../../core/diagrams';
 import { call, toApiError } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { exportFileName } from './DiagramEditor';
@@ -18,7 +19,14 @@ interface ServiceFormat {
   note: string;
 }
 
-export const SERVICE_FORMATS: readonly ServiceFormat[] = [{ format: 'svg', button: 'Exporter en SVG…', filter: 'Image vectorielle (.svg)', note: '' }];
+/** Ce que l'export `.vsdx` ne garde pas : l'écrivain existant recalcule la disposition et ne dessine que des rectangles. */
+export const VSDX_LOSSES =
+  'L’export Visio garde les nœuds, les liens et leurs libellés. Il ne garde pas la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs, ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé.';
+
+export const SERVICE_FORMATS: readonly ServiceFormat[] = [
+  { format: 'svg', button: 'Exporter en SVG…', filter: 'Image vectorielle (.svg)', note: '' },
+  { format: 'vsdx', button: 'Exporter pour Visio (.vsdx)…', filter: 'Dessin Visio (.vsdx)', note: VSDX_LOSSES },
+];
 
 export const UNSAVED_EXPORT = 'Enregistrez d’abord : l’export part de la version enregistrée.';
 
@@ -26,6 +34,7 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const exportTo = async (f: ServiceFormat) => {
+    if (f.note && !(await askConfirm({ title: 'Exporter pour Visio ?', message: f.note, confirmLabel: 'Exporter quand même', cancelLabel: 'Annuler', danger: false }))) return;
     setBusy(true);
     try {
       const target = await call('shell.chooseSaveTarget', { title: `Exporter le schéma (version ${version})`, defaultPath: exportFileName(title, version, f.format), filters: [{ name: f.filter, extensions: [f.format] }] });

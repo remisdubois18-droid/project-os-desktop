@@ -1141,8 +1141,12 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 
 ## Les schémas
 
-L’onglet **Schémas** d’un projet sert à dessiner une **carte d’idées** : une idée centrale et ses branches. Il est
-présent dès que la méthode du projet a un type de document.
+L’onglet **Schémas** d’un projet sert à dessiner, au choix :
+
+- une **carte d’idées** : une idée centrale et ses branches ;
+- une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur.
+
+Il est présent dès que la méthode du projet a un type de document.
 
 Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’onglet « Documents », avec ses versions.
 **Chaque enregistrement fait une nouvelle version** ; les versions précédentes sont gardées.
@@ -1150,8 +1154,10 @@ Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’ong
 ### Créer un schéma
 
 1. Ouvrez l’onglet **Schémas**, puis cliquez sur **Nouveau schéma**.
-2. Donnez un titre. Si la méthode a plusieurs types de document, choisissez-en un.
-3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud, qui porte le titre.
+2. Donnez un titre et choisissez la sorte : **Carte d’idées** ou **Procédure**. Si la méthode a plusieurs types de
+   document, choisissez-en un.
+3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une
+   procédure).
 
 ### Ce que montre l’écran
 
@@ -1197,6 +1203,22 @@ devient le titre de la tâche. Deux opérations se suivent : la tâche est cré�
 lien (et avec vos changements en cours). Elles ne forment pas un tout : si l’enregistrement du schéma est refusé, **la
 tâche existe quand même** ; l’écran le dit, montre la branche reliée et vous laisse enregistrer de nouveau.
 
+### Dessiner une procédure
+
+Une procédure se lit par ses liens, dans le sens des flèches.
+
+- **Ajouter une étape** (Alt + N) crée l’étape suivante, reliée à l’étape choisie et placée dans le même couloir.
+- **Forme** donne son rôle à un nœud : **Début** et **Fin** sont arrondis (la fin a un trait épais), **Décision** est un
+  losange, **Étape** un rectangle.
+- Une décision a plusieurs sorties : reliez-la à chaque suite (« Relier à »), puis donnez un libellé à chaque lien
+  (« Oui », « Non »). Un lien peut revenir à une étape précédente.
+- **Couloirs** : ajoutez un couloir par acteur dans le panneau « Couloirs », puis rangez chaque étape dans le sien
+  (« Couloir (acteur) »). Retirer un couloir garde ses étapes, sans couloir.
+- **Disposer automatiquement** range la procédure de gauche à droite et chaque couloir en bande.
+
+Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions en clair : « 7. Décision : Avis favorable ?
+(couloir : Direction) — si « Oui » alors étape 8 ; si « Non » alors étape 4 ».
+
 ### Enregistrer
 
 **Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,
@@ -1207,8 +1229,14 @@ Sans le droit de modifier le document, le schéma s’ouvre en **lecture seule**
 
 ### Exporter
 
-**Exporter en SVG…** écrit une image vectorielle du schéma, à l’emplacement de votre choix. L’export part de la
-**version enregistrée** : enregistrez d’abord. Un fichier existant n’est remplacé qu’après votre confirmation.
+Les exports partent de la **version enregistrée** : enregistrez d’abord. Le fichier est écrit à l’emplacement de votre
+choix ; un fichier existant n’est remplacé qu’après votre confirmation.
+
+- **Exporter en SVG…** : une image vectorielle, fidèle au dessin.
+- **Exporter pour Visio (.vsdx)…** : un dessin Visio **simplifié**. Il garde les nœuds, les liens et leurs libellés. Il
+  **ne garde pas** la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs,
+  ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé (« Décision : Avis
+  favorable ? [Direction] »). L’application le rappelle avant d’exporter.
 
 ### Limites à connaître
 
