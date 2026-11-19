@@ -260,7 +260,7 @@ Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du proj
    pas arbitré (point A3). Copyleft fort (GPL/AGPL) exclu des composants distribués sans décision explicite.
 3. Fonctionnement hors ligne, activité du projet, sécurité, taille.
 4. Consigner la revue ici (date, version, licence, alternatives) et ajouter le paquet à la liste `SHIPPED` de
-   `scripts/check-licenses.mjs` s'il est distribué.
+   `scripts/licences-lib.mjs` (lue par `scripts/check-licenses.mjs`) s'il est distribué.
 
 ## Candidats notés pour les vagues suivantes (non adoptés, à évaluer)
 
@@ -289,7 +289,7 @@ JSON, sans lien avec le code de MPXJ.
 
 **Non distribué** : préparé sur le poste par `npm run prepare:mpp` (JAR épinglés par
 SHA-256), jamais dans l’installateur, donc hors de la liste `SHIPPED` de
-`scripts/check-licenses.mjs`. Les empreintes sont figées dans le code du produit : un
+`scripts/licences-lib.mjs` (lue par `scripts/check-licenses.mjs`). Les empreintes sont figées dans le code du produit : un
 MPXJ modifié est refusé. Une livraison dans l’installateur exigerait donc d’abord de
 revoir ce point (remplaçabilité de la bibliothèque, LGPL § 6) et un avis juridique :
 question IMP-MPP-Q1 au propriétaire. Sans le composant, le produit refuse un `.mpp` avec

@@ -26,8 +26,9 @@
  * pour un repère : un repère commence toujours par U+E007B ou U+E007D, que ces drapeaux n'emploient pas.
  *
  * Limites : conservation éprouvée avec LibreOffice Impress 24.2 sous Linux seulement (PowerPoint non essayé) ; les repères
- * suivent le texte copié (presse-papiers, couche de texte d'un PDF exporté) ; un texte collé à la frontière d'une valeur
- * peut tomber hors des repères.
+ * suivent le texte copié dans l'éditeur du poste (presse-papiers) ; depuis FMT-PPTX2 (D-256), ils sont retirés de ce qui sort
+ * de l'espace par le produit (PDF, aperçu, ancien format Office, copie d'un modèle) ; un texte collé à la frontière d'une
+ * valeur peut tomber hors des repères.
  */
 import { PosError } from '../contracts/errors';
 import { el, elements, firstElement, innerText, rootElement, textNode, cloneNode, type XmlDocument, type XmlElement, type XmlNode } from './xml';
