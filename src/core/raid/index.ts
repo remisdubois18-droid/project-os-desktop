@@ -4,3 +4,4 @@ export * from './overview';
 export * from './recommended';
 export * from './edit';
 export * from './review';
+export * from './decisions';

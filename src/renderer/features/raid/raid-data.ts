@@ -3,7 +3,9 @@
  * appel « pour voir » qui inscrirait un refus au Journal.
  */
 import type { RiskLevelRef } from '../../../core/contracts/api/risks';
+import type { Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
+import { DECIDED_IN } from '../../../core/raid/decisions';
 import { calendarFor, type ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import type { CalendarOfPerson } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
@@ -64,4 +66,21 @@ export async function canWrite(method: 'items.update' | 'links.create' | 'links.
 /** « Marquer revu » : une seule écriture ordinaire de l'élément (`items.update`, avec sa révision). */
 export async function markReviewed(item: { id: string; rev: number }, fields: Record<string, string>): Promise<void> {
   await call('items.update', { id: item.id, rev: item.rev, fields });
+}
+
+/* ------------------------------------------------------------------ Étape 3 : décisions et réunions */
+
+/** Liens « décision prise en réunion » du projet, lus sans trace (`callIfAllowed`) ; `null` : droit absent, rien appelé. */
+export async function loadDecisionLinks(projectId: string): Promise<Link[] | null> {
+  return callIfAllowed('links.list', { projectId, kind: DECIDED_IN }, projectId);
+}
+
+/** Lier une décision à une réunion du projet : `links.create`, genre `decided_in` (règle existante des liens). */
+export async function linkMeeting(projectId: string, decisionId: string, meetingId: string): Promise<Link> {
+  return call('links.create', { projectId, fromId: decisionId, toId: meetingId, kind: DECIDED_IN });
+}
+
+/** Délier : `links.delete` du lien `decided_in`. */
+export async function unlinkMeeting(linkId: string): Promise<void> {
+  await call('links.delete', { id: linkId });
 }

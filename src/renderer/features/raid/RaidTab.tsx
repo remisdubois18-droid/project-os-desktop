@@ -9,13 +9,14 @@ import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeDecisions, computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadReviewCalendar, loadRiskLevels, raidToday, type RiskLevels } from './raid-data';
+import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, raidToday, type RiskLevels } from './raid-data';
+import { decisionColumns } from './RaidDecisions';
 import { RaidReviews } from './RaidReviews';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
@@ -108,6 +109,20 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, reviewsWanted, writable, today],
     concerns,
   );
+  const hasDecisions = view.sections.some((x) => x.key === 'decisions' && x.configured);
+  const links = useQuery(
+    async () =>
+      hasDecisions
+        ? {
+            links: await loadDecisionLinks(ctx.project.id),
+            create: writable && (await canWrite('links.create', ctx.project.id)),
+            remove: writable && (await canWrite('links.delete', ctx.project.id)),
+          }
+        : null,
+    [ctx.project.id, hasDecisions, writable],
+    concerns,
+  );
+  const decisions = useMemo(() => (links.data ? computeDecisions(def, state.config, ctx.items, links.data.links) : null), [links.data, def, state.config, ctx.items]);
   const reviews = useMemo(
     () =>
       reviewsWanted && side.data
@@ -162,7 +177,19 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
-          {s.configured && <Rows section={s} ctx={ctx} {...(s.key === 'risks' ? { extra: RisksExtra(levels.data) } : {})} />}
+          {s.key === 'decisions' && decisions && (
+            <p className="small muted" data-raid="decisions-note">
+              {decisions.missing > 0 && `${plural(decisions.missing, 'décision sans', 'décisions sans')} « ${decisions.reasonLabel} ». `}
+              {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
+            </p>
+          )}
+          {s.configured && (
+            <Rows
+              section={s}
+              ctx={ctx}
+              {...(s.key === 'risks' ? { extra: RisksExtra(levels.data) } : s.key === 'decisions' && decisions && links.data ? { extra: decisionColumns(ctx, decisions, links.data) } : {})}
+            />
+          )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
         </section>
       ))}

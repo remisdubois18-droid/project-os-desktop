@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { newRiskReview, raidBlockOf, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
+import { newRiskReview, raidBlockOf, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
@@ -46,6 +46,7 @@ export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
         )}
       </fieldset>
       <RiskReviewSettings draft={draft} apply={apply} />
+      <DecisionSettings draft={draft} apply={apply} />
       <div className="raid-studio-example">
         <Button onClick={addExample}>Ajouter un registre des problèmes (exemple à valider)</Button>
         {refusal && (
@@ -136,6 +137,29 @@ function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: 
           );
         })
       )}
+    </fieldset>
+  );
+}
+
+/** Décisions : champ texte du « pourquoi », par type de trait `decision`. */
+function DecisionSettings({ draft, apply }: { draft: MethodDefinition; apply: (next: MethodDefinition) => void }) {
+  const types = draft.objectTypes.filter((t) => t.traits.includes('decision'));
+  const decisions = raidBlockOf(draft).decisions ?? [];
+  if (types.length === 0) return null;
+  return (
+    <fieldset className="raid-studio-decisions">
+      <legend>Décisions : champ du « pourquoi »</legend>
+      {types.map((t) => (
+        <FieldSelect
+          key={t.key}
+          id={`raid-reason-${t.key}`}
+          label={`« Pourquoi » des « ${t.pluralLabel} »`}
+          value={decisions.find((d) => d.typeKey === t.key)?.reasonField}
+          fields={t.fields.filter((f) => f.type === 'text' || f.type === 'longtext')}
+          optional
+          onChange={(v) => apply(setDecisionReason(draft, t.key, v))}
+        />
+      ))}
     </fieldset>
   );
 }

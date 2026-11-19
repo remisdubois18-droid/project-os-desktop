@@ -42,4 +42,19 @@ describe('emplacement RAID du Studio', () => {
     expect(bad).toContain('data-raid="studio-anomalies"');
     expect(bad).toContain('Type d’élément inconnu : inconnu.');
   });
+
+  it('revue proposée seulement pour un type de risque configuré ; « pourquoi » : champs texte des types de décision', () => {
+    const plain = render(structuredClone(simpleMethod_1_3_0)).h;
+    expect(plain).toContain('Réglez d’abord le module Risques');
+    const h = render(raidMethod({ decisions: [{ typeKey: 'decision', reasonField: 'pourquoi' }], riskReviews: [{ typeKey: 'risque', nextReviewField: 'prochaine_revue' }] })).h;
+    expect(h).toMatch(/<input type="checkbox" checked=""[^>]*\/> Revue des\s*« Risques »/);
+    expect(h).toContain('<label for="raid-next-risque">Prochaine revue</label>');
+    const reason = h.match(/<select id="raid-reason-decision">(.*?)<\/select>/)![1]!;
+    expect([...reason.matchAll(/<option value="([^"]*)"( selected="")?>/g)].map((m) => [m[1], !!m[2]])).toEqual([
+      ['', false],
+      ['description', false],
+      ['pourquoi', true],
+    ]);
+  });
 });
+

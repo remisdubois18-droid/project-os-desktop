@@ -45,3 +45,10 @@ export function newRiskReview(def: MethodDefinition, typeKey: string): RaidRiskR
   if (dates[1]) cfg.lastReviewField = dates[1].key;
   return cfg;
 }
+
+/** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision. */
+export function setDecisionReason(def: MethodDefinition, typeKey: string, reasonField: string): MethodDefinition {
+  const block = raidBlockOf(def);
+  const list = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
+  return withRaidBlock(def, { ...block, decisions: reasonField ? [...list, { typeKey, reasonField }] : list });
+}

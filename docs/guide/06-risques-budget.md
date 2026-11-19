@@ -75,6 +75,14 @@ main. **Marquer revu** demande la date de la prochaine revue (proposée d’apr�
 modification de l’élément visible dans son historique, la date du jour comme dernière revue. Le bouton n’apparaît que si
 votre compte peut modifier les éléments du projet.
 
+**Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
+le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
+(« « Pourquoi » manquant »), qu’elle soit ouverte ou close. La colonne **Réunion** montre la réunion où la décision a
+été prise : le lien est posé d’office quand une décision naît d’une réunion ; **Lier à une réunion** propose les
+réunions du projet, **Délier** retire le lien. Chaque lien posé ou retiré figure au Journal (« décision prise en
+réunion »). Ces boutons n’apparaissent que si votre compte peut créer ou retirer des liens dans le projet ; un compte qui
+ne lit pas les liens ne voit pas la colonne, et une phrase le dit.
+
 Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
 RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
 attente de validation).
