@@ -84,6 +84,60 @@ compte ; jamais une date.
 Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches sont traités comme deux ressources. Changer des jours de travail (une fermeture, une
 absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la charge et la capacité de cette période passée.
 
+## Ressources : taux, affectations et coût
+
+*Paragraphe du chantier BAO-5 (UC-18) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+(l’état fait foi dans `STATUS.md`).*
+
+L’onglet **Ressources** d’un projet (à côté de « Budget » et de « Charge », quand la méthode du projet compte une charge) sert à **prévoir une charge et un
+coût** : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne, et ne
+compare pas les personnes entre elles.
+
+**Affecter plusieurs personnes à un élément.** Dans « Affectations des éléments », le bouton « Affecter » ouvre la liste des parts d’un élément : une ligne
+par personne, avec sa part en %. Les personnes sont celles de la liste des personnes (voir ci-dessous) : inscrivez-y d’abord un prestataire sans compte. Le
+total ne dépasse pas 100 % ; au-delà, rien n’est enregistré. Le **reste** (100 % moins le total) reste sur la personne du champ « personne » de l’élément,
+sinon il est « sans ressource ». Exemple : 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours pour Marie et 4 jours pour Paul. L’onglet « Charge » compte
+alors l’élément par part, chaque part avec les jours de travail de sa personne. Sans affectation, rien ne change : la charge entière va à la personne du
+champ « personne », comme avant. L’élément lui-même n’est pas modifié.
+
+**Le taux d’une personne.** Le nom d’une personne ouvre sa **fiche ressource** : son nom, ses autres écritures, son compte lié s’il y en a un, la capacité du
+projet et la capacité partagée (montrées seulement : elles se modifient dans « Charge » et dans le portefeuille, et la fiche redit laquelle est appliquée),
+ses jours de travail, et, par projet, sa charge prévue et ses affectations. On y saisit son **taux**, avec sa devise et son unité de charge : « 450 € par j ».
+Un taux vaut pour tous les projets. Il n’est **appliqué** à un projet que s’il est saisi dans l’unité de charge de la méthode du projet et dans la devise de son
+budget : un taux « par h » pour une charge en jours, ou en dollars pour un budget en euros, n’est ni appliqué ni converti, et l’écran le dit. Le taux n’a pas
+de date d’effet : le coût prévu prend toujours le taux actuel.
+
+**Le coût prévu.** Coût d’une personne = charge de ses éléments × sa part × son taux. L’onglet le donne par personne, par élément et pour le projet. La
+charge sans taux (personne sans taux, hors de la liste des personnes, retirée de la liste, ou charge sans ressource) n’entre dans aucun coût : le montant
+affiché porte sur la seule charge qui a un taux, et l’écran dit combien de charge reste sans taux. Les totaux comptent les mêmes éléments que la charge
+(les éléments terminés seulement si la méthode les compte, jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
+
+**Qui voit les taux et les coûts.** Le taux d’une personne dit sa rémunération ou le prix d’un prestataire, et un coût divisé par une charge donne ce taux.
+En équipe, les taux et **tous** les coûts (par personne, par élément, total du projet) ne sont donc visibles et modifiables que par l’Administrateur et par
+un Responsable de projet **de tout l’espace**. Un responsable limité à un projet, un Contributeur, un Valideur ou un Observateur voient les affectations et la
+charge, sans taux ni coût, et l’écran le leur dit. Affecter demande le même droit que saisir une capacité du projet. Chacun ne voit que les projets et les
+éléments qu’il lit. Le Journal dit qui a changé le taux de qui, jamais le montant ; aucun taux ni coût d’une personne n’est envoyé à un assistant d’IA.
+
+**Fusion et retrait d’une personne.** Quand deux personnes sont fusionnées dans la liste des personnes, les affectations et le taux de la personne absorbée
+suivent la personne gardée. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
+(« Garder… », ou un nouveau taux) : ils ne sont jamais additionnés, et aucun n’est choisi à votre place. Quand une personne est retirée de la liste, sa part
+reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué,
+puis il est effacé. La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
+
+**Différence avec un champ calculé.** Le Studio sait déjà calculer un champ « Charge × Taux journalier » sur un élément, avec un taux saisi sur l’élément.
+Cela reste valable. Ce qui est nouveau ici : le taux est celui de la **personne**, saisi une fois, et il suit ses parts.
+
+Limites :
+
+- Les taux et les affectations sont enregistrés **sur ce poste seulement** : ils ne sont ni dans le fichier d’un projet ni envoyés aux autres postes. Un
+  projet ouvert sur un autre poste n’a ni taux ni affectations.
+- La charge partagée du portefeuille ne lit pas encore les affectations : elle compte toujours la charge entière à la personne du champ « personne ».
+- Un élément chargé qui a des sous-éléments chargés est compté deux fois dans la charge, donc dans le coût.
+- Dupliquer un élément ou un projet ne copie pas ses affectations.
+- Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
+  liste » au lieu de suivre la personne gardée : affectez-la de nouveau.
+- Dans l’onglet « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
+
 ## Personnes : liste, choix et fusion confirmée
 
 *Paragraphe du chantier RES-PERS (UC-18, UC-16) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
