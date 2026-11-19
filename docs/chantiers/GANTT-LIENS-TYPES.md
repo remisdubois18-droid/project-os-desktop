@@ -4,7 +4,7 @@
 - **UC** : UC-16 (Planning et Gantt : une vue de plus sur les mêmes éléments) ; UC-21 (dépendances visibles : le contrat
   des liens `depends_on` change) ; UC-20 seulement en lecture (jalons d'étape montrés, jamais déplacés). Confirmé d'après
   `docs/USE_CASES.md` (l. 34, 38, 39) : UC-20 porte la validation des jalons, que ce chantier ne touche pas.
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; tranche livrée sur la branche, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Réponse du propriétaire (2026-11-18, D-256, mot pour mot) : « Oui, à prévoir », à la question
   (`docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` l. 284, mot pour mot) : « Ouvrir plus tard une suite pour les liens typés avec
@@ -421,7 +421,35 @@ fichier).
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **`tests/integration/f3b-garde-inventaire.test.ts`** (fermé, rouge avec `links.update`, constaté : « méthode d’écriture non classée :
+   [ 'links.update' ] »). Ajout seul, placé après le bloc SONDAGES (lui-même après le bloc CONN-M365, l. 87-89), jamais dans la ligne `core`
+   de `BY_SERVICE` (l. 41) :
+   ```ts
+   // GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
+   BY_SERVICE.core!.push('links.update');
+   ```
+2. **`tests/unit/migrations-frozen.test.ts`** (rouge, constaté : « toute migration … figure dans une des listes figées »). Empreinte relevée par
+   `MIGRATIONS_FINGERPRINTS_OUT=<fichier> npx vitest run tests/unit/migrations-frozen.test.ts` sur la tête de la branche ; ligne à ajouter dans
+   `INTEGRATED`, après `core.0017_migration_resolutions` :
+   `'core.0018_link_timing': 'a2ca88221bfe584e65ed50ac8596fa31d4965ee82dda876b5816edaa8750eedf',`
+3. **SD — `tests/integration/sync-dossier-recuperation.test.ts`, essai 20 bis** (rouge : la liste des méthodes `update` de `RECOVERY_FIELDS`
+   compte désormais `links.update`, sans recette). Recette proposée, **essayée localement puis retirée** (l'essai passe avec elle : clés
+   `dependencyType` et `lagDays` présentes dans `sync_ops.changes`, valeurs versées) — ajout seul, après `agendaPoint` puis dans `recipes` :
+   ```ts
+   const amont = (await a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Amont' })).id;
+   const lien = await a.call('links.create', { projectId: s.alpha, fromId: decision, toId: amont, kind: 'depends_on' });
+   // …
+   'links.update': () => ({ id: lien.id, dependencyType: 'ss', lagDays: 2 }),
+   ```
+4. **SD — message « Ce poste doit être mis à jour »** (prévu par la fiche, B2) : il existe pour `documents.record*` (`sync/service.ts`
+   l. 3151) ; l'étendre aux opérations `links.*` qu'un poste ancien refuse (lien typé, `links.update`). Non fait ici (zone SD) ; limite écrite
+   au guide.
+5. **`docs/CONTRACTS.md`, journal § 8** : entrée du changement accordé (CH-128) — `Link.dependencyType?`, `Link.lagDays?`, `DEPENDENCY_TYPES`,
+   `links.create` (deux clés facultatives), `links.update` (méthode nouvelle), migration `core.0018_link_timing`. La session n'a pas touché ce
+   fichier.
+6. Inventaire de l'export anonymisé (SAV-ANON-COURRIELS) : **aucune demande** — les essais de l'export et de l'export anonymisé rejoués sur cette
+   branche passent ; si leur inventaire fige un jour les colonnes de `links`, classer `dep_type` et `lag_days` « technique » (ni nom ni texte
+   libre).
 
 ## Questions au propriétaire
 
@@ -436,7 +464,111 @@ fichier).
 3. **Où le repoussement s'applique.** Proposition appliquée : seulement dans le Gantt (gestes et liens du Gantt). Une date
    changée dans la fiche, la liste, le Kanban ou le calendrier ne repousse rien ; le Gantt montre alors le retard comme
    aujourd'hui.
+4. **(Session, 2026-11-19) Lien « début → fin » sans décalage.** La fiche proposait « fin de S ≥ début de P » (S finit au plus tôt le jour où P
+   commence). Proposition appliquée par la session : la même lecture des instants que « fin → début » (une fin au soir, un début au matin) :
+   S peut finir **la veille** du début de P (le soir d'avant est le même instant que le matin du début), comme un « fin → début » sans décalage
+   laisse B commencer le lendemain de la fin de A. Écrit dans `link-timing.ts` et au guide. Garder cette lecture, ou celle de la fiche (un jour de
+   chevauchement obligatoire) ?
+5. **(Session) Retard déjà là quand on touche un prédécesseur.** Proposition appliquée : après un geste, **chaque lien qui part d'un élément
+   déplacé est respecté** ; un successeur qui était déjà en retard sur ce lien est donc repoussé lui aussi (même si l'élément du geste a reculé),
+   jamais avancé. Autre choix possible : ne repousser que du surcroît causé par le geste (le retard d'avant resterait). Lequel garder ?
+6. **(Session) Lien ajouté ou changé dans le Gantt.** Proposition appliquée (lecture de la fiche, point « Le repoussement vient … d'un
+   changement de lien fait dans le Gantt ») : seul ce lien est suivi depuis le prédécesseur ; les autres liens du prédécesseur, déjà en retard
+   ou non, ne sont pas rouverts. À confirmer.
 
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-258).
+
+2026-11-19 — session GANTT-LIENS (branche `claude/gantt-liens`, partie de `claude/scr-integration` tête `fe77771`). Rien n'est « terminé » :
+l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+**UC couverts (partiellement, sur la branche)** : UC-16 (Gantt : quatre types, décalage, repoussement, une seule annulation) ; UC-21 (contrat des
+liens `depends_on` : type et décalage, portefeuille) ; UC-20 seulement en lecture (jalons d'étape non touchés).
+
+**Ordre suivi.** Contrôle des chevauchements au début (« aucun chevauchement trouvé ») ; règles des quatre types **écrites avant tout code**
+(`src/core/domain/link-timing.ts`, en-tête : instants, contrainte vers l'avant, écart, passage arrière, calendrier du lien, décalage négatif,
+jalon, bornes, repoussement) ; puis contrat, calcul, plan, écran, guide.
+
+**Fichiers attribués modifiés ou créés** : `src/core/domain/critical-path.ts` ; `src/core/domain/link-timing.ts` (nouveau) ;
+`src/core/domain/successor-shift.ts` (nouveau) ; `src/renderer/features/projects/gantt/` (`GanttView.tsx`, `gantt-dates.ts`,
+`gantt-messages.ts`, `gantt-model.ts`, `gantt-rights.ts`, `gantt-row-days.ts`, `gantt-write.ts`, `gantt-shift.ts` nouveau) ;
+`tests/unit/gantt-liens-chemin-critique.test.ts`, `tests/unit/gantt-liens-decalage.test.ts`, `tests/unit/gantt-liens-historique-portefeuille.test.ts`,
+`tests/unit-web/gantt-liens-ecran.test.ts`, `tests/unit-web/gantt-liens-suites-bao3.test.ts`, `tests/integration/gantt-liens-contrat.test.ts`,
+`tests/integration/gantt-liens-voyage.test.ts`, `tests/e2e/gantt-liens.spec.ts` (nouveaux) ; cette fiche.
+
+**Essais de BAO-3 adaptés (geste ou phrase changés exprès, aucune valeur attendue d'un calcul changée)** :
+- `tests/unit-web/bao3-bascule-gantt.test.ts` : « `type: 'e2s' as const` » → « `type: TYPE_TO_SVAR[l.type ?? 'fs']` » (les flèches prennent leur
+  vrai type) ;
+- `tests/unit-web/bao3-lecture-seule.test.ts` : le droit `links.update` est lu aussi (`asked` compte 4 méthodes ; `linkUpdate: false` dans le
+  résultat mêlé) ;
+- `tests/e2e/bao3-gantt.spec.ts` : Alt + → sur A repousse désormais B, C et D (annonce nouvelle, un seul « Annuler » remet tout) ; la valeur
+  « −1 jour (retard) » de BAO-3 est **gardée**, montrée par une date écrite hors du Gantt (`items.update`), qui ne repousse rien ; le lien
+  « C dépend de B » ajouté au clavier repousse C (+ 5 j) et D (+ 2 j) au lieu de laisser un retard ; « Annuler » retire le lien et remet les
+  dates. `bao3-chemin-critique` et `bao3-marges-personne` : **inchangés et verts**.
+
+**Passages bornés faits** (CH-128) : `entities.ts` (`DEPENDENCY_TYPES`, `DependencyType`, `Link.dependencyType?`, `Link.lagDays?`) ;
+`api/core.ts` (deux clés facultatives de `links.create`, schéma `links.update`, résultat `'links.update': Link`) ; `migrations.ts`
+(`core.0018_link_timing`, à la fin, aucune migration existante touchée) ; `links.ts` (`LinkRow`, `toLink`, `create`, `update` nouvelle ;
+**annoncé** : une aide privée `timing()` placée avant `create`, deux constantes locales `rowTiming` et `LINK_TIMING_KIND`, et l'import de
+`link-timing.ts` ; `list`, `delete`, `wouldCycle`, extrémités inchangés) ; `handlers.ts` (`'links.update'`) ; `catalog.ts` (bloc commenté
+GANTT-LIENS, groupe `links`) ; `extensions/permissions.ts` (`links.update` dans `REFUSED_WRITE_CAPABILITIES`) ; `recovery-fields.ts` (zone SD :
+`create('kind', 'dependencyType', 'lagDays')` — exception nommée — et `'links.update': update('dependencyType', 'lagDays')`) ;
+`history-text.ts` (phrase de l'action `updated` dans `linkEventDetail` et dans la branche `link` de `describeProjectEvent` ; **annoncé** : une
+ligne d'import de `timingChangeText`) ; `portfolio/dependencies.ts` (`buildEdges` sans les deux conflits de dates pour un lien typé, phrase
+ajoutée à `DEPENDENCY_RULES`) ; `DependenciesTab.tsx` (mention « début → début, + 2 j : dates contrôlées dans le Gantt » ; **annoncé** : la
+mention est une liste sous le tableau « Dépend de », les liens étant lus par `callIfAllowed('links.list', …)`, sans trace, car
+`DependencyEdge` ne porte pas le type) ; `automation-run.ts` (`originWords` exportée, `originOf` en dérive, même texte).
+
+**Fichier partagé — guide** (`docs/guide/04-projets-vues.md`, section « ### Le Gantt » seulement). Phrase réécrite (rendue fausse) :
+- avant : « À la souris : tirez du rond au bout droit d'une barre vers le début d'une autre barre ; seul le lien **fin → début** est pris en
+  charge (« B dépend de A » : B commence après la fin de A). Au clavier : le formulaire « Ajouter une dépendance fin → début » sous la liste
+  (« Élément », « Dépend de », « Ajouter le lien ») ; le bouton « × » d'un prédécesseur retire le lien. Une dépendance en boucle est refusée.
+  « Annuler » retire le lien ajouté, ou recrée le lien retiré. »
+- après : les quatre types selon les bouts tirés ; formulaire « Ajouter une dépendance » (« Type », « Décalage (jours de travail) ») ;
+  « Changer… » ; boucle refusée quel que soit le type ; « Annuler » remet aussi le type et le décalage d'avant.
+Ajouts : « Types de lien et décalage », « Successeurs repoussés », « Un seul « Annuler » », « Limites des liens typés », « Équipe aux versions
+mêlées » (règle R-ANCIEN : « mettez à jour le point d'abord, puis tous les postes, avant d'employer un type ou un décalage », et sa limite).
+
+**Commandes exécutées et résultats**
+- `node scripts/controle/check-overlaps.mjs --statique --chantier GANTT-LIENS` au début : « aucun chevauchement trouvé ».
+- Rouges d'abord (sorties gardées pendant la session) : `gantt-liens-contrat` sur le code d'avant : 12 rouges, 1 vert (le schéma ancien, vrai des
+  deux côtés) ; `gantt-liens-voyage` sur `fe77771` (copie de travail séparée) : 4 rouges ; `gantt-liens-chemin-critique` : 12 rouges ;
+  `gantt-liens-decalage` : module absent ; `gantt-liens-ecran`, `gantt-liens-suites-bao3`, `gantt-liens-historique-portefeuille` sur `fe77771` :
+  rouges (aides absentes) ; chaque suite de BAO-3 est aussi rendue rouge une à une par mutation (ci-dessous).
+- Mutations (correction défaite, essai rejoué, fichier remis) : M1 `ss` relié à la fin de P → 3 rouges ; M3 type toujours rendu dans `Link` →
+  4 rouges ; M4 Alt + → silencieux → 1 rouge ; M5 `dueDays` non relus sur les droits → 1 rouge ; M6 lien simple envoyé avec un type → 1 rouge ;
+  M7 annulation composée sans relecture → 1 rouge ; M8 plus petit repoussement au lieu du plus grand → **survivait**, essai des branches renforcé
+  (D atteint par deux liens de repoussements différents), puis 1 rouge ; M9 décalage hors bornes accepté → 1 rouge ; M2 « avancer si l'écart est
+  positif » → survit (mutant équivalent : `Math.max(…, 0)` et `k > 0` protègent aussi) ; M2b les trois gardes retirées ensemble → 2 rouges.
+- `npx vitest run` (un seul à la fois) des essais de la fiche et voisins (89 fichiers : `links`, `a2-methodes-document`, `a4-corbeille`,
+  `a5-projet-corbeille-*`, `acces-copies`, `acces-fuites-balayage-complet`, `acces-historique-lecture`, `acces-rattachement-*`,
+  `recovery-fields-inventory`, `sync-dossier-recuperation`, `f3b-garde-inventaire`, `connectors-portees`, `portfolio*`, `backup`, export et
+  export anonymisé, essais lisant `REFUSED_WRITE_CAPABILITIES`, `migrations-frozen`, `presets-sans-assistant`, historiques, tous les `bao3-*`,
+  tous les `gantt-liens-*`) : **1 309 réussis, 3 échoués, 7 ignorés, 1 échec attendu** ; les 3 échecs sont les listes figées d'autres zones
+  (demandes 1, 2, 3 ci-dessus), attendus par la fiche ; aucun autre.
+- Dernier passage des essais du chantier et de BAO-3 (`tests/unit/gantt-liens-*`, `tests/unit-web/gantt-liens-*`,
+  `tests/integration/gantt-liens-*`, `tests/unit/bao3-*`, `tests/unit-web/bao3-*`) : 16 fichiers, 134 réussis ; puis
+  `gantt-liens-historique-portefeuille` : 4 réussis.
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/build.mjs` : « Build terminé ». `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/gantt-liens.spec.ts
+  tests/e2e/bao3-gantt.spec.ts` : 4 réussis ; `… plan-pdf-frise cal-planning-comptes phases t8-planning-echelle-couloirs` : 7 réussis.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier GANTT-LIENS` à la fin : « Verdict : aucun chevauchement trouvé ».
+
+**Limites (écrites au guide quand elles concernent la personne)**
+- Pas d'écriture groupée atomique de plusieurs éléments : les éléments s'écrivent un par un ; un échec arrête, dit ce qui n'est pas écrit et
+  garde « Annuler » pour la partie écrite (aucune méthode créée).
+- Le décalage n'est pas dessiné par SVAR (texte de la liste et de l'annonce seulement) ; aucune info-bulle de flèche (SVAR n'en offre pas sans
+  fonction PRO) ; la création d'un lien **à la souris** n'est prouvée que par l'essai de la table (`gantt-liens-ecran`), pas en e2e.
+- Fichier du projet fait **avant** `core.0018` : refusé par un poste à jour (« version plus ancienne », règle existante du fichier du projet,
+  constatée par `gantt-liens-voyage`) ; le même espace, ouvert par la version à jour, lit ses liens « fin → début, 0 jour ».
+- Poste ancien : un lien typé ou `links.update` ne se rejoue pas (demande 4) ; règle R-ANCIEN au guide.
+- Un compte qui n'a que la capacité `links.create` ne peut pas changer un type ; deux liens de types différents entre les deux mêmes éléments
+  sont impossibles ; type et décalage refusés sur une dépendance vers un autre projet.
+- La fiche d'un élément ne montre pas le type ; l'import MS Project ne crée pas de liens typés.
+- Un successeur dont le plan d'écriture échoue (rôle de date absent, élément disparu) est dit « non déplacé » ; ses propres successeurs ont pu
+  être repoussés sur l'hypothèse de son déplacement (seulement repoussés, jamais avancés).
+- Le repoussement ne part que du Gantt (question 3).
+
+**Décisions ouvertes** : questions 4, 5 et 6 ci-dessus (propositions appliquées) ; questions 1 à 3 (propositions appliquées, réponses du
+propriétaire attendues) ; demandes 1 à 5 au coordinateur.
