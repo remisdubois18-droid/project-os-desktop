@@ -11,13 +11,19 @@
  * l'archive est composée en mémoire (`packageBytes`, comme `documents/vsdx.ts`) et écrite par l'aide R-41. L'écrivain recalcule la
  * disposition et ne dessine que des rectangles : positions, losanges, couleurs et couloirs dessinés sont perdus (dit à l'écran et au guide).
  *
- * Tranches : SVG (T2), `.vsdx` (T3). PNG et PDF (T4) répondent `UNSUPPORTED` jusqu'à leur tranche.
+ * PDF : même chaîne que `timeline-pdf.ts` — `printHtml`, port d'impression `ctx.print.htmlToPdf` (A4 paysage), contrôle `%PDF-` avant
+ * écriture. La figure est donnée à `printHtml` sous forme de **modèle** (celui relu ici), jamais de SVG : `printHtml` le revalide et le
+ * dessine lui-même ; le plan textuel suit la figure. Aucun nom de projet n'est lu (aucun appel de plus, aucun droit de plus).
+ * PNG : seule exception à « produit par le service » — l'image est dessinée dans la fenêtre depuis le SVG du noyau et envoyée en
+ * base64. Le service relit quand même le schéma (droit de lire le document, version valide), contrôle que les octets sont un PNG et
+ * rien d'autre (`checkPngBytes`) et que ses dimensions sont celles du dessin du noyau pour cette version, à un facteur entier près.
  */
 import { existsSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { diagramSvg, diagramToVsdxGraph, type DiagramExportFormat } from '../../../core/diagrams';
+import { checkPngBytes, diagramSvg, diagramToVsdxGraph, pngMatchesDrawing, type DiagramExportFormat } from '../../../core/diagrams';
+import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { vsdxParts } from '../../../core/formats/vsdx-writer';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { isProgramFile } from '../../../core/documents/program-files';
@@ -30,7 +36,7 @@ import type { DocumentService } from './service';
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
 const FIRST_PART = '[Content_Types].xml';
 
-const notYet = (what: string) => new PosError('UNSUPPORTED', `${what} n’est pas encore disponible dans cette version de l’application.`);
+const KIND_LABEL = { mindmap: 'Carte d’idées', procedure: 'Procédure' } as const;
 
 const WHAT: Readonly<Record<DiagramExportFormat | 'png', { extension: string; subject: string; example: string }>> = {
   svg: { extension: '.svg', subject: 'Le schéma exporté en SVG', example: 'C:\\Users\\vous\\Documents\\schema.svg' },
@@ -78,12 +84,33 @@ export async function exportDiagram(ctx: ModuleContext, documents: DocumentServi
   else if (p.format === 'vsdx') {
     const parts = vsdxParts(diagramToVsdxGraph(stored.model, stored.title));
     content = packageBytes(parts.map((part) => ({ name: part.name, data: Buffer.from(part.data, 'utf8') })), [FIRST_PART]);
-  } else throw notYet('L’export d’un schéma en PDF');
+  } else {
+    const html = printHtml({
+      title: stored.title,
+      subtitle: `${stored.ref} · ${KIND_LABEL[stored.model.kind]} · version ${stored.version}`,
+      tables: [],
+      figures: [{ model: stored.model }],
+      footer: printedBy(new Date()),
+      orientation: 'landscape',
+    });
+    const pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));
+    if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
+    content = pdf;
+  }
   const written = writeExport(target, content, WHAT[p.format].subject);
   return { path: written.path, format: p.format, version: stored.version, sha256: written.sha256, size: written.size, replaced: written.replaced };
 }
 
-export async function exportDiagramPng(_ctx: ModuleContext, documents: DocumentService, p: ApiParams<'documents.exportDiagramPng'>): Promise<ApiResult<'documents.exportDiagramPng'>> {
-  loadDiagram(documents, p.documentId, p.versionId);
-  throw notYet('L’export d’un schéma en PNG');
+export async function exportDiagramPng(ctx: ModuleContext, documents: DocumentService, p: ApiParams<'documents.exportDiagramPng'>): Promise<ApiResult<'documents.exportDiagramPng'>> {
+  const target = exportTargetOf(ctx, 'png', p.targetPath, p.overwrite);
+  // Le schéma est relu et validé : droit de lire le document, document qui est bien un schéma, version valide.
+  const stored = loadDiagram(documents, p.documentId, p.versionId);
+  const bytes = Buffer.from(p.png, 'base64');
+  const image = checkPngBytes(bytes);
+  const drawing = diagramSvg(stored.model, { title: stored.title });
+  if (!pngMatchesDrawing(image, drawing)) {
+    throw new PosError('VALIDATION', `Image refusée : ses dimensions (${image.width} × ${image.height}) ne sont pas celles du dessin de ce schéma (${drawing.width} × ${drawing.height}, ou un multiple entier). Rien n’a été écrit.`);
+  }
+  const written = writeExport(target, bytes, WHAT.png.subject);
+  return { path: written.path, format: 'png', version: stored.version, width: image.width, height: image.height, sha256: written.sha256, size: written.size, replaced: written.replaced };
 }

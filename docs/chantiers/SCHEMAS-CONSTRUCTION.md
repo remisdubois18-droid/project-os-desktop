@@ -332,12 +332,39 @@ D6 reste ouverte (voir « `.vsdx` » plus bas).
   lignes existantes : la coordination les modifie. Sinon, la limite est écrite au guide (le rejeu d'un schéma exige le droit
   d'importer ou de générer un document).
 
+- **DS-2 (session, T2a) — lecture des titres des tâches reliées.** L'écran n'appelle rien : il prend les éléments déjà lus par
+  la page du projet (`ProjectContext.items`) au lieu d'un `callIfAllowed` avec décision en cache (fiche). Effet : aucune lecture
+  par nœud, aucun refus possible au Journal. À valider, ou à faire reprendre (`features/diagrams/task-labels.ts`).
+- **DS-3 (session, constat hors de mes fichiers) — page du projet.** `features/projects/ProjectPage.tsx` n'affiche aucun onglet
+  si le compte ne lit pas `items.list` du projet sans condition. Un compte qui ne lit que les documents (ou un type) ne peut donc
+  pas ouvrir l'onglet « Schémas », ni « Documents ». Constat existant avant le chantier ; rien n'a été changé.
+- **DS-4 (session, T0) — texte de recherche d'un schéma reçu sans son texte.** Une version dont le plan dépasse 1 Mio voyage
+  sans texte ; à la réception, `textOfReceived` (`documents/service.ts`, hors passage) n'a pas de lecteur pour `.posschema` : le
+  texte de recherche reste vide sur l'autre poste. Borne jamais atteinte par un schéma ordinaire. Un lecteur de trois lignes
+  (`parseDiagramBytes` puis `diagramOutline`) le réglerait, dans la zone SD.
+- **DS-5 (session, T3) — `.vsdx` fidèle (D6 de l'étude).** Non demandé : l'export garde la topologie et les libellés, pas le
+  dessin, et le dit avant l'export. À rouvrir seulement si le propriétaire veut un `.vsdx` fidèle (ajout à `vsdx-writer.ts`).
+- **DS-6 (session) — registre et UC.** Le contrôle des chevauchements signale UC-16 et UC-21 partagés sans découpage au registre
+  (« à examiner », non bloquant) : lignes proposées — `UC16.schemas` et `UC21.schemas` (schémas rangés comme documents : carte
+  d'idées, procédure, exports), responsable SCHEMAS. Aucun UC ne décrit encore les schémas dans `docs/USE_CASES.md` (D7).
+- **DS-7 (session) — fusion.** Conflits attendus avec EDITEUR sur `package.json`, le verrou, `SHIPPED` et la fin de
+  `SCOPED_EXTERNAL` ; le verrou est à régénérer après fusion. Le bloc « SCHEMAS (ajout seul) » de `f3b-garde-inventaire` est
+  placé après CONN-M365 (les blocs SONDAGES et GANTT-LIENS ne sont pas sur cette branche) : à replacer après eux à la fusion.
+
 ## Questions au propriétaire
 
 1. **Mention « React Flow » à l'écran** : la garder, la retirer (licence MIT : rien ne l'impose ; les auteurs demandent un
    abonnement à qui la retire, sans en faire une condition), ou s'abonner ? **Proposition prudente appliquée en attendant** :
    la mention reste, sans abonnement, avec un libellé français (`aria-label` traduit), et un clic n'ouvre rien ; `proOptions`
    n'est pas employé.
+2. **Carte reliée aux tâches — lecture de votre réponse (« il faut les deux »).** Construit : une branche peut rester libre,
+   désigner une tâche existante, ou créer une tâche (ajout retirable). Est-ce bien « les deux » que vous vouliez ? Si
+   « créer une tâche depuis une branche » n'était pas demandé, il se retire sans toucher au reste.
+3. **Export pour Visio.** Le fichier `.vsdx` garde les nœuds, les liens et les libellés, mais pas le dessin (colonnes,
+   rectangles seulement). Cela suffit-il, ou faut-il un export Visio fidèle au dessin (travail en plus, dans une autre zone) ?
+4. **Type de document d'un schéma.** Un schéma est rangé sous un type de document de la méthode, choisi à la création (un seul
+   type : il est pris sans question). Faut-il un type « Schéma » dans les méthodes fournies ? C'est un choix de méthode : rien
+   n'a été ajouté.
 
 ## Journal
 
@@ -622,3 +649,79 @@ la revalidation du noyau refuse de même, avec une phrase voisine).
 **Limites de T3.** Pas de BPMN (hors mission). Les liens sont droits : un retour traverse le dessin. Un couloir sans étape
 n'est pas dessiné (il reste listé dans le panneau). Une procédure large est affichée réduite pour tenir dans le cadre (boutons
 de zoom). Aucun logiciel Visio n'a ouvert le fichier ici : seul le lecteur du produit l'a relu.
+
+### 2026-11-19 — T4 export PNG et impression PDF (UC-16, UC-21)
+
+**Livré.**
+- **PDF** par le port d'impression existant (`diagram-export.ts`) : `printHtml({ figures: [{ model }] })` — le modèle relu par
+  le service, jamais du SVG ; `printHtml` le revalide et le dessine ; le plan textuel suit la figure ; A4 paysage ; `%PDF-`
+  contrôlé avant écriture ; sous-titre « référence · sorte · version » (aucun nom de projet lu, aucun appel de plus).
+- **PNG** : dessiné dans la fenêtre (`features/diagrams/png-export.ts` : SVG du noyau → image en `data:` → `canvas`), pour la
+  version **relue au service** juste avant ; aucune fenêtre cachée nouvelle. Le service (`documents.exportDiagramPng`) relit le
+  schéma, contrôle que les octets sont un PNG et rien d'autre (`src/core/diagrams/png.ts` : taille, signature, `IHDR` en tête,
+  morceaux bien formés jusqu'au dernier octet, sommes de contrôle, aucun octet après `IEND`, côté borné) et que ses dimensions
+  sont celles du dessin du noyau pour cette version, à un facteur entier (1 à 4) près ; puis il écrit par l'aide R-41.
+- Boutons « Exporter en PDF… » et « Exporter en PNG… » ; guide complété.
+
+**Hypothèses de l'étude éprouvées.** Un SVG **en ligne** passe `PRINT_CSP` (`img-src 'none'`) : le PDF réel porte la figure
+(captures relues à l'œil : couloirs, losange, couleurs, flèches, puis le plan). La chaîne SVG → `<img>` en `data:` → `canvas`
+fonctionne sous la politique de contenu inchangée de la fenêtre : aucune violation relevée.
+
+**Fichiers.** Nouveaux : `src/core/diagrams/png.ts` ; `src/renderer/features/diagrams/png-export.ts` ;
+`tests/unit/schemas-t4-png.test.ts` ; `tests/integration/schemas-t4-export.test.ts` ; `tests/e2e/schemas-t4-exports.spec.ts`.
+Modifiés (mes fichiers) : `src/core/diagrams/index.ts`, `backend/modules/documents/diagram-export.ts`,
+`features/diagrams/ExportActions.tsx`, `tests/unit/schemas-t2-garde-paquets.test.ts` (liste fermée des méthodes appelées).
+Partagés, ajouts seuls : `docs/guide/04-projets-vues.md`, `docs/CONTRACTS.md` (+1 ligne).
+
+**Essais rouges d'abord.** `tests/integration/schemas-t4-export.test.ts` : 15 rouges sur 20, puis 20 verts (deux attentes
+d'essai corrigées). `schemas-t4-png` a été écrit avec son code ; il est couvert par les mutations.
+
+**Vérifications exécutées.** `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent.
+`node scripts/build.mjs` : « Build terminé », 66 paquets regroupés. e2e `schemas-t4-exports` : 1 réussi — **impression réelle**
+(`printToPDF`), PDF relu par `pdfjs-dist` (libellés présents deux fois : dans la figure puis dans le plan ; tracés de la figure ;
+plan numéroté), PNG relu (signature, dimensions doubles de celles du dessin, pixels décompressés non uniformes). Mutations : 9
+lancées, **9 tuées**.
+
+**Limites de T4.**
+- Le PDF tient la figure sur la largeur d'une page A4 paysage : un très grand schéma y devient petit (pas de découpe en pages).
+- Le PNG n'est pas décodé par le service (pixels non relus) : il contrôle la forme du fichier et ses dimensions.
+- Deux liens de sens opposés entre les mêmes nœuds se superposent dans le dessin (traits droits) ; libellés et plan les
+  distinguent. Dit au guide.
+- Lecture du texte d'un PDF par pdfjs sur ce poste d'essai : « : », « - » et l'apostrophe ne ressortent pas tels quels (polices
+  du poste) ; l'e2e compare sur lettres et chiffres. Le rendu, lui, est correct à l'œil.
+
+### 2026-11-19 — Fin de session : synthèse
+
+**UC couverts** : UC-16 et UC-21 (rattachement décidé par D-258 ; aucun UC ne décrit encore les schémas).
+
+**Étapes livrées, chacune vérifiée et poussée seule sur `claude/schemas`** : T0 contrats ; T1 modèle et écrivains purs ;
+paquets (commit isolé) ; T2a carte d'idées, libre ou reliée ; T2b tâche depuis une branche (retirable) ; T3 procédure et
+`.vsdx` ; T4 PNG et PDF. Le tableau blanc n'est pas dans la mission.
+
+**Décisions confirmées, appliquées** : voie A (schéma = document versionné) ; React Flow 12.12.1 et dagre 3.1.3 épinglés ;
+mention « React Flow » gardée ; écrivain `.vsdx` inchangé ; politique de contenu inchangée ; aucune table, aucune migration.
+**Hypothèses vérifiées** : réplication sans ligne nouvelle (deux postes) ; anonymisation du plan ; SVG en ligne sous `PRINT_CSP` ;
+PNG par `canvas`. **Propositions à valider** : DS-2 (titres des tâches), questions 1 à 4. **Points ouverts** : DS-1 (rejeu,
+`equivalentTo`), DS-3 à DS-7.
+
+**Vérification d'ensemble finale (dernier état de la branche).**
+- `npm run typecheck` : passe. `npm run lint:boundaries` : « conformes ». `npm run licenses` : passe.
+- `npx vitest run` sur 128 fichiers — tous les `schemas-*` (17 fichiers), les inventaires d'API, de droits, d'onglets, de styles,
+  du guide, d'impression et de `.vsdx`, licences, paquet, migrations figées, `recovery-fields-inventory`,
+  `f3b-garde-inventaire`, `connectors-portees`, `presets-sans-assistant` : **2 293 réussis, 2 échoués, 2 ignorés**. Les deux
+  échecs sont dans `formats-pieces` (unitaire et intégration), sur le **lecteur OneNote facultatif, absent de ce conteneur**
+  (« Le lecteur OneNote facultatif est absent ») : ils ne touchent aucun fichier du chantier. La suite complète
+  (`npm test`, 814 fichiers d'intégration) n'a **pas** été lancée en entier.
+- `node scripts/build.mjs` : passe (contrôle après regroupement, 66 paquets).
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les cinq fichiers `schemas-*` et cinq fichiers voisins existants
+  (`print-port`, `plan-pdf-frise`, `t9-imprimer-colonnes`, `documents-pdf`, `bao3-gantt`) : **18 réussis, 0 échoué**. La suite
+  e2e complète n'a pas été lancée.
+- Mutations sur l'ensemble du chantier : 74 lancées, 69 tuées, 5 survivantes expliquées (équivalentes ou gardes redondantes
+  avec la revalidation du noyau), 1 code mort retiré.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` à la fin : 0 bloquant nouveau, 0 connu, 2 « à
+  examiner » (UC-16, UC-21 partagés), 1 information (CH-131). Fichiers partagés : ajouts seuls (0 ligne retirée), sauf le
+  tableau `SHIPPED` (passage accordé).
+
+**Limites d'ensemble.** Rien n'a été essayé sous Windows ni sur l'application empaquetée. Aucun outil d'accessibilité n'a mesuré
+les contrastes. Aucun logiciel Visio n'a ouvert un `.vsdx` exporté. L'intégration sur le produit assemblé (avec EDITEUR,
+SONDAGES, GANTT-LIENS) reste à faire par l'orchestrateur.

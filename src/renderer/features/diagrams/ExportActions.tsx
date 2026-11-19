@@ -1,7 +1,9 @@
 /**
  * Exports d'un schéma (chantier SCHEMAS). Le fichier est produit **par le service depuis la version enregistrée** (relue et
  * validée), jamais depuis ce que l'écran affiche : tant que des changements ne sont pas enregistrés, l'export attend.
- * T2 : SVG. T3 : `.vsdx`, dont les pertes sont dites **avant** l'export. PNG et PDF arrivent avec T4.
+ * T2 : SVG. T3 : `.vsdx`, dont les pertes sont dites **avant** l'export. T4 : PDF (port d'impression, figure puis plan) et PNG.
+ * Le PNG est la seule exception : il est dessiné dans la fenêtre, depuis le SVG du noyau pour la version **relue au service**, puis
+ * contrôlé par le service avant d'être écrit.
  */
 import { useState } from 'react';
 import type { DiagramExportFormat } from '../../../core/diagrams';
@@ -10,6 +12,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { exportFileName } from './DiagramEditor';
+import { drawDiagramPng } from './png-export';
 
 interface ServiceFormat {
   format: DiagramExportFormat;
@@ -26,6 +29,7 @@ export const VSDX_LOSSES =
 export const SERVICE_FORMATS: readonly ServiceFormat[] = [
   { format: 'svg', button: 'Exporter en SVG…', filter: 'Image vectorielle (.svg)', note: '' },
   { format: 'vsdx', button: 'Exporter pour Visio (.vsdx)…', filter: 'Dessin Visio (.vsdx)', note: VSDX_LOSSES },
+  { format: 'pdf', button: 'Exporter en PDF…', filter: 'PDF (.pdf)', note: '' },
 ];
 
 export const UNSAVED_EXPORT = 'Enregistrez d’abord : l’export part de la version enregistrée.';
@@ -47,6 +51,22 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
       setBusy(false);
     }
   };
+  // PNG : la version enregistrée est relue au service (validée), dessinée ici, puis envoyée au service qui la contrôle et l'écrit.
+  const exportPng = async () => {
+    setBusy(true);
+    try {
+      const target = await call('shell.chooseSaveTarget', { title: `Exporter le schéma en image (version ${version})`, defaultPath: exportFileName(title, version, 'png'), filters: [{ name: 'Image PNG (.png)', extensions: ['png'] }] });
+      if (!target) return;
+      const read = await call('documents.readDiagram', { documentId });
+      const drawn = await drawDiagramPng(read.content, read.title);
+      const written = await call('documents.exportDiagramPng', { documentId, versionId: read.versionId, png: drawn.base64, targetPath: target.path, overwrite: target.replaceConfirmed });
+      toast.success(`Version ${written.version} du schéma exportée en image (${written.width} × ${written.height})${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}`);
+    } catch (e) {
+      toast.error(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       {formats.map((f) => (
@@ -54,6 +74,9 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
           {f.button}
         </Button>
       ))}
+      <Button onClick={() => void exportPng()} disabled={busy || dirty} title={dirty ? UNSAVED_EXPORT : undefined} data-testid="diagram-export-png">
+        Exporter en PNG…
+      </Button>
     </>
   );
 }

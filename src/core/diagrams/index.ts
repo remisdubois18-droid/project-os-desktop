@@ -4,3 +4,4 @@ export * from './geometry';
 export * from './svg-writer';
 export * from './outline';
 export * from './vsdx';
+export * from './png';
