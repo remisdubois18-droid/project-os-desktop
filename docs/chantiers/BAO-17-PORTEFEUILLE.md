@@ -278,6 +278,14 @@ accordés par la coordination.
   (pas de second filtre de réponse) : si la coordination veut ce second filtre, c'est une demande au titulaire
   d'`access/service.ts`, hors de ce chantier.
 
+- **DEM-BAO17-2 (empreinte de migration, `tests/unit/migrations-frozen.test.ts`, coordination).** Ligne exacte à
+  ajouter à `INTEGRATED` (relevée par `MIGRATIONS_FINGERPRINTS_OUT=… npx vitest run tests/unit/migrations-frozen.test.ts`) :
+  `'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910', // BAO-17 (D-259)`.
+  L'essai de complétude reste **rouge sur cette branche** jusque-là (« Migrations absentes de toute liste figée :
+  portfolio.0002_priorites »).
+- **DEM-BAO17-3 (balayage des fuites, suite de DEM-BAO17-1).** Ajouter aussi
+  `'portfolio.priorities': () => app.call('portfolio.priorities', {}),` à la table des lectures balayées.
+
 ## Questions au propriétaire
 
 - **Q1. Critères proposés d'office ?** Faut-il proposer des exemples de critères (par exemple « valeur », « urgence »,
@@ -335,4 +343,44 @@ accordés par la coordination.
   - Limites : la feuille de route ne dessine pas de flèches entre projets (hors mission) ; l'échelle est en pour cent de
     la période (pas de zoom) ; le banc `portfolio-perf.test.ts` n'est pas relancé (la lecture existante n'est pas
     modifiée ; `portfolio.roadmap` relit la synthèse gardée et les projets vus une fois).
+2026-11-19 — **Étape 2 (priorités et score) livrée sur la branche**, vérifiée par ses essais, poussée seule. UC-21
+  (classement proposé reproductible) ; UC-36 et UC-42 en contrainte (droits du groupe portefeuille, règle « projet vu »,
+  deux tables répliquées). Le score est une aide : aucune écriture hors de `portfolio_criteria` et `portfolio_scores`.
+  - Fichiers attribués créés : `src/core/domain/weighted-score.ts` (aide générique, titulaire unique ; bornes, sens, note
+    manquante `incomplete`/`ignore`, égalités `competition`/`dense` et tolérance : **paramètres**), 
+    `src/backend/modules/portfolio/priorities.ts`, `src/renderer/features/portfolio/priorities/{PrioritiesPanel.tsx,model.ts,priorities.css}`,
+    `tests/unit/bao17-score-pondere.test.ts`, `tests/integration/bao17-priorites.test.ts`,
+    `tests/integration/bao17-priorites-equipe.test.ts`, `tests/unit-web/bao17-priorites.test.ts`, `tests/e2e/bao17-priorites.spec.ts`.
+  - Passages bornés (ajouts seuls) : contrat `portfolio.ts` (interfaces `PortfolioCriterion*`, `PortfolioPriorit*`,
+    `PortfolioScoreSet` ; quatre entrées de `portfolioParams` et de `PortfolioResults`) ; `portfolio/index.ts` (quatre
+    handlers, `replicatedTables` + `portfolio_criteria`, `portfolio_scores`, `tableScopes` espace / projet, une phrase au
+    commentaire) ; `portfolio/migrations.ts` (`portfolio.0002_priorites` : `CREATE TABLE` ×2, `CREATE INDEX` ×2) ;
+    `PortfolioPage.tsx` (onglet « Priorités ») ; `projectfile/select.ts` (`portfolio_scores` dans `PRINCIPLE_EXCLUSIONS`,
+    Q2 ; `f1a-classement-tables.test.ts` ne fige pas la carte).
+  - Fichiers partagés (ajouts annoncés) : `catalog.ts` (bloc BAO-17 : `portfolio.priorities` lecture,
+    `saveCriterion`/`archiveCriterion` écriture d'espace, `setScore` écriture `project()`) ; `recovery-fields.ts` (bloc
+    BAO-17 : `saveCriterion: update(trim('name'), 'weight', 'direction')`, `archiveCriterion: none()`, `setScore: none()`
+    — l'événement ne porte pas la note) ; `f3b-garde-inventaire.test.ts` (bloc « BAO-17 (ajout seul) » après la
+    définition d'`EXCEPTIONS` : `MODULE_DIR.portfolio`, `BY_SERVICE.portfolio = ['portfolio.setScore']`, deux
+    `EXCEPTIONS` avec raison) ; guide : section « Priorités et score ».
+  - Vérifications : `bao17-score-pondere` **rouge d'abord** (module absent), puis 8/8 ; mutations du score **6/6
+    tuées** (sens ignoré, note manquante comptée 0, bornes codées en dur, égalité non partagée, contrôle des bornes
+    retiré, rang dense forcé) ; `bao17-priorites` 4/4 (aucun critère d'office, score, ex aequo, incomplet, mise de côté
+    puis remise, historique avant/après, valeurs bornées, 20 critères, empreinte `projects`/`items` inchangée, événement
+    sans note ni critère, projet clôturé refusé, droits, aucun refus inscrit) — **écrit après le service** : mutations
+    5/6 tuées (garde du projet, critère mis de côté compté, note dans l'événement, note retirée gardée, limite des 20),
+    **1 survivante expliquée** (P3 : notes lues sans fiche, sans effet car la ligne non lue est vidée ensuite — double
+    garde) ; `bao17-priorites-equipe` 1/1 (chaîne réelle poste → point → poste : note écrite sur A lue sur B et
+    inversement, critère mis de côté suivi, trois espaces identiques, copie réduite sans les notes de Beta, identifiant
+    imposé au rejeu) ; mutations de réplication 2/2 tuées (table hors concordance, portée espace) ;
+    `tests/unit-web/bao17-priorites.test.ts` 9/9 — il a trouvé un vrai défaut (accord de « Score incomplet »), corrigé ;
+    mutations d'écran 4/4 tuées ; e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao17-priorites.spec.ts
+    tests/e2e/bao17-feuille-de-route.spec.ts --trace off` après `node scripts/build.mjs` : **2/2** (l'e2e de l'étape 1 a
+    été étendu au cinquième onglet) ; `npm run typecheck`, `npm run lint:boundaries` : conformes ;
+    `check-overlaps --statique --chantier BAO-17` en fin : aucun chevauchement (mêmes informations qu'au départ).
+    `migrations-frozen` : **rouge attendu** (DEM-BAO17-2). Suite complète : en cours au moment de ce commit, résultat
+    au prochain passage du journal.
+  - Limites : saisie d'une note égale à la valeur en place : rien d'écrit ni capté (pas de « renvoi » d'une ressaisie,
+    contrairement à `setCapacity`) ; unicité du nom et plafond de 20 critères vérifiés au rejeu aussi (une création
+    concurrente peut y être refusée) ; le rang proposé n'est jamais retenu par le logiciel (Q3).
 

@@ -193,6 +193,12 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),
+  // --- Chantier BAO-17 (D-259) : priorités du portefeuille. Critère : changements par clé (nom, poids, sens) à l'événement.
+  // Mise de côté : un choix, rien de saisi. Note : l'événement ne porte ni note ni critère (Q2), rien à verser. ---
+  'portfolio.saveCriterion': update(trim('name'), 'weight', 'direction'),
+  'portfolio.archiveCriterion': none(),
+  'portfolio.setScore': none(),
+  // --- Fin du bloc BAO-17. ---
   // CAL-b : jours de l'équipe, valeurs absolues d'une liste de dates (rythme, fermetures) : rien de simple à verser, comme une définition entière.
   'workcal.setTeam': none(),
   // CAL-c : jours d'une personne, valeurs absolues d'une liste de dates et de rythmes datés : rien de simple à verser, jamais un nom ni une date.

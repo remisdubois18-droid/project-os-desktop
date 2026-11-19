@@ -7,6 +7,7 @@ import type { PortfolioApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
+import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { portfolioRoadmap } from './roadmap';
 import { PortfolioService } from './service';
 
@@ -25,6 +26,11 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioAp
     'portfolio.setCapacity': (p) => svc().setCapacity(p.resource, p.unit, p.period, p.capacity),
     // Chantier BAO-17 (D-259) : feuille de route (lecture seule).
     'portfolio.roadmap': (p) => portfolioRoadmap(svc(), p.today, p.includeClosed ?? false),
+    // Chantier BAO-17 (D-259) : priorités (critères de l'espace, notes par projet ; le score est recalculé, jamais stocké).
+    'portfolio.priorities': (p) => portfolioPriorities(ctx.requireSession(), svc(), p.includeClosed ?? false),
+    'portfolio.saveCriterion': (p) => saveCriterion(ctx.requireSession(), p),
+    'portfolio.archiveCriterion': (p) => archiveCriterion(ctx.requireSession(), p.id, p.archived),
+    'portfolio.setScore': (p) => setScore(ctx.requireSession(), p.projectId, p.criterionId, p.score),
   };
 }
 
@@ -42,8 +48,12 @@ export const portfolioModule: BackendModule = {
    * capacité entre-temps, défaut C10, sondes Z3 et Z3b du troisième tour). Indicateurs, dépendances et charge
    * partagée restent recalculés à la lecture. `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte un
    * chemin local (`targetPath`) : jamais captée (règle commune).
+   * Priorités (BAO-17, D-259) : `portfolio_criteria` (critères de l'espace, comme la capacité partagée) et `portfolio_scores`
+   * (notes, portée projet : un compte qui ne lit pas le projet ne reçoit pas ses notes) ; écritures captées telles quelles,
+   * identifiant d'un critère créé par `newEntityId()` (imposé au rejeu), rang d'affichage passé par l'appel, heure et auteur
+   * de l'opération ; le score n'est jamais stocké.
    */
-  replication: { replicatedTables: ['portfolio_capacities'] },
+  replication: { replicatedTables: ['portfolio_capacities', 'portfolio_criteria', 'portfolio_scores'] },
   /** Portée de la table (R-48 ; proposée par K au lot L0) : tous les postes de l'équipe (noms de ressources partagés). */
-  tableScopes: { portfolio_capacities: { kind: 'workspace' } },
+  tableScopes: { portfolio_capacities: { kind: 'workspace' }, portfolio_criteria: { kind: 'workspace' }, portfolio_scores: { kind: 'project', project: { column: 'project_id' } } },
 };
