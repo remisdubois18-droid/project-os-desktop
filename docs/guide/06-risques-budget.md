@@ -77,7 +77,8 @@ votre compte peut modifier les éléments du projet.
 
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
 le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
-(« « Pourquoi » manquant »), qu’elle soit ouverte ou close. La colonne **Réunion** montre la réunion où la décision a
+(« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le nombre
+annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les autres). La colonne **Réunion** montre la réunion où la décision a
 été prise : le lien est posé d’office quand une décision naît d’une réunion ; **Lier à une réunion** propose les
 réunions du projet, **Délier** retire le lien. Chaque lien posé ou retiré figure au Journal (« décision prise en
 réunion »). Ces boutons n’apparaissent que si votre compte peut créer ou retirer des liens dans le projet ; un compte qui

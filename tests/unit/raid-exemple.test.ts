@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
-import { RECOMMENDED_PROBLEM_TYPE, setProblemType, validateRaidConfig, withProblemExample } from '../../src/core/raid';
+import { checkedDraft, RECOMMENDED_PROBLEM_TYPE, setProblemType, validateRaidConfig, withProblemExample } from '../../src/core/raid';
 import { validateMethodDraft } from '../../src/core/domain/method-validation';
 
 const base = (): MethodDefinition => structuredClone(simpleMethod_1_3_0);
@@ -61,5 +61,15 @@ describe('exemple « Problème »', () => {
     const on = setProblemType(base(), 'action', true);
     expect(on.modules).toEqual({ raid: { problems: [{ typeKey: 'action' }] } });
     expect(setProblemType(on, 'action', false).modules).toBeUndefined();
+  });
+
+  it('brouillon vérifié avant d’être transmis au Studio : valide → accepté ; invalide → refus écrit, rien transmis', () => {
+    const ok = checkedDraft(setProblemType(base(), 'action', true));
+    expect(ok.ok).toBe(true);
+    const broken = base();
+    broken.objectTypes.push({ ...structuredClone(broken.objectTypes[0]!) }); // clé de type en double
+    const bad = checkedDraft(broken);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.message).toMatch(/^Le brouillon deviendrait invalide : .+/);
   });
 });
