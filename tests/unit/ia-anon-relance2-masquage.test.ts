@@ -87,6 +87,21 @@ describe('2 — adresses postales', () => {
   });
 });
 
+describe('resserrements après examen des cas limites', () => {
+  it('une date après « le » n’appartient pas à l’adresse ; elle reste lisible', () => {
+    expect(alone('Rendez-vous au 3 rue de la Paix le 3 mars, salle B.')).toBe('Rendez-vous au Adresse 1 le 3 mars, salle B.');
+  });
+
+  it('« francs suisses » et « francs CFA » partent entiers', () => {
+    expect(alone('Soit 300 francs suisses ou 5 000 francs CFA.')).toBe('Soit Montant A ou Montant B.');
+  });
+
+  it('une suite de nombres qui commence par « 0 » n’est pas un téléphone ; « 0 800 123 456 » en reste un', () => {
+    expect(alone('Paliers : 0 5 10 15 20 25 points.')).toBe('Paliers : 0 5 10 15 20 25 points.');
+    expect(alone('Numéro vert 0 800 123 456.')).toBe('Numéro vert Téléphone 1.');
+  });
+});
+
 describe('6 — téléphones, montants, IBAN', () => {
   it.each([['+32 4 123 45 67'], ['+44 (0)20 7946 0958'], ['+1 (555) 123-4567'], ['0612 345 678'], ['0 800 123 456']])('téléphone « %s »', (phone) => {
     expect(alone(`Appeler le ${phone}, merci.`)).toBe('Appeler le Téléphone 1, merci.');
