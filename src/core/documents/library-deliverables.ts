@@ -41,7 +41,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       { kind: 'text', text: '{{besoin}}' },
       { kind: 'text', text: '{{objectifs}}' },
       { kind: 'heading', text: 'Périmètre' },
-      { kind: 'field', label: 'Inclus', text: '{{perimetre}}' },
+      { kind: 'field', label: 'Périmètre', text: '{{perimetre}}' },
       { kind: 'field', label: 'Exclus', text: '{{exclusions}}' },
       { kind: 'heading', text: 'Parties prenantes' },
       { kind: 'text', text: '{{parties_prenantes}}' },
