@@ -182,8 +182,10 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
 - **Conditions du § 4 d'Apache-2.0**, remplies par l'avis livré `dist/THIRD_PARTY_NOTICES.txt` (écrit à chaque
   construction, empaqueté dans `app.asar`) : (a) copie de la licence : le `LICENSE` d'echarts y est repris ; (b) mention
   des fichiers modifiés : **aucun fichier du paquet n'est modifié** (regroupé tel quel ; ne jamais corriger un fichier du
-  paquet) ; (c) avis de droits d'auteur gardés : en-têtes conservés dans les fichiers, `LICENSE` de zrender et de tslib
-  repris ; (d) `NOTICE` : repris tel quel. Le texte BSD-3-Clause de d3 (`licenses/LICENSE-d3`, sous-dossier) n'était pas
+  paquet) ; (c) avis de droits d'auteur gardés : portés par l'avis `THIRD_PARTY_NOTICES.txt`, qui reprend les textes
+  (`LICENSE` et `NOTICE` d'echarts, `LICENSE` de zrender et de tslib, texte de d3) ; les en-têtes des fichiers source ne
+  sont **pas** conservés dans le morceau minifié (relance 1 : 0 occurrence de « Licensed to the Apache Software
+  Foundation » dans `echarts-setup-*.js`) ; (d) `NOTICE` : repris tel quel. Le texte BSD-3-Clause de d3 (`licenses/LICENSE-d3`, sous-dossier) n'était pas
   lu par `licenseTexts` (fichiers de la racine seulement) — pire, le dossier `licenses/` portait le préfixe cherché et la
   lecture échouait (`EISDIR`) : passage borné dans `scripts/licences-lib.mjs` (fichiers seulement, puis les licences du
   sous-dossier `licenses/` après celles de la racine), essai `tests/unit/bao-6-echarts-adoption.test.ts` (rouge, puis
