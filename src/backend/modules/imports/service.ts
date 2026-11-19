@@ -732,14 +732,18 @@ export class ImportService {
     assignHierarchy(plan.rows, table, settings);
 
     // Contrôle par le noyau, dans une transaction annulée. BAO-2 : refait tant qu'une ligne en erreur change le parent d'une
-    // autre (chaque tour ajoute au moins une erreur : il finit) ; les avertissements du noyau ne sont pris qu'au premier tour.
-    for (let round = 0; problems.length === 0; round++) {
+    // autre (chaque tour ajoute au moins une erreur : il finit). Relance 2 : les avertissements du noyau sont ceux du dernier
+    // tour (ceux du tour précédent sont retirés, par identité ; une ligne refusée à un tour suivant n'en garde aucun).
+    const simulated = new Map<number, ReadonlyArray<PlannedRow['warningDetails'][number]>>();
+    while (problems.length === 0) {
       const simulation = this.simulate(context, p.target, plan.rows);
       if (simulation.projectError) problems.push(simulation.projectError);
       for (const row of plan.rows) {
         const r = simulation.rows.get(row.index);
         if (!r) continue;
-        if (round > 0 && !('errors' in r)) continue;
+        const previous = simulated.get(row.index);
+        if (previous) row.warningDetails = row.warningDetails.filter((w) => !previous.includes(w));
+        simulated.delete(row.index);
         if ('errors' in r) {
           row.errors.push(...r.errors.map((message) => ({ column: null, message })));
           row.status = 'error';
@@ -749,7 +753,9 @@ export class ImportService {
           row.decision = null;
           row.allowed = [];
         } else {
-          for (const message of r.warnings) row.warningDetails.push({ code: 'method_rule', message });
+          const added = r.warnings.map((message) => ({ code: 'method_rule' as const, message }));
+          row.warningDetails.push(...added);
+          simulated.set(row.index, added);
           row.warnings = row.warningDetails.map((w) => w.message);
         }
       }
@@ -1217,16 +1223,21 @@ export class ImportService {
      * refusée ici par la garde) ou inchangée : l'élément rapproché (`itemId`). Sinon (création non appliquée ici, ligne en
      * erreur ou ignorée, ligne absente) : non résolu, et l'enfant est refusé, même sans garde — jamais rangé à la racine en
      * silence. Au rejeu, un parent supprimé entre-temps est accepté (comme `items.create` rejoué) ; il doit exister dans le projet.
+     * Exécution locale (relance 2) : un parent rapproché supprimé depuis l'aperçu refuse le lot entier, avec une phrase claire.
      */
-    const parentOf = (w: NonNullable<ImportApplyParams['rows'][number]['write']>): { id: string | null; ok: boolean } => {
+    const parentOf = (row: ImportApplyParams['rows'][number], w: NonNullable<ImportApplyParams['rows'][number]['write']>): { id: string | null; ok: boolean } => {
       if (w.parentIndex === undefined) return { id: null, ok: true };
       const pr = rowOfIndex.get(w.parentIndex);
       const id = !pr
         ? null
         : (itemOfRow.get(pr.index) ?? ((pr.write?.decision === 'update' || (!pr.write && pr.outcome === 'unchanged')) && pr.itemId ? pr.itemId : null));
       if (!id) return { id: null, ok: false };
-      const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', id);
-      return row && row.project_id === projectId ? { id, ok: true } : { id: null, ok: false };
+      const found = this.s.db.get<{ project_id: string; ref: string; deleted_at: string | null }>('SELECT project_id, ref, deleted_at FROM items WHERE id = ?', id);
+      if (!found || found.project_id !== projectId) return { id: null, ok: false };
+      if (found.deleted_at && !replayed) {
+        throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée : son parent ${found.ref} (ligne ${pr!.line}) a été supprimé depuis l’aperçu. Rien n’a été importé : relancez l’aperçu.`);
+      }
+      return { id, ok: true };
     };
     for (const row of p.rows) {
       const w = row.write;
@@ -1234,7 +1245,7 @@ export class ImportService {
       let why = guard ? guard.refuse(w, row.itemId, touched) : null;
       // BAO-2 : si la ligne parent ne désigne aucun élément sur ce poste, l'enfant n'est pas appliqué non plus : un poste a
       // les deux ou aucun, jamais un enfant rangé ailleurs.
-      const parent = parentOf(w);
+      const parent = parentOf(row, w);
       const parentId = parent.id;
       if (!why && !parent.ok) why = 'parent non importé sur ce poste';
       if (why) {

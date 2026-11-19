@@ -20,6 +20,9 @@ export const PARENT_NONE = '(aucun : à la racine)';
 export const CHILDREN_LABEL = 'Sous-éléments';
 export const CHILDREN_NONE = 'Aucun sous-élément.';
 export const ADD_CHILD = 'Ajouter un sous-élément';
+/** Nom accessible du champ d'ajout (relance 2) : sans le mot « titre », que la fiche réserve à son propre champ « Titre ». */
+export const ADD_CHILD_LABEL = 'Nouveau sous-élément';
+/** Texte d'aide (placeholder) du même champ. */
 export const ADD_CHILD_TITLE = 'Titre du sous-élément';
 
 export const DETACHED_TEXT: Readonly<Record<string, string>> = {
