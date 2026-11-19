@@ -127,4 +127,37 @@ describe('BAO-7 : points d’avancement sur deux postes et un point', () => {
     expect(atPoint).toMatchObject({ weather: 'bad', weather_note: 'Fournisseur absent', rev: 2, updated_by: 'Camille' });
     expect(ROWS(w.a)).toEqual(ROWS(w.p));
   }, 240_000);
+
+  it('relance 1 — garde « trop gros » du service : en équipe journalisée, un point de plus de 4 Mo est refusé avant toute écriture', async () => {
+    const w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet volumineux', methodKey: 'builtin.simple' });
+    // 2 200 éléments aux titres de 1 000 « é » (2 000 octets chacun) : cliché d'environ 4,5 Mo (écriture directe, essai de taille).
+    const db = w.a.requireSession().db;
+    const at = new Date().toISOString();
+    const long = 'é'.repeat(1000);
+    db.transaction(() => {
+      for (let i = 0; i < 2200; i++) {
+        db.run(
+          `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'action', ?, ?, ?, NULL, '{}', ?, 'Camille', ?, 'Camille')`,
+          `01900000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+          project.id,
+          `GROS-${i}`,
+          10_000 + i,
+          long,
+          at,
+          at,
+        );
+      }
+    });
+    const opsBefore = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE method LIKE 'report.%'`)!.n;
+    const error = await w.a.call('report.create', { projectId: project.id, reportDate: '2026-11-19', weather: 'bad', weatherNote: '' }).then(
+      () => null,
+      (e: { code: string; message: string }) => e,
+    );
+    expect(error).toMatchObject({ code: 'VALIDATION' });
+    expect(error!.message).toMatch(/trop volumineux pour être partagé avec l’équipe .*limite 4 Mo.*Rien n’a été enregistré/);
+    expect(ROWS(w.a).filter((r) => r.project_id === project.id)).toEqual([]);
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE method LIKE 'report.%'`)!.n).toBe(opsBefore);
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'report'`)!.n).toBe(0);
+  }, 120_000);
 });

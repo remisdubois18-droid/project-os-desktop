@@ -80,7 +80,10 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
     expect(html).toContain(WEATHER_DISPLAY.good.symbol);
     expect(plain(html)).toMatch(/19\/11\/2026.*01\/11\/2026/);
     // Étape 2 : rapport du point (lectures, présents pour tout lecteur).
-    expect((html.match(/>Préparer le rapport</g) ?? []).length).toBe(2);
+    // Relance 1 : « Communications » prend toujours le dernier point : « Préparer le rapport » sur le plus récent seulement.
+    expect((html.match(/>Préparer le rapport</g) ?? []).length).toBe(1);
+    expect(html).toContain('aria-label="Préparer le rapport du point du 19/11/2026"');
+    expect(html).not.toContain('Préparer le rapport du point du 01/11/2026');
     expect((html.match(/>Exporter en Word</g) ?? []).length).toBe(2);
     expect((html.match(/>Exporter le diaporama</g) ?? []).length).toBe(2);
   });

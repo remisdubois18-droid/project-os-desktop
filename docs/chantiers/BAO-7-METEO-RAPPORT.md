@@ -578,3 +578,67 @@ lancé par lui). Trois constats, vérifiés dans le code puis corrigés :
 Hypothèse non vérifiée, signalée par la relecture : le paquet n'a ni `presProps.xml`, ni `viewProps.xml`, ni
 `tableStyles.xml` (parties facultatives d'OOXML) ; ouverture dans PowerPoint réel à essayer (LibreOffice l'ouvre).
 Vérifications après correction : `npm run typecheck`, `npm run lint:boundaries` verts ; six fichiers `bao-7-*` (25 essais) verts.
+
+### Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante (« à corriger »)
+
+Partie de `claude/bao-7-meteo-rapport` à `d596b8c`. Contrôle des chevauchements (`check-overlaps.mjs --statique --chantier
+BAO-7`) au début et à la fin : « aucun chevauchement trouvé » (seul signe : UC-21 partagé sans découpage, déjà connu). Le
+conteneur étant neuf, `npm ci` a d'abord été lancé (sans lui, `tsc` échoue sur l'absence de `@types/node`, sans lien).
+Sorties gardées dans le bloc-notes de la session. Aucun fichier hors de la fiche touché ; seuls changements dans des
+fichiers partagés ou bornés : `context.ts` (mon type `ContextReport`, ligne `since` ajoutée par BAO-7 : `string[] | null`),
+`docs/guide/04-projets-vues.md` et `15-communications.md` (mes sections).
+
+- **0. Vérification de types rouge** — fait. Rouge gardé : `tests/unit/bao-7-diaporama.test.ts(109,18): error TS2352` ; corrigé
+  `tests/unit/bao-7-diaporama.test.ts:109` (`as { items: readonly string[] }`) ; `npm run typecheck` vert.
+- **1. « Fait depuis » et portées différentes** — fait. Le point garde la **portée lue par son créateur** (types lus, `null` :
+  tout le projet) : paramètre `snapshotScope` de `report.record` (`src/core/contracts/api/reports.ts:139`, `:174`), stocké
+  avec le cliché dans la colonne `snapshot` sous la forme `{ scope, items }` (`service.ts:465`) ; **migration inchangée**
+  (empreinte de D7 toujours valable). Relu par `storedSnapshot` (`service.ts:103`) ; un point de l'ancienne forme (tableau
+  seul, branche avant la relance) prend une portée vide (rien de comparable, côté prudent). `readableItems` rend aussi la
+  portée du compte (`service.ts:164`), passée au cliché (`service.ts:401`) et à la lecture (`service.ts:287`).
+  `sinceLastReport` ne compare que l'**intersection** des portées des deux points et du lecteur (`since.ts:29`, `:46`) ;
+  aucune portée commune : `lines: null` (`since.ts:47`), variable « à compléter » (texte, Word, diaporama) ; portées
+  différentes : ligne de limite (`PARTIAL_NOTE`, `since.ts:80`) ou phrase vide « … parmi les éléments comparables (les deux
+  points n’ont pas été pris avec les mêmes droits) ». Type `since: string[] | null` dans le contrat et `context.ts:20`.
+  Rouge gardé (essai deux comptes, `bao-7-droits`) : `- [] + [ "Nouveau : D-1 — Décision confidentielle" ]` et
+  `expected [] to be null` ; vert ensuite. Essais : `tests/integration/bao-7-droits.test.ts:103` (Bea, type « action »
+  seulement, fait le point 1, Camille le point 2 : ni « Nouveau : » au rapport, ni au `.docx`, ni au `.pptx` ; vrai
+  changement dans la portée commune dit ; lecteur « @moi » : `null`, aucun `access.denied`) ;
+  `tests/unit/bao-7-depuis.test.ts:53` (quatre essais purs). Mutations tuées (3) : intersection ignorée (3 rouges sur 15) ;
+  portée non stockée (1 rouge sur 6) ; portée du lecteur ignorée (1 rouge sur 6).
+- **2. « Préparer le rapport » sur le point le plus récent seulement** — fait, `src/renderer/features/reports/ReportsTab.tsx:214`
+  (`index === 0`, même ordre que `report.latest`). D6 reste en attente. Rouge gardé (deux points) : `expected 2 to be 1` ;
+  vert : `tests/unit-web/bao-7-meteo-ecrans.test.ts:83` (un seul bouton, celui du 19/11/2026).
+- **3. Mineurs** :
+  - lecteur sous seule règle « @moi » : « fait depuis » vaut `null` → « à compléter » (même correction que 1, portée du
+    lecteur vide) ; essai `bao-7-droits.test.ts:103` (second essai).
+  - caractère `MARK` : `validateReportInput` retire U+E000 du commentaire (`src/core/reports/weather.ts:37`) ; et toute valeur
+    rendue (commentaire, titre d'élément, risque, objet) en est purgée avant le rendu Word (`unmarkedContext`,
+    `src/core/reports/word.ts:15`, `:40`). Rouges gardés : deux essais `tests/unit/bao-7-meteo.test.ts:73` (le premier :
+    « expected { ok: true, value: { …(3) } } to deeply equal … », le second : le texte rendu contenait encore U+E000) ; verts ensuite.
+  - garde « trop gros » du service : essai `tests/integration/bao-7-deux-postes.test.ts:131` sur la chaîne réelle (poste A en
+    équipe journalisée, 2 200 éléments aux titres de 1 000 « é » écrits directement) : `VALIDATION`, message en français,
+    aucune ligne, aucune opération `report.*` journalisée, aucun événement. L'essai a été écrit après la garde : son sens est
+    prouvé en retirant la garde (`service.ts:404-407`) : « expected null to match object { code: 'VALIDATION' } », puis vert
+    garde rétablie.
+  - guide 04 : « son auteur » remplacé par « la dernière personne qui l’a modifié (à défaut, celle qui l’a fait) »
+    (`docs/guide/04-projets-vues.md:1023`, l'encart montre `updatedBy`) ; ajouts sur la comparaison partielle (l. 1036-1038) et
+    sur « Préparer le rapport » au point le plus récent (l. 1043 ; `docs/guide/15-communications.md:85`).
+  - **le diaporama n'a jamais été ouvert dans PowerPoint** : seulement relu par le lecteur du produit et converti par
+    LibreOffice (installé dans ce conteneur, `/usr/bin/soffice`). Ouverture dans PowerPoint réel : à faire par un humain.
+- **4. Rejeux après corrections** (décomptes recopiés de la sortie) :
+  - `npm run typecheck` : vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `npx vitest run tests/integration/bao-7-deux-postes.test.ts` : `Test Files 1 passed (1)`, `Tests 2 passed (2)`.
+  - `npx vitest run` des 11 fichiers `bao-7-*` (unité, écrans, intégration) : `Test Files 11 passed (11)`, `Tests 61 passed (61)`.
+  - `npx vitest run` des `bao-7-*` et des inventaires et voisins (`f3b-garde-inventaire`, `recovery-fields-inventory`,
+    `recovery-fields-ecrans`, `connectors-portees`, `presets-sans-assistant`, `communications-deux-postes`,
+    `ui-sombre-couleurs`, `communications` unité et intégration) : `Test Files 2 failed | 18 passed (20)`,
+    `Tests 2 failed | 401 passed (403)` ; les deux rouges sont ceux, connus, de D4 (seize textes,
+    `tests/unit/communications.test.ts:190`, `tests/integration/communications.test.ts:126`).
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-meteo.spec.ts
+    tests/e2e/bao-7-rapport.spec.ts tests/e2e/bao-7-diaporama.spec.ts` : `3 passed (10.7s)`.
+  - Suite complète non relancée dans cette relance.
+
+**Limites** : la portée est le **type** d'élément ; une restriction plus fine à l'intérieur d'un type lu n'est pas gardée
+(le lecteur reste filtré élément par élément) ; points de l'ancienne forme : « fait depuis » à compléter. Non fait
+(orchestrateur) : D1 à D13, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.

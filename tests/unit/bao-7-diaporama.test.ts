@@ -106,7 +106,7 @@ describe('BAO-7 — bornes (relecture indépendante)', () => {
     const overdue = Array.from({ length: 500 }, (_, i) => ({ id: `${i}`, ref: `A-${i}`, title: 't', typeLabel: 'Action', stateLabel: null, date: null, assignee: null }));
     const context = buildCommunicationContext({ projectName: 'Alpha', today: '2026-11-19', calendarOf: null, cockpit: { progress: [], overdue, blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null }, report: { weather: 'w', weatherNote: null, since, sinceEmpty: '', gaps: [] } });
     const slides = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context, overdue });
-    const fait = slides.find((s) => s.title === 'Fait depuis le dernier point') as { items: string[] };
+    const fait = slides.find((s) => s.title === 'Fait depuis le dernier point') as { items: readonly string[] };
     expect(fait.items).toHaveLength(DECK_LIST_MAX + 1);
     expect(fait.items.at(-1)).toBe('… et 2960 autres (liste complète dans le rapport Word)');
     const texts = slideTexts(buildDeck(slides));
