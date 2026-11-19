@@ -98,3 +98,28 @@ describe('BAO-7 — diapositives du rapport', () => {
     expect(slides[9]).toMatchObject({ kind: 'bullets', items: ['Prochaine action : à compléter', 'Prochaine réunion : à compléter'] });
   });
 });
+
+describe('BAO-7 — bornes (relecture indépendante)', () => {
+  it('liste et tableau longs bornés à 40 lignes avec « … et N autres » : aucune partie coupée par la borne des diapositives', async () => {
+    const { reportDeckSlides, DECK_LIST_MAX } = await import('../../src/core/reports');
+    const since = Array.from({ length: 3000 }, (_, i) => `Nouveau : A-${i} — Élément ${i}`);
+    const overdue = Array.from({ length: 500 }, (_, i) => ({ id: `${i}`, ref: `A-${i}`, title: 't', typeLabel: 'Action', stateLabel: null, date: null, assignee: null }));
+    const context = buildCommunicationContext({ projectName: 'Alpha', today: '2026-11-19', calendarOf: null, cockpit: { progress: [], overdue, blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null }, report: { weather: 'w', weatherNote: null, since, sinceEmpty: '', gaps: [] } });
+    const slides = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context, overdue });
+    const fait = slides.find((s) => s.title === 'Fait depuis le dernier point') as { items: string[] };
+    expect(fait.items).toHaveLength(DECK_LIST_MAX + 1);
+    expect(fait.items.at(-1)).toBe('… et 2960 autres (liste complète dans le rapport Word)');
+    const texts = slideTexts(buildDeck(slides));
+    expect(texts.at(-1)?.[0]).toBe('Prochaines échéances');
+    expect(texts.some((t) => t[0] === 'Décisions attendues')).toBe(true);
+  });
+
+  it('taille de l’opération répliquée : un cliché de 5 000 éléments aux titres longs dépasse 4 Mo et est dit', async () => {
+    const { reportRecordBytes, REPORT_MAX_REPLICATED_BYTES, reportTooLargeMessage } = await import('../../src/core/reports');
+    const snapshot = Array.from({ length: 5000 }, (_, i) => ({ id: `id-${i}`, ref: `A-${i}`, title: 'é'.repeat(1000), typeKey: 'action', category: 'todo', due: null }));
+    const bytes = reportRecordBytes({ projectId: 'p', reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot, baselineId: null, budget: null });
+    expect(bytes).toBeGreaterThan(REPORT_MAX_REPLICATED_BYTES);
+    expect(reportRecordBytes({ snapshot: [] })).toBeLessThan(REPORT_MAX_REPLICATED_BYTES);
+    expect(reportTooLargeMessage(bytes)).toMatch(/limite 4 Mo\) .*Rien n’a été enregistré\./);
+  });
+});

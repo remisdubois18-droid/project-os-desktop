@@ -81,4 +81,17 @@ describe('BAO-7 — droits des points d’avancement', () => {
     await expect(w.app.call('report.latest', { projectId: w.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await w.app.call('report.list', { projectId: w.beta.id })).toEqual([]);
   });
+
+  it('relecture indépendante : la référence et les totaux du budget du point ne sont rendus qu’au lecteur qui les lit', async () => {
+    const w = await setup();
+    await w.app.call('baselines.capture', { projectId: w.alpha.id, label: 'Initiale' });
+    const r = await w.app.call('report.create', { projectId: w.alpha.id, reportDate: '2026-11-20', weather: 'good', weatherNote: '' });
+    expect(r.baselineId).not.toBeNull();
+    expect((await w.app.call('report.get', { id: r.id })).baselineId).toBe(r.baselineId);
+    // Bob lit le projet (groupe « Projets ») mais ni les références ni le budget.
+    await w.as(w.bob);
+    const seen = await w.app.call('report.get', { id: r.id });
+    expect(seen.baselineId).toBeNull();
+    expect(seen.budget).toBeNull();
+  });
 });

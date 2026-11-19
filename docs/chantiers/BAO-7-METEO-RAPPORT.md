@@ -562,3 +562,19 @@ vide.
 
 **Décisions ouvertes** : Questions 1 à 3 au propriétaire (niveaux et mots de la météo, texte fourni, diaporama neutre) ;
 D1 (où vit la météo) à confirmer par la coordination ; D5 (accord sur `IndicatorsPanel.tsx`).
+2026-11-19 — relecture indépendante du code (agent séparé, lecture seule de `git diff 9f965d0..HEAD -- src tests`, aucun essai
+lancé par lui). Trois constats, vérifiés dans le code puis corrigés :
+- **Majeur — fuite par `report.get`** : la référence (`baselineId`) et les totaux du budget du point étaient rendus à tout
+  lecteur du projet. Corrigé : rendus seulement si le lecteur lit `baselines.list` / `finance.budget` (décision à blanc).
+  Essai : `bao-7-droits` (« la référence et les totaux du budget … ») ; mutation tuée.
+- **Majeur — opération trop grosse** : un `report.record` de plus de 4 Mo (5 000 éléments aux titres longs) restait sur le
+  poste auteur sans message (`too-large` du module `sync`). Corrigé : en équipe journalisée, refus `VALIDATION` expliqué avant
+  toute écriture (même borne et même règle que les références) ; rejeu revérifié. Essai : `bao-7-diaporama` (unité,
+  `reportRecordBytes`). Limite : la borne n'est pas essayée sur une chaîne réelle à deux postes (construction de plus de 4 Mo
+  jugée trop lourde pour l'essai) ; elle reprend le chemin de `baselines.ts`.
+- **Mineur — diaporama coupé** : au-delà de 200 diapositives, les dernières parties disparaissaient. Corrigé : listes et
+  tableau des retards bornés à 40 lignes avec « … et N autres (liste complète dans le rapport Word) ». Essai : `bao-7-diaporama`
+  (3 000 lignes : la dernière partie reste présente) ; mutation tuée.
+Hypothèse non vérifiée, signalée par la relecture : le paquet n'a ni `presProps.xml`, ni `viewProps.xml`, ni
+`tableStyles.xml` (parties facultatives d'OOXML) ; ouverture dans PowerPoint réel à essayer (LibreOffice l'ouvre).
+Vérifications après correction : `npm run typecheck`, `npm run lint:boundaries` verts ; six fichiers `bao-7-*` (25 essais) verts.
