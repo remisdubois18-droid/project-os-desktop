@@ -182,7 +182,8 @@ L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, da
 **instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
 
 - **Nouvelle analyse** : choisissez la sorte, puis « Créer ». Changez le titre et le contenu, puis « Enregistrer ». Si quelqu’un d’autre a modifié
-  l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») : rechargez-la avant de recommencer.
+  l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») ; quand la version plus récente est arrivée sur ce poste,
+  l’écran le dit et propose « Reprendre la version enregistrée ». Vous pouvez enregistrer plusieurs fois de suite sans rouvrir l’analyse : « Enregistré. » confirme chaque enregistrement.
 - **Archiver** retire l’analyse de la liste ; « Afficher les archivées » la montre, « Restaurer » la remet. Une analyse ne se supprime jamais ; une
   analyse archivée ne se modifie pas.
 - **SWOT** : quatre cases (forces, faiblesses, opportunités, menaces), des lignes de texte dans chacune. Les lignes vides ne sont pas gardées.
@@ -193,8 +194,13 @@ L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, da
   part et la part cumulée (en barres), avec ses données en tableau.
   - Le comptage prend **tous les éléments du type** dans le projet, sans le filtre des vues ; un parent et ses sous-tâches comptent chacun. Les
     cartes archivées et les éléments à la corbeille sont écartés ; un élément au champ vide compte dans « Sans valeur ». Il faut pouvoir lire les cartes
-    archivées du projet pour compter.
-  - Le résultat est **recopié** dans l’analyse avec la date du comptage : il ne se met pas à jour seul (« Compter à nouveau »). Modifier une catégorie à
+    archivées du projet pour compter. Si une valeur écrite porte déjà le libellé « Sans valeur », les champs vides sont comptés à part, dans
+    « Sans valeur (champ vide) » : les deux ne sont jamais fondus.
+  - Un champ qui donne **plus de 50 catégories** n’est pas recopié : l’écran le dit au moment du comptage (choisissez un autre champ, ou saisissez les
+    catégories à la main). Rien n’est regroupé.
+  - Un comptage fait par un compte qui ne lit qu’une partie des éléments du projet (ou dans une copie) est marqué **« Comptage partiel »**, à
+    l’écran et dans l’analyse : d’autres éléments peuvent manquer.
+  - Le résultat est **recopié** dans l’analyse avec la date du comptage : il ne se met pas à jour seul (« Compter à nouveau ») ; la date est celle du poste. Modifier une catégorie à
     la main remplace le comptage par une saisie à la main.
 - **Ishikawa** : un effet étudié, des familles de causes (six proposées d’office : main-d’œuvre, méthodes, matériel, matières, milieu, mesure ;
   modifiables) et des causes dans chaque famille. Elle se lit en tableau (famille, causes).
@@ -204,9 +210,10 @@ libellés distincts, chacune avec un nombre entier de 0 à 1 000 000 000 ; 12 fa
 effet de 500 signes au plus ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par projet, archivées comprises.
 
 Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
-« Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt).
+« Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y
+est appliquée quand elle arrive : les postes gardent la même analyse.
 
-Données : une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
+Données : l’historique d’une modification garde le nouveau contenu, pas l’ancien (taille bornée). Une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
 noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le

@@ -56,7 +56,21 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
   await editor.getByRole('button', { name: 'Ajouter une ligne à Opportunités' }).click();
   await editor.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-analyses="liste"]')).toContainText('Diagnostic de départ');
+  // Relance 1 (point 2) : « Enregistré. » reste visible après le rechargement de la liste, et un second enregistrement, sans
+  // rouvrir l'analyse, part avec la révision à jour (aucun refus « modifiée entre-temps »).
+  await expect(editor.getByRole('status')).toHaveText('Enregistré.');
+  await editor.getByRole('button', { name: 'Ajouter une ligne à Forces' }).click();
+  await editor.getByLabel('Forces, ligne 2').fill('Sponsor présent');
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(editor.getByRole('status')).toHaveText('Enregistré.');
+  await expect(editor).not.toContainText('modifiée entre-temps');
+  await expect(editor).toHaveAttribute('data-rev', '3');
+  await editor.getByLabel('Forces, ligne 2').fill('Sponsor très présent');
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(editor.getByRole('status')).toHaveText('Enregistré.');
+  await expect(editor).toHaveAttribute('data-rev', '4');
   await page.locator('[data-analyses="liste"] button').first().click();
+  await expect(editor.getByLabel('Forces, ligne 2')).toHaveValue('Sponsor très présent');
   await expect(editor.getByLabel('Forces, ligne 1')).toHaveValue('Équipe motivée');
   await expect(editor.getByLabel('Opportunités, ligne 1')).toHaveCount(0);
   await shot(page, 'bao22-01-swot');

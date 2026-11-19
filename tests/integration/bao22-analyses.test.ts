@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
-import { ANALYSIS_TEXT_MAX, SWOT_LINES_MAX } from '../../src/core/analyses/model';
+import { ANALYSES_PER_PROJECT_MAX, ANALYSIS_TEXT_MAX, SWOT_LINES_MAX } from '../../src/core/analyses/model';
+import { PROJECT_CLOSED_PHRASE } from '../../src/core/domain/project-trash';
+import { newId } from '../../src/core/domain/ids';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { call, relayKit, type RelayKit } from './f3-montage';
 import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
@@ -160,9 +164,20 @@ describe('cycle de vie d’une SWOT', () => {
       app.call('analysis.archive', { projectId: alpha, id: a.id }),
     ]) {
       const e = await failure(w);
-      expect(['IMMUTABLE', 'FORBIDDEN', 'VALIDATION']).toContain(e.code);
+      expect(e.code).toBe('FORBIDDEN');
+      expect(e.message).toBe(PROJECT_CLOSED_PHRASE);
     }
     expect((await app.call('analysis.get', { projectId: alpha, id: a.id })).rev).toBe(1);
+  });
+
+  it('événement de modification : le contenu d’avant n’est pas gardé (taille bornée), l’après l’est (dossier de récupération)', async () => {
+    const a = await app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Taille', data: SWOT });
+    const big = { ...SWOT, strengths: Array.from({ length: 40 }, (_, i) => `${i} `.padEnd(ANALYSIS_TEXT_MAX, 'x')) };
+    await app.call('analysis.update', { projectId: alpha, id: a.id, rev: 1, title: 'Taille', data: big });
+    const ev = app.requireSession().db.get<{ changes: string }>(`SELECT changes FROM events WHERE action = 'analysis.updated' AND entity_id = ?`, a.id)!;
+    const changes = JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[];
+    expect(changes).toEqual([{ field: 'data', before: null, after: big }]);
+    expect(ev.changes.length).toBeLessThan(JSON.stringify(big).length + 200);
   });
 
   it('persiste après fermeture et réouverture de l’espace', async () => {
@@ -254,5 +269,67 @@ describe('l’analyse voyage avec le projet prêté ; la copie rendue ne se modi
     }
     expect(sql(kit.marie, 'SELECT COUNT(*) AS n FROM events')[0].n).toBe(before);
     expect((await call(kit.marie.app, 'analysis.get', { projectId: P, id: a.id })).title).toBe('SWOT (Marie)');
+  });
+});
+
+/**
+ * Relance 1 (point 1) : un poste A modifie hors ligne, le poste B clôt le projet. Au rejeu sur B, l'opération de A est
+ * appliquée comme sur A (aucun contrôle d'écriture ni de borne au rejeu, comme `boards/service.ts`) : les postes ne
+ * divergent pas. Rejeu par le module de synchronisation réel (`capture.replay`, même chemin que le point et les postes).
+ */
+describe('rejeu : projet clos sur ce poste, opération faite ailleurs avant la clôture', () => {
+  let contexts: Map<string, ModuleContext>;
+  async function openWithContexts(): Promise<void> {
+    env = testEnv();
+    contexts = new Map();
+    const modules: BackendModule[] = BACKEND_MODULES.map((m) =>
+      m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
+    );
+    app = env.makeApp({ settingsDir: join(env.root, 'settings'), defaultWorkspacesDir: join(env.root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore(), modules });
+    await app.call('workspace.create', { directory: join(env.root, 'ws', 'espace'), name: 'WS' });
+    alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  }
+  const replay = (method: string, params: unknown, account: { id: string; name: string }, createdIds: string[] = []) =>
+    contexts.get('sync')!.capture.replay({ id: newId(), method, params, createdIds, accountId: account.id, accountName: account.name, source: 'received' });
+  const close = async () => {
+    const p = await app.call('projects.get', { id: alpha });
+    await app.call('projects.close', { id: alpha, rev: p.project.rev, kind: 'approved', comment: 'Clôture sur B' });
+  };
+
+  it('modification, archivage, restauration et création rejoués sur un projet clos : appliqués, sans refus', async () => {
+    await openWithContexts();
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const a = await app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Avant clôture', data: SWOT });
+    await close();
+    // Hors rejeu, toujours refusé (contrôle d'origine).
+    expect((await failure(app.call('analysis.update', { projectId: alpha, id: a.id, rev: 1, title: 'X', data: SWOT }))).code).toBe('FORBIDDEN');
+
+    const upd = await replay('analysis.update', { projectId: alpha, id: a.id, rev: 1, title: 'Modifiée sur A', data: { ...SWOT, threats: ['Nouvelle menace'] } }, owner);
+    expect(upd).toMatchObject({ ok: true });
+    const after = await app.call('analysis.get', { projectId: alpha, id: a.id });
+    expect(after).toMatchObject({ title: 'Modifiée sur A', rev: 2, data: { ...SWOT, threats: ['Nouvelle menace'] } });
+
+    expect(await replay('analysis.archive', { projectId: alpha, id: a.id, rev: 2 }, owner)).toMatchObject({ ok: true });
+    expect(await replay('analysis.restore', { projectId: alpha, id: a.id, rev: 3 }, owner)).toMatchObject({ ok: true });
+    expect((await app.call('analysis.get', { projectId: alpha, id: a.id })).rev).toBe(4);
+
+    const created = newId();
+    expect(await replay('analysis.create', { projectId: alpha, kind: 'swot', title: 'Créée sur A' }, owner, [created])).toMatchObject({ ok: true });
+    expect((await app.call('analysis.get', { projectId: alpha, id: created })).title).toBe('Créée sur A');
+  });
+
+  it(`création rejouée au-delà de ${ANALYSES_PER_PROJECT_MAX} analyses : appliquée (la borne ne vaut qu’à l’origine)`, async () => {
+    await openWithContexts();
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const db = app.requireSession().db;
+    const now = new Date().toISOString();
+    for (let i = 0; i < ANALYSES_PER_PROJECT_MAX; i++) {
+      db.run(`INSERT INTO analyses (id, project_id, kind, title, data, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 'swot', ?, ?, 1, ?, 'X', ?, 'X')`,
+        newId(), alpha, `A${i}`, JSON.stringify({ strengths: [], weaknesses: [], opportunities: [], threats: [] }), now, now);
+    }
+    expect((await failure(app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Une de trop' }))).code).toBe('VALIDATION');
+    const created = newId();
+    expect(await replay('analysis.create', { projectId: alpha, kind: 'swot', title: 'Faite sur A' }, owner, [created])).toMatchObject({ ok: true });
+    expect((await app.call('analysis.get', { projectId: alpha, id: created })).title).toBe('Faite sur A');
   });
 });
