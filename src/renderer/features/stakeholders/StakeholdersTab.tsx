@@ -108,6 +108,11 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
   return (
     <section className="stk-block" aria-labelledby="stk-register-title" data-stk="registre">
       <h2 id="stk-register-title">Registre ({reg.rows.length})</h2>
+      {reg.personLabel && reg.rows.some((r) => !r.person) && (
+        <p className="small muted" data-stk="non-masque-explication">
+          « {UNMASKED_MENTION} » : {UNMASKED_EXPLANATION}
+        </p>
+      )}
       {reg.rows.length === 0 ? (
         <p className="muted small">Aucune partie prenante pour l’instant.</p>
       ) : (
@@ -136,7 +141,7 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
                       {r.person ?? (
                         <>
                           <span className="muted">—</span>
-                          <span className="stk-mention" data-stk="non-masque" title={UNMASKED_EXPLANATION}>
+                          <span className="stk-mention" data-stk="non-masque">
                             {UNMASKED_MENTION}
                           </span>
                         </>

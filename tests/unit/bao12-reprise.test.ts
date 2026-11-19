@@ -125,6 +125,8 @@ describe('créations', () => {
     const q = plan(target);
     const { creations, dropped } = buildReuseCreations(q, { itemIds: [source[0]!.id, source[2]!.id], fieldKeys: ['influence'] });
     expect(creations.map((c) => c.fields)).toEqual([{ influence: 'forte' }, {}]);
-    expect(dropped).toEqual([{ sourceId: source[2]!.id, title: NOMS.octave, fieldKey: 'influence', label: 'Influence', reason: 'la valeur « Moyenne » n’existe pas dans ce projet' }]);
+    expect(dropped).toEqual([{ sourceId: source[2]!.id, title: NOMS.octave, fieldKey: 'influence', label: 'Influence', reason: 'sa valeur n’existe pas dans la liste de ce projet' }]);
+    // La valeur d'origine (une appréciation) n'est pas écrite dans le message.
+    expect(JSON.stringify(dropped)).not.toMatch(/moyenne/i);
   });
 });

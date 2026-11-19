@@ -45,9 +45,25 @@ function lettersText(cell: RaciCell): string {
 
 /**
  * Liste d'une case. Elle n'est jamais désactivée pendant une écriture (elle perdrait le focus du clavier) : la valeur choisie
- * est montrée tout de suite (`pending`), puis l'écran relit l'état réel.
+ * est montrée tout de suite (`pending`), puis l'écran relit l'état réel. Sans droit de retrait, une case remplie ne propose
+ * que sa lettre (la liste reste, pour garder le focus).
  */
-function CellControl({ cell, label, canRemove, pending, onChange }: { cell: RaciCell; label: string; canRemove: boolean; pending: RaciLetter | '' | undefined; onChange: (target: RaciLetter | null) => void }) {
+function CellControl({
+  cell,
+  label,
+  canRemove,
+  pending,
+  onChange,
+  onLeave,
+}: {
+  cell: RaciCell;
+  label: string;
+  canRemove: boolean;
+  pending: RaciLetter | '' | undefined;
+  onChange: (target: RaciLetter | null) => void;
+  /** La liste perd le focus : le choix en attente est écrit tout de suite. */
+  onLeave: () => void;
+}) {
   const current = cell.letters.length === 1 ? cell.letters[0]!.letter : '';
   const shown = cell.conflict ? 'conflict' : current;
   const value = pending ?? shown;
@@ -56,6 +72,7 @@ function CellControl({ cell, label, canRemove, pending, onChange }: { cell: Raci
       className="stk-raci-select"
       aria-label={label}
       value={value}
+      onBlur={onLeave}
       onChange={(e) => {
         const v = e.target.value;
         if (v === 'conflict' || v === value) return;
@@ -88,6 +105,9 @@ function CellControl({ cell, label, canRemove, pending, onChange }: { cell: Raci
 
 const cellKey = (cell: { stakeholderId: string; activityId: string }) => `${cell.stakeholderId}|${cell.activityId}`;
 
+/** Répit avant d'écrire le choix d'une case : au clavier, les lettres survolées par les flèches ne sont pas écrites. */
+const WRITE_DELAY_MS = 600;
+
 export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: StakeholdersConfig }) {
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
@@ -102,10 +122,16 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const [pending, setPending] = useState<Record<string, RaciLetter | ''>>({});
   const queue = useRef<Promise<void>>(Promise.resolve());
   const waiting = useRef(0);
+  /** Dernier choix de chaque case, pas encore écrit : au clavier, chaque flèche change la liste ; seule la dernière valeur compte. */
+  const targets = useRef(new Map<string, { cell: RaciCell; target: RaciLetter | null }>());
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  /** Droit de retirer un lien, tel que la dernière lecture l'a établi (lu par la file d'écritures). */
+  const mayRemove = useRef(false);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
   const q = useQuery<Loaded>(
     async () => {
       const [read, create, remove] = [await permissionFor('links.list', projectId), await permissionFor('links.create', projectId), await permissionFor('links.delete', projectId)];
+      // `readAnyway` n'est vrai qu'après une lecture explicite RÉUSSIE (voir `readOnce`) : les relectures ne répètent pas un refus.
       const links = read === 'partial' && readAnyway ? await call('links.list', { projectId }) : await callIfAllowed('links.list', { projectId }, projectId);
       return { links, read, create, remove };
     },
@@ -114,18 +140,34 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   );
   const reload = q.reload;
   useEffect(() => {
-    if (waiting.current === 0) setPending({});
+    if (waiting.current === 0 && targets.current.size === 0) setPending({});
   }, [q.data]);
 
+  /** Geste explicite « Lire la matrice » (droit « selon l'élément ») : UN appel ; un refus est dit et n'est pas répété. */
+  const readOnce = async () => {
+    try {
+      await call('links.list', { projectId });
+      setReadAnyway(true);
+    } catch (e) {
+      setFailure(`La matrice n’a pas pu être lue : ${(e as { message?: string }).message ?? 'erreur inconnue'}`);
+    }
+  };
+
   /**
-   * Amène une case à la lettre voulue. Les changements passent **un par un** (file), et chacun relit d'abord les liens : le plan
-   * part de l'état réel, pas de celui de l'écran (frappes rapides au clavier, autre poste). Création d'abord, retraits ensuite ;
-   * le premier refus arrête le changement, l'écran le dit et relit.
+   * Écrit le dernier choix d'une case. Les écritures passent **une par une** (file), et chacune relit d'abord les liens : le plan
+   * part de l'état réel, pas de celui de l'écran (autre poste, changement précédent). Création d'abord, retraits ensuite. Un plan
+   * qui demande un retrait n'est pas lancé sans le droit de retirer : rien n'est créé qui ne pourrait plus être corrigé, et aucun
+   * refus n'est provoqué. Le premier refus arrête le changement ; l'écran le dit et relit.
    */
-  const change = useCallback(
-    (cell: RaciCell, target: RaciLetter | null) => {
-      setPending((p) => ({ ...p, [cellKey(cell)]: target ?? '' }));
-      setFailure(null);
+  const flush = useCallback(
+    (key: string) => {
+      const timer = timers.current.get(key);
+      if (timer !== undefined) clearTimeout(timer);
+      timers.current.delete(key);
+      const entry = targets.current.get(key);
+      if (!entry) return;
+      targets.current.delete(key);
+      const { cell, target } = entry;
       waiting.current++;
       queue.current = queue.current.then(async () => {
         let done = 0;
@@ -137,6 +179,10 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
             ?.cells.find((c) => c.stakeholderId === cell.stakeholderId);
           const steps = now ? planRaciChange(now, target) : [];
           total = steps.length;
+          if (!mayRemove.current && steps.some((s) => s.op === 'delete')) {
+            setFailure('Le changement n’a pas été fait : il demande de retirer une lettre, et il vous manque le droit de supprimer un lien.');
+            return;
+          }
           for (const s of steps) {
             if (s.op === 'create') await call('links.create', { projectId, fromId: s.fromId, toId: s.toId, kind: s.kind });
             else await call('links.delete', { id: s.linkId });
@@ -158,6 +204,24 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
     [projectId, def, config, items, reload],
   );
 
+  /** Choix d'une lettre : montré tout de suite, écrit après un court répit (ou dès que la liste perd le focus). */
+  const change = useCallback(
+    (cell: RaciCell, target: RaciLetter | null) => {
+      const key = cellKey(cell);
+      setPending((p) => ({ ...p, [key]: target ?? '' }));
+      setFailure(null);
+      targets.current.set(key, { cell, target });
+      const previous = timers.current.get(key);
+      if (previous !== undefined) clearTimeout(previous);
+      timers.current.set(key, setTimeout(() => flush(key), WRITE_DELAY_MS));
+    },
+    [flush],
+  );
+  // Écran quitté : les choix en attente sont écrits, jamais perdus en silence.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => [...targets.current.keys()].forEach((key) => flushRef.current(key)), []);
+
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire la matrice RACI." />;
   if (!q.data) return <Spinner />;
   const { links, read, create, remove } = q.data;
@@ -170,7 +234,12 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
         {read === 'partial' ? (
           <div className="banner banner-warning" role="status" data-stk="raci-lecture-partielle">
             <p>Vos droits de lecture dépendent de l’élément : les lettres de la matrice ne sont pas lues sans votre accord, pour ne pas inscrire un refus au Journal.</p>
-            <Button onClick={() => setReadAnyway(true)}>Lire la matrice</Button>
+            <Button onClick={() => void readOnce()}>Lire la matrice</Button>
+            {failure && (
+              <p role="alert" data-stk="raci-echec">
+                {failure}
+              </p>
+            )}
           </div>
         ) : (
           <p className="banner banner-warning" role="status" data-stk="raci-sans-lecture">
@@ -185,6 +254,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const writable = projectWritable(ctx.project);
   const canCreate = writable && (create === 'yes' || (create === 'partial' && writeAnyway));
   const canRemove = canCreate && remove !== 'no';
+  mayRemove.current = canRemove;
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">
@@ -264,17 +334,18 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
                   </th>
                   {r.cells.map((cell, i) => {
                     const column = matrix.columns[i]!;
-                    const editable = canCreate && (canRemove || cell.letters.length === 0);
+                    const editable = canCreate && (canRemove || !cell.conflict);
                     return (
                       <td key={cell.stakeholderId} data-stakeholder={column.ref} data-letters={cell.letters.map((l) => l.letter).join('')} className={cell.conflict ? 'stk-raci-conflict' : undefined}>
                         {editable ? (
-                          <CellControl cell={cell} label={`${r.activity.title} — ${column.title}`} canRemove={canRemove} pending={pending[cellKey(cell)]} onChange={(t) => change(cell, t)} />
+                          <CellControl cell={cell} label={`${r.activity.title} — ${column.title}`} canRemove={canRemove} pending={pending[cellKey(cell)]} onChange={(t) => change(cell, t)} onLeave={() => flush(cellKey(cell))} />
                         ) : cell.letters.length === 0 ? (
-                          <span className="muted" aria-label={`${r.activity.title} — ${column.title} : aucune lettre`}>
-                            —
+                          <span className="muted">
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">aucune lettre</span>
                           </span>
                         ) : (
-                          <span aria-label={`${r.activity.title} — ${column.title} : ${lettersText(cell)}`}>
+                          <span>
                             <strong>{lettersText(cell)}</strong>
                             {cell.conflict && <span className="stk-mention">à corriger</span>}
                           </span>
