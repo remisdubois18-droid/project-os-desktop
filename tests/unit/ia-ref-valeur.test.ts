@@ -22,7 +22,7 @@ import {
 import { convertFillReply, currentAsText, currentReference, FILL_CURRENT_OUTSIDE, FILL_REFERENCE_NOT_LISTED, referenceReply, type SentCandidate } from '../../src/backend/modules/providers/fill-value';
 
 import { FILL_LIST_LEFT_NOTICE, FILL_LIST_LOCAL_NOTICE, FILL_LIST_NOTICE } from '../../src/backend/modules/providers/fill';
-import { FILL_LIST_NOTICE_TEXT } from '../../src/renderer/features/providers/anonymize-texts';
+import { FILL_INTRO, FILL_LIST_MAX_SHOWN, FILL_LIST_NOTICE_TEXT } from '../../src/renderer/features/providers/anonymize-texts';
 
 const TOKEN = 'abcdef0123456789';
 const def: FieldDef = { key: 'histoire', label: 'Élément du carnet', type: 'reference', refType: 'histoire' };
@@ -177,5 +177,43 @@ describe('mentions de l’aperçu', () => {
     expect(FILL_LIST_LOCAL_NOTICE(3)).not.toContain('masqués');
     expect(FILL_LIST_LEFT_NOTICE(1)).toBe('1 élément de ce type n’est pas envoyé : seuls les 200 plus récemment modifiés partent.');
     expect(FILL_LIST_LEFT_NOTICE(12)).toBe('12 éléments de ce type ne sont pas envoyés : seuls les 200 plus récemment modifiés partent.');
+  });
+});
+
+describe('relance 1', () => {
+  const NFD = 'É-1';
+  const NFC = 'É-1';
+
+  it('références composées en NFC dans la demande : liste, valeur actuelle, référence de l’élément', () => {
+    const c = context({ ref: NFD, candidates: [{ ref: NFD, title: 'Histoire' }], currentRef: NFD });
+    expect(c.candidates).toEqual([NFC]);
+    expect(c.ref).toBe(NFC);
+    expect(c.data).toContain(`- [${NFC}] Histoire`);
+    expect(c.data).toContain(`Valeur actuelle du champ : [${NFC}]`);
+    expect(c.data).not.toContain(NFD);
+  });
+
+  it('réponse comparée en NFC : la même référence écrite en accents décomposés ou composés désigne le même élément ; la casse compte toujours', () => {
+    const sent: SentCandidate[] = [{ id: 'id-e', ref: NFC, typeKey: 'histoire' }];
+    expect(referenceReply(NFD, sent, 'histoire')).toEqual({ ok: true, value: 'id-e' });
+    expect(referenceReply(`[${NFC}]`, sent, 'histoire')).toEqual({ ok: true, value: 'id-e' });
+    expect(referenceReply(NFC, [{ id: 'id-e', ref: NFD, typeKey: 'histoire' }], 'histoire')).toEqual({ ok: true, value: 'id-e' });
+    expect(referenceReply('E-1', sent, 'histoire').ok).toBe(false);
+    expect(referenceReply('é-1', sent, 'histoire').ok).toBe(false);
+  });
+
+  it('borne de la liste : le nombre dit à l’écran et au guide est celui du serveur', () => {
+    expect(FILL_LIST_MAX_SHOWN).toBe(FILL_LIST_MAX);
+    expect(FILL_INTRO).toContain(`${FILL_LIST_MAX} au plus`);
+    const guide = readFileSync(join(process.cwd(), 'docs/guide/12-connecteurs-assistants.md'), 'utf8').replace(/\s+/g, ' ');
+    expect(guide).toContain(`Au plus **${FILL_LIST_MAX} éléments** partent`);
+    expect(guide).toContain(`jusqu’à ${FILL_LIST_MAX} noms`);
+  });
+
+  it('guide : toute modification d’un élément de la liste est nommée ; la limite des titres qui sont des noms de personnes est écrite', () => {
+    const guide = readFileSync(join(process.cwd(), 'docs/guide/12-connecteurs-assistants.md'), 'utf8').replace(/\s+/g, ' ');
+    expect(guide).toContain('élément ajouté, renommé, modifié ou supprimé');
+    expect(guide).not.toContain('élément ajouté, renommé ou supprimé');
+    expect(guide).toContain('dont le titre est un nom de personne');
   });
 });

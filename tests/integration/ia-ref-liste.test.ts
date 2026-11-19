@@ -208,6 +208,59 @@ describe('la liste envoyée est la seule garde de la lisibilité par le compte',
     expect(chats()).toHaveLength(0);
   });
 
+  // Relance 1, point 1 : la garde de cohérence avant envoi ne rend plus une erreur interne.
+  const withRef = (id: string, ref: string) => {
+    const real = app.call.bind(app) as (m: string, p: unknown) => Promise<unknown>;
+    vi.spyOn(app as unknown as { call: (m: string, p: unknown) => Promise<unknown> }, 'call').mockImplementation(async (method, params) => {
+      const result = await real(method, params);
+      return method === 'items.list' ? (result as Item[]).map((i) => (i.id === id ? { ...i, ref } : i)) : result;
+    });
+    return real;
+  };
+  const NFD = 'É-1';
+  const NFC = 'É-1';
+
+  it('référence en accents décomposés (NFD), connexion hors du poste : la liste part sous la référence composée (NFC) et la réponse est acceptée', async () => {
+    const c = await connect();
+    const target = await story('Histoire à désigner');
+    const real = withRef(target.id, NFD);
+    const preview = await app.call('assistantFill.preview', input(c.id));
+    expect(listOf(preview.request.body)).toEqual([`- [${NFC}] Histoire à désigner`]);
+    expect(preview.request.body).not.toContain(NFD);
+    server.set({ mode: 'ok', delayMs: 0, reply: () => NFC });
+    const result = await app.call('assistantFill.fill', { ...input(c.id), fingerprint: preview.fingerprint });
+    expect(result.error).toBeNull();
+    expect(chats()).toHaveLength(1);
+    expect(chats()[0]!.body).toBe(preview.request.body);
+    expect(((await real('items.get', { id: taskId })) as Item).fields.histoire).toBe(target.id);
+  });
+
+  it('référence en NFD, connexion de ce poste : même référence composée ; une réponse écrite en NFD désigne le même élément', async () => {
+    const c = await connect(server.base.openai);
+    const target = await story('Histoire à désigner');
+    const real = withRef(target.id, NFD);
+    const preview = await app.call('assistantFill.preview', input(c.id));
+    expect(listOf(preview.request.body)).toEqual([`- [${NFC}] Histoire à désigner`]);
+    server.set({ mode: 'ok', delayMs: 0, reply: () => `[${NFD}]` });
+    const result = await app.call('assistantFill.fill', { ...input(c.id), fingerprint: preview.fingerprint });
+    expect(result.error).toBeNull();
+    expect(((await real('items.get', { id: taskId })) as Item).fields.histoire).toBe(target.id);
+  });
+
+  it('référence vide après neutralisation : refus `VALIDATION` qui dit que rien n’a été envoyé, jamais une erreur interne', async () => {
+    for (const base of [online(), server.base.openai]) {
+      vi.restoreAllMocks();
+      const c = await connect(base);
+      const target = await story('Histoire à la référence illisible');
+      withRef(target.id, '[]');
+      const refusal = await rejected(app.call('assistantFill.preview', input(c.id)));
+      expect(refusal.code, base).toBe('VALIDATION');
+      expect(refusal.message, base).toContain('rien n’a été envoyé');
+      expect(refusal.message, base).not.toContain('Erreur interne');
+    }
+    expect(chats()).toHaveLength(0);
+  });
+
   it('le service de remplissage ne lit aucune table d’éléments : il passe par le dispatcher', () => {
     const source = readFileSync(join(process.cwd(), 'src/backend/modules/providers/fill.ts'), 'utf8');
     expect(source).not.toMatch(/\b(FROM|JOIN|UPDATE|INTO)\s+items\b/i);

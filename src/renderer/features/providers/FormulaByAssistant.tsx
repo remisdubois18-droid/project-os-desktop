@@ -24,7 +24,7 @@ import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
-import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_TITLE, formulaRunOutcome, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_RUNS_UNREADABLE, FORMULA_TITLE, formulaRunOutcome, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Administration ». */
 export function formulaConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
@@ -89,26 +89,32 @@ export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal;
   );
 }
 
+/** Envois lus ; `null` : le compte n'a pas le droit de les lire ; `'unreadable'` : la lecture a échoué. */
+export type FormulaRunsRead = readonly FormulaRun[] | null | 'unreadable';
+
 /**
  * Envois des demandes de formule, lus seulement si le compte en a le droit (`callIfAllowed`, lecture du droit sans
- * trace) : `null` sans le droit ou si la lecture échoue — rien n'est alors montré, et aucun refus n'est inscrit.
+ * trace) : `null` sans le droit — rien n'est alors montré, aucun appel n'est fait et aucun refus n'est inscrit ;
+ * `'unreadable'` si la lecture échoue (celle du droit ou celle des envois) — l'écran le dit en une phrase.
  */
-export async function readFormulaRuns(): Promise<FormulaRun[] | null> {
+export async function readFormulaRuns(): Promise<FormulaRun[] | null | 'unreadable'> {
   try {
     return await callIfAllowed('assistantFill.formulaRuns', {});
   } catch {
-    return null;
+    return 'unreadable';
   }
 }
 
 /** Tableau « Envois » des demandes de formule (sans contenu) ; rien si le compte ne peut pas les lire. */
-export function FormulaRunsTable({ runs }: { runs: readonly FormulaRun[] | null }) {
+export function FormulaRunsTable({ runs }: { runs: FormulaRunsRead }) {
   if (runs === null) return null;
   return (
     <div data-formula-runs>
       <strong className="small">{FORMULA_RUNS_TITLE}</strong>
       <p className="muted small">{FORMULA_RUNS_INTRO}</p>
-      {runs.length === 0 ? (
+      {runs === 'unreadable' ? (
+        <p className="providers-error small">{FORMULA_RUNS_UNREADABLE}</p>
+      ) : runs.length === 0 ? (
         <p className="muted small">Aucun envoi.</p>
       ) : (
         <table className="table providers-table">
