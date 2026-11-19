@@ -759,4 +759,10 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
   `npm run typecheck` code 0 ; `npx vitest run ia-anon guide c2-panneau` : `Test Files 23 passed (23)`, `Tests 285 passed (285)` ;
   `check-overlaps --statique --chantier IA-ANON` (fait juste avant la fusion) : « Verdict : aucun chevauchement trouvé », bloquants
   nouveaux 0, connus 0, à examiner 0, informations 13.
+- 2026-11-19 — **Relance 1 — suite complète `npx vitest run`, une fois, sur l’arbre fusionné** (décomptes recopiés de la sortie) :
+  `Test Files 11 failed | 1604 passed | 5 skipped (1620)` ; `Tests 26 failed | 17991 passed | 2 expected fail | 202 skipped (18221)`.
+  Les 26 échoués, par fichier : les **7 de D1 / D10** (`migrations-frozen` 1, `providers-migration-0003` 1, `connectors-portees` 1,
+  `providers-ask-contract` 1, `presets-sans-assistant` 3) et **19 dans des fichiers que je n’ai pas touchés** (`one-wasm-component`
+  10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces` 2, `formats-matrix` 1) — mêmes fichiers et mêmes nombres qu’au
+  passage complet de la première session ; je ne les ai pas relancés sur la base. Aucun essai `ia-anon-*` n’échoue dans ce passage.
 
