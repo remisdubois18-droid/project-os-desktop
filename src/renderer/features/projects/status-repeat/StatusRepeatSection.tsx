@@ -33,7 +33,7 @@ import { loadDueDays, useAutomations, type AutomationsUi } from '../views/use-au
 import '../views/automation.css';
 import { subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus, type StatusNote } from './status-repeat-screen';
-import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_NEEDS_DATE, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
+import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_NEEDS_DATE, STATUS_NO_RIGHT, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
 
 const UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, month: DUE_UNIT_MONTH };
 
@@ -41,7 +41,8 @@ export interface StatusRepeatPanelProps {
   item: Item;
   def: MethodDefinition;
   projectId: string;
-  ui: Pick<AutomationsUi, 'state' | 'dueSet' | 'setDueRepeat' | 'me' | 'today'>;
+  /** `rights.press` et `rights.create` (lus sans trace par `useAutomations`) : sans eux, « Créer l'action suivante » n'est pas proposé. */
+  ui: Pick<AutomationsUi, 'state' | 'dueSet' | 'setDueRepeat' | 'me' | 'today' | 'rights'>;
   /** Projet modifiable ici, action non supprimée. */
   writable: boolean;
   note: StatusNote | null;
@@ -79,11 +80,14 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
   const anchor = dayOfMonth(due) ?? 1;
   const units = repeat ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(repeat.unit)) : [...REPEAT_UNITS];
   const toggle = dueToggleState({ busy: busy || p.busy, canSet, hasRepeat: repeat !== null, due, everyValid });
-  const offer =
+  const offered =
     writable &&
     ui.state !== null &&
     !ui.state.paused &&
     offerNextAction({ def, item, repeat, occurrences: ui.state.dueOccurrences, runs: ui.state.runs });
+  // Le geste réclame l'exécution et crée une action : sans ces deux droits, le bouton n'est pas proposé et la phrase le dit.
+  const canCreate = !!ui.rights?.press && !!ui.rights?.create;
+  const offer = offered && canCreate;
 
   const save = async (rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean) => {
     setBusy(true);
@@ -199,6 +203,11 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
           <Button size="sm" variant="primary" disabled={p.busy} onClick={p.onCreate} data-testid="status-repeat-create">
             {STATUS_CREATE_NEXT}
           </Button>
+        </p>
+      )}
+      {offered && !canCreate && (
+        <p className="small muted" data-testid="status-repeat-no-right">
+          {STATUS_OFFER} {STATUS_NO_RIGHT}
         </p>
       )}
       <RunMessage
