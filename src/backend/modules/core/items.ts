@@ -20,6 +20,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
+import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 
 interface ItemRow {
   id: string;
@@ -42,6 +43,8 @@ interface ItemRow {
   rank: string;
   /** Document attendu que porte l'élément (SM-17) ; nul : élément libre. */
   method_element?: string | null;
+  /** Parent dans le découpage du projet (BAO-2) ; nul : à la racine. */
+  parent_id?: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -72,6 +75,7 @@ export function toItem(r: ItemRow): Item {
     deletedAt: r.deleted_at,
     ...(r.rank ? { rank: r.rank } : {}),
     ...(r.method_element ? { methodElement: r.method_element } : {}),
+    ...(r.parent_id ? { parentId: r.parent_id } : {}),
   };
 }
 
@@ -211,6 +215,8 @@ export class ItemService {
     phase?: string | null | undefined;
     /** Document ou réunion attendu de la méthode du projet que porte l'élément (SM-17 « Créer ce document », SM-20 « Planifier cette réunion »). */
     methodElement?: string | undefined;
+    /** Parent dans le découpage du projet (BAO-2) : élément du même projet, non supprimé, profondeur bornée. */
+    parentId?: string | undefined;
     origin?: Provenance;
     correlationId?: string;
   }): Item {
@@ -242,6 +248,8 @@ export class ItemService {
       });
       if (!this.s.callInfo().replayed && isBlankText(params.title) && !issues.some((i) => i.path === 'title')) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
+      // BAO-2 : parent contrôlé avant le droit, comme le document attendu. Un élément à créer n'a pas d'enfant (hauteur 1).
+      if (params.parentId !== undefined) this.checkParent(project.id, { id: '', ref: 'le nouvel élément' }, params.parentId, 1);
 
       this.s.authorizeServiceWrite('create', 'items.create', { projectId: project.id, typeKey: type.key, subject: { title, state, fields: values } });
       const { ref, seq } = this.nextRef(project.id, type.refPrefix);
@@ -250,8 +258,8 @@ export class ItemService {
       const who = this.s.actor.name;
       const origin: Provenance = params.origin ?? { kind: 'manual' };
       this.s.db.run(
-        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev, rank, method_element)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev, rank, method_element, parent_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         id,
         project.id,
         type.key,
@@ -270,13 +278,14 @@ export class ItemService {
         // d'un rejeu diffère de quelques ms de celle de l'origine) + numéro de séquence, jamais calculé sur l'état du poste.
         rankForNewItem(instantOfId(id) ?? Date.parse(now), seq),
         params.methodElement ?? null,
+        params.parentId ?? null,
       );
       this.s.record({
         projectId: project.id,
         entityKind: 'item',
         entityId: id,
         action: 'created',
-        data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin, ...(params.methodElement ? { methodElement: params.methodElement } : {}) },
+        data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin, ...(params.methodElement ? { methodElement: params.methodElement } : {}), ...(params.parentId ? { parentId: params.parentId } : {}) },
         correlationId: params.correlationId ?? null,
       });
       return this.get(id);
@@ -440,6 +449,98 @@ export class ItemService {
         entityId: current.id,
         action: 'reordered',
         data: { ref: current.ref },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(current.id);
+    });
+  }
+
+  /**
+   * Ancêtres de `parentId`, du plus proche au plus lointain, sans lui (BAO-2) : toutes les lignes, supprimées comprises. Au plus
+   * `WBS_MAX_DEPTH` tours (une chaîne plus longue dit déjà que la profondeur est dépassée) ; arrêt sur un identifiant déjà vu.
+   */
+  private ancestorsOf(parentId: string): string[] {
+    const chain: string[] = [];
+    const seen = new Set([parentId]);
+    let current = parentId;
+    for (let turn = 0; turn < WBS_MAX_DEPTH; turn++) {
+      const next = this.s.db.get<{ parent_id: string | null }>('SELECT parent_id FROM items WHERE id = ?', current)?.parent_id;
+      if (!next || seen.has(next)) break;
+      chain.push(next);
+      seen.add(next);
+      current = next;
+    }
+    return chain;
+  }
+
+  /** Hauteur du sous-arbre de `itemId`, lui compris (BAO-2) : toutes les lignes, supprimées comprises ; bornée à `WBS_MAX_DEPTH + 1`. */
+  private subtreeHeight(projectId: string, itemId: string): number {
+    const seen = new Set([itemId]);
+    let frontier = [itemId];
+    let height = 1;
+    while (height <= WBS_MAX_DEPTH) {
+      const next: string[] = [];
+      for (const id of frontier) {
+        for (const r of this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND parent_id = ?', projectId, id)) {
+          if (!seen.has(r.id)) {
+            seen.add(r.id);
+            next.push(r.id);
+          }
+        }
+      }
+      if (next.length === 0) break;
+      height += 1;
+      frontier = next;
+    }
+    return height;
+  }
+
+  /** Contrôles d'un parent (BAO-2) : existant, du même projet, non supprimé ; ni cycle ni profondeur au-delà de la borne. Rend sa référence. */
+  private checkParent(projectId: string, item: { id: string; ref: string }, parentId: string, subtreeHeight: number): string {
+    const refuse = (message: string): never => {
+      throw new PosError('VALIDATION', message, [{ path: 'parentId', message }]);
+    };
+    const row = this.s.db.get<{ project_id: string; ref: string; deleted_at: string | null }>('SELECT project_id, ref, deleted_at FROM items WHERE id = ?', parentId);
+    if (!row) return refuse('Le parent choisi est introuvable.');
+    if (row.project_id !== projectId) return refuse('Le parent doit appartenir au même projet.');
+    if (row.deleted_at) return refuse(`Le parent choisi (${row.ref}) est supprimé : restaurez-le d’abord.`);
+    const verdict = judgeParentMove({
+      itemId: item.id,
+      itemRef: item.ref,
+      parentId,
+      parentRef: row.ref,
+      ancestorsOfParent: this.ancestorsOf(parentId),
+      subtreeHeight,
+    });
+    if (!verdict.ok) return refuse(verdict.message);
+    return row.ref;
+  }
+
+  /**
+   * Change le parent d'un élément dans le découpage du projet (BAO-2, D-259, UC-16) : un rangement, comme `reorder`. Ni `rev`,
+   * ni `updated_at`, ni `updated_by` ne changent (une fiche ouverte ailleurs s'enregistre encore). `parentId: null` remet
+   * l'élément à la racine ; même parent : rien d'écrit, rien d'inscrit. Cycle et profondeur sont refaits au rejeu : de deux
+   * déplacements croisés, le second est refusé. L'événement porte les identifiants (`changes`) et les références (`data`).
+   */
+  setParent(params: { id: string; parentId: string | null; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le déplacer.');
+      const project = this.s.projects.get(current.projectId);
+      this.s.projects.assertWritable(project);
+      const before = current.parentId ?? null;
+      if (before === params.parentId) return current;
+      const afterRef = params.parentId === null ? null : this.checkParent(project.id, current, params.parentId, this.subtreeHeight(project.id, current.id));
+      this.s.authorizeServiceWrite('update', 'items.setParent', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
+      const beforeRef = before === null ? null : (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', before)?.ref ?? null);
+      this.s.db.run('UPDATE items SET parent_id = ? WHERE id = ?', params.parentId, current.id);
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'updated',
+        changes: [{ field: 'parentId', before, after: params.parentId }],
+        data: { ref: current.ref, parentRefs: { before: beforeRef, after: afterRef } },
         correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);
