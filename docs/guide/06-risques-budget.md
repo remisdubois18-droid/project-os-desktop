@@ -85,6 +85,23 @@ de les fusionner : au-dessus de la charge du projet, de la charge partagée du p
 d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
 devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez.
 
+*Paragraphes du chantier RES-PERS2 (UC-18, UC-16) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+(l’état fait foi dans `STATUS.md`).*
+
+**Ce sont deux personnes différentes.** Si les deux noms proposés ne sont pas la même personne, la fenêtre de fusion offre « Ce sont deux personnes
+différentes » : rien n’est fusionné, et la fusion **n’est plus proposée** pour ces deux noms — ni au-dessus de la charge du projet, ni au-dessus de la charge
+partagée (le signalement « Écritures voisines » de cette paire se tait aussi), ni dans la liste. Les deux noms restent deux ressources à part. La liste des
+personnes garde ces choix dans la section **Personnes distinctes**, avec qui l’a noté et quand ; « Proposer à nouveau » lève le choix, et la proposition
+peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, volontairement, depuis la liste (« Fusionner… », toujours avec confirmation).
+Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
+« Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
+
+**Qui tient la liste.** En équipe, tout compte qui lit un projet lit la liste. L’**Administrateur** et les **responsables de projet** l’écrivent : inscrire
+une personne, la renommer, la lier à un compte ou la délier, confirmer une fusion, la défaire, noter « deux personnes différentes » et lever ce choix. La
+liste est commune à l’espace : un compte qui tient le rôle « Responsable de projet » sur **un seul projet** la tient pour tout l’espace, comme tout rôle
+fait par vous qui accorde toutes les écritures sur une portée quelconque. Le Contributeur, le Valideur et l’Observateur la consultent. **Retirer** une
+personne de la liste reste réservé à l’Administrateur. Avoir le droit ne dispense jamais de confirmer une fusion.
+
 Une fusion ne déplace **qu’une écriture à la fois**, celle que la fenêtre de confirmation cite : la fenêtre dit aussi si la personne gardée sera inscrite
 dans la liste et si l’écriture absorbée, quand c’était une personne inscrite, quitte la liste. Une « autre écriture » ne peut être ni gardée ni absorbée
 (gardez le nom de la personne, ou défaites d’abord la fusion) ; une personne qui a elle-même d’autres écritures, ou un compte lié, n’est pas absorbée d’un
@@ -113,11 +130,16 @@ est liée ; une personne liée ne prend pas un autre nom que celui de son compte
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
 lien et propose de reprendre l’ancien nom, ce qui défait cette fusion.
 
-L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures et le nom de qui a confirmé une fusion.
+L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
+pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
 
-Limites : seul l’Administrateur écrit la liste et confirme une fusion (tout compte qui lit un projet la lit) ; la liste n’a pas d’entrée au menu ; la liste est **gardée sur ce poste** et n’est pas encore copiée
-sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; un compte qui ne lit
-qu’une partie des éléments d’un projet voit encore la charge par écriture exacte ; deux homonymes restent une seule ressource (signalé au portefeuille).
+Un compte qui ne lit qu’**une partie des éléments** d’un projet voit lui aussi la charge **regroupée par personne** (charge du projet et charge partagée),
+calculée sur les seuls éléments qu’il lit.
+
+Limites : seul l’Administrateur retire une personne de la liste ; la liste n’a pas d’entrée au menu ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
+sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes
+différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qui ne lit qu’une partie d’un projet, la phrase qui dit sous quelle autre
+écriture une capacité est saisie n’est pas affichée (la capacité, elle, est appliquée) ; deux homonymes restent une seule ressource (signalé au portefeuille).
 
 ## Au tableau de bord
 
