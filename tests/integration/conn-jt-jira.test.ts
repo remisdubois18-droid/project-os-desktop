@@ -3,17 +3,20 @@
  * (`tests/fixtures/conn-jt/jira-server.ts`), avec le **catalogue et le descripteur fournis par la version** (rien n'est
  * injecté) : création, test de connexion, analyse sur 2 pages par `nextPageToken`, application confirmée, relance sans
  * doublon, lecture seule (GET seulement), authentification Basic adresse:jeton d'API (jeton au coffre, jamais dans
- * l'adresse), filtre JQL, JQL non bornée refusée, jeton absent ou refusé, quota (429), aucun nom de statut codé en dur.
+ * l'adresse), jeton absent ou refusé, quota (429), aucun nom de statut codé en dur.
+ * CONN-JT2 (D-255) : **projet Jira exigé** (descripteur en version 2 ; une connexion sans projet est refusée avant toute
+ * requête), requête JQL **ajoutée au projet** par le descripteur `jira-cloud-issues-jql` (Q-JT2-1, choix d'attente),
+ * authentification hors du descripteur refusée avant toute requête (D-JT-3), message du secret absent (D-JT-4).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
 import { descriptorHeaders, parseDescriptor } from '../../src/core/connectors/descriptor';
-import { JIRA_DESCRIPTOR } from '../../src/core/connectors/descriptors/jira';
+import { JIRA_DESCRIPTOR, JIRA_JQL_DESCRIPTOR } from '../../src/core/connectors/descriptors/jira';
 import { PROVIDED_DESCRIPTORS } from '../../src/core/connectors/descriptors/index';
 import { availableDescriptors } from '../../src/backend/modules/connectors/descriptor-source';
 import { sourceCreateRequest, type SourceCreateInput } from '../../src/renderer/features/connectors/sources/source-choice';
 import { JIRA_DONE, JIRA_EMAIL, JIRA_TOKEN, jiraIssues, startSimulatedJira, type SimulatedJira } from '../fixtures/conn-jt/jira-server';
-import { useGuardEnvironment } from './connectors-usage-guard-commun';
+import { storeForm, useGuardEnvironment } from './connectors-usage-guard-commun';
 
 const g = useGuardEnvironment();
 let jira: SimulatedJira;
@@ -29,7 +32,9 @@ const FIELDS = [
 ];
 /** Noms rendus par le site simulé : lus, jamais codés par le descripteur. */
 const STATES = { state: { 'À étudier': 'a_faire', 'Livré': 'terminee' } };
-const SOURCE = { descriptor: 'jira-cloud-issues', version: 1, params: {} };
+const SOURCE = { descriptor: 'jira-cloud-issues', version: 2, params: { projet: 'INTRA' } };
+/** Même lecture, requête JQL ajoutée au projet. */
+const withJql = (requete: string, projet = 'INTRA') => ({ descriptor: 'jira-cloud-issues-jql', version: 1, params: { projet, requete } });
 
 const request = (over: Partial<SourceCreateInput> = {}) =>
   sourceCreateRequest({ projectId: g.projectId, label: 'Tickets Jira', typeKey: 'action', kind: 'rest', url: jira.url, auth: 'basic', username: JIRA_EMAIL, allowInsecure: true, source: SOURCE, fields: FIELDS, valueMappings: STATES, ...over });
@@ -42,6 +47,8 @@ async function createSource(secret: string | null = JIRA_TOKEN, over: Partial<So
 const analyse = (id: string) => g.app.call('connectors.analyse', { id });
 const refusal = async (id: string): Promise<string> => analyse(id).then((a) => JSON.stringify(a.problems), (e: Error) => e.message);
 const items = () => g.app.call('items.list', { projectId: g.projectId });
+const thrown = (p: Promise<unknown>): Promise<string> => p.then(() => '', (e: Error) => e.message);
+const jqlOf = (path: string) => new URL(path, 'http://x').searchParams.get('jql');
 const basic = `Basic ${Buffer.from(`${JIRA_EMAIL}:${JIRA_TOKEN}`, 'utf8').toString('base64')}`;
 
 describe('descripteur et catalogue fournis', () => {
@@ -49,11 +56,18 @@ describe('descripteur et catalogue fournis', () => {
     expect(parseDescriptor(JSON.parse(JSON.stringify(JIRA_DESCRIPTOR)))).toEqual(JIRA_DESCRIPTOR);
     expect(PROVIDED_DESCRIPTORS.map((d) => d.id)).toContain('jira-cloud-issues');
     const entry = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'jira-cloud-issues')!;
-    expect(entry).toMatchObject({ id: 'jira', status: 'simulated', evidence: 'tests/integration/conn-jt-jira.test.ts', descriptor: { id: 'jira-cloud-issues', version: 1 } });
+    expect(entry).toMatchObject({ id: 'jira', status: 'simulated', evidence: 'tests/integration/conn-jt-jira.test.ts', descriptor: { id: 'jira-cloud-issues', version: 2 } });
     expect(entry.verification).toBeUndefined();
     expect(connectorActivatable('jira')).toBe(true);
     expect(connectorStatusLabel(entry)).toBe('testé sur serveur simulé');
     expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['jira-cloud-issues', 'jira', true]);
+    // Requête JQL ajoutée au projet : second descripteur, porté par l'entrée « jira-jql », même état.
+    expect(parseDescriptor(JSON.parse(JSON.stringify(JIRA_JQL_DESCRIPTOR)))).toEqual(JIRA_JQL_DESCRIPTOR);
+    const jql = CONNECTOR_CATALOG.find((e) => e.descriptor?.id === 'jira-cloud-issues-jql')!;
+    expect(jql).toMatchObject({ id: 'jira-jql', status: 'simulated', evidence: 'tests/integration/conn-jt-jira.test.ts', descriptor: { id: 'jira-cloud-issues-jql', version: 1 } });
+    expect(jql.verification).toBeUndefined();
+    expect(connectorStatusLabel(jql)).toBe('testé sur serveur simulé');
+    expect(availableDescriptors(null).map((a) => [a.descriptor.id, a.entryId, a.activatable])).toContainEqual(['jira-cloud-issues-jql', 'jira-jql', true]);
   });
 
   it('Basic seulement, sans en-tête de jeton ; recherche /rest/api/3/search/jql ; curseur nextPageToken ; aucun nom de statut codé', () => {
@@ -79,13 +93,14 @@ describe('descripteur et catalogue fournis', () => {
 
 describe('Jira Cloud de bout en bout', () => {
   it('création, test de connexion, analyse sur 2 pages, application confirmée, relance sans doublon, GET seulement', async () => {
-    jira.issues.push(...jiraIssues(120), ...jiraIssues(1, 121, JIRA_DONE));
+    // Les tickets d'un autre projet que voit le compte ne sont pas lus : le projet borne la requête.
+    jira.issues.push(...jiraIssues(120), ...jiraIssues(1, 121, JIRA_DONE), ...jiraIssues(4, 1, undefined, 'AUTRE'));
     const id = await createSource();
     const t = await g.app.call('connectors.testRemote', { id });
     expect(t.ok, JSON.stringify(t)).toBe(true);
     const a = await analyse(id);
     expect(a.problems).toEqual([]);
-    expect(a.source).toEqual({ kind: 'rest', descriptor: { id: 'jira-cloud-issues', version: 1 }, pages: 2, records: 121, quotaRemaining: null });
+    expect(a.source).toEqual({ kind: 'rest', descriptor: { id: 'jira-cloud-issues', version: 2 }, pages: 2, records: 121, quotaRemaining: null });
     expect(a.first).toBe(true);
     // Rien n'est écrit avant l'accord.
     expect(await items()).toHaveLength(0);
@@ -108,6 +123,9 @@ describe('Jira Cloud de bout en bout', () => {
     const q = new URL(jira.log[0]!.path, 'http://x').searchParams;
     expect(q.get('maxResults')).toBe('100');
     expect(q.get('fields')).toBe(JIRA_DESCRIPTOR.resource.query.fields);
+    // Projet substitué dans la requête, encodé une seule fois ; même requête à chaque page.
+    expect(new Set(jira.log.map((l) => jqlOf(l.path)))).toEqual(new Set(['project = "INTRA" ORDER BY created ASC']));
+    expect(jira.log[0]!.path).toContain('jql=project+%3D+%22INTRA%22+ORDER+BY+created+ASC');
   }, 60_000);
 
   it('aperçu exact : colonnes lues (clé, catégorie, étiquettes, échéance) ; ticket sans responsable ni priorité lu sans erreur', async () => {
@@ -122,12 +140,11 @@ describe('Jira Cloud de bout en bout', () => {
   it('aperçu exact, cellule par cellule (relance 1, I1) : ticket 1 = INTRA-1, new, web; urgent, 2026-11-15, Bruno Petit ; ticket 2 sans étiquette ni responsable : cellules vides', async () => {
     jira.issues.push(...jiraIssues(3));
     // Seules les colonnes reliées sont lues : chaque colonne est reliée tour à tour à un champ de l'action, sur une connexion
-    // distincte (une source n'appartient qu'à une connexion : la JQL, bornée sur une date propre, les distingue), et l'aperçu
+    // distincte (une source n'appartient qu'à une connexion : la requête ajoutée, bornée sur une date propre, les distingue), et l'aperçu
     // (valeur « fichier » de la ligne nouvelle) est relu. Rien n'est appliqué.
     let n = 0;
     const cells = async (column: string, target: string): Promise<Record<string, string>> => {
-      const jql = `created >= "2000-01-0${++n}" ORDER BY created ASC`;
-      const id = await createSource(JIRA_TOKEN, { label: `Jira ${column}`, source: { ...SOURCE, filters: { jql } }, fields: [...FIELDS, { target, column }] });
+      const id = await createSource(JIRA_TOKEN, { label: `Jira ${column}`, source: withJql(`created >= "2000-01-0${++n}"`), fields: [...FIELDS, { target, column }] });
       const a = await analyse(id);
       expect(a.problems, column).toEqual([]);
       expect(a.rows.flatMap((r) => r.errors), column).toEqual([]);
@@ -168,21 +185,86 @@ describe('Jira Cloud de bout en bout', () => {
     expect(a.rows.map((r) => r.status)).toEqual(['create', 'create', 'create']);
   });
 
-  it('filtre JQL saisi : seuls les tickets du projet choisi sont lus', async () => {
+  it('projet choisi : seuls ses tickets sont lus (un autre projet, une autre requête)', async () => {
     jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
-    const id = await createSource(JIRA_TOKEN, { source: { ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } });
+    const id = await createSource(JIRA_TOKEN, { source: { ...SOURCE, params: { projet: 'AUTRE' } } });
     const a = await analyse(id);
     expect(a.problems).toEqual([]);
     expect(a.source).toMatchObject({ records: 3 });
-    expect(new URL(jira.log[0]!.path, 'http://x').searchParams.get('jql')).toBe('project = AUTRE ORDER BY created ASC');
+    expect(jqlOf(jira.log[0]!.path)).toBe('project = "AUTRE" ORDER BY created ASC');
   });
 
-  it('JQL non bornée (refusée par Jira, 400) : message lisible, rien n’est créé', async () => {
+  it('requête JQL saisie : elle s’ajoute au projet, entre parenthèses, avant le tri ; la lecture reste dans le projet (Q-JT2-1, choix d’attente)', async () => {
+    // Deux tickets « Livré » dans INTRA, trois dans AUTRE : la requête saisie ne sort pas du projet choisi.
+    jira.issues.push(...jiraIssues(4), ...jiraIssues(2, 5, JIRA_DONE), ...jiraIssues(3, 1, JIRA_DONE, 'AUTRE'));
+    const id = await createSource(JIRA_TOKEN, { source: withJql('status = "Livré"') });
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toEqual({ kind: 'rest', descriptor: { id: 'jira-cloud-issues-jql', version: 1 }, pages: 1, records: 2, quotaRemaining: null });
+    expect(a.rows.map((r) => r.title).sort()).toEqual(['Ticket 5', 'Ticket 6']);
+    expect(jqlOf(jira.log[0]!.path)).toBe('project = "INTRA" AND (status = "Livré") ORDER BY created ASC');
+  });
+});
+
+describe('projet exigé ; requête saisie contrôlée : refus avant toute requête', () => {
+  it('connexion sans projet : création refusée, rien de créé, aucune requête', async () => {
     jira.issues.push(...jiraIssues(2));
-    const id = await createSource(JIRA_TOKEN, { source: { ...SOURCE, filters: { jql: 'ORDER BY created ASC' } } });
-    const out = await refusal(id);
-    expect(out).toContain('réponse inattendue de l’outil (400)');
+    const without: Record<string, string>[] = [{}, { projet: '' }];
+    for (const params of without) {
+      expect(await thrown(g.app.call('connectors.create', request({ source: { ...SOURCE, params } })))).toMatch(/^Valeur manquante pour « Projet Jira \(clé, par exemple ABC\) » : connexion inutilisable\. Rien n’est lu ni écrit\.$/);
+    }
+    // Une clé qui porterait une autre clause (guillemet, espace, opérateur) : hors de la forme attendue.
+    for (const projet of ['intra', 'INTRA" OR project = "AUTRE', 'IN TRA', 'INTRA)']) {
+      expect(await thrown(g.app.call('connectors.create', request({ source: { ...SOURCE, params: { projet } } }))), projet).toContain('Valeur de « Projet Jira (clé, par exemple ABC) » hors de la forme attendue');
+    }
+    expect(await g.app.call('connectors.list', { projectId: g.projectId })).toHaveLength(0);
+    expect(jira.log).toHaveLength(0);
+  });
+
+  it('connexion rangée sans projet (forme d’une version antérieure ou d’une copie) : test, analyse refusés, aucune requête', async () => {
+    jira.issues.push(...jiraIssues(2));
+    const id = await createSource();
+    // Version 1 (CONN-JT) : aucune valeur, filtre JQL libre ; le descripteur a changé.
+    storeForm(g, id, { remote: (r) => ({ ...r, source: { descriptor: 'jira-cloud-issues', version: 1, params: {}, filters: { jql: 'ORDER BY created ASC' } } }) });
+    expect(await thrown(g.app.call('connectors.testRemote', { id }))).toContain('Le connecteur a changé : vérifiez les correspondances (descripteur en version 2, connexion réglée en version 1)');
+    expect(await thrown(analyse(id))).toContain('Le connecteur a changé');
+    // Version 2 sans projet.
+    storeForm(g, id, { remote: (r) => ({ ...r, source: { descriptor: 'jira-cloud-issues', version: 2, params: {} } }) });
+    expect(await thrown(analyse(id))).toContain('Valeur manquante pour « Projet Jira');
+    // L'ancien filtre qui remplaçait la requête n'existe plus : il ne peut pas lire hors du projet.
+    storeForm(g, id, { remote: (r) => ({ ...r, source: { ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } }) });
+    expect(await thrown(analyse(id))).toContain('Filtre « jql » inconnu de ce connecteur');
+    expect(jira.log).toHaveLength(0);
     expect(await items()).toHaveLength(0);
+  });
+
+  it('connexion réglée en version 1 : réglée de nouveau par une modification qui donne le projet ; un ancien filtre « jql » gardé la fait refuser', async () => {
+    jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
+    const id = await createSource();
+    const remoteOf = async () => (await g.app.call('connectors.get', { id })).remote!;
+    const update = async (source: Record<string, unknown>) => g.app.call('connectors.update', { id, rev: (await g.app.call('connectors.get', { id })).rev, remote: { ...(await remoteOf()), source } as never });
+    storeForm(g, id, { remote: (r) => ({ ...r, source: { descriptor: 'jira-cloud-issues', version: 1, params: {}, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } }) });
+    // Ce qu'envoie le formulaire d'aujourd'hui pour une telle connexion : le projet ajouté, l'ancien filtre gardé.
+    expect(await thrown(update({ ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } }))).toContain('Filtre « jql » inconnu de ce connecteur');
+    expect(jira.log).toHaveLength(0);
+    // Sans l'ancien filtre : acceptée, et la lecture reste dans le projet donné.
+    await update(SOURCE);
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ descriptor: { id: 'jira-cloud-issues', version: 2 }, records: 2 });
+    expect(new Set(jira.log.map((l) => jqlOf(l.path)))).toEqual(new Set(['project = "INTRA" ORDER BY created ASC']));
+  });
+
+  it('requête saisie avec ORDER BY, parenthèses non équilibrées ou qui tenterait de sortir du projet : refus lisible, rien de créé, aucune requête', async () => {
+    jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
+    for (const requete of ['status = "Livré" ORDER BY created DESC', 'status = "Livré") OR (project = AUTRE', '(status = "Livré"', 'summary ~ "a(" ) OR project = AUTRE OR ( summary ~ ")b"']) {
+      const m = await thrown(g.app.call('connectors.create', request({ source: withJql(requete) })));
+      expect(m, requete).toContain('Valeur de « Requête JQL ajoutée au projet (sans ORDER BY ; parenthèses équilibrées ; guillemets doubles) » hors de la forme attendue');
+      expect(m, requete).toMatch(/Rien n’est lu ni écrit\.$/);
+    }
+    expect(await thrown(g.app.call('connectors.create', request({ source: withJql('') })))).toContain('Valeur manquante pour « Requête JQL ajoutée au projet');
+    expect(await g.app.call('connectors.list', { projectId: g.projectId })).toHaveLength(0);
+    expect(jira.log).toHaveLength(0);
   });
 });
 
@@ -190,8 +272,8 @@ describe('jeton absent, refusé, mauvaise authentification, quota', () => {
   it('jeton absent du coffre : aucune requête', async () => {
     jira.issues.push(...jiraIssues(2));
     const id = await createSource(null);
-    // Libellé d'aujourd'hui pour Basic (« mot de passe d'application ») : impropre pour un jeton d'API (demande au coordinateur).
-    expect(await refusal(id)).toContain('Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
+    // D-JT-4 (CONN-JT2) : une source REST en Basic garde un jeton d'accès ou une clé d'API, pas un mot de passe d'application.
+    expect(await refusal(id)).toContain('Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste pour cette connexion.');
     expect(jira.log).toHaveLength(0);
     expect(await items()).toHaveLength(0);
   });
@@ -216,14 +298,20 @@ describe('jeton absent, refusé, mauvaise authentification, quota', () => {
     expect(await items()).toHaveLength(0);
   });
 
-  it('DÉFAUT FIGÉ, à inverser quand D-JT-3 sera traité : jeton seul (« Bearer ») accepté par le service puis refusé par Jira (401), rien n’est créé', async () => {
-    // Le formulaire n'offre que Basic (`auth` du descripteur) ; le service, lui, ne vérifie pas encore que l'authentification
-    // rangée est l'une de celles du descripteur (demande au coordinateur, fiche CONN-JT) : l'essai fixe l'issue d'aujourd'hui.
+  it('jeton seul (« Bearer »), authentification que le descripteur n’offre pas : refusé avant toute requête, rien n’est créé (D-JT-3)', async () => {
+    // Le formulaire n'offre que Basic (`auth` du descripteur) ; un appel direct ne le contourne plus.
     jira.issues.push(...jiraIssues(1));
-    const id = await createSource(JIRA_TOKEN, { auth: 'bearer', username: undefined });
-    const out = await refusal(id);
-    expect(out).toContain('accès refusé par l’outil (401)');
-    expect(jira.log.every((l) => l.headers.authorization === `Bearer ${JIRA_TOKEN}`)).toBe(true);
+    for (const over of [{ auth: 'bearer' as const, username: undefined }, { auth: 'key-token' as const, username: undefined }]) {
+      const m = await thrown(g.app.call('connectors.create', request(over)));
+      expect(m, over.auth).toMatch(/^L’authentification « .+ » n’est pas offerte par ce connecteur \(offerte : « Identifiant et mot de passe d’application »\) : connexion inutilisable\. Rien n’est lu ni écrit\.$/);
+    }
+    expect(await g.app.call('connectors.list', { projectId: g.projectId })).toHaveLength(0);
+    // Forme rangée (copie restaurée, version plus récente) : refusée de même au test et à l'analyse ; le jeton ne part pas.
+    const id = await createSource();
+    storeForm(g, id, { remote: (r) => ({ ...r, auth: 'bearer' }) });
+    expect(await thrown(g.app.call('connectors.testRemote', { id }))).toContain('L’authentification « Jeton » n’est pas offerte par ce connecteur');
+    expect(await thrown(analyse(id))).toContain('L’authentification « Jeton » n’est pas offerte par ce connecteur');
+    expect(jira.log).toHaveLength(0);
     expect(await items()).toHaveLength(0);
   });
 
