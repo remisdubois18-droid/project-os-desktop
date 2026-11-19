@@ -1,8 +1,11 @@
 /**
  * Service des temps passés (BAO-4, UC-18). Tables **propres au poste** tant que le partage en équipe est en pause.
  *
- * Droits (fiche BAO-4, appliqués en attendant la réponse à la question 1) — le service décide lui-même, pour le compte de l'appel,
- * **à blanc et sans trace** (`reads.ts`), les méthodes de lecture et « ses propres temps » étant toujours permises au catalogue :
+ * Droits (fiche BAO-4 ; question 1 répondue par le propriétaire le 2026-11-19, D-260 : un compte en lecture seule ne saisit pas) —
+ * **saisir ses temps** (`timesheets.set`) et **réestimer** (`timesheets.setRemaining`) sont des écritures ordinaires du catalogue (groupe
+ * des éléments, portée : le projet) : le contrôle d'accès refuse, avant ce service, tout compte qui ne modifie pas les éléments du
+ * projet (Observateur, Valideur). Les lectures restent toujours permises au catalogue ; le service décide alors lui-même, pour le
+ * compte de l'appel, **à blanc et sans trace** (`reads.ts`) :
  *   - **par élément** : un temps, un total ou une réestimation d'un élément que le compte ne lit pas (décision de lecture d'`items.get`)
  *     n'est ni rendu, ni compté, ni écrit ; élément inconnu, supprimé, d'un autre projet ou non lu : **le même refus** (`UNKNOWN_ITEM`) ;
  *     projet inconnu, supprimé ou dont le compte ne lit rien : le même refus (`UNKNOWN_PROJECT`) — aucun signe d'existence ;
@@ -40,6 +43,8 @@ import { readDecider, readRow, type ReadDecider, type ReadRow } from './reads';
 
 /** Capacité du catalogue qui porte « saisir pour une autre personne et lire le détail de toutes ». */
 const MANAGE = 'timesheets.setFor';
+/** Capacité du catalogue de la réestimation : sans elle (compte en lecture seule), aucune ligne du tableau ne l'offre. */
+const REESTIMATE = 'timesheets.setRemaining';
 
 interface EntryRow {
   item_id: string;
@@ -214,6 +219,7 @@ export class TimesheetsService {
   summary(projectId: string, caller: Caller): TimesheetSummary {
     const sc = this.scope(projectId);
     const canManage = sc.d.may(MANAGE, projectId);
+    const mayReestimate = sc.d.may(REESTIMATE, projectId);
     if (!sc.workload) {
       return { projectId, configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
     }
@@ -240,7 +246,7 @@ export class TimesheetsService {
         ...row,
         otherUnitEntries: otherUnit(r.itemId),
         mine: self ? (byPerson.find((p) => p.personId === self.id)?.actual ?? 0) : 0,
-        canReestimate: r.status === 'open' && (canManage || this.inCharge(sc.def, sc.workload!, itemOf.get(r.itemId)!, self, dir)),
+        canReestimate: r.status === 'open' && mayReestimate && (canManage || this.inCharge(sc.def, sc.workload!, itemOf.get(r.itemId)!, self, dir)),
       };
       if (canManage) {
         // Trié par nom, jamais par quantité : aucun classement. Personne retirée de la liste : comptée, sans nom, à la fin.
@@ -263,7 +269,8 @@ export class TimesheetsService {
   }
 
   /**
-   * Enregistre des temps (valeurs absolues par case). `personId` absent : la personne du compte de l'appel (« chacun saisit les siens ») ;
+   * Enregistre des temps (valeurs absolues par case). `personId` absent : la personne du compte de l'appel (« chacun saisit les siens »,
+   * droit d'écrire les éléments du projet déjà contrôlé par le dispatcher : un compte en lecture seule n'arrive pas ici, D-260) ;
    * présent : une personne de la liste, avec le droit `timesheets.setFor` (déjà contrôlé par le dispatcher, redécidé ici sans trace).
    * Tout est refusé si une case l'est ; rien n'est écrit avant la fin des contrôles.
    */

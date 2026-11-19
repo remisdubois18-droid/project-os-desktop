@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimesheetWeekRow } from '../../src/core/contracts/api/timesheets';
 import { formatAmount } from '../../src/core/finance/format';
-import { cellKey, cellText, dayTotal, draftChanges, parseQuantity, quantityText, rowTotal, varianceText } from '../../src/renderer/features/timesheets/model';
+import { cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText } from '../../src/renderer/features/timesheets/model';
 
 const days = ['2026-11-16', '2026-11-17', '2026-11-18'];
 const row = (itemId: string, cells: [string, number][]): TimesheetWeekRow => ({ itemId, ref: itemId.toUpperCase(), title: itemId, typeKey: 'action', status: 'open', cells: cells.map(([day, quantity]) => ({ day, quantity })) });
@@ -51,5 +51,33 @@ describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
     expect(varianceText(-6, formatAmount)).toBe('− 6 (en deçà du prévu)');
     expect(varianceText(0, formatAmount)).toBe('0');
     expect(varianceText(null, formatAmount)).toBe('—');
+  });
+
+  it('relance 2 (D-260) : la saisie n’est offerte qu’au compte qui écrit dans le projet ; sinon lecture seule, avec sa raison dite', () => {
+    expect(entryAccess({ projectWritable: true, permission: 'yes' })).toEqual({ editable: true, reason: null });
+    // Observateur (ou tout compte sans l'écriture des éléments du projet) : lecture seule, raison sur le droit.
+    for (const permission of ['no', 'partial'] as const) {
+      const r = entryAccess({ projectWritable: true, permission });
+      expect(r.editable, permission).toBe(false);
+      expect(r.reason, permission).toContain('lire les temps de ce projet, pas d’en saisir');
+    }
+    // Projet clôturé, archivé ou prêté : lecture seule pour tous, raison sur le projet (elle passe avant celle du droit).
+    for (const permission of ['yes', 'no'] as const) {
+      const r = entryAccess({ projectWritable: false, permission });
+      expect(r.editable).toBe(false);
+      expect(r.reason).toContain('Ce projet ne se modifie plus');
+    }
+  });
+
+  it('relance 2 : flèches haut et bas — la case active la plus proche de la colonne, les cases désactivées sont sautées', () => {
+    const on = [true, false, false, true, true];
+    expect(nextEnabledRow(on, 0, 1)).toBe(3);
+    expect(nextEnabledRow(on, 3, -1)).toBe(0);
+    expect(nextEnabledRow(on, 3, 1)).toBe(4);
+    // Bord de la grille, ou plus aucune case active dans ce sens : on reste où l'on est.
+    expect(nextEnabledRow(on, 4, 1)).toBeNull();
+    expect(nextEnabledRow(on, 0, -1)).toBeNull();
+    expect(nextEnabledRow([true, false, false], 0, 1)).toBeNull();
+    expect(nextEnabledRow([false, false, true], 2, -1)).toBeNull();
   });
 });
