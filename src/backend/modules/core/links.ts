@@ -3,8 +3,9 @@
  * l'objet source ; seuls les genres de `CROSS_PROJECT_LINK_KINDS` peuvent viser un autre projet (UC-21).
  */
 import { PosError } from '../../../core/contracts/errors';
-import { CROSS_PROJECT_LINK_KINDS, type Link, type LinkEnd } from '../../../core/contracts/entities';
+import { CROSS_PROJECT_LINK_KINDS, type DependencyType, type Link, type LinkEnd } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
+import { effectiveTiming, isDependencyType, isValidLag, LAG_MAX, LAG_MIN } from '../../../core/domain/link-timing';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -16,8 +17,12 @@ interface LinkRow {
   kind: string;
   created_at: string;
   created_by: string;
+  /** GANTT-LIENS (`core.0018_link_timing`) : `NULL` = « fin → début », « 0 jour » (absentes d'une base d'avant la migration). */
+  dep_type?: string | null;
+  lag_days?: number | null;
 }
 
+// Les deux champs de GANTT-LIENS ne sont écrits dans `Link` que s'ils diffèrent du défaut : un lien simple reste identique à celui d'avant.
 const toLink = (r: LinkRow): Link => ({
   id: r.id,
   projectId: r.project_id,
@@ -26,7 +31,15 @@ const toLink = (r: LinkRow): Link => ({
   kind: r.kind,
   createdAt: r.created_at,
   createdBy: r.created_by,
+  ...(r.dep_type && r.dep_type !== 'fs' && isDependencyType(r.dep_type) ? { dependencyType: r.dep_type } : {}),
+  ...(typeof r.lag_days === 'number' && r.lag_days !== 0 ? { lagDays: r.lag_days } : {}),
 });
+
+/** Type et décalage effectifs d'une ligne (`NULL` = défaut). */
+const rowTiming = (r: LinkRow): { type: DependencyType; lag: number } =>
+  effectiveTiming({ type: isDependencyType(r.dep_type) ? r.dep_type : null, lag: typeof r.lag_days === 'number' ? r.lag_days : null });
+
+const LINK_TIMING_KIND = 'depends_on';
 
 /**
  * Ligne `link_ends` (lot L5, gel L5-0 §D1) : la charge D8 est toujours renseignée par le port du point ;
@@ -119,7 +132,27 @@ export class LinkService {
     return false;
   }
 
-  create(params: { projectId: string; fromId: string; toId: string; kind: string }): Link {
+  /**
+   * Contrôle d'un type et d'un décalage demandés (GANTT-LIENS, CH-128) : quatre types, décalage entier de −365 à 365, seulement sur une dépendance
+   * `depends_on` d'un même projet (les copies « avec extrémité » vers un autre projet écrivent les colonnes de `links` par leur nom et les perdraient).
+   * Rend les valeurs à écrire : `NULL` pour le défaut, jamais `'fs'` ni `0`.
+   */
+  private timing(params: { dependencyType?: string | undefined; lagDays?: number | undefined }, kind: string, crossProject: boolean): { type: DependencyType | null; lag: number | null; given: boolean } {
+    const given = params.dependencyType !== undefined || params.lagDays !== undefined;
+    if (params.dependencyType !== undefined && !isDependencyType(params.dependencyType)) {
+      throw new PosError('VALIDATION', `Type de lien inconnu : « ${params.dependencyType} ». Types permis : fs (fin → début), ss (début → début), ff (fin → fin), sf (début → fin).`);
+    }
+    if (params.lagDays !== undefined && !isValidLag(params.lagDays)) {
+      throw new PosError('VALIDATION', `Décalage invalide : un nombre entier de jours de travail, de ${LAG_MIN} à ${LAG_MAX}.`);
+    }
+    if (given && kind !== LINK_TIMING_KIND) throw new PosError('VALIDATION', 'Un type ou un décalage ne se donne qu’à une dépendance (« dépend de »).');
+    if (given && crossProject) throw new PosError('VALIDATION', 'Un type ou un décalage n’est pas permis sur une dépendance vers un autre projet : seul « fin → début, 0 jour » s’y applique.');
+    const type = params.dependencyType === undefined || params.dependencyType === 'fs' ? null : (params.dependencyType as DependencyType);
+    const lag = params.lagDays === undefined || params.lagDays === 0 ? null : params.lagDays;
+    return { type, lag, given };
+  }
+
+  create(params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: string | undefined; lagDays?: number | undefined }): Link {
     return this.s.tx(() => {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
@@ -132,15 +165,21 @@ export class LinkService {
         throw new PosError('VALIDATION', 'Les deux éléments doivent appartenir au même projet pour ce genre de lien.');
       }
       if (from.deletedAt || to.deletedAt) throw new PosError('VALIDATION', 'Impossible de lier un élément supprimé.');
+      const timing = this.timing(params, params.kind, to.projectId !== project.id);
       if (params.kind === 'depends_on' && this.wouldCycle(params.fromId, params.toId, params.kind)) {
         throw new PosError('VALIDATION', `Dépendance circulaire : ${to.ref} dépend déjà, directement ou non, de ${from.ref}.`);
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
-      if (existing) return toLink(existing);
+      if (existing) {
+        // Un seul lien par paire (I1, GANTT-LIENS) : même type et même décalage → le lien rendu comme avant ; sinon refus.
+        const now = rowTiming(existing);
+        if (now.type === (timing.type ?? 'fs') && now.lag === (timing.lag ?? 0)) return toLink(existing);
+        throw new PosError('VALIDATION', 'Ce lien existe déjà : changez son type par « Changer… ».');
+      }
       this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
       const id = this.s.newEntityId();
       this.s.db.run(
-        'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by, dep_type, lag_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         project.id,
         params.fromId,
@@ -148,15 +187,61 @@ export class LinkService {
         params.kind,
         this.s.now(),
         this.s.actor.name,
+        timing.type,
+        timing.lag,
       );
       this.s.record({
         projectId: project.id,
         entityKind: 'link',
         entityId: id,
         action: 'created',
-        data: { fromId: params.fromId, toId: params.toId, kind: params.kind, ...(to.projectId !== project.id ? { toProjectId: to.projectId } : {}) },
+        data: {
+          fromId: params.fromId,
+          toId: params.toId,
+          kind: params.kind,
+          ...(to.projectId !== project.id ? { toProjectId: to.projectId } : {}),
+          ...(timing.type !== null ? { dependencyType: timing.type } : {}),
+          ...(timing.lag !== null ? { lagDays: timing.lag } : {}),
+        },
       });
       return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
+    });
+  }
+
+  /**
+   * Change le type ou le décalage d'une dépendance (GANTT-LIENS, D-258, CH-128) : une seule écriture, un seul événement, le même identifiant (l'annulation
+   * et la réplication le suivent). Gardes de `delete` (lien introuvable, projet non modifiable) et droit comme `links.create`. Aucun changement : rien
+   * n'est écrit ni inscrit. L'historique porte les valeurs effectives (`'fs'`, `0`), jamais `NULL`.
+   */
+  update(params: { id: string; dependencyType?: string | undefined; lagDays?: number | undefined }): Link {
+    return this.s.tx(() => {
+      if (params.dependencyType === undefined && params.lagDays === undefined) throw new PosError('VALIDATION', 'Donnez un type de lien ou un décalage à changer.');
+      const row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', params.id);
+      if (!row) throw notFound('Lien', params.id);
+      const project = this.s.projects.get(row.project_id);
+      this.s.projects.assertWritable(project);
+      const target =
+        this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id) ??
+        this.s.db.get<{ project_id: string }>('SELECT project_id FROM link_ends WHERE link_id = ?', row.id);
+      const timing = this.timing(params, row.kind, !target || target.project_id !== row.project_id);
+      const before = rowTiming(row);
+      const after = { type: params.dependencyType === undefined ? before.type : (timing.type ?? 'fs'), lag: params.lagDays === undefined ? before.lag : (timing.lag ?? 0) };
+      if (after.type === before.type && after.lag === before.lag) return toLink(row);
+      const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
+      this.s.authorizeServiceWrite('link', 'links.update', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
+      this.s.db.run('UPDATE links SET dep_type = ?, lag_days = ? WHERE id = ?', after.type === 'fs' ? null : after.type, after.lag === 0 ? null : after.lag, row.id);
+      this.s.record({
+        projectId: row.project_id,
+        entityKind: 'link',
+        entityId: row.id,
+        action: 'updated',
+        data: { fromId: row.from_id, toId: row.to_id, kind: row.kind },
+        changes: [
+          { field: 'dependencyType', before: before.type, after: after.type },
+          { field: 'lagDays', before: before.lag, after: after.lag },
+        ],
+      });
+      return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', row.id)!);
     });
   }
 

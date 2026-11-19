@@ -3,6 +3,7 @@
  * Les dates s'écrivent par `formatDateFr` (`core/domain/dates.ts`).
  */
 import { formatDateFr } from '../../../../core/domain/dates';
+import { DEPENDENCY_TYPE_LABELS, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
 
 export const SWITCH_LABEL = 'Affichage du planning';
 export const SWITCH_TIMELINE = 'Frise';
@@ -10,7 +11,7 @@ export const SWITCH_GANTT = 'Gantt';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_CHART_HINT =
-  'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers le début d’une autre pour créer un lien fin → début. Au clavier, utilisez la liste sous le diagramme.';
+  'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers un bout d’une autre pour créer un lien (fin → début, début → début, fin → fin ou début → fin, selon les bouts choisis). Un élément qui bouge repousse ses successeurs non terminés. Au clavier, utilisez la liste sous le diagramme.';
 export const KEYBOARD_HINT =
   'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail de la personne en charge, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail.';
 export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowLeft';
@@ -26,7 +27,7 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul ne déplace aucune date. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
+  'Le calcul ne déplace aucune date. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
 
 export const TABLE_CAPTION = 'Éléments du Gantt';
@@ -51,7 +52,7 @@ export const OTHER_PROJECT_END = 'élément d’un autre projet';
 export const LATE_TITLE = 'Retards sur une dépendance';
 export const EXCLUDED_TITLE = 'Hors du calcul des marges';
 
-export const ADD_LINK_TITLE = 'Ajouter une dépendance fin → début';
+export const ADD_LINK_TITLE = 'Ajouter une dépendance';
 export const ADD_LINK_SUCC = 'Élément';
 export const ADD_LINK_PRED = 'Dépend de';
 export const ADD_LINK_SUBMIT = 'Ajouter le lien';
@@ -78,7 +79,7 @@ export const NO_START_VALUE = 'Renseignez d’abord le début dans la fiche pour
 export const NO_DATE_ROLE = 'Ce type d’élément n’a pas de date modifiable.';
 export const PHASE_READONLY = 'Les jalons d’étape se changent dans l’onglet « Étapes et jalons ».';
 export const END_BEFORE_START = 'La fin ne peut pas précéder le début.';
-export const LINK_TYPE_REFUSED = 'Seuls les liens fin → début sont pris en charge : tirez du bout droit d’une barre vers le début d’une autre.';
+export const LINK_TYPE_REFUSED = 'Type de lien inconnu : tirez d’un rond au bout d’une barre vers un bout d’une autre.';
 export const LINK_SAME = 'Un élément ne peut pas dépendre de lui-même.';
 export const LINK_EXISTS = 'Ce lien existe déjà.';
 export const CHANGED_SINCE = 'les dates ont été changées depuis';
@@ -97,3 +98,60 @@ export const COL_DAYS = 'Jours comptés';
 export const teamFallback = (team: string, name: string): string => `${team} : jours de ${name} non lus`;
 export const externalPred = (ref: string, other: string | null) => `${ref} dépend de ${other ?? OTHER_PROJECT_END}, dans un autre projet.`;
 export const externalSucc = (ref: string, other: string | null) => `${other ? `${other}, dans un autre projet,` : `Un ${OTHER_PROJECT_END}`} dépend de ${ref}.`;
+
+/* GANTT-LIENS (D-258) : types de lien, décalage, repoussement des successeurs, une seule annulation. */
+export const ADD_LINK_TYPE = 'Type';
+export const ADD_LINK_LAG = 'Décalage (jours de travail)';
+export const LAG_HINT = 'Positif : attente ; négatif : chevauchement ; de −365 à 365.';
+export const LAG_INVALID = 'Décalage : un nombre entier de jours de travail, de −365 à 365.';
+export const CHANGE_LINK_TEXT = 'Changer…';
+export const CHANGE_LINK = (ref: string) => `Changer le type ou le décalage du lien vers ${ref}`;
+export const CHANGE_LINK_TITLE = (succ: string, pred: string) => `Lien : ${succ} dépend de ${pred}`;
+export const CHANGE_SUBMIT = 'Enregistrer le lien';
+export const CHANGE_CLOSE = 'Fermer';
+export const LINK_NO_TIMING_RIGHT = 'Votre compte ne peut pas changer le type ni le décalage d’un lien dans ce projet.';
+export const typeLabel = (t: DependencyType): string => DEPENDENCY_TYPE_LABELS[t];
+/** Prédécesseur dans la liste : « R-12 » pour « fin → début, 0 jour » (comme avant), sinon « R-12 (début → début, + 2 j) ». */
+export const predText = (ref: string, type: DependencyType, lag: number): string => (isDefaultTiming({ type, lag }) ? ref : `${ref} (${timingShort(type, lag)})`);
+/** Info-bulle d'une flèche : SVAR ne dessine pas le décalage, le texte le dit. */
+export const linkTitle = (succ: string, pred: string, type: DependencyType, lag: number): string => `${succ} dépend de ${pred} : ${timingLong(type, lag)}`;
+
+export const announceLinkedTimed = (succ: string, pred: string, type: DependencyType, lag: number) =>
+  isDefaultTiming({ type, lag }) ? announceLinked(succ, pred) : `Lien ajouté : ${succ} dépend de ${pred} (${timingLong(type, lag)}).`;
+export const announceLinkChanged = (succ: string, pred: string, type: DependencyType, lag: number) => `Lien changé : ${succ} dépend de ${pred} (${timingLong(type, lag)}).`;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+/** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
+export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
+  steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
+export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range';
+const KEPT_WORDS: Record<KeptWhy, string> = {
+  done: 'est terminé',
+  cancelled: 'est annulé',
+  no_dates: 'n’a pas de dates',
+  outside_view: 'est hors de cette vue',
+  other_project: 'est dans un autre projet',
+  out_of_range: 'sortirait de 2000 à 2999',
+};
+/** « 1 élément non déplacé : R-14 est terminé. » ; une raison libre (refus du plan d'écriture) est écrite telle quelle. */
+export const keptSentence = (kept: readonly { ref: string; why: KeptWhy | { text: string } }[]): string =>
+  kept.length === 0
+    ? ''
+    : `${plural(kept.length, 'élément non déplacé', 'éléments non déplacés')} : ${kept.map((k) => `${k.ref} ${typeof k.why === 'string' ? KEPT_WORDS[k.why] : `(${k.why.text})`}`).join(', ')}.`;
+export const SHIFT_CYCLE = 'Dépendances en boucle entre les successeurs : rien n’est écrit. Retirez un lien de la boucle, puis recommencez.';
+export const SHIFT_TOO_MANY = (max: number) => `Trop d’éléments à repousser (plus de ${max}) : rien n’est écrit. Déplacez une tâche plus proche de la fin.`;
+export const SHIFT_NO_CALENDAR = 'Jours de l’équipe non lus : aucun successeur n’est repoussé.';
+export const SHIFT_NO_RIGHTS = 'Votre compte ne peut pas changer les dates : aucun successeur n’est repoussé.';
+/** Arrêt en cours d'écriture : ce qui est écrit, ce qui ne l'est pas, et pourquoi ; « Annuler » reste offert pour la partie écrite. */
+export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
+  `Arrêt : ${failed} n’a pas été repoussé (${why}). Non écrits : ${notWritten.join(', ')}. « Annuler » remet ce qui a été écrit.`;
+/** Annulation d'un geste composé : « 3 remis, 1 gardé : R-15 changé à la main depuis. » */
+export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[]): string =>
+  kept.length === 0 ? announceUndone : `${restored} remis, ${kept.length} gardé${kept.length > 1 ? 's' : ''} : ${kept.map((k) => `${k.ref} ${k.why}`).join(', ')}.`;
+export const CHANGED_BY_HAND = 'changé à la main depuis';
+export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
+
+/* Suites de la relecture de BAO-3 (point 4). */
+export const BUSY = 'Un changement est en cours : réessayez dans un instant.';
+export const ITEM_GONE = 'Cet élément n’est plus dans la liste du projet : la vue va être relue.';
+export const ACCOUNT_UNREAD = 'Le compte de cet écran n’a pas pu être lu : jours de l’équipe.';
