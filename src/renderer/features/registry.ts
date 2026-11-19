@@ -24,6 +24,7 @@ import { sharingFeature } from './sharing';
 import { workdaysFeature } from './workdays';
 import { mountsFeature } from './mounts';
 import { peopleFeature } from './people';
+import { agileFeature } from './agile';
 import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -52,6 +53,7 @@ export const FEATURES: FeatureModule[] = [
   workdaysFeature,
   mountsFeature,
   peopleFeature,
+  agileFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

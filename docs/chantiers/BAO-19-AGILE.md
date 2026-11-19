@@ -8,7 +8,7 @@
 - **Branche** : `claude/bao-19-agile`
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : sprints et points), UC-11 (calculs reproductibles : totaux, vélocité,
   burndown), UC-07 en partie (le bloc `modules.agile` rend l'outil utilisable par toute méthode, sans code propre à une méthode)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A de D-259)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : un calcul nouveau du noyau,
   une lecture de l'historique sous les droits et un graphique ; ni sécurité, ni droit nouveau, ni donnée personnelle nouvelle
   (pas de niveau 3) ; pas assez routinier pour le niveau 2.
@@ -251,3 +251,9 @@ impression de l'onglet sans perte du tableau.
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — étape 1 livrée sur la branche (bloc `modules.agile`, contrôle à la publication, insertion « Suivi agile » du Studio).
+  Ajouts aux fichiers partagés : `src/backend/modules/registry.ts` (import `agileModule` et ligne `agileModule,` après
+  `peopleModule`) ; `src/renderer/features/registry.ts` (import `agileFeature` et ligne `agileFeature,` après `peopleFeature`).
+  Constat : `methods.importDefinition` passe aujourd'hui la barre « zéro bloquant » (`barIssues`, SM-04), blocs de modules
+  compris : un fichier de méthode au bloc faux est **refusé** à l'import (et non seulement averti, contrairement à la fiche
+  l. 758-763) ; le relais du fichier du projet et le rejeu restent souples. L'essai d'intégration fige le comportement réel.
