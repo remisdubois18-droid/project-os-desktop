@@ -8,8 +8,6 @@ import { callIfAllowed, permissionFor } from '../../components/permissions';
 
 /** Genre du lien « la demande concerne cet élément » (de la demande vers l'élément). */
 export const AFFECTS_LINK = 'changes.affects';
-/** Genre du lien « la demande a été reportée sur cet élément » (étapes 3 et 4). */
-export const REPORTED_LINK = 'changes.reported';
 
 /** Liens « concerne » du projet ; `null` sans le droit de les lire. */
 export function loadAffectsLinks(projectId: string): Promise<Link[] | null> {
