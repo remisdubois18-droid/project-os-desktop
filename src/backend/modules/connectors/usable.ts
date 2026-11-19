@@ -28,6 +28,7 @@
  * forme et refuse tout ce qu'elle ne reconnaît pas.
  */
 import { SOURCE_REMOTE_KINDS, type ConnectorKind } from '../../../core/contracts/api/connectors';
+import { AUTH_LABELS } from '../../../core/connectors/auth-labels';
 import { connectorActivatable } from '../../../core/connectors/catalog';
 import { sourceValuesProblem } from '../../../core/connectors/descriptor';
 import type { AvailableDescriptor } from './descriptor-source';
@@ -65,9 +66,8 @@ const NOTHING_DONE = 'Rien n’est lu ni écrit.';
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isSourceKind = (k: string) => (SOURCE_REMOTE_KINDS as readonly string[]).includes(k);
 const shown = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v));
-/** Noms des authentifications dans un motif (ceux du formulaire). */
-const AUTH_NAMES: Record<string, string> = { none: 'Aucune', basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', 'key-token': 'clé d’API et jeton' };
-const authName = (v: unknown) => `« ${typeof v === 'string' && Object.hasOwn(AUTH_NAMES, v) ? AUTH_NAMES[v]! : shown(v)} »`;
+/** Nom d'une authentification dans un motif : celui du formulaire (liste unique `AUTH_LABELS`). */
+const authName = (v: unknown) => `« ${typeof v === 'string' && Object.hasOwn(AUTH_LABELS, v) ? AUTH_LABELS[v as keyof typeof AUTH_LABELS] : shown(v)} »`;
 
 /**
  * Motif du refus d'usage d'une connexion, ou `null` si la version la traite. `remote` : configuration réseau rangée ou
@@ -111,7 +111,7 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
   // « Clé et jeton » (CONN-JT2) : seulement pour une source REST ; l'en-tête composé de deux secrets ne part jamais vers un
   // serveur de fichiers ni un agenda.
   if (net && net.auth === 'key-token' && remoteKind !== 'rest') {
-    return `L’authentification « ${AUTH_NAMES['key-token']} » ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. ${NOTHING_DONE}`;
+    return `L’authentification ${authName('key-token')} ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. ${NOTHING_DONE}`;
   }
 
   // 5. Entrée de catalogue de la connexion : absente ou non activable → refus.

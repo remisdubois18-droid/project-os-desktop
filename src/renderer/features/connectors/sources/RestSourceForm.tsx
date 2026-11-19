@@ -53,17 +53,34 @@ function patternHint(pattern: string): string | undefined {
   return `Caractères admis : ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0]}.`;
 }
 
+/**
+ * Valeurs réduites à ce que **déclare** le descripteur courant, à sa version (CONN-JT2, relance 1, D-JT2-3) : un paramètre
+ * ou un filtre rangé par une version antérieure et que le descripteur ne déclare plus n'est jamais renvoyé (le service le
+ * refuserait : « Filtre … inconnu de ce connecteur »). Les valeurs déclarées sont gardées telles quelles.
+ */
+export function declaredValues(d: RestSourceDescriptor, v: SourceValues): SourceValues {
+  const keep = (declared: readonly { key: string }[], rec: Record<string, string> | undefined) =>
+    Object.fromEntries(declared.flatMap((x) => (rec && Object.hasOwn(rec, x.key) ? [[x.key, rec[x.key]!] as const] : [])));
+  const filters = keep(d.resource.filters ?? [], v.filters);
+  return { descriptor: d.id, version: d.version, params: keep(d.resource.params, v.params), ...(Object.keys(filters).length > 0 ? { filters } : {}) };
+}
+
+const keyCount = (v: SourceValues) => Object.keys(v.params).length + Object.keys(v.filters ?? {}).length;
+
 export function RestSourceFormView({ descriptors, value, onChange, idBase }: RestSourceFormViewProps) {
   const chosen = descriptors.find((d) => d.id === value?.descriptor) ?? descriptors[0];
-  const current: SourceValues | null = chosen ? (value && value.descriptor === chosen.id ? value : { descriptor: chosen.id, version: chosen.version, params: {} }) : null;
+  const stored = chosen && value && value.descriptor === chosen.id ? value : null;
+  const current: SourceValues | null = chosen ? (stored ? declaredValues(chosen, stored) : { descriptor: chosen.id, version: chosen.version, params: {} }) : null;
   // Sans paramètre obligatoire, la personne ne touche aucun champ : la valeur initiale part dès que le descripteur est choisi
-  // (une seule fois : ensuite `value` porte ce descripteur et l'effet ne ré-émet rien).
-  const needsInitial = !!chosen && !(value && value.descriptor === chosen.id);
+  // (une seule fois : ensuite `value` porte ce descripteur et l'effet ne ré-émet rien). De même, une valeur réglée dans une
+  // version antérieure du descripteur (autre version, ou clé qu'il ne déclare plus) est rendue réduite et à la version
+  // courante dès l'ouverture : « Le connecteur a changé » se règle par Modifier, en saisissant ce que le descripteur demande.
+  const needsInitial = !!chosen && (!stored || stored.version !== chosen.version || keyCount(stored) !== keyCount(current!));
   useEffect(() => {
     if (current && needsInitial) onChange(current);
   }, [chosen?.id, needsInitial]);
   if (!chosen || !current) return null;
-  const set = (part: 'params' | 'filters', key: string, v: string) => onChange({ ...current, version: chosen.version, [part]: { ...(current[part] ?? {}), [key]: v } });
+  const set = (part: 'params' | 'filters', key: string, v: string) => onChange({ ...current, [part]: { ...(current[part] ?? {}), [key]: v } });
   return (
     <fieldset className="connectors-fieldset">
       <legend>Depuis un outil : {chosen.label}</legend>

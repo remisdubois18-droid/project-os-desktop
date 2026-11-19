@@ -100,7 +100,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
-import { keyTokenPartsProblem, packKeyToken, secretsToMask } from '../../../core/connectors/key-token';
+import { keyTokenPartsProblem, packKeyToken, secretsToMask, unpackKeyToken } from '../../../core/connectors/key-token';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProbe, remoteProblems, remotePut, remoteRestore, type RemoteSnapshot } from './remote';
 import {
@@ -796,6 +796,9 @@ export class ConnectorService {
     const project = this.s.projects.get(r.project_id);
     // Une seule lecture déchiffrée du coffre par résumé (R2-M-7).
     const secret = this.boundSecret(r);
+    // « Clé et jeton » (CONN-JT2, relance 1) : une valeur liée à la bonne adresse mais qui n'a pas la forme attendue (les
+    // deux parties) ne serait jamais envoyée : elle est « à ressaisir », jamais « dans le coffre ».
+    const wrongForm = secret.state === 'ok' && this.remoteOf(r)?.auth === 'key-token' && unpackKeyToken(secret.secret) === null;
     const cfg = this.config(r);
     const spreadsheet = 'spreadsheet' in cfg ? cfg.spreadsheet : null;
     const typeKey = spreadsheet?.typeKey ?? incomingCalendar(cfg)?.typeKey ?? null;
@@ -820,8 +823,8 @@ export class ConnectorService {
       filePath: r.file_path,
       fileName: fileNameOf(r.file_path),
       remote: this.remoteOf(r),
-      hasSecret: secret.state === 'ok',
-      secretToReEnter: secret.state === 'other-address',
+      hasSecret: secret.state === 'ok' && !wrongForm,
+      secretToReEnter: secret.state === 'other-address' || wrongForm,
       policy: this.policyOf(r),
       typeKey,
       typeLabel,
