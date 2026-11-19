@@ -480,3 +480,50 @@ confirmer par la coordination ; aucune n'est une décision métier) :
   - **Décisions ouvertes** : questions 1 à 4 au propriétaire (règles appliquées en attendant, dites à l'écran) ; lecture
     tranchée du « `null` » des restes (voir les règles) à confirmer par la coordination ; BAO-8-D1 ; BAO-8-D2 (sources
     liées et filtre d'accès, pour BAO-10).
+- 2026-11-19 — **Relance 1 (étape 1 seulement ; étapes 2 et 3 non permises, non touchées)**, suite à la relecture adverse
+  indépendante (« à corriger (léger) »). Rien de nouveau n'est intégré ni vérifié sur le produit assemblé.
+  - **Point 1 — écart à l'atterrissage et lignes dont le type ne suit pas le prévu** : fait.
+    `src/core/finance/budget-outlook.ts` l. 193-206 : l'explication de l'écart dit « N lignes dont le type ne suit pas le
+    prévu, non comptées » (comme les restes) et ajoute aussi les lignes annulées exclues. Choix de la session (proposition) :
+    quand au moins une ligne est non comptée, « (marge attendue) » n'est plus affirmé, car l'alerte peut dire que
+    l'atterrissage dépasse le prévu ; il reste affiché sinon. Essai à deux types (K sans `plannedField`) :
+    `tests/unit/bao8-prevision.test.ts`, section « type qui ne suit pas le prévu » (atterrissage 2 090, écart −550, phrase
+    lue, sans « marge attendue » à écart 0 avec alerte).
+  - **Point 2 — mineurs** :
+    - nature hors liste : `budget-outlook.ts` l. 140-141, libellé « Valeur hors liste » (jamais la valeur brute) ; essai
+      « nature hors liste ».
+    - essai « existants inchangés » : `bao8-prevision.test.ts` (test « les totaux, alertes… ne bougent pas ») compare à des
+      valeurs écrites à la main (totaux 1 500 / 1 600 / 950, quatre alertes, écarts −100 et 550), plus à la comparaison des
+      deux méthodes ; l'assertion vide `[o1, l1].length` est retirée. Première écriture à la main fausse (alertes, écart
+      engagé : 1 500 − 1 600 = −100), corrigée avant de passer ; cet essai décrit un comportement existant, donc vert dès
+      qu'il est juste (pas de rouge possible sur ce seul essai).
+    - `TZ` : `bao8-prevision.test.ts` l. 9-20 (`beforeAll` / `afterAll`, valeur restaurée, comme `cal-d-integration`). Les
+      calculs des deux blocs « cas A à E » et « projet » sont déplacés dans `beforeAll` : sinon ils s'exécutaient à la
+      collecte, avant le fuseau. Mutation « année lue par `new Date(…).getFullYear()` » rejouée : 4 échecs, donc toujours tuée.
+    - guillemets simples : `BudgetOutlookSection.tsx` (hors attributs JSX, comme le reste du renderer) ; essai de source.
+    - choix des colonnes une seule fois : `outlookColumns(summary)` dans `BudgetOutlookSection.tsx` (clé de groupe `key` et
+      clé de ligne `lineKey`), utilisé par les tableaux de groupes et par `BudgetTab.tsx` l. 112 ; le bloc en double de
+      `BudgetTab.tsx` est supprimé.
+    - colonne « Année » : `hasLineDates(summary)` (`BudgetOutlookSection.tsx`), `BudgetTab.tsx` l. 113, 180, 209 : seulement
+      si une ligne a une date.
+    - `finance-capacity-unit.spec.ts` rejoué : vert (voir ci-dessous).
+  - **Contrat** : `forecastVariance`, `linked`, `BudgetLinkedAmounts`, `natureConfigured` conservés (pris en acte par
+    l'orchestrateur). Non touchés : D1, D2, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`, `.github/`.
+  - **Environnement** : `node_modules` était absent du conteneur ; `npm ci --ignore-scripts` exécuté (hors dépôt suivi). Le
+    typecheck « de début » n'avait donc rien prouvé ; ceux-ci sont faits après installation.
+  - **Commandes exécutées (décomptes recopiés de la sortie)** :
+    - début : `npm run typecheck` sans erreur (après installation) ; `check-overlaps.mjs --statique --chantier BAO-8` :
+      « aucun chevauchement trouvé » ;
+    - rouge : `npx vitest run tests/unit/bao8-prevision.test.ts` → 4 échoués, 19 réussis (23) ; puis, après correction de mon
+      écriture à la main, 3 échecs attendus ; `tests/unit-web/bao8-prevision-ecran.test.ts` → 4 échoués (`outlookColumns` et
+      `hasLineDates` absents, `BudgetTab` redéfinit les colonnes, guillemets doubles) ;
+    - vert : `bao8-prevision.test.ts` + `bao8-prevision-ecran.test.ts` → 2 fichiers, 33 réussis ;
+    - rejoués : `tests/unit/finance.test.ts`, `tests/integration/finance.test.ts`, `portfolio-bench`, `aud-3-trous`,
+      `acces-fuites-listes`, `bao-6-graphiques`, `ux-comprendre-les-champs`, `bao8-*` → 9 fichiers, 141 réussis, 3 ignorés ;
+      `ui-sombre-clair-identique` et `ui-sombre-couleurs` → 2 fichiers, 308 réussis ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `finance-capacity-unit.spec.ts`,
+      `bao8-budget-complet.spec.ts`, `finance.spec.ts` → 4 réussis (Linux ; Windows non vérifié) ;
+    - fin : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes ; `check-overlaps.mjs --statique
+      --chantier BAO-8` : aucun chevauchement trouvé.
+  - **Limites** : suite vitest complète non rejouée ; échecs du lecteur OneNote (`build/one` absent) non touchés ; aucune
+    capture d'écran regardée pour la colonne « Année » masquée (couverte par l'essai de la fonction et de la source).
