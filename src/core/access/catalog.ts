@@ -617,6 +617,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'assistantFill.formulaPreview': a('Préparer une demande de formule à l’assistant (structure de la méthode seulement)', 'providers'),
   'assistantFill.formula': a('Demander une formule à l’assistant pour un brouillon de méthode', 'providers'),
   // --- Fin du bloc IA-ANON. ---
+  // --- Chantier IA-REF (UC-41, D-258) : lecture des traces des demandes de formule ; ajout seulement, groupe existant. ---
+  // Acte d'administration comme l'envoi (décision de la coordination) : ce n'est pas une lecture ouverte à tout l'espace.
+  'assistantFill.formulaRuns': a('Lister les demandes de formule (sans contenu)', 'providers'),
+  // --- Fin du bloc IA-REF. ---
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',
     'providers',

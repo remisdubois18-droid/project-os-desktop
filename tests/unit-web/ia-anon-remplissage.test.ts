@@ -14,7 +14,7 @@ const mark = (over: Partial<FillMark>): FillMark => ({ id: 'm1', projectId: 'p',
 const html = (marks: FillMark[]) => renderToStaticMarkup(createElement(FillMarksList, { marks, busy: false, onUndo: () => undefined, refOf: () => 'A-3' }));
 
 describe('champs que l’assistant peut remplir', () => {
-  it('tous les champs non calculés, « personne » compris (décision du 2026-11-18) ; ni champ calculé, ni référence', () => {
+  it('tous les champs non calculés, « personne » compris (décision du 2026-11-18) ; ni champ calculé', () => {
     const fields = [
       { key: 'resume', label: 'Résumé', type: 'text' },
       { key: 'description', label: 'Description', type: 'longtext' },
@@ -24,7 +24,7 @@ describe('champs que l’assistant peut remplir', () => {
       { key: 'calcule', label: 'Calculé', type: 'text', formula: { op: 'concat', args: [] } },
       { key: 'lien', label: 'Lien', type: 'reference' },
     ];
-    expect(fillableFields(fields).map((f) => f.key)).toEqual(['resume', 'description', 'responsable', 'echeance', 'charge']);
+    expect(fillableFields(fields).map((f) => f.key)).toEqual(['resume', 'description', 'responsable', 'echeance', 'charge', 'lien']);
   });
 
   it('connexions proposées : activées, d’assistant, accordées à l’assistant Projet', () => {
