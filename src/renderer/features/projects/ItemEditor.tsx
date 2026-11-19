@@ -399,6 +399,8 @@ export function ItemEditor({
                     />
                   )}
                 </FormField>
+                {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
+                {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
               </div>
             )}
           />
@@ -540,7 +542,7 @@ export function ItemEditor({
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
-            {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type })}</div>)}
+            {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty })}</div>)}
             <section>
               <h3>Historique</h3>
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
