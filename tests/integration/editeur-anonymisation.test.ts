@@ -41,14 +41,21 @@ async function exported(): Promise<{ raw: string; descriptions: Record<string, s
   const res = await app.call('backup.exportData', { destination: dest, password: PW, privacy: { anonymizeOthers: true } });
   expect(res.anonymized).toBe(true);
   const raw = await decryptedText(dest);
-  const doc = JSON.parse(raw) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
-  const rows = doc.tables.find((t) => t.name === 'items')!.rows;
+  // Les cartes sont cherchées par leur titre, où qu'elles soient rangées dans le document exporté.
   const descriptions: Record<string, string> = {};
-  for (const [key, id] of Object.entries(ids)) {
-    const row = rows.find((r) => r.id === id)!;
-    const fields = (typeof row.fields === 'string' ? JSON.parse(row.fields) : row.fields) as Record<string, unknown>;
-    descriptions[key] = String(fields.description);
-  }
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== 'object') return;
+    const row = value as Record<string, unknown>;
+    const key = typeof row.title === 'string' && row.title.startsWith('Carte ') ? row.title.slice('Carte '.length) : null;
+    if (key && key in DESCRIPTIONS && row.fields !== undefined) {
+      const fields = (typeof row.fields === 'string' ? JSON.parse(row.fields) : row.fields) as Record<string, unknown>;
+      descriptions[key] = String(fields.description);
+    }
+    Object.values(row).forEach(walk);
+  };
+  walk(JSON.parse(raw));
+  expect(Object.keys(descriptions).sort()).toEqual(Object.keys(DESCRIPTIONS).sort());
   // L'espace n'est pas modifié par l'export.
   for (const [key, id] of Object.entries(ids)) expect((await app.call('items.get', { id })).fields.description).toBe(DESCRIPTIONS[key as keyof typeof DESCRIPTIONS]);
   return { raw, descriptions };
