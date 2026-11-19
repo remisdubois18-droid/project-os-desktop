@@ -8,8 +8,10 @@
  * hors du chemin de base (§2.4, « Deux couches »).
  *
  * Fin : page vide, absence de suivant, jeton ou adresse déjà vus (une source qui reboucle s'arrête). Borne : 50 pages ;
- * au-delà, motif rendu (liste incomplète : rien n'est conclu).
+ * au-delà, motif rendu (liste incomplète : rien n'est conclu). Drapeau `fullPageIsNotEnd` du descripteur (CONN-JT2) : une
+ * page qui atteint `pageSize` sans suivant est un motif (lecture peut-être incomplète), jamais une fin.
  */
+import { formatCount } from '../imports/csv';
 import { pointerGet, type DescriptorPagination } from './descriptor';
 
 export const MAX_PAGES = 50;
@@ -111,7 +113,14 @@ export function nextPage(p: DescriptorPagination, page: PageView, state: PagingS
       break;
     }
   }
-  if (next === null) return { kind: 'end' };
+  if (next === null) {
+    // CONN-JT2, relance 1 : avec le drapeau du descripteur, une réponse qui atteint le plafond sans annoncer de suite n'est
+    // pas une fin sûre (l'outil a pu couper la liste) : motif, jamais « fin ». Sans le drapeau : fin, comme avant.
+    if (p.fullPageIsNotEnd === true && page.records >= p.pageSize) {
+      return { kind: 'problem', reason: `La source a rendu le plafond de ${formatCount(p.pageSize)} enregistrements sans annoncer de page suivante : la lecture est peut-être incomplète. Lecture arrêtée, rien n’est conclu ni écrit.` };
+    }
+    return { kind: 'end' };
+  }
   const keys = [`u:${next}`, ...(token !== null ? [`t:${token}`] : [])];
   if (keys.some((k) => state.seen.has(k))) return { kind: 'end' };
   if (state.pages >= MAX_PAGES) return { kind: 'problem', reason: `La source compte plus de ${MAX_PAGES} pages : lecture arrêtée, rien n’est conclu ni écrit.` };
