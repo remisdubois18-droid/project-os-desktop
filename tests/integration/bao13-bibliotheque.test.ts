@@ -73,11 +73,13 @@ describe('BAO-13 R2-R6 — emplacements et intitulés attendus (écrits à la ma
 });
 
 /** La publication exige une correspondance par emplacement : tout est relié à une source sans valeur (rédacteur du document), sauf le nom. */
-async function lierTout(templateId: string, versionId: string, slots: { slot: string; kind: string; columns?: string[] }[], avecNom: boolean) {
+async function lierTout(templateId: string, versionId: string, slots: { slot: string; kind: string; columns?: string[] }[], avecNom: boolean, reliesA: Record<string, string> = {}) {
   const bindings = slots.map((s) =>
     s.kind === 'list'
       ? { slot: s.slot, kind: 'list', typeKey: 'action', label: 'Actions', filter: 'all', columns: s.columns!.map((c) => ({ column: c, source: c === 'ref' ? 'ref' : c === 'statut' ? 'state' : c === 'titre' ? 'title' : `fields.${c}`, label: c })) }
-      : s.slot === 'nom' && avecNom
+      : s.slot in reliesA
+        ? { slot: s.slot, kind: 'scalar', source: reliesA[s.slot]!, label: reliesA[s.slot]! }
+        : s.slot === 'nom' && avecNom
         ? { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' }
         : { slot: s.slot, kind: 'scalar', source: 'doc.fields.redacteur', label: 'Note — Rédacteur' },
   );
@@ -104,6 +106,24 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
       expect(xml).not.toContain('Moderniser l’intranet');
     });
   }
+  it('une valeur réelle reliée est rendue, à côté d’une valeur absente signalée comme telle', async () => {
+    const t = await app.call('documents.addFromLibrary', { libraryKey: 'generique.note_cadrage' });
+    const v = t.versions[0]!;
+    await lierTout(t.id, v.id, v.slots as never, true, { objectifs: 'project.fields.objectif' });
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Cadrage' });
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toMatch(/w:tag w:val="pos:objectifs"\/>.*?<w:t xml:space="preserve">Moderniser l’intranet</);
+    expect(xml).toMatch(/w:tag w:val="pos:contexte"\/>.*?<w:t xml:space="preserve">\[Valeur absente : /);
+    const absents = g.report.missing.map((m) => m.slot);
+    expect(absents).toContain('contexte');
+    expect(absents).not.toContain('objectifs');
+    expect(absents).not.toContain('nom');
+  });
+  it('note de cadrage : le périmètre porte un libellé neutre, sans « Inclus »', async () => {
+    const m = (await app.call('documents.library')).find((l) => l.key === 'generique.note_cadrage')!;
+    expect(m.paragraphs).toContain('Périmètre : ‹perimetre›');
+    expect(m.paragraphs.join('\n')).not.toContain('Inclus');
+  });
   it('procès-verbal : sans valeur saisie, la décision rend « [Valeur absente : …] », jamais une décision', async () => {
     const t = await app.call('documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
     const v = t.versions[0]!;

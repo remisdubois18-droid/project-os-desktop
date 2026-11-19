@@ -176,6 +176,9 @@ de la liste à « Tous les modèles » ou « Sans méthode » (badge « Biblioth
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 **Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
 
+*Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+(l’état fait foi dans `STATUS.md`).*
+
 Quatre de ces sept modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
 parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
 réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
@@ -186,7 +189,7 @@ méthode a ces champs de projet, sinon le document généré indique « [Valeur 
 bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
 procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
-chantier recette (BAO-14), qui relie ces emplacements. Aucune signature électronique.
+chantier recette (BAO-14), à venir : c’est cette recette qui reliera ces emplacements ; tant qu’elle n’existe pas, ils restent à relier à la main. Aucune signature électronique.
 
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en

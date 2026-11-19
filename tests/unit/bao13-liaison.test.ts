@@ -18,14 +18,18 @@ const ATTENDU: Record<string, Record<string, string>> = {
 };
 
 describe('BAO-13 R8 — liaison par le nom (méthode fournie : cycle hybride 1.0.0)', () => {
-  for (const t of LIBRARY.slice(3)) {
-    it(`${t.key} : liaisons attendues, aucun emplacement ambigu`, () => {
-      const slots = previewLibrary(t).slots;
-      const r = autoBind(slots, [], scalars);
+  it('les valeurs attendues couvrent exactement les quatre modèles de livrables', () => {
+    expect(Object.keys(ATTENDU)).toEqual(LIBRARY.slice(3).map((t) => t.key));
+  });
+  for (const key of Object.keys(ATTENDU)) {
+    it(`${key} : liaisons attendues, aucun emplacement ambigu`, () => {
+      const t = LIBRARY.find((x) => x.key === key);
+      if (!t) throw new Error(`modèle absent du catalogue : ${key}`);
+      const r = autoBind(previewLibrary(t).slots, [], scalars);
       expect(r.ambiguous).toEqual([]);
       expect(r.notComparable).toEqual([]);
       const linked = Object.fromEntries(r.linked.map((l) => [l.slot, l.source]));
-      expect(linked).toEqual(ATTENDU[t.key]);
+      expect(linked).toEqual(ATTENDU[key]);
     });
   }
 });
