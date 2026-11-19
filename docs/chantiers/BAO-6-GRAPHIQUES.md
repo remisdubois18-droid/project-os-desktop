@@ -416,3 +416,38 @@ d'impression `.table-wrap` absente (avant correction) → e2e rouge. Chaque fich
 **Limites** : `tests/unit` et `tests/unit-web` complets non relancés dans cette relance (seuls les fichiers touchés et voisins) ;
 l'échec de dessin est prouvé par une fabrique simulée (essai unitaire), pas provoqué dans l'application construite ;
 Linux seulement, Windows non vérifié ; pas encore intégré ni vérifié sur le produit assemblé.
+
+### Relance 1, complément d'une seconde session (2026-11-19)
+
+**Fait constaté** : deux sessions ont reçu la même relance 1 en parallèle, toutes deux parties de `2a5b556`. La seconde a
+écrit ses propres corrections I1 à I4 et mineurs, puis trouvé au moment de pousser la relance ci-dessus (`370c744`) déjà
+sur la branche. Pour ne pas fusionner deux implémentations des mêmes corrections (conflits dans chaque fichier, code en
+double), **la version de `370c744` est gardée telle quelle** ; le travail de la seconde session reste sur une branche
+locale de son conteneur (`bao-6-relance-1-session-parallele`, non poussée, perdue avec le conteneur). Seul ce qui manquait
+à `370c744` est reporté ici.
+
+- **I3, impression de l'info-bulle — trou dans la preuve [résultat vérifié]** : le compte ≥ 1 exigé sous
+  `emulateMedia('print')` ne suffit pas. Au moment d'émuler l'impression, la souris est partie sur le résumé (clic qui
+  referme le repli) et ECharts a **déjà** caché l'info-bulle : la règle `@media print` de `chart.css` n'était pas essayée.
+  Mutation « `.chart-tooltip { display: none !important; }` retirée de `@media print` » sur `370c744` :
+  `1 passed (4.8s)` (survivante). Correction (`tests/e2e/bao-6-graphiques.spec.ts:196-200`) : nouveau survol du
+  graphique et info-bulle exigée visible juste avant l'impression, puis `budgetTip` exigée cachée (l. 206). Même mutation
+  ensuite : `1 failed` (`toBeHidden`, `Expected: hidden`, `Received: visible`, l. 205). Règle rétablie, construction
+  refaite, vert.
+- Aucun autre fichier changé par ce complément (code produit, docs et autres essais : ceux de `370c744`).
+
+**Commandes exécutées (décomptes recopiés de la sortie)** :
+- `node scripts/build.mjs` (mutation) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-6-graphiques.spec.ts` :
+  avant correction de l'essai `1 passed` ; après `1 failed`.
+- `node scripts/build.mjs` (règle rétablie) puis `run-e2e.mjs` sur BAO-6 + `finance`, `cockpit`, `dashboard`, `portfolio`,
+  `baselines-cost`, `fin-b1-cout-references`, `ui-sombre-contrastes` : une première série `1 failed`, `8 passed (34.0s)` —
+  échec de `fin-b1-cout-references.spec.ts:77` (« strict mode violation » : deux boutons « Annuler » dans la boîte de
+  dialogue), fichier hors BAO-6, sans graphique dans ce geste ; relancé seul trois fois : `1 passed` ×3 ; série complète
+  relancée : `9 passed (35.5s)`. **Instabilité de cet essai voisin signalée, non corrigée (hors zone).**
+- `npx vitest run tests/unit-web` (complet, non relancé par `370c744`) : `Test Files  313 passed (313)`,
+  `Tests  3280 passed (3280)`.
+- `npm run typecheck` : sortie 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-6` en fin :
+  « À examiner par la revue (2) », verdict « aucun chevauchement trouvé ».
+
+**Point ouvert** pour le coordinateur : instabilité de `tests/e2e/fin-b1-cout-references.spec.ts:77` (une fois sur cinq
+passages dans cette session).

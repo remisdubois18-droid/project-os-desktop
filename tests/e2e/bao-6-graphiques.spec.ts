@@ -193,12 +193,17 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   // --- Impression émulée : repli ouvert, info-bulle masquée, largeur fixe.
   await budget.locator('summary').click(); // referme le repli
   await expect(table).toBeHidden();
+  // Info-bulle rendue visible juste avant l'impression : sinon ECharts l'a déjà cachée (souris partie sur le résumé) et
+  // le masquage par la feuille d'impression n'est pas essayé (mutation « règle retirée » survivante sans cela).
+  await canvas.hover({ position: { x: 120, y: 120 } });
+  await expect(budgetTip).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(table).toBeVisible();
   await expect(budget.locator('summary')).toBeHidden();
   const tooltips = page.locator('.chart-tooltip');
   expect(await tooltips.count(), 'info-bulle présente dans la page avant de la juger cachée').toBeGreaterThanOrEqual(1);
   for (let i = 0; i < (await tooltips.count()); i++) await expect(tooltips.nth(i)).toBeHidden();
+  await expect(budgetTip).toBeHidden();
   // Relance 1 : un long tableau n'est pas coupé à l'impression (ni hauteur bornée, ni défilement).
   expect(await page.evaluate(`(() => { const c = getComputedStyle(document.querySelector('[data-chart="budget"] .table-wrap')); return [c.maxHeight, c.overflowY]; })()`)).toEqual(['none', 'visible']);
   const printWidth = await canvas.evaluate((el) => el.getBoundingClientRect().width);
