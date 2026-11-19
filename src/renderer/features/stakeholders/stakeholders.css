@@ -19,3 +19,9 @@
 .stk-expectations { max-width: 320px; white-space: pre-wrap; }
 .stk-register .ref { white-space: nowrap; }
 .stk-insert summary { cursor: pointer; font-weight: 600; }
+.stk-raci th, .stk-raci td { vertical-align: middle; }
+.stk-raci thead th { text-align: center; }
+.stk-raci td { text-align: center; }
+.stk-raci tbody th { text-align: left; font-weight: 500; }
+.stk-raci-select { min-width: 64px; }
+.stk-raci-conflict { outline: 2px dashed var(--border-strong); outline-offset: -3px; }
