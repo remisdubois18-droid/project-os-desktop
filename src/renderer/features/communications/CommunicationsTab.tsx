@@ -1,7 +1,8 @@
 /**
  * Onglet « Communications » d'un projet (COM-1a) : choisir, créer ou copier un standard, rédiger le modèle (objet et corps
  * à variables), voir l'aperçu aux valeurs réelles du projet, choisir le format (texte, mail, Teams, Word) et copier.
- * Aucun envoi ni planification. La copie passe par le processus principal (`communications.copy`).
+ * Aucune planification. La copie passe par le processus principal (`communications.copy`). L'envoi par courriel (BAO-9) est
+ * facultatif : boîte commune `components/send-by-mail/`, par une voie existante, toujours après aperçu exact et accord.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -20,6 +21,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { SendByMail } from '../../components/send-by-mail/SendByMail';
 import type { ProjectContext } from '../types';
 import { useCanWrite, useCommunicationContext } from './data';
 
@@ -317,6 +319,7 @@ function Editor({
         <Button variant="primary" onClick={() => void copy()} disabled={!rendered.text.trim()}>
           Copier
         </Button>
+        <SendByMail projectId={projectId} mail={renderCommunication(draft, context, 'mail')} missing={rendered.missing} unknown={rendered.unknown} meetingId={meetingId} published={published} />
         {dirty && <span className="small muted">Le texte copié est celui affiché, enregistré ou non.</span>}
       </div>
     </>
