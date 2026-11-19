@@ -329,7 +329,7 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
   - mutations tuées (6/6) : garde l. 398 rétablie (4 rouges) ; statut terminé non exigé dans `beginDueRun` (2) ; offre proposée après avance (1) ;
     échéance non avancée (1) ; « Annuler » sans contrôle de version (1) ; catégorie « terminé » mal lue (1) ;
   - `npm run typecheck` et `npm run lint:boundaries` : passent sur le dernier commit (le premier commit de la branche avait une erreur de type dans
-    `tests/unit/bao18-repetition-statuts.test.ts`, corrigée au suivant) ; essais BAO-18 après corrections de la relecture : 5 fichiers, 35 réussis ;
+    `tests/unit/bao18-repetition-statuts.test.ts`, corrigée au suivant) ; essais BAO-18 après corrections de la relecture : 5 fichiers, 34 réussis ;
   - essais BAO-18 + T11 + CAL + inventaires (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
     `presets-sans-assistant`) : 37 fichiers, 467 réussis, 1 ignoré (préexistant), 0 échec ;
   - `tests/unit` + `tests/unit-web` entiers : 852 fichiers réussis, 4 en échec (14 essais) — `one-wasm-component`, `one-wasm-parity`,
