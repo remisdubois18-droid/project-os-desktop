@@ -158,13 +158,21 @@ export function FillMarksList({ marks, busy, onUndo, refOf }: { marks: readonly 
 }
 
 /**
- * Marques lues seulement si le compte en a le droit (`callIfAllowed`, lecture du droit sans trace) : la fiche s'ouvre
- * aussi pour un Observateur ou un Contributeur sans le groupe de l'IA, et un appel pour voir inscrirait un refus au
- * Journal. Sans le droit, aucune marque n'est montrée (le noyau contrôle de toute façon chaque appel).
+ * Marques et connexions lues seulement si le compte en a le droit dans ce projet (`callIfAllowed`, lecture du droit
+ * sans trace) : la fiche s'ouvre aussi pour un Observateur ou un Contributeur sans le groupe de l'IA, et un appel pour
+ * voir inscrirait un refus au Journal. Sans le droit, rien n'est montré (le noyau contrôle de toute façon chaque appel).
  */
 async function readMarks(projectId: string, itemId?: string): Promise<FillMark[]> {
   try {
     return (await callIfAllowed('assistantFill.marks', itemId ? { projectId, itemId } : { projectId }, projectId)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+async function readConfigs(projectId: string): Promise<ProviderConfig[]> {
+  try {
+    return (await callIfAllowed('providers.list', {}, projectId)) ?? [];
   } catch {
     return [];
   }
@@ -200,7 +208,7 @@ export function AssistantFillMarks({ projectId, refOf }: { projectId: string; re
 export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const uid = useId();
   const { item, type, projectId } = ctx;
-  const configs = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], () => false);
+  const configs = useQuery(() => readConfigs(projectId), [projectId], () => false);
   const marks = useQuery(() => readMarks(projectId, item.id), [item.id, item.rev], () => false);
   const fields = fillableFields(type.fields);
   const connections = fillConnections(configs.data ?? []);

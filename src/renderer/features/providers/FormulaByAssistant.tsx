@@ -17,6 +17,7 @@ import { applyFormulaToDraft, formulaSamples, formulaTargets, type FormulaSample
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_TITLE, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
@@ -86,7 +87,8 @@ export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal;
 
 export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const uid = useId();
-  const configs = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], () => false);
+  // Connexions lues seulement avec le droit (lecture du droit sans trace) : aucun refus inscrit au Journal pour un compte sans le groupe de l'IA.
+  const configs = useQuery(() => callIfAllowed('providers.list', {}).then((c) => c ?? [], () => [] as ProviderConfig[]), [], () => false);
   const connections = formulaConnections(configs.data ?? []);
   const [typeKey, setTypeKey] = useState('');
   const [fieldKey, setFieldKey] = useState('');
