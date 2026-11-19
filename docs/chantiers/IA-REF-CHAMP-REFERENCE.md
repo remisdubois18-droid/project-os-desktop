@@ -455,7 +455,7 @@ est à revoir.
 
   **Commandes exécutées et résultats** (un seul vitest à la fois) :
   - rouge d’abord : `npx vitest run` sur les sept fichiers `ia-ref-*` avant tout code : 7 fichiers en échec, **52 essais
-    échoués, 3 réussis** (les 3 réussis sont des refus déjà en vigueur : accord absent, équipe, consigne de forme) ;
+    échoués, 3 réussis** (les 3 réussis sont des refus déjà en vigueur : accord absent, équipe, référence jamais convertie sans la liste) ;
   - vert : les sept fichiers `ia-ref-*` et les trois essais d’IA-ANON touchés : **10 fichiers, 101 essais réussis, 0
     échoué, 0 ignoré** ;
   - essais voisins (assistants, IA-ANON, AP-T15, droits, catalogue, guide, contrats, préréglages, Studio) : 132 fichiers,
