@@ -264,6 +264,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
+  // BAO-5 (2026-11-19, D-259) : taux des personnes et affectations des éléments à plusieurs personnes, propres au poste.
+  'resources.0001_init': 'fe47c645d95a938851373907b5df37c6dfc73e7d1b627644ec2bc36990b7c595',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).

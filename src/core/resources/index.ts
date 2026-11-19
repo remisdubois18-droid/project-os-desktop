@@ -1,0 +1,225 @@
+/**
+ * Ressources (chantier BAO-5 ; UC-18) — noyau pur, sans base ni horloge : taux d'une personne, affectations d'un élément à plusieurs
+ * personnes, suivi d'une personne fusionnée ou retirée. Le coût prévu est dans `cost.ts`.
+ *
+ * Principes :
+ * - un taux et une affectation visent une **personne de la liste des personnes**, par son identifiant (`person_id`), jamais par un
+ *   nom : les éléments gardent le nom saisi dans leur champ « personne », rien n'y est réécrit ;
+ * - un **taux** est saisi avec sa devise et son unité de charge (« 450 € par j ») et vaut pour tous les projets ; il n'est
+ *   **appliqué** à un projet que si l'unité de charge de la méthode du projet et la devise de son budget sont les mêmes. Sinon il
+ *   n'est ni appliqué ni converti, et c'est dit (même règle que les capacités, écart EC-26, `splitCapacities`) ;
+ * - **deux taux pour une même personne** (après une fusion) : aucun n'est appliqué tant qu'un seul n'est pas choisi ; jamais
+ *   d'addition ni de choix silencieux (même esprit que `chooseCapacity`) ;
+ * - une **affectation** donne à une personne une part (%) de la charge d'un élément ; total au plus 100 % ; le reste (100 % − total)
+ *   reste sur la personne du champ « personne » de l'élément, sinon « sans ressource » ;
+ * - **fusion** : l'identifiant d'une personne absorbée suit la personne gardée (`personIdResolver`) ; **retrait** : la part reste
+ *   comptée en charge, sans personne et sans coût.
+ *
+ * Données personnelles : le taux d'une personne dit sa rémunération ou le prix d'un prestataire, et tout coût le révèle
+ * (coût ÷ charge). Ces fonctions sont pures ; c'est le service qui ne rend ni taux ni coût sans le droit (`resources.setRate`).
+ */
+import { normalizeName } from '../domain/workcal-resolve';
+import { formatAmount } from '../finance/format';
+import type { PeopleDirectory } from '../people';
+
+/* ------------------------------------------------------------------------------------------------ Bornes (transport) */
+
+/** Montant maximal d'un taux : borne de transport, très au-delà de l'usage. */
+export const RATE_AMOUNT_MAX = 1_000_000_000;
+/** Longueurs de la devise et de l'unité d'un taux : celles du budget (`currency`) et de la charge (`unit`) d'une méthode. */
+export const RATE_CURRENCY_MAX = 8;
+export const RATE_UNIT_MAX = 20;
+/** Nombre maximal de personnes affectées à un élément. */
+export const ASSIGNMENT_PARTS_MAX = 20;
+
+/* ------------------------------------------------------------------------------------------------ Charge répartie */
+
+/**
+ * Part d'un élément dans la charge du projet : `resource` est le nom de la personne (résolu par le serveur depuis son identifiant) ;
+ * chaîne vide : personne retirée de la liste (la part est comptée « sans ressource »).
+ */
+export interface WorkloadPart {
+  readonly resource: string;
+  readonly percent: number;
+}
+/** Affectations d'un projet pour le calcul de la charge : identifiant d'élément → parts. */
+export type WorkloadAssignments = ReadonlyMap<string, readonly WorkloadPart[]>;
+export const NO_ASSIGNMENTS: WorkloadAssignments = new Map();
+
+/**
+ * Lecteur des affectations pour les modules qui calculent la charge (charge du projet, recalcul en lecture partielle) : le module
+ * `resources` l'inscrit à l'ouverture de l'espace sous cette clé (`session.service`) ; un consommateur le retrouve par la même clé,
+ * sans importer le module (même façon que `PEOPLE_DIRECTORY_SERVICE`). Sans module `resources` : aucune affectation.
+ */
+export const RESOURCE_ASSIGNMENTS_SERVICE = 'resources.assignments';
+export interface ResourceAssignmentsSource {
+  /** Affectations des éléments du projet, prêtes pour `computeWorkload`. Jamais d'erreur : illisibles, aucune. */
+  forProject(projectId: string): WorkloadAssignments;
+}
+export const NO_ASSIGNMENTS_SOURCE: ResourceAssignmentsSource = { forProject: () => NO_ASSIGNMENTS };
+
+/* ------------------------------------------------------------------------------------------------ Taux */
+
+/** Taux enregistré d'une personne : un montant par unité de charge, dans une devise. */
+export interface StoredRate {
+  readonly personId: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly unit: string;
+}
+
+/** Ce qu'un projet demande à un taux : l'unité de charge de sa méthode et la devise de son budget. */
+export interface RateContext {
+  readonly unit: string;
+  readonly currency: string;
+}
+
+/** Pourquoi un taux n'est pas appliqué : deux taux depuis une fusion, autre unité de charge, autre devise. */
+export type RateReason = 'several' | 'unit' | 'currency';
+
+export interface RateChoice {
+  /** Taux appliqué au projet ; `null` : aucun. */
+  readonly applied: StoredRate | null;
+  /** Raison quand des taux existent et qu'aucun n'est appliqué ; `null` : un taux est appliqué, ou la personne n'en a pas. */
+  readonly reason: RateReason | null;
+  /** Les taux de la personne, tels qu'ils sont enregistrés. */
+  readonly entries: readonly StoredRate[];
+}
+
+/**
+ * Le taux d'une personne appliqué à un projet. `entries` : tous les taux qui visent la personne (plusieurs seulement après une
+ * fusion). Jamais d'addition, de moyenne ni de conversion.
+ */
+export function chooseRate(entries: readonly StoredRate[], ctx: RateContext): RateChoice {
+  if (entries.length === 0) return { applied: null, reason: null, entries };
+  if (entries.length > 1) return { applied: null, reason: 'several', entries };
+  const only = entries[0]!;
+  if (only.unit !== ctx.unit) return { applied: null, reason: 'unit', entries };
+  if (only.currency !== ctx.currency) return { applied: null, reason: 'currency', entries };
+  return { applied: only, reason: null, entries };
+}
+
+/** « 450 € par j ». */
+export function rateText(r: { amount: number; currency: string; unit: string }): string {
+  return `${formatAmount(r.amount)} ${r.currency} par ${r.unit}`;
+}
+
+/** Phrase d'un taux non appliqué ; `null` s'il n'y a rien à dire. */
+export function rateNotAppliedText(name: string, choice: RateChoice, ctx: RateContext): string | null {
+  if (choice.reason === null) return null;
+  if (choice.reason === 'several') {
+    const count = choice.entries.length === 2 ? 'deux' : String(choice.entries.length);
+    return `« ${name} » a ${count} taux depuis une fusion (${choice.entries.map(rateText).join(', ')}) : aucun n’est appliqué tant qu’un seul n’est pas choisi.`;
+  }
+  const only = choice.entries[0]!;
+  const unit = only.unit !== ctx.unit;
+  const currency = only.currency !== ctx.currency;
+  const why = unit && currency ? `Le projet compte la charge en ${ctx.unit} et son budget est en ${ctx.currency}` : unit ? `Le projet compte la charge en ${ctx.unit}` : `Le budget du projet est en ${ctx.currency}`;
+  return `Taux de « ${name} » : ${rateText(only)}. ${why} : ce taux n’est ni appliqué ni converti.`;
+}
+
+/* ------------------------------------------------------------------------------------------------ Affectations */
+
+/** Part enregistrée : une personne de la liste (identifiant) et sa part de la charge de l'élément, en %. */
+export interface StoredPart {
+  readonly personId: string;
+  readonly percent: number;
+}
+
+export type PartsCheck = { ok: true; parts: StoredPart[] } | { ok: false; message: string };
+
+const NOTHING_WRITTEN = 'Rien n’est enregistré.';
+/** Centièmes de % : les sommes se font en entiers (33,33 × 3 = 99,99, sans écart de virgule flottante). */
+const hundredths = (percent: number): number => Math.round(percent * 100);
+
+/**
+ * Parts voulues pour un élément (valeurs absolues : la liste remplace les affectations de l'élément ; vide : plus aucune).
+ * Refusée en entier, sans rien écrire : une part hors de ]0 ; 100] ou à plus de deux décimales, une personne citée deux fois, une
+ * personne absente de la liste, un total au-delà de 100 %.
+ */
+export function validateParts(parts: readonly StoredPart[], listed: (personId: string) => boolean): PartsCheck {
+  if (parts.length > ASSIGNMENT_PARTS_MAX) return { ok: false, message: `Un élément a ${ASSIGNMENT_PARTS_MAX} personnes affectées au plus. ${NOTHING_WRITTEN}` };
+  const seen = new Set<string>();
+  let total = 0;
+  for (const p of parts) {
+    if (!Number.isFinite(p.percent) || p.percent <= 0 || p.percent > 100 || Math.abs(p.percent * 100 - hundredths(p.percent)) > 1e-6) {
+      return { ok: false, message: `Une part est un pourcentage supérieur à 0 et au plus égal à 100, avec deux décimales au plus. ${NOTHING_WRITTEN}` };
+    }
+    if (seen.has(p.personId)) return { ok: false, message: `Une même personne est citée deux fois : donnez-lui une seule part. ${NOTHING_WRITTEN}` };
+    seen.add(p.personId);
+    if (!listed(p.personId)) return { ok: false, message: `Une personne affectée n’est pas dans la liste des personnes : inscrivez-la d’abord. ${NOTHING_WRITTEN}` };
+    total += hundredths(p.percent);
+  }
+  if (total > 10000) return { ok: false, message: `Le total des parts fait ${formatAmount(total / 100)} % : il ne dépasse pas 100 %. ${NOTHING_WRITTEN}` };
+  return { ok: true, parts: parts.map((p) => ({ personId: p.personId, percent: hundredths(p.percent) / 100 })) };
+}
+
+/** Reste d'un élément (100 % − total des parts), jamais négatif. */
+export function restOf(parts: readonly { percent: number }[]): number {
+  return Math.max(0, 10000 - parts.reduce((acc, p) => acc + hundredths(p.percent), 0)) / 100;
+}
+
+/* ------------------------------------------------------------------------------------------------ Fusion et retrait */
+
+/**
+ * Personne connue du module : son identifiant et l'**empreinte** de son nom au dernier enregistrement d'un taux ou d'une affectation
+ * (un condensat, jamais le nom). Elle seule permet de reconnaître, après une fusion, la personne gardée : la fusion retire la personne
+ * absorbée de la liste et fait de son nom une autre écriture de la personne gardée.
+ */
+export interface KnownPerson {
+  readonly personId: string;
+  readonly nameKey: string;
+}
+
+/**
+ * Identifiant enregistré → personne de la liste qu'il désigne aujourd'hui :
+ *   - une personne de la liste : elle-même ;
+ *   - une personne **absorbée par une fusion** (absente de la liste, et l'empreinte de son nom est celle d'une autre écriture d'une
+ *     personne) : la personne gardée ;
+ *   - sinon (retirée de la liste, inconnue) : `null`. Une personne réinscrite plus tard sous le même nom est une autre personne.
+ * `keyOf` : l'empreinte d'un nom (espaces de bord retirés), la même qu'à l'enregistrement.
+ */
+export function personIdResolver(dir: PeopleDirectory | null | undefined, known: readonly KnownPerson[], keyOf: (name: string) => string): (personId: string) => string | null {
+  const listed = new Set((dir?.people ?? []).map((p) => p.id));
+  const keys = new Map(known.map((k) => [k.personId, k.nameKey]));
+  let byAliasKey: Map<string, string | null> | null = null;
+  const aliasKeys = (): Map<string, string | null> => {
+    if (!byAliasKey) {
+      byAliasKey = new Map();
+      for (const p of dir?.people ?? []) {
+        for (const a of p.aliases) {
+          const name = normalizeName(a);
+          if (name === '') continue;
+          const key = keyOf(name);
+          // Une même empreinte sous deux personnes (liste incohérente) : ne désigne personne.
+          byAliasKey.set(key, byAliasKey.has(key) && byAliasKey.get(key) !== p.id ? null : p.id);
+        }
+      }
+    }
+    return byAliasKey;
+  };
+  return (personId) => {
+    if (listed.has(personId)) return personId;
+    const key = keys.get(personId);
+    return key === undefined ? null : aliasKeys().get(key) ?? null;
+  };
+}
+
+/**
+ * Parts d'un élément après résolution des personnes : une ligne par personne d'aujourd'hui (les parts d'une personne absorbée
+ * s'ajoutent à celles de la personne gardée — une part n'est pas un taux), puis, s'il y en a, la part des personnes retirées
+ * (`personId: null`). L'ordre des personnes est celui de leur première part.
+ */
+export function resolveParts(parts: readonly StoredPart[], resolve: (personId: string) => string | null): { personId: string | null; percent: number }[] {
+  const byPerson = new Map<string | null, number>();
+  for (const p of parts) {
+    const id = resolve(p.personId);
+    byPerson.set(id, (byPerson.get(id) ?? 0) + hundredths(p.percent));
+  }
+  const out = [...byPerson.entries()].filter(([id]) => id !== null).map(([personId, h]) => ({ personId, percent: h / 100 }));
+  if (byPerson.has(null)) out.push({ personId: null, percent: byPerson.get(null)! / 100 });
+  return out;
+}
+
+/** « personne retirée de la liste » : le mot d'une part dont la personne n'est plus dans la liste. */
+export const REMOVED_PERSON_LABEL = 'personne retirée de la liste';
