@@ -958,6 +958,22 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
+### Le Gantt
+
+Chaque vue **Planning** propose deux affichages, au choix par les boutons « Frise » et « Gantt » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
+
+**Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans l'onglet « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
+
+**Chemin critique et marges.** Sous le diagramme, une liste donne pour chaque ligne le début, la fin, la durée en jours de travail, la **marge totale**, la **marge libre**, « critique » (oui ou non) et les prédécesseurs. Un élément **critique** (marge nulle ou négative) a une barre à bord épais marquée « ! », pas seulement une couleur. Les marges se comptent en **jours de travail de l'équipe du projet** ; si ces jours ne se lisent pas depuis ce poste, aucune marge n'est affichée et une phrase le dit. Le calcul **ne déplace aucune date** : il compare les dates prévues. Une marge négative veut dire qu'un élément commence avant la fin de celui dont il dépend : la section « Retards sur une dépendance » le dit. Règles proposées, écrites aussi à l'écran : les éléments **annulés** sont hors du calcul ; les éléments **terminés** gardent leurs dates et comptent ; une dépendance vers un autre projet est montrée comme une mention et n'entre pas dans le calcul ; des dépendances en boucle sont écartées et listées.
+
+**Déplacer et allonger.** À la souris : glissez une barre pour la déplacer, tirez son bord droit pour l'allonger ou la raccourcir. Au clavier : placez-vous sur un élément de la liste, puis **Alt + flèche droite / gauche** le déplace d'un jour de travail, **Alt + Maj + flèche droite / gauche** l'allonge ou le raccourcit d'un jour de travail (mêmes touches que pour déplacer une carte du Kanban). Seules les dates réellement écrites changent : un élément qui n'a qu'une échéance garde un début vide. Un type d'élément sans date de début ne s'allonge pas, et l'écran le dit. Chaque changement est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet les dates d'avant, sauf si quelqu'un les a changées entre-temps : il le dit et ne touche à rien.
+
+**Dépendances.** À la souris : tirez du rond au bout droit d'une barre vers le début d'une autre barre ; seul le lien **fin → début** est pris en charge (« B dépend de A » : B commence après la fin de A). Au clavier : le formulaire « Ajouter une dépendance fin → début » sous la liste (« Élément », « Dépend de », « Ajouter le lien ») ; le bouton « × » d'un prédécesseur retire le lien. Une dépendance en boucle est refusée. « Annuler » retire le lien ajouté, ou recrée le lien retiré.
+
+**Lecture seule.** Dans une copie partielle, un projet qui n'est pas modifiable ou pour un compte qui ne peut pas modifier les éléments, le Gantt se lit sans rien changer et une phrase le dit. Un compte qui ne lit pas les dépendances voit les barres sans flèche, avec une phrase.
+
+Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que les polices du logiciel. Il suit le thème clair ou sombre.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
