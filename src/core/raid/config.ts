@@ -71,7 +71,7 @@ function fieldOf(type: ObjectTypeDef | undefined, key: string | undefined): Fiel
 }
 
 /** Vérifie qu'un champ désigné existe et a l'un des genres attendus ; rend le champ s'il convient. */
-function checkField(type: ObjectTypeDef, key: string | undefined, kinds: FieldType[], path: string, role: string, issues: Issue[]): FieldDef | undefined {
+function checkField(type: ObjectTypeDef, key: string | undefined, kinds: FieldType[], path: string, role: string, issues: Issue[], stored = false): FieldDef | undefined {
   if (!key) return undefined;
   const f = fieldOf(type, key);
   if (!f) {
@@ -80,6 +80,10 @@ function checkField(type: ObjectTypeDef, key: string | undefined, kinds: FieldTy
   }
   if (!kinds.includes(f.type)) {
     issues.push({ path, message: `${role} : le champ « ${f.label} » doit être de genre ${kinds.join(' ou ')} (actuellement ${f.type}).` });
+    return undefined;
+  }
+  if (stored && f.formula) {
+    issues.push({ path, message: `${role} : le champ « ${f.label} » est calculé par une formule : choisissez un champ saisi.` });
     return undefined;
   }
   return f;
@@ -125,8 +129,8 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (!riskCfg) {
       issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » n’est pas configuré dans le module Risques (bloc « modules.risks » valide) : sa revue ne peut pas être réglée.` });
     }
-    checkField(type, cfg.nextReviewField, ['date'], `${p}.nextReviewField`, 'Prochaine revue', issues);
-    checkField(type, cfg.lastReviewField, ['date'], `${p}.lastReviewField`, 'Dernière revue', issues);
+    checkField(type, cfg.nextReviewField, ['date'], `${p}.nextReviewField`, 'Prochaine revue', issues, true);
+    checkField(type, cfg.lastReviewField, ['date'], `${p}.lastReviewField`, 'Dernière revue', issues, true);
     if (cfg.lastReviewField && cfg.lastReviewField === cfg.nextReviewField) {
       issues.push({ path: `${p}.lastReviewField`, message: 'La dernière revue et la prochaine revue doivent être deux champs distincts.' });
     }
