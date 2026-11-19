@@ -6,14 +6,15 @@
  * méthode** : il ne peut donc joindre aucune valeur. Pour une connexion hors du poste, **la consigne de la personne**
  * passe en plus par le masquage d'IA-ANON (un nom ou un montant qu'elle y écrit part sous étiquette) ; les clés, les
  * libellés et les types — la structure — ne sont jamais masqués : la formule rendue doit citer les clés exactes.
- * Trace (relance 1, D6) : une ligne par envoi dans `provider_formula_runs`, sans aucun contenu.
+ * Trace (relance 1, D6) : une ligne par envoi dans `provider_formula_runs`, sans aucun contenu ; `runs` la rend lisible
+ * (chantier IA-REF, suite de D12), toujours sans contenu et sans l'empreinte du corps.
  * Accord exigé : celui de l'assistant « Administration » de la connexion (il couvre la configuration des méthodes).
  * Envoi par le registre des envois ; corps envoyé = aperçu (jeton repris une fois, empreinte). La réponse est lue par le
  * schéma des expressions ; **rien n'est écrit ni publié** : l'écran valide la formule, montre son résultat calculé sur
  * le poste et l'applique au brouillon du Studio, que seule une personne publie.
  */
 import { randomBytes } from 'node:crypto';
-import type { FormulaPreview, FormulaProposal } from '../../../core/contracts/api/assistantFill';
+import type { FormulaPreview, FormulaProposal, FormulaRun } from '../../../core/contracts/api/assistantFill';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core/providers';
@@ -31,6 +32,21 @@ const FORMULA_FAILED = 'L’envoi à l’assistant a échoué : aucune formule p
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const PREVIEW_MAX = 50;
 const CONSENT = { assistant: 'administration', task: 'admin.question' } as const;
+/** Traces rendues par `runs` : au plus ce nombre, les plus récentes (comme les envois des assistants). */
+const RUNS_MAX = 200;
+
+interface FormulaRunRow {
+  id: string;
+  config_id: string;
+  config_label: string;
+  destination: string;
+  model: string;
+  sent_chars: number;
+  outcome: FormulaRun['outcome'];
+  error_kind: string | null;
+  at: string;
+  by_name: string;
+}
 
 interface FormulaInput {
   configId: string;
@@ -67,6 +83,19 @@ export class FormulaService {
       fingerprint: checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body }),
     };
     return { preview, conn, built, masked };
+  }
+
+  /**
+   * Traces des demandes de formule faites depuis ce poste, de la plus récente à la plus ancienne : colonnes sans contenu
+   * seulement (l'empreinte du corps n'est pas lue). Aucune autre table, aucune écriture.
+   */
+  runs(p: { configId?: string | undefined } = {}): FormulaRun[] {
+    const rows = this.session.db.all<FormulaRunRow>(
+      `SELECT id, config_id, config_label, destination, model, sent_chars, outcome, error_kind, at, by_name FROM provider_formula_runs
+       ${p.configId ? 'WHERE config_id = ?' : ''} ORDER BY at DESC, rowid DESC LIMIT ${RUNS_MAX}`,
+      ...(p.configId ? [p.configId] : []),
+    );
+    return rows.map((r) => ({ id: r.id, configId: r.config_id, configLabel: r.config_label, model: r.model, destination: r.destination, at: r.at, byName: r.by_name, sentChars: r.sent_chars, outcome: r.outcome, errorKind: r.error_kind }));
   }
 
   async preview(p: FormulaInput): Promise<FormulaPreview> {
