@@ -653,8 +653,8 @@ transcription de ce poste, rien ne sort et cet avertissement n’apparaît pas.
 **Remplir un champ avec l’assistant.** Dans la fiche d’un élément, sous « Champs remplis par l’assistant », ouvrez
 **Remplir un champ avec l’assistant** : choisissez le champ, la connexion (une connexion de ce poste est proposée
 d’abord) et, si vous le voulez, une consigne. **Tous les champs** peuvent être choisis — texte court ou long, nombre,
-date, oui/non, liste, personne, adresse web — sauf un champ **calculé** (personne ne le saisit) et un champ qui désigne
-un **autre élément** (il faudrait envoyer la liste des autres éléments). **Voir ce qui serait envoyé** montre le texte
+date, oui/non, liste, personne, adresse web, **autre élément** du projet — sauf un champ **calculé** (personne ne le
+saisit). **Voir ce qui serait envoyé** montre le texte
 exact : le libellé du champ et la forme attendue pour son type ; puis, pour une liste, ses options, et la référence, le
 type, le titre et l’état de l’élément, la valeur actuelle du champ et votre consigne — options et données sous
 étiquettes pour une connexion hors du poste (une option peut porter un nom). Après **Remplir « … »**, le champ est écrit
@@ -669,6 +669,22 @@ famille seul sont refusés — l’assistant ne fait pas de saisie libre dans ce
 main. Une réponse qui ne convient pas au type, ou qui cite une étiquette que ce poste n’a pas posée ou une écriture qui
 y ressemble (« personne 1 », « Montant a »), **n’est pas écrite** : l’écran dit pourquoi.
 
+Pour un champ qui désigne un **autre élément**, la demande joint la **liste des éléments que le champ peut désigner** :
+ceux du type prévu par la méthode, dans ce projet, que votre compte lit, sans l’élément lui-même ni élément supprimé —
+pour chacun **sa référence et son titre, rien d’autre**. Au plus **200 éléments** partent, les plus récemment modifiés
+d’abord ; au-delà, l’aperçu dit combien ne sont pas envoyés (ils ne peuvent alors pas être choisis par l’assistant :
+choisissez-les à la main). S’il n’existe aucun élément de ce type, rien n’est envoyé et l’écran le dit. L’aperçu montre
+la liste avec le reste du texte, avant votre accord. Vers une connexion hors du poste, les titres passent par le même
+remplacement par étiquettes que le reste de la demande ; les références (« A-12 ») partent telles quelles, et chaque
+ligne est coupée à 120 caractères après ce remplacement. L’aperçu le rappelle : « Les titres de N éléments partent ;
+seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste. » Un nom que ce poste ne
+connaît pas, écrit dans un titre, part donc tel quel : si vous en voyez un, n’envoyez pas. Vers une connexion de ce
+poste, la liste part sans étiquettes. La réponse est **contrôlée avant toute écriture** : elle doit être **une seule
+référence de la liste envoyée** (« A-12 » ou « [A-12] »), d’un élément du bon type. Une référence absente de la liste,
+un titre à la place d’une référence, deux références, ou une étiquette : **rien n’est écrit**, l’écran dit pourquoi.
+Si la liste a changé entre l’aperçu et l’envoi (élément ajouté, renommé ou supprimé), rien n’est envoyé : revoyez
+l’aperçu. La valeur actuelle du champ part par la référence de l’élément désigné, jamais autrement.
+
 Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
 date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
 de l’onglet **Assistants** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
@@ -676,7 +692,9 @@ visible à l’historique. Si le champ a été modifié depuis, la marque à cô
 proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
 ne contient aucune valeur. Limites : **tant que la fiche a des modifications non enregistrées, le remplissage et son
 annulation sont bloqués** — enregistrez d’abord, l’écran le rappelle ; la connexion doit être accordée à l’assistant
-« Projet » ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
+« Projet » (cet accord couvre aussi le champ qui désigne un autre élément, sans case de plus) ; si l’élément désigné
+avant le remplissage a été supprimé depuis, « Annuler » est refusé et rien n’est écrit — choisissez alors la valeur à
+la main ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
 
 **Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
 **Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
@@ -690,8 +708,12 @@ n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus 
 connexion doit être accordée à l’assistant « Administration ». Vers une connexion hors du poste, seule **votre
 phrase** passe par le remplacement par étiquettes : les clés et les libellés des champs partent tels quels, pour que la
 formule rendue cite les bonnes clés. Chaque demande laisse sur ce poste une trace sans contenu (connexion, destination,
-taille, date, issue). Limite : sur la copie d’une méthode, aucun projet n’utilise encore le brouillon ; l’écran dit
-alors qu’il n’a pas d’élément pour montrer un exemple.
+taille, date, issue). Ces traces se lisent **au même endroit**, sous l’aide, dans le tableau **Envois** : une ligne
+par demande faite **depuis ce poste**, la plus récente d’abord (200 au plus) — date et auteur, connexion et modèle,
+destination, taille envoyée, résultat (formule proposée, réponse illisible, ou échec et son genre). Ni votre phrase, ni
+la réponse n’y figurent. Le tableau n’est montré qu’à un compte qui administre l’utilisation de l’IA, comme la demande
+elle-même ; les demandes faites depuis un autre poste n’y sont pas. Limite : sur la copie d’une méthode, aucun projet
+n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
 
 **IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie

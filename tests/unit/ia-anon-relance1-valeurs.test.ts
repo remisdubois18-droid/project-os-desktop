@@ -56,9 +56,6 @@ describe('conversion par type', () => {
     expect(value(def('url'), 'https://exemple.example/page')).toBe('https://exemple.example/page');
     expect(value(def('url'), 'exemple.example')).toContain('refus');
   });
-  it('référence : jamais convertie', () => {
-    expect(value(def('reference'), 'A-12')).toContain('refus');
-  });
   it('valeur actuelle écrite en texte, quel que soit le type', () => {
     expect(currentAsText(def('enum', { options: OPTIONS }), 'haute')).toBe('Haute');
     expect(currentAsText(def('number'), 12500)).toBe('12500');
@@ -71,8 +68,8 @@ describe('conversion par type', () => {
 });
 
 describe('texte de la demande', () => {
-  it('une consigne de forme pour chaque type remplissable ; tous les types de champ sauf la référence', () => {
-    expect([...FILLABLE_TYPES].sort()).toEqual(FIELD_TYPES.filter((t) => t !== 'reference').sort());
+  it('une consigne de forme pour chaque type remplissable ; tous les types de champ', () => {
+    expect([...FILLABLE_TYPES].sort()).toEqual([...FIELD_TYPES].sort());
     for (const t of FILLABLE_TYPES) expect(FILL_TYPE_HINTS[t].length, t).toBeGreaterThan(10);
   });
   it('structure (libellé, forme) à part ; options puis données (titre, valeur, consigne) entre les balises dans le texte à masquer (relance 2)', () => {
@@ -95,7 +92,7 @@ describe('texte de la demande', () => {
 });
 
 describe('champs proposés à l’écran', () => {
-  it('tout champ non calculé, « personne » compris ; ni champ calculé, ni référence', () => {
+  it('tout champ non calculé, « personne » compris ; ni champ calculé', () => {
     const fields = [
       { key: 'a', label: 'A', type: 'text' },
       { key: 'b', label: 'B', type: 'person' },
@@ -104,7 +101,7 @@ describe('champs proposés à l’écran', () => {
       { key: 'e', label: 'E', type: 'number', formula: { value: 1 } },
       { key: 'f', label: 'F', type: 'reference' },
     ];
-    expect(fillableFields(fields).map((f) => f.key)).toEqual(['a', 'b', 'c', 'd']);
+    expect(fillableFields(fields).map((f) => f.key)).toEqual(['a', 'b', 'c', 'd', 'f']);
   });
 });
 
