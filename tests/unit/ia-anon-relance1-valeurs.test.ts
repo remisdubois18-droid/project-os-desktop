@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { withoutUnknownLabels } from '../../src/backend/modules/providers/anonymize';
-import { buildFillContext, FILLABLE_TYPES, FILL_TYPE_HINTS, fillText } from '../../src/backend/modules/providers/contexts/fill';
+import { buildFillContext, FILLABLE_TYPES, FILL_OPTIONS_HEADING, FILL_TYPE_HINTS, fillText, sentOptions } from '../../src/backend/modules/providers/contexts/fill';
 import { convertFillReply, currentAsText } from '../../src/backend/modules/providers/fill-value';
 import type { FieldDef } from '../../src/core/contracts/method';
 import { FIELD_TYPES } from '../../src/core/contracts/method';
@@ -75,13 +75,17 @@ describe('texte de la demande', () => {
     expect([...FILLABLE_TYPES].sort()).toEqual(FIELD_TYPES.filter((t) => t !== 'reference').sort());
     for (const t of FILLABLE_TYPES) expect(FILL_TYPE_HINTS[t].length, t).toBeGreaterThan(10);
   });
-  it('structure (libellé, forme, options) hors des balises ; données (titre, valeur, consigne) entre les balises', () => {
+  it('structure (libellé, forme) à part ; options puis données (titre, valeur, consigne) entre les balises dans le texte à masquer (relance 2)', () => {
     const c = buildFillContext({ ref: 'A-1', typeLabel: 'Action', title: 'Titre', stateLabel: 'Ouvert', fieldLabel: 'Priorité', fieldType: 'enum', options: ['Basse', 'Haute'], current: 'Basse', instruction: 'Choisis', token: 'abcdef0123456789' });
     expect(c.head).toContain('« Priorité »');
     expect(c.head).toContain(FILL_TYPE_HINTS.enum);
-    expect(c.head).toContain('- Basse\n- Haute');
+    // Relance 2 : les options d'une liste sont masquées comme le reste (même table), hors des balises de données.
+    expect(c.head).not.toContain('Basse');
     expect(c.head).not.toContain('Titre');
-    expect(c.data.startsWith('<donnees-abcdef0123456789>')).toBe(true);
+    expect(c.data.startsWith(`${FILL_OPTIONS_HEADING}\n- Basse\n- Haute\n<donnees-abcdef0123456789>`)).toBe(true);
+    expect(c.options).toEqual(['Basse', 'Haute']);
+    expect(sentOptions(c.data)).toEqual(['Basse', 'Haute']);
+    expect(sentOptions('Options de la liste :\n- Basse\n- Personne 1\n<donnees-x>\n- pas une option')).toEqual(['Basse', 'Personne 1']);
     expect(c.data).toContain('[A-1] Action | Titre | état : Ouvert');
     expect(c.data).toContain('Valeur actuelle du champ : Basse');
     expect(c.data).toContain('Consigne de la personne : Choisis');
