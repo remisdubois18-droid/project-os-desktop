@@ -11,6 +11,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
+import { BudgetChart } from './BudgetChart';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 
@@ -150,6 +151,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         )}
       </section>
+
+      <BudgetChart summary={s} />
 
       <section className="finance-block" aria-labelledby="finance-lines-title" data-finance="lignes">
         <h2 id="finance-lines-title">Lignes ({s.lines.length})</h2>
