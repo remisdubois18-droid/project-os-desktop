@@ -293,15 +293,17 @@ describe('tous les champs, « personne » compris (relance 1)', () => {
     expect(await field('priorite')).toBe('haute');
   });
 
-  it('la structure n’est jamais masquée : une option ou un libellé de champ qui porte le nom d’une personne connue part tel quel', async () => {
+  it('le libellé du champ n’est jamais masqué ; une option qui porte le nom d’une personne connue part sous étiquette (relance 2)', async () => {
     await app.call('people.add', { name: 'Haute' });
     await app.call('people.add', { name: 'Priorité' });
     const c = await connect();
-    reply('Haute');
+    // Décision de l'orchestrateur (relance 2) : les options sont masquées comme le reste ; l'essai figeait l'inverse.
+    reply('Personne 1');
     const { preview, result } = await fillOnce(c.id, 'priorite');
     const text = (JSON.parse(preview.request.body) as { messages: { role: string; content: string }[] }).messages.find((m) => m.role === 'user')!.content;
     expect(text).toContain('« Priorité »');
-    expect(text).toContain('- Basse\n- Normale\n- Haute');
+    expect(text).toContain('- Basse\n- Normale\n- Personne 1');
+    expect(text).not.toContain('Haute');
     expect(result.error).toBeNull();
     expect(await field('priorite')).toBe('haute');
   });
