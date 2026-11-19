@@ -302,3 +302,48 @@ Ceci n'est pas une clôture : l'orchestrateur intègre et vérifie sur le produi
   noms d'emplacements, pas des valeurs réelles. `node_modules` installé dans le conteneur (non versionné). La capture du guide
   `d05-bibliotheque.webp` n'est pas refaite (D2).
 - **Décisions ouvertes** : Q1 (étape 2). Alignement de la fiche BAO-14 sur le tableau ci-dessus (demandé à la coordination, D1).
+
+2026-11-19 — **Relance 1** (corrections de la relecture adverse indépendante). Ceci n'est pas une clôture : l'orchestrateur intègre et
+vérifie sur le produit assemblé. Étape 2 non permise, non codée. Non traités (orchestrateur) : D1, D2, D3, registre, STATUS, DECISIONS, § 8 de `CONTRACTS.md`.
+
+- **1. Parcours sur une méthode fournie — fait.** `tests/e2e/bao13-modeles-livrables.spec.ts` n'importe plus `noteMethod()` : il installe
+  `hybride_1_0_0` (type Document `document`) par `methods.importDefinition`, comme les autres e2e (l. 10, 30-32), crée un projet avec le champ
+  `objectifs`, ajoute la note de cadrage, « Choisir la méthode » (« Hybride : jalons et itérations (1.0.0) »), puis **clique
+  « Relier automatiquement les champs de même nom »** (l. 49) : les sept liaisons attendues (`AUTO`, écrites à la main : `nom, code, chef_projet,
+  date, objectifs, perimetre, enveloppe_budgetaire`) sont vérifiées dans les listes de l'écran, « Enregistrer les liens » est cliqué, et les
+  correspondances **enregistrées** valent exactement `AUTO` (l. 57-61). Le reste est relié par l'API (nécessaire pour publier, D1), puis génération :
+  version 1, `chef_projet` et `perimetre` signalés absents, `nom` et `objectifs` non. Le document apparaît comme élément `DOC-1` (onglet
+  « Documents » du type, l. 99). Écart : la liaison des emplacements restants et la publication passent par l'API, pas par l'écran.
+- **2. Guide — fait.** `docs/guide/08-documents-modeles.md` : mention de statut ajoutée en tête du paragraphe (« pas encore intégré ni vérifié
+  sur le produit assemblé », même forme que le guide 06) ; la fin du paragraphe dit « le chantier recette (BAO-14), à venir : c'est cette recette
+  qui reliera ces emplacements ; tant qu'elle n'existe pas, ils restent à relier à la main ». Une ligne existante du paragraphe de BAO-13 est donc
+  réécrite (la fin de la phrase), sur demande de la relecture.
+- **3. Mutation tautologique — fait.** `tests/unit/bao13-gardes.test.ts` : nouvelle fonction exportée `nomsInvalides` (l. 12-21) qui applique
+  `^[a-z_]+$` à tous les emplacements simples, noms de listes et colonnes ; essai sur le catalogue réel et deux essais de mutation (simple :
+  `périmètre`, `Perimetre`, `perimetre.sous`, `perimetre2`, avec espace ; liste ou colonne accentuée). Éprouvé : en élargissant la regex de la fonction
+  à `^[a-z_]+(\.[a-z_]+)?$` (celle du service), l'essai « à point » devient rouge (1 échoué, 7 réussis) ; regex rétablie.
+- **4. Mineurs — faits.**
+  - `tests/unit/bao13-liaison.test.ts` l. 21-36 : itère sur `Object.keys(ATTENDU)`, recherche explicite sans `!` (erreur claire si absent) ; nouvel essai :
+    les clés de `ATTENDU` sont exactement les quatre clés `LIBRARY.slice(3)` (mutation : entrée `pv_recette` retirée → 1 échoué).
+    Note : le fichier d'avant itérait sur `LIBRARY.slice(3)` et n'employait pas `libraryTemplate(key)!` ; la fragilité (dépendre de la position) est levée.
+  - `tests/integration/bao13-bibliotheque.test.ts` l. 104-117 : essai « une valeur réelle reliée est rendue » : `objectifs` relié à `project.fields.objectif`
+    rend « Moderniser l’intranet », `contexte` reste « [Valeur absente : … ] » et signalé, `objectifs` et `nom` non (mutation : slot `objectifs`
+    renommé → 3 échoués, dont cet essai).
+  - `src/core/documents/library-deliverables.ts` l. 44 : libellé « Inclus » → « Périmètre » ; essai l. 119-122 (rouge d'abord : 1 échoué).
+  - **Décompte « rouge d'abord » de l'étape 1, précisé** : l'ancienne mention « 15 essais rouges » n'était pas reproductible telle quelle. Mesuré ce jour en
+    retirant la seule ligne `...DELIVERABLE_TEMPLATES,` de `library.ts` : 24 échoués, 2 réussis (26) sur les trois fichiers (13 dans `bao13-bibliotheque`,
+    6 dans `bao13-gardes`, 5 dans `bao13-liaison`) — avec les essais ajoutés par cette relance.
+- **Rouge d'abord de cette relance** (sorties gardées dans le scratchpad de la session) : e2e avec l'emplacement `chef_projet` renommé `responsable` dans
+  le catalogue : 1 échoué (liaison attendue `project.fields.chef_projet` absente) ; `bao13-gardes` : 3 échoués, 5 réussis (`nomsInvalides` n'existait pas) ;
+  `bao13-bibliotheque` + `bao13-liaison` : 1 échoué, 17 réussis (libellé « Inclus »). Les essais « valeur réelle » et « clés de ATTENDU » étaient
+  verts dès l'écriture (couverture ajoutée, pas un défaut corrigé) : leur preuve est la mutation ci-dessus, pas un rouge initial.
+- **Commandes exécutées, décomptes recopiés de la sortie** :
+  - `npm ci` (node_modules absent du conteneur) ; `npm run typecheck` et `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` au début
+    (sans erreur ; « aucun chevauchement trouvé », observation UC_PARTAGE sur UC-23 inchangée) et à la fin (idem) ; `npm run lint:boundaries` : conformes.
+  - `npx vitest run tests/unit/bao13-gardes.test.ts tests/unit/bao13-liaison.test.ts tests/integration/bao13-bibliotheque.test.ts` : 3 fichiers, 26 réussis.
+  - `npx vitest run tests/unit/documents.test.ts tests/integration/documents.test.ts tests/integration/doc-modeles-deux-postes.test.ts tests/integration/a2-*.test.ts` :
+    7 fichiers, 109 réussis, 0 échoué.
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao13-modeles-livrables.spec.ts tests/e2e/documents.spec.ts` : 4 réussis.
+  - Lecteur OneNote (`build/one` absent du conteneur) : non touché, non lancé.
+- **Limites** : l'écran de liaison automatique est parcouru, mais les emplacements restants et la publication passent par l'API ; l'ouverture du DOCX dans un
+  traitement de texte n'est pas vérifiée ; rien n'est vérifié sur le produit assemblé.
