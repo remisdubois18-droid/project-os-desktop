@@ -64,6 +64,11 @@ export const COMMUNICATION_VARIABLES: readonly CommunicationVariable[] = [
   { name: 'reunion', label: 'Réunion', description: 'Titre de la réunion du compte rendu.' },
   { name: 'version_compte_rendu', label: 'Version du compte rendu', description: 'Numéro et date de publication de la version reprise.' },
   { name: 'compte_rendu', label: 'Compte rendu', description: 'Sections de la dernière version publiée du compte rendu (aucun second générateur).' },
+  // BAO-7 (D-259) : valeurs du dernier point d'avancement, calculées par le serveur (`report.latest`) ; absentes sans point.
+  { name: 'meteo', label: 'Météo', description: 'Météo du dernier point d’avancement, choisie par une personne (symbole, mot et date du point).' },
+  { name: 'meteo_commentaire', label: 'Commentaire de la météo', description: 'Commentaire du dernier point d’avancement.' },
+  { name: 'fait_depuis', label: 'Fait depuis le dernier point', description: 'Éléments terminés, nouveaux, annulés et échéances déplacées depuis le point précédent (liste à puces).' },
+  { name: 'ecarts', label: 'Écarts', description: 'Écarts de dates à la dernière référence et totaux du budget au jour du point (liste à puces).' },
 ];
 
 export const COMMUNICATION_VARIABLE_NAMES: ReadonlySet<string> = new Set(COMMUNICATION_VARIABLES.map((v) => v.name));
