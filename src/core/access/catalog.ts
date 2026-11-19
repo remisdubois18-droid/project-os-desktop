@@ -832,6 +832,34 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.markConverted': w('Noter la carte créée depuis une case', 'checklist', entity()),
   'checklist.counts': r('Compter les cases cochées des cartes d’un projet', 'checklist', project()),
 
+  // --- Chantier SONDAGES (D-258) : sondages d'un projet (module `surveys`). Groupe « Projets » : qui modifie le projet crée, ouvre,
+  // clôt et saisit (responsable de projet, administrateur) ; qui le lit voit la liste et la synthèse. `survey.responses` (réponses
+  // nominatives une à une) et `survey.checkUrn` sont classées « écriture » pour suivre ce même droit : elles n'écrivent rien.
+  'survey.list': r('Lister les sondages d’un projet', 'projects', project()),
+  'survey.get': r('Lire un sondage', 'projects', moduleEntity()),
+  'survey.results': r('Lire la synthèse d’un sondage', 'projects', moduleEntity()),
+  'survey.responses': w('Lire les réponses nominatives d’un sondage, une à une', 'projects', moduleEntity('surveyId')),
+  'survey.create': w('Créer un sondage', 'projects', project()),
+  'survey.update': w('Modifier un sondage en brouillon', 'projects', moduleEntity()),
+  'survey.copy': w('Copier un sondage', 'projects', moduleEntity()),
+  'survey.open': w('Ouvrir un sondage', 'projects', moduleEntity()),
+  'survey.close': w('Clore un sondage', 'projects', moduleEntity()),
+  'survey.remove': w('Retirer un sondage', 'projects', moduleEntity()),
+  'survey.answer': w('Saisir une réponse nominative à un sondage', 'projects', moduleEntity('surveyId')),
+  'survey.removeResponse': w('Retirer une réponse nominative d’un sondage', 'projects', moduleEntity()),
+  'survey.castBallot': w('Déposer un bulletin anonyme (urne ou recopie)', 'projects', moduleEntity()),
+  'survey.exportResults': r('Exporter la synthèse ou les commentaires d’un sondage', 'projects', moduleEntity()),
+  'survey.exportResponses': w('Exporter les réponses nominatives d’un sondage', 'projects', moduleEntity('surveyId')),
+  'survey.exportForm': w('Exporter le questionnaire d’un sondage nominatif en fichier', 'projects', moduleEntity()),
+  'survey.importResponse': w('Importer un fichier de réponse dans un sondage nominatif', 'projects', moduleEntity('surveyId')),
+  // Répondre à un questionnaire reçu : aucune donnée de l'espace n'est lue ni écrite (un fichier lu, un fichier écrit hors de
+  // l'espace). Lectures ordinaires, ouvertes à tout compte qui lit au moins un projet (comme un export).
+  'survey.readForm': r('Lire un fichier de questionnaire reçu', 'projects', WS, { anyScope: true }),
+  'survey.writeResponseFile': r('Écrire son fichier de réponse à un questionnaire reçu', 'projects', WS, { anyScope: true }),
+  'survey.checkUrn': w('Vérifier qu’une urne peut s’ouvrir sur ce poste', 'projects', moduleEntity()),
+  'survey.recordClosing': w('Appliquer la clôture d’un sondage anonyme reçue d’un autre poste (rejeu de la synchronisation)', 'projects', moduleEntity(), { equivalentTo: 'survey.close' }),
+  // --- Fin du bloc SONDAGES. ---
+
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */
   // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes
   // est une configuration du projet (groupe « Projets », comme `phases.assignRole`) : responsable de projet et administrateur.

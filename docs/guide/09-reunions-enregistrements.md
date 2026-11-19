@@ -408,3 +408,122 @@ tableau montre les dix dernières lignes, avec une vitesse lisible (« 2 fois pl
 dans le presse-papiers un résumé de nombres à relire avant de l’envoyer ; **Effacer les mesures** vide le journal (cent lignes
 au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure laisse une trace dans le **Journal**
 (« Mesure de la transcription réglée »), comme l’annulation (« Transcription annulée »).
+
+## Sondages et questionnaires
+
+L’onglet **Sondages** d’un projet (famille « Pilotage ») sert à recueillir des avis : satisfaction après une réunion, retour
+d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
+
+Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,
+dans le registre des décisions.
+
+### Créer un sondage
+
+**Nouveau sondage** propose quatre modèles de départ (satisfaction après une réunion, retour d’expérience, choix d’une date,
+vote) et deux modes :
+
+- **Nominatif** : chaque réponse porte le nom du répondant ;
+- **Anonyme** : aucun nom ; les réponses entrent par l’urne ou par la recopie de bulletins, et la synthèse n’apparaît
+  qu’après la clôture.
+
+Le sondage est créé en **brouillon**. Vous y réglez le titre, la consigne, un texte d’information sur l’usage des réponses
+(montré en tête de la page de réponse) et les questions : note sur une échelle, oui ou non, un choix, plusieurs choix,
+commentaire, réponse courte, nombre, date. Pour un choix de date, chaque créneau s’écrit en clair dans une option
+(par exemple : lundi 4 mai, 9 h). Une question ne propose jamais une liste de personnes et n’a jamais de réponse préremplie.
+
+**Ouvrir le sondage** fige le questionnaire, le mode et le seuil : un sondage ouvert ne se modifie plus (faites-en une
+**copie** pour le changer). Créer, ouvrir, saisir et clore demandent le droit de modifier le projet ; qui lit le projet voit
+la liste des sondages et leur synthèse, pas les réponses nominatives une à une.
+
+### Sondage nominatif
+
+Le sondage ouvert, **Saisir une réponse** enregistre la réponse d’une personne sous son nom (réponse reçue à l’oral, sur
+papier ou par courriel). Une réponse est **posée en entier** : elle remplace, elle ne complète pas. Si une réponse existe
+déjà sous ce nom, l’écran demande de la remplacer ou de garder les deux ; rien n’est fait en silence. La synthèse se lit à
+tout moment ; un sondage nominatif clos peut être rouvert.
+
+### Sondage anonyme
+
+Le poste qui **ouvre** un sondage anonyme devient le **poste de l’urne** : les bulletins y restent jusqu’à la clôture. Deux
+façons de déposer un bulletin, toutes deux sur ce poste :
+
+- **Ouvrir l’urne** : vous choisissez un **code de l’urne**, puis l’urne occupe toute la fenêtre. Chaque personne répond à
+  son tour ; après chaque envoi la page se vide et ne montre jamais la réponse précédente. Il n’y a pas de bouton
+  « Annuler ». Échap, les raccourcis, la navigation et la fermeture de la fenêtre ne ferment pas l’urne : seul le code la
+  ferme. Ce code n’est gardé nulle part ; si vous le perdez, l’urne ne se ferme qu’en arrêtant l’application depuis le
+  système (les bulletins déjà déposés sont gardés).
+- **Recopier un bulletin** : pour un bulletin reçu sur papier ou à l’oral. Aucun nom n’est demandé ni enregistré.
+
+Tant que le sondage est ouvert, l’écran montre seulement le **nombre de bulletins reçus**. **Clore le sondage** calcule la
+synthèse une seule fois, puis **supprime les bulletins**. Un sondage anonyme clos ne se rouvre pas.
+
+**Seuil d’anonymat.** La synthèse n’est montrée qu’à partir d’un nombre de réponses : 5 par défaut, que vous pouvez
+augmenter, jamais diminuer. Le seuil vaut pour le sondage et pour chaque question : sous le seuil, l’écran dit seulement
+qu’il n’y a pas assez de réponses pour garantir l’anonymat, sans aucun chiffre ni commentaire. Une clôture sous le seuil ne garde
+donc aucun résultat : attendez d’avoir assez de bulletins avant de clore.
+
+**Ce que l’anonymat garantit.** Aucun nom, aucune heure et aucun ordre d’arrivée ne sont enregistrés avec une réponse. Les
+réponses d’une même personne ne sont pas reliées entre elles : un commentaire ne peut pas être rapproché d’une note. Les
+bulletins ne partent ni vers l’équipe, ni dans le fichier du projet, ni dans l’historique, ni dans le journal de la
+synchronisation. Déposer un bulletin, ouvrir ou fermer l’urne n’écrit aucune ligne au Journal.
+
+**Ce que l’anonymat ne garantit pas.** L’écran le dit à la création du sondage et en tête de l’urne :
+
+- l’organisateur présent à l’urne voit qui passe, et voit le compteur monter ;
+- l’organisateur peut ajouter des bulletins par la recopie ;
+- l’organisateur a pu lire les bulletins papier qu’il recopie ;
+- si tout le monde répond la même chose, chacun sait ce que chacun a répondu ;
+- un commentaire peut révéler son auteur (un nom, un style, un fait connu) ;
+- tant que le sondage est ouvert, une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes
+  faites entre deux bulletins, peut retrouver une réponse ;
+- en équipe, si le poste de l’urne est perdu, restauré ou réaligné avant la clôture, les bulletins sont perdus.
+
+**Sauvegarde et export de l’espace.** Tant qu’un sondage anonyme est ouvert, une sauvegarde complète et l’export des
+données de l’espace (avec ou sans l’option qui masque les noms) contiennent ses bulletins, sans nom ni date. Après la
+clôture, ils n’y sont plus.
+
+**En équipe.** Le sondage et sa synthèse suivent le projet sur les autres postes ; les bulletins, jamais. Sur un autre
+poste, l’écran dit « Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert » : l’urne, la recopie et la clôture
+se font sur le poste de l’urne, et le nombre de bulletins n’est montré que sur lui. Répondre depuis un autre poste n’est
+possible que par fichier de réponse, pour un sondage nominatif.
+
+### Synthèse et export
+
+La synthèse montre, par question, le nombre de réponses, puis : effectifs et parts pour un choix ou un oui / non (l’option
+la plus choisie est **mise en avant**, jamais retenue à votre place) ; moyenne, médiane, minimum, maximum et répartition
+pour une note ou un nombre ; liste triée pour une date ; liste des textes pour un commentaire. Chaque barre est doublée de
+son nombre et de sa part.
+
+**Exporter** écrit un fichier CSV ou un classeur ODS à l’emplacement que vous choisissez (jamais dans le dossier de
+l’espace) :
+
+- **Synthèse** : une ligne par option ou par indicateur ;
+- **Commentaires seuls** : une ligne par texte, dans un ordre tiré au hasard à chaque export ;
+- **Réponses, une ligne par réponse** : sondage nominatif seulement, pour qui peut modifier le projet.
+
+Un sondage anonyme n’a jamais d’export « une ligne par personne », et son export est refusé avant la clôture et sous le
+seuil.
+
+### Réponse par fichier (sondage nominatif)
+
+Pour une personne qui répond **depuis un autre poste**, sans compte de votre équipe :
+
+1. Dans le sondage nominatif ouvert, bloc **Réponse par fichier** : **Exporter le questionnaire en fichier**
+   (`.possondage`). Le fichier porte le titre, la consigne et les questions ; aucun identifiant du projet ni du sondage.
+2. **Copier l’invitation** donne un texte prêt à coller dans votre courriel ou votre message (texte, mail, Teams ou Word).
+   L’application n’envoie rien : vous joignez vous-même le fichier.
+3. La personne, dans son application : onglet **Sondages** d’un de ses projets, **Répondre à un questionnaire reçu**. Elle
+   ouvre le fichier, saisit son nom et ses réponses, puis **enregistre son fichier de réponse** (`.posreponse`) et vous le
+   renvoie. Rien n’est enregistré dans son espace : seul ce fichier est écrit.
+4. Vous importez le fichier reçu par **Importer un fichier de réponse**. Le même fichier ne s’importe pas deux fois. Si une
+   réponse existe déjà sous ce nom, l’écran demande de la remplacer ou de garder les deux.
+
+Limites :
+
+- la réponse par fichier est **nominative**. Elle n’existe pas pour un sondage anonyme : celui qui reçoit un fichier sait
+  qui le lui envoie ;
+- la personne doit avoir l’application, et au moins un projet pour atteindre l’onglet « Sondages » ; sinon, recopiez sa
+  réponse vous-même (**Saisir une réponse**) ;
+- un fichier n’est refusé au second import que tant que sa réponse est dans le sondage : si vous retirez ou remplacez cette
+  réponse, le même fichier peut être importé de nouveau ;
+- un double clic sur un fichier de questionnaire ne l’ouvre pas dans l’application : passez par le bouton.

@@ -2,7 +2,8 @@
 
 - **Branche** : `claude/sondages`
 - **UC** : UC-22, en partie
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 ; tranches 1-2, 3, 6 et 4 poussées sur `claude/sondages`, **à intégrer et à vérifier
+  sur le produit assemblé par l'orchestrateur** (rien n'est intégré)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (anonymat et données personnelles, droits d'accès, cas d), signalé au propriétaire
 - **Mission** : construire les sondages dans le produit, en code maison, sur la base de l'étude
   `docs/conception/SONDAGES_2026-11-18.md` (BAO-25, intégrée à D-257).
@@ -431,6 +432,59 @@ et signale-le. GANTT-LIENS et IA-REF : aucun fichier commun attendu hors du cata
 2. **SONDAGES-D2** (à SAV-ANON-COURRIELS, versée par la coordination) : tables de bulletins vidées dans l'export
    anonymisé (`backup/export.ts` l. 69-71 lit toutes les tables, tables du poste comprises).
 
+3. **SONDAGES-D3 — empreinte de la migration** (`tests/unit/migrations-frozen.test.ts`, hors de mes fichiers ; relevée par
+   `MIGRATIONS_FINGERPRINTS_OUT`). À placer dans `INTEGRATED`, après `'people.0002_distinct'` :
+   `// SONDAGES (2026-11-19, D-258) : sondages d'un projet ; la migration ne lit rien (CREATE TABLE et CREATE INDEX seulement).`
+   puis `'surveys.0001_init': 'eef21cac13f95e93d8b9fdb94e00a3d60c8755e6cc9bda70d7fb5a01d2d12e05',`.
+   (Empreinte **changée** depuis le premier envoi, `93adc969…` : voir D4.) Tant que ce n'est pas fait, l'essai de complétude de
+   ce fichier est **rouge sur cette branche** (1 essai).
+4. **SONDAGES-D4 — écart à la fiche, à valider : pas de table `WITHOUT ROWID`.** La fiche prescrivait `WITHOUT ROWID` et
+   `crypto.randomUUID()` pour la table des bulletins. **Constat vérifié** (premier passage de la suite complète, puis lecture) :
+   `backup.exportData` lit **toutes** les tables par `SELECT * … ORDER BY rowid` (`src/backend/modules/backup/export.ts` l. 96 et
+   l. 116, zone SAV, hors de mes fichiers) ; avec une table sans `rowid`, l'export de l'espace échoue en entier (« INTERNAL : no
+   such column: rowid », essai E24 de `sync-relance-lk3.test.ts`), ainsi que l'aide d'essai `spaceFingerprint`
+   (`tests/integration/f1a-montage.ts` l. 76, 37 fichiers d'essais). **Appliqué** : `survey_ballot_answers.id` est un
+   `INTEGER PRIMARY KEY` dont la valeur est un **entier aléatoire** (aléa du système, 48 bits) toujours fourni par le service.
+   Dans SQLite cette colonne **est** le numéro de ligne : il n'existe donc aucun numéro caché qui garde l'ordre d'arrivée, et
+   toute lecture « par numéro de ligne » rend un ordre sans rapport avec l'arrivée. La propriété demandée (aucun identifiant
+   ordonné, aucun rang) est tenue et prouvée par l'essai du schéma. Si la coordination préfère `WITHOUT ROWID`, il faut d'abord
+   changer `backup/export.ts` (deux requêtes) et `spaceFingerprint` : hors de ma portée.
+5. **SONDAGES-D5 — constat pour la coordination et le module `people`** (aucun fichier touché). La fiche disait : « Une méthode
+   déclarée dans `uncapturedMethods` n'entre pas » dans `sync_ops`. **L'essai montre le contraire** : dans un espace d'équipe
+   inscrit, une méthode déclarée non captée qui écrit dans une transaction d'opération laisse une ligne `sync_ops` (état
+   `local`, motif `declared`) avec ses **paramètres entiers**, le compte, l'heure et un rang (`local_seq`) ;
+   `finalState` (`src/core/sync/journal.ts` l. 33-40) ne retire que les motifs `station` et `outside-call`. Pour les bulletins,
+   c'est réglé dans mes fichiers (écriture hors de l'opération, voir le journal). Les méthodes `people.*` (RES-PERS) sont dans
+   le même cas : les noms saisis entrent dans `sync_ops.params` du poste. À regarder par leur responsable.
+6. **SONDAGES-D6 — journal des contrats** (`docs/CONTRACTS.md` § 8), ligne à verser : voir « Ligne du journal des contrats » au
+   journal ci-dessous.
+7. **SONDAGES-D7 — listes fermées des méthodes de rejeu** (essais d'autres chantiers, rouges sur cette branche : 3 essais).
+   - `tests/unit/access.test.ts`, liste des l. 44-52 : ajouter `'survey.recordClosing',` après `'packs.record',`.
+   - `tests/unit/collab-doc-contrats.test.ts` : l. 107, `expect(REPLAY_ONLY_METHODS).toHaveLength(2 + RECORD_METHODS.length);`
+     devient `…toHaveLength(3 + RECORD_METHODS.length);` précédé de `expect(REPLAY_ONLY_METHODS).toContain('survey.recordClosing'); // SONDAGES : clôture d'un sondage anonyme` ;
+     l. 174, la liste attendue devient `['baselines.apply', 'imports.apply', 'survey.recordClosing', ...RECORD_METHODS].sort()`.
+8. **SONDAGES-D8 — nombre de tables du fichier du projet** (`tests/integration/cal-pret-fichier.test.ts`, l. 78 et l. 84, 1 essai
+   rouge) : deux tables de portée projet s'ajoutent (`survey_defs`, `survey_responses`) ; `53` devient `55` (titre et
+   `toHaveLength(55)`), toujours sous le plafond de 64. Les deux tables de bulletins, propres au poste, n'y entrent pas.
+9. **SONDAGES-D9 — genre « survey » au Journal** (2 essais rouges : `tests/integration/tl2-historique-api.test.ts` l. 181 et
+   `tests/integration/w4-1-journal-genres.test.ts` l. 39). Les événements d'un sondage portent le genre `survey` :
+   - `src/core/contracts/api/core.ts`, `HISTORY_KINDS` (l. 66 et suivantes) : ajouter `'survey',` à sa place alphabétique ;
+   - `src/backend/modules/backup/audit.ts`, `ENTITY_KIND_LABELS` (l. 94 et suivantes) : ajouter `survey: 'Sondage',`.
+   Tant que ce n'est pas fait, le Journal montre ces lignes sous la clé « survey » et le filtre par genre ne les propose pas.
+10. **SONDAGES-D10 — entrée de menu pour répondre à un questionnaire reçu** (proposition, rien de touché). Aujourd'hui
+    « Répondre à un questionnaire reçu » est un bouton de l'onglet « Sondages » d'un projet : la personne qui répond doit avoir
+    au moins un projet. Une rubrique de l'espace l'en dispenserait, mais une rubrique nouvelle tombe dans « Autres rubriques »
+    du modèle « Personne seule » et casse `tests/unit-web/a1-menu-defaut.test.ts` et `tests/e2e/a1-menu-simple.spec.ts`
+    (constat de RES-PERS, demande 5 de sa fiche) : à ranger dans `src/core/ui/templates.ts` par la coordination. L'ouverture
+    d'un fichier `.possondage` par double clic demande `src/main` : non faite, limite écrite au guide.
+11. **SONDAGES-D11 — précision pour D1 et D2** (SAV-ANON-COURRIELS). Colonnes à classer : `survey_defs` — `created_by`,
+    `updated_by` (noms de comptes, déjà dans `PERSON_NAME_COLUMNS`), `title`, `intro`, `info`, `questions`, `layout`, `results`
+    (texte libre : les commentaires anonymes figés y sont), `urn_station` (identifiant de poste) ; `survey_responses` —
+    `respondent_name` (nom de personne, **non couvert aujourd'hui**), `respondent_account_id` (identifiant de compte),
+    `answers` (texte libre), `created_by`, `updated_by` ; `survey_ballot_answers` — `value` (texte libre, bulletins d'un sondage
+    ouvert) : table à **vider** dans l'export anonymisé, avec `survey_ballot_counts`. Constat de l'essai du repère : tant que le
+    sondage est ouvert, `backup.exportData` contient les bulletins, **avec et sans** `anonymizeOthers` (sans nom ni date).
+
 ## Questions au propriétaire
 
 Chaque question a une proposition prudente, **appliquée en attendant** la réponse.
@@ -455,9 +509,213 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
    oui, texte affiché. (Posée par la coordination.)
 8. **Poste de l'urne en équipe.** En équipe, les bulletins restent sur le seul poste de l'urne et seul ce poste clôt ?
    *Appliqué* : oui, limite écrite. (Posée par la coordination.)
+9. **Commentaires d'un sondage nominatif.** Qui lit le projet lit la synthèse d'un sondage nominatif, donc les textes des
+   commentaires, **sans les noms** ; seul qui peut modifier le projet lit les réponses une à une, avec les noms. Cela vous
+   convient-il, ou les textes d'un sondage nominatif doivent-ils être réservés à qui peut modifier le projet ? *Appliqué* :
+   textes visibles sans nom par qui lit le projet. (Posée par la session SONDAGES.)
+10. **Clôture sous le seuil.** Une clôture sous le seuil ne garde aucun résultat (bulletins supprimés, aucune synthèse) et le
+    sondage ne se rouvre pas : l'écran le dit avant de clore. Faut-il en plus **refuser** de clore sous le seuil tant que
+    l'organisateur ne le confirme pas une seconde fois ? *Appliqué* : une confirmation, avec la phrase « Sous N réponses,
+    aucune synthèse ne sera montrée ». (Posée par la session SONDAGES.)
 
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-258).
 - 2026-11-19 — fiche corrigée après la relecture indépendante du moment A (B1-B4, I1-I7, M1-M3, M5) et la décision
   CH-130 (aucun passage sur `anonymize.ts`).
+- 2026-11-19 (session SONDAGES) — **tranches 1 et 2 poussées** (noyau, module, droits, saisie par le chef de projet). Rien
+  n'est intégré : tout est sur `claude/sondages`. Restitution complète en fin de mission, plus bas.
+- 2026-11-19 (session SONDAGES) — **tranche 3 poussée** (écrans : onglet « Sondages », quatre modèles, éditeur léger, urne plein
+  écran à sortie protégée, synthèse, export CSV et ODS ; section du guide). Trois parcours e2e passent sur le produit construit.
+- 2026-11-19 (session SONDAGES) — **tranches 6 puis 4 poussées** ; restitution complète ci-dessous. **Rien n'est intégré** :
+  tout est sur `claude/sondages` (commits `6065fde`, `c20e2a4`, `0ead9d7`, `3bbb385`, `19b8363`, puis le commit de cette
+  restitution), à intégrer et à vérifier sur le produit assemblé par l'orchestrateur.
+
+  **UC couverts.** UC-22 **en partie** : le modèle « retour d'expérience » existe pour un bilan ; aucun lien avec les contrôles
+  de clôture. **Aucun UC n'est clos** par ce chantier.
+
+  **Tranches livrées, dans l'ordre de la fiche**
+  1. *Tranches 1 et 2* — noyau pur (`src/core/surveys`) : questionnaire validé par un schéma strict (sept types, échelle de
+     note, clés d'option générées), réponse contrôlée par les aides existantes, synthèse et seuil d'anonymat, quatre modèles
+     neutres ; module `surveys` (migration unique `surveys.0001_init`, méthodes `survey.*`, droits du groupe « Projets ») ;
+     saisie par le chef de projet (réponse nominative posée en entier, bulletin anonyme recopié sans aucun champ de nom).
+  2. *Tranche 3* — onglet « Sondages » du projet (famille Pilotage) : liste, « Nouveau sondage » (quatre modèles), éditeur de
+     questions léger, ouverture, clôture, urne plein écran à sortie protégée, synthèse (tableau et barres doublées d'un
+     texte), export CSV et ODS, section du guide.
+  3. *Tranche 6* — anonymat prouvé par l'essai du repère, le schéma des bulletins, « rien par bulletin, tout à la clôture », et
+     les essais deux postes.
+  4. *Tranche 4* — réponse par fichier, sondages nominatifs seulement ; refusée pour un sondage anonyme (noyau, service, écran).
+
+  **Décisions confirmées appliquées** : « Construire nous-mêmes » (aucune dépendance nouvelle) ; « Non, anonymat total »
+  (aucune réponse par fichier en anonyme ; l'organisateur ne peut pas savoir qui a répondu) ; réponses du 2026-11-19 (aucun
+  nom, aucune heure, aucun ordre, aucun identifiant ordonné ; rien dans le journal, la réplication, la récupération, le
+  fichier du projet ni l'export de sondage ; bulletins sur le seul poste de l'urne, supprimés à la clôture ; limites dites à
+  l'écran).
+
+  **Résultats vérifiés (par essai, sur cette branche)**
+  - *Bulletin anonyme* : une ligne par réponse à une question ; colonnes (identifiant, sondage, question, valeur) et rien
+    d'autre ; identifiant **entier aléatoire** qui est le numéro de ligne lui-même ; lus « par numéro de ligne », douze
+    commentaires ne sortent pas dans l'ordre d'arrivée ; les lignes d'un même bulletin ne sont pas voisines.
+  - *Journal de la synchronisation* — **constat qui contredit la fiche** : dans un espace d'équipe inscrit, une méthode
+    seulement déclarée « non captée » laisse une ligne `sync_ops` avec ses paramètres entiers, le compte, l'heure et un rang
+    (prouvé en retirant ma protection : les dix bulletins y apparaissent, texte compris). `survey.castBallot` écrit donc
+    **hors de l'opération** (`session.outsideOperation`) : dix bulletins ne changent **aucune** table de l'espace hors des deux
+    tables de bulletins (comparaison de toutes les tables, avant et après). Demande D5 pour le module `people`.
+  - *Essai du repère* (deux postes et un point réels). Avant la clôture : le repère n'est que dans `survey_ballot_answers` du
+    poste de l'urne ; introuvable dans `events`, `sync_ops`, `sync_recovery_items`, au point, sur l'autre poste, et dans tous
+    les fichiers du montage hors du fichier de la base de ce poste (réglages, journal technique, archives). Après la clôture
+    au-dessus du seuil : seulement dans `survey_defs.results` et dans l'opération `survey.recordClosing` (une seule écriture
+    répliquée, un seul événement « Sondage clos : 12 réponses », sans contenu) ; liste mélangée, sans heure ni rang ; lignes du
+    sondage identiques sur les trois postes. Après la clôture sous le seuil (sondage, ou question) : introuvable partout,
+    **fichier de la base compris** (effacement sécurisé actif) et export de l'espace compris.
+  - *Fichier du projet* (espace individuel ; il est refusé en espace d'équipe) : le sondage voyage, jamais les bulletins ;
+    après la clôture au-dessus du seuil, le résultat figé voyage avec lui. Projet donné avec un sondage anonyme ouvert : les
+    bulletins restent chez celui qui a donné.
+  - *Poste de l'urne* : `survey_defs.urn_station` porte l'identifiant du poste (jamais d'une personne) ; sur un autre poste,
+    bulletin, vérification et clôture sont refusés (« Les bulletins sont tenus sur le poste qui a ouvert le sondage. ») et
+    `survey.get` ne rend aucun nombre de bulletins ; le rejeu de l'ouverture ne crée aucun compteur ailleurs ; la clôture reçue
+    est appliquée telle quelle (rien n'est recalculé) ; une clôture reçue en second ne remplace ni ne vide la synthèse.
+    *Comment le module lit le poste* : `sync.node`, appelée **hors de l'opération** (un appel imbriqué à une méthode du poste
+    rendrait l'opération entière non répliquée) ; aucun import de `sync`, aucune Demande nécessaire. Le compteur local fait foi
+    si l'identifiant du poste a changé depuis l'ouverture.
+  - *Urne* (e2e sur le produit construit) : couche plein écran, application inerte derrière ; après l'envoi le texte saisi
+    n'est plus nulle part dans le DOM ; Échap, raccourcis, navigation et fermeture de la fenêtre ne la ferment pas (aucune
+    touche ne parvient au produit ; la fermeture de la fenêtre est refusée par la garde commune de `leave-guard.ts`, **sans
+    toucher `src/main`** : aucune Demande) ; seul le code la ferme ; `autocomplete="off"` sur chaque champ ; aucun nom de la
+    liste des personnes ; aucun événement, aucun `access.denied` pendant l'urne.
+  - *Droits* (espace d'équipe) : lecteur et contributeur lisent liste, sondage et synthèse, et sont refusés sur les douze
+    écritures et sur les réponses nominatives une à une ; un compte sans accès au projet est refusé partout ; le partage
+    « Modification » fait tout.
+  - *Export* : écrivains communs (`toCsv`, `odsTablePackage`) et `export-target.ts` ; nominatif : réponses (une ligne par
+    réponse, pseudonymes « Personne N » au choix) ou synthèse ; anonyme : synthèse et commentaires seuls, mélangés à chaque
+    export, refusé avant la clôture et sous le seuil ; jamais dans le dossier de l'espace.
+  - *Réponse par fichier* : le fichier de questionnaire ne porte ni identifiant du sondage ni du projet ; la personne répond
+    dans un autre espace, où rien n'est écrit (toutes les tables identiques avant et après) ; second import du même fichier
+    refusé ; doublon de nom demandé à l'organisateur ; l'import se journalise sous `survey.answer` (aucun chemin du poste dans
+    l'opération) et les autres postes reçoivent la réponse sans relire de fichier.
+
+  **Repris de l'existant (CH-12)** : `FieldDef` (une question est un champ, plus l'affichage `scale`) ; `initialFieldValues`,
+  `missingRequired`, `isEmpty`, `displayValue` ; `layoutSections` ; `newField` et `move` du Studio ; `sameName` (doublon d'un
+  répondant) ; `findForbiddenKey`, `isCleanText`, `displayText` ; `toCsv`, `odsTablePackage`, `export-target.ts`, `ZipWriter`,
+  `readBoundedFile` ; `renderCommunication` (formats de l'invitation) et `communications.copy` ; `FieldInput` sans
+  modification ; `registerClosePresenter` et `setLeaveGuard`. **Ajouts propres au sondage**, parce que les aides ne les
+  portent pas : la longueur d'un texte (`max` de la question) et la note entière d'une échelle ; un « oui ou non » à trois
+  états (une case à cocher ne sait pas dire « pas de réponse »).
+
+  **Écarts à la fiche, à valider**
+  - *Pas de table `WITHOUT ROWID`* (demande D4) : `backup.exportData` (zone SAV) lit toutes les tables par `ORDER BY rowid` ;
+    une table sans `rowid` cassait l'export de l'espace. Identifiant entier aléatoire à la place : même propriété, prouvée.
+  - *Commits* : le commit de la tranche 6 porte aussi le côté serveur de la tranche 4 (le service en dépend pour compiler) ;
+    les essais et les écrans de la tranche 4 sont dans son propre commit. Un commit intermédiaire (`c20e2a4`) corrige la table
+    des bulletins et ajoute l'export côté serveur, entre les tranches 1-2 et 3.
+  - *Essais rouges d'abord* : fait pour le noyau (sortie gardée : « 2 failed — Cannot find module '../../src/core/surveys' »,
+    puis 2 échoués sur 32, puis verts). Les essais d'intégration, d'écran et e2e ont été écrits avec ou après le code : leur
+    valeur est prouvée par les mutations.
+
+  **Liste finale des méthodes** (contrat `src/core/contracts/api/surveys.ts`). Lectures : `survey.list`, `survey.get`,
+  `survey.results`, `survey.exportResults`, `survey.readForm`, `survey.writeResponseFile` (ces deux dernières n'accèdent à
+  aucune donnée de l'espace). Écritures : `survey.create`, `survey.update`, `survey.copy`, `survey.open`, `survey.close`,
+  `survey.remove`, `survey.answer`, `survey.removeResponse`, `survey.castBallot`, `survey.importResponse`. Classées
+  « écriture » pour suivre le droit de modifier le projet, sans rien écrire dans l'espace : `survey.responses`,
+  `survey.exportResponses`, `survey.exportForm`, `survey.checkUrn`. Rejeu seul : `survey.recordClosing`.
+
+  **Ligne du journal des contrats** (demande D6, à verser au § 8 de `docs/CONTRACTS.md`) :
+  `| 2026-11-19 | src/core/contracts/api/surveys.ts (neuf : survey.list, survey.get, survey.results, survey.responses, survey.create { projectId, mode, threshold?, questionnaire }, survey.update, survey.copy, survey.open { id, rev, station? }, survey.close, survey.remove, survey.answer { surveyId, respondentName, respondentAccountId?, answers, onDuplicate?, nonce? }, survey.removeResponse, survey.castBallot { id, answers }, survey.checkUrn, survey.exportResults, survey.exportResponses, survey.exportForm, survey.readForm, survey.writeResponseFile, survey.importResponse, survey.recordClosing ; Survey, SurveyListEntry, SurveyResponse) ; src/core/contracts/api/index.ts (assemblage) ; src/core/contracts/capture.ts (REPLAY_ONLY_METHODS : survey.recordClosing) (chantier SONDAGES ; UC-22 en partie ; D-258) | **Sondages d'un projet.** Brouillon → ouvert → clos ; ouvert, le questionnaire, le mode et le seuil sont figés ; un sondage anonyme clos ne se rouvre pas. Réponse nominative posée en entier (même nom : onDuplicate exigé, jamais en silence). **Sondage anonyme** : survey.castBallot n'écrit que deux tables propres au poste de l'urne (une ligne par réponse à une question, identifiant entier aléatoire, ni nom, ni heure, ni identifiant de bulletin), hors de l'opération : ni capture, ni journal, ni événement ; la synthèse est calculée une fois à la clôture sur le poste de l'urne, journalisée sous survey.recordClosing (rejeu seul) et les bulletins sont supprimés dans la même transaction ; sous max(5, seuil), par sondage et par question, aucune synthèse ni chiffre ; bulletin et clôture refusés hors du poste de l'urne. survey.responses, survey.exportResponses, survey.exportForm et survey.checkUrn sont « écriture » au catalogue sans rien écrire. Réponse par fichier (exportForm, readForm, writeResponseFile, importResponse) : sondages nominatifs seulement ; importResponse se journalise sous survey.answer. Un vote n'est jamais une décision. |`
+
+  **Fichiers attribués, créés** : `src/core/surveys/{index,model,results,templates,export,file}.ts` ;
+  `src/core/contracts/api/surveys.ts` ; `src/backend/modules/surveys/{index,migrations,access,service,export,files}.ts` ;
+  `src/renderer/features/surveys/{index.tsx,SurveysTab.tsx,QuestionsEditor.tsx,AnswerForm.tsx,SummaryView.tsx,Urn.tsx,FileResponses.tsx,AnonymityNotice.tsx,messages.ts,surveys.css}` ;
+  `tests/unit/sondages-{modele,synthese,fichier,style}.test.ts` ; `tests/unit-web/sondages-ecrans.test.ts` ;
+  `tests/integration/sondages-{module,droits,export,anonymat,deux-postes,fichier}.test.ts` ;
+  `tests/e2e/sondages-{creer,urne,synthese,fichier}.spec.ts` ; `tests/fixtures/sondages/{monde,fichiers,e2e}.ts` ; cette fiche.
+
+  **Fichiers partagés — mes ajouts, annoncés** (lignes nouvelles seulement, sauf mention)
+  - `src/backend/modules/registry.ts` : une ligne d'import après `peopleModule`, `surveysModule,` après `peopleModule,`.
+  - `src/renderer/features/registry.ts` : une ligne d'import après `peopleFeature`, `surveysFeature,` après `peopleFeature,`.
+  - `src/core/contracts/api/index.ts` : un import ; `survey: surveyParams,` avec son commentaire après `assistantFill` ;
+    **trois lignes existantes prolongées**, comme la fiche le permet : `& SurveysApi` au bout de `ApiSpec`, `surveyParams` au
+    bout de la ligne d'export des paramètres, `SurveysApi` au bout de la ligne d'export des types.
+  - `src/core/access/catalog.ts` : un bloc « Chantier SONDAGES (D-258) » de vingt et une entrées, juste après
+    `'checklist.counts'` ; groupe « Projets » seulement ; aucun groupe nouveau ; aucune méthode « toujours permise » (la liste
+    fermée de `tests/unit/access.test.ts` n'est pas touchée).
+  - `src/backend/modules/sync/recovery-fields.ts` : un bloc de quinze entrées juste après `'checklist.markConverted'` ;
+    `survey.answer` et `survey.importResponse` en `none` (rien du contenu d'une réponse n'est versé) ; `survey.castBallot` en
+    `station` ; aucune entrée `whole`.
+  - `tests/integration/f3b-garde-inventaire.test.ts` : un bloc « SONDAGES (ajout seul) » après celui de CONN-M365
+    (`MODULE_DIR.survey`, `BY_SERVICE.survey` de dix méthodes).
+  - `docs/guide/09-reunions-enregistrements.md` : section « Sondages et questionnaires » à la fin du chapitre ; aucune phrase
+    existante modifiée. Les textes cités entre « » y sont des textes exacts de l'écran (essai `c2-procedure`).
+  - Passage borné `src/core/contracts/capture.ts` : `'survey.recordClosing',` et sa ligne de commentaire à la fin de
+    `REPLAY_ONLY_METHODS`. **Non employés** : `projectfile/select.ts` (les tables de bulletins sont propres au poste, le
+    classement les exclut déjà) ; `components/icons.tsx` ; `anonymize.ts` (décision CH-130).
+
+  **Vérifications exécutées (2026-11-19, conteneur Linux, `npm ci` d'abord) et résultats recopiés des sorties**
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES`, avant le premier changement et à la fin :
+    0 bloquant nouveau, 0 connu, 0 « à examiner », verdict « aucun chevauchement trouvé ».
+  - `npm run typecheck` : passe (0 erreur). `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - Essais du chantier, `npx vitest run tests/unit/sondages-*.test.ts tests/unit-web/sondages-*.test.ts tests/integration/sondages-*.test.ts` :
+    **11 fichiers réussis ; 115 essais réussis, 0 échoué, 0 ignoré** — modèle 20, synthèse 12, fichier 21, style 2, écrans 13,
+    module 14, droits 5, export 7, anonymat 11, deux postes 5, fichier (intégration) 5.
+  - e2e, après `node scripts/build.mjs` (« Build terminé »), par
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-creer.spec.ts tests/e2e/sondages-urne.spec.ts tests/e2e/sondages-synthese.spec.ts tests/e2e/sondages-fichier.spec.ts --trace off` :
+    **4 réussis, 0 échoué** (14,1 s). Le parcours du fichier lance deux applications (deux postes).
+  - Mutations, une à la fois, fichier restauré après chacune : **42 tuées, 1 survivante**. Tranches 1-2 : 11 sur 11 (seuil
+    plancher, seuil par question, réouverture d'un sondage anonyme, synthèse avant la clôture, bulletin sans garde du projet,
+    remplacement qui fusionne, bulletins gardés à la clôture, sondage ouvert modifiable, réponses nominatives en lecture,
+    doublon en silence, bulletin écrit dans l'opération). Tranche 3 : 11 sur 11, dont 5 de bout en bout (formulaire de l'urne
+    non détruit, urne fermée sans le bon code, touches non arrêtées, fermeture de la fenêtre non retenue, synthèse anonyme
+    montrée avant la clôture). Tranche 6 : 12 sur 12 (dont identifiant laissé à SQLite, clôture ou bulletin hors du poste de
+    l'urne, compteur créé au rejeu, clôture reçue qui remplace, écriture sans instant unique, mélange retiré). Tranche 4 :
+    8 sur 9. **Survivante** : la page de réponse par fichier sans le contrôle du nom à l'écran — le serveur refuse le même cas
+    (nom vide), le contrôle de l'écran est un confort redondant.
+  - Suite complète `npx vitest run`, **trois passages**. Premier (après les tranches 1-2, table sans `rowid`) : arrêté avant
+    la fin après le constat sur `backup.exportData` (demande D4). Deuxième (après la tranche 3, pendant l'écriture de la
+    tranche 4) : 1 661 fichiers — 1 641 réussis, 15 en échec, 5 ignorés ; 18 572 essais réussis, 31 échoués, 202 ignorés.
+    **Troisième, sur l'état poussé `19b8363`** (30 min) : **1 664 fichiers — 1 647 réussis, 12 en échec, 5 ignorés ;
+    18 609 essais réussis, 26 échoués, 202 ignorés, 2 échecs attendus.** Les 26 :
+    - 19 dans six fichiers du conteneur (moteur ONE et lecteur ODB absents) : `one-wasm-component` (10), `one-wasm-parity` (2),
+      `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1). **Vérifié dans cette session**
+      sur une copie intacte du commit de départ `fe77771` : les mêmes 19 échecs, aux mêmes lignes ;
+    - 7 dus au chantier, chacun en Demande avec sa ligne exacte : `migrations-frozen` (1, D3) ; `access.test.ts` (1) et
+      `collab-doc-contrats` (2) pour les listes fermées des méthodes de rejeu (D7) ; `cal-pret-fichier` (1, 53 tables devenues
+      55, D8) ; `tl2-historique-api` (1) et `w4-1-journal-genres` (1) pour le genre « survey » (D9).
+    Aucun autre échec. `tests/integration/connectors-portees.test.ts`, `tests/unit/presets-sans-assistant.test.ts`,
+    `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts` et
+    `tests/integration/f3b-garde-inventaire.test.ts` passent.
+  - Après ce troisième passage, **une retouche** de `src/backend/modules/surveys/service.ts` (règle « les bulletins sont-ils
+    tenus ici », pour qu'un poste dont l'identifiant a changé puisse encore clore) et un essai de plus. Relancés ensuite : les
+    115 essais du chantier, le typage, les frontières, la construction, les 4 e2e, deux mutations de cette règle (tuées), le
+    contrôle des chevauchements. **La suite complète n'a pas été relancée une quatrième fois** après cette retouche d'un seul
+    fichier du module.
+
+  **Limites**
+  - Vérifié sous Linux seulement ; rien sous Windows. Aucun parcours e2e **en équipe** : le poste de l'urne, le refus ailleurs
+    et la phrase « tenus sur le poste qui l'a ouvert » sont prouvés en intégration (deux postes et un point réels), pas en
+    les cliquant sur le produit construit.
+  - L'API plein écran du navigateur est essayée sans en dépendre ; l'essai ne prouve que la couche qui recouvre la fenêtre.
+    Arrêter l'application depuis le système (gestionnaire des tâches) reste possible : les bulletins déposés sont gardés.
+    Le code de l'urne perdu : l'urne ne se ferme qu'ainsi.
+  - Projet prêté : l'accord donné pour écrire vaut deux minutes ; il peut expirer pendant une urne, le bulletin suivant est
+    alors refusé avec la phrase du prêt. Non traité à l'écran.
+  - Tant qu'un sondage anonyme est ouvert, une sauvegarde complète et `backup.exportData` (avec ou sans `anonymizeOthers`)
+    contiennent les bulletins, sans nom ni date : **vérifié par l'essai**, dit au guide et à l'écran, demandes D2 et D11.
+    L'export anonymisé laisse les noms des répondants **nominatifs** tant que D1 n'est pas versée : lu dans le code
+    (`respondent_name` n'est pas dans `PERSON_NAME_COLUMNS`), **non vérifié par un essai** de ce chantier.
+  - Sondage nominatif : le journal de la synchronisation garde les paramètres de `survey.answer` (nom et réponses), comme
+    pour toute écriture nominative ; les événements, eux, ne portent ni nom ni contenu (vérifié).
+  - Un bulletin sans aucune réponse (questionnaire sans question obligatoire) est compté. Les réponses d'un sondage sont
+    bornées à 2 000 (réponses ou bulletins).
+  - Fichier de réponse : refusé au second import tant que sa réponse est dans le sondage ; une réponse retirée ou remplacée
+    rend le fichier importable de nouveau (une seule colonne dans la migration unique). Pas d'ouverture par double clic ;
+    « Répondre à un questionnaire reçu » demande au moins un projet (demande D10).
+  - Le Journal montre les lignes d'un sondage sous la clé « survey » tant que D9 n'est pas versée.
+  - Poste de l'urne perdu, restauré ou réaligné avant la clôture : bulletins perdus ; le sondage reste ouvert sur les autres
+    postes et ne peut qu'être retiré ou copié. Retirer un sondage anonyme ouvert depuis un autre poste supprime, au rejeu, les
+    bulletins du poste de l'urne.
+  - Hors mission, non faits : tranche 5 (réunions, compte rendu), tranche 7 (réponse d'un compte depuis un autre poste),
+    écran public, graphiques, courriel.
+
+  **Demandes** : D1 à D11 ci-dessus (D1, D2, D11 à SAV-ANON-COURRIELS ; D3, D7, D8, D9 : lignes exactes d'essais et de listes
+  d'autres responsables ; D4 : écart à valider ; D5 : constat pour `people` ; D6 : journal des contrats ; D10 : proposition).
+
+  **Décisions ouvertes** : les questions 1 à 10 au propriétaire (les choix prudents sont appliqués en attendant).
