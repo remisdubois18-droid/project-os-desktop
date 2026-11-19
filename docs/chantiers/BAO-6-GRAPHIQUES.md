@@ -449,5 +449,5 @@ locale de son conteneur (`bao-6-relance-1-session-parallele`, non poussée, perd
 - `npm run typecheck` : sortie 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-6` en fin :
   « À examiner par la revue (2) », verdict « aucun chevauchement trouvé ».
 
-**Point ouvert** pour le coordinateur : instabilité de `tests/e2e/fin-b1-cout-references.spec.ts:77` (une fois sur cinq
-passages dans cette session).
+**Point ouvert** pour le coordinateur : instabilité de `tests/e2e/fin-b1-cout-references.spec.ts:77` (un échec sur six
+passages dans cette session, série d'avant la remise à niveau comprise).
