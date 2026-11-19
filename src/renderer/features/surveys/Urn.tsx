@@ -265,7 +265,7 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
           </p>
         )}
         {refused && (
-          <p className="banner banner-error" role="alert" data-survey="urne-refus">
+          <p key={turn} className="banner banner-error" role="alert" data-survey="urne-refus">
             {URN_REFUSED}
           </p>
         )}

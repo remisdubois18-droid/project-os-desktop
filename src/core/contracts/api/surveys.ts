@@ -145,6 +145,8 @@ export const surveyParams = {
   'survey.checkUrn': z.strictObject({ id: idSchema }),
   // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
   // `station` : poste qui a clos ; une clôture venue d'un poste que le sondage ne désigne pas est refusée au rejeu.
+  // Facultatif et `null` permis : hors d'une équipe inscrite au point un poste n'a pas d'identifiant (le sondage n'en désigne alors
+  // aucun), et un poste inscrit peut ne pas pouvoir lire le sien au moment de clore. Sans `station`, le contrôle ne s'applique pas.
   'survey.recordClosing': z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema, station: z.string().min(1).max(200).nullable().optional() }),
 };
 
