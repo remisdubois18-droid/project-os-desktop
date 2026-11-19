@@ -21,6 +21,8 @@ import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { foldText } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
+// GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
+import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
@@ -148,27 +150,6 @@ const toCachedItem = (r: ItemRow): Item => ({
   updatedBy: r.updated_by,
   rev: Number(r.rev),
   deletedAt: r.deleted_at,
-});
-
-/** Ligne `links` (même lecture que `LinkService`, pour la requête groupée EC-19). */
-interface LinkRow {
-  id: string;
-  project_id: string;
-  from_id: string;
-  to_id: string;
-  kind: string;
-  created_at: string;
-  created_by: string;
-}
-
-const toLink = (r: LinkRow): Link => ({
-  id: r.id,
-  projectId: r.project_id,
-  fromId: r.from_id,
-  toId: r.to_id,
-  kind: r.kind,
-  createdAt: r.created_at,
-  createdBy: r.created_by,
 });
 
 /** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */

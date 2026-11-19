@@ -9,7 +9,8 @@ import { effectiveTiming, isDependencyType, isValidLag, LAG_MAX, LAG_MIN } from 
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
-interface LinkRow {
+/** Ligne `links` ; exportée avec `toLink` pour le portefeuille (une seule lecture du type et du décalage, CH-12). */
+export interface LinkRow {
   id: string;
   project_id: string;
   from_id: string;
@@ -23,7 +24,7 @@ interface LinkRow {
 }
 
 // Les deux champs de GANTT-LIENS ne sont écrits dans `Link` que s'ils diffèrent du défaut : un lien simple reste identique à celui d'avant.
-const toLink = (r: LinkRow): Link => ({
+export const toLink = (r: LinkRow): Link => ({
   id: r.id,
   projectId: r.project_id,
   fromId: r.from_id,
@@ -170,14 +171,25 @@ export class LinkService {
         throw new PosError('VALIDATION', `Dépendance circulaire : ${to.ref} dépend déjà, directement ou non, de ${from.ref}.`);
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
-      if (existing) {
+      let id: string | null = null;
+      if (existing && this.s.callInfo().replayed) {
+        // Rejeu (GANTT-LIENS, relance 1 ; demande D7 de BAO-12) : la même paire posée sur deux postes avant synchronisation. Jamais le refus d'un
+        // autre type (réservé à l'appel local) ; l'identifiant imposé est pris, et la même règle sur chaque poste et au point départage les deux
+        // liens : le plus petit identifiant reste. Plus grand : le lien déjà là est gardé tel quel. Plus petit : il remplace le lien déjà là,
+        // posé avec les paramètres de l'opération rejouée — la ligne est alors la même partout.
+        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
+        id = this.s.newEntityId();
+        if (id >= existing.id) return toLink(existing);
+        this.s.db.run('DELETE FROM links WHERE id = ?', existing.id);
+      } else if (existing) {
         // Un seul lien par paire (I1, GANTT-LIENS) : même type et même décalage → le lien rendu comme avant ; sinon refus.
         const now = rowTiming(existing);
         if (now.type === (timing.type ?? 'fs') && now.lag === (timing.lag ?? 0)) return toLink(existing);
         throw new PosError('VALIDATION', 'Ce lien existe déjà : changez son type par « Changer… ».');
+      } else {
+        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
+        id = this.s.newEntityId();
       }
-      this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
-      const id = this.s.newEntityId();
       this.s.db.run(
         'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by, dep_type, lag_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
@@ -221,8 +233,13 @@ export class LinkService {
       const project = this.s.projects.get(row.project_id);
       this.s.projects.assertWritable(project);
       const target =
-        this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id) ??
-        this.s.db.get<{ project_id: string }>('SELECT project_id FROM link_ends WHERE link_id = ?', row.id);
+        this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', row.to_id) ??
+        this.s.db.get<{ project_id: string; deleted: number | null }>('SELECT project_id, deleted FROM link_ends WHERE link_id = ?', row.id);
+      // Extrémité supprimée : même refus que `create` (GANTT-LIENS, relance 1).
+      const fromDeleted = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM items WHERE id = ?', row.from_id)?.deleted_at;
+      if (fromDeleted || (target && (('deleted_at' in target && target.deleted_at) || ('deleted' in target && target.deleted === 1)))) {
+        throw new PosError('VALIDATION', 'Impossible de lier un élément supprimé.');
+      }
       const timing = this.timing(params, row.kind, !target || target.project_id !== row.project_id);
       const before = rowTiming(row);
       const after = { type: params.dependencyType === undefined ? before.type : (timing.type ?? 'fs'), lag: params.lagDays === undefined ? before.lag : (timing.lag ?? 0) };
@@ -248,6 +265,8 @@ export class LinkService {
   delete(id: string): null {
     return this.s.tx(() => {
       const row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id);
+      // Rejeu d'un retrait déjà fait ici (le même lien retiré sur deux postes, GANTT-LIENS relance 1, D7 de BAO-12) : rien à écrire, rien d'inscrit.
+      if (!row && this.s.callInfo().replayed) return null;
       if (!row) throw notFound('Lien', id);
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
       const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);

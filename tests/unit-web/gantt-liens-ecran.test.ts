@@ -274,3 +274,44 @@ describe('phrases', () => {
     for (const x of texts) expect(x, x).not.toMatch(/\b(Task|Milestone|Start|End|Link|Delete|Undo|Today|Save|Cancel|Lag|Type of)\b/);
   });
 });
+
+describe('relance 1 (point 5)', () => {
+  const items2 = () => ({
+    a: { fields: { debut: '2031-10-14', echeance: '2031-10-20' }, rev: 2 },
+    b: { fields: { debut: '2031-10-20', echeance: '2031-10-22' }, rev: 5 },
+  });
+  const writes2 = [
+    { item: { id: 'a', rev: 2 }, fields: { debut: '2031-10-15', echeance: '2031-10-21' }, before: { debut: '2031-10-14', echeance: '2031-10-20' } },
+    { item: { id: 'b', rev: 5 }, fields: { debut: '2031-10-21', echeance: '2031-10-23' }, before: { debut: '2031-10-20', echeance: '2031-10-22' } },
+  ];
+
+  it('undoShift : l’annulation du lien échoue → le compte « N remis, M gardés » est gardé, et la raison du lien est dite', async () => {
+    const f = fake(items2(), []);
+    const r = await writeShift(f.call, writes2);
+    f.items.b!.fields = { ...f.items.b!.fields, echeance: '2031-10-31' };
+    // Le lien changé n'existe plus (`links.list` vide) : il ne peut pas être remis.
+    const u = await undoChange(f.call, { kind: 'shift', steps: r.steps, link: { kind: 'link-updated', projectId: 'p', linkId: 'l9', before: { type: 'fs', lag: 0 }, after: { type: 'ss', lag: 2 } } });
+    expect(u).toEqual({ ok: true, value: { restored: 1, kept: [{ itemId: 'b', why: M.CHANGED_BY_HAND }], linkWhy: M.LINK_GONE } });
+    expect(M.undoReport(1, [{ ref: 'R-b', why: M.CHANGED_BY_HAND }], M.LINK_GONE)).toBe('1 remis, 1 gardé : R-b changé à la main depuis. Le lien n’a pas été remis : le lien n’existe plus.');
+    expect(M.undoReport(2, [], M.LINK_GONE)).toBe('2 remis. Le lien n’a pas été remis : le lien n’existe plus.');
+    expect(viewSource).toContain('M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy)');
+  });
+
+  it('successorWrites : l’écart se calcule sur les dates fraîches de l’élément, pas sur celles du modèle', () => {
+    const a = item('a', '2031-10-13', '2031-10-17');
+    const b = item('b', '2031-10-20', '2031-10-22');
+    const all = [a, b];
+    const model = buildGanttModel({ def, viewItems: all, kept: all, projectItems: all, links: [link('l1', 'b', 'a')], phases: null });
+    // B a déjà été repoussé au 22-24 (élément le plus récent), le modèle le voit encore au 20-22.
+    const freshB = item('b', '2031-10-22', '2031-10-24', { rev: 4 } as never);
+    const team = { calendar: week, origin: 'team' as const };
+    const rowDays = new Map(model.cpmTasks.map((x) => [x.id, rowDaysOf(null, () => ({ ok: false, why: 'droit' }) as never, team)]));
+    const ctx = { def, model, rowDays, team: week, projectItemIds: new Set(['a', 'b']), currentItem: (id: string) => (id === 'b' ? freshB : a), refOf: (id: string) => `R-${id}` };
+    // A finit le lundi 20 : B doit commencer le 21 au plus tôt ; frais, B commence le 22 → rien à repousser.
+    const w = successorWrites(ctx, { id: 'a', start: '2031-10-14', end: '2031-10-20' });
+    if (!w.ok) throw new Error(w.why);
+    expect(w.writes).toEqual([]);
+    // Lien changé dans le Gantt : le prédécesseur part lui aussi de ses dates fraîches.
+    expect(viewSource).toContain('const p = freshSpan(pred);');
+  });
+});
