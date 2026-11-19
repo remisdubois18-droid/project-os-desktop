@@ -1037,6 +1037,14 @@ peut lire aujourd’hui.
 Faire ou modifier un point demande le droit de modifier le projet ; un projet clos ne reçoit plus de point, mais ses
 points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
 
+Chaque point propose aussi **Préparer le rapport** (onglet « Communications », voir le [chapitre 15](15-communications.md)),
+**Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
+avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
+n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
+disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
+ni image, ni lien, ni macro.
+
 ## Fiche projet et historique
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et

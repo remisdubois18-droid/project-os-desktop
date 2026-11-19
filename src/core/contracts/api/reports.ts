@@ -182,6 +182,17 @@ export const reportParams = {
     overwrite: z.boolean().optional(),
     sections,
   }),
+  /**
+   * Diaporama de comité d'un point (étape 4) : mêmes données que le rapport, une diapositive par partie, présentation neutre
+   * générée par le produit (Question 3). Écrit hors de l'espace, au chemin choisi (R-41) ; jamais capté (chemin local).
+   */
+  'report.exportDeck': z.strictObject({
+    projectId: idSchema,
+    reportId: idSchema,
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+    sections,
+  }),
 } as const;
 
 export interface ReportResults {
@@ -194,6 +205,7 @@ export interface ReportResults {
   'report.record': { id: string };
   'report.exportWord': ReportExport;
   'report.latestByProject': ProjectWeather[];
+  'report.exportDeck': ReportExport;
 }
 
 export type ReportsApi = ModuleApi<typeof reportParams, ReportResults>;

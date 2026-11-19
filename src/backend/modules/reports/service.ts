@@ -42,12 +42,14 @@ import {
   readableSnapshot,
   renderedBlocks,
   reportContextValues,
+  reportDeckSlides,
   toLibraryBlocks,
   validateReportInput,
   WEATHER_DISPLAY,
 } from '../../../core/reports';
+import { buildDeck } from '../../../core/presentations/deck-build';
 import type { BackendApp } from '../../app/backend-app';
-import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -109,6 +111,14 @@ function storedBudget(r: Row): ReportBudgetTotals | null {
 }
 
 const ORDER = 'ORDER BY report_date DESC, created_at DESC, id DESC';
+
+/** Paquet OOXML en mémoire, parties dans l'ordre donné (types de contenu en tête), comme les autres paquets du produit. */
+function packageBytes(parts: readonly { name: string; text: string }[]): Buffer {
+  const w = ZipWriter.inMemory();
+  for (const part of parts) w.add(part.name, Buffer.from(part.text, 'utf8'));
+  w.finish();
+  return w.bytes();
+}
 
 export class ReportService {
   constructor(
@@ -270,9 +280,38 @@ export class ReportService {
   }
 
   /**
-   * Fichier Word du rapport d'un point. Destination contrôlée avant toute lecture (R-41) ; le serveur refait le contexte :
-   * tableau de bord (`computeCockpit`) sur les éléments que le compte lit, point et point précédent, sections permises ;
-   * texte rendu par le moteur des communications ; paquet par l'écrivain Word minimal du produit.
+   * Contexte d'un rapport refait par le serveur (Word et diaporama, mêmes données) : tableau de bord (`computeCockpit`) sur les
+   * éléments que le compte lit, point et point précédent, sections demandées et permises, risques ouverts si permis.
+   */
+  private async reportContext(projectId: string, reportId: string, sections: readonly ReportSection[]) {
+    const r = this.row(reportId);
+    if (r.project_id !== projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: reportId });
+    const project = this.s.projects.get(r.project_id);
+    const items = await this.readableItems(project);
+    const readable = new Set(items.map((i) => i.id));
+    const today = toIsoDate(new Date(this.s.now()));
+    const cockpit = computeCockpit(this.s.projects.methodOf(project), items, today);
+    const context = buildCommunicationContext({
+      projectName: project.name,
+      projectCode: project.code,
+      phase: project.currentPhase,
+      today,
+      author: this.s.actor.name,
+      cockpit,
+      risks: await this.openRisks(project.id, sections),
+      report: await this.contextOf(project, r, sections, readable),
+    });
+    return { r, project, cockpit, context };
+  }
+
+  private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
+    const w = writeExportFile(target, bytes, failure);
+    return { fileName: basename(w.path), written: { path: w.path, size: w.size, sha256: w.sha256, replaced: w.replaced } };
+  }
+
+  /**
+   * Fichier Word du rapport d'un point. Destination contrôlée avant toute lecture (R-41) ; texte rendu par le moteur des
+   * communications ; paquet par l'écrivain Word minimal du produit.
    */
   async exportWord(p: { projectId: string; reportId: string; targetPath: string; overwrite?: boolean | undefined; sections?: readonly ReportSection[] | undefined }): Promise<ReportExport> {
     const target = prepareExportTarget(p.targetPath, {
@@ -282,29 +321,27 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\rapport.docx',
       extension: '.docx',
     });
-    const r = this.row(p.reportId);
-    if (r.project_id !== p.projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: p.reportId });
-    const project = this.s.projects.get(r.project_id);
-    const sections = p.sections ?? [];
-    const items = await this.readableItems(project);
-    const readable = new Set(items.map((i) => i.id));
-    const today = toIsoDate(new Date(this.s.now()));
-    const context = buildCommunicationContext({
-      projectName: project.name,
-      projectCode: project.code,
-      phase: project.currentPhase,
-      today,
-      author: this.s.actor.name,
-      cockpit: computeCockpit(this.s.projects.methodOf(project), items, today),
-      risks: await this.openRisks(project.id, sections),
-      report: await this.contextOf(project, r, sections, readable),
-    });
+    const { project, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    const w = ZipWriter.inMemory();
-    for (const part of minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, rendered.blocks)))) w.add(part.name, Buffer.from(part.text, 'utf8'));
-    w.finish();
-    const written = writeExportFile(target, w.bytes(), 'Le rapport n’a pas pu être écrit à cet emplacement.');
-    return { fileName: basename(written.path), written: { path: written.path, size: written.size, sha256: written.sha256, replaced: written.replaced } };
+    return this.written(target, packageBytes(minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, rendered.blocks)))), 'Le rapport n’a pas pu être écrit à cet emplacement.');
+  }
+
+  /**
+   * Diaporama de comité d'un point (étape 4) : mêmes données que le rapport, une diapositive par partie, paquet neutre de
+   * l'écrivain de présentation du produit (aucun modèle, aucun repère). Destination R-41 ; jamais rangé dans l'espace.
+   */
+  async exportDeck(p: { projectId: string; reportId: string; targetPath: string; overwrite?: boolean | undefined; sections?: readonly ReportSection[] | undefined }): Promise<ReportExport> {
+    const target = prepareExportTarget(p.targetPath, {
+      workspaceDir: this.s.info.directory,
+      overwrite: p.overwrite,
+      what: 'Le diaporama exporté',
+      example: 'C:\\Users\\vous\\Documents\\comite.pptx',
+      extension: '.pptx',
+    });
+    const { r, project, cockpit, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
+    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue: cockpit.overdue });
+    return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
   /* ------------------------------------------------------------------ écritures */
