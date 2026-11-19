@@ -6,7 +6,7 @@
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { displayValue, isEmpty } from '../domain/fields';
-import { findType, roleDate } from '../domain/method-model';
+import { findType, roleDate, stateCategory } from '../domain/method-model';
 import type { RaidConfig } from './config';
 
 /** Genre du lien « décision prise en réunion » (même genre que `src/backend/modules/meetings/service.ts`). */
@@ -29,15 +29,21 @@ export interface DecisionRow {
   title: string;
   /** « Pourquoi » affiché ; `null` s'il est vide ou si le type n'a pas de champ désigné. */
   reason: string | null;
-  /** Vrai seulement si le bloc désigne le champ du « pourquoi » pour ce type et qu'il est vide. */
+  /** Libellé du champ du « pourquoi » de **ce** type (les types d'une méthode peuvent le nommer autrement) ; `null` sans champ désigné. */
+  reasonLabel: string | null;
+  /**
+   * Vrai seulement si le bloc désigne le champ du « pourquoi » pour ce type, qu'il est vide et que la décision est ouverte
+   * ou prise (une décision abandonnée n'a pas à être justifiée : pas de signal).
+   */
   missingReason: boolean;
   meetings: MeetingRef[];
 }
 
 export interface Decisions {
   rows: DecisionRow[];
-  /** Libellé du champ du « pourquoi » (premier type configuré) ; `null` si aucun type ne le désigne. */
+  /** Libellé d'en-tête de la colonne : les libellés distincts des champs désignés, réunis par « / » ; `null` si aucun type ne le désigne. */
   reasonLabel: string | null;
+  /** Décisions sans « pourquoi » parmi toutes celles lues ; pour les seules lignes affichées, voir `countMissingAmong`. */
   missing: number;
   /** Faux : les liens n'ont pas été lus (droit absent) ; aucune réunion n'est alors montrée. */
   linksRead: boolean;
@@ -49,12 +55,13 @@ export function computeDecisions(def: MethodDefinition, raid: RaidConfig | null,
   const byId = new Map(items.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
   const reasons = new Map((raid?.decisions ?? []).map((d) => [d.typeKey, d.reasonField]));
   const rows: DecisionRow[] = [];
-  let reasonLabel: string | null = null;
+  const labels: string[] = [];
   for (const it of byId.values()) {
+    if (it.copy) continue; // copie partielle : jamais une décision réelle
     const type = findType(def, it.typeKey);
     if (!type?.traits.includes('decision')) continue;
     const field = type.fields.find((f) => f.key === reasons.get(type.key));
-    if (field && reasonLabel === null) reasonLabel = field.label;
+    if (field && !labels.includes(field.label)) labels.push(field.label);
     const raw = field ? it.fields[field.key] : undefined;
     const blank = isEmpty(raw) || (typeof raw === 'string' && raw.trim() === '');
     const meetings: MeetingRef[] = (links ?? [])
@@ -64,10 +71,17 @@ export function computeDecisions(def: MethodDefinition, raid: RaidConfig | null,
         if (m) return { linkId: l.id, meetingId: m.id, ref: m.ref, title: m.title, date: roleDate(findType(def, m.typeKey), m.fields, 'date', 'due', 'start'), known: true };
         return { linkId: l.id, meetingId: l.toId, ref: l.toEnd?.ref ?? '—', title: l.toEnd?.title ?? 'Réunion non lue', date: null, known: false };
       });
-    rows.push({ id: it.id, ref: it.ref, title: it.title, reason: field && !blank ? displayValue(field, raw) : null, missingReason: !!field && blank, meetings });
+    const abandoned = stateCategory(def, type.key, it.state) === 'cancelled';
+    rows.push({ id: it.id, ref: it.ref, title: it.title, reason: field && !blank ? displayValue(field, raw) : null, reasonLabel: field?.label ?? null, missingReason: !!field && blank && !abandoned, meetings });
   }
   rows.sort((a, b) => REF_ORDER.compare(a.ref, b.ref));
-  return { rows, reasonLabel, missing: rows.filter((r) => r.missingReason).length, linksRead: links !== null };
+  return { rows, reasonLabel: labels.length ? labels.join(' / ') : null, missing: rows.filter((r) => r.missingReason).length, linksRead: links !== null };
+}
+
+/** Décisions sans « pourquoi » parmi les lignes **affichées** (la sélection « ouverts » en montre moins que « tous les états »). */
+export function countMissingAmong(d: Decisions, shownIds: Iterable<string>): number {
+  const shown = new Set(shownIds);
+  return d.rows.filter((r) => r.missingReason && shown.has(r.id)).length;
 }
 
 /** Réunions du projet proposées pour un lien : éléments de trait `meeting` non supprimés, les plus récentes d'abord. */

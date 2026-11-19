@@ -9,12 +9,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodVersionRecord, Project } from '../../src/core/contracts/entities';
 import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
-const state = vi.hoisted(() => ({ query: { data: undefined as unknown, error: null as unknown, loading: false }, allowed: null as unknown, calls: [] as string[], n: 0 }));
-// Première lecture de l'onglet : les niveaux du registre ; les suivantes (revues, liens) restent sans donnée ici.
-vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => (state.n++ === 0 ? state.query : { data: undefined, error: null, loading: true }) }));
+const state = vi.hoisted(() => ({
+  query: { data: undefined as unknown, error: null as unknown, loading: false },
+  create: { data: undefined as unknown, error: null as unknown, loading: false },
+  links: { data: undefined as unknown, error: null as unknown, loading: false },
+  perms: {} as Record<string, string>,
+  allowed: null as unknown,
+  calls: [] as string[],
+}));
+// Chaque lecture de l'onglet est reconnue par ce qu'elle demande (et non par son rang d'appel) : niveaux du registre,
+// droit de créer un élément ; les autres (revues, liens) restent sans donnée ici.
+vi.mock('../../src/renderer/api/hooks', () => ({
+  useQuery: (fetcher: () => unknown) => {
+    const src = String(fetcher);
+    if (src.includes('loadRiskLevels')) return state.query;
+    if (src.includes('items.create')) return state.create;
+    if (src.includes('loadDecisionLinks')) return state.links;
+    return { data: undefined, error: null, loading: true };
+  },
+}));
 vi.mock('../../src/renderer/components/permissions', () => ({
   decisionFor: async () => ({ permission: 'yes', account: null }),
-  permissionFor: async () => 'yes',
+  permissionFor: async (method: string) => state.perms[method] ?? 'yes',
   callIfAllowed: async (method: string) => {
     state.calls.push(method);
     return state.allowed;
@@ -38,13 +54,15 @@ const ctx = (items = raidItems()) =>
     showView: () => undefined,
   }) as never;
 const html = () => {
-  state.n = 0;
   return renderToStaticMarkup(createElement(RaidTab, { ctx: ctx() }));
 };
 
 beforeEach(() => {
   state.calls.length = 0;
   state.query = { data: undefined, error: null, loading: false };
+  state.create = { data: undefined, error: null, loading: false };
+  state.links = { data: undefined, error: null, loading: false };
+  state.perms = {};
 });
 
 describe('onglet RAID', () => {
@@ -84,6 +102,43 @@ describe('onglet RAID', () => {
     expect(state.calls).toEqual(['risks.register']);
     state.allowed = { configured: false, explanations: ['Non configuré.'], rows: [] };
     expect(await loadRiskLevels('p1')).toEqual({ status: 'unconfigured', explanation: 'Non configuré.' });
+  });
+
+  it('« Nouvel élément » : seulement si le droit de créer est « oui » (jamais pour un Observateur)', () => {
+    state.query.data = { status: 'denied' };
+    state.create.data = true;
+    expect(html()).toContain('Nouvel élément : ');
+    state.create.data = false;
+    expect(html()).not.toContain('Nouvel élément');
+    state.create.data = undefined; // droit pas encore lu : pas de bouton
+    expect(html()).not.toContain('Nouvel élément');
+  });
+
+  it('droit lu par permissionFor(items.create) ; « selon l’élément » ou « non » = pas de bouton', async () => {
+    const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
+    state.perms['items.create'] = 'yes';
+    expect(await canWrite('items.create', 'p1')).toBe(true);
+    state.perms['items.create'] = 'partial';
+    expect(await canWrite('items.create', 'p1')).toBe(false);
+    state.perms['items.create'] = 'no';
+    expect(await canWrite('items.create', 'p1')).toBe(false);
+  });
+
+  it('décisions sans « Pourquoi » : nombre des lignes affichées, avec sa portée écrite', () => {
+    const withReason = raidMethod({ problems: [{ typeKey: 'probleme' }], decisions: [{ typeKey: 'decision', reasonField: 'pourquoi' }] });
+    const c = { ...(ctx() as object), method: { key: 'm', version: '1.0.0', definition: withReason } } as never;
+    state.query.data = { status: 'denied' };
+    state.links.data = { links: [], create: false, remove: false };
+    const h = renderToStaticMarkup(createElement(RaidTab, { ctx: c }));
+    // « Ouverts » : seule D-1 (à instruire, sans motif) est affichée ; D-2 (prise) ne l'est pas.
+    expect(h).toContain('1 décision affichée sans « Pourquoi » (ouvertes et prises ; une décision abandonnée n’est pas signalée).');
+  });
+
+  it('date du jour : prochain minuit local (onglet laissé ouvert après minuit)', async () => {
+    const { msUntilMidnight } = await import('../../src/renderer/features/raid/raid-data');
+    expect(msUntilMidnight(new Date(2026, 10, 19, 23, 59, 0))).toBe(60_000);
+    expect(msUntilMidnight(new Date(2026, 10, 19, 0, 0, 0))).toBe(24 * 3_600_000);
+    expect(msUntilMidnight(new Date(2026, 11, 31, 18, 0, 0))).toBe(6 * 3_600_000);
   });
 
   it('disponibilité : trait risk, action ou decision, ou bloc modules.raid', () => {

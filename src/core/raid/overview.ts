@@ -138,7 +138,7 @@ export function computeRaidOverview(
   }
   const all: Record<RaidSectionKey, RaidRow[]> = { risks: [], problems: [], decisions: [], actions: [] };
   for (const it of items) {
-    if (it.deletedAt) continue;
+    if (it.deletedAt || it.copy) continue; // une copie partielle n'est jamais une ligne réelle (comme les revues, les décisions et les rappels)
     const key = sectionOf.get(it.typeKey);
     const type = key ? def.objectTypes.find((t) => t.key === it.typeKey) : undefined;
     if (key && type) all[key].push(rowOf(def, type, it));

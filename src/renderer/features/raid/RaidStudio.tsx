@@ -5,13 +5,15 @@
  */
 import { useState } from 'react';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { newRiskReview, raidBlockOf, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
+import { checkedDraft, newRiskReview, raidBlockOf, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 
-export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
+export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftContext) {
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Tout brouillon modifié est vérifié avant d'être transmis : invalide, il est refusé avec la raison et rien n'est appliqué.
+  const apply = checkedApply(applyToStudio, setRefusal);
   const [done, setDone] = useState<string[] | null>(null);
   const block = raidBlockOf(draft);
   const present = draft.modules?.raid !== undefined;
@@ -23,7 +25,7 @@ export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
     const r = withProblemExample(draft);
     setRefusal(r.refusal);
     setDone(r.definition ? r.additions : null);
-    if (r.definition) apply(r.definition);
+    if (r.definition) applyToStudio(r.definition); // déjà jugé par `withProblemExample`
   };
 
   return (
@@ -74,6 +76,14 @@ export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
       )}
     </section>
   );
+}
+
+function checkedApply(apply: (next: MethodDefinition) => void, refuse: (message: string | null) => void): (next: MethodDefinition) => void {
+  return (next) => {
+    const c = checkedDraft(next);
+    refuse(c.ok ? null : c.message);
+    if (c.ok) apply(next);
+  };
 }
 
 function FieldSelect({ id, label, value, fields, optional, onChange }: { id: string; label: string; value: string | undefined; fields: FieldDef[]; optional: boolean; onChange: (v: string) => void }) {

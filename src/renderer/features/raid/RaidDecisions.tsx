@@ -100,7 +100,7 @@ export function decisionColumns(ctx: ProjectContext, d: Decisions, rights: Decis
         out.push(
           row.missingReason ? (
             <span className="raid-late" data-raid="pourquoi-manquant">
-              « {d.reasonLabel} » manquant
+              « {row.reasonLabel ?? d.reasonLabel} » manquant
             </span>
           ) : (
             (row.reason ?? <span className="muted">—</span>)
