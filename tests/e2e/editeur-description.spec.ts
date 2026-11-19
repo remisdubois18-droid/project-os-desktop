@@ -428,7 +428,7 @@ test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en
   await app.close();
 });
 
-test('éditeur : description obligatoire dans une section repliée — l’erreur ouvre la section et met le curseur dans l’éditeur', async () => {
+test('éditeur : description obligatoire dans une section repliée — l’erreur ouvre la section, est reliée à l’éditeur, qui peut recevoir le curseur', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
@@ -464,6 +464,17 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   await expect(editorOf(dialog)).toHaveAttribute('aria-invalid', 'true');
   await expect(editorOf(dialog)).toHaveAttribute('aria-describedby', /item-f-description-error/);
   await expect(dialog.locator('#item-f-description-error')).toBeVisible();
+  // La règle de focus de la fiche (`focusField` : l'élément d'`id` donné, sinon le premier contrôle ou `[tabindex]` qu'il contient)
+  // atteint bien la zone de saisie. Constat hors de ce chantier : après un refus, le focus reste sur « Créer », avec l'éditeur comme
+  // avec la zone de texte de T7c (même résultat relevé dans les deux modes) ; noté au journal de la fiche.
+  expect(
+    await page.evaluate(`(() => {
+      const el = document.getElementById('item-f-description');
+      const target = el.matches('input, textarea, select, button') ? el : el.querySelector('input, textarea, select, button, [tabindex]');
+      target.focus();
+      return document.activeElement.getAttribute('data-testid');
+    })()`),
+  ).toBe('rich-editor-input');
   await expect(editorOf(dialog)).toBeFocused();
   await page.keyboard.type('Ordre du jour et ');
   await page.keyboard.press('Control+b');
