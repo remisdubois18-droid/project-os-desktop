@@ -1,0 +1,24 @@
+/* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de styles.css seulement. */
+.timesheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.timesheets-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.timesheets-block h2 { font-size: 1rem; }
+.timesheets-purpose { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid var(--primary); background: var(--surface); border-radius: var(--radius); }
+.timesheets-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.timesheets-toolbar label { font-weight: 560; }
+.timesheets-week { margin: 0 0 8px; }
+.timesheets-grid caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
+.timesheets-grid td, .timesheets-grid th, .timesheets-summary td, .timesheets-summary th { vertical-align: middle; }
+.timesheets-num { text-align: right !important; white-space: nowrap; }
+.timesheets-cell { width: 64px; text-align: right; }
+.timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
+.timesheets-off { color: var(--text-2); font-weight: normal; }
+.timesheets-grid tfoot th, .timesheets-grid tfoot td, .timesheets-summary tfoot th, .timesheets-summary tfoot td { font-weight: 650; border-top: 2px solid var(--border); }
+.timesheets-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.timesheets-note, .timesheets-notes { margin: 12px 0 0; padding: 8px 12px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }
+.timesheets-notes { list-style: none; display: grid; gap: 4px; }
+.timesheets-note p { margin: 0 0 4px; }
+.timesheets-note ul { margin: 0; padding-left: 20px; }
+.timesheets-reestimate { display: flex; gap: 6px; align-items: center; }
+.timesheets-detail { font-size: 0.86rem; color: var(--text-2); white-space: normal; }
+.timesheets-detail ul { margin: 2px 0 0; padding-left: 16px; text-align: left; }
+.timesheets-detail summary { white-space: nowrap; cursor: pointer; }

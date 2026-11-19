@@ -1,0 +1,532 @@
+/**
+ * Onglet « Temps » d'un projet (BAO-4, UC-18) : grille de la semaine d'une personne (lignes : éléments ; colonnes : jours) et tableau
+ * « prévu, réalisé, reste à faire, écart » par élément.
+ *
+ * Droits : le **serveur** décide tout, par projet et par élément. L'écran n'appelle jamais « pour voir » : les lectures et « ses propres
+ * temps » sont toujours permises au catalogue (le service filtre) ; la saisie pour une autre personne n'est offerte que si la réponse du
+ * serveur le dit (`canManage`). Chaque appel part sous le compte lu au chargement (`callFor`) : un changement de compte entre la lecture
+ * et l'enregistrement est refusé par le noyau, jamais écrit sous un autre compte.
+ * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
+ */
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
+import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
+import { projectWritable } from '../../../core/domain/project-writable';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { formatAmount } from '../../../core/finance/format';
+import { workloadDaysResolver } from '../../../core/finance/workload';
+import { personResolver } from '../../../core/people';
+import { nonWorkedText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { loadCalendarsFor } from '../../api/workcal';
+import { usePeopleChanged } from '../../components/people-context';
+import { useToast } from '../../components/toast';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { cellKey, cellText, dayTotal, draftChanges, parseQuantity, quantityText, rowTotal, varianceText, type Draft } from './model';
+
+interface Loaded {
+  account: AccountPin;
+  week: TimesheetWeek;
+  summary: TimesheetSummary;
+  /** Jours de travail lus (`workcal.get`, réduit par le service pour un compte limité) ; `null` : non lus, rien n'est signalé. */
+  calendars: WorkcalCalendars | null;
+}
+
+const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const NO_PERSON_TEAM =
+  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis l’onglet « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
+
+/** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
+function calendarOf(calendars: WorkcalCalendars | null, week: TimesheetWeek): WorkCalendar | null {
+  if (!calendars || !week.person) return null;
+  const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, accountId: null, aliases: week.personAliases }] });
+  return workloadDaysResolver({ calendars }, people)(week.person.name).calendar;
+}
+
+function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSaved: () => void }) {
+  const { week, account } = data;
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft>(new Map());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const unit = week.unit ?? '';
+  const person = week.person!;
+  const own = week.self?.id === person.id;
+  const writable = projectWritable(ctx.project);
+  const changes = useMemo(() => draftChanges(week, draft), [week, draft]);
+  const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
+  const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
+  // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
+  const offNotes = week.days.filter((d) => offDays.has(d) && week.rows.some((r) => (parseQuantity(cellText(r, d, draft)) || 0) !== 0)).map((d) => nonWorkedText(calendar, d, person.name)!);
+
+  const type = (itemId: string, day: string, text: string) =>
+    setDraft((prev) => {
+      const next = new Map(prev);
+      next.set(cellKey(itemId, day), text);
+      return next;
+    });
+  /** Flèches haut et bas : la même colonne de la ligne voisine (Tab et Maj+Tab parcourent les cases dans l'ordre de lecture). */
+  const move = (e: KeyboardEvent<HTMLInputElement>, rowIndex: number, dayIndex: number) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    const target = table.current?.querySelector<HTMLInputElement>(`input[data-row="${rowIndex + (e.key === 'ArrowUp' ? -1 : 1)}"][data-day="${dayIndex}"]`);
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
+    target.select();
+  };
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (changes.invalid.length > 0 || changes.entries.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const params = { projectId: week.projectId, entries: changes.entries };
+      const r = own ? await callFor(account, 'timesheets.set', { ...params, expectedPersonId: person.id }) : await callFor(account, 'timesheets.setFor', { ...params, personId: person.id });
+      setDraft(new Map());
+      toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
+      onSaved();
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (week.rows.length === 0) {
+    return <p className="muted small" data-timesheets="aucun-element">Aucun élément ouvert qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>;
+  }
+  return (
+    <form onSubmit={save} noValidate>
+      <ErrorBanner error={error} title="Temps non enregistrés." />
+      <div className="table-wrap">
+        <table className="table timesheets-grid" ref={table} data-timesheets="grille">
+          <caption>
+            Temps de {person.name}, en {unit} — {weekTitle(week.days[0]!)}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Élément</th>
+              {week.days.map((d, k) => (
+                <th scope="col" key={d} className="timesheets-num" data-day={d} data-off={offDays.has(d) ? 'oui' : undefined}>
+                  <abbr title={dayLongName(d)}>{DAY_SHORT[k]}</abbr> {formatDateFr(d).slice(0, 5)}
+                  {offDays.has(d) && <span className="timesheets-off"> (non travaillé)</span>}
+                </th>
+              ))}
+              <th scope="col" className="timesheets-num">
+                Total de l’élément
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {week.rows.map((r, i) => (
+              <tr key={r.itemId} data-item={r.ref}>
+                <th scope="row">
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
+                    <span className="ref">{r.ref}</span> {r.title}
+                  </button>
+                  {r.status !== 'open' && <span className="muted small"> ({r.status === 'done' ? 'terminé' : 'annulé'})</span>}
+                </th>
+                {week.days.map((d, k) => {
+                  const text = cellText(r, d, draft);
+                  const invalid = parseQuantity(text) === 'invalid';
+                  return (
+                    <td key={d} className="timesheets-num">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="timesheets-cell"
+                        value={text}
+                        onChange={(e) => type(r.itemId, d, e.target.value)}
+                        onKeyDown={(e) => move(e, i, k)}
+                        disabled={!writable || busy}
+                        aria-label={`${r.ref} ${r.title}, ${dayLongName(d)}, temps en ${unit}`}
+                        aria-invalid={invalid ? true : undefined}
+                        data-row={i}
+                        data-day={k}
+                        maxLength={12}
+                        autoComplete="off"
+                      />
+                    </td>
+                  );
+                })}
+                <td className="timesheets-num" data-timesheets="total-element">
+                  {formatAmount(rowTotal(r, week.days, draft))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total du jour</th>
+              {week.days.map((d) => (
+                <td key={d} className="timesheets-num" data-timesheets="total-jour" data-day={d}>
+                  {formatAmount(dayTotal(week.rows, d, draft))}
+                </td>
+              ))}
+              <td className="timesheets-num" data-timesheets="total-semaine">
+                {formatAmount(week.rows.reduce((n, r) => n + rowTotal(r, week.days, draft), 0))}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {changes.invalid.length > 0 && (
+        <p className="field-error" role="alert">
+          Une case contient autre chose qu’un nombre positif ou nul (exemple : 0,5) : corrigez-la avant d’enregistrer.
+        </p>
+      )}
+      {offNotes.length > 0 && (
+        <ul className="timesheets-notes" role="note" data-timesheets="jours-non-travailles">
+          {offNotes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {otherUnitText(week.otherUnitEntries, unit) && (
+        <p className="timesheets-note" role="note" data-timesheets="autre-unite">
+          {otherUnitText(week.otherUnitEntries, unit)} Saisissez de nouveau la case pour l’enregistrer dans l’unité de la méthode.
+        </p>
+      )}
+      {writable ? (
+        <div className="timesheets-actions">
+          <Button type="submit" variant="primary" disabled={busy || changes.entries.length === 0 || changes.invalid.length > 0}>
+            Enregistrer la semaine
+          </Button>
+          <Button onClick={() => setDraft(new Map())} disabled={busy || draft.size === 0}>
+            Annuler les modifications
+          </Button>
+          <span className="muted small" aria-live="polite">
+            {changes.entries.length > 0 ? `${changes.entries.length} case${changes.entries.length > 1 ? 's' : ''} à enregistrer. Une case vide ou à 0 retire le temps.` : 'Aucune modification à enregistrer.'}
+          </span>
+        </div>
+      ) : (
+        <p className="muted small" role="note">
+          Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Réestimation du reste à faire d'un élément : la valeur, ou le retour au calcul. */
+function Reestimate({ row, unit, busy, onSet }: { row: TimesheetSummaryRow; unit: string; busy: boolean; onSet: (itemId: string, remaining: number | null) => Promise<boolean> }) {
+  const [value, setValue] = useState(row.estimate ? quantityText(row.estimate.remaining) : '');
+  const id = `timesheets-remaining-${useId()}`;
+  const q = parseQuantity(value);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (q === 'invalid' || q === null) return;
+    await onSet(row.itemId, q);
+  };
+  return (
+    <form className="timesheets-reestimate" onSubmit={submit} noValidate>
+      <label htmlFor={id} className="sr-only">
+        Reste à faire réestimé de {row.ref} {row.title}, en {unit}
+      </label>
+      <input id={id} type="text" inputMode="decimal" className="timesheets-cell" value={value} onChange={(e) => setValue(e.target.value)} disabled={busy} aria-invalid={q === 'invalid' ? true : undefined} maxLength={12} autoComplete="off" />
+      <Button type="submit" size="sm" disabled={busy || q === 'invalid' || q === null || q === (row.estimate?.remaining ?? null)}>
+        Réestimer
+      </Button>
+      {row.estimate && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            if (await onSet(row.itemId, null)) setValue('');
+          }}
+        >
+          Revenir au calcul
+        </Button>
+      )}
+    </form>
+  );
+}
+
+function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectContext; onChanged: () => void }) {
+  const { summary, week, account } = data;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [erasing, setErasing] = useState<string | null>(null);
+  const unit = summary.unit ?? '';
+  const writable = projectWritable(ctx.project);
+  const run = async (f: () => Promise<unknown>, done: string): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+      toast.success(done);
+      onChanged();
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setRemaining = (itemId: string, remaining: number | null) =>
+    run(() => callFor(account, 'timesheets.setRemaining', { projectId: summary.projectId, itemId, remaining }), remaining === null ? 'Reste à faire de nouveau calculé' : 'Reste à faire réestimé');
+  const amount = (n: number | null) => (n === null ? '—' : formatAmount(n));
+  const showMine = week.self !== null;
+  const anyReestimate = writable && summary.rows.some((r) => r.canReestimate);
+  return (
+    <section className="timesheets-block" aria-labelledby="timesheets-summary-title" data-timesheets="tableau">
+      <h2 id="timesheets-summary-title">Prévu, réalisé, reste à faire et écart par élément</h2>
+      <p className="muted small">
+        Prévu : la charge saisie sur l’élément. Réalisé : la somme des temps saisis, toutes personnes confondues. Reste à faire : prévu moins réalisé, jamais
+        négatif, tant qu’il n’est pas réestimé par la personne en charge de l’élément ou par un responsable du projet. Écart : réalisé plus reste à faire, moins
+        prévu.
+      </p>
+      <ErrorBanner error={error} title="Modification non enregistrée." />
+      {summary.rows.length === 0 ? (
+        <p className="muted small">Aucun élément qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table timesheets-summary">
+            <caption className="sr-only">Prévu, réalisé, reste à faire et écart par élément, en {unit}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Élément</th>
+                <th scope="col" className="timesheets-num">
+                  Prévu ({unit})
+                </th>
+                <th scope="col" className="timesheets-num">
+                  Réalisé ({unit})
+                </th>
+                {showMine && (
+                  <th scope="col" className="timesheets-num">
+                    Dont mes temps
+                  </th>
+                )}
+                <th scope="col" className="timesheets-num">
+                  Reste à faire ({unit})
+                </th>
+                <th scope="col">Origine du reste</th>
+                <th scope="col" className="timesheets-num">
+                  Écart ({unit})
+                </th>
+                {anyReestimate && <th scope="col">Réestimer le reste à faire</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {summary.rows.map((r) => (
+                <tr key={r.itemId} data-item={r.ref}>
+                  <th scope="row">
+                    <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
+                      <span className="ref">{r.ref}</span> {r.title}
+                    </button>
+                  </th>
+                  <td className="timesheets-num" data-col="prevu">
+                    {amount(r.planned)}
+                  </td>
+                  <td className="timesheets-num" data-col="realise">
+                    {formatAmount(r.actual)}
+                    {r.byPerson && r.byPerson.length > 0 && (
+                      <details className="timesheets-detail">
+                        <summary>par personne</summary>
+                        <ul>
+                          {r.byPerson.map((p) => (
+                            <li key={p.personId}>
+                              {p.name ?? 'personne retirée de la liste'} : {formatAmount(p.actual)} {unit}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </td>
+                  {showMine && (
+                    <td className="timesheets-num" data-col="mes-temps">
+                      {formatAmount(r.mine)}
+                    </td>
+                  )}
+                  <td className="timesheets-num" data-col="reste">
+                    {amount(r.remaining)}
+                  </td>
+                  <td data-col="origine">{remainingSourceText(r)}</td>
+                  <td className="timesheets-num" data-col="ecart">
+                    {varianceText(r.variance, formatAmount)}
+                  </td>
+                  {anyReestimate && <td>{r.canReestimate ? <Reestimate key={`${r.itemId}:${r.estimate?.remaining ?? ''}`} row={r} unit={unit} busy={busy} onSet={setRemaining} /> : <span className="muted small">—</span>}</td>}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total des éléments affichés</th>
+                <td className="timesheets-num" data-col="prevu">
+                  {formatAmount(summary.totals.planned)}
+                </td>
+                <td className="timesheets-num" data-col="realise">
+                  {formatAmount(summary.totals.actual)}
+                </td>
+                {showMine && <td />}
+                <td className="timesheets-num" data-col="reste">
+                  {formatAmount(summary.totals.remaining)}
+                </td>
+                <td />
+                <td className="timesheets-num" data-col="ecart">
+                  {varianceText(summary.totals.variance, formatAmount)}
+                </td>
+                {anyReestimate && <td />}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      {(otherUnitText(summary.otherUnitEntries, unit) || summary.otherUnitEstimates > 0) && (
+        <p className="timesheets-note" role="note" data-timesheets="autre-unite-tableau">
+          {otherUnitText(summary.otherUnitEntries, unit)}
+          {summary.otherUnitEstimates > 0 && ` ${summary.otherUnitEstimates} reste${summary.otherUnitEstimates > 1 ? 's' : ''} à faire réestimé${summary.otherUnitEstimates > 1 ? 's' : ''} dans une autre unité : non appliqué${summary.otherUnitEstimates > 1 ? 's' : ''}, le calcul vaut.`}
+        </p>
+      )}
+      {summary.removedPeople && summary.removedPeople.length > 0 && (
+        <div className="timesheets-note" role="note" data-timesheets="personnes-retirees">
+          <p>Des temps de ce projet ont été saisis pour une personne retirée depuis de la liste des personnes. Ils restent comptés dans le réalisé, sans nom.</p>
+          <ul>
+            {summary.removedPeople.map((p) => (
+              <li key={p.personId}>
+                Personne retirée : {p.entries} temps saisi{p.entries > 1 ? 's' : ''}.{' '}
+                {writable &&
+                  (erasing === p.personId ? (
+                    <>
+                      <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => callFor(account, 'timesheets.erasePerson', { projectId: summary.projectId, personId: p.personId }), 'Temps de la personne retirée effacés').then(() => setErasing(null))}>
+                        Confirmer l’effacement
+                      </Button>{' '}
+                      <Button size="sm" disabled={busy} onClick={() => setErasing(null)}>
+                        Annuler
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="sm" disabled={busy} onClick={() => setErasing(p.personId)}>
+                      Effacer ces temps
+                    </Button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
+  const projectId = ctx.project.id;
+  const [weekOf, setWeekOf] = useState(() => toIsoDate(new Date()));
+  /** Personne affichée ; `undefined` : celle du compte. */
+  const [personId, setPersonId] = useState<string | undefined>(undefined);
+  const ids = useId();
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
+  const q = useQuery<Loaded>(
+    async () => {
+      const account = accountOfStatus(await call('access.status'));
+      const week = await callFor(account, 'timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
+      const summary = await callFor(account, 'timesheets.summary', { projectId });
+      // Jours de travail : lecture toujours permise, réduite par le service pour un compte limité ; illisibles : rien n'est signalé.
+      const calendars = await loadCalendarsFor(account, projectId).catch(() => null);
+      return { account, week, summary, calendars };
+    },
+    [projectId, weekOf, personId],
+    concerns,
+  );
+  const reload = useCallback(() => q.reload(), [q.reload]);
+  usePeopleChanged(reload);
+  const data = q.data;
+  // Une relecture refusée ne laisse jamais affichée la feuille lue avant (droit perdu, compte changé) : l'erreur seule, et le retour à sa feuille.
+  if (q.error) {
+    return (
+      <div className="timesheets">
+        <ErrorBanner error={q.error} title="Impossible de lire les temps passés." />
+        {personId !== undefined && <Button onClick={() => setPersonId(undefined)}>Revenir à ma feuille de temps</Button>}
+      </div>
+    );
+  }
+  if (!data) return <Spinner />;
+  const { week } = data;
+  if (!week.configured) {
+    return (
+      <div className="timesheets">
+        <section className="timesheets-block" data-timesheets="non-configure">
+          <h2>Temps passés</h2>
+          <p>La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit. La charge se configure dans le Studio (bloc « Budget et charge » de la méthode).</p>
+        </section>
+      </div>
+    );
+  }
+  const shown = week.person;
+  const choose = week.canManage && week.people.length > 0;
+  return (
+    <div className="timesheets">
+      <section className="timesheets-block" aria-labelledby={`${ids}-title`} data-timesheets="semaine">
+        <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
+        <p className="timesheets-purpose" role="note" data-timesheets="usage">
+          Les temps servent à suivre l’avancement et le reste à faire des éléments, pas à évaluer les personnes.{' '}
+          {week.canManage
+            ? week.team
+              ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
+              : 'Vous saisissez les temps de toute personne de la liste.'
+            : 'Vous voyez et saisissez vos propres temps ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément — pour un élément porté par une seule personne, ce total est le sien.'}{' '}
+          Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
+        </p>
+        <div className="timesheets-toolbar">
+          <Button size="sm" onClick={() => setWeekOf(shiftWeeks(week.days[0]!, -1))} aria-label="Semaine précédente">
+            ← Semaine précédente
+          </Button>
+          <Button size="sm" onClick={() => setWeekOf(shiftWeeks(week.days[0]!, 1))} aria-label="Semaine suivante">
+            Semaine suivante →
+          </Button>
+          <div>
+            <label htmlFor={`${ids}-day`}>Aller à la semaine du</label>{' '}
+            <input
+              id={`${ids}-day`}
+              type="date"
+              min={TIME_DAY_MIN}
+              max={TIME_DAY_MAX}
+              value={weekOf}
+              onChange={(e) => {
+                if (isIsoDate(e.target.value) && e.target.value >= TIME_DAY_MIN && e.target.value <= TIME_DAY_MAX) setWeekOf(e.target.value);
+              }}
+            />
+          </div>
+          {choose && (
+            <div>
+              <label htmlFor={`${ids}-person`}>Personne</label>{' '}
+              <select id={`${ids}-person`} value={shown?.id ?? ''} onChange={(e) => setPersonId(e.target.value === '' || e.target.value === week.self?.id ? undefined : e.target.value)}>
+                {!shown && <option value="">Choisir une personne…</option>}
+                {week.people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.id === week.self?.id ? ' (moi)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+        <p className="timesheets-week" aria-live="polite" data-timesheets="titre-semaine">
+          <strong>{weekTitle(week.days[0]!)}</strong>
+          {shown ? ` — ${shown.name}` : ''}
+        </p>
+        {shown ? (
+          <Grid key={`${shown.id}:${week.days[0]}`} data={data} ctx={ctx} onSaved={reload} />
+        ) : (
+          <p className="timesheets-note" role="note" data-timesheets="sans-personne">
+            {week.team && !week.canManage
+              ? NO_PERSON_TEAM
+              : week.people.length === 0
+                ? 'La liste des personnes est vide : inscrivez d’abord les personnes (liste des personnes, ouverte depuis l’onglet « Charge »), puis choisissez pour qui saisir.'
+                : 'Choisissez la personne dont vous saisissez les temps.'}
+          </p>
+        )}
+      </section>
+      <SummaryTable data={data} ctx={ctx} onChanged={reload} />
+    </div>
+  );
+}

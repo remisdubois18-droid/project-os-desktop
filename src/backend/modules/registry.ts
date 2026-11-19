@@ -36,6 +36,7 @@ import { workcalModule } from './workcal';
 import { planningModule } from './planning';
 import { peopleModule } from './people';
 import { surveysModule } from './surveys';
+import { timesheetsModule } from './timesheets';
 import { techLogModule } from '../app/tech-log';
 import type { BackendModule } from './types';
 
@@ -75,4 +76,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   peopleModule,
   surveysModule,
   techLogModule,
+  timesheetsModule,
 ];
