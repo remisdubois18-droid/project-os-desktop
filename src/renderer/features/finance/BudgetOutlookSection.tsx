@@ -7,10 +7,10 @@
 import type {
   BudgetOutlookGroup,
   BudgetSummary,
-} from "../../../core/contracts/api/finance";
-import { formatAmount } from "../../../core/finance/format";
-import { Chart } from "../../components/chart/Chart";
-import type { ChartModel } from "../../components/chart/model";
+} from '../../../core/contracts/api/finance';
+import { formatAmount } from '../../../core/finance/format';
+import { Chart } from '../../components/chart/Chart';
+import type { ChartModel } from '../../components/chart/model';
 
 export function OutlookAmount({
   value,
@@ -22,7 +22,7 @@ export function OutlookAmount({
   if (value === null || value === undefined)
     return <span className="muted">—</span>;
   return (
-    <span className={value < 0 ? "finance-negative" : undefined}>
+    <span className={value < 0 ? 'finance-negative' : undefined}>
       {formatAmount(value)} {currency}
     </span>
   );
@@ -33,9 +33,9 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
   const groups = summary.outlook?.byYear ?? [];
   const measures = summary.measures.filter((m) => m.available);
   return {
-    title: "Budget par année",
-    categoryHeader: "Année",
-    categoryNoun: ["année", "années"],
+    title: 'Budget par année',
+    categoryHeader: 'Année',
+    categoryNoun: ['année', 'années'],
     categories: groups.map((g) => g.label),
     series: measures.map((m) => ({
       key: m.key,
@@ -43,27 +43,28 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
       tone: m.key,
       values: groups.map((g) => g.totals[m.key]),
     })),
-    unit: { kind: "amount", currency: summary.currency },
+    unit: { kind: 'amount', currency: summary.currency },
   };
 }
 
-/** Colonnes de prévision montrées : un reste ou un écart qu'aucun type ne mesure (`null` au projet) est caché. */
-function outlookColumns(summary: BudgetSummary) {
+/**
+ * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
+ * lignes (`lineKey`) : un reste ou un écart qu'aucun type ne mesure (`null` au projet) est caché.
+ */
+export function outlookColumns(summary: BudgetSummary) {
   const t = summary.outlook?.totals;
+  if (!t) return [];
   return [
-    { key: "forecast" as const, label: "Atterrissage", shown: true },
-    {
-      key: "toCommit" as const,
-      label: "Reste à engager",
-      shown: t?.toCommit != null,
-    },
-    { key: "toPay" as const, label: "Reste à payer", shown: t?.toPay != null },
-    {
-      key: "variance" as const,
-      label: "Écart à l’atterrissage",
-      shown: t?.variance != null,
-    },
+    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Atterrissage', shown: true },
+    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à engager', shown: t.toCommit !== null },
+    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: t.toPay !== null },
+    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: t.variance !== null },
   ].filter((c) => c.shown);
+}
+
+/** La colonne « Année » des lignes n'a de sens que si une ligne porte une date. */
+export function hasLineDates(summary: BudgetSummary): boolean {
+  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
 }
 
 function OutlookGroupTable({
@@ -150,10 +151,10 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
   const explanation = (key: string) =>
     o.explanations.find((e) => e.key === key);
   const kpis = [
-    { key: "forecast", value: o.totals.forecast },
-    { key: "to_commit", value: o.totals.toCommit },
-    { key: "to_pay", value: o.totals.toPay },
-    { key: "forecast_variance", value: o.totals.variance },
+    { key: 'forecast', value: o.totals.forecast },
+    { key: 'to_commit', value: o.totals.toCommit },
+    { key: 'to_pay', value: o.totals.toPay },
+    { key: 'forecast_variance', value: o.totals.variance },
   ].filter((k) => k.value !== null);
   return (
     <section
@@ -201,7 +202,7 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
                 <li key={k} className={`finance-alert-${a.level}`}>
                   <span className={`finance-flag finance-flag-${a.level}`}>
                     Prévision
-                  </span>{" "}
+                  </span>{' '}
                   {a.message}
                 </li>
               ))}
@@ -242,7 +243,7 @@ export function BudgetOutlookYears({ summary }: { summary: BudgetSummary }) {
         groups={o.byYear}
         summary={summary}
         testId="par-annee"
-        note={o.explanations.find((e) => e.key === "by_year")?.text}
+        note={o.explanations.find((e) => e.key === 'by_year')?.text}
       />
     </>
   );
@@ -259,7 +260,7 @@ export function BudgetOutlookNatures({ summary }: { summary: BudgetSummary }) {
       groups={o.byNature}
       summary={summary}
       testId="par-nature"
-      note={o.explanations.find((e) => e.key === "by_nature")?.text}
+      note={o.explanations.find((e) => e.key === 'by_nature')?.text}
     />
   );
 }
