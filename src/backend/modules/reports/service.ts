@@ -43,6 +43,9 @@ import {
   renderedBlocks,
   reportContextValues,
   reportDeckSlides,
+  reportRecordBytes,
+  reportTooLargeMessage,
+  REPORT_MAX_REPLICATED_BYTES,
   toLibraryBlocks,
   validateReportInput,
   WEATHER_DISPLAY,
@@ -159,6 +162,16 @@ export class ReportService {
     return new Set(items.map((i) => i.id));
   }
 
+  /** Écritures retenues par le journal de synchronisation : espace d'équipe dont un point est configuré (comme les références). */
+  private isJournaled(): boolean {
+    try {
+      if (this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value !== '1') return false;
+      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
+    } catch {
+      return false;
+    }
+  }
+
   /* ------------------------------------------------------------------ lignes */
 
   private row(id: string): Row {
@@ -173,7 +186,13 @@ export class ReportService {
 
   private async full(r: Row): Promise<ProgressReport> {
     const readable = await this.readableIds(r.project_id);
-    return { ...toSummary(r), snapshot: readableSnapshot(storedSnapshot(r), readable), baselineId: r.baseline_id, budget: storedBudget(r) };
+    // Référence et totaux du budget : rendus seulement au lecteur qui lit les références ou le budget (décision à blanc).
+    return {
+      ...toSummary(r),
+      snapshot: readableSnapshot(storedSnapshot(r), readable),
+      baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
+      budget: this.may('finance.budget', r.project_id) ? storedBudget(r) : null,
+    };
   }
 
   /* ------------------------------------------------------------------ lectures */
@@ -363,7 +382,13 @@ export class ReportService {
     const budget = await this.budgetTotals(project);
     const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, baselineId, budget });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
-    if (this.s.callInfo().depth === 0) this.s.journalUnder('report.record', params);
+    if (this.s.callInfo().depth === 0) {
+      if (this.isJournaled()) {
+        const bytes = reportRecordBytes(params);
+        if (bytes > REPORT_MAX_REPLICATED_BYTES) throw new PosError('VALIDATION', reportTooLargeMessage(bytes), { bytes });
+      }
+      this.s.journalUnder('report.record', params);
+    }
     const id = this.apply(params);
     return { ...toSummary(this.row(id)), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget };
   }
@@ -398,6 +423,8 @@ export class ReportService {
    */
   record(p: RecordParams): { id: string } {
     const params = reportParams['report.record'].parse(p);
+    const bytes = reportRecordBytes(params);
+    if (bytes > REPORT_MAX_REPLICATED_BYTES) throw new PosError('VALIDATION', reportTooLargeMessage(bytes), { bytes });
     return { id: this.apply(params) };
   }
 
