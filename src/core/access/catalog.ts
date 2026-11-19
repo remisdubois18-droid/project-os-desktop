@@ -846,6 +846,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'survey.castBallot': w('Déposer un bulletin anonyme (urne ou recopie)', 'projects', moduleEntity()),
   'survey.exportResults': r('Exporter la synthèse ou les commentaires d’un sondage', 'projects', moduleEntity()),
   'survey.exportResponses': w('Exporter les réponses nominatives d’un sondage', 'projects', moduleEntity('surveyId')),
+  'survey.exportForm': w('Exporter le questionnaire d’un sondage nominatif en fichier', 'projects', moduleEntity()),
+  'survey.importResponse': w('Importer un fichier de réponse dans un sondage nominatif', 'projects', moduleEntity('surveyId')),
+  // Répondre à un questionnaire reçu : aucune donnée de l'espace n'est lue ni écrite (un fichier lu, un fichier écrit hors de
+  // l'espace). Lectures ordinaires, ouvertes à tout compte qui lit au moins un projet (comme un export).
+  'survey.readForm': r('Lire un fichier de questionnaire reçu', 'projects', WS, { anyScope: true }),
+  'survey.writeResponseFile': r('Écrire son fichier de réponse à un questionnaire reçu', 'projects', WS, { anyScope: true }),
   'survey.checkUrn': w('Vérifier qu’une urne peut s’ouvrir sur ce poste', 'projects', moduleEntity()),
   'survey.recordClosing': w('Appliquer la clôture d’un sondage anonyme reçue d’un autre poste (rejeu de la synchronisation)', 'projects', moduleEntity(), { equivalentTo: 'survey.close' }),
   // --- Fin du bloc SONDAGES. ---

@@ -91,7 +91,7 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
-BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.open', 'survey.close', 'survey.remove', 'survey.answer', 'survey.removeResponse', 'survey.recordClosing'];
+BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.open', 'survey.close', 'survey.remove', 'survey.answer', 'survey.removeResponse', 'survey.recordClosing', 'survey.importResponse'];
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {

@@ -79,7 +79,7 @@ describe('SONDAGES — module inscrit', () => {
       expect(rule.group, method).toBe('projects');
       if (rule.nature !== 'read') expect((RECOVERY_FIELDS as Record<string, unknown>)[method], method).toBeTruthy();
     }
-    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.exportResults', 'survey.get', 'survey.list', 'survey.results']);
+    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.exportResults', 'survey.get', 'survey.list', 'survey.readForm', 'survey.results', 'survey.writeResponseFile']);
     expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.castBallot']!.kind).toBe('no-replicated-effect');
     expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.answer']!.kind).toBe('none');
     expect(Object.values(RECOVERY_FIELDS).filter((f) => f.kind === 'whole')).toHaveLength(Object.entries(RECOVERY_FIELDS).filter(([m, f]) => f.kind === 'whole' && !m.startsWith('survey.')).length);
