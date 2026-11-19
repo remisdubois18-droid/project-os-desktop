@@ -12,7 +12,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { exportFileName } from './DiagramEditor';
-import { drawDiagramPng } from './png-export';
+import { drawDiagramPng, PNG_REDUCED, PNG_TOO_LARGE } from './png-export';
 
 interface ServiceFormat {
   format: DiagramExportFormat;
@@ -60,9 +60,11 @@ export function ExportActions({ documentId, title, version, dirty, formats = SER
       const read = await call('documents.readDiagram', { documentId });
       const drawn = await drawDiagramPng(read.content, read.title);
       const written = await call('documents.exportDiagramPng', { documentId, versionId: read.versionId, png: drawn.base64, targetPath: target.path, overwrite: target.replaceConfirmed });
-      toast.success(`Version ${written.version} du schéma exportée en image (${written.width} × ${written.height})${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}`);
+      toast.success(`Version ${written.version} du schéma exportée en image (${written.width} × ${written.height})${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}${drawn.scale < 1 ? `. ${PNG_REDUCED}` : ''}`);
     } catch (e) {
-      toast.error(toApiError(e).message);
+      const message = toApiError(e).message;
+      // Image refusée par le service (taille, dimensions) : le SVG et le PDF restent possibles.
+      toast.error(message === PNG_TOO_LARGE || !/^Image refusée/.test(message) ? message : `${message} ${PNG_TOO_LARGE}`);
     } finally {
       setBusy(false);
     }
