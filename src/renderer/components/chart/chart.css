@@ -10,11 +10,13 @@
 .chart-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chart-tooltip { font-size: 13px; }
 
-/* Impression : info-bulle masquée, repli des données ouvert, graphique en largeur fixe (A4 portrait, marges comprises). */
+/* Impression : info-bulle masquée, repli des données ouvert et non coupé, graphique en largeur fixe (A4 portrait, marges comprises). */
 @media print {
   .chart-tooltip { display: none !important; }
   .chart-data > summary { display: none; }
   .chart-data::details-content { content-visibility: visible; display: block; }
+  /* Relance 1 : un long tableau équivalent n'est pas coupé (ni hauteur bornée, ni défilement). */
+  .chart-data .table-wrap { max-height: none; overflow: visible; }
   .chart-canvas { width: 17cm !important; max-width: 100%; break-inside: avoid; }
   .chart { break-inside: avoid; }
 }

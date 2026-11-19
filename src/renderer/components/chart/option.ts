@@ -6,7 +6,8 @@
  * - Accessibilité : la description générée par ECharts est coupée (`aria.label.enabled: false`) ; le produit écrit la
  *   sienne. Motifs (`decal`) par série pour ne pas dépendre de la couleur seule, plus la légende et le tableau.
  * - Sécurité : aucun `formatter` d'info-bulle qui rend du HTML ; l'info-bulle garde la mise en forme par défaut d'ECharts,
- *   qui échappe les noms. Les libellés d'axe sont du texte SVG.
+ *   qui échappe les noms. Les libellés d'axe sont du texte SVG. Tout `formatter` de libellé est une fonction : une chaîne
+ *   ferait interpréter `{a}`, `{b}`… d'un libellé saisi par l'utilisateur.
  * - Animation coupée : le dessin est le même à l'écran, à l'impression et dans les essais.
  */
 import type { ChartColors } from './colors';
@@ -43,7 +44,8 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
   };
   const valueAxis = {
     type: 'value',
-    min: 0,
+    // Relance 1 : 0 au moins, mais un montant négatif (avoir) reste dans le dessin comme dans le tableau ; pour cent : 0.
+    min: model.unit.kind === 'percent' ? 0 : (extent: { min: number }) => Math.min(0, extent.min),
     // L'axe englobe toujours le repère (une enveloppe au-dessus des barres resterait sinon hors du dessin).
     max: model.unit.kind === 'percent' ? 100 : model.marker ? (extent: { max: number }) => Math.max(extent.max, model.marker!.value) : undefined,
     axisLabel: { color: colors.text, formatter: fmt, show: !compact },
@@ -68,7 +70,7 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
             silent: true,
             symbol: 'none',
             lineStyle: { color: tone('envelope'), type: 'dashed', width: 2 },
-            label: { color: colors.text, formatter: `${model.marker.label} : ${fmt(model.marker.value)}`, position: 'insideEndTop' },
+            label: { color: colors.text, formatter: () => `${model.marker!.label} : ${fmt(model.marker!.value)}`, position: 'insideEndTop' },
             data: [model.horizontal ? { xAxis: model.marker.value } : { yAxis: model.marker.value }],
           },
         }

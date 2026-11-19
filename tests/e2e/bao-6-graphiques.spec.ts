@@ -24,7 +24,9 @@ async function publishTestMethod(page: Page): Promise<void> {
     if (!r.ok) throw new Error(r.error.message);
     return r.data as { key: string; version: string; definition: MethodDefinition };
   });
-  const definition = withRecommendedFinance(draft.definition);
+  // Relance 1 : une catégorie du budget porte un libellé hostile (axe, info-bulle, tableau, description).
+  const definition = JSON.parse(JSON.stringify(withRecommendedFinance(draft.definition)).replace('"label":"Logiciel"', `"label":${JSON.stringify(HOSTILE)}`)) as MethodDefinition;
+  if (!JSON.stringify(definition).includes(JSON.stringify(HOSTILE))) throw new Error('catégorie hostile non posée');
   await page.evaluate(
     async ({ key, version, definition }) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
@@ -131,7 +133,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
     await expect(dialog).toBeHidden();
   };
   await createLine('Serveurs', 'Matériel', '10000', '12500');
-  await createLine('Licences', 'Logiciel', '3000');
+  await createLine('Licences', HOSTILE, '3000');
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
   await page.getByLabel('Enveloppe budgétaire').fill('20000');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
@@ -172,17 +174,38 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   })()`)) as number[];
   expect(order[0]).toBeLessThan(order[1]!);
   expect(order[1]).toBeLessThan(order[2]!);
-  // Info-bulle au survol : texte, pas d'élément créé par un libellé.
+  // Info-bulle au survol : ce qui est affiché (catégorie, montants avec devise), en texte ; aucun élément créé.
+  await expect(canvas.locator('svg')).toContainText(HOSTILE);
+  const budgetTip = budget.locator('.chart-tooltip');
   await canvas.hover({ position: { x: 120, y: 120 } });
+  await expect(budgetTip).toBeVisible();
+  await expect(budgetTip).toContainText('Matériel');
+  await expect(budgetTip).toContainText(/Montant prévu\s*10\s000 €/);
+  await expect(budgetTip).toContainText(/Montant engagé\s*12\s500 €/);
+  const canvasWidth = (await canvas.boundingBox())!.width;
+  await canvas.hover({ position: { x: Math.round(canvasWidth * 0.75), y: 120 } });
+  await expect(budgetTip).toBeVisible();
+  await expect(budgetTip).toContainText(HOSTILE); // libellé en clair : échappé, pas interprété
+  await expect(budgetTip).toContainText(/Montant prévu\s*3\s000 €/);
+  expect(await page.locator('img[src="x"]').count(), 'aucun élément créé par la catégorie hostile').toBe(0);
+  await expect(page.locator('[data-finance="par-categorie"]')).toContainText(HOSTILE);
 
   // --- Impression émulée : repli ouvert, info-bulle masquée, largeur fixe.
   await budget.locator('summary').click(); // referme le repli
   await expect(table).toBeHidden();
+  // Info-bulle rendue visible juste avant l'impression : sinon ECharts l'a déjà cachée (souris partie sur le résumé) et
+  // le masquage par la feuille d'impression n'est pas essayé (mutation « règle retirée » survivante sans cela).
+  await canvas.hover({ position: { x: 120, y: 120 } });
+  await expect(budgetTip).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(table).toBeVisible();
   await expect(budget.locator('summary')).toBeHidden();
   const tooltips = page.locator('.chart-tooltip');
+  expect(await tooltips.count(), 'info-bulle présente dans la page avant de la juger cachée').toBeGreaterThanOrEqual(1);
   for (let i = 0; i < (await tooltips.count()); i++) await expect(tooltips.nth(i)).toBeHidden();
+  await expect(budgetTip).toBeHidden();
+  // Relance 1 : un long tableau n'est pas coupé à l'impression (ni hauteur bornée, ni défilement).
+  expect(await page.evaluate(`(() => { const c = getComputedStyle(document.querySelector('[data-chart="budget"] .table-wrap')); return [c.maxHeight, c.overflowY]; })()`)).toEqual(['none', 'visible']);
   const printWidth = await canvas.evaluate((el) => el.getBoundingClientRect().width);
   expect(Math.round(printWidth)).toBe(Math.round((17 / 2.54) * 96));
   await expect.poll(() => canvas.locator('svg').evaluate((svg) => Math.round(svg.getBoundingClientRect().width))).toBe(Math.round((17 / 2.54) * 96));
@@ -258,7 +281,14 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await expect(progress.locator('tbody')).toContainText('Projet chiffré');
   await expect(progress.locator('tbody')).not.toContainText('€');
   expect(await page.locator('img[src="x"]').count(), 'aucun élément créé par le libellé').toBe(0);
-  await progress.locator('.chart-canvas').hover({ position: { x: 300, y: 40 } });
+  // Survol de la barre du projet hostile : info-bulle visible, nom en clair (échappé), aucun élément créé.
+  const progressFill = await token(page, '--chart-progress');
+  const hostileBar = (await progress.locator(`.chart-canvas svg path[fill="${progressFill}"]`).first().boundingBox())!;
+  await page.mouse.move(hostileBar.x + hostileBar.width / 2, hostileBar.y + hostileBar.height / 2);
+  const progressTip = progress.locator('.chart-tooltip');
+  await expect(progressTip).toBeVisible();
+  await expect(progressTip).toContainText(HOSTILE);
+  await expect(progressTip).toContainText('100 %');
   expect(await page.locator('img[src="x"]').count()).toBe(0);
   expect((await releveContraste(page)).pires, 'portefeuille, thème clair').toEqual([]);
 
