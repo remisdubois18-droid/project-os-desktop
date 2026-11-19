@@ -12,7 +12,7 @@ import {
 } from 'lexical';
 import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, ListItemNode, ListNode } from '@lexical/list';
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text';
-import { parseRichText, type RichBlock, type RichSpan } from '../../../core/domain/rich-text';
+import { normalizeRichText, parseRichText, type RichBlock, type RichSpan } from '../../../core/domain/rich-text';
 import { safeRichLink } from '../../../core/domain/rich-text-links';
 import { blocksToMarks, canonicalMarks } from './marks-text';
 import { $createRichLinkNode, $isRichLinkNode, RichLinkNode } from './RichLinkNode';
@@ -153,7 +153,7 @@ export function $insertMarks(text: string): void {
   if (!$isRangeSelection(selection) || !text) return;
   const blocks = parseRichText(text);
   const only = blocks.length === 1 ? blocks[0]! : null;
-  if (blocks.length === 0) selection.insertText(text.replace(/[\r\n]+/g, ' '));
+  if (blocks.length === 0) selection.insertText(normalizeRichText(text).replace(/\n+/g, ' '));
   else if (only && only.kind === 'paragraph') selection.insertNodes($spanNodes(only.spans));
   else selection.insertNodes($blockNodes(blocks));
 }

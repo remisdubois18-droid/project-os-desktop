@@ -486,3 +486,60 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   expect(items.find((i) => i.title === 'Préparer le comité')!.fields.description).toBe('Ordre du jour et **participants**');
   await app.close();
 });
+
+test('relance 1 : ce qui est vu est ce qui est stocké — souligné dans un mot, blanc de bord, lien après « ! »', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet relance');
+  const dialog = await open(page, 'A-2');
+  const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
+  const linkDialog = page.getByRole('dialog', { name: 'Lien vers une adresse' });
+  const underlined = () => page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].filter((n) => n.children.length === 0 && getComputedStyle(n).textDecorationLine.includes("underline")).map((n) => n.textContent)') as Promise<string[]>;
+  await editorOf(dialog).click();
+
+  // Ctrl+U sur « union » dans « réunion » : rien n'est souligné (`ré++union++` se relirait en texte).
+  await page.keyboard.type('réunion');
+  for (let k = 0; k < 5; k++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+u');
+  expect(await underlined()).toEqual([]);
+  await expect(bar.getByRole('button', { name: 'Souligné', exact: true })).toHaveAttribute('aria-pressed', 'false');
+
+  // Ctrl+U sur « mot » et son espace finale : seul « mot » est souligné.
+  await page.keyboard.press('End');
+  await page.keyboard.type(' mot fin');
+  for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowLeft');
+  for (let k = 0; k < 4; k++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+u');
+  expect(await underlined()).toEqual(['mot']);
+
+  // Frappe soulignée de deux mots : l'espace entre eux reste soulignée pendant la frappe.
+  await page.keyboard.press('End');
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Control+u');
+  await page.keyboard.type('deux mots');
+  await page.keyboard.press('Control+u');
+  await page.keyboard.type('.');
+  expect(await underlined()).toEqual(['mot', 'deux mots']);
+
+  // Lien posé juste après « ! » : une espace l'en sépare, il reste un lien.
+  await page.keyboard.type(' Attention!');
+  await page.keyboard.press('Control+k');
+  await linkDialog.getByLabel('Texte du lien').fill('x');
+  await linkDialog.getByLabel('Adresse').fill('https://exemple.fr/');
+  await linkDialog.getByRole('button', { name: 'Poser le lien' }).click();
+  await expect(linkDialog).toBeHidden();
+  await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(1);
+
+  const TEXT = 'réunion ++mot++ fin ++deux mots++. Attention! [x](https://exemple.fr/)';
+  await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(dialog.locator('textarea#item-f-description')).toHaveValue(TEXT);
+  await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await get(page, items[1]!.id)).fields.description).toBe(TEXT);
+
+  // Relu : la même mise en forme qu'avant l'enregistrement.
+  const again = await open(page, 'A-2');
+  expect(await underlined()).toEqual(['mot', 'deux mots']);
+  await expect(editorOf(again).locator('.rich-editor-link')).toHaveText('x');
+  await app.close();
+});

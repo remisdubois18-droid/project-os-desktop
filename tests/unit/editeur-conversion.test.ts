@@ -4,7 +4,7 @@
  * l'écriture est idempotente ; une entrée hostile ne produit ni lien, ni image, ni balise ; rien n'est écrit tant que la personne
  * n'a rien changé. Pertes connues écrites et essayées.
  */
-import { $createTextNode, $getRoot, $isElementNode, $isTextNode, $setSelection, createEditor, type LexicalEditor } from 'lexical';
+import { $createTextNode, $getRoot, $isElementNode, $isTextNode, $setSelection, CONTROLLED_TEXT_INSERTION_COMMAND, createEditor, type LexicalEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { canonicalMarks } from '../../src/renderer/components/rich-editor/marks-text';
 
@@ -20,6 +20,7 @@ interface MarksLexical {
   RICH_EDITOR_NODES: never[];
   $loadMarks(text: string): void;
   $readMarks(): string;
+  $insertMarks(text: string): void;
   bindMarks(editor: LexicalEditor, onChange: (text: string) => void): { load(text: string): void; text(): string };
 }
 const lib = (await import(/* @vite-ignore */ MODULES[0]!)) as MarksLexical;
@@ -302,5 +303,176 @@ describe('étape 4 : liens et gardes, sans DOM', () => {
     e.setEditorState(e.parseEditorState(JSON.stringify(forged)));
     expect(JSON.stringify(e.getEditorState().toJSON())).not.toContain('javascript:');
     expect(marks(e)).toBe('PIEGE');
+  });
+});
+
+describe('relance 1 : ce qui est vu est ce qui est stocké (souligné, lien après « ! »)', () => {
+  const guarded = (): LexicalEditor => {
+    const e = editor();
+    guards.registerRichGuards(e);
+    return e;
+  };
+  const marks = (e: LexicalEditor): string => e.getEditorState().read(() => lib.$readMarks());
+  /** Forme des nœuds : par bloc, la suite des feuilles [genre, format, texte] (liens compris, avec leur adresse). */
+  const shape = (e: LexicalEditor): unknown => {
+    const leaves = (n: { type: string; text?: string; format?: number; address?: string; children?: unknown[] }): unknown[] =>
+      n.type === 'text' ? [['text', n.format, n.text]]
+      : n.type === 'linebreak' ? [['br']]
+      : n.type === 'rich-link' ? [['link', n.address, (n.children ?? []).flatMap((c) => leaves(c as never))]]
+      : (n.children ?? []).flatMap((c) => leaves(c as never));
+    const root = e.getEditorState().toJSON().root as unknown as { children: { type: string; children?: unknown[] }[] };
+    return root.children.map((b) => [b.type, leaves(b as never)]);
+  };
+  /** Nœuds → marques → nœuds : l'état de l'éditeur, relu depuis ce qu'il écrit, est le même. */
+  const stable = (e: LexicalEditor): void => {
+    const again = guarded();
+    again.update(() => lib.$loadMarks(marks(e)), { discrete: true });
+    expect(shape(again)).toEqual(shape(e));
+    expect(marks(again)).toBe(marks(e));
+  };
+  /** Charge `text`, puis pose le format `format` (8 = souligné) sur la tranche [from, to) du premier nœud de texte. */
+  const formatSlice = (text: string, from: number, to: number, format = 8): LexicalEditor => {
+    const e = guarded();
+    e.update(() => {
+      lib.$loadMarks(text);
+      const n = $getRoot().getFirstDescendant();
+      if (!$isTextNode(n)) return;
+      const parts = n.splitText(...[from, to].filter((k) => k > 0 && k < text.length));
+      const target = parts.find((p) => p.getTextContent() === text.slice(from, to));
+      target?.setFormat(format);
+    }, { discrete: true });
+    return e;
+  };
+
+  it('souligner « union » dans « réunion » ne souligne rien (un ++ collé à une lettre n’est pas une marque)', () => {
+    const e = formatSlice('réunion', 2, 7);
+    expect(marks(e)).toBe('réunion');
+    expect(shape(e)).toEqual([['paragraph', [['text', 0, 'réunion']]]]);
+    stable(e);
+  });
+  it('souligner « ré » dans « réunion », ou « 12 » dans « 123 », ne souligne rien', () => {
+    expect(marks(formatSlice('réunion', 0, 2))).toBe('réunion');
+    expect(marks(formatSlice('123', 0, 2))).toBe('123');
+    stable(formatSlice('réunion', 0, 2));
+  });
+  it('les blancs de bord sortent du souligné : « mot » et son espace finale', () => {
+    const e = formatSlice('mot fin', 0, 4);
+    expect(marks(e)).toBe('++mot++ fin');
+    expect(shape(e)).toEqual([['paragraph', [['text', 8, 'mot'], ['text', 0, ' fin']]]]);
+    stable(e);
+    const f = formatSlice('un mot', 2, 6);
+    expect(marks(f)).toBe('un ++mot++');
+    stable(f);
+  });
+  it('un souligné fait seulement de blancs, ou collé à un « + », est retiré', () => {
+    expect(marks(formatSlice('a b', 1, 2))).toBe('a b');
+    expect(marks(formatSlice('a+b', 2, 3))).toBe('a+b');
+    expect(marks(formatSlice('C++ code', 0, 3))).toBe('C++ code');
+    expect(marks(formatSlice('a++ b', 0, 5))).toBe('a++ b');
+  });
+  it('un souligné valide reste : « Jean » devant une espace, entre ponctuations', () => {
+    const e = formatSlice('Jean Dupont', 0, 4);
+    expect(marks(e)).toBe('++Jean++ Dupont');
+    stable(e);
+    const f = formatSlice('(mot)', 1, 4);
+    expect(marks(f)).toBe('(++mot++)');
+    stable(f);
+  });
+  it('un lien collé derrière « ! » reçoit une espace : il reste un lien à la relecture', () => {
+    const e = guarded();
+    e.update(() => {
+      lib.$loadMarks('Attention!');
+      const p = $getRoot().getFirstChild();
+      if ($isElementNode(p)) p.append(new links.RichLinkNode('https://exemple.fr/').append($createTextNode('x')) as never);
+    }, { discrete: true });
+    expect(marks(e)).toBe('Attention! [x](https://exemple.fr/)');
+    expect(typesOf(e)).toContain('rich-link');
+    stable(e);
+  });
+  it('à l’écriture seule (sans gardes) : mêmes règles', () => {
+    const e = editor();
+    e.update(() => {
+      lib.$loadMarks('réunion Attention!');
+      const n = $getRoot().getFirstDescendant();
+      if ($isTextNode(n)) n.splitText(2, 7)[1]!.setFormat(8);
+      const p = $getRoot().getFirstChild();
+      if ($isElementNode(p)) p.append(new links.RichLinkNode('https://exemple.fr/').append($createTextNode('x')) as never);
+    }, { discrete: true });
+    expect(marks(e)).toBe('réunion Attention! [x](https://exemple.fr/)');
+  });
+  it('à l’écriture seule : les blancs de bord sortent du souligné, qui reste', async () => {
+    const { spansToMarks } = await import('../../src/renderer/components/rich-editor/marks-text');
+    expect(spansToMarks([{ kind: 'u', text: ' mot ' }, { kind: 'text', text: 'fin' }])).toBe(' ++mot++ fin');
+    expect(spansToMarks([{ kind: 'text', text: 'ré' }, { kind: 'u', text: 'union' }])).toBe('réunion');
+    expect(spansToMarks([{ kind: 'u', text: 'C++' }])).toBe('C++');
+    expect(spansToMarks([{ kind: 'u', text: 'a+b' }])).toBe('++a+b++');
+  });
+});
+
+describe('relance 1 : insertion collée et remplacement du correcteur normalisés', () => {
+  it('un collage fait seulement de blancs et de signes de contrôle n’insère aucun signe de contrôle', () => {
+    const e = editor();
+    guards.registerRichGuards(e);
+    e.update(() => {
+      lib.$loadMarks('a');
+      $getRoot().selectEnd();
+      lib.$insertMarks(' \u202e\u0007 ');
+    }, { discrete: true });
+    const text = e.getEditorState().read(() => $getRoot().getTextContent());
+    expect(text).not.toMatch(/[\u202e\u0007]/);
+    expect(text).toBe('a  ');
+  });
+  it('le remplacement du correcteur n’insère aucun signe de contrôle', () => {
+    const e = editor();
+    guards.registerRichGuards(e);
+    e.update(() => {
+      lib.$loadMarks('a');
+      $getRoot().selectEnd();
+    }, { discrete: true });
+    e.update(() => {
+      e.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, { inputType: 'insertReplacementText', data: 'b\u202ec\u0000d\r\ne' } as never);
+    }, { discrete: true });
+    expect(e.getEditorState().read(() => $getRoot().getTextContent())).toBe('abcd e');
+  });
+});
+
+describe('relance 1 : tirage — ce qui est écrit se relit avec le même texte visible', () => {
+  it('4 000 suites de passages (texte, gras, italique, souligné, lien) autour de lettres, chiffres, blancs, « + » et « ! » (graine fixe)', async () => {
+    const { spansToMarks } = await import('../../src/renderer/components/rich-editor/marks-text');
+    const { parseRichText } = await import('../../src/core/domain/rich-text');
+    type Span = Parameters<typeof spansToMarks>[0][number];
+    let seed = 20261120;
+    const next = (): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff);
+    const pieces = ['a', 'é', '1', ' ', '+', '!', '.', 'mot', '𝔸'];
+    const word = (): string => {
+      let w = '';
+      for (let k = 0; k < 1 + (next() % 4); k++) w += pieces[next() % pieces.length];
+      return w;
+    };
+    for (let n = 0; n < 4000; n++) {
+      const spans: Span[] = [];
+      for (let k = 0; k < 1 + (next() % 5); k++) {
+        const kind = (['text', 'text', 'u', 'u', 'strong', 'em', 'link'] as const)[next() % 7]!;
+        const text = word();
+        // Hors de ce tirage, limites connues sans échappement : un texte qui porte lui-même `++` ou une marque.
+        if (text.includes('++') && kind !== 'u') continue;
+        // Limite connue et dite au guide : un italique collé à un gras (`*a***b**`) se relit autrement.
+        const prev = spans[spans.length - 1]?.kind;
+        if ((prev === 'em' && kind === 'strong') || (prev === 'strong' && kind === 'em')) continue;
+        spans.push(kind === 'link' ? { kind, text, href: 'https://x.fr/' } : { kind, text });
+      }
+      const written = spansToMarks(spans);
+      const blocks = parseRichText(written);
+      const read = blocks.flatMap((b) => (b.kind === 'list' ? b.items.flat() : b.spans));
+      const visible = (list: readonly Span[]): string => list.map((s) => s.text).join('');
+      const label = JSON.stringify(spans);
+      if (!written.trim() || blocks.length !== 1 || blocks[0]!.kind !== 'paragraph') continue;
+      // Le texte visible relu est celui qui a été écrit (une espace ajoutée devant un lien collé à « ! »).
+      const expected = spans.map((s, i) => (s.kind === 'link' && spansToMarks(spans.slice(0, i)).endsWith('!') ? ' ' : '') + s.text).join('');
+      expect(visible(read), label).toBe(expected);
+      // Aucun souligné relu n'a de blanc de bord ; relire puis réécrire rend le même texte.
+      for (const s of read) if (s.kind === 'u') expect(s.text, label).toBe(s.text.trim());
+      expect(spansToMarks(read), label).toBe(written);
+    }
   });
 });

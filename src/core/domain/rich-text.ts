@@ -8,7 +8,7 @@
  * temps linéaire (un passage fermant introuvable n'est plus cherché) ; au-delà de `MAX_RICH_BLOCKS` blocs, le reste est gardé tel quel
  * dans un dernier paragraphe (rien n'est perdu, rien ne s'emballe).
  */
-import { RICH_LINK_MAX, safeRichLink } from './rich-text-links';
+import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from './rich-text-links';
 
 export type RichSpan = { kind: 'text' | 'strong' | 'em' | 'u'; text: string } | { kind: 'link'; text: string; href: string };
 export type RichBlock =
@@ -64,6 +64,7 @@ function parseSpans(s: string): RichSpan[] {
   let textEnd = -1; // premier `]` ou fin de ligne après le dernier crochet ouvrant examiné
   let addressOf = -1; // crochet fermant dont l'adresse a déjà été lue
   let addressEnd = -1; // fin de cette adresse
+  let addressLink: SafeRichLink | null = null; // verdict de cette adresse, jugée une seule fois
   const flush = (): void => {
     if (buf) out.push({ kind: 'text', text: buf });
     buf = '';
@@ -118,8 +119,9 @@ function parseSpans(s: string): RichSpan[] {
           addressOf = t;
           addressEnd = t + 2;
           while (addressEnd < s.length && addressEnd - (t + 2) <= RICH_LINK_MAX && !ADDRESS_STOP.test(s[addressEnd]!)) addressEnd++;
+          addressLink = s[addressEnd] === ')' && addressEnd > t + 2 ? safeRichLink(s.slice(t + 2, addressEnd)) : null;
         }
-        const link = s[addressEnd] === ')' && addressEnd > t + 2 ? safeRichLink(s.slice(t + 2, addressEnd)) : null;
+        const link = addressLink;
         if (link) {
           flush();
           out.push({ kind: 'link', text: s.slice(i + 1, t), href: link.href });

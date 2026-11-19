@@ -130,16 +130,27 @@ describe('recherche : constat (aucun changement de la recherche)', () => {
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const project = await app.call('projects.create', { name: 'Recherche', methodKey: 'builtin.simple' });
-    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte cherchée', fields: { description: 'Préparer la ré++union++ avec le [prestataire](https://fournisseur.example/contrat) demain' } });
+    // Exemple VALIDE d'un mot coupé par une marque : `**ré**union` est du gras sur « ré » (`ré++union++` n'est PAS un souligné :
+    // `++` collé à une lettre reste du texte, voir la grammaire).
+    const description = 'Préparer la **ré**union avec ++Jean++ Dupont et le [prestataire](https://fournisseur.example/contrat) demain';
+    const cut = (await import('../../src/core/domain/rich-text')).parseRichText(description)[0]!;
+    expect(cut.kind === 'paragraph' && cut.spans.map((s) => s.kind)).toEqual(['text', 'strong', 'text', 'u', 'text', 'link', 'text']);
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte cherchée', fields: { description } });
+    // Témoin : la même phrase sans marque. Elle prouve que « réunion » se trouve quand aucune marque ne coupe le mot.
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte témoin', fields: { description: 'Préparer la réunion avec Jean Dupont demain' } });
     const run = (query: string): Promise<SearchResult> => app.call('search.run', { query }) as Promise<SearchResult>;
+    const titles = (r: SearchResult): string[] => r.hits.map((h) => h.title).sort();
     // Constat 1 : les marques et l'adresse sont visibles dans l'extrait.
     const found = await run('prestataire');
     expect(found.hits).toHaveLength(1);
-    expect(found.hits[0]!.snippet).toContain('ré++union++');
+    expect(found.hits[0]!.snippet).toContain('**ré**union');
     expect(found.hits[0]!.snippet).toContain('[prestataire](https://fournisseur.example/contrat)');
     // Constat 2 : l'adresse d'un lien se trouve par un de ses morceaux.
     expect((await run('fournisseur')).hits).toHaveLength(1);
-    // Constat 3 (limite connue, demande E5 à la recherche) : un mot coupé par une marque n'est pas trouvé sous sa forme entière.
-    expect((await run('réunion')).hits).toHaveLength(0);
+    // Constat 3 (limite connue EDITEUR-D4, demande E5 à la recherche) : un mot coupé par une marque n'est pas trouvé sous sa forme
+    // entière ; seule la carte témoin, sans marque, l'est.
+    const reunion = await run('réunion');
+    expect(reunion.hits).toHaveLength(1);
+    expect(titles(reunion)).toEqual(['Carte témoin']);
   });
 });
