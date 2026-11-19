@@ -830,13 +830,13 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
   essais sur serveur simulé et application assemblée sous Linux ; aucun service réel, aucune recette Windows.
 
   **Point par point** (fichier:ligne à la fin de la session)
-  - **1a — nom seul : fait.** `src/core/providers/anonymize.ts:367` : un nom seul prend toujours la clé `s:` (sa propre étiquette,
+  - **1a — nom seul : fait.** `src/core/providers/anonymize.ts:369` : un nom seul prend toujours la clé `s:` (sa propre étiquette,
     retraduite par le mot écrit) ; la branche qui lui donnait l’étiquette et le nom entier de la personne est retirée. « Appeler Mme
     Martin (Sophie, RH) » avec « Jean Martin » connu revient « Mme Martin » ; un compte « Service Technique » rend « étude
     technique » à l’identique. Les essais qui figeaient l’ancien comportement sont corrigés et le disent
     (`tests/unit/ia-anon-relance1-nom-seul.test.ts`, dont « Paul Durand seul » ; `ia-anon-masquage.test.ts` ;
     `ia-anon-relance1-masquage.test.ts`).
-  - **1b — « Administration », question seule : fait.** Option `from` du masquage pur (`anonymize.ts:63`, filtre `:479`) : rien
+  - **1b — « Administration », question seule : fait.** Option `from` du masquage pur (`anonymize.ts:63`, filtre `:482`) : rien
     n’est masqué avant la borne, mais les étiquettes déjà écrites avant elle restent respectées (les neuves commencent après).
     `src/backend/modules/providers/anonymize.ts:156` (`MaskScope.questionOnly`), `:166` (`questionStart` : après
     « </donnees-…>\nQuestion : » ; forme non reconnue → tout le texte est masqué), `:171` ; appelé par `ask-service.ts:151`.
@@ -845,7 +845,7 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
     **Reste vrai** : dans la question, `chef_projet` écrit par la personne est reconnu comme le nom entier « Chef Projet » (le
     tiret bas compte comme un séparateur) et revient sous le nom de la liste dans la réponse affichée ; dans le doute, masquer.
   - **1c — citations de réunion sur le texte d’origine : fait.** Le masquage garde, dans l’ordre du texte, l’écriture exacte que
-    chaque étiquette remplace (`TextMask.spans`, jamais gardée ni envoyée) ; `sourcePartsOf` (`anonymize.ts:584`) rend pour chaque
+    chaque étiquette remplace (`TextMask.spans`, jamais gardée ni envoyée) ; `sourcePartsOf` (`anonymize.ts:587`) rend pour chaque
     partie envoyée son texte d’origine exact, son texte retraduit et le passage des positions de l’un à l’autre (une donnée
     entamée par la citation est prise en entier). `service.ts:913-914` : `sourceParts` est le texte d’origine (l’empreinte de
     `:1119` s’y calcule, ligne inchangée) ; `:1035-1037` et `citedOnOriginal` (`backend/…/anonymize.ts:203`) : la citation est
@@ -854,12 +854,12 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
     **Limites** : texte mis en forme composée avant tout (D13, toujours ouverte) ; une étiquette coupée par le découpage en
     parties n’est pas reconnue, la suivante se recale dans une fenêtre de trois étiquettes, sinon elle est rendue par le nom de
     la liste (la citation qui la touche peut alors ne pas tomber juste).
-  - **2 — adresses : fait.** Quantième ou date dans la voie, en tête ou après une particule (`STREET_DAY`, `anonymize.ts:151`,
-    lue `:431`) : « 12 rue du 8 Mai 1945, 01234 Exempleville », « 3 rue du 14 Juillet », « 5 avenue du 11 Novembre », « 7 place du
-    1er Mai », « 2 rue du 19 mars 1962 ». Voie sans numéro : numéro facultatif (`:145`), acceptée **seulement** suivie de son
-    code postal (`:460`) — « rue Victor Hugo, 01234 Exempleville » oui ; « la rue est barrée », « en cours de validation », « place
+  - **2 — adresses : fait.** Quantième ou date dans la voie, en tête ou après « du », « de », « des » (`STREET_DAY`,
+    `anonymize.ts:152`, lue `:434`, particules `:153` et `:450` — pas après « le » : « 3 rue de la Paix le 3 mars » garde sa date) : « 12 rue du 8 Mai 1945, 01234 Exempleville », « 3 rue du 14 Juillet », « 5 avenue du 11 Novembre », « 7 place du
+    1er Mai », « 2 rue du 19 mars 1962 ». Voie sans numéro : numéro facultatif (`:146`), acceptée **seulement** suivie de son
+    code postal (`:463`) — « rue Victor Hugo, 01234 Exempleville » oui ; « la rue est barrée », « en cours de validation », « place
     de la Mairie » non. Code postal et ville après une virgule, un tiret ou un saut de ligne, ville en minuscules admise
-    (`:148`). Voie en minuscules : quatre mots au plus après le genre de voie (`:153`, `:445`). Un essai par forme.
+    (`:149`). Voie en minuscules : quatre mots au plus après le genre de voie (`:155`, `:448`). Un essai par forme.
   - **3 — options de liste masquées : fait.** `contexts/fill.ts:123` : les options sont dans le texte masqué, avant les balises
     (titre fixe `FILL_OPTIONS_HEADING` `:90`, protégé) ; `fill.ts:152` : un seul masquage, même table. Retour : `fill.ts:229` et
     `optionReply` (`fill-value.ts:37`) — une ligne qui recopie une option **telle qu’elle est partie** désigne cette option ;
@@ -867,16 +867,16 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
     écriture. L’aperçu montre les options masquées (c’est le corps de la requête). L’essai de la relance 1 qui figeait « options
     non masquées » est inversé. **Limite** : deux options parties sous la même écriture (« Jean Martin » et « MARTIN Jean ») ne
     sont pas départagées ; la réponse retraduite désigne alors celle qui porte le nom de la liste, ou aucune (refus).
-  - **4 — forme voisine d’une étiquette : fait.** `NEAR_LABEL` (`anonymize.ts:522`) et `nearLabels` (`:537`) : le mot d’une
+  - **4 — forme voisine d’une étiquette : fait.** `NEAR_LABEL` (`anonymize.ts:525`) et `nearLabels` (`:540`) : le mot d’une
     étiquette sans égard à la casse ni aux accents, au singulier ou au pluriel, puis espaces, ponctuation, « n° », « no »,
-    « numéro », puis un rang. `unmaskText` (`:656`) ne la retraduit jamais et la rend dans `unknown` : le remplissage refuse
+    « numéro », puis un rang. `unmaskText` (`:659`) ne la retraduit jamais et la rend dans `unknown` : le remplissage refuse
     (`fill.ts:225`, message `:49`), une proposition de réunion qui la cite n’est pas créée, une réponse d’assistant la signale.
-    Une forme déjà écrite dans le texte envoyé n’est pas « inconnue » (`TextMask.nearLiterals`, `writtenIn` `:713` pour une
+    Une forme déjà écrite dans le texte envoyé n’est pas « inconnue » (`TextMask.nearLiterals`, `writtenIn` `:716` pour une
     connexion de ce poste). Une écriture dont une donnée reconnue déborde (« Adresse : 12 rue Victor Hugo ») n’est pas une
-    étiquette (`:535`) — même règle que pour le texte qui part ; elle vaut désormais aussi pour une étiquette exacte inconnue
+    étiquette (`:538`) — même règle que pour le texte qui part ; elle vaut désormais aussi pour une étiquette exacte inconnue
     dans une réponse. **Choix à connaître** : pour ne pas refuser du français ordinaire, « montant » suivi de **deux ou trois
     lettres minuscules** (« montant de », « montant net ») n’est pas une étiquette ; « a » ou « y » en minuscule suivi d’un mot
-    en minuscules non plus (« le montant a été validé ») ; les mots courants en capitales (« MONTANT DU », `AMOUNT_WORDS` `:201`)
+    en minuscules non plus (« le montant a été validé ») ; les mots courants en capitales (« MONTANT DU », `AMOUNT_WORDS` `:203`)
     non plus, et une étiquette neuve ne prend jamais ces lettres. « Montant a pour la suite » passe donc ; « Montant a. », « Voir
     Montant a », « Montant b de… » sont refusés.
   - **5 — champ « personne » : fait, par refus.** `backend/…/anonymize.ts:47` (`KnownForSend`), `:74` et `:113` (`personOf` :
@@ -885,13 +885,14 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
     choix** : refus, pas de saisie libre par l’assistant. Vaut aussi pour une connexion de ce poste. **Conséquence** : un nom
     présent seulement dans un champ « personne » du projet, sans être dans la liste ni un compte, n’est plus écrit par
     l’assistant ; le rapprochement est celui de la liste (écriture exacte, `sameName`), une variante de casse est refusée.
-  - **6 — mineurs : faits.** Téléphones (`:111`, garde de huit chiffres `:379`) : dix chiffres français quel que soit le
-    groupement, forme internationale avec parenthèses. Montants (`:132`, `amountUnit` `:137`) : « million(s) / milliard(s) /
-    millier(s) d’euros, de dollars », « Md€ », « Mds € », « dollars », « francs », « livres sterling » ; le multiple et la devise
+  - **6 — mineurs : faits.** Téléphones (`:112`, garde de huit chiffres `:381`) : dix chiffres français quel que soit le
+    groupement, numéro spécial au zéro détaché (« 0 800 123 456 » ; « 0 5 10 15 20 25 » n’est pas un téléphone), forme
+    internationale avec parenthèses. Montants (`:133`, `amountUnit` `:138`) : « million(s) / milliard(s) /
+    millier(s) d’euros, de dollars », « Md€ », « Mds € », « dollars », « francs » (« francs suisses », « francs CFA »), « livres sterling » ; le multiple et la devise
     entrent dans l’identité du montant (« 500 dollars » ne revient plus « 500 € »). **IBAN** : genre nouveau, étiquette
-    « IBAN 1 » (`:122`, `:385` ; aperçu `:741` ; `MASK_NOTICE_LIMIT` `:745` ; guide), sans contrôle de clé. Nombre : un montant
-    retraduit seul est lu en nombre (`amountReadings` `:636`, `fill-value.ts:68`) ; « 12.500 € », à deux lectures, est refusé.
-    Ordre du nom inconnu (`:299`) : chaque mot de quatre lettres ou plus compte comme nom seul ; dit au guide et à l’écran
+    « IBAN 1 » (`:123`, `:387` ; aperçu `:744` ; `MASK_NOTICE_LIMIT` `:748` ; guide), sans contrôle de clé. Nombre : un montant
+    retraduit seul est lu en nombre (`amountReadings` `:639`, `fill-value.ts:68`) ; « 12.500 € », à deux lectures, est refusé.
+    Ordre du nom inconnu (`:301`) : chaque mot de quatre lettres ou plus compte comme nom seul ; dit au guide et à l’écran
     (`MASKED_CHECK`, `anonymize-texts.ts:10`).
   - **7 — garde e2e : faite.** `tests/e2e/ia-anon-relance2.spec.ts` (nouveau) : nom de famille seul et IBAN, de l’aperçu à la
     réponse affichée. Les six fichiers `ia-anon-*` existants rejoués après `node scripts/build.mjs`, avec
@@ -920,16 +921,21 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
     forme voisine écrite dans le champ, nom inconnu écrit, « 12 500 euros » refusé).
   - E2E, `tests/e2e/ia-anon-relance2.spec.ts`, sur l’application construite avec le code d’avant : `1 failed` (aperçu sans
     étiquette pour l’IBAN).
+  - Resserrements après examen de cas limites (date après « le » avalée par l’adresse, « francs suisses » coupé, suite
+    « 0 5 10 15 20 25 » prise pour un téléphone — trois défauts de ma première passe, vus en sondant le masquage à la main) :
+    trois essais ajoutés au même fichier, `Tests 3 failed | 59 passed (62)`, puis verts.
   - **Pas rouge d’abord** : `tests/unit/ia-anon-relance2-valeurs.test.ts` (option lue dans le texte masqué, montant dans un
     nombre), écrit après le code — le rouge de ces deux points est celui de l’intégration ; les essais anciens alignés.
 
-  **Mutations** : 17 posées puis retirées, chacune sur `npx vitest run ia-anon` (271 essais) ; **17 tuées** — nom seul retraduit
+  **Mutations** : 21 posées puis retirées, chacune sur `npx vitest run ia-anon` (271 essais pour les 17 premières, 274 pour les
+  4 dernières, posées sur le code final) ; **21 tuées** — nom seul retraduit
   par le nom entier (15 échecs) ; borne de la question ignorée (2) ; formes voisines non cherchées (21) ; quantième ignoré (5) ;
   voie sans numéro acceptée sans code postal (1) ; IBAN non masqué (4) ; « Administration » masquée en entier (1) ; citation
   laissée sur le texte retraduit (1) ; champ « personne » sans contrôle (3) ; montant non lu en nombre (6) ; ordre inconnu réduit
   au dernier mot (7) ; empreinte sur le texte retraduit (1) ; devise hors de l’identité du montant (2) ; montant à deux lectures
   accepté (1) ; voie en minuscules arrêtée au premier mot (1) ; forme voisine déjà écrite non reconnue (1) ; options hors du
-  masquage (4). **Non éprouvé par mutation** : la lecture d’une option dans le texte masqué (`fill.ts:229`) — avec la méthode
+  masquage (4) ; puis, sur le code final : quantième ignoré, reposée (5) ; date acceptée après toute particule (1) ; zéro détaché
+  pour tout numéro (1) ; « francs suisses » coupé (1). **Non éprouvé par mutation** : la lecture d’une option dans le texte masqué (`fill.ts:229`) — avec la méthode
   d’essai, la réponse retraduite suffit ; elle n’est prouvée que par l’essai unitaire d’`optionReply`.
 
   **Limites nouvelles ou toujours vraies**
@@ -939,6 +945,8 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
   - Un **nom entier** écrit autrement que dans la liste (alias, « MARTIN Jean ») revient toujours sous le nom de la liste dans les
     réponses (règle « même personne, même étiquette », inchangée) ; seule la citation de réunion garde l’écriture d’origine.
   - IBAN : toute suite « deux lettres, deux chiffres, groupes de quatre » est masquée, même une référence qui n’en est pas un.
+  - Forme voisine : « Courriel : 1 par jour » ou « Personne : 1 » dans une réponse sont pris pour une écriture voisine d’une
+    étiquette (refus prudent) ; une suite « 05 10 15 20 25 » reste lue comme un téléphone (comportement d’avant, inchangé).
   - « Réunion — actions » vers une connexion de ce poste : toujours pas de contrôle des étiquettes (rien n’y est masqué).
   - E2E : seul le nom seul (avec l’IBAN) a un parcours d’écran neuf ; options masquées, champ « personne », formes voisines,
     question « Administration » et citations sont prouvés par les essais d’intégration.
@@ -948,9 +956,30 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
   le champ « personne » et le prénom masqué de fait, voir la section) ; questions 8, 10, 11, 12 ; D12, D13 ; D14 (passages) ;
   D4, D5, D7.
 
+  **Commandes exécutées et décomptes recopiés des sorties** (relance 2, sur le code final sauf mention)
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier IA-ANON`, au début et à la fin : « Verdict : aucun chevauchement
+    trouvé » ; bloquants nouveaux 0, déjà connus 0, à examiner 0, informations 13 (attributions doubles AP / IA-ANON).
+  - `npm ci` (conteneur sans dépendances) : code de sortie 0. `npm run typecheck` : code de sortie 0. `npm run lint:boundaries` :
+    « Frontières d’architecture : conformes. »
+  - `npx vitest run ia-anon` : `Test Files 20 passed (20)`, `Tests 274 passed (274)`.
+  - Essais voisins, un seul vitest (`npx vitest run providers acces access preset connectors migrations-frozen inventaire inventory
+    ap-t15 guide assistant catalog ia-anon contract registry item-editor recordings c2- transcri meeting people`), **avant les trois
+    resserrements** : `Test Files 5 failed | 210 passed (215)` ; `Tests 7 failed | 2621 passed | 55 skipped (2683)`. Les 7 échoués
+    sont ceux des listes figées (D1, D10), non touchés.
+  - `node scripts/build.mjs` : code de sortie 0 (« Build terminé »), refait après les resserrements.
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les sept fichiers `tests/e2e/ia-anon-*.spec.ts` (`etape1` à `5`,
+    `voix`, `relance2`) et cinq voisins (`providers`, `providers-assistant-projet`, `providers-assistant-administration`,
+    `providers-meeting-source`, `ap-t15-donnees-ia`) : `13 passed (41.6s)`, 0 échoué, 0 ignoré (dont 8 parcours `ia-anon-*`).
+  - Suite complète `npx vitest run`, une fois, sur le code final : `Test Files 11 failed | 1607 passed | 5 skipped (1623)` ;
+    `Tests 26 failed | 18079 passed | 2 expected fail | 202 skipped (18309)`. Les 26 échoués, par fichier : les **7 de D1 / D10**
+    (`migrations-frozen` 1, `providers-migration-0003` 1, `connectors-portees` 1, `providers-ask-contract` 1,
+    `presets-sans-assistant` 3) et **19 dans des fichiers que je n’ai pas touchés** (`one-wasm-component` 10, `documents-one` 4,
+    `one-wasm-parity` 2, `formats-pieces` 2, `formats-matrix` 1) — mêmes fichiers et mêmes nombres qu’aux deux passages complets
+    précédents ; je ne les ai pas relancés sur la base. Aucun essai `ia-anon-*` n’échoue dans ce passage.
+
 - 2026-11-19 — **Relance 3 — corrections de la relecture de suivi de la relance 2 (deux importants, trois mineurs, une décision
   revue) ; à intégrer et à vérifier par l’orchestrateur sur le produit assemblé.** Branche `claude/ia-anon` avancée d’abord sur
-  les 14 commits distants des relances 1 et 2 (avance rapide, aucun conflit). `check-overlaps --statique --chantier IA-ANON` au
+  les 14 commits distants des relances 1 et 2 (avance rapide, aucun conflit) ; un quinzième commit de la relance 2 (journal de la fiche seulement, `ba90fc1`), arrivé pendant la relance 3, a été fusionné au moment de pousser — conflit dans le journal de cette fiche seulement, les deux textes gardés. `check-overlaps --statique --chantier IA-ANON` au
   début et à la fin : « aucun chevauchement trouvé ». Fichiers attribués seulement, plus le guide (section des assistants) ;
   aucun fichier partagé ni passage borné touché ; contrat `assistantFill` inchangé (ligne D2 du journal des contrats non
   modifiée).
