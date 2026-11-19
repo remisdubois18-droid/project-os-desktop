@@ -8,6 +8,7 @@ import type { ProjectResources } from '../../src/core/contracts/api/resources';
 import cardSource from '../../src/renderer/features/resources/ResourceCardDialog.tsx?raw';
 import tabSource from '../../src/renderer/features/resources/ResourcesTab.tsx?raw';
 import messagesSource from '../../src/renderer/features/resources/resources-messages.ts?raw';
+import readSource from '../../src/renderer/features/resources/resources-read.ts?raw';
 import { resourcesFeature } from '../../src/renderer/features/resources';
 import { checkDraft, costText, parseAmount, partsText, personRows, rateCellText, restText } from '../../src/renderer/features/resources/resources-messages';
 
@@ -21,6 +22,14 @@ const base: ProjectResources = {
     { itemId: 'i2', ref: 'A-2', title: 'Câblage', load: 4, person: null, done: false, rest: 100, parts: [] },
     { itemId: 'i3', ref: 'A-3', title: 'Fini', load: 8, person: 'Marie Durand', done: true, rest: 100, parts: [] },
     { itemId: 'i4', ref: 'A-4', title: 'Retirée', load: 2, person: null, done: false, rest: 50, parts: [{ personId: null, name: null, percent: 50 }] },
+  ],
+  // Charge par personne rendue par le serveur. Volontairement **autre** que ce qu'un calcul d'écran tirerait des éléments ci-dessus
+  // (qui donnerait Marie 6, Paul 4, sans ressource 6) : l'écran doit la recopier, jamais la recalculer.
+  loads: [
+    { personId: 'm', name: 'Marie Durand', load: 14.34 },
+    { personId: 'p', name: 'Paul Petit', load: 3.66 },
+    { personId: null, name: 'Zoé Externe', load: 2 },
+    { personId: null, name: null, load: 5 },
   ],
   rateAccess: false,
   rates: null,
@@ -74,15 +83,25 @@ describe('BAO-5 — contrôle des parts saisies', () => {
 });
 
 describe('BAO-5 — lignes du tableau des personnes', () => {
-  it('sans le droit des taux : la charge seule, tirée des éléments lus (terminés exclus) ; aucun taux, aucun coût', () => {
+  it('sans le droit des taux : les lignes sont la charge par personne rendue par le serveur, recopiée telle quelle (aucun calcul d’écran) ; aucun taux, aucun coût', () => {
     const rows = personRows(base);
-    expect(rows.map((r) => [r.label, r.personId, r.load])).toEqual([['Marie Durand', 'm', 6], ['Paul Petit', 'p', 4], ['Sans ressource', null, 6]]);
+    expect(rows.map((r) => [r.key, r.label, r.personId, r.load])).toEqual([
+      ['m', 'Marie Durand', 'm', 14.34],
+      ['p', 'Paul Petit', 'p', 3.66],
+      ['n:Zoé Externe', 'Zoé Externe', null, 2],
+      ['-', 'Sans ressource', null, 5],
+    ]);
     for (const r of rows) expect([r.rate, r.cost]).toEqual([undefined, null]);
+    // Les éléments ne servent pas au calcul : sans eux, mêmes lignes.
+    expect(personRows({ ...base, items: [] })).toEqual(rows);
+    // Hors de la liste : un nom écrit sur un élément ; la charge sans ressource n'est pas dite « hors de la liste ».
+    expect(rows.map((r) => r.outside)).toEqual([false, false, true, false]);
   });
   it('avec le droit : les lignes du coût rendu par le serveur, puis les personnes qui ont un taux sans charge', () => {
     const entry = { sourcePersonId: 'p', amount: 300, currency: '€', unit: 'j', updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' };
     const rows = personRows({
       ...base,
+      loads: [{ personId: 'm', name: 'Marie Durand', load: 6 }],
       rateAccess: true,
       rates: [{ personId: 'p', conflict: false, entries: [entry] }],
       cost: { configured: true, unit: 'j', currency: '€', items: [], notApplied: [], explanations: [], total: { load: 6, cost: 0, unratedLoad: 6 }, people: [{ personId: 'm', name: 'Marie Durand', load: 6, cost: 0, unratedLoad: 6, rate: null, notApplied: null }] },
@@ -106,14 +125,21 @@ describe('BAO-5 — garde-fous lus dans les sources', () => {
       const direct = [...source.matchAll(/[^A-Za-z]call\('([a-zA-Z.]+)'/g)].map((m) => m[1]);
       expect(direct.every((m) => m === 'resources.assign' || m === 'resources.setRate'), `${name} : ${direct.join(', ')}`).toBe(true);
     }
-    expect(tabSource).toContain("callIfAllowed('resources.project'");
+    // L'onglet lit par `readProjectResources` : le droit d'abord (sans trace), l'appel seulement s'il est acquis.
+    expect(tabSource).toContain('readProjectResources(projectId)');
+    expect(tabSource).not.toContain("'resources.project'");
+    expect(readSource).toContain("decisionFor('resources.project', projectId)");
+    expect([...readSource.matchAll(/[^A-Za-z]call(?:For)?\(/g)]).toHaveLength(1);
+    // L'écran ne calcule plus la charge : ni produit, ni arrondi dans les lignes des personnes.
+    const rowsCode = messagesSource.slice(messagesSource.indexOf('export function personRows'));
+    for (const sign of ['Math.round', '* p.percent', 'it.load', 'r.items']) expect(rowsCode, sign).not.toContain(sign);
     expect(cardSource).toContain("callIfAllowed('resources.person'");
     expect(cardSource).toContain("callIfAllowed('portfolio.capacities'");
     expect(cardSource).toContain("callIfAllowed('finance.workload'");
   });
   it('aucun mot d’évaluation ni de comparaison entre personnes dans les écrans', () => {
     // Commentaires retirés : seuls le code et les textes affichés sont lus.
-    const shown = `${tabSource}\n${cardSource}\n${messagesSource}`
+    const shown = `${tabSource}\n${cardSource}\n${messagesSource}\n${readSource}`
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '')
       .toLowerCase();
