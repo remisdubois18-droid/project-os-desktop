@@ -15,7 +15,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalLeave, WorkcalLeaves, WorkcalPart, WorkcalSelf } from '../../../core/contracts/api/workcal';
 import { newId } from '../../../core/domain/ids';
-import { LEAVE_LIST_MAX, LEAVE_PENDING_MAX, leaveRecorded, leaveSpanProblem, leaveTransition, mayDecideLeave, type LeaveAction, type LeaveStatus } from '../../../core/domain/leave';
+import { LEAVE_LIST_MAX, LEAVE_PENDING_LIST_MAX, LEAVE_PENDING_MAX, leaveRecordHidesNameLine, leaveRecorded, leaveSpanProblem, leaveTransition, mayDecideLeave, type LeaveAction, type LeaveStatus } from '../../../core/domain/leave';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 import type { WorkcalService } from './service';
@@ -85,26 +85,35 @@ export class LeaveService {
     if (!self.team || self.accountId === null) return { team: self.team, accountId: null, admin: false, hasManager: false, requests: [] };
     const me = self.accountId;
     const accounts = this.accounts();
-    // Comptes dont ce compte lit les demandes à cet instant : le sien, et ceux qu'il peut valider. Le filtre est dans la requête, et la
-    // lecture est bornée aux plus récentes (rien n'est supprimé, D-64 : la table ne fait que grandir).
+    // Comptes dont ce compte lit les demandes à cet instant : le sien, et ceux qu'il peut valider. Le filtre est dans la requête (rien n'est
+    // supprimé, D-64 : la table ne fait que grandir). Deux lectures bornées à part : les demandes **en attente d'abord** (jamais cachées par
+    // des demandes décidées plus récentes), puis les décidées et retirées, les plus récentes d'abord.
     const readable = [...accounts.keys()].filter((id) => id === me || this.canDecide(self, me, id, accounts));
     if (!readable.includes(me)) readable.push(me);
-    const rows = this.s.db
-      .all<LeaveRow>(`SELECT ${COLUMNS} FROM workcal_leave_requests WHERE account IN (${readable.map(() => '?').join(', ')}) ORDER BY created_at DESC, rowid DESC LIMIT ?`, ...readable, LEAVE_LIST_MAX)
-      .filter((r) => r.account === me || this.canDecide(self, me, r.account, accounts));
+    const marks = readable.map(() => '?').join(', ');
+    const read = (where: string, max: number): LeaveRow[] =>
+      this.s.db.all<LeaveRow>(`SELECT ${COLUMNS} FROM workcal_leave_requests WHERE account IN (${marks}) AND ${where} ORDER BY created_at DESC, rowid DESC LIMIT ?`, ...readable, max);
+    const rows = [...read(`status = 'pending'`, LEAVE_PENDING_LIST_MAX), ...read(`status <> 'pending'`, LEAVE_LIST_MAX)].filter((r) => r.account === me || this.canDecide(self, me, r.account, accounts));
     // « Inscrite » : relu dans les jours non travaillés actifs de la personne (le lecteur des jours de travail), jamais une marque à part.
+    // Toutes les lignes sont lues ici, côté service ; seuls deux oui ou non en sortent (`recorded`, `nameLine`), jamais une ligne.
     const offByAccount = new Map<string, ReturnType<typeof readPeople>['people'][number]['off']>();
-    if (rows.some((r) => r.status === 'approved')) for (const p of readPeople(this.s.db).people) if (p.account !== null) offByAccount.set(p.account, p.off);
+    const people = rows.some((r) => r.status === 'approved') ? readPeople(this.s.db).people : [];
+    for (const p of people) if (p.account !== null) offByAccount.set(p.account, p.off);
     const requests = rows.map((r): WorkcalLeave => {
       const span = { from: r.from_day, to: r.to_day, part: r.part };
       const mine = r.account === me;
+      const recorded = r.status === 'approved' && leaveRecorded(span, offByAccount.get(r.account) ?? []);
+      const accountName = accounts.get(r.account)?.name ?? '';
       return {
         id: r.id,
         account: r.account,
-        accountName: accounts.get(r.account)?.name ?? '',
+        accountName,
         ...span,
         status: r.status,
-        recorded: r.status === 'approved' && leaveRecorded(span, offByAccount.get(r.account) ?? []),
+        recorded,
+        // Dit seulement à qui peut inscrire (la personne, l'Administrateur) une demande validée et pas encore inscrite : un compte non
+        // administrateur ne lit pas la ligne saisie par son nom (`workcal.get` ne lui rend que la ligne de son compte).
+        nameLine: r.status === 'approved' && !recorded && (mine || self.admin) && leaveRecordHidesNameLine(r.account, accountName, people),
         decidedBy: r.decided_by,
         decidedByName: r.decided_by === null ? null : (accounts.get(r.decided_by)?.name ?? ''),
         decidedAt: r.decided_at,

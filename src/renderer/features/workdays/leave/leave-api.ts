@@ -7,11 +7,11 @@
  * y est ajoutée, puis l'ordinaire `workcal.setPerson` écrit la liste entière. La décision, elle, n'écrit jamais aucun jour.
  */
 import type { WorkcalLeave, WorkcalLeaves, WorkcalPart } from '../../../../core/contracts/api/workcal';
-import { leaveRecordHidesNameLine, recordParamsWithLeave } from '../../../../core/domain/leave';
+import { leaveRecordBlocked, recordParamsWithLeave } from '../../../../core/domain/leave';
 import { accountOfStatus, ApiError, call, callFor, type AccountPin } from '../../../api/client';
 
 export const NAME_LINE_PROBLEM =
-  'Des jours de travail ont été saisis au nom de cette personne avant son compte : inscrire l’absence ici les masquerait. L’absence n’a pas été inscrite ; l’Administrateur reporte d’abord ces jours sur le compte de la personne, dans « Mes jours de travail ».';
+  'Des jours de travail ont été saisis au nom de cette personne avant son compte : inscrire l’absence ici les masquerait. L’absence n’a pas été inscrite ; la demande reste « validée, à inscrire ». Si vous n’êtes pas Administrateur, demandez à un Administrateur de reporter d’abord ces jours sur le compte de la personne, dans « Mes jours de travail » ; l’absence pourra ensuite être inscrite.';
 
 export interface LeaveView {
   /** Compte sous lequel la lecture a été faite ; les gestes partent sous ce même compte. */
@@ -36,11 +36,12 @@ export const decideLeave = (view: LeaveView, r: Pick<WorkcalLeave, 'id' | 'rev'>
  * Inscrit l'absence validée dans les jours de la personne : relit l'état, ajoute l'absence à ce qui est déjà saisi, écrit par `workcal.setPerson`.
  * Le serveur refuse tout compte qui n'est ni la personne ni l'Administrateur (inchangé) ; puis les demandes sont relues (« inscrite » se calcule).
  */
-export async function recordLeave(view: LeaveView, r: Pick<WorkcalLeave, 'account' | 'accountName' | 'from' | 'to' | 'part'>): Promise<WorkcalLeaves> {
+export async function recordLeave(view: LeaveView, r: Pick<WorkcalLeave, 'account' | 'accountName' | 'from' | 'to' | 'part' | 'nameLine'>): Promise<WorkcalLeaves> {
   const state = await callFor(view.account, 'workcal.get');
   const person = state.people.find((p) => p.account === r.account) ?? null;
-  // Des jours saisis par le nom de la personne seraient masqués par la ligne de son compte : ne rien inscrire d'office, le dire.
-  if (leaveRecordHidesNameLine(r.account, r.accountName, state.people)) throw new ApiError('VALIDATION', NAME_LINE_PROBLEM);
+  // Des jours saisis par le nom de la personne seraient masqués par la ligne de son compte : ne rien inscrire d'office, le dire. Un compte non
+  // administrateur ne lit pas cette ligne (`workcal.get` ne lui rend que la sienne) : c'est le service qui dit qu'elle existe (`nameLine`).
+  if (leaveRecordBlocked(r, state.people)) throw new ApiError('VALIDATION', NAME_LINE_PROBLEM);
   await callFor(view.account, 'workcal.setPerson', recordParamsWithLeave(r.account, person, { from: r.from, to: r.to, part: r.part }));
   return callFor(view.account, 'workcal.leaves');
 }

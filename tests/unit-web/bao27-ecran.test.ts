@@ -26,7 +26,7 @@ import indexFile from '../../src/renderer/features/workdays/index.tsx?raw';
 import guide13File from '../../docs/guide/13-comptes-equipe.md?raw';
 
 const leave = (over: Partial<WorkcalLeave>): WorkcalLeave => ({
-  id: 'd-1', account: 'acc-marie', accountName: 'Marie', from: '2031-03-10', to: '2031-03-14', part: 'day', status: 'pending', recorded: false,
+  id: 'd-1', account: 'acc-marie', accountName: 'Marie', from: '2031-03-10', to: '2031-03-14', part: 'day', status: 'pending', recorded: false, nameLine: false,
   decidedBy: null, decidedByName: null, decidedAt: null, rev: 1, createdAt: '2026-11-19T10:00:00.000Z', mine: true, canDecide: false, ...over,
 });
 const decided = { decidedBy: 'acc-paul', decidedByName: 'Paul', decidedAt: '2026-11-20T12:00:00.000Z', rev: 2 };
@@ -126,8 +126,8 @@ describe('BAO-27 : câblage de l’écran', () => {
     expect(apiFile.indexOf("'workcal.get'")).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
     expect(apiFile).toContain('recordParamsWithLeave(');
     // Jours saisis par le nom avant le compte : l'écran n'inscrit pas d'office (il le dit), et le contrôle précède l'écriture.
-    expect(apiFile.indexOf('leaveRecordHidesNameLine(')).toBeGreaterThan(apiFile.indexOf("'workcal.get'"));
-    expect(apiFile.lastIndexOf('leaveRecordHidesNameLine(')).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
+    expect(apiFile.indexOf('leaveRecordBlocked(')).toBeGreaterThan(apiFile.indexOf("'workcal.get'"));
+    expect(apiFile.lastIndexOf('leaveRecordBlocked(')).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
     // Une relecture en échec ne laisse pas les demandes lues avant à l'écran.
     expect(viewFile).toContain('if (q.error) return <ErrorBanner error={q.error} />;');
     // L'écran n'écrit jamais les jours autrement, et ne lit aucune horloge.
@@ -160,6 +160,26 @@ describe('BAO-27 : guide', () => {
       'sauvegarde complète',
       'sans authentification',
     ]) expect(section, phrase).toContain(phrase);
+  });
+  it('relance 1 : la section dit vrai sur la sauvegarde complète, et dit les deux limites de l’inscription', () => {
+    const section = guide.slice(start, end).replace(/\n/g, ' ').replace(/ {2,}/g, ' ');
+    // La sauvegarde complète porte les demandes : « copiée sur aucun autre ordinateur » était trop affirmatif, au guide comme à l'écran.
+    expect(section).not.toContain('copiée sur aucun autre ordinateur');
+    expect(LEAVE_STATION_NOTE).not.toContain('copiée sur aucun autre ordinateur');
+    for (const phrase of [
+      'n’est pas envoyée aux autres postes par la synchronisation',
+      'dates et états, sans motif',
+      'restaurée sur un autre ordinateur',
+      'état initial d’un point',
+      'le point vide la table des demandes à son chargement',
+      'ne figure ni dans l’export',
+      'deux demandes en attente qui se chevauchent',
+      'déjà couverte par une absence plus large',
+      'saisis à son nom',
+      'demandes en attente sont toujours montrées',
+    ]) expect(section, phrase).toContain(phrase);
+    expect(LEAVE_STATION_NOTE).toContain('Cette demande reste sur ce poste');
+    expect(LEAVE_STATION_NOTE).toContain('sauvegarde complète');
   });
   it('« aucun motif » reste vrai dans la section d’avant, inchangée', () => {
     expect(guide).toContain('et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé.');
