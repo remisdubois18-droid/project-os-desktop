@@ -247,6 +247,9 @@ impression de l'onglet sans perte du tableau.
    l'emplacement « Suivi agile » du Studio, sur une copie de la méthode. Une nouvelle version fournie serait un chantier à part
    (lié à BAO-1, modules actifs dès le premier projet).
 
+3. **Nom de l'onglet.** Proposition appliquée en attendant : « Suivi des sprints », pour ne pas doubler la vue « Sprints » des
+   méthodes fournies. Un autre nom (ex. « Agile », « Vélocité ») se change en une ligne (`features/agile/index.tsx`).
+
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-259).
@@ -257,3 +260,8 @@ impression de l'onglet sans perte du tableau.
   Constat : `methods.importDefinition` passe aujourd'hui la barre « zéro bloquant » (`barIssues`, SM-04), blocs de modules
   compris : un fichier de méthode au bloc faux est **refusé** à l'import (et non seulement averti, contrairement à la fiche
   l. 758-763) ; le relais du fichier du projet et le rejeu restent souples. L'essai d'intégration fige le comportement réel.
+2026-11-19 — étape 2 livrée sur la branche : `src/core/agile/sprints.ts` (pur) et onglet de projet (groupe pilotage, ordre 36).
+  Écart de libellé : l'onglet s'appelle « Suivi des sprints » (clé `agile`) et non « Sprints » : la méthode fournie « Scrum :
+  itérations courtes » 2.0.0 a déjà une vue « Sprints » (liste des sprints), et deux onglets du même nom seraient ambigus, au
+  lecteur d'écran surtout (constaté par l'e2e). Voir la question 3.
+
