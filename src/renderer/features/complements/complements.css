@@ -3,3 +3,4 @@
 .complements-insert > summary { cursor: pointer; font-weight: 600; }
 .complements-body { display: grid; gap: 8px; justify-items: start; margin-top: 6px; }
 .complements-check { display: flex; gap: 6px; align-items: flex-start; }
+.complements-views { border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px; display: grid; gap: 2px; }
