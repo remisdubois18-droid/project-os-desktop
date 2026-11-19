@@ -89,7 +89,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
 
     await tab.click();
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('+14 jours de travail');
-    await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toContainText('2');
+    await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('0 jour de travail');
     await expect(page.locator('tr[data-change-ref="C-1"]')).toHaveAttribute('data-status', 'approved');
 

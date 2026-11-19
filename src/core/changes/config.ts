@@ -10,7 +10,6 @@ import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type MethodDefinition } from '../contracts/method';
 import { readDeclared } from '../domain/method-reader';
 import { TRAIT_LABELS } from '../domain/method-model';
-import { resolveFinanceConfig } from '../finance/config';
 
 export const CHANGES_MODULE_ID = 'changes';
 
@@ -25,8 +24,8 @@ export interface ChangeTypeConfig {
 
 export interface ChangesConfig {
   types: ChangeTypeConfig[];
-  /** Type de ligne budgétaire (trait `cost`, réglé dans `modules.finance`) où reporter un impact sur le coût (étape 4). */
-  budgetTypeKey?: string | undefined;
+  // Le type de ligne budgétaire du report au budget (étape 4) n'est pas encore dans le bloc : il viendra après
+  // l'intégration de BAO-8, avec la lecture de la configuration du budget telle que BAO-8 la laisse.
 }
 
 export interface ChangesConfigState {
@@ -45,12 +44,11 @@ export const ChangeTypeConfigSchema = z.strictObject({
 
 export const ChangesConfigSchema = z.strictObject({
   types: z.array(ChangeTypeConfigSchema).min(1, 'Au moins un type de demande de changement.').max(20),
-  budgetTypeKey: keySchema.optional(),
 });
 
 const PREFIX = 'modules.changes';
 
-/** Cohérence du bloc avec une définition : types de trait `change`, champs existants de type nombre, ligne budgétaire. */
+/** Cohérence du bloc avec une définition : types de trait `change`, champs existants de type nombre. */
 export function crossCheckChangesConfig(config: ChangesConfig, def: MethodDefinition): Issue[] {
   const issues: Issue[] = [];
   config.types.forEach((cfg, i) => {
@@ -70,15 +68,6 @@ export function crossCheckChangesConfig(config: ChangesConfig, def: MethodDefini
     check(cfg.delayField, `${p}.delayField`, 'Impact sur le délai');
     check(cfg.costField, `${p}.costField`, 'Impact sur le coût');
   });
-  if (config.budgetTypeKey) {
-    const path = `${PREFIX}.budgetTypeKey`;
-    const type = def.objectTypes.find((t) => t.key === config.budgetTypeKey);
-    if (!type) issues.push({ path, message: `Type de ligne budgétaire inconnu : ${config.budgetTypeKey}.` });
-    else if (!type.traits.includes('cost')) issues.push({ path, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.cost} ».` });
-    else if (!resolveFinanceConfig(def).config?.budget?.types.some((t) => t.typeKey === type.key)) {
-      issues.push({ path, message: `Le type « ${type.label} » n’est pas réglé dans le budget de la méthode (module Budget et charge).` });
-    }
-  }
   return issues;
 }
 
