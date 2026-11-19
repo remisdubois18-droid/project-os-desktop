@@ -1,0 +1,441 @@
+/**
+ * Marchés et achats (UC-18, BAO-10) : par marché, montant initial, avenants, montant actuel, part des avenants, commandé,
+ * facturé, reste sous le plafond, devis non suivis, préavis ; alertes. Fonctions pures, calcul à la lecture.
+ *
+ * Règles :
+ * - les objets supprimés (corbeille) sont absents ; un champ `reference` vers un objet supprimé, absent ou d'un type hors
+ *   du bloc est traité comme vide, et l'explication le dit ;
+ * - un objet annulé (catégorie d'état `cancelled`) est exclu des sommes et des alertes ;
+ * - explications : nombres et libellés de champs ou de types seulement, jamais un titre ni une référence d'objet ;
+ * - un message d'alerte ne nomme que l'objet de son `itemId` ;
+ * - aucun seuil ni ratio par défaut : sans réglage de la méthode, aucune alerte de seuil (R-06).
+ */
+import type { FieldValues, Item } from '../contracts/entities';
+import type {
+  PieceKind,
+  ProcurementAlert,
+  ProcurementAmendmentRow,
+  ProcurementConfig,
+  ProcurementConfigState,
+  ProcurementContractRow,
+  ProcurementExplanation,
+  ProcurementPieceRow,
+  ProcurementSummary,
+  ProcurementSupplierRef,
+} from '../contracts/api/procurement';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { addDays, dayNumber, isIsoDate } from '../domain/dates';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { plural } from '../domain/text';
+import { formatAmount, roundAmount } from '../finance/format';
+
+/* Copie locale assumée de deux aides privées de `finance/budget.ts` (tenu par BAO-8 ; CH-12 : aucune réécriture de l'original). */
+function num(values: FieldValues, key: string | undefined): number | null {
+  if (!key) return null;
+  const v = values[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
+  return key ? type?.fields.find((f) => f.key === key) : undefined;
+}
+
+const KIND_LABEL: Record<PieceKind, { one: string; many: string }> = {
+  quote: { one: 'devis', many: 'devis' },
+  order: { one: 'commande', many: 'commandes' },
+  invoice: { one: 'facture', many: 'factures' },
+};
+
+/** Devise : celle du bloc, sinon celle du budget (`modules.finance.budget.currency`), sinon « € ». */
+export function procurementCurrency(def: MethodDefinition, config: ProcurementConfig | null | undefined): string {
+  if (config?.currency) return config.currency;
+  const fin = def.modules?.finance as { budget?: { currency?: unknown } } | undefined;
+  const c = fin?.budget?.currency;
+  return typeof c === 'string' && c.trim() !== '' ? c.trim() : '€';
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
+const refId = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+interface Ctx {
+  def: MethodDefinition;
+  byId: Map<string, Item>;
+  stateOf: (i: Item) => { label: string | null; category: ProcurementContractRow['category'] };
+}
+
+/** Désignation d'un fournisseur : objet d'un type de fournisseur du bloc (titre), ou texte saisi. */
+function supplierOf(ctx: Ctx, type: ObjectTypeDef | undefined, key: string | undefined, values: FieldValues, supplierTypes: Set<string>): ProcurementSupplierRef | null {
+  const f = fieldIn(type, key);
+  if (!f) return null;
+  const v = values[f.key];
+  if (f.type === 'text') {
+    const t = text(v);
+    return t === null ? null : { itemId: null, label: t };
+  }
+  const id = refId(v);
+  const target = id ? ctx.byId.get(id) : undefined;
+  return target && supplierTypes.has(target.typeKey) ? { itemId: target.id, label: target.title } : null;
+}
+
+type RefOutcome = { id: string | null; status: 'none' | 'ok' | 'missing' | 'foreign' };
+
+/** Lien `reference` : vide, retenu, objet supprimé ou absent (`missing`), ou objet d'un type hors de `allowed` (`foreign`). */
+function follow(ctx: Ctx, values: FieldValues, key: string | undefined, allowed: Set<string>): RefOutcome {
+  const id = key ? refId(values[key]) : null;
+  if (!id) return { id: null, status: 'none' };
+  const target = ctx.byId.get(id);
+  if (!target) return { id: null, status: 'missing' };
+  if (!allowed.has(target.typeKey)) return { id: null, status: 'foreign' };
+  return { id, status: 'ok' };
+}
+
+function emptySummary(def: MethodDefinition, state: ProcurementConfigState, today: string): ProcurementSummary {
+  return {
+    configured: false,
+    issues: state.issues,
+    currency: procurementCurrency(def, state.config),
+    today,
+    contracts: [],
+    amendments: [],
+    pieces: [],
+    suppliers: [],
+    alerts: [],
+    explanations: [
+      {
+        key: 'config',
+        label: 'Configuration',
+        value: null,
+        text: state.issues.length
+          ? 'La configuration des marchés et achats de la méthode est invalide : corrigez le bloc « modules.procurement » dans Méthodes.'
+          : 'La méthode de ce projet ne configure pas de marchés ni d’achats (bloc « modules.procurement » absent).',
+      },
+    ],
+    types: { contracts: [], amendments: [], pieces: [], suppliers: [] },
+    budgetLinked: false,
+  };
+}
+
+/** Somme arrondie au centième. */
+const sum = (xs: number[]) => xs.reduce((a, b) => roundAmount(a + b), 0);
+
+export function computeProcurement(def: MethodDefinition, state: ProcurementConfigState, items: Item[], today: string): ProcurementSummary {
+  const config = state.config;
+  if (!config) return emptySummary(def, state, today);
+  const currency = procurementCurrency(def, config);
+  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const live = items.filter((i) => !i.deletedAt);
+  const ctx: Ctx = {
+    def,
+    byId: new Map(live.map((i) => [i.id, i])),
+    stateOf: (i) => {
+      const st = findState(findWorkflow(def, i.typeKey), i.state);
+      return { label: st?.label ?? null, category: st?.category ?? null };
+    },
+  };
+  const contractCfgs = config.contracts.filter((c) => findType(def, c.typeKey));
+  const amendmentCfgs = (config.amendments ?? []).filter((c) => findType(def, c.typeKey));
+  const pieceCfgs = (config.pieces ?? []).filter((c) => findType(def, c.typeKey));
+  const supplierTypes = new Set((config.suppliers ?? []).filter((c) => findType(def, c.typeKey)).map((c) => c.typeKey));
+  const contractTypes = new Set(contractCfgs.map((c) => c.typeKey));
+  const typesOfKind = (k: PieceKind) => new Set(pieceCfgs.filter((c) => c.kind === k).map((c) => c.typeKey));
+  const contractCfgOf = new Map(contractCfgs.map((c) => [c.typeKey, c]));
+  const amendmentCfgOf = new Map(amendmentCfgs.map((c) => [c.typeKey, c]));
+  const pieceCfgOf = new Map(pieceCfgs.map((c) => [c.typeKey, c]));
+  const labelOf = (typeKey: string) => findType(def, typeKey)?.label ?? typeKey;
+  const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+
+  /* Liens ignorés (explications globales, sans désignation d'objet). */
+  let missingLinks = 0;
+  let foreignLinks = 0;
+  const note = (o: RefOutcome) => {
+    if (o.status === 'missing') missingLinks++;
+    if (o.status === 'foreign') foreignLinks++;
+  };
+
+  /* Avenants. */
+  const amendments: ProcurementAmendmentRow[] = live
+    .filter((i) => amendmentCfgOf.has(i.typeKey))
+    .map((i) => {
+      const cfg = amendmentCfgOf.get(i.typeKey)!;
+      const st = ctx.stateOf(i);
+      const link = follow(ctx, i.fields, cfg.contractField, contractTypes);
+      note(link);
+      const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
+      return {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        typeLabel: labelOf(i.typeKey),
+        state: i.state,
+        stateLabel: st.label,
+        excluded: st.category === 'cancelled',
+        amount: num(i.fields, cfg.amountField),
+        date: isIsoDate(d) ? d : null,
+        contractId: link.id,
+      };
+    })
+    .sort(byRef);
+
+  /* Pièces. */
+  const quoteTypes = typesOfKind('quote');
+  const orderTypes = typesOfKind('order');
+  const budgetRefTypes = new Set<string>();
+  for (const c of pieceCfgs) {
+    const f = fieldIn(findType(def, c.typeKey), c.budgetLineField);
+    if (f?.refType) budgetRefTypes.add(f.refType);
+  }
+  const pieces: ProcurementPieceRow[] = live
+    .filter((i) => pieceCfgOf.has(i.typeKey))
+    .map((i) => {
+      const cfg = pieceCfgOf.get(i.typeKey)!;
+      const type = findType(def, i.typeKey);
+      const st = ctx.stateOf(i);
+      const contract = follow(ctx, i.fields, cfg.contractField, contractTypes);
+      note(contract);
+      const line = follow(ctx, i.fields, cfg.budgetLineField, budgetRefTypes);
+      note(line);
+      const previous = cfg.kind === 'order' ? follow(ctx, i.fields, cfg.quoteField, quoteTypes) : cfg.kind === 'invoice' ? follow(ctx, i.fields, cfg.orderField, orderTypes) : { id: null, status: 'none' as const };
+      note(previous);
+      const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
+      return {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        typeLabel: type?.label ?? i.typeKey,
+        kind: cfg.kind,
+        state: i.state,
+        stateLabel: st.label,
+        excluded: st.category === 'cancelled',
+        amount: num(i.fields, cfg.amountField),
+        date: isIsoDate(d) ? d : null,
+        contractId: contract.id,
+        budgetLineId: line.id,
+        supplier: supplierOf(ctx, type, cfg.supplierField, i.fields, supplierTypes),
+        previousId: previous.id,
+        withoutOrder: cfg.kind === 'invoice' && !!cfg.orderField && previous.id === null,
+        followed: null,
+      };
+    })
+    .sort(byRef);
+  // Devis suivis : une commande non annulée qui désigne le devis.
+  const quotesTracked = pieceCfgs.some((c) => c.kind === 'order' && c.quoteField);
+  const followedQuotes = new Set(pieces.filter((p) => p.kind === 'order' && !p.excluded && p.previousId).map((p) => p.previousId!));
+  for (const p of pieces) if (p.kind === 'quote' && quotesTracked) p.followed = followedQuotes.has(p.id);
+
+  /* Marchés. */
+  const alerts: ProcurementAlert[] = [];
+  const contracts: ProcurementContractRow[] = live
+    .filter((i) => contractCfgOf.has(i.typeKey))
+    .map((i): ProcurementContractRow => {
+      const cfg = contractCfgOf.get(i.typeKey)!;
+      const type = findType(def, i.typeKey);
+      const st = ctx.stateOf(i);
+      const excluded = st.category === 'cancelled';
+      const open = st.category !== 'cancelled' && st.category !== 'done';
+      const date = (key: string | undefined) => {
+        const v = key ? i.fields[key] : undefined;
+        return isIsoDate(v) ? v : null;
+      };
+      const start = date(cfg.startField ?? type?.roles?.start);
+      const end = date(cfg.endField ?? type?.roles?.due);
+      const noticeRaw = num(i.fields, cfg.noticeDaysField);
+      const noticeDays = noticeRaw === null ? null : Math.trunc(noticeRaw);
+      const noticeDeadline = end !== null && noticeDays !== null ? addDays(end, -noticeDays) : null;
+      const noticeDaysLeft = noticeDeadline !== null && isIsoDate(today) ? dayNumber(noticeDeadline) - dayNumber(today) : null;
+      const procField = fieldIn(type, cfg.procedureField);
+      const procKey = procField ? text(i.fields[procField.key]) : null;
+
+      const ams = amendments.filter((a) => a.contractId === i.id);
+      const amsCounted = ams.filter((a) => !a.excluded);
+      const amsEmpty = amsCounted.filter((a) => a.amount === null).length;
+      const amendmentsTotal = sum(amsCounted.map((a) => a.amount ?? 0));
+      const initial = num(i.fields, cfg.initialAmountField);
+      const current = initial === null && amsCounted.length === 0 ? null : roundAmount((initial ?? 0) + amendmentsTotal);
+      const amendmentShare = initial !== null && initial !== 0 ? Math.round((amendmentsTotal / initial) * 1000) / 10 : null;
+      const ceiling = num(i.fields, cfg.ceilingField);
+      const cap = ceiling ?? current;
+      const capSource: ProcurementContractRow['capSource'] = ceiling !== null ? 'ceiling' : current !== null ? 'current' : null;
+
+      const linked = pieces.filter((p) => p.contractId === i.id);
+      const counted = (k: PieceKind) => linked.filter((p) => p.kind === k && !p.excluded);
+      const orders = counted('order');
+      const invoices = counted('invoice');
+      const quotes = counted('quote');
+      const ordered = sum(orders.map((p) => p.amount ?? 0));
+      const invoiced = sum(invoices.map((p) => p.amount ?? 0));
+      const consumed = Math.max(ordered, invoiced);
+      const remaining = cap === null ? null : roundAmount(cap - consumed);
+      const quotesPending = quotesTracked ? quotes.filter((q) => q.followed === false).length : null;
+
+      /* Explications (nombres et libellés de champs seulement). */
+      const fLabel = (key: string | undefined, fallback: string) => fieldIn(type, key)?.label ?? fallback;
+      const initialLabel = fLabel(cfg.initialAmountField, 'Montant initial');
+      const ex: ProcurementExplanation[] = [];
+      ex.push({
+        key: 'initial',
+        label: 'Montant initial',
+        value: initial,
+        text: initial === null ? `Champ « ${initialLabel} » non renseigné : compté pour 0.` : `Valeur du champ « ${initialLabel} » : ${money(initial)}.`,
+      });
+      const amLabels = [...new Set(amsCounted.map((a) => fieldIn(findType(def, a.typeKey), amendmentCfgOf.get(a.typeKey)!.amountField)?.label ?? 'Montant'))];
+      const amParts = [`Somme du champ « ${amLabels.join(' / ') || 'Montant'} » de ${plural(amsCounted.length, 'avenant non annulé lié', 'avenants non annulés liés')}`];
+      if (amsEmpty) amParts.push(`${plural(amsEmpty, 'avenant sans valeur compté', 'avenants sans valeur comptés')} pour 0`);
+      if (ams.length > amsCounted.length) amParts.push(plural(ams.length - amsCounted.length, 'avenant annulé exclu', 'avenants annulés exclus'));
+      ex.push({ key: 'amendments', label: 'Avenants', value: amendmentsTotal, text: `${amParts.join(' ; ')} = ${money(amendmentsTotal)}.` });
+      ex.push({
+        key: 'current',
+        label: 'Montant actuel',
+        value: current,
+        text: current === null ? 'Ni montant initial ni avenant : pas de montant actuel.' : `Montant initial + avenants = ${money(initial ?? 0)} + ${money(amendmentsTotal)} = ${money(current)}.`,
+      });
+      if (amendmentShare !== null) {
+        ex.push({ key: 'amendment_share', label: 'Part des avenants', value: amendmentShare, text: `Avenants ÷ montant initial = ${money(amendmentsTotal)} ÷ ${money(initial!)} = ${String(amendmentShare).replace('.', ',')} %.` });
+      }
+      for (const [key, label, list] of [
+        ['ordered', 'Commandé', orders],
+        ['invoiced', 'Facturé', invoices],
+      ] as const) {
+        const all = linked.filter((p) => p.kind === (key === 'ordered' ? 'order' : 'invoice'));
+        const empty = list.filter((p) => p.amount === null).length;
+        const fields = [...new Set(list.map((p) => fieldIn(findType(def, p.typeKey), pieceCfgOf.get(p.typeKey)!.amountField)?.label ?? 'Montant'))];
+        const k = KIND_LABEL[key === 'ordered' ? 'order' : 'invoice'];
+        const parts = [`Somme du champ « ${fields.join(' / ') || 'Montant'} » de ${plural(list.length, `${k.one} non annulée liée`, `${k.many} non annulées liées`)}`];
+        if (empty) parts.push(`${plural(empty, `${k.one} sans valeur comptée`, `${k.many} sans valeur comptées`)} pour 0`);
+        if (all.length > list.length) parts.push(plural(all.length - list.length, `${k.one} annulée exclue`, `${k.many} annulées exclues`));
+        const value = key === 'ordered' ? ordered : invoiced;
+        ex.push({ key, label, value, text: `${parts.join(' ; ')} = ${money(value)}.` });
+      }
+      ex.push({ key: 'consumed', label: 'Consommé', value: consumed, text: `Le plus grand du commandé (${money(ordered)}) et du facturé (${money(invoiced)}) = ${money(consumed)}.` });
+      ex.push({
+        key: 'remaining',
+        label: 'Reste sous le plafond',
+        value: remaining,
+        text:
+          cap === null
+            ? 'Ni plafond ni montant actuel : pas de reste calculé.'
+            : `${capSource === 'ceiling' ? `Champ « ${fLabel(cfg.ceilingField, 'Plafond')} »` : 'Montant actuel (aucun plafond saisi)'} − consommé = ${money(cap)} − ${money(consumed)} = ${money(remaining!)}.`,
+      });
+      if (quotesPending !== null) {
+        ex.push({ key: 'quotes_pending', label: 'Devis non suivis', value: quotesPending, text: `${plural(quotes.length, 'devis non annulé lié', 'devis non annulés liés')}, dont ${plural(quotesPending, 'sans commande qui le suit', 'sans commande qui les suit')}.` });
+      }
+      if (noticeDeadline !== null) {
+        ex.push({
+          key: 'notice',
+          label: 'Date limite de préavis',
+          value: noticeDaysLeft,
+          text: `Fin (${end}) − ${plural(noticeDays!, 'jour', 'jours')} de préavis (champ « ${fLabel(cfg.noticeDaysField, 'Préavis')} », jours du calendrier) = ${noticeDeadline}.`,
+        });
+      }
+
+      const row: ProcurementContractRow = {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        typeLabel: type?.label ?? i.typeKey,
+        state: i.state,
+        stateLabel: st.label,
+        category: st.category,
+        excluded,
+        open,
+        number: text(cfg.numberField ? i.fields[cfg.numberField] : undefined),
+        supplier: supplierOf(ctx, type, cfg.supplierField, i.fields, supplierTypes),
+        procedure: procKey ? { key: procKey, label: procField?.options?.find((o) => o.key === procKey)?.label ?? procKey } : null,
+        start,
+        end,
+        noticeDays,
+        noticeDeadline,
+        noticeDaysLeft,
+        initial,
+        amendmentsTotal,
+        amendmentsCount: amsCounted.length,
+        current,
+        amendmentShare,
+        ceiling,
+        cap,
+        capSource,
+        ordered,
+        invoiced,
+        consumed,
+        remaining,
+        quotesPending,
+        amendmentIds: ams.map((a) => a.id),
+        pieceIds: linked.map((p) => p.id),
+        explanations: ex,
+      };
+
+      /* Alertes du marché (ne nomment que lui). */
+      if (!excluded) {
+        const who = `${i.ref} « ${i.title} »`;
+        const push = (level: ProcurementAlert['level'], kind: ProcurementAlert['kind'], message: string) => alerts.push({ level, kind, itemId: i.id, message: `${who} : ${message}` });
+        if (current !== null && current < 0) push('danger', 'negative', `montant actuel négatif (${money(current)}) : avenants en moins-value supérieurs au montant initial.`);
+        if (cap !== null && cap > 0) {
+          const capName = capSource === 'ceiling' ? 'plafond' : 'montant actuel';
+          if (consumed > cap) push('danger', 'ceiling', `consommé ${money(consumed)} supérieur au ${capName} (${money(cap)}) de ${money(roundAmount(consumed - cap))}.`);
+          else if (config.warningRatio !== undefined && consumed >= config.warningRatio * cap) {
+            push('warning', 'ceiling', `consommé ${money(consumed)}, soit ${Math.round((consumed / cap) * 100)} % du ${capName} (seuil d’alerte : ${Math.round(config.warningRatio * 100)} %).`);
+          }
+        }
+        if (invoiced > ordered && orders.length > 0) push('warning', 'invoiced_over_ordered', `facturé ${money(invoiced)} supérieur au commandé ${money(ordered)}.`);
+        if (open && noticeDeadline !== null && noticeDaysLeft !== null) {
+          if (noticeDaysLeft < 0) push('danger', 'notice', `date limite de préavis passée (${noticeDeadline}).`);
+          else if (config.noticeHorizonDays !== undefined && noticeDaysLeft <= config.noticeHorizonDays) {
+            push('warning', 'notice', `date limite de préavis le ${noticeDeadline}, dans ${plural(noticeDaysLeft, 'jour', 'jours')} du calendrier.`);
+          }
+        }
+        const amount = current ?? initial;
+        const reached = (config.thresholds ?? []).filter((t) => amount !== null && amount >= t.amount).sort((a, b) => b.amount - a.amount)[0];
+        if (reached) push('warning', 'threshold', `montant ${money(amount!)} supérieur ou égal au seuil « ${reached.label} » (${money(reached.amount)}) saisi par la méthode : à vérifier par une personne.`);
+        if (config.amendmentRatio !== undefined && initial !== null && initial > 0 && amendmentsTotal / initial > config.amendmentRatio) {
+          push('warning', 'amendments', `avenants ${money(amendmentsTotal)}, soit ${String(amendmentShare).replace('.', ',')} % du montant initial (au-delà de ${Math.round(config.amendmentRatio * 1000) / 10} % saisi par la méthode) : à vérifier par une personne.`);
+        }
+      }
+      return row;
+    })
+    .sort(byRef);
+
+  /* Alertes des pièces : facture sans commande (comptée en réalisé, signalée). */
+  for (const p of pieces) {
+    if (p.withoutOrder && !p.excluded) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
+  }
+
+  /* Explications globales. */
+  const explanations: ProcurementExplanation[] = [];
+  const outside = pieces.filter((p) => p.contractId === null && !p.excluded);
+  if (outside.length) explanations.push({ key: 'outside', label: 'Pièces hors marché', value: outside.length, text: `${plural(outside.length, 'pièce non annulée sans marché retenu', 'pièces non annulées sans marché retenu')} : comptées dans aucun marché.` });
+  if (missingLinks) explanations.push({ key: 'missing_links', label: 'Liens vers un objet supprimé', value: missingLinks, text: `${plural(missingLinks, 'lien vise', 'liens visent')} un objet supprimé ou absent : traités comme vides.` });
+  if (foreignLinks) explanations.push({ key: 'foreign_links', label: 'Liens hors du bloc', value: foreignLinks, text: `${plural(foreignLinks, 'lien vise', 'liens visent')} un objet d’un type non désigné par le bloc : ignorés.` });
+  explanations.push({
+    key: 'rules',
+    label: 'Règles du calcul',
+    value: null,
+    text: 'Objets annulés exclus des sommes et des alertes ; montants additionnés tels que saisis (aucune conversion HT ou TTC) ; seuils et ratios saisis par la méthode seulement.',
+  });
+
+  const suppliers = live
+    .filter((i) => supplierTypes.has(i.typeKey))
+    .map((i) => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey }))
+    .sort(byRef);
+
+  return {
+    configured: true,
+    issues: [],
+    currency,
+    today,
+    contracts,
+    amendments,
+    pieces,
+    suppliers,
+    alerts,
+    explanations,
+    types: {
+      contracts: contractCfgs.map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey) })),
+      amendments: amendmentCfgs.map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey), contractField: c.contractField })),
+      pieces: pieceCfgs.map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey), kind: c.kind, contractField: c.contractField ?? null })),
+      suppliers: [...supplierTypes].map((k) => ({ typeKey: k, label: labelOf(k) })),
+    },
+    budgetLinked: pieceCfgs.some((c) => !!c.budgetLineField),
+  };
+}

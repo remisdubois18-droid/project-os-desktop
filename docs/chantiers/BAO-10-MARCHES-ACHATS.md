@@ -8,7 +8,7 @@
 - **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
   UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
   sur le modèle de `finance.budget`)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
   corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
   aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans
@@ -317,6 +317,15 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
    `modules.procurement` (montant initial, plafond, avenants, pièces). Sans accord : limite écrite.
 3. **À l'orchestrateur** : une ligne pour `procurement.validateConfig` (document trop grand refusé) dans
    `tests/unit/contrats-bornes-sec-d7.test.ts`.
+4. **À BAO-8 (constat de l'e2e de BAO-10, 2026-11-19)** : l'encart « Budget » du tableau de bord
+   (`src/renderer/features/finance/BudgetCockpitCard.tsx`, `call('finance.budget', …)`) inscrit un refus
+   `access_denial` « Lire le budget » au Journal quand un compte sans le groupe « Budget et charge » ouvre le tableau de
+   bord d'un projet dont la méthode a un type de trait `cost` (même défaut que celui trouvé à D-257). Proposition :
+   `callIfAllowed`, comme l'encart « Marchés et achats ». L'e2e `bao10-marches.spec.ts` le relève sans l'exiger (il
+   n'exige l'absence de refus que pour `procurement.*` et tolère ce seul `finance.budget`) : à resserrer après correction.
+5. **À l'orchestrateur (registre, intégration)** : la méthode d'exemple ajoute une vue liste `registre_marches`
+   (« Registre des marchés ») : un nouvel onglet de vues n'apparaît que pour une méthode qui applique l'exemple ; aucune
+   méthode fournie n'est modifiée.
 
 ## Questions au propriétaire
 
@@ -335,3 +344,111 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-19 — **étape 1 atteinte** (contrat et calcul pur), poussée seule sur `claude/bao-10-marches-achats`.
+  - UC : UC-18 (marchés, avenants, pièces d'achat, fournisseurs ; aucun seuil imposé, R-06, R-12).
+  - Fichiers attribués créés : `src/core/contracts/api/procurement.ts` (types du bloc, du calcul, du raccord ; paramètres
+    des trois méthodes, non encore branchés), `src/core/procurement/{index,config,compute,budget-feed,recommended}.ts`,
+    `tests/unit/bao10-{config,calcul,alertes,raccord-budget,exemple}.test.ts`.
+  - Fichier partagé (ajout seul) : `docs/guide/06-risques-budget.md`, section « ## Marchés et achats » ajoutée après
+    « ## Au tableau de bord » (dernière section du fichier sur ma base ; à placer avant « Analyses du projet » de BAO-22 à
+    l'intégration).
+  - Choix de forme (fiche : « choisis la forme la plus simple et dis-la ») : **un type de pièce = une nature** (`kind`
+    fixe : `quote`, `order`, `invoice`), pas de `kindField`. Liens entre pièces : `quoteField` (commande → devis suivi) et
+    `orderField` (facture → commande facturée), facultatifs. « Consommé » d'un marché = le plus grand du commandé et du
+    facturé ; sans plafond saisi, le montant actuel sert de plafond (dit dans l'explication). Sans `noticeHorizonDays`,
+    seule une date limite de préavis **passée** donne une alerte (aucun horizon inventé). Seuils : une alerte par marché,
+    le plus haut seuil atteint, sur le montant actuel (sinon initial). Un type ne joue qu'un rôle dans le bloc (refus d'un
+    type désigné deux fois).
+  - Copie locale assumée de `num` et `fieldIn` (trois lignes chacune, privées dans `finance/budget.ts`, tenu par BAO-8) dans
+    `src/core/procurement/compute.ts` ; `roundAmount`, `formatAmount`, `plural`, `findType/findWorkflow/findState`,
+    `addDays/dayNumber/isIsoDate` importés. `config.ts` et `recommended.ts` lisent `validateFinanceConfig` (lecture seule)
+    pour connaître les types de ligne budgétaire ; `budget-feed.ts` n'importe du module finance que `roundAmount`.
+  - Contrat du raccord : `procurementBudgetFeed(def, state, items)` → `{ configured, lines: { lineId, committed, actual,
+    sources: { itemId, ref, kind, amount }[], explanation }[], unattached }` et `toBudgetExtra(feed)` → forme `extra` de
+    la Demande 1 (`{ lines: Record<lineId, { committed, actual, sources: { itemId }[] }> }`). Aucun appel à
+    `computeBudget` (essai par espion).
+  - Vérifications : rouge d'abord (index vidé : `Test Files 5 failed (5)`, sortie gardée), puis
+    `npx vitest run tests/unit/bao10-` → **5 fichiers, 34 essais réussis, 0 échoué, 0 ignoré** ; `npm run typecheck` :
+    sans erreur ; `npm run lint:boundaries` : conformes.
+  - Mutations tuées (5) : avenant annulé compté (2 essais rouges) ; seuil `>=` → `>` (1) ; devis comptés dans le raccord
+    (1, après retrait d'un double contrôle qui la masquait) ; contrôle `refType` retiré (1) ; préavis ajouté au lieu de
+    retranché (3).
+  - Limites : rien n'est branché (ni module, ni écran) ; le raccord au budget reste un contrat (étape 4 après BAO-8).
+- 2026-11-19 — **étape 2 atteinte** (module en lecture), poussée seule.
+  - UC : UC-18 (lecture des marchés et achats), UC-08 (lectures filtrées selon les droits, modèle `finance.budget`).
+  - Fichiers attribués créés : `src/backend/modules/procurement/{index,service}.ts` (aucune migration — liste vide —,
+    ni réplication, ni portée de table) ; `src/core/procurement/filter.ts` (`procurementSummaryIds`,
+    `reduceProcurementSummary`, purs) ; `tests/integration/bao10-{module,droits}.test.ts`. `today` du résumé :
+    `toIsoDate(new Date(this.s.now()))`, comme `meetings/service.ts` ; aucun calendrier lu côté serveur.
+  - Fichiers partagés (ajouts seuls, à fusionner par l'orchestrateur) :
+    - `src/core/contracts/api/index.ts` : une ligne d'import ; `procurement: procurementParams` dans `API_MODULE_PARAMS` ;
+      **prolongement de trois lignes existantes** (comme AP-T15 D8) : `ApiSpec` (`& ProcurementApi`), export des
+      paramètres (`procurementParams`) et des types (`ProcurementApi`), ajoutés en fin de ligne.
+    - `src/backend/modules/registry.ts` : import et `procurementModule` juste après `financeModule`.
+    - `src/core/access/catalog.ts` : bloc commenté « Chantier BAO-10 » de trois lectures (groupe `finance`), après
+      `finance.setCapacity` (à placer après les blocs de BAO-8 et BAO-24 à l'intégration).
+    - `docs/guide/06-risques-budget.md` : suite de la section « Marchés et achats » (droits, limites).
+  - Passage borné `src/backend/modules/access/service.ts` : `'procurement.summary'` dans `MODULE_VIEWS` (après
+    `finance.workload`), un `case 'procurement.summary'` après `case 'finance.workload'` (`itemReader` sur tous les
+    identifiants désignés : marchés, avenants, pièces, fournisseurs, liens et alertes ; réduction par
+    `reduceProcurementSummary` du noyau), deux lignes d'import. Rien d'autre.
+  - Vérifications : `npx vitest run tests/integration/bao10-module.test.ts` (2 réussis) et
+    `tests/integration/bao10-droits.test.ts` (1 réussi) ; unitaires `tests/unit/bao10-` (34 réussis) ;
+    `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes.
+  - Rouge et mutations tuées (5) : `procurement.summary` retiré de `MODULE_VIEWS` (droits rouge, sortie gardée) ;
+    fournisseur illisible non retiré ; alertes non filtrées ; `previousId` (devis illisible) non retiré ; service sans objets
+    (module rouge).
+  - Essais de garde lancés, **inchangés et verts** : `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+    `sync-dossier-recuperation` (lit `recovery-fields`), `presets-sans-assistant`, `acces-fuites-balayage-complet`,
+    `access`, `contrats-bornes-sec-d7`, `providers-admin-context` → 9 fichiers, **274 réussis, 1 ignoré (préexistant), 0
+    échoué**. Puis les essais qui balaient le catalogue ou l'API (`recovery-fields-inventory`, `access-review-r3`,
+    `t12-sans-methode-cachee`, `ap-t15-donnees-ia`, `ap-t15-relance1`, `cal-workcal-droits`, `acces-lecture-seule-regle`,
+    `access-reach`, `collab-doc-contrats`, `t11-balayage`, `t10-sans-methode-ecriture`, `contrat-k14`,
+    `b3-reprise-droits`, `stu-starter`, `tl1b-notification`, `sm13-consommateurs`, `res-pers-personnes`,
+    `res-pers2-suite`) → 18 fichiers, **267 réussis, 0 échoué**. Aucune écriture ajoutée : aucune entrée de
+    `recovery-fields.ts`, aucune migration, aucune table.
+  - Limites écrites (guide et ici) : montants d'un marché lisible = ceux du projet entier pour un lecteur partiel (comme le
+    budget, en attente de D9) ; montants des marchés et pièces non classés « montants » pour l'IA tant que la Demande 2
+    n'est pas accordée ; `ADMIN_MODULE_BLOCKS` non touché (l'assistant d'administration ne connaît pas le bloc) ; nom
+    d'un fournisseur (titre) et courriel ou téléphone saisis en texte restent en clair dans l'export anonymisé.
+- 2026-11-19 — **étape 3 atteinte** (écran), poussée seule.
+  - UC : UC-18 (onglet, réglage guidé, exemple), UC-15 (encart du tableau de bord, échéance de fin dans les rappels
+    existants, en lecture), UC-08 (lecture par `callIfAllowed`, aucun refus inscrit).
+  - Fichiers attribués créés : `src/renderer/features/procurement/{index.tsx,ProcurementTab.tsx,ProcurementCockpitCard.tsx,
+    ProcurementStudioInsert.tsx,procurement.css}` ; `tests/e2e/bao10-marches.spec.ts` (deux parcours). Modifié :
+    `src/core/procurement/recommended.ts` (vue liste « Registre des marchés » ajoutée à l'exemple, sans remplacer une vue
+    de même clé ; essai d'exemple complété).
+  - Fichier partagé (ajout seul) : `src/renderer/features/registry.ts`, import et `procurementFeature` juste après
+    `financeFeature` ; `docs/guide/06-risques-budget.md` (écran, registre, rappels et piège « Soldé », Studio).
+  - Onglet : groupe `pilotage`, ordre 34 ; encart ordre 34 ; `isAvailable` = bloc `modules.procurement` présent. Lecture
+    `procurement.summary` et `workcal.get` par `callIfAllowed`. « dans N jours de travail » par `reminderWork`, calendrier
+    `calendarFor(assigneeOf(...), calendarsForProject(workcal, projet))` (même résolution que le centre « Rappels ») ;
+    jours non lus : jours du calendrier, dits. Création d'un avenant ou d'une pièce : `ctx.createItem(type, { fields: {
+    <référence>: id } })`, fiche existante. Studio : emplacement `studioInserts` (`target: 'types'`, ordre 40) ; brouillon
+    complet validé par `validateMethodDefinition` avant `apply` ; `setModuleBlock` et `fieldsOfType` importés ; aucun
+    passage sur `module-blocks.ts` ni `ModulesEditor.tsx`.
+  - Vérifications : `node scripts/build.mjs` ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao10-marches.spec.ts tests/e2e/finance.spec.ts tests/e2e/a4-rappels.spec.ts tests/e2e/studio-2.spec.ts
+    tests/e2e/tranche1.spec.ts` → **16 réussis, 0 échoué, 0 ignoré** (dont les 2 parcours BAO-10). Premier passage rouge
+    gardé (sélecteur, refus `finance.budget` relevé → Demande 4 ; navigation après clôture), puis vert. `npm run
+    typecheck` sans erreur ; `npm run lint:boundaries` conformes ; `npx vitest run tests/unit/bao10- tests/integration/bao10-`
+    → 7 fichiers, 37 réussis.
+  - Mutations tuées (3, e2e après reconstruction) : boutons de création sans `projectWritable` (projet clos rouge) ;
+    création sans référence préremplie (rouge) ; `call` direct au lieu de `callIfAllowed` (compte sans droit rouge).
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-10` : avant le premier changement et à la fin,
+    **aucun chevauchement** ; deux signes « à examiner » préexistants (UC-08 et UC-18 partagés sans découpage au
+    registre), hors de ma main (le registre est tenu par l'orchestrateur).
+  - Limites : préavis absent du centre « Rappels » (étape 5, après BAO-11 étape 4) ; raccord au budget non branché
+    (étape 4, après BAO-8) ; le réglage guidé ne couvre que le premier type de marché et les réglages d'alerte (avenants,
+    pièces, fournisseurs : bloc brut dans « Autres blocs conservés tels quels ») ; encart « Budget » de finance qui inscrit
+    un refus (Demande 4) ; le Studio du navigateur ne vérifie pas le bloc par le module serveur (la publication le fait).
+
+## Bilan de session (2026-11-19)
+
+- **Étapes livrées et poussées seules** : 1 (contrat et calcul pur), 2 (module en lecture), 3 (écran). Étapes 4 et 5 non
+  commencées : elles attendent l'accord écrit de la coordination (BAO-8 intégré ; point d'extension de BAO-11 étape 4).
+- **UC couverts (partiellement, sur la branche)** : UC-18, UC-15 (encart, échéance de fin dans les rappels existants),
+  UC-08 (lectures filtrées). L'intégration sur le produit assemblé reste à faire par l'orchestrateur.
+- **Décisions ouvertes** : questions au propriétaire 1 à 3 (inchangées, propositions prudentes appliquées) ; Demandes 1 à 5.
+  Choix de forme à confirmer par la coordination : un type de pièce = une nature ; consommé = max(commandé, facturé) ;
+  plafond par défaut = montant actuel ; sans horizon, alerte de préavis seulement une fois passée.
