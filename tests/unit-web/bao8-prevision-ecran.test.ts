@@ -11,7 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeBudget, formatAmount, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { describe } from '../../src/renderer/components/chart/model';
-import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, budgetYearChartModel } from '../../src/renderer/features/finance/BudgetOutlookSection';
+import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, budgetYearChartModel, hasLineDates, outlookColumns } from '../../src/renderer/features/finance/BudgetOutlookSection';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
@@ -114,5 +114,40 @@ group('BAO-8 — montage dans l’onglet Budget : ajouts seulement', () => {
   it('alertes existantes inchangées : la section des alertes ne lit que summary.alerts', () => {
     const alertes = src.slice(src.indexOf('data-finance="alertes"'), src.indexOf('<BudgetChart'));
     expect(alertes).not.toContain('outlook');
+  });
+});
+
+group('BAO-8 — colonnes de prévision : un seul choix, pour les groupes et pour les lignes', () => {
+  it('quatre colonnes quand tout est mesuré ; un reste ou un écart qu’aucun type ne mesure est caché', () => {
+    expect(outlookColumns(s).map((c) => [c.key, c.lineKey, c.label])).toEqual([
+      ['forecast', 'forecast', 'Atterrissage'],
+      ['toCommit', 'toCommit', 'Reste à engager'],
+      ['toPay', 'toPay', 'Reste à payer'],
+      ['variance', 'forecastVariance', 'Écart à l’atterrissage'],
+    ]);
+    const partial = { ...s, outlook: { ...s.outlook!, totals: { ...s.outlook!.totals, toCommit: null, variance: null } } };
+    expect(outlookColumns(partial).map((c) => c.key)).toEqual(['forecast', 'toPay']);
+    const { outlook: _o, ...without } = s;
+    expect(outlookColumns(without)).toEqual([]);
+  });
+
+  it('colonne « Année » des lignes : seulement si une ligne a une date', () => {
+    expect(hasLineDates(s)).toBe(true);
+    expect(hasLineDates({ ...s, lines: s.lines.map((l) => ({ ...l, date: null, year: null })) })).toBe(false);
+    expect(hasLineDates({ ...s, lines: [] })).toBe(false);
+    const { outlook: _o, ...without } = s;
+    expect(hasLineDates(without)).toBe(false);
+  });
+
+  it('BudgetTab ne redéfinit pas le choix des colonnes et n’affiche l’année qu’avec une date', () => {
+    const tab = fs.readFileSync(new URL('../../src/renderer/features/finance/BudgetTab.tsx', import.meta.url).pathname, 'utf8');
+    expect(tab).toContain('outlookColumns(s)');
+    expect(tab).toContain('hasLineDates(s)');
+    expect(tab).not.toContain("label: 'Reste à engager'");
+  });
+
+  it('BudgetOutlookSection.tsx : guillemets simples comme le reste du renderer (hors attributs JSX)', () => {
+    const src = fs.readFileSync(new URL('../../src/renderer/features/finance/BudgetOutlookSection.tsx', import.meta.url).pathname, 'utf8');
+    expect(src.match(/(?<![=\w])"[^"\n]*"/g) ?? []).toEqual([]);
   });
 });
