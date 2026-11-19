@@ -25,7 +25,6 @@ export interface RowDays {
   mention: string | null;
 }
 
-
 export function rowDaysOf(assignee: string | null, dueDays: DueDaysOf | null, team: { calendar: WorkCalendar; origin: WorkcalOrigin } | null): RowDays {
   if (!team) return { calendar: null, origin: '', mention: null };
   const name = (assignee ?? '').trim();
