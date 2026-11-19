@@ -13,14 +13,15 @@
  *
  * **Fusion et retrait d'une personne** (la liste est d'un autre module, sans crochet) : chaque écriture commence par `reconcile`,
  * qui fait suivre à la personne gardée les affectations et le taux d'une personne absorbée (deux taux : les deux lignes restent,
- * aucun n'est appliqué tant qu'un seul n'est pas choisi) et efface le taux d'une personne retirée de la liste (minimisation : il
- * n'est plus ni affiché ni appliqué). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
+ * aucun n'est appliqué tant qu'un seul n'est pas choisi). Le taux d'une personne **retirée** de la liste n'est ni rendu ni appliqué,
+ * et **n'est pas effacé** : aucune écriture du module n'efface un taux sans un geste de qui a le droit des taux (question 5 de la
+ * fiche, non tranchée). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
  */
 import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { FinanceConfigState } from '../../../core/contracts/api/finance';
-import type { AssignmentPart, PersonAssignment, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
+import type { AssignmentPart, PersonAssignment, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory } from '../../../core/domain/method-model';
@@ -188,20 +189,25 @@ export class ResourcesService {
     const rateAccess = this.rateAccess();
     const byPerson = rateAccess ? this.ratesByPerson(resolve) : null;
     const rates = byPerson ? [...byPerson].map(([id, rows]) => ResourcesService.toPersonRate(id, rows)).sort((a, b) => (names.get(a.personId) ?? '').localeCompare(names.get(b.personId) ?? '', 'fr')) : null;
-    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, rateAccess, rates, cost: null };
+    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rateAccess, rates, cost: null };
     const read = this.readItems(project, state);
     const parts = this.partsOf(projectId, resolve);
     const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
+    // Un seul calcul de la charge, celui du coût (`computeResourceCost`). Sans le droit du taux, il est fait **sans aucun taux** et
+    // seule la charge par personne en est gardée : trois champs recopiés un par un, jamais un coût ni une « charge sans taux ».
+    const computed = this.costOf(def, state, read, dir, parts, byPerson ?? new Map());
+    const loads = computed.people.map((p): PersonLoad => ({ personId: p.personId, name: p.name, load: p.load }));
     return {
       configured: true,
       unit: ctx.unit,
       currency: ctx.currency,
       items,
       people,
+      loads,
       rateAccess,
       rates,
       // Tout coût suit le droit du taux : par personne, par élément (terminés compris) et total du projet.
-      cost: byPerson ? this.costOf(def, state, read, dir, parts, byPerson) : null,
+      cost: byPerson ? computed : null,
     };
   }
 
@@ -216,7 +222,9 @@ export class ResourcesService {
     // Autres écritures et compte lié : seulement pour qui lit la liste des personnes.
     const listed = this.may('people.list', { projectId: null });
     const projects: PersonProject[] = [];
+    // Projets en cours ou clos seulement : ni la corbeille (écartée par `list`), ni les archives.
     for (const summary of this.s.projects.list()) {
+      if (summary.deletedAt || summary.status === 'archived') continue;
       if (!this.may('projects.get', { projectId: summary.id })) continue;
       const project = this.s.projects.get(summary.id);
       const def = this.s.projects.methodOf(project);
@@ -259,7 +267,7 @@ export class ResourcesService {
    *   - affectation d'une personne absorbée : elle passe à la personne gardée (parts réunies sur un même élément) ;
    *   - taux d'une personne absorbée : il passe à la personne gardée si elle n'en a pas ; sinon les deux lignes restent
    *     (aucun n'est appliqué tant qu'un seul n'est pas choisi — jamais d'addition ni de choix silencieux) ;
-   *   - taux d'une personne retirée de la liste : effacé (il ne serait plus ni affiché ni appliqué) ;
+   *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
    *   - affectation d'une personne retirée : gardée, dite « personne retirée de la liste » à l'écran.
    */
   private reconcile(dir: PeopleDirectory): void {
@@ -281,8 +289,7 @@ export class ResourcesService {
     const sources = new Map<string, string[]>();
     for (const r of db.all<{ person_id: string }>('SELECT person_id FROM resources_rates')) {
       const kept = resolve(r.person_id);
-      if (kept === null) db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
-      else sources.set(kept, [...(sources.get(kept) ?? []), r.person_id]);
+      if (kept !== null) sources.set(kept, [...(sources.get(kept) ?? []), r.person_id]);
     }
     for (const [kept, ids] of sources) if (ids.length === 1 && ids[0] !== kept) db.run('UPDATE resources_rates SET person_id = ? WHERE person_id = ?', kept, ids[0]!);
     this.syncKnown(dir, resolve);
@@ -361,7 +368,9 @@ export class ResourcesService {
       const before = (this.partsOf(projectId, resolve).get(itemId) ?? []).map((p) => ({ name: p.personId !== null ? names.get(p.personId) ?? null : null, percent: p.percent }));
       const after = check.parts.map((p) => ({ name: names.get(p.personId)!, percent: p.percent }));
       const text = (list: readonly { name: string | null; percent: number }[]) => list.map(percentText);
-      if (JSON.stringify(text(before)) !== JSON.stringify(text(after))) {
+      // « Rien n'a changé » ne dépend pas de l'ordre des parts (reçu : celui de la saisie ; lu : par part décroissante).
+      const same = (list: readonly { name: string | null; percent: number }[]) => JSON.stringify(text(list).sort());
+      if (same(before) !== same(after)) {
         const now = this.s.now();
         const who = this.s.actor.name;
         this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ?', itemId);

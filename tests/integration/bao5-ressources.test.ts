@@ -365,7 +365,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     expect(table(a, 'resources_assignments').map((x) => [x.person_id, x.percent])).toEqual([[jean, 50]]);
   });
 
-  it('personne retirée de la liste : sa part est dite « personne retirée », comptée sans ressource et sans coût ; son taux n’est plus rendu, puis effacé', async () => {
+  it('personne retirée de la liste : sa part est dite « personne retirée », comptée sans ressource et sans coût ; son taux n’est plus rendu ni appliqué, et n’est pas effacé', async () => {
     const { a, alpha, jean, j, assign } = await two();
     await rate(a, jean, 450);
     await rate(a, j, 300);
@@ -381,9 +381,10 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     const again = (await a.call('people.add', { name: 'J. Martin' })).people.find((p) => p.name === 'J. Martin')!.id;
     expect(again).not.toBe(j);
     expect((await a.call('resources.project', { projectId: alpha.id })).items[0]!.parts[1]).toEqual({ personId: null, name: null, percent: 30 });
-    // L'affectation est gardée telle quelle (jamais effacée en silence) ; le taux, lui, est effacé à la première écriture du module.
+    // L'affectation et le taux sont gardés tels quels : une écriture du module n'efface rien en silence (relance 1, question 5).
     await rate(a, jean, 460);
-    expect(table(a, 'resources_rates').map((x) => x.person_id)).toEqual([jean]);
+    expect(table(a, 'resources_rates').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
+    expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toContain('300');
     expect(table(a, 'resources_assignments').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
   });
 
