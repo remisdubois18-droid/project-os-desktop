@@ -6,9 +6,13 @@
  * (`formulaSamples`) sur quelques éléments lus sur ce poste — rien de cela n'est envoyé. « Appliquer au brouillon »
  * passe par `apply` : une modification ordinaire du brouillon, que seule une personne enregistre et publie.
  * L'IA est facultative : sans connexion accordée à l'assistant Administration, l'emplacement n'affiche rien.
+ *
+ * Chantier IA-REF (suite de D12 d'IA-ANON) : sous l'aide, le tableau « Envois » montre les demandes de formule faites
+ * depuis ce poste, sans contenu, aux mêmes colonnes que celui de l'onglet Assistants ; il est relu après chaque envoi.
+ * Lecture par `callIfAllowed` : un compte sans le droit ne fait aucun appel (aucun refus inscrit au Journal).
  */
 import { useId, useRef, useState } from 'react';
-import type { FormulaPreview } from '../../../core/contracts/api/assistantFill';
+import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import type { Item } from '../../../core/contracts/entities';
 import type { Expression, MethodDefinition } from '../../../core/contracts/method';
@@ -18,9 +22,9 @@ import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
-import { Button, ErrorBanner } from '../../components/ui';
+import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
-import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_TITLE, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_TITLE, formulaRunOutcome, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Administration ». */
 export function formulaConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
@@ -85,6 +89,65 @@ export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal;
   );
 }
 
+/**
+ * Envois des demandes de formule, lus seulement si le compte en a le droit (`callIfAllowed`, lecture du droit sans
+ * trace) : `null` sans le droit ou si la lecture échoue — rien n'est alors montré, et aucun refus n'est inscrit.
+ */
+export async function readFormulaRuns(): Promise<FormulaRun[] | null> {
+  try {
+    return await callIfAllowed('assistantFill.formulaRuns', {});
+  } catch {
+    return null;
+  }
+}
+
+/** Tableau « Envois » des demandes de formule (sans contenu) ; rien si le compte ne peut pas les lire. */
+export function FormulaRunsTable({ runs }: { runs: readonly FormulaRun[] | null }) {
+  if (runs === null) return null;
+  return (
+    <div data-formula-runs>
+      <strong className="small">{FORMULA_RUNS_TITLE}</strong>
+      <p className="muted small">{FORMULA_RUNS_INTRO}</p>
+      {runs.length === 0 ? (
+        <p className="muted small">Aucun envoi.</p>
+      ) : (
+        <table className="table providers-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Connexion</th>
+              <th>Destination</th>
+              <th>Envoyé</th>
+              <th>Résultat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r) => (
+              <tr key={r.id} data-formula-run={r.outcome}>
+                <td>
+                  {formatDateTime(r.at)} · {r.byName}
+                </td>
+                <td>
+                  {r.configLabel} ({r.model})
+                </td>
+                <td>{r.destination}</td>
+                <td>{r.sentChars} caractères</td>
+                <td>{r.outcome === 'proposed' ? formulaRunOutcome(r) : <span className="providers-error">{formulaRunOutcome(r)}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+/** Envois relus à l'ouverture et après chaque demande (`sends` change) ; aucune écriture d'un autre écran ne les change. */
+function FormulaRuns({ sends }: { sends: number }) {
+  const runs = useQuery(() => readFormulaRuns(), [sends], () => false);
+  return <FormulaRunsTable runs={runs.data ?? null} />;
+}
+
 export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const uid = useId();
   // Connexions lues seulement avec le droit (lecture du droit sans trace) : aucun refus inscrit au Journal pour un compte sans le groupe de l'IA.
@@ -98,6 +161,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
+  const [sends, setSends] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -229,7 +293,13 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
               run(async () => {
                 const sent = preview;
                 setPreview(null);
-                const r = await call('assistantFill.formula', { ...input!, fingerprint: sent.fingerprint });
+                let r: Awaited<ReturnType<typeof call<'assistantFill.formula'>>>;
+                try {
+                  r = await call('assistantFill.formula', { ...input!, fingerprint: sent.fingerprint });
+                } finally {
+                  // Réussite, réponse illisible ou échec : le tableau « Envois » est relu.
+                  setSends((n) => n + 1);
+                }
                 if (!r.expression) {
                   setFailure(r.error ?? 'Aucune formule proposée.');
                   return;
@@ -265,6 +335,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
           Formule appliquée au brouillon : rien n’est enregistré ni publié tant que vous ne le faites pas.
         </p>
       )}
+      <FormulaRuns sends={sends} />
     </details>
   );
 }

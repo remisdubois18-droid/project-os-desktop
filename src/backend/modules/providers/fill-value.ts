@@ -5,6 +5,11 @@
  * une liste à l'**option exacte** (libellé ou clé), un booléen « Oui » ou « Non ». La valeur convertie passe ensuite
  * par la validation ordinaire des champs (`normalizeFieldValue` : bornes, longueur, adresse web) ; l'écriture, elle,
  * reste un `items.update` ordinaire. Une réponse qui ne se convertit pas n'est jamais écrite.
+ *
+ * Champ « référence » (chantier IA-REF) : la réponse n'est lue que **contre la liste envoyée** (`referenceReply`) — une
+ * seule ligne, égale à une référence de cette liste (comparaison exacte, casse comprise, avec ou sans crochets), qui
+ * désigne un élément du type visé ; la valeur écrite est l'identifiant de cet élément. Les titres ne servent jamais à
+ * désigner un élément. Sans la liste envoyée (`convertFillReply`), une référence n'est jamais convertie.
  */
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
@@ -20,9 +25,55 @@ export type FillConversion = { ok: true; value: Exclude<FieldValue, null> } | { 
 
 const refused = (reason: string): FillConversion => ({ ok: false, empty: false, reason });
 
+/** Élément de la liste envoyée pour un champ « référence » : sa référence telle qu'elle est partie, et de quoi l'écrire. */
+export interface SentCandidate {
+  id: string;
+  /** Référence telle qu'elle est écrite dans la demande (sans crochets). */
+  ref: string;
+  typeKey: string;
+}
+
+/** Valeur actuelle d'un champ « référence » qui désigne un élément absent de la liste envoyée (texte fixe). */
+export const FILL_CURRENT_OUTSIDE = '(élément hors de la liste)';
+export const FILL_REFERENCE_NOT_LISTED = 'la réponse n’est pas la référence d’un élément de la liste envoyée';
+
+/**
+ * Valeur actuelle d'un champ « référence » : la référence de l'élément désigné, lue dans la liste envoyée ; `'outside'`
+ * s'il n'y figure pas ; `null` si le champ est vide. Jamais l'identifiant.
+ */
+export function currentReference(value: FieldValue | undefined, sent: readonly SentCandidate[]): { ref: string } | 'outside' | null {
+  if (typeof value !== 'string' || value === '') return null;
+  const found = sent.find((c) => c.id === value);
+  return found ? { ref: found.ref } : 'outside';
+}
+
+/**
+ * Réponse d'un champ « référence », déjà retraduite : une seule ligne, égale à une référence de la liste envoyée
+ * (« A-12 » ou « [A-12] »), d'un élément du type visé → son identifiant. Toute autre réponse (référence hors liste,
+ * autre type, titre, deux références, texte autour, deux éléments partis sous la même référence) est refusée.
+ */
+export function referenceReply(reply: string, sent: readonly SentCandidate[], refType: string): FillConversion {
+  const lines = reply
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return { ok: false, empty: true, reason: '' };
+  if (lines.length !== 1) return refused(FILL_REFERENCE_NOT_LISTED);
+  const line = lines[0]!;
+  const ref = line.startsWith('[') && line.endsWith(']') ? line.slice(1, -1) : line;
+  if (!ref) return { ok: false, empty: true, reason: '' };
+  const found = sent.filter((c) => c.ref === ref);
+  if (found.length !== 1 || found[0]!.typeKey !== refType) return refused(FILL_REFERENCE_NOT_LISTED);
+  return { ok: true, value: found[0]!.id };
+}
+
 /** Valeur actuelle d'un champ écrite en texte, pour la joindre à la demande (elle sera masquée comme le reste). */
 export function currentAsText(def: FieldDef, value: FieldValue | undefined): string | null {
   if (value === undefined || value === null || value === '') return null;
+  // Champ « référence » : la valeur est un identifiant, jamais joint ; la référence se lit dans la liste (`currentReference`).
+  if (def.type === 'reference') return null;
   // Une date reste au format de la réponse attendue (AAAA-MM-JJ), les autres valeurs à leur libellé d'affichage.
   const text = def.type === 'date' ? String(value) : displayValue(def, value);
   return text.trim() ? text : null;
@@ -106,7 +157,8 @@ export function convertFillReply(def: FieldDef, reply: string): FillConversion {
       break;
     }
     default:
-      return refused('ce type de champ n’est pas rempli par l’assistant');
+      // Champ « référence » : lu contre la liste envoyée seulement (`referenceReply`).
+      return refused('ce type de champ n’est lu que contre la liste envoyée');
   }
   const { value, issue } = normalizeFieldValue(def, candidate);
   if (issue) return refused(issue.replace(/\.$/, ''));

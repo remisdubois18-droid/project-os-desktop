@@ -308,16 +308,12 @@ describe('tous les champs, « personne » compris (relance 1)', () => {
     expect(await field('priorite')).toBe('haute');
   });
 
-  it('champ calculé : toujours refusé avant tout envoi ; champ « référence » : refusé, avec la raison', async () => {
+  it('champ calculé : toujours refusé avant tout envoi', async () => {
     const c = await connect();
     const risk = (await app.call('items.create', { projectId, typeKey: 'risque', title: 'Retard du prestataire', fields: { probabilite: 'possible', impact: 'fort' } })).id;
     const computed = await rejected(app.call('assistantFill.preview', { configId: c.id, itemId: risk, fieldKey: 'criticite' }));
     expect(computed.code).toBe('VALIDATION');
     expect(computed.message).toContain('calculé');
-    const task = (await app.call('items.create', { projectId, typeKey: 'tache', title: 'Écrire le courrier', fields: {} })).id;
-    const reference = await rejected(app.call('assistantFill.preview', { configId: c.id, itemId: task, fieldKey: 'histoire' }));
-    expect(reference.code).toBe('VALIDATION');
-    expect(reference.message).toContain('autre élément');
     expect(chats()).toHaveLength(0);
   });
 

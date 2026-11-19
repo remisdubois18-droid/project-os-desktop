@@ -108,6 +108,7 @@ export const providersModule: BackendModule = {
       },
       'assistantFill.formulaPreview': (p) => formulas().preview(p),
       'assistantFill.formula': (p) => formulas().propose(p),
+      'assistantFill.formulaRuns': (p) => formulas().runs(p ?? {}),
       'assistantFill.preview': (p) => fills().preview(p),
       'assistantFill.fill': (p) => fills().fill(p),
       'assistantFill.marks': (p) => fills().marks(p),
