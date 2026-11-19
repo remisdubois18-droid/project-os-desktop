@@ -283,6 +283,15 @@ Le module `workcal` appartient à CAL-JOURS-DE-TRAVAIL, **clos** : la coordinati
    méthode `workcal.leave*` » : pour le tenir sans toucher à `sync`, le service écrit **hors opération**
    (`session.outsideOperation`, déjà employé par le refus de `setPerson`). La déclaration `uncapturedMethods` est gardée
    en plus.
+5. **À la coordination (zone du catalogue) — `tests/unit/access.test.ts` l. 177.** Le plafond des méthodes « toujours
+   permises » (85) est dépassé de quatre : `workcal.leaves`, `workcal.leaveRequest`, `workcal.leaveWithdraw`,
+   `workcal.leaveDecide`, inscrites sous la forme que la fiche propose (`always(…)`, `callerChecked: true`). Demande :
+   relever le plafond à 89 avec le motif : « BAO-27 (D-259) : demandes d'absence propres au poste ; permises à tout
+   compte au catalogue, le **service** ne rend que les demandes de l'appelant et celles qu'il peut valider à cet
+   instant, et refuse toute décision d'un compte qui n'est ni Administrateur ni responsable (N+1) direct ; jamais un
+   contenu de projet ». Si la coordination préfère une autre forme d'entrée au catalogue, la confidentialité n'en
+   dépend pas (elle est dans le service), mais une lecture ordinaire `r(…)` afficherait un droit que le service
+   n'honore pas.
 
 ## Questions au propriétaire
 
