@@ -329,10 +329,13 @@ elle dit quelle valeur est concernée et propose de régénérer le document ou 
 même d’une présentation qui n’a plus aucun repère (produite avant cette relecture, ou repères retirés par l’éditeur) et
 d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Ce qui sort de
 l’espace par l’application est **sans repères** : export en PDF, aperçu fidèle, visionneuse (texte copié depuis le
-PDF), diapositives d’une réunion, copie exportée en `.ppt`, `.pot` ou `.pps`, copie du fichier d’un modèle ; une
-présentation que l’application ne sait pas lire n’est pas exportée (« rien n’a été écrit »). Le fichier gardé dans
-l’espace conserve ses repères, y compris dans le dossier des documents partagé, la synchronisation entre postes et la
-sauvegarde : sans eux, la relecture ne marche plus. Ce que vous copiez ou enregistrez depuis l’éditeur du poste
+PDF), diapositives d’une réunion, copie exportée en `.ppt`, `.pot` ou `.pps`, copie du fichier d’un modèle. Une
+présentation sans repère sort telle quelle, quelle que soit sa taille ; une présentation qui porte des repères mais que
+l’application ne peut pas nettoyer (trop grosse pour son outil de lecture, partie illisible) n’est pas exportée : le
+message nomme l’export concerné et dit que rien n’a été écrit. Le fichier gardé dans l’espace conserve ses repères, y
+compris dans le dossier des documents partagé, la synchronisation entre postes et la sauvegarde : sans eux, la relecture
+ne marche plus. Un document exporté depuis le dossier de récupération garde aussi ses repères : il est destiné à être
+repris. Ce que vous copiez ou enregistrez depuis l’éditeur du poste
 (copier-coller, « Enregistrer sous », PDF ou envoi depuis PowerPoint ou Impress) emporte les repères, sans les afficher ;
 l’application n’a pas d’export d’une copie `.pptx` sans repères. Un classeur ou un objet incorporé dans la présentation
 n’est pas nettoyé. Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec PowerPoint**. Les présentations `.pptm` et
