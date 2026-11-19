@@ -1,0 +1,52 @@
+/**
+ * Placement de la feuille de route (BAO-17, D-259) : positions en pour cent d'une échelle commune (aucun défilement
+ * horizontal), mois écrits en haut par `monthSegments` (frise du planning). Calcul pur, sans date réécrite.
+ */
+import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../../../core/contracts/api/portfolio';
+import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { monthSegments } from '../../../../core/domain/timeline-scale';
+import { ROADMAP_PHASES_NOT_READ } from '../../../../core/portfolio/roadmap';
+import { plural } from '../../../components/text';
+
+export interface RoadmapScale {
+  from: number;
+  days: number;
+}
+
+export const scaleOf = (range: PortfolioRoadmap['range']): RoadmapScale => {
+  const from = dayNumber(range.start);
+  return { from, days: Math.max(1, dayNumber(range.end) - from + 1) };
+};
+
+/** Bord gauche (pour cent) du jour `iso`. */
+export const leftOf = (scale: RoadmapScale, iso: string): number => ((dayNumber(iso) - scale.from) / scale.days) * 100;
+
+/** Barre d'une période, jours de début et de fin compris. */
+export const barOf = (scale: RoadmapScale, span: { start: string; end: string }): { left: number; width: number } => ({
+  left: leftOf(scale, span.start),
+  width: ((dayNumber(span.end) - dayNumber(span.start) + 1) / scale.days) * 100,
+});
+
+/** Repère d'un jour : milieu de la case du jour. */
+export const markOf = (scale: RoadmapScale, iso: string): number => leftOf(scale, iso) + 50 / scale.days;
+
+export const monthsOf = (scale: RoadmapScale): { label: string; left: number; width: number }[] =>
+  monthSegments(scale.from, scale.days, 1).map((m) => ({ label: m.label, left: (m.left / scale.days) * 100, width: (m.width / scale.days) * 100 }));
+
+/** Phrase lue au lecteur d'écran : dit ce que la ligne dessine. */
+export function rowSentence(row: PortfolioRoadmapRow): string {
+  const parts: string[] = [];
+  parts.push(row.span ? `Du ${formatDateFr(row.span.start)} au ${formatDateFr(row.span.end)} (${plural(row.datedItems, 'élément daté', 'éléments datés')})` : 'Aucune date');
+  if (!row.phases.applicable) {
+    if (row.phases.reason === ROADMAP_PHASES_NOT_READ) parts.push(ROADMAP_PHASES_NOT_READ);
+  } else {
+    const current = row.phases.value.find((p) => p.state === 'current');
+    parts.push(current ? `Étape en cours : ${current.label}` : 'Toutes les étapes sont passées');
+    for (const p of row.phases.value)
+      if (p.plannedEnd) parts.push(`Fin prévue de l’étape ${p.label} : ${formatDateFr(p.plannedEnd)}${p.late ? ', dépassée' : ''}`);
+  }
+  if (row.milestones.length === 0) parts.push('Aucun jalon daté');
+  else parts.push(`${plural(row.milestones.length, 'jalon', 'jalons')} : ${row.milestones.map((m) => `${m.ref} ${m.title} le ${formatDateFr(m.date)}`).join(' ; ')}`);
+  parts.push(row.dependencyConflicts === 0 ? 'Aucune dépendance en conflit' : plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit'));
+  return `${parts.join('. ')}.`;
+}

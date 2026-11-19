@@ -309,6 +309,136 @@ export interface SharedCapacity {
   updatedBy: string;
 }
 
+/* ------------------------------------------------------------------ Feuille de route (BAO-17, D-259) */
+
+/** Étape d'un projet sur la feuille de route : seulement pour un projet dont la fiche est lue. */
+export interface PortfolioRoadmapPhase {
+  key: string;
+  label: string;
+  /** Fin prévue de l'étape (jalon de sortie planifié), AAAA-MM-JJ ; null si non planifiée. */
+  plannedEnd: string | null;
+  /** `passed` : avant l'étape en cours ; `current` : étape en cours ; `upcoming` : après. */
+  state: 'passed' | 'current' | 'upcoming';
+  /** Libellé du jalon de sortie de l'étape. */
+  milestoneLabel: string;
+  /** Fin prévue dépassée de l'étape en cours, projet actif (même règle que le tableau de bord, `PortfolioMilestone.late`). */
+  late: boolean;
+}
+
+/** Jalon daté : élément de trait `milestone` lu par le compte, avec sa date (rôles `date`, `due`, `start`). */
+export interface PortfolioRoadmapMilestone {
+  itemId: Id;
+  ref: string;
+  title: string;
+  date: string;
+}
+
+export interface PortfolioRoadmapRow {
+  projectId: Id;
+  /** Code du projet ; null sans lecture de la fiche (résumé projeté de la liste des projets). */
+  code: string | null;
+  name: string;
+  status: ProjectStatus;
+  /** Période du projet : plus petit début et plus grande fin des éléments datés lus ; null : « Aucune date ». */
+  span: { start: string; end: string } | null;
+  /** Éléments lus qui ont une période (dénominateur de `span`). */
+  datedItems: number;
+  /** Étapes et leur fin prévue ; non applicables sans étapes à la méthode ou sans lecture de la fiche (« Étapes non lues »). */
+  phases: Indicator<PortfolioRoadmapPhase[]>;
+  /** Jalons datés, par date puis référence. */
+  milestones: PortfolioRoadmapMilestone[];
+  /** Dépendances en conflit de ce projet (lues dans `portfolio.overview`, jamais recomptées). */
+  dependencyConflicts: number;
+}
+
+export interface PortfolioRoadmap {
+  today: string;
+  includeClosed: boolean;
+  rows: PortfolioRoadmapRow[];
+  /** Échelle commune : du plus petit au plus grand jour dessiné (périodes, fins prévues, jalons, aujourd'hui). */
+  range: { start: string; end: string };
+  /** Projets vus écartés par le filtre (clôturés ou archivés). */
+  excluded: { count: number };
+  rules: string[];
+}
+
+/* ------------------------------------------------------------------ Priorités (BAO-17, D-259) */
+
+/** Sens d'un critère : une note plus haute vaut mieux (`higher_better`) ou moins bien (`higher_worse`). */
+export type PortfolioCriterionDirection = 'higher_better' | 'higher_worse';
+
+/** Critère de priorité commun à l'espace. Mis de côté (`archivedAt`) : hors du score, jamais supprimé. */
+export interface PortfolioCriterion {
+  id: Id;
+  name: string;
+  /** Poids entier (bornes : `PortfolioPriorities.bounds.weight`). */
+  weight: number;
+  direction: PortfolioCriterionDirection;
+  /** Rang d'affichage. */
+  position: number;
+  archivedAt: Timestamp | null;
+  archivedBy: string | null;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp;
+  updatedBy: string;
+}
+
+/** Détail du score d'un projet pour un critère actif. */
+export interface PortfolioPriorityDetail {
+  criterionId: Id;
+  /** Note ; null si non notée. */
+  score: number | null;
+  /** Valeur de 0 à 1, sens du critère compris ; null si non notée. */
+  value: number | null;
+  /** Part du score, en pour cent du score maximal ; null sans score. */
+  contribution: number | null;
+}
+
+export interface PortfolioPriorityRow {
+  projectId: Id;
+  /** Code du projet ; null sans lecture de la fiche. */
+  code: string | null;
+  name: string;
+  status: ProjectStatus;
+  /**
+   * Notes et score lus : seulement si le compte lit la fiche du projet. Sinon `not_read` : ni note, ni score, ni rang.
+   * `incomplete` : une note manque sur un critère actif (ni score ni rang, jamais 0) ; `no_criteria` : aucun critère actif.
+   */
+  state: 'complete' | 'incomplete' | 'no_criteria' | 'not_read';
+  /** Notes par identifiant de critère (critères actifs et mis de côté) ; vide si non lues. */
+  scores: Record<Id, number>;
+  /** Score pondéré en pour cent du score maximal ; null si incomplet, sans critère ou non lu. */
+  score: number | null;
+  /** Critères actifs notés et nombre de critères actifs. */
+  rated: number;
+  total: number;
+  /** Rang proposé (1 = en tête) ; null sans score. Une aide, jamais une décision. */
+  rank: number | null;
+  /** Rang partagé (« ex aequo »). */
+  tied: boolean;
+  /** Détail par critère actif, dans l'ordre des critères ; vide si non lu. */
+  detail: PortfolioPriorityDetail[];
+}
+
+export interface PortfolioPriorities {
+  includeClosed: boolean;
+  /** Critères de l'espace, actifs puis mis de côté, par rang d'affichage. */
+  criteria: PortfolioCriterion[];
+  rows: PortfolioPriorityRow[];
+  bounds: { score: { min: number; max: number }; weight: { min: number; max: number } };
+  /** Nombre maximal de critères actifs. */
+  maxActiveCriteria: number;
+  excluded: { count: number };
+  rules: string[];
+}
+
+export interface PortfolioScoreSet {
+  projectId: Id;
+  criterionId: Id;
+  score: number | null;
+}
+
 /* ------------------------------------------------------------------ Méthodes */
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
@@ -352,6 +482,34 @@ export const portfolioParams = {
     period: periodKind,
     capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
   }),
+  /** Feuille de route (BAO-17) : une ligne par projet vu, période, étapes, jalons datés, conflits ; lecture seule. */
+  'portfolio.roadmap': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
+  /** Priorités (BAO-17) : critères de l'espace, notes des projets vus dont la fiche est lue, score pondéré et rang proposé. */
+  'portfolio.priorities': z.strictObject({ includeClosed: z.boolean().optional() }),
+  /**
+   * Crée (sans `id` : identifiant créé par l'application ; `position` obligatoire) ou modifie un critère de priorité de
+   * l'espace. Nom de 1 à 80 signes, sans saut de ligne ; poids entier de 1 à 10.
+   */
+  'portfolio.saveCriterion': z.strictObject({
+    id: z.string().min(1).max(64).optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Nom du critère obligatoire.')
+      .max(80, 'Nom du critère : 80 signes au plus.')
+      .refine((v) => !/[\r\n]/.test(v), 'Nom du critère : sur une seule ligne.'),
+    weight: z.number().int('Poids entier attendu.').min(1, 'Poids de 1 à 10.').max(10, 'Poids de 1 à 10.'),
+    direction: z.enum(['higher_better', 'higher_worse']),
+    position: z.number().int().min(0).max(10_000).optional(),
+  }),
+  /** Met de côté (`archived: true`) ou remet (`false`) un critère : jamais supprimé ; ses notes sont gardées. */
+  'portfolio.archiveCriterion': z.strictObject({ id: z.string().min(1).max(64), archived: z.boolean() }),
+  /** Note d'un projet pour un critère actif (entier de 1 à 5), ou `null` pour la retirer. Ne change rien d'autre au projet. */
+  'portfolio.setScore': z.strictObject({
+    projectId: z.string().min(1).max(64),
+    criterionId: z.string().min(1).max(64),
+    score: z.number().int('Note entière attendue.').min(1, 'Note de 1 à 5.').max(5, 'Note de 1 à 5.').nullable(),
+  }),
 } as const;
 
 export interface PortfolioResults {
@@ -362,6 +520,11 @@ export interface PortfolioResults {
   'portfolio.workload': SharedWorkload;
   'portfolio.capacities': SharedCapacity[];
   'portfolio.setCapacity': SharedCapacity[];
+  'portfolio.roadmap': PortfolioRoadmap;
+  'portfolio.priorities': PortfolioPriorities;
+  'portfolio.saveCriterion': PortfolioCriterion;
+  'portfolio.archiveCriterion': PortfolioCriterion;
+  'portfolio.setScore': PortfolioScoreSet;
 }
 
 export type PortfolioApi = ModuleApi<typeof portfolioParams, PortfolioResults>;
