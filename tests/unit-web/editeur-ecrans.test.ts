@@ -18,7 +18,7 @@ describe('éditeur riche chargé', () => {
   it('barre en français, nommée, à un seul arrêt de tabulation, état « appuyé » annoncé', () => {
     expect(html).toContain('role="toolbar" aria-label="Mise en forme de la description"');
     const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)];
-    expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Titre', 'Liste à puces', 'Liste numérotée', 'Modifier le texte avec ses marques']);
+    expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier le texte avec ses marques']);
     expect(buttons.filter((b) => b[0].includes('tabindex="0"'))).toHaveLength(1);
     expect(buttons.filter((b) => b[0].includes('tabindex="-1"'))).toHaveLength(buttons.length - 1);
     for (const b of buttons) expect(b[0]).toContain('aria-pressed="false"');
