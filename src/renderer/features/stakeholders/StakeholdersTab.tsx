@@ -10,10 +10,13 @@ import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
 import { plural } from '../../components/text';
-import { Button, EmptyState, FormField } from '../../components/ui';
+import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
+import { RaciMatrixView } from './RaciMatrix';
+
+type SubTab = 'registre' | 'raci';
 
 function OpenButton({ row, ctx }: { row: StakeholderRow; ctx: ProjectContext }) {
   return (
@@ -159,6 +162,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const state = useMemo(() => resolveStakeholdersConfig(def), [def]);
   const [typeKey, setTypeKey] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState<SubTab>('registre');
   const cfg = state.config?.types.find((t) => t.typeKey === typeKey) ?? state.config?.types[0];
   const reg = useMemo(() => (cfg ? computeStakeholderRegister(def, cfg, ctx.items) : null), [def, cfg, ctx.items]);
   const rowsById = useMemo(() => new Map((reg?.rows ?? []).map((r) => [r.id, r])), [reg]);
@@ -178,6 +182,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
+          {ctx.moduleData.stakeholders === true && <p>Ce projet porte des lettres de matrice RACI : rien n’est perdu, elles reviendront à l’écran quand la méthode sera de nouveau configurée.</p>}
         </EmptyState>
       </div>
     );
@@ -186,37 +191,46 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
   const writable = projectWritable(ctx.project);
 
+  const tabs: { key: SubTab; label: string }[] = [{ key: 'registre', label: 'Registre et carte' }, ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : [])];
+  const active = tabs.some((t) => t.key === tab) ? tab : 'registre';
+
   return (
     <div className="stk">
-      <div className="stk-toolbar">
-        {state.config.types.length > 1 && (
-          <FormField label="Type de partie prenante" htmlFor="stk-type">
-            <select id="stk-type" value={cfg.typeKey} onChange={(e) => setTypeKey(e.target.value)}>
-              {state.config.types.map((t) => (
-                <option key={t.typeKey} value={t.typeKey}>
-                  {def.objectTypes.find((x) => x.key === t.typeKey)?.label ?? t.typeKey}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
-        {writable && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Nouvel élément : {type.label}
-          </Button>
-        )}
-      </div>
-      <p className="small muted" data-stk="avis">
-        L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
-        d’élément dans le projet les lit.
-      </p>
-      {!personField && (
-        <p className="banner banner-warning" role="status" data-stk="sans-personne">
-          Ce type n’a pas de champ « personne » : un nom écrit dans le titre n’est masqué ni dans les envois à une IA en ligne, ni dans l’export anonymisé.
-        </p>
+      {tabs.length > 1 && <Tabs tabs={tabs} active={active} onChange={setTab} label="Parties prenantes" />}
+      {active === 'raci' && <RaciMatrixView ctx={ctx} config={state.config} />}
+      {active === 'registre' && (
+        <>
+          <div className="stk-toolbar">
+            {state.config.types.length > 1 && (
+              <FormField label="Type de partie prenante" htmlFor="stk-type">
+                <select id="stk-type" value={cfg.typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+                  {state.config.types.map((t) => (
+                    <option key={t.typeKey} value={t.typeKey}>
+                      {def.objectTypes.find((x) => x.key === t.typeKey)?.label ?? t.typeKey}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
+            {writable && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                Nouvel élément : {type.label}
+              </Button>
+            )}
+          </div>
+          <p className="small muted" data-stk="avis">
+            L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
+            d’élément dans le projet les lit.
+          </p>
+          {!personField && (
+            <p className="banner banner-warning" role="status" data-stk="sans-personne">
+              Ce type n’a pas de champ « personne » : un nom écrit dans le titre n’est masqué ni dans les envois à une IA en ligne, ni dans l’export anonymisé.
+            </p>
+          )}
+          <MapGrid reg={reg} rowsById={rowsById} ctx={ctx} />
+          <Register reg={reg} ctx={ctx} />
+        </>
       )}
-      <MapGrid reg={reg} rowsById={rowsById} ctx={ctx} />
-      <Register reg={reg} ctx={ctx} />
       {creating && (
         <NewStakeholderDialog
           type={type}

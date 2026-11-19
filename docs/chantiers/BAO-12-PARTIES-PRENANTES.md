@@ -304,6 +304,18 @@ atteint par `studioInserts`), ni `src/core/methods/**` (méthodes fournies et bi
   case, le sens des échelles ou les types de la RACI demande un éditeur de bloc, que `EDITABLE_MODULES`
   (`src/core/studio/module-blocks.ts`, hors de mes fichiers) réserve à trois modules. À décider par la coordination : ouvrir
   `EDITABLE_MODULES`, ou un second emplacement d'édition tenu par BAO-12.
+- **D7 — Défaut du noyau : le même lien créé sur deux postes avant synchronisation** (au titulaire des liens, GANTT-LIENS, et de
+  la synchronisation). Même extrémités, même genre, deux postes hors ligne : le second est « refusé par le point » et
+  l'opération reçue échoue sur l'autre poste (« Rejeu divergent : l'opération n'a pas créé les mêmes entités que
+  l'original », `links.create` rendant le lien déjà là sous un autre identifiant). Les deux postes ne tiennent plus le même
+  lien. Vaut pour tout genre, `depends_on` compris. Reproduit par `tests/integration/bao12-raci-deux-postes.test.ts`
+  (`it.fails`, « la même lettre posée sur deux postes »). BAO-12 ne touche ni `links.ts` ni la synchronisation.
+- **D8 — Droit par type et liens.** `links.create` est de portée « projet » au catalogue : un rôle qui n'écrit que le type
+  « Partie prenante » (aperçu « partial ») est refusé avant le contrôle par type du service des liens (`links.ts` l. 140).
+  La fiche supposait que le droit du type source suffisait. Constat prouvé (`bao12-raci`, « droit partial ») ; la matrice
+  reste alors en lecture, avec une phrase. À trancher par le titulaire du catalogue si ce cas doit être ouvert.
+- **D9 — Historique des lettres.** Rappel de la limite connue : l'historique et le Journal lisent une lettre comme un lien
+  simple. Si le propriétaire veut y lire la lettre, c'est une demande aux titulaires de `history-text.ts` et `audit.ts`.
 - **D6 — Registre des responsabilités.** `check-overlaps --statique --chantier BAO-12` (lancement) : aucun chevauchement ;
   deux points « à examiner » : UC-08 et UC-16 figurent dans plusieurs fiches sans découpage au registre (une ligne par
   responsable). La coordination tient le registre.
@@ -375,3 +387,36 @@ changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examine
   la liste des personnes est masquée aussi (valeur d'un champ `person`) ; (3) voir D3 et D4.
 - **Limites** : D2 (titre seul en clair dans l'export anonymisé) ; nom écrit seulement dans le titre en clair vers une IA en
   ligne (prouvé, dit à l'écran et au guide) ; pas d'éditeur du bloc dans le Studio (D5) ; aucun essai sur poste Windows réel.
+
+2026-11-19 — **étape 2 livrée sur la branche (matrice RACI)**.
+
+- **UC** : UC-09 (rôles R, A, C, I sur les activités et les livrables).
+- **Fichiers** : créés `src/core/stakeholders/raci.ts`, `src/renderer/features/stakeholders/RaciMatrix.tsx`,
+  `tests/fixtures/bao12/raci.ts`, `tests/unit/bao12-raci.test.ts`, `tests/integration/bao12-raci.test.ts`,
+  `tests/integration/bao12-raci-deux-postes.test.ts`, `tests/e2e/bao12-raci.spec.ts` ; modifiés (mes fichiers)
+  `src/core/stakeholders/{index,recommended}.ts` (l'exemple ajoute `raci.activityTypes` = types d'action et de livrable de la
+  méthode, seulement si le bloc n'a pas de matrice), `src/backend/modules/stakeholders/index.ts` (`hasProjectData` : quatre
+  appels `session.links.list`, aucune requête directe), `StakeholdersTab.tsx` (sous-onglets), `stakeholders.css` ;
+  fichier partagé `docs/guide/15-communications.md` (sous-section « Matrice RACI », ajout seul).
+- **Choix de la session** : (1) sens du lien = partie prenante → activité (proposition de la fiche) ; (2) la liste d'une case
+  n'est jamais désactivée pendant l'écriture (elle perdait le focus du clavier : défaut trouvé par l'e2e) ; les changements
+  passent un par un et chacun **relit les liens avant de calculer son plan** ; (3) le même lien en double dans une case
+  (deux postes) n'est pas un conflit de lettres, et se retire en entier ; (4) une ligne sans aucune lettre est dite « Aucune
+  lettre », l'avertissement « Aucun « A » » est réservé aux lignes déjà renseignées (Q2).
+- **Rouge d'abord** : `bao12-raci` unitaire lancé avant `raci.ts` (toutes les assertions en échec) ; `bao12-raci`
+  d'intégration avant `hasProjectData` (`expected undefined to be false`).
+- **Vérifications exécutées** :
+  - `npx vitest run tests/unit/bao12-raci.test.ts tests/unit/bao12-carte.test.ts tests/unit/bao12-recommande.test.ts` :
+    35 réussis, 0 échoué, 0 ignoré ;
+  - `npx vitest run tests/integration/bao12-raci.test.ts` : 8 réussis ;
+  - `npx vitest run tests/integration/bao12-raci-deux-postes.test.ts` : 1 réussi (deux lettres en concurrence : gardées et
+    montrées partout, puis une seule gardée partout, liens identiques sur les trois postes), **1 échec attendu** (`it.fails`, D7) ;
+  - `npm run typecheck`, `npm run lint:boundaries` : verts ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao12-raci.spec.ts
+    tests/e2e/bao12-registre-carte.spec.ts` : 3 réussis (poser, clavier, changer, recharger, retirer, case à corriger,
+    activité terminée ; en équipe : lecture seule, droit « partial » avec geste explicite et refus dit, lier sans retirer).
+- **Mutations** : 7 tuées sur 8 (seuil du conflit ; avertissement « Aucun A » ; doublon non retiré ; élément supprimé compté ;
+  retrait avant création ; `hasProjectData` muet ; matrice de l'exemple qui remplace celle du bloc). 1 survivante,
+  **équivalente** : retirer le contrôle « l'origine est une partie prenante » ne change aucun résultat, une case n'étant
+  construite que pour une partie prenante (essai « lien vers un élément non lu » vert dans les deux cas).
+- **Limites** : D7 (même lettre sur deux postes), D8 (droit par type), D9 (historique) ; aucun essai sur deux postes réels.
