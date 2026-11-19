@@ -226,3 +226,19 @@ export function surveyTransition(state: SurveyState, mode: SurveyMode, action: '
   if (state === 'open') return { ok: true, state: 'closed' };
   return { ok: false, message: state === 'draft' ? 'Ce sondage n’est pas encore ouvert.' : 'Ce sondage est déjà clos.' };
 }
+
+/** Change la sorte d'une question en gardant sa clé, son libellé, son aide et son caractère obligatoire ; options et bornes repartent des valeurs de départ. */
+export function changeQuestionKind(q: SurveyQuestion, kind: QuestionKind): SurveyQuestion {
+  if (kindOf(q) === kind) return q;
+  const fresh = newQuestion([], q.field.label || 'Question', kind);
+  const field: SurveyQuestion['field'] = { ...fresh.field, key: q.field.key, label: q.field.label };
+  if (q.field.required) field.required = true;
+  if (q.field.description) field.description = q.field.description;
+  return fresh.display ? { field, display: fresh.display } : { field };
+}
+
+/** Texte d'un problème de questionnaire pour l'écran : « Question 2 : … » quand le chemin désigne une question. */
+export function questionnaireIssueText(issue: Issue): string {
+  const m = /^questions\.(\d+)/.exec(issue.path ?? '');
+  return m ? `Question ${Number(m[1]) + 1} : ${issue.message}` : issue.message;
+}

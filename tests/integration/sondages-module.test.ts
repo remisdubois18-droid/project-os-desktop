@@ -14,8 +14,7 @@ import { surveyParams } from '../../src/core/contracts/api/surveys';
 import { PosError } from '../../src/core/contracts/errors';
 import { fromTemplate } from '../../src/core/surveys';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { createHash } from 'node:crypto';
-import { call, relayKit, type RelayKit } from './f3-montage';
+import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
 
 let env: TestEnv | undefined;
 let kit: RelayKit | undefined;
@@ -25,20 +24,6 @@ afterEach(() => {
   kit?.env.cleanup();
   kit = undefined;
 });
-
-/**
- * Empreinte de toutes les tables de l'espace. Aide propre à ce fichier : `spaceFingerprint` (`f1a-montage.ts`) trie par `rowid`, que
- * les tables de bulletins n'ont pas, exprès (Demande SONDAGES-D4 de la fiche).
- */
-function spaceFingerprint(db: { all<T>(sql: string): T[] }, except: readonly string[] = []): string {
-  const h = createHash('sha256');
-  for (const { name } of db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
-    if (except.includes(name)) continue;
-    h.update(`#${name}\n`);
-    for (const row of db.all<unknown>(`SELECT * FROM "${name}"`).map((r) => JSON.stringify(r)).sort()) h.update(row + '\n');
-  }
-  return h.digest('hex');
-}
 
 async function setup() {
   env = testEnv();
@@ -94,7 +79,7 @@ describe('SONDAGES — module inscrit', () => {
       expect(rule.group, method).toBe('projects');
       if (rule.nature !== 'read') expect((RECOVERY_FIELDS as Record<string, unknown>)[method], method).toBeTruthy();
     }
-    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.get', 'survey.list', 'survey.results']);
+    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.exportResults', 'survey.get', 'survey.list', 'survey.results']);
     expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.castBallot']!.kind).toBe('no-replicated-effect');
     expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.answer']!.kind).toBe('none');
     expect(Object.values(RECOVERY_FIELDS).filter((f) => f.kind === 'whole')).toHaveLength(Object.entries(RECOVERY_FIELDS).filter(([m, f]) => f.kind === 'whole' && !m.startsWith('survey.')).length);
