@@ -4,12 +4,12 @@
  * `loader.ts` (`import()` : morceau séparé, jamais dans le paquet de démarrage). Aucune requête réseau.
  */
 import * as echarts from 'echarts/core';
-import { BarChart } from 'echarts/charts';
+import { BarChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import langFR from 'echarts/lib/i18n/langFR.js';
 
-echarts.use([BarChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, MarkLineComponent, SVGRenderer]);
+echarts.use([BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, MarkLineComponent, SVGRenderer]);
 echarts.registerLocale('FR', langFR as Parameters<typeof echarts.registerLocale>[1]);
 
 export interface ChartHandle {

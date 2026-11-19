@@ -11,7 +11,7 @@
  * - Animation coupée : le dessin est le même à l'écran, à l'impression et dans les essais.
  */
 import type { ChartColors } from './colors';
-import type { ChartModel, ChartTone } from './model';
+import type { ChartModel, ChartSeries, ChartTone } from './model';
 import { valueText } from './model';
 
 /** Motifs par rang de série (ou de catégorie pour un graphique à une série) : aucun, hachures, points, hachures inverses. */
@@ -29,6 +29,21 @@ function decal(rank: number, color: string): Record<string, unknown> {
 }
 
 const CATEGORY_LABEL_WIDTH = 160;
+
+/**
+ * Série en courbe (BAO-19, `shape: 'line'`) tirée de la série en barres : mêmes nom, libellés et données (`'-'` = trou, jamais 0 ;
+ * `connectNulls: false`), sans largeur de barre ni coins arrondis ; trait pointillé pour `dashed`. Une série sans `shape` n'y passe pas.
+ */
+function asLine(bar: Record<string, unknown>, s: ChartSeries, color: string): Record<string, unknown> {
+  const line: Record<string, unknown> = { ...bar, type: 'line' };
+  delete line.barMaxWidth;
+  line.itemStyle = { color };
+  line.lineStyle = { color, width: 2, type: s.dashed ? 'dashed' : 'solid' };
+  line.symbol = 'circle';
+  line.symbolSize = 6;
+  line.connectNulls = false;
+  return line;
+}
 
 export function buildOption(model: ChartModel, colors: ChartColors, { compact = false }: { compact?: boolean } = {}): Record<string, unknown> {
   const tone = (t: ChartTone) => colors.tones[t];
@@ -94,6 +109,6 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     },
     xAxis: model.horizontal ? valueAxis : categoryAxis,
     yAxis: model.horizontal ? { ...categoryAxis, inverse: true } : valueAxis,
-    series,
+    series: series.map((o, k) => (model.series[k]!.shape === 'line' ? asLine(o, model.series[k]!, tone(model.series[k]!.tone)) : o)),
   };
 }
