@@ -35,6 +35,7 @@ import { stakeholdersFeature } from './stakeholders';
 import { qualityFeature } from './quality';
 import { changesFeature } from './changes';
 import { agileFeature } from './agile';
+import { analysesFeature } from './analyses';
 import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -74,6 +75,7 @@ export const FEATURES: FeatureModule[] = [
   qualityFeature,
   changesFeature,
   agileFeature,
+  analysesFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

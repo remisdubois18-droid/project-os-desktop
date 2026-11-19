@@ -419,6 +419,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ BAO-21 (D-259) : marque « vu » de « Pour vous », table du poste `activity_seen` */
   'activity.markSeen': station('marque « vu » de « Pour vous » de ce poste et de ce compte (`activity_seen`), propre au poste : ni réplication ni événement'),
   /* ------------------------------------------------------------ Fin du bloc BAO-21 */
+  /* ------------------------------------------------------------ BAO-22 (D-259) : analyses d'un projet (table répliquée `analyses`) */
+  // `analyses/service.ts` : `create` écrit le titre (`trim`) et le contenu ; `update` porte ses changements par clé (`title`,
+  // `data`, contenu entier) ; archiver et restaurer ne saisissent rien.
+  'analysis.create': create(trim('title'), 'data'),
+  'analysis.update': update(trim('title'), 'data'),
+  'analysis.archive': none(),
+  'analysis.restore': none(),
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
   // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai
