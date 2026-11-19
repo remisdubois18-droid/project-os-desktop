@@ -433,6 +433,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.createDiagram': w('Créer un schéma', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
   'documents.saveDiagramVersion': w('Enregistrer une version d’un schéma', 'documents', item('documentId')),
   'documents.readDiagram': r('Lire un schéma', 'documents', item('documentId')),
+  'documents.listDiagrams': r('Lister les schémas', 'documents', project()),
   'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
   'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
   /* ---------------------------------------------------------------- SCHEMAS — fin du bloc du chantier */
