@@ -427,3 +427,51 @@ test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en
   expect((await get(page, items[0]!.id)).fields.description).toBe(BY_HAND.replace('[le site](https://exemple.fr/page)', 'le site'));
   await app.close();
 });
+
+test('éditeur : description obligatoire dans une section repliée — l’erreur ouvre la section et met le curseur dans l’éditeur', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Formulaires');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Formulaires'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Même montage que `forms.spec.ts` : la description devient obligatoire, dans une section repliée.
+  const draft = await api<{ key: string; version: string; definition: { objectTypes: { key: string; fields: { key: string; required?: boolean }[]; form?: unknown }[] } }>(page, 'methods.createDraft', {
+    from: { key: 'builtin.simple', version: '1.3.0' },
+    key: 'test.editeur',
+    name: 'Méthode de test éditeur',
+  });
+  const action = draft.definition.objectTypes.find((t) => t.key === 'action')!;
+  action.fields.find((f) => f.key === 'description')!.required = true;
+  action.form = { sections: [{ key: 'details', label: 'Détails', fields: ['description'], collapsed: true }] };
+  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: draft.definition });
+  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode de test éditeur/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet formulaire');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  const details = dialog.locator('details[data-section="details"]');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(editorOf(dialog)).toBeHidden();
+  await dialog.getByLabel('Titre').fill('Préparer le comité');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  // L'erreur du champ ouvre la section, est reliée à la zone de saisie, et le curseur y va.
+  await expect(details).toHaveAttribute('open', '');
+  await expect(editorOf(dialog)).toBeVisible();
+  await expect(editorOf(dialog)).toHaveAttribute('aria-invalid', 'true');
+  await expect(editorOf(dialog)).toHaveAttribute('aria-describedby', /item-f-description-error/);
+  await expect(dialog.locator('#item-f-description-error')).toBeVisible();
+  await expect(editorOf(dialog)).toBeFocused();
+  await page.keyboard.type('Ordre du jour et ');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type('participants');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
+  const items = await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: projects.find((p) => p.name === 'Projet formulaire')!.id });
+  expect(items.find((i) => i.title === 'Préparer le comité')!.fields.description).toBe('Ordre du jour et **participants**');
+  await app.close();
+});

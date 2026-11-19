@@ -15,9 +15,10 @@ import { Button, FormField, Modal } from '../ui';
 import { registerRichGuards } from './guards';
 import {
   RICH_EDITOR_BOLD, RICH_EDITOR_BULLETS, RICH_EDITOR_HEADING, RICH_EDITOR_HINT, RICH_EDITOR_ITALIC, RICH_EDITOR_LINK, RICH_EDITOR_MARKS_MODE, RICH_EDITOR_NUMBERS,
-  RICH_EDITOR_UNDERLINE, RICH_LINK_ADDRESS_HINT, RICH_LINK_ADDRESS_LABEL, RICH_LINK_APPLY, RICH_LINK_CANCEL, RICH_LINK_DIALOG_TITLE, RICH_LINK_REMOVE,
-  RICH_LINK_TEXT_LABEL, RICH_LINK_TEXT_REFUSAL,
+  RICH_EDITOR_UNDERLINE, RICH_LINK_ADDRESS_HINT, RICH_LINK_ADDRESS_LABEL, RICH_LINK_APPLY, RICH_LINK_CANCEL, RICH_LINK_DIALOG_TITLE, RICH_LINK_OPEN_CURRENT,
+  RICH_LINK_REMOVE, RICH_LINK_TEXT_LABEL, RICH_LINK_TEXT_REFUSAL,
 } from './labels';
+import { RichLinkButton } from './RichLinkButton';
 import { $applyLink, $linkDraft, $removeLink, $selectedLink, linkTextAllowed } from './link-edit';
 import { RICH_EDITOR_NODES, RICH_FORMATS, RICH_HEADING_TAG, bindMarks, type MarksBinding } from './marks-lexical';
 import './rich-editor.css';
@@ -210,6 +211,13 @@ function LinkDialog({ draft, onApply, onRemove, onClose }: { draft: LinkDraft; o
           onKeyDown={onEnter}
         />
       </FormField>
+      {draft.existing && (
+        // Dans la zone de saisie, un clic sur un lien n'ouvre rien ; d'ici, il s'ouvre par le même chemin qu'en lecture : le processus
+        // principal rejuge l'adresse ENREGISTRÉE (pas celle en cours de saisie) et pose la confirmation.
+        <p className="muted small" data-testid="rich-link-open-current">
+          {RICH_LINK_OPEN_CURRENT} <RichLinkButton text={draft.address} address={draft.address} />
+        </p>
+      )}
     </Modal>
   );
 }

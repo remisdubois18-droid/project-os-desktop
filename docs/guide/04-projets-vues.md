@@ -460,25 +460,42 @@ Sur une case, le bouton **Créer une carte** (visible si votre compte peut crée
 
 ### Description d'une carte
 
-Dans la fiche d'une carte, la description se met en forme avec des marques simples écrites dans le texte :
+Dans la fiche d'une carte, la description s'écrit **mise en forme, comme dans un traitement de texte** : le gras se voit en gras pendant que vous écrivez. Ce qui est enregistré reste un **texte simple, avec des marques lisibles partout** (fichier du projet, exports, documents) : l'éditeur n'est qu'une façon de l'écrire.
 
-| Pour obtenir | Écrire | Bouton de la barre |
-|---|---|---|
-| du **gras** | `**gras**` | Gras |
-| de l'*italique* | `*italique*` | Italique |
-| un titre | `## Titre` (en début de ligne) | Titre |
-| une liste à puces | `- une puce` (une par ligne) | Liste à puces |
-| une liste numérotée | `1. un numéro` (un par ligne) | Liste numérotée |
+| Pour obtenir | Bouton de la barre | Au clavier | Ce qui est enregistré |
+|---|---|---|---|
+| du **gras** | Gras | Ctrl+B | `**gras**` |
+| de l'*italique* | Italique | Ctrl+I | `*italique*` |
+| du souligné | Souligné | Ctrl+U | `++souligné++` |
+| un titre | Titre | — | `## Titre` (en début de ligne) |
+| une liste à puces | Liste à puces | — | `- une puce` (une par ligne) |
+| une liste numérotée | Liste numérotée | — | `1. un numéro` (un par ligne) |
+| un lien | Lien | Ctrl+K | `[texte du lien](https://adresse)` |
 
-La barre pose ces marques autour du texte choisi, ou en début de ligne. Le bouton **Voir la mise en forme** affiche le résultat ; le texte saisi n'est pas modifié. Une ligne vide sépare deux paragraphes.
+- **La barre.** Tab y entre et en sort en une fois ; les flèches gauche et droite passent d'un bouton à l'autre ; un bouton enfoncé dit que la mise en forme est en place sous le curseur. **Tab ne décale jamais le texte** : il sort de la zone. Ctrl+Z annule.
+- **Une seule mise en forme par passage.** Un mot est gras, ou italique, ou souligné, ou un lien : poser l'une retire les autres. Les listes n'ont qu'un niveau ; un titre et un élément de liste tiennent sur une ligne.
+- **Rien n'est enregistré tant que vous n'avez rien changé.** Ouvrir puis fermer une fiche n'écrit rien. À votre première modification, le texte est remis au propre : plusieurs lignes vides n'en font qu'une, une ligne vide sépare un titre ou une liste du texte qui suit, une liste numérotée repart de 1, l'adresse d'un lien est écrite sous sa forme complète.
 
-- **Rien d'exécutable.** Ni image, ni lien cliquable (une adresse reste du texte), ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
-- **Une marque non fermée reste du texte** (`**ouvert`). Les marques ne s'imbriquent pas.
-- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits. Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
-- **Export.** Une description qui commence par `- ` reçoit une apostrophe en CSV (protection contre les formules des tableurs). En classeur et en PDF, une cellule est coupée à 32 767 signes alors que la description peut en compter 100 000.
-- **Tous les types de carte** qui ont un champ « description » (méthodes fournies : tableau libre, hybride, flux, finance…) reçoivent la barre. Un texte déjà écrit avec `- `, `*` ou `#` s'y affichera mis en forme.
+**Coller un texte.** Seul le **texte** est repris : couleurs, tailles, tableaux, images et liens de la page d'origine ne sont **jamais** gardés, non plus qu'un texte glissé dans la zone ou une correction proposée par le correcteur. Si le texte collé porte les marques ci-dessus (`**gras**`, `- puce`…), elles sont reconnues. **Copier** depuis la zone donne le texte avec ses marques.
+
+**Liens.** Choisissez un texte, puis **Lien** (ou Ctrl+K) : une petite fenêtre demande le texte et l'adresse.
+
+- **Adresses permises** : `https://…`, `http://…` et `mailto:nom@domaine.fr`. Toute autre adresse est refusée, et la fenêtre le dit : « Seules les adresses https://, http:// et mailto: sont permises. » Une adresse avec un identifiant devant le nom du site (`https://banque.fr@autre.fr`) est refusée aussi.
+- **Une adresse écrite seule reste du texte** (`https://exemple.fr`) : aucun lien n'est créé tout seul. Une image écrite à la façon `![…](…)` reste du texte.
+- **Dans la zone de saisie, cliquer un lien n'ouvre rien** : le clic place le curseur. Ctrl+K sur un lien permet de le changer, de le **retirer** (son texte reste) ou de l'**ouvrir** (« Ouvrir le lien actuel », avec la confirmation décrite ci-dessous).
+- **Ouvrir un lien.** Là où la description est seulement affichée (carte supprimée, bouton « Voir la mise en forme »), un lien est un bouton. Un clic, ou Entrée, fait apparaître une **confirmation du poste**, « Ouvrir exemple.fr ? », qui montre le **nom réel du site** et, dessous, l'**adresse complète** : lisez-la, car le texte d'un lien peut dire autre chose que son adresse. **« Ne pas ouvrir » est le choix par défaut**, et celui de la touche Échap. Pour une adresse `http://`, la confirmation ajoute « Adresse non chiffrée ». Pour un `mailto:`, elle dit « Écrire à … ? » et ouvre votre messagerie. Rien ne s'ouvre sans « Ouvrir » ; une seule confirmation à la fois.
+
+**Modifier le texte avec ses marques.** Ce bouton de la barre remplace l'éditeur par une zone de texte simple, où l'on voit et écrit les marques elles-mêmes, avec sa barre et le bouton **Voir la mise en forme**. Utile au clavier, avec un lecteur d'écran, ou pour coller un texte déjà préparé. Le même bouton ramène à l'éditeur. **Passer de l'un à l'autre ne change rien au texte.**
+
+- **Rien d'exécutable.** Ni image, ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
+- **Une marque non fermée reste du texte** (`**ouvert`, `++ouvert`). Les marques ne s'imbriquent pas. `C++` et `i++` restent du texte : `++` ne souligne que s'il entoure un passage, sans lettre ni chiffre collé devant ou derrière.
+- **Pas d'échappement.** Un texte tapé comme `**a**`, `++a++` ou `- a` en début de ligne **redeviendra** du gras, du souligné ou une puce à la prochaine ouverture de la fiche. Deux passages mis en forme collés l'un à l'autre, sans espace, peuvent se relire autrement : séparez-les d'une espace. Le texte d'un lien ne peut pas contenir de crochet fermant `]`.
+- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits, où **un lien n'est pas cliquable** (on y lit `[texte](adresse)`). Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
+- **Export.** Une description qui commence par `- ` ou par `++` reçoit une apostrophe en CSV (protection contre les formules des tableurs). En classeur et en PDF, une cellule est coupée à 32 767 signes alors que la description peut en compter 100 000.
+- **Recherche.** Le texte est cherché **avec ses marques** : elles apparaissent dans l'extrait, l'adresse d'un lien se trouve en cherchant un de ses morceaux, et un mot coupé par une marque (`ré++union++`) ne se trouve pas sous « réunion ».
+- **Export anonymisé.** Un nom entièrement souligné ou porté par un lien est remplacé comme ailleurs. **Limites connues** : un nom coupé par une marque (`++Jean++ Dupont`) n'est pas reconnu, et l'adresse de courriel d'un lien `mailto:` reste en clair. Relisez l'export avant de le transmettre.
+- **Tous les types de carte** qui ont un champ « description » (méthodes fournies : tableau libre, hybride, flux, finance…) reçoivent l'éditeur. Un texte déjà écrit avec `- `, `*`, `#`, `++…++` ou `[…](https://…)` s'y affichera mis en forme.
 - La carte du tableau affiche « Description » quand le champ n'est pas vide.
-- Dans la recherche du tableau, le texte est lu avec ses marques.
 
 ### La case « Terminé » d’une carte
 

@@ -16,13 +16,13 @@ describe('lecture : souligné et liens', () => {
     const html = render('voir [le site](https://exemple.fr/page) et [écrire](mailto:a@b.fr), puis [intranet](http://intranet/)');
     expect(html).not.toMatch(/<a[\s>]/);
     expect(html).not.toMatch(/\shref=|\ssrc=|\saction=|\sformaction=|\sonclick=/i);
-    expect(html.match(/data-rich-link/g)).toHaveLength(3);
-    expect(html).toContain('>le site<');
+    expect(html.match(/<button type="button" class="rich-link" data-rich-link=""/g)).toHaveLength(3);
+    expect(html).toContain('>le site</button>');
   });
   it('le nom du lien dit où il mène : l’adresse réelle, normalisée', () => {
     const html = render('[https://banque.fr](https://AUTRE.fr/x)');
-    expect(html).toContain('Ouvrir le lien : https://autre.fr/x');
-    expect(html).toContain('>https://banque.fr<');
+    expect(html).toContain('title="Ouvrir le lien : https://autre.fr/x"');
+    expect(html).toContain('>https://banque.fr</button>');
   });
   it('une adresse hostile écrite à la main reste du texte, jamais un lien', () => {
     for (const t of ['[x](javascript:alert(1))', '[x](https://a.fr@b.fr)', '[x](file:///etc/passwd)', '[x](data:text/html,x)', '![x](https://exemple.fr/i.png)', 'https://exemple.fr']) {

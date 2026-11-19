@@ -110,6 +110,13 @@ export const shellParams = {
     overdue: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     soon: z.number().int().min(0).max(REMINDER_COUNT_MAX),
   }),
+  /**
+   * Ouvre le lien d'une description dans le navigateur ou la messagerie du poste (EDITEUR, EDITEUR-D1, CH-129). Le processus
+   * principal rejuge l'adresse par la règle du noyau (`core/domain/rich-text-links.ts` : `https:`, `http:`, `mailto:` seulement),
+   * pose lui-même la confirmation (hôte réel, adresse complète) et n'ouvre que la forme normalisée qu'il a calculée. Une seule
+   * confirmation à la fois. Rien n'est écrit ni journalisé.
+   */
+  'shell.openExternal': z.strictObject({ url: z.string().min(1).max(2048) }),
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -141,6 +148,8 @@ export interface ShellResults {
   'shell.setShortcutSettings': ShortcutSettings;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
+  /** `opened` faux : la personne a répondu « Ne pas ouvrir », ou une confirmation était déjà ouverte. */
+  'shell.openExternal': { opened: boolean };
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;
