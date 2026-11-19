@@ -364,6 +364,39 @@ ordre que les fiches BAO-4 et BAO-5)**
   `tests/integration/ia-anon-etape1.test.ts`, `tests/integration/ia-anon-etape5.test.ts`.
 - Fin : `node scripts/controle/check-overlaps.mjs --statique`.
 
+## Règles de calcul retenues pour l'étape 1 (écrites avant tout code, session du 2026-11-19)
+
+Reprise des règles des « Précisions du moment A », avec les lectures que la session a dû trancher (proposition, à
+confirmer par la coordination ; aucune n'est une décision métier) :
+
+- **Montants d'une ligne** : ceux de `computeBudget` (`num`), sans seconde lecture. « Renseigné » = nombre fini.
+- **Date** : si le type désigne `dateField`, seul ce champ est lu (pas de repli sur les rôles quand il est vide) ; sinon
+  le rôle `date`, puis le rôle `due` (`roleDate`). Valeur gardée seulement si `isIsoDate`. **Année** = `Number` des quatre
+  premiers caractères ; sans date : `null`, groupe « Sans année ».
+- **Nature** : valeur (clé) du champ liste `natureField` ; libellé de l'option ; sans valeur ou sans champ : `null`,
+  groupe « Sans nature ».
+- **Atterrissage** = le plus grand des montants renseignés parmi prévu, engagé, réalisé ; aucun → `null` (compté 0).
+- **Reste à engager** = max(0, prévu − engagé), un montant configuré mais vide comptant 0 ; `null` si le type ne configure
+  pas **à la fois** le prévu et l'engagé. Lecture tranchée : le texte « `null` si le type ne configure ni le prévu ni
+  l'engagé » et le cas chiffré « type sans `committedField` : reste à engager et reste à payer `null` » ne disent pas la
+  même chose pour un type qui configure le prévu seul ; le cas chiffré l'emporte (sans engagé suivi, « prévu − 0 »
+  prétendrait que tout reste à engager).
+- **Reste à payer** = max(0, engagé − réalisé), vide = 0 ; `null` si le type ne configure pas à la fois l'engagé et le
+  réalisé (même lecture).
+- **Écart à l'atterrissage** = prévu (vide = 0) − atterrissage (`null` = 0) ; `null` si le type ne configure pas le prévu.
+- **Totaux du projet** : somme des valeurs par ligne non annulée (`excluded` de `computeBudget`), déjà ramenées à 0,
+  arrondie par `roundAmount` ; un total est `null` seulement si aucun type configuré ne permet la mesure (reste à
+  engager, reste à payer, écart) ; l'atterrissage total est toujours un nombre.
+- **Par année** : années croissantes, puis « Sans année ». **Par nature** : ordre des options des champs de nature des
+  types, puis les clés inconnues, puis « Sans nature » ; groupes vides retirés (comme `byCategory`). Chaque groupe porte
+  prévu, engagé, réalisé, atterrissage, restes et écart de ses lignes non annulées.
+- **Alertes de prévision** (`outlook.alerts`, niveau « warning » : c'est une prévision, pas un dépassement constaté ;
+  aucun seuil) : atterrissage total > total prévu (si un type configure le prévu) ; atterrissage total > valeur de
+  l'enveloppe (si renseignée).
+- **`extra`** (demande BAO-10-1) : pour une ligne présente dans `extra.lines`, un champ `linked` (engagé et réalisé des
+  pièces, sources) est **ajouté à côté** ; aucun montant saisi, total, alerte, ventilation ni explication ne change.
+  Sans `extra` (ou `extra.lines` absent) : résultat identique, aucun champ `linked`.
+
 ## Demandes au coordinateur
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
