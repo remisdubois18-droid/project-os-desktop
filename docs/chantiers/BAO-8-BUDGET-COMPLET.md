@@ -425,3 +425,58 @@ confirmer par la coordination ; aucune n'est une décision métier) :
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-19 — **session BAO-8, étape 1 livrée sur la branche** (pas encore intégrée ni vérifiée sur le produit assemblé
+  par l'orchestrateur). Étapes 2 (export, attend BAO-16 étape 1 et BAO-8-D1) et 3 (niveau 3, après BAO-5 et BAO-4) non
+  commencées ; `forecastField` non livré (attend IA-REF et le passage sur `classes.ts`).
+  - **UC** : UC-18 (prévision du budget : atterrissage, reste à engager, reste à payer, écart, par année, par nature).
+    UC-17 et UC-19 : rien ici.
+  - **Règles de calcul** écrites et commitées avant le code (section « Règles de calcul retenues pour l'étape 1 »).
+  - **Fichiers attribués** : `src/core/finance/budget.ts` (paramètre `extra`, appel de la prévision ; rien d'autre ne
+    change), `src/core/finance/budget-outlook.ts` (nouveau ; un seul objet de paramètres par fonction),
+    `src/renderer/features/finance/BudgetTab.tsx`, `src/renderer/features/finance/BudgetOutlookSection.tsx` (nouveau),
+    `tests/unit/bao8-prevision.test.ts`, `tests/unit-web/bao8-prevision-ecran.test.ts`, `tests/e2e/bao8-budget-complet.spec.ts`,
+    cette fiche.
+  - **Fichiers partagés (ajouts seulement)** : `src/core/finance/config.ts` (`dateField`, `natureField` dans
+    `BudgetTypeConfigSchema` et leurs deux contrôles dans la partie budget) ; `src/core/finance/index.ts`
+    (`export * from './budget-outlook'`) ; `src/core/finance/recommended.ts` (champ `nature` « Investissement /
+    Fonctionnement » au type d'exemple, `natureField: 'nature'` au bloc) ; `docs/guide/06-risques-budget.md` (sections
+    « Prévision du budget » et « Par année et par nature » après « Graphiques du budget »). `finance.css` : **aucun
+    ajout** (voir limites).
+  - **Passages bornés** : `src/core/contracts/api/finance.ts` (ajouts : `dateField?`, `natureField?` ; champs facultatifs
+    de `BudgetLine` `date`, `year`, `nature`, `natureLabel`, `forecast`, `toCommit`, `toPay`, **et en plus** de la liste
+    `forecastVariance` (écart par ligne, demandé par « Résultats attendus ») et `linked` (effet du paramètre `extra`) ;
+    types `BudgetLinkedAmounts`, `BudgetExtra`, `BudgetOutlookAmounts`, `BudgetOutlookGroup`, `BudgetOutlookAlert`,
+    `BudgetOutlook` ; `outlook?` dans `BudgetSummary`) ; `src/renderer/features/studio/ModulesEditor.tsx` (deux
+    `FieldSelect` « Date de la ligne » et « Nature (liste) » après celui de la catégorie ; le troisième, « Atterrissage
+    saisi », viendra avec `forecastField`). Non touchés : `classes.ts`, `catalog.ts`, `backend/modules/finance/index.ts`,
+    `fields-help.tsx` (facultatif, non fait).
+  - **Vérifications exécutées** :
+    - essais rouges d'abord : `npx vitest run tests/unit/bao8-prevision.test.ts` → 18 échecs, 2 réussis (les deux
+      attendus : `forecastField` déjà refusé, `extra` absent) ; puis 20/20 verts ;
+    - mutations tuées (5) : ligne annulée comptée (8 échecs), `max` remplacé par le prévu (8), année lue par
+      `new Date(…).getFullYear()` sous fuseau UTC−3 (4), reste à payer non ramené à 0 (5), alerte « au-delà du prévu »
+      supprimée (1) ;
+    - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conformes ;
+    - `npx vitest run tests/unit tests/unit-web` + intégration `finance`, `portfolio-bench`, `baselines-cost`,
+      `acces-fuites-listes`, `acces-fuites-balayage-complet`, `acces-fuites-charge-colonnes`, `sec2c-journal`,
+      `sync-dossier-recuperation`, `ia-anon-etape1`, `ia-anon-etape5`, `ap-t15-donnees-ia`, `imports-saved-mappings`,
+      `access-exports-l18` : 10 648 réussis, 75 ignorés, 15 échoués. Échecs : 1 de BAO-8 (`ui-sombre-clair-identique`,
+      `finance.css`, corrigé ensuite et rejoué vert) ; 14 sans lien (`one-wasm-component`, `one-wasm-parity`,
+      `formats-pieces`, `formats-matrix` : composant ONE/wasm non construit dans ce conteneur, `build/one/win32-x64`
+      absent). Rejoués aussi auparavant, verts : `sync-dossier-recuperation-renvoi`, `portfolio-perf` (mesure ignorée sans
+      `PORTFOLIO_BENCH`), `acces-fuites-executions-assistant`, `risks`, `res-pers-charge`, `cal-*` ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur
+      `bao8-budget-complet.spec.ts`, `finance.spec.ts`, `budget-import.spec.ts`, `bao-6-graphiques.spec.ts`,
+      `studio-2.spec.ts` : 7/7 réussis (Linux ; Windows non vérifié). Captures regardées : section « Prévision »,
+      tableau par année, colonnes des lignes ;
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` au début et à la fin : aucun chevauchement.
+  - **Limites** : les ventilations par année et par nature comptent toutes les lignes, même illisibles pour un compte
+    d'équipe (comme `byCategory`, écrit au guide) ; l'atterrissage n'est pas une série du graphique (pas de ton propre) ;
+    l'essai UI-SOMBRE fige toute feuille CSS existante, donc les classes `finance-outlook-` prévues n'ont pas été
+    ajoutées : l'écran réemploie les classes existantes (une règle nouvelle dans `finance.css` demanderait une entrée
+    dans `ADDED_OK` de cet essai, hors de mes fichiers) ; le fuseau du cas B de la fiche est inexact (le décalage par
+    `new Date('2027-01-01')` se produit à l'ouest d'UTC, pas en UTC+1) : l'essai force UTC−3 ; suite vitest complète non
+    passée en entier (au-delà de dix minutes dans ce conteneur).
+  - **Décisions ouvertes** : questions 1 à 4 au propriétaire (règles appliquées en attendant, dites à l'écran) ; lecture
+    tranchée du « `null` » des restes (voir les règles) à confirmer par la coordination ; BAO-8-D1 ; BAO-8-D2 (sources
+    liées et filtre d'accès, pour BAO-10).
