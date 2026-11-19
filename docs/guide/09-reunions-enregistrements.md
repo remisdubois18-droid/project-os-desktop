@@ -439,8 +439,9 @@ la liste des sondages et leur synthèse, pas les réponses nominatives une à un
 
 Le sondage ouvert, **Saisir une réponse** enregistre la réponse d’une personne sous son nom (réponse reçue à l’oral, sur
 papier ou par courriel). Une réponse est **posée en entier** : elle remplace, elle ne complète pas. Si une réponse existe
-déjà sous ce nom, l’écran demande de la remplacer ou de garder les deux ; rien n’est fait en silence. La synthèse se lit à
-tout moment ; un sondage nominatif clos peut être rouvert.
+déjà sous ce nom, l’écran propose trois gestes : **Remplacer la réponse**, **Garder les deux** (deux personnes portent ce
+nom) ou **Annuler l’envoi**. Fermer cette fenêtre (Échap, la croix, un clic à côté) annule l’envoi : rien n’est enregistré,
+et votre saisie reste à l’écran. La synthèse se lit à tout moment ; un sondage nominatif clos peut être rouvert.
 
 ### Sondage anonyme
 
@@ -451,7 +452,15 @@ façons de déposer un bulletin, toutes deux sur ce poste :
   son tour ; après chaque envoi la page se vide et ne montre jamais la réponse précédente. Il n’y a pas de bouton
   « Annuler ». Échap, les raccourcis, la navigation et la fermeture de la fenêtre ne ferment pas l’urne : seul le code la
   ferme. Ce code n’est gardé nulle part ; si vous le perdez, l’urne ne se ferme qu’en arrêtant l’application depuis le
-  système (les bulletins déjà déposés sont gardés).
+  système (les bulletins déjà déposés sont gardés). Après un code faux, un délai est imposé avant l’essai suivant : 1 seconde,
+  puis 2, puis 4, et ainsi de suite jusqu’à 30 secondes ; pendant ce délai aucun code n’est accepté, même le bon.
+  Copier, couper, coller, glisser un texte et le menu du clic droit sont bloqués dans l’urne : un texte ne passe pas d’un
+  répondant au suivant par le presse-papiers. L’urne reste ouverte quoi qu’il arrive derrière elle : si le sondage est
+  retiré ou un droit changé depuis un autre poste, elle ne se ferme pas ; l’envoi suivant est seulement refusé par une
+  phrase, et vous fermez l’urne avec le code.
+  **Réponse abandonnée.** Une personne qui commence à répondre puis s’en va sans envoyer laisse ses réponses **affichées**
+  jusqu’à ce que la personne suivante les change ou envoie : l’urne n’a pas de bouton pour vider la page, et ne la vide pas
+  seule après un temps. Restez près de l’urne, et demandez à chacun d’envoyer sa réponse avant de partir.
 - **Recopier un bulletin** : pour un bulletin reçu sur papier ou à l’oral. Aucun nom n’est demandé ni enregistré.
 
 Tant que le sondage est ouvert, l’écran montre seulement le **nombre de bulletins reçus**. **Clore le sondage** calcule la
@@ -476,7 +485,18 @@ synchronisation. Déposer un bulletin, ouvrir ou fermer l’urne n’écrit aucu
 - un commentaire peut révéler son auteur (un nom, un style, un fait connu) ;
 - tant que le sondage est ouvert, une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes
   faites entre deux bulletins, peut retrouver une réponse ;
-- en équipe, si le poste de l’urne est perdu, restauré ou réaligné avant la clôture, les bulletins sont perdus.
+- en équipe, si le poste de l’urne est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde,
+  il perd les bulletins déposés après elle. Un poste **réaligné** par la synchronisation garde ses bulletins ;
+- en équipe, si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins
+  déposés sur l’autre ne sont pas comptés, et cet autre poste le dit (voir « En équipe ») ;
+- les **commentaires figés à la clôture** font partie de la synthèse : en équipe, ils restent, avec elle, dans l’historique
+  de la synchronisation (l’opération de clôture, gardée sur le poste de l’urne et au point de synchronisation pour être
+  rejouée sur les autres postes), sans nom, sans heure de dépôt et dans un ordre tiré au hasard. Retirer le sondage ensuite
+  les retire du sondage sur tous les postes, mais pas de cet historique ;
+- un projet **clos** ou **prêté** alors qu’un sondage anonyme y est encore ouvert garde ses bulletins bruts sur le poste de
+  l’urne : ni la clôture du sondage ni son retrait ne sont possibles tant que le projet n’est pas de nouveau modifiable
+  (projet rouvert, ou écriture d’un projet prêté acceptée par vous), et rien d’autre ne les supprime. Closez vos sondages
+  anonymes avant de clore ou de prêter le projet.
 
 **Sauvegarde et export de l’espace.** Tant qu’un sondage anonyme est ouvert, une sauvegarde complète et l’export des
 données de l’espace (avec ou sans l’option qui masque les noms) contiennent ses bulletins, sans nom ni date. Après la
@@ -486,6 +506,19 @@ clôture, ils n’y sont plus.
 poste, l’écran dit « Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert » : l’urne, la recopie et la clôture
 se font sur le poste de l’urne, et le nombre de bulletins n’est montré que sur lui. Répondre depuis un autre poste n’est
 possible que par fichier de réponse, pour un sondage nominatif.
+
+**Deux postes ouvrent le même sondage anonyme.** Tant qu’ils ne se sont pas synchronisés, chacun se croit le poste de
+l’urne et reçoit des bulletins. Le sondage désigne un seul poste de l’urne : celui dont l’ouverture arrive la première au
+point de synchronisation. À sa synchronisation suivante, l’autre poste ne reçoit plus de bulletin et ne peut plus clore ;
+son écran affiche un avertissement avec le **nombre de bulletins qu’il tient et qui ne seront pas comptés**. Faites
+répondre de nouveau ces personnes sur le poste de l’urne. Ces bulletins ne sont jamais supprimés en silence : ils restent
+sur ce poste jusqu’à la clôture faite par le poste de l’urne, qui les supprime ; leur nombre reste ensuite affiché sur le
+sondage clos, et la synthèse ne les contient pas. Si ce poste a clos de son côté avant de se synchroniser, sa clôture est
+refusée par le point, et la synchronisation le signale (opération refusée) : ce poste garde alors sa propre synthèse,
+différente de celle de l’équipe, et les bulletins du poste de l’urne ne sont pas touchés. La même règle vaut pour un poste réinscrit au point sous un autre identifiant pendant qu’un
+sondage anonyme est ouvert : le sondage ne le désigne plus, il ne peut plus clore ; copiez le sondage et recommencez.
+Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sur tous les postes, sans les compter : l’écran le
+dit avant le retrait.
 
 ### Synthèse et export
 
@@ -516,12 +549,16 @@ Pour une personne qui répond **depuis un autre poste**, sans compte de votre é
    ouvre le fichier, saisit son nom et ses réponses, puis **enregistre son fichier de réponse** (`.posreponse`) et vous le
    renvoie. Rien n’est enregistré dans son espace : seul ce fichier est écrit.
 4. Vous importez le fichier reçu par **Importer un fichier de réponse**. Le même fichier ne s’importe pas deux fois. Si une
-   réponse existe déjà sous ce nom, l’écran demande de la remplacer ou de garder les deux.
+   réponse existe déjà sous ce nom, l’écran propose de la remplacer, de garder les deux ou d’annuler l’envoi ; fermer cette
+   fenêtre annule l’import.
 
 Limites :
 
 - la réponse par fichier est **nominative**. Elle n’existe pas pour un sondage anonyme : celui qui reçoit un fichier sait
   qui le lui envoie ;
+- le **nom** porté par un fichier de réponse est **libre** : la personne l’écrit elle-même, rien ne le vérifie, et quiconque
+  détient le fichier de questionnaire peut répondre sous le nom de son choix. Le nom du fichier lui-même est libre aussi
+  (la personne le choisit en l’enregistrant). C’est vous qui savez de qui vous avez reçu le fichier ;
 - la personne doit avoir l’application, et au moins un projet pour atteindre l’onglet « Sondages » ; sinon, recopiez sa
   réponse vous-même (**Saisir une réponse**) ;
 - un fichier n’est refusé au second import que tant que sa réponse est dans le sondage : si vous retirez ou remplacez cette

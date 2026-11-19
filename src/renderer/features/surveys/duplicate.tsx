@@ -1,0 +1,66 @@
+/**
+ * Même nom déjà présent dans un sondage nominatif (chantier SONDAGES, relance 1) : **choix explicite** entre trois gestes —
+ * remplacer la réponse, garder les deux, annuler l'envoi. Échap, la croix et le fond **annulent l'envoi** : aucune fermeture
+ * de la fenêtre n'enregistre quoi que ce soit (la confirmation commune à deux boutons rendait « non » pour une fermeture, et
+ * « non » valait « garder les deux » : un doublon était créé en silence).
+ */
+import { createRoot } from 'react-dom/client';
+import { Button, Modal } from '../../components/ui';
+import { DUPLICATE_MESSAGE, DUPLICATE_TITLE } from './messages';
+
+export type DuplicateChoice = 'replace' | 'keep';
+
+/** Fenêtre du choix (présentation seule). `onChoice(null)` : Échap, la croix, le fond et « Annuler l'envoi ». */
+export function DuplicateDialog({ onChoice }: { onChoice: (choice: DuplicateChoice | null) => void }) {
+  return (
+    <Modal
+      title={DUPLICATE_TITLE}
+      onClose={() => onChoice(null)}
+      footer={
+        <>
+          <Button variant="danger" onClick={() => onChoice('replace')}>
+            Remplacer la réponse
+          </Button>
+          <Button onClick={() => onChoice('keep')}>Garder les deux</Button>
+          <Button onClick={() => onChoice(null)} data-autofocus>
+            Annuler l’envoi
+          </Button>
+        </>
+      }
+    >
+      <p data-survey="doublon">{DUPLICATE_MESSAGE}</p>
+    </Modal>
+  );
+}
+
+/** Pose la fenêtre et rend le choix ; `null` : envoi annulé (toute fermeture). Montée à part, comme la confirmation commune. */
+export function askDuplicateChoice(): Promise<DuplicateChoice | null> {
+  return new Promise((resolve) => {
+    const host = document.createElement('div');
+    host.setAttribute('data-confirm-host', '');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const done = (choice: DuplicateChoice | null) => {
+      root.unmount();
+      host.remove();
+      resolve(choice);
+    };
+    root.render(<DuplicateDialog onChoice={done} />);
+  });
+}
+
+/**
+ * Envoie une réponse nominative. Refus « même nom déjà présent » : demande le choix, puis renvoie avec lui. Rend `null`, sans
+ * second envoi, quand la personne annule. Tout autre refus remonte tel quel.
+ */
+export async function sendWithDuplicateChoice<T>(send: (onDuplicate?: DuplicateChoice) => Promise<T>, ask: () => Promise<DuplicateChoice | null> = askDuplicateChoice): Promise<T | null> {
+  try {
+    return await send();
+  } catch (e) {
+    // Lecture de forme (code et motif du refus du serveur) : tout autre refus remonte tel quel.
+    const refusal = e as { code?: unknown; details?: { reason?: unknown } | null } | null;
+    if (refusal?.code !== 'CONFLICT' || refusal.details?.reason !== 'duplicate_respondent') throw e;
+  }
+  const choice = await ask();
+  return choice === null ? null : send(choice);
+}

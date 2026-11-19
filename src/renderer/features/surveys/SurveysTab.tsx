@@ -6,7 +6,7 @@
  * Journal en équipe) ; les gestes d'écriture ne sont proposés qu'à qui peut modifier le projet (`survey.create`).
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
-import { useId, useState, type FormEvent } from 'react';
+import { useContext, useId, useState, type FormEvent } from 'react';
 import type { Survey, SurveyExportContent, SurveyExportFormat, SurveyListEntry } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
@@ -26,24 +26,29 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
 import { AnswerFileDialog, FilePanel } from './FileResponses';
+import { sendWithDuplicateChoice } from './duplicate';
 import {
   COPY_BALLOT_NOTE,
-  DUPLICATE_MESSAGE,
-  DUPLICATE_TITLE,
   NAMED_ENTRY_NOTE,
   NO_WRITE_NOTE,
   OTHER_STATION_NOTE,
+  REMOVE_OPEN_ANONYMOUS,
+  SEND_CANCELLED,
   THRESHOLD_HINT,
   URN_CODE_HINT,
   URN_ELSEWHERE_NOTE,
+  uncountedClosedNote,
+  uncountedDraftNote,
+  uncountedOpenNote,
 } from './messages';
 import { QuestionsEditor, type DraftValues } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
-import { Urn } from './Urn';
+import { openUrn } from './Urn';
 
 const isSurveyNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'survey' || x.entityKind.startsWith('access_') || x.entityKind === 'project');
 
@@ -173,6 +178,7 @@ function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => v
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
 
   const reset = () => {
     setName('');
@@ -193,20 +199,18 @@ function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => v
     if (!anonymous && name.trim() === '') return setError('Le nom du répondant est obligatoire.');
     setBusy(true);
     setError(null);
+    setCancelled(false);
     try {
       if (anonymous) {
         await call('survey.castBallot', { id: survey.id, answers: checked.values });
         toast.success('Bulletin enregistré');
       } else {
-        const send = (onDuplicate?: 'replace' | 'keep') => call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) });
-        try {
-          await send();
-        } catch (err) {
-          const api = toApiError(err);
-          if (api.code !== 'CONFLICT' || (api.details as { reason?: string } | undefined)?.reason !== 'duplicate_respondent') throw err;
-          // Même nom déjà présent : la personne choisit, jamais en silence.
-          const replace = await askConfirm({ title: DUPLICATE_TITLE, message: DUPLICATE_MESSAGE, confirmLabel: 'Remplacer la réponse', cancelLabel: 'Garder les deux', danger: true });
-          await send(replace ? 'replace' : 'keep');
+        // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
+        const sent = await sendWithDuplicateChoice((onDuplicate) => call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }));
+        if (sent === null) {
+          // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
+          setCancelled(true);
+          return;
         }
         toast.success('Réponse enregistrée');
       }
@@ -236,6 +240,11 @@ function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => v
       {error && (
         <p className="banner banner-error" role="alert">
           {error}
+        </p>
+      )}
+      {cancelled && (
+        <p className="small muted" role="status" data-survey="envoi-annule">
+          {SEND_CANCELLED}
         </p>
       )}
       <Button variant="primary" type="submit" disabled={busy}>
@@ -342,12 +351,12 @@ function ExportBar({ survey, canWrite }: { survey: Survey; canWrite: boolean }) 
 
 function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: string; projectId: string; canWrite: boolean; onGone: () => void; onSelect: (id: string) => void }) {
   const toast = useToast();
+  const nav = useContext(NavigationContext);
   const detail = useQuery(() => callIfAllowed('survey.get', { id }, projectId), [id], isSurveyNotice);
   const results = useQuery(() => callIfAllowed('survey.results', { id }, projectId), [id], isSurveyNotice);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [askCode, setAskCode] = useState(false);
-  const [urnCode, setUrnCode] = useState<string | null>(null);
   const survey = detail.data ?? null;
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
@@ -377,8 +386,10 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
     const message = anonymous
       ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
       : 'Une fois ouvert, le questionnaire et le mode ne changent plus.';
-    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message, confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
-    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, station: survey.station }));
+    // Bulletins d'une ouverture non retenue encore tenus ici : leur suppression est dite avant d'être demandée.
+    const held = survey.uncounted;
+    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: held ? `${message}\n\n${uncountedDraftNote(held)}` : message, confirmLabel: held ? 'Ouvrir le sondage et supprimer ces bulletins' : 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: held !== null }))) return;
+    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, station: survey.station, ...(held ? { discardBallots: true } : {}) }));
   };
   const close = async () => {
     const message = anonymous
@@ -396,7 +407,8 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
     }
   };
   const remove = async () => {
-    if (!(await askConfirm({ title: 'Retirer ce sondage ?', message: 'Le sondage, ses réponses et sa synthèse seront retirés du projet.', confirmLabel: 'Retirer le sondage', cancelLabel: 'Garder le sondage' }))) return;
+    const message = `Le sondage, ses réponses et sa synthèse seront retirés du projet.${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : ''}`;
+    if (!(await askConfirm({ title: 'Retirer ce sondage ?', message, confirmLabel: 'Retirer le sondage', cancelLabel: 'Garder le sondage' }))) return;
     if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev }))) onGone();
   };
   const startUrn = async (code: string) => {
@@ -406,7 +418,9 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
       setError(toApiError(new Error('Vous n’avez pas le droit de tenir une urne dans ce projet.')));
       return;
     }
-    if (await run(() => call('survey.checkUrn', { id: survey.id }))) setUrnCode(code);
+    if (!(await run(() => call('survey.checkUrn', { id: survey.id })))) return;
+    // L'urne vit dans sa propre racine, sur une copie figée : aucun rechargement de cet écran ne peut la démonter.
+    openUrn({ survey, code, nav, onClosed: () => detail.reload() });
   };
 
   return (
@@ -418,6 +432,11 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
         </span>
       </header>
       <ErrorBanner error={error} />
+      {survey.uncounted !== null && (
+        <p className="banner banner-warning" role="alert" data-survey="non-comptes">
+          {survey.state === 'closed' ? uncountedClosedNote(survey.uncounted) : survey.state === 'open' ? uncountedOpenNote(survey.uncounted) : uncountedDraftNote(survey.uncounted)}
+        </p>
+      )}
 
       {survey.state === 'draft' &&
         (canWrite ? (
@@ -530,16 +549,6 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
       )}
 
       {askCode && <UrnCodeDialog onClose={() => setAskCode(false)} onChosen={(code) => void startUrn(code)} />}
-      {urnCode !== null && (
-        <Urn
-          survey={survey}
-          code={urnCode}
-          onClosed={() => {
-            setUrnCode(null);
-            detail.reload();
-          }}
-        />
-      )}
     </article>
   );
 }
