@@ -190,14 +190,21 @@ quand : aucune note, aucune heure de début ni de fin.
 - chacun saisit et voit **ses propres temps**, sur les éléments qu’il lit ;
 - un responsable du projet (droit « Saisir les temps d’une autre personne », tenu par le Responsable de projet et l’Administrateur) saisit pour toute
   personne de la liste, même sans compte, et voit les temps de toutes ;
-- les autres comptes voient seulement le **total par élément**, cumulé depuis le début, jamais par jour ni par semaine. À savoir : pour un élément porté
-  par une seule personne, ce total est le sien ;
+- les autres comptes voient seulement le **total par élément**, cumulé depuis le début, jamais par jour ni par semaine. **Limite** : pour un élément
+  porté par une seule personne, ce total est le sien ; et un compte qui relit ce total chaque jour en déduit, par différence d’un jour à l’autre, le
+  temps saisi chaque jour par cette personne. Le cumul ne cache donc pas le détail par jour d’un élément porté par une seule personne : il le rend
+  seulement moins direct. Rien ne l’empêche aujourd’hui ;
 - en espace individuel, vous choisissez dans la liste la personne dont vous saisissez les temps ;
 - en équipe, un compte qui n’est rattaché à aucune personne de la liste ne peut pas saisir : demandez ce rattachement dans la liste des personnes. Aucune
   personne n’est créée automatiquement.
 
 Le Journal garde une ligne par enregistrement : qui a saisi, et pour qui. Il ne garde ni le jour, ni la quantité. L’export des données « sans les noms des autres »
-remplace aussi le nom de qui a saisi un temps ou réestimé un reste à faire, et le nom cité par cette ligne du Journal.
+remplace aussi le nom de qui a saisi un temps ou réestimé un reste à faire, et le nom cité par cette ligne du Journal. **Limite** : pour l’instant,
+tout export des données, même « sans les noms des autres », garde les lignes de temps des autres personnes (élément, jour, quantité), chacune sous un
+identifiant de personne **stable** : le même d’un export à l’autre et d’un projet à l’autre. Qui connaît par ailleurs le travail d’une personne peut donc
+la reconnaître. Le traitement de ces lignes sera décidé avec l’export anonymisé. De plus, sur un poste relié à un point de synchronisation, le journal
+de synchronisation du poste garde une trace locale de chaque enregistrement de temps (élément, personne par son identifiant, jour, quantité), y compris
+après une correction ou un effacement : cette trace n’est jamais envoyée aux autres postes, mais elle figure dans l’export des données de ce poste.
 
 **Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément que vous lisez :
 
@@ -207,7 +214,8 @@ remplace aussi le nom de qui a saisi un temps ou réestimé un reste à faire, e
   valeur réestimée passe alors avant le calcul, et le tableau dit qui l’a réestimée et quand. « Revenir au calcul » la retire ;
 - **écart** : réalisé plus reste à faire, moins prévu. Il est écrit en toutes lettres (« au-delà du prévu », « en deçà du prévu »).
 
-Un élément terminé a un reste à faire nul ; un élément annulé n’en a pas. Un élément sans charge prévue montre seulement son réalisé. Les temps d’un élément
+Un élément terminé a un reste à faire nul ; un élément annulé n’en a pas. Sur un élément terminé ou annulé, aucun temps nouveau ne se saisit : la
+grille ne montre l’élément que s’il porte déjà un temps dans la semaine, et seules ces cases se corrigent ou se vident. Un élément sans charge prévue montre seulement son réalisé. Les temps d’un élément
 mis à la corbeille ne comptent plus ; ils ne sont pas effacés et reviennent si l’élément est restauré.
 
 Si une personne est **retirée de la liste**, ses temps restent comptés dans le réalisé, sans nom ; un responsable du projet peut les effacer. Si la méthode

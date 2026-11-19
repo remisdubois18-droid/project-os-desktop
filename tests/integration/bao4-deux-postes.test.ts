@@ -1,0 +1,108 @@
+/**
+ * BAO-4 relance 1 (UC-18) — temps passés sur deux postes : « rien n'est capté ni rejoué ». Une saisie faite sur le poste A n'est jamais
+ * mise en attente d'envoi (sa ligne de `sync_ops` reste « locale, déclarée non captée »), n'arrive ni au point ni sur le poste B, et ses
+ * lignes du Journal restent sur A. Ce que l'essai ne dit pas : la ligne locale de `sync_ops` existe et garde les paramètres de l'appel
+ * (demande D12 de la fiche).
+ * Témoin dans le même essai : un élément créé sur A au même moment arrive bien sur B (la copie fonctionne, l'absence n'est pas due à
+ * un montage muet). Montage commun `doc-versions-montage.ts` (importé en lecture) : point réel en boucle locale, postes simulés.
+ * Statut maximal de la preuve : « intégré (Linux), postes simulés ».
+ */
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv } from '../helpers/backend';
+import { app, banc, BOOT, nettoyer, rows, settle } from './doc-versions-montage';
+
+afterEach(nettoyer);
+
+const MON = '2026-11-16';
+const TUE = '2026-11-17';
+
+/** Même séquence que `montage()` du montage commun, avec la méthode d'exemple qui configure la charge. */
+async function montageTemps() {
+  banc.env = testEnv();
+  banc.contexts.clear();
+  const env = banc.env;
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+  await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const archive = join(env.root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  const pointDir = join(env.root, 'point');
+  await openPointWorkspace(p, pointDir, archive);
+  banc.authority = new PointAuthority(p, pointDir);
+  banc.server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: banc.authority });
+  await new Promise<void>((r) => banc.server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(banc.server!.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  const tok = await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
+  await a.call('sync.setToken', { token: tok.token });
+  await a.call('sync.register');
+  const b = app('Camille-2');
+  await b.call('sync.join', { url, profile: 'poste', token: tok.token, directory: join(env.root, 'espaces', 'B') });
+  await b.call('access.selectAccount', { accountId: camille.id });
+  return { a, b, p, projectId };
+}
+
+const count = (x: Parameters<typeof rows>[0], table: string) => rows<{ n: number }>(x, `SELECT COUNT(*) AS n FROM ${table}`)[0]!.n;
+
+describe('BAO-4 : temps passés, deux postes', () => {
+  it('une saisie sur A reste locale (jamais en attente d’envoi dans `sync_ops`) et n’arrive ni au point ni sur B ; un élément créé en même temps y arrive', async () => {
+    const { a, b, p, projectId } = await montageTemps();
+    // Après l'activation de l'équipe : un élément (copié) et une personne de la liste (propre au poste), sur A.
+    const item = await a.call('items.create', { projectId, typeKey: 'action', title: 'Migration', fields: { charge: 10 } });
+    const camille = (await a.call('people.add', { name: 'Camille' })).people.find((x) => x.name === 'Camille')!.id;
+    const hugo = (await a.call('people.add', { name: 'Hugo' })).people.find((x) => x.name === 'Hugo')!.id;
+    await settle(a, b);
+    expect(rows<{ title: string }>(b, 'SELECT title FROM items WHERE id = ?', item.id)).toEqual([{ title: 'Migration' }]);
+
+    // Les quatre écritures du module, sur A.
+    expect(await a.call('timesheets.set', { projectId, entries: [{ itemId: item.id, day: MON, quantity: 3 }], expectedPersonId: camille })).toEqual({ written: 1, removed: 0 });
+    expect(await a.call('timesheets.setFor', { projectId, personId: hugo, entries: [{ itemId: item.id, day: TUE, quantity: 1.5 }] })).toEqual({ written: 1, removed: 0 });
+    await a.call('timesheets.setRemaining', { projectId, itemId: item.id, remaining: 8 });
+    await a.call('people.remove', { id: hugo });
+    await a.call('timesheets.erasePerson', { projectId, personId: hugo });
+    // Témoin : une écriture ordinaire faite au même moment.
+    const witness = await a.call('items.create', { projectId, typeKey: 'action', title: 'Témoin de copie', fields: { charge: 1 } });
+
+    // Rien n'est capté pour l'envoi. Le journal de synchronisation du poste A garde une ligne par appel, classée « locale, déclarée
+    // non captée » (`local`, `declared`), sans horodatage d'envoi : jamais « en attente », jamais « appliquée ». Le témoin, lui, attend
+    // son envoi. (Constat de la relance 1, demande D12 de la fiche : cette ligne locale garde les paramètres de l'appel.)
+    const ops = () => rows<{ method: string; state: string; reason: string | null; hlc: string | null; point_seq: number | null }>(a, "SELECT method, state, reason, hlc, point_seq FROM sync_ops WHERE method LIKE 'timesheets.%' ORDER BY local_seq");
+    const local = ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson'].map((method) => ({ method, state: 'local', reason: 'declared', hlc: null, point_seq: null }));
+    expect(ops()).toEqual(local);
+    expect(rows<{ state: string }>(a, "SELECT state FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")).toEqual([{ state: 'pending' }]);
+
+    await settle(a, b);
+    // Rien n'est rejoué : le témoin est sur B et au point, les temps n'y sont pas.
+    for (const x of [b, p]) {
+      expect(rows<{ title: string }>(x, 'SELECT title FROM items WHERE id = ?', witness.id)).toEqual([{ title: 'Témoin de copie' }]);
+      expect(count(x, 'timesheets_entries')).toBe(0);
+      expect(count(x, 'timesheets_remaining')).toBe(0);
+      expect(rows(x, "SELECT seq FROM events WHERE entity_kind IN ('timesheet', 'timesheet_remaining')")).toEqual([]);
+      expect(rows(x, "SELECT method FROM sync_ops WHERE method LIKE 'timesheets.%'")).toEqual([]);
+    }
+    // A garde ses temps, sa réestimation et ses lignes du Journal.
+    expect(rows(a, 'SELECT person_id, day, quantity FROM timesheets_entries')).toEqual([{ person_id: camille, day: MON, quantity: 3 }]);
+    expect(rows(a, 'SELECT remaining FROM timesheets_remaining')).toEqual([{ remaining: 8 }]);
+    expect(rows<{ action: string }>(a, "SELECT action FROM events WHERE entity_kind IN ('timesheet', 'timesheet_remaining') ORDER BY seq").map((e) => e.action)).toEqual([
+      'timesheets.entries_set',
+      'timesheets.entries_set',
+      'timesheets.remaining_set',
+      'timesheets.person_erased',
+    ]);
+    // Le tableau lu sur B : l'élément copié, aucun réalisé.
+    const onB = await b.call('timesheets.summary', { projectId });
+    expect(onB.rows.find((r) => r.itemId === item.id)).toMatchObject({ planned: 10, actual: 0, remainingSource: 'computed' });
+    expect(onB.totals).toMatchObject({ actual: 0 });
+    // Après les échanges : les lignes de A sont restées locales, le témoin est appliqué.
+    expect(ops()).toEqual(local);
+    expect(rows<{ state: string }>(a, "SELECT state FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")).toEqual([{ state: 'applied' }]);
+  }, 180_000);
+});
