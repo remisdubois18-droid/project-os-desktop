@@ -108,7 +108,12 @@ async function expectClean(dialog: Locator, page: Page) {
   expect(await page.evaluate('window.__piege')).toBeUndefined();
 }
 
-test('éditeur : chargé à la demande, saisie, gras au clavier, Ctrl+U sans effet, texte stocké avec ses marques', async () => {
+/** Aucun lien du navigateur dans la zone de saisie : ni élément, ni attribut d'adresse. */
+async function expectCleanLinks(dialog: Locator) {
+  await expect(editorOf(dialog).locator('a, img, iframe, [href], [src]')).toHaveCount(0);
+}
+
+test('éditeur : chargé à la demande, saisie, gras, italique et souligné au clavier, texte stocké avec ses marques', async () => {
   const s = sandbox();
   const { app, page, items } = await setup(s, 'Projet éditeur');
   const a1 = items[0]!;
@@ -126,7 +131,7 @@ test('éditeur : chargé à la demande, saisie, gras au clavier, Ctrl+U sans eff
   await expect(dialog.locator('#item-f-description')).toHaveCount(1);
   await expect(dialog.locator('#item-f-description [data-testid="rich-editor-input"][tabindex="0"]')).toHaveCount(1);
   const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
-  for (const n of ['Gras', 'Italique', 'Titre', 'Liste à puces', 'Liste numérotée', MARKS_MODE]) await expect(bar.getByRole('button', { name: n, exact: true })).toBeVisible();
+  for (const n of ['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', MARKS_MODE]) await expect(bar.getByRole('button', { name: n, exact: true })).toBeVisible();
   await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
 
   // Ouverte puis fermée sans changement : aucune écriture, aucune garde de sortie.
@@ -145,13 +150,17 @@ test('éditeur : chargé à la demande, saisie, gras au clavier, Ctrl+U sans eff
   await page.keyboard.press('Control+i');
   await page.keyboard.type('doux');
   await page.keyboard.press('Control+i');
-  // Ctrl+U ne fait rien à cette étape : le souligné n'est pas dans la grammaire.
+  // Ctrl+U pose le souligné (étape 4 : il est dans la grammaire).
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Control+u');
+  await expect(bar.getByRole('button', { name: 'Souligné', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type('souligne');
   await page.keyboard.press('Control+u');
   await page.keyboard.type(' fin');
   await expect(editorOf(dialog).locator('strong')).toHaveText('net');
   await expect(editorOf(dialog).locator('em')).toHaveText('doux');
   await expectClean(dialog, page);
-  expect(await page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].some((n) => getComputedStyle(n).textDecorationLine.includes("underline"))')).toBe(false);
+  expect(await page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].filter((n) => getComputedStyle(n).textDecorationLine.includes("underline")).map((n) => n.textContent)')).toEqual(['souligne']);
   await expect(dialog.getByText('Modifications non enregistrées')).toBeVisible();
   await shot(page, 'editeur-01-saisie');
 
@@ -167,7 +176,7 @@ test('éditeur : chargé à la demande, saisie, gras au clavier, Ctrl+U sans eff
   await expect(editorOf(dialog).locator('ul > li')).toHaveText('une puce');
 
   // Le texte « avec ses marques » est le même texte : la bascule n'écrit rien de plus.
-  const TEXT = 'Bonjour **net** et *doux* fin\n\n## Objet\n\n- une puce';
+  const TEXT = 'Bonjour **net** et *doux* ++souligne++ fin\n\n## Objet\n\n- une puce';
   await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
   await expect(dialog.locator('textarea#item-f-description')).toHaveValue(TEXT);
   await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
@@ -251,8 +260,8 @@ test('éditeur : collage, dépôt et correcteur ne gardent ni HTML ni format hor
   await fire(page, 'beforeinput', { 'text/html': TRAP_HTML }, 'insertFromPaste');
   await expectClean(dialog, page);
 
-  // 6. Formats demandés par le système (menu du navigateur, lecteur d'écran) : barré et souligné refusés.
-  for (const inputType of ['formatStrikeThrough', 'formatUnderline', 'formatSuperscript', 'formatJustifyCenter', 'formatIndent']) {
+  // 6. Formats demandés par le système (menu du navigateur, lecteur d'écran) : barré, exposant, alignement et retrait refusés.
+  for (const inputType of ['formatStrikeThrough', 'formatSuperscript', 'formatSubscript', 'formatJustifyCenter', 'formatIndent']) {
     await page.keyboard.press('Control+a');
     await fire(page, 'beforeinput', {}, inputType);
     await expectClean(dialog, page);
@@ -325,5 +334,96 @@ test('éditeur : Tab sort de la zone, Échap demande la sortie quand le texte a 
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
   expect((await get(page, items[0]!.id)).fields.description).toBe('*texte*');
+  await app.close();
+});
+
+test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en clair, aucun lien du navigateur dans la page', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet liens');
+  const dialog = await open(page, 'A-1');
+  const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
+  const linkDialog = page.getByRole('dialog', { name: 'Lien vers une adresse' });
+  await editorOf(dialog).click();
+  await page.keyboard.type('voir ');
+
+  // Ctrl+K sans sélection : la fenêtre demande le texte et l'adresse. Une adresse refusée est dite en clair ; rien n'est posé.
+  await page.keyboard.press('Control+k');
+  await expect(linkDialog).toBeVisible();
+  await linkDialog.getByLabel('Texte du lien').fill('le site');
+  for (const refused of ['javascript:alert(1)', 'file:///etc/passwd', 'https://banque.fr@autre.fr', 'exemple.fr', 'data:text/html,<b>x</b>']) {
+    await linkDialog.getByLabel('Adresse').fill(refused);
+    await linkDialog.getByRole('button', { name: 'Poser le lien' }).click();
+    await expect(linkDialog.getByRole('alert')).toHaveText('Seules les adresses https://, http:// et mailto: sont permises.');
+    await expect(linkDialog).toBeVisible();
+    await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(0);
+  }
+  // Une adresse permise est écrite normalisée.
+  await linkDialog.getByLabel('Adresse').fill('  HTTPS://Exemple.FR/page  ');
+  await linkDialog.getByRole('button', { name: 'Poser le lien' }).click();
+  await expect(linkDialog).toBeHidden();
+  const link = editorOf(dialog).locator('.rich-editor-link').first();
+  await expect(link).toHaveText('le site');
+  await expect(link).toHaveAttribute('title', 'https://exemple.fr/page');
+  await expect(editorOf(dialog)).toBeFocused();
+  await expectClean(dialog, page);
+
+  // Texte choisi puis bouton « Lien » : le texte est repris ; Entrée pose le lien.
+  await page.keyboard.type(' et ');
+  await page.keyboard.type('courriel');
+  await page.keyboard.press('Control+Shift+ArrowLeft');
+  await bar.getByRole('button', { name: 'Lien', exact: true }).click();
+  await expect(linkDialog.getByLabel('Texte du lien')).toHaveValue('courriel');
+  await expect(linkDialog.getByLabel('Adresse')).toBeFocused();
+  await page.keyboard.type('mailto:jean.dupont@mairie.example');
+  await page.keyboard.press('Enter');
+  await expect(linkDialog).toBeHidden();
+  await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(2);
+  await expectClean(dialog, page);
+
+  // Un clic sur un lien, dans l'éditeur, n'ouvre rien : il place le curseur, et le bouton « Lien » le dit.
+  await link.click();
+  await expect(bar.getByRole('button', { name: 'Lien', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  // Ctrl+K dans un lien : son adresse est proposée ; Échap ferme la petite fenêtre seulement.
+  await page.keyboard.press('Control+k');
+  await expect(linkDialog.getByLabel('Adresse')).toHaveValue('https://exemple.fr/page');
+  await expect(linkDialog.getByRole('button', { name: 'Retirer le lien' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(linkDialog).toBeHidden();
+  await expect(dialog).toBeVisible();
+
+  // Le texte stocké : la grammaire décidée, adresses normalisées.
+  const TEXT = 'voir [le site](https://exemple.fr/page) et [courriel](mailto:jean.dupont@mairie.example)';
+  await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  const area = dialog.locator('textarea#item-f-description');
+  await expect(area).toHaveValue(TEXT);
+
+  // Écrit à la main : une adresse hostile reste du texte, jamais un lien ; l'aperçu ne porte aucun lien du navigateur.
+  const BY_HAND = `${TEXT}\n\n[x](javascript:alert(1)) [y](https://a.fr@b.fr) ![img](https://exemple.fr/i.png) ++souligné++ C++ et https://nue.example`;
+  await area.fill(BY_HAND);
+  await dialog.getByTestId('rich-preview-toggle').click();
+  const rich = dialog.getByTestId('rich-text');
+  await expect(rich.locator('[data-rich-link]')).toHaveCount(2);
+  await expect(rich.locator('[data-rich-link]').first()).toHaveText('le site');
+  await expect(rich.locator('u')).toHaveText('souligné');
+  await expect(rich).toContainText('[x](javascript:alert(1)) [y](https://a.fr@b.fr) ![img](https://exemple.fr/i.png)');
+  await expect(rich).toContainText('C++ et https://nue.example');
+  await expect(rich.locator('a, img, [href], [src]')).toHaveCount(0);
+  await shot(page, 'editeur-03-liens');
+  await dialog.getByTestId('rich-preview-toggle').click();
+
+  // Retour à l'éditeur : mêmes liens, les passages hostiles sont du texte ; retirer un lien garde son texte.
+  await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(2);
+  await expect(editorOf(dialog)).toContainText('[x](javascript:alert(1))');
+  await expectCleanLinks(dialog);
+  await editorOf(dialog).locator('.rich-editor-link').first().click();
+  await page.keyboard.press('Control+k');
+  await linkDialog.getByRole('button', { name: 'Retirer le lien' }).click();
+  await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(1);
+  await expect(editorOf(dialog)).toContainText('voir le site et');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await get(page, items[0]!.id)).fields.description).toBe(BY_HAND.replace('[le site](https://exemple.fr/page)', 'le site'));
   await app.close();
 });

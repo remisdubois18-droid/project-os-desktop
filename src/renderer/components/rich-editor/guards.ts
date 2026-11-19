@@ -12,6 +12,8 @@
  *   (un JSON de nœuds), puis le HTML, puis le texte brut.
  * Les gestionnaires ci-dessous sont posés à la priorité la plus haute et rendent `true` : ceux de Lexical ne sont jamais atteints.
  * Seul `text/plain` est lu ou écrit.
+ *
+ * Étape 4 : Ctrl+U et `formatUnderline` posent le souligné (il est dans la grammaire) ; tout autre format reste refusé.
  */
 import {
   $addUpdateTag, $createRangeSelection, $createTextNode, $getNearestNodeFromDOMNode, $getSelection, $isElementNode, $isLineBreakNode, $isRangeSelection,
@@ -23,7 +25,9 @@ import {
 } from 'lexical';
 import { $isListNode, ListItemNode, ListNode } from '@lexical/list';
 import { HeadingNode } from '@lexical/rich-text';
+import { safeRichLink } from '../../../core/domain/rich-text-links';
 import { $insertMarks, $readSelectionMarks, RICH_FORMATS, RICH_HEADING_TAG } from './marks-lexical';
+import { $isRichLinkNode, RichLinkNode } from './RichLinkNode';
 
 const allowed = (format: TextFormatType): boolean => RICH_FORMATS.some(([f]) => f === format);
 const bitOf = (format: TextFormatType): number => TEXT_TYPE_TO_FORMAT[format] ?? 0;
@@ -55,7 +59,8 @@ function $toggleFormat(format: TextFormatType): void {
 /** Texte : aucun format hors grammaire, une seule marque, ni style, ni mode, ni détail. */
 function $cleanText(node: TextNode): void {
   const format = node.getFormat();
-  const kept = RICH_FORMATS.map(([f]) => bitOf(f)).find((bit) => (format & bit) !== 0) ?? 0;
+  // Le texte d'un lien est du texte brut : le lien est sa seule marque.
+  const kept = $isRichLinkNode(node.getParent()) ? 0 : (RICH_FORMATS.map(([f]) => bitOf(f)).find((bit) => (format & bit) !== 0) ?? 0);
   if (format !== kept) node.setFormat(kept);
   if (node.getStyle() !== '') node.setStyle('');
   if (node.getMode() !== 'normal') node.setMode('normal');
@@ -75,6 +80,21 @@ function $cleanElement(node: ElementNode): void {
 /** Un titre ou un élément de liste tient sur une ligne : un saut de ligne y devient une espace. */
 function $singleLine(node: ElementNode): void {
   for (const child of node.getChildren()) if ($isLineBreakNode(child)) child.replace($createTextNode(' '));
+}
+
+/**
+ * Lien : son adresse est rejugée par la règle du noyau à chaque changement, et écrite normalisée. Un lien dont l'adresse n'est pas
+ * sûre, dont le texte porte un crochet fermant ou autre chose que du texte, est défait : son texte reste, sans lien.
+ */
+function $cleanLink(node: RichLinkNode): void {
+  const safe = safeRichLink(node.getAddress());
+  const children = node.getChildren();
+  if (safe && children.every($isTextNode) && !node.getTextContent().includes(']')) {
+    if (safe.href !== node.getAddress()) node.setAddress(safe.href);
+    return;
+  }
+  for (const child of children) node.insertBefore(child);
+  node.remove();
 }
 
 /** Place le curseur au point d'un dépôt, s'il tombe dans le texte. */
@@ -162,6 +182,7 @@ export function registerRichGuards(editor: LexicalEditor): () => void {
     }, COMMAND_PRIORITY_CRITICAL),
     // Défense en profondeur : même si un nœud arrivait par un autre chemin, il est ramené à la grammaire.
     editor.registerNodeTransform(TextNode, $cleanText),
+    editor.registerNodeTransform(RichLinkNode, $cleanLink),
     editor.registerNodeTransform(ParagraphNode, $cleanElement),
     editor.registerNodeTransform(HeadingNode, (node) => {
       $cleanElement(node);

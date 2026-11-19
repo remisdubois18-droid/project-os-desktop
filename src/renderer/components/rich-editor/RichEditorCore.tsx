@@ -4,15 +4,21 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
-  $createParagraphNode, $getRoot, $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND, createEditor, mergeRegister,
+  $createParagraphNode, $getRoot, $getSelection, $isRangeSelection, COMMAND_PRIORITY_HIGH, FORMAT_TEXT_COMMAND, KEY_DOWN_COMMAND, createEditor, mergeRegister,
   type ElementNode, type LexicalEditor, type TextFormatType,
 } from 'lexical';
 import { createEmptyHistoryState, registerHistory } from '@lexical/history';
 import { $isListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, REMOVE_LIST_COMMAND, registerList } from '@lexical/list';
 import { $createHeadingNode, $isHeadingNode, registerRichText } from '@lexical/rich-text';
-import { Button } from '../ui';
+import { RICH_LINK_REFUSAL, safeRichLink } from '../../../core/domain/rich-text-links';
+import { Button, FormField, Modal } from '../ui';
 import { registerRichGuards } from './guards';
-import { RICH_EDITOR_BOLD, RICH_EDITOR_BULLETS, RICH_EDITOR_HEADING, RICH_EDITOR_HINT, RICH_EDITOR_ITALIC, RICH_EDITOR_MARKS_MODE, RICH_EDITOR_NUMBERS } from './labels';
+import {
+  RICH_EDITOR_BOLD, RICH_EDITOR_BULLETS, RICH_EDITOR_HEADING, RICH_EDITOR_HINT, RICH_EDITOR_ITALIC, RICH_EDITOR_LINK, RICH_EDITOR_MARKS_MODE, RICH_EDITOR_NUMBERS,
+  RICH_EDITOR_UNDERLINE, RICH_LINK_ADDRESS_HINT, RICH_LINK_ADDRESS_LABEL, RICH_LINK_APPLY, RICH_LINK_CANCEL, RICH_LINK_DIALOG_TITLE, RICH_LINK_REMOVE,
+  RICH_LINK_TEXT_LABEL, RICH_LINK_TEXT_REFUSAL,
+} from './labels';
+import { $applyLink, $linkDraft, $removeLink, $selectedLink, linkTextAllowed } from './link-edit';
 import { RICH_EDITOR_NODES, RICH_FORMATS, RICH_HEADING_TAG, bindMarks, type MarksBinding } from './marks-lexical';
 import './rich-editor.css';
 
@@ -33,18 +39,20 @@ type BlockKind = 'paragraph' | 'heading' | 'bullet' | 'number';
 interface BarState {
   formats: ReadonlySet<TextFormatType>;
   block: BlockKind;
+  link: boolean;
 }
-const NO_STATE: BarState = { formats: new Set(), block: 'paragraph' };
-const FORMAT_LABELS: Partial<Record<TextFormatType, string>> = { bold: RICH_EDITOR_BOLD, italic: RICH_EDITOR_ITALIC };
+const NO_STATE: BarState = { formats: new Set(), block: 'paragraph', link: false };
+const FORMAT_LABELS: Partial<Record<TextFormatType, string>> = { bold: RICH_EDITOR_BOLD, italic: RICH_EDITOR_ITALIC, underline: RICH_EDITOR_UNDERLINE };
 
 function $barState(): BarState {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return NO_STATE;
   const block = selection.anchor.getNode().getTopLevelElement();
   const kind: BlockKind = $isHeadingNode(block) ? 'heading' : $isListNode(block) ? (block.getListType() === 'number' ? 'number' : 'bullet') : 'paragraph';
-  return { formats: new Set(RICH_FORMATS.map(([f]) => f).filter((f) => selection.hasFormat(f))), block: kind };
+  return { formats: new Set(RICH_FORMATS.map(([f]) => f).filter((f) => selection.hasFormat(f))), block: kind, link: $selectedLink() !== null };
 }
-const sameState = (a: BarState, b: BarState): boolean => a.block === b.block && a.formats.size === b.formats.size && [...a.formats].every((f) => b.formats.has(f));
+const sameState = (a: BarState, b: BarState): boolean =>
+  a.block === b.block && a.link === b.link && a.formats.size === b.formats.size && [...a.formats].every((f) => b.formats.has(f));
 
 /** Le ou les blocs de la sélection deviennent des titres ; s'ils le sont tous déjà, ils redeviennent des paragraphes. */
 function $toggleHeading(): void {
@@ -103,7 +111,7 @@ export function RichEditorBar({ label, items }: { label: string; items: readonly
   );
 }
 
-function barItems(editor: LexicalEditor, state: BarState, onMarksMode: (() => void) | undefined): BarItem[] {
+function barItems(editor: LexicalEditor, state: BarState, onLink: () => void, onMarksMode: (() => void) | undefined): BarItem[] {
   /** Un geste de la barre : sélection posée en fin de texte si la zone n'a jamais eu le curseur, puis retour à la saisie. */
   const act = (fn: () => void) => (): void => {
     editor.update(() => {
@@ -127,9 +135,83 @@ function barItems(editor: LexicalEditor, state: BarState, onMarksMode: (() => vo
     { key: 'heading', label: RICH_EDITOR_HEADING, pressed: state.block === 'heading', run: act($toggleHeading) },
     { key: 'bullets', label: RICH_EDITOR_BULLETS, pressed: state.block === 'bullet', run: list('bullet') },
     { key: 'numbers', label: RICH_EDITOR_NUMBERS, pressed: state.block === 'number', run: list('number') },
+    { key: 'link', label: RICH_EDITOR_LINK, pressed: state.link, run: onLink },
   );
   if (onMarksMode) items.push({ key: 'marks', label: RICH_EDITOR_MARKS_MODE, pressed: false, run: onMarksMode });
   return items;
+}
+
+interface LinkDraft {
+  text: string;
+  address: string;
+  existing: boolean;
+}
+
+/**
+ * Petite fenêtre du lien : le texte et l'adresse. L'adresse est jugée par la règle du noyau avant d'être posée ; un refus est dit en
+ * clair, dans la fenêtre. Rien n'est ouvert ici : poser un lien n'ouvre jamais son adresse.
+ */
+function LinkDialog({ draft, onApply, onRemove, onClose }: { draft: LinkDraft; onApply: (text: string, address: string) => boolean; onRemove: () => void; onClose: () => void }) {
+  const [text, setText] = useState(draft.text);
+  const [address, setAddress] = useState(draft.address);
+  const [errors, setErrors] = useState<{ text?: string; address?: string }>({});
+  const submit = (): void => {
+    const cleaned = address.trim();
+    const next = {
+      ...(linkTextAllowed(text) ? {} : { text: RICH_LINK_TEXT_REFUSAL }),
+      ...(safeRichLink(cleaned) ? {} : { address: RICH_LINK_REFUSAL }),
+    };
+    setErrors(next);
+    if (next.text || next.address) {
+      document.getElementById(next.text ? 'rich-link-text' : 'rich-link-address')?.focus();
+      return;
+    }
+    if (!onApply(text, cleaned)) setErrors({ address: RICH_LINK_REFUSAL });
+  };
+  const onEnter = (e: ReactKeyboardEvent<HTMLInputElement>): void => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    submit();
+  };
+  return (
+    <Modal
+      title={RICH_LINK_DIALOG_TITLE}
+      onClose={onClose}
+      footer={
+        <>
+          {draft.existing && (
+            <Button type="button" onClick={onRemove}>
+              {RICH_LINK_REMOVE}
+            </Button>
+          )}
+          <Button type="button" onClick={onClose}>
+            {RICH_LINK_CANCEL}
+          </Button>
+          <Button type="button" variant="primary" onClick={submit}>
+            {RICH_LINK_APPLY}
+          </Button>
+        </>
+      }
+    >
+      <FormField label={RICH_LINK_TEXT_LABEL} htmlFor="rich-link-text" required error={errors.text}>
+        <input id="rich-link-text" type="text" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter} />
+      </FormField>
+      <FormField label={RICH_LINK_ADDRESS_LABEL} htmlFor="rich-link-address" required hint={RICH_LINK_ADDRESS_HINT} error={errors.address}>
+        <input
+          id="rich-link-address"
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          value={address}
+          maxLength={2048}
+          data-autofocus={draft.text ? '' : undefined}
+          onChange={(e) => setAddress(e.target.value)}
+          onKeyDown={onEnter}
+        />
+      </FormField>
+    </Modal>
+  );
 }
 
 export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode, 'aria-describedby': describedBy, 'aria-labelledby': labelledBy, 'aria-invalid': invalid }: RichEditorProps) {
@@ -150,6 +232,20 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
   // Textes écrits par la personne que l'écran n'a pas encore rendus en `value` : un écho en retard n'est pas une valeur venue d'ailleurs.
   const sent = useRef<string[]>([]);
   const [state, setState] = useState<BarState>(NO_STATE);
+  const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null);
+  const openLink = (): void => {
+    editor.update(() => {
+      if ($getSelection() === null) $getRoot().selectEnd();
+    }, { discrete: true });
+    setLinkDraft(editor.getEditorState().read($linkDraft));
+  };
+  const latestOpenLink = useRef(openLink);
+  latestOpenLink.current = openLink;
+  const closeLink = (): void => {
+    setLinkDraft(null);
+    // Le curseur revient dans la zone de saisie, là où il était.
+    window.setTimeout(() => editor.focus(), 0);
+  };
 
   useEffect(() => {
     const root = input.current;
@@ -164,6 +260,14 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
       registerList(editor),
       registerHistory(editor, createEmptyHistoryState(), 400),
       registerRichGuards(editor),
+      // Ctrl+K : la fenêtre du lien. (La recherche globale ne prend pas ce raccourci dans une zone de saisie.)
+      editor.registerCommand(KEY_DOWN_COMMAND, (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') return false;
+        event.preventDefault();
+        event.stopPropagation();
+        latestOpenLink.current();
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
       editor.registerUpdateListener(({ editorState }) => {
         const next = editorState.read($barState);
         setState((prev) => (sameState(prev, next) ? prev : next));
@@ -199,7 +303,7 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
 
   return (
     <div className="rich-editor">
-      <RichEditorBar label={toolbarLabel} items={barItems(editor, state, onMarksMode)} />
+      <RichEditorBar label={toolbarLabel} items={barItems(editor, state, openLink, onMarksMode)} />
       <div id={id} className="rich-editor-zone" data-invalid={invalid ? 'true' : undefined}>
         <div
           ref={input}
@@ -218,6 +322,24 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
         />
       </div>
       <p className="muted small rich-editor-note">{RICH_EDITOR_HINT}</p>
+      {linkDraft && (
+        <LinkDialog
+          draft={linkDraft}
+          onApply={(text, address) => {
+            let done = false;
+            editor.update(() => {
+              done = $applyLink(text, address);
+            }, { discrete: true });
+            if (done) closeLink();
+            return done;
+          }}
+          onRemove={() => {
+            editor.update($removeLink, { discrete: true });
+            closeLink();
+          }}
+          onClose={closeLink}
+        />
+      )}
     </div>
   );
 }

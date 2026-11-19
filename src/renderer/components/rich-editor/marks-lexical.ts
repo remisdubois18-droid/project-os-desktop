@@ -13,26 +13,37 @@ import {
 import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, ListItemNode, ListNode } from '@lexical/list';
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text';
 import { parseRichText, type RichBlock, type RichSpan } from '../../../core/domain/rich-text';
+import { safeRichLink } from '../../../core/domain/rich-text-links';
 import { blocksToMarks, canonicalMarks } from './marks-text';
+import { $createRichLinkNode, $isRichLinkNode, RichLinkNode } from './RichLinkNode';
 
 /** Nœuds déclarés, en plus de ceux du cœur (racine, paragraphe, texte, saut de ligne, tabulation). Aucun autre. */
-export const RICH_EDITOR_NODES: ReadonlyArray<Klass<LexicalNode>> = [HeadingNode, ListNode, ListItemNode];
+export const RICH_EDITOR_NODES: ReadonlyArray<Klass<LexicalNode>> = [HeadingNode, ListNode, ListItemNode, RichLinkNode];
 /** Le titre s'écrit `## ` ; il se rend par le même élément que la lecture (`RichText.tsx`). */
 export const RICH_HEADING_TAG = 'h3';
 /** Formats de texte de la grammaire, dans l'ordre de priorité quand un passage en porte plusieurs. */
-export const RICH_FORMATS: ReadonlyArray<[TextFormatType, RichSpan['kind']]> = [
+export const RICH_FORMATS: ReadonlyArray<[TextFormatType, TextKind]> = [
   ['bold', 'strong'],
   ['italic', 'em'],
+  ['underline', 'u'],
 ];
+/** Genres de passage portés par un format de texte ; le lien, lui, est un nœud. */
+type TextKind = Exclude<RichSpan['kind'], 'link'>;
 /** Marque d'une mise à jour qui charge une valeur : elle n'est jamais une écriture de la personne. */
 export const LOAD_TAG = 'rich-editor-load';
 
 const formatOf = (kind: RichSpan['kind']): TextFormatType | null => RICH_FORMATS.find(([, k]) => k === kind)?.[0] ?? null;
-const kindOf = (node: TextNode): RichSpan['kind'] => RICH_FORMATS.find(([f]) => node.hasFormat(f))?.[1] ?? 'text';
+const kindOf = (node: TextNode): TextKind => RICH_FORMATS.find(([f]) => node.hasFormat(f))?.[1] ?? 'text';
 
 function $spanNodes(spans: readonly RichSpan[]): LexicalNode[] {
   const out: LexicalNode[] = [];
   for (const span of spans) {
+    if (span.kind === 'link') {
+      // L'adresse vient du découpage du noyau, qui l'a déjà jugée ; elle est rejugée à la création du nœud.
+      const link = $createRichLinkNode(span.href);
+      out.push(link ? link.append($createTextNode(span.text)) : $createTextNode(`[${span.text}](${span.href})`));
+      continue;
+    }
     const format = formatOf(span.kind);
     span.text.split('\n').forEach((piece, i) => {
       if (i > 0) out.push($createLineBreakNode());
@@ -79,6 +90,12 @@ function $spansOf(element: ElementNode, pick: Pick, out: RichSpan[] = []): RichS
     } else if ($isTextNode(child)) {
       const text = pick(child, child.getTextContent());
       if (text) out.push({ kind: kindOf(child), text });
+    } else if ($isRichLinkNode(child)) {
+      // Le texte d'un lien est du texte brut, sur une ligne : ses passages sont réunis, sans marque.
+      const text = $spansOf(child, pick).map((s) => s.text).join('').replace(/\n/g, ' ');
+      // L'adresse est rejugée à l'écriture : jamais une adresse non sûre n'est écrite comme un lien.
+      const safe = safeRichLink(child.getAddress());
+      if (text) out.push(safe && !text.includes(']') ? { kind: 'link', text, href: safe.href } : { kind: 'text', text });
     } else if ($isElementNode(child) && !$isListNode(child)) $spansOf(child, pick, out);
   }
   return out;

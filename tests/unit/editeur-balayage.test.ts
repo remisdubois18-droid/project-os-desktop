@@ -31,7 +31,8 @@ describe('EDITEUR : aucun HTML écrit ni lu dans l’éditeur riche', () => {
       expect(src).not.toMatch(/setData\((?!'text\/plain', )/);
       expect(src).not.toMatch(/clipboardData\.(items|files|types)|dataTransfer\.(items|files)|navigator\.clipboard/);
       expect(src).not.toMatch(/['"]text\/html['"]|application\/x-lexical-editor/);
-      expect(src).not.toMatch(/\bhref\s*=|setAttribute\(\s*['"]href['"]|\.href\s*=[^=]/);
+      // Aucun attribut d'adresse posé dans la page : ni en JSX, ni par le DOM. (Lire `url.href` ou comparer deux adresses reste permis.)
+      expect(src).not.toMatch(/\bhref=["'{]|setAttribute\(\s*['"](href|src|xlink:href|action|formaction)['"]|\.(href|src)\s*=(?!=)|\bwindow\.open\b|location\.(assign|replace)/);
       expect(src).not.toMatch(/from ['"]@lexical\/(markdown|html|yjs|clipboard|link|react)(\/[^'"]*)?['"]/);
       expect(src).not.toMatch(/process\.env|import\.meta\.env/);
     });
