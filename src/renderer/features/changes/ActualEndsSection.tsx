@@ -14,9 +14,14 @@ import { ErrorBanner, Spinner } from '../../components/ui';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days, signed } from './format';
-import { loadItemEvents, loadLatestComparison } from './load-ends';
+import { historyRefresh, loadItemEvents, loadLatestComparison } from './load-ends';
 
 export const NO_HISTORY_NOTE = 'Vous n’avez pas le droit de lire l’historique : la date réelle de fin n’est pas affichée.';
+export const PARTIAL_HISTORY_NOTE =
+  'Votre droit de lire l’historique dépend des éléments : il n’est pas lu ici, par prudence, et la date réelle de fin n’est pas affichée.';
+export const TEAM_LOADING_NOTE = 'Jours de travail de l’équipe en cours de lecture : les écarts s’afficheront ensuite.';
+export const TEAM_DAYS_NOTE = 'Les écarts sont comptés en jours de travail de l’équipe.';
+export const TEAM_UNREAD_NOTE = 'Les jours de travail de l’équipe n’ont pas pu être lus (droit absent ou lecture en échec) : aucun écart n’est calculé.';
 
 function gapText(n: number | undefined): string {
   if (n === undefined) return '';
@@ -30,13 +35,16 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
   const doneIds = ctx.items.filter((i) => !changeTypes.has(i.typeKey) && stateCategory(def, i.typeKey, i.state) === 'done').map((i) => i.id);
   const key = doneIds.join(',');
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
-  const events = useQuery(() => loadItemEvents(ctx.project.id, doneIds), [ctx.project.id, key], concerns);
+  const events = useQuery(() => loadItemEvents(ctx.project.id, doneIds), [ctx.project.id, key], historyRefresh(ctx.project.id));
   const comparison = useQuery(() => loadLatestComparison(ctx.project.id), [ctx.project.id], concerns);
   const team = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
   if (events.data === undefined || comparison.data === undefined) return events.error || comparison.error ? <ErrorBanner error={events.error ?? comparison.error} /> : <Spinner />;
-  const history = events.data;
+  const history = Array.isArray(events.data) ? events.data : null;
+  const unread = Array.isArray(events.data) ? null : events.data;
   const ends = history ? actualEnds(def, ctx.items, history) : null;
   const cal = team.data ?? null;
+  const teamLoading = team.data === undefined && !team.error;
+  const teamNote = cal ? TEAM_DAYS_NOTE : teamLoading ? TEAM_LOADING_NOTE : TEAM_UNREAD_NOTE;
   const gap = cal ? (from: string, to: string) => workdayGap(cal.calendar, from, to) : null;
   const rows: ActualEndRow[] = actualEndRows(def, ctx.items, ends, comparison.data, gap);
   const showReal = ends !== null;
@@ -45,11 +53,11 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
       <h2 id="changes-ends-title">Dates réelles de fin</h2>
       <p className="small muted">
         Date réelle : dernier passage de l’élément dans un état « terminé », lu dans l’historique (un élément marqué terminé en retard montre la date du marquage).
-        {cal ? ' Les écarts sont comptés en jours de travail de l’équipe.' : ' Les jours de travail ne se lisent pas depuis ce poste : aucun écart n’est calculé.'}
+        {` ${teamNote}`}
       </p>
       {!showReal && (
         <p className="small muted" role="note" data-changes="sans-historique">
-          {NO_HISTORY_NOTE}
+          {unread === 'partial' ? PARTIAL_HISTORY_NOTE : NO_HISTORY_NOTE}
         </p>
       )}
       {comparison.data === null && <p className="small muted">Aucune référence lue : la colonne « Prévu (référence) » reste vide.</p>}

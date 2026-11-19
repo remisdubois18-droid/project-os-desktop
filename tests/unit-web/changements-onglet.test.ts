@@ -97,8 +97,8 @@ describe('onglet Changements', () => {
 
 describe('emplacement du Studio', () => {
   it('bloc proposé : seulement les types ayant un champ choisi ; aucun champ → aucun bloc', () => {
-    expect(changesBlockOf([{ typeKey: 'changement' }], '')).toBeNull();
-    expect(changesBlockOf([{ typeKey: 'changement', delayField: 'impact_delai' }, { typeKey: 'autre' }], 'ligne')).toEqual({ types: [{ typeKey: 'changement', delayField: 'impact_delai' }], budgetTypeKey: 'ligne' });
+    expect(changesBlockOf([{ typeKey: 'changement' }])).toBeNull();
+    expect(changesBlockOf([{ typeKey: 'changement', delayField: 'impact_delai' }, { typeKey: 'autre' }])).toEqual({ types: [{ typeKey: 'changement', delayField: 'impact_delai' }] });
   });
 
   it('rendu : rien sans type de trait change ; bouton d’ouverture sinon', () => {

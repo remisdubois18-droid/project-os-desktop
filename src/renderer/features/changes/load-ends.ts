@@ -3,9 +3,21 @@
  * `baselines.compare`, méthodes existantes, chacune lue avec le droit lu sans trace (aucun refus inscrit au Journal).
  */
 import type { ActualEndEvent } from '../../../core/changes/actual-ends';
-import type { BaselineComparison } from '../../../core/contracts/entities';
+import type { BaselineComparison, ChangeNotice } from '../../../core/contracts/entities';
 import { callFor } from '../../api/client';
 import { callIfAllowed, decisionFor } from '../../components/permissions';
+
+/** Historique non lu : `no` sans le droit ; `partial` quand le droit dépend de l'élément (prudence de l'aperçu des droits). */
+export type HistoryUnread = 'no' | 'partial';
+
+/**
+ * Relecture de l'historique seulement sur un passage d'état d'un élément du projet (`item:transitioned`), pas à chaque
+ * écriture. Un élément qui devient terminé ou cesse de l'être change aussi la liste lue (clé de la requête).
+ */
+export const historyRefresh =
+  (projectId: string) =>
+  (notices: readonly ChangeNotice[]): boolean =>
+    notices.some((n) => n.projectId === projectId && n.entityKind === 'item' && n.action === 'transitioned');
 
 /** Borne d'une page de l'historique (le contrat accepte au plus 1000). */
 export const HISTORY_PAGE = 1000;
@@ -14,11 +26,12 @@ export const HISTORY_PAGE = 1000;
  * Événements des éléments donnés, lus **élément par élément** (`entityId`) et page par page (`beforeSeq`) : la borne
  * par défaut de l'historique (200) ne coupe rien. Lecture par élément plutôt que par projet : en équipe, le résultat est
  * filtré événement par événement après la borne, une page de projet plus courte ne prouverait donc pas la fin de
- * l'historique ; les événements d'un élément que le compte lit ne sont jamais retirés. `null` sans le droit `history.list`.
+ * l'historique ; les événements d'un élément que le compte lit ne sont jamais retirés. Sans le droit `history.list` :
+ * `no` ; droit « selon l'élément » : `partial` (rien n'est appelé, aucun refus inscrit).
  */
-export async function loadItemEvents(projectId: string, itemIds: readonly string[]): Promise<ActualEndEvent[] | null> {
+export async function loadItemEvents(projectId: string, itemIds: readonly string[]): Promise<ActualEndEvent[] | HistoryUnread> {
   const decision = await decisionFor('history.list', projectId);
-  if (decision.permission !== 'yes') return null;
+  if (decision.permission !== 'yes') return decision.permission;
   const out: ActualEndEvent[] = [];
   for (const entityId of itemIds) {
     let beforeSeq: number | undefined;

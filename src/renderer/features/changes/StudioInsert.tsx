@@ -16,10 +16,10 @@ export const STUDIO_TITLE = 'Impacts des demandes de changement';
 export const STUDIO_HELP = 'Champs nombre qui portent l’impact sur le délai (compté en jours de travail) et l’impact sur le coût de chaque type de demande de changement.';
 
 /** Bloc proposé à partir des choix de l'écran : seuls les types ayant au moins un champ choisi ; `null` si aucun. */
-export function changesBlockOf(choices: readonly ChangeTypeConfig[], budgetTypeKey: string): ChangesConfig | null {
+export function changesBlockOf(choices: readonly ChangeTypeConfig[]): ChangesConfig | null {
   const types = choices.filter((c) => c.delayField || c.costField).map((c) => ({ typeKey: c.typeKey, ...(c.delayField ? { delayField: c.delayField } : {}), ...(c.costField ? { costField: c.costField } : {}) }));
   if (types.length === 0) return null;
-  return { types, ...(budgetTypeKey ? { budgetTypeKey } : {}) };
+  return { types };
 }
 
 function initialChoices(draft: MethodDefinition): ChangeTypeConfig[] {
@@ -36,12 +36,10 @@ export function ChangesStudioInsert({ draft, apply }: StudioDraftContext) {
   const changeTypes = draft.objectTypes.filter((t) => t.traits.includes('change'));
   const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState<ChangeTypeConfig[]>(() => initialChoices(draft));
-  const [budget, setBudget] = useState<string>(() => ((draft.modules?.[CHANGES_MODULE_ID] as { budgetTypeKey?: string } | undefined)?.budgetTypeKey ?? ''));
   const [message, setMessage] = useState<string | null>(null);
   if (changeTypes.length === 0) return null;
   const hasBlock = draft.modules?.[CHANGES_MODULE_ID] !== undefined;
-  const costTypes = draft.objectTypes.filter((t) => t.traits.includes('cost'));
-  const block = changesBlockOf(choices, budget);
+  const block = changesBlockOf(choices);
   const issues = block ? validateChangesConfig(block, draft).issues : [];
   const set = (typeKey: string, key: 'delayField' | 'costField', value: string) =>
     setChoices((all) => all.map((c) => (c.typeKey === typeKey ? { ...c, [key]: value || undefined } : c)));
@@ -97,19 +95,6 @@ export function ChangesStudioInsert({ draft, apply }: StudioDraftContext) {
           </div>
         );
       })}
-      {costTypes.length > 0 && (
-        <div className="studio-label">
-          <label htmlFor="changes-budget-type">Ligne budgétaire où reporter un impact sur le coût (facultatif)</label>
-          <select id="changes-budget-type" value={budget} onChange={(e) => setBudget(e.target.value)}>
-            <option value="">— aucune —</option>
-            {costTypes.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       {issues.length > 0 && (
         <ul className="small text-danger" role="alert">
           {issues.map((i, n) => (
