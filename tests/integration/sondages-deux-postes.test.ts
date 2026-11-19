@@ -83,6 +83,25 @@ describe('SONDAGES — poste de l’urne', () => {
     expect((await w.a.call('survey.get', { id: open.id })).responses).toBe(3);
   });
 
+  it('identifiant du poste changé depuis l’ouverture, ou compteur perdu : le poste de l’urne peut toujours clore', async () => {
+    w = await world();
+    const project = await shared(w);
+    const open1 = await w.a.call('survey.open', { id: (await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q })).id, rev: 1, station: (await w.a.call('sync.node')).node });
+    for (let i = 0; i < 5; i++) await w.a.call('survey.castBallot', { id: open1.id, answers: { note: 4 } });
+    // Le sondage désigne désormais un autre identifiant (poste réinscrit) : le compteur local fait foi.
+    w.a.requireSession().db.run(`UPDATE survey_defs SET urn_station = 'ancien-identifiant-du-poste' WHERE id = ?`, open1.id);
+    expect(await w.a.call('survey.get', { id: open1.id })).toMatchObject({ urn: 'here', responses: 5 });
+    await w.a.call('survey.castBallot', { id: open1.id, answers: { note: 5 } });
+    expect(await w.a.call('survey.close', { id: open1.id, rev: open1.rev })).toMatchObject({ state: 'closed', responses: 6 });
+    // Compteur perdu sur le poste désigné : il clôt sur zéro bulletin (aucune synthèse), le sondage n'est pas bloqué ouvert.
+    const d2 = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    const open2 = await w.a.call('survey.open', { id: d2.id, rev: d2.rev, station: d2.station });
+    w.a.requireSession().db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', open2.id);
+    expect(await w.a.call('survey.get', { id: open2.id })).toMatchObject({ urn: 'here', responses: 0 });
+    expect(await w.a.call('survey.close', { id: open2.id, rev: open2.rev })).toMatchObject({ state: 'closed', responses: null });
+    expect((await w.a.call('survey.results', { id: open2.id })).status).toBe('insufficient');
+  });
+
   it('clôture sur le poste de l’urne : la synthèse reçue ailleurs est celle de l’urne, rien n’est recalculé', async () => {
     w = await world();
     const project = await shared(w);
