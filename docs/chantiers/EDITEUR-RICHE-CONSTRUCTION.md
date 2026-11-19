@@ -473,7 +473,7 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
 3. **EDITEUR-D4 — à la recherche (T10 ; tranche E5 de l'étude, hors mission).** La recherche globale et le filtre du tableau
    lisent la description **avec ses marques** (constat : `tests/integration/editeur-voyage.test.ts`, bloc « recherche ») :
    `++` et `[texte](adresse)` apparaissent dans l'extrait de 120 signes ; l'adresse d'un lien est cherchable ; un mot coupé par
-   une marque (`ré++union++`) n'est pas trouvé sous « réunion ». Proposé : chercher dans `renderPlain(texte)` (qui rend déjà
+   une marque (`**ré**union` ; corrigé en relance 1 : `ré++union++` n'est pas un souligné) n'est pas trouvé sous « réunion ». Proposé : chercher dans `renderPlain(texte)` (qui rend déjà
    le texte d'un lien sans son adresse et le souligné sans `++`). Aucun changement fait ici.
 4. **EDITEUR-D5 — textes à verser par l'orchestrateur** (je ne modifie ni `docs/CONTRACTS.md` ni
    `docs/securite/SEC01_MODELE_MENACES.md`) : voir « Textes proposés » au journal.
@@ -481,7 +481,9 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
    paquets adoptés (quatre au lieu de six ou sept : ni `@lexical/react`, ni `@lexical/link`) ; `![…](…)` reste du texte ; un
    « @ » dans la partie hôte d'une adresse est toujours refusé (`https://@b.fr` compris) ; l'`id` du champ est porté par
    l'enveloppe de la zone de saisie ; le titre se rend en `h3` ; message de la confirmation d'un courriel « Écrire à … ? » ;
-   phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien ».
+   phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien » ; **aides ajoutées à
+   `rich-text.ts` hors des lignes nommées par le passage** (`WORD`, `BLANK`, `signBefore`, `signAt`, `ADDRESS_STOP`,
+   `underlineClose` ; en relance 1, le type importé `SafeRichLink` et la variable `addressLink` de `parseSpans`).
 6. **EDITEUR-D7 — `tests/unit/access.test.ts`** : plafond des « toujours permises » passé de 85 à 86 (passage accordé) ; la
    valeur est à recaler à l'intégration si un autre chantier de la vague y touche.
 
@@ -692,6 +694,10 @@ Fichiers lus : `node_modules/lexical/dist/Lexical.dev.js` et `node_modules/@lexi
    (donc la même confirmation du processus principal, sur l'adresse **enregistrée**). Sans cela, un lien d'une carte
    modifiable ne s'ouvrait que par le détour « avec ses marques » → « Voir la mise en forme ». Question 2 au propriétaire.
 6. Glisser depuis l'éditeur : refusé (aucun glisser-déposer interne) plutôt que réécrit en texte brut.
+7. **Aides ajoutées à `src/core/domain/rich-text.ts`** hors des lignes nommées par le passage borné : `WORD`, `BLANK`,
+   `signBefore`, `signAt`, `ADDRESS_STOP`, `underlineClose` (l. 30-50) ; en relance 1, le type importé `SafeRichLink` (l. 11) et
+   la variable `addressLink` de `parseSpans` (l. 67, 122-124). `normalizeRichText`, `parseRichText` et `MAX_RICH_BLOCKS` restent
+   inchangés.
 
 #### Recensement des `<textarea>` de `src/` (étape 8) [V]
 
@@ -809,3 +815,94 @@ lignes ajoutées à la table des adresses les tuent) ; ouverture d'un lien 7 sur
   verser), D6 (écarts à confirmer ou à défaire), D7 (plafond d'`access.test.ts`).
 - À l'intégration : conflit attendu sur `package.json`, le verrou, `SHIPPED`, `SCOPED_EXTERNAL`, `docs/DEPENDENCIES.md` avec
   tout chantier de la vague qui ajoute un paquet ; preuve sur le produit assemblé à faire par l'orchestrateur.
+
+### 2026-11-19 — relance 1 (relecture adverse « à corriger »)
+
+Partie de `claude/editeur-riche` (`49f1c3c`). L'ouverture confirmée (`shell.openExternal`) n'a pas été touchée. Non faits ici
+(orchestrateur) : D2, D3, D5, D7, registre, `STATUS`, `DECISIONS`. Repères : **[V]** vérifié par une commande de cette relance.
+
+#### Point 1 — souligné et lien : ce qui est vu est ce qui est stocké [V]
+
+- **Écriture** (`rich-editor/marks-text.ts`) : `underlineFits(avant, cœur, après)` (l. 53) reprend les règles de lecture de
+  `parseRichText` (`++` hors d'un mot, devant et après un signe non blanc, pas devant une lettre ou un chiffre ; suite de `+` de
+  longueur 2 seulement ; aucun `++` du passage qui fermerait avant la fin) ; `splitBlankEdges` (l. 69) ; `spansToMarks` (l. 81-94) :
+  les blancs de bord sortent du souligné, un souligné qui ne se relirait pas est écrit sans marque, un lien collé derrière « ! »
+  reçoit une espace (`Attention! [x](https://…)`).
+- **Éditeur** (`rich-editor/guards.ts`) : même règle dans la transformation des nœuds de texte (`$fitText`, l. 115, appelée l. 239 ;
+  `$fitUnderline`, l. 96 ; `signOf`, l. 76 ; `$caretIn`, l. 85) : un souligné collé à une lettre, un chiffre ou un `+` est retiré
+  aussitôt (Ctrl+U sur « union » dans « réunion » ne souligne rien) ; les blancs de bord sont sortis du souligné. **Pendant la
+  frappe**, un souligné fait seulement de blancs, ou son blanc final sous le curseur, restent soulignés à l'écran, pour qu'on
+  puisse taper « deux mots » soulignés ; l'écriture les sort de la marque (limite : une espace finale peut rester soulignée à
+  l'écran jusqu'à la modification suivante du passage ou la réouverture). Lien après « ! » : `$spaceBeforeLink` (l. 110),
+  appelé depuis le texte et depuis le lien (l. 146).
+- Essais : `tests/unit/editeur-conversion.test.ts` l. 309 et suivantes (« nœuds → marques → nœuds identiques » : `réunion`,
+  `123`, `mot fin`, `un mot`, `a b`, `a+b`, `C++ code`, `a++ b`, `Jean Dupont`, `(mot)`, `Attention!` + lien ; écriture seule
+  sans gardes) ; l. 439 : tirage de 4 000 suites de passages (le texte visible relu est celui qui a été écrit ; aucun souligné relu
+  à blanc de bord ; relire puis réécrire rend le même texte). Le tirage exclut deux limites connues, sans échappement, déjà dites
+  au guide : un texte qui porte lui-même `++`, et un italique collé à un gras (`*a***b**`, trouvé par le tirage, hors souligné).
+  E2e : `tests/e2e/editeur-description.spec.ts` l. 490 (Ctrl+U dans un mot, sur « mot » + espace, frappe soulignée de deux mots,
+  lien posé après « ! », texte enregistré relu par `items.get` et rouvert).
+- Guide (`docs/guide/04-projets-vues.md` l. 477) : « Le souligné porte sur des mots entiers », espaces de bord, espace devant un
+  lien après « ! ».
+
+#### Point 2 — exemple faux [V]
+
+- `ré++union++` est lu par la grammaire comme **un seul passage de texte** (vérifié : `parseRichText('Préparer la ré++union++
+  avec')` → `[{"kind":"text",…}]`). Remplacé par `**ré**union` et `++Jean++ Dupont` dans `tests/integration/editeur-voyage.test.ts`
+  (l. 128-155), qui vérifie d'abord le découpage (`text, strong, text, u, text, link, text`), puis ajoute une **carte témoin** sans
+  marque : « réunion » trouve la carte témoin et **elle seule** — la limite EDITEUR-D4 tient donc bien à la marque, pas à la
+  recherche du mot. Guide l. 496 et demande EDITEUR-D4 de cette fiche corrigés de même. (La phrase de la coordination dans
+  « Précisions », Effets, « un mot coupé par `++` », n'est pas modifiée : elle n'est pas à moi.)
+
+#### Point 3 — mineurs [V]
+
+- Insertion collée sans bloc et remplacement du correcteur passés par `normalizeRichText` : `marks-lexical.ts` l. 156,
+  `guards.ts` l. 215 (aucun signe de contrôle ni marque de direction inséré ; essais `editeur-conversion.test.ts` l. 412).
+- Coût de `safeRichLink` : verdict gardé par adresse (`rich-text.ts` l. 67, 122-124). Essai nouveau
+  `tests/unit/editeur-grammaire-cout.test.ts` (espion sur le module : mille `[a` devant une même adresse refusée → **un** jugement ;
+  temps borné sur 100 000 signes).
+- Commentaire de `src/renderer/features/projects/RichText.tsx` l. 1-6 : souligné et bouton de lien décrits (plus « aucun lien »).
+- `tests/unit-web/t7-description-ecrans.test.ts` l. 32-53 (seul le bloc accordé) : premier rendu (zone en attente), puis rendu
+  après lecture du morceau de l'éditeur : `id`, `aria-describedby`, `aria-labelledby`, `aria-invalid`, `role="toolbar"`, huit
+  libellés de la barre, `aria-pressed`, phrase d'aide (raccourcis), aucune `<textarea>`.
+- EDITEUR-D6 : aides ajoutées à `rich-text.ts` inscrites (demande 5 et « Écarts », point 7).
+
+#### Rouges d'abord, puis verts (décomptes recopiés des sorties)
+
+| Essai | Rouge (avant correction) | Vert |
+|---|---|---|
+| `editeur-conversion.test.ts` + `editeur-grammaire-cout.test.ts` | « Tests 9 failed \| 55 passed (64) » (ex. `Received: "ré++union++"`, `"++mot ++fin"`, `"Attention![x](…)"`, `"ab\u202ec d e"` ; un jugement attendu, plusieurs reçus) | « Tests 66 passed (66) » (avec l'attente ajoutée contre M7 et le tirage) |
+| `t7-description-ecrans.test.ts` (vérifications remises, sans lecture du morceau) | « Tests 1 failed \| 7 passed (8) » (`expected '<div class="rich-editor">…' to contain 'aria-describedby="h"'`) | « Tests 8 passed (8) » |
+| e2e « relance 1 » sur le produit construit sans les corrections | « 1 failed » (`+ "union"` souligné) | « 1 passed (4.0s) » |
+| `editeur-voyage.test.ts` (exemple corrigé ; aucun changement du produit) | — | « Tests 6 passed (6) » |
+
+**Mutations** (essais de conversion et de coût, produit modifié puis rendu) : M1 souligné écrit sans condition → 2 échoués ;
+M2 pas d'espace devant un lien après « ! » → 2 ; M3 transformation de l'éditeur retirée → 3 ; M4 normalisation du collage
+retirée → 1 ; M5 normalisation du correcteur retirée → 1 ; M6 verdict d'adresse non gardé → 2 ; M7 blancs de bord laissés dans
+le souligné → **survivante** d'abord, tuée (1 échoué) par l'attente ajoutée « à l'écriture seule ». 7 sur 7 tuées.
+
+#### Commandes exécutées en fin de relance [V]
+
+| Commande | Résultat |
+|---|---|
+| `npm ci` (le conteneur n'avait pas `node_modules`) | « added 424 packages » |
+| `npm run typecheck` (début et fin) | réussi (code 0) |
+| `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
+| `npx vitest run` sur 46 fichiers (`editeur-*` unité, écran, intégration ; `t7-*` des trois dossiers ; `access`, `licences-lib`, `paquet-sans-dependance-execution`, `bundle-net`, `b1-portee-pdfjs`, `bao3-garde-licence`, `e-methode-mots`, `aud-1-mots`, `aud-8-mots`, `main-shell`, `save-dialog-handler`) | « Test Files 46 passed (46) », « Tests 594 passed (594) » |
+| `npx vitest run` sur les 6 essais qui lisent `04-projets-vues.md` et `editeur-balayage` | « Test Files 7 passed (7) », « Tests 85 passed (85) » |
+| `node scripts/build.mjs` | « Build terminé : dist/ (63 paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt) » |
+| `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `editeur-description`, `editeur-liens`, `editeur-produit-construit`, `t7-description`, `ia-anon-etape3` | « 14 passed (35.7s) » |
+| Dernière passe, après avoir rendu à l'octet près la ligne `CONTROLS` de `rich-text.ts` (un balayage de signes l'avait réécrite en `\u202e`, de même sens) : `npx vitest run` sur `editeur-*` et `t7-*` (unité), `editeur-voyage`, `t7-description-ecrans` ; `npm run typecheck` | « Test Files 14 passed (14) », « Tests 317 passed (317) » ; typecheck code 0 |
+| `node scripts/controle/check-overlaps.mjs --statique --chantier EDITEUR` (début et fin) | « Verdict : aucun chevauchement trouvé » ; 0 bloquant nouveau, 0 connu ; 1 « à examiner par la revue » (UC-16 partagé, déjà là) |
+
+Non rejoué dans cette relance : la suite vitest complète et les 110 fichiers e2e de la session (le lecteur OneNote absent du
+conteneur reste une cause connue d'échecs, hors chantier). `vite-node` a été appelé une fois par `npx` (cache de npm, hors du
+dépôt) pour lire le découpage de l'ancien exemple.
+
+#### Limites et points ouverts après la relance
+
+- Pendant la frappe, un blanc final souligné sous le curseur reste souligné à l'écran (l'écriture le sort de la marque).
+- Sans échappement, d'autres voisinages peuvent encore se relire autrement : un texte qui contient lui-même `++`, `**`, `*` ou un
+  `[` non fermé devant une marque ; un italique collé à un gras. Dit au guide (« Pas d'échappement »), non corrigé ici.
+- Décisions ouvertes inchangées : questions 2 et 3 au propriétaire ; D2 à D7 à la coordination ; preuve sur le produit assemblé
+  par l'orchestrateur.

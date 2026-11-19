@@ -29,16 +29,25 @@ describe('RichText : éléments de texte seulement', () => {
 });
 
 describe('DescriptionField', () => {
-  it('garde les repères du champ (id, nom, aria) et une barre au clavier', () => {
-    // EDITEUR (D-258) : le champ s'ouvre sur l'éditeur riche, chargé à la demande. Le rendu statique montre la zone en attente : elle
-    // porte déjà l'`id` et le nom du champ, et offre la saisie « avec ses marques ». La barre, l'aide et les attributs de l'éditeur
-    // chargé sont essayés par `tests/unit-web/editeur-ecrans.test.ts` et `tests/e2e/editeur-description.spec.ts` ; la zone de texte de
-    // T7c (barre, aperçu, phrase d'aide), par `tests/e2e/t7-description.spec.ts`.
-    const html = field({ 'aria-describedby': 'h', 'aria-labelledby': 'l', 'aria-invalid': true, value: 'abc' });
+  it('garde les repères du champ (id, nom, aria) et une barre au clavier', async () => {
+    // EDITEUR (D-258) : le champ s'ouvre sur l'éditeur riche, chargé à la demande. Le premier rendu statique montre la zone en
+    // attente, qui porte déjà l'`id` du champ et offre la saisie « avec ses marques ».
+    const props = { 'aria-describedby': 'h', 'aria-labelledby': 'l', 'aria-invalid': true, value: 'abc' };
+    const waiting = field(props);
+    expect(waiting).toMatch(/<div[^>]*id="item-f-desc"/);
+    expect(waiting).toContain('Modifier le texte avec ses marques');
+    // Une fois le morceau de l'éditeur lu, le même champ rend l'éditeur : barre, aide, `id`, `aria-*` transmis par le champ.
+    await import('../../src/renderer/components/rich-editor/RichEditorCore');
+    await new Promise((r) => setTimeout(r, 0));
+    const html = field(props);
     expect(html).toMatch(/<div[^>]*id="item-f-desc"/);
+    expect(html).toContain('aria-describedby="h"');
     expect(html).toContain('aria-labelledby="l"');
-    expect(html).toContain('Modifier le texte avec ses marques');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('role="toolbar"');
+    for (const n of ['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier le texte avec ses marques']) expect(html).toContain(n);
     expect(html).toMatch(/aria-pressed="false"/);
+    expect(html).toContain('Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien');
     expect(html).not.toContain('<textarea');
   });
   it('lecture seule : le rendu, sans barre ni zone de saisie', () => {
