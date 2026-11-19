@@ -106,7 +106,10 @@ export interface TimesheetSummary {
   totals: TimesheetTotals;
   otherUnitEntries: number;
   otherUnitEstimates: number;
-  /** Personnes retirées de la liste qui gardent des temps dans le projet et le nombre de ces temps (rendues avec `canManage` : ces temps peuvent être effacés). */
+  /**
+   * Personnes retirées de la liste qui gardent des temps dans le projet, et le nombre de ces temps (ils peuvent être effacés). Rendu
+   * avec `canManage`, et seulement à qui lit sans condition tout élément du projet.
+   */
   removedPeople?: { personId: string; entries: number }[];
 }
 
@@ -139,7 +142,15 @@ export const timesheetsParams = {
    * Enregistre **ses propres** temps (valeurs absolues par case ; `null` ou 0 retire le temps). Tout est refusé si une case l'est. Une
    * seule ligne au Journal par enregistrement : qui a saisi, pour qui — ni jour ni quantité.
    */
-  'timesheets.set': z.strictObject({ projectId: idSchema, entries: cells }),
+  'timesheets.set': z.strictObject({
+    projectId: idSchema,
+    entries: cells,
+    /**
+     * Garde facultative, jamais un choix de personne : la personne dont l'écran affichait la feuille. Si le compte n'est plus rattaché
+     * à elle (lien changé dans la liste des personnes entre la lecture et l'enregistrement), `CONFLICT`, rien n'est écrit.
+     */
+    expectedPersonId: idSchema.optional(),
+  }),
   /** Enregistre les temps d'une **autre** personne de la liste (y compris sans compte). Mêmes règles que `timesheets.set`. */
   'timesheets.setFor': z.strictObject({ projectId: idSchema, personId: idSchema, entries: cells }),
   /** Tableau « prévu, réalisé, reste à faire, écart » des éléments que le compte lit. */

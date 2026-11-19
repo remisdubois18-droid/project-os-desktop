@@ -31,7 +31,7 @@ function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof Timesheets
   return {
     'timesheets.week': async (p) => svc().week(p.projectId, p.weekOf, p.personId, await caller()),
     'timesheets.summary': async (p) => svc().summary(p.projectId, await caller()),
-    'timesheets.set': async (p) => svc().set(p.projectId, undefined, p.entries, await caller()),
+    'timesheets.set': async (p) => svc().set(p.projectId, undefined, p.entries, await caller(), p.expectedPersonId),
     'timesheets.setFor': async (p) => svc().set(p.projectId, p.personId, p.entries, await caller()),
     'timesheets.setRemaining': async (p) => svc().setRemaining(p.projectId, p.itemId, p.remaining, await caller()),
     'timesheets.erasePerson': async (p) => svc().erasePerson(p.projectId, p.personId, await caller()),
