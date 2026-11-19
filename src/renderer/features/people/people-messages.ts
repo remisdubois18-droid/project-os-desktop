@@ -12,8 +12,6 @@ export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les éléments des projets gardent le nom saisi ; la charge du projet et la charge partagée les comptent avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
 /** RES-PERS2 (D-255) : la liste est tenue par l'Administrateur et par les responsables de projet ; l'écran lit le droit, il ne code aucun rôle. */
 export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.';
-/** Dit à qui tient la liste sans pouvoir en retirer une personne (retirer reste à l'Administrateur). */
-export const PEOPLE_REMOVE_NOTE = 'Retirer une personne de la liste reste réservé à l’Administrateur.';
 
 /* ---------------------------------------------------------------- RES-PERS2 : refus mémorisé (« ce sont deux personnes différentes ») */
 export const DISTINCT_BUTTON = 'Ce sont deux personnes différentes';

@@ -16,7 +16,7 @@
  * reste permise, toujours confirmée) et ne les efface pas ; `rename` et `remove` ne les touchent pas (ils valent pour deux noms écrits ainsi).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
+import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
 import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
@@ -239,8 +239,17 @@ export class PeopleService {
   }
 
   /**
+   * Refus enregistré pour ces deux noms, **dans un ordre ou dans l'autre** (comme `isDistinctPair`, par `sameName`) : l'ordre d'une ligne
+   * est celui du tri du jour où elle a été écrite (`localeCompare(…, 'fr')`) ; un autre tri ne doit rendre ni `NOT_FOUND` ni un doublon inversé.
+   */
+  private static distinctOf(state: PeopleState, [a, b]: readonly [string, string]): PersonDistinctRecord | undefined {
+    return state.distinct.find((d) => (sameName(d.names[0], a) && sameName(d.names[1], b)) || (sameName(d.names[0], b) && sameName(d.names[1], a)));
+  }
+
+  /**
    * RES-PERS2 — « ce sont deux personnes différentes » : la fusion n'est plus proposée pour ces deux noms. Règles pures : `planDistinct`
-   * (écritures voisines, pas déjà la même personne, aucune n'est un alias). Déjà refusée : rien ne change (date et auteur d'origine).
+   * (écritures voisines, pas déjà la même personne, aucune n'est un alias). Déjà refusée, dans un ordre ou dans l'autre : rien ne change
+   * (date et auteur d'origine).
    */
   markDistinct(a: string, b: string): PeopleState {
     return this.s.tx(() => {
@@ -248,20 +257,20 @@ export class PeopleService {
       const plan = planDistinct(directoryOf(state), a, b);
       if (!plan.ok) throw new PosError('VALIDATION', plan.message);
       const [x, y] = plan.names;
-      if (state.distinct.some((d) => d.names[0] === x && d.names[1] === y)) return state;
+      if (PeopleService.distinctOf(state, plan.names)) return state;
       if (state.distinct.length >= PEOPLE_DISTINCT_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_DISTINCT_MAX} refus au plus : levez-en un (« Proposer à nouveau ») avant d’en enregistrer un autre.`);
       this.s.db.run('INSERT INTO people_distinct (name_a, name_b, decided_at, decided_by) VALUES (?, ?, ?, ?)', x, y, this.s.now(), this.s.actor.name);
       return this.list();
     });
   }
 
-  /** RES-PERS2 — lève un refus : la ligne seule est retirée ; rien n'est fusionné, la proposition peut revenir. */
+  /** RES-PERS2 — lève un refus : la ligne seule est retirée, telle qu'elle est enregistrée (dans un ordre ou dans l'autre) ; rien n'est fusionné, la proposition peut revenir. */
   unmarkDistinct(a: string, b: string): PeopleState {
     return this.s.tx(() => {
       const names = distinctPairOf(a, b);
-      const known = names ? this.list().distinct.find((d) => d.names[0] === names[0] && d.names[1] === names[1]) : undefined;
+      const known = names ? PeopleService.distinctOf(this.list(), names) : undefined;
       if (!names || !known) throw new PosError('NOT_FOUND', `Aucun refus n’est enregistré pour « ${(names ?? [normalizeName(a), normalizeName(b)])[0]} » et « ${(names ?? [normalizeName(a), normalizeName(b)])[1]} ».`);
-      this.s.db.run('DELETE FROM people_distinct WHERE name_a = ? AND name_b = ?', names[0], names[1]);
+      this.s.db.run('DELETE FROM people_distinct WHERE name_a = ? AND name_b = ?', known.names[0], known.names[1]);
       return this.list();
     });
   }
