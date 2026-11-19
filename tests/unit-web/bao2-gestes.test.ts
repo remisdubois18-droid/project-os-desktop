@@ -114,6 +114,21 @@ describe('BAO-2 — section « Découpage »', () => {
     expect(parentChoices(pe, items).map((x) => x.ref)).toEqual(['A-1', 'A-2', 'A-4']);
   });
 
+  it('relance 1 — ancêtres supprimés comptés comme le service : un parent au 10ᵉ niveau sous un ancêtre supprimé n’est pas proposé', () => {
+    // Chaîne d0 → d1 (supprimés, hors de la liste des vivants) → n1 … n8 : n8 est au 10ᵉ niveau pour le service.
+    const d0 = { ...it_('d0', 'A-100'), deletedAt: '2026-11-19T00:00:00Z' } as Item;
+    const d1 = { ...it_('d1', 'A-99', 'd0'), deletedAt: '2026-11-19T00:00:00Z' } as Item;
+    const chain: Item[] = [];
+    for (let k = 1; k <= 8; k++) chain.push(it_(`n${k}`, `A-${100 + k}`, k === 1 ? 'd1' : `n${k - 1}`));
+    const x = it_('x', 'A-200');
+    const living = [...chain, x];
+    // Sans les supprimés, n8 paraît au 9ᵉ niveau : il serait proposé à tort.
+    expect(parentChoices(x, living, [d0, d1]).map((c) => c.ref)).not.toContain('A-108');
+    expect(parentChoices(x, living, [d0, d1]).map((c) => c.ref)).toContain('A-107');
+    // Un supprimé n'est jamais proposé comme parent.
+    expect(parentChoices(x, living, [d0, d1]).map((c) => c.ref)).not.toContain('A-100');
+  });
+
   it('avec les droits : liste de choix, sous-éléments, bouton d’ajout ; sans : texte seul, aucun geste', () => {
     const h = view(true, true);
     expect(h).toContain('<h3');

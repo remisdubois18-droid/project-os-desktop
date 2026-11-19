@@ -97,6 +97,10 @@ parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le paren
   un poste plus ancien refuse ces opérations (« reçue non appliquée ici »).
 - Si deux personnes placent en même temps A sous B et B sous A, aucune boucle n'est créée : le second déplacement est
   refusé et signalé ; le poste qui l'a fait garde sa propre disposition jusqu'à ce que vous rechangiez le parent.
+  **Aucun conflit n'est présenté** dans la liste des conflits : tant que personne n'agit, ce poste montre un arbre différent
+  des autres. Sur ce poste, remettez le parent tel que le montrent les autres postes (deux changements suffisent).
+- Si une personne supprime un élément pendant qu'une autre crée un sous-élément sous lui, le sous-élément est gardé sur
+  tous les postes, rangé à la racine avec « parent supprimé » ; restaurer le parent le remet à sa place.
 - En équipe, le parent d'un élément peut être un élément que votre compte ne lit pas : l'élément est alors rangé à la
   racine (« parent supprimé ou hors de votre vue ») ; l'historique cite la référence du parent.
 - L'onglet **Charge** compte encore la charge d'un parent **et** celle de ses sous-éléments (double compte possible).
