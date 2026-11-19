@@ -204,10 +204,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     keyMove(row, e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
   };
 
+  /** Période d'un élément relue sur l'élément le plus récent (relance 1 : jamais la ligne du modèle, peut-être périmée). */
+  const freshSpan = (id: string): { start: string; end: string } | null => {
+    const it = currentItem(id);
+    return it ? planningSpan(def, it) : null;
+  };
   /** Successeurs à repousser après un lien ajouté ou changé : seul ce lien est suivi depuis le prédécesseur, à ses dates actuelles. */
   const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
-    const p = model.planTasks.find((x) => x.id === pred);
-    if (!p || p.start === null || p.end === null) return { ok: true, writes: [], kept: [], note: null };
+    const p = freshSpan(pred);
+    if (!p) return { ok: true, writes: [], kept: [], note: null };
     const w = successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
     // Sans le droit de changer les dates : le lien est écrit, aucun successeur n'est repoussé, et la phrase le dit.
     if (w.ok && w.writes.length > 0 && !can.items) return { ok: true, writes: [], kept: w.kept, note: M.SHIFT_NO_RIGHTS };
@@ -322,7 +327,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const report = r.ok ? (r.value as UndoReport | null) : null;
       setMessage(
         r.ok
-          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why }))) : M.announceUndone, undo: null }
+          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy) : M.announceUndone, undo: null }
           : { text: M.undoRefused(r.why), undo: null },
       );
     } finally {

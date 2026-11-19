@@ -46,6 +46,8 @@
     un décalage non entier ou hors bornes, un type ou un décalage sur un lien qui n'est pas `depends_on`, et sur une
     dépendance vers un autre projet ;
   - `links.update` refuse sans le droit, dans un projet non modifiable et dans une copie (mêmes gardes que `links.create`) ;
+    précision de la relance 1 : une copie détenue n'a pas de liens (`sync_copy_documents` : objets, projets, réunions) ; on ne
+    peut pas y poser un lien (`FORBIDDEN`), et `links.update` sur un identifiant absent rend `NOT_FOUND` ;
   - l'historique du projet inscrit le changement (avant, après, valeurs effectives `'fs'` et `0`, jamais `NULL`) ; le cycle
     reste refusé quel que soit le type ;
   - `links.create` sur une paire déjà liée avec un autre type ou décalage est refusé (« Ce lien existe déjà… ») ;
@@ -206,8 +208,10 @@ qui change », et rien d'autre.
 - Import MS Project : `core/imports/mpp.ts` l. 88-103 lit déjà « Types des liens » et « Décalages des liens » en colonnes de
   texte ; ils ne deviennent **pas** des liens typés dans ce chantier (limite écrite au guide). Les unités en heures, en
   pourcentage ou en temps écoulé ne se convertissent pas en jours de travail (`core/imports/formats-extra.ts` l. 47).
-- Fichier du projet d'avant `core.0018` : essai « fichier `.posprojet` fait avant la migration, relu → liens fin → début,
-  0 jour ».
+- Fichier du projet d'avant `core.0018` (reformulé à la relance 1, point 4) : un fichier `.posprojet` fait avant la migration
+  est **refusé** par un poste à jour, comme pour toute migration nouvelle (règle générale du fichier du projet,
+  `projectfile/verify.ts` l. 105-106 : « version plus ancienne », rien n'est modifié) ; l'espace d'avant, ouvert par la version
+  à jour, lit ses liens « fin → début, 0 jour ». Rien à coder ; essai `gantt-liens-voyage` (constat).
 - Branches non intégrées : `git log --all -S "'links.update'"`, `-S lagDays`, `-S lag_days` ne rendent rien (2026-11-19).
   Aucune autre branche ne type les liens.
 
@@ -451,6 +455,15 @@ fichier).
    branche passent ; si leur inventaire fige un jour les colonnes de `links`, classer `dep_type` et `lag_days` « technique » (ni nom ni texte
    libre).
 
+7. **(Relance 1) `tests/integration/link-ends.test.ts`, l. 75** (non attribué ; rouge **déjà sur la tête `7dcc5c9`**, avant la relance, constaté
+   dans une copie de travail séparée : « 1 failed | 3 passed ») : l'essai de `core.0010_link_ends` lit `SELECT * FROM links` après **toutes** les
+   migrations du noyau, donc avec les deux colonnes de `core.0018_link_timing`. Correction proposée (ajout seul dans l'objet attendu, au titulaire
+   de l'essai) : `dep_type: null, lag_days: null,` après `created_by: 'u',`. Ce rouge avait échappé au premier passage (non listé au journal).
+8. **(Relance 1) BAO-12 — `tests/integration/bao12-raci-deux-postes.test.ts`** (branche `claude/bao-12-parties-prenantes`, demande D7 de sa
+   fiche) : le `it.fails` « la même lettre posée sur deux postes avant synchronisation devrait se rejouer sans opération en échec » deviendra
+   **rouge** une fois cette branche intégrée, puisque le cas est maintenant rejoué (essai `gantt-liens-rejeu`). À l'intégration : passer ce
+   `it.fails` en `it` (titulaire : BAO-12 ou l'orchestrateur). Non essayé ici sur la branche de BAO-12.
+
 ## Questions au propriétaire
 
 1. **Jours du décalage.** Un décalage de « 2 jours » se compte sur les jours de quelle personne ? Proposition appliquée :
@@ -475,6 +488,9 @@ fichier).
 6. **(Session) Lien ajouté ou changé dans le Gantt.** Proposition appliquée (lecture de la fiche, point « Le repoussement vient … d'un
    changement de lien fait dans le Gantt ») : seul ce lien est suivi depuis le prédécesseur ; les autres liens du prédécesseur, déjà en retard
    ou non, ne sont pas rouverts. À confirmer.
+7. **(Relance 1) Même lien posé sur deux postes : lequel garder ?** Règle appliquée (technique, pour que tous les postes et le point convergent
+   sans échange de plus) : le lien de **plus petit identifiant** reste, avec son type et son décalage ; c'est donc l'un des deux, sans lien avec
+   l'heure. Autre choix possible : garder le premier reçu par le point (demanderait un changement de la synchronisation, zone SD). À confirmer.
 
 ## Journal
 
@@ -572,3 +588,88 @@ mêlées » (règle R-ANCIEN : « mettez à jour le point d'abord, puis tous les
 
 **Décisions ouvertes** : questions 4, 5 et 6 ci-dessus (propositions appliquées) ; questions 1 à 3 (propositions appliquées, réponses du
 propriétaire attendues) ; demandes 1 à 5 au coordinateur.
+
+### Relance 1 (2026-11-19)
+
+Partie de `claude/gantt-liens` (tête `7dcc5c9`). Relecture adverse « à corriger ». Rien n'est « terminé » : l'orchestrateur intègre et vérifie.
+
+**Point 1 — portefeuille et liens typés.** Fait. `src/backend/modules/core/links.ts` l. 12-13 et 27 : `LinkRow` et `toLink` exportés (passage
+borné `LinkRow`/`toLink`) ; `src/backend/modules/portfolio/service.ts` l. 24-25 : import de `toLink` et `LinkRow` depuis `../core/links`, la copie
+locale (sans `dep_type` ni `lag_days`, ancienne l. 153-172) est **supprimée** (CH-12) ; `ownedLinks`, qui alimente `buildEdges` (vue de plusieurs
+projets et synthèse), lit maintenant le type et le décalage. Essai neuf `tests/integration/gantt-liens-portefeuille.test.ts` (par le service) : lien
+« début → début » dont l'amont finit après le début de l'aval → aucun `upstream_after_start` dans la vue projet, dans la vue de plusieurs projets et
+dans le compte de la synthèse ; témoin « fin → début » toujours en conflit ; lien changé par `links.update` (+ 3 j) non comparé. Rouge d'abord :
+« Tests 2 failed | 1 passed (3) » (`Received: ["upstream_after_start"]` dans la vue de plusieurs projets ; le témoin passe) ; vert : « 3 passed ».
+
+**Point 2 — rejeu des liens** (`src/backend/modules/core/links.ts`, contrat des liens, sans toucher la synchronisation).
+- (a) Fait : l. 175-185, au rejeu (`callInfo().replayed`), une paire déjà liée n'est jamais refusée pour un autre type ; le refus « Ce lien existe
+  déjà… » ne vaut que pour l'appel local (l. 186-190, inchangé).
+- (b) D7 de BAO-12, pose : fait dans le contrat. Au rejeu, l'identifiant imposé est pris (`newEntityId`) et une règle fixe départage : le **plus
+  petit identifiant** reste (l. 182). Plus grand : le lien déjà là est rendu tel quel ; plus petit : le lien déjà là est retiré et le lien rejoué est
+  posé avec les paramètres de l'opération (même ligne que chez son auteur). La même règle s'applique au point et sur chaque poste, donc tous
+  convergent ; chaque passage de l'essai emprunte les deux branches (au point, l'opération de N garde ou remplace ; sur N, celle de A fait
+  l'inverse). **Type qui reste** (dit au guide, « Même lien sur deux postes ») : celui du lien gardé, donc de l'un des deux postes, choisi par le
+  logiciel ; question 7 au propriétaire.
+- (b) D7, retrait : fait. `delete` l. 268-269 : au rejeu, un lien déjà absent → rien à écrire, rien d'inscrit (au lieu de « Lien introuvable »).
+- Essai neuf à deux postes et un point réels `tests/integration/gantt-liens-rejeu.test.ts` (trois cas : (a), D7 pose, D7 retrait ; attendu : aucune
+  opération reçue en échec, aucune refusée par le point, mêmes lignes `links` partout). Rouge d'abord : « Tests 3 failed (3) » — (a)
+  `VALIDATION` « Ce lien existe déjà : changez son type par « Changer… ». », D7 pose `CONFLICT` « Rejeu divergent : l'opération n'a pas créé les
+  mêmes entités que l'original. », D7 retrait `NOT_FOUND` « Lien introuvable. » ; vert : « 3 passed ». Mutation (garder toujours le lien déjà là,
+  l. 182) : « 2 failed | 1 passed », fichier remis.
+- Aucune demande à SD n'est nécessaire pour ces deux cas. **Limites** : une écriture faite hors ligne sur le lien qui n'est pas gardé (par exemple
+  `links.update` de son identifiant) n'est pas couverte (non essayé ; dit au guide « peut être refusée ») ; l'historique du poste dont le lien
+  est remplacé garde l'inscription de sa propre création. Demande 8 : l'`it.fails` D7 de BAO-12 deviendra rouge à l'intégration.
+
+**Point 3 — essai creux.** Fait : `tests/integration/gantt-liens-contrat.test.ts` l. 255-263. Une copie n'a pas de liens (`sync_copy_documents` :
+`meeting`, `item`, `project`, `sync/index.ts` l. 281). L'essai prouve maintenant, sous le compte administrateur, qu'on ne peut pas poser un lien
+dans la copie (`FORBIDDEN`, « Ce projet n'existe sur ce poste… ») et que `links.update` sur un identifiant absent rend exactement `NOT_FOUND`
+(plus d'alternative `FORBIDDEN|NOT_FOUND`). Le résultat attendu de la fiche (« dans une copie ») est précisé en conséquence. Pas d'essai rouge
+possible ici : c'est l'essai lui-même qui était faible ; sa forme nouvelle est verte (« 13 passed » à ce moment).
+
+**Point 4 — fiche.** Fait (rien à coder) : « Précisions du moment A », paragraphe « Fichier du projet d'avant `core.0018` » reformulé : refusé
+par un poste à jour, comme pour toute migration nouvelle (`projectfile/verify.ts` l. 105-106) ; l'espace d'avant lit « fin → début, 0 jour ».
+
+**Point 5 — mineurs.**
+- `undoShift` : fait. `gantt-write.ts` l. 87 (`UndoReport.linkWhy`) et l. 215-219 : un lien qui ne revient pas ne fait plus perdre le compte ;
+  `gantt-messages.ts` l. 149-153 (`undoReport(restored, kept, linkWhy)` : « 1 remis, 1 gardé : R-b changé à la main depuis. Le lien n'a pas été
+  remis : le lien n'existe plus. ») ; `GanttView.tsx` l. 330 passe `report.linkWhy`.
+- `DependenciesTab` : **déjà vrai, rien changé**. Ses deux lectures (`useQuery`, l. 102 et 107) n'ont pas de filtre et `useQuery` relit à chaque
+  avis `data.changed` (`api/hooks.ts` l. 20, défaut `() => true`) ; `links.update` émet l'avis `link / updated` (`record`). Essai de preuve, vert
+  d'emblée (aucun défaut à rendre rouge) : `gantt-liens-contrat` « un changement de lien émet un avis… ».
+- `successorWrites` : fait. `gantt-shift.ts` l. 91-96 : dates de chaque tâche relues sur l'élément le plus récent (`currentItem` +
+  `planningSpan`) ; `GanttView.tsx` l. 207-214 (`freshSpan` l. 208, employé l. 214), le prédécesseur d'un lien ajouté ou changé part aussi de ses dates fraîches.
+- `links.update` : fait. `links.ts` l. 235-242 : extrémité supprimée refusée comme `create` (« Impossible de lier un élément supprimé. ») ;
+  `handlers.ts` l. 297-302 : `assertProducedByRemovable(p.id)` avant le service, comme `links.delete` (**annoncé** : l'entrée `links.update` du
+  passage borné change de forme, même modèle que `links.delete`).
+- `history-text.ts` : **annoncé** — en plus de la ligne d'import (l. 5), les lignes **existantes** l. 160 (`detail:` de `linkEventDetail`, réécrit
+  en trois branches) et l. 241 (le `return` de la branche `link` de `describeProjectEvent`) ont été **modifiées** au premier passage (phrase
+  `updated`), dans les passages bornés.
+- `gantt-row-days.ts` : ligne vide en double retirée (l. 27-28).
+- Essais rouges d'abord : `gantt-liens-contrat -t "relance 1"` : « Tests 2 failed | 13 skipped (15) » (« promise resolved … instead of
+  rejecting » ; « expected { code: 'VALIDATION' } to deeply equal { code: 'FORBIDDEN' } ») → « 15 passed » ; `gantt-liens-ecran -t "relance 1"` :
+  « Tests 2 failed | 16 skipped (18) » (`{ ok: false }` au lieu du compte ; B repoussé sur des dates périmées) → « 18 passed ».
+
+**Fichiers modifiés (relance 1)** : attribués : `src/renderer/features/projects/gantt/` (`GanttView.tsx`, `gantt-messages.ts`, `gantt-row-days.ts`,
+`gantt-shift.ts`, `gantt-write.ts`), `tests/integration/gantt-liens-contrat.test.ts`, `tests/integration/gantt-liens-portefeuille.test.ts` (neuf),
+`tests/integration/gantt-liens-rejeu.test.ts` (neuf), `tests/unit-web/gantt-liens-ecran.test.ts`, cette fiche. Passages bornés : `core/links.ts`,
+`core/handlers.ts`, `portfolio/service.ts` (accordé pour la relance). Partagé : `docs/guide/04-projets-vues.md`, section « Le Gantt », paragraphe
+ajouté « Même lien sur deux postes » (ajout seul).
+
+**Non fait (orchestrateur, comme demandé)** : D1 (`f3b-garde-inventaire`), D2 (empreinte de `core.0018`), D3 (recette 20 bis), D5 (§ 8 de
+`CONTRACTS.md`), registre, STATUS, DECISIONS. Rien sous `.github/`.
+
+**Commandes exécutées et décomptes (recopiés de la sortie)**
+- Début : `npm run typecheck` vert ; `node scripts/controle/check-overlaps.mjs --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement
+  trouvé ».
+- `npx vitest run` des 48 fichiers touchés et voisins (`links`, `link-ends*`, `a2-methodes-document`, `a4-corbeille`, `a5-projet-corbeille-*`,
+  `acces-copies`, `acces-fuites-balayage-complet`, `acces-historique-lecture`, `acces-rattachement-*`, `recovery-fields-inventory`,
+  `sync-dossier-recuperation`, `portfolio*`, `meetings-copies`, `capture-precablage`, `d2a-etiquettes*`, tous les `gantt-liens-*` et `bao3-*`,
+  essais lisant `REFUSED_WRITE_CAPABILITIES`) : « Test Files 2 failed | 45 passed | 1 skipped (48) », « Tests 2 failed | 425 passed | 6 skipped
+  (433) ». Les deux échecs : `sync-dossier-recuperation` 20 bis (demande 3, attendu) et `link-ends` « reconstruit links… » (demande 7, **déjà rouge
+  avant la relance** : rejoué sur `7dcc5c9` dans une copie de travail séparée, « Tests 1 failed | 3 passed (4) »).
+- Après le dernier changement de l'essai du contrat : `gantt-liens-contrat` « 16 passed (16) ».
+- Fin : `npm run typecheck` vert ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `node scripts/build.mjs` : « Build
+  terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/gantt-liens.spec.ts tests/e2e/bao3-gantt.spec.ts` : « 4 passed » ;
+  `check-overlaps --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement trouvé ».
+
+**Décisions ouvertes** : question 7 (lien gardé au rejeu) ; questions 1 à 6 ; demandes 1 à 8.

@@ -83,6 +83,8 @@ export type GanttUndo = DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpda
 export interface UndoReport {
   restored: number;
   kept: { itemId: string; why: string }[];
+  /** Le lien du geste n'a pas pu être remis (relance 1) : la raison ; le compte des dates reste dit. */
+  linkWhy?: string;
 }
 
 /**
@@ -211,8 +213,9 @@ async function undoShift(call: GanttCall, undo: ShiftUndo, onSaved?: (saved: Ite
     }
   }
   if (undo.link) {
+    // Le lien qui ne revient pas ne fait pas perdre le compte des dates remises et gardées (relance 1) : la raison s'ajoute au compte rendu.
     const r = await undoChange(call, undo.link);
-    if (!r.ok) return { ok: false, why: r.why };
+    if (!r.ok) report.linkWhy = r.why;
   }
   return { ok: true, value: report };
 }
