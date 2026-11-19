@@ -10,8 +10,8 @@ import type { MethodVersionRecord, Project } from '../../src/core/contracts/enti
 import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
 const state = vi.hoisted(() => ({ query: { data: undefined as unknown, error: null as unknown, loading: false }, allowed: null as unknown, calls: [] as string[], n: 0 }));
-// Première lecture de l'onglet : les niveaux du registre ; la seconde (revues, étape 2) reste sans donnée ici.
-vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => (state.n++ % 2 === 0 ? state.query : { data: undefined, error: null, loading: true }) }));
+// Première lecture de l'onglet : les niveaux du registre ; les suivantes (revues, liens) restent sans donnée ici.
+vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => (state.n++ === 0 ? state.query : { data: undefined, error: null, loading: true }) }));
 vi.mock('../../src/renderer/components/permissions', () => ({
   decisionFor: async () => ({ permission: 'yes', account: null }),
   permissionFor: async () => 'yes',
