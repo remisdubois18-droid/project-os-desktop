@@ -243,6 +243,50 @@ describe('BAO-4 : droits en équipe', () => {
     expect(anonymous.summaries.some((x) => /^Temps passés de Personne \d+ saisis$/.test(x))).toBe(true);
   }, 120_000);
 
+  it('relecture indépendante : garde de la personne affichée ; temps d’une autre unité et personnes retirées jamais tirés de ce que le compte ne lit pas', async () => {
+    const w = await team();
+    // (1) « Ses propres temps » avec la personne que l'écran affichait : une autre personne, rien n'est écrit.
+    await w.as(w.ids.claire);
+    const cells = [{ itemId: w.a1.id, day: MON, quantity: 1 }];
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: cells, expectedPersonId: w.person('Paul') }))).toMatchObject({ code: 'CONFLICT' });
+    expect(w.entries()).toEqual([]);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: cells, expectedPersonId: w.person('Claire') })).toEqual({ written: 1, removed: 0 });
+    // (2) Temps d'une autre unité : sans le droit de détail, seules ses propres saisies sont comptées.
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: TUE, quantity: 3 }] });
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a2.id, day: MON, quantity: 2 }] });
+    w.a.requireSession().db.run("UPDATE timesheets_entries SET unit = 'h' WHERE person_id = ?", w.person('Paul'));
+    expect(await w.a.call('timesheets.summary', { projectId: w.alpha })).toMatchObject({ otherUnitEntries: 1 });
+    await w.as(w.ids.claire);
+    const mine = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(mine.otherUnitEntries).toBe(0);
+    expect(mine.rows.map((r) => r.otherUnitEntries)).toEqual([0, 0]);
+    // (3) Droit « saisir pour une autre personne » sur le projet, mais lecture limitée à un élément : ni compte ni effacement des temps
+    //     d'une personne retirée (ils portent sur un élément que ce compte ne lit pas).
+    await w.as(w.ids.marc);
+    await w.a.call('people.remove', { id: w.person('Hugo') });
+    const acc = await w.a.call('access.createAccount', { name: 'Rémi' });
+    const role = await w.a.call('access.createRole', {
+      name: 'Budget sans lecture entière',
+      permissions: [
+        { grant: READ, scope: { kind: 'object', objectId: w.a1.id } },
+        { grant: { kind: 'group', group: 'finance', nature: 'write' }, scope: { kind: 'project', projectId: w.alpha } },
+      ],
+    });
+    await w.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await w.as(acc.id);
+    const partial = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(partial.rows.map((r) => r.title)).toEqual(['Migration']);
+    expect(partial.removedPeople).toBeUndefined();
+    expect(JSON.stringify(partial)).not.toContain(w.person('Hugo'));
+    expect(await refused(w.a.call('timesheets.erasePerson', { projectId: w.alpha, personId: w.person('Hugo') }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.entries().some((e) => e.person_id === w.person('Hugo'))).toBe(true);
+    // Le Responsable de projet, qui lit tout, les voit et les efface.
+    await w.as(w.ids.paul);
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).removedPeople).toEqual([{ personId: w.person('Hugo'), entries: 1 }]);
+    expect((await w.a.call('timesheets.erasePerson', { projectId: w.alpha, personId: w.person('Hugo') })).removedPeople).toEqual([]);
+  }, 120_000);
+
   it('réestimer le reste à faire : la personne en charge de l’élément ou le Responsable de projet ; tout autre compte est refusé', async () => {
     const w = await team();
     await w.as(w.ids.claire);

@@ -87,7 +87,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     setError(null);
     try {
       const params = { projectId: week.projectId, entries: changes.entries };
-      const r = own ? await callFor(account, 'timesheets.set', params) : await callFor(account, 'timesheets.setFor', { ...params, personId: person.id });
+      const r = own ? await callFor(account, 'timesheets.set', { ...params, expectedPersonId: person.id }) : await callFor(account, 'timesheets.setFor', { ...params, personId: person.id });
       setDraft(new Map());
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
       onSaved();
@@ -439,7 +439,15 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const reload = useCallback(() => q.reload(), [q.reload]);
   usePeopleChanged(reload);
   const data = q.data;
-  if (q.error && !data) return <ErrorBanner error={q.error} title="Impossible de lire les temps passés." />;
+  // Une relecture refusée ne laisse jamais affichée la feuille lue avant (droit perdu, compte changé) : l'erreur seule, et le retour à sa feuille.
+  if (q.error) {
+    return (
+      <div className="timesheets">
+        <ErrorBanner error={q.error} title="Impossible de lire les temps passés." />
+        {personId !== undefined && <Button onClick={() => setPersonId(undefined)}>Revenir à ma feuille de temps</Button>}
+      </div>
+    );
+  }
   if (!data) return <Spinner />;
   const { week } = data;
   if (!week.configured) {
@@ -456,7 +464,6 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const choose = week.canManage && week.people.length > 0;
   return (
     <div className="timesheets">
-      <ErrorBanner error={q.error} title="Impossible de relire les temps passés." />
       <section className="timesheets-block" aria-labelledby={`${ids}-title`} data-timesheets="semaine">
         <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
