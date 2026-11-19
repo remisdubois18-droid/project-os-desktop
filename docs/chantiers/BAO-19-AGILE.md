@@ -8,7 +8,7 @@
 - **Branche** : `claude/bao-19-agile`
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : sprints et points), UC-11 (calculs reproductibles : totaux, vélocité,
   burndown), UC-07 en partie (le bloc `modules.agile` rend l'outil utilisable par toute méthode, sans code propre à une méthode)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A de D-259)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : un calcul nouveau du noyau,
   une lecture de l'historique sous les droits et un graphique ; ni sécurité, ni droit nouveau, ni donnée personnelle nouvelle
   (pas de niveau 3) ; pas assez routinier pour le niveau 2.
@@ -247,7 +247,91 @@ impression de l'onglet sans perte du tableau.
    l'emplacement « Suivi agile » du Studio, sur une copie de la méthode. Une nouvelle version fournie serait un chantier à part
    (lié à BAO-1, modules actifs dès le premier projet).
 
+3. **Nom de l'onglet.** Proposition appliquée en attendant : « Suivi des sprints », pour ne pas doubler la vue « Sprints » des
+   méthodes fournies. Un autre nom (ex. « Agile », « Vélocité ») se change en une ligne (`features/agile/index.tsx`).
+
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — étape 1 livrée sur la branche (bloc `modules.agile`, contrôle à la publication, insertion « Suivi agile » du Studio).
+  Ajouts aux fichiers partagés : `src/backend/modules/registry.ts` (import `agileModule` et ligne `agileModule,` après
+  `peopleModule`) ; `src/renderer/features/registry.ts` (import `agileFeature` et ligne `agileFeature,` après `peopleFeature`).
+  Constat : `methods.importDefinition` passe aujourd'hui la barre « zéro bloquant » (`barIssues`, SM-04), blocs de modules
+  compris : un fichier de méthode au bloc faux est **refusé** à l'import (et non seulement averti, contrairement à la fiche
+  l. 758-763) ; le relais du fichier du projet et le rejeu restent souples. L'essai d'intégration fige le comportement réel.
+2026-11-19 — étape 2 livrée sur la branche : `src/core/agile/sprints.ts` (pur) et onglet de projet (groupe pilotage, ordre 36).
+  Écart de libellé : l'onglet s'appelle « Suivi des sprints » (clé `agile`) et non « Sprints » : la méthode fournie « Scrum :
+  itérations courtes » 2.0.0 a déjà une vue « Sprints » (liste des sprints), et deux onglets du même nom seraient ambigus, au
+  lecteur d'écran surtout (constaté par l'e2e). Voir la question 3.
+2026-11-19 — étape 3 livrée sur la branche. Premier commit séparé : ajouts au modèle commun des graphiques (`shape`, `dashed`,
+  unité `count`, `LineChart`). Puis `src/core/agile/burndown.ts` (pur), lecture sous les droits (`burndown-load.ts`), section
+  « Burndown » de l'onglet, section « ### Les sprints » du guide (chapitre 4, après « Le Gantt »). La vélocité passe à l'unité
+  `count` une fois celle-ci livrée (étape 2 : unité `amount` portant le libellé de la méthode, rendu identique « 8 points »).
+
+### Bilan de la session (2026-11-19) — à vérifier par l'orchestrateur sur le produit assemblé
+
+**UC couverts (sur la branche)** : UC-16 (une vue de plus sur les mêmes éléments : sprints et points), UC-11 (totaux, vélocité,
+burndown reproductibles, calculs purs et essayés), UC-07 en partie (bloc `modules.agile` déclaré par la méthode, aucune règle de
+méthode codée dans le noyau, aucun nom de type dans le code).
+
+**Étapes livrées**, chacune vérifiée et poussée seule : 1 (`e55ea50`), 2 (`f2f4aed`), 3 tête graphique (`be9eb5c`), 3 (commit suivant).
+
+**Fichiers créés** : `src/core/agile/{config,insert,sprints,burndown}.ts` ; `src/backend/modules/agile/index.ts` ;
+`src/renderer/features/agile/{index.tsx,AgileStudioInsert.tsx,SprintsTab.tsx,Burndown.tsx,burndown-load.ts,agile-texts.ts,agile.css}` ;
+`tests/unit/bao19-{config,insertion,sprints,burndown}.test.ts` ; `tests/integration/bao19-publication.test.ts` ;
+`tests/unit-web/bao19-{graphique-modele,burndown-droits}.test.ts` ; `tests/e2e/bao19-{sprints,burndown}.spec.ts` ;
+`tests/fixtures/bao19/method.ts`.
+
+**Ajouts aux fichiers partagés** (lignes nouvelles seulement) : `src/backend/modules/registry.ts` (import et ligne `agileModule`
+après `peopleModule`) ; `src/renderer/features/registry.ts` (import et ligne `agileFeature` après `peopleFeature`) ;
+`docs/guide/04-projets-vues.md` (section « ### Les sprints » entre « ### Le Gantt » et « ## Exporter une vue »).
+
+**Passage borné** (`components/chart/**`, commit `be9eb5c` seul) : `echarts-setup.ts` (`LineChart` à l'import et à `use`) ;
+`model.ts` (l. 16 : `ChartUnit` + `count`, avec une ligne de commentaire ; `shape?`/`dashed?` dans `ChartSeries` ; `valueText` en
+`switch`, rendu identique pour `amount` et `percent`) ; `option.ts` (fonction `asLine` ajoutée, import de `ChartSeries`, et la ligne
+`series` du retour passe par `asLine` pour `shape === 'line'` ; séries sans `shape` inchangées). Aucun jeton dans `styles.css`.
+
+**Vérifications exécutées** (résultats) :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` au départ : aucun chevauchement (une remarque connue :
+  UC-16 partagé sans découpage au registre). Relancé à la fin : « aucun chevauchement trouvé », 0 bloquant nouveau.
+- Rouge d'abord : `bao19-config` (module absent), `bao19-sprints` (module absent), `bao19-graphique-modele` (5 échecs sur 6
+  avant les ajouts), `bao19-burndown` (module absent) ; `bao19-publication` : 2 échecs sur 4 sans la ligne du registre backend.
+  `bao19-insertion` et `bao19-burndown-droits` ont été écrits avec leur module (pas de sortie rouge gardée : limite).
+- Verts : `bao19-config` 11, `bao19-insertion` 4, `bao19-publication` 4, `bao19-sprints` 5, `bao19-burndown` 12,
+  `bao19-graphique-modele` 6, `bao19-burndown-droits` 6.
+- Mutations tuées : étape 1 — 5 (référence vers un autre type, type number, rôle start, doublon, insertion sans contrôle) ;
+  étape 2 — 6 (annulé compté, sans points oublié, sprint non terminé dans la moyenne, fenêtre ignorée, carnet comptant les faits,
+  « fait » lu par clé) + 1 e2e (onglet toujours affiché → l'e2e échoue) ; modèle de graphique — 4 (trou relié, pointillé ignoré,
+  `LineChart` non enregistré, `count` sans libellé) ; burndown — 8 (jour futur à 0, migration ignorée, suppression ignorée, tri par
+  ordre reçu, calendrier ignoré, annulé dans le total, état actuel seul, découpe UTC `slice(0, 10)`) ; droits — 3 (droit partiel
+  accepté, copie ignorée, lecture sans arrêt au début du sprint).
+- Essais de BAO-6 (`tests/unit/bao-6-*`, `tests/unit-web/bao-6-*`) : verts **sans modification** après les ajouts (82 essais).
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
+- Voisins : `access.test.ts`, `cal-pret-non-servie.test.ts`, `stu-bibliotheque.test.ts`, `integration/methods.test.ts` : 130 verts ;
+  330 fichiers `unit`/`unit-web` qui lisent le guide ou `renderer/features` : 3 328 verts, 3 ignorés (préexistants).
+- Suite complète `npx vitest run tests/unit tests/unit-web` : 14 échecs, tous dans `formats-matrix`, `formats-pieces` et
+  `one-wasm-component` (lecteur OneNote facultatif : `build/one/win32-x64/project-os-one.wasm` et son manifeste absents de ce
+  poste). Les mêmes 11 échecs de `formats-pieces` + `one-wasm-component` se reproduisent sur `origin/claude/scr-integration` sans
+  BAO-19 (copie de travail à part) : échecs d'environnement préexistants, sans lien avec ce chantier. Aucun autre échec.
+- e2e (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) : `bao19-sprints.spec.ts` et
+  `bao19-burndown.spec.ts` verts sur le produit construit.
+
+**Limites** :
+- La mutation « découpe UTC » n'est tuée que sous un fuseau non UTC (essayé avec `TZ=America/New_York`) ; le poste d'essai
+  habituel est en UTC, où `toIsoDate` et `slice(0, 10)` coïncident.
+- Le burndown porte sur les éléments et les points **actuels** du sprint (question 1, proposition (a)) ; un élément créé en cours
+  de sprint compte, avant sa création, avec son état de création.
+- `EDITABLE_MODULES` reste à trois modules : le bloc s'écrit par l'emplacement « Suivi agile », pas par l'éditeur des modules.
+  Le bloc n'apparaît pas dans le contexte de l'assistant d'administration (`providers/admin-context.ts`, zone AP).
+- Module backend sans table, sans migration, sans méthode d'API, sans écriture : `recovery-fields.ts`, les inventaires
+  (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`, `presets-sans-assistant`), le
+  catalogue des droits et l'export anonymisé ne sont pas touchés.
+- Le cas « droit refusé » du burndown est prouvé par `unit-web` (fonction de chargement à dépendances injectées), pas par un e2e
+  en équipe. Un sprint de plus de 50 pages d'historique (50 000 événements d'éléments) n'est pas relu : une phrase le dit.
+- Fiche, l. 758-763 : `methods.importDefinition` refuse aujourd'hui un fichier de méthode au bloc faux (barre « zéro bloquant ») ;
+  seuls le relais du fichier du projet et le rejeu acceptent une méthode au bloc faux.
+- L'onglet s'appelle « Suivi des sprints » et non « Sprints » (question 3).
+
+**Décisions ouvertes** : questions 1 (périmètre du burndown), 2 (bloc d'office dans les méthodes fournies), 3 (nom de l'onglet).
+
