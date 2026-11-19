@@ -16,9 +16,9 @@
   répétition des actions à statuts » ; manque relevé : « modèles seulement pour « Tableau libre » (`board-copy.ts:53-55`) ;
   répétition refusée pour une carte à statuts (`automations/service.ts:398`) » ; taille « moyen ». Lecture de la coordination : la coche « Duplication, agile, alertes » lève la réserve de
   D-112 (2) (« copier un projet qui suit une méthode : **pas maintenant** », 2026-11-02). Deux étapes, chacune livrable
-  seule ; **ordre : étape B d'abord, étape A après la réponse du propriétaire à Q1** (voir « Préalables ») :
-  1. **Étape A — l'échéance qui se répète sur une action à statuts** (**en attente de la réponse du propriétaire à Q1 ;
-     rien n'est codé avant** ; le comportement ci-dessous est la proposition soumise, pas une décision). Quand une action à statuts d'une série passe à un
+  seule ; **ordre : étape A d'abord (Q1 répondue, D-259), étape B après l'intégration de BAO-2 et de GANTT-LIENS** (voir « Préalables ») :
+  1. **Étape A — l'échéance qui se répète sur une action à statuts** (**Q1 répondue par le propriétaire, D-259 ;
+     livrée sur la branche, à intégrer** ; le comportement ci-dessous suit la réponse en tête de fiche). Quand une action à statuts d'une série passe à un
      statut de catégorie « terminé », l'action suivante est créée (mêmes titre, champs, étiquettes, cases décochées ;
      échéance suivante ; **statut de départ** de la méthode). L'action terminée **reste telle quelle** : jamais archivée,
      jamais changée. « Annuler » est offert.
@@ -28,8 +28,8 @@
      archivé sert de **modèle** : on le duplique (aucune galerie nouvelle, voir Q3).
 - **Préalables** (ordre fixé par la coordination au moment A) : **étape B** après l'intégration de **BAO-2** (contrat du
   parent d'un élément) et de **GANTT-LIENS** (contrat des liens : `dependencyType`, `lagDays`) ; elle part de la tête
-  d'intégration qui les contient. **Étape A** : après la réponse du propriétaire à **Q1 élargie** (D-66, D-69, D-112 (5)) ;
-  la coordination pose la question maintenant. Le chantier **ne part donc pas tout de suite**.
+  d'intégration qui les contient. **Étape A** : partie après la réponse du propriétaire à **Q1 élargie** (D-66, D-69, D-112 (5) ;
+  réponse D-259 en tête de fiche) ; elle ne dépend ni de BAO-2 ni de GANTT-LIENS.
 
 ## Résultats attendus
 
@@ -283,9 +283,21 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
 - **BAO-18-D3** — essais à surveiller à l'intégration : aucun n'a rougi ici (T11, CAL, inventaires, e2e `t11-echeance`). `ItemEditor.tsx` reçoit
   **deux** imports (le composant et le canal) au lieu d'un, plus les deux lignes prévues ; voisinage de BAO-2 à fusionner par l'orchestrateur.
 
+- **BAO-18-D4** (relance 1, après l'intégration de BAO-2) — l'action suivante est créée par la recette de la copie (`status-repeat-run.ts`
+  → `runCardCopy`, `views/card-copy-run.ts` ≈ l. 119 : `items.create` ne reçoit que `typeKey`, `title`, `fields`). Elle ne reprend donc **ni le parent**
+  (sous-tâches de BAO-2), ni l'étape (elle prend l'étape courante du projet), ni les pièces jointes, ni les dépendances, ni les commentaires ; c'est dit au
+  guide et dans l'aide de la section (`STATUS_HELP`). Demande : après l'intégration de BAO-2, reprendre `parentId` dans `card-copy-run.ts` (fichier de T5,
+  COORD), ou permettre à `runStatusRepeat` de le passer ; **question ouverte au coordinateur** : l'étape de l'action terminée doit-elle être reprise
+  (`phase` de `items.create`) plutôt que l'étape courante du projet ? Aucun changement de contrat demandé ici.
+- **BAO-18-D2** : traitée par la relance 1 (passage borné accordé dans `views/use-automations.ts`) — voir le journal.
+- **BAO-18-D5** (relance 1) — dans la fenêtre « Automatisations… », la phrase d'une annulation commence par celle de T11 (`undoSentence`,
+  `views/automation-messages.ts`) : « Échéance qui se répète : 0 carte remise comme avant. » suivie de la phrase de BAO-18 (« C'est annulé : l'action
+  suivante est dans la corbeille… »). Le « 0 carte remise comme avant » est exact mais maladroit ; demande facultative : omettre ce décompte quand il vaut 0
+  et qu'une phrase suit (fichier de T11, non touché ici).
+
 ## Questions au propriétaire
 
-- **Q1 (élargie, posée par la coordination ; l'étape A attend la réponse, rien n'est codé avant).** « L'échéance qui se
+- **Q1 (élargie, posée par la coordination ; répondue par le propriétaire le 2026-11-19, D-259, réponse en tête de fiche).** « L'échéance qui se
   répète est un outil du Kanban (D-66, D-69 : il ne fait jamais avancer le projet). Pour une action à statuts, l'action
   suivante qu'il crée peut-elle compter dans l'avancement, les retards, les rappels, le tableau de bord et le
   portefeuille ? Et l'action terminée reste-t-elle telle quelle, ou est-elle rangée comme une carte (D-112 (5)) ? »
@@ -347,3 +359,55 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
   thème sombre non vérifié à l'œil (classes existantes de T11 seulement) ; rien vu par une personne, rien sous Windows.
 - **Décisions ouvertes** : BAO-18-D2 ; Q2 et Q3 (étape B) inchangées. Ce journal ne vaut pas clôture : l'orchestrateur intègre et vérifie sur le
   produit assemblé.
+
+### Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante (« à corriger »)
+
+Étape B toujours non commencée. Hors champ, laissés à l'orchestrateur : D1 (commentaire du contrat `automations.ts`), D3 (fusion avec BAO-2), registre,
+STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Environnement : `node_modules` absent au départ ; `npm ci` lancé avant la première vérification de types
+(sans lui, `npm run typecheck` échouait faute de `@types/node`, sans rapport avec le code).
+
+1. **« Annuler » depuis « Automatisations… » (demande D2)** — fait. `views/use-automations.ts:223` (passage borné, plus un import l. 23) : pour une
+   exécution d'échéance sur une action à statuts, `undoStatusInDialog` (`status-repeat/status-repeat-dialog.ts:22`, nouveau) appelle `undoStatusRepeat` :
+   l'action suivante va **à la corbeille** (restaurable), jamais aux archives, et seulement si elle est encore à la version de création
+   (`CREATED_REV = 1`, `status-repeat-run.ts:162` : `items.create` pose `rev` = 1 et la suite ne la fait pas monter ; la fenêtre n'a pas gardé la version
+   lue après la création). Une carte sans statuts garde l'annulation de T11b (`isStatusRun`, `status-repeat-run.ts:170`, rend faux aussi quand la carte
+   n'est pas lisible). Droits lus sans trace, déplacés dans `status-repeat/status-rights.ts` (nouveau) pour éviter une boucle d'imports
+   (`status-repeat-screen.ts` les réexporte). Phrase nouvelle `STATUS_UNDO_NOTHING` (exécution sans action créée). Limite : la phrase de la fenêtre commence
+   par « Échéance qui se répète : 0 carte remise comme avant. » (T11, demande D5).
+   - Rouge d'abord : `tests/e2e/bao18-repetition.spec.ts` (essai « relance 1 », ajouté) avant la correction : **1 échec, 1 réussi** — attendu « C’est annulé »,
+     reçu « Échéance qui se répète : 1 carte remise comme avant. » (l'action suivante archivée). Après : 2 réussis.
+   - Essais : `tests/integration/bao18-relance1-fenetre.test.ts` (nouveau, 3 réussis : version 1 après la suite, corbeille et archives vides, refus si
+     l'action a changé, carte sans statuts non reconnue).
+2. **Ce que l'action suivante ne reprend pas** — fait. Vérifié au code : `runCardCopy` envoie `typeKey`, `title`, `fields` ; `items.create` sans `phase`
+   prend l'étape **courante du projet** (`core/items.ts`, `resolvePhase`). Écrit dans `STATUS_HELP` (`status-repeat-messages.ts:10`) et au guide
+   (`docs/guide/04-projets-vues.md:816`, puce nouvelle dans la section ajoutée par BAO-18) : ni parent, ni étape, ni pièces jointes, ni dépendances, ni
+   commentaires. Demande **BAO-18-D4** écrite (reprendre `parentId` dans `card-copy-run.ts` après BAO-2 ; question ouverte sur l'étape).
+3. **Mineurs** — faits.
+   - Type absent : `automations/service.ts:399` dit `UNKNOWN_TYPE` (« Le type de cet élément n’est pas dans la méthode du projet… »,
+     `core/domain/status-repeat.ts:24`) au lieu de « Une carte à statuts ne se répète pas ». Un élément d'un type absent ne se fabrique pas par
+     l'interface : l'essai lit le service (preuve faible, dite).
+   - Refus de `beginDueRun` pour une action à statuts : `service.ts:576-580` (le type est lu avant les gardes ; une carte sans statuts garde ses phrases) —
+     `ACTION_NOT_CARRIER`, `ACTION_DELETED`, `ACTION_DUE_CHANGED`. Deux attentes de mes essais mises à jour (`bao18-repetition-api.test.ts`,
+     `bao18-repetition-suite.test.ts`). Les refus de `setDueRepeat` des l. 396, 398 et 401 disent encore « carte » (hors du passage accordé : l. 399 seule).
+   - « Créer l'action suivante » seulement avec `press` et `create` : `StatusRepeatSection.tsx:89` (droits de `useAutomations`, lus sans trace) ; sinon la
+     phrase `STATUS_NO_RIGHT` (l. 209). `ui` du composant reçoit `rights`.
+   - Guide : « ailleurs que dans la fiche (tableau de réunion, proposition acceptée…) » (l. 818 et 822) ; « Annuler » de « Automatisations… » dit (l. 822).
+     Seules des phrases ajoutées par BAO-18 ont changé.
+   - Fiche : l. 19-21, 31-32 et Q1 ne disent plus « en attente de Q1 » ; demandes D2 (traitée), D4, D5 ajoutées.
+   - Rouges d'abord : `tests/integration/bao18-relance1-messages.test.ts` : **4 échecs sur 4** ; `tests/unit-web/bao18-relance1-ecrans.test.ts` (avec
+     l'essai du guide, ensuite déplacé dans `tests/unit/bao18-relance1-guide.test.ts` car `node:fs` n'est pas permis côté écran) : **3 échecs sur 3**. Puis verts.
+- **Mutations tuées (4/4)** : routage de `use-automations.ts` retiré (e2e rouge ci-dessus) ; `canCreate = true` (1 échec sur 2) ; `action = false` dans
+  `beginDueRun` (3 échecs sur 4) ; `CREATED_REV = 2` (2 échecs sur 3).
+- **Commandes exécutées (décomptes recopiés de la sortie)** :
+  - `npm run typecheck` : au début (après `npm ci`) code 0 ; à la fin code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-18` au début et à la fin : « Verdict : aucun chevauchement trouvé » (deux UC
+    partagés déjà connus, UC-16 et UC-36).
+  - `npx vitest run` BAO-18 seuls : Test Files 9 passed (9), Tests 44 passed (44).
+  - BAO-18 + T11 + CAL + inventaires (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+    `presets-sans-assistant`) : Test Files 62 passed (62), Tests 862 passed | 1 skipped (863).
+  - `node scripts/build.mjs` (code 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-repetition.spec.ts
+    tests/e2e/t11-echeance.spec.ts tests/e2e/t11-boutons.spec.ts` : 8 passed.
+  - Non relancés : `tests/unit` et `tests/unit-web` entiers (échecs connus du lecteur OneNote, composant `build/one` absent du conteneur ; non touchés).
+- **Inventaires** : aucune méthode, table, migration ni droit nouveaux ; `catalog.ts`, `recovery-fields.ts` non modifiés.
+- **Limites** : rien vu par une personne, rien sous Windows, thème sombre non vérifié à l'œil. Ce journal ne vaut pas clôture : l'orchestrateur intègre et
+  vérifie sur le produit assemblé.
