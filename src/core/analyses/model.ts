@@ -119,6 +119,11 @@ export interface ParetoSource {
   fieldLabel: string;
   /** Heure du comptage (ISO). */
   countedAt: string;
+  /**
+   * Comptage fait par un compte qui ne lisait pas tous les éléments du projet (ou dans une copie) : l'instantané est partiel,
+   * et l'écran le dit. Absent : lecture entière.
+   */
+  partial?: true;
 }
 
 export interface ParetoData {
@@ -129,6 +134,8 @@ export interface ParetoData {
 
 /** Libellé de la catégorie des éléments dont le champ est vide. */
 export const PARETO_WITHOUT_VALUE = 'Sans valeur';
+/** Libellé de cette catégorie quand une valeur écrite porte déjà le libellé « Sans valeur » (jamais fondues). */
+export const PARETO_EMPTY_FIELD = 'Sans valeur (champ vide)';
 
 const COUNT_PROBLEM = 'Pareto : un nombre est un entier de 0 à 1 000 000 000.';
 const sourceText = (max: number) => z.string({ error: 'Pareto : origine du comptage illisible.' }).min(1, 'Pareto : origine du comptage illisible.').max(max, 'Pareto : origine du comptage illisible.');
@@ -138,7 +145,14 @@ export const paretoSchema = z
     {
       source: z
         .strictObject(
-          { typeKey: sourceText(100), typeLabel: sourceText(ANALYSIS_TEXT_MAX), fieldKey: sourceText(100), fieldLabel: sourceText(ANALYSIS_TEXT_MAX), countedAt: sourceText(40) },
+          {
+            typeKey: sourceText(100),
+            typeLabel: sourceText(ANALYSIS_TEXT_MAX),
+            fieldKey: sourceText(100),
+            fieldLabel: sourceText(ANALYSIS_TEXT_MAX),
+            countedAt: sourceText(40),
+            partial: z.literal(true, { error: 'Pareto : origine du comptage illisible.' }).optional(),
+          },
           { error: 'Pareto : origine du comptage illisible.' },
         )
         .nullable(),
