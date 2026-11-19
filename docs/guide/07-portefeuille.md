@@ -94,3 +94,27 @@ ne change rien aux projets.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
   d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
 - La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.
+
+## Priorités et score
+
+Onglet **Priorités** : une aide pour comparer les projets selon des critères communs à l’espace. **Le score est une
+aide, jamais une décision** : l’écran le rappelle en permanence (« Aide à la décision : ce classement ne change rien aux
+projets. »). Le classement ne change ni le statut, ni l’étape, ni les dates d’un projet, ni la priorité de ses éléments ;
+un arbitrage se consigne comme une décision dans le projet, avec les outils habituels.
+
+- **Critères** : aucun n’est créé d’office. Ajoutez-en (nom, **poids** de 1 à 10, **sens** « plus haut = mieux » ou
+  « plus haut = moins bien ») ; 20 critères actifs au plus. Un critère n’est jamais supprimé : **Mettre de côté** le
+  retire du score en gardant ses notes, **Remettre** le fait compter à nouveau.
+- **Notes** : de 1 à 5, une par projet et par critère, choisies dans la liste de la cellule (au clavier comme à la
+  souris) ; « — » retire la note.
+- **Score** : chaque note est ramenée entre 0 et 1 ((note − 1) / 4, ou 1 − cette valeur pour un critère « plus haut =
+  moins bien »), puis pondérée : somme des poids × valeurs, divisée par la somme des poids, en **pour cent du score
+  maximal**. Le **Détail** de chaque ligne donne la part de chaque critère.
+- Une note manque sur un critère actif : **« Score incomplet »** (avec le nombre de critères notés), sans score ni rang —
+  jamais 0.
+- **Rang proposé** : du plus haut score au plus bas ; deux scores égaux partagent le rang (« 2e ex aequo »). Le
+  graphique montre le score de chaque projet.
+- Droits : sans le droit d’écrire, l’onglet est en lecture seule et le dit. Les notes et le score d’un projet ne sont
+  montrés qu’à qui lit sa fiche (« Notes non lues » sinon). Un projet clôturé, archivé ou prêté ne se note pas.
+- En équipe, critères et notes sont partagés par la synchronisation ; les notes ne voyagent pas avec le fichier du
+  projet (prêt, don, « Exporter le projet ») et l’historique du projet dit seulement « Note de priorité modifiée ».

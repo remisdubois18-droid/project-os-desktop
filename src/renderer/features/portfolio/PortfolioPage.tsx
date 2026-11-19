@@ -13,8 +13,9 @@ import { DependencyTable, Rules, todayIso } from './shared';
 import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
+import { PrioritiesPanel } from './priorities/PrioritiesPanel';
 
-type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap';
+type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities';
 
 function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const today = todayIso();
@@ -67,12 +68,14 @@ export function PortfolioPage() {
           { key: 'dependencies', label: 'Dépendances' },
           { key: 'workload', label: 'Charge partagée' },
           { key: 'roadmap', label: 'Feuille de route' },
+          { key: 'priorities', label: 'Priorités' },
         ]}
       >
         {panel === 'indicators' && (overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} /> : <Spinner />)}
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
+        {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
       </Tabs>
     </div>
   );
