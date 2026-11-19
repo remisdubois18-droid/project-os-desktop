@@ -67,6 +67,8 @@ import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
+import type { ProcurementSummary } from '../../../core/contracts/api/procurement';
+import { procurementSummaryIds, reduceProcurementSummary } from '../../../core/procurement';
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
 import { normalizeLabel, plural } from '../../../core/domain/text';
@@ -274,6 +276,7 @@ const MODULE_VIEWS = new Set([
   'planning.workdays',
   'finance.budget',
   'finance.workload',
+  'procurement.summary',
   'portfolio.overview',
   'portfolio.workload',
   'projects.columnValues',
@@ -1530,6 +1533,12 @@ export class AccessService {
       }
       case 'finance.workload':
         return this.workloadOfReadItems(result as WorkloadSummary, account);
+      case 'procurement.summary': {
+        // BAO-10 : marchés, avenants, pièces, fournisseurs et alertes d'objets illisibles retirés ; liens vers eux remis à vide.
+        const summary = result as ProcurementSummary;
+        const reads = this.itemReader(account, procurementSummaryIds(summary));
+        return reduceProcurementSummary(summary, (id) => reads.item(id));
+      }
       case 'portfolio.overview':
         return this.filterPortfolioOverview(result as PortfolioOverview, account);
       case 'portfolio.workload':
