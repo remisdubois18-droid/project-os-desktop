@@ -193,6 +193,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),
+  /* ------------------------------------------------------------ BAO-5 — Ressources (tables propres au poste `resources_rates`, `resources_assignments`, `resources_known_people`), début du bloc */
+  'resources.setRate': station('taux des personnes de ce poste (`resources_rates`, `resources_known_people`), propres au poste tant que le partage en équipe est en pause : ni réplication ni événement répliqué ; jamais un montant versé'),
+  'resources.assign': station('affectations de ce poste (`resources_assignments`, `resources_known_people`), propres au poste tant que le partage en équipe est en pause : ni réplication ni événement répliqué'),
+  /* ------------------------------------------------------------ BAO-5 — fin du bloc */
   // CAL-b : jours de l'équipe, valeurs absolues d'une liste de dates (rythme, fermetures) : rien de simple à verser, comme une définition entière.
   'workcal.setTeam': none(),
   // CAL-c : jours d'une personne, valeurs absolues d'une liste de dates et de rythmes datés : rien de simple à verser, jamais un nom ni une date.

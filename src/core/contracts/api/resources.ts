@@ -1,0 +1,154 @@
+/**
+ * CONTRAT DE MODULE « resources » — responsable : chantier BAO-5 (ressources : taux, affectations multiples, coût prévu ; UC-18).
+ * Les méthodes de ce module sont préfixées par `resources.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - un **taux** et une **affectation** visent une personne de la liste des personnes (`people.*`), par son identifiant ; les éléments
+ *   gardent le nom saisi dans leur champ « personne », rien n'y est réécrit ;
+ * - **taux** : un par personne, saisi avec sa devise et son unité de charge (« 450 € par j »), valable pour tous les projets, sans
+ *   date d'effet ; appliqué à un projet seulement si l'unité de charge de sa méthode et la devise de son budget sont les mêmes, jamais
+ *   converti ; deux taux après une fusion : aucun n'est appliqué tant qu'un seul n'est pas choisi (`resources.setRate` le choisit) ;
+ * - **affectation** : part (%) de la charge d'un élément donnée à une personne ; total au plus 100 % ; le reste reste sur la personne
+ *   du champ « personne » de l'élément, sinon « sans ressource » ; la charge du projet (`finance.workload`) compte par part ;
+ * - **données personnelles et droits** : le taux d'une personne et **tout coût** (par personne, par élément, total du projet — un
+ *   coût divisé par une charge donne un taux) ne sortent du serveur que pour un compte qui a le droit d'écrire les taux sur
+ *   l'espace (`resources.setRate`, décision à blanc du service). Pour tout autre compte : `rateAccess: false`, `rates: null`,
+ *   `cost: null` — jamais un refus, jamais une trace. Les affectations et les éléments rendus sont les seuls que le compte lit ;
+ * - **journal** : l'événement d'un taux dit qui l'a changé et pour qui, jamais le montant ; l'événement d'une affectation dit les
+ *   parts, jamais un taux ni un coût ;
+ * - tant que le partage en équipe est en pause, les tables du module sont **propres au poste** (comme la liste des personnes) : ni
+ *   répliquées, ni dans le fichier d'un projet ; aucune méthode n'est captée ni rejouée.
+ */
+import { z } from 'zod';
+import { ASSIGNMENT_PARTS_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../resources';
+import type { ResourceCost } from '../../resources/cost';
+import { idSchema, type ModuleApi } from './common';
+
+/** Taux enregistré, tel qu'un compte qui a le droit le lit. */
+export interface RateEntry {
+  /** Personne sous laquelle le taux est enregistré : la personne elle-même, ou une personne absorbée par une fusion. */
+  sourcePersonId: string;
+  amount: number;
+  currency: string;
+  unit: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+/** Taux d'une personne de la liste : un seul en usage normal ; plusieurs après une fusion (`conflict`), aucun n'est alors appliqué. */
+export interface PersonRate {
+  personId: string;
+  entries: RateEntry[];
+  conflict: boolean;
+}
+
+/** Part d'un élément. `personId: null` : personne retirée de la liste (la part reste comptée, sans personne ni coût). */
+export interface AssignmentPart {
+  personId: string | null;
+  name: string | null;
+  percent: number;
+}
+
+/** Élément d'un type qui porte une charge, lu par le compte, avec ses affectations. */
+export interface ResourceItem {
+  itemId: string;
+  ref: string;
+  title: string;
+  /** Charge saisie ; `null` : aucune. */
+  load: number | null;
+  /** Valeur du champ « personne » de l'élément (le reste lui revient) ; `null` : vide. */
+  person: string | null;
+  done: boolean;
+  parts: AssignmentPart[];
+  /** 100 % − total des parts. */
+  rest: number;
+}
+
+export interface ProjectResources {
+  /** Faux : la méthode du projet ne configure pas la charge (rien à affecter). */
+  configured: boolean;
+  /** Unité de charge de la méthode et devise du budget : celles qu'un taux doit porter pour être appliqué à ce projet. */
+  unit: string;
+  currency: string;
+  /** Éléments des types qui portent une charge (ni supprimés, ni annulés), **lus par le compte**. */
+  items: ResourceItem[];
+  /** Personnes de la liste, triées par nom : celles qu'on peut affecter. */
+  people: { personId: string; name: string }[];
+  /** Vrai si le compte lit et écrit les taux (droit `resources.setRate` sur l'espace). */
+  rateAccess: boolean;
+  /** Taux des personnes de la liste qui en ont un ; `null` sans le droit. */
+  rates: PersonRate[] | null;
+  /** Coût prévu (par personne, par élément, total) ; `null` sans le droit. */
+  cost: ResourceCost | null;
+}
+
+/** Affectation d'une personne sur un élément d'un projet. */
+export interface PersonAssignment {
+  itemId: string;
+  ref: string;
+  title: string;
+  percent: number;
+  /** Charge de la part ; `null` : l'élément n'a pas de charge saisie. */
+  load: number | null;
+}
+
+/** Ce qu'une personne porte dans un projet que le compte lit. */
+export interface PersonProject {
+  projectId: string;
+  name: string;
+  unit: string;
+  currency: string;
+  /** Affectations de la personne sur les éléments que le compte lit. */
+  assignments: PersonAssignment[];
+  /** Charge prévue de la personne dans le projet (parts et restes), sur les éléments que le compte lit. */
+  load: number;
+  /** Coût prévu de cette charge, charge sans taux appliqué, et taux non appliqué dit ; `null` sans le droit du taux. */
+  cost: { cost: number; unratedLoad: number; rateNote: string | null } | null;
+}
+
+/** Fiche ressource : ce que le module sait d'une personne de la liste. Ni classement, ni note, ni comparaison entre personnes. */
+export interface ResourceCard {
+  person: { id: string; name: string; aliases: string[]; accountId: string | null };
+  rateAccess: boolean;
+  /** Taux de la personne ; `null` sans le droit. */
+  rate: PersonRate | null;
+  /** Projets que le compte lit et où la personne a une charge prévue ou une affectation, triés par nom. */
+  projects: PersonProject[];
+}
+
+const part = z.strictObject({
+  personId: idSchema,
+  percent: z.number().gt(0, 'Une part est supérieure à 0 %.').max(100, 'Une part ne dépasse pas 100 %.'),
+});
+
+export const resourcesParams = {
+  /** Ressources d'un projet : éléments affectables, affectations, personnes ; taux et coût prévu seulement avec le droit du taux. */
+  'resources.project': z.strictObject({ projectId: idSchema }),
+  /** Fiche ressource d'une personne de la liste ; taux et coût seulement avec le droit du taux. */
+  'resources.person': z.strictObject({ personId: idSchema }),
+  /**
+   * Enregistre le taux d'une personne de la liste (`amount: null` le retire). Il remplace tout taux de la personne : après une
+   * fusion qui en laisse deux, c'est ainsi qu'un seul est choisi. Journal : qui, pour qui, jamais le montant.
+   */
+  'resources.setRate': z.strictObject({
+    personId: idSchema,
+    amount: z.number().min(0, 'Un taux est positif ou nul.').max(RATE_AMOUNT_MAX, 'Ce montant dépasse la borne d’un taux.').nullable(),
+    currency: z.string().trim().min(1, 'La devise du taux est obligatoire.').max(RATE_CURRENCY_MAX),
+    unit: z.string().trim().min(1, 'L’unité de charge du taux est obligatoire.').max(RATE_UNIT_MAX),
+  }),
+  /**
+   * Affectations d'un élément, en valeurs absolues : la liste remplace les parts de l'élément (vide : plus aucune affectation).
+   * Refusée en entier, sans rien écrire : total au-delà de 100 %, personne absente de la liste, élément d'un type sans charge,
+   * projet clos, archivé, supprimé ou prêté.
+   */
+  'resources.assign': z.strictObject({ projectId: idSchema, itemId: idSchema, parts: z.array(part).max(ASSIGNMENT_PARTS_MAX) }),
+};
+
+export interface ResourcesResults {
+  'resources.project': ProjectResources;
+  'resources.person': ResourceCard;
+  'resources.setRate': PersonRate;
+  'resources.assign': ResourceItem;
+}
+
+export type ResourcesApi = ModuleApi<typeof resourcesParams, ResourcesResults>;
