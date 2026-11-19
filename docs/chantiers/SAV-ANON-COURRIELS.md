@@ -1,0 +1,347 @@
+# SAV-ANON-COURRIELS — Export anonymisé — destinataires des courriels envoyés et libellés
+
+- **Branche** : `claude/sav-anon-courriels`
+- **UC** : UC-03 (export anonymisé de l'espace, EC-61 bis), UC-39 (connecteurs Microsoft 365, messagerie, Jira et Trello :
+  comptes, connexions et traces d'envoi)
+- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : niveau 3, Fable 5.2 (données personnelles, cas d), signalé au propriétaire
+- **Mission** : Réponse du propriétaire (2026-11-19, D-257, mot pour mot) : « Oui, corriger ».
+
+  Constat d'origine (demande M365-2-D2 de `docs/chantiers/CONN-M365-2-ECRANS.md`, résultat vérifié par
+  `tests/integration/conn-m365-anonymise.test.ts`) : dans l'export anonymisé, les adresses des destinataires des courriels
+  envoyés restent en clair. La colonne des destinataires est rangée en JSON (une liste d'adresses). L'aide de l'export relève
+  la **valeur entière** d'une colonne déclarée : la liste entière reçoit un pseudonyme dans la table, mais chaque adresse,
+  prise seule, reste en clair dans le résumé partagé de l'envoi (historique). Le libellé (`label`) d'un compte peut porter
+  un nom ou une adresse. Même constat pour la messagerie des communications (connecteur IMAP/SMTP) : elle garde des
+  destinataires (`connector_mail_sends.recipients`, liste JSON) et les cite dans le résumé d'un envoi.
+
+  Le chantier :
+  1. **pseudonymise ces adresses et ces libellés** (réponse « Oui, corriger ») avec la même table de correspondance que le
+     reste de l'export : même personne → même pseudonyme ; une adresse → une adresse fictive cohérente (même adresse → même
+     adresse fictive, partout dans le document) ; sans casser la relecture de l'export (document JSON lisible, colonne des
+     destinataires toujours une liste JSON d'autant d'adresses, dans le même ordre) ;
+  2. **ajout de la coordination** (pas une réponse du propriétaire) : fait l'**inventaire** de toutes les tables et colonnes
+     ajoutées par les vagues D-253 et D-256 (personnes, assistant : `provider_fills`, `provider_formula_runs`,
+     `people_distinct`, connecteurs Microsoft 365 et Trello, Gantt…) qui gardent un nom, une adresse ou un texte libre, et
+     les traite ou les écrit dans l'essai d'inventaire.
+
+  Preuve attendue : un essai qui fabrique un espace avec ces données nominatives, produit l'export anonymisé et vérifie
+  qu'aucun nom, aucune adresse ni aucun texte d'origine n'y reste (balayage du fichier entier), plus un essai par table
+  traitée. Les tables et colonnes exactes se trouvent dans le code (relevé du moment A ci-dessous, à revérifier ; ne rien
+  supposer).
+
+## Résultats attendus
+
+- **R1 — Destinataires Microsoft 365.** Dans l'export anonymisé, `connector_m365_sends.recipients` reste une liste JSON de
+  même longueur et même ordre, chaque adresse remplacée par une adresse fictive. Les mêmes adresses fictives remplacent les
+  adresses citées dans le résumé et le titre des événements `m365_send` (courriel et invitation). Essai :
+  `tests/integration/sav-anon-courriels.test.ts` (rouge d'abord). L'`it.fails` de `conn-m365-anonymise.test.ts`
+  (l. 136-151) devient rouge : c'est attendu (demande à écrire, voir les précisions).
+- **R2 — Messagerie (IMAP/SMTP).** Même règle pour `connector_mail_sends.recipients` et le résumé `sent` de
+  `mail-service.ts` (l. 389). Le libellé du compte (`connector_mail_accounts.label`) est traité comme un libellé (R4).
+  Essai : `sav-anon-courriels.test.ts` (serveur simulé `tests/helpers/simulated/mail-server.ts`).
+- **R2 bis — Identifiants rangés en JSON.** `connector_connections.remote.username`, `connector_mail_accounts.imap.username`,
+  `smtp.username` et `smtp.from` sont lus dans le JSON et relevés comme valeurs (adresse → adresse fictive ; sinon
+  pseudonyme « Personne N »), puis remplacés partout, y compris dans le chemin de `remote.url` (et donc `file_path`, qui
+  reçoit `remote.url` pour une connexion réseau, `connectors/service.ts` l. 1073). Classés avec raison écrite :
+  `remote.url` (hôte), `imap.host`, `smtp.host`, `file_path`, `file_name`. Le nom de session Windows dans un `file_path`
+  local (`C:\Users\<nom>\…`) est une **limite écrite**. Essai : `sav-anon-courriels.test.ts`.
+- **R3 — Adresses enregistrées relevées telles quelles.** Les adresses **enregistrées** (éléments de `recipients`,
+  `username` des comptes et des connexions, `smtp.from`) sont relevées **telles quelles, quelle que soit leur forme**, et
+  entrent dans la table de correspondance. `validAddress` (`src/backend/modules/connectors/mail-wire.ts` l. 571-573) admet
+  plus que le motif d'IA-ANON (par exemple `x@localhost`). La règle d'IA-ANON ne sert qu'à **découvrir** les adresses des
+  textes libres. Cas d'essai : `x@localhost`, adresse avec apostrophe, avec `&`, même adresse sous une autre casse.
+  Essai : `sav-anon-courriels.test.ts`.
+- **R3 bis — Même personne, même pseudonyme.** Une adresse liée à une personne connue reçoit le numéro de cette personne :
+  `personne-N@anonyme.invalid` pour « Personne N » (proposition du moment A, voir les précisions). La seule liaison réelle
+  est `username` ↔ `display_name` d'une même ligne de `connector_m365_accounts`. La forme « Nom <adresse> » est refusée à
+  l'entrée (`validAddress` ; invitations : `invitationProblems`, appelé par `microsoft/service.ts` l. 909) : un seul cas
+  d'essai le constate, aucune liaison n'est bâtie pour elle. Si `display_name` est le nom de l'exportateur, l'adresse
+  reçoit un numéro propre et reste remplacée. Une adresse sans personne connue reçoit son propre numéro. Essai :
+  `sav-anon-courriels.test.ts`.
+- **R3 ter — L'adresse l'emporte sur le nom qu'elle contient.** Une seule passe : adresses relevées et découvertes avant
+  les noms. Cas : `Bernard.Martin@ville.fr` avec un compte « Bernard » → toute l'adresse devient une adresse fictive,
+  jamais `Personne N.Martin@ville.fr`. Une mutation dédiée (noms remplacés avant les adresses) doit être tuée.
+- **R3 quater — `owner_id`.** `connector_m365_accounts.owner_id` est relevé comme identifiant par une entrée propre à la
+  table (il ne répond pas à `PERSON_ID_COLUMN`). Cas d'essai : compte Project OS retiré de l'annuaire, son `owner_id`
+  reste remplacé.
+- **R4 — Libellés.** `connector_m365_accounts.label`, `connector_mail_accounts.label` et `connector_connections.label` sont
+  remplacés dans leur colonne, dans le titre (`data.title`) et dans les résumés des événements des genres `m365_account`,
+  `mail_account` (`mail-service.ts` l. 28) et `connector` (`connectors/service.ts`, `CONNECTOR_ENTITY` l. 193 ; titres et
+  résumés l. 998-1130). Un libellé qui a la forme d'une adresse devient une adresse fictive. Portée du remplacement :
+  voir Q1 (choix prudent appliqué en attendant). Essai : `sav-anon-courriels.test.ts`.
+- **R5 — Inventaire fermé.** `tests/integration/sav-anon-inventaire.test.ts` ouvre un espace neuf (toutes les migrations),
+  liste les tables et les colonnes réelles (`sqlite_master`, `PRAGMA table_info`) et exige que **chaque colonne** des tables
+  ci-dessous soit classée : identifiant de compte, nom de personne, adresse, liste JSON d'adresses, JSON à identifiants
+  (R2 bis), libellé, texte libre (noms connus et adresses masqués), technique (raison écrite) ou limite écrite. Tables
+  classées colonne par colonne, nommément :
+  - `connector_m365_accounts`, `connector_m365_sends` ;
+  - les six tables `connector_*` plus anciennes : `connector_connections` (`label`, `remote`, `config`, `file_path`…),
+    `connector_links` (`base`), `connector_syncs` (`details`, `file_name`, `error`…), `connector_mail_accounts` (`label`,
+    `imap`, `smtp`), `connector_mail_proposals`, `connector_mail_sends` (`recipients`, `subject`, `error`) ;
+  - `people`, `people_aliases`, `people_distinct` ;
+  - `provider_data_settings`, `provider_data_consents`, `provider_fills`, `provider_formula_runs`.
+
+  Les classes « traitées » sont lues dans les constantes d'`anonymize.ts` (jamais recopiées). Une colonne nouvelle non
+  classée, ou une table de l'espace absente de la liste figée des tables, fait échouer l'essai ; **le message d'échec dit
+  quoi classer et où** (table, colonne, fichier à compléter).
+- **R6 — Balayage du fichier entier.** `tests/integration/sav-anon-balayage.test.ts` fabrique **par l'API réelle** (serveurs
+  simulés existants) un espace d'équipe avec toutes les données nominatives des tables de l'inventaire : comptes et envois
+  Microsoft 365 (courriel, invitation, envoi en échec, pièce jointe), compte et envoi de messagerie, liste des personnes
+  (alias, refus mémorisé), réglage et accord des données de l'IA, remplissage et demande de formule par l'assistant,
+  connexion Jira ou Trello, et un texte libre qui contient un lien `mailto:` vers une adresse. Le jeu d'essai **sépare** deux
+  listes :
+  - les valeurs qui doivent **disparaître** (noms, adresses, libellés, identifiants rangés en JSON, textes libres déclarés
+    personnels, adresse du `mailto:`) ;
+  - les valeurs **déclarées limite** (auteur et responsable venus de Jira ou Trello rangés en texte, voir Q3 ; nom de
+    session Windows dans un `file_path` local), dont l'essai **constate la présence**.
+
+  Témoin : l'export en clair contient chaque valeur des deux listes. Puis l'export anonymisé est déchiffré et balayé **en
+  entier** (texte brut, pas seulement les tables) : aucune valeur de la première liste, y compris sous une autre casse pour
+  les adresses. Le document reste lisible (`JSON.parse`), `anonymized: true`, et chaque `recipients` se relit en liste.
+- **R7 — Un essai par table traitée.** Dans `sav-anon-courriels.test.ts` ou `tests/integration/sav-anon-tables.test.ts` : un
+  cas par table, sans exception : `connector_m365_accounts`, `connector_m365_sends`, `connector_mail_accounts`,
+  `connector_mail_sends`, `connector_connections` ; et un cas par table déjà couverte (`people`, `people_aliases`,
+  `people_distinct`, `provider_data_settings`, `provider_data_consents`, `provider_fills`, `provider_formula_runs`) qui
+  prouve qu'elle le reste.
+- **R8 — Aucune régression.** Les essais existants de l'export anonymisé restent verts, sauf ceux mis en demande.
+  **Numéros « Personne N » inchangés pour un espace sans compte ni envoi de courriel ; décalage attendu sinon, écrit au
+  journal.** Texte de la documentation embarquée (`ANONYMIZATION_DOC`) et guide à jour. Au moins trois mutations tuées en
+  plus de celle de R3 ter (par exemple : liste relevée entière, casse des adresses ignorée, adresse d'un compte numérotée à
+  part de son nom, `owner_id` non relevé).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/backend/modules/backup/anonymize.ts` (sous-chantier de SAV, seul titulaire pendant la vague, décision CH-130 ;
+  rendu à SAV à la clôture)
+- `src/backend/modules/backup/anonymize-*.ts` (nouveaux)
+- `tests/unit/sav-anon-*.test.ts`
+- `tests/integration/sav-anon-*.test.ts`
+- `docs/chantiers/SAV-ANON-COURRIELS.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `docs/guide/02-espace-sauvegarde.md` : une ou deux phrases ajoutées **à la fin** du point « Anonymiser les données des
+  autres comptes » (après la l. 176) : adresses remplacées par des adresses fictives cohérentes, libellés des comptes et des
+  connexions remplacés, limites restantes. Aucune phrase existante modifiée.
+
+## Passages bornés
+
+- `src/backend/modules/backup/export.ts` (zone SAV) : seulement le texte de la constante `ANONYMIZATION_DOC` (l. 475-476),
+  pour dire que les adresses sont remplacées par des adresses fictives. Rien d'autre : l'appel de `buildExportAnonymizer`
+  (l. 526-562) et `transform` restent tels quels. Si un changement de l'appel paraît nécessaire : demande.
+- `docs/guide/12-connecteurs-assistants.md` (section Outlook et Microsoft 365, CONN-M365-2 clos ; passage accordé par la
+  coordination) : seulement les phrases qui décrivent l'export anonymisé dans cette section, **repérées par leur texte**
+  (de « L'**export anonymisé** remplace l'adresse, le nom et » jusqu'à « préférez un libellé distinctif. »), remplacées par
+  la règle livrée et par la réponse à Q1. Les numéros de ligne bougeront : IA-REF réécrit les l. 653-694 du même fichier
+  dans cette vague. Les sections Jira, Trello et assistants ne sont pas touchées.
+
+## Règles de la session (communes aux chantiers de D-258)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour SAV-ANON-COURRIELS
+
+Relevé fait sur `integ-g53` (tête `4963815d`). Numéros de ligne à revérifier au lancement.
+
+### Zone SAV : sous-chantier (décision de la coordination, CH-130)
+
+- Registre, ligne du chantier SAV (l. 93) : SAV est « actif » ; sa zone est `src/backend/modules/backup/**` sauf `audit.ts`
+  (SEC) et `integrity.ts` (DATA). `anonymize.ts` et `export.ts` sont donc dans sa zone. La session SAV est à l'arrêt depuis
+  le 2026-10-25 (ligne `UC03.sauvegarde-programmee`, l. 671 du registre de l'arbre de travail du moment A) ; ses tranches
+  suivantes (SAV-4, SAV-4b, D-250 à D-254) ont été faites comme tranches de SAV, sans session SAV ouverte.
+- `anonymize.ts` a déjà reçu trois passages bornés (RES-PERS, RES-PERS2, CONN-M365-2 ; `git log` du fichier). Ce chantier
+  change la logique même de l'aide (relevé des valeurs, motif, remplacement).
+- **Décision** : ce chantier est un **sous-chantier de SAV** (comme SAV-4 et SAV-4b), **seul titulaire d'`anonymize.ts`
+  pendant la vague** (CH-130) ; `export.ts` reste à SAV (passage borné d'une constante). **Ordre d'intégration :
+  SAV-ANON-COURRIELS d'abord.** Contrôle fait : `node scripts/controle/check-overlaps.mjs --statique` → « aucun
+  chevauchement trouvé » ; aucune branche récente non intégrée ne touche `anonymize.ts` (seules des branches d'octobre,
+  antérieures à la reprise).
+
+### Points d'appui exacts (`src/backend/modules/backup/anonymize.ts`, 340 lignes)
+
+- `PERSON_NAME_COLUMNS` (l. 52-77) : colonnes « nom » de toute table (`by_name`, `set_by`, `created_by`…).
+- `PERSON_NAME_TABLE_COLUMNS` (l. 84-101) : colonnes « nom » par table. Microsoft 365 : l. 87-90
+  (`connector_m365_accounts` : `username`, `display_name`, `label` ; `connector_m365_sends` : `recipients`).
+- `PERSON_ID_COLUMN` (l. 104) : identifiants de compte. `owner_id` n'y répond **pas** : il n'est remplacé aujourd'hui que
+  parce que l'identifiant est déjà connu par l'annuaire (d'où R3 quater). `set_by_account_id` y répond par `_account_id`.
+  **Attention** : `connector_m365_sends.account_id` et `connector_mail_sends.account_id` y répondent aussi, alors qu'ils
+  désignent la ligne du compte Microsoft 365 ou de messagerie, pas un compte Project OS : cet identifiant reçoit
+  aujourd'hui un numéro « Personne N » à lui seul.
+- `ID_NAME_BINDINGS` (l. 110-116) : liaisons identifiant ↔ nom d'une même ligne.
+- Relevé des orphelins (l. 197-208), formes exactes de `workcal_*` et `people*` (l. 246-287), pseudonymes (l. 289-294 :
+  comptes d'abord, puis orphelins triés), paires de remplacement (l. 296-318), motif (l. 320-330 : plus longue valeur
+  d'abord, bornes de mot), `deep` (l. 331-338 : tout texte du document, sauf la clé `base64`).
+- `export.ts` : toutes les tables de l'espace sortent (l. 43-44, 88-99), sauf `project_signers` (l. 54) ; l'aide est bâtie
+  l. 542 et appliquée à tout le document par `transform` (l. 562).
+
+### Constats lus dans le code (résultats de lecture, à prouver par essai)
+
+1. **Liste relevée entière** : `connector_m365_sends.recipients` est déclarée comme un nom (l. 90). Le motif prend la plus
+   longue valeur d'abord : la liste entière `["a@x","b@y"]` gagne sur ses éléments. Il faut **retirer** ce relevé entier et
+   relever chaque élément (lecture JSON tolérante, comme `parseJson<string[]>` de `mail-service.ts` l. 398) ; sinon la
+   colonne devient « Personne N » et n'est plus une liste.
+2. **Déclaration morte** : `connector_mail_accounts: new Set(['name'])` (l. 86). La table n'a **pas** de colonne `name`
+   (`connectors/migrations.ts` l. 92-104 : `label`, `imap`, `smtp`…). Le libellé d'un compte de messagerie n'est donc pas
+   traité aujourd'hui.
+3. **Messagerie non déclarée** : `connector_mail_sends.recipients` (migrations l. 116-127) n'est pas déclarée. Le résumé
+   `sent` cite `mail.to.join(', ')` (`mail-service.ts` l. 389) ; le titre des événements (genre `mail_account`, l. 28) est
+   le libellé (l. 139) ; le résumé de création cite libellé et serveur (l. 173). `imap` et `smtp` sont du JSON avec
+   `username`, et `smtp` a aussi `from` (`src/core/contracts/api/connectors.ts` l. 342 ; `mail-service.ts` l. 129, 151).
+4. **Résumés Microsoft 365** : `microsoft/service.ts` l. 1023-1030 cite `out.recipients.join(', ')` et `r.username` ;
+   l. 1014 (échec) ne cite que le nombre ; titres : l. 312 (`r.label`), l. 317 (objet). Insertion de la trace : l. 966-974.
+5. **Connexions** : `connector_connections.label` sert de titre et de résumé aux événements du genre `connector`
+   (`connectors/service.ts` l. 998-1130, par exemple l. 1005-1006 et l. 1102) ; `remote` est du JSON avec `url` et
+   `username` (`connectors.ts` l. 162-165) ; `file_path` reçoit `remote.url` pour une connexion réseau (l. 1073).
+6. **Libellé remplacé partout** (relecture de CONN-M365-2, constat ajouté à M365-2-D2) : un libellé déclaré est remplacé à
+   chaque occurrence dans tout le document ; un mot courant (« Outlook ») serait remplacé partout. Voir Q1.
+
+### Adresses : règle proposée (à prouver)
+
+- **Adresses enregistrées** (R3) : relevées telles quelles depuis leurs colonnes et leur JSON, sans passer par un motif.
+  Elles entrent dans la table de correspondance comme toute valeur relevée.
+- **Adresses découvertes dans les textes libres** : **réutilise** la règle d'IA-ANON (CH-12), jamais un motif recopié. Le
+  motif `EMAIL` (`src/core/providers/anonymize.ts` l. 109) n'est pas exporté, et ce fichier est attribué à IA-REF dans
+  cette vague. En attendant : `maskText(texte, NO_KNOWN_DATA)` (exportés, l. 480 et l. 55) ; garder seulement les
+  découvertes de genre `kind: 'email'` (pas un filtre sur le texte de l'étiquette). **Mesurer le coût** sur une longue
+  transcription (`maskText` cherche aussi téléphones, montants, IBAN) et l'écrire au journal. Piège : `maskText` compose le
+  texte (NFC) ; une écriture décomposée ne se retrouverait pas telle quelle (essai). Si c'est insuffisant : demande
+  (« exporter `EMAIL`, une ligne »), adressée à IA-REF par le coordinateur. Piège : `EMAIL` porte le drapeau `g` ; ne jamais
+  s'en servir avec `.test` (état `lastIndex`).
+- **Ordre** (R3 ter) : une seule passe de remplacement, où une adresse l'emporte toujours sur un nom qu'elle contient.
+- Portée : toute adresse du document anonymisé (colonnes, JSON rangé en texte, résumés, textes libres, liens `mailto:`)
+  est remplacée. Les adresses se comparent sans la casse (clé en minuscules, comme `patternHits` l. 388) ; la remplaçante
+  garde la même forme partout.
+- Forme proposée : `personne-N@anonyme.invalid` (domaine `.invalid` réservé, jamais joignable), avec le N de « Personne N »
+  quand l'adresse est liée à une personne connue, sinon un N propre. Proposition technique ; à écrire au journal.
+- **Compte Microsoft 365 : un seul numéro.** Proposition : l'identifiant de la ligne (`connector_m365_accounts.id`, repris
+  par `connector_m365_sends.account_id`), son `username` et son `display_name` prennent **le même numéro** (une personne
+  Microsoft). La session dit au journal si elle le fait par `ID_NAME_BINDINGS` ou autrement. Piège : une liaison par
+  `ID_NAME_BINDINGS` rendrait cette identité « protégée » si `display_name` est le nom de l'exportateur (`isProtected`,
+  l. 186) et laisserait l'adresse en clair : dans ce cas, l'adresse et l'identifiant reçoivent un numéro propre et restent
+  remplacés (R3 bis). Même question pour `connector_mail_sends.account_id` (ligne du compte de messagerie, sans nom de
+  personne) : dire au journal le numéro qu'il reçoit.
+- Numérotation : pour un espace sans compte ni envoi de courriel, les numéros ne bougent pas (des essais les figent, par
+  exemple `backup-anonymisation.test.ts` l. 80-108). Les adresses sans personne viennent **après**. Ailleurs, un décalage
+  est attendu et écrit au journal (R8).
+- Le texte remplaçant ne contient ni `"` ni `\` : une liste JSON rangée en texte reste une liste valide après remplacement.
+- Adresse du compte qui exporte : aujourd'hui remplacée (seul son nom est protégé, l. 185-186). Comportement gardé ;
+  à écrire dans l'inventaire.
+
+### Inventaire des vagues D-253 et D-256 (relevé de lecture ; l'essai fait foi)
+
+Tables nouvelles depuis D-252 (`git diff a94222fe..4963815d` des migrations) :
+
+- `connector_m365_accounts` (`connectors.0007`) : `label`, `username`, `display_name` (libellé, adresse, nom) ; `owner_id`
+  (identifiant, R3 quater) ; `created_by`, `updated_by` (déjà traités) ; `tenant`, `client_id`, `authority`, `graph`
+  (identifiants de l'organisation et adresses de service : « à décider » dans M365-2-D2 → classés « technique » avec la
+  raison).
+- `connector_m365_sends` (`connectors.0007` à `0009`) : `recipients` (liste JSON), `account_id` (ligne du compte, voir
+  plus haut), `by_name` (traité), `subject` (texte libre, voir Q2), `error` (texte libre : peut citer une adresse),
+  `attachment_name` (nom du fichier joint : texte libre), `event_id`, `event_ical_uid` (identifiants Outlook : technique).
+- `people`, `people_aliases`, `people_distinct` (`people.0001`, `0002`) : déjà traités (l. 97-100, 264-287) ; à classer et
+  à garder par un cas d'essai.
+- `provider_data_settings`, `provider_data_consents` (`providers.0005`) : `set_by`, `by_name`, `set_by_account_id`,
+  `account_id` (traités par les règles générales) ; `classes`, `destination` (technique).
+- `provider_fills` (`providers.0006`) : `by_name`, `account_id` (traités) ; `field_label`, `config_label` (libellés : noms
+  connus masqués par le passage général) ; `destination`, `model`, `error_kind` (technique). Aucune valeur de champ n'y est
+  rangée (en-tête de la migration).
+- `provider_formula_runs` (`providers.0007`) : `by_name`, `account_id` (traités) ; `config_label` (libellé) ; le reste
+  technique ; aucun contenu.
+
+Tables plus anciennes, classées aussi (R5) :
+
+- Messagerie (`connectors.0003`) : `connector_mail_accounts` (`label`, `imap`, `smtp`), `connector_mail_proposals`
+  (`by_name`, `message_key`), `connector_mail_sends` (`recipients`, `subject`, `error`).
+- Jira et Trello (CONN-JT, CONN-JT2) : aucune table nouvelle. La connexion est dans `connector_connections` (`label`,
+  `remote` en JSON avec `url` et `username` — l'adresse du compte Jira —, `config`, `file_path`) ; les valeurs des colonnes
+  reliées vont dans `connector_links.base` et `connector_syncs.details` (JSON), par exemple « Auteur » et « Responsable » de
+  Jira (`src/core/connectors/descriptors/jira.ts` l. 79-80). Une valeur reliée à un champ `person` est déjà relevée ;
+  reliée à un champ texte, elle reste en clair → **limite écrite** (Q3), sauf les adresses (règle générale).
+- Import `.mpp` (D-253) : aucune table nouvelle ; les ressources deviennent des éléments (`import_rows.title`, titres des
+  éléments) : contenu du projet, classé « limite écrite » (noms hors champ `person`).
+- Gantt (BAO-3, D-256) : aucune table ni colonne nouvelle (fusion `fb8743d6` : écran et noyau seulement). GANTT-LIENS
+  (cette vague) écrit lui-même qu'il n'ajoute rien à `anonymize.ts`.
+
+### Essais d'autres chantiers qui changeront (à mettre en **demande**, l'orchestrateur les adapte)
+
+- `tests/integration/conn-m365-anonymise.test.ts` (CONN-M365-2, clos) : l. 136-151 (`it.fails` qui deviendra rouge, à rendre
+  ordinaire) ; l. 108 (exige `^Personne \d+$` pour `username` et `label` : une adresse fictive y répondra autrement) ;
+  en-tête l. 9-11 (la limite disparaît).
+- `editeur-anonymisation.test.ts` (EDITEUR, cette vague) : il constatera l'adresse d'un lien `mailto:` dans l'export
+  anonymisé ; elle sera désormais remplacée (cas `mailto:` de R6).
+- Essais voisins à rejouer (ils figent des pseudonymes ou des fuites) : `backup-anonymisation`, `backup-export-clair`,
+  `backup-export-clair-contrat`, `backup-export-stream`, `cal-c-integration`, `cal-personnes-fuites`,
+  `cal-personnes-relance1`, `cal-pret-fuites`, `res-pers-relance1`, `res-pers2-suite`, `d1b-colonnes-api`, `sm11-versions`,
+  `klibre-api`, `a5-projet-corbeille-consommateurs`, `f1a-resume-evenement`, `f1b-*` (tous dans `tests/integration/`).
+
+### Inventaires et listes du dépôt
+
+- Aucune méthode d'API nouvelle, aucun contrat changé (`backup.exportData` inchangé), aucune migration, aucun écran : rien
+  à ajouter à `src/core/access/catalog.ts`, `src/backend/modules/sync/recovery-fields.ts`,
+  `tests/integration/recovery-fields-inventory.test.ts`, `tests/integration/f3b-garde-inventaire.test.ts`,
+  `tests/unit/migrations-frozen.test.ts`, `tests/integration/connectors-portees.test.ts`,
+  `tests/unit/presets-sans-assistant.test.ts`. Si l'un d'eux devient nécessaire : demande.
+- Aucun écran touché : la règle `callIfAllowed`/`permissionFor` (`src/renderer/components/permissions.ts`) ne s'applique pas
+  ici ; si un écran venait à lire quelque chose, elle s'applique.
+- **Liste figée nouvelle** : l'essai d'inventaire (R5) fige les tables d'un espace neuf. Toute table nouvelle d'un autre
+  chantier le rendra rouge ; c'est voulu (règle « export anonymisé pour toute table nouvelle qui garde un nom ou un texte
+  libre »). Le classement des colonnes « traitées » vient des constantes exportées d'`anonymize.ts` ; seules les classes
+  « technique » et « limite écrite » sont écrites dans l'essai. L'orchestrateur ajoute `sav-anon-inventaire` à la liste des
+  inventaires du moment A (voir les demandes).
+
+### Pièges
+
+- Ne pas créer une seconde façon de pseudonymiser (CH-12) : une seule table de correspondance, celle de
+  `buildExportAnonymizer`. Les adresses y entrent comme valeurs relevées.
+- Serveurs simulés à réutiliser tels quels : `tests/fixtures/conn-m365/simulated-m365.ts`,
+  `tests/helpers/simulated/mail-server.ts`, `assistant-server.ts`, `tests/fixtures/conn-jt/jira-server.ts`,
+  `tests/fixtures/conn-jt2/trello-server.ts`. Aucun d'eux n'est attribué : s'il en faut une variante, dans un fichier nouveau
+  `tests/integration/sav-anon-*`.
+- Les tables de traces (`connector_m365_sends`, `connector_mail_sends`) refusent toute modification (déclencheurs) : passer
+  par l'API, jamais par une écriture directe.
+- L'export est chiffré par défaut : déchiffrer avec `decryptPayload` comme `conn-m365-anonymise.test.ts` l. 23.
+
+## Demandes au coordinateur
+
+- Demandes reçues des voisins (SONDAGES-D1 : `survey_responses` et classement de ses tables ; EDITEUR : `mailto:` et nom
+  coupé par une marque) : versées par l'orchestrateur, pas par cette session.
+- L'orchestrateur ajoute `sav-anon-inventaire` à la liste des inventaires du moment A ; le message d'échec de l'essai dit
+  quoi classer et où.
+
+## Questions au propriétaire
+
+- **Q1 — Libellé d'un compte ou d'une connexion (Microsoft 365, messagerie, Jira, Trello) : où le remplacer ?** Aujourd'hui
+  il est remplacé partout dans l'export ; un libellé fait d'un mot courant (« Outlook ») fait remplacer ce mot dans tout le
+  document. Choix : (a) partout, comme aujourd'hui (rien ne fuit, le document peut perdre des mots ordinaires) ;
+  (b) seulement dans sa colonne, dans le titre et les résumés des événements de ce compte ou de cette connexion (le document
+  reste lisible, mais le libellé cité ailleurs resterait en clair). **Appliqué en attendant : (a)**, le plus prudent pour
+  les données personnelles ; le guide le dit et conseille un libellé distinctif.
+- **Q2 — Objet d'un courriel envoyé (`subject`) : le garder ?** Choix : (a) le garder, en remplaçant les noms connus et les
+  adresses qu'il contient (comme les autres textes libres du projet) ; (b) le remplacer en entier (« Objet 1 »…). **Appliqué
+  en attendant : (a)**, même règle que les titres et descriptions des éléments ; l'inventaire l'écrit comme limite (un nom
+  inconnu de l'espace, écrit dans l'objet, reste).
+- **Q3 — Noms venus de Jira ou Trello (auteur, responsable rangés en texte) : limite écrite ou remplacés ?** Choix : (a) les
+  laisser, limite écrite au guide et dans l'inventaire ; (b) les relever comme noms de personne. **Appliqué en attendant :
+  (a)**, limite écrite dans ce chantier ; l'essai R6 constate leur présence.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-258).
