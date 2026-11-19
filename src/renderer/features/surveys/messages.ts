@@ -20,7 +20,8 @@ export const ANONYMITY_LIMITS: readonly string[] = [
   'Si tout le monde répond la même chose, chacun sait ce que chacun a répondu.',
   'Un commentaire peut révéler son auteur (un nom, un style, un fait connu).',
   'Tant que le sondage est ouvert, une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
-  'En équipe : si ce poste est perdu, restauré ou réaligné avant la clôture, les bulletins sont perdus.',
+  'En équipe : si ce poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les bulletins déposés après elle.',
+  'En équipe : si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins déposés sur l’autre ne sont pas comptés, et cet autre poste le dit.',
 ];
 
 export const ANONYMITY_TITLE = 'Sondage anonyme : ce qui est garanti, et ce qui ne l’est pas';
@@ -35,6 +36,8 @@ export const URN_NOTICE =
 export const URN_RECORDED = 'Réponse enregistrée. Merci. La page est vide pour la personne suivante.';
 export const URN_CODE_HINT = 'Ce code ferme l’urne. Il n’est gardé nulle part : notez-le. Sans lui, l’urne ne se ferme qu’en arrêtant l’application.';
 export const URN_CODE_WRONG = 'Ce n’est pas le code de l’urne.';
+/** Délai après un code faux : aucun code n'est accepté avant. */
+export const urnRetryNotice = (seconds: number) => `Nouvel essai possible dans ${Math.max(1, seconds)} s.`;
 export const URN_WINDOW_CLOSE = 'L’urne est ouverte : fermez-la avec son code avant de fermer l’application.';
 export const URN_ELSEWHERE_NOTE = 'Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert : l’urne, la recopie et la clôture se font sur ce poste-là.';
 export const OTHER_STATION_NOTE = 'Répondre depuis un autre poste : par fichier de réponse (sondage nominatif).';
@@ -42,6 +45,18 @@ export const VOTE_NOT_DECISION = 'Un résultat de sondage est une information. U
 export const COPY_BALLOT_NOTE = 'Recopiez un bulletin reçu sur papier ou à l’oral. Aucun nom n’est demandé ni enregistré.';
 export const NAMED_ENTRY_NOTE = 'Saisissez la réponse d’une personne, sous son nom. Une réponse est posée en entier : elle remplace, elle ne complète pas.';
 export const DUPLICATE_TITLE = 'Une réponse existe déjà sous ce nom';
-export const DUPLICATE_MESSAGE = 'Une réponse est déjà enregistrée sous ce nom. Voulez-vous la remplacer par celle-ci, ou garder les deux (deux personnes portent ce nom) ?';
+export const DUPLICATE_MESSAGE = 'Une réponse est déjà enregistrée sous ce nom. Voulez-vous la remplacer par celle-ci, ou garder les deux (deux personnes portent ce nom) ? Fermer cette fenêtre annule l’envoi : rien n’est enregistré.';
 export const THRESHOLD_HINT = 'Nombre de réponses à partir duquel la synthèse est montrée, pour le sondage et pour chaque question. Jamais moins de 5.';
 export const NO_WRITE_NOTE = 'Vous pouvez lire les sondages et leur synthèse ; créer, ouvrir, saisir et clore demandent le droit de modifier le projet.';
+export const SEND_CANCELLED = 'Envoi annulé : rien n’a été enregistré.';
+const ballots = (n: number) => `${n} bulletin${n > 1 ? 's' : ''}`;
+/** Bulletins tenus sur ce poste et non comptés (`Survey.uncounted`) : dit tant qu'ils existent, et après leur suppression. */
+export const uncountedOpenNote = (n: number) =>
+  `Ce poste tient ${ballots(n)} de ce sondage, mais le sondage désigne un autre poste comme poste de l’urne (deux postes l’ont ouvert en même temps, ou ce poste a été réinscrit). ` +
+  `Ces bulletins ne peuvent pas être comptés ; ils seront supprimés quand le poste de l’urne clora le sondage. Faites répondre de nouveau ces personnes sur le poste de l’urne.`;
+export const uncountedClosedNote = (n: number) =>
+  `${ballots(n)} déposé${n > 1 ? 's' : ''} sur ce poste n’${n > 1 ? 'ont' : 'a'} pas été compté${n > 1 ? 's' : ''} : le sondage a été clos depuis un autre poste, qui était le poste de l’urne. ` +
+  `Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.`;
+export const uncountedDraftNote = (n: number) =>
+  `Ce poste tient encore ${ballots(n)} d’une ouverture de ce sondage qui n’a pas été retenue. Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.`;
+export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés, sur ce poste ou sur le poste de l’urne, seront supprimés sans être comptés.';

@@ -13,6 +13,7 @@ import formSource from '../../src/renderer/features/surveys/AnswerForm.tsx?raw';
 import editorSource from '../../src/renderer/features/surveys/QuestionsEditor.tsx?raw';
 import summarySource from '../../src/renderer/features/surveys/SummaryView.tsx?raw';
 import indexSource from '../../src/renderer/features/surveys/index.tsx?raw';
+import fileSource from '../../src/renderer/features/surveys/FileResponses.tsx?raw';
 import registrySource from '../../src/renderer/features/registry.ts?raw';
 
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
@@ -24,14 +25,18 @@ const { AnswerForm, issuesByPath } = await import('../../src/renderer/features/s
 const { AnonymityNotice } = await import('../../src/renderer/features/surveys/AnonymityNotice');
 const { SummaryView } = await import('../../src/renderer/features/surveys/SummaryView');
 const messages = await import('../../src/renderer/features/surveys/messages');
+const { DuplicateDialog, sendWithDuplicateChoice } = await import('../../src/renderer/features/surveys/duplicate');
+const { urnLockDelayMs } = await import('../../src/renderer/features/surveys/urn-lock');
 
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('SONDAGES — avertissement : ce que l’anonymat garantit, et ce qu’il ne garantit pas', () => {
-  it('les sept limites de la fiche sont dites, sans détour', () => {
+  it('les limites de la fiche sont dites, sans détour (relance 1 : le réalignement garde les bulletins ; deux ouvertures en même temps)', () => {
     const html = renderToStaticMarkup(createElement(AnonymityNotice));
-    expect(messages.ANONYMITY_LIMITS).toHaveLength(7);
-    for (const needle of ['voit qui passe', 'compteur monter', 'ajouter des bulletins par la recopie', 'bulletins papier', 'la même chose', 'révéler son auteur', 'fichier de la base', 'deux sauvegardes', 'perdu, restauré ou réaligné']) {
+    expect(messages.ANONYMITY_LIMITS).toHaveLength(8);
+    // Vérifié par essai (`sondages-deux-postes`) : un poste réaligné garde ses bulletins. L'écran ne dit plus le contraire.
+    expect(html).not.toContain('réaligné');
+    for (const needle of ['voit qui passe', 'compteur monter', 'ajouter des bulletins par la recopie', 'bulletins papier', 'la même chose', 'révéler son auteur', 'fichier de la base', 'deux sauvegardes', 'perdu avant la clôture', 'restauré depuis une sauvegarde', 'deux postes ouvrent le même sondage']) {
       expect(html, needle).toContain(needle);
     }
     expect(html).toContain('Ce que l’anonymat ne garantit pas');
@@ -158,5 +163,84 @@ describe('SONDAGES — gardes de source', () => {
     for (const source of [editorSource, tabSource, urnSource, formSource]) expect(source).not.toMatch(/from '\.\.\/(?!types')[a-z-]+\//);
     expect(editorSource).toContain("from '../../../core/studio/editing'");
     for (const fn of ['newQuestion', 'changeQuestionKind', 'generatedOptions', 'validateQuestionnaire']) expect(editorSource).toContain(fn);
+  });
+});
+
+describe('SONDAGES — relance 1 : doublon de nom, choix explicite', () => {
+  const duplicate = () => Object.assign(new Error('doublon'), { code: 'CONFLICT', details: { reason: 'duplicate_respondent' } });
+
+  it('la phrase dit que fermer la fenêtre annule l’envoi', () => {
+    expect(messages.DUPLICATE_MESSAGE).toContain('Fermer cette fenêtre annule l’envoi : rien n’est enregistré.');
+  });
+
+  it('trois gestes nommés ; le bouton sûr (focus) est « Annuler l’envoi »', () => {
+    const html = renderToStaticMarkup(createElement(DuplicateDialog, { onChoice: () => undefined }));
+    for (const label of ['Remplacer la réponse', 'Garder les deux', 'Annuler l’envoi']) expect(html, label).toContain(label);
+    expect(html.match(/<button[^>]*data-autofocus[^>]*>([^<]+)</)?.[1]).toBe('Annuler l’envoi');
+  });
+
+  it('fenêtre fermée sans choix (Échap, croix, fond) : aucun second envoi, rien n’est enregistré', async () => {
+    const sent: (string | undefined)[] = [];
+    const send = (onDuplicate?: 'replace' | 'keep') => {
+      sent.push(onDuplicate);
+      return onDuplicate ? Promise.resolve('enregistré') : Promise.reject(duplicate());
+    };
+    expect(await sendWithDuplicateChoice(send, () => Promise.resolve(null))).toBeNull();
+    expect(sent).toEqual([undefined]);
+    expect(await sendWithDuplicateChoice(send, () => Promise.resolve('keep'))).toBe('enregistré');
+    expect(await sendWithDuplicateChoice(send, () => Promise.resolve('replace'))).toBe('enregistré');
+    expect(sent).toEqual([undefined, undefined, 'keep', undefined, 'replace']);
+  });
+
+  it('pas de doublon : aucun choix demandé ; un autre refus remonte sans rien demander', async () => {
+    const ask = vi.fn(() => Promise.resolve<'keep' | null>('keep'));
+    expect(await sendWithDuplicateChoice(() => Promise.resolve('ok'), ask)).toBe('ok');
+    await expect(sendWithDuplicateChoice(() => Promise.reject(Object.assign(new Error('autre'), { code: 'CONFLICT', details: { reason: 'already_imported' } })), ask)).rejects.toThrow('autre');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('les deux écrans passent par ce choix ; la confirmation à deux boutons n’y sert plus pour un doublon', () => {
+    for (const source of [tabSource, fileSource]) {
+      const code = stripComments(source);
+      expect(code).toContain('sendWithDuplicateChoice(');
+      expect(code).not.toMatch(/DUPLICATE_TITLE|cancelLabel: 'Garder les deux'/);
+    }
+  });
+});
+
+describe('SONDAGES — relance 1 : urne', () => {
+  it('délai après un code faux : 1 s, 2 s, 4 s… plafonné à 30 s ; aucun délai sans échec', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 50, 5000].map(urnLockDelayMs)).toEqual([0, 1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000]);
+    expect(urnLockDelayMs(Number.NaN)).toBe(0);
+  });
+
+  it('l’urne est montée à part, sur une copie figée du sondage, sans aucune lecture rechargée', () => {
+    const urn = stripComments(urnSource);
+    expect(urn).not.toMatch(/useQuery|callIfAllowed|useToast/);
+    expect(urn).toContain('createRoot(');
+    expect(urn).toMatch(/structuredClone\(/);
+    // L'onglet ne rend plus l'urne dans son arbre : il la pose, et rien de ce qu'il recharge ne peut la démonter.
+    const tab = stripComments(tabSource);
+    expect(tab).not.toMatch(/<Urn\b/);
+    expect(tab).toContain('openUrn(');
+  });
+
+  it('copier, couper, coller, glisser et menu contextuel sont refusés dans l’urne ; Ctrl+C, X, V ne passent plus', () => {
+    const urn = stripComments(urnSource);
+    for (const type of ['copy', 'cut', 'paste', 'drop', 'dragstart', 'contextmenu']) expect(urn, type).toContain(`'${type}'`);
+    expect(urn).toMatch(/\['a', 'z', 'y'\]/);
+  });
+});
+
+describe('SONDAGES — relance 1 : bulletins tenus sur ce poste et non comptés', () => {
+  it('l’écran le dit dans les trois états, avec le nombre ; ouvrir de nouveau envoie `discardBallots` après l’avoir dit', () => {
+    expect(messages.uncountedOpenNote(7)).toMatch(/^Ce poste tient 7 bulletins .*ne peuvent pas être comptés/);
+    expect(messages.uncountedClosedNote(1)).toMatch(/^1 bulletin déposé sur ce poste n’a pas été compté : .*supprimés de ce poste à la clôture/);
+    expect(messages.uncountedClosedNote(7)).toContain('7 bulletins déposés sur ce poste n’ont pas été comptés');
+    expect(messages.uncountedDraftNote(3)).toContain('ouvrir de nouveau le sondage les supprime');
+    const tab = stripComments(tabSource);
+    expect(tab).toMatch(/survey\.uncounted !== null && \([\s\S]{0,200}data-survey="non-comptes"/);
+    expect(tab).toMatch(/uncountedDraftNote\(held\)[\s\S]{0,400}discardBallots: true/);
+    expect(tab).toContain('REMOVE_OPEN_ANONYMOUS');
   });
 });
