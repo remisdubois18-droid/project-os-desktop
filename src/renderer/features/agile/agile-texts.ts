@@ -1,12 +1,12 @@
 /**
  * Textes de l'onglet « Sprints » (BAO-19), écrits par le produit en français. Feuille sans dépendance d'écran.
  */
-import { formatAmount } from '../../../core/finance/format';
+import { valueText } from '../../components/chart/model';
 import { plural } from '../../components/text';
 
-/** « 12 points » ; l'unité vient de la méthode (bloc `modules.agile`). */
+/** « 12 points » ; l'unité vient de la méthode (bloc `modules.agile`). Même mise en forme que les graphiques (unité `count`). */
 export function pointsText(value: number, unit: string): string {
-  return `${formatAmount(value)} ${unit}`;
+  return valueText({ kind: 'count', label: unit }, value);
 }
 
 export const SCOPE_NOTE = 'Totaux et vélocité d’après l’appartenance actuelle des éléments aux sprints et leurs points actuels.';
