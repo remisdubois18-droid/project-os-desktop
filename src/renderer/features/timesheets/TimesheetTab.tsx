@@ -2,9 +2,10 @@
  * Onglet « Temps » d'un projet (BAO-4, UC-18) : grille de la semaine d'une personne (lignes : éléments ; colonnes : jours) et tableau
  * « prévu, réalisé, reste à faire, écart » par élément.
  *
- * Droits : le **serveur** décide tout, par projet et par élément. L'écran n'appelle jamais « pour voir » : les lectures et « ses propres
- * temps » sont toujours permises au catalogue (le service filtre) ; la saisie pour une autre personne n'est offerte que si la réponse du
- * serveur le dit (`canManage`). Chaque appel part sous le compte lu au chargement (`callFor`) : un changement de compte entre la lecture
+ * Droits : le **serveur** décide tout, par projet et par élément. L'écran n'appelle jamais « pour voir » : les lectures sont toujours
+ * permises au catalogue (le service filtre) ; la saisie de ses temps n'est offerte qu'au compte qui en tient le droit dans ce projet, lu
+ * dans l'aperçu de ses droits (`permissionFor`, D-260 : un compte en lecture seule lit, il ne saisit pas) ; la réestimation, que si le
+ * serveur le dit par ligne (`canReestimate`) ; la saisie pour une autre personne, que s'il le dit (`canManage`). Chaque appel part sous le compte lu au chargement (`callFor`) : un changement de compte entre la lecture
  * et l'enregistrement est refusé par le noyau, jamais écrit sous un autre compte.
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
@@ -23,11 +24,12 @@ import { nonWorkedText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_D
 import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
+import { permissionFor } from '../../components/permissions';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { cellKey, cellText, dayTotal, draftChanges, parseQuantity, quantityText, rowTotal, varianceText, type Draft } from './model';
+import { cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
 
 interface Loaded {
   account: AccountPin;
@@ -35,6 +37,8 @@ interface Loaded {
   summary: TimesheetSummary;
   /** Jours de travail lus (`workcal.get`, réduit par le service pour un compte limité) ; `null` : non lus, rien n'est signalé. */
   calendars: WorkcalCalendars | null;
+  /** Droit de saisir les temps de la personne affichée dans ce projet (aperçu des droits du compte, jamais un appel « pour voir »). */
+  entry: EntryPermission;
 }
 
 const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -58,7 +62,11 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const unit = week.unit ?? '';
   const person = week.person!;
   const own = week.self?.id === person.id;
-  const writable = projectWritable(ctx.project);
+  // Saisie offerte seulement si le projet se modifie et si le compte en tient le droit ; sinon lecture seule, raison dite sous la grille
+  // et rattachée à chaque case désactivée (`aria-describedby`).
+  const access = entryAccess({ projectWritable: projectWritable(ctx.project), permission: data.entry });
+  const writable = access.editable;
+  const reasonId = `timesheets-readonly-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft), [week, draft]);
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
@@ -71,10 +79,15 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       next.set(cellKey(itemId, day), text);
       return next;
     });
-  /** Flèches haut et bas : la même colonne de la ligne voisine (Tab et Maj+Tab parcourent les cases dans l'ordre de lecture). */
+  /**
+   * Flèches haut et bas : la même colonne, à la case active la plus proche (une case désactivée est sautée, elle ne prend pas le
+   * curseur) ; Tab et Maj+Tab parcourent les cases dans l'ordre de lecture.
+   */
   const move = (e: KeyboardEvent<HTMLInputElement>, rowIndex: number, dayIndex: number) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const target = table.current?.querySelector<HTMLInputElement>(`input[data-row="${rowIndex + (e.key === 'ArrowUp' ? -1 : 1)}"][data-day="${dayIndex}"]`);
+    const column = week.rows.map((_, i) => table.current?.querySelector<HTMLInputElement>(`input[data-row="${i}"][data-day="${dayIndex}"]`) ?? null);
+    const next = nextEnabledRow(column.map((c) => c !== null && !c.disabled), rowIndex, e.key === 'ArrowUp' ? -1 : 1);
+    const target = next === null ? null : column[next];
     if (!target) return;
     e.preventDefault();
     target.focus();
@@ -146,6 +159,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
                         onKeyDown={(e) => move(e, i, k)}
                         disabled={!writable || busy}
                         aria-label={`${r.ref} ${r.title}, ${dayLongName(d)}, temps en ${unit}`}
+                        aria-describedby={access.reason ? reasonId : undefined}
                         aria-invalid={invalid ? true : undefined}
                         data-row={i}
                         data-day={k}
@@ -206,8 +220,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           </span>
         </div>
       ) : (
-        <p className="muted small" role="note">
-          Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.
+        <p className="muted small" role="note" id={reasonId} data-timesheets="lecture-seule">
+          {access.reason}
         </p>
       )}
     </form>
@@ -431,7 +445,11 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
       const summary = await callFor(account, 'timesheets.summary', { projectId });
       // Jours de travail : lecture toujours permise, réduite par le service pour un compte limité ; illisibles : rien n'est signalé.
       const calendars = await loadCalendarsFor(account, projectId).catch(() => null);
-      return { account, week, summary, calendars };
+      // Droit de saisir : lu dans l'aperçu des droits du compte (aucun appel d'écriture « pour voir », aucun refus inscrit). La grille d'une
+      // autre personne n'est rendue par le serveur qu'avec « Saisir les temps d'une autre personne » : c'est alors ce droit qui compte.
+      const own = week.person !== null && week.person.id === week.self?.id;
+      const entry = await permissionFor(own || !week.person ? 'timesheets.set' : 'timesheets.setFor', projectId);
+      return { account, week, summary, calendars, entry };
     },
     [projectId, weekOf, personId],
     concerns,
@@ -472,7 +490,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             ? week.team
               ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
               : 'Vous saisissez les temps de toute personne de la liste.'
-            : 'Vous voyez et saisissez vos propres temps ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément — pour un élément porté par une seule personne, ce total est le sien.'}{' '}
+            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (votre rôle lit ce projet sans le modifier)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément — pour un élément porté par une seule personne, ce total est le sien.`}{' '}
           Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
         </p>
         <div className="timesheets-toolbar">
