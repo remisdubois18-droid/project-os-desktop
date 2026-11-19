@@ -93,3 +93,76 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
   await shot(page, 'bao22-02-lecture-seule');
   await app.close();
 });
+
+test('analyses : une Pareto comptée depuis les éléments (corbeille et archivées écartées), une Ishikawa saisie, relues après relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Analyses 2');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 2'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill(PROJECT);
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+
+  // Six actions : deux « Haute » comptées, une « Normale », une sans valeur ; une « Haute » à la corbeille, une « Haute » archivée.
+  const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
+  const make = (title: string, priorite: string | null) => api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title, fields: { priorite } });
+  await make('Haute 1', 'haute');
+  await make('Haute 2', 'haute');
+  await make('Normale', 'normale');
+  await make('Sans priorité', null);
+  const trashed = await make('À la corbeille', 'haute');
+  const archived = await make('Archivée', 'haute');
+  await api(page, 'items.delete', { id: trashed.id, rev: trashed.rev });
+  await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [archived.id] });
+
+  await openAnalyses(page);
+  await page.getByLabel('Nouvelle analyse').selectOption('pareto');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  const editor = page.locator('[data-analyses="editeur"]');
+  await expect(editor).toHaveAttribute('data-kind', 'pareto');
+  await editor.getByLabel('Compter depuis les éléments du projet').selectOption({ label: 'Actions — Priorité' });
+  await editor.getByRole('button', { name: 'Compter', exact: true }).click();
+  await expect(editor.locator('[data-pareto="message"]')).toContainText('4 éléments comptés, dont 1 sans valeur ; 1 écarté (archivé ou à la corbeille)');
+  // L'élément à la corbeille n'est pas dans les éléments de l'écran : il n'est ni compté ni dit écarté ; l'archivé est écarté.
+  const rows = editor.locator('[data-pareto="tableau"] tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Haute');
+  await expect(rows.nth(0)).toContainText('50 %');
+  await expect(rows.nth(1)).toContainText('à égalité');
+  await expect(rows.nth(2)).toContainText('Sans valeur');
+  await expect(rows.nth(2)).toContainText('80 % atteint');
+  await expect(editor.locator('[data-chart="pareto"]')).toBeVisible();
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('[data-analyses="liste"]')).toContainText('Pareto du projet');
+  await shot(page, 'bao22-03-pareto');
+
+  // Ishikawa : six familles proposées ; un effet et une cause saisis.
+  await page.getByLabel('Nouvelle analyse').selectOption('ishikawa');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await expect(editor).toHaveAttribute('data-kind', 'ishikawa');
+  await expect(editor.getByLabel('Nom de la famille 6')).toHaveValue('Mesure');
+  await editor.getByLabel('Effet étudié').fill('Retards de livraison');
+  await editor.getByRole('button', { name: 'Ajouter une cause à Méthodes' }).click();
+  await editor.getByLabel('Méthodes, cause 1').fill('Procédure floue');
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('[data-analyses="liste"]')).toContainText('Ishikawa du projet');
+  await shot(page, 'bao22-04-ishikawa');
+
+  // Relancer : les deux restent, la Pareto garde son origine datée.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: PROJECT }).first().click();
+  await openAnalyses(page);
+  await page.locator('[data-analyses="liste"] button', { hasText: 'Pareto du projet' }).click();
+  const again = page.locator('[data-analyses="editeur"]');
+  await expect(again.locator('[data-pareto="origine"]')).toContainText('depuis Actions, champ « Priorité »');
+  await expect(again.locator('[data-pareto="tableau"] tbody tr')).toHaveCount(3);
+  await page.locator('[data-analyses="liste"] button', { hasText: 'Ishikawa du projet' }).click();
+  await expect(again.getByLabel('Effet étudié')).toHaveValue('Retards de livraison');
+  await expect(again.getByLabel('Méthodes, cause 1')).toHaveValue('Procédure floue');
+  await app.close();
+});

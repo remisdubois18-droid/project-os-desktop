@@ -24,3 +24,13 @@ export async function loadAnalyses(project: WritableProject, includeArchived: bo
   const canWrite = projectWritable(project) && (await permissionFor('analysis.create', project.id)) === 'yes';
   return { records, canWrite };
 }
+
+/**
+ * Cartes archivées du projet (identifiants), pour les écarter d'un comptage : lecture par `callIfAllowed` seulement. `null` : le
+ * compte ne peut pas les lire (aucun appel fait) ; le comptage est alors refusé à l'écran plutôt que de compter des cartes archivées.
+ */
+export async function loadArchivedIds(projectId: string): Promise<Set<string> | null> {
+  const state = await callIfAllowed('board.getArchive', { projectId }, projectId);
+  if (state === null) return null;
+  return new Set([...state.cards.map((c) => c.itemId), ...state.columns.flatMap((c) => c.cardIds)]);
+}
