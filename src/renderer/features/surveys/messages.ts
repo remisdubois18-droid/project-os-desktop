@@ -19,7 +19,7 @@ export const ANONYMITY_LIMITS: readonly string[] = [
   'L’organisateur a pu lire les bulletins papier qu’il recopie.',
   'Si tout le monde répond la même chose, chacun sait ce que chacun a répondu.',
   'Un commentaire peut révéler son auteur (un nom, un style, un fait connu).',
-  'Tant que le sondage est ouvert, une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
+  'Tant que le sondage est ouvert, une sauvegarde complète de l’espace contient les bulletins, sans nom ni date, et les garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
   'En équipe : si ce poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les bulletins déposés après elle.',
   'En équipe : si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins déposés sur l’autre ne sont pas comptés, et cet autre poste le dit.',
 ];
@@ -34,6 +34,8 @@ export const URN_NOTICE =
   'Attention : la personne qui tient l’urne voit qui répond ; un commentaire peut révéler son auteur ; si tout le monde répond la même chose, la réponse de chacun est connue.';
 
 export const URN_RECORDED = 'Réponse enregistrée. Merci. La page est vide pour la personne suivante.';
+/** Bulletin refusé parce que le sondage a été retiré ou un droit changé pendant l'urne : phrase neutre, qui n'en dit pas la raison. */
+export const URN_REFUSED = 'Votre réponse n’a pas pu être enregistrée, et rien n’en a été gardé. Prévenez la personne qui tient l’urne.';
 export const URN_CODE_HINT = 'Ce code ferme l’urne. Il n’est gardé nulle part : notez-le. Sans lui, l’urne ne se ferme qu’en arrêtant l’application.';
 export const URN_CODE_WRONG = 'Ce n’est pas le code de l’urne.';
 /** Délai après un code faux : aucun code n'est accepté avant. */
@@ -59,4 +61,17 @@ export const uncountedClosedNote = (n: number) =>
   `Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.`;
 export const uncountedDraftNote = (n: number) =>
   `Ce poste tient encore ${ballots(n)} d’une ouverture de ce sondage qui n’a pas été retenue. Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.`;
+/**
+ * Clôture faite sur ce poste alors qu'un autre était le poste de l'urne, puis défaite à la synchronisation (`Survey.closingUndone`).
+ * `n` : bulletins que la synthèse locale comptait, `null` si elle ne disait aucun nombre (clôture sous le seuil).
+ */
+export const closingUndoneNote = (n: number | null, closed: boolean) =>
+  'Ce poste avait clos ce sondage de son côté, mais un autre poste en est le poste de l’urne (deux postes l’avaient ouvert en même temps). ' +
+  (closed
+    ? `À la synchronisation, cette clôture a été annulée et sa synthèse effacée. La synthèse affichée est celle du poste de l’urne : elle ne contient pas les ${n === null ? 'bulletins déposés sur ce poste (moins que le seuil)' : `${ballots(n)} déposé${n > 1 ? 's' : ''} sur ce poste`}.`
+    : 'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' +
+      `${n === null ? 'Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés' : n > 1 ? `Les ${ballots(n)} déposés sur ce poste ont été supprimés` : 'Le bulletin déposé sur ce poste a été supprimé'} par cette clôture et ne ${n === 1 ? 'sera pas compté' : 'seront pas comptés'} : faites répondre de nouveau ces personnes sur le poste de l’urne.`);
+/** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
+export const BACKUP_OPEN_NOTE =
+  'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';
 export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés, sur ce poste ou sur le poste de l’urne, seront supprimés sans être comptés.';
