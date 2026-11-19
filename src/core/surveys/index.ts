@@ -1,0 +1,4 @@
+/** Sondages — noyau pur (chantier SONDAGES, D-258) : questionnaire, réponse, synthèse, modèles. */
+export * from './model';
+export * from './results';
+export * from './templates';

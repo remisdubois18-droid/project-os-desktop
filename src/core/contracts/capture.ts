@@ -70,6 +70,8 @@ export const REPLAY_ONLY_METHODS: readonly string[] = [
   'documents.recordTemplate',
   'documents.recordTemplateVersion',
   'packs.record',
+  // Clôture d'un sondage anonyme (SONDAGES, D-258) : `survey.close` se journalise sous cette méthode, synthèse figée comprise.
+  'survey.recordClosing',
 ];
 
 /**

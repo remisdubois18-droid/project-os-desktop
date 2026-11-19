@@ -88,6 +88,11 @@ const BY_SERVICE: Record<string, string[]> = {
 // (`connectors/microsoft/service.ts`, `deliver`) passe par `assertWritable` avant tout envoi (balayage statique, comme `connectors.mailSend`).
 BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSend');
 
+// SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
+// (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
+MODULE_DIR.survey = 'src/backend/modules/surveys';
+BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.open', 'survey.close', 'survey.remove', 'survey.answer', 'survey.removeResponse', 'survey.recordClosing'];
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
