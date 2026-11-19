@@ -16,7 +16,7 @@ import { callIfAllowed, permissionFor } from '../../../components/permissions';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
-import { ADD_CHILD, ADD_CHILD_TITLE, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, SECTION_TITLE, UNDO } from './wbs-messages';
+import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, SECTION_TITLE, UNDO } from './wbs-messages';
 import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
 import './wbs.css';
@@ -38,6 +38,18 @@ export function parentChoices(item: Item, items: readonly Item[], deleted: reado
 export function childrenWarning(items: readonly Item[], id: string): string {
   const n = items.filter((i) => i.parentId === id && !i.deletedAt).length;
   return n > 0 ? `\n\n${deleteChildrenText(n)}` : '';
+}
+
+/**
+ * Clé de relecture des éléments supprimés (relance 2) : les identifiants des éléments vivants, triés. Une modification (titre,
+ * champs, parent, révision) ne la change pas ; une suppression, une restauration ou une création, si.
+ */
+export function deletedReloadKey(items: readonly Item[]): string {
+  return items
+    .filter((i) => !i.deletedAt)
+    .map((i) => i.id)
+    .sort()
+    .join(' ');
 }
 
 export interface WbsSectionViewProps {
@@ -111,7 +123,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           }}
         >
           <label htmlFor={addId} className="sr-only">
-            {ADD_CHILD_TITLE}
+            {ADD_CHILD_LABEL}
           </label>
           <input id={addId} type="text" placeholder={ADD_CHILD_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} disabled={p.busy} data-testid="wbs-add-title" />
           <Button size="sm" type="submit" disabled={p.busy || !title.trim()} data-testid="wbs-add">
@@ -141,7 +153,15 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
   // Supprimés du projet, lus sans trace (droit vérifié avant l'appel) seulement si le geste est permis : niveaux comptés comme le service.
   const loader = useMemo(createDeletedItemsLoader, []);
   useEffect(() => () => loader.cancel(), [loader]);
-  const deleted = useQuery(() => (rights.data?.move && project.data ? loader.load(project.data) : Promise.resolve([] as Item[])), [rights.data?.move, project.data, items]);
+  // Relus seulement quand la liste des vivants change (suppression, restauration, création), pas à chaque modification ni à
+  // chaque avis de changement (`refreshOn` : jamais ; la liste `items`, relue par la fiche, porte déjà ces avis).
+  const reloadKey = useMemo(() => deletedReloadKey(items), [items]);
+  const deleted = useQuery(
+    () => (rights.data?.move && project.data ? loader.load(project.data) : Promise.resolve([] as Item[])),
+    // Identifiant et copie du projet, pas l'objet : `projects.get` relu rend un objet neuf à chaque avis.
+    [rights.data?.move, project.data?.id, project.data ? isCopy(project.data) : false, reloadKey],
+    () => false,
+  );
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
   if (!findType(def, item.typeKey) || item.copy) return null;
