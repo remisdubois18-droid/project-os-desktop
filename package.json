@@ -33,6 +33,9 @@
     "node": ">=22.13"
   },
   "devDependencies": {
+    "@lexical/history": "0.53.0",
+    "@lexical/list": "0.53.0",
+    "@lexical/rich-text": "0.53.0",
     "@playwright/test": "1.63",
     "@svar-ui/react-gantt": "2.8.3",
     "@types/node": "^24.19.0",
@@ -44,6 +47,7 @@
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "imapflow": "2.2.6",
+    "lexical": "0.53.0",
     "lucide-react": "1.52.0",
     "node-diff3": "3.2.1",
     "nodemailer": "10.3.1",
