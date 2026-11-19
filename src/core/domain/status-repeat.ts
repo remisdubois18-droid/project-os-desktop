@@ -109,6 +109,8 @@ export function offerNextAction(a: {
   item: { id: string; typeKey: string; state: string | null; fields: FieldValues; deletedAt: string | null };
   repeat: { series: string; cardId: string; paused: boolean; archivedAt: string | null } | null;
   occurrences: readonly { series: string; cardId: string; dueOn: string }[];
+  /** Exécutions récentes (`automation.list`) : une échéance déjà réclamée (même sans occurrence : création échouée, « Laisser », autre poste en cours) n'est plus proposée. */
+  runs?: readonly { sourceKind: string; sourceId: string; occurrenceOn: string }[];
 }): boolean {
   const { def, item, repeat } = a;
   if (!repeat || repeat.archivedAt !== null || repeat.paused || repeat.cardId !== item.id || item.deletedAt) return false;
@@ -116,5 +118,6 @@ export function offerNextAction(a: {
   const dueKey = dueKeyOf(findType(def, item.typeKey));
   const due = dueKey ? item.fields[dueKey] : undefined;
   if (typeof due !== 'string' || !isIsoDate(due)) return false;
+  if ((a.runs ?? []).some((r) => r.sourceKind === 'due' && r.sourceId === repeat.series && r.occurrenceOn === due)) return false;
   return !a.occurrences.some((o) => o.series === repeat.series && o.cardId === item.id && o.dueOn === due);
 }
