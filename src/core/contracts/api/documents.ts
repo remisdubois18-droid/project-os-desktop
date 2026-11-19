@@ -21,6 +21,8 @@ import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './c
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
+// SCHEMAS (ajout) : le contenu d'un schéma est le schéma `zod` du noyau ; le contrat l'importe, il ne le recopie pas.
+import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type DiagramExportFormat, type DiagramModel } from '../../diagrams';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -826,6 +828,69 @@ export const documentsParams = {
       if (total > TIMELINE_PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS.toLocaleString('fr-FR')} éléments à la fois : filtrez davantage.`, path: ['groups'] });
     }),
   /**
+   * SCHEMAS (UC-16, UC-21) — **crée un schéma** (carte d'idées ou procédure) : nouveau document du projet, du type de document choisi
+   * (`typeKey`, un type de la méthode d'usage « document », comme `documents.importFile`), version 1. Le contenu est le modèle du produit
+   * (`schemaVersion: 1`, `src/core/diagrams/model.ts`) : bornes de nombre contrôlées avant l'analyse des éléments, `zod` strict (clé inconnue
+   * refusée), structure contrôlée ; le service le revalide, borne ses octets (4 Mio) et l'écrit lui-même en fichier `.posschema`. Le texte de
+   * recherche du document est le plan textuel du schéma (sans titre ni identifiant de tâche). Tout refus : en entier, avant toute écriture.
+   * Se journalise sous `documents.recordCreation` (comme un import) ; Journal : « Schéma créé ».
+   */
+  'documents.createDiagram': z.strictObject({
+    projectId: idSchema,
+    typeKey: z.string().min(1).max(80),
+    title: text(500).min(1),
+    fields: fieldValuesSchema.optional(),
+    content: diagramModelSchema,
+  }),
+  /**
+   * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
+   * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
+   * n'est pas un schéma (`.posschema`). Une copie de travail modifiée hors de l'application est d'abord conservée comme version, comme pour
+   * `documents.importVersion`. Se journalise sous `documents.recordVersion` ; Journal : « Version N du schéma enregistrée ».
+   */
+  'documents.saveDiagramVersion': z.strictObject({
+    documentId: idSchema,
+    baseVersion: z.number({ error: 'La version de départ du schéma est exigée.' }).int().min(1),
+    content: diagramModelSchema,
+    note: text(2000).optional(),
+  }),
+  /**
+   * SCHEMAS — **lit une version** d'un schéma (la dernière par défaut). Le fichier rangé est une entrée non fiable (autre poste, copie de
+   * travail modifiée hors de l'application) : empreinte contrôlée, taille bornée **avant** toute analyse, puis validation entière ; un contenu
+   * non valide est refusé (`VALIDATION`, message en français), jamais rendu « au mieux ». Lecture seule, non captée.
+   */
+  'documents.readDiagram': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * SCHEMAS — **exporte** une version d'un schéma (la dernière par défaut) en SVG, `.vsdx` ou PDF. Le fichier est produit **par le service
+   * depuis la version rangée**, relue et validée : rien de ce que l'écran affiche n'est envoyé. SVG : écrivain du noyau. `.vsdx` : écrivain
+   * existant, qui recalcule la disposition et ne dessine que des rectangles (positions, losanges, couleurs et couloirs perdus). PDF : port
+   * d'impression, figure puis plan textuel. Destination : mêmes refus que `documents.exportTimelinePdf` ; `overwrite` vient de
+   * `shell.chooseSaveTarget`. Lecture seule, non rejouée, non captée.
+   */
+  'documents.exportDiagram': z.strictObject({
+    documentId: idSchema,
+    versionId: idSchema.optional(),
+    format: z.enum(DIAGRAM_EXPORT_FORMATS),
+    targetPath: pathParam,
+    overwrite: z.boolean().optional(),
+  }),
+  /**
+   * SCHEMAS — **écrit le PNG** d'un schéma. Seule exception à « produit par le service » : le PNG est dessiné dans la fenêtre depuis le SVG
+   * du noyau (aucune fenêtre cachée nouvelle) et envoyé en base64 ; le service contrôle le droit de lire le document, la signature PNG,
+   * l'en-tête (dimensions bornées) et la taille (16 Mio) avant d'écrire. Lecture seule, non rejouée, non captée.
+   */
+  'documents.exportDiagramPng': z.strictObject({
+    documentId: idSchema,
+    versionId: idSchema.optional(),
+    png: z
+      .string()
+      .min(1)
+      .max(Math.ceil(DIAGRAM_PNG_LIMITS.maxBytes / 3) * 4, `L’image dépasse ${DIAGRAM_PNG_LIMITS.maxBytes / 1024 / 1024} Mio.`)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Image illisible (base64 attendu).'),
+    targetPath: pathParam,
+    overwrite: z.boolean().optional(),
+  }),
+  /**
    * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
    * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
    */
@@ -1120,6 +1185,14 @@ export interface DocumentsResults {
   /** Fichier écrit, colonnes et cartes imprimées, tableaux imprimés (groupes de cinq colonnes au plus), empreinte ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportBoardPdf': { path: string; columns: number; cards: number; tables: number; sha256: string; replaced: boolean };
   'documents.exportTimelinePdf': { path: string; items: number; unplanned: number; tables: number; sha256: string; replaced: boolean };
+  /** SCHEMAS : le document créé (version 1) ; puis le document avec sa nouvelle version. */
+  'documents.createDiagram': DocumentDetail;
+  'documents.saveDiagramVersion': DocumentDetail;
+  /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
+  'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: DiagramModel; outline: string };
+  /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
+  'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
+  'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
