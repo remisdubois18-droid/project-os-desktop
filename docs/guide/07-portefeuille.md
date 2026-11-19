@@ -77,3 +77,44 @@ qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit a
 **Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
 ![Charge partagée](images/f03-charge-partagee.webp)
+
+## Feuille de route
+
+Onglet **Feuille de route** : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
+ne change rien aux projets.
+
+- La **barre** va du plus petit début à la plus grande fin des éléments datés que vous lisez dans le projet (même règle
+  que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
+- **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
+  pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
+  sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
+- Les étapes et leurs fins prévues ne sont montrées que pour les projets dont vous lisez la fiche ; sinon la ligne dit
+  « Étapes non lues ». Un projet que vous ne voyez pas n’a pas de ligne, et ses dates ne comptent pas dans l’échelle.
+- « ⚠ N dépendances en conflit » reprend le nombre de l’onglet « Dépendances » et y mène d’un clic.
+- Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
+  d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
+- La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.
+
+## Priorités et score
+
+Onglet **Priorités** : une aide pour comparer les projets selon des critères communs à l’espace. **Le score est une
+aide, jamais une décision** : l’écran le rappelle en permanence (« Aide à la décision : ce classement ne change rien aux
+projets. »). Le classement ne change ni le statut, ni l’étape, ni les dates d’un projet, ni la priorité de ses éléments ;
+un arbitrage se consigne comme une décision dans le projet, avec les outils habituels.
+
+- **Critères** : aucun n’est créé d’office. Ajoutez-en (nom, **poids** de 1 à 10, **sens** « plus haut = mieux » ou
+  « plus haut = moins bien ») ; 20 critères actifs au plus. Un critère n’est jamais supprimé : **Mettre de côté** le
+  retire du score en gardant ses notes, **Remettre** le fait compter à nouveau.
+- **Notes** : de 1 à 5, une par projet et par critère, choisies dans la liste de la cellule (au clavier comme à la
+  souris) ; « — » retire la note.
+- **Score** : chaque note est ramenée entre 0 et 1 ((note − 1) / 4, ou 1 − cette valeur pour un critère « plus haut =
+  moins bien »), puis pondérée : somme des poids × valeurs, divisée par la somme des poids, en **pour cent du score
+  maximal**. Le **Détail** de chaque ligne donne la part de chaque critère.
+- Une note manque sur un critère actif : **« Score incomplet »** (avec le nombre de critères notés), sans score ni rang —
+  jamais 0.
+- **Rang proposé** : du plus haut score au plus bas ; deux scores égaux partagent le rang (« 2e ex aequo »). Le
+  graphique montre le score de chaque projet.
+- Droits : sans le droit d’écrire, l’onglet est en lecture seule et le dit. Les notes et le score d’un projet ne sont
+  montrés qu’à qui lit sa fiche (« Notes non lues » sinon). Un projet clôturé, archivé ou prêté ne se note pas.
+- En équipe, critères et notes sont partagés par la synchronisation ; les notes ne voyagent pas avec le fichier du
+  projet (prêt, don, « Exporter le projet ») et l’historique du projet dit seulement « Note de priorité modifiée ».

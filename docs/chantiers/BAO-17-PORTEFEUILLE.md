@@ -4,7 +4,7 @@
 - **UC** : UC-21 (« Responsable : suivre le portefeuille », `docs/USE_CASES.md` l. 39 : indicateurs qui remontent aux projets
   sources, dépendances visibles) ; UC-36 en contrainte (droits du groupe « portfolio », règle « projet vu ») ; UC-42 en
   contrainte (réplication des tables nouvelles). Aucun autre UC n'est promis.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : écrans et calculs
   purs, mais lectures du portefeuille sous la règle « projet vu » (SEC-2a) et deux tables répliquées ; aucun travail de
   sécurité neuf : la règle existante est réutilisée telle quelle, pas réécrite. Le niveau 3 n'est pas utile.
@@ -270,7 +270,37 @@ accordés par la coordination.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **DEM-BAO17-1 (balayage des fuites, `tests/integration/acces-fuites-balayage-complet.test.ts`, chantier SEC/fuites).**
+  La liste des lectures balayées est écrite à la main : `portfolio.roadmap` (et `portfolio.priorities` à l'étape 2) n'y
+  sont pas. Ligne proposée dans la table des appels (après `'portfolio.capacities'`) :
+  `'portfolio.roadmap': () => app.call('portfolio.roadmap', { today: '2026-10-19' }),`. La règle « projet vu » est
+  appliquée dans le service (`seenForPlanning`) ; `portfolio.roadmap` n'est pas dans `MODULE_VIEWS` du module `access`
+  (pas de second filtre de réponse) : si la coordination veut ce second filtre, c'est une demande au titulaire
+  d'`access/service.ts`, hors de ce chantier.
+
+- **DEM-BAO17-2 (empreinte de migration, `tests/unit/migrations-frozen.test.ts`, coordination).** Ligne exacte à
+  ajouter à `INTEGRATED` (relevée par `MIGRATIONS_FINGERPRINTS_OUT=… npx vitest run tests/unit/migrations-frozen.test.ts`) :
+  `'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910', // BAO-17 (D-259)`.
+  L'essai de complétude reste **rouge sur cette branche** jusque-là (« Migrations absentes de toute liste figée :
+  portfolio.0002_priorites »).
+- **DEM-BAO17-3 (balayage des fuites, suite de DEM-BAO17-1).** Ajouter aussi
+  `'portfolio.priorities': () => app.call('portfolio.priorities', {}),` à la table des lectures balayées.
+
+- **DEM-BAO17-4 (genres d'historique, `src/core/contracts/api/core.ts` `HISTORY_KINDS`, contrat du noyau).** Ajouter
+  `'portfolio_criterion',` et `'portfolio_priority',` (après `'portfolio_capacity',`, l. 92). Rouge sinon :
+  `tests/integration/tl2-historique-api.test.ts` (« l'énumération contient chaque genre écrit par le code »).
+- **DEM-BAO17-5 (libellés du Journal, `src/backend/modules/backup/audit.ts` `ENTITY_KIND_LABELS`).** Ajouter
+  `portfolio_criterion: 'Critère de priorité',` et `portfolio_priority: 'Note de priorité',` (après
+  `portfolio_capacity`, l. 116). Rouge sinon : `tests/integration/w4-1-journal-genres.test.ts`.
+- **DEM-BAO17-6 (`tests/integration/sync-dossier-recuperation.test.ts`, essai « (20 bis) », zone SD).** Recette de la
+  nouvelle méthode `update` : avant `const recipes`, ajouter
+  `const criterion = await a.call('portfolio.saveCriterion', { name: 'Critère initial', weight: 1, direction: 'higher_better', position: 0 });`
+  et dans `recipes` : `'portfolio.saveCriterion': () => ({ id: criterion.id, name: '  Critère changé  ', weight: 5, direction: 'higher_worse' }),`.
+- **DEM-BAO17-7 (`tests/integration/sync-portees-coordination.test.ts` l. 74).** Remplacer l'attendu par
+  `expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws, portfolio_criteria: ws, portfolio_scores: byProject });`.
+- **DEM-BAO17-8 (`tests/unit/sync-capacites-declarations.test.ts` l. 58).** Remplacer par
+  `expect(ownTables('portfolio')).toEqual(['portfolio_capacities', 'portfolio_criteria', 'portfolio_scores']);`
+  (l'ordre suit `ownTables` ; à confirmer à l'intégration).
 
 ## Questions au propriétaire
 
@@ -289,3 +319,101 @@ accordés par la coordination.
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 (feuille de route) livrée sur la branche**, vérifiée, poussée seule. UC-21 (portefeuille :
+  période, étapes, jalons, conflits qui remontent aux projets sources) ; UC-36 en contrainte (règle « projet vu »
+  réutilisée, aucun refus inscrit). Aucun autre UC.
+  - Fichiers attribués créés : `src/core/portfolio/roadmap.ts` (calcul pur), `src/backend/modules/portfolio/roadmap.ts`,
+    `src/renderer/features/portfolio/roadmap/{RoadmapPanel.tsx,layout.ts,roadmap.css}`,
+    `tests/unit/bao17-feuille-de-route.test.ts`, `tests/integration/bao17-feuille-de-route.test.ts`,
+    `tests/unit-web/bao17-feuille-de-route.test.ts`, `tests/e2e/bao17-feuille-de-route.spec.ts`,
+    `tests/fixtures/bao17/methods.ts` (méthode d'essai : « par phases » 1.3.0 + type « Jalon »).
+  - Passages bornés (ajouts seuls) : `src/core/contracts/api/portfolio.ts` (interfaces `PortfolioRoadmap*` avant
+    `portfolioParams`, entrée `portfolio.roadmap` à la fin de `portfolioParams` et de `PortfolioResults`) ;
+    `src/backend/modules/portfolio/index.ts` (une ligne de handler et son import) ;
+    `src/backend/modules/portfolio/service.ts` (une méthode publique `seenForPlanning` à la fin de la classe, qui appelle
+    `selected`, `seenProjects` (donc `seenItems`) et `phaseViews` sans les modifier) ;
+    `src/renderer/features/portfolio/PortfolioPage.tsx` (`PanelKey`, un onglet à la fin, une ligne de rendu, un import).
+  - Fichiers partagés (ajouts annoncés) : `src/core/access/catalog.ts`, bloc `// --- Chantier BAO-17 (D-259) …` /
+    `// --- Fin du bloc BAO-17. ---` après `'portfolio.setCapacity'` : `'portfolio.roadmap': r(…, 'portfolio')` (aucun bloc
+    BAO-5 ni BAO-4 présent sur la tête de départ) ; `docs/guide/07-portefeuille.md` : section « Feuille de route » à la
+    fin.
+  - Vérifications exécutées : `npx vitest run tests/unit/bao17-feuille-de-route.test.ts` **rouge d'abord** (module absent,
+    sortie gardée), puis 9/9 vert ; mutations du calcul pur **5/5 tuées** (bornes inversées, élément supprimé compté,
+    jalon sans date placé, dépassement sans statut du projet, étapes sans fiche) ; `tests/integration/bao17-feuille-de-route.test.ts`
+    3/3 (mode individuel, deux comptes : le compte partiel ne voit ni la ligne ni les dates de Voirie, Travaux sans
+    étape, fin prévue ni code, aucun `access.denied` écrit, aucune écriture ; compte lecteur de Travaux : étapes ;
+    compte sans le groupe : refus) ; mutations du backend : 3 tuées (conflits non lus dans la synthèse, filtre des
+    clôturés ignoré, étapes de tout projet vu), **1 survivante expliquée** (B2 : passer la vue des étapes sans fiche dans
+    `roadmap.ts` n'a pas d'effet, car le calcul pur et `seenForPlanning` gardent déjà la règle — défense en profondeur) ;
+    `tests/unit-web/bao17-feuille-de-route.test.ts` 7/7 (chargement, erreur, droit refusé, vide, lignes, phrase du
+    lecteur d'écran, placement) — **écrit après le composant** (limite) : sa portée est prouvée par 5 mutations tuées
+    sur l'écran et le placement ; e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao17-feuille-de-route.spec.ts`
+    après `node scripts/build.mjs` : 1/1 (onglets dans l'ordre, lignes, ▲!, ◆, aujourd'hui, « Aucune date », phrase
+    lue, thème sombre, case des clôturés, conflit → onglet « Dépendances », Entrée → projet ouvert) ; essais voisins :
+    `access`, `access-precisions-mission3`, `presets-sans-assistant`, `sec2a-portefeuille-totaux`,
+    `sec-portfolio-lectures`, `acces-fuites-balayage-complet`, `connectors-portees`, `recovery-fields-inventory`,
+    `capture-precablage`, `f3b-garde-inventaire`, `recovery-fields-ecrans`, `portfolio` : verts ;
+    `npm run typecheck` et `npm run lint:boundaries` : conformes. `node docs/guide/verifier-guide.mjs` : sortie
+    **identique** avant et après l'ajout (échecs préexistants : commit de référence absent du clone, captures d'autres
+    e2e non produites ici).
+  - Limites : la feuille de route ne dessine pas de flèches entre projets (hors mission) ; l'échelle est en pour cent de
+    la période (pas de zoom) ; le banc `portfolio-perf.test.ts` n'est pas relancé (la lecture existante n'est pas
+    modifiée ; `portfolio.roadmap` relit la synthèse gardée et les projets vus une fois).
+2026-11-19 — **Étape 2 (priorités et score) livrée sur la branche**, vérifiée par ses essais, poussée seule. UC-21
+  (classement proposé reproductible) ; UC-36 et UC-42 en contrainte (droits du groupe portefeuille, règle « projet vu »,
+  deux tables répliquées). Le score est une aide : aucune écriture hors de `portfolio_criteria` et `portfolio_scores`.
+  - Fichiers attribués créés : `src/core/domain/weighted-score.ts` (aide générique, titulaire unique ; bornes, sens, note
+    manquante `incomplete`/`ignore`, égalités `competition`/`dense` et tolérance : **paramètres**), 
+    `src/backend/modules/portfolio/priorities.ts`, `src/renderer/features/portfolio/priorities/{PrioritiesPanel.tsx,model.ts,priorities.css}`,
+    `tests/unit/bao17-score-pondere.test.ts`, `tests/integration/bao17-priorites.test.ts`,
+    `tests/integration/bao17-priorites-equipe.test.ts`, `tests/unit-web/bao17-priorites.test.ts`, `tests/e2e/bao17-priorites.spec.ts`.
+  - Passages bornés (ajouts seuls) : contrat `portfolio.ts` (interfaces `PortfolioCriterion*`, `PortfolioPriorit*`,
+    `PortfolioScoreSet` ; quatre entrées de `portfolioParams` et de `PortfolioResults`) ; `portfolio/index.ts` (quatre
+    handlers, `replicatedTables` + `portfolio_criteria`, `portfolio_scores`, `tableScopes` espace / projet, une phrase au
+    commentaire) ; `portfolio/migrations.ts` (`portfolio.0002_priorites` : `CREATE TABLE` ×2, `CREATE INDEX` ×2) ;
+    `PortfolioPage.tsx` (onglet « Priorités ») ; `projectfile/select.ts` (`portfolio_scores` dans `PRINCIPLE_EXCLUSIONS`,
+    Q2 ; `f1a-classement-tables.test.ts` ne fige pas la carte).
+  - Fichiers partagés (ajouts annoncés) : `catalog.ts` (bloc BAO-17 : `portfolio.priorities` lecture,
+    `saveCriterion`/`archiveCriterion` écriture d'espace, `setScore` écriture `project()`) ; `recovery-fields.ts` (bloc
+    BAO-17 : `saveCriterion: update(trim('name'), 'weight', 'direction')`, `archiveCriterion: none()`, `setScore: none()`
+    — l'événement ne porte pas la note) ; `f3b-garde-inventaire.test.ts` (bloc « BAO-17 (ajout seul) » après la
+    définition d'`EXCEPTIONS` : `MODULE_DIR.portfolio`, `BY_SERVICE.portfolio = ['portfolio.setScore']`, deux
+    `EXCEPTIONS` avec raison) ; guide : section « Priorités et score ».
+  - Vérifications : `bao17-score-pondere` **rouge d'abord** (module absent), puis 8/8 ; mutations du score **6/6
+    tuées** (sens ignoré, note manquante comptée 0, bornes codées en dur, égalité non partagée, contrôle des bornes
+    retiré, rang dense forcé) ; `bao17-priorites` 4/4 (aucun critère d'office, score, ex aequo, incomplet, mise de côté
+    puis remise, historique avant/après, valeurs bornées, 20 critères, empreinte `projects`/`items` inchangée, événement
+    sans note ni critère, projet clôturé refusé, droits, aucun refus inscrit) — **écrit après le service** : mutations
+    5/6 tuées (garde du projet, critère mis de côté compté, note dans l'événement, note retirée gardée, limite des 20),
+    **1 survivante expliquée** (P3 : notes lues sans fiche, sans effet car la ligne non lue est vidée ensuite — double
+    garde) ; `bao17-priorites-equipe` 1/1 (chaîne réelle poste → point → poste : note écrite sur A lue sur B et
+    inversement, critère mis de côté suivi, trois espaces identiques, copie réduite sans les notes de Beta, identifiant
+    imposé au rejeu) ; mutations de réplication 2/2 tuées (table hors concordance, portée espace) ;
+    `tests/unit-web/bao17-priorites.test.ts` 9/9 — il a trouvé un vrai défaut (accord de « Score incomplet »), corrigé ;
+    mutations d'écran 4/4 tuées ; e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao17-priorites.spec.ts
+    tests/e2e/bao17-feuille-de-route.spec.ts --trace off` après `node scripts/build.mjs` : **2/2** (l'e2e de l'étape 1 a
+    été étendu au cinquième onglet) ; `npm run typecheck`, `npm run lint:boundaries` : conformes ;
+    `check-overlaps --statique --chantier BAO-17` en fin : aucun chevauchement (mêmes informations qu'au départ).
+    `migrations-frozen` : **rouge attendu** (DEM-BAO17-2). Suite complète : en cours au moment de ce commit, résultat
+    au prochain passage du journal.
+  - Limites : saisie d'une note égale à la valeur en place : rien d'écrit ni capté (pas de « renvoi » d'une ressaisie,
+    contrairement à `setCapacity`) ; unicité du nom et plafond de 20 critères vérifiés au rejeu aussi (une création
+    concurrente peut y être refusée) ; le rang proposé n'est jamais retenu par le logiciel (Q3).
+2026-11-19 — **Suite complète** (`npx vitest run`, un seul vitest, 2 234 s) sur la tête de l'étape 2 : 18 537 réussis,
+  **27 échoués**, 202 ignorés, 2 échecs attendus. Classement des 27 :
+  - **2 défauts de mes fichiers, corrigés** dans ce passage : `aud-3-pluriels` (balayage « (s) » : l'appel
+    `criteria(s)` de `priorities.ts`, renommé `readCriteria`) et `e-methode-mots` (« Phase » à l'écran : classe
+    `roadmap-phase`, renommée `roadmap-step`) ; relancés verts, avec `bao17-feuille-de-route` (écran) et
+    `bao17-priorites` ; e2e des deux onglets relancés après `node scripts/build.mjs` : 2/2 ; `npm run typecheck` conforme.
+  - **6 listes figées d'autres responsables**, en Demandes : `migrations-frozen` (DEM-BAO17-2), `tl2-historique-api`
+    (DEM-BAO17-4), `w4-1-journal-genres` (DEM-BAO17-5), `sync-dossier-recuperation` (DEM-BAO17-6),
+    `sync-portees-coordination` (DEM-BAO17-7), `sync-capacites-declarations` (DEM-BAO17-8). Elles resteront rouges sur
+    cette branche jusqu'à l'intégration.
+  - **19 sans lien avec ce chantier** (lecteur OneNote facultatif absent de ce poste : « Le lecteur OneNote facultatif est
+    absent. Préparez le composant avec l'application ») : `documents-one` (4), `formats-pieces` intégration (1),
+    `formats-pieces` unitaire (1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Non relancés
+    sur la tête de départ : leur cause (composant non préparé) est indépendante des fichiers touchés ici (hypothèse).
+  - Sortie gardée dans le bloc-notes de la session (non versée au dépôt).
+  - Décisions ouvertes : Q1 à Q3 (propositions prudentes appliquées, réversibles) ; DEM-BAO17-1 à 8. Rien n'est annoncé
+    terminé : l'orchestrateur intègre et vérifie sur le produit assemblé.
+

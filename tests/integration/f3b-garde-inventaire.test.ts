@@ -135,6 +135,13 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
 };
 
+// BAO-17 (ajout seul, D-259) : priorités du portefeuille — la note d'un projet passe par `assertWritable` (balayage statique du
+// module) ; les critères sont une ressource de l'espace, comme la capacité partagée.
+MODULE_DIR.portfolio = 'src/backend/modules/portfolio';
+BY_SERVICE.portfolio = ['portfolio.setScore'];
+EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
+EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
+
 const RULES = buildRules(API_MODULE_PARAMS);
 function writeMethods(): string[] {
   const out: string[] = [];

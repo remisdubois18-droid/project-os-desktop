@@ -518,6 +518,13 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'resources.setRate': w('Lire et modifier les taux des personnes, lire les coûts des ressources', 'finance'),
   'resources.assign': w('Affecter des personnes à un élément (parts de sa charge)', 'finance', project()),
   /* ---------------------------------------------------------------- BAO-5 — fin du bloc du chantier */
+  // --- Chantier BAO-17 (D-259) : feuille de route et priorités du portefeuille ; groupe `portfolio`, aucun groupe nouveau. ---
+  'portfolio.roadmap': r('Lire la feuille de route du portefeuille', 'portfolio'),
+  'portfolio.priorities': r('Lire les priorités du portefeuille (critères, notes, score)', 'portfolio'),
+  'portfolio.saveCriterion': w('Ajouter ou modifier un critère de priorité', 'portfolio'),
+  'portfolio.archiveCriterion': w('Mettre de côté ou remettre un critère de priorité', 'portfolio'),
+  'portfolio.setScore': w('Noter un projet sur un critère de priorité', 'portfolio', project()),
+  // --- Fin du bloc BAO-17. ---
 
   /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
   // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer
