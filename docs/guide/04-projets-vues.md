@@ -974,6 +974,20 @@ Chaque vue **Planning** propose deux affichages, au choix par les boutons « Fri
 
 Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que les polices du logiciel. Il suit le thème clair ou sombre.
 
+### Les sprints
+
+L'onglet **« Suivi des sprints »** (groupe « Pilotage ») apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, l'onglet reste masqué, sans erreur.
+
+**Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : l'onglet ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
+
+**Vélocité.** Points faits des sprints **terminés** (statut de catégorie « terminé »), en tableau et en barres « engagé / fait » (avec le tableau équivalent sous « Voir les données du graphique »), et la moyenne des derniers sprints terminés (leur nombre vient de la méthode). La vélocité se calcule d'après l'appartenance **actuelle** des éléments aux sprints.
+
+**Burndown.** Choisissez un sprint (par défaut, celui en cours) : la courbe donne les points restants à la fin de chaque **jour de travail de l'équipe**, du début à la fin du sprint, et la **ligne idéale** (en pointillé, nommée dans la légende) descend du total à zéro. L'état de chaque jour est relu dans l'historique du projet : une transition, une migration de méthode, un retour arrière, une suppression ou une restauration comptent le jour où elles ont eu lieu (jour de votre poste). Les jours à venir ne sont pas dessinés (« À venir » dans le tableau). Une phrase sous le graphique résume le sprint et rappelle que le calcul porte sur les éléments et les points **actuels** du sprint. Si les jours de l'équipe ne se lisent pas, les jours calendaires sont pris et la phrase le dit. Un statut que la méthode actuelle ne connaît plus est compté comme restant, et la phrase le dit.
+
+**Droits et copies.** Le burndown n'est lu que par un compte qui lit tout l'historique et tous les éléments du projet ; sinon, la phrase « Burndown indisponible : historique partiel » s'affiche et rien n'est demandé. Dans une copie partielle, les totaux ne portent que sur les éléments visibles dans votre périmètre, et une phrase le dit.
+
+L'onglet fonctionne sans réseau et suit le thème clair ou sombre ; à l'impression, les tableaux des graphiques sont ouverts.
+
 ## Exporter une vue
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
