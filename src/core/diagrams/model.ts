@@ -214,8 +214,30 @@ export type DiagramLane = NonNullable<DiagramModel['lanes']>[number];
 
 const refusal = (detail: string, issues?: { path: string; message: string }[]) => new PosError('VALIDATION', `Schéma refusé : ${detail}`, issues ? { issues } : undefined);
 
+/**
+ * Format plus récent que celui de ce poste (relance 2) : un schéma écrit par une version plus récente de l'application. Le refus
+ * le dit et porte `details.newerFormat` : l'écran ouvre alors la dernière version lisible **en lecture seule** et n'enregistre
+ * rien (enregistrer depuis une version ancienne masquerait le travail de l'autre poste). Contrôlé avant la forme stricte : un
+ * format futur peut porter des champs que ce poste ne connaît pas.
+ */
+function newerFormatIn(value: unknown): number | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const v = (value as { schemaVersion?: unknown }).schemaVersion;
+  return typeof v === 'number' && Number.isInteger(v) && v > DIAGRAM_SCHEMA_VERSION ? v : null;
+}
+
+/** Format plus récent marqué sur un refus (`details` d'une erreur) ; `null` pour tout autre refus. */
+export function newerDiagramFormat(details: unknown): number | null {
+  const v = typeof details === 'object' && details !== null ? (details as { newerFormat?: unknown }).newerFormat : undefined;
+  return typeof v === 'number' && Number.isInteger(v) && v > DIAGRAM_SCHEMA_VERSION ? v : null;
+}
+
 /** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 export function checkDiagram(value: unknown): DiagramModel {
+  const newer = newerFormatIn(value);
+  if (newer !== null) {
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${DIAGRAM_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+  }
   const parsed = diagramModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;
   const issues = parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
