@@ -206,8 +206,8 @@ charge, sans taux ni coût, et l’écran le leur dit. Affecter demande le même
 **Fusion et retrait d’une personne.** Quand deux personnes sont fusionnées dans la liste des personnes, les affectations et le taux de la personne absorbée
 suivent la personne gardée. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
 (« Garder… », ou un nouveau taux) : ils ne sont jamais additionnés, et aucun n’est choisi à votre place. Quand une personne est retirée de la liste, sa part
-reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué,
-puis il est effacé. La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
+reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué.
+La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
 
 **Différence avec un champ calculé.** Le Studio sait déjà calculer un champ « Charge × Taux journalier » sur un élément, avec un taux saisi sur l’élément.
 Cela reste valable. Ce qui est nouveau ici : le taux est celui de la **personne**, saisi une fois, et il suit ses parts.
@@ -222,6 +222,14 @@ Limites :
 - Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
   liste » au lieu de suivre la personne gardée : affectez-la de nouveau.
 - Dans l’onglet « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
+- Le taux d’une personne retirée de la liste n’est plus affiché ni appliqué, mais il reste enregistré sur ce poste : aucun écran ne permet encore de
+  l’effacer.
+- Si une personne est retirée de la liste puis que son nom devient l’autre écriture d’une autre personne (par une fusion) avant toute nouvelle saisie dans
+  cet onglet, ses affectations et son taux suivent cette autre personne : vérifiez-les après une telle fusion.
+- La charge de chaque part est arrondie au centième. La somme des parts d’un élément peut donc différer de sa charge d’un centième : 1 jour réparti en trois
+  parts de 33,33 % donne trois fois 0,33 jour.
+- Un compte dont les droits ne couvrent pas tout le projet (droits sur certains éléments, sur un type d’élément ou sur un autre projet seulement) ne lit pas
+  l’onglet « Ressources » : l’onglet le lui dit. Avec la lecture « Budget et charge » du projet, il lit l’onglet pour les seuls éléments qu’il lit.
 
 ## Personnes : liste, choix et fusion confirmée
 
