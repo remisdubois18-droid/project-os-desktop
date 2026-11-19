@@ -100,6 +100,17 @@ test('envoi par la messagerie du projet : sans compte, la boîte le dit ; aperç
     // Texte lu dans le message exact du serveur (encodé en base64), pas dans l'écran.
     await expect(preview.locator('[data-send-mail-readable]')).toContainText('Objet : Intranet — point du');
     await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('Le projet Intranet avance.');
+    // Relance 1 : accord coché, saisie changée puis remise à l'identique → ni l'aperçu ni l'accord ne reviennent.
+    await preview.getByLabel('J’accepte que ce message soit envoyé à ces destinataires.').check();
+    await box.getByLabel('Destinataires', { exact: true }).fill('alice@exemple.test');
+    await expect(box.getByLabel('Message exact')).toHaveCount(0);
+    await box.getByLabel('Destinataires', { exact: true }).fill('alice@exemple.test, bruno@exemple.test');
+    await expect(box.getByRole('button', { name: 'Voir le message exact' })).toBeEnabled();
+    await expect(box.getByLabel('Message exact')).toHaveCount(0);
+    expect(mail.smtpLog).toEqual([]);
+    await awayFromMinuteEnd();
+    await box.getByRole('button', { name: 'Voir le message exact' }).click();
+    await expect(preview.getByLabel('J’accepte que ce message soit envoyé à ces destinataires.')).not.toBeChecked();
     const shown = await shownMessage(box);
     // Sans case cochée : bouton désactivé, rien n'atteint le serveur d'envoi.
     await expect(preview.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
