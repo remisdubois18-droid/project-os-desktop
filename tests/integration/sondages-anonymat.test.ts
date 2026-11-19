@@ -170,6 +170,14 @@ describe('SONDAGES — essai du repère (résultat attendu 12)', () => {
       expect(tables).not.toContain('events');
       expect(JSON.parse(defRow(x, open.id))).toEqual(JSON.parse(defRow(w.a, open.id)));
     }
+    // Relance 1 (limite dite au guide) : retirer le sondage ensuite ne retire pas les commentaires figés de l'historique de rejeu.
+    const closedRow = await w.a.call('survey.get', { id: open.id });
+    await w.a.call('survey.remove', { id: open.id, rev: closedRow.rev });
+    await sync(w.a);
+    await sync(w.n);
+    // Ils restent sur le poste de l'urne (journal de la synchronisation) et au point (journal du point) ; plus rien sur l'autre poste.
+    expect([w.a, w.p, w.n].map((x) => tablesWith(x, REPERE))).toEqual([['sync_ops'], ['sync_authority_log'], []]);
+    for (const [x, t] of [[w.a, 'sync_ops'], [w.p, 'sync_authority_log']] as const) for (const row of rowsWith(x, t, REPERE)) expect(row, t).toContain('survey.recordClosing');
   });
 
   it('la clôture mélange elle-même les commentaires : même lus dans l’ordre d’arrivée, ils ne sont pas figés dans cet ordre', async () => {
@@ -252,7 +260,10 @@ describe('SONDAGES — rien par bulletin, tout à la clôture (résultats attend
     await w.a.call('survey.close', { id: open.id, rev: open.rev });
     await sync(w.a);
     await sync(w.n);
-    expect([count(w.n, 'survey_ballot_answers'), count(w.n, 'survey_ballot_counts')]).toEqual([0, 0]);
+    // Relance 1 : les bulletins bruts partent, leur nombre reste sur ce poste et l'écran le dit (jamais supprimés en silence).
+    expect([count(w.n, 'survey_ballot_answers'), count(w.n, 'survey_ballot_counts')]).toEqual([0, 1]);
+    expect(await w.n.call('survey.get', { id: open.id })).toMatchObject({ state: 'closed', uncounted: 1 });
+    expect(await w.a.call('survey.get', { id: open.id })).toMatchObject({ state: 'closed', uncounted: null });
     // Le résultat reçu n'est pas recalculé : six réponses, comme sur le poste de l'urne.
     expect((await w.n.call('survey.results', { id: open.id })).responses).toBe(6);
 
