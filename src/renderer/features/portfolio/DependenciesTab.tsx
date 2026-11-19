@@ -14,6 +14,8 @@ import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
+import { callIfAllowed } from '../../components/permissions';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
@@ -101,6 +103,8 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   const [error, setError] = useState<ApiError | null>(null);
   const writable = projectWritable(ctx.project);
   const pid = ctx.project.id;
+  // GANTT-LIENS (D-258, question 2) : type et décalage des liens du projet, lus sans trace ; un lien typé porte une mention (dates contrôlées dans le Gantt).
+  const typed = useQuery(() => callIfAllowed('links.list', { projectId: ctx.project.id, kind: 'depends_on' }, ctx.project.id), [ctx.project.id]);
 
   const remove = async (linkId: string, label: string) => {
     setError(null);
@@ -153,6 +157,19 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
                 : undefined
             }
           />
+        )}
+        {outgoing.some((e) => (typed.data ?? []).some((l) => l.id === e.linkId && !isDefaultTiming({ type: l.dependencyType, lag: l.lagDays }))) && (
+          <ul className="muted small" data-portfolio="liens-types">
+            {outgoing.map((e) => {
+              const l = (typed.data ?? []).find((x) => x.id === e.linkId);
+              if (!l || isDefaultTiming({ type: l.dependencyType, lag: l.lagDays })) return null;
+              return (
+                <li key={e.linkId}>
+                  {e.downstream.ref} dépend de {e.upstream.ref} ({timingShort(l.dependencyType ?? 'fs', l.lagDays ?? 0)} : dates contrôlées dans le Gantt)
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
       <section className="portfolio-block" aria-labelledby="portfolio-in-title">

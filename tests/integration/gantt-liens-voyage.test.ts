@@ -35,7 +35,7 @@ afterEach(async () => {
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 const LINKS = (x: BackendApp) => x.requireSession().db.all<{ id: string; from_id: string; to_id: string; dep_type: string | null; lag_days: number | null }>('SELECT id, from_id, to_id, dep_type, lag_days FROM links ORDER BY id');
 
-function app(name: string, modules: readonly BackendModule[] = BACKEND_MODULES): BackendApp {
+function app(name: string, modules: BackendModule[] = [...BACKEND_MODULES]): BackendApp {
   return env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules });
 }
 

@@ -37,9 +37,10 @@ describe('bascule Frise | Gantt', () => {
     expect(viewSource).toContain('<caption');
     expect(viewSource).toMatch(/<button type="button"[^>]*onClick=\{\(\) => void undo\(\)\}/);
     for (const h of [M.COL_ITEM, M.COL_START, M.COL_END, M.COL_DURATION, M.COL_TOTAL, M.COL_FREE, M.COL_CRITICAL, M.COL_PREDECESSORS]) expect(h.trim().length).toBeGreaterThan(2);
-    // Les flèches de SVAR ne sont que fin → début ; la grille de SVAR (en-têtes vides relevés par BAO-0) n'est pas affichée.
+    // GANTT-LIENS (D-258) : les flèches de SVAR prennent leur vrai type (table `TYPE_TO_SVAR`, avant : « 'e2s' » seul) ; la grille de SVAR (en-têtes
+    // vides relevés par BAO-0) n'est pas affichée.
     expect(viewSource).toContain('columns={false}');
-    expect(viewSource).toContain("type: 'e2s' as const");
+    expect(viewSource).toContain("type: TYPE_TO_SVAR[l.type ?? 'fs']");
   });
 
   it('libellés en français, dates par formatDateFr', () => {
