@@ -15,11 +15,11 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { displayText } from '../../../core/domain/project-file';
 import { SURVEY_FORM_EXTENSION, SURVEY_RESPONSE_EXTENSION, checkAnswers, invitationText, type SurveyFormFile } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
-import { DUPLICATE_MESSAGE, DUPLICATE_TITLE } from './messages';
+import { sendWithDuplicateChoice } from './duplicate';
+import { SEND_CANCELLED } from './messages';
 
 const FORM_FILTER = [{ name: 'Questionnaire de sondage', extensions: [SURVEY_FORM_EXTENSION] }];
 const RESPONSE_FILTER = [{ name: 'Réponse à un sondage', extensions: [SURVEY_RESPONSE_EXTENSION] }];
@@ -60,16 +60,11 @@ export function FilePanel({ survey }: { survey: Survey }) {
     run(async () => {
       const filePath = await call('shell.chooseFile', { title: 'Importer un fichier de réponse', filters: RESPONSE_FILTER });
       if (!filePath) return;
-      const send = (onDuplicate?: 'replace' | 'keep') => call('survey.importResponse', { surveyId: survey.id, filePath, ...(onDuplicate ? { onDuplicate } : {}) });
-      let imported;
-      try {
-        imported = await send();
-      } catch (e) {
-        const api = toApiError(e);
-        if (api.code !== 'CONFLICT' || (api.details as { reason?: string } | undefined)?.reason !== 'duplicate_respondent') throw e;
-        // Même nom déjà présent : l'organisateur choisit, jamais en silence.
-        const replace = await askConfirm({ title: DUPLICATE_TITLE, message: DUPLICATE_MESSAGE, confirmLabel: 'Remplacer la réponse', cancelLabel: 'Garder les deux', danger: true });
-        imported = await send(replace ? 'replace' : 'keep');
+      // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'import.
+      const imported = await sendWithDuplicateChoice((onDuplicate) => call('survey.importResponse', { surveyId: survey.id, filePath, ...(onDuplicate ? { onDuplicate } : {}) }));
+      if (imported === null) {
+        toast.info(SEND_CANCELLED);
+        return;
       }
       toast.success(`Réponse de « ${imported.respondentName} » importée`);
     });
