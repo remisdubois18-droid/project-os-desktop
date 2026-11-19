@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-m365-2`
 - **UC** : UC-39, UC-29, UC-32
-- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; tranche poussée sur `claude/conn-m365-2`, à intégrer et à vérifier par l’orchestrateur
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; tranche poussée sur `claude/conn-m365-2` ; relance 1 du 2026-11-19 poussée (corrections de la relecture adverse, questions 1 et 2 closes par les réponses du propriétaire) ; à intégrer et à vérifier par l’orchestrateur
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (jetons de connexion, sécurité), signalé au propriétaire
 - **Mission** : Ce chantier **succède** à CONN-M365 (moteur intégré à D-255 ; écrans non inscrits, catalogue « conçu »).
   Il applique les réponses du propriétaire du 2026-11-18 (D-255) : qui relie un compte Microsoft 365 et envoie : « Aussi
@@ -269,6 +269,7 @@ Inchangée. La pièce jointe ne change pas cette garde (essayé : second envoi d
 - `tests/unit/connectors-verification.test.ts:143` fige `['microsoft-graph', 'conçu']`. L'entrée est passée à « testé sur
   serveur simulé » (mission, point 2) : cet essai échoue (1 essai, vu dans la suite complète).
 - **Demandé** : remplacer la ligne par `['microsoft-graph', TESTED_NETWORK],`. Rien d'autre dans ce fichier.
+- **Relance 1** : appliquée par l'orchestrateur (hors de cette branche) ; ce chantier n'y touche pas.
 
 ### M365-2-D2 — export anonymisé : listes JSON d'adresses et résumé partagé d'un envoi (zone SAV)
 
@@ -289,10 +290,18 @@ Inchangée. La pièce jointe ne change pas cette garde (essayé : second envoi d
   un identifiant de compte connu de l'aide ; essayé), sans avoir à toucher `PERSON_ID_COLUMN`.
 - Effet de bord à connaître : chaque liste de destinataires distincte compte pour une « personne » dans le nombre de
   pseudonymes de l'export.
+- **Constat ajouté à la relance 1 (relecture adverse ; lu dans le code, non essayé ici ; non corrigé, zone SAV)** : le
+  passage borné déclare `connector_m365_accounts.label` comme nom de personne (`anonymize.ts` l. 89), et l'aide remplace
+  ensuite **chaque occurrence** d'un nom relevé dans tout le document (en-tête du fichier, l. 19-21 : « remplacement
+  ensuite générique »). Un compte Microsoft 365 d'une autre personne dont le libellé est un mot courant (« Outlook »)
+  fait donc remplacer ce mot **partout** dans l'export anonymisé (textes libres, résumés, titres). **À décider avec la
+  zone SAV** : retirer `label` de la déclaration (le libellé resterait en clair, alors qu'il porte souvent un nom),
+  ne le remplacer que dans sa colonne, ou exiger une longueur ou une forme minimale avant le remplacement générique.
+  Le guide conseille d'ici là un libellé distinctif.
 
 ### M365-2-D3 — texte pour le journal des contrats (§ 8 de `docs/CONTRACTS.md`)
 
-`| 2026-11-18 | src/core/contracts/api/connectors.ts (connectors.m365MailPreview et connectors.m365MailSend : paramètre facultatif minutes { version, format } ; résultat de connectors.m365MailPreview : M365MailPreview ; types M365MailPreview, M365MailAttachment ; M365SendTrace : attachment ; constantes M365_MINUTES_FORMATS, M365_ATTACHMENT_MAX_BYTES) (chantier CONN-M365-2 ; UC-32, UC-39 ; D-255, D-256) | **Compte rendu publié joint au courriel Microsoft 365.** Avec meetingId, minutes joint une version publiée du compte rendu (fichier de meetings.exportMinutes, Word ou page web) ; l'aperçu nomme la pièce (nom, format, version, dernière version publiée, taille, empreinte) ; l'empreinte de l'accord couvre le message entier et la dernière version publiée ; pièce de plus de 3 Mo refusée ; la trace garde nom, taille et empreinte de la pièce, jamais son contenu. connectors.m365Accounts ne rend plus à un compte que les comptes Microsoft 365 qu'il a reliés (tous à qui administre les connecteurs sur tout l'espace) ; connectors.m365Disconnect et connectors.m365Archive refusent (FORBIDDEN) le compte d'un autre hors cette administration. | Additif pour les types et le paramètre (mailSendInput, MailSendPreview et MailSendTrace inchangés) ; **changement de comportement** de m365Accounts, m365Disconnect et m365Archive en espace d'équipe |`
+`| 2026-11-18 | src/core/contracts/api/connectors.ts (connectors.m365MailPreview et connectors.m365MailSend : paramètre facultatif minutes { version, format } ; résultat de connectors.m365MailPreview : M365MailPreview ; types M365MailPreview, M365MailAttachment ; M365SendTrace : attachment ; constantes M365_MINUTES_FORMATS, M365_ATTACHMENT_MAX_BYTES) (chantier CONN-M365-2 ; UC-32, UC-39 ; D-255, D-256) | **Compte rendu publié joint au courriel Microsoft 365.** Avec meetingId, minutes joint une version publiée du compte rendu (fichier de meetings.exportMinutes, Word ou page web) ; l'aperçu nomme la pièce (nom, format, version, dernière version publiée, taille, empreinte) ; l'empreinte de l'accord couvre le message entier et la dernière version publiée ; pièce de plus de 2 Mo refusée (M365_ATTACHMENT_MAX_BYTES, abaissée de 3 à 2 Mo à la relance 1 du 2026-11-19) ; la trace garde nom, taille et empreinte de la pièce, jamais son contenu. connectors.m365Accounts ne rend plus à un compte que les comptes Microsoft 365 qu'il a reliés (tous à qui administre les connecteurs sur tout l'espace) ; connectors.m365Disconnect et connectors.m365Archive refusent (FORBIDDEN) le compte d'un autre hors cette administration. | Additif pour les types et le paramètre (mailSendInput, MailSendPreview et MailSendTrace inchangés) ; **changement de comportement** de m365Accounts, m365Disconnect et m365Archive en espace d'équipe |`
 
 ### M365-2-D4 — décision technique à valider : ce qui vaut « administre les connecteurs »
 
@@ -306,14 +315,6 @@ Inchangée. La pièce jointe ne change pas cette garde (essayé : second envoi d
   comme telle dans l'écran des rôles. Plus lisible pour qui règle les droits, mais une méthode de plus au contrat et
   aux inventaires. À trancher par l'orchestrateur ; le changement tiendrait dans `handlers.ts` et le bloc du catalogue.
 
-### M365-2-D6 — essai de parité des libellés du Journal : motif qui ignore les genres à chiffre (zone COORD)
-
-- `tests/integration/w4-1-journal-genres-ecran.test.ts:11` lit la table de l'écran avec le motif `([a-z_]+)` : les clés
-  `m365_account` et `m365_send` (un chiffre) ne sont pas lues côté écran, alors qu'elles sont bien dans les deux tables,
-  au même texte. L'essai échoue (1 essai, suite complète). Les genres existent déjà dans les espaces : ils ne sont pas
-  renommés.
-- **Demandé** : `([a-z0-9_]+)` dans ce motif. Rien d'autre.
-
 ### M365-2-D5 — passages et suites à valider (annonce, procédure P-6)
 
 - `tests/unit/migrations-frozen.test.ts` : empreinte de `connectors.0009_m365_piece_jointe` ajoutée
@@ -325,13 +326,27 @@ Inchangée. La pièce jointe ne change pas cette garde (essayé : second envoi d
   `conn-m365-03-comptes-vus-par-l-administrateur` dans `test-results/screens/` ; aucune n'est insérée dans le guide (les
   images du guide ne sont pas attribuées).
 
+### M365-2-D6 — essai de parité des libellés du Journal : motif qui ignore les genres à chiffre (zone COORD)
+
+- `tests/integration/w4-1-journal-genres-ecran.test.ts:11` lit la table de l'écran avec le motif `([a-z_]+)` : les clés
+  `m365_account` et `m365_send` (un chiffre) ne sont pas lues côté écran, alors qu'elles sont bien dans les deux tables,
+  au même texte. L'essai échoue (1 essai, suite complète). Les genres existent déjà dans les espaces : ils ne sont pas
+  renommés.
+- **Demandé** : `([a-z0-9_]+)` dans ce motif. Rien d'autre.
+- **Relance 1** : appliquée par l'orchestrateur (hors de cette branche) ; ce chantier n'y touche pas.
+
 ## Questions au propriétaire
 
-1. **Format du compte rendu joint** : aujourd'hui le produit sait faire un **document Word** ou une **page web (HTML)** ;
-   il ne fait pas de PDF. Faut-il joindre le Word seulement, ou laisser choisir Word ou page web (Word proposé d'abord) ?
-   Sans réponse, la session propose le choix, Word d'abord, et le dit au journal.
-2. **Liste des comptes Microsoft 365** : un Responsable de projet voit-il les comptes des autres personnes du poste
-   (adresses comprises), ou seulement le sien ? Sans réponse : seulement le sien (l'Administrateur voit tout).
+Aucune question ouverte. Les deux questions de la tranche sont **closes** par les réponses du propriétaire du 2026-11-18
+(D-256), recopiées mot pour mot :
+
+1. **Format du compte rendu joint** (Word seulement, ou choix entre Word et page web ?) — réponse : « Word ou page
+   web ». **Décision confirmée.** La livraison y est conforme : le choix est proposé, Word d'abord, page web ensuite ;
+   il n'y a pas de PDF.
+2. **Liste des comptes Microsoft 365 pour un chef de projet** (les comptes des autres, ou seulement le sien ?) —
+   réponse : « Seulement le sien ». **Décision confirmée.** La livraison y est conforme : la liste ne rend à un compte
+   que les comptes Microsoft 365 qu'il a reliés ; seul qui administre les connecteurs sur tout l'espace les voit tous.
+   Relance 1 : le Journal ne porte plus que le libellé du compte (voir « Relance 1 »).
 
 ## Journal
 
@@ -508,4 +523,139 @@ sans les colonnes du compte.
   types. Le panneau « Connecteurs » n'a pas été relu dans le thème sombre.
 - Les trois limites de CONN-M365 sur l'agenda et les jetons restent vraies (voir sa fiche).
 
-**Décisions encore ouvertes** : questions 1 et 2 ci-dessus ; demandes M365-D1, M365-D3, M365-2-D1 à M365-2-D6.
+**Décisions encore ouvertes** (mis à jour à la relance 1) : aucune question au propriétaire (1 et 2 closes, D-256) ; demandes
+M365-D1, M365-D3, M365-2-D2, M365-2-D3 (texte du journal des contrats), M365-2-D4 et M365-2-D5 ; M365-2-D1 et M365-2-D6 sont
+appliquées par l'orchestrateur. Voir aussi les points ouverts de la « Relance 1 ».
+
+### Relance 1 (2026-11-19)
+
+**À savoir d'abord — deux sessions ont traité cette relance en même temps.** Le commit `33ac81e` (autre session) était
+déjà sur `claude/conn-m365-2` quand cette session a voulu pousser son propre commit, fait séparément sur les mêmes
+points : le push a été refusé. Rien n'a été écrasé ni forcé : cette session a mis son commit de côté (jamais poussé), est
+repartie de `33ac81e`, l'a **relu et vérifié** (commandes ci-dessous), puis n'y a ajouté que ce qui manquait (deux
+essais et cette section). Les deux versions corrigeaient les mêmes points de la même façon ; les numéros de ligne
+ci-dessous sont ceux de la branche poussée. [Résultat vérifié pour ce qui est marqué « rejoué ici »]
+
+**Réponses du propriétaire (2026-11-18, D-256)** : questions 1 (« Word ou page web ») et 2 (« Seulement le sien ») closes
+dans « État », « Questions au propriétaire » et « Décisions encore ouvertes » ; M365-2-D5 rangée avant M365-2-D6.
+M365-2-D1 et M365-2-D6 : non touchées (appliquées par l'orchestrateur, hors de cette branche).
+
+**Point par point**
+
+1. **Journal et « Seulement le sien »** — fait. Les résumés de la vie d'un compte ne portent plus que son libellé : ni
+   adresse, ni application, ni annuaire (`src/backend/modules/connectors/microsoft/service.ts:361` création, `:510`
+   connexion ; commentaire de `record`, `:306-312`). L'adresse reste dans la table. Les résumés d'**envoi** gardent les
+   adresses complètes (D-255), inchangés. Essais : `tests/integration/conn-m365-droits.test.ts:206-249`.
+   **Constat à connaître** [Résultat vérifié, rejoué ici] : le contournement **ne se reproduit pas tel que décrit**. Un
+   Responsable attribué sur tout l'espace ne reçoit **aucun** événement sans projet par `backup.auditQuery`
+   (`src/backend/modules/backup/audit.ts`, lecture d'un compte qui n'est pas administrateur : « aucun événement sans
+   projet », SEC-5) ; seul un compte à qui **toutes** les capacités d'administration sont accordées sur l'espace les lit,
+   et ce compte voit déjà tous les comptes Microsoft 365 dans la liste. L'essai demandé (Responsable de l'espace) était
+   donc vert avant la correction ; l'essai **rouge** est celui qui lit le Journal en Administrateur (sortie gardée :
+   « expected … not to contain 'camille.essai@exemple.test' », 1 échoué | 14 réussis). La correction reste utile (moins
+   de données personnelles au Journal et dans son export CSV) ; elle ne ferme pas une fuite observée.
+   `tests/integration/conn-m365-station.test.ts:83-90` (essai de CONN-M365) attendait l'application, l'annuaire et
+   l'adresse dans ces événements : aligné (libellé présent, les trois absents).
+2. **Refus de Contributeur, Valideur, Observateur par le contrôle d'accès** — fait
+   (`tests/integration/conn-m365-droits.test.ts:301-359`). Chaque compte relie d'abord **son propre** compte Microsoft 365
+   sous une attribution de Responsable, retirée ensuite : la règle de propriété du service ne peut plus refuser à sa
+   place ; le message `/n’a pas la permission/` est exigé pour `m365Create`, `m365Connect`, `m365Test`,
+   `m365Disconnect`, `m365Archive`, `m365Agenda`, `m365MailPreview`, `m365MailSend`, `m365InvitePreview`, `m365InviteSend`.
+   **Non fait, et pourquoi** : `m365Accounts` ne peut pas être refusée par le contrôle d'accès à ces trois rôles — c'est
+   une **lecture**, et ces trois préréglages ont la lecture des connecteurs ; la liste leur rend seulement le compte
+   qu'ils ont eux-mêmes relié (essayé dans le même bloc), et un rôle sans cette lecture est refusé par le contrôle
+   d'accès (essai dédié, `:348-358`). Passer la liste en « modification » pour obtenir le refus changerait l'écran des rôles : non fait,
+   à trancher par l'orchestrateur s'il le veut.
+   Preuve que l'ancien essai était faible [rejoué par cette session sur sa version mise de côté, essai équivalent] :
+   chaque méthode passée une à une en lecture dans le catalogue des droits — ancien essai « 3 passed » pour
+   `m365MailSend`, `m365InviteSend`, `m365Agenda`, `m365Connect`, `m365Disconnect`, `m365Archive`, `m365MailPreview`,
+   `m365InvitePreview` (il ne voyait rien) ; nouvel essai « 3 failed » pour les dix méthodes.
+3. **Mineurs**
+   - `administers()` — fait : `m365Administers` (`src/backend/modules/connectors/microsoft/handlers.ts:45-57`), repli
+     fermé (équipe sans compte choisi : non, `:49` ; lecture en échec : non, `:54`) ; essai `tests/unit/conn-m365-admin.test.ts`.
+     La liste ne relit les droits que s'il existe un compte relié par un autre (`service.ts:328`) ; essai ajouté par cette
+     session, `tests/integration/conn-m365-droits.test.ts:251-268`, prouvé rouge en retirant la condition
+     (« expected [ 'access.status', …(1) ] to deeply equal [] »), puis vert.
+   - `M365_ATTACHMENT_MAX_BYTES` — fait : 2 Mo (`src/core/contracts/api/connectors.ts:231-236`), message du refus
+     (`service.ts:884`), guide (`docs/guide/12-connecteurs-assistants.md:360-364` : « reste à confirmer sur un compte
+     réel »). Texte de M365-2-D3 mis à jour.
+   - `MicrosoftMeetingPanel.tsx` — fait : état « lecture en cours » et aperçu désactivé pendant `meetings.get`
+     (`MicrosoftMeetingPanel.tsx:132`, `:199-211` ; règle pure `src/core/connectors/microsoft/minutes-read.ts`, essai
+     `tests/unit/conn-m365-ecran.test.ts`). Pas d'essai d'écran isolé : la configuration des essais n'a pas de DOM.
+   - `mimeText` — retirée (`src/core/connectors/microsoft/mime.ts`, 27 lignes ; aucun appelant).
+   - `connectors.ts` — commentaire d'origine remis juste au-dessus de `m365MailInput` (`:237-238`).
+   - `conn-m365-piece.test.ts:119-125` — fait : 76 caractères vérifiés pour le contenu encodé (les lignes pleines en font
+     76), 998 pour toute ligne, et le commentaire le dit.
+   - `conn-m365-anonymise.test.ts:133-150` — fait : le corps de l'`it.fails` sort sans erreur si l'export ne se lit pas ou
+     ne porte pas les deux résumés ; seul le motif attendu peut le faire échouer. Vu par cette session sur sa version
+     mise de côté : export rendu illisible — ancien essai « 1 expected fail » (il ne voyait rien), nouvel essai « 1 failed ».
+   - `label` dans `backup/anonymize.ts` — constat ajouté à M365-2-D2, **non corrigé** (zone SAV), non rejoué.
+
+**Ajouts de cette session par-dessus `33ac81e`**
+- `tests/integration/conn-m365-droits.test.ts:251-268` : l'essai de la relecture des droits (ci-dessus).
+- `tests/e2e/conn-m365-ecrans.spec.ts:88-96` et trois appels : `awayFromMinuteEnd`. Un accord ne vaut que dans la minute
+  de son aperçu (règle du produit, inchangée) ; l'e2e a échoué une fois ici pour cette seule raison (aperçu à 00:55,
+  envoi à 00:56 : « revoyez l’aperçu. Rien n’a été envoyé », 1 failed | 5 passed). L'essai n'ouvre plus d'aperçu dans les
+  quinze dernières secondes d'une minute. Le produit n'est pas changé.
+
+**Fichiers touchés par la relance** (tous attribués, ou partagé annoncé) : `microsoft/service.ts`, `microsoft/handlers.ts`,
+`src/core/connectors/microsoft/mime.ts`, `minutes-read.ts` (nouveau), `src/core/contracts/api/connectors.ts` (borne et
+commentaire, entrées `m365*` seulement), `MicrosoftMeetingPanel.tsx`, les essais `conn-m365-*` (dont `conn-m365-admin` et
+`conn-m365-ecran`, nouveaux), l'e2e, `docs/guide/12-connecteurs-assistants.md` (section Outlook seulement), cette fiche.
+Non touchés : `docs/CONTRACTS.md`, le registre, `docs/STATUS.md`, `.github/`, `src/core/access/catalog.ts`,
+`backup/anonymize.ts`, `backup/audit.ts`.
+
+**Commandes exécutées par cette session sur l'état poussé** (2026-11-19, Linux, conteneur de la session ; décomptes recopiés)
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CONN-M365-2`, au début et à la fin : 0 bloquant
+  nouveau, 0 bloquant connu, 0 point à examiner, 2 informations (`connectors.ts` cité par COORD et CONN-S2c) ;
+  « Verdict : aucun chevauchement trouvé ».
+- `npm ci` : code 0. `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `npx vitest run` sur les dix fichiers `tests/unit/conn-m365-*.test.ts` et `tests/integration/conn-m365-*.test.ts` :
+  « Test Files 10 passed (10) ; Tests 103 passed | 1 expected fail (104) » — 0 échoué, 0 ignoré ; l'échec attendu est
+  la limite de M365-2-D2.
+- `node scripts/build.mjs` : code 0.
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/meetings.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/connectors.spec.ts --trace off` :
+  « 9 passed (58.5s) », 0 échoué, 0 ignoré.
+- Inventaires, lancés sur la version mise de côté de cette session (mêmes changements de comportement), **non rejoués sur
+  l'état poussé** : `connectors-policy`, `connectors-verification`, `connectors-portees`, `recovery-fields-inventory`,
+  `f3b-garde-inventaire`, `migrations-frozen`, `w4-1-journal-genres-ecran`, essais `access*` et `connectors-contract*` :
+  « Tests 2 failed | 316 passed | 1 skipped (319) » — les 2 échecs sont ceux de M365-2-D1
+  (`connectors-verification`) et de M365-2-D6 (`w4-1-journal-genres-ecran`), corrigés par l'orchestrateur hors de
+  cette branche.
+- **Non exécutés** : la suite complète `npx vitest run` (lancée, puis arrêtée quand le push a été refusé : aucun décompte) ;
+  `npm run verify` ; les autres e2e ; aucune exécution GitHub Actions.
+
+**Limites et points ouverts**
+- Aucun compte Microsoft réel : la borne de 2 Mo et l'acceptation du message par Microsoft restent à confirmer.
+- L'état « lecture en cours » de l'écran est prouvé par sa règle pure, pas par un essai d'écran ni par l'e2e (état trop bref).
+- Deux sessions sur la même relance : si l'autre session pousse encore, sa fiche et celle-ci seront à rapprocher par
+  l'orchestrateur.
+- Ligne 6 de cette fiche (« Niveau du modèle »), écrite au moment A, nomme un modèle : non touchée ici, à l'orchestrateur
+  de voir si elle contredit la règle « aucun identifiant de modèle dans le dépôt ».
+- L'intégration et la vérification sur le produit assemblé reviennent à l'orchestrateur.
+
+**Complément de la session qui a poussé `33ac81e`** (2026-11-19 ; section ci-dessus relue et gardée telle quelle, rien n'y est réécrit)
+- Rapprochement fait : le second journal de cette session, rédigé séparément, **n'a pas été poussé** (il doublait la
+  section ci-dessus). Push refusé une fois (la branche avait reçu `f242113`) : reprise par avance rapide, sans forcer.
+- **Suite complète `npx vitest run`, jouée sur `33ac81e`** (donc avant les deux ajouts d'essais de `f242113`, qui ne
+  changent aucun fichier de `src/`) : « Test Files 8 failed | 1596 passed | 5 skipped (1609) ; Tests 21 failed | 17860
+  passed | 3 expected fail | 202 skipped (18086) ; Duration 1751.86s », code 1. Les 8 fichiers en échec sont les mêmes
+  qu'à la tranche : `tests/unit/connectors-verification.test.ts` (1 essai, M365-2-D1) et
+  `tests/integration/w4-1-journal-genres-ecran.test.ts` (1 essai, M365-2-D6), corrigés par l'orchestrateur hors de
+  cette branche ; et 6 sans rapport, lecteur OneNote facultatif absent du conteneur : `documents-one` (4 essais),
+  `formats-pieces` unitaire et intégration (1 et 1), `formats-matrix` (1), `one-wasm-component` (10),
+  `one-wasm-parity` (2) — 19 essais.
+- e2e joués sur `33ac81e` :
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/meetings.spec.ts tests/e2e/conn-jt-jira.spec.ts tests/e2e/connectors.spec.ts --trace off` :
+  « 10 passed (1.1m) », 0 échoué, 0 ignoré. Non rejoués sur `f242113` par cette session.
+- Rejoué sur `f242113` par cette session : les dix fichiers d'essais du chantier, « Test Files 10 passed (10) ; Tests 103
+  passed | 1 expected fail (104) » ; contrôle des chevauchements, « Verdict : aucun chevauchement trouvé ».
+- Preuves rouges vues par cette session avant ses correctifs : Journal lu par l'Administrateur « 1 failed | 1 passed | 13
+  skipped (15) » ; catalogue des droits faussé (huit méthodes en lecture, puis rétabli à l'identique) : ancien fichier
+  réussi, nouveau « 3 failed » ; repli fermé « 4 failed | 1 passed (5) » ; borne de la pièce « 2 failed | 8 skipped (10) » ;
+  état de l'écran « 4 failed | 1 passed (5) » ; `it.fails` avec préparation cassée, avant « 1 expected fail », après « 1 failed ».
+- Point ouvert ajouté [Proposition] : l'application et l'annuaire ont été retirés du Journal avec l'adresse (choix le
+  plus strict) alors qu'ils désignent l'organisation, pas la personne ; à rétablir d'une ligne si l'orchestrateur les
+  veut. Les événements `m365_account` écrits avant la relance gardent leur ancien texte.
+- Constat : la fiche attribue `tests/unit-web/conn-m365-*.test.tsx`, mais la configuration ne collecte que
+  `tests/unit-web/**/*.test.ts` (`tests/helpers/config-essais.mts` l. 10) : un essai `.tsx` n'y serait jamais joué.
