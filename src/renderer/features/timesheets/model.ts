@@ -71,6 +71,33 @@ export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: 
   return { entries, invalid };
 }
 
+/** Droit du compte courant lu dans l'aperçu de ses droits (`permissionFor`), sans appel « pour voir ». */
+export type EntryPermission = 'yes' | 'partial' | 'no';
+
+export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
+export const READ_ONLY_ACCOUNT =
+  'Votre rôle permet de lire les temps de ce projet, pas d’en saisir : la saisie revient aux comptes qui peuvent modifier les éléments du projet.';
+
+/**
+ * La grille offre-t-elle la saisie ? Seulement si le projet se modifie **et** si le compte tient, sans condition, le droit de saisir ses
+ * temps dans ce projet (réponse du propriétaire, D-260 : un compte en lecture seule lit, il ne saisit pas). Sinon : lecture seule, et la
+ * raison à dire (celle du projet d'abord : elle vaut pour tous les comptes).
+ */
+export function entryAccess(input: { projectWritable: boolean; permission: EntryPermission }): { editable: boolean; reason: string | null } {
+  if (!input.projectWritable) return { editable: false, reason: READ_ONLY_PROJECT };
+  if (input.permission !== 'yes') return { editable: false, reason: READ_ONLY_ACCOUNT };
+  return { editable: true, reason: null };
+}
+
+/**
+ * Flèches haut et bas dans une colonne de la grille : la ligne de la case **active** la plus proche dans le sens `step`, en sautant les
+ * cases désactivées ; `null` au bord de la grille ou s'il n'en reste aucune (le curseur ne bouge pas).
+ */
+export function nextEnabledRow(enabled: readonly boolean[], from: number, step: -1 | 1): number | null {
+  for (let i = from + step; i >= 0 && i < enabled.length; i += step) if (enabled[i]) return i;
+  return null;
+}
+
 /** Écart dit en toutes lettres, jamais par la seule couleur : « + 1 (au-delà du prévu) », « − 6 (en deçà du prévu) », « 0 ». */
 export function varianceText(variance: number | null, format: (n: number) => string): string {
   if (variance === null) return '—';
