@@ -35,8 +35,10 @@ describe('noms connus', () => {
   });
 
   it('un nom ne se recolle pas par-dessus un séparateur de données ou une fin de ligne', () => {
+    // Relance 1 (réponse du propriétaire : « Oui, 4 lettres et + ») : le nom de famille seul est désormais masqué ; le prénom
+    // ne se recolle toujours pas par-dessus le séparateur ou la fin de ligne.
     const m = maskText('Jean | Martin\nJean\nMartin', KNOWN);
-    expect(m.text).toBe('Jean | Martin\nJean\nMartin');
+    expect(m.text).toBe('Jean | Personne 1\nJean\nPersonne 1');
   });
 
   it('un nom trop court (une ou deux lettres) n’est pas cherché', () => {

@@ -10,13 +10,14 @@ import { ADMIN_INTRO, LOCAL_INTRO, LOCAL_TITLE, MASKED_CHECK, MASKED_INTRO, MASK
 export function AnonymizedPreview({ preview }: { preview: Pick<AskPreview, 'config' | 'assistant' | 'request'> }) {
   const outside = preview.config.sendsOutside;
   const admin = preview.assistant.kind === 'administration';
-  const masked = outside && !admin;
+  // Tout envoi hors du poste est masqué, question de l'assistant « Administration » comprise (relance 1, I3).
+  const masked = outside;
   const text = sentTextOf(preview.request.body) ?? preview.request.body;
   return (
-    <div data-anonymized-preview={masked ? 'masque' : outside ? 'sans-masquage' : 'local'}>
+    <div data-anonymized-preview={masked ? 'masque' : 'local'}>
       <strong className="small">{outside ? MASKED_TITLE : LOCAL_TITLE}</strong>
       <p className="small muted" data-anonymized-intro>
-        {masked ? MASKED_INTRO : admin ? ADMIN_INTRO : LOCAL_INTRO}
+        {masked ? (admin ? ADMIN_INTRO : MASKED_INTRO) : LOCAL_INTRO}
       </p>
       {/* Un bloc `div` et non `pre` : l'aperçu garde un seul `pre`, celui du contenu technique de la requête. */}
       <div className="providers-pre" data-sent-text tabIndex={0} role="group" aria-label={outside ? MASKED_TITLE : LOCAL_TITLE}>

@@ -13,11 +13,19 @@
  * - **Marque** (`provider_fills`) : élément, champ, événement de l'écriture, connexion, tailles — **aucune valeur**. La
  *   valeur d'avant est relue dans l'historique de l'élément au moment d'annuler. **Aucune réponse n'est gardée** : ni
  *   `provider_answers`, ni la table des marques.
- * - Champs permis : textes courts et longs non calculés. Espace individuel seulement (en équipe : refus avant toute
- *   lecture ; le comportement d'une écriture imbriquée depuis une méthode non captée n'a pas été éprouvé, voir la fiche).
+ * - Champs permis (décision du propriétaire, 2026-11-18 : « Tous les champs », champ « personne » compris) : tout
+ *   champ **non calculé**, sauf la référence à un autre élément (elle demanderait d'envoyer la liste des autres
+ *   éléments : hors de cette demande, dit au refus). La réponse est convertie selon le type du champ (`fill-value.ts`)
+ *   et une réponse qui ne se convertit pas n'est jamais écrite. Les options d'une liste et le libellé du champ sont de
+ *   la structure : ils ne passent pas par le masquage (`contexts/fill.ts`).
+ * - **Étiquette inconnue** (relance 1, M6) : une réponse qui cite une étiquette que ce poste n'a pas posée est refusée
+ *   et dite à l'écran ; elle n'est jamais écrite dans le champ.
+ * - Espace individuel seulement (en équipe : refus avant toute lecture ; le comportement d'une écriture imbriquée depuis
+ *   une méthode non captée n'a pas été éprouvé, voir la fiche).
  */
 import type { FillMark, FillPreview, FillResult } from '../../../core/contracts/api/assistantFill';
-import type { HistoryEvent, Item, ProjectDetail } from '../../../core/contracts/entities';
+import type { FieldValue, HistoryEvent, Item, ProjectDetail } from '../../../core/contracts/entities';
+import type { FieldDef } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
@@ -25,12 +33,17 @@ import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
-import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
-import { buildFillContext, FILL_SYSTEM } from './contexts/fill';
+import { checkedWithoutMask, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { buildFillContext, FILLABLE_TYPES, FILL_SYSTEM, fillText } from './contexts/fill';
+import { convertFillReply, currentAsText } from './fill-value';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
 
 export const FILL_TEAM_REFUSAL = 'Espace d’équipe : le remplissage d’un champ par l’assistant n’est proposé qu’en espace individuel dans cette version : rien n’a été lu ni envoyé.';
-export const FILL_FIELD_REFUSAL = 'L’assistant ne remplit que les champs de texte (court ou long) non calculés : ni personne, ni date, ni nombre, ni liste.';
+export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l’assistant ne le remplit pas, personne ne le saisit.';
+export const FILL_REFERENCE_REFUSAL = 'Ce champ désigne un autre élément du projet : l’assistant ne le remplit pas (il faudrait lui envoyer la liste des autres éléments). Choisissez-le à la main.';
+export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
+  `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''} (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
+export const FILL_INVALID = (fieldLabel: string, reason: string): string => `La réponse de l’assistant ne convient pas au champ « ${fieldLabel} » (${reason}) : rien n’a été écrit dans le champ.`;
 export const FILL_CHANGED = 'L’élément, la connexion ou les données à envoyer ont changé depuis l’aperçu : rien n’a été envoyé ni écrit. Revoyez l’aperçu puis confirmez.';
 export const FILL_UNDO_CHANGED = 'Ce champ a été modifié depuis le remplissage par l’assistant : rien n’a été écrasé. Modifiez-le à la main si besoin.';
 export const FILL_UNDO_DONE = 'Ce remplissage a déjà été annulé.';
@@ -38,8 +51,6 @@ export const FILL_EMPTY = 'La réponse de l’assistant est vide : rien n’a é
 export const FILL_WRITTEN_NOTICE = 'Après votre confirmation, le champ est rempli tout de suite, marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ.';
 const FILL_FAILED = 'L’envoi à l’assistant a échoué : rien n’a été écrit dans le champ.';
 const FILL_NOT_WRITTEN = 'La réponse a été reçue mais le champ n’a pas pu être écrit (élément modifié pendant l’envoi, ou valeur refusée par la méthode) : rien n’a été écrit.';
-const FILL_TEXT_MAX = 500;
-const FILL_LONG_MAX = 20000;
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const PREVIEW_MAX = 50;
 /** Accord demandé : celui de l'assistant « Projet » (tâche de question), dont cette demande n'envoie qu'un sous-ensemble. */
@@ -72,7 +83,9 @@ interface Prepared {
   conn: LedgerConnection;
   built: LedgerRequest;
   item: Item;
-  long: boolean;
+  field: FieldDef;
+  /** Texte exact envoyé (structure et données). */
+  sent: string;
   masked: MaskedForSend | null;
   token: string;
 }
@@ -108,22 +121,28 @@ export class FillService {
     const type = findType(method, item.typeKey);
     const field = type?.fields.find((f) => f.key === p.fieldKey);
     if (!type || !field) throw new PosError('VALIDATION', `Le champ « ${p.fieldKey} » n’existe pas pour cet élément.`);
-    if ((field.type !== 'text' && field.type !== 'longtext') || field.formula !== undefined) throw new PosError('VALIDATION', FILL_FIELD_REFUSAL);
-    const long = field.type === 'longtext';
-    const current = item.fields[field.key];
+    if (field.formula !== undefined) throw new PosError('VALIDATION', FILL_COMPUTED_REFUSAL);
+    const fieldType = FILLABLE_TYPES.find((t) => t === field.type);
+    if (!fieldType) throw new PosError('VALIDATION', FILL_REFERENCE_REFUSAL);
     const context = buildFillContext({
       ref: item.ref,
       typeLabel: type.label,
       title: item.title,
       stateLabel: findState(findWorkflow(method, type.key), item.state)?.label ?? null,
       fieldLabel: field.label,
-      long,
-      current: typeof current === 'string' ? current : null,
+      fieldType,
+      ...(fieldType === 'enum' || fieldType === 'multienum' ? { options: (field.options ?? []).map((o) => o.label) } : {}),
+      min: field.min,
+      max: field.max,
+      // Valeur actuelle jointe quel que soit son type (personne, nombre, option…), écrite en texte et masquée comme le reste.
+      current: currentAsText(field, item.fields[field.key] as FieldValue | undefined),
       instruction: p.instruction?.trim() || null,
       ...(token ? { token } : {}),
     });
-    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.text, [`[${context.ref}]`]);
-    const built = this.ledger.chatRequest(conn, { system: FILL_SYSTEM, messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
+    // Seules les données sont masquées : le libellé du champ, la consigne du type et les options de liste sont de la structure.
+    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, [`[${context.ref}]`]);
+    const sent = fillText(context.head, masked ? masked.text : context.data);
+    const built = this.ledger.chatRequest(conn, { system: FILL_SYSTEM, messages: [{ role: 'user', content: sent }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, item: [item.id, item.rev], field: field.key });
     const preview: FillPreview = {
@@ -135,7 +154,7 @@ export class FillService {
       size: built.shown.body.length,
       fingerprint,
     };
-    return { preview, conn, built, item, long, masked, token: context.token };
+    return { preview, conn, built, item, field, sent, masked, token: context.token };
   }
 
   async preview(p: FillInput): Promise<FillPreview> {
@@ -192,10 +211,13 @@ export class FillService {
     } catch {
       return fail('bad_request', FILL_CHANGED);
     }
-    // Réponse retraduite sur le poste, en texte simple ; un texte court tient en une ligne.
-    const raw = (masked ? masked.restoreText(reply.text) : reply.text).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
-    const value = (prepared.long ? raw.trim().slice(0, FILL_LONG_MAX) : raw.replace(/\s+/g, ' ').trim().slice(0, FILL_TEXT_MAX)).trim();
-    if (!value) return fail('invalid_response', FILL_EMPTY);
+    // Réponse retraduite sur le poste. Une étiquette que ce poste n'a pas posée n'est jamais écrite : refus, dit à l'écran.
+    const restored = masked ? masked.restoreChecked(reply.text) : checkedWithoutMask(prepared.sent, reply.text);
+    if (restored.unknown.length) return fail('unknown_label', FILL_UNKNOWN_LABEL(restored.unknown));
+    // Valeur convertie selon le type du champ (nombre, date, option exacte, booléen…) ; sinon rien n'est écrit.
+    const converted = convertFillReply(prepared.field, restored.text);
+    if (!converted.ok) return fail('invalid_response', converted.empty ? FILL_EMPTY : FILL_INVALID(preview.field.label, converted.reason));
+    const value = converted.value;
 
     // Écriture ordinaire de l'élément, à la révision de l'aperçu : un élément modifié pendant l'envoi n'est pas écrasé.
     let updated: Item;

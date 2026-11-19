@@ -144,8 +144,10 @@ export class AskService {
     const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes });
     // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
     // question) part sous étiquettes ; les références citées et les balises restent. La table n'est jamais gardée : elle
-    // est recalculée à l'envoi (étiquettes déterministes). L'Administration n'envoie que des clés de méthode : non masquée.
-    const masked = p.assistant === 'administration' ? null : await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`));
+    // est recalculée à l'envoi (étiquettes déterministes). L'Administration envoie des clés et des libellés de méthode
+    // **et la question libre de la personne** : son texte est masqué de la même façon (relance 1, I3), sans projet (noms
+    // de la liste des personnes et des comptes, courriels, téléphones, adresses, montants avec devise).
+    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`));
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
@@ -159,7 +161,7 @@ export class AskService {
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
       sent: context.sent,
       notSent: context.notSent,
-      // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps dit de la demande « ne rien conserver » (étape 2).
+      // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
       notices: [...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
       request: built.shown,
       size: built.shown.body.length,

@@ -112,4 +112,47 @@ describe('demande de formule', () => {
     await expect(app.call('assistantFill.formulaPreview', withValue as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(chats()).toHaveLength(0);
   });
+
+  it('relance 1 — le masquage ne touche ni clé ni libellé de la structure : seule la consigne de la personne est masquée', async () => {
+    await app.call('people.add', { name: 'Mia Durand' });
+    const c = await connect();
+    const p = {
+      configId: c.id,
+      typeLabel: 'Suivi de Mia Durand',
+      fields: [
+        { key: 'mia_durand', label: 'Mia Durand', type: 'number' },
+        { key: 'reste', label: 'Reste 12 500 €', type: 'number' },
+      ],
+      targetKey: 'reste',
+      instruction: 'Le reste dû à Mia Durand (mia@mairie.example), plafonné à 12 500 €.',
+    };
+    const preview = await app.call('assistantFill.formulaPreview', p);
+    const body = JSON.parse(preview.request.body) as { messages: { role: string; content: string }[] };
+    const text = body.messages.find((m) => m.role === 'user')!.content;
+    expect(text).toContain('Type d’objet : Suivi de Mia Durand');
+    expect(text).toContain('mia_durand | Mia Durand | number');
+    expect(text).toContain('reste | Reste 12 500 € | number');
+    expect(text).toContain('Ce que la personne veut calculer : Le reste dû à Personne 1 (Courriel 1), plafonné à Montant A.');
+    expect(preview.notices.join(' ')).toContain('étiquettes');
+  });
+
+  it('relance 1 (D6) — trace de l’envoi : une ligne par demande, sans contenu ; échec tracé aussi', async () => {
+    const c = await connect();
+    const db = () => app.requireSession().db;
+    const rows = () => db().all<Record<string, unknown>>('SELECT * FROM provider_formula_runs ORDER BY at, rowid');
+    const preview = await app.call('assistantFill.formulaPreview', input(c.id));
+    expect(rows()).toEqual([]);
+    await app.call('assistantFill.formula', { ...input(c.id), fingerprint: preview.fingerprint });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ config_id: c.id, outcome: 'proposed', error_kind: null, sent_chars: preview.request.body.length, by_name: expect.any(String), destination: expect.any(String) });
+    server.set({ reply: () => 'pas une formule' });
+    const again = await app.call('assistantFill.formulaPreview', input(c.id));
+    await app.call('assistantFill.formula', { ...input(c.id), fingerprint: again.fingerprint });
+    server.set({ mode: 'server-error' });
+    const third = await app.call('assistantFill.formulaPreview', input(c.id));
+    await app.call('assistantFill.formula', { ...input(c.id), fingerprint: third.fingerprint });
+    expect(rows().map((r) => r.outcome)).toEqual(['proposed', 'unreadable', 'failed']);
+    const stored = JSON.stringify(rows());
+    for (const content of ['reste à engager', 'montant_prevu', 'Montant prévu', 'pas une formule', '"op"']) expect(stored, content).not.toContain(content);
+  });
 });
