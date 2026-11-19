@@ -8,7 +8,7 @@
 - **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
   UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
   sur le modèle de `finance.budget`)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
   corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
   aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans
@@ -335,3 +335,33 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-19 — **étape 1 atteinte** (contrat et calcul pur), poussée seule sur `claude/bao-10-marches-achats`.
+  - UC : UC-18 (marchés, avenants, pièces d'achat, fournisseurs ; aucun seuil imposé, R-06, R-12).
+  - Fichiers attribués créés : `src/core/contracts/api/procurement.ts` (types du bloc, du calcul, du raccord ; paramètres
+    des trois méthodes, non encore branchés), `src/core/procurement/{index,config,compute,budget-feed,recommended}.ts`,
+    `tests/unit/bao10-{config,calcul,alertes,raccord-budget,exemple}.test.ts`.
+  - Fichier partagé (ajout seul) : `docs/guide/06-risques-budget.md`, section « ## Marchés et achats » ajoutée après
+    « ## Au tableau de bord » (dernière section du fichier sur ma base ; à placer avant « Analyses du projet » de BAO-22 à
+    l'intégration).
+  - Choix de forme (fiche : « choisis la forme la plus simple et dis-la ») : **un type de pièce = une nature** (`kind`
+    fixe : `quote`, `order`, `invoice`), pas de `kindField`. Liens entre pièces : `quoteField` (commande → devis suivi) et
+    `orderField` (facture → commande facturée), facultatifs. « Consommé » d'un marché = le plus grand du commandé et du
+    facturé ; sans plafond saisi, le montant actuel sert de plafond (dit dans l'explication). Sans `noticeHorizonDays`,
+    seule une date limite de préavis **passée** donne une alerte (aucun horizon inventé). Seuils : une alerte par marché,
+    le plus haut seuil atteint, sur le montant actuel (sinon initial). Un type ne joue qu'un rôle dans le bloc (refus d'un
+    type désigné deux fois).
+  - Copie locale assumée de `num` et `fieldIn` (trois lignes chacune, privées dans `finance/budget.ts`, tenu par BAO-8) dans
+    `src/core/procurement/compute.ts` ; `roundAmount`, `formatAmount`, `plural`, `findType/findWorkflow/findState`,
+    `addDays/dayNumber/isIsoDate` importés. `config.ts` et `recommended.ts` lisent `validateFinanceConfig` (lecture seule)
+    pour connaître les types de ligne budgétaire ; `budget-feed.ts` n'importe du module finance que `roundAmount`.
+  - Contrat du raccord : `procurementBudgetFeed(def, state, items)` → `{ configured, lines: { lineId, committed, actual,
+    sources: { itemId, ref, kind, amount }[], explanation }[], unattached }` et `toBudgetExtra(feed)` → forme `extra` de
+    la Demande 1 (`{ lines: Record<lineId, { committed, actual, sources: { itemId }[] }> }`). Aucun appel à
+    `computeBudget` (essai par espion).
+  - Vérifications : rouge d'abord (index vidé : `Test Files 5 failed (5)`, sortie gardée), puis
+    `npx vitest run tests/unit/bao10-` → **5 fichiers, 34 essais réussis, 0 échoué, 0 ignoré** ; `npm run typecheck` :
+    sans erreur ; `npm run lint:boundaries` : conformes.
+  - Mutations tuées (5) : avenant annulé compté (2 essais rouges) ; seuil `>=` → `>` (1) ; devis comptés dans le raccord
+    (1, après retrait d'un double contrôle qui la masquait) ; contrôle `refType` retiré (1) ; préavis ajouté au lieu de
+    retranché (3).
+  - Limites : rien n'est branché (ni module, ni écran) ; le raccord au budget reste un contrat (étape 4 après BAO-8).
