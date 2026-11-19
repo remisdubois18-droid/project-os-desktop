@@ -90,6 +90,21 @@ describe('SCHEMAS T0 — créer, enregistrer, relire', () => {
     expect(read.outline.split('\n')[2]).toBe('3. Décision : Dossier complet ? (couloir : Service instructeur) — si « Oui » alors étape 4 ; si « Non » alors étape 2');
   });
 
+  it('liste des schémas : seuls les documents dont le fichier est un schéma, archivés sur demande', async () => {
+    const txt = join(env.root, 'note.txt');
+    writeFileSync(txt, 'Une note.\n');
+    await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: txt, title: 'Note' });
+    const a = await create(sampleMindmap(), 'Carte A');
+    const b = await create(sampleProcedure(), 'Procédure B');
+    expect((await app.call('documents.listDiagrams', { projectId })).map((d) => d.item.title).sort()).toEqual(['Carte A', 'Procédure B']);
+    expect(await app.call('documents.list', { projectId })).toHaveLength(3);
+    await app.call('documents.setArchived', { documentId: b.item.id, archived: true });
+    expect((await app.call('documents.listDiagrams', { projectId })).map((d) => d.item.id)).toEqual([a.item.id]);
+    expect(await app.call('documents.listDiagrams', { projectId, includeArchived: true })).toHaveLength(2);
+    const other = (await app.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' })).id;
+    expect(await app.call('documents.listDiagrams', { projectId: other })).toEqual([]);
+  });
+
   it('`.posschema` n’est pas une extension de programme', () => {
     expect(PROGRAM_EXTENSIONS).not.toContain('.posschema');
   });
@@ -162,8 +177,14 @@ describe('SCHEMAS T0 — refus nommés, sans aucune écriture', () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: txt, title: 'Note' });
     const before = counts();
     expect((await refusal(app.call('documents.saveDiagramVersion', { documentId: d.item.id, baseVersion: 1, content: sampleMindmap() }))).text).toMatch(/n’est pas un schéma/);
-    expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).text).toMatch(/n’est pas un schéma/);
+    expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).text).toMatch(/^Ce document n’est pas un schéma\. /);
     expect(counts()).toEqual(before);
+    // Même si son contenu a la forme d'un schéma : seul un fichier `.posschema`, écrit par l'application, se lit comme un schéma.
+    const json = join(env.root, 'modele.json');
+    writeFileSync(json, JSON.stringify(sampleMindmap()));
+    const lookalike = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: json, title: 'Faux schéma' });
+    expect((await refusal(app.call('documents.readDiagram', { documentId: lookalike.item.id }))).text).toMatch(/^Ce document n’est pas un schéma\. /);
+    expect((await app.call('documents.listDiagrams', { projectId })).map((x) => x.item.id)).toEqual([]);
   });
 
   it('type qui n’est pas un type de document : refusé', async () => {
@@ -265,8 +286,10 @@ describe('SCHEMAS T0 — droits', () => {
     expect((await app.call('documents.readDiagram', { documentId: d.item.id })).content).toEqual(sampleMindmap());
     expect((await refusal(create(sampleMindmap(), 'Interdit'))).code).toBe('FORBIDDEN');
     expect((await refusal(app.call('documents.saveDiagramVersion', { documentId: d.item.id, baseVersion: 1, content: sampleMindmap() }))).code).toBe('FORBIDDEN');
+    expect((await app.call('documents.listDiagrams', { projectId })).map((x) => x.item.id)).toEqual([d.item.id]);
     await app.call('access.selectAccount', { accountId: tiers.id });
     expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).code).toBe('FORBIDDEN');
+    expect((await refusal(app.call('documents.listDiagrams', { projectId }))).code).toBe('FORBIDDEN');
     await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
     expect(counts()).toEqual(before);
   });
