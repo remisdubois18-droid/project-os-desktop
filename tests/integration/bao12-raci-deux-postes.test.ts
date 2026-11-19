@@ -141,4 +141,54 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     await sync(w.a);
     expect(liens(w.n)).toEqual(liens(w.p));
   }, 240_000);
+
+  /** Deux postes synchronisés qui voient « AC » dans la même cellule, puis choisissent chacun « Garder C seulement » sans se synchroniser. */
+  async function retraitConcurrent() {
+    const w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
+    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    const claire = (await w.a.call('items.create', { projectId: project.id, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } })).id;
+    const action = (await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Valider le budget' })).id;
+    await sync(w.a);
+    await sync(w.n);
+    await poser(w.a, project.id, action, claire, 'A');
+    await poser(w.n, project.id, action, claire, 'C');
+    await sync(w.n);
+    await sync(w.a);
+    await sync(w.n);
+    await sync(w.a);
+    for (const x of [w.a, w.n]) expect(lettres(await matriceDe(x, project.id), action, claire)).toBe('AC');
+    expect(liens(w.a)).toEqual(liens(w.n));
+    // Chacun retire le MÊME lien « A » : un `links.delete` de même identifiant sur chaque poste.
+    expect(await poser(w.a, project.id, action, claire, 'C')).toBe(1);
+    expect(await poser(w.n, project.id, action, claire, 'C')).toBe(1);
+    return { ...w, projectId: project.id, action, claire };
+  }
+
+  it('le même retrait fait sur deux postes (« Garder C seulement » des deux côtés) : la matrice et les liens finissent identiques partout', async () => {
+    const w = await retraitConcurrent();
+    // Synchronisations lues sans exiger « aucun échec » : le défaut du noyau (essai suivant) ne doit pas cacher ce constat.
+    for (const x of [w.a, w.n, w.a, w.n]) expect((await x.call('sync.syncNow')).ok).toBe(true);
+    for (const x of [w.a, w.n]) {
+      const m = await matriceDe(x, w.projectId);
+      expect(lettres(m, w.action, w.claire)).toBe('C');
+      expect(m.conflicts).toBe(0);
+    }
+    expect(liens(w.p)).toHaveLength(1);
+    expect(liens(w.a)).toEqual(liens(w.p));
+    expect(liens(w.n)).toEqual(liens(w.p));
+  }, 240_000);
+
+  // LIMITE DU NOYAU constatée (jointe à la demande D7 de la fiche ; correctif confié au titulaire du contrat des liens, GANTT-LIENS ;
+  // aucun fichier de BAO-12 en cause) : le second `links.delete` du même lien est « refusé par le point », et le retrait reçu de
+  // l'autre poste échoue ici : `sync_received` porte `links.delete` → « Lien introuvable. » (`receivedFailed` = 1). L'état final est
+  // juste (essai précédent) ; ce qui manque est un retrait idempotent au rejeu. Vaut pour tout genre de lien.
+  // L'essai dit ce qui est attendu ; `it.fails` tant que le noyau ne sait pas rejouer ce cas.
+  it.fails('le même retrait fait sur deux postes avant synchronisation devrait se rejouer sans opération refusée ni reçue en échec', async () => {
+    const w = await retraitConcurrent();
+    await sync(w.a);
+    await sync(w.n); // aujourd'hui : 1 refusée par le point, receivedFailed = 1 (`links.delete` : « Lien introuvable. »)
+    await sync(w.a);
+    expect(failedHere(w.p)).toEqual([]);
+  }, 240_000);
 });

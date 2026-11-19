@@ -17,7 +17,7 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { FIELD_TYPE_WORDS } from '../documents/field-controls';
 import { normalizeLabel } from '../domain/text';
-import type { StakeholderTypeConfig } from './config';
+import { resolveStakeholdersConfig, type StakeholderTypeConfig } from './config';
 
 export interface ReuseSide {
   definition: MethodDefinition;
@@ -152,4 +152,15 @@ export function buildReuseCreations(plan: ReusePlan, selection: { itemIds: reado
     creations.push({ sourceId: item.id, typeKey: plan.targetTypeKey, title: item.title, fields });
   }
   return { creations, dropped };
+}
+
+/**
+ * Types de partie prenante qu'un projet d'origine propose à la reprise : **tous** ceux du bloc de sa méthode (pas seulement le
+ * premier), avec leur libellé. Méthode sans bloc valide : aucun.
+ */
+export function reuseSourceTypes(definition: MethodDefinition): { typeKey: string; label: string; config: StakeholderTypeConfig }[] {
+  return (resolveStakeholdersConfig(definition).config?.types ?? []).map((config) => {
+    const type = definition.objectTypes.find((t) => t.key === config.typeKey);
+    return { typeKey: config.typeKey, label: type?.pluralLabel ?? type?.label ?? config.typeKey, config };
+  });
 }

@@ -64,9 +64,11 @@ function optionOf(field: FieldDef | undefined, value: unknown): StakeholderOptio
 }
 
 /** Options d'une échelle, de la plus faible à la plus forte, quel que soit le sens d'écriture de la méthode. */
-function ascending(field: FieldDef | undefined, cfg: StakeholderTypeConfig): StakeholderOption[] {
+function ascending(field: FieldDef | undefined, cfg: StakeholderTypeConfig, axis: 'influence' | 'interest'): StakeholderOption[] {
   const options = (field?.options ?? []).map((o) => ({ key: o.key, label: o.label }));
-  return cfg.scale === 'descending' ? options.reverse() : options;
+  // Le sens propre à l'axe l'emporte sur le sens commun (échelles écrites dans des sens différents).
+  const scale = (axis === 'influence' ? cfg.influenceScale : cfg.interestScale) ?? cfg.scale;
+  return scale === 'descending' ? options.reverse() : options;
 }
 
 /** Raison pour laquelle une partie prenante n'est pas placée ; `null` si elle l'est. */
@@ -92,8 +94,8 @@ export function computeStakeholderRegister(def: MethodDefinition, cfg: Stakehold
   const personField = field(cfg.personField);
   const expectationsField = field(cfg.expectationsField);
 
-  const influences = ascending(influenceField, cfg).reverse();
-  const interests = ascending(interestField, cfg);
+  const influences = ascending(influenceField, cfg, 'influence').reverse();
+  const interests = ascending(interestField, cfg, 'interest');
   const cells: StakeholderMapCell[] = influences.flatMap((i) =>
     interests.map((n) => ({
       influence: i.key,

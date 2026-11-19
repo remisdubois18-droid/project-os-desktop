@@ -173,6 +173,32 @@ Limites de cette étape :
 - Aucun lien n’est gardé avec la fiche d’origine : une correction faite dans un projet n’est pas reportée dans l’autre.
 - Si une création échoue en cours de reprise, celles déjà faites restent ; la fenêtre dit combien ont été créées.
 
+### Précisions ajoutées après la seconde relecture (relance 1)
+
+- **Boutons de création.** « Nouvel élément » (registre, plan) et « Reprendre d’un autre projet… » ne sont montrés que si
+  votre compte a le droit de créer un élément dans le projet ; sinon l’écran écrit pourquoi. Avec un droit limité à certains
+  types d’éléments, le bouton est offert avec un avertissement : l’enregistrement peut être refusé (refus inscrit au Journal).
+- **Retirer ou changer une lettre avec un droit « selon l’élément ».** Comme pour la création, rien n’est tenté sans votre
+  clic sur « Essayer de changer ou de retirer quand même » ; en attendant, vous ne remplissez que les cases vides.
+- **Case « en double ».** Si la même lettre a été posée dans la même case sur deux postes, la case porte la mention « en
+  double » : choisissez « Retirer le doublon » (il faut le droit de supprimer un lien).
+- **Activité ou partie prenante disparue.** Si l’activité ou la partie prenante d’une case est supprimée entre votre choix
+  et l’enregistrement, rien n’est écrit et l’écran le dit.
+- **Changement de compte.** Les écritures de la matrice et de la reprise partent au nom du compte pour lequel l’écran a lu
+  vos droits : si le compte du poste change entre-temps, le noyau les refuse sans rien faire.
+- **Reprise depuis un projet à plusieurs types de partie prenante.** La fenêtre propose tous les types du projet
+  d’origine ; les éléments repris sont créés dans le type affiché au registre du projet ouvert.
+- **Échelles de sens différents.** Si, dans un type existant, l’influence et l’intérêt ne sont pas écrits dans le même sens
+  (l’un du plus fort au plus faible, l’autre l’inverse), l’exemple recommandé règle le sens de chaque échelle : la carte
+  reste juste. Limite : le sens n’est reconnu que sur les clés d’options de l’exemple (« faible », « forte », « fort ») ;
+  avec d’autres clés, il se règle dans la configuration de la méthode.
+- **Même retrait sur deux postes.** Si deux postes retirent la même lettre avant de se synchroniser, la matrice finit
+  juste partout, mais la synchronisation compte une opération refusée et une opération reçue non appliquée (« Lien
+  introuvable »). Défaut du noyau signalé à la coordination (essai `bao12-raci-deux-postes`, cas attendu en échec).
+- **Export anonymisé en espace d’équipe.** Le Journal porte les titres des parties prenantes ; l’export anonymisé ne garde
+  aucun nom d’une personne choisie dans le champ « Personne », Journal compris (essai `bao12-anonymise`). La limite « nom
+  non reconnu » ci-dessus vaut aussi pour le Journal.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
