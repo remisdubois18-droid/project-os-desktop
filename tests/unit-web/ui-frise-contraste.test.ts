@@ -39,7 +39,10 @@ const lum = (v: string) => {
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
 
 /** `--success` à la base `990da057` (avant UI-SOMBRE) : lu dans git, pas recopié. */
-const SUCCESS_AVANT = cp.execFileSync('git', ['show', '990da057:src/renderer/styles.css'], { encoding: 'utf8' }).match(/--success:\s*([^;]+);/)![1]!.trim();
+let SUCCESS_AVANT: string | null = null;
+try {
+  SUCCESS_AVANT = cp.execFileSync('git', ['show', '990da057:src/renderer/styles.css'], { encoding: 'utf8' }).match(/--success:\s*([^;]+);/)?.[1]?.trim() ?? null;
+} catch { /* clone peu profond : base absente, l'essai concerné est sauté (dit au journal) */ }
 
 const BARRES = ['--timeline-todo', '--timeline-cancelled'] as const;
 
@@ -67,7 +70,7 @@ describe('frise : rien d’autre ne bouge', () => {
     expect(ratio(light['--on-accent']!, light['--primary']!)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(light['--on-accent']!, light['--success']!)).toBeGreaterThanOrEqual(4.5);
   });
-  it('--success inchangé en clair', () => {
+  it.skipIf(SUCCESS_AVANT === null)('--success inchangé en clair (base 990da057 absente : sauté)', () => {
     expect(light['--success']).toBe(SUCCESS_AVANT);
   });
   it('bordures des étiquettes grises inchangées (#6b7686 y reste en usage)', () => {
