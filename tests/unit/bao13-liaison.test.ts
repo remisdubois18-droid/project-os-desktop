@@ -1,0 +1,31 @@
+/** BAO-13 R8 — liaison par le nom sur une méthode fournie réelle (cycle hybride 1.0.0). */
+import { describe, expect, it } from 'vitest';
+import { LIBRARY, previewLibrary } from '../../src/core/documents/library';
+import { autoBind } from '../../src/core/documents/auto-bindings';
+import { sourceCatalog } from '../../src/core/documents/sources';
+import { hybride_1_0_0 } from '../../src/core/methods/library';
+
+const def = hybride_1_0_0;
+const docType = def.objectTypes.find((t) => t.key === 'document')!;
+const { scalars } = sourceCatalog(def, docType);
+
+// Valeurs attendues écrites à la main : emplacement simple → source reliée seule.
+const ATTENDU: Record<string, Record<string, string>> = {
+  'generique.note_cadrage': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs', perimetre: 'project.fields.perimetre', enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire' },
+  'generique.fiche_projet': { nom: 'project.name', code: 'project.code', methode: 'project.method', chef_projet: 'project.fields.chef_projet', date: 'generation.date', date_debut: 'project.fields.date_debut', date_fin: 'project.fields.date_fin', objectifs: 'project.fields.objectifs', enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire' },
+  'generique.pv_recette': { nom: 'project.name' },
+  'generique.bilan_projet': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs' },
+};
+
+describe('BAO-13 R8 — liaison par le nom (méthode fournie : cycle hybride 1.0.0)', () => {
+  for (const t of LIBRARY.slice(3)) {
+    it(`${t.key} : liaisons attendues, aucun emplacement ambigu`, () => {
+      const slots = previewLibrary(t).slots;
+      const r = autoBind(slots, [], scalars);
+      expect(r.ambiguous).toEqual([]);
+      expect(r.notComparable).toEqual([]);
+      const linked = Object.fromEntries(r.linked.map((l) => [l.slot, l.source]));
+      expect(linked).toEqual(ATTENDU[t.key]);
+    });
+  }
+});

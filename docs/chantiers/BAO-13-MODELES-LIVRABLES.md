@@ -214,7 +214,15 @@
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **D1 (information, aucune action demandée sauf alignement BAO-14)** : la **publication d'un modèle exige une correspondance
+  par emplacement** (essai : « Le modèle ne peut pas être publié : N problèmes de correspondance »). « Sans correspondance :
+  [Valeur absente : …] » (R5) vaut donc pour un emplacement relié à une donnée sans valeur, pas pour un emplacement non relié.
+  BAO-14 doit relier `decision`, `reserves`, `signataires`, `date_decision` avant de publier.
+- **D2** : la capture `docs/guide/images/d05-bibliotheque.webp` peut montrer trois modèles ; non refaite (hors zone).
+- **D3 (étape 2)** : **non codée**, comme demandé. Forme proposée si le propriétaire répond oui à Q1 : une liste « Étapes du
+  projet » (libellé, statut, fin prévue, date de validation) dans `sourceCatalog` (`sources.ts`) et dans le modèle de rendu du
+  service des documents, plus quelques nombres (éléments en retard, terminés) ; `ListBinding` désignerait un `typeKey`
+  d'étape ; après SCHEMAS T0 et un seul responsable désigné entre BAO-13, BAO-14 et BAO-16.
 
 ## Questions au propriétaire
 
@@ -228,3 +236,69 @@
 2026-11-19 — fiche écrite au moment A (D-259).
 
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+
+2026-11-19 — BAO-13, étape 1 livrée sur la branche `claude/bao-13-modeles-livrables` (partie de `claude/scr-integration`).
+Ceci n'est pas une clôture : l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+- **UC couverts** : UC-23 (quatre modèles neutres, sans appartenance), UC-24 (emplacements reliables par le nom), UC-25
+  (génération préremplie, valeur absente signalée, rien d'inventé) ; UC-22 par le modèle de bilan (génération ordinaire seulement).
+- **Étapes** : étape 1 livrée. Étape 2 non codée (voir D3).
+- **Clés fixées** (ne plus changer) : `generique.note_cadrage`, `generique.fiche_projet`, `generique.pv_recette`,
+  `generique.bilan_projet`, version 1, ajoutés après les trois existants (clés, versions, emplacements d'avant inchangés).
+- **Fichiers créés** : `src/core/documents/library-deliverables.ts`, `tests/unit/bao13-gardes.test.ts`,
+  `tests/unit/bao13-liaison.test.ts`, `tests/integration/bao13-bibliotheque.test.ts`, `tests/e2e/bao13-modeles-livrables.spec.ts`.
+- **Passages bornés employés** : `src/core/documents/library.ts` (une ligne d'import, une ligne `...DELIVERABLE_TEMPLATES,`
+  avant `];`) ; `tests/integration/documents.test.ts` l. 455 (quatre clés ajoutées à la liste) ; `tests/e2e/documents.spec.ts`
+  l. 225 (`toHaveCount(7)`).
+- **Ajouts au fichier partagé** `docs/guide/08-documents-modeles.md`, section « Bibliothèque générique » seulement.
+  Phrase réécrite, avant : « trois modèles neutres, sans appartenance » ; après : « sept modèles neutres, sans appartenance ».
+  Paragraphe nouveau (quatre livrables, liaison par le nom, frontière avec la recette BAO-14) inséré avant « **Copier…** propose aussi… ».
+- **Contrat avec BAO-14 — `generique.pv_recette` v1, emplacements exacts** (tous noms `^[a-z_]+$`) :
+  | Emplacement | Nature | Sens |
+  |---|---|---|
+  | `nom` | simple | nom du projet (titre) ; se relie seul à `project.name` |
+  | `objet` | simple | objet de la recette |
+  | `version_recettee` | simple | version recettée |
+  | `periode` | simple | période de recette |
+  | `participants` | simple | participants |
+  | `verifications` | liste ; colonnes `ref`, `titre`, `statut` | vérifications ou anomalies |
+  | `reserves` | simple | réserves (saisies par une personne) |
+  | `decision` | simple | décision, saisie par une personne ; jamais préremplie |
+  | `date_decision` | simple | date de la décision |
+  | `signataires` | simple | signataires |
+  Texte d'aide fixe (non un emplacement) : les trois formulations « prononcée », « prononcée avec réserves », « refusée ».
+  Trois lignes « Nom, fonction, date, visa » vides (blocs `field` à texte vide). Aucune signature électronique.
+- **Autres modèles — emplacements simples** : note de cadrage `nom, code, chef_projet, date, contexte, besoin, objectifs, perimetre,
+  exclusions, parties_prenantes, contraintes, hypotheses, enveloppe_budgetaire, moyens, jalons, organisation, decisions_attendues,
+  criteres_reussite` + liste `risques` ; fiche projet `nom, code, methode, date, description_projet, chef_projet, date_debut,
+  date_fin, objectifs, enveloppe_budgetaire, etape_en_cours` + liste `actions` (`ref, titre, responsable, echeance, statut`) ;
+  bilan `nom, code, chef_projet, date, objectifs, livre, ecarts_delais, ecarts_couts, ecarts_perimetre, enseignements, suites` + listes
+  `elements_termines`, `elements_ouverts`, `decisions`, `risques`.
+- **Écarts à la fiche, à connaître** : R4 cite « responsable » ; le slot est `chef_projet` (clé du champ des méthodes fournies : seul
+  nom qui se relie seul). La description du projet est `description_projet` (le slot `description` serait ambigu avec le champ
+  « Description » du type Document : R8 l'interdit) ; il se relie donc à la main. Le budget est le champ `enveloppe_budgetaire`.
+  « Étape en cours » est un texte saisi. Sur une méthode sans ces champs de projet : « [Valeur absente : …] » (dit au guide).
+- **R8** : méthode fournie employée : **cycle hybride 1.0.0** (`hybride_1_0_0`, type Document `document`). Liaisons seules :
+  `nom, code, chef_projet, date, objectifs, perimetre, enveloppe_budgetaire` (note) ; `nom, code, methode, chef_projet, date,
+  date_debut, date_fin, objectifs, enveloppe_budgetaire` (fiche) ; `nom` (procès-verbal) ; `nom, code, chef_projet, date, objectifs`
+  (bilan) ; aucun ambigu.
+- **Vérifications exécutées** :
+  - Rouge d'abord (sans la ligne de branchement dans `library.ts`) : 15 essais rouges sur `bao13-gardes`, `bao13-liaison`,
+    `bao13-bibliotheque` (sortie vue).
+  - `npx vitest run tests/unit/bao13-gardes.test.ts tests/unit/bao13-liaison.test.ts tests/integration/bao13-bibliotheque.test.ts` :
+    21 réussis, 0 échoué, 0 ignoré.
+  - Mutations sur le catalogue (fichier restauré après chacune), toutes tuées : emplacement `decision` renommé (3 échecs) ; nom
+    d'organisation dans une description (1) ; `{{expression_besoin}}` (2) ; emplacement accentué (3). Les mutations de la garde
+    (modèle « Expression de besoin » ajouté, organisation, `dsi`, clé et emplacement `expression`, emplacement accentué) sont aussi
+    injectées dans `bao13-gardes.test.ts`.
+  - `npx vitest run tests/unit/documents.test.ts tests/integration/documents.test.ts tests/integration/doc-modeles-deux-postes.test.ts
+    tests/integration/a2-*.test.ts` : 7 fichiers, 109 réussis, 0 échoué ; l'essai `documents.test.ts` l. 299-312 (tout `LIBRARY`) vert sans retouche.
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conforme.
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao13-modeles-livrables.spec.ts` : 1 réussi ;
+    avec `tests/e2e/documents.spec.ts` (`toHaveCount(7)`) : réussis.
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` (avant et après) : « aucun chevauchement trouvé » ; une seule observation, UC_PARTAGE sur UC-23 (SCHEMAS, BAO-13 sans découpage au registre), à traiter par la coordination.
+- **Limites** : l'e2e relie et génère par l'API (comme les autres parcours documentaires) ; l'écran de liaison manuelle n'est pas
+  parcouru ; les essais ne valident pas l'ouverture du DOCX dans un traitement de texte ; la prévisualisation d'un modèle montre les
+  noms d'emplacements, pas des valeurs réelles. `node_modules` installé dans le conteneur (non versionné). La capture du guide
+  `d05-bibliotheque.webp` n'est pas refaite (D2).
+- **Décisions ouvertes** : Q1 (étape 2). Alignement de la fiche BAO-14 sur le tableau ci-dessus (demandé à la coordination, D1).

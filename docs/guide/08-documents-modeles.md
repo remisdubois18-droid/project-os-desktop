@@ -170,11 +170,23 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : trois modèles neutres, sans
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : sept modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
 de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 **Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
+
+Quatre de ces sept modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
+parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
+réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
+actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
+enseignements, suites). Ils se relient par le nom : un emplacement qui porte le nom d’une donnée de la méthode
+(`nom`, `code`, `objectifs`, `date_debut`…) est relié seul ; responsable, dates, objectifs et budget n’existent que si la
+méthode a ces champs de projet, sinon le document généré indique « [Valeur absente : …] » : rien n’est inventé. Le
+bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
+procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
+décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
+chantier recette (BAO-14), qui relie ces emplacements. Aucune signature électronique.
 
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
