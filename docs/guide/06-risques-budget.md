@@ -307,3 +307,75 @@ liste » ; si un élément et ses sous-tâches portent chacun une charge, le pr�
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
+
+## Marchés et achats
+
+Le module suit les **marchés et contrats** (numéro, titulaire, montant initial, avenants, plafond, dates, préavis) et les
+**achats détaillés** (devis, commandes, factures, fournisseurs). Tout est porté par des **types d’éléments de la méthode**,
+désignés par le bloc « modules.procurement » : historique, équipe, vues, exports, corbeille et rappels sont ceux de tous les
+éléments. Le registre des marchés est la vue liste du type « Marché ou contrat ».
+
+**Partir de l’exemple.** L’exemple ajoute les types « Marché ou contrat », « Avenant », « Devis », « Commande »,
+« Facture » et « Fournisseur », deux cycles de statuts génériques et le bloc ; il ne remplace aucun élément existant et
+n’ajoute jamais le budget. Si la méthode a un budget, commandes et factures ont un champ « Ligne budgétaire ». Les options
+de « Procédure » sont neutres (« Procédure 1 »…) : renommez-les selon les règles de votre organisation.
+
+**Ce qui est calculé, pour chaque marché** (chaque nombre a son explication, faite de nombres et de noms de champs) :
+
+- montant actuel = montant initial + avenants non annulés (un avenant négatif est une moins-value) ; part des avenants en
+  % du montant initial ;
+- commandé et facturé = sommes des commandes et des factures non annulées liées au marché ; consommé = le plus grand des
+  deux ;
+- reste sous le plafond = plafond − consommé ; sans plafond saisi, le **montant actuel** sert de plafond ;
+- devis non suivis = devis liés sans commande qui les désigne ;
+- date limite de préavis = date de fin − préavis, en **jours du calendrier** (terme du contrat).
+
+Les montants sont additionnés **tels que saisis** : le logiciel ne convertit rien entre HT et TTC ; nommez vos champs en
+conséquence. Une pièce liée à un objet supprimé ou d’un type non désigné est comptée dans aucun marché, et l’explication le
+dit. Les éléments annulés sont exclus des sommes et des alertes.
+
+**Alertes.** Plafond atteint (seuil d’alerte de la méthode) puis dépassé ; facturé supérieur au commandé ; facture sans
+commande liée ; date limite de préavis proche (horizon de la méthode) ou passée, marché encore ouvert ; montant actuel
+négatif ; montant supérieur ou égal à un **seuil saisi par la méthode** ; part des avenants au-delà d’un **ratio saisi par la
+méthode**. Aucun seuil n’est fourni : sans réglage, aucune alerte de seuil. Une alerte de seuil ou de ratio dit « à vérifier
+par une personne » : **le logiciel ne prend aucune décision juridique** et ne connaît aucune règle de marchés publics.
+
+**À l’écran.** L’onglet « Marchés et achats » (groupe de pilotage) apparaît quand la méthode a le bloc. Chaque marché
+montre ses montants avec leur explication, ses alertes, ses avenants et pièces, et les boutons « Ajouter : Avenant »,
+« Ajouter : Commande »… qui ouvrent la fiche d’élément habituelle avec le marché déjà choisi. La date limite de préavis
+est affichée « dans N jours de travail », comptée comme dans le centre « Rappels ». L’encart « Marchés et achats » du
+tableau de bord reprend les marchés ouverts, le consommé et les alertes. Projet clos, archivé ou copie reçue : aucun
+bouton de création. Sans le droit de lecture, l’onglet et l’encart le disent sans rien demander (aucun refus inscrit au
+Journal).
+
+**Registre, impression et export.** L’exemple ajoute la vue liste « Registre des marchés » : on l’imprime et on l’exporte
+comme toute vue. Il n’existe pas d’export PDF ou Excel propre aux marchés.
+
+**Échéances dans les rappels.** La date de fin du marché d’exemple est son « échéance » : un marché ouvert dont la fin
+approche entre dans « Échéances proches » du centre « Rappels », puis « En retard ». **Passez un marché terminé à l’état
+« Soldé »** : sinon il reste « en retard » au tableau de bord. La date limite de préavis n’est pas encore une ligne des
+rappels ; elle est visible dans l’onglet, l’encart (alerte) et le registre.
+
+**Au Studio.** Dans l’onglet « Types d’éléments » du brouillon, la rubrique « Marchés et achats » propose « Partir de
+l’exemple recommandé », puis le choix des champs du marché, le seuil d’alerte du plafond, l’horizon du préavis, la part
+des avenants signalée, la devise et vos seuils. Les avenants, pièces et fournisseurs se règlent dans « Autres blocs
+conservés tels quels ».
+
+**Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
+montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
+
+**Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
+un compte ne voit que les marchés, avenants, pièces et fournisseurs qu’il a le droit de lire : un fournisseur ou un devis
+illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet illisible sont retirées.
+
+**Limites.**
+
+- Comme pour le budget, les **montants d’un marché lisible** (commandé, facturé, avenants…) restent ceux du projet entier,
+  même pour un compte qui ne lit pas toutes les pièces (en attente d’une décision sur les agrégats).
+- Les montants des marchés et des pièces ne sont **pas encore classés comme « montants »** pour l’envoi à une IA : seuls
+  ceux désignés par le budget le sont (demande en cours). Décochez l’envoi de ces types d’éléments si besoin.
+- L’assistant d’administration ne connaît pas le bloc « modules.procurement » ; au Studio, il figure parmi les « autres
+  blocs conservés tels quels ».
+- Export anonymisé : le **contact** d’un fournisseur (champ « personne ») est pseudonymisé, mais **le nom du fournisseur**
+  (titre de l’élément, par exemple un entrepreneur individuel) et un courriel ou un téléphone saisis dans un champ texte
+  restent en clair.
