@@ -303,7 +303,11 @@ export class MicrosoftService {
     };
   }
 
-  /** Vie du compte : genre propre au poste (`stationEventKinds`), jamais rattaché à un projet. */
+  /**
+   * Vie du compte : genre propre au poste (`stationEventKinds`), jamais rattaché à un projet. Le résumé ne porte que le
+   * **libellé** du compte (relance 1 de CONN-M365-2, réponse « Seulement le sien ») : ni l'adresse, ni le nom de la
+   * personne, ni l'application, ni l'annuaire — ils restent dans la table, rendue par `list` à qui en a le droit.
+   */
   private record(r: AccountRow, action: string, summary: string): void {
     this.s.record({ projectId: null, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary } });
   }
@@ -318,12 +322,11 @@ export class MicrosoftService {
    * qui administre les connecteurs sur tout l'espace les voit tous (choix prudent, question 2 de la fiche CONN-M365-2).
    */
   async list(p: { includeArchived?: boolean | undefined } = {}): Promise<M365Account[]> {
-    const all = await this.ports.administers();
     const me = this.s.actor.id;
-    return this.s.db
-      .all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id')
-      .filter((r) => (p.includeArchived || !r.archived_at) && (all || r.owner_id === me))
-      .map((r) => this.toAccount(r));
+    const rows = this.s.db.all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id').filter((r) => p.includeArchived || !r.archived_at);
+    // Les permissions ne sont relues que s'il existe un compte relié par un autre : sinon la réponse ne change rien.
+    const all = rows.some((r) => r.owner_id !== me) && (await this.ports.administers());
+    return rows.filter((r) => all || r.owner_id === me).map((r) => this.toAccount(r));
   }
 
   create(p: { label: string; clientId: string; tenant: string; uses: M365Uses; authority?: string | undefined; graph?: string | undefined }): M365Account {
@@ -355,7 +358,7 @@ export class MicrosoftService {
         who,
       );
       const r = this.row(id);
-      this.record(r, 'created', `Compte Microsoft 365 « ${r.label} » créé sur ce poste (application ${config.clientId}, annuaire ${config.tenant}) : non connecté, rien n’a été lu ni envoyé`);
+      this.record(r, 'created', `Compte Microsoft 365 « ${r.label} » créé sur ce poste : non connecté, rien n’a été lu ni envoyé`);
     });
     return this.toAccount(this.row(id));
   }
@@ -504,7 +507,7 @@ export class MicrosoftService {
         this.s.tx(() => {
           const now = this.s.now();
           this.s.db.run('UPDATE connector_m365_accounts SET username = ?, display_name = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username || null, displayName || null, now, who, id);
-          this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté${username ? ` (${username})` : ''} : jetons gardés dans le coffre du poste, jamais dans l’espace`);
+          this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté : jetons gardés dans le coffre du poste, jamais dans l’espace`);
         });
       } catch (e) {
         // L'espace n'a pas pris la connexion : les jetons ne restent pas au coffre sous un autre nom de compte.
@@ -878,7 +881,7 @@ export class MicrosoftService {
     if (versions.length === 0) throw new PosError('VALIDATION', 'Cette réunion n’a pas de compte rendu publié. Publiez le compte rendu avant de l’envoyer. Rien n’a été envoyé.');
     if (!versions.includes(want.version)) throw new PosError('VALIDATION', `La version ${want.version} du compte rendu n’est pas publiée. Rien n’a été envoyé.`);
     const tooBig = (size: number) =>
-      new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 3 Mo, Microsoft Graph demande un envoi en plusieurs morceaux, que Project OS ne fait pas. Rien n’a été envoyé.`);
+      new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 2 Mo, Project OS ne le joint pas (il n’envoie pas en plusieurs morceaux). Rien n’a été envoyé.`);
     const dir = mkdtempSync(join(tmpdir(), 'pos-m365-cr-'));
     try {
       const out = await this.ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
