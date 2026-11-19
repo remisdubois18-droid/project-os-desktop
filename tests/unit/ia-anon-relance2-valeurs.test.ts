@@ -24,8 +24,9 @@ describe('option d’une liste partie masquée', () => {
     expect(optionReply('Personne 1.', sent, options, restore)).toBe('Jean Martin.');
   });
 
-  it('deux options parties sous la même écriture ne sont pas départagées ici', () => {
-    expect(optionReply('Personne 1', ['Personne 1', 'Personne 1'], ['Jean Martin', 'MARTIN Jean'], restore)).toBe('Jean Martin');
+  it('deux options parties sous la même écriture : refus (relance 3), jamais la première option', () => {
+    // La relance 2 figeait ici « Jean Martin » (la première option) ; l'ambiguïté est désormais refusée.
+    expect(optionReply('Personne 1', ['Personne 1', 'Personne 1'], ['Jean Martin', 'MARTIN Jean'], restore)).toBeNull();
   });
 });
 

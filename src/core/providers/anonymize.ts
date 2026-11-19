@@ -19,10 +19,11 @@
  *   d'un nom connu écrits dans un autre ordre (« MARTIN Jean », « Martin, Jean ») sont reconnus aussi ;
  * - un nom d'une ou deux lettres n'est pas cherché (il masquerait des mots ordinaires) ; un **mot seul** d'un nom connu
  *   est masqué à partir de quatre lettres (réponse du propriétaire, 2026-11-19 : « Oui, 4 lettres et + » — « Martin »
- *   oui, « Roy » non) : le nom de famille quand l'écriture le désigne (« MARTIN Jean », « Martin, Jean »), chaque mot
- *   quand elle ne dit pas l'ordre (« Jean Martin » comme « Martin Jean » : sur-masquage accepté). Un mot seul reçoit
- *   **sa propre étiquette**, retraduite par le mot **tel qu'il était écrit**, jamais par le nom entier d'une personne
- *   (décision de l'orchestrateur, relance 2) ;
+ *   oui, « Roy » non) : le nom de famille seulement — le **dernier mot** du nom (ou ce qui suit le premier mot, « de La
+ *   Tour »), sauf si l'écriture enregistrée le marque autrement, par des capitales (« MARTIN Jean ») ou une virgule
+ *   (« Martin, Jean ») ; aucune autre supposition (décision de l'orchestrateur, relance 3 : « Martin Jean » écrit sans
+ *   marque fait prendre « Jean » pour le nom de famille — limite écrite au guide). Un mot seul reçoit **sa propre
+ *   étiquette**, retraduite par le mot **tel qu'il était écrit**, jamais par le nom entier d'une personne (relance 2) ;
  * - montants : tout nombre suivi ou précédé d'une devise (casse indifférente ; milliers séparés par une espace, un point,
  *   une virgule ou une apostrophe), et tout nombre égal à un montant connu du projet ; un autre nombre (date, quantité,
  *   référence) reste ;
@@ -34,7 +35,8 @@
  *   12 500 € » ne sont pas des étiquettes : dès qu'une donnée reconnue déborde de la portée de l'étiquette, la donnée est
  *   masquée en entier. « Montant HT », « Montant TTC », « Montant TVA » et « MONTANT DU… » ne sont jamais des étiquettes.
  *   Une étiquette inconnue dans une réponse reste telle quelle, avec une mention ; une **forme voisine** d'une étiquette
- *   (« personne 1 », « Personne n°1 », « Montant a ») aussi : jamais retraduite, toujours rendue comme inconnue.
+ *   (« personne 1 », « Personne n°1 », « Montant a ») aussi : jamais retraduite, toujours rendue comme inconnue. Du français
+ *   ordinaire n'en est pas une (relance 3) : pluriel, liste numérotée après un point, nombre décimal, « Montant : 1 200 ».
  */
 import { normalizeLabel } from '../domain/text';
 import { extractJsonObject } from './assistants';
@@ -93,9 +95,12 @@ const NAME_MAX_WORDS = 12;
 
 const isWordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 const WORD = /[\p{L}\p{N}]+/gu;
-/** Entre deux mots d'un même nom : un à trois signes qui ne sont ni lettre, ni chiffre, ni fin de ligne, ni séparateur de données. */
-const NAME_GAP = /^[^\p{L}\p{N}\n\r|]{1,3}$/u;
-/** Entre deux mots d'un nom écrit dans un autre ordre (« MARTIN Jean », « Martin, Jean ») : espace, virgule, trait d'union ou apostrophe seulement (jamais un point : « …Martin. Jean… » sont deux phrases). */
+/**
+ * Entre deux mots d'un même nom : un à trois signes qui ne sont ni lettre, ni chiffre, ni fin de ligne, ni séparateur de
+ * données, ni « _ » (relance 3 : la clé technique « chef_projet » n'est pas le compte « Chef Projet »).
+ */
+const NAME_GAP = /^[^\p{L}\p{N}\n\r|_]{1,3}$/u;
+/** Entre deux mots d'un nom écrit dans un autre ordre (« MARTIN Jean », « Martin, Jean ») : espace, virgule, trait d'union ou apostrophe seulement (jamais un point : « …Martin. Jean… » sont deux phrases ; jamais « _ »). */
 const PERMUTED_GAP = /^[ \u00A0\u202F,'’-]{1,3}$/u;
 
 /** Espace, espace insécable, espace fine insécable. */
@@ -116,11 +121,16 @@ const PHONE = new RegExp(
 /** Un numéro international compte au moins huit chiffres (sinon « +1 2 3 » serait un téléphone). */
 const PHONE_MIN_DIGITS = 8;
 /**
- * IBAN : deux lettres, deux chiffres, puis des groupes de quatre signes (collés ou séparés d'une espace). Un groupe sans
- * chiffre n'est accepté qu'en capitales (« NWBK ») : le mot ordinaire qui suit n'est pas avalé. Aucun contrôle de clé :
- * dans le doute, la suite est masquée.
+ * IBAN : deux lettres, deux chiffres, puis des groupes de quatre signes, collés ou séparés d'une espace (insécable ou
+ * non), d'un tiret ou d'un point (relance 3). Un groupe sans chiffre n'est accepté qu'en capitales (« NWBK ») : le mot
+ * ordinaire qui suit n'est pas avalé ; en minuscules (« gb29 nwbk 6016… »), seulement en premier groupe (code de la
+ * banque) et suivi d'un groupe qui porte un chiffre. Aucun contrôle de clé : dans le doute, la suite est masquée.
  */
-const IBAN = /[A-Za-z]{2}\d{2}(?:[ ]?(?:(?=[A-Za-z0-9]{0,3}\d)[A-Za-z0-9]{4}|[A-Z]{4})){2,7}(?:[ ]?(?=[A-Za-z0-9]{0,2}\d)[A-Za-z0-9]{1,3})?/g;
+const IBAN_SEP = String.raw`[${SP}.-]?`;
+const IBAN = new RegExp(
+  String.raw`[A-Za-z]{2}\d{2}(?:${IBAN_SEP}[a-z]{4}(?=${IBAN_SEP}[A-Za-z0-9]{0,3}\d))?(?:${IBAN_SEP}(?:(?=[A-Za-z0-9]{0,3}\d)[A-Za-z0-9]{4}|[A-Z]{4})){2,7}(?:${IBAN_SEP}(?=[A-Za-z0-9]{0,2}\d)[A-Za-z0-9]{1,3})?`,
+  'g',
+);
 /**
  * Nombre écrit : milliers séparés par une espace (insécable ou non), un point, une virgule ou une apostrophe
  * (« 12 500 », « 12.500,00 », « 1,234.56 », « 12'500 »), puis décimales ; sinon chiffres et décimales.
@@ -286,9 +296,11 @@ function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][
 const lettersCount = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
 
 /**
- * Noms de famille d'une écriture connue de plusieurs mots : la partie avant la virgule (« Martin, Jean ») ; sinon les mots
- * tout en capitales (« MARTIN Jean ») ; sinon ce qui suit le premier mot (« de La Tour ») et le dernier mot (« Tour »).
- * Une écriture d'un seul mot n'a pas de nom de famille distinct.
+ * Nom de famille d'une écriture connue de plusieurs mots (décision de l'orchestrateur, relance 3) : la partie avant la
+ * virgule (« Martin, Jean ») ; sinon les mots tout en capitales (« MARTIN Jean ») ; sinon — aucune autre supposition —
+ * ce qui suit le premier mot (« de La Tour ») et le dernier mot (« Tour »). « Martin Jean » écrit sans marque fait donc
+ * prendre « Jean » pour le nom de famille (limite écrite au guide). Une écriture d'un seul mot n'a pas de nom de
+ * famille distinct.
  */
 function surnamesOf(name: string): string[] {
   const trimmed = name.trim();
@@ -298,9 +310,7 @@ function surnamesOf(name: string): string[] {
   if (words.length < 2) return [];
   const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
   if (upper.length > 0 && upper.length < words.length) return [upper.join(' ')];
-  // Ordre inconnu (ni virgule, ni capitales : « Martin Jean » comme « Jean Martin ») : chaque mot de quatre lettres ou plus
-  // est un nom seul possible (relance 2 ; sur-masquage accepté plutôt qu'un nom de famille pris pour un prénom).
-  return [words.slice(1).join(' '), ...words.filter((w) => lettersCount(w) >= SURNAME_MIN_LETTERS)];
+  return [words.slice(1).join(' '), words[words.length - 1]!];
 }
 
 function personHits(text: string, people: KnownData['people']): Hit[] {
@@ -384,7 +394,7 @@ function patternHits(text: string, known: KnownData): Hit[] {
   }
   for (const m of text.matchAll(IBAN)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
-    hits.push({ start: m.index, end: m.index + m[0].length, kind: 'iban', key: m[0].replace(/ /g, '').toUpperCase() });
+    hits.push({ start: m.index, end: m.index + m[0].length, kind: 'iban', key: m[0].replace(/[^A-Za-z0-9]/g, '').toUpperCase() });
   }
   for (const pattern of [AMOUNT_AFTER, AMOUNT_BEFORE]) {
     const re = new RegExp(pattern.source, pattern.flags);
@@ -517,12 +527,19 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
 }
 
 /**
- * Forme voisine d'une étiquette (relance 2) : le mot d'une étiquette sans égard à la casse ni aux accents, au singulier
- * ou au pluriel, suivi d'un rang après des espaces, une ponctuation, « n° », « no » ou « numéro » — « personne 1 »,
- * « PERSONNE 1 », « Personne n°1 », « Personnes 1 », « Montant a », « Montant : A ». Une telle écriture dans une réponse
- * n'est **jamais retraduite** et **jamais laissée passer** : elle est rendue comme inconnue, à l'appelant de refuser.
+ * Forme voisine d'une étiquette (relance 2, resserrée à la relance 3) : le mot d'une étiquette **au singulier**, sans
+ * égard à la casse ni aux accents, suivi d'un rang sur la **même ligne** après des espaces, « : », « - », « # », « n° »,
+ * « no » ou « numéro » — « personne 1 », « PERSONNE 1 », « Personne n°1 », « Montant a », « Montant : A ». Jamais après
+ * un point ni un saut de ligne (« …3 personnes.\n2. Relancer… »), jamais au pluriel (« personnes : 12 ») ; le rang d'un
+ * montant est en lettres seulement (« Montant : 1 200 », « le montant 2025 » sont du français), celui des autres en
+ * chiffres ; un rang suivi de « . » ou « , » et d'un chiffre est un nombre (« à l'adresse 192.168.1.10 », « 1,5 »).
+ * Une telle écriture dans une réponse n'est **jamais retraduite** et **jamais laissée passer** : elle est rendue comme
+ * inconnue, à l'appelant de refuser.
  */
-const NEAR_LABEL = /(?<![\p{L}\p{N}])(personnes?|courriels?|t[ée]l[ée]phones?|adresses?|ibans?|montants?)((?:[\s._:#\-–—]|n[°º])*(?:(?:no\.?|num[ée]ro)\s*(?=\d))?)(?:([1-9]\d{0,8})|([A-Za-z]{1,3}))(?![\p{L}\p{N}])/giu;
+const NEAR_LABEL = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(personne|courriel|t[ée]l[ée]phone|adresse|iban|montant)((?:[${SP}:#-]|n[°º])*(?:(?:no|num[ée]ro)[${SP}]*(?=\d))?)(?:([1-9]\d{0,8})(?![.,]\d)|([A-Za-z]{1,3}))(?![\p{L}\p{N}])`,
+  'giu',
+);
 const EXACT_NUMBERED = new RegExp(`^(?:${LABEL_NUMBERED.source})$`, 'u');
 const EXACT_LETTERED = new RegExp(`^(?:${LABEL_LETTERED.source})$`, 'u');
 
@@ -530,7 +547,7 @@ interface NearLabel {
   start: number;
   end: number;
   written: string;
-  /** Identité de la forme : mot plié au singulier et rang (« personne|1 », « montant|A »). */
+  /** Identité de la forme : mot plié et rang (« personne|1 », « montant|A »). */
   key: string;
 }
 
@@ -542,8 +559,10 @@ function nearLabels(text: string, patterns: readonly Hit[]): NearLabel[] {
   for (const m of text.matchAll(NEAR_LABEL)) {
     const written = m[0];
     if (EXACT_NUMBERED.test(written) || EXACT_LETTERED.test(written)) continue;
-    const word = normalizeLabel(m[1]!).replace(/s$/, '');
+    const word = normalizeLabel(m[1]!);
     const lettersRank = m[4];
+    // Le rang d'un montant est en lettres seulement : « Montant : 1 200 », « le montant 2025 » sont du français.
+    if (lettersRank === undefined && word === 'montant') continue;
     if (lettersRank !== undefined) {
       // Un rang en lettres n'existe que pour les montants ; « Personne ne », « Adresse IP » sont du français.
       if (word !== 'montant') continue;
@@ -641,7 +660,8 @@ export function amountReadings(written: string): number[] | null {
   for (const pattern of [AMOUNT_AFTER, AMOUNT_BEFORE]) {
     if (!new RegExp(`^(?:${pattern.source})$`, 'i').test(text)) continue;
     const number = new RegExp(NUMBER).exec(text)![0];
-    const values = numberReadings(number).map((r) => Number(r) * amountUnit(text, number).factor * (text.startsWith('-') ? -1 : 1));
+    // Produit arrondi à quinze chiffres significatifs : « 8,2 Md€ » vaut 8 200 000 000, pas 8 199 999 999,999999 (relance 3).
+    const values = numberReadings(number).map((r) => Number((Number(r) * amountUnit(text, number).factor * (text.startsWith('-') ? -1 : 1)).toPrecision(15)));
     return values.every((v) => Number.isFinite(v)) ? values : null;
   }
   return null;
@@ -746,7 +766,7 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (le nom de famille ; le prénom aussi quand l’écriture du nom ne dit pas lequel est lequel — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
+  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet), écrits en entier ou par leur nom de famille seul de quatre lettres et plus (le dernier mot du nom, sauf si l’écriture enregistrée marque le nom de famille par des capitales ou par une virgule — un mot courant peut donc être masqué, et un nom inscrit nom avant prénom sans marque est mal lu), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
