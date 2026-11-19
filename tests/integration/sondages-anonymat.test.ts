@@ -126,12 +126,14 @@ describe('SONDAGES — essai du repère (résultat attendu 12)', () => {
     // Tous les fichiers du montage (réglages et journal technique des trois applications, point, poste B, archives) : rien,
     // hors du fichier de la base du poste de l'urne.
     expect(filesContaining(w.env.root, REPERE, DB_OF_A)).toEqual([]);
-    // Limite dite au guide (demande SONDAGES-D2) : tant que le sondage est ouvert, l'export de l'espace contient les bulletins,
-    // avec ou sans le masquage des noms — sans nom ni date.
+    // Demande SONDAGES-D2 servie à l'intégration (D-260) : les tables des bulletins sont propres au poste
+    // (`STATION_ONLY_TABLES`), donc l'export de l'espace, avec ou sans le masquage des noms, ne les contient pas, même
+    // sondage ouvert. La sauvegarde complète, elle, les garde (réponse du propriétaire : « Garder et prévenir »).
     for (const anonymize of [false, true]) {
       const path = await exported(w.a, out, `export-${anonymize}.json`, anonymize);
       const text = readFileSync(path, 'utf8');
-      expect(text.includes(REPERE), `export, masquage ${anonymize}`).toBe(true);
+      expect(text.includes(REPERE), `export, masquage ${anonymize}`).toBe(false);
+      expect(text.includes('survey_ballot'), `export, masquage ${anonymize}`).toBe(false);
     }
   });
 
