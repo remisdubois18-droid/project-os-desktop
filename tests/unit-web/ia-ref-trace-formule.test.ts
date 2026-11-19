@@ -11,6 +11,7 @@ import type { FormulaRun } from '../../src/core/contracts/api/assistantFill';
 const calls: [string, unknown][] = [];
 let team = true;
 let decision: string | undefined = 'granted';
+let broken = false;
 const RUNS: FormulaRun[] = [
   { id: 'r3', configId: 'c1', configLabel: 'IA en ligne', model: 'modele-a', destination: 'ia.example:443', at: '2026-11-19T10:03:00.000Z', byName: 'Camille', sentChars: 812, outcome: 'failed', errorKind: 'server' },
   { id: 'r2', configId: 'c1', configLabel: 'IA en ligne', model: 'modele-a', destination: 'ia.example:443', at: '2026-11-19T10:02:00.000Z', byName: 'Camille', sentChars: 640, outcome: 'unreadable', errorKind: 'invalid_response' },
@@ -24,19 +25,23 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
       calls.push([method, params]);
       if (method === 'access.status') return { team, currentAccount: team ? { id: 'acc' } : null };
       if (method === 'access.myPermissions') return { account: { id: 'acc' }, capabilities: decision ? [{ method: 'assistantFill.formulaRuns', decision }] : [] };
-      if (method === 'assistantFill.formulaRuns') return RUNS;
+      if (method === 'assistantFill.formulaRuns') {
+        if (broken) throw new Error('lecture impossible');
+        return RUNS;
+      }
       throw new Error(`appel inattendu : ${method}`);
     }),
   }),
 }));
 
 const { FormulaRunsTable, readFormulaRuns } = await import('../../src/renderer/features/providers/FormulaByAssistant');
-const { FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, formulaRunOutcome } = await import('../../src/renderer/features/providers/anonymize-texts');
+const { FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_RUNS_UNREADABLE, formulaRunOutcome } = await import('../../src/renderer/features/providers/anonymize-texts');
 
 beforeEach(() => {
   calls.length = 0;
   team = true;
   decision = 'granted';
+  broken = false;
 });
 
 describe('lecture des envois de demandes de formule', () => {
@@ -58,6 +63,30 @@ describe('lecture des envois de demandes de formule', () => {
     team = false;
     expect(await readFormulaRuns()).toEqual(RUNS);
     expect(calls.map((c) => c[0])).toEqual(['access.status', 'assistantFill.formulaRuns']);
+  });
+});
+
+describe('relance 1 : erreur de lecture distinguée de l’absence de droit', () => {
+  const html = (runs: FormulaRun[] | null | 'unreadable') => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
+
+  it('avec le droit, la lecture échoue : « unreadable », et le tableau dit une phrase courte sous son titre', async () => {
+    broken = true;
+    expect(await readFormulaRuns()).toBe('unreadable');
+    expect(calls.map((c) => c[0])).toContain('assistantFill.formulaRuns');
+    const markup = html('unreadable');
+    expect(markup).toContain('>Envois<');
+    expect(FORMULA_RUNS_UNREADABLE).toBe('Les envois n’ont pas pu être lus.');
+    expect(markup).toContain(`<p class="providers-error small">${FORMULA_RUNS_UNREADABLE}</p>`);
+    expect(markup).not.toContain('<table');
+    expect(markup).not.toContain('Aucun envoi.');
+  });
+
+  it('sans le droit : toujours `null`, aucun appel, rien d’affiché (pas la phrase d’erreur)', async () => {
+    broken = true;
+    decision = 'denied';
+    expect(await readFormulaRuns()).toBeNull();
+    expect(calls.map((c) => c[0])).not.toContain('assistantFill.formulaRuns');
+    expect(html(null)).toBe('');
   });
 });
 

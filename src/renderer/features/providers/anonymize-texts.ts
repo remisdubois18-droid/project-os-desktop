@@ -45,8 +45,14 @@ export function sentTextOf(body: string): string | null {
 
 export const FILL_TITLE = 'Remplir un champ avec l’assistant';
 export const FILL_MARKS_TITLE = 'Champs remplis par l’assistant';
+/**
+ * Borne de la liste jointe pour un champ « référence », telle que l'écran la dit. Le serveur fait autorité
+ * (`FILL_LIST_MAX`, `src/backend/modules/providers/contexts/fill.ts`, hors de portée de l'interface) : l'égalité des
+ * deux nombres est gardée par l'essai `tests/unit/ia-ref-valeur.test.ts`.
+ */
+export const FILL_LIST_MAX_SHOWN = 200;
 export const FILL_INTRO =
-  'Facultatif. L’assistant propose la valeur d’un champ (texte, nombre, date, liste, personne, autre élément…) à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. Une réponse qui ne convient pas au type du champ n’est pas écrite ; pour un champ « personne », seule une personne de la liste des personnes ou un compte est écrit. Pour un champ qui désigne un autre élément, la liste des éléments que le champ peut désigner (leur référence et leur titre, 200 au plus) part avec la demande — l’aperçu la montre, masquée pour une connexion en ligne — et seule une référence de cette liste est écrite.';
+  `Facultatif. L’assistant propose la valeur d’un champ (texte, nombre, date, liste, personne, autre élément…) à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. Une réponse qui ne convient pas au type du champ n’est pas écrite ; pour un champ « personne », seule une personne de la liste des personnes ou un compte est écrit. Pour un champ qui désigne un autre élément, la liste des éléments que le champ peut désigner (leur référence et leur titre, ${FILL_LIST_MAX_SHOWN} au plus) part avec la demande — l’aperçu la montre, masquée pour une connexion en ligne — et seule une référence de cette liste est écrite.`;
 /** Mention fixe de l'aperçu d'un champ « référence », telle que le guide la cite (N : nombre d'éléments de la liste). */
 export const FILL_LIST_NOTICE_TEXT = 'Les titres de N éléments partent ; seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste.';
 /** Fiche avec des modifications non enregistrées : le remplissage et son annulation sont bloqués (relance 1, I6). */
@@ -81,6 +87,8 @@ export const FORMULA_NO_SAMPLE = 'Aucun élément de ce type lisible sur ce post
 /* ------------------------------------------------- IA-REF : envois des demandes de formule (sans contenu) */
 
 export const FORMULA_RUNS_TITLE = 'Envois';
+/** Le compte a le droit de lire les envois, mais la lecture a échoué : dit en une phrase (jamais le détail de l'erreur). */
+export const FORMULA_RUNS_UNREADABLE = 'Les envois n’ont pas pu être lus.';
 export const FORMULA_RUNS_INTRO = 'Demandes de formule : envois faits depuis ce poste, sans leur contenu (ni votre consigne, ni la réponse).';
 /** Genre d'un échec d'envoi, en clair (jamais le message du fournisseur, qui n'est pas gardé). */
 const FORMULA_FAILURE_KINDS: Readonly<Record<string, string>> = {

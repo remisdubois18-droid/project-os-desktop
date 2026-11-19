@@ -167,18 +167,24 @@ export function sentListLines(data: string): string[] {
 /** Texte entier d'une demande : la structure, puis les données (masquées ou non). */
 export const fillText = (head: string, data: string): string => `${head}\n${data}`;
 
+/**
+ * Référence composée en NFC avant d'être écrite : le masquage compose en NFC le texte qui part, et une référence gardée
+ * en accents décomposés ne serait plus égale à celle de la demande (zone protégée, garde avant envoi, réponse).
+ */
+const composedRef = (ref: string, token: string): string => neutralize(String(ref).normalize('NFC'), token, REF_MAX);
+
 export function buildFillContext(input: FillContextInput): FillContext {
   const token = input.token ?? randomBytes(16).toString('hex');
   if (!/^[0-9A-Za-z]{8,64}$/.test(token)) throw new Error('Jeton du délimiteur invalide.');
   const delimiter = `donnees-${token}`;
-  const ref = neutralize(input.ref, token, 60);
+  const ref = composedRef(input.ref, token);
   const current = input.current ? neutralize(input.current, token, FILL_CURRENT_MAX) : '';
   const instruction = input.instruction ? neutralize(input.instruction, token, 1000) : '';
   const bounds = input.fieldType === 'number' ? [input.min !== undefined ? `au moins ${input.min}` : '', input.max !== undefined ? `au plus ${input.max}` : ''].filter(Boolean).join(', ') : '';
   const options = (input.options ?? []).slice(0, OPTIONS_MAX).map((o) => neutralize(o, token, LABEL_MAX)).filter(Boolean);
   // Champ « référence » : référence et titre neutralisés (aucun crochet), crochets ajoutés après ; titres entiers ici.
-  const listed = input.fieldType === 'reference' ? (input.candidates ?? []).slice(0, FILL_LIST_MAX).map((c) => ({ ref: neutralize(c.ref, token, REF_MAX), title: neutralize(c.title, token, TITLE_MAX) })) : [];
-  const currentRef = input.fieldType === 'reference' && input.currentRef ? neutralize(input.currentRef, token, REF_MAX) : '';
+  const listed = input.fieldType === 'reference' ? (input.candidates ?? []).slice(0, FILL_LIST_MAX).map((c) => ({ ref: composedRef(c.ref, token), title: neutralize(c.title, token, TITLE_MAX) })) : [];
+  const currentRef = input.fieldType === 'reference' && input.currentRef ? composedRef(input.currentRef, token) : '';
   const head = [
     `Donne la valeur du champ « ${neutralize(input.fieldLabel, token, LABEL_MAX)} » de l’élément ci-dessous.`,
     `Forme attendue : ${FILL_TYPE_HINTS[input.fieldType]}${bounds ? ` (${bounds})` : ''}.`,
