@@ -6,7 +6,7 @@
 - **UC** : UC-05 (« créer un projet avec aide adaptée », `docs/USE_CASES.md` l. 13) et UC-04 (la méthode et sa version
   restent associées au projet, l. 12) pour la duplication ; UC-16 (« suivre actions et tâches », l. 34) pour la répétition ;
   UC-36 et UC-42 en contrainte (droits, réplication, fichier du projet). Aucun autre UC n'est promis.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — étape A livrée sur la branche le 2026-11-19, à intégrer et vérifier par l'orchestrateur ; étape B en attente de l'intégration de BAO-2 et de GANTT-LIENS
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : réemploi de moteurs
   existants (copie de T9, échéance qui se répète de T11b) ; les droits et la réplication sont des contraintes à respecter,
   pas un travail de sécurité neuf. Le niveau 3 n'est pas utile.

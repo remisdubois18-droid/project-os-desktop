@@ -1,0 +1,40 @@
+/**
+ * Phrases de l'échéance qui se répète sur une action à statuts (BAO-18, étape A). Mots simples : « action », « statut », « terminé ». Chaque promesse dit ce
+ * que le code fait : l'action terminée reste telle quelle ; l'action suivante est une action neuve, au statut de départ, qui compte dans l'avancement ;
+ * rien n'est créé sans le geste d'une personne, rien ne se fait application fermée.
+ */
+import { formatDateFr } from '../../../../core/domain/dates';
+import { dueSkipped } from '../views/automation-due-messages';
+
+export const STATUS_HELP =
+  'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
+export const STATUS_ELSEWHERE = 'Une action passée à un statut terminé ailleurs (le tableau de réunion, un autre poste, un import) ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
+export const STATUS_CREATE_NEXT = 'Créer l’action suivante';
+export const STATUS_OFFER = 'Cette action est terminée et son échéance n’a pas encore avancé.';
+export const STATUS_NO_RIGHT = 'Votre compte ne peut pas créer l’action suivante : l’échéance n’avance pas, l’action terminée reste telle quelle.';
+export const STATUS_READ_ONLY = 'Cette répétition se lit seulement : le projet n’est pas modifiable ici (projet clos ou archivé, copie, action supprimée) ou votre compte ne peut pas la régler.';
+export const STATUS_PAUSED_NOTE = 'Cette répétition est en pause : passer l’action à un statut terminé ne crée rien.';
+export const STATUS_PROJECT_PAUSED_NOTE = 'Les automatisations du projet sont en pause : passer l’action à un statut terminé ne crée rien.';
+export const STATUS_NEEDS_DATE = 'Donnez d’abord une échéance à l’action : la répétition part de cette date.';
+export const STATUS_UNDO = 'Annuler';
+export const STATUS_CLOSE = 'Fermer le message';
+export const STATUS_UNDO_NO_RIGHT = 'Votre compte ne peut pas mettre l’action suivante à la corbeille : rien n’a été annulé.';
+export const STATUS_UNDO_NEWER = 'Une action plus récente de cette série existe : annulez-la d’abord. Rien n’a été annulé.';
+export const STATUS_UNDO_GONE = 'L’action suivante est déjà dans la corbeille : rien n’a été annulé.';
+export const STATUS_UNDO_CHANGED = 'L’action suivante a changé depuis sa création : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.';
+export const STATUS_UNDO_KEPT = (why: string): string => `La série est revenue sur l’action terminée, mais l’action suivante n’a pas pu aller à la corbeille (${why.replace(/[.]$/, '')}) : supprimez-la vous-même si vous n’en voulez pas.`;
+export const STATUS_UNDONE = 'C’est annulé : l’action suivante est dans la corbeille du projet (vous pouvez la restaurer). L’action terminée n’a pas changé.';
+
+/** Message après la création de l'action suivante. */
+export function statusCreated(ref: string, nextDue: string, skipped: number): string {
+  return `Action suivante créée : ${ref}, échéance le ${formatDateFr(nextDue)}, au statut de départ.${dueSkipped(skipped).replace('(la carte était en retard)', '(l’action était en retard)')} L’action terminée reste telle quelle.`;
+}
+
+/** Message quand la suite s'est arrêtée en route (non atomique : ce qui est créé reste, et se dit). */
+export function statusPartial(ref: string | null, why: string): string {
+  return ref
+    ? `L’action suivante ${ref} est créée, mais pas entièrement (${why.replace(/[.]$/, '')}) : complétez-la dans sa fiche. L’action terminée reste telle quelle.`
+    : `L’action suivante n’a pas été créée (${why.replace(/[.]$/, '')}). L’action terminée reste telle quelle.`;
+}
+
+export const statusRefused = (why: string): string => `L’action suivante n’a pas été créée : ${why}`;
