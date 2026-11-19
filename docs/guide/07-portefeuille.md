@@ -114,7 +114,8 @@ un arbitrage se consigne comme une décision dans le projet, avec les outils hab
   jamais 0.
 - **Rang proposé** : du plus haut score au plus bas ; deux scores égaux partagent le rang (« 2e ex aequo »). Le
   graphique montre le score de chaque projet.
+- **Auteur des critères** : chaque critère porte le nom de la personne qui l’a créé et de celle qui l’a modifié en dernier ; ces noms accompagnent le critère dans ce que lisent tous ceux qui ont accès au portefeuille (l’écran ne les affiche pas, l’historique de l’espace les montre). Ne mettez pas de remarque personnelle dans le nom d’un critère.
 - Droits : sans le droit d’écrire, l’onglet est en lecture seule et le dit. Les notes et le score d’un projet ne sont
-  montrés qu’à qui lit sa fiche (« Notes non lues » sinon). Un projet clôturé, archivé ou prêté ne se note pas.
+  montrés qu’à qui lit sa fiche (« Notes non lues » sinon). Un projet clôturé ou archivé ne se note pas. Pour un projet que ce poste a prêté ou donné, l’enregistrement d’une note demande l’accord habituel de la personne ; sans lui il est refusé et l’écran le dit dans un bandeau (l’écran ne distingue pas ces projets d’avance).
 - En équipe, critères et notes sont partagés par la synchronisation ; les notes ne voyagent pas avec le fichier du
   projet (prêt, don, « Exporter le projet ») et l’historique du projet dit seulement « Note de priorité modifiée ».

@@ -131,9 +131,12 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
   );
 }
 
+/** Lecture de la feuille de route : sans le droit, aucun appel (donc aucun refus inscrit) et `null`. */
+export const loadRoadmap = (today: string, includeClosed: boolean) => callIfAllowed('portfolio.roadmap', { today, includeClosed });
+
 export function RoadmapPanel({ today, includeClosed, onShowDependencies }: { today: string; includeClosed: boolean; onShowDependencies?: () => void }) {
   const open = useOpenProject();
-  const q = useQuery(() => callIfAllowed('portfolio.roadmap', { today, includeClosed }), [today, includeClosed]);
+  const q = useQuery(() => loadRoadmap(today, includeClosed), [today, includeClosed]);
   const state: RoadmapState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : q.data === null ? { kind: 'refused' } : { kind: 'data', data: q.data };
   return <RoadmapBody state={state} onOpen={(r) => open(r.projectId, r.phases.applicable ? 'phases' : 'cockpit')} {...(onShowDependencies ? { onConflicts: onShowDependencies } : {})} />;
 }
