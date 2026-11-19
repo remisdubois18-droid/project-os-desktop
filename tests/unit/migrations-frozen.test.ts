@@ -258,6 +258,10 @@ const INTEGRATED: Record<string, string> = {
   'providers.0005_data_settings': '69b0167db69b151f4886b1bce6ef4be65ec8360c979dd74a7c26c7f2c562cbf3',
   // RES-PERS (2026-11-18, D-253) : liste des personnes de l'espace et écritures reconnues, propres au poste.
   'people.0001_init': '6a4f3e785b87f5bdafbfc060e5c8d5e2fc7293cc5f3dba93c4e65e12a34da5b3',
+  // IA-ANON (2026-11-18, D-256) : marques « rempli par l'assistant », propres au poste (demande D1 de la fiche).
+  'providers.0006_fills': '423c69d67f71a52309cc52e740bd5cf499a506ae596d93ddde3caa04579a107d',
+  // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
+  'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).

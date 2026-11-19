@@ -63,7 +63,7 @@ describe('portées des tables de M sur un espace réel', () => {
     // `providers` (M-19 répondue) : tables propres au poste (dont `provider_answers`, T6 ; `provider_data_settings` et
     // `provider_data_consents`, AP-T15, réglage non répliqué), aucune portée, aucune méthode captée (ni `assistantSettings.*`).
     const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;
-    expect(providers.replication).toEqual({ stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents'], uncapturedMethods: ['providers.*', 'assistantSettings.*'] });
+    expect(providers.replication).toEqual({ stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills'], uncapturedMethods: ['providers.*', 'assistantSettings.*', 'assistantFill.*'] });
     expect(providers.tableScopes).toBeUndefined();
     const providerTables = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'provider\\_%' ESCAPE '\\'`).map((r) => r.name).sort();
     expect([...(providers.replication?.stationTables ?? [])].sort()).toEqual(providerTables);

@@ -159,7 +159,7 @@ describe('PAT absent, refusé, droit manquant : message clair, PAT absent de tou
     azure.revisions.push(...azureWorkItems(2));
     const id = await createSource(null);
     const out = await refusal(id);
-    expect(out).toContain('Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
+    expect(out).toContain('Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste pour cette connexion.');
     expect(azure.log).toHaveLength(0);
     expect(await items()).toHaveLength(0);
   });

@@ -98,6 +98,7 @@ const LINUX_SEULEMENT: Record<string, string> = {
   'tests/integration/formats-libreoffice.test.ts': 'MC38-L-2 (en-tête : « Limité à Linux », choix réversible) ; essai réseau par groupe de processus POSIX (process.kill(-pid))',
   'tests/integration/b2-emplacements-accents-libreoffice.test.ts': 'en-tête « Linux seulement » : texte du PDF lu par pdftotext (poppler-utils), que la recette Windows n’installe pas',
   'tests/integration/fmt-pptx-libreoffice.test.ts': 'FMT-PPTX (D-253) : en-tête « Limité à Linux » ; présentation modifiée au clavier par le module Python uno de LibreOffice (UNO), que la recette Windows ne prépare pas',
+  'tests/integration/fmt-pptx2-sortie.test.ts': 'FMT-PPTX2 (D-256) : en-tête « Linux seulement » ; texte du PDF lu par pdftotext (poppler-utils), que la recette Windows n’installe pas',
 };
 
 /**
