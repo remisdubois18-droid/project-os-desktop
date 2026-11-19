@@ -1,5 +1,6 @@
 /** Schéma du module Jours de travail (CAL-b). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { LEAVE_REQUESTS_DESCRIPTION, LEAVE_REQUESTS_SQL } from './leave-migration';
 
 export const workcalMigrations: Migration[] = [
   {
@@ -137,6 +138,14 @@ export const workcalMigrations: Migration[] = [
         CREATE UNIQUE INDEX workcal_project_copies_team ON workcal_project_copies (project_id) WHERE kind = 'team';
         CREATE UNIQUE INDEX workcal_project_copies_person ON workcal_project_copies (project_id, name) WHERE kind = 'person';
       `);
+    },
+  },
+  {
+    // BAO-27 (D-259) : demandes d'absence, table propre au poste ; texte dans `leave-migration.ts`.
+    id: 'workcal.0005_leave_requests',
+    description: LEAVE_REQUESTS_DESCRIPTION,
+    up(db) {
+      db.exec(LEAVE_REQUESTS_SQL);
     },
   },
 ];
