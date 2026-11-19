@@ -53,6 +53,11 @@
   semaine (lignes : éléments, colonnes : jours), personne choisie (soi par défaut), totaux par jour et par élément ; tableau
   « prévu, réalisé, reste à faire, écart » par élément. Clavier, lecteur d'écran (en-têtes de lignes et de colonnes), français, thème
   clair et sombre (jetons de `styles.css` seulement). e2e : saisie d'une semaine, correction, réestimation, tableau juste.
+- **Droits — mise à jour de la relance 2 (réponse du propriétaire à la question 1, 2026-11-19, D-260)** : seul un compte qui peut
+  modifier les éléments du projet saisit ses temps et réestime ; un Observateur lit seulement. `timesheets.set` et
+  `timesheets.setRemaining` ne sont plus « toujours permises » : écritures ordinaires du groupe `items`, portée du projet. Les deux
+  puces ci-dessous qui disent le contraire (« `timesheets.set` est donc toujours permise », « Observateur : il saisit ses propres
+  temps ») sont gardées pour l'histoire et **ne valent plus**.
 - **Droits** (proposition prudente, question 1) : chacun saisit et lit **ses** temps ; le Responsable de projet et l'Administrateur
   saisissent pour une personne du projet (y compris sans compte) et lisent tous les temps du projet ; un compte qui lit le projet
   sans ce droit voit les totaux par élément, jamais le détail d'une autre personne. Essais en équipe (intégration et e2e), aucun refus
@@ -280,7 +285,11 @@
   (`bao4-droits.test.ts`, « export sans les noms ») : `updated_by` est déjà remplacé par l'export (colonne reconnue), et le nom cité
   par l'événement `timesheets.entries_set` aussi ; `person_id` (identifiant de la liste) reste. La fiche disait « `*_by` est déjà
   reconnu » : faux, `anonymize.ts` tient une liste fermée de noms de colonnes ; d'où le choix de `updated_by`.
-- **D3 — nombre exact** : **quatre** méthodes « toujours permises » de plus (`timesheets.week`, `timesheets.summary`,
+- **D3 — nombre à jour (relance 2, D-260)** : **deux** méthodes « toujours permises » de plus, et non quatre : `timesheets.week` et
+  `timesheets.summary` (lectures, motif écrit au catalogue). `timesheets.set` et `timesheets.setRemaining` sont devenues des écritures
+  ordinaires. `tests/unit/access.test.ts` reste **rouge** sur la branche : « expected 87 to be less than or equal to 85 » (sortie du
+  2026-11-19). Plafond à porter à 87 par l'orchestrateur ; essai non modifié.
+- **D3 — nombre exact (étape 1, remplacé par la ligne ci-dessus)** : **quatre** méthodes « toujours permises » de plus (`timesheets.week`, `timesheets.summary`,
   `timesheets.set`, `timesheets.setRemaining`), motif écrit au catalogue pour chacune. `tests/unit/access.test.ts` est **rouge** sur la
   branche : « expected 89 to be less than or equal to 85 ». Non modifié.
 - **D4 — `src/backend/modules/people/service.ts`** (chantier RES-PERS) : dans `merge`, quand une personne inscrite est absorbée
@@ -315,7 +324,12 @@
 
 ## Questions au propriétaire
 
-1. **Qui saisit et qui voit les temps d'une personne ?** *Appliqué en attendant* : chacun saisit et voit les siens ; le Responsable
+1. **Répondue (2026-11-19, D-260).** À « Un compte Observateur (lecture seule) peut-il saisir ses propres temps passés ? », le
+   propriétaire a répondu, mot pour mot : « Non, lecture seule (Recommandé) ». Appliqué à la relance 2 : seuls les comptes qui peuvent
+   modifier les éléments du projet saisissent leurs temps et réestiment ; un Observateur lit seulement. Le reste de la règle ci-dessous
+   (chacun voit les siens, le Responsable saisit pour une autre personne et voit tout, les autres voient le cumul) reste *appliqué en
+   attendant*, sans réponse propre. Texte d'origine de la question :
+   **Qui saisit et qui voit les temps d'une personne ?** *Appliqué en attendant* : chacun saisit et voit les siens ; le Responsable
    de projet et l'Administrateur saisissent pour une personne du projet (y compris sans compte) et voient tous les temps du projet ;
    les autres comptes voient seulement les totaux par élément, cumulés (ni par jour ni par semaine). À savoir : un élément porté
    par une seule personne donne quand même son temps total ; et un Observateur saisit ses propres temps comme tout compte.
@@ -410,3 +424,73 @@
     - si la méthode ne configure plus du tout la charge, l'onglet disparaît et les temps restent, non comptés ;
     - visibilité des deux genres d'historique pour un lecteur partiel : lue dans le code par la relecture, non essayée.
   - **Décisions ouvertes** : questions 1 à 8 ; demandes D1 à D11.
+- 2026-11-19 — **Relance 2** (réponse du propriétaire à la question 1, D-260 ; mineurs de la relecture de suivi). Étape 2 non
+  commencée. À intégrer et à vérifier par l'orchestrateur sur le produit assemblé.
+  - **UC couverts** : UC-18, en partie (droits de la saisie des temps ; accessibilité de la grille).
+  - **Point 1 — un compte en lecture seule ne saisit plus** (décision confirmée : D-260).
+    - Catalogue, bloc BAO-4 seul : `timesheets.set` et `timesheets.setRemaining` deviennent des écritures ordinaires, groupe `items`
+      (celui d'`items.update`), portée du projet (`src/core/access/catalog.ts:478` et `:479` ; commentaire du bloc l. 462-469). Choix
+      dit : la règle du catalogue plutôt qu'un contrôle du service, pour que le refus soit celui du contrôle d'accès (message et ligne
+      « Refus d'accès » au Journal). Portée « projet » et non « élément » : une saisie vise plusieurs éléments, et une cible « élément »
+      ferait répondre le contrôle d'accès avant le refus unique « inconnu ou non lu » du service. Aucun autre bloc touché.
+    - Rôles prédéfinis (non modifiés) : Contributeur (écriture du groupe `items`), Responsable de projet et Administrateur saisissent ;
+      Observateur et **Valideur** (il ne tient que `items.transition`) lisent seulement. Les lectures `timesheets.week` et
+      `timesheets.summary` restent « toujours permises » : `tests/unit/presets-sans-assistant.test.ts` reste vert, non modifié.
+    - Service : `canReestimate` d'une ligne du tableau exige aussi le droit de réestimer
+      (`src/backend/modules/timesheets/service.ts:217` et `:244`) ; en-tête et commentaires à jour. Les contrôles par élément (lu ou
+      non, même refus qu'un inconnu) et par personne restent.
+    - Écran : le droit est lu par `permissionFor` au chargement, sans appel « pour voir »
+      (`src/renderer/features/timesheets/TimesheetTab.tsx:451`) ; la règle pure est `entryAccess`
+      (`src/renderer/features/timesheets/model.ts:86`). Sans le droit : cases désactivées, ni « Enregistrer la semaine » ni
+      « Annuler les modifications », aucune réestimation offerte, raison écrite sous la grille, texte d'usage adapté.
+    - Guide : section « Temps passés » de `docs/guide/06-risques-budget.md` (« Qui saisit et qui voit quoi », flèches). Question 1 :
+      « répondue ». Demande D3 : **deux** méthodes toujours permises (`timesheets.week`, `timesheets.summary`) au lieu de quatre ;
+      `access.test.ts` dit 87 pour un plafond de 85.
+  - **Point 2 — mineurs de la relecture de suivi.**
+    - Raison d'une case désactivée : dite par `aria-describedby` vers le paragraphe de la raison, visible à l'écran
+      (`TimesheetTab.tsx:162` et `:223`). Constat : il n'y avait aucun `title` sur les cases ; la raison n'était qu'un paragraphe sans
+      lien avec elles.
+    - Flèches haut et bas : la case active la plus proche de la colonne, les cases désactivées sont sautées (`TimesheetTab.tsx:86-95`,
+      règle pure `nextEnabledRow`, `model.ts:96`). Limite : aujourd'hui toutes les cases d'une grille sont actives ou désactivées
+      ensemble ; le saut n'est donc prouvé que par l'essai de la règle pure, pas par un parcours e2e.
+  - **Essais rouges d'abord** (sorties gardées pendant la session, lignes recopiées) :
+    - avant le code, `npx vitest run tests/integration/bao4-droits.test.ts tests/unit-web/bao4-grille.test.ts` :
+      « Tests  7 failed | 10 passed (17) » — dont « Observateur (D-260) … : Error: Un refus était attendu. » (l'Observatrice
+      saisissait), « timesheets.set: expected { …(9) } to match object { status: 'precise', …(3) } », « contributeur timesheets.set:
+      expected false to be true », « expected [ false, true ] to deeply equal [ false, false ] » (réestimation offerte à
+      l'Observatrice), « TypeError: entryAccess is not a function », « TypeError: nextEnabledRow is not a function » ;
+    - e2e sur le produit construit **avant** la modification : « 1 failed, 1 passed » —
+      `expect(readOnly.locator('tbody input:disabled')).toHaveCount(14)` échoue (cases actives pour l'Observatrice).
+  - **Mutations tuées (4)** : groupe `finance` au lieu d'`items` pour `timesheets.set` (« 9 failed | 2 passed (11) ») ; réestimation
+    offerte sans le droit (« 1 failed | 10 passed (11) ») ; droit ignoré par `entryAccess` (« 1 failed | 5 passed (6) ») ; case
+    désactivée non sautée (« 1 failed | 5 passed (6) »).
+  - **Commandes exécutées et décomptes réels** (2026-11-19, conteneur Linux, après `npm ci --ignore-scripts`) :
+    - `npm run typecheck`, au début et à la fin : sans erreur ; `npm run lint:boundaries` à la fin : « Frontières d'architecture :
+      conformes. » ;
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé » ;
+    - `npx vitest run` sur quatorze fichiers (`bao4-droits`, `bao4-temps`, `bao4-envois-ia`, `bao4-grille`, `bao4-summary`,
+      `presets-sans-assistant`, `access`, `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+      `connectors-portees`, `tl2-historique-api`, `w4-1-journal-genres`, `aud-8-journal-actions`) :
+      « Test Files  3 failed | 11 passed (14) », « Tests  3 failed | 283 passed | 1 skipped (287) ». Les trois échecs sont ceux déjà
+      portés en demande, hors de mes fichiers, non modifiés : `access.test.ts` (D3, « expected 87 to be less than or equal to 85 »),
+      `w4-1-journal-genres.test.ts` et `aud-8-journal-actions.test.ts` (D7). `bao4-droits` : 11 essais ; `bao4-grille` : 6 ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-temps.spec.ts` :
+      « 2 passed (8.9s) » (l'essai d'équipe couvre maintenant l'Observatrice : feuille lue, 14 cases désactivées et décrites par la
+      raison, aucun bouton d'enregistrement ni de réestimation, aucun `access_denial` inscrit par l'écran) ;
+    - suite complète `npx vitest run` : **non relancée** à cette relance.
+  - **Fichiers modifiés** : `src/core/access/catalog.ts` (bloc BAO-4), `src/backend/modules/timesheets/service.ts`,
+    `src/renderer/features/timesheets/{TimesheetTab.tsx,model.ts}`, `tests/integration/bao4-droits.test.ts`,
+    `tests/unit-web/bao4-grille.test.ts`, `tests/e2e/bao4-temps.spec.ts`, `docs/guide/06-risques-budget.md` (section du chantier),
+    cette fiche.
+  - **Limites et points ouverts** :
+    - un compte dont l'écriture des éléments est limitée à un type ou à un élément (et non au projet) ne saisit pas ses temps : la
+      portée de la règle est le projet (choix le plus strict ; hypothèse lue dans `decision.ts`, **non essayée**) ;
+    - `timesheets.setFor` (saisir pour une autre personne) reste dans le groupe `finance`, inchangé : un rôle sur mesure qui tiendrait
+      l'écriture « Budget et charge » sans l'écriture des éléments saisirait encore pour autrui. Aucun rôle prédéfini n'est dans ce
+      cas. Point ouvert pour le propriétaire ou la coordination ;
+    - un Valideur ne saisit pas ses temps (conséquence de la règle, non demandée telle quelle au propriétaire) ;
+    - les entrées `station(...)` de `recovery-fields.ts` sont inchangées (les deux méthodes restent des écritures) ;
+    - non faits, laissés à l'orchestrateur comme demandé : D1, D3 (plafond), D6 à D8, D12, lien personne-compte, registre, STATUS,
+      DECISIONS, § 8 de `docs/CONTRACTS.md` ; échecs du lecteur OneNote non touchés.
+

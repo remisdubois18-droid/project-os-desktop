@@ -1,15 +1,16 @@
 /**
- * BAO-4 étape 1 (UC-18) — droits des temps passés en espace d'équipe (appliqués en attendant la réponse à la question 1 de la fiche) :
- * chacun saisit et lit les siens ; le Responsable de projet saisit pour une personne de la liste et lit le détail ; les autres comptes
- * ne reçoivent que le total cumulé par élément ; chaque lecture et chaque écriture est décidée par projet et par élément ; un élément
- * ou un projet non lu reçoit le même refus qu'un inconnu ; aucune lecture facultative n'inscrit un refus au Journal.
+ * BAO-4 étape 1 (UC-18) — droits des temps passés en espace d'équipe. Réponse du propriétaire à la question 1 (2026-11-19, D-260) :
+ * seul un compte qui peut modifier les éléments du projet saisit ses temps et réestime ; un Observateur (lecture seule) ne fait que lire.
+ * Chacun lit les siens et, s'il écrit dans le projet, saisit les siens ; le Responsable de projet saisit pour une personne de la liste
+ * et lit le détail ; les autres comptes ne reçoivent que le total cumulé par élément ; chaque lecture et chaque écriture est décidée par
+ * projet et par élément ; un élément ou un projet non lu reçoit le même refus qu'un inconnu ; aucune lecture facultative n'inscrit un
+ * refus au Journal.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { buildRules } from '../../src/core/access/catalog';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
+import { ACCESS_PRESETS, buildRules, selectorCovers } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { UNKNOWN_ITEM, UNKNOWN_PROJECT } from '../../src/core/timesheets';
@@ -19,6 +20,8 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const RULES = buildRules(API_MODULE_PARAMS);
 const WS = { kind: 'workspace' } as const;
 const READ = { kind: 'nature', nature: 'read' } as const;
+/** Écriture des éléments (groupe « items ») : le droit qui porte la saisie de ses temps et la réestimation (D-260). */
+const WRITE_ITEMS = { kind: 'group', group: 'items', nature: 'write' } as const;
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
 
@@ -61,9 +64,10 @@ async function team() {
     claire: await account('Claire', preset('contributeur')),
     olga: await account('Olga', preset('observateur')),
     // Compte limité à un autre projet ; compte limité à un type d'élément ; compte limité à un seul élément ; compte sans personne liée.
-    sophie: await account('Sophie', [{ grant: READ, scope: { kind: 'project', projectId: beta } }], { kind: 'project', projectId: beta }),
-    theo: await account('Théo', [{ grant: READ, scope: { kind: 'type', typeKey: 'action' } }]),
-    lea: await account('Léa', [{ grant: READ, scope: { kind: 'object', objectId: a1.id } }]),
+    // Sophie : Contributrice du seul projet Beta. Théo et Léa écrivent les éléments d'Alpha, mais n'en lisent qu'une partie.
+    sophie: await account('Sophie', preset('contributeur'), { kind: 'project', projectId: beta }),
+    theo: await account('Théo', [{ grant: READ, scope: { kind: 'type', typeKey: 'action' } }, { grant: WRITE_ITEMS, scope: { kind: 'project', projectId: alpha } }]),
+    lea: await account('Léa', [{ grant: READ, scope: { kind: 'object', objectId: a1.id } }, { grant: WRITE_ITEMS, scope: { kind: 'project', projectId: alpha } }]),
     nina: await account('Nina', preset('contributeur')),
   };
   // Liste des personnes : le nom d'un compte actif désigne ce compte (la personne lui est liée). Nina n'y est pas ; Hugo n'a pas de compte.
@@ -77,14 +81,30 @@ async function team() {
 }
 
 describe('BAO-4 : catalogue', () => {
-  it('lectures et « ses propres temps » toujours permises avec contrôle de l’appelant ; « pour une autre personne » : écriture du projet, groupe Budget et charge', () => {
-    for (const m of ['timesheets.week', 'timesheets.summary', 'timesheets.set', 'timesheets.setRemaining']) {
-      expect(RULES.get(m), m).toMatchObject({ status: 'always', group: 'finance', callerChecked: true });
+  it('lectures toujours permises avec contrôle de l’appelant ; saisir ses temps et réestimer : écriture des éléments du projet (D-260) ; « pour une autre personne » : groupe Budget et charge', () => {
+    for (const m of ['timesheets.week', 'timesheets.summary']) {
+      expect(RULES.get(m), m).toMatchObject({ status: 'always', nature: 'read', group: 'finance', callerChecked: true });
       expect(RULES.get(m)!.always!.length, m).toBeGreaterThan(40);
     }
+    // Même groupe (« items ») et même nature que `items.update` ; portée : le projet (une saisie vise plusieurs éléments, le service
+    // redécide chacun). Ni « toujours permise », ni règle par défaut.
+    const update = RULES.get('items.update')!;
+    for (const m of ['timesheets.set', 'timesheets.setRemaining']) {
+      expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: update.group, target: { kind: 'project', param: 'projectId' } });
+      expect(RULES.get(m)!.always, m).toBeUndefined();
+    }
+    expect(update).toMatchObject({ nature: 'write', group: 'items' });
     for (const m of ['timesheets.setFor', 'timesheets.erasePerson']) expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
-    // Aucune méthode du module ne relève de la règle par défaut.
-    expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'always', 'always', 'precise', 'precise']);
+    // Aucune méthode du module ne relève de la règle par défaut ; deux « toujours permises » seulement (nombre dit à l'orchestrateur, D3).
+    expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'precise', 'precise', 'precise', 'precise']);
+  });
+
+  it('rôles prédéfinis : Contributeur, Responsable de projet et Administrateur saisissent leurs temps ; Observateur et Valideur lisent seulement', () => {
+    const covers = (key: string, method: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions.some((p) => p.scope.kind === 'workspace' && !p.rule && selectorCovers(p.grant, RULES.get(method)!));
+    for (const m of ['timesheets.set', 'timesheets.setRemaining']) {
+      for (const key of ['administrateur', 'responsable-projet', 'contributeur']) expect(covers(key, m), `${key} ${m}`).toBe(true);
+      for (const key of ['observateur', 'valideur']) expect(covers(key, m), `${key} ${m}`).toBe(false);
+    }
   });
 });
 
@@ -147,11 +167,47 @@ describe('BAO-4 : droits en équipe', () => {
     expect(w.denials()).toBe(0);
   }, 120_000);
 
-  it('Observateur : saisit ses propres temps comme tout compte (appliqué en attendant, question 1) ; compte sans personne liée : refusé, personne n’est créée', async () => {
+  it('Observateur (D-260) : lit seulement — saisie et réestimation refusées par le contrôle d’accès, rien d’écrit ; le Contributeur saisit', async () => {
     const w = await team();
+    // Le Responsable saisit un temps pour Olga : elle le lit dans sa feuille, sans pouvoir le corriger.
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Olga'), entries: [{ itemId: w.a2.id, day: MON, quantity: 0.5 }] });
     await w.as(w.ids.olga);
-    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 0.5 }] })).toEqual({ written: 1, removed: 0 });
-    expect(w.entries().map((e) => e.person_id)).toEqual([w.person('Olga')]);
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week).toMatchObject({ self: { name: 'Olga' }, person: { name: 'Olga' }, canManage: false });
+    expect(week.rows.find((r) => r.itemId === w.a2.id)!.cells).toEqual([{ day: MON, quantity: 0.5 }]);
+    // Aucune ligne du tableau ne lui offre la réestimation.
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).rows.map((r) => r.canReestimate)).toEqual([false, false]);
+    expect(w.denials()).toBe(0);
+    // Le refus de référence du contrôle d'accès : celui d'une modification d'élément par ce compte (même groupe, même message).
+    const reference = await refused(w.a.call('items.update', { id: w.a2.id, rev: w.a2.rev, title: 'Recette bis' }));
+    expect(reference).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Opération refusée : le compte « Olga » n’a pas la permission') });
+    const set = await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 1 }] }));
+    const remaining = await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a2.id, remaining: 1 }));
+    for (const r of [set, remaining]) {
+      // Message du contrôle d'accès (compte, permission, projet, « aucun rôle ») — pas une garde du service (personne liée, personne en charge).
+      expect(r).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Opération refusée : le compte « Olga » n’a pas la permission') });
+      expect(r.message).toContain('aucun rôle attribué à ce compte ne l’accorde');
+      expect(r.message).not.toContain('rattaché');
+      expect(r.message).not.toContain('personne en charge');
+    }
+    // Refus inscrits au Journal par le contrôle d'accès (une garde du service n'en inscrit pas) ; rien n'est écrit.
+    expect(w.denials()).toBe(3);
+    expect(w.entries().map((e) => `${e.person_id} ${e.quantity}`)).toEqual([`${w.person('Olga')} 0.5`]);
+    expect(w.a.requireSession().db.all('SELECT * FROM timesheets_remaining')).toEqual([]);
+    // Une case vidée (retrait) est une écriture comme une autre : refusée de même.
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: null }] }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.entries()).toHaveLength(1);
+    // Le Contributeur, lui, saisit ses temps.
+    await w.as(w.ids.claire);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    expect(w.entries()).toHaveLength(2);
+  }, 120_000);
+
+  it('compte sans personne liée : refusé par le service, personne n’est créée', async () => {
+    const w = await team();
+    await w.as(w.ids.claire);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 0.5 }] });
     await w.as(w.ids.nina);
     const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
     expect(week).toMatchObject({ self: null, person: null, people: [], canManage: false });
@@ -164,7 +220,7 @@ describe('BAO-4 : droits en équipe', () => {
     expect(w.denials()).toBe(0);
   }, 120_000);
 
-  it('compte limité à un autre projet : même refus qu’un projet ou un élément inconnu, à la lecture comme à l’écriture, sans refus inscrit', async () => {
+  it('compte limité à un autre projet : même refus qu’un projet ou un élément inconnu, à la lecture (sans refus inscrit) comme à l’écriture (contrôle d’accès)', async () => {
     const w = await team();
     await w.as(w.ids.paul);
     await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }] });
@@ -182,21 +238,29 @@ describe('BAO-4 : droits en équipe', () => {
       (itemId: string) => w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId, day: MON, quantity: 1 }] }),
       (itemId: string) => w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId, remaining: 1 }),
     ]) {
+      // Elle n'écrit pas dans Alpha : le contrôle d'accès refuse avant tout regard sur l'élément — existant ou non, même refus.
       const real = await refused(write(w.a1.id));
       const fake = await refused(write('element-inconnu'));
-      expect(real).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+      expect(real).toMatchObject({ code: 'FORBIDDEN' });
       expect(JSON.stringify(real)).toBe(JSON.stringify(fake));
+      expect(real.message).not.toContain('Migration');
     }
     // Un élément de son projet, présenté sous l'autre projet : même refus encore.
-    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.b1.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.b1.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Dans son projet, où elle écrit : un élément d'Alpha, ou inconnu, reçoit du service le même refus.
+    const elsewhere = await refused(w.a.call('timesheets.set', { projectId: w.beta, entries: [{ itemId: w.a1.id, day: MON, quantity: 1 }] }));
+    expect(elsewhere).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_ITEM });
+    expect(JSON.stringify(elsewhere)).toBe(JSON.stringify(await refused(w.a.call('timesheets.set', { projectId: w.beta, entries: [{ itemId: 'element-inconnu', day: MON, quantity: 1 }] }))));
     expect(w.entries()).toHaveLength(1);
     expect(w.a.requireSession().db.all('SELECT * FROM timesheets_remaining')).toEqual([]);
-    expect(w.denials()).toBe(0);
+    // Lectures : aucun refus inscrit. Écritures refusées par le contrôle d'accès : inscrites, une ligne par compte, méthode et projet
+    // (un même refus répété n'est pas réinscrit) — donc deux lignes, `timesheets.set` et `timesheets.setRemaining`.
+    expect(w.denials()).toBe(2);
     // Dans son projet, elle saisit ses temps.
     expect(await w.a.call('timesheets.set', { projectId: w.beta, entries: [{ itemId: w.b1.id, day: MON, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
   }, 120_000);
 
-  it('lecture partielle : compte limité à un type lit et saisit sur ce type ; compte limité à un élément ne reçoit ni ligne ni total des autres', async () => {
+  it('lecture partielle (comptes qui écrivent les éléments du projet) : limité à un type, lit et saisit sur ce type ; limité à un élément, ni ligne ni total des autres', async () => {
     const w = await team();
     await w.as(w.ids.paul);
     await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }, { itemId: w.a2.id, day: MON, quantity: 2 }] });
@@ -298,11 +362,17 @@ describe('BAO-4 : droits en équipe', () => {
     ]);
     expect(mine.rows[0]!.estimate).toMatchObject({ estimatedBy: 'Claire' });
     expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a2.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('personne en charge') });
+    expect(w.denials()).toBe(0);
+    // Un compte en lecture seule : refus du contrôle d'accès (inscrit), même s'il était « en charge » de l'élément.
+    await w.as(w.ids.marc);
+    await w.a.call('items.update', { id: w.a2.id, rev: w.a2.rev, fields: { responsable: 'Olga' } });
     await w.as(w.ids.olga);
-    expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).rows.map((r) => r.canReestimate)).toEqual([false, false]);
+    expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a2.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Opération refusée') });
+    expect(w.denials()).toBe(1);
     await w.as(w.ids.paul);
     const all = await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: null });
     expect(all.rows.map((r) => [r.remaining, r.remainingSource, r.canReestimate])).toEqual([[10, 'computed', true], [4, 'computed', true]]);
-    expect(w.denials()).toBe(0);
+    expect(w.denials()).toBe(1);
   }, 120_000);
 });
