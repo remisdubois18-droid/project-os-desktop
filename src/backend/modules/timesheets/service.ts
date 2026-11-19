@@ -106,13 +106,22 @@ export class TimesheetsService {
     return dir.people.find((p) => sameName(p.name, actor.name)) ?? null;
   }
 
-  /** Projet et éléments lus par le compte ; refus unique sinon (aucun signe d'existence). Rien n'est lu du projet avant la décision. */
+  /**
+   * Projet et éléments lus par le compte ; refus unique sinon (aucun signe d'existence). La décision est prise **avant** de charger le
+   * projet par les services du noyau (qui valident chaque élément et lèveraient une erreur portant un identifiant) : lignes relues une à
+   * une (`readRow`, jamais d'exception), décision à blanc par élément.
+   */
   private scope(projectId: string): Scope {
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
     if (!row || row.deleted_at) throw unknownProject();
     const d = readDecider(this.s);
+    const readsSome = (): boolean =>
+      this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).some((x) => {
+        const r = readRow(this.s, x.id);
+        return r !== null && d.reads(r);
+      });
+    if (!d.project(projectId) && !readsSome()) throw unknownProject();
     const items = this.s.items.list({ projectId }).filter((i) => d.reads(i));
-    if (items.length === 0 && !d.project(projectId)) throw unknownProject();
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     return { project, def, workload: resolveFinanceConfig(def).config?.workload ?? null, items, d };
@@ -215,12 +224,16 @@ export class TimesheetsService {
       .filter((e) => read.has(e.item_id))
       .map(toEstimate);
     const core = summarize(sc.def, sc.workload, sc.items, entries, estimates);
+    // Temps d'une autre unité : un **nombre de saisies** (personne × jour). Sans le droit de détail, seules celles du compte sont dites.
+    const otherUnit = (itemId?: string): number =>
+      entries.filter((e) => e.unit !== sc.workload!.unit && (itemId === undefined || e.itemId === itemId) && (canManage || e.personId === self?.id)).length;
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
     const itemOf = new Map(sc.items.map((i) => [i.id, i]));
     const rows = core.rows.map((r): TimesheetSummaryRow => {
       const { byPerson, ...row } = r;
       const out: TimesheetSummaryRow = {
         ...row,
+        otherUnitEntries: otherUnit(r.itemId),
         mine: self ? (byPerson.find((p) => p.personId === self.id)?.actual ?? 0) : 0,
         canReestimate: r.status === 'open' && (canManage || this.inCharge(sc.def, sc.workload!, itemOf.get(r.itemId)!, self, dir)),
       };
@@ -232,8 +245,10 @@ export class TimesheetsService {
       }
       return out;
     });
-    const out: TimesheetSummary = { projectId, configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: core.otherUnitEntries, otherUnitEstimates: core.otherUnitEstimates };
-    if (canManage) {
+    const out: TimesheetSummary = { projectId, configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris) — rendu seulement à qui lit, sans
+    // condition, tout élément du projet (jamais un nombre tiré d'éléments que le compte ne lit pas).
+    if (canManage && sc.d.allItems(projectId)) {
       out.removedPeople = this.s.db
         .all<{ person_id: string; n: number }>('SELECT person_id, COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? GROUP BY person_id ORDER BY person_id', projectId)
         .filter((r) => !nameOf.has(r.person_id))
@@ -247,7 +262,7 @@ export class TimesheetsService {
    * présent : une personne de la liste, avec le droit `timesheets.setFor` (déjà contrôlé par le dispatcher, redécidé ici sans trace).
    * Tout est refusé si une case l'est ; rien n'est écrit avant la fin des contrôles.
    */
-  set(projectId: string, personId: string | undefined, cells: readonly CellInput[], caller: Caller): TimesheetWriteResult {
+  set(projectId: string, personId: string | undefined, cells: readonly CellInput[], caller: Caller, expectedSelf?: string): TimesheetWriteResult {
     return this.s.tx(() => {
       // 1. Décision par élément, avant toute lecture du projet : même refus pour « inconnu » et « non lu ».
       const d = readDecider(this.s);
@@ -272,6 +287,10 @@ export class TimesheetsService {
       let person: PersonEntry;
       if (personId === undefined) {
         if (!self) throw new PosError('FORBIDDEN', NO_PERSON);
+        // La grille affichée était celle d'une personne : si le compte n'est plus rattaché à elle, rien n'est écrit pour une autre.
+        if (expectedSelf !== undefined && expectedSelf !== self.id) {
+          throw new PosError('CONFLICT', 'Votre compte n’est plus rattaché à la personne dont la feuille était affichée : rien n’a été enregistré. Rechargez la feuille de temps.');
+        }
         person = self;
       } else {
         if (personId !== self?.id && !d.may(MANAGE, projectId)) throw new PosError('FORBIDDEN', 'Vous saisissez seulement vos propres temps dans ce projet.');
@@ -380,7 +399,10 @@ export class TimesheetsService {
   erasePerson(projectId: string, personId: string, caller: Caller): TimesheetSummary {
     this.s.tx(() => {
       const sc = this.scope(projectId);
-      if (!sc.d.may(MANAGE, projectId)) throw new PosError('FORBIDDEN', 'Effacer les temps d’une personne retirée de la liste revient à un responsable du projet.');
+      // Tous les temps de la personne dans le projet sont effacés : il faut le droit, **et** lire sans condition tout élément du projet.
+      if (!sc.d.may(MANAGE, projectId) || !sc.d.allItems(projectId)) {
+        throw new PosError('FORBIDDEN', 'Effacer les temps d’une personne retirée de la liste revient à un responsable du projet qui lit tous ses éléments.');
+      }
       this.s.projects.assertWritable(sc.project);
       if (this.directory().people.some((p) => p.id === personId)) {
         throw new PosError('VALIDATION', 'Cette personne est dans la liste des personnes : ses temps se corrigent dans la grille, ils ne s’effacent pas en bloc.');
