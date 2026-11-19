@@ -479,3 +479,58 @@ changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examine
   appréciations non distinguées). La mutation « référence reprise » avait d'abord survécu : essai ajouté.
 - **Limites** : aucun lien gardé avec la fiche d'origine ; reprise non atomique (créations une par une, comme la fiche le
   demande) ; « déjà présente » compare titres et personnes par `normalizeLabel` (indication, jamais un refus).
+
+2026-11-19 — **relecture indépendante du code livré (lecture seule, autre agent) et corrections**.
+
+Constats retenus et corrigés (fichiers attribués seulement) :
+- **Matrice RACI au clavier** (important) : chaque flèche écrivait la lettre survolée ; un compte « lier sans retirer »
+  pouvait ainsi créer deux lettres qu'il ne savait plus corriger, et provoquer un refus au Journal. Corrigé dans
+  `RaciMatrix.tsx` : le choix d'une case est écrit après 600 ms ou à la perte du focus (seule la dernière valeur compte) ;
+  un plan qui demande un retrait n'est pas lancé sans le droit de retirer ; une case remplie garde sa liste (une seule
+  lettre proposée) pour ne pas perdre le focus. E2e : trois flèches pour « C » → un seul lien, aucun conflit, focus gardé ;
+  deux flèches pour « A » → deux mentions de lien RACI à l'historique, pas trois.
+- **Fenêtre de reprise** (important) : en changeant de projet d'origine, la liste du projet précédent restait affichée et
+  copiable pendant le chargement ou après une erreur. Corrigé (`ReuseDialog.tsx` : seul le résultat du projet choisi
+  compte) ; e2e complété.
+- **« Lire la matrice » avec un droit « partial »** (important) : l'appel direct était refait à chaque changement du
+  projet. Corrigé : un seul appel au clic ; un refus est dit et n'est pas répété.
+- **Valeur d'une appréciation dans le résultat de la reprise** (mineur) : le message d'une valeur de liste non reprise ne
+  cite plus la valeur. **Plan** (mineur) : rien n'est affirmé sur une communication tant que la liste se charge.
+  **Accessibilité** (mineur) : texte lu à la place d'`aria-label` sur des `span` ; explication de « nom non reconnu »
+  écrite sous le titre du registre (elle n'était que dans une infobulle).
+- **Essais** : la tautologie « recharger » de `bao12-raci` remplacée par une vraie réouverture de l'espace ; assertion de
+  droit de `bao12-reprise` resserrée.
+
+Constats laissés, dits ici : les deux `it.fails` (D2, D7) restent verts quelle que soit la cause de l'échec ; aucun essai
+`tests/unit-web/bao12-*` (les écrans sont prouvés par les cinq parcours e2e) ; un droit de retrait « partial » est traité
+comme permettant d'essayer ; aucun lecteur d'écran réel ni poste Windows ou macOS essayé.
+
+2026-11-19 — **bilan de la session** (l'orchestrateur intègre et vérifie sur le produit assemblé).
+
+- **UC couverts** : UC-07, UC-08 (registre, carte, reprise), UC-09 (RACI), UC-16 (plan dans les rappels).
+- **Étapes livrées sur la branche** : 1 (registre et carte — **non close**, D2 ouverte), 2 (RACI), 3 (plan), 4 (reprise) ;
+  cinq commits poussés sur `claude/bao-12-parties-prenantes` (un par étape, puis les corrections de relecture).
+- **Fichiers** : `src/core/stakeholders/**` (7), `src/backend/modules/stakeholders/index.ts`,
+  `src/renderer/features/stakeholders/**` (8), `tests/{unit,integration,e2e}/bao12-*` (5 + 6 + 4), `tests/fixtures/bao12/**`
+  (2), cette fiche ; partagé : `docs/guide/15-communications.md` (ajouts seuls, avant « ## Limites connues ») ; passages
+  bornés : deux lignes dans chacun des deux `registry.ts`. Rien d'autre (`git diff --stat 9f965d0`).
+- **Vérifications finales exécutées** :
+  - `npx vitest run tests/unit/bao12-*.test.ts tests/integration/bao12-*.test.ts` : 11 fichiers, **87 réussis, 0 échoué,
+    2 échecs attendus** (`it.fails` : D2, D7), 0 ignoré ;
+  - `npx vitest run tests/integration tests/qualite tests/security` (suite complète, 22 min) : 8 024 réussis, 130 ignorés,
+    4 échecs attendus, **5 échoués dans 2 fichiers sans rapport** (`documents-one`, `formats-pieces` : « Le lecteur OneNote
+    facultatif est absent » dans ce conteneur) ; `npx vitest run tests/unit tests/unit-web` (après l'étape 1) : 10 527
+    réussis, 14 échoués dans 4 fichiers du même composant absent ;
+  - `npm run typecheck` et `npm run lint:boundaries` : verts ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao12-*.spec.ts` :
+    **5 réussis sur 5** ;
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-12` (fin) : « aucun chevauchement trouvé », 0 bloquant,
+    les deux mêmes points à examiner (D6) ;
+  - mutations : 8/8 (étape 1), 7/8 dont 1 équivalente (étape 2), 8/8 (étape 3), 9/9 (étape 4). Les corrections de relecture
+    de l'écran RACI et de la fenêtre de reprise sont prouvées par e2e, sans mutation.
+- **Limites** : D2 (titre seul en clair dans l'export anonymisé) ; nom écrit seulement dans le titre en clair vers une IA en
+  ligne ; D7 (même lien sur deux postes) ; D8 (droit par type insuffisant pour une lettre) ; D9 (lettre absente de
+  l'historique) ; D5 (pas d'éditeur du bloc dans le Studio) ; D3 (liste « référence » vers l'IA non prouvable ici) ; aucun
+  essai sur deux postes réels, sous Windows, ni avec un lecteur d'écran.
+- **Décisions ouvertes** : Q1 à Q4 (propriétaire), réponses prudentes appliquées en attendant ; D1 à D9 (coordination et
+  autres chantiers).
