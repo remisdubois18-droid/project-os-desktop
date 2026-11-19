@@ -71,7 +71,8 @@ describe('portées des modules de la coordination', () => {
       events: byProject,
     });
     expect(moduleOf('finance').tableScopes).toEqual({ finance_capacities: byProject });
-    expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws });
+    // BAO-17 (DEM-BAO17-7) : critères de l'espace, notes par projet.
+    expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws, portfolio_criteria: ws, portfolio_scores: byProject });
     expect(moduleOf('imports').tableScopes).toEqual({
       import_batches: byProject,
       import_mappings: byProject,

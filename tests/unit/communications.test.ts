@@ -186,7 +186,7 @@ describe('compte rendu : version publiée par ses sections', () => {
 });
 
 describe('bibliothèque standard', () => {
-  it('seize communications (liste D1), variables toutes connues, clés uniques', () => {
+  it('dix-sept communications (liste D1, puis BAO-7), variables toutes connues, clés uniques', () => {
     expect(STANDARD_COMMUNICATIONS.map((s) => s.key)).toEqual([
       'avancement',
       'compte_rendu',
@@ -204,9 +204,11 @@ describe('bibliothèque standard', () => {
       'changement_planning',
       'escalade',
       'remerciements',
+      // BAO-7 (D4) : rapport d'avancement ou de comité.
+      'rapport_comite',
     ]);
-    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.key)).size).toBe(16);
-    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.title)).size).toBe(16);
+    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.key)).size).toBe(17);
+    expect(new Set(STANDARD_COMMUNICATIONS.map((s) => s.title)).size).toBe(17);
     for (const s of STANDARD_COMMUNICATIONS) {
       for (const v of usedVariables(s)) expect(COMMUNICATION_VARIABLE_NAMES.has(v), `${s.key} : ${v}`).toBe(true);
     }

@@ -106,7 +106,9 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
     }
     expect(REPLAY_ONLY_METHODS).toContain('imports.apply');
     expect(REPLAY_ONLY_METHODS).toContain('baselines.apply'); // S3 des conflits (A5) : référence de base portée
-    expect(REPLAY_ONLY_METHODS).toHaveLength(2 + RECORD_METHODS.length);
+    expect(REPLAY_ONLY_METHODS).toContain('survey.recordClosing'); // SONDAGES : clôture d'un sondage anonyme
+    expect(REPLAY_ONLY_METHODS).toContain('report.record'); // BAO-7 : point d'avancement reçu d'un autre poste
+    expect(REPLAY_ONLY_METHODS).toHaveLength(4 + RECORD_METHODS.length);
   });
 
   it('« à venir » : les listes d’attente nomment les méthodes sans gestionnaire ; toutes sont livrées (DOC-1a, DOC-2, DOC-3), les deux listes sont vides', () => {
@@ -171,7 +173,7 @@ describe('DOC-0 : catalogue d’accès — `equivalentTo` accepte une liste, le 
 
   it('les équivalences du catalogue ne désignent que des méthodes existantes ; seules les méthodes de rejeu en ont', () => {
     const withEq = [...RULES.values()].filter((r) => r.equivalentTo !== undefined);
-    expect(withEq.map((r) => r.method).sort()).toEqual(['baselines.apply', 'imports.apply', ...RECORD_METHODS].sort());
+    expect(withEq.map((r) => r.method).sort()).toEqual(['baselines.apply', 'imports.apply', 'report.record', 'survey.recordClosing', ...RECORD_METHODS].sort());
     for (const r of withEq) {
       expect(matchesMethodPattern(r.method, REPLAY_ONLY_METHODS), r.method).toBe(true);
       for (const e of ([] as string[]).concat(r.equivalentTo!)) expect(RULES.has(e), `${r.method} → ${e}`).toBe(true);

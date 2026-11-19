@@ -80,6 +80,10 @@ describe('migration core.0010_link_ends', () => {
         kind: 'depends_on',
         created_at: at,
         created_by: 'u',
+        // `core.0018_link_timing` (GANTT-LIENS), appliquée ensuite par la même migration complète : deux colonnes facultatives,
+        // nulles pour un lien d'avant (lu « fin → début, 0 jour »), aucune ligne réécrite.
+        dep_type: null,
+        lag_days: null,
       });
       expect(db.all<{ name: string }>(`PRAGMA index_list('links')`).map((r) => r.name)).toContain('links_to');
       expect(() =>

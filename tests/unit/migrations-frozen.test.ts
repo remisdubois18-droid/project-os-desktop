@@ -290,6 +290,10 @@ const INTEGRATED: Record<string, string> = {
   'core.0016_item_method_element': '809ca7e8626372f29d3d5bd9b5dabdd4e44cce73605a68e20e68ee5973355b2f',
   // SM-26 (2026-11-11) : table `migration_resolutions` (décisions sur les éléments restés derrière un projet au changement de version), en ajout seul, DDL seul, aucune lecture ; figée dès l'intégration (règle 11).
   'core.0017_migration_resolutions': 'c5d625b960c4e7b30fc6ff3e58d0cd39687dea1128546e83bbbe594baf53f3bf',
+  // GANTT-LIENS (2026-11-19, D-258) : type de lien et décalage en jours, deux colonnes facultatives de `links` (DDL seul, aucune lecture).
+  'core.0018_link_timing': 'a2ca88221bfe584e65ed50ac8596fa31d4965ee82dda876b5816edaa8750eedf',
+  // BAO-2 (2026-11-19, D-259 ; demande 5) : élément parent `items.parent_id` et son index (DDL seul, aucune lecture).
+  'core.0019_item_parent': 'e1725e4c86eaa0118605cea4e9951ffad3454745fa50b5c758c1592e6b535f1e',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
@@ -359,6 +363,16 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
+  // BAO-17 (2026-11-19, D-259) : critères de priorité de l'espace et notes par projet (DDL seul, aucune lecture).
+  'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910',
+  // BAO-27 (2026-11-19, D-259) : demandes d'absence, table propre au poste (DDL seul, aucune lecture).
+  'workcal.0005_leave_requests': 'bd6f4e94e77f6a954393c6742bb6a429d2f582e14419ce84d163661d261934fd',
+  // SONDAGES (2026-11-19, D-258) : sondages, réponses et décomptes, quatre tables créées vides (DDL seul, aucune lecture).
+  'surveys.0001_init': 'eef21cac13f95e93d8b9fdb94e00a3d60c8755e6cc9bda70d7fb5a01d2d12e05',
+  // BAO-7 (2026-11-19, D-259) : rapports d'avancement (`progress_reports`), table créée vide (DDL seul, aucune lecture).
+  'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
+  // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
+  'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
 };
 
 /**

@@ -106,6 +106,12 @@ BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
+BY_SERVICE.core!.push('links.update');
+
+// BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
+BY_SERVICE.core!.push('items.setParent');
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),

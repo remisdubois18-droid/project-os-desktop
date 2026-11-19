@@ -758,8 +758,9 @@ export interface BackendModule {
   /**
    * Contrôle du bloc `modules.<id>` d'une définition de méthode (écart EC-15, réponse G-1) : appelé par
    * `methods.publish` (bloquant : une version publiée est immuable), `methods.validate` (problèmes affichés) et
-   * `methods.importDefinition` (avertissements seulement : un pack venu d'ailleurs reste importable). Retourne les
-   * problèmes ; sans ce crochet, le noyau ne contrôle pas le bloc.
+   * `methods.importDefinition` (bloquant depuis la barre unique SM-04 : un fichier de méthode au bloc faux est refusé ; seuls
+   * le relais d'un fichier de projet et le rejeu l'acceptent, `core/methods.ts`). Retourne les problèmes ; sans ce crochet,
+   * le noyau ne contrôle pas le bloc.
    */
   validateMethodBlock?(block: unknown, definition: MethodDefinition): Issue[];
   /**

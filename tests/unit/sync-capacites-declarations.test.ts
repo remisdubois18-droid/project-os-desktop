@@ -55,12 +55,17 @@ describe('T6 : déclarations de réplication de Finance et du Portefeuille', () 
     expect(moduleOf('finance').replication).toEqual({ replicatedTables: ownTables('finance') });
     expect(moduleOf('portfolio').replication).toEqual({ replicatedTables: ownTables('portfolio') });
     expect(ownTables('finance')).toEqual(['finance_capacities']);
-    expect(ownTables('portfolio')).toEqual(['portfolio_capacities']);
+    // BAO-17 (DEM-BAO17-8) : critères et notes de priorité.
+    expect(ownTables('portfolio')).toEqual(['portfolio_capacities', 'portfolio_criteria', 'portfolio_scores']);
     const report = checkTableScopes(BACKEND_MODULES);
     expect(report.problems).toEqual([]);
     expect(report.unscoped.filter((u) => u.module === 'finance' || u.module === 'portfolio')).toEqual([]);
     expect(moduleOf('finance').tableScopes).toEqual({ finance_capacities: { kind: 'project', project: { column: 'project_id' } } });
-    expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: { kind: 'workspace' } });
+    expect(moduleOf('portfolio').tableScopes).toEqual({
+      portfolio_capacities: { kind: 'workspace' },
+      portfolio_criteria: { kind: 'workspace' },
+      portfolio_scores: { kind: 'project', project: { column: 'project_id' } },
+    });
   });
 
   it('écrivains capturables tels quels ; export à chemin local jamais capté', async () => {

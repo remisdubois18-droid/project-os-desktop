@@ -54,7 +54,8 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await expect(pilotage.getByLabel('Échéance')).toBeVisible();
   const details = dialog.locator('details[data-section="details"]');
   await expect(details).not.toHaveAttribute('open', '');
-  await expect(dialog.locator('textarea[name="description"]')).toBeHidden();
+  // Depuis l'éditeur riche (EDITEUR, D-258), la description se saisit dans l'éditeur, pas dans une zone de texte (EDITEUR-D2).
+  await expect(dialog.getByTestId('rich-editor-input')).toBeHidden();
   const others = dialog.getByRole('group', { name: 'Autres informations' });
   await expect(others.getByLabel('Début')).toBeVisible();
 
@@ -63,9 +64,9 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await pilotage.getByLabel('Responsable', { exact: true }).fill('Alex');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(details).toHaveAttribute('open', '');
-  await expect(dialog.locator('textarea[name="description"]')).toBeVisible();
+  await expect(dialog.getByTestId('rich-editor-input')).toBeVisible();
   await shot(page, '16-formulaire-sections');
-  await dialog.locator('textarea[name="description"]').fill('Ordre du jour et participants.');
+  await dialog.getByTestId('rich-editor-input').fill('Ordre du jour et participants.');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Actions' }).click();
