@@ -88,7 +88,12 @@ export function successorWrites(
   links: readonly ShiftLink[] = ctx.model.cpmLinks,
   via?: { pred: string; succ: string },
 ): SuccessorWrites {
-  const tasks = ctx.model.planTasks.map((t) => ({ ...t, calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null }));
+  // Dates fraîches (relance 1) : l'élément le plus récent (`currentItem`) plutôt que la ligne du modèle, qui peut être périmée après un geste.
+  const tasks = ctx.model.planTasks.map((t) => {
+    const fresh = ctx.currentItem(t.id);
+    const span = fresh ? planningSpan(ctx.def, fresh) : null;
+    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
+  });
   const plan = planSuccessorShift({ moved, tasks, links, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
   if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
