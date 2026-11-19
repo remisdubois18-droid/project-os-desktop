@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étape 1a livrée sur la branche (voir « Journal »)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -271,6 +271,21 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
 - **BAO-22-D1 (à accorder avant l'étape 3)** : ajouter `analyses` à `PRINT_MODULES` (`src/backend/app/print-gate.ts` l. 42 ;
   coordination, une ligne, plus les essais qui figent cette liste). Sans cet accord, `ctx.print.htmlToPdf` refuse le module
   (`FORBIDDEN`) et l'export PDF du dossier attend BAO-16. Constat de la relecture indépendante du moment A.
+- **BAO-22-D2 (intégration, règle 11)** : figer `analyses.0001_init` dans `tests/unit/migrations-frozen.test.ts` (rouge sur la
+  branche, attendu : « Migrations absentes de toute liste figée : analyses.0001_init »).
+- **BAO-22-D3 (liste figée, `tests/integration/sync-dossier-recuperation.test.ts`, essai « (20 bis) »)** : la méthode `update` nouvelle
+  `analysis.update` doit y recevoir sa recette. Recette **essayée localement (verte, 1/1), puis retirée** du fichier :
+  `const analysis = await a.call('analysis.create', { projectId: s.alpha, kind: 'swot', title: 'Analyse initiale' });` avant `const rev = …`,
+  et `'analysis.update': () => ({ projectId: s.alpha, id: analysis.id, rev: rev('analyses', analysis.id), title: '  Analyse changée  ', data: { strengths: ['Force saisie'], weaknesses: [], opportunities: [], threats: [] } }),`.
+- **BAO-22-D4 (libellés du genre et des actions, trois listes d'autres responsables)** : genre d'événement nouveau `analysis` et actions
+  `analysis.created`, `analysis.updated`, `analysis.archived`, `analysis.restored`. Rouges sur la branche :
+  `tests/integration/tl2-historique-api.test.ts` (`HISTORY_KINDS`, `src/core/contracts/api/core.ts`, à compléter de `'analysis'`),
+  `tests/integration/w4-1-journal-genres.test.ts` (`ENTITY_KIND_LABELS`, `src/backend/modules/backup/audit.ts`, proposition « Analyse »),
+  `tests/unit-web/aud-8-journal-actions.test.ts` (`src/core/journal/action-labels.ts`, proposition « Analyse » pour les quatre actions).
+  L'historique du projet (`history-text.ts`, aucun passage) affiche en attendant le résumé lisible du module (« Analyse SWOT créée ») avec le
+  code de l'action comme libellé : proposition, `MODULE_LABELS.analysis = 'analyse'` ou le libellé du Journal ci-dessus.
+- **BAO-22-D5 (liste figée, `tests/integration/cal-pret-fichier.test.ts` l. 84)** : la table `analyses` est reprise dans le fichier du projet
+  (voulu, classée « reprise » par `f1a-classement-tables`, vert) : le compte « 53 au lieu de 52 » de cet essai devient 54 au lieu de 53.
 
 ## Questions au propriétaire
 
@@ -285,3 +300,45 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **étape 1a livrée (socle et SWOT)**, vérifiée et poussée seule.
+- UC : rattachement UC-17, UC-18, UC-19 (aucun UC clos, aucun UC ne décrit ces outils).
+- Fichiers attribués créés : `src/core/analyses/model.ts` (sortes, bornes, schéma strict SWOT, refus en français),
+  `src/core/contracts/api/analyses.ts`, `src/backend/modules/analyses/{index,migrations,service}.ts` (migration `analyses.0001_init`, une seule
+  table, `CHECK` des cinq sortes ; sortes non livrées refusées avec une phrase), `src/renderer/features/analyses/{index.tsx,AnalysesTab.tsx,editors.tsx,data.ts,analyses-text.ts,analyses.css}`,
+  `tests/integration/bao22-analyses.test.ts`, `tests/unit-web/bao22-droits.test.ts` (fichier `.test.ts` : la configuration des essais n'inclut
+  pas `.test.tsx`), `tests/e2e/bao22-analyses.spec.ts`.
+- Ajouts dans les fichiers partagés (lignes nouvelles seulement) : `src/backend/modules/registry.ts` (import, `analysesModule,` avant
+  `techLogModule`) ; `src/renderer/features/registry.ts` (import, `analysesFeature,` en fin de `FEATURES`) ; `src/core/contracts/api/index.ts`
+  (import, `analysis: analysisParams,` commenté en fin de `API_MODULE_PARAMS` ; **lignes prolongées** : `& AnalysesApi` au bout de `ApiSpec`,
+  `analysisParams` et `AnalysesApi` au bout des deux lignes d'export) ; `src/core/access/catalog.ts` (bloc « Chantier BAO-22 », après
+  `'checklist.counts'`, lectures `r(…, 'projects', project())`, écritures `w(…, 'projects', project())`, aucun groupe nouveau) ;
+  `src/backend/modules/sync/recovery-fields.ts` (bloc « BAO-22 (D-259) » après `'checklist.markConverted'` : `create(trim('title'), 'data')`,
+  `update(trim('title'), 'data')`, `none()` pour archiver et restaurer) ; `tests/integration/f3b-garde-inventaire.test.ts` (bloc « BAO-22 (ajout
+  seul) » : `MODULE_DIR.analysis`, `BY_SERVICE.analysis` = les quatre écritures) ; `docs/guide/06-risques-budget.md` (section « Analyses du
+  projet » en fin de chapitre).
+- Contrat : `analysis.list`, `get`, `create`, `update` (`rev` obligatoire), `archive`, `restore` (jamais de suppression, D-64). Chaque appel porte
+  `projectId` (cible d'accès du catalogue). Analyse archivée : non modifiable (`IMMUTABLE`). Événements `analysis.*`, genre `analysis`, résumé
+  « Analyse SWOT créée/modifiée/archivée/restaurée », changements par clé `title` et `data`.
+- Vérifications exécutées :
+  - rouge d'abord : `npx vitest run tests/integration/bao22-analyses.test.ts` avec le module retiré du registre → 10 échecs sur 10
+    (« Opération inconnue : analysis.create ») ; puis vert 10/10 (un écart de phrase corrigé : case inconnue de la SWOT).
+  - `npx vitest run tests/unit-web/bao22-droits.test.ts` → 10/10 (liste par `callIfAllowed`, droit par `permissionFor`, aucun appel d'écriture
+    ni de lecture refusée ; lecture seule sans bouton ni champ ; projet clos, copie, copie rendue).
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts` après `node scripts/build.mjs` → 1/1 (créer,
+    remplir, enregistrer, archiver, restaurer, **relancer** et relire, projet clos sans bouton ni champ).
+  - inventaires : `f3b-garde-inventaire`, `recovery-fields-inventory`, `f1a-classement-tables` (table classée « reprise »),
+    `presets-sans-assistant`, `connectors-portees`, `sync-portees-*`, `sync-references-portees`, `connectors-usage-guard-catalogue` → verts.
+  - export anonymisé (essai `bao22-analyses`) : `created_by`, `updated_by`, `archived_by` pseudonymisés, nom d'un autre compte cité dans le
+    titre et le contenu remplacé → vert : **aucune demande** sur `anonymize.ts`.
+  - suite entière `npx vitest run tests/unit tests/integration tests/unit-web` : 1 637 fichiers verts, 12 rouges. Six sont **préexistants**
+    (vérifiés sur la base `9f965d0` dans un arbre séparé : mêmes 19 échecs ONE/formats, composant ONE non préparé ici). Six sont des listes
+    figées d'autres responsables, rouges par l'ajout du module : `migrations-frozen` (D2), `sync-dossier-recuperation` (D3), `tl2-historique-api`,
+    `w4-1-journal-genres`, `aud-8-journal-actions` (D4), `cal-pret-fichier` (D5). Non modifiés (règle de la fiche).
+  - mutations tuées (4) : contrôle de `rev` retiré de `update` (1 échec) ; `assertWritable` retiré de `create` (2 échecs : projet clos, copie
+    rendue) ; `projectWritable` retiré du droit d'écrire à l'écran (1 échec) ; borne de 50 lignes portée à 500 (1 échec).
+  - `npm run typecheck`, `npm run lint:boundaries` : verts. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` (début et fin) :
+    aucun chevauchement (deux UC partagés « à examiner », déjà connus).
+- Limites : l'historique du projet affiche le code de l'action en libellé (D4) ; la matrice de décision (1b) attend l'étape 2 de BAO-17 ; le
+  dossier d'opportunité (3) attend D1 ; une modification concurrente sur deux postes suit la règle de `rev` (refus `CONFLICT` au rejeu, versé au
+  dossier de récupération), comme les communications.
+- Décisions ouvertes : questions 1 et 2 au propriétaire (propositions appliquées en attendant).

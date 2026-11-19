@@ -828,6 +828,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.markConverted': w('Noter la carte créée depuis une case', 'checklist', entity()),
   'checklist.counts': r('Compter les cases cochées des cartes d’un projet', 'checklist', project()),
 
+  // --- Chantier BAO-22 (D-259) : analyses d'un projet (SWOT, Pareto, Ishikawa…), module `analyses`. Groupe « Projets » : lire
+  // suit la lecture du projet ; écrire est un geste de pilotage du projet (aucun groupe nouveau). Jamais de suppression (D-64).
+  'analysis.list': r('Lire les analyses du projet', 'projects', project()),
+  'analysis.get': r('Lire une analyse du projet', 'projects', project()),
+  'analysis.create': w('Créer une analyse du projet', 'projects', project()),
+  'analysis.update': w('Modifier une analyse du projet', 'projects', project()),
+  'analysis.archive': w('Archiver une analyse du projet', 'projects', project()),
+  'analysis.restore': w('Restaurer une analyse archivée du projet', 'projects', project()),
+  // --- Fin du bloc BAO-22. ---
+
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */
   // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes
   // est une configuration du projet (groupe « Projets », comme `phases.assignRole`) : responsable de projet et administrateur.
