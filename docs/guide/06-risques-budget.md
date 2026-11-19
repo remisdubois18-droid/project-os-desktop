@@ -175,3 +175,38 @@ différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qu
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
+
+## Marchés et achats
+
+Le module suit les **marchés et contrats** (numéro, titulaire, montant initial, avenants, plafond, dates, préavis) et les
+**achats détaillés** (devis, commandes, factures, fournisseurs). Tout est porté par des **types d’éléments de la méthode**,
+désignés par le bloc « modules.procurement » : historique, équipe, vues, exports, corbeille et rappels sont ceux de tous les
+éléments. Le registre des marchés est la vue liste du type « Marché ou contrat ».
+
+**Partir de l’exemple.** L’exemple ajoute les types « Marché ou contrat », « Avenant », « Devis », « Commande »,
+« Facture » et « Fournisseur », deux cycles de statuts génériques et le bloc ; il ne remplace aucun élément existant et
+n’ajoute jamais le budget. Si la méthode a un budget, commandes et factures ont un champ « Ligne budgétaire ». Les options
+de « Procédure » sont neutres (« Procédure 1 »…) : renommez-les selon les règles de votre organisation.
+
+**Ce qui est calculé, pour chaque marché** (chaque nombre a son explication, faite de nombres et de noms de champs) :
+
+- montant actuel = montant initial + avenants non annulés (un avenant négatif est une moins-value) ; part des avenants en
+  % du montant initial ;
+- commandé et facturé = sommes des commandes et des factures non annulées liées au marché ; consommé = le plus grand des
+  deux ;
+- reste sous le plafond = plafond − consommé ; sans plafond saisi, le **montant actuel** sert de plafond ;
+- devis non suivis = devis liés sans commande qui les désigne ;
+- date limite de préavis = date de fin − préavis, en **jours du calendrier** (terme du contrat).
+
+Les montants sont additionnés **tels que saisis** : le logiciel ne convertit rien entre HT et TTC ; nommez vos champs en
+conséquence. Une pièce liée à un objet supprimé ou d’un type non désigné est comptée dans aucun marché, et l’explication le
+dit. Les éléments annulés sont exclus des sommes et des alertes.
+
+**Alertes.** Plafond atteint (seuil d’alerte de la méthode) puis dépassé ; facturé supérieur au commandé ; facture sans
+commande liée ; date limite de préavis proche (horizon de la méthode) ou passée, marché encore ouvert ; montant actuel
+négatif ; montant supérieur ou égal à un **seuil saisi par la méthode** ; part des avenants au-delà d’un **ratio saisi par la
+méthode**. Aucun seuil n’est fourni : sans réglage, aucune alerte de seuil. Une alerte de seuil ou de ratio dit « à vérifier
+par une personne » : **le logiciel ne prend aucune décision juridique** et ne connaît aucune règle de marchés publics.
+
+**Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
+montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
