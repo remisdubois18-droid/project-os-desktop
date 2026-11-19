@@ -20,8 +20,15 @@ export const LEAVE_PARTS = ['day', 'am', 'pm'] as const satisfies readonly Workc
 /** Demandes en attente au plus par compte : borne technique (rien de métier). */
 export const LEAVE_PENDING_MAX = 100;
 
-/** Demandes rendues au plus par lecture, les plus récentes d'abord : borne technique (rien de métier). */
+/**
+ * Demandes **décidées ou retirées** rendues au plus par lecture, les plus récentes d'abord : borne technique (rien de métier). Les demandes en
+ * attente ne passent jamais par cette borne : elles sont lues à part, d'abord (`LEAVE_PENDING_LIST_MAX`), pour qu'aucune ne soit cachée par des
+ * demandes décidées plus récentes.
+ */
 export const LEAVE_LIST_MAX = 500;
+
+/** Demandes en attente rendues au plus par lecture (toutes personnes lues confondues), les plus récentes d'abord : borne technique à part. */
+export const LEAVE_PENDING_LIST_MAX = 1000;
 
 /** Gestes possibles : la personne retire ; qui valide accepte ou refuse. */
 export type LeaveAction = 'withdraw' | 'approve' | 'refuse';
@@ -110,4 +117,14 @@ export function recordParamsWithLeave(account: string, person: Pick<WorkcalPerso
 export function leaveRecordHidesNameLine(account: string, accountName: string, people: readonly Pick<WorkcalPerson, 'name' | 'account'>[]): boolean {
   if (people.some((p) => p.account === account)) return false;
   return people.some((p) => p.account === null && sameName(p.name, accountName));
+}
+
+/**
+ * L'inscription de l'absence validée doit-elle être refusée par l'écran ? Oui dès que des jours sont saisis par le nom de la personne sans ligne
+ * de son compte. Deux sources, la plus stricte gagne : ce que le **service** en dit (`nameLine` : il lit toutes les lignes, et ne rend que le oui
+ * ou non), et ce que le compte lit lui-même (`people`). Un compte non administrateur ne lit que la ligne de son compte : sans le signal du
+ * service, il ne verrait rien et masquerait la ligne saisie par l'Administrateur.
+ */
+export function leaveRecordBlocked(r: { account: string; accountName: string; nameLine: boolean }, people: readonly Pick<WorkcalPerson, 'name' | 'account'>[]): boolean {
+  return r.nameLine || leaveRecordHidesNameLine(r.account, r.accountName, people);
 }
