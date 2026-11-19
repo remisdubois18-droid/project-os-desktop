@@ -827,6 +827,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'checklist.setDetails': w('Changer le responsable ou l’échéance d’une case', 'checklist', entity()),
   'checklist.markConverted': w('Noter la carte créée depuis une case', 'checklist', entity()),
   'checklist.counts': r('Compter les cases cochées des cartes d’un projet', 'checklist', project()),
+  // --- Chantier BAO-21 (D-259) : marque « vu » de « Pour vous » (module `activity`), propre au poste et au compte, comme `profile.get`.
+  'activity.seen': always('Lire la marque « vu » de « Pour vous »', 'workspace', POSTE),
+  'activity.markSeen': always('Marquer « Pour vous » comme vu', 'workspace', POSTE, 'write'),
+  // --- Fin du bloc BAO-21. ---
 
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */
   // Lire un tableau et ranger une carte relèvent du groupe « Objets » (le Contributeur place les cartes) ; régler les colonnes
