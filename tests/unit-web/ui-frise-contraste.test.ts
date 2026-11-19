@@ -38,8 +38,15 @@ const lum = (v: string) => {
 };
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
 
-/** `--success` à la base `990da057` (avant UI-SOMBRE) : lu dans git, pas recopié. */
-const SUCCESS_AVANT = cp.execFileSync('git', ['show', '990da057:src/renderer/styles.css'], { encoding: 'utf8' }).match(/--success:\s*([^;]+);/)![1]!.trim();
+/**
+ * `--success` à la base `990da057` (avant UI-SOMBRE) : lu dans git quand l'historique est là ; sur un clone peu profond la base
+ * manque, on retombe sur l'instantané ci-dessous (même valeur, relevée à la base). L'assertion reste la même dans les deux cas.
+ */
+const SUCCESS_INSTANTANE = '#17703a';
+let SUCCESS_AVANT = SUCCESS_INSTANTANE;
+try {
+  SUCCESS_AVANT = cp.execFileSync('git', ['show', '990da057:src/renderer/styles.css'], { encoding: 'utf8' }).match(/--success:\s*([^;]+);/)![1]!.trim();
+} catch { /* historique absent (clone peu profond) : instantané */ }
 
 const BARRES = ['--timeline-todo', '--timeline-cancelled'] as const;
 
