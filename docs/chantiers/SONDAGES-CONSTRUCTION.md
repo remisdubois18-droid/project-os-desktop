@@ -1021,7 +1021,7 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     33 essais) : **9 tuées sur 9.** Clôture locale jamais défaite (2 échoués) ; le point arbitre comme un poste (6) ; compteur
     gardé à la clôture rejouée sur le poste de l'urne (1) ; nominatif non arbitré (1) ; synthèse locale gardée (2) ; révision
     locale plus un (5) ; aucun témoin (2) ; clé tirée à l'ouverture (1) ; témoin pris pour le compteur d'une urne — **d'abord
-    survivante** (« Tests 33 passed »), un contrôle a été ajouté à l'essai (`:346-353`), puis tuée (2). *Non mutés* : les
+    survivante** (« Tests 33 passed »), un contrôle a été ajouté à l'essai (`:348-355`), puis tuée (2). *Non mutés* : les
     écrans (les parcours rouges sur les anciens écrans en tiennent lieu).
   - Suite complète `npx vitest run` (1 864,19 s), lancée après les corrections du service et des écrans : « Test Files 12 failed |
     1647 passed | 5 skipped (1664) ; Tests 26 failed | 18632 passed | 2 expected fail | 202 skipped (18862) ». Les 26 échecs
