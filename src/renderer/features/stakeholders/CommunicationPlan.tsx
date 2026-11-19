@@ -13,12 +13,13 @@ import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
+import { computeCommunicationPlan, creationOffer, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { CreationNotice, useCreationRight } from './creation-right';
 
 function CommunicationCell({ row, ctx }: { row: PlanRow; ctx: ProjectContext }) {
   const c = row.communication;
@@ -160,12 +161,14 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
   const communications = useMemo<PlanCommunication[] | null>(() => (q.data ? q.data.map((c) => ({ id: c.id, title: c.title, archived: c.archived })) : null), [q.data]);
   const today = toIsoDate(new Date());
   const plan = useMemo(() => computeCommunicationPlan(def, config, ctx.items, communications, today), [def, config, ctx.items, communications, today]);
+  const createRight = useCreationRight(projectId);
   if (!plan) return null;
   // Tant que les communications ne sont pas lues, rien n'est affirmé sur elles (ni « introuvable », ni « non lue »).
   if (q.loading && q.data === undefined) return <Spinner />;
   const type = def.objectTypes.find((t) => t.key === plan.typeKey)!;
   const workflow = findWorkflow(def, plan.typeKey);
-  const writable = projectWritable(ctx.project);
+  // Bouton de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
+  const offer = creationOffer(projectWritable(ctx.project), createRight?.permission);
   const late = plan.rows.filter((r) => r.late).length;
 
   return (
@@ -174,13 +177,14 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
         {type.pluralLabel} ({plan.rows.length})
       </h2>
       <div className="stk-toolbar">
-        {writable && (
+        {offer.offered && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
         )}
         <Button onClick={() => ctx.showTab('communications')}>Ouvrir les communications</Button>
       </div>
+      <CreationNotice offer={offer} />
       <p className="small muted" data-stk="plan-avis">
         Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
         n’envoie rien et ne répète aucune ligne : préparez le texte dans l’onglet « Communications », copiez-le, puis marquez la ligne comme faite.

@@ -12,6 +12,7 @@ import {
   isRaciKind,
   planRaciChange,
   raciLetterOfKind,
+  raciWriteRights,
   resolveStakeholdersConfig,
   validateStakeholdersConfig,
   withRecommendedStakeholders,
@@ -94,7 +95,7 @@ describe('matrice', () => {
     const links = [lien(claire.id, a1.id, RACI_KINDS.A), lien(octave.id, a1.id, RACI_KINDS.R), lien(octave.id, a2.id, RACI_KINDS.I)];
     const m = computeRaciMatrix(def, config, items, links);
     const cell = (row: number, col: number) => m.rows[row]!.cells[col]!;
-    expect(cell(0, 0)).toEqual({ activityId: a1.id, stakeholderId: claire.id, letters: [{ letter: 'A', linkIds: [links[0]!.id] }], conflict: false });
+    expect(cell(0, 0)).toEqual({ activityId: a1.id, stakeholderId: claire.id, letters: [{ letter: 'A', linkIds: [links[0]!.id] }], conflict: false, duplicates: 0 });
     expect(cell(0, 1).letters.map((l) => l.letter)).toEqual(['R']);
     expect(cell(1, 0).letters).toEqual([]);
     expect(cell(1, 1).letters.map((l) => l.letter)).toEqual(['I']);
@@ -141,7 +142,7 @@ describe('matrice', () => {
 
   it('sans matrice configurée : rien', () => {
     const { raci: _raci, ...sans } = config;
-    expect(computeRaciMatrix(def, sans, items, [])).toEqual({ columns: [], rows: [], conflicts: 0, hiddenClosed: 0 });
+    expect(computeRaciMatrix(def, sans, items, [])).toEqual({ columns: [], rows: [], conflicts: 0, duplicates: 0, hiddenClosed: 0 });
   });
 });
 
@@ -184,3 +185,53 @@ describe('changement d’une cellule', () => {
     ]);
   });
 });
+
+describe('doublon d’un lien dans une case (relance 1)', () => {
+  const r1 = lien(claire.id, a1.id, RACI_KINDS.R);
+  const r2 = lien(claire.id, a1.id, RACI_KINDS.R);
+
+  it('la même lettre portée par deux liens : dite « en double », comptée, sans être un conflit de lettres', () => {
+    const m = computeRaciMatrix(def, config, [claire, octave, a1, a2], [r1, r2, lien(octave.id, a1.id, RACI_KINDS.A)]);
+    const cell = m.rows[0]!.cells[0]!;
+    expect(cell).toMatchObject({ conflict: false, duplicates: 1, letters: [{ letter: 'R', linkIds: [r1.id, r2.id] }] });
+    expect(m.rows[0]!.cells[1]!.duplicates).toBe(0);
+    expect(m.conflicts).toBe(0);
+    expect(m.duplicates).toBe(1);
+    // Le geste « retirer le doublon » : garder la lettre retire le lien en trop, sans rien créer.
+    expect(planRaciChange(cell, 'R')).toEqual([{ op: 'delete', linkId: r2.id }]);
+  });
+
+  it('doublon dans une case en conflit : compté aussi', () => {
+    const m = computeRaciMatrix(def, config, [claire, a1], [r1, r2, lien(claire.id, a1.id, RACI_KINDS.I)]);
+    expect(m.rows[0]!.cells[0]).toMatchObject({ conflict: true, duplicates: 1 });
+    expect(m).toMatchObject({ conflicts: 1, duplicates: 1 });
+  });
+});
+
+describe('droits d’écriture de la matrice (relance 1)', () => {
+  const droits = (create: 'yes' | 'no' | 'partial', remove: 'yes' | 'no' | 'partial', tryAnyway = false, writable = true) => raciWriteRights({ writable, create, remove, tryAnyway });
+
+  it('projet en lecture seule, ou création refusée : rien, et la raison', () => {
+    expect(droits('yes', 'yes', true, false)).toEqual({ canCreate: false, canRemove: false, notice: 'read-only' });
+    expect(droits('no', 'yes')).toEqual({ canCreate: false, canRemove: false, notice: 'no-create' });
+  });
+
+  it('création « selon l’élément » : rien sans geste explicite', () => {
+    expect(droits('partial', 'yes')).toEqual({ canCreate: false, canRemove: false, notice: 'ask-create' });
+    expect(droits('partial', 'yes', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
+  });
+
+  it('retrait « selon l’élément » : traité comme la création — aucun retrait sans geste explicite', () => {
+    expect(droits('yes', 'partial')).toEqual({ canCreate: true, canRemove: false, notice: 'ask-remove' });
+    expect(droits('yes', 'partial', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
+    expect(droits('partial', 'partial')).toEqual({ canCreate: false, canRemove: false, notice: 'ask-create' });
+    expect(droits('partial', 'partial', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
+  });
+
+  it('retrait refusé : poser seulement, même après le geste', () => {
+    expect(droits('yes', 'no')).toEqual({ canCreate: true, canRemove: false, notice: 'no-remove' });
+    expect(droits('partial', 'no', true)).toEqual({ canCreate: true, canRemove: false, notice: 'no-remove' });
+    expect(droits('yes', 'yes')).toEqual({ canCreate: true, canRemove: true, notice: null });
+  });
+});
+
