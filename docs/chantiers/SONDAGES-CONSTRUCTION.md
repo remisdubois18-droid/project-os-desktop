@@ -1,0 +1,463 @@
+# SONDAGES — Sondages maison — questionnaires, réponses, résultats, anonymat total
+
+- **Branche** : `claude/sondages`
+- **UC** : UC-22, en partie
+- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : niveau 3, Fable 5.2 (anonymat et données personnelles, droits d'accès, cas d), signalé au propriétaire
+- **Mission** : construire les sondages dans le produit, en code maison, sur la base de l'étude
+  `docs/conception/SONDAGES_2026-11-18.md` (BAO-25, intégrée à D-257).
+
+  Réponses du propriétaire, mot pour mot :
+  - « Construire nous-mêmes » (2026-11-18, D-255) : pas de SurveyJS, aucune dépendance nouvelle ;
+  - « Non, anonymat total » (2026-11-19, à la question « Sondage anonyme : l'organisateur peut-il savoir qui a envoyé un
+    fichier ? »).
+
+  Conséquences de « Non, anonymat total » : **aucune réponse par fichier dans un sondage anonyme**, et l'organisateur ne
+  peut pas savoir qui a répondu.
+
+  Le chantier construit, **dans cet ordre**, chaque tranche vérifiée seule avant la suivante :
+  1. **Tranches 1 et 2 de l'étude, fusionnées** : noyau pur du questionnaire, puis module « surveys » (tables, méthodes,
+     droits) et saisie des réponses par le chef de projet (façon C de l'étude).
+  2. **Tranche 3** : écrans. Créer un sondage avec quatre modèles neutres ; répondre dans une urne plein écran (façon B) ;
+     synthèse ; export CSV et ODS.
+  3. **Tranche 6** : anonymat dans le fichier du projet, les journaux, la réplication et la récupération. Des essais
+     prouvent qu'aucun nom ni contenu de réponse anonyme ne sort.
+  4. **Tranche 4** : réponse par fichier (façon D), **sondages nominatifs seulement**.
+
+  **UC (corrigés au moment A d'après `docs/USE_CASES.md`, l. 40, 57, 58, 60)** : UC-22 en partie seulement (modèle
+  « retour d'expérience » pour le bilan ; aucun lien avec les contrôles de clôture). UC-29, UC-30 et UC-32 sont retirés :
+  ils ne seraient couverts que par la tranche 5 (réunion, compte rendu), hors mission. Aucun UC n'est clos par ce chantier.
+
+  **Hors mission** : tranche 5 (réunions et compte rendu), tranche 7 (réponse d'un compte depuis un autre poste), « plus
+  tard » de l'étude (écran public, graphiques ECharts, courriel, types de questions de plus).
+
+  **Corrections de la relecture de l'étude, à appliquer** :
+  - l'historique par réponse casse l'anonymat : écrire **par lot ou sur le sondage**, jamais un événement par réponse
+    anonyme ;
+  - vérifier, par un essai, ce que gardent `sync_ops` ;
+  - colonne de nom selon la convention `*_by` déjà connue, sinon inscrite à `anonymize.ts` et aux inventaires par
+    SAV-ANON-COURRIELS (demande SONDAGES-D1 ; aucun passage de ce chantier sur `anonymize.ts`, décision CH-130) ;
+  - urne (façon B) : sortie protégée ; on ne quitte pas l'urne sans le geste de l'organisateur ;
+  - droits dans un groupe existant nommé (`projects`, « Projets ») ; aucun groupe nouveau ;
+  - empreinte de la migration (règle ci-dessous) ;
+  - seuil d'anonymat avant d'afficher une synthèse : **5 réponses**, par sondage et par question, valeur prudente
+    proposée (question 1 au propriétaire).
+
+## Résultats attendus
+
+Chaque résultat est prouvé par l'essai nommé (rouge d'abord, puis vert ; sortie gardée au journal).
+
+**Tranches 1 et 2 — noyau et module**
+
+1. Un questionnaire est validé par un schéma strict du noyau : types permis `text`, `longtext`, `number`, `boolean`,
+   `date`, `enum`, `multienum` ; refus de `person`, `reference`, `url`, `formula`, `refType`, `defaultValue` ; échelle de
+   note = `number` à bornes entières avec l'affichage `scale` ; clés d'option générées (`c1`, `c2`…) pour les dates. —
+   `tests/unit/sondages-modele.test.ts`.
+2. Une réponse est contrôlée par les aides existantes (`initialFieldValues`, `missingRequired`, `normalizeFieldValue`),
+   jamais par une seconde règle. — `tests/unit/sondages-modele.test.ts`.
+3. La synthèse est un calcul pur du noyau : effectifs et parts (`enum`, `multienum`, `boolean`), moyenne, médiane,
+   minimum, maximum et répartition (`number`), liste triée (`date`), textes (`text`, `longtext`). Le créneau le plus
+   choisi est mis en avant, jamais retenu. — `tests/unit/sondages-synthese.test.ts`.
+4. Seuil d'anonymat : une synthèse **anonyme** n'est rendue que si le sondage est **clos** et compte au moins
+   `max(5, seuil du sondage)` bulletins ; sinon le noyau rend seulement « pas assez de réponses pour garantir
+   l'anonymat », sans aucun chiffre. **Le seuil vaut aussi par question** : sous le seuil de réponses à une question, ni
+   chiffre ni commentaire pour elle. Le seuil ne descend jamais sous 5 ; seuil et mode sont figés à l'ouverture. —
+   `tests/unit/sondages-synthese.test.ts`.
+5. Module `surveys` inscrit : migration `surveys.0001_init` (une seule, pour toute la mission), méthodes `survey.*`,
+   droits du groupe `projects`. Un sondage passe brouillon → ouvert → clos ; ouvert, il n'est plus modifiable ; mode
+   (nominatif ou anonyme) figé à l'ouverture ; un sondage anonyme clos ne se rouvre pas. —
+   `tests/integration/sondages-module.test.ts`.
+6. Saisie par le chef de projet (façon C) : réponse nominative posée en entier (remplacée, jamais fusionnée) ; en
+   anonyme, « recopier un bulletin » sans aucun champ de nom. Projet prêté ou clos : écriture refusée
+   (`assertWritable`). — `tests/integration/sondages-module.test.ts`.
+7. Droits : un compte sans droit d'écriture sur le projet ne crée, n'ouvre, ne clôt ni n'écrit de réponse ; les réponses
+   nominatives brutes ne sont lues que par qui peut modifier le projet (question 5) ; la synthèse suit la lecture du
+   projet. — `tests/integration/sondages-droits.test.ts`.
+
+**Tranche 3 — écrans**
+
+8. Onglet « Sondages » du projet : liste, « Nouveau sondage » avec quatre modèles neutres (satisfaction après une
+   réunion, retour d'expérience, choix d'une date, vote), éditeur de questions léger, ouverture, clôture. Aucun modèle ne
+   vient de la méthodologie Montluçon. — `tests/unit-web/sondages-*.test.tsx`, `tests/e2e/sondages-creer.spec.ts`.
+9. Urne plein écran : la page se vide après chaque réponse et ne montre jamais la réponse précédente ; aucune
+   « Annuler » ; on ne quitte pas l'urne sans le geste de l'organisateur (code de l'urne, voir précisions) ; touches du
+   produit neutralisées pendant l'urne ; aucune suggestion ni saisie automatique (`autocomplete="off"`). Avant de
+   s'ouvrir, l'urne lit le droit d'écrire et `assertWritable` par une lecture. — `tests/e2e/sondages-urne.spec.ts` (le DOM
+   ne contient plus le texte saisi après l'envoi ; Échap, navigation et raccourcis ne sortent pas de l'urne ; le code la
+   ferme ; aucun événement `access.denied` pendant une urne).
+10. Synthèse à l'écran (tableau et barres en CSS simple) ; texte d'avertissement à la création et en tête de l'urne :
+    ce que l'anonymat garantit, et ce qu'il **ne garantit pas** (liste dans les précisions, « Limites à dire »). —
+    `tests/e2e/sondages-synthese.spec.ts`.
+11. Export CSV par `toCsv` et ODS par `odsTablePackage`, écrit par `export-target.ts`. Nominatif : réponses (une ligne
+    par réponse) ou synthèse. Anonyme : synthèse et liste des commentaires seule, dans un ordre aléatoire ; **jamais une
+    ligne par personne** ; refusé sous le seuil ou avant la clôture. — `tests/integration/sondages-export.test.ts`.
+
+**Tranche 6 — anonymat prouvé**
+
+12. **Essai du repère, en deux temps.** Un texte repère unique est saisi dans un bulletin anonyme. Lieux cherchés :
+    `events`, `sync_ops` (`params`, `changes`), dossier de récupération (`sync_recovery_items`), fichier du projet
+    (`projectfile.build`, don, relais), ce que reçoit le point (montage deux postes), journal technique, et
+    `backup.exportData` **avec et sans** `anonymizeOthers` (`src/backend/modules/backup/export.ts` l. 69-71 lit toutes
+    les tables par `sqlite_master`, tables du poste comprises).
+    - **Avant la clôture** : repère introuvable partout hors de la table des bulletins du poste (sauf l'export de
+      l'espace, voir limite au guide et Demande SONDAGES-D2).
+    - **Après la clôture au-dessus du seuil** : repère présent **seulement** dans `survey_defs.results` et dans
+      l'opération `survey.recordClosing`, au sein d'une liste mélangée avant d'être figée, sans heure ni rang ;
+      introuvable dans la table des bulletins (supprimés) et partout ailleurs.
+    - **Après la clôture sous le seuil** (sondage ou question) : introuvable partout.
+    — `tests/integration/sondages-anonymat.test.ts`.
+13. Aucun bulletin n'est relié à une heure, à un ordre d'arrivée, à un compte ni aux autres réponses du même bulletin :
+    identifiants aléatoires (pas d'UUID v7), une ligne par réponse à une question ; l'essai lit le schéma et **refuse
+    toute colonne hors de (identifiant, sondage, question, valeur)** (pas d'identifiant de bulletin, pas de lot, pas de
+    date). — `tests/integration/sondages-anonymat.test.ts`.
+14. Le résultat d'un sondage anonyme part **sur le sondage** à la clôture (une seule écriture répliquée, au-dessus du
+    seuil), jamais une écriture par bulletin. `events`, `sync_ops` et la ligne de `survey_defs` sont **identiques avant
+    et après dix bulletins** ; aucun événement d'ouverture ou de fermeture de l'urne. —
+    `tests/integration/sondages-anonymat.test.ts`.
+15. À la clôture d'un sondage anonyme, les bulletins bruts et le compteur sont **supprimés dans la même transaction**
+    (`secure_delete` actif, `src/backend/db/sqlite.ts` l. 69-71) ; `survey.remove` et le rejeu de `survey.recordClosing`
+    suppriment aussi les bulletins locaux. — `tests/integration/sondages-anonymat.test.ts`.
+16. **Équipe, plusieurs postes** : à l'ouverture d'un sondage anonyme, `survey_defs` garde le **poste de l'urne**
+    (identifiant du poste, jamais d'une personne). `survey.castBallot` et `survey.close` sont refusés sur tout autre poste
+    (« Les bulletins sont tenus sur le poste qui a ouvert le sondage. ») ; sur les autres postes, `survey.get` ne rend
+    aucun nombre de bulletins. Essais deux postes : clore depuis B refusé ; rejeu de `recordClosing` sur B (synthèse
+    reçue, rien recalculé) ; deux clôtures concurrentes (une seule gagne, aucune synthèse vide). —
+    `tests/integration/sondages-deux-postes.test.ts`.
+
+**Tranche 4 — réponse par fichier, nominatif seulement**
+
+17. Fichier de questionnaire (format propre, schéma strict, version, bornes, aucun identifiant interne du projet) ; page
+    de réponse ouverte depuis ce fichier ; fichier de réponse ; import avec refus du second import du même fichier
+    (valeur aléatoire à usage unique) ; texte d'invitation prêt à copier (formats existants de `communications/model.ts`).
+    — `tests/unit/sondages-fichier.test.ts`, `tests/integration/sondages-fichier.test.ts`, `tests/e2e/sondages-fichier.spec.ts`.
+18. Sondage anonyme : exporter un questionnaire en fichier et importer une réponse sont **refusés** (noyau, service et
+    écran : le bouton n'existe pas). — `tests/integration/sondages-fichier.test.ts`.
+
+**Pour toutes les tranches** : `npm run typecheck`, `npm run lint:boundaries` et les essais touchés passent ; au moins
+trois mutations tuées par tranche ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après
+`node scripts/build.mjs` ; une section du guide.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/surveys/**`
+- `src/core/contracts/api/surveys.ts`
+- `src/backend/modules/surveys/**`
+- `src/renderer/features/surveys/**`
+- `tests/unit/sondages-*.test.ts`
+- `tests/integration/sondages-*.test.ts`
+- `tests/unit-web/sondages-*.test.ts`
+- `tests/unit-web/sondages-*.test.tsx`
+- `tests/e2e/sondages-*.spec.ts`
+- `tests/fixtures/sondages/**`
+- `docs/chantiers/SONDAGES-CONSTRUCTION.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/backend/modules/registry.ts` : une ligne d'import après `import { peopleModule } from './people';` (l. 37) et
+  `surveysModule,` après `peopleModule,` (l. 74), avant `techLogModule`. Rien d'autre.
+- `src/renderer/features/registry.ts` : une ligne d'import juste après celle de `peopleFeature` (l. 26) et
+  `surveysFeature,` juste après `peopleFeature,` (l. 55) (emplacement fixé par la coordination ; SCHEMAS se place après
+  `documentsFeature`). Rien d'autre.
+- `src/core/contracts/api/index.ts` : import de `surveys.ts` après la l. 45 ; `& SurveysApi` au bout de la ligne
+  `ApiSpec` (l. 47) ; `survey: surveyParams,` avec une ligne de commentaire après `assistantFill` (l. 112) ; ajout de
+  `surveyParams` au bout de la ligne d'export (l. 118). Prolonger ces deux lignes est permis ; dis-le au journal.
+- `src/core/access/catalog.ts` : un bloc `// --- Chantier SONDAGES (D-258) …` / `// --- Fin du bloc SONDAGES. ---`
+  **juste après `'checklist.counts'` (l. 829)**, avant le bloc des colonnes du Kanban. Groupe `projects` seulement ;
+  **aucun groupe nouveau** dans `ACCESS_GROUPS` (l. 68-99).
+- `src/backend/modules/sync/recovery-fields.ts` (zone SD) : un bloc commenté de tes seules méthodes, **juste après
+  `'checklist.markConverted': none(),` (l. 377)**, avant le bloc des colonnes du Kanban. Jamais en fin de table.
+- `tests/integration/f3b-garde-inventaire.test.ts` : **juste après** le bloc d'ajout de CONN-M365 (l. 87-89), un bloc
+  commenté « SONDAGES (ajout seul) » (GANTT-LIENS puis SCHEMAS viennent après le tien) : `MODULE_DIR.survey = 'src/backend/modules/surveys';` et `BY_SERVICE.survey = [...]`
+  (tes méthodes d'écriture captées qui passent par `assertWritable`). Rien d'autre.
+- `docs/guide/09-reunions-enregistrements.md` : une section nouvelle « Sondages et questionnaires », **à la fin du
+  chapitre** (après la l. 410). Aucune phrase existante modifiée.
+
+## Passages bornés
+
+- `src/core/contracts/capture.ts` (zone COORD, contrat) : une ligne `'survey.recordClosing',` (avec une ligne de
+  commentaire) **à la fin** de `REPLAY_ONLY_METHODS` (l. 63-73). Rien d'autre.
+- `src/backend/modules/projectfile/select.ts` (F1A, clos ; la coordination accorde le passage) : **seulement si** les
+  réponses anonymes sont dans une table de portée projet (ce que cette fiche déconseille) : une entrée dans
+  `PRINCIPLE_EXCLUSIONS` (l. 24-33), avec sa raison en une phrase. Avec une table propre au poste (voie prescrite
+  ci-dessous), le classement l'exclut déjà (`classifyTables`, l. 75-95) : ne touche pas ce fichier.
+- `src/renderer/components/icons.tsx` (zone COORD), seulement si une icône manque : des lignes d'export nommées nouvelles.
+
+## Règles de la session (communes aux chantiers de D-258)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour SONDAGES
+
+Lignes lues sur `claude/scr-integration` à `4963815d`. Relis-les au lancement : elles peuvent bouger.
+
+**À lire d'abord.** L'étude `docs/conception/SONDAGES_2026-11-18.md` **en entier** et sa fiche
+`docs/chantiers/BAO-25-SONDAGES.md`. Puis `docs/chantiers/RES-PERS-PERSONNES.md` (module propre au poste, sans événement :
+le modèle de la table des réponses anonymes). Les §§ 4 et 6 de l'étude sont **corrigés** par cette fiche (anonymat total,
+réponses anonymes propres au poste) : en cas d'écart, la fiche l'emporte.
+
+**CTRL-5 (fait au moment A).** Aucun sondage dans `src/` ni `tests/` (« survey » n'y désigne qu'une fonction d'essai de
+`tests/integration/d3-terminee-sans-effet.test.ts:50`). Branches : `claude/bao-25-sondages` (étude seule, intégrée) et
+`claude/doc-0-sondes` (« sondes » de documents). Rien à reprendre.
+
+**Livraison.** Une tranche à la fois, dans l'ordre de la mission ; chaque tranche est poussée avec ses essais et notée au
+journal. Si le temps manque, les tranches 1-2, 3 et 6 livrées valent mieux que quatre à moitié. La tranche 6 se prouve
+sur le module de la tranche 2 : ses règles (ci-dessous) s'appliquent **dès la tranche 2**, l'essai complet vient en
+tranche 6.
+
+**Noyau (`src/core/surveys/`) : réutilise, ne réécris pas (règle CH-12).**
+- Une question **est** un `FieldDef` (`src/core/contracts/method.ts`, `FIELD_TYPES` l. 48, `FieldDefSchema` l. 69), plus
+  un affichage facultatif `display: 'scale'`. Le contrat de méthode n'est pas modifié.
+- Contrôle et affichage : `src/core/domain/fields.ts` (`normalizeFieldValue` l. 23, `initialFieldValues` l. 102,
+  `missingRequired` l. 111, `isEmpty` l. 117, `displayValue` l. 122 ; `TEXT_MAX` l. 11, `LONGTEXT_MAX` l. 12). Une borne
+  plus basse pour un commentaire (2 000 signes proposés par l'étude) se pose par `max` du `FieldDef`, pas par une règle
+  nouvelle.
+- Parties d'un questionnaire : `layoutSections` (`src/core/domain/method-model.ts` l. 91).
+- Création de questions : `newField` (l. 92), `uniqueFieldKey` (l. 42), `changeFieldType` (l. 75), `move` (l. 65) de
+  `src/core/studio/editing.ts`.
+- Comparaison de noms (doublon d'un répondant nominatif) : `sameName` (`src/core/domain/workcal-resolve.ts` l. 49), et
+  rien d'autre.
+- Lecture d'un fichier venu d'ailleurs (tranche 4) : `findForbiddenKey` (l. 32), `isCleanText` (l. 51), `displayText`
+  (l. 213) de `src/core/domain/project-file.ts` ; aucun message ne recopie une valeur lue.
+- Export : `toCsv` (`src/core/domain/csv.ts` l. 58) et `odsTablePackage` (`src/core/spreadsheets/ods-write.ts` l. 36).
+  Aucun second écrivain de CSV ou de tableur.
+- Le noyau est pur : aucun `Date.now()` ni aléa caché dans le calcul de la synthèse ; l'ordre aléatoire des
+  commentaires vient d'une source injectée (essais déterministes).
+
+**Contrat `src/core/contracts/api/surveys.ts` (nouveau, à toi).** Préfixe `survey.`, clé d'agrégation `survey`. Liste
+proposée (tu peux l'ajuster ; écris la liste finale au journal) :
+- lectures : `survey.list` (projet), `survey.get` (définition, état, **nombre** de réponses), `survey.results`
+  (synthèse, refus sous le seuil), `survey.responses` (réponses nominatives brutes ; jamais pour un sondage anonyme),
+  `survey.exportResults` (`targetPath` : jamais captée, chemin local) ;
+- écritures : `survey.create`, `survey.update` (brouillon seulement), `survey.copy`, `survey.open`, `survey.close`,
+  `survey.remove`, `survey.answer` (nominatif), `survey.removeResponse` (nominatif), `survey.castBallot` (anonyme) ;
+- rejeu seul : `survey.recordClosing` (voir « clôture ») ;
+- tranche 4 : `survey.exportForm`, `survey.readForm`, `survey.writeResponseFile` (n'écrivent que des fichiers),
+  `survey.importResponse`.
+Paramètres en `z.strictObject` bornés, comme `src/core/contracts/api/checklists.ts`. Écris dans ta fiche le texte de ta
+ligne du journal des contrats (`docs/CONTRACTS.md` § 8) ; l'orchestrateur l'inscrit.
+
+**Tables (une seule migration `surveys.0001_init`, pour toute la mission).** Prévois dès elle les colonnes des
+tranches 3 et 4 (valeur à usage unique du fichier de réponse comprise) : **aucune seconde migration**. Rien pour la
+tranche 5 (réunion) : elle aura sa propre migration plus tard.
+- `survey_defs` : répliquée, portée projet (`project_id`). Questions, mise en page, mode, seuil, texte d'information,
+  état, révision, **poste de l'urne** (sondage anonyme, posé à l'ouverture : identifiant du poste, jamais d'une personne)
+  et `results` (synthèse anonyme figée à la clôture). Auteurs : `created_by`, `updated_by` seulement
+  (noms déjà dans `PERSON_NAME_COLUMNS`, `anonymize.ts` l. 52-77). Pas de `closed_by` ni d'autre nom hors de cette liste.
+- `survey_responses` (nominatif) : répliquée, portée projet. Nom du répondant (compte ou nom libre), compte facultatif,
+  réponses, valeur à usage unique (tranche 4, unique quand présente). Le nom (`respondent_name`) n'est pas dans
+  `PERSON_NAME_COLUMNS` : **aucun passage sur `anonymize.ts`** (décision CH-130) ; l'inscription est la demande
+  SONDAGES-D1, versée à SAV-ANON-COURRIELS. N'emploie pas `added_by` pour un répondant.
+- Réponses **anonymes** : tables **propres au poste** (`replication.stationTables`), méthodes `survey.castBallot` dans
+  `uncapturedMethods`, comme le module `people` (`src/backend/modules/people/index.ts`, dernière ligne). Règles :
+  - **une ligne par réponse à une question**, jamais une ligne par personne : la base elle-même ne peut pas relier un
+    commentaire aux autres réponses de la même personne ; le nombre de bulletins est un compteur à part, propre au poste ;
+  - identifiant **aléatoire** (`crypto.randomUUID()`), table `WITHOUT ROWID` : jamais `newId()` ni `newEntityId()`, qui
+    sont des UUID v7 horodatés à la milliseconde (`src/core/domain/ids.ts` l. 1-17) et révéleraient l'heure et l'ordre
+    d'arrivée ; pas de `rowid` implicite (il garde l'ordre d'insertion) ;
+  - colonnes **seulement** (identifiant, sondage, question, valeur) : aucune colonne commune aux lignes d'un même
+    bulletin (pas d'identifiant de bulletin, pas de lot), aucune date, aucun auteur, aucun compte, aucun rang ;
+  - `survey.castBallot` n'écrit **jamais** `survey_defs` ; le compteur de bulletins est la seule trace du nombre avant
+    la clôture, propre au poste ;
+  - à la clôture : bulletins et compteur supprimés dans la même transaction que l'écriture du résultat (`secure_delete`
+    actif, `src/backend/db/sqlite.ts` l. 69-71) ; aussi à `survey.remove` et au rejeu de `survey.recordClosing`.
+- Déclare dans `index.ts` : `replication` (tables répliquées, tables propres au poste, méthodes non captées),
+  `tableScopes` des tables répliquées (`{ kind: 'project', project: { column: 'project_id' } }`, comme
+  `src/backend/modules/checklists/index.ts` l. 41-45), `resolveAccessTarget` (modèle `checklists/access.ts`). Le
+  commentaire du module dit pourquoi les réponses anonymes ne quittent pas le poste.
+
+**Historique, journal et clôture : jamais un événement par réponse anonyme.**
+- `s.record` (`src/backend/workspace/session.ts` l. 441-462) écrit `actor_id`, `actor_name` et l'heure de chaque
+  événement : `survey.castBallot` n'appelle **jamais** `record`. Seuls la création, l'ouverture et la clôture du sondage
+  ont un événement (« sondage clos : N réponses »), sans contenu de réponse. **Aucun événement** d'ouverture ou de
+  fermeture de l'urne (geste de l'écran seulement).
+- `sync_ops` (constat du moment A) : la ligne est écrite pour toute méthode captée, avec `params` (contenu de l'appel),
+  `account_id`, `account_name` et l'heure (`src/backend/modules/sync/service.ts` l. 1234-1246), dès que le poste est
+  inscrit ou que l'espace d'équipe a un point (l. 1225) ; elle est retirée pour les méthodes du poste (l. 1333-1336).
+  Une méthode déclarée dans `uncapturedMethods` n'y entre pas. L'essai le prouve dans un espace d'équipe inscrit (montage
+  de `tests/integration/checklists-deux-postes.test.ts`), pas seulement en espace individuel (où rien n'est journalisé).
+- **Clôture d'un sondage anonyme (écrire « sur le sondage »).** Le rejeu exécute la méthode avec ses paramètres : un
+  autre poste n'a pas les bulletins et recalculerait une synthèse vide. Donc `survey.close`, **hors de toute
+  transaction**, lit les bulletins et calcule la synthèse (seuil du sondage et de chaque question ; commentaires
+  mélangés avant d'être figés, sans heure ni rang), **puis** appelle `this.s.journalUnder('survey.recordClosing', …)`
+  avec la synthèse figée en paramètre, **puis** écrit (résultat sur `survey_defs`, suppression des bulletins et du
+  compteur, une transaction). `journalUnder` est refusé après la première transaction de l'opération
+  (`src/backend/api/dispatcher.ts` l. 117-123). Points d'appui : `session.ts` l. 269 ; `packs/service.ts` l. 122,
+  `core/baselines.ts` l. 157-165 ; méthodes de rejeu : `src/core/contracts/capture.ts` l. 57-73. Sous le seuil, la
+  clôture écrit « pas assez de réponses » et aucun chiffre.
+- **Poste de l'urne (équipe, plusieurs postes).** `survey_defs` est répliquée, les bulletins sont propres au poste : un
+  autre poste pourrait ouvrir une urne ou clore sur zéro bulletin. Règles : `survey.open` d'un sondage anonyme pose le
+  poste de l'urne ; `survey.castBallot` et `survey.close` sont refusés ailleurs (« Les bulletins sont tenus sur le poste
+  qui a ouvert le sondage. ») ; `survey.get` ne rend un nombre de bulletins que sur ce poste. Cherche d'abord comment un
+  module lit l'identifiant du poste sans importer `sync` (déclarations de `ModuleContext`, `src/backend/modules/types.ts`,
+  en lecture). **S'il n'y en a pas** : Demande au coordinateur, et en attendant, dans un espace d'équipe, refus de la
+  clôture quand le compteur local est à 0. Limite au guide : poste de l'urne perdu, restauré ou réaligné avant la
+  clôture = bulletins perdus.
+- **Synthèse anonyme visible seulement après la clôture**, et pas de réouverture : sinon l'organisateur, présent à
+  l'urne, lirait la réponse de la dernière personne par différence entre deux synthèses. Pendant l'ouverture, l'écran
+  montre seulement le nombre de bulletins reçus.
+- Refus d'accès : `access.denied` écrit un événement avec le compte et l'heure (`src/backend/modules/access/service.ts`
+  l. 1150-1163). L'urne lit le droit **avant** de s'ouvrir (`permissionFor`) et vérifie par une lecture que le projet
+  est modifiable (`assertWritable` : ni prêté ni clos), pour qu'aucun refus ne soit inscrit pendant l'urne. Essai :
+  aucun événement `access.denied` pendant une urne.
+- Journal technique : seulement le nom de la méthode et un code (`src/backend/api/dispatcher.ts` l. 51) ; vérifie-le par
+  l'essai du repère.
+- Récupération : `survey.castBallot` est classée `station(...)` (sorte `no-replicated-effect`) dans
+  `recovery-fields.ts`, comme `people.*` (l. 494-501) : rien n'est versé au dossier de récupération.
+
+**Inventaires à tenir.**
+- `src/backend/modules/sync/recovery-fields.ts` (partagé, emplacement ci-dessus) : chaque méthode d'écriture classée.
+  Proposé : `survey.create` `create('title')`, `survey.update` `none()` ou `update(...)` si l'événement porte ses
+  changements par clé, `survey.answer` `none()` (rien du contenu d'une réponse n'est versé), `survey.castBallot`
+  `station('…')`, `survey.recordClosing` `none()`, les autres `none()`. **N'emploie jamais `whole`** : `tests/unit/recovery-fields-ecrans.test.ts`
+  (l. 129) fige la liste des méthodes `whole`. `survey.responses` (si elle est déclarée en écriture, voir droits) :
+  `station('n’écrit rien : …')`, comme `assistantFill.formulaPreview` (l. 304).
+- `tests/integration/recovery-fields-inventory.test.ts` : structurel, aucune ligne à ajouter ; il doit passer.
+- `tests/integration/f3b-garde-inventaire.test.ts` (partagé, emplacement ci-dessus) : il saute les méthodes du poste et
+  `no-replicated-effect` (l. 131-133) ; toute autre écriture va dans `BY_SERVICE.survey` et ton service appelle
+  `this.s.projects.assertWritable(project)` (modèle `checklists/service.ts` l. 146), **`castBallot` compris**
+  (projet prêté : refusé, essai propre).
+- `tests/unit/migrations-frozen.test.ts` : **ne le modifie pas.** Règle de l'empreinte : migration en `CREATE TABLE` et
+  `CREATE INDEX` seulement (aucune lecture, aucune boucle) ; elle va alors dans `INTEGRATED` seule (pas dans
+  `INTEGRATED_READS` ni `INTEGRATED_SOURCES`). Relève l'empreinte avec
+  `MIGRATIONS_FINGERPRINTS_OUT=<fichier du bloc-notes> npx vitest run tests/unit/migrations-frozen.test.ts` et écris en
+  **Demande** la ligne exacte (`// SONDAGES (2026-11-…, D-258) : …` puis `'surveys.0001_init': '<sha256>',`) à placer après
+  `'people.0002_distinct'` (l. 266). L'essai de complétude (l. 451-465) est **rouge sur ta branche** tant que la
+  coordination ne l'a pas inscrite : dis-le au journal. Toute retouche de la migration après l'envoi de l'empreinte :
+  nouvelle empreinte, nouvelle Demande.
+- `tests/integration/connectors-portees.test.ts` : ne regarde que `connectors` et `providers` (l. 50-79) ; non concerné.
+  Lance-le une fois pour le confirmer.
+- `tests/unit/presets-sans-assistant.test.ts` : la seconde règle (l. 25-30) compte les lectures accordées aux
+  préréglages ; tes lectures du groupe `projects` doivent y rester accordées. Lance-le.
+- Catalogue des droits `src/core/access/catalog.ts` (partagé) : groupe **`projects`** (« Projets ») pour toutes les
+  méthodes, comme `projects.update` (l. 224) pour les écritures : responsable de projet et administrateur (question Q8
+  de l'étude, proposition appliquée). Cibles : `project()` pour `list` et `create`, `moduleEntity()` pour les autres
+  (l. 107-109). `survey.recordClosing` reçoit une règle comme `packs.record` et `baselines.apply`.
+- Export anonymisé `src/backend/modules/backup/anonymize.ts` (zone SAV) : **aucun passage** (décision CH-130). Le nom
+  du répondant nominatif, le classement de chaque colonne de tes tables pour `tests/integration/sav-anon-inventaire.test.ts`
+  et le vidage des tables de bulletins dans l'export anonymisé sont les demandes SONDAGES-D1 et SONDAGES-D2, versées par
+  la coordination à SAV-ANON-COURRIELS. Tant qu'elles ne sont pas versées, l'export anonymisé laisse les noms des
+  répondants nominatifs : écris-le au journal.
+- **Essais d'autres chantiers qui figent une liste** et deviendront rouges : lance une fois toute la suite après la
+  tranche 2 (un seul vitest), relève les rouges et mets chacun en **Demande** avec la ligne exacte ; l'orchestrateur les
+  adapte. À surveiller : `tests/unit/access*.test.ts`, les essais qui énumèrent les tables du fichier du projet
+  (`tests/integration/f1a-*.test.ts`, `corr-projetfile-*.test.ts`), les listes d'onglets du projet
+  (`tests/unit-web/ux-*`, `tests/e2e/ux-*`).
+
+**Écrans (`src/renderer/features/surveys/`).**
+- Module d'interface sur le modèle de `src/renderer/features/risks/index.tsx` : un `projectTabs` « Sondages », clé
+  `surveys`, groupe `pilotage` (famille « Pilotage », `src/renderer/features/projects/projectNavAdapter.ts`), toujours
+  disponible (aucune dépendance à la méthode du projet).
+- `FieldsEditor.tsx` du Studio **n'est pas importable** : un module d'interface n'importe pas un autre
+  (`scripts/check-boundaries.mjs` l. 121-126). Écris un éditeur de questions léger qui appelle les fonctions pures de
+  `src/core/studio/editing.ts`. `FieldInput.tsx` (`src/renderer/components/`) est réutilisé **sans modification** ; il
+  lit `usePeople` (l. 40) même hors du type `person` : vérifie par essai qu'aucun nom n'apparaît dans l'urne.
+- Toute lecture facultative passe par `callIfAllowed` ou `permissionFor` (`src/renderer/components/permissions.ts`
+  l. 80-94) ; jamais un appel « pour voir », qui inscrirait un refus au Journal en équipe (défaut trouvé à D-257).
+- **Urne (façon B), sortie protégée.**
+  - Recouvre toute la fenêtre (couche fixe) ; essaie l'API plein écran du navigateur si elle répond, sans en dépendre.
+  - À l'ouverture, l'organisateur choisit un **code de l'urne** (gardé en mémoire de l'écran seulement : ni base, ni
+    `localStorage`, ni journal). « Fermer l'urne » demande ce code. Échap, retour, raccourcis du produit et navigation
+    ne ferment pas l'urne.
+  - Après chaque envoi, l'état du formulaire est détruit (nouvelle clé React), le focus revient en haut, un message
+    « Réponse enregistrée » s'affiche sans rien recopier. Aucune « Annuler », aucun brouillon gardé. Aucune suggestion
+    ni saisie automatique : `autocomplete="off"` sur chaque champ, aucune liste de valeurs déjà saisies.
+  - Fermeture de la fenêtre : `src/main/main.ts` (l. 309-317) demande à l'écran, qui consulte les gardes de
+    `src/renderer/components/leave-guard.ts` (`registerDirtyGuard`, `confirmLeaveGuards`) ; la confirmation commune ne
+    demande pas le code. Enregistre une garde, puis, si la confirmation commune ne suffit pas, écris une **Demande**
+    (fichiers COORD) et écris la limite au guide. Ne touche pas `src/main/**`.
+- Thème : styles propres dans `src/renderer/features/surveys/surveys.css` (attribué), avec les seuls jetons de
+  `src/renderer/styles.css` ; **aucun ajout** à `styles.css` ; libellés en français ; clavier et lecteur d'écran (barres de
+  synthèse doublées d'un texte).
+
+**Tranche 4 (nominatif seulement).** Format propre, petit et strict (`src/core/surveys/file.ts`), sans identifiant
+interne du projet (même règle que la copie invitée, `src/core/meetings/guest.ts` l. 1-13). La personne répond dans
+l'application, dans son propre espace ; rien n'est gardé chez elle hors du fichier qu'elle écrit. L'import lit un chemin
+local (jamais capté) et se journalise sous `survey.answer` par `journalUnder` (réponse posée en entier, comme
+`imports.apply`). Doublon de nom (`sameName`) : l'écran demande à l'organisateur (remplacer ou garder les deux), jamais en
+silence. L'ouverture d'un fichier par double clic demande `src/main` : hors mission (Demande seulement si tu le juges
+utile). Dialogues de fichiers : ceux du shell, en lecture seule.
+
+**Pièges.**
+- Le partage en équipe est en pause (UC-36, UC-42, `docs/STATUS.md`) : n'offre pas la réponse depuis un autre poste ;
+  l'écran dit « depuis un autre poste : par fichier de réponse (sondage nominatif) ».
+- En mode anonyme, la réponse écrite par le compte qui répond (façon A) est refusée : seuls l'urne et la recopie de
+  bulletins existent, sous le compte de l'organisateur.
+- Un vote n'est jamais une décision (UC-33) : aucun bouton qui écrit une décision dans cette mission.
+- Sauvegarde et export de l'espace : tant que le sondage est ouvert, une sauvegarde complète et `backup.exportData`
+  (avec ou sans `anonymizeOthers`) contiennent les bulletins (sans nom ni date). Écris cette limite au guide.
+
+**Limites à dire (avertissement à l'écran et guide).** L'anonymat ne garantit pas :
+- que l'organisateur présent à l'urne ne voie pas qui passe, ni le compteur monter ;
+- que l'organisateur n'ajoute pas des bulletins par la recopie ;
+- que l'organisateur n'ait pas lu les bulletins papier qu'il recopie ;
+- l'anonymat d'une réponse unanime (tout le monde a répondu pareil) ;
+- l'anonymat d'un commentaire reconnaissable (nom, style, fait connu) ;
+- contre la lecture directe du fichier de la base, ou de deux sauvegardes faites entre deux bulletins, tant que le
+  sondage est ouvert ;
+- en équipe : poste de l'urne perdu, restauré ou réaligné avant la clôture = bulletins perdus.
+- Rien ne vient de la méthodologie Montluçon ; les quatre modèles restent neutres.
+
+**Voisins de cette vague.** SAV-ANON-COURRIELS : tient seule `anonymize.ts` et l'export (CH-130) ; tes besoins y
+passent par les demandes SONDAGES-D1 et D2. SCHEMAS : module ou type nouveau probable, mêmes fins de liste dans les deux `registry.ts`,
+`contracts/api/index.ts`, le catalogue, `recovery-fields.ts`, `migrations-frozen.test.ts`. EDITEUR : s'il change le
+rendu du texte long dans `FieldInput.tsx`, un commentaire de sondage deviendrait du texte riche ; garde du texte simple
+et signale-le. GANTT-LIENS et IA-REF : aucun fichier commun attendu hors du catalogue et de `recovery-fields.ts`
+(emplacements différents).
+
+## Demandes au coordinateur
+
+1. **SONDAGES-D1** (à SAV-ANON-COURRIELS, versée par la coordination après son intégration) :
+   `survey_responses: new Set(['respondent_name'])` dans `PERSON_NAME_TABLE_COLUMNS`, liaison
+   `['survey_responses','respondent_account_id','respondent_name']` ; classement de chaque colonne de `survey_defs`,
+   `survey_responses` et des tables de bulletins pour `tests/integration/sav-anon-inventaire.test.ts`. Tant qu'elle
+   n'est pas versée, l'export anonymisé laisse les noms des répondants nominatifs : écrit au journal.
+2. **SONDAGES-D2** (à SAV-ANON-COURRIELS, versée par la coordination) : tables de bulletins vidées dans l'export
+   anonymisé (`backup/export.ts` l. 69-71 lit toutes les tables, tables du poste comprises).
+
+## Questions au propriétaire
+
+Chaque question a une proposition prudente, **appliquée en attendant** la réponse.
+
+1. **Seuil des petits groupes.** Combien de réponses au minimum avant de montrer la synthèse d'un sondage anonyme ?
+   *Appliqué* : 5, par sondage et par question, réglable vers le haut seulement.
+2. **Synthèse anonyme après la clôture seulement.** Pour que l'organisateur ne puisse pas déduire une réponse en
+   comparant deux synthèses, la synthèse anonyme n'apparaît qu'une fois le sondage clos, et il ne se rouvre pas.
+   Cela vous convient-il ? *Appliqué* : oui (une copie du sondage reste possible).
+3. **Réponses nominatives dans le fichier du projet.** Quand un projet est donné ou relayé, les réponses nominatives
+   partent-elles avec lui ? *Appliqué* : oui, elles font partie du projet ; les réponses anonymes ne partent jamais ;
+   la synthèse part toujours.
+4. **Conservation.** Les réponses brutes sont-elles gardées tant que le projet existe ? *Appliqué* : réponses
+   nominatives gardées, suppression manuelle possible ; bulletins anonymes bruts supprimés à la clôture (seule la
+   synthèse reste).
+5. **Lecture des réponses nominatives.** Qui lit les réponses nominatives une à une ? *Appliqué* : seulement qui peut
+   modifier le projet (responsable de projet, administrateur) ; les autres lecteurs du projet voient la synthèse.
+6. **Commentaires libres en anonyme.** Un commentaire peut révéler son auteur. *Appliqué* : permis, avec un
+   avertissement à la création et dans l'urne ; montrés seuls, dans un ordre aléatoire ; jamais envoyés à une IA.
+7. **Limites de l'anonymat total.** L'anonymat total ne peut pas être garanti contre l'organisateur qui tient l'urne ou
+   recopie les bulletins (« Limites à dire ») : ces limites, écrites à l'écran, vous conviennent-elles ? *Appliqué* :
+   oui, texte affiché. (Posée par la coordination.)
+8. **Poste de l'urne en équipe.** En équipe, les bulletins restent sur le seul poste de l'urne et seul ce poste clôt ?
+   *Appliqué* : oui, limite écrite. (Posée par la coordination.)
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-258).
+- 2026-11-19 — fiche corrigée après la relecture indépendante du moment A (B1-B4, I1-I7, M1-M3, M5) et la décision
+  CH-130 (aucun passage sur `anonymize.ts`).

@@ -335,3 +335,68 @@ attendant votre réponse (rang (b), peut attendre).
     porte pas de repères) ; le message le dit. Une présentation lisible sans repère sort comme avant, quelle que soit sa taille.
 27. **[Répondu le 2026-11-19, D-257 : « Oui, corriger » — correction à ouvrir dans la zone de la sauvegarde]** **Export anonymisé** : les adresses des destinataires des courriels envoyés (Microsoft 365 et messagerie) restent en clair dans
     l'export anonymisé ; c'est écrit comme limite au guide. Une correction du côté de la sauvegarde est à ouvrir.
+
+## Ajoutés par le moment A de D-258 (2026-11-19)
+
+Questions posées avant le lancement des suites de D-257 (réponses par boutons dans la conversation).
+
+**Schémas (SCHEMAS)** — UC-16, UC-21.
+1. **[Répondu le 2026-11-19, D-258 : « React Flow (Recommandé) »]** Carte d'idées : React Flow (commun avec la procédure) ou Mind Elixir ?
+2. **[Répondu le 2026-11-19, D-258 : « Schéma simple (Recommandé) »]** Procédure : schéma simple (étapes, décisions, couloirs) ou BPMN normé ?
+3. **[Répondu le 2026-11-19, D-258 : « il faut les deux ou alors j'ai pas compris la question »]** Carte d'idées reliée aux tâches :
+   carte libre d'abord, ou reliée dès le début ? → Lecture de la coordination : les deux dès la première tranche (une branche
+   reste libre ou désigne une tâche existante ; on peut créer une tâche depuis une branche) ; la hiérarchie de sous-tâches vient
+   avec BAO-2. À corriger si ce n'est pas ce que vous vouliez.
+
+**Gantt (GANTT-LIENS)** — UC-16, UC-20.
+4. **[Répondu le 2026-11-19, D-258 : « Non, seulement repousser (Recommandé) »]** Quand une tâche est avancée, ses suivantes
+   avancent-elles aussi toutes seules ? → Non : les suivantes ne sont repoussées que si un lien n'est plus respecté ; avancer reste
+   un geste volontaire.
+
+**Sondages (SONDAGES)** — UC-22.
+5. **[Répondu le 2026-11-19, D-258 : « Oui, les afficher (Recommandé) »]** Limites de l'anonymat contre l'organisateur qui tient
+   l'urne (il voit qui passe, peut recopier des bulletins papier ; réponse unanime ou commentaire reconnaissable), écrites à
+   l'écran et au guide.
+6. **[Répondu le 2026-11-19, D-258 : « Oui (Recommandé) »]** En équipe, les bulletins d'un sondage anonyme restent sur le seul
+   poste qui a ouvert l'urne, et seul ce poste clôt (poste perdu avant la clôture = bulletins perdus, écrit à l'écran).
+7. Seuil avant de montrer une synthèse anonyme : appliqué : 5 réponses, par sondage **et par question**, réglable vers le haut.
+8. Synthèse anonyme visible seulement après la clôture, sans réouverture : appliqué : oui (une copie du sondage reste possible).
+9. Réponses nominatives dans le fichier du projet : appliqué : oui ; réponses anonymes jamais ; la synthèse toujours.
+10. Conservation : appliqué : réponses nominatives gardées (suppression manuelle) ; **bulletins anonymes bruts supprimés à la
+    clôture**.
+11. Lecture des réponses nominatives une à une : appliqué : seulement qui peut modifier le projet ; les autres voient la synthèse.
+12. Commentaires libres en anonyme : appliqué : permis avec avertissement, montrés seuls dans un ordre mélangé, sous le seuil par
+    question, jamais envoyés à une IA.
+
+**IA, champ « référence » (IA-REF)** — UC-41.
+13. **[Répondu le 2026-11-19, D-258 : « Accepter, avec mention (Recommandé) »]** Les titres des autres éléments partent à l'IA ;
+    seuls les noms, montants et coordonnées connus du poste sont masqués ; l'aperçu le dit (« relisez la liste »).
+14. Borne de la liste envoyée : appliqué : 200 éléments du type visé, les plus récemment modifiés, titres coupés à 120 signes
+    après masquage ; l'aperçu le dit.
+
+**Éditeur de texte (EDITEUR)** — UC-16.
+15. **[Répondu le 2026-11-19, D-258 : « Oui, avec un avertissement »]** Les adresses `http://` deviennent des liens ; leur
+    confirmation dit « adresse non chiffrée ».
+
+**Export anonymisé (SAV-ANON-COURRIELS)** — UC-03, UC-39.
+16. Libellé d'un compte (Microsoft 365, messagerie, connexion) : appliqué : remplacé partout (le guide conseille un libellé
+    distinctif).
+17. Objet d'un courriel envoyé : appliqué : gardé, noms connus et adresses masqués (un nom inconnu de l'espace reste).
+18. Noms venus de Jira ou Trello rangés en texte (auteur, responsable) : appliqué : limite écrite dans ce chantier ; traitement
+    dans un chantier à part.
+
+**Gantt (GANTT-LIENS)** — UC-16, UC-21.
+19. Jours du décalage : appliqué : ceux de la personne responsable du successeur, sinon ceux de l'équipe avec mention.
+20. Portefeuille, lien typé : appliqué : « supprimé », « annulé » et « en retard » gardés, dates non comparées ; mention à l'écran.
+21. Repoussement des successeurs : appliqué : seulement depuis le Gantt (les autres vues ne repoussent rien).
+
+**Schémas (SCHEMAS)** — UC-16, UC-21.
+22. Mention « React Flow » à l'écran : appliqué : gardée, sans abonnement, libellé en français, aucune ouverture de page.
+
+## Choix du 2026-11-19 sur la boîte à outils (D-259)
+
+Réponses par boutons dans la conversation, mot pour mot : outils primordiaux (★★★) : « Sous-tâches (WBS),Temps et
+ressources,Météo et budget complet,Courriel et marchés » ; outils utiles (★★) : « RAID et changements,Parties prenantes,
+livrables,Exports et portefeuille,Duplication, agile, alertes » ; partage avec l'équipe et grille complète des droits : « on
+verra une fois tout le reste terminé » ; outils secondaires (★) : « Maintenant aussi ». Fiches en préparation au moment A de
+D-259 ; BAO-1 attend la validation humaine de la méthode de pilotage d'exemple ((a) n° 8 et (b) n° 14 de l'ordre du jour).
