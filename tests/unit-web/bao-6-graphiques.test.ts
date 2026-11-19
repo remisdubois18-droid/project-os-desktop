@@ -165,6 +165,14 @@ group('rendu statique de l’enveloppe (sans ECharts)', () => {
     expect(failed).toContain('<details class="chart-data" open="">');
     expect(failed).not.toContain('role="img"');
   });
+  it('sans zone de dessin (échec, aucune catégorie) : la description reste lisible (pas d’aria-hidden) — relecture de suivi de D-256', () => {
+    const failed = renderToStaticMarkup(createElement(ChartView, { model: model(), name: 'essai', status: 'failed', height: 200 }));
+    expect(failed).toMatch(/class="sr-only" data-chart-description="">Budget par catégorie : 3 catégories\./);
+    expect(failed).not.toContain('aria-hidden');
+    const empty = renderToStaticMarkup(createElement(ChartView, { model: model({ categories: [] }), name: 'essai', status: 'ready', height: 200 }));
+    expect(empty).toContain('class="sr-only" data-chart-description="">Budget par catégorie : aucune donnée.');
+    expect(empty).not.toContain('aria-hidden');
+  });
   it('libellé hostile : texte échappé, aucun élément créé', () => {
     const h = renderToStaticMarkup(createElement(ChartView, { model: model({ categories: ['<img src=x onerror=alert(1)>', 'B', 'C'] }), name: 'essai', status: 'loading', height: 200 }));
     expect(h).not.toContain('<img');

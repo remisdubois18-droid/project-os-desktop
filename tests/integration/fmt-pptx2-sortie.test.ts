@@ -254,8 +254,23 @@ describe('aides de sortie (sans convertisseur)', () => {
     const bad = join(mkdtempSync(join(dir, 'illisible-')), 'x.pptx');
     writeFileSync(bad, 'pas une archive');
     let called = false;
-    await expect(withOutboundSource({ path: bad, fileName: 'x.pptx' }, 'Export PDF', async () => { called = true; })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Export PDF : les repères invisibles .* rien n’a été écrit/) });
+    await expect(withOutboundSource({ path: bad, fileName: 'x.pptx' }, 'Export PDF', async () => { called = true; })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      // Relecture de suivi de D-256 : un fichier illisible n'est pas dit « porteur de repères non retirés ».
+      message: expect.stringMatching(/^Export PDF : cette présentation n’a pas pu être lue pour vérifier qu’elle ne porte pas de repères invisibles .* rien n’a été écrit/),
+      details: expect.objectContaining({ markers: 'unverified' }),
+    });
     expect(called).toBe(false);
+  });
+
+  it('partie d’encodage inconnu qui porte un « # » de repère écrit en référence décimale (&#917539;) : refusée (relecture de suivi de D-256)', async () => {
+    const marked = withLatin1Part(NOTE_PPTX, 'diese.pptx', 'caf\u00e9 &#917539;');
+    await expect(withOutboundSource({ path: marked, fileName: 'diese.pptx' }, 'Export PDF', async (p) => p)).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      details: expect.objectContaining({ markers: 'not_removed' }),
+    });
+    const decoy = withLatin1Part(NOTE_PPTX, 'leurre.pptx', 'caf\u00e9 &#917639;');
+    expect(await withOutboundSource({ path: decoy, fileName: 'leurre.pptx' }, 'Export PDF', async (p) => p)).toBe(decoy);
   });
 
   it('copie du fichier d’un modèle venu d’une présentation générée (avec et sans retrait des métadonnées) : sans repère', async () => {
