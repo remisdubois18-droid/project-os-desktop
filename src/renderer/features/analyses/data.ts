@@ -1,0 +1,36 @@
+/**
+ * Données de l'onglet « Analyses » (BAO-22) : lecture des analyses et droit d'écrire, **sans appel pour voir** (MC69-U-2,
+ * défaut trouvé à D-257) : la liste passe par `callIfAllowed` (abstention, donc aucun refus inscrit au Journal en équipe, si le
+ * compte ne lit pas les analyses du projet) ; le droit d'écrire est lu par `permissionFor` (aperçu des droits, sans trace).
+ * Un projet clos, une copie ou une copie rendue ne s'écrivent jamais (`projectWritable`), quel que soit le droit.
+ */
+import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
+import type { Project } from '../../../core/contracts/entities';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
+
+export interface AnalysesView {
+  /** `null` : le compte ne lit pas les analyses de ce projet (aucun appel fait). */
+  records: AnalysisRecord[] | null;
+  /** Gestes d'écriture offerts : droit lu **et** projet modifiable. */
+  canWrite: boolean;
+}
+
+type WritableProject = Pick<Project, 'id' | 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined };
+
+export async function loadAnalyses(project: WritableProject, includeArchived: boolean): Promise<AnalysesView> {
+  const records = await callIfAllowed('analysis.list', { projectId: project.id, includeArchived }, project.id);
+  if (records === null) return { records: null, canWrite: false };
+  const canWrite = projectWritable(project) && (await permissionFor('analysis.create', project.id)) === 'yes';
+  return { records, canWrite };
+}
+
+/**
+ * Cartes archivées du projet (identifiants), pour les écarter d'un comptage : lecture par `callIfAllowed` seulement. `null` : le
+ * compte ne peut pas les lire (aucun appel fait) ; le comptage est alors refusé à l'écran plutôt que de compter des cartes archivées.
+ */
+export async function loadArchivedIds(projectId: string): Promise<Set<string> | null> {
+  const state = await callIfAllowed('board.getArchive', { projectId }, projectId);
+  if (state === null) return null;
+  return new Set([...state.cards.map((c) => c.itemId), ...state.columns.flatMap((c) => c.cardIds)]);
+}

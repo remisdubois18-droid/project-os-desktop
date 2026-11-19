@@ -434,3 +434,40 @@ illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet
 - Export anonymisé : le **contact** d’un fournisseur (champ « personne ») est pseudonymisé, mais **le nom du fournisseur**
   (titre de l’élément, par exemple un entrepreneur individuel) et un courriel ou un téléphone saisis dans un champ texte
   restent en clair.
+
+## Analyses du projet
+
+L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, dans chaque projet quelle que soit sa méthode. Une analyse est un
+**instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
+
+- **Nouvelle analyse** : choisissez la sorte, puis « Créer ». Changez le titre et le contenu, puis « Enregistrer ». Si quelqu’un d’autre a modifié
+  l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») : rechargez-la avant de recommencer.
+- **Archiver** retire l’analyse de la liste ; « Afficher les archivées » la montre, « Restaurer » la remet. Une analyse ne se supprime jamais ; une
+  analyse archivée ne se modifie pas.
+- **SWOT** : quatre cases (forces, faiblesses, opportunités, menaces), des lignes de texte dans chacune. Les lignes vides ne sont pas gardées.
+- **Pareto** : des catégories et leurs nombres, saisis à la main ou **comptés depuis les éléments du projet** (« Compter depuis les éléments du
+  projet » : un type et un de ses champs à options, puis « Compter »). Le résultat est trié du plus grand au plus petit nombre, avec la part, la part
+  cumulée et le **repère des 80 %** (les premières catégories qui, ensemble, atteignent 80 % du total : un repère d’usage, pas une règle). Deux
+  catégories de même nombre gardent l’ordre de saisie et sont dites « à égalité ». Un total nul ne donne ni part ni repère. Un graphique montre la
+  part et la part cumulée (en barres), avec ses données en tableau.
+  - Le comptage prend **tous les éléments du type** dans le projet, sans le filtre des vues ; un parent et ses sous-tâches comptent chacun. Les
+    cartes archivées et les éléments à la corbeille sont écartés ; un élément au champ vide compte dans « Sans valeur ». Il faut pouvoir lire les cartes
+    archivées du projet pour compter.
+  - Le résultat est **recopié** dans l’analyse avec la date du comptage : il ne se met pas à jour seul (« Compter à nouveau »). Modifier une catégorie à
+    la main remplace le comptage par une saisie à la main.
+- **Ishikawa** : un effet étudié, des familles de causes (six proposées d’office : main-d’œuvre, méthodes, matériel, matières, milieu, mesure ;
+  modifiables) et des causes dans chaque famille. Elle se lit en tableau (famille, causes).
+
+Bornes (refus expliqué) : titre de 200 signes au plus ; ligne de 500 signes au plus ; 50 lignes par case d’une SWOT ; 50 catégories d’une Pareto, aux
+libellés distincts, chacune avec un nombre entier de 0 à 1 000 000 000 ; 12 familles d’une Ishikawa, aux noms distincts, et 50 causes par famille ;
+effet de 500 signes au plus ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par projet, archivées comprises.
+
+Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
+« Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt).
+
+Données : une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
+noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
+
+Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
+graphique de Pareto montre la part cumulée en barres, sans courbe ; l’Ishikawa se lit en tableau, sans dessin en arêtes de poisson ; la matrice de
+décision et le dossier d’opportunité viennent dans des étapes suivantes.

@@ -1,0 +1,264 @@
+/**
+ * Noyau des analyses d'un projet (BAO-22, D-259) — responsable : chantier BAO-22. Noyau pur : sortes, bornes et schémas
+ * stricts du contenu (`data`) **par sorte**, avec un refus dit en français. Aucun calcul de score ici (le score pondéré de la
+ * matrice de décision est l'aide unique de BAO-17, `src/core/domain/weighted-score.ts`, importée à l'étape 1b).
+ *
+ * Une analyse est un **instantané** saisi par une personne : rien n'y est recalculé seul, rien n'y est décidé. Aucune règle
+ * propre à une organisation, aucun seuil imposé.
+ */
+import { z } from 'zod';
+import { jsonByteLength } from '../contracts/api/common';
+
+/** Sortes connues de la table (`CHECK` de la migration `analyses.0001_init`). `decision_matrix` : jamais `decision` (registre des décisions). */
+export const ANALYSIS_KINDS = ['swot', 'decision_matrix', 'pareto', 'ishikawa', 'opportunity'] as const;
+export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
+
+/**
+ * Sortes **livrées** (schéma et écran) : les autres sont connues de la table mais refusées par le service avec une phrase.
+ * Étape 1a : SWOT ; étape 2 : Pareto et Ishikawa. La matrice de décision (1b) attend l'aide de score de BAO-17 ; le dossier
+ * d'opportunité (3), la demande D1.
+ */
+export const DELIVERED_KINDS: readonly AnalysisKind[] = ['swot', 'pareto', 'ishikawa'];
+
+export const ANALYSIS_KIND_LABELS: Record<AnalysisKind, string> = {
+  swot: 'SWOT',
+  decision_matrix: 'Matrice de décision',
+  pareto: 'Pareto',
+  ishikawa: 'Ishikawa',
+  opportunity: 'Dossier d’opportunité',
+};
+
+/* ------------------------------------------------------------------ Bornes (refus expliqué) ---------- */
+
+/** Titre d'une analyse : obligatoire, 200 signes au plus. */
+export const ANALYSIS_TITLE_MAX = 200;
+/** Texte d'une ligne (case SWOT, cause, catégorie…) : 500 signes au plus. */
+export const ANALYSIS_TEXT_MAX = 500;
+/** Lignes d'une case SWOT : 50 au plus. */
+export const SWOT_LINES_MAX = 50;
+/** Catégories d'une Pareto : 50 au plus. */
+export const PARETO_CATEGORIES_MAX = 50;
+/** Nombre d'une catégorie de Pareto : entier de 0 à un milliard. */
+export const PARETO_COUNT_MAX = 1_000_000_000;
+/** Familles de causes d'une Ishikawa : 12 au plus ; causes par famille : 50 au plus. */
+export const ISHIKAWA_FAMILIES_MAX = 12;
+export const ISHIKAWA_CAUSES_MAX = 50;
+/** Taille du contenu d'une analyse, en octets de JSON : 64 Kio au plus. */
+export const ANALYSIS_DATA_MAX_BYTES = 64 * 1024;
+/** Analyses d'un projet, archivées comprises : 200 au plus. */
+export const ANALYSES_PER_PROJECT_MAX = 200;
+
+export function isAnalysisKind(value: unknown): value is AnalysisKind {
+  return typeof value === 'string' && (ANALYSIS_KINDS as readonly string[]).includes(value);
+}
+
+export function isDeliveredKind(kind: AnalysisKind): boolean {
+  return DELIVERED_KINDS.includes(kind);
+}
+
+/* ------------------------------------------------------------------ SWOT ---------- */
+
+export const SWOT_BOXES = ['strengths', 'weaknesses', 'opportunities', 'threats'] as const;
+export type SwotBox = (typeof SWOT_BOXES)[number];
+export const SWOT_BOX_LABELS: Record<SwotBox, string> = {
+  strengths: 'Forces',
+  weaknesses: 'Faiblesses',
+  opportunities: 'Opportunités',
+  threats: 'Menaces',
+};
+
+export interface SwotData {
+  strengths: string[];
+  weaknesses: string[];
+  opportunities: string[];
+  threats: string[];
+}
+
+const line = (what: string) =>
+  z
+    .string({ error: `${what} : texte attendu.` })
+    .trim()
+    .min(1, `${what} : une ligne vide n’est pas gardée ; écrivez un texte ou retirez la ligne.`)
+    .max(ANALYSIS_TEXT_MAX, `${what} : une ligne compte ${ANALYSIS_TEXT_MAX} signes au plus.`);
+
+const swotLines = (box: SwotBox) =>
+  z
+    .array(line(SWOT_BOX_LABELS[box]), { error: `${SWOT_BOX_LABELS[box]} : liste de lignes attendue.` })
+    .max(SWOT_LINES_MAX, `${SWOT_BOX_LABELS[box]} : ${SWOT_LINES_MAX} lignes au plus.`);
+
+const SWOT_UNREADABLE = 'Contenu de la SWOT illisible : quatre cases (forces, faiblesses, opportunités, menaces) attendues.';
+
+export const swotSchema = z.strictObject(
+  {
+    strengths: swotLines('strengths'),
+    weaknesses: swotLines('weaknesses'),
+    opportunities: swotLines('opportunities'),
+    threats: swotLines('threats'),
+  },
+  { error: (iss) => (iss.code === 'unrecognized_keys' ? `SWOT : case inconnue (${iss.keys.join(', ')}) ; quatre cases seulement (forces, faiblesses, opportunités, menaces).` : SWOT_UNREADABLE) },
+);
+
+/** Libellés deux à deux distincts (sans tenir compte de la casse ni des espaces autour) : rend le premier doublon, sinon `null`. */
+function firstDuplicate(labels: readonly string[]): string | null {
+  const seen = new Set<string>();
+  for (const l of labels) {
+    const k = l.trim().toLocaleLowerCase('fr');
+    if (seen.has(k)) return l.trim();
+    seen.add(k);
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ Pareto ---------- */
+
+/** Origine d'une Pareto comptée depuis les éléments du projet : instantané daté (rien ne se met à jour seul). */
+export interface ParetoSource {
+  typeKey: string;
+  typeLabel: string;
+  fieldKey: string;
+  fieldLabel: string;
+  /** Heure du comptage (ISO). */
+  countedAt: string;
+}
+
+export interface ParetoData {
+  /** `null` : catégories saisies à la main. */
+  source: ParetoSource | null;
+  categories: { label: string; count: number }[];
+}
+
+/** Libellé de la catégorie des éléments dont le champ est vide. */
+export const PARETO_WITHOUT_VALUE = 'Sans valeur';
+
+const COUNT_PROBLEM = 'Pareto : un nombre est un entier de 0 à 1 000 000 000.';
+const sourceText = (max: number) => z.string({ error: 'Pareto : origine du comptage illisible.' }).min(1, 'Pareto : origine du comptage illisible.').max(max, 'Pareto : origine du comptage illisible.');
+
+export const paretoSchema = z
+  .strictObject(
+    {
+      source: z
+        .strictObject(
+          { typeKey: sourceText(100), typeLabel: sourceText(ANALYSIS_TEXT_MAX), fieldKey: sourceText(100), fieldLabel: sourceText(ANALYSIS_TEXT_MAX), countedAt: sourceText(40) },
+          { error: 'Pareto : origine du comptage illisible.' },
+        )
+        .nullable(),
+      categories: z
+        .array(
+          z.strictObject(
+            {
+              label: line('Pareto, catégorie'),
+              count: z.number({ error: COUNT_PROBLEM }).int(COUNT_PROBLEM).min(0, COUNT_PROBLEM).max(PARETO_COUNT_MAX, COUNT_PROBLEM),
+            },
+            { error: 'Pareto : une catégorie a un libellé et un nombre.' },
+          ),
+          { error: 'Pareto : liste de catégories attendue.' },
+        )
+        .max(PARETO_CATEGORIES_MAX, `Pareto : ${PARETO_CATEGORIES_MAX} catégories au plus.`),
+    },
+    { error: 'Contenu de la Pareto illisible : une origine et des catégories attendues.' },
+  )
+  .superRefine((d, ctx) => {
+    const dup = firstDuplicate(d.categories.map((c) => c.label));
+    if (dup !== null) ctx.addIssue({ code: 'custom', path: ['categories'], message: `Pareto : la catégorie « ${dup} » est écrite deux fois ; regroupez-la en une seule ligne.` });
+  });
+
+/* ------------------------------------------------------------------ Ishikawa ---------- */
+
+export interface IshikawaData {
+  /** Effet étudié (problème) ; vide à la création. */
+  effect: string;
+  families: { label: string; causes: string[] }[];
+}
+
+/** Six familles proposées d'office (les « 6 M »), modifiables : un usage courant, pas une règle. */
+export const DEFAULT_ISHIKAWA_FAMILIES: readonly string[] = ['Main-d’œuvre', 'Méthodes', 'Matériel', 'Matières', 'Milieu', 'Mesure'];
+
+export const ishikawaSchema = z
+  .strictObject(
+    {
+      effect: z.string({ error: 'Ishikawa : l’effet est un texte.' }).trim().max(ANALYSIS_TEXT_MAX, `Ishikawa : l’effet compte ${ANALYSIS_TEXT_MAX} signes au plus.`),
+      families: z
+        .array(
+          z.strictObject(
+            {
+              label: line('Ishikawa, famille'),
+              causes: z.array(line('Ishikawa, cause'), { error: 'Ishikawa : liste de causes attendue.' }).max(ISHIKAWA_CAUSES_MAX, `Ishikawa : ${ISHIKAWA_CAUSES_MAX} causes au plus par famille.`),
+            },
+            { error: 'Ishikawa : une famille a un nom et des causes.' },
+          ),
+          { error: 'Ishikawa : liste de familles attendue.' },
+        )
+        .max(ISHIKAWA_FAMILIES_MAX, `Ishikawa : ${ISHIKAWA_FAMILIES_MAX} familles au plus.`),
+    },
+    { error: 'Contenu de l’Ishikawa illisible : un effet et des familles de causes attendus.' },
+  )
+  .superRefine((d, ctx) => {
+    const dup = firstDuplicate(d.families.map((f) => f.label));
+    if (dup !== null) ctx.addIssue({ code: 'custom', path: ['families'], message: `Ishikawa : la famille « ${dup} » est écrite deux fois.` });
+  });
+
+/* ------------------------------------------------------------------ Contenu par sorte ---------- */
+
+export type AnalysisData = SwotData | ParetoData | IshikawaData;
+
+/** Schéma strict du contenu d'une sorte livrée ; `null` pour une sorte connue mais pas encore livrée. */
+function schemaOf(kind: AnalysisKind): z.ZodType<AnalysisData> | null {
+  switch (kind) {
+    case 'swot':
+      return swotSchema;
+    case 'pareto':
+      return paretoSchema;
+    case 'ishikawa':
+      return ishikawaSchema;
+    default:
+      return null;
+  }
+}
+
+/** Contenu vide d'une sorte livrée (création sans contenu). */
+export function emptyAnalysisData(kind: AnalysisKind): AnalysisData {
+  switch (kind) {
+    case 'swot':
+      return { strengths: [], weaknesses: [], opportunities: [], threats: [] };
+    case 'pareto':
+      return { source: null, categories: [] };
+    case 'ishikawa':
+      return { effect: '', families: DEFAULT_ISHIKAWA_FAMILIES.map((label) => ({ label, causes: [] })) };
+    default:
+      throw new Error(`Sorte d’analyse non livrée : ${kind}`);
+  }
+}
+
+export type DataVerdict = { ok: true; data: AnalysisData } | { ok: false; message: string; path?: string };
+
+/** Phrase du refus d'une sorte connue mais pas encore livrée. */
+export function undeliveredKindMessage(kind: AnalysisKind): string {
+  return `L’analyse « ${ANALYSIS_KIND_LABELS[kind]} » n’est pas encore disponible dans cette version.`;
+}
+
+/**
+ * Contrôle du contenu d'une analyse : sorte livrée, taille bornée, schéma strict de la sorte (textes rognés). Rend le contenu
+ * normalisé ou la première phrase de refus (en français), avec le chemin fautif.
+ */
+export function parseAnalysisData(kind: AnalysisKind, data: unknown): DataVerdict {
+  const schema = schemaOf(kind);
+  if (!schema) return { ok: false, message: undeliveredKindMessage(kind) };
+  const bytes = jsonByteLength(data);
+  if (bytes === null || bytes > ANALYSIS_DATA_MAX_BYTES) {
+    return { ok: false, message: `Contenu trop volumineux : ${ANALYSIS_DATA_MAX_BYTES / 1024} Kio au plus par analyse.` };
+  }
+  const parsed = schema.safeParse(data);
+  if (parsed.success) return { ok: true, data: parsed.data };
+  const issue = parsed.error.issues[0]!;
+  return { ok: false, message: issue.message, path: issue.path.map(String).join('.') };
+}
+
+export type TitleVerdict = { ok: true; title: string } | { ok: false; message: string };
+
+/** Titre rogné, obligatoire, borné. */
+export function normalizeAnalysisTitle(raw: string): TitleVerdict {
+  const title = raw.trim();
+  if (title === '') return { ok: false, message: 'Le titre de l’analyse est obligatoire.' };
+  if (title.length > ANALYSIS_TITLE_MAX) return { ok: false, message: `Le titre de l’analyse compte ${ANALYSIS_TITLE_MAX} signes au plus.` };
+  return { ok: true, title };
+}

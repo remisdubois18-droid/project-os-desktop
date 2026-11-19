@@ -102,6 +102,10 @@ BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVers
 MODULE_DIR.report = 'src/backend/modules/reports';
 BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.remove'];
 
+// BAO-22 (ajout seul, D-259) : analyses d'un projet — chaque écriture du service (`analyses/service.ts`) passe par `assertWritable`.
+MODULE_DIR.analysis = 'src/backend/modules/analyses';
+BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
