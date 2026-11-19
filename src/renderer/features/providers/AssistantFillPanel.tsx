@@ -3,11 +3,15 @@
  * - `AssistantFillPanel`, dans la fiche d'un élément (emplacement `itemFieldMarks`) : les marques « rempli par
  *   l'assistant » de l'élément avec « Annuler », et le geste de remplissage (champ, connexion — une connexion de ce
  *   poste d'abord —, consigne, **aperçu du texte exact**, confirmation) ;
- * - `AssistantFillMarks`, dans le panneau de l'assistant Projet : les marques du projet, avec « Annuler ».
+ * - `AssistantFillMarks`, dans le panneau de l'assistant Projet : les marques du projet, avec « Annuler » ;
+ * - `FieldFillMark` (relance 1, I6), **à côté de chaque champ** de la fiche (`itemFieldMarks.renderField`) : « Rempli
+ *   par l'assistant » tant que le champ porte la valeur écrite par l'assistant, avec « Annuler ». Les marques sont lues
+ *   une seule fois par le panneau et partagées ici (petit magasin en mémoire, aucune valeur de champ).
+ * Fiche avec des modifications non enregistrées : l'aperçu, le remplissage et l'annulation sont bloqués, et l'écran le dit.
  * L'IA est facultative : sans connexion accordée à l'assistant Projet et sans marque, rien n'est affiché. Aucune valeur
  * de champ n'est gardée ici : la valeur d'avant est celle de l'historique de l'élément.
  */
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { FillMark, FillPreview } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
@@ -16,7 +20,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ItemFieldMarksContext } from '../types';
-import { FILL_INTRO, FILL_MARKS_TITLE, FILL_NO_LONGER, FILL_TITLE, FILL_UNSAVED_HINT, fillableFields, fillMarkText, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { FILL_FIELD_MARK, FILL_INTRO, FILL_MARKS_TITLE, FILL_NO_LONGER, FILL_TITLE, FILL_UNSAVED_BLOCK, fillableFields, fillMarkText, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Projet » (accord demandé pour le remplissage). */
 export function fillConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
@@ -42,6 +46,92 @@ function useGuarded() {
     }
   };
   return { run, error, busy };
+}
+
+/* Marques de la fiche ouverte, partagées entre le panneau (qui les lit) et les marques posées à côté des champs. */
+interface ItemMarks {
+  marks: readonly FillMark[];
+  reload: () => void;
+}
+const NO_MARKS: ItemMarks = { marks: [], reload: () => undefined };
+const itemMarks = new Map<string, ItemMarks>();
+const listeners = new Set<() => void>();
+function publishItemMarks(itemId: string, value: ItemMarks | null): void {
+  if (value) itemMarks.set(itemId, value);
+  else itemMarks.delete(itemId);
+  for (const l of listeners) l();
+}
+function useItemMarks(itemId: string): ItemMarks {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => itemMarks.get(itemId) ?? NO_MARKS,
+    () => NO_MARKS,
+  );
+}
+
+/** Marque à montrer à côté d'un champ : la plus récente, seulement si le champ porte encore la valeur écrite par l'assistant. */
+export function fieldMarkOf(marks: readonly FillMark[], fieldKey: string): FillMark | null {
+  const latest = marks.find((m) => m.fieldKey === fieldKey);
+  return latest && latest.undoneAt === null && latest.undoable ? latest : null;
+}
+
+/** Marque à côté d'un champ (jamais une valeur) ; rien si le champ n'a pas été rempli par l'assistant ou a changé depuis. */
+export function FieldFillMarkView({ mark, fieldKey, busy, dirty, onUndo }: { mark: FillMark | null; fieldKey: string; busy: boolean; dirty: boolean; onUndo: (m: FillMark) => void }) {
+  if (!mark) return null;
+  return (
+    <p className="small muted" data-field-fill-mark={fieldKey}>
+      <strong>{FILL_FIELD_MARK}</strong> ({mark.configLabel}, {mark.destination}) le {formatDateTime(mark.at)}.{' '}
+      <Button disabled={busy || dirty} onClick={() => onUndo(mark)} aria-label={`Annuler le remplissage du champ « ${mark.fieldLabel} »`} title={dirty ? FILL_UNSAVED_BLOCK : undefined}>
+        Annuler
+      </Button>
+    </p>
+  );
+}
+
+/** Marque d'un champ de la fiche, branchée sur les marques lues par le panneau de la même fiche. */
+export function FieldFillMark({ ctx }: { ctx: ItemFieldMarksContext & { fieldKey: string } }) {
+  const shared = useItemMarks(ctx.item.id);
+  const { run, error, busy } = useGuarded();
+  const mark = fieldMarkOf(shared.marks, ctx.fieldKey);
+  return (
+    <>
+      <FieldFillMarkView
+        mark={mark}
+        fieldKey={ctx.fieldKey}
+        busy={busy}
+        dirty={ctx.dirty === true}
+        onUndo={(m) =>
+          run(async () => {
+            try {
+              await call('assistantFill.undo', { id: m.id, itemId: m.itemId });
+            } finally {
+              shared.reload();
+            }
+          })
+        }
+      />
+      <ErrorBanner error={error} />
+    </>
+  );
+}
+
+/** Bouton d'un geste qui écrit dans l'élément : désactivé, avec un message clair, tant que la fiche a des modifications non enregistrées. */
+export function FillSendButton({ dirty, disabled, onClick, variant, children }: { dirty: boolean; disabled: boolean; onClick: () => void; variant?: 'primary'; children: ReactNode }) {
+  return (
+    <>
+      {dirty && (
+        <p className="banner banner-error small" role="alert" data-fill-unsaved>
+          {FILL_UNSAVED_BLOCK}
+        </p>
+      )}
+      <Button {...(variant ? { variant } : {})} disabled={disabled || dirty} onClick={onClick}>
+        {children}
+      </Button>
+    </>
+  );
 }
 
 /** Liste des marques, avec « Annuler » ; `refOf` donne la référence de l'élément quand la liste couvre un projet. */
@@ -106,6 +196,13 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const [preview, setPreview] = useState<FillPreview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { run, error, busy } = useGuarded();
+  const dirty = ctx.dirty === true;
+  // Les marques lues ici servent aussi aux marques posées à côté des champs de la même fiche.
+  const reloadMarks = marks.reload;
+  useEffect(() => {
+    publishItemMarks(item.id, { marks: marks.data ?? [], reload: reloadMarks });
+    return () => publishItemMarks(item.id, null);
+  }, [item.id, marks.data, reloadMarks]);
 
   const canFill = connections.length > 0 && fields.length > 0 && !item.deletedAt;
   const listed = marks.data ?? [];
@@ -123,7 +220,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       ) : (
         <FillMarksList
           marks={listed}
-          busy={busy}
+          busy={busy || dirty}
           onUndo={(m) =>
             run(async () => {
               try {
@@ -135,6 +232,11 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
           }
         />
       )}
+      {dirty && listed.some((m) => m.undoable) && (
+        <p className="muted small" data-fill-undo-unsaved>
+          {FILL_UNSAVED_BLOCK}
+        </p>
+      )}
       <ErrorBanner error={error} />
       {failure && (
         <p className="banner banner-error" role="alert" data-fill-failed>
@@ -144,9 +246,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       {canFill && (
         <details className="providers-details" data-fill-form>
           <summary>{FILL_TITLE}</summary>
-          <p className="muted small">
-            {FILL_INTRO} {FILL_UNSAVED_HINT}
-          </p>
+          <p className="muted small">{FILL_INTRO}</p>
           <FormField label="Champ à remplir" htmlFor={`${uid}-field`}>
             <select
               id={`${uid}-field`}
@@ -191,7 +291,8 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
               }}
             />
           </FormField>
-          <Button
+          <FillSendButton
+            dirty={dirty}
             disabled={busy || !input}
             onClick={() =>
               run(async () => {
@@ -201,7 +302,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
             }
           >
             Voir ce qui serait envoyé
-          </Button>
+          </FillSendButton>
           {preview && (
             <div className="providers-preview" aria-label="Données envoyées pour remplir le champ" data-fill-preview>
               <p>
@@ -221,8 +322,9 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
                 <summary>Contenu exact de la requête</summary>
                 <pre className="providers-pre">{preview.request.body}</pre>
               </details>
-              <Button
+              <FillSendButton
                 variant="primary"
+                dirty={dirty}
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
@@ -239,7 +341,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
                 }
               >
                 {busy ? 'Envoi en cours…' : `Remplir « ${preview.field.label} »`}
-              </Button>
+              </FillSendButton>
             </div>
           )}
         </details>

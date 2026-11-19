@@ -54,6 +54,8 @@ async function startOnlineServer(reply: () => string) {
 
 test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aperçu dit qu’aucune demande « ne rien conserver » ne part', async () => {
   const address = lanAddress();
+  // Relance 1 (M4) : jamais ignoré sans bruit — sous PROJECT_OS_REQUIRE_ACCESS=1 (recette), l'absence d'interface réseau est un échec.
+  expect(address !== null || process.env.PROJECT_OS_REQUIRE_ACCESS !== '1', 'PROJECT_OS_REQUIRE_ACCESS=1 : ce parcours exige une interface réseau hors boucle locale (connexion « hors du poste ») ; aucune sur cette machine.').toBe(true);
   test.skip(address === null, 'Aucune interface réseau hors boucle locale sur cette machine : la connexion « hors du poste » ne peut pas être simulée.');
   const server = await startOnlineServer(() => JSON.stringify({ answer: 'Rien à signaler.', sources: [] }));
   const s = sandbox();

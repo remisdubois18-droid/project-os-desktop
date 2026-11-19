@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
 import type { RecordingSummary, SendPreview, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { VOICE_NOT_MASKED } from '../../../core/providers/anonymize-voice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -154,6 +155,12 @@ export function TranscribeView(p: TranscribeViewProps) {
                       <li key={x}>{x}</li>
                     ))}
                   </ul>
+                  {/* Chantier IA-ANON (relance 1) : la voix ne peut pas être masquée ; dit avant la case d'accord, pour tout envoi hors du poste. */}
+                  {p.online.preview.config.sendsOutside !== false && (
+                    <p className="small transcription-warning" role="note" data-voice-warning>
+                      {VOICE_NOT_MASKED}
+                    </p>
+                  )}
                   <label className="recordings-check">
                     <input type="checkbox" checked={p.online.checked} disabled={disabled} onChange={(e) => p.onChecked(e.target.checked)} /> J’accepte l’envoi de cet audio à cette destination, pour cet envoi.
                   </label>
