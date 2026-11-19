@@ -27,6 +27,8 @@ describe('bascule Frise | Gantt', () => {
     expect(switchSource).toContain('<TimelineView view={view} ctx={ctx} />');
     expect(switchSource).toMatch(/useState<PlanningMode>\(\(\) => planningMode\(ctx\.project\.id, view\.key\)\)/);
     expect(switchSource).toContain('role="radiogroup"');
+    // Relance 1 : l'état est remis à zéro quand la page passe à un autre Planning (clé projet + vue).
+    expect(switchSource).toContain('<PlanningSwitchFor key={`${ctx.project.id}\\u0000${view.key}`} view={view} ctx={ctx} />');
   });
 
   it('accessibilité : zone aria-live, raccourcis déclarés, liste à en-têtes non vides, Annuler est un bouton', () => {
