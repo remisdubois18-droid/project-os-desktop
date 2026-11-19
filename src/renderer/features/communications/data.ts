@@ -7,7 +7,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
-import { decisionFor, readProjectRights } from '../../components/permissions';
+import { callIfAllowed, decisionFor, permissionFor, readProjectRights } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
@@ -107,6 +107,24 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
     isMeetingNotice,
   );
 
+  // BAO-7 (D-259) : dernier point d'avancement et ses valeurs, calculées par le serveur pour les sections que le compte lit
+  // (droits lus sans trace) ; aucun point ou lecture non permise : `null`, les variables du rapport restent « à compléter ».
+  const report = useQuery(
+    async () => {
+      try {
+        const sections = [
+          ...((await permissionFor('baselines.compare', projectId)) === 'yes' ? (['baseline'] as const) : []),
+          ...((await permissionFor('finance.budget', projectId)) === 'yes' ? (['budget'] as const) : []),
+        ];
+        return (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [projectId],
+    (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
+  );
+
   // Pendant la lecture : le départ (lundi à vendredi) ; lecture refusée ou en échec : les jours du calendrier (`null`).
   const calendars = workdays.data ? workdays.data.calendars : undefined;
   const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
@@ -124,8 +142,9 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
         assignee: choice.assignee,
         risks: needs.risks ? (risks.data ?? null) : null,
         minutes: needs.minutes ? (detail.data ?? null) : null,
+        report: report.data ?? null,
       }),
-    [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data],
+    [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data],
   );
 
   return { context, cockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };

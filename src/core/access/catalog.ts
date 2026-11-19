@@ -1058,6 +1058,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'report.update': w('Changer la météo d’un point d’avancement', 'projects', moduleEntity()),
   'report.remove': w('Supprimer un point d’avancement', 'projects', moduleEntity()),
   'report.record': w('Enregistrer un point d’avancement reçu d’un autre poste (rejeu de la synchronisation)', 'projects', project(), { equivalentTo: 'report.create' }),
+  // Fichier écrit hors de l'espace au chemin choisi (R-41) : rien n'est écrit dans l'espace, même droit que la lecture du projet.
+  'report.exportWord': r('Exporter le rapport d’un point d’avancement (Word)', 'projects', project()),
   // --- Fin du bloc BAO-7. ---
 
   /* ---------------------------------------------------------------- Recherche globale (module `search`, T10) */

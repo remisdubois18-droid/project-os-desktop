@@ -67,3 +67,25 @@ ou archiver demande le droit de **modification** du projet. Sans ce droit, les b
 - Le collage dans Outlook, Teams et Word réels n’a pas été essayé ici : à vérifier sur votre poste.
 - Aucun modèle commun à plusieurs projets pour l’instant : la synchronisation se fait projet par projet (la base prévoit
   un `project_id` vide, mais aucun écran n’en crée ; décision ouverte).
+
+## Rapport d’avancement ou de comité
+
+Le modèle standard **Rapport d’avancement ou de comité** reprend le dernier **point d’avancement** du projet (onglet
+« Points d’avancement », voir le [chapitre 4](04-projets-vues.md)) : sa **météo** (`{{meteo}}`, symbole, mot et date du
+point) et son commentaire (`{{meteo_commentaire}}`), ce qui a été **fait depuis le point précédent** (`{{fait_depuis}}` :
+éléments terminés, nouveaux, annulés, échéances déplacées ; « Premier point : rien à comparer. » pour le premier), puis
+l’avancement, les retards, les éléments bloqués, les **écarts** (`{{ecarts}}` : dates qui ont bougé depuis la dernière
+référence, totaux prévu, engagé et réalisé du budget au jour du point), les risques ouverts, les décisions attendues et les
+prochaines échéances (prochaine action, prochaine réunion). C’est un brouillon neutre, à adapter comme les autres.
+
+Ces quatre valeurs sont calculées par le logiciel à partir des points enregistrés, jamais saisies ici ; sans point, elles
+restent « à compléter ». Chacun n’y voit que les éléments qu’il peut lire, et les écarts seulement s’il peut lire la
+référence ou le budget.
+
+Depuis un point, **Préparer le rapport** ouvre cet onglet : choisissez le modèle (ou votre copie) dans la liste.
+**Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
+l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
+
+Limites : l’onglet ne s’ouvre pas encore directement sur ce modèle ; le PDF du rapport viendra avec l’impression commune ;
+dans le fichier Word, les jours de retard sont comptés du lundi au vendredi (le calendrier de l’équipe n’y est pas lu) ;
+les écarts de dates comparent la référence à l’état actuel du projet, pas à l’état du jour du point.

@@ -2,6 +2,9 @@
  * Onglet « Points d'avancement » (BAO-7, UC-15) : liste datée des points (météo, commentaire, auteur), « Nouveau point » et
  * « Modifier la météo ». La météo est **choisie par la personne** : le produit ne propose aucun niveau calculé ; il montre à
  * côté les retards et l'avancement du tableau de bord. Boutons absents sans droit (`readProjectRights`, sans trace).
+ * Étape 2 : « Préparer le rapport » ouvre l'onglet « Communications » (le texte « Rapport d'avancement ou de comité » s'y
+ * choisit ; ouverture directe sur ce texte : Demande BAO-7-D6) ; « Exporter en Word » écrit le fichier du rapport du point au
+ * chemin choisi (`report.exportWord`, sections lues seulement si permises).
  */
 import { useId, useState } from 'react';
 import { REPORT_NOTE_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
@@ -9,7 +12,9 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { portableFileName } from '../../../core/domain/archive-paths';
+import type { ReportSection } from '../../../core/contracts/api/reports';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -119,6 +124,31 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     toast.success('Météo modifiée');
   };
 
+  /** Sections facultatives que le compte lit (droits lus sans trace) : le serveur ne lit que celles-là. */
+  const permittedSections = async (): Promise<ReportSection[]> => {
+    const out: ReportSection[] = [];
+    if ((await permissionFor('risks.register', projectId)) === 'yes') out.push('risks');
+    if ((await permissionFor('finance.budget', projectId)) === 'yes') out.push('budget');
+    if ((await permissionFor('baselines.compare', projectId)) === 'yes') out.push('baseline');
+    return out;
+  };
+  const [exportError, setExportError] = useState<ApiError | null>(null);
+  const exportWord = async (r: ProgressReportSummary) => {
+    setExportError(null);
+    try {
+      const target = await call('shell.chooseSaveTarget', {
+        title: `Enregistrer le rapport du point du ${formatDateFr(r.reportDate)}`,
+        defaultPath: `${portableFileName(`Rapport ${ctx.project.name} ${r.reportDate}`, 'Rapport', 120)}.docx`,
+        filters: [{ name: 'Document Word (DOCX)', extensions: ['docx'] }],
+      });
+      if (!target) return;
+      const done = await call('report.exportWord', { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections() });
+      toast.success(`Rapport enregistré : ${done.written.path}`);
+    } catch (e) {
+      setExportError(e as ApiError);
+    }
+  };
+
   const rows = list.data;
   return (
     <div className="reports-tab" data-testid="reports-tab">
@@ -143,6 +173,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         />
       )}
       {list.error && <ErrorBanner error={list.error} />}
+      {exportError && <ErrorBanner error={exportError} />}
       {rows === undefined ? (
         !list.error && <Spinner />
       ) : rows === null ? (
@@ -168,11 +199,19 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
               ) : (
                 <>
                   {r.weatherNote && <p className="weather-note">{r.weatherNote}</p>}
-                  {rights?.update && (
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(r.id)} aria-label={`Modifier la météo du point du ${formatDateFr(r.reportDate)}`}>
-                      Modifier la météo
+                  <div className="reports-actions">
+                    {rights?.update && (
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(r.id)} aria-label={`Modifier la météo du point du ${formatDateFr(r.reportDate)}`}>
+                        Modifier la météo
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => ctx.showTab('communications')} aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                      Préparer le rapport
                     </Button>
-                  )}
+                    <Button size="sm" variant="ghost" onClick={() => void exportWord(r)} aria-label={`Exporter en Word le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                      Exporter en Word
+                    </Button>
+                  </div>
                 </>
               )}
             </li>

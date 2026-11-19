@@ -69,7 +69,7 @@ describe('BAO-7 — points d’avancement', () => {
     expect((await app.call('report.latest', { projectId: project.id }))?.report.id).toBe(r1.id);
     await expect(app.call('report.get', { id: r2.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const events = app.requireSession().db.all<{ action: string; data: string }>(`SELECT action, data FROM events WHERE entity_kind = 'report' ORDER BY seq`);
-    expect(events.map((e) => e.action)).toEqual(['report.created', 'report.created', 'report.created', 'report.removed']);
+    expect(events.map((e) => e.action)).toEqual(['created', 'created', 'created', 'deleted']);
     expect(events.map((e) => e.data).join(' ')).not.toMatch(/Note privée/);
   });
 
@@ -98,5 +98,36 @@ describe('BAO-7 — points d’avancement', () => {
       app.call('report.record', { projectId: project.id, reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot: [], baselineId: null, budget: null }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await app.call('report.list', { projectId: project.id })).toEqual([]);
+  });
+
+  it('report.latest : météo en mots, fait depuis le point précédent, écarts à la référence du point (section demandée seulement)', async () => {
+    const { app, project, a1, a2 } = await setup();
+    const first = await app.call('report.create', { projectId: project.id, reportDate: '2026-11-01', weather: 'good', weatherNote: '' });
+    expect((await app.call('report.latest', { projectId: project.id }))?.context).toEqual({
+      weather: '☀ Bon (point du 01/11/2026)',
+      weatherNote: null,
+      since: [],
+      sinceEmpty: 'Premier point : rien à comparer.',
+      gaps: null,
+    });
+    await app.call('baselines.capture', { projectId: project.id, label: 'Référence initiale' });
+    const cur = await app.call('items.get', { id: a1.id });
+    await app.call('items.transition', { id: a1.id, rev: cur.rev, to: 'terminee' });
+    const moved = await app.call('items.get', { id: a2.id });
+    await app.call('items.update', { id: a2.id, rev: moved.rev, fields: { echeance: '2026-12-20' } });
+    const added = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Nouvelle' });
+    const second = await app.call('report.create', { projectId: project.id, reportDate: '2026-11-19', weather: 'watch', weatherNote: 'Lot 2' });
+    expect(second.baselineId).not.toBeNull();
+    const latest = await app.call('report.latest', { projectId: project.id });
+    expect(latest?.report.id).toBe(second.id);
+    expect(latest?.context.weather).toBe('⛅ À surveiller (point du 19/11/2026)');
+    expect(latest?.context.since).toEqual([`Terminé : ${a1.ref} — Livrer`, `Nouveau : ${added.ref} — Nouvelle`, `Échéance posée : ${a2.ref} — Tester (le 20/12/2026)`]);
+    expect(latest?.context.gaps).toBeNull();
+    // Écart à la référence : l'échéance de A-1 change après le point.
+    const a1now = await app.call('items.get', { id: a1.id });
+    await app.call('items.update', { id: a1.id, rev: a1now.rev, fields: { echeance: '2026-12-11' } });
+    const withGaps = await app.call('report.latest', { projectId: project.id, sections: ['baseline'] });
+    expect(withGaps?.context.gaps).toEqual([`Échéance : ${a1.ref} — Livrer, du 01/12/2026 au 11/12/2026 (+10 jours), référence n° 1`, `Échéance : ${a2.ref} — Tester, posée au 20/12/2026 (aucune date à la référence), référence n° 1`]);
+    expect(first.id).not.toBe(second.id);
   });
 });

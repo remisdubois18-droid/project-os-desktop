@@ -79,6 +79,9 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
     expect(plain(html)).toContain('Bon');
     expect(html).toContain(WEATHER_DISPLAY.good.symbol);
     expect(plain(html)).toMatch(/19\/11\/2026.*01\/11\/2026/);
+    // Étape 2 : rapport du point (lectures, présents pour tout lecteur).
+    expect((html.match(/>Préparer le rapport</g) ?? []).length).toBe(2);
+    expect((html.match(/>Exporter en Word</g) ?? []).length).toBe(2);
   });
   it('sans droit de modifier : aucun bouton d’écriture, la liste reste lue', () => {
     state.data = [summary()];
@@ -87,6 +90,8 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
     expect(plain(html)).not.toContain('Nouveau point');
     expect(html).not.toContain('Modifier la météo');
     expect(plain(html)).toContain('À surveiller');
+    expect(plain(html)).toContain('Préparer le rapport');
+    expect(plain(html)).toContain('Exporter en Word');
   });
   it('lecture non permise : phrase neutre, aucun bouton', () => {
     state.data = null;

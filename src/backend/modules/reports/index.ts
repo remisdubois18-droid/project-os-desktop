@@ -14,7 +14,8 @@ function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & s
   return {
     'report.list': (p) => r().list(p.projectId),
     'report.get': (p) => r().get(p.id),
-    'report.latest': (p) => r().latest(p.projectId),
+    'report.latest': (p) => r().latest(p.projectId, p.sections ?? []),
+    'report.exportWord': (p) => r().exportWord(p),
     'report.create': (p) => r().create(p),
     'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev),
     'report.remove': (p) => r().remove(p.id),
