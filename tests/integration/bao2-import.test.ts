@@ -132,6 +132,26 @@ describe('BAO-2 — import qui garde la hiérarchie (un poste)', () => {
     expect(tree(after)).toMatchObject({ 'Lot conception': 'Programme', Cadrer: 'Lot conception', Maquetter: 'Lot conception' });
   });
 
+  it('relance 1 — parent en erreur à la simulation : l’enfant ne garde pas « sous la ligne N » ; jamais créé à la racine en silence', async () => {
+    const { app, projectId } = await single();
+    // Chaîne existante de 10 niveaux : L10 est au 10ᵉ niveau.
+    let parentId: string | undefined;
+    for (let k = 1; k <= 10; k++) parentId = (await app.call('items.create', { projectId, typeKey: 'action', title: `L${k}`, ...(parentId ? { parentId } : {}) })).id;
+    const csvPath = join(env.root, 'profond.csv');
+    writeFileSync(csvPath, 'Titre;Niveau hiérarchique\nL10;1\nP;2\nC;3\n', 'utf8');
+    const settings: ImportSettings = { mapping: ['title', ''], keepHierarchy: true };
+    const p = await app.call('imports.preview', { target: { projectId }, sourcePath: csvPath, typeKey: 'action', settings });
+    const byTitle = Object.fromEntries(p.rows.map((r) => [r.title, r]));
+    // P (11ᵉ niveau) est refusé par le noyau à la simulation ; C est rattaché à L10 (avertissement), donc refusé lui aussi.
+    expect(byTitle.P!.status).toBe('error');
+    expect(byTitle.C!.status).toBe('error');
+    expect(byTitle.C!.parentLine).toBeUndefined();
+    expect(byTitle.C!.warnings).toContain(`La ligne ${byTitle.P!.line} (parent) n’est pas importée : rattachée à la ligne ${byTitle.L10!.line}.`);
+    // Plus rien à créer : l'exécution est refusée entière, rien n'est écrit (avant la relance : C créé à la racine).
+    await expect(app.call('imports.execute', { target: { projectId }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint })).rejects.toThrow('Aucune ligne à importer');
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).not.toContain('C');
+  });
+
   it('MPX : même hiérarchie par la colonne « Niveau hiérarchique »', async () => {
     const { app, projectId } = await single();
     const path = copy('decoupage.mpx');
@@ -210,31 +230,29 @@ describe('BAO-2 — import hiérarchique rejoué sur un autre poste', () => {
     expect(rows(b)).toEqual(rows(a));
   }, 120_000);
 
-  it('piège du rejeu : la ligne parent ne s’applique pas sur B → l’enfant non plus, même motif ; identifiants consommés', async () => {
+  it('piège du rejeu : la ligne parent (création) ne s’applique pas sur B → l’enfant non plus, même motif ; identifiants consommés', async () => {
     const { a, b, alpha } = await montage();
-    // « Lot conception » existe déjà sur les deux postes ; la ligne du fichier le rapproche (inchangée).
-    const lot = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Lot conception' });
-    await sync(a, b);
-    await sync(a, b);
-    // B supprime le lot pendant que A importe.
-    await b.call('items.delete', { id: lot.id, rev: lot.rev });
+    // B importe d'abord, hors ligne, un élément de numéro de ticket K1 : à son rejeu sur B, la création K1 de A est un doublon.
+    const mine = join(env.root, 'b.csv');
+    writeFileSync(mine, 'Titre;Niveau hiérarchique;Ticket\nDoublon;1;K1\n', 'utf8');
+    const settings: ImportSettings = { mapping: ['title', '', 'externalKey'], keepHierarchy: true };
+    const pb = await b.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: mine, typeKey: 'action', settings });
+    await b.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: mine, typeKey: 'action', settings, fingerprint: pb.fingerprint });
     const csvPath = join(env.root, 'plan.csv');
-    writeFileSync(csvPath, 'Titre;Niveau hiérarchique\nLot conception;1\nCadrer;2\nAutre lot;1\nRecetter;2\n', 'utf8');
-    const settings: ImportSettings = { mapping: ['title', ''], keepHierarchy: true };
+    writeFileSync(csvPath, 'Titre;Niveau hiérarchique;Ticket\nLot conception;1;K1\nCadrer;2;K2\nAutre lot;1;K3\nRecetter;2;K4\n', 'utf8');
     const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
     expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([
-      ['Lot conception', 'unchanged', null],
+      ['Lot conception', 'create', null],
       ['Cadrer', 'create', 2],
       ['Autre lot', 'create', null],
       ['Recetter', 'create', 4],
     ]);
     const batch = await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    expect(batch.counts).toMatchObject({ created: 3 });
-    // Sur A, la ligne parent inchangée (rapprochée, non réécrite) est bien le parent de « Cadrer ».
-    expect(rows(a).find((r) => r.title === 'Cadrer')!.parent).toBe('Lot conception');
+    expect(batch.counts).toMatchObject({ created: 4 });
     await sync(a);
     await sync(b);
     const onB = await b.call('imports.get', { id: batch.id });
+    expect(onB.rows.find((r) => r.title === 'Lot conception')!.outcome).toBe('skipped');
     const cadrer = onB.rows.find((r) => r.title === 'Cadrer')!;
     expect(cadrer.outcome).toBe('skipped');
     expect(cadrer.message).toContain('Non appliquée : parent non importé sur ce poste');
@@ -244,5 +262,66 @@ describe('BAO-2 — import hiérarchique rejoué sur un autre poste', () => {
     expect(bRows.find((r) => r.title === 'Cadrer')).toBeUndefined();
     expect(bRows.find((r) => r.title === 'Recetter')).toMatchObject({ id: aIds.get('Recetter'), parent: 'Autre lot' });
     expect(bRows.find((r) => r.title === 'Autre lot')!.id).toBe(aIds.get('Autre lot'));
+  }, 120_000);
+
+  it('relance 1 — parent rapproché supprimé sur B pendant l’import de A : l’enfant est rangé sous lui partout (rejeu)', async () => {
+    const { a, b, alpha } = await montage();
+    const lot = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Lot conception' });
+    await sync(a, b);
+    await sync(a, b);
+    await b.call('items.delete', { id: lot.id, rev: lot.rev });
+    const csvPath = join(env.root, 'plan.csv');
+    writeFileSync(csvPath, 'Titre;Niveau hiérarchique\nLot conception;1\nCadrer;2\n', 'utf8');
+    const settings: ImportSettings = { mapping: ['title', ''], keepHierarchy: true };
+    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
+    expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([['Lot conception', 'unchanged', null], ['Cadrer', 'create', 2]]);
+    await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
+    await sync(a, b);
+    await sync(a, b);
+    expect(rows(b)).toEqual(rows(a));
+    expect(rows(b).find((r) => r.title === 'Cadrer')).toMatchObject({ parent: 'Lot conception', deleted: 0 });
+  }, 120_000);
+
+  it('relance 1 — ligne parent « mettre à jour » refusée au rejeu sur B (élément modifié) : l’enfant est rangé sous l’élément, sur les deux postes', async () => {
+    const { a, b, alpha } = await montage();
+    const lot = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Lot conception' });
+    await sync(a, b);
+    await sync(a, b);
+    // B modifie le lot pendant que A l'importe en mise à jour : la garde du rejeu refuse la mise à jour sur B.
+    await b.call('items.update', { id: lot.id, rev: lot.rev, fields: { description: 'Modifié sur B' } });
+    const csvPath = join(env.root, 'plan.csv');
+    writeFileSync(csvPath, 'Titre;Niveau hiérarchique;Échéance\nLot conception;1;2031-10-24\nCadrer;2;2031-10-17\n', 'utf8');
+    const settings: ImportSettings = { mapping: ['title', '', 'field:echeance'], keepHierarchy: true };
+    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
+    expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([['Lot conception', 'update', null], ['Cadrer', 'create', 2]]);
+    const batch = await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
+    await sync(a);
+    await sync(b);
+    const onB = await b.call('imports.get', { id: batch.id });
+    expect(onB.rows.find((r) => r.title === 'Lot conception')!.outcome).toBe('skipped');
+    expect(onB.rows.find((r) => r.title === 'Cadrer')!.outcome).toBe('created');
+    await sync(a, b);
+    expect(rows(b).map((r) => [r.title, r.parent])).toEqual(rows(a).map((r) => [r.title, r.parent]));
+    expect(rows(b).find((r) => r.title === 'Cadrer')!.parent).toBe('Lot conception');
+  }, 120_000);
+
+  it('relance 1 — ligne parent refusée par les bornes du partage : l’aperçu le dit, l’enfant est rangé sous l’ancêtre importé, pareil sur les deux postes', async () => {
+    const { a, b, alpha } = await montage();
+    const csvPath = join(env.root, 'plan.csv');
+    writeFileSync(csvPath, `Titre;Niveau hiérarchique;Ticket\nLot;1;K1\nP;2;${'x'.repeat(600)}\nC;3;K3\n`, 'utf8');
+    const settings: ImportSettings = { mapping: ['title', '', 'externalKey'], keepHierarchy: true };
+    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
+    const byTitle = Object.fromEntries(p.rows.map((r) => [r.title, r]));
+    expect(byTitle.P!.status).toBe('error');
+    expect(byTitle.C!.status).toBe('create');
+    expect(byTitle.C!.parentLine).toBe(byTitle.Lot!.line);
+    expect(byTitle.C!.warnings).toContain(`La ligne ${byTitle.P!.line} (parent) n’est pas importée : rattachée à la ligne ${byTitle.Lot!.line}.`);
+    // La hiérarchie refaite ne double pas l'avertissement.
+    expect(byTitle.C!.warnings.filter((m) => m.includes('(parent)'))).toHaveLength(1);
+    await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
+    expect(rows(a).find((r) => r.title === 'C')!.parent).toBe('Lot');
+    await sync(a, b);
+    await sync(a, b);
+    expect(rows(b)).toEqual(rows(a));
   }, 120_000);
 });
