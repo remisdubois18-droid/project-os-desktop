@@ -20,6 +20,7 @@ import {
   type LatestReport,
   type ProgressReport,
   type ProgressReportSummary,
+  type ProjectWeather,
   type ReportBudgetTotals,
   type ReportContextValues,
   type ReportExport,
@@ -185,6 +186,21 @@ export class ReportService {
     if (!r) return null;
     const readable = new Set((await this.readableItems(project)).map((i) => i.id));
     return { report: toSummary(r), context: await this.contextOf(project, r, sections, readable) };
+  }
+
+  /**
+   * Dernière météo des projets demandés que le compte lit (portefeuille) : projet inconnu, illisible (décision à blanc de
+   * `report.latest`, sans trace) ou sans point : absent, sans le dire. Ordre de la demande, sans doublon.
+   */
+  latestByProject(projectIds: readonly string[]): ProjectWeather[] {
+    const out: ProjectWeather[] = [];
+    for (const id of new Set(projectIds)) {
+      if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id)) continue;
+      if (!this.may('report.latest', id)) continue;
+      const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER} LIMIT 1`, id);
+      if (r) out.push({ projectId: id, reportId: r.id, reportDate: r.report_date, weather: r.weather });
+    }
+    return out;
   }
 
   /** Point qui précède celui-ci dans l'ordre des points (jour, puis création), ou `undefined` pour le premier. */

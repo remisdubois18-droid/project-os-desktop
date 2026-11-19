@@ -99,6 +99,17 @@ export interface LatestReport {
   context: ReportContextValues;
 }
 
+/** Dernière météo d'un projet lu (portefeuille, étape 3). */
+export interface ProjectWeather {
+  projectId: string;
+  reportId: string;
+  reportDate: string;
+  weather: WeatherLevel;
+}
+
+/** Projets demandés au plus par `report.latestByProject` (liste du portefeuille). */
+export const REPORT_PROJECTS_MAX = 2000;
+
 /** Fichier écrit hors de l'espace, au chemin choisi (R-41). */
 export interface ReportExport {
   fileName: string;
@@ -155,6 +166,11 @@ export const reportParams = {
     budget: reportBudgetSchema.nullable(),
   }),
   /**
+   * Dernière météo des projets donnés que le compte lit (portefeuille) : un projet illisible, inconnu ou sans point
+   * n'apparaît pas, sans le dire ; jamais un niveau inventé.
+   */
+  'report.latestByProject': z.strictObject({ projectIds: z.array(idSchema).max(REPORT_PROJECTS_MAX) }),
+  /**
    * Fichier Word du rapport d'un point : le serveur refait le contexte (tableau de bord sur `items.list` sous les droits du
    * compte, point et point précédent, sections permises) et rend la copie du projet du texte « Rapport d'avancement ou de
    * comité », sinon le texte fourni. Écrit hors de l'espace, au chemin choisi (R-41) ; jamais capté (chemin local).
@@ -177,6 +193,7 @@ export interface ReportResults {
   'report.remove': { removed: true };
   'report.record': { id: string };
   'report.exportWord': ReportExport;
+  'report.latestByProject': ProjectWeather[];
 }
 
 export type ReportsApi = ModuleApi<typeof reportParams, ReportResults>;
