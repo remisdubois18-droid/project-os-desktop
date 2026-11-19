@@ -22,7 +22,7 @@ export const TRELLO_LISTS_DESCRIPTOR: RestSourceDescriptor = {
     params: [TRELLO_BOARD_PARAM],
     query: { fields: 'name,closed,idBoard,pos' },
   },
-  pagination: { kind: 'link-header', pageSize: 1000 },
+  pagination: { kind: 'link-header', pageSize: 1000, fullPageIsNotEnd: true },
   records: {
     at: '',
     id: '/id',

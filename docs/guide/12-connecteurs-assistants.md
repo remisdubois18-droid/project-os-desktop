@@ -178,7 +178,9 @@ version d'API n'est pas établie** : en cas de refus 400, essayez une autre vers
 Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
 projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
 sa durée de validité, ses droits et le nom du projet. Un compte Project OS qui ne voit pas tous les objets du projet ne crée rien
-par une synchronisation (garde « compte partiel »). Les messages « mot de passe d'application » désignent ici votre jeton.
+par une synchronisation (garde « compte partiel »). Le choix d'authentification « Identifiant et mot de passe d'application » désigne ici votre jeton ; la fiche d'accès et les
+messages du coffre le nomment « jeton d'accès ou clé d'API » (par exemple « Aucun jeton d'accès ni clé d'API enregistré dans
+le coffre du poste »).
 
 ## Jira et Trello
 
@@ -203,11 +205,16 @@ sur un compte réel.
    (`project = "ABC" ORDER BY created ASC`) ; pour plusieurs projets, créez une connexion par projet.
 4. **Requête JQL facultative** : choisissez à la place le connecteur **Jira Cloud : tickets d’un projet, filtrés par une requête
    JQL**. La requête saisie **s’ajoute** au projet, entre parenthèses (`project = "ABC" AND (votre requête) ORDER BY created
-   ASC`) : elle ne peut pas lire hors du projet choisi. Exemples : `status = "En cours"`, `labels in (web, urgent)`. Sont
-   refusés, avec le message « hors de la forme attendue » : une requête qui contient `ORDER BY` (le tri est fixé), des
-   parenthèses non équilibrées ou imbriquées sur plus de trois niveaux, un texte entre apostrophes (employez les guillemets
-   doubles), une parenthèse ou une barre oblique inverse dans un texte entre guillemets. (Choix d’attente : la question de
-   savoir si la requête doit plutôt remplacer celle du projet est posée au propriétaire.)
+   ASC`) : elle ne peut pas lire hors du projet choisi (réponse du propriétaire du 2026-11-18 : « Reste dans le projet »).
+   Exemples : `status = "En cours"`, `labels in (web, urgent)`, `summary ~ "l'intranet"`. La règle exacte de la requête saisie :
+   - elle ne contient pas les mots `ORDER BY` (majuscules ou minuscules, un ou plusieurs blancs entre les deux), **même dans
+     un texte entre guillemets** : le tri est fixé. Un mot qui se termine seulement par « order » (« border by ») est admis ;
+   - ses parenthèses sont équilibrées, sur trois niveaux d’imbrication au plus ;
+   - un texte se cite entre **guillemets doubles** ; dedans, tout caractère est admis (apostrophe comprise) sauf le guillemet
+     double, la parenthèse et la barre oblique inverse ;
+   - hors des guillemets doubles, ni apostrophe ni barre oblique inverse (`summary ~ 'intranet'` est refusé : écrivez
+     `summary ~ "intranet"`).
+   Toute autre requête est refusée avec le message « hors de la forme attendue », avant toute requête vers Jira.
 5. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
    reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Sans jeton enregistré,
    le message est « Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste ». **Tester la connexion** fait un
@@ -221,10 +228,11 @@ sur un compte réel.
 
 **Connexion Jira créée avant cette version** (sans projet) : elle affiche « Le connecteur a changé : vérifiez les
 correspondances » et ne lit plus rien tant qu’elle n’est pas réglée de nouveau : ouvrez-la, **Modifier**, saisissez le projet,
-enregistrez. **Limite** : si cette connexion portait une requête dans l’ancien filtre « Requête JQL », l’enregistrement est
-refusé (« Filtre « jql » inconnu de ce connecteur ») et l’écran ne permet pas d’ôter ce filtre ; retirez alors la connexion et
-créez-en une nouvelle. Les objets déjà créés restent en place ; **non essayé** : ce que la nouvelle connexion propose pour
-eux — lisez l’aperçu avant d’appliquer, pour ne pas créer de doublons. Correction demandée.
+enregistrez. Si cette connexion portait une requête dans l’ancien filtre « Requête JQL », ce filtre **n’est pas repris** : le
+formulaire n’envoie que ce que le connecteur demande aujourd’hui (le projet). Pour garder une requête, choisissez dans
+« Modifier » le connecteur « Jira Cloud : tickets d’un projet, filtrés par une requête JQL » et saisissez-la de nouveau.
+Les objets déjà créés restent en place ; **non essayé** : ce que la connexion réglée de nouveau propose pour eux — lisez
+l’aperçu avant d’appliquer, pour ne pas créer de doublons.
 
 Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. Un compte Project OS
 qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »).
@@ -259,7 +267,8 @@ Trois connecteurs, un par ressource :
    les ressaisir. Ils partent **dans un en-tête** de la requête (`Authorization`), **jamais dans l’adresse**, et ne sont jamais
    écrits dans l’espace, ses sauvegardes, l’historique ni un message d’erreur. Une valeur de moins de 4 caractères, ou qui
    contient un espace, un retour à la ligne, un guillemet, une barre oblique inverse ou un caractère accentué, est refusée (les
-   blancs d’un copier-coller en début et en fin sont retirés par l’écran).
+   blancs d’un copier-coller en début et en fin sont retirés par l’écran). Si la fiche affiche « Secret à ressaisir », la
+   valeur gardée n’est pas une clé et un jeton valables pour cette adresse : saisissez les deux de nouveau.
 5. **Tester la connexion** (un seul `GET`), **Analyser** (aperçu exact : rien n’est écrit), puis **Appliquer** (accord explicite).
    Un refus de Trello est rendu comme « accès refusé par l’outil (401) » : vérifiez la clé, le jeton et sa durée de validité.
 
@@ -269,9 +278,12 @@ Limites connues :
   « Liste (identifiant) » au statut et associez chaque identifiant à un état du projet dans l’analyse. Le connecteur « Trello :
   listes d’un tableau » lit le nom et l’identifiant de chaque liste ; **non vérifié à l’écran** : que l’aperçu montre cet
   identifiant en face du nom. Les noms de liste ne sont donc pas encore lisibles directement sur une carte.
-- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Si Trello plafonnait le nombre
-  de cartes rendues (hypothèse non vérifiée : 1 000 ?), les cartes au-delà **ne seraient pas lues et rien ne le signalerait**.
-  Tant que l’essai réel n’a pas tranché, ne vous fiez pas à cette connexion pour un tableau de l’ordre du millier de cartes.
+- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Le plafond supposé de Trello
+  est de **1 000** cartes, listes ou tableaux par réponse (hypothèse non vérifiée sur un compte réel). Une réponse qui atteint
+  ce plafond (cartes archivées comprises, si Trello les rend) est **refusée** : « La source a rendu le plafond de 1 000
+  enregistrements sans annoncer de page suivante : la lecture est peut-être incomplète. » Rien n’est alors conclu ni écrit :
+  un tel tableau n’est pas lisible par cette connexion (archivez des cartes ou scindez le tableau). **Limite** : si le plafond
+  réel de Trello était inférieur à 1 000, une lecture tronquée ne serait pas détectée ; l’essai réel doit le relever.
 - **Cartes, listes et tableaux archivés** : jamais lus. Une carte archivée après avoir été lue apparaît donc comme disparue à
   l’analyse suivante.
 - **Échéance et début** : le jour retenu est celui de la date en temps universel ; une échéance tard le soir ou tôt le matin
