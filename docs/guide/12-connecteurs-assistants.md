@@ -451,11 +451,12 @@ publié de la réunion ; la réponse des invités se lit dans Outlook, pas dans 
 
 Dans le **Journal**, ces événements se filtrent sous les genres **Compte Microsoft 365** (vie du compte, sur ce poste)
 et **Envoi par Microsoft 365** (résumé d’un envoi, dans le projet). L’**export anonymisé** remplace l’adresse, le nom et
-le libellé du compte Microsoft 365 d’une autre personne, ainsi que la liste des destinataires de la trace. Limite
-connue : les adresses des destinataires citées dans le résumé d’un envoi (historique du projet) y restent en clair
-(demande M365-2-D2 de la fiche du chantier). Autre limite : le libellé d’un compte étant remplacé partout dans
-l’export, un libellé fait d’un mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un
-libellé distinctif.
+le libellé du compte Microsoft 365 d’une autre personne : le nom devient « Personne N », l’adresse devient l’adresse
+fictive de même numéro (`personne-N@anonyme.invalid`). Les adresses des destinataires sont remplacées une à une par des
+adresses fictives, dans la trace de l’envoi (la liste garde sa longueur et son ordre) comme dans le résumé de l’envoi
+(historique du projet) ; la même adresse reçoit partout la même adresse fictive. Le libellé d’un compte est remplacé
+partout où il est écrit dans l’export (choix prudent, en attendant la réponse du propriétaire) : un libellé fait d’un
+mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un libellé distinctif.
 
 ## Fournisseurs
 

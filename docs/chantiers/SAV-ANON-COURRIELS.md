@@ -3,7 +3,7 @@
 - **Branche** : `claude/sav-anon-courriels`
 - **UC** : UC-03 (export anonymisé de l'espace, EC-61 bis), UC-39 (connecteurs Microsoft 365, messagerie, Jira et Trello :
   comptes, connexions et traces d'envoi)
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (D-258) ; tranche livrée sur la branche, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 3, Fable 5.2 (données personnelles, cas d), signalé au propriétaire
 - **Mission** : Réponse du propriétaire (2026-11-19, D-257, mot pour mot) : « Oui, corriger ».
 
@@ -325,6 +325,25 @@ Tables plus anciennes, classées aussi (R5) :
   coupé par une marque) : versées par l'orchestrateur, pas par cette session.
 - L'orchestrateur ajoute `sav-anon-inventaire` à la liste des inventaires du moment A ; le message d'échec de l'essai dit
   quoi classer et où.
+- **D1 — `tests/integration/conn-m365-anonymise.test.ts` (CONN-M365-2, clos) à adapter** [résultat vérifié sur cette
+  branche : « 2 failed | 4 passed (6) »] : (a) l'`it.fails` « historique : les adresses des destinataires ne sont plus dans
+  le résumé partagé de l'envoi » est rouge parce que son corps réussit désormais : le rendre ordinaire (`it`) ; (b) le cas
+  « table des comptes » exige `^Personne \d+$` pour `username` : c'est maintenant l'adresse fictive
+  `personne-N@anonyme.invalid` (N = numéro de `display_name`) ; les autres colonnes de ce cas restent « Personne N » ;
+  (c) l'en-tête (l. 9-11) décrit une limite qui n'existe plus. Fichier non attribué : non touché.
+- **D2 — `editeur-anonymisation.test.ts` (EDITEUR, cette vague ; absent de cette branche)** : l'adresse d'un lien `mailto:`
+  est désormais remplacée par une adresse fictive dans l'export anonymisé (cas prouvé ici, `sav-anon-courriels` et
+  `sav-anon-balayage`) ; un constat « l'adresse reste » y deviendra rouge.
+- **D3 — à IA-REF (`src/core/providers/anonymize.ts`)** : `maskText` ne rend ni le genre ni la position d'une découverte
+  (`MaskSpan` = `label`, `original`). L'aide de l'export garde donc les découvertes dont l'écriture porte « @ » (jamais un
+  filtre sur le texte de l'étiquette) et les recherche telles quelles dans le texte. Demande : exporter le motif `EMAIL`
+  (une ligne), ou ajouter `kind` à `MaskSpan` ; l'aide s'en servira alors directement (un point de `discover` à changer).
+- **D4 — `sav-anon-inventaire` et les tables nouvelles de la vague** : l'essai fige les 142 tables d'un espace neuf de
+  `claude/scr-integration` (tête `fe77771`). Toute table ajoutée par un autre chantier de D-258 (par exemple celles de
+  SONDAGES) le rendra rouge à l'intégration, avec un message qui dit quoi classer et où. C'est voulu.
+- **D5 — fichier d'aide des essais** : `tests/integration/sav-anon-commun.ts` (nouveau, hors du motif `*.test.ts` de la
+  liste attribuée, mais sous `tests/integration/sav-anon-*` comme l'admet le paragraphe « Pièges »).
+- **D6 — `docs/chantiers/CONN-M365-2-ECRANS.md`, demande M365-2-D2** : traitée par ce chantier ; à clore par l'orchestrateur.
 
 ## Questions au propriétaire
 
@@ -341,7 +360,122 @@ Tables plus anciennes, classées aussi (R5) :
 - **Q3 — Noms venus de Jira ou Trello (auteur, responsable rangés en texte) : limite écrite ou remplacés ?** Choix : (a) les
   laisser, limite écrite au guide et dans l'inventaire ; (b) les relever comme noms de personne. **Appliqué en attendant :
   (a)**, limite écrite dans ce chantier ; l'essai R6 constate leur présence.
+- **Q4 (session, 2026-11-19) — Identifiant de connexion qui n'est pas une adresse (`h.lemoine`, `admin`).** Il reçoit un
+  pseudonyme « Personne N », remplacé partout dans l'export (règle R2 bis de la fiche). Même effet que Q1 : un identifiant
+  fait d'un mot courant (« admin ») fait remplacer ce mot dans tout le document. Choix : (a) partout ; (b) seulement dans
+  son JSON et dans l'adresse du fichier distant. **Appliqué en attendant : (a)**, le plus prudent.
+- **Q5 (session, 2026-11-19) — Forme des adresses fictives.** Proposition technique du moment A appliquée :
+  `personne-N@anonyme.invalid`. À confirmer ou à changer (une constante : `FICTITIOUS_DOMAIN`, et la forme du préfixe).
 
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-258).
+
+### 2026-11-19 — session du chantier (tranche unique)
+
+Contrôle des chevauchements avant le premier changement et à la fin :
+`node scripts/controle/check-overlaps.mjs --statique --chantier SAV-ANON-COURRIELS` → « Verdict : aucun chevauchement
+trouvé » (la note `ATTRIBUTION_DOUBLE · CH-130` sur `anonymize.ts` est celle de la décision CH-130).
+
+**UC couverts** : UC-03 (export anonymisé, EC-61 bis) ; UC-39 (traces et comptes des connecteurs, pour leur part dans
+l'export). Aucune méthode d'API, aucun contrat, aucune migration, aucun écran.
+
+**Fichiers modifiés**
+
+- Attribués : `src/backend/modules/backup/anonymize.ts` ; `tests/integration/sav-anon-courriels.test.ts`,
+  `sav-anon-tables.test.ts`, `sav-anon-inventaire.test.ts`, `sav-anon-balayage.test.ts`, `sav-anon-commun.ts` (aide,
+  demande D5) ; cette fiche.
+- Partagé (ajout seul, annoncé ici) : `docs/guide/02-espace-sauvegarde.md` — sept lignes ajoutées à la fin du point
+  « Anonymiser les données des autres comptes » ; aucune ligne existante modifiée.
+- Passages bornés : `src/backend/modules/backup/export.ts` — texte de `ANONYMIZATION_DOC` seulement ;
+  `docs/guide/12-connecteurs-assistants.md` — les phrases de l'export anonymisé de la section Microsoft 365, repérées
+  par leur texte.
+
+**Ce qui est livré** (résultats vérifiés par les essais cités)
+
+- R1, R2 : `recipients` (Microsoft 365 et messagerie) reste une liste JSON de même longueur et de même ordre ; chaque
+  adresse devient `personne-N@anonyme.invalid`, la même partout ; les résumés `m365_send` (courriel, invitation) et
+  `sent` de la messagerie portent les mêmes adresses fictives. Le relevé de la liste entière est retiré.
+- R2 bis : `remote.username`, `imap.username`, `smtp.username`, `smtp.from` lus dans le JSON ; adresse → adresse fictive,
+  sinon « Personne N » ; remplacés aussi dans le chemin de `remote.url` et dans `file_path`, y compris sous la forme
+  d'URL (`%40`). Hôtes laissés (classés « technique »).
+- R3 : adresses enregistrées relevées telles quelles (`x@localhost`, apostrophe, `&`), cherchées sans la casse et sans
+  borne de mot. Adresses des textes libres découvertes par `maskText` (IA-ANON), seulement dans les textes qui portent
+  « @ » ; un texte qui porte « @ » est lu en forme composée (NFC), si bien qu'une adresse en accents décomposés est
+  remplacée.
+- R3 bis : compte Microsoft 365 = un seul numéro pour la ligne du compte (`id`, repris par `connector_m365_sends.account_id`),
+  `display_name` et `username`. **Fait autrement que par `ID_NAME_BINDINGS`** : une boucle propre à la table, qui ne lie
+  pas le nom quand il est celui de l'exportateur (sinon l'identité serait protégée) ; dans ce cas l'adresse prend le
+  numéro de la ligne du compte, et les deux restent remplacées. Cas à part : si le nom Microsoft est aussi le nom d'un
+  compte Project OS d'identifiant plus petit, le nom et l'adresse prennent le numéro de ce compte et la ligne garde le
+  sien. Une adresse qui est le nom d'un compte prend le numéro de ce compte. « Nom <adresse> » : refus constaté à
+  l'entrée (courriel et invitation), aucune liaison.
+- `connector_mail_sends.account_id` et `connector_mail_proposals.account_id` (ligne du compte de messagerie) : reconnus
+  par le motif général, ils gardent comme avant un numéro « Personne N » à eux ; aucune adresse n'y est liée.
+- R3 ter : une seule passe sur le texte d'origine ; portées d'adresses et de noms relevées ensemble, la plus à gauche
+  puis la plus longue gagne, une portée contenue est écartée.
+- R3 quater : `PERSON_ID_TABLE_COLUMNS` (`connector_m365_accounts.owner_id`).
+- R4 : `LABEL_COLUMNS` (trois tables) ; libellé remplacé dans la colonne, le titre et les résumés (choix (a) de Q1) ; un
+  libellé en forme d'adresse devient une adresse fictive. La déclaration morte `connector_mail_accounts.name` est
+  retirée (un essai d'inventaire refuse désormais toute déclaration qui désigne une colonne absente).
+- R5 : inventaire fermé (142 tables figées ; 15 tables classées colonne par colonne ; classes « traitées » lues dans les
+  constantes exportées de l'aide).
+- R6 : balayage du fichier entier, données saisies par l'API réelle (Microsoft 365 : courriel, invitation, pièce jointe,
+  échec dont la cause cite une adresse ; messagerie : compte, proposition, envoi ; personnes ; assistant : remplissage,
+  formule, réglage, accord ; Jira ; WebDAV ; fichier local ; `mailto:`). Contrôle ajouté : tout ce qui a la forme d'une
+  adresse dans le fichier anonymisé est une adresse fictive.
+- R7 : cinq cas dans `sav-anon-courriels`, sept dans `sav-anon-tables`.
+- Numérotation (R8) : comptes, puis noms, puis identifiants de connexion et libellés, puis adresses sans personne
+  (enregistrées, puis découvertes, par ordre de clé). **Inchangée pour un espace sans compte de courriel ni connexion**
+  (essais voisins verts). **Décalages attendus** : espace avec un compte Microsoft 365 (ligne du compte et nom ne font
+  plus qu'un numéro ; adresse et libellé ne sont plus numérotés parmi les noms) ; espace avec une connexion ou un compte
+  de messagerie (leur libellé reçoit un numéro, après les autres) ; toute adresse reçoit un numéro, après les autres.
+
+**Commandes de vérification exécutées et résultats**
+
+- Rouge d'abord (ancien `anonymize.ts`, avec une cale non commise qui exporte les noms importés) :
+  `npx vitest run tests/integration/sav-anon-courriels.test.ts tests/integration/sav-anon-tables.test.ts tests/integration/sav-anon-inventaire.test.ts tests/integration/sav-anon-balayage.test.ts`
+  → « Test Files 3 failed | 1 passed (4) ; Tests 26 failed | 14 passed (40) » (courriels 19 rouges sur 21, balayage 4
+  sur 6, inventaire 3 sur 5 ; `sav-anon-tables` vert : ces tables étaient déjà couvertes).
+- Vert, même commande, code livré : « Tests 40 passed (40) » (courriels 21, tables 8, inventaire 5, balayage 6).
+- Dernier passage (code livré, en une commande) : les quatre fichiers `sav-anon-*` et tous les fichiers d'essai qui
+  appellent `anonymizeOthers` ou `buildExportAnonymizer` (27 fichiers) → « Test Files 1 failed | 26 passed (27) ; Tests
+  2 failed | 373 passed (375) », aucun ignoré ; les 2 rouges sont ceux de `conn-m365-anonymise` (demande D1).
+- Voisins : les 24 fichiers d'essai qui appellent `anonymizeOthers` ou `buildExportAnonymizer`, plus ceux de la liste du
+  moment A présents sur la branche (36 fichiers en un passage) → « Test Files 1 failed | 35 passed (36) ; Tests 2 failed |
+  441 passed (443) » ; les 2 rouges sont ceux de `conn-m365-anonymise` (demande D1), rien d'autre.
+  `editeur-anonymisation.test.ts` n'existe pas sur cette branche (demande D2).
+- `npm run typecheck` → sans erreur. `npm run lint:boundaries` → « Frontières d'architecture : conformes ».
+- Aucun essai e2e : aucun écran touché.
+- Mutations (une à la fois sur `anonymize.ts`, puis `sav-anon-courriels`, `sav-anon-balayage`, `sav-anon-inventaire`),
+  **neuf tuées sur neuf** :
+  1. noms remplacés avant les adresses (R3 ter) → 1 rouge (« l'adresse l'emporte sur le nom qu'elle contient ») ;
+  2. liste de destinataires relevée entière → 11 rouges ;
+  3. casse des adresses enregistrées ignorée → 1 rouge ;
+  4. adresse d'un compte Microsoft 365 numérotée à part de son nom → 2 rouges ;
+  5. `owner_id` non relevé → 3 rouges ;
+  6. adresses des textes libres non découvertes → 7 rouges ;
+  7. nom de l'exportateur lié à la ligne du compte Microsoft 365 → 1 rouge ;
+  8. `smtp.from` non déclaré → 1 rouge (l'essai d'inventaire seulement : une adresse d'expéditeur de forme ordinaire
+     reste remplacée par la découverte dans les textes) ;
+  9. libellé d'une connexion non déclaré → 5 rouges.
+- Coût de `maskText` mesuré (essai « coût mesuré ») : une transcription de 660 000 caractères qui cite 4 000 fois une
+  adresse est lue en 92 ms environ sur cette machine. Les textes sans « @ » ne passent pas par `maskText`.
+
+**Limites** (écrites aussi au guide et dans l'inventaire)
+
+- Nom de session dans le chemin d'un fichier local (`connector_connections.file_path`) : reste (constat par essai).
+- Nom venu de Jira ou Trello rangé dans un champ de texte (`items`, `connector_links.base`, `connector_syncs.details`) :
+  reste (Q3 ; constat par essai) ; relié à un champ « personne », il est remplacé.
+- Adresse de forme inhabituelle (sans point après « @ ») citée seulement dans un texte libre : non découverte. Adresse
+  encodée (`%40`, `&amp;`) dans un texte libre : reconnue seulement si elle est enregistrée (formes d'URL et JSON).
+- `connector_m365_accounts.tenant`, `client_id`, `authority`, `graph` : laissés (classés « technique » ; « à décider »
+  de M365-2-D2 non tranché par le propriétaire).
+- Objet d'un courriel, cause d'un échec, nom d'une pièce jointe : textes libres ; un nom inconnu de l'espace y reste (Q2).
+- Un texte qui porte « @ » sort en forme composée (NFC) dans l'export anonymisé.
+- Une adresse fictive déjà écrite dans les données d'origine est renumérotée comme une autre adresse.
+- L'adresse du compte qui exporte est remplacée (seul son nom est gardé), comme avant.
+- La mutation 8 n'est tuée que par l'inventaire (voir plus haut).
+
+**Décisions ouvertes** : Q1, Q2, Q3 (choix d'attente appliqués, inchangés) ; Q4 et Q5 (posées par la session) ;
+demandes D1 à D6.
