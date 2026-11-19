@@ -86,8 +86,11 @@ export interface ReportContextValues {
   /** Météo en symbole et mot, avec la date du point : « ⛅ À surveiller (point du 19/11/2026) ». */
   weather: string;
   weatherNote: string | null;
-  /** Lignes de « fait depuis le dernier point » ; vide : `sinceEmpty` est la phrase rendue. */
-  since: string[];
+  /**
+   * Lignes de « fait depuis le dernier point » ; vide : `sinceEmpty` est la phrase rendue ; `null` : rien de comparable (les
+   * deux points, ou le lecteur, n'ont aucun type d'élément lu en commun) : variable « à compléter ».
+   */
+  since: string[] | null;
   sinceEmpty: string;
   /** Lignes d'écarts (dates à la référence, totaux du budget) ; `null` : aucune section d'écarts lue. */
   gaps: string[] | null;
@@ -132,6 +135,8 @@ export const reportSnapshotItemSchema = z.strictObject({
 export const reportSnapshotSchema = z
   .array(reportSnapshotItemSchema)
   .max(REPORT_SNAPSHOT_MAX, `Cliché trop grand (${REPORT_SNAPSHOT_MAX} éléments au plus).`);
+/** Portée d'un cliché : types d'éléments lus par le créateur, `null` : tout le projet. */
+export const reportScopeSchema = z.array(z.string().min(1).max(200)).max(500).nullable();
 export const reportBudgetSchema = z.strictObject({
   currency: z.string().max(16),
   planned: z.number().finite(),
@@ -162,6 +167,11 @@ export const reportParams = {
     weather,
     weatherNote: note,
     snapshot: reportSnapshotSchema,
+    /**
+     * Portée du cliché (relance 1) : types d'éléments que le créateur lisait (`null` : tout le projet). « Fait depuis » ne
+     * compare deux points que sur l'intersection de leurs portées.
+     */
+    snapshotScope: reportScopeSchema,
     baselineId: idSchema.nullable(),
     budget: reportBudgetSchema.nullable(),
   }),

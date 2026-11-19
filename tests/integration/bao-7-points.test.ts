@@ -95,7 +95,7 @@ describe('BAO-7 — points d’avancement', () => {
   it('`report.record` appelé directement : refusé (méthode de rejeu seulement), rien n’est écrit', async () => {
     const { app, project } = await setup();
     await expect(
-      app.call('report.record', { projectId: project.id, reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot: [], baselineId: null, budget: null }),
+      app.call('report.record', { projectId: project.id, reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot: [], snapshotScope: null, baselineId: null, budget: null }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await app.call('report.list', { projectId: project.id })).toEqual([]);
   });
