@@ -1,0 +1,127 @@
+/**
+ * CONTRAT DE MODULE « surveys » — responsable : chantier SONDAGES (D-258 ; UC-22 en partie). Les méthodes de ce module sont
+ * préfixées par `survey.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - un sondage appartient à un projet ; sa définition (`survey_defs`) et les réponses **nominatives** (`survey_responses`) sont
+ *   des tables répliquées de portée projet ; le contrat de méthode et les champs des éléments ne changent pas ;
+ * - états : brouillon → ouvert → clos ; ouvert, le questionnaire n'est plus modifiable ; mode (nominatif ou anonyme) et seuil
+ *   sont figés à l'ouverture ; un sondage anonyme clos ne se rouvre pas (une copie reste possible) ;
+ * - une réponse nominative est **posée en entier** (`survey.answer`), jamais fusionnée ;
+ * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
+ *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
+ *   ni capté, ni journalisé, ni rejoué, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
+ *   poste de l'urne, puis écrite sur le sondage par l'opération de rejeu `survey.recordClosing` ; les bulletins sont supprimés
+ *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
+ * - `survey.responses` (réponses nominatives une à une) est classée « écriture » au catalogue des droits pour n'être lue que
+ *   par qui peut modifier le projet ; elle n'écrit rien. Elle est refusée pour un sondage anonyme ;
+ * - un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision.
+ */
+import { z } from 'zod';
+import type { FieldValues, Timestamp } from '../entities';
+import type { FormLayoutDef } from '../method';
+import { QuestionnaireSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, SurveySummarySchema, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
+import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
+
+/** Nombre maximal de réponses nominatives ou de bulletins d'un sondage : très au-delà de l'usage, borne contre une entrée fabriquée. */
+export const SURVEY_MAX_RESPONSES = 2000;
+export const SURVEY_RESPONDENT_NAME_MAX = 200;
+
+/** Où sont tenus les bulletins d'un sondage anonyme ouvert : `here` (ce poste), `elsewhere` (un autre poste), `none` (sans objet). */
+export type SurveyUrn = 'none' | 'here' | 'elsewhere';
+
+export interface Survey {
+  id: string;
+  projectId: string;
+  rev: number;
+  title: string;
+  intro: string;
+  info: string;
+  questions: SurveyQuestion[];
+  layout: FormLayoutDef | null;
+  mode: SurveyMode;
+  /** Seuil d'anonymat demandé (appliqué : jamais moins de 5). Sans effet en mode nominatif. */
+  threshold: number;
+  state: SurveyState;
+  urn: SurveyUrn;
+  /**
+   * Nombre de réponses. Nominatif : réponses reçues. Anonyme ouvert : bulletins déposés, **sur le poste de l'urne seulement**
+   * (`null` ailleurs). Anonyme clos : nombre figé à la clôture, `null` sous le seuil.
+   */
+  responses: number | null;
+  /** Identifiant de ce poste (jamais d'une personne), à renvoyer à `survey.open` ; `null` hors d'une équipe inscrite. */
+  station: string | null;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp;
+  updatedBy: string;
+  openedAt: Timestamp | null;
+  closedAt: Timestamp | null;
+}
+
+/** Ligne de la liste des sondages d'un projet : aucun nombre de réponses (la liste ne dit rien d'une urne). */
+export type SurveyListEntry = Pick<Survey, 'id' | 'projectId' | 'rev' | 'title' | 'mode' | 'state' | 'updatedAt' | 'openedAt' | 'closedAt'> & { questionCount: number };
+
+/** Réponse nominative. */
+export interface SurveyResponse {
+  id: string;
+  surveyId: string;
+  respondentName: string;
+  /** Compte du répondant quand il est connu ; `null` : nom libre. */
+  respondentAccountId: string | null;
+  answers: FieldValues;
+  updatedAt: Timestamp;
+}
+
+const threshold = z.number().int().min(SURVEY_MIN_THRESHOLD, `Le seuil d’anonymat ne descend pas sous ${SURVEY_MIN_THRESHOLD} réponses.`).max(SURVEY_MAX_THRESHOLD);
+const respondentName = z.string().trim().min(1, 'Le nom du répondant est obligatoire.').max(SURVEY_RESPONDENT_NAME_MAX);
+
+export const surveyParams = {
+  'survey.list': z.strictObject({ projectId: idSchema }),
+  'survey.get': z.strictObject({ id: idSchema }),
+  'survey.results': z.strictObject({ id: idSchema }),
+  'survey.responses': z.strictObject({ surveyId: idSchema }),
+  'survey.create': z.strictObject({ projectId: idSchema, mode: z.enum(SURVEY_MODES), threshold: threshold.optional(), questionnaire: QuestionnaireSchema }),
+  'survey.update': z.strictObject({ id: idSchema, rev: revSchema, mode: z.enum(SURVEY_MODES).optional(), threshold: threshold.optional(), questionnaire: QuestionnaireSchema.optional() }),
+  'survey.copy': z.strictObject({ id: idSchema }),
+  // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée à l'origine, reprise telle quelle au rejeu.
+  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional() }),
+  'survey.close': z.strictObject({ id: idSchema, rev: revSchema }),
+  'survey.remove': z.strictObject({ id: idSchema, rev: revSchema }),
+  // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).
+  'survey.answer': z.strictObject({
+    surveyId: idSchema,
+    respondentName,
+    respondentAccountId: idSchema.nullable().optional(),
+    answers: fieldValuesSchema,
+    onDuplicate: z.enum(['replace', 'keep']).optional(),
+  }),
+  'survey.removeResponse': z.strictObject({ id: idSchema }),
+  // Bulletin anonyme : jamais capté ni journalisé (voir l'en-tête). Aucun champ de nom n'existe.
+  'survey.castBallot': z.strictObject({ id: idSchema, answers: fieldValuesSchema }),
+  // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
+  'survey.checkUrn': z.strictObject({ id: idSchema }),
+  // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
+  'survey.recordClosing': z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema }),
+};
+
+export interface SurveyResults {
+  'survey.list': SurveyListEntry[];
+  'survey.get': Survey;
+  'survey.results': SurveySummary;
+  'survey.responses': SurveyResponse[];
+  'survey.create': Survey;
+  'survey.update': Survey;
+  'survey.copy': Survey;
+  'survey.open': Survey;
+  'survey.close': Survey;
+  'survey.remove': { id: string };
+  'survey.answer': SurveyResponse;
+  'survey.removeResponse': { id: string };
+  /** Rien de la réponse n'est rendu : seulement l'accusé. */
+  'survey.castBallot': { recorded: true };
+  'survey.checkUrn': { ok: true };
+  'survey.recordClosing': Survey;
+}
+
+export type SurveysApi = ModuleApi<typeof surveyParams, SurveyResults>;
