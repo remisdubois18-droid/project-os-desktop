@@ -126,4 +126,5 @@ describe('SCHEMAS — sources', () => {
 });
 
 /** Méthodes appelées par l'écran des schémas (tenue à jour à chaque tranche). */
-const EXPECTED_CALLS = ['documents.createDiagram', 'documents.exportDiagram', 'documents.listDiagrams', 'documents.readDiagram', 'documents.saveDiagramVersion', 'shell.chooseSaveTarget'];
+// `items.create` : T2b seulement (créer une tâche depuis une branche, retirable) — un seul chemin de création, jamais une lecture.
+const EXPECTED_CALLS = ['documents.createDiagram', 'documents.exportDiagram', 'documents.listDiagrams', 'documents.readDiagram', 'documents.saveDiagramVersion', 'items.create', 'shell.chooseSaveTarget'];
