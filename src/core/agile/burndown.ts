@@ -43,7 +43,7 @@ export interface BurndownInput {
   sprint: Item;
   /** Éléments actuels du projet (le sprint et ses éléments en font partie). */
   items: readonly Item[];
-  /** Événements de genre `item` du projet, dans n'importe quel ordre (triés ici par `seq`). */
+  /** Événements de genre `item` du projet, dans n'importe quel ordre (triés ici par jour local, puis par `seq`). */
   events: readonly BurndownEvent[];
   /** Date du jour (AAAA-MM-JJ, locale). */
   today: string;
@@ -73,17 +73,19 @@ const MAX_DAYS = 3700;
 const roundPoints = (n: number): number => Math.round(n * 100) / 100;
 
 interface Timeline {
-  /** Changements d'état (jour local, état après), par seq croissant. */
+  /** Changements d'état (jour local, état après), par jour puis seq croissants. */
   states: { day: string; before: unknown; after: unknown }[];
-  /** Suppressions et restaurations (jour local, supprimé après), par seq croissant. */
+  /** Suppressions et restaurations (jour local, supprimé après), par jour puis seq croissants. */
   presence: { day: string; deleted: boolean }[];
 }
 
 function timelines(events: readonly BurndownEvent[], ids: ReadonlySet<string>): Map<string, Timeline> {
   const out = new Map<string, Timeline>();
-  const sorted = [...events].filter((e) => ids.has(e.entityId)).sort((a, b) => a.seq - b.seq);
-  for (const e of sorted) {
-    const day = toIsoDate(new Date(e.at));
+  // Tri par JOUR local, puis par seq : une opération reçue tard d'un autre poste garde son heure d'origine sous un seq local plus
+  // grand ; le seq seul ne donne pas l'ordre des dates (relance 1). Le seq départage les changements d'un même jour.
+  const dated = events.filter((e) => ids.has(e.entityId)).map((e) => ({ e, day: toIsoDate(new Date(e.at)) }));
+  dated.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.e.seq - b.e.seq));
+  for (const { e, day } of dated) {
     const t = out.get(e.entityId) ?? { states: [], presence: [] };
     out.set(e.entityId, t);
     if (e.action === 'created') {
@@ -103,7 +105,7 @@ function stateAt(t: Timeline | undefined, day: string, current: string | null): 
   let last: unknown = undefined;
   let found = false;
   for (const s of t.states) {
-    if (s.day > day) break;
+    if (s.day > day) continue;
     last = s.after;
     found = true;
   }
@@ -113,10 +115,7 @@ function stateAt(t: Timeline | undefined, day: string, current: string | null): 
 function deletedAt(t: Timeline | undefined, day: string): boolean {
   if (!t || t.presence.length === 0) return false;
   let found: boolean | null = null;
-  for (const p of t.presence) {
-    if (p.day > day) break;
-    found = p.deleted;
-  }
+  for (const p of t.presence) if (p.day <= day) found = p.deleted;
   // Sans événement ce jour-là ou avant : supprimé si le premier événement connu est une restauration.
   return found ?? !t.presence[0]!.deleted;
 }

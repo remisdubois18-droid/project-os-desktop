@@ -118,6 +118,25 @@ describe('burndown d’un sprint', () => {
     expect(remaining(r).slice(0, 2)).toEqual([4, 0]);
   });
 
+  // Relance 1 : une opération reçue d'un autre poste garde son heure d'origine sous un `seq` local plus grand.
+  it('événement reçu tard : ordre des dates, puis seq (le poste B, hors ligne, termine le jour 3 et se synchronise le jour 5)', () => {
+    const a = story('terminee', 5);
+    const b = story('prete', 2);
+    const c0 = created(a.id, '2026-01-02', 'en_cours');
+    const fromA = moved(a.id, '2026-01-08', 'en_cours', 'terminee'); // A, jour 4 (jeudi 8), seq plus petit
+    const fromB = moved(a.id, '2026-01-07', 'en_cours', 'terminee'); // B, jour 3 (mercredi 7), reçu le 9 : seq plus grand
+    expect(fromB.seq).toBeGreaterThan(fromA.seq);
+    expect(remaining(run([a, b], [fromB, fromA, c0]))).toEqual([7, 7, 2, 2, 2, 2, 2, 2, 2, 2]);
+  });
+
+  it('suppression reçue tard : l’ordre des dates compte, pas le seq', () => {
+    const a = story('prete', 3);
+    const b = story('prete', 2);
+    const restored = plain(a.id, '2026-01-08', 'restored'); // seq plus petit
+    const deleted = plain(a.id, '2026-01-06', 'deleted'); // reçu tard, seq plus grand
+    expect(remaining(run([a, b], [restored, deleted]))).toEqual([5, 2, 2, 5, 5, 5, 5, 5, 5, 5]);
+  });
+
   it('élément annulé aujourd’hui, éléments sans points et autres sprints hors périmètre', () => {
     const a = story('abandonnee', 8);
     const b = story('prete', undefined);

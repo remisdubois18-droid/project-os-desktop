@@ -18,9 +18,10 @@ import { decisionFor } from '../../components/permissions';
 import { ErrorBanner, Spinner } from '../../components/ui';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import { BURNDOWN_DENIED, BURNDOWN_TOO_LONG, burndownSentence } from './agile-texts';
-import { loadBurndownData, type BurndownDeps } from './burndown-load';
+import { burndownRefresh, loadBurndownData, type BurndownData, type BurndownDeps } from './burndown-load';
 
-const DEPS: BurndownDeps = {
+/** Dépendances réelles du chargement (essai : `tests/unit-web/bao19-burndown-cablage.test.ts`). */
+export const BURNDOWN_DEPS: BurndownDeps = {
   decisionFor,
   listHistory: (account, params) => callFor(account, 'history.list', params),
   loadTeamCalendar: async (projectId) => {
@@ -28,6 +29,11 @@ const DEPS: BurndownDeps = {
     return team ? (iso: string) => isWorkday(team.calendar, iso) : null;
   },
 };
+
+/** Chargement du burndown : rien n'est appelé pour un sprint sans dates ou aux dates inversées ; la copie partielle est transmise. */
+export function fetchBurndown(projectId: string, copy: boolean, start: string | null, status: BurndownResult['status'], deps: BurndownDeps = BURNDOWN_DEPS): Promise<BurndownData | null> {
+  return start && status !== 'no-dates' && status !== 'invalid-dates' ? loadBurndownData(projectId, copy, start, deps) : Promise.resolve(null);
+}
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' });
 function dayLabel(iso: string): string {
@@ -52,11 +58,7 @@ export function burndownChartModel(r: BurndownResult, name: string, unit: string
 export function Burndown({ projectId, copy, def, config, sprint, items, name }: { projectId: string; copy: boolean; def: MethodDefinition; config: AgileConfig; sprint: Item; items: readonly Item[]; name: string }) {
   const probe = computeBurndown({ def, config, sprint, items, events: [], today: toIsoDate(new Date()), isWorkday: null });
   const start = probe.start;
-  const data = useQuery(
-    () => (start && probe.status !== 'invalid-dates' ? loadBurndownData(projectId, copy, start, DEPS) : Promise.resolve(null)),
-    [projectId, copy, start, probe.status],
-    (notices) => notices.some((n) => n.projectId === projectId || n.entityKind.startsWith('access') || n.action.startsWith('workcal.')),
-  );
+  const data = useQuery(() => fetchBurndown(projectId, copy, start, probe.status), [projectId, copy, start, probe.status], burndownRefresh(projectId));
   const result = useMemo(() => {
     const d = data.data;
     return d && d.kind === 'ok' ? computeBurndown({ def, config, sprint, items, events: d.events, today: toIsoDate(new Date()), isWorkday: d.isWorkday }) : null;
