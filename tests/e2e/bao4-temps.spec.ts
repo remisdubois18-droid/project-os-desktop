@@ -145,6 +145,20 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   expect(dark[0]).not.toBe(dark[1]);
   await shot(page, 'bao4-temps-04-sombre', { hideNotifications: true });
   await setTheme('light');
+
+  // Relance 1 — élément terminé : sa ligne reste affichée parce qu'elle porte un temps ; seule la case qui le porte se corrige, les
+  // autres ne se saisissent pas (même règle que le service). Un élément ouvert garde toutes ses cases.
+  let item = await api<{ rev: number }>(page, 'items.get', { id: w.migration.id });
+  item = await api<{ rev: number }>(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'terminee' });
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
+  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  await expect(grid.locator('tr[data-item="A-1"] th[scope="row"]')).toContainText('(terminé)');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('1');
+  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toBeEnabled();
+  await expect(cell(page, 'A-1 Migration', 'dimanche 22 novembre')).toBeDisabled();
+  await expect(cell(page, 'A-2 Recette', 'dimanche 22 novembre')).toBeEnabled();
   await app.close();
 });
 

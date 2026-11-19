@@ -7,7 +7,10 @@ import type { FeatureModule } from '../types';
 import { TimesheetTab } from './TimesheetTab';
 import './timesheets.css';
 
-/** Même signe que l'onglet « Charge » : le bloc `workload` de la méthode. */
+/**
+ * Même signe que l'onglet « Charge » : le bloc `workload` de la méthode. Copie de `features/finance/index.tsx` (l. 13-16), qui ne
+ * l'exporte pas : demande D13 de la fiche BAO-4 (CH-12) — l'exporter là-bas, puis l'importer ici et retirer cette copie.
+ */
 const hasWorkloadBlock = (modules: Record<string, unknown> | undefined): boolean => {
   const block = modules?.finance;
   return typeof block === 'object' && block !== null && (block as { workload?: unknown }).workload !== undefined;
