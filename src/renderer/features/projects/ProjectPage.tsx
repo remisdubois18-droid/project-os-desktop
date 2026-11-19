@@ -34,7 +34,7 @@ import { ProposalsTab } from './ProposalsTab';
 import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
 import { KanbanView } from './views/KanbanView';
-import { ListView } from './views/ListView';
+import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
@@ -52,7 +52,7 @@ const SCREEN_TABS: ReadonlySet<string> = new Set(['cockpit', 'elements', 'phases
 function renderView(view: ViewDef, ctx: ProjectContext) {
   switch (view.kind) {
     case 'list':
-      return <ListView view={view} ctx={ctx} />;
+      return <ListTreeSwitch view={view} ctx={ctx} />;
     case 'kanban':
       return <KanbanView view={view} ctx={ctx} />;
     case 'timeline':
