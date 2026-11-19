@@ -1,11 +1,13 @@
 /**
  * FMT-PPTX2 (UC-28) — depuis l'écran de l'application assemblée, « Exporter en PDF… » d'une présentation `.pptx`
- * générée, avec **LibreOffice réel** : le texte du PDF exporté (lu par `pdftotext`) ne contient aucun repère invisible,
- * et la version rangée dans l'espace garde ses repères (empreinte identique). Ignoré avec sa raison si LibreOffice ou
- * `pdftotext` manque (Linux seulement) ; exigé quand `PROJECT_OS_REQUIRE_LIBREOFFICE=1`.
+ * générée, avec **LibreOffice réel** : le texte du PDF exporté (lu par `pdfjs-dist`, dépendance du produit : aucun
+ * outil du poste en plus de LibreOffice) ne contient aucun repère invisible, et la version rangée dans l'espace garde ses
+ * repères (empreinte identique). Modèle des parcours LibreOffice (D-228) : `hasSoffice()` puis
+ * `annoterLibreOffice(exigerLibreOffice(…))` ; ignoré avec sa raison si LibreOffice manque, **échoue** au lieu de
+ * s'ignorer quand `PROJECT_OS_REQUIRE_LIBREOFFICE=1` (relance 1, m4).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,14 +18,37 @@ import { readZipPart } from '../fixtures/formats/odf-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox } from './app';
 
-const onLinux = process.platform === 'linux';
-const soffice = onLinux ? spawnSync('soffice', ['--version'], { encoding: 'utf8' }) : null;
-const pdftotext = onLinux ? spawnSync('pdftotext', ['-v'], { encoding: 'utf8' }) : null;
-const available = onLinux && exigerLibreOffice(soffice !== null && !soffice.error && soffice.status === 0, soffice?.error?.message ?? 'soffice --version') && pdftotext !== null && !pdftotext.error;
+/**
+ * LibreOffice du poste (`soffice` du PATH), même garde que `meetings-slides.spec.ts` et `b1-visionneuse.spec.ts` : exigé
+ * par la seconde passe de la recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1), absent, le parcours échoue.
+ */
+function hasSoffice(): boolean {
+  let present = true;
+  try {
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
+  } catch {
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
 
-test.skip(!available, 'LibreOffice ou pdftotext absent, ou hors Linux');
-// Convertisseur réel cherché sur le poste : l'aiguillage de développement ne doit rien désigner.
-test.skip(!!process.env['PROJECT_OS_CONVERTER'], 'PROJECT_OS_CONVERTER désigne un autre convertisseur');
+/** Annotation « libreoffice » relue par la seconde passe de la recette (parcours à branche joué avec LibreOffice). */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
+
+/** Texte de toutes les pages d'un PDF, lu par pdfjs-dist ; espaces ramenés à une seule. */
+async function pdfText(file: string): Promise<string> {
+  const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(file)), useSystemFonts: true, isEvalSupported: false }).promise;
+  let text = '';
+  for (let n = 1; n <= doc.numPages; n++) {
+    const content = await (await doc.getPage(n)).getTextContent();
+    text += `${content.items.map((i: any) => i.str).join(' ')}\n`;
+  }
+  return text.replace(/\s+/g, ' ');
+}
 
 const TAG = /[\u{E0000}-\u{E007F}]/u;
 const MARK = /[\u{E007B}\u{E007D}]/u;
@@ -46,6 +71,9 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
 }
 
 test('présentation générée : « Exporter en PDF… » écrit un PDF sans repère ; la version de l’espace garde les siens', async () => {
+  test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de conversion réelle.');
+  // Convertisseur réel cherché sur le poste : l'aiguillage de développement ne doit rien désigner.
+  test.skip(!!process.env['PROJECT_OS_CONVERTER'], 'PROJECT_OS_CONVERTER désigne un autre convertisseur');
   test.setTimeout(240_000);
   const s = sandbox();
   const out = mkdtempSync(join(s.userData, '..', 'pdf-'));
@@ -79,10 +107,9 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice/)).toBeVisible({ timeout: 180_000 });
 
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    const text = spawnSync('pdftotext', [target, '-'], { encoding: 'utf8' });
-    expect(text.status, text.stderr).toBe(0);
-    expect(text.stdout.replace(/\s+/g, ' ')).toContain('A-1 Recenser les besoins');
-    expect(TAG.test(text.stdout)).toBe(false);
+    const text = await pdfText(target);
+    expect(text).toContain('A-1 Recenser les besoins');
+    expect(TAG.test(text)).toBe(false);
     // Le fichier de l'espace n'a pas été réécrit : mêmes octets, repères gardés.
     expect(createHash('sha256').update(readFileSync(versionPath)).digest('hex')).toBe(before);
     expect(readZipPart(versionPath, 'ppt/slides/slide2.xml')).toMatch(MARK);

@@ -162,6 +162,10 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
 
 ## Demandes au coordinateur
 
+**État après la relance 1** : D1 (matrice), D4 (lignes d'import) et D5 (`LINUX_SEULEMENT` de `d228`) traitées par
+l'orchestrateur ; D2 close par la décision Q3 (le dossier de récupération garde ses repères : rien à brancher) ; D3
+classée sans suite (aucune présentation n'est jointe par CONN-M365-2) — l'aide `outboundBytes` a été retirée (m6).
+
 1. **Régénérer `docs/formats/MATRICE.md`** (limite `.pptx` de `src/core/formats/documents.ts` réécrite, passage borné) :
    `UPDATE_FORMATS_CORPUS=1 npx vitest run tests/unit/formats-matrix.test.ts`, puis relancer l'essai. L'essai « MATRICE.md
    est identique » est rouge sur la branche jusque-là (attendu, annoncé par la fiche).
@@ -187,6 +191,13 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
    L'en-tête de l'essai porte déjà le motif exigé.
 
 ## Questions au propriétaire
+
+**Réponses (2026-11-18, D-256)** — Q1, propriétaire, mot pour mot : « Pas maintenant » : rien à construire, la limite reste
+écrite au guide. Q2 et Q3, **décisions de l'orchestrateur** (choix prudents) : (Q2) une présentation **sans repère** sort
+exactement comme avant, octet pour octet, **quelle que soit sa taille et son encodage** ; une présentation qui porte des
+repères mais qu'on ne peut pas nettoyer (trop grosse, partie illisible) est **refusée** avec un message clair qui dit
+l'export concerné ; (Q3) le dossier de récupération **garde ses repères** (il est destiné à être repris), et le guide le
+dit. Appliquées à la relance 1 (journal).
 
 1. **Copie `.pptx` sans repères.** Aucun export d'une copie `.pptx` n'existe aujourd'hui : pour envoyer la présentation
    elle-même, on l'ouvre dans l'éditeur du poste et on l'enregistre ailleurs (les repères partent avec, hors de portée
@@ -227,7 +238,7 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
   - **Essais rouges d'abord** (sortie gardée) : avant branchement, `fmt-pptx2-sortie.test.ts` → 5 échecs / 10 (texte du
     PDF exporté et des `.ppt`/`.pot`/`.pps` portant les étiquettes U+E007B…U+E007F autour de « A-1 », « Recenser les
     besoins » ; copie du fichier d'un modèle avec repères). Après : 10/10.
-  - **Mutations tuées** (6) : M1 export PDF non branché → intégration 1 échec et **e2e rouge** (PDF exporté depuis l'écran
+  - **Mutations tuées** (5 ; « 6 » écrit par erreur, corrigé à la relance 1, m7) : M1 export PDF non branché → intégration 1 échec et **e2e rouge** (PDF exporté depuis l'écran
     avec étiquettes) ; M2 attributs non nettoyés → unitaire 1 + intégration 1 échecs ; M3 références numériques ignorées
     → unitaire 1 + intégration 1 ; M4 copie de modèle non nettoyée → intégration 1 ; M5 copie non faite (source rendue)
     → intégration 8 échecs.
@@ -253,3 +264,77 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
     diapositive 1 est prouvée au niveau du paquet ; rendu après retrait (runs vides restants) non comparé au pixel ;
     contrôle sous Linux seulement ; aucune copie `.pptx` sans repère (Question 1) ; sorties depuis l'éditeur du poste non
     maîtrisables (écrit au guide).
+- 2026-11-19 — **Relance 1** (relecture adverse « à corriger » ; réponses Q1-Q3 ci-dessus). Partie de `claude/fmt-pptx2`.
+  - **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier FMT-PPTX2` au début
+    et à la fin : « Verdict : aucun chevauchement trouvé » (information CH-125 inchangée).
+  - **I1 (recul, décision Q2)** — fait. `src/backend/modules/documents/pptx-outbound.ts` : détection `markedParts`
+    (l. 81) **sans plafond de taille du fichier** : ouverture de l'archive par `ZipReader` et lecture des **seules parties
+    XML** (types de contenu, sinon noms `.xml` et relations), une à une, jamais les médias ; total XML décompressé borné à
+    `PACKAGE_EXPANDED_MAX_BYTES` (garde contre une archive piégée, médias non comptés). Une partie d'encodage inconnu est
+    examinée sur ses octets (`rawBytesMayHaveMarker`, l. 61 : caractères de repère en UTF-8 et UTF-16 aux deux ordres,
+    références numériques en ASCII). Sans repère → `task(source.path)` sans copie (`withOutboundSource`, l. 169 ;
+    `stripOutboundCopy`, l. 190 : fichier non touché). Avec repère : lecture complète (`entriesOf`, l. 135) ; capacité de
+    l'outil dépassée → refus rattaché à l'export (`refusal(what, …)`, l. 140, préfixe « Export PDF : » etc., plus de
+    message brut) ; partie illisible qui peut porter un repère → refus (`cleanedEntries`, l. 114). Une partie illisible
+    **sans** repère n'empêche plus la sortie. Choix gardé : un paquet que `ZipReader` ne sait pas ouvrir reste refusé (on ne
+    peut pas dire qu'il est sans repère) — **point ouvert** si le propriétaire préfère le laisser passer.
+    Essais (`tests/integration/fmt-pptx2-sortie.test.ts`) : l. 218 (> 50 Mo sans repère : chemin d'origine, copie de modèle
+    non touchée), l. 227 (> 50 Mo avec repères : refus « Export PDF : … » et « Export PowerPoint 97-2003 : … »,
+    `markers: 'not_removed'`), l. 241 (partie ISO-8859-1 sans repère : chemin d'origine ; avec `&#xE007B;` : refus nommant
+    la partie), l. 315 **par l'API avec LibreOffice réel** (`documents.importVersion` puis `documents.exportPdf` d'une
+    version de 51 Mo sans repère et d'une version à partie ISO-8859-1 : PDF écrit ; version de 51 Mo avec repères : refus
+    « Export PDF : … » et `documents.exportOfficeFile` `.ppt` refusé, aucun fichier écrit).
+  - **I2** — fait. `tests/integration/fmt-pptx2-controle-final.test.ts` (nouveau) : `stripOutboundMarkers` simulé
+    défaillant (`vi.mock`) ; `withOutboundSource` et `stripOutboundCopy` refusés avec `markers: 'not_removed'`, tâche jamais
+    appelée, aucun dossier `project-os-sortie-*` laissé. Le contrôle final (`checkOutbound`, l. 146) relit la copie par la
+    même détection que l'entrée (`markedParts`).
+  - **m1** — fait, retrait (pas seulement la limite). `src/core/documents/pptx-outbound.ts` : `ORPHAN_TAIL_RE` (l. 47) —
+    suite d'étiquettes qui contient `#` encodé (U+E0023) suivi du sceau hexadécimal encodé (8 à 32) et U+E007F, jamais
+    un drapeau ; détectée par `rawXmlHasMarker` (l. 57) et retirée par `stripOutboundText` (l. 62) dans les textes,
+    attributs et commentaires. Essai : `tests/unit/fmt-pptx2-outbound.test.ts:64`. **Limite écrite** (commentaire l. 40-46) :
+    une coupure **dans** le sceau laisse des chiffres hexadécimaux encodés et U+E007F, indiscernables d'une fin de
+    drapeau : gardés. Une référence numérique du reste (`&#xE0023;` écrit par un éditeur) n'est pas reconnue dans une
+    partie lisible.
+  - **m2** — fait. `cleanRaw` (`src/core/documents/pptx-outbound.ts:68-77`) : dans un attribut nettoyé, `\n`, `\r`, `\t`
+    réécrits `&#10;`, `&#13;`, `&#9;`. Essai : `tests/unit/fmt-pptx2-outbound.test.ts:77`.
+  - **m3** — fait. `tests/integration/fmt-pptx2-sortie.test.ts:288` (aperçu fidèle) et `:300` (`derivePdf`) :
+    `toContain('A-1 Recenser les besoins')` (l'export et la visionneuse l'avaient déjà, l. 282 et 294).
+  - **m4** — fait. `tests/e2e/fmt-pptx2-export-pdf.spec.ts` : `hasSoffice()` (l. 25, un seul `return`) puis
+    `annoterLibreOffice(exigerLibreOffice(…))`, `test.skip` dans le parcours (l. 74) comme `meetings-slides.spec.ts` ;
+    texte du PDF lu par `pdfjs-dist` (l. 42, dépendance du produit, comme `plan-pdf-frise.spec.ts`) au lieu de `pdftotext` :
+    plus aucun outil du poste qui ferait s'ignorer le parcours sans bruit, et plus de restriction à Linux.
+  - **m6** — fait. `outboundBytes` retiré (aucun appelant ; D3 classée sans suite) avec ses deux usages d'essai ;
+    `rawBytesMayHaveMarker` non exporté.
+  - **m7** — fait : « Mutations tuées (6) » corrigé en 5 dans le journal de la session.
+  - **Guide** (`docs/guide/08-documents-modeles.md`, dans le passage déjà remplacé, l. 331-337) : présentation sans repère
+    sortie telle quelle quelle que soit sa taille ; refus nommant l'export pour une présentation à repères non nettoyable ;
+    dossier de récupération : repères gardés (Q3). Aucune autre ligne. Matrice (`src/core/formats/documents.ts`) inchangée.
+  - **Non faits (orchestrateur)** : `docs/formats/MATRICE.md`, `d228-exigence-composants` (à noter : l'e2e ne dépend plus
+    de `pdftotext` ; l'essai d'intégration `fmt-pptx2-sortie` si), commentaire périmé de `pptx-divergence.ts:29`, registre,
+    STATUS.
+  - **Rouges d'abord** (sorties gardées) : `npx vitest run tests/unit/fmt-pptx2-outbound.test.ts` → « Tests 2 failed | 6
+    passed (8) » (m1 : `expected false to be true` ; m2 : `descr="Ligne 1\nX\r\nLigne\t…`) ;
+    `npx vitest run tests/integration/fmt-pptx2-sortie.test.ts` → « Tests 4 failed | 10 passed (14) » (« PosError : Le
+    fichier dépasse la taille maximale de 50 Mo. » ×3, « Export PDF : … partie ppt/legacy/ancien.xml illisible : encodage
+    déclaré « ISO-8859-1 » … »). I2 : l'essai passe sur le code (le contrôle existait mais n'était jamais mis en échec) ;
+    sa valeur est prouvée par mutation (ci-dessous).
+  - **Mutations tuées** (4) : M6 `checkOutbound` désactivé dans `writeCleaned` → `fmt-pptx2-controle-final` « Tests 2
+    failed (2) » ; M7 restes de repères coupés non retirés → unitaire « 1 failed | 7 passed (8) » ; M8 retours à la ligne
+    d'attribut non gardés → unitaire « 1 failed | 7 passed (8) » ; M9 partie illisible toujours tenue pour repérée →
+    intégration (`-t "encodage inconnu"`) « 2 failed | 12 skipped (14) ». Sources restaurées après chaque mutation.
+  - **Vérifications exécutées** (le conteneur a été recréé : `npm ci` d'abord) : `npm run typecheck` (sortie 0) ;
+    `npm run lint:boundaries` (« Frontières d’architecture : conformes. ») ; `npx vitest run tests/unit/fmt-pptx2-outbound.test.ts`
+    « Tests 8 passed (8) » ; `npx vitest run tests/integration/fmt-pptx2-controle-final.test.ts` « Tests 2 passed (2) » ;
+    `npx vitest run tests/integration/fmt-pptx2-sortie.test.ts` « Tests 14 passed (14) » (LibreOffice et `pdftotext`
+    présents, rien d'ignoré) ; essais voisins (32 fichiers de `tests/unit` et `tests/integration` citant `exportPdf`,
+    `previewPdf`, `viewVersion`, `derivePdf`, `exportOfficeFile`, `exportTemplateFile` ou `pptx-outbound`) : « Test Files
+    32 passed (32) », « Tests 436 passed | 2 skipped (438) » ; `fmt-pptx-ecarts`, `fmt-pptx-libreoffice`, `fmt-pptx-reperes` :
+    « Tests 29 passed | 1 skipped (30) », même décompte sur la base sans mes changements (`git stash`) : l'essai ignoré est
+    `fmt-pptx-libreoffice` (« LibreOffice Impress ou le module Python uno absent »), préexistant ;
+    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/fmt-pptx2-export-pdf.spec.ts` :
+    « 1 passed » ; même parcours avec un faux `soffice` en échec en tête du PATH : avec `PROJECT_OS_REQUIRE_LIBREOFFICE=1`
+    « 1 failed » (« PROJECT_OS_REQUIRE_LIBREOFFICE=1 : LibreOffice exigé par la recette mais absent… »), sans la variable
+    « 1 skipped ». Suite complète non relancée à cette relance.
+  - **Limites et points ouverts** : paquet impossible à ouvrir refusé (voir I1) ; coupure d'un repère dans le sceau, et
+    reste d'un repère coupé écrit en références numériques, non retirés (m1) ; parties binaires incorporées non nettoyées
+    (inchangé) ; contrôle LibreOffice sous Linux seulement ; intégration sur le produit assemblé à faire par l'orchestrateur.
