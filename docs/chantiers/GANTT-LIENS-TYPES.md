@@ -491,6 +491,10 @@ fichier).
 7. **(Relance 1) Même lien posé sur deux postes : lequel garder ?** Règle appliquée (technique, pour que tous les postes et le point convergent
    sans échange de plus) : le lien de **plus petit identifiant** reste, avec son type et son décalage ; c'est donc l'un des deux, sans lien avec
    l'heure. Autre choix possible : garder le premier reçu par le point (demanderait un changement de la synchronisation, zone SD). À confirmer.
+   **(Relance 2) Précision appliquée en attendant** : un retrait efface, pour la même paire, tout lien posé au plus tard à son heure (heure de
+   l'opération) ; un lien posé après le retrait reste ; parmi les liens restants, le plus petit identifiant reste (les autres sont gardés « en réserve »
+   et reviennent si le gardé est retiré par une opération plus ancienne). Choix technique pour que tous les postes et le point convergent quel que soit
+   l'ordre de synchronisation ; il dépend des heures des postes (voir limites de la relance 2). À confirmer avec la question 7.
 
 ## Journal
 
@@ -673,3 +677,82 @@ ajouté « Même lien sur deux postes » (ajout seul).
   `check-overlaps --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement trouvé ».
 
 **Décisions ouvertes** : question 7 (lien gardé au rejeu) ; questions 1 à 6 ; demandes 1 à 8.
+
+### Relance 2 (2026-11-19)
+
+Partie de `claude/gantt-liens` (tête `c4146de`, relance 1 ; la copie locale était à `7dcc5c9`, avancée sans conflit). Relecture de suivi
+« à corriger ». Rien n'est « terminé » : l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+**Point 1 — divergence silencieuse entre postes (important).** Fait dans le contrat des liens (`src/backend/modules/core/links.ts`), sans toucher la
+synchronisation.
+- Essai d'abord, à deux postes et un point réels (`tests/integration/gantt-liens-rejeu.test.ts` l. 143 et suivantes, bloc « retrait d'un lien remplacé
+  (relance 2) ») : le scénario de la relecture (N pose `b`, A pose `a`, `b < a`, N retire `b`, le point reçoit A d'abord), le même avec N d'abord, et
+  « N pose puis retire `b`, A pose `a` ensuite ». Rouge : « Tests 3 failed | 3 skipped (6) » — N garde le lien `a` (`dep_type: 'ss'`) que A et le point
+  n'ont plus (`expected [ { …(5) } ] to deeply equal []`, l. 88 de `clean`) ; avec N d'abord, c'est A qui s'écarte (`expected [] to deeply equal
+  [ { …(5) } ]`).
+- Constat : aucune règle fondée seulement sur l'état local de N ne converge pour les deux ordres d'arrivée au point (N voit la même chose dans les deux
+  cas, le point finit autrement). La correction rend donc le résultat **indépendant de l'ordre** :
+  - l. 159 et 413 : `create` et `delete` écrits sous un seul instant (`atInstant(now())`), l'heure reprise par le rejeu partout ;
+  - l. 236 `pairMemory` : mémoire de la paire lue dans l'historique local (`events`, reproduit par le rejeu, repris du point au réalignement) : heure du
+    dernier retrait et liens « en réserve » ;
+  - l. 179-205 (rejeu de `create`) : une pose d'heure ≤ dernier retrait connu est effacée (l. 188, mise en réserve morte : un retrait de cet
+    identifiant rejoué plus tard retrouve sa paire) ; plus grand identifiant que la ligne : mis en réserve (l. 194) ; plus petit : la ligne passe en
+    réserve et le lien rejoué est posé, extrémité `link_ends` reposée ;
+  - l. 413-452 (`delete`) : retrait d'un lien en réserve (l. 418, appel local ou rejeu) inscrit et vaut pour la paire ; après tout retrait, `settlePair`
+    (l. 347) retire la ligne posée avant lui et repose le plus petit lien en réserve posé après lui ; l. 428 : retrait rejoué d'un lien jamais reçu → rien ;
+  - l. 215 (appel local) : refus clair si l'horloge du poste n'a pas encore atteint l'heure du dernier retrait de la paire (sinon ce poste resterait seul
+    avec le lien).
+- Vert : « Tests 8 passed (8) » (les trois cas, plus deux essais ajoutés ci-dessous, plus les trois de la relance 1). Les trois postes finissent
+  identiques dans chaque cas (aucune opération reçue en échec, aucune refusée).
+- Mutations (fichier remis après chacune ; `gantt-liens-rejeu` + `gantt-liens-reserve`) : M1 pas d'effacement d'une pose antérieure au retrait (l. 188)
+  « Tests 4 failed | 6 passed (10) » ; M2 retrait d'un lien en réserve sans `settlePair` « 2 failed | 8 passed » ; M3 aucun lien reposé depuis la réserve
+  « 2 failed | 8 passed ».
+- Aucune demande à SD n'est nécessaire pour ce cas. Guide : `docs/guide/04-projets-vues.md` l. 983, paragraphe ajouté « Lien posé d'un côté, retiré de
+  l'autre » (ajout seul, section « Le Gantt »), règle appliquée et question 7 dites.
+
+**Point 2 — mineurs.**
+- Lien remplacé → événement « retiré » : fait. `links.ts` l. 270 `reserve` : action `deleted` avec `superseded: true`, `replacedBy` (lien gardé, ou
+  `null` si effacé par un retrait) et de quoi le reposer (heure, auteur, type, décalage) ; `recordCreated` l. 291 (`replaces`, `restored`). La phrase de
+  l'historique reste « retiré » (`history-text.ts` non touché). Essai : `gantt-liens-rejeu` « le lien remplacé par la règle laisse un événement
+  « retiré »… » (sur N, `lagDays: 2` gardé dans l'événement).
+- Annulation du Gantt d'un lien remplacé : fait. `gantt-write.ts` l. 57 (`LinkCreatedUndo.pair`), l. 123 (`createLink` garde la paire), l. 208
+  `undoLinkCreated` (lien absent mais paire liée : c'est ce lien qui est retiré, note `LINK_REPLACED_UNDONE` ; sans lien : « le lien n'existe plus »),
+  l. 91 et 241, 256 (`UndoReport.linkNote`) ; `gantt-messages.ts` l. 88 et 151 (`undoReport(…, linkNote)`) ; `GanttView.tsx` l. 229-232 et 330.
+  Essais `tests/unit-web/gantt-liens-ecran.test.ts` l. 319 et suivantes (quatre) ; l. 297 (relance 1) adaptée exprès au texte prolongé de l'appel.
+- Lien entre projets remplacé, `link_ends` reposée : fait (`insertRow` l. 314, `endOf` l. 310 ; l. 441-451 : l'extrémité emportée par le retrait est
+  reposée sur le lien qui revient — défaut trouvé par l'essai : « expected [] to deeply equal [ { …(3) } ] », corrigé). Essai neuf
+  `tests/integration/gantt-liens-reserve.test.ts` (rejeu direct par le port du module `sync`, modèle `meetings-merge`, deux essais).
+- Retrait rejoué d'un lien jamais reçu : traité selon le point 1 (rien d'écrit, l. 428 ; essai dans `gantt-liens-reserve`).
+- Rouge d'abord des essais neufs, rejoués sur les sources d'avant (sources mises de côté le temps de l'essai, `git stash` de `src/` puis remises) :
+  intégration « Tests 7 failed | 3 passed (10) » ; écran `-t "relance 2"` « Tests 4 failed | 18 skipped (22) ».
+
+**Limites (relance 2).** La règle compare les heures des opérations : avec des horloges décalées, le résultat reste le même partout, mais un retrait
+peut effacer une pose faite « juste après » sur un poste en retard (et ce poste refuse alors la pose locale, message à l'appui). La mémoire vit dans
+l'historique local : un historique retiré par une autre voie que le réalignement (aucune connue pour les liens) la perdrait. Sur un poste qui ne
+détient pas l'objet cible, un lien entre projets n'est pas rejoué par `links.create` (il arrive par un document `link-end`, zone SD) : la règle ne
+s'y applique pas ; elle est sans objet tant que le point sert le lien qu'il garde. `links.update` rejoué sur un lien en réserve : toujours non couvert
+(limite de la relance 1). Annulation dans le Gantt : un lien remplacé dont la paire a disparu dit « le lien n'existe plus ».
+
+**Fichiers modifiés (relance 2)** : passage borné du contrat des liens : `src/backend/modules/core/links.ts` ; attribués : `GanttView.tsx`,
+`gantt-messages.ts`, `gantt-write.ts`, `tests/integration/gantt-liens-rejeu.test.ts`, `tests/integration/gantt-liens-reserve.test.ts` (neuf),
+`tests/unit-web/gantt-liens-ecran.test.ts`, cette fiche (journal, précision de la question 7) ; partagé : `docs/guide/04-projets-vues.md` (un
+paragraphe ajouté dans « Le Gantt »).
+
+**Non fait (orchestrateur, comme demandé)** : D1, D2, D3 (recette 20 bis), D5 (§ 8), demande 7 (`link-ends.test.ts`), demande 8 (`it.fails` de
+BAO-12), registre, STATUS, DECISIONS. Rien sous `.github/`. Lecteur OneNote non touché.
+
+**Commandes exécutées et décomptes (recopiés de la sortie)**
+- `npm ci --ignore-scripts` (`node_modules` absent) : sortie 0.
+- Début : `npm run typecheck` vert ; `node scripts/controle/check-overlaps.mjs --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement
+  trouvé ».
+- `npx vitest run tests/integration/gantt-liens-rejeu.test.ts -t "relance 2"` (avant la correction) : « Tests 3 failed | 3 skipped (6) » ; après :
+  `gantt-liens-rejeu` « Tests 8 passed (8) » ; `gantt-liens-reserve` « Tests 2 passed (2) » ; `gantt-liens-ecran` « Tests 22 passed (22) ».
+- Voisins (86 fichiers : ceux de la relance 1, plus `audit`, `backup-export*`, `collaboration-l7-preuve`, `copies-lecture`, `access-link-ends-mask`,
+  `f3-gardes-usage`, `scr-a1*`, `history-*`, et tout essai appelant `links.create` / `links.delete`) : « Test Files 3 failed | 80 passed | 1 skipped
+  (84) », « Tests 3 failed | 768 passed | 8 skipped (779) ». Les trois échecs sont connus et à l'orchestrateur : `f3b-garde-inventaire`
+  (« expected [ 'links.update' ] », D1), `sync-dossier-recuperation` 20 bis (D3), `link-ends` « reconstruit links… » (`dep_type: null`, demande 7).
+- Fin : `npm run typecheck` (sortie 0) ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `node scripts/build.mjs` : « Build
+  terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/gantt-liens.spec.ts tests/e2e/bao3-gantt.spec.ts` : « 4 passed » ;
+  `check-overlaps --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement trouvé ».
+
+**Décisions ouvertes** : question 7 (lien gardé, et précision de la relance 2 sur le retrait) ; questions 1 à 6 ; demandes 1 à 8.

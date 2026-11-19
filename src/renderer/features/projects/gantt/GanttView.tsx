@@ -226,10 +226,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         if (!c.ok) return c;
         const base = M.announceLinkedTimed(refOf(succ), refOf(pred), timing.type, timing.lag);
         const w = linkShift(pred, succ, timing);
-        if (!w.ok) return { ok: true as const, value: { text: `${base} ${w.why}`, undo: { kind: 'link-created', linkId: c.value.linkId } as GanttUndo } };
-        if (w.writes.length === 0) return { ok: true as const, value: { text: shiftText(base, w, []), undo: { kind: 'link-created', linkId: c.value.linkId } as GanttUndo } };
+        if (!w.ok) return { ok: true as const, value: { text: `${base} ${w.why}`, undo: { kind: 'link-created', linkId: c.value.linkId, pair: c.value.pair } as GanttUndo } };
+        if (w.writes.length === 0) return { ok: true as const, value: { text: shiftText(base, w, []), undo: { kind: 'link-created', linkId: c.value.linkId, pair: c.value.pair } as GanttUndo } };
         const r = await writeComposite(null, w);
-        return { ok: true as const, value: { text: r.stopped ? `${base} ${r.stopped}` : shiftText(base, w, r.written), undo: { ...r.undo, link: { kind: 'link-created', linkId: c.value.linkId } } as GanttUndo } };
+        return { ok: true as const, value: { text: r.stopped ? `${base} ${r.stopped}` : shiftText(base, w, r.written), undo: { ...r.undo, link: { kind: 'link-created', linkId: c.value.linkId, pair: c.value.pair } } as GanttUndo } };
       },
       (v) => v,
     );
@@ -327,7 +327,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const report = r.ok ? (r.value as UndoReport | null) : null;
       setMessage(
         r.ok
-          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy) : M.announceUndone, undo: null }
+          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : M.announceUndone, undo: null }
           : { text: M.undoRefused(r.why), undo: null },
       );
     } finally {
