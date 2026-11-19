@@ -176,17 +176,17 @@ describe('geste composé : un seul « Annuler »', () => {
     const u = await undoChange(f.call, { kind: 'shift', steps: r.steps });
     expect(u).toEqual({ ok: true, value: { restored: 3, kept: [] } });
     expect(f.calls.slice(3).map((c) => `${c[0]} ${(c[1] as { id: string }).id}`)).toEqual(['items.get c', 'items.update c', 'items.get b', 'items.update b', 'items.get a', 'items.update a']);
-    expect(f.items.b.fields).toEqual({ debut: '2031-10-20', echeance: '2031-10-22' });
+    expect(f.items.b!.fields).toEqual({ debut: '2031-10-20', echeance: '2031-10-22' });
     expect(M.undoReport(3, [])).toBe(M.announceUndone);
   });
 
   it('un élément changé à la main depuis n’est pas touché, et la phrase le dit', async () => {
     const f = fake(items());
     const r = await writeShift(f.call, writes);
-    f.items.b.fields = { ...f.items.b.fields, echeance: '2031-10-31' };
+    f.items.b!.fields = { ...f.items.b!.fields, echeance: '2031-10-31' };
     const u = await undoChange(f.call, { kind: 'shift', steps: r.steps });
     expect(u).toEqual({ ok: true, value: { restored: 2, kept: [{ itemId: 'b', why: M.CHANGED_BY_HAND }] } });
-    expect(f.items.b.fields).toEqual({ debut: '2031-10-21', echeance: '2031-10-31' });
+    expect(f.items.b!.fields).toEqual({ debut: '2031-10-21', echeance: '2031-10-31' });
     expect(M.undoReport(2, [{ ref: 'R-b', why: M.CHANGED_BY_HAND }])).toBe('2 remis, 1 gardé : R-b changé à la main depuis.');
   });
 
