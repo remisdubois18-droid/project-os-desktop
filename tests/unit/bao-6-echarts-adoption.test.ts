@@ -8,7 +8,7 @@
  *   `import 'echarts'` entier (toute la bibliothèque) est refusé partout. Script lancé sur un arbre `src/` témoin.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -73,6 +73,18 @@ describe('licenses/ du paquet : lecture bornée', () => {
     expect(out).not.toContain('Pas une licence');
     expect(out).not.toContain('Hors de licenses/');
     expect(out.indexOf('Texte racine')).toBeLessThan(out.indexOf('Texte du sous-composant X'));
+  });
+  it('relance 1 : un LICENSE lien symbolique (racine ou licenses/) est lu ; un lien vers un dossier ne l’est pas', () => {
+    root = mkdtempSync(join(tmpdir(), 'bao6-licences-'));
+    mkdirSync(join(root, 'licenses'));
+    mkdirSync(join(root, 'cible'));
+    writeFileSync(join(root, 'cible', 'texte-racine.txt'), 'Texte racine par lien');
+    writeFileSync(join(root, 'cible', 'texte-sous.txt'), 'Texte du sous-composant par lien');
+    symlinkSync(join(root, 'cible', 'texte-racine.txt'), join(root, 'LICENSE'));
+    symlinkSync(join(root, 'cible', 'texte-sous.txt'), join(root, 'licenses', 'LICENSE-z'));
+    symlinkSync(join(root, 'cible'), join(root, 'NOTICE-dossier'));
+    const out: string = noticesText([{ name: 'p', version: '1.0.0', license: 'MIT', dir: root }]);
+    expect(out).toContain('p@1.0.0 — MIT\n\nTexte racine par lien\n\nTexte du sous-composant par lien\n');
   });
   it('un paquet sans sous-dossier licenses/ ne change pas', () => {
     root = mkdtempSync(join(tmpdir(), 'bao6-licences-'));

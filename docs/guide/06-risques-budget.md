@@ -52,7 +52,8 @@ graphique** ouvre un tableau des mêmes valeurs ; un lecteur d’écran lit une 
 par catégorie : 2 catégories. Matériel : … ; dépassement. »). Les barres portent aussi des motifs, pour ne pas dépendre
 de la couleur seule. Le graphique suit le thème clair ou sombre sans recharger ; à l’impression, il garde une largeur
 fixe et le tableau des données est imprimé ouvert. Si le graphique ne peut pas s’afficher, un message le dit et le
-tableau des données reste. Vérifié sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
+tableau des données reste. Pas encore intégré ni vérifié sur le produit assemblé ; essayé sous Linux par le chantier
+(e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
 
 ## Charge et capacité
 
