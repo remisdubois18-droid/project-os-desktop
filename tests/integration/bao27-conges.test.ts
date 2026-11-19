@@ -12,7 +12,7 @@ import { readCalendarOf } from '../../src/backend/modules/workcal/read';
 import { LEAVE_FORBIDDEN, LEAVE_OWN_DECISION } from '../../src/backend/modules/workcal/leave';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import type { WorkcalLeave, WorkcalPart } from '../../src/core/contracts/api/workcal';
-import { LEAVE_LIST_MAX, LEAVE_PENDING_MAX, recordParamsWithLeave } from '../../src/core/domain/leave';
+import { LEAVE_LIST_MAX, LEAVE_PENDING_MAX, leaveRecordBlocked, recordParamsWithLeave } from '../../src/core/domain/leave';
 import { isWorkday } from '../../src/core/domain/workdays';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -468,6 +468,116 @@ describe('BAO-27 : qui lit, qui décide (UC-36) — la confidentialité ne repos
     }
     await as(w.a, w.paul.id);
     expect(JSON.stringify(await w.a.call('workcal.people'))).not.toMatch(/2031-07-0[79]|2031-08-18|pending|refused|leave|requests/);
+  }, 60_000);
+});
+
+describe('BAO-27 relance 1 : jours saisis par le nom, vus d’un compte non administrateur ; demandes en attente jamais cachées', () => {
+  it('Léa (non administratrice) ne lit pas la ligne « Léa » saisie par l’Administrateur avant son compte : le service dit qu’elle existe, sans la rendre, et l’inscription est refusée', async () => {
+    const w = await team();
+    // L'Administrateur a saisi les jours de Léa par son nom ; son compte est créé ensuite (sans administration, responsable : Rémi).
+    await as(w.a, w.marc.id);
+    await w.a.call('workcal.setPerson', { account: null, name: 'Léa', rhythms: [], off: [span('2031-04-01', '2031-04-04')], worked: [] });
+    const created = await w.a.call('access.createAccount', { name: 'Léa' });
+    const lea = await w.a.call('access.updateAccount', { id: created.id, rev: created.rev, managerId: w.remi.id });
+    await as(w.a, lea.id);
+    const r = (await w.a.call('workcal.leaveRequest', WEEK)).requests[0]!;
+    // En attente : rien n'est dit (il n'y a rien à inscrire).
+    expect(r).toMatchObject({ status: 'pending', nameLine: false });
+    await as(w.a, w.remi.id);
+    const forManager = (await w.a.call('workcal.leaveDecide', { id: r.id, rev: r.rev, decision: 'approve' })).requests[0]!;
+    // Le responsable non administrateur n'inscrit pas : il n'apprend rien des jours saisis par le nom.
+    expect(forManager).toMatchObject({ status: 'approved', recorded: false, nameLine: false });
+    await as(w.a, lea.id);
+    const state = await w.a.call('workcal.get');
+    // Ce que Léa lit de ses jours : aucune ligne par le nom (l'ancien contrôle de l'écran, sur cette seule lecture, ne voyait donc rien).
+    expect(state.people.filter((p) => p.account === null)).toEqual([]);
+    expect(JSON.stringify(state)).not.toContain('2031-04-01');
+    const mine = (await leaves(w.a))[0]!;
+    expect(mine).toMatchObject({ status: 'approved', recorded: false, mine: true, nameLine: true });
+    // La réponse ne porte que le oui ou non : ni la ligne, ni ses dates.
+    expect(JSON.stringify(await w.a.call('workcal.leaves'))).not.toContain('2031-04-01');
+    expect(leaveRecordBlocked(mine, state.people)).toBe(true);
+    // L'Administrateur, lui, lit la ligne : même refus.
+    await as(w.a, w.paul.id);
+    const forAdmin = (await leaves(w.a))[0]!;
+    expect(forAdmin.nameLine).toBe(true);
+    expect(leaveRecordBlocked(forAdmin, (await w.a.call('workcal.get')).people)).toBe(true);
+    // Rien n'a été inscrit ni masqué : la ligne par le nom est entière, aucune ligne de compte n'existe.
+    expect((await w.a.call('workcal.get')).people).toEqual([expect.objectContaining({ name: 'Léa', account: null, off: [expect.objectContaining({ from: '2031-04-01', to: '2031-04-04' })] })]);
+  }, 60_000);
+
+  it('sans ligne par le nom, ou dès que le compte a sa ligne : rien n’est refusé', async () => {
+    const w = await team();
+    await as(w.a, w.marc.id);
+    // Une ligne au nom d'une autre personne ne compte pas.
+    await w.a.call('workcal.setPerson', { account: null, name: 'Louise', rhythms: [], off: [span('2031-04-01')], worked: [] });
+    const r = await ask(w);
+    await as(w.a, w.remi.id);
+    await w.a.call('workcal.leaveDecide', { id: r.id, rev: r.rev, decision: 'approve' });
+    await as(w.a, w.marie.id);
+    const mine = (await leaves(w.a))[0]!;
+    expect(mine.nameLine).toBe(false);
+    expect(leaveRecordBlocked(mine, (await w.a.call('workcal.get')).people)).toBe(false);
+    await record(w, w.marie.id);
+    expect((await leaves(w.a))[0]).toMatchObject({ recorded: true, nameLine: false });
+  }, 60_000);
+
+  it('plus de 500 demandes décidées, toutes plus récentes : la demande en attente est toujours lue, d’abord, par la personne et par qui valide', async () => {
+    const w = await team();
+    const r = await ask(w);
+    const db = w.a.requireSession().db;
+    const at = (i: number) => new Date(Date.parse('2027-01-01T00:00:00.000Z') + i * 60_000).toISOString();
+    for (let i = 0; i < LEAVE_LIST_MAX + 5; i++) {
+      db.run(`INSERT INTO workcal_leave_requests (id, account, from_day, to_day, part, status, decided_by, decided_at, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, '2031-05-05', '2031-05-05', 'day', 'refused', ?, ?, 2, ?, ?, ?, ?)`, `x-${i}`, w.marie.id, w.paul.id, at(i), at(i), w.marie.id, at(i), w.paul.id);
+    }
+    for (const reader of [w.marie.id, w.remi.id, w.paul.id]) {
+      await as(w.a, reader);
+      const seen = await leaves(w.a);
+      expect(seen[0], reader).toMatchObject({ id: r.id, status: 'pending' });
+      expect(seen.filter((x) => x.status === 'pending')).toHaveLength(1);
+      // Les décidées restent bornées, les plus récentes d'abord.
+      expect(seen).toHaveLength(LEAVE_LIST_MAX + 1);
+      expect(seen[1]!.id).toBe(`x-${LEAVE_LIST_MAX + 4}`);
+    }
+    // Qui valide peut toujours la décider.
+    await as(w.a, w.remi.id);
+    expect((await w.a.call('workcal.leaveDecide', { id: r.id, rev: r.rev, decision: 'refuse' })).requests.filter((x) => x.status === 'pending')).toEqual([]);
+  }, 60_000);
+});
+
+describe('BAO-27 relance 1 : limites dites au guide (constats, pas des règles nouvelles)', () => {
+  it('deux demandes en attente qui se chevauchent sont acceptées et se décident séparément', async () => {
+    const w = await team();
+    const wide = await ask(w);
+    const narrow = await ask(w, span('2031-03-12', '2031-03-13'));
+    expect((await leaves(w.a)).filter((x) => x.status === 'pending').map((x) => x.id).sort()).toEqual([wide.id, narrow.id].sort());
+    await as(w.a, w.remi.id);
+    await w.a.call('workcal.leaveDecide', { id: narrow.id, rev: narrow.rev, decision: 'refuse' });
+    const after = await leaves(w.a);
+    expect(after.find((x) => x.id === wide.id)!.status).toBe('pending');
+    expect(after.find((x) => x.id === narrow.id)!.status).toBe('refused');
+  }, 60_000);
+
+  it('une absence validée déjà couverte par une saisie plus large reste « à inscrire » ; l’inscrire ne change aucun calcul', async () => {
+    const w = await team();
+    // Marie a saisi elle-même trois semaines d'absence, puis demande la semaine du milieu.
+    await as(w.a, w.marie.id);
+    await w.a.call('workcal.setPerson', { account: w.marie.id, name: null, rhythms: [], off: [span('2031-03-03', '2031-03-21')], worked: [] });
+    const r = await ask(w);
+    await as(w.a, w.remi.id);
+    await w.a.call('workcal.leaveDecide', { id: r.id, rev: r.rev, decision: 'approve' });
+    await as(w.a, w.marie.id);
+    expect((await leaves(w.a))[0]).toMatchObject({ status: 'approved', recorded: false });
+    // Le calendrier résolu de Marie, jour par jour sur mars 2031 : ce que lisent les échéances et la charge.
+    const march = () => Array.from({ length: 31 }, (_, i) => isWorkday(readCalendarOf(w.a.requireSession().db, 'Marie').calendar, `2031-03-${String(i + 1).padStart(2, '0')}`));
+    const before = march();
+    expect(before[9]).toBe(false);
+    await record(w, w.marie.id);
+    await as(w.a, w.marie.id);
+    expect((await leaves(w.a))[0]).toMatchObject({ status: 'approved', recorded: true });
+    expect(march()).toEqual(before);
+    // La saisie plus large est toujours là, avec l'absence inscrite à l'intérieur.
+    expect((await w.a.call('workcal.get')).people[0]!.off.map((o) => [o.from, o.to])).toEqual(expect.arrayContaining([['2031-03-03', '2031-03-21'], ['2031-03-10', '2031-03-14']]));
   }, 60_000);
 });
 

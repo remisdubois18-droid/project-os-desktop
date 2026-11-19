@@ -11,7 +11,7 @@ export const LEAVE_TITLE = 'Demander une absence et la faire valider';
 export const LEAVE_OPTIONAL_NOTE =
   'La validation est une aide ; elle n’est pas exigée. Vous pouvez toujours écrire vos jours non travaillés directement, ci-dessus, sans rien demander.';
 export const LEAVE_STATION_NOTE =
-  'Cette demande reste sur ce poste : elle n’est copiée sur aucun autre ordinateur, et la personne qui valide doit ouvrir son compte sur ce poste. Seule l’absence validée, une fois inscrite dans vos jours, est copiée comme toute autre absence.';
+  'Cette demande reste sur ce poste : elle n’est pas envoyée aux autres postes par la synchronisation, et la personne qui valide doit ouvrir son compte sur ce poste. Seule la sauvegarde complète de ce poste la contient (dates et états, sans motif). Seule l’absence validée, une fois inscrite dans vos jours, est copiée comme toute autre absence.';
 export const LEAVE_NO_REASON_NOTE = 'Aucun motif n’est demandé ni gardé : seulement les dates et la partie de journée. Un refus est donné sans commentaire.';
 export const LEAVE_WHO_NOTE =
   'Une demande est validée ou refusée par un Administrateur ou par votre responsable (N+1), jamais par vous-même, et jamais automatiquement. Tant qu’une absence validée n’est pas inscrite dans les jours de la personne, elle ne compte dans aucun calcul.';
