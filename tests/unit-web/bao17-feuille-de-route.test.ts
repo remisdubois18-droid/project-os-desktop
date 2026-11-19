@@ -72,9 +72,9 @@ describe('BAO-17 — onglet « Feuille de route » : lignes', () => {
     expect(html).toContain('TRV — Travaux');
     expect(html.match(/data-roadmap-bar=/g)).toHaveLength(1); // Voirie : aucune barre
     expect(html).toContain('Aucune date');
-    expect(html).toContain('data-roadmap-phase="cadrage"');
+    expect(html).toContain('data-roadmap-step="cadrage"');
     expect(html).toContain('▲!');
-    expect(html).not.toContain('data-roadmap-phase="realisation"'); // fin non planifiée : aucune marque
+    expect(html).not.toContain('data-roadmap-step="realisation"'); // fin non planifiée : aucune marque
     expect(html).toContain('data-roadmap-milestone="J-3"');
     expect(html).toContain('roadmap-today');
     expect(html).toContain('1 dépendance en conflit');
