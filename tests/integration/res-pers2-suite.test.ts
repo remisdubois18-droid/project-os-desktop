@@ -1,6 +1,7 @@
 /**
  * RES-PERS2 (UC-18, UC-16) contre le vrai serveur — suites de RES-PERS d'après les réponses du propriétaire du 2026-11-18 (D-255) :
- *   1. la liste est tenue aussi par les responsables de projet (droits, en équipe) ; retirer une personne reste à l'Administrateur ;
+ *   1. la liste est tenue aussi par les responsables de projet (droits, en équipe), retirer une personne compris (réponse du propriétaire du
+ *      2026-11-18, D-256 : « Oui, eux aussi ») ;
  *   2. « ce sont deux personnes différentes » s'enregistre, tait la proposition et les signalements, se lève ; jamais une fusion ;
  *   3. un compte qui ne lit qu'une partie d'un projet voit la charge regroupée par personne, comme un lecteur complet ;
  *   4. l'export anonymisé ne laisse aucun nom d'un refus en clair ; la table est propre au poste.
@@ -12,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildRules } from '../../src/core/access/catalog';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
+import { PEOPLE_DISTINCT_MAX } from '../../src/core/people';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
@@ -65,18 +67,21 @@ const table = (a: BackendApp, name: string) => a.requireSession().db.all<Record<
 const count = (a: BackendApp, name: string) => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${name}`)!.n;
 
 /* ============================================================================================ 1. Droits */
-const WRITES = ['people.add', 'people.rename', 'people.setAccount', 'people.merge', 'people.unmerge', 'people.markDistinct', 'people.unmarkDistinct'];
+const WRITES = ['people.add', 'people.rename', 'people.setAccount', 'people.remove', 'people.merge', 'people.unmerge', 'people.markDistinct', 'people.unmarkDistinct'];
 
 describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables de projet', () => {
-  it('catalogue : les sept écritures sont des écritures ordinaires de l’espace, accordées sur une portée quelconque ; retirer reste d’administration ; aucune n’est « toujours permise » ni « tout compte »', () => {
+  it('catalogue : les huit écritures, retirer compris, sont des écritures ordinaires de l’espace, accordées sur une portée quelconque ; plus aucune n’est d’administration ; aucune n’est « toujours permise » ni « tout compte »', () => {
     const rules = buildRules(API_MODULE_PARAMS);
+    // Toutes les méthodes du module, lues au catalogue (pas seulement la liste écrite ici) : huit écritures et une lecture.
+    const all = [...rules.keys()].filter((m) => m.startsWith('people.')).sort();
+    expect(all).toEqual([...WRITES, 'people.list'].sort());
+    expect(all.filter((m) => rules.get(m)!.nature === 'admin')).toEqual([]);
+    expect(all.filter((m) => rules.get(m)!.nature === 'write').sort()).toEqual([...WRITES].sort());
     for (const m of WRITES) {
       expect(rules.get(m), m).toMatchObject({ nature: 'write', group: 'access', anyScope: true, target: { kind: 'workspace' } });
       expect(rules.get(m)!.always, m).toBeUndefined();
       expect(rules.get(m)!.anyAccount, m).toBeUndefined();
     }
-    expect(rules.get('people.remove')).toMatchObject({ nature: 'admin', group: 'access', target: { kind: 'workspace' } });
-    expect(rules.get('people.remove')!.anyScope).toBeUndefined();
     expect(rules.get('people.list')).toMatchObject({ nature: 'read', group: 'access', anyScope: true });
   });
 
@@ -86,7 +91,7 @@ describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables d
     expect(JSON.stringify(preset.permissions)).not.toContain('admin');
   });
 
-  it('un Responsable de projet attribué sur UN projet inscrit, renomme, lie et délie, fusionne (confirmé), défait, refuse et lève un refus ; retirer lui est refusé', async () => {
+  it('un Responsable de projet attribué sur UN projet inscrit, renomme, lie et délie, fusionne (confirmé), défait, refuse, lève un refus et retire une personne', async () => {
     const { a, alpha, admin, member } = await team();
     const zoe = await member('Zoé Chef', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: alpha.id });
     const added = await a.call('people.add', { name: 'Ana Prestataire' });
@@ -106,11 +111,14 @@ describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables d
     // Refus mémorisé et levée du refus.
     expect(pairs(await mark(a, 'Ana Presta', 'A. Presta'))).toEqual([['A. Presta', 'Ana Presta']]);
     expect(pairs(await unmark(a, 'Ana Presta', 'A. Presta'))).toEqual([]);
-    // Retirer une personne : reste à l'Administrateur.
-    await expect(a.call('people.remove', { id: ana.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(count(a, 'people')).toBe(2);
-    await a.call('access.selectAccount', { accountId: admin.id });
+    // Retirer une personne (D-256 : « Oui, eux aussi ») : le Responsable d'un seul projet retire, ses autres écritures comprises.
+    await a.call('people.merge', { keep: 'Ana Presta', absorb: 'A. Presta', confirmed: true });
+    expect({ people: count(a, 'people'), aliases: count(a, 'people_aliases') }).toEqual({ people: 2, aliases: 1 });
     expect((await a.call('people.remove', { id: ana.id })).people.map((p) => p.name)).toEqual(['Zoé Chef']);
+    expect({ people: count(a, 'people'), aliases: count(a, 'people_aliases') }).toEqual({ people: 1, aliases: 0 });
+    // L'Administrateur garde tout.
+    await a.call('access.selectAccount', { accountId: admin.id });
+    expect((await a.call('people.remove', { id: z.id })).people).toEqual([]);
   }, 60_000);
 
   it('Contributeur, Valideur, Observateur (sur l’espace), lecteur d’un projet et compte sans attribution : aucune écriture, rien d’écrit', async () => {
@@ -147,6 +155,7 @@ describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables d
 
   it('une écriture accordée seulement sous condition (règle) ne tient pas la liste ; un rôle fait main « toutes les écritures » sur un projet la tient', async () => {
     const { a, alpha, member } = await team();
+    const seeded = (await a.call('people.add', { name: 'Ana Prestataire' })).people[0]!;
     await member('Rita Règle', {
       permissions: [
         { grant: { kind: 'nature', nature: 'read' }, scope: WS },
@@ -155,8 +164,57 @@ describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables d
     });
     await expect(a.call('people.add', { name: 'Autre Personne' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(mark(a, 'Jean Martin', 'J. Martin')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Retirer refusé sous règle, comme les autres écritures : la personne inscrite par l'Administrateur reste.
+    await expect(a.call('people.remove', { id: seeded.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(count(a, 'people')).toBe(1);
     await member('Max Main', { permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'project', projectId: alpha.id } }] });
-    expect((await a.call('people.add', { name: 'Autre Personne' })).people.map((p) => p.name)).toEqual(['Autre Personne']);
+    expect((await a.call('people.add', { name: 'Autre Personne' })).people.map((p) => p.name)).toEqual(['Ana Prestataire', 'Autre Personne']);
+    expect((await a.call('people.remove', { id: seeded.id })).people.map((p) => p.name)).toEqual(['Autre Personne']);
+  }, 60_000);
+
+  /* Relance 1 — rôles faits main : ce que le guide dit (qui d'autre tient la liste), prouvé rôle par rôle. */
+  const READ_WS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+
+  it('rôle fait main « Comptes et droits en écriture » (groupe `access`), sur un seul projet : il tient la liste, retirer compris', async () => {
+    const { a, alpha, member } = await team();
+    await member('Gus Groupe', { permissions: [READ_WS, { grant: { kind: 'group', group: 'access', nature: 'write' }, scope: { kind: 'project', projectId: alpha.id } }] });
+    const ana = (await a.call('people.add', { name: 'Ana Prestataire' })).people[0]!;
+    expect(pairs(await mark(a, 'Ana Prestataire', 'A. Prestataire'))).toEqual([['A. Prestataire', 'Ana Prestataire']]);
+    expect((await a.call('people.remove', { id: ana.id })).people).toEqual([]);
+    // Ce groupe en écriture ne donne pas l'administration des comptes.
+    await expect(a.call('access.createAccount', { name: 'Intrus' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }, 60_000);
+
+  it('rôle fait main « capacité nommée seule » : la capacité nommée est accordée, pas les autres écritures de la liste', async () => {
+    const { a, alpha, admin, member } = await team();
+    const ana = (await a.call('people.add', { name: 'Ana Prestataire' })).people[0]!;
+    await member('Nina Nommée', { permissions: [READ_WS, { grant: { kind: 'capability', method: 'people.remove' }, scope: { kind: 'project', projectId: alpha.id } }] });
+    for (const [method, params] of [
+      ['people.add', { name: 'Autre Personne' }],
+      ['people.rename', { id: ana.id, name: 'Ana P.' }],
+      ['people.merge', { keep: 'Ana Prestataire', absorb: 'A. Prestataire', confirmed: true }],
+      ['people.markDistinct', { names: ['Ana Prestataire', 'A. Prestataire'] }],
+    ] as [string, unknown][]) await expect(callAny(a, method, params), method).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await a.call('people.remove', { id: ana.id })).people).toEqual([]);
+    // Et l'inverse : « inscrire » nommée seule n'accorde pas « retirer ».
+    await a.call('access.selectAccount', { accountId: admin.id });
+    const paul = (await a.call('people.add', { name: 'Paul Roux' })).people[0]!;
+    await member('Inès Inscrit', { permissions: [READ_WS, { grant: { kind: 'capability', method: 'people.add' }, scope: WS }] });
+    expect((await a.call('people.add', { name: 'Autre Personne' })).people.map((p) => p.name)).toEqual(['Autre Personne', 'Paul Roux']);
+    await expect(a.call('people.remove', { id: paul.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }, 60_000);
+
+  it('rôle fait main « toutes les écritures » limité à UN objet, ou à UN type d’élément : il tient la liste de tout l’espace, retirer compris (dit au guide)', async () => {
+    const { a, alpha, admin, action, member } = await team();
+    const item = await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
+    const ana = (await a.call('people.add', { name: 'Ana Prestataire' })).people[0]!;
+    await member('Odile Objet', { permissions: [READ_WS, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: item.id } }] });
+    expect((await a.call('people.add', { name: 'Autre Personne' })).people.map((p) => p.name)).toEqual(['Ana Prestataire', 'Autre Personne']);
+    expect((await a.call('people.remove', { id: ana.id })).people.map((p) => p.name)).toEqual(['Autre Personne']);
+    await a.call('access.selectAccount', { accountId: admin.id });
+    const paul = (await a.call('people.add', { name: 'Paul Roux' })).people.find((p) => p.name === 'Paul Roux')!;
+    await member('Théo Type', { permissions: [READ_WS, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'action' } }] });
+    expect((await a.call('people.remove', { id: paul.id })).people.map((p) => p.name)).toEqual(['Autre Personne']);
   }, 60_000);
 });
 
@@ -225,6 +283,52 @@ describe('RES-PERS2 — refus mémorisé : « ce sont deux personnes différente
     expect(pairs(await unmark(a, 'Jean Martin', 'J. Martin'))).toEqual([]);
     // Lever un refus n'est pas non plus une fusion, ni ne défait celle qui existe.
     expect(count(a, 'people_aliases')).toBe(1);
+  });
+
+  it('borne : le refus de trop est refusé à `PEOPLE_DISTINCT_MAX` lignes, accepté une ligne avant ; une redite reste sans effet à la borne', async () => {
+    const { a } = await world();
+    expect(PEOPLE_DISTINCT_MAX).toBe(2000);
+    const db = a.requireSession().db;
+    // Lignes posées directement (2 000 appels seraient lents) : paires quelconques, la borne compte les lignes.
+    const fill = (from: number, to: number) => {
+      for (let i = from; i < to; i += 1) db.run('INSERT INTO people_distinct (name_a, name_b, decided_at, decided_by) VALUES (?, ?, ?, ?)', `Nom ${i}`, `Nom ${i} bis`, '2026-10-05T08:00:00.000Z', 'Testeur');
+    };
+    fill(0, PEOPLE_DISTINCT_MAX - 1);
+    // Une ligne avant la borne : accepté.
+    expect((await mark(a, 'Jean Martin', 'J. Martin')).distinct).toHaveLength(PEOPLE_DISTINCT_MAX);
+    // À la borne : refusé, rien d'écrit ; la redite d'un refus déjà enregistré reste sans effet (pas une erreur).
+    await expect(mark(a, 'Paul Roux', 'P. Roux')).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'La liste garde 2000 refus au plus : levez-en un (« Proposer à nouveau ») avant d’en enregistrer un autre.',
+    });
+    expect(count(a, 'people_distinct')).toBe(PEOPLE_DISTINCT_MAX);
+    expect((await mark(a, 'J. Martin', 'Jean Martin')).distinct).toHaveLength(PEOPLE_DISTINCT_MAX);
+    // Lever un refus rend la place.
+    await unmark(a, 'Jean Martin', 'J. Martin');
+    expect(pairs(await mark(a, 'Paul Roux', 'P. Roux'))).toContainEqual(['P. Roux', 'Paul Roux']);
+    expect(count(a, 'people_distinct')).toBe(PEOPLE_DISTINCT_MAX);
+  }, 120_000);
+
+  it('ordre des paires : une ligne enregistrée dans l’autre ordre (autre règle de tri) est reconnue — redite sans doublon inversé, proposition tue, levée sans NOT_FOUND', async () => {
+    const { a, alpha, beta, action } = await world();
+    await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
+    await action(beta.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
+    // Ligne écrite à l'envers de l'ordre d'aujourd'hui (« J. Martin » avant « Jean Martin »), comme l'aurait fait un autre tri.
+    a.requireSession().db.run('INSERT INTO people_distinct (name_a, name_b, decided_at, decided_by) VALUES (?, ?, ?, ?)', 'Jean Martin', 'J. Martin', '2026-10-05T08:00:00.000Z', 'Ancien');
+    const stored = [{ name_a: 'Jean Martin', name_b: 'J. Martin', decided_at: '2026-10-05T08:00:00.000Z', decided_by: 'Ancien' }];
+    // La proposition reste tue.
+    expect((await a.call('portfolio.workload', { period: 'week' })).nameWarnings.filter((n) => n.kind === 'variants')).toEqual([]);
+    // Redite, dans les deux sens : aucune ligne nouvelle, date et auteur d'origine gardés.
+    expect(pairs(await mark(a, 'J. Martin', 'Jean Martin'))).toEqual([['Jean Martin', 'J. Martin']]);
+    expect(pairs(await mark(a, 'Jean Martin', 'J. Martin'))).toEqual([['Jean Martin', 'J. Martin']]);
+    expect(table(a, 'people_distinct')).toEqual(stored);
+    // Levée, dans le sens d'aujourd'hui : la ligne inversée est retirée, pas de NOT_FOUND.
+    expect(pairs(await unmark(a, 'J. Martin', 'Jean Martin'))).toEqual([]);
+    expect(count(a, 'people_distinct')).toBe(0);
+    await expect(unmark(a, 'J. Martin', 'Jean Martin')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // Et dans l'autre sens de l'appel.
+    a.requireSession().db.run('INSERT INTO people_distinct (name_a, name_b, decided_at, decided_by) VALUES (?, ?, ?, ?)', 'Jean Martin', 'J. Martin', '2026-10-05T08:00:00.000Z', 'Ancien');
+    expect(pairs(await unmark(a, 'Jean Martin', 'J. Martin'))).toEqual([]);
   });
 
   it('retirer ou renommer une personne ne touche pas les refus (ils valent pour deux noms écrits ainsi)', async () => {
