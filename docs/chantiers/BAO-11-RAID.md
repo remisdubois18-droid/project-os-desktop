@@ -8,7 +8,7 @@
   « Rappels ») : **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx`) ; l'orchestrateur le dit par une relance.
   Décision de la coordination (relecture du moment A, D-259) : BAO-11 est le **titulaire unique** des fichiers des rappels
   pendant la vague ; BAO-10 (étape 5) emploie ensuite ce point d'extension, sans passage propre.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (étapes 1 à 3 ; étape 4 en attente de l'intégration de BAO-21)
 - **Niveau du modèle** : **proposé : niveau 1, Opus 5.5, effort moyen.** Raison : calculs purs et écrans ; aucune méthode
   d'écriture nouvelle, aucune table, aucun droit nouveau, aucune donnée personnelle nouvelle (les écritures passent par
   `items.update`, `links.create` et `links.delete`, déjà contrôlées). **Niveau 1 confirmé par la coordination** (relecture du
@@ -275,3 +275,5 @@ place est un point de coordination, tranché : étape 4, point d'extension « é
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 livrée sur la branche** (bloc `modules.raid`, vue RAID, exemple « Problème »). Détail au bilan de session
+ci-dessous (fichiers, preuves, limites).
