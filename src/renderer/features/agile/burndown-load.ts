@@ -3,9 +3,12 @@
  * (comme l'historique du projet, `ProjectHistory.tsx`) : burndown seulement si le compte lit tout l'historique et tous les éléments
  * du projet (`history.list` et `items.get` à « yes ») et si le projet n'est pas une copie partielle ; sinon AUCUN appel (aucun
  * refus inscrit au Journal en équipe). Historique lu page par page (`limit` 1000, `beforeSeq`, ordre décroissant de `seq`), genre
- * `item` seulement, jusqu'au premier événement d'un jour antérieur au début du sprint. Jours de l'équipe par `loadTeamCalendar`.
+ * `item` seulement, jusqu'à une page ENTIÈRE dont tous les événements sont d'un jour antérieur au début du sprint (relance 1) :
+ * l'ordre des `seq` n'est pas celui des dates, une opération reçue tard d'un autre poste gardant son heure d'origine sous un seq
+ * local plus grand. Limite : un événement du sprint de seq plus petit que toute une page antérieure au sprint (poste resté hors
+ * ligne plus de 1000 événements d'éléments) n'est pas relu. Jours de l'équipe par `loadTeamCalendar`.
  */
-import type { HistoryEvent } from '../../../core/contracts/entities';
+import type { ChangeNotice, HistoryEvent } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import type { AccountPin } from '../../api/client';
 import type { Decision } from '../../components/permissions';
@@ -35,9 +38,17 @@ export async function loadBurndownData(projectId: string, copy: boolean, start: 
     if (page >= BURNDOWN_MAX_PAGES) return { kind: 'too-long' };
     const batch = await deps.listHistory(history.account, { projectId, kinds: ['item'], limit: BURNDOWN_PAGE, ...(beforeSeq === undefined ? {} : { beforeSeq }) });
     events.push(...batch);
-    const oldest = batch[batch.length - 1];
-    if (batch.length < BURNDOWN_PAGE || !oldest || toIsoDate(new Date(oldest.at)) < start) break;
-    beforeSeq = oldest.seq;
+    if (batch.length < BURNDOWN_PAGE || batch.every((e) => toIsoDate(new Date(e.at)) < start)) break;
+    beforeSeq = batch[batch.length - 1]!.seq;
   }
   return { kind: 'ok', events, isWorkday: await deps.loadTeamCalendar(projectId) };
 }
+
+/**
+ * Relecture du burndown (relance 1) : seulement sur un avis d'élément de CE projet (état, sprint, points, suppression,
+ * migration), de droits (`access*`) ou de jours de travail (`workcal.*`) ; jamais à chaque autre écriture du projet.
+ */
+export const burndownRefresh =
+  (projectId: string) =>
+  (notices: readonly ChangeNotice[]): boolean =>
+    notices.some((n) => (n.entityKind === 'item' && n.projectId === projectId) || n.entityKind.startsWith('access') || n.action.startsWith('workcal.'));
