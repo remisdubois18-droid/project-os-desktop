@@ -23,7 +23,7 @@
 import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
-import { personResolver, type PeopleDirectory } from '../../../core/people';
+import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
 import { labelsWrittenIn, maskNotices, maskText, unmaskReply, unmaskReplyChecked, unmaskText, type KnownData, type TextMask } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
@@ -48,7 +48,8 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
   // Liste des personnes lue par l'API (`people.list`, ouverte à tout compte qui lit un projet) : ce module ne nomme pas
   // le registre de la session hors de son service propriétaire (règle de confinement des secrets).
   const listed = await optional(() => call('people.list', undefined) as Promise<PeopleState>);
-  const directory: PeopleDirectory = { people: (listed?.people ?? []).map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })) };
+  // Seule fabrique de la liste (RES-PERS2, CH-12) : aucune copie faite main (coordination, intégration de D-256).
+  const directory: PeopleDirectory = directoryOf(listed ?? { people: [] });
   const resolver = personResolver(directory);
   /** Nom de la personne → ses écritures (le nom d'abord), dans l'ordre de découverte. */
   const groups = new Map<string, string[]>();
