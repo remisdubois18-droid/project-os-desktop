@@ -116,8 +116,13 @@ describe('Microsoft 365 : compte rendu publié joint au courriel', () => {
     expect(m.piece.headers).toMatch(/Content-Type: application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/);
     expect(m.piece.headers).toContain(`Content-Disposition: attachment; filename="${preview.attachment!.fileName}"`);
     expect(m.piece.headers).toMatch(/Content-Transfer-Encoding: base64/);
-    // Lignes de 76 caractères au plus (RFC 2045).
-    expect(sim.mails[0]!.split('\r\n').every((l) => l.length <= 998)).toBe(true);
+    // Contenu encodé en base64 : lignes de 76 caractères au plus (RFC 2045), les lignes pleines en font 76 ; toute
+    // ligne du message, en-têtes compris : 998 caractères au plus (RFC 5322).
+    const lines = sim.mails[0]!.split('\r\n');
+    const encoded = lines.filter((l) => l.length >= 60 && /^[A-Za-z0-9+/]+=*$/.test(l));
+    expect(encoded.length).toBeGreaterThan(10);
+    expect(Math.max(...encoded.map((l) => l.length))).toBe(76);
+    expect(lines.every((l) => l.length <= 998)).toBe(true);
     expect(m.piece.body.subarray(0, 2).toString('latin1')).toBe('PK');
     expect(m.piece.body.length).toBe(preview.attachment!.size);
     expect(sha(m.piece.body)).toBe(preview.attachment!.sha256);
@@ -213,7 +218,7 @@ describe('Microsoft 365 : compte rendu publié joint au courriel', () => {
     }) as never);
     const before = sim.graphLog.length;
     const input = mail({ minutes: { version: 1, format: 'html' } });
-    const refused = { code: 'VALIDATION', message: expect.stringMatching(/au-delà de 3 Mo.*Rien n’a été envoyé/) };
+    const refused = { code: 'VALIDATION', message: expect.stringMatching(/au-delà de 2 Mo.*Rien n’a été envoyé/) };
     await expect(app.call('connectors.m365MailPreview', input)).rejects.toMatchObject(refused);
     await expect(app.call('connectors.m365MailSend', { ...input, fingerprint: 'x', consent: true })).rejects.toMatchObject(refused);
     expect(spy.mock.calls.filter((c) => c[0] === 'meetings.exportMinutes')).toHaveLength(2);
@@ -223,6 +228,32 @@ describe('Microsoft 365 : compte rendu publié joint au courriel', () => {
     expect(workFolders()).toEqual([]);
     // Juste sous la limite : accepté (la limite est celle du fichier joint, pas du message encodé).
     expect((await app.call('connectors.m365MailPreview', input)).attachment!.size).toBeLessThan(M365_ATTACHMENT_MAX_BYTES);
+  });
+
+  it('borne à 2 Mo : la pièce est encodée deux fois, la requête remise à Graph reste sous 4 Mo pour une pièce à la limite', async () => {
+    // La pièce est encodée en base64 dans le message, puis le message entier l'est encore pour `me/sendMail` : la
+    // requête pèse environ 1,8 fois la pièce. 4 Mo est l'ordre de grandeur visé par la relance 1 ; aucune limite de
+    // Microsoft n'est confirmée sur un compte réel (limite écrite au guide).
+    expect(M365_ATTACHMENT_MAX_BYTES).toBe(2 * 1024 * 1024);
+    await publish();
+    const input = mail({ minutes: { version: 1, format: 'html' } });
+    const plain = (await app.call('connectors.m365MailPreview', input)).attachment!.size;
+    const real = app.call.bind(app) as (m: string, p?: unknown) => Promise<unknown>;
+    const spy = vi.spyOn(app, 'call').mockImplementation((async (m: string, p?: { targetPath?: string }) => {
+      const r = await real(m, p);
+      if (m === 'meetings.exportMinutes' && p?.targetPath) appendFileSync((r as { written: { path: string } }).written.path, Buffer.alloc(M365_ATTACHMENT_MAX_BYTES - plain));
+      return r;
+    }) as never);
+    const preview = await app.call('connectors.m365MailPreview', input);
+    expect(preview.attachment!.size).toBe(M365_ATTACHMENT_MAX_BYTES);
+    const sent = await app.call('connectors.m365MailSend', { ...input, fingerprint: preview.fingerprint, consent: true });
+    spy.mockRestore();
+    expect(sent.outcome).toBe('sent');
+    const request = sim.graphLog.filter((l) => l.method === 'POST' && /sendMail/.test(l.path)).at(-1)!;
+    const bytes = Buffer.byteLength(request.body, 'utf8');
+    expect(bytes).toBeGreaterThan(M365_ATTACHMENT_MAX_BYTES);
+    expect(bytes).toBeLessThan(4 * 1024 * 1024);
+    expect(workFolders()).toEqual([]);
   });
 });
 

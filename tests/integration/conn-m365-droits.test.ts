@@ -6,10 +6,11 @@
  * Vérifie, un essai par refus : un Responsable de projet relie **son propre** compte et envoie dans **son** projet ;
  * il ne voit que ses comptes ; il ne se sert pas du compte d'un autre ; il ne déconnecte ni ne retire le compte d'un
  * autre ; il n'envoie pas pour un projet qui n'est pas le sien ; l'Administrateur garde ce qu'il avait (il voit tout,
- * déconnecte et retire, ne se sert jamais du compte d'un autre) ; Contributeur, Valideur et Observateur restent refusés.
+ * déconnecte et retire, ne se sert jamais du compte d'un autre) ; Contributeur, Valideur et Observateur restent refusés
+ * par le contrôle d'accès lui-même (message exigé), sur leur propre compte ; le Journal ne porte que le libellé du compte.
  */
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { M365Account } from '../../src/core/contracts/api/connectors';
@@ -24,6 +25,8 @@ let projectA: string;
 let projectB: string;
 /** Comptes Project OS de l'équipe, par clé de préréglage (deux Responsables : `responsable-projet` et `second`). */
 let accounts: Record<string, string>;
+/** Rôles copiés des préréglages, par clé de préréglage. */
+let roles: Record<string, string>;
 
 beforeAll(async () => {
   sim = await startSimulatedM365();
@@ -43,6 +46,7 @@ beforeEach(async () => {
   projectB = (await app.call('projects.create', { name: 'Projet B', methodKey: 'builtin.simple' })).id;
   const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
   accounts = { administrateur: owner.id };
+  roles = {};
   // Chaque préréglage copié dans un rôle, attribué sur le projet A seulement (l'Administrateur a l'espace).
   for (const p of await app.call('access.presets')) {
     if (p.key === 'administrateur') continue;
@@ -50,6 +54,7 @@ beforeEach(async () => {
     const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
     await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: projectA } });
     accounts[p.key] = acc.id;
+    roles[p.key] = role.id;
     if (p.key === 'responsable-projet') {
       const second = await app.call('access.createAccount', { name: 'Second responsable' });
       await app.call('access.assign', { accountId: second.id, roleId: role.id, scope: { kind: 'project', projectId: projectA } });
@@ -198,6 +203,70 @@ describe('Microsoft 365 : refus pour un Responsable de projet (un essai par refu
   });
 });
 
+describe('Microsoft 365 : le Journal ne contourne pas « Seulement le sien » (relance 1)', () => {
+  const PERSONAL = () => ['camille.essai@exemple.test', 'camille.essai', 'Camille Essai', sim.clientId, sim.tenant];
+
+  /** Vie complète d'un compte relié par l'Administrateur : créé, connecté, déconnecté, retiré. */
+  async function lifeOfAdministratorAccount(): Promise<void> {
+    await as('administrateur');
+    const other = await connected('Compte de l’administrateur');
+    // L'adresse reste dans la table : l'Administrateur la lit toujours dans sa liste.
+    expect(other.username).toBe('camille.essai@exemple.test');
+    await app.call('connectors.m365Disconnect', { id: other.id });
+    const again = (await app.call('connectors.m365Accounts')).find((x) => x.id === other.id)!;
+    expect(again.username).toBe('camille.essai@exemple.test');
+    await app.call('connectors.m365Archive', { id: other.id, rev: again.rev });
+  }
+
+  it('la vie du compte écrite au Journal ne porte que son libellé : ni adresse, ni nom, ni application, ni annuaire (lu par l’Administrateur, seul lecteur de ces événements)', async () => {
+    await lifeOfAdministratorAccount();
+    const page = await app.call('backup.auditQuery', { limit: 200, elementTypes: ['m365_account'] });
+    expect(page.events.map((e) => e.action).sort()).toEqual(['archived', 'created', 'secret_cleared', 'secret_set']);
+    for (const e of page.events) expect(JSON.stringify(e.data)).toContain('Compte de l’administrateur');
+    const all = JSON.stringify((await app.call('backup.auditQuery', { limit: 200 })).events);
+    for (const clear of PERSONAL()) expect(all).not.toContain(clear);
+  });
+
+  it('un Responsable attribué sur l’espace lit le Journal : aucun événement de la vie du compte de l’Administrateur, donc ni son adresse ni son libellé', async () => {
+    await lifeOfAdministratorAccount();
+    const wide = await app.call('access.createAccount', { name: 'Responsable de l’espace' });
+    await app.call('access.assign', { accountId: wide.id, roleId: roles['responsable-projet']!, scope: WS });
+    await app.call('access.selectAccount', { accountId: wide.id });
+    // La liste des comptes lui cache celui de l'Administrateur…
+    expect(await app.call('connectors.m365Accounts', { includeArchived: true })).toEqual([]);
+    // … et le Journal de l'espace, qu'il a le droit de lire, ne le lui apprend pas : un événement sans projet n'est
+    // rendu qu'à l'administrateur (SEC-5, `backup/audit.ts`), filtres compris.
+    for (const filters of [{}, { projectId: null }, { elementTypes: ['m365_account'] }, { text: 'camille' }, { text: 'Compte de l’administrateur' }]) {
+      const page = await app.call('backup.auditQuery', { limit: 200, ...filters });
+      expect(page.events.filter((e) => e.entityKind === 'm365_account')).toEqual([]);
+      const text = JSON.stringify(page.events);
+      for (const clear of [...PERSONAL(), 'Compte de l’administrateur']) expect(text).not.toContain(clear);
+    }
+    // Témoin : il lit bien le Journal (la création du projet A y est).
+    expect((await app.call('backup.auditQuery', { limit: 200 })).events.some((e) => e.entityKind === 'project')).toBe(true);
+    expect(JSON.stringify(await app.call('history.list', {}))).not.toContain('camille.essai');
+  });
+});
+
+describe('Microsoft 365 : la liste ne relit les permissions que si la réponse en dépend (relance 1)', () => {
+  it('seulement ses propres comptes : aucune lecture des droits ; dès qu’un compte d’un autre existe : lecture, et il reste caché', async () => {
+    await as('responsable-projet');
+    await connected('Compte du responsable');
+    const spy = vi.spyOn(app, 'call');
+    // Appels imbriqués du service vers le module des droits (ils passent par cette même `app.call`).
+    const nested = () => spy.mock.calls.map((c) => c[0] as string).filter((m) => m.startsWith('access.'));
+    expect(await listed()).toEqual(['Compte du responsable']);
+    expect(nested()).toEqual([]);
+    await as('administrateur');
+    await create('Compte de l’administrateur');
+    await as('responsable-projet');
+    spy.mockClear();
+    expect(await listed()).toEqual(['Compte du responsable']);
+    expect(nested()).toContain('access.myPermissions');
+    spy.mockRestore();
+  });
+});
+
 describe('Microsoft 365 : l’Administrateur garde ce qu’il avait', () => {
   it('déconnecte et retire le compte d’un Responsable, sans jamais s’en servir', async () => {
     await as('responsable-projet');
@@ -229,28 +298,60 @@ describe('Microsoft 365 : l’administration d’un seul projet n’est pas cell
   });
 });
 
-describe('Microsoft 365 : Contributeur, Valideur et Observateur restent refusés', () => {
+describe('Microsoft 365 : Contributeur, Valideur et Observateur restent refusés par le contrôle d’accès', () => {
+  /** Refus du contrôle d'accès lui-même (`core/access/decision.ts`), jamais celui du service (« relié par … »). */
+  const byAccessControl = { code: 'FORBIDDEN', message: expect.stringMatching(/n’a pas la permission/) };
+
   for (const key of ['contributeur', 'valideur', 'observateur']) {
-    it(`${key} : ne crée, ne connecte, ne déconnecte, ne retire, ne relève ni n’envoie ; ne voit aucun compte`, async () => {
-      await as('responsable-projet');
-      const other = await connected('Compte du responsable');
+    it(`${key} : sur son propre compte Microsoft 365 (relié quand il était Responsable) et sans compte, chaque méthode est refusée par le contrôle d’accès`, async () => {
+      // Le compte a été Responsable du projet A, a relié son compte Microsoft 365, puis a perdu ce rôle : le service
+      // n'a aucune raison de refuser (c'est son compte, connecté, dans son projet) ; seul le contrôle d'accès le peut.
+      await as('administrateur');
+      const temporary = await app.call('access.assign', { accountId: accounts[key]!, roleId: roles['responsable-projet']!, scope: { kind: 'project', projectId: projectA } });
+      await as(key);
+      const own = await connected('Son ancien compte');
+      expect(own).toMatchObject({ state: 'connected', mine: true });
+      await as('administrateur');
+      await app.call('access.unassign', { id: temporary.id });
       await as(key);
       const before = network();
-      await expect(create('Refusé')).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365Connect', { id: other.id })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365Test', { id: other.id })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365Disconnect', { id: other.id })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365Archive', { id: other.id, rev: other.rev })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365MailPreview', mail(other.id, projectA))).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365MailSend', { ...mail(other.id, projectA), fingerprint: 'x', consent: true })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365InvitePreview', invite(other.id, projectA))).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365InviteSend', { ...invite(other.id, projectA), fingerprint: 'x', consent: true })).rejects.toMatchObject(denied);
-      await expect(app.call('connectors.m365Agenda', { id: other.id, projectId: projectA, from: '2026-11-01', to: '2026-11-30', filePath: join(env.root, 'c.ics') })).rejects.toMatchObject(denied);
-      // La liste ne rend jamais le compte d'un autre (qu'elle soit refusée ou vide selon les lectures du rôle).
-      const list = await app.call('connectors.m365Accounts').catch(() => [] as M365Account[]);
-      expect(list).toEqual([]);
+      const calls: [string, () => Promise<unknown>][] = [
+        ['m365Create', () => create('Refusé')],
+        ['m365Connect', () => app.call('connectors.m365Connect', { id: own.id })],
+        ['m365Test', () => app.call('connectors.m365Test', { id: own.id })],
+        ['m365Disconnect', () => app.call('connectors.m365Disconnect', { id: own.id })],
+        ['m365Archive', () => app.call('connectors.m365Archive', { id: own.id, rev: own.rev })],
+        ['m365Agenda', () => app.call('connectors.m365Agenda', { id: own.id, projectId: projectA, from: '2026-11-01', to: '2026-11-30', filePath: join(env.root, 'c.ics') })],
+        ['m365MailPreview', () => app.call('connectors.m365MailPreview', mail(own.id, projectA))],
+        ['m365MailSend', () => app.call('connectors.m365MailSend', { ...mail(own.id, projectA), fingerprint: 'x', consent: true })],
+        ['m365InvitePreview', () => app.call('connectors.m365InvitePreview', invite(own.id, projectA))],
+        ['m365InviteSend', () => app.call('connectors.m365InviteSend', { ...invite(own.id, projectA), fingerprint: 'x', consent: true })],
+      ];
+      for (const [name, call] of calls) await expect(call(), name).rejects.toMatchObject(byAccessControl);
       expect(network()).toEqual(before);
-      expect(store.keys()).toEqual([`connectors/m365-${other.id}`]);
+      expect(sim.mails).toHaveLength(0);
+      expect(sim.created).toHaveLength(0);
+      expect(store.keys()).toEqual([`connectors/m365-${own.id}`]);
+      // `m365Accounts` est une lecture : ces trois préréglages ont la lecture des connecteurs, le contrôle d'accès la leur
+      // accorde. Le service ne leur rend que leur propre compte, toujours connecté (rien n'a été modifié ci-dessus).
+      expect((await app.call('connectors.m365Accounts', { includeArchived: true })).map((x) => [x.label, x.state, x.mine])).toEqual([['Son ancien compte', 'connected', true]]);
+    });
+
+    it(`${key} : ne voit jamais le compte d’un autre dans la liste`, async () => {
+      await as('responsable-projet');
+      await connected('Compte du responsable');
+      await as(key);
+      expect(await app.call('connectors.m365Accounts', { includeArchived: true })).toEqual([]);
     });
   }
+
+  it('sans la lecture des connecteurs, la liste des comptes et les traces d’envoi sont refusées par le contrôle d’accès', async () => {
+    await as('administrateur');
+    const narrow = await app.call('access.createAccount', { name: 'Lecteur des objets seulement' });
+    const role = await app.call('access.createRole', { name: 'Objets en lecture', permissions: [{ grant: { kind: 'group', group: 'items', nature: 'read' }, scope: WS }] });
+    await app.call('access.assign', { accountId: narrow.id, roleId: role.id, scope: { kind: 'project', projectId: projectA } });
+    await app.call('access.selectAccount', { accountId: narrow.id });
+    await expect(app.call('connectors.m365Accounts'), 'm365Accounts').rejects.toMatchObject(byAccessControl);
+    await expect(app.call('connectors.m365Sends', { projectId: projectA }), 'm365Sends').rejects.toMatchObject(byAccessControl);
+  });
 });

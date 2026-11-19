@@ -324,8 +324,10 @@ Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois geste
 votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
 connexion, rien n’entre dans un projet et rien n’est envoyé sans votre accord. Le compte et ses jetons de connexion
 restent sur ce poste : ils ne sont pas partagés avec l’équipe. L’historique de la vie du compte (création, connexion,
-déconnexion, retrait — il cite l’application, l’annuaire et votre adresse) reste lui aussi sur ce poste ; seul le résumé
-d’un envoi fait pour un projet entre dans l’historique de ce projet.
+déconnexion, retrait) reste lui aussi sur ce poste et ne cite que le **libellé** du compte : ni votre adresse, ni
+l’application, ni l’annuaire (ils se lisent dans la liste des comptes, par vous et par qui administre les connecteurs).
+Dans le Journal, ces événements ne sont rendus qu’à l’Administrateur. Seul le résumé d’un envoi fait pour un projet
+entre dans l’historique de ce projet ; il garde les adresses complètes.
 
 ### Qui peut relier un compte et envoyer
 
@@ -428,13 +430,17 @@ compte rendu avant de l’envoyer en pièce jointe ») et le courriel part sans 
 actualise la liste après une publication. Si le compte rendu est republié entre l’aperçu et l’envoi, l’accord ne vaut
 plus : l’envoi est refusé et l’aperçu, à revoir, signale qu’une version plus récente existe.
 
-**Taille** : une pièce de plus de **3 Mo** est refusée (« Rien n’a été envoyé ») ; Project OS n’envoie pas en plusieurs
-morceaux. Source : documentation de Microsoft Graph, « Attach large files to Outlook messages or events » (fichier de
-moins de 3 Mo : envoi direct ; de 3 à 150 Mo : session d’envoi en morceaux), lue le 2026-11-18 dans le dépôt public de
-cette documentation (`microsoftgraph/microsoft-graph-docs-contrib`, page datée du 2024-11-07 ; le site
-learn.microsoft.com n’était pas joignable depuis le poste de construction). Les pages « Send emails with MIME content
-using the Outlook mail API » (2024-11-07) et « user: sendMail » (2024-06-21) ne donnent pas de limite propre à l’envoi MIME et renvoient aux limites d’Exchange
-Online : la borne de 3 Mo est donc un choix prudent, à confirmer sur un compte réel.
+**Taille** : une pièce de plus de **2 Mo** est refusée (« Rien n’a été envoyé ») ; Project OS n’envoie pas en plusieurs
+morceaux. Pourquoi 2 Mo : la pièce est encodée deux fois (dans le message, puis le message entier pour Microsoft
+Graph), la demande remise à Microsoft pèse donc environ 1,8 fois la pièce — moins de 4 Mo pour une pièce de 2 Mo
+(mesuré sur le serveur simulé). **Cette borne reste à confirmer sur un compte réel** : aucun envoi vers Microsoft n’a
+été observé, et Microsoft pourrait refuser plus tôt ou accepter davantage. Ce qui a été lu : la documentation de
+Microsoft Graph, « Attach large files to Outlook messages or events » (fichier de moins de 3 Mo : ajout direct d’une
+pièce ; de 3 à 150 Mo : session d’envoi en morceaux), lue le 2026-11-18 dans le dépôt public de cette documentation
+(`microsoftgraph/microsoft-graph-docs-contrib`, page datée du 2024-11-07 ; le site learn.microsoft.com n’était pas
+joignable depuis le poste de construction). Les pages « Send emails with MIME content using the Outlook mail API »
+(2024-11-07) et « user: sendMail » (2024-06-21) ne donnent pas de limite propre à l’envoi MIME et renvoient aux limites
+d’Exchange Online.
 
 Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, et si l’issue d’un envoi est inconnue
 (liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
@@ -447,7 +453,9 @@ Dans le **Journal**, ces événements se filtrent sous les genres **Compte Micro
 et **Envoi par Microsoft 365** (résumé d’un envoi, dans le projet). L’**export anonymisé** remplace l’adresse, le nom et
 le libellé du compte Microsoft 365 d’une autre personne, ainsi que la liste des destinataires de la trace. Limite
 connue : les adresses des destinataires citées dans le résumé d’un envoi (historique du projet) y restent en clair
-(demande M365-2-D2 de la fiche du chantier).
+(demande M365-2-D2 de la fiche du chantier). Autre limite : le libellé d’un compte étant remplacé partout dans
+l’export, un libellé fait d’un mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un
+libellé distinctif.
 
 ## Fournisseurs
 
