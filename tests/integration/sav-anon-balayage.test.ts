@@ -123,6 +123,8 @@ beforeAll(async () => {
     'Jean Martin',
     'J. Martin',
     'Bruno Petit',
+    // nom de l'expéditeur d'un message reçu, rangé devant son adresse dans l'extrait de la proposition (relance 1)
+    'Zoé Lambert',
     // adresses
     M365_USER.mail,
     'alice@exemple.test',
