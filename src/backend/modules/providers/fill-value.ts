@@ -7,7 +7,8 @@
  * reste un `items.update` ordinaire. Une réponse qui ne se convertit pas n'est jamais écrite.
  *
  * Champ « référence » (chantier IA-REF) : la réponse n'est lue que **contre la liste envoyée** (`referenceReply`) — une
- * seule ligne, égale à une référence de cette liste (comparaison exacte, casse comprise, avec ou sans crochets), qui
+ * seule ligne, égale à une référence de cette liste (comparaison exacte, casse comprise, les deux écritures composées en
+ * NFC, avec ou sans crochets), qui
  * désigne un élément du type visé ; la valeur écrite est l'identifiant de cet élément. Les titres ne servent jamais à
  * désigner un élément. Sans la liste envoyée (`convertFillReply`), une référence n'est jamais convertie.
  */
@@ -62,9 +63,10 @@ export function referenceReply(reply: string, sent: readonly SentCandidate[], re
   if (lines.length === 0) return { ok: false, empty: true, reason: '' };
   if (lines.length !== 1) return refused(FILL_REFERENCE_NOT_LISTED);
   const line = lines[0]!;
-  const ref = line.startsWith('[') && line.endsWith(']') ? line.slice(1, -1) : line;
+  // Les deux écritures composées en NFC (accents décomposés ou non : même référence) ; la casse compte toujours.
+  const ref = (line.startsWith('[') && line.endsWith(']') ? line.slice(1, -1) : line).normalize('NFC');
   if (!ref) return { ok: false, empty: true, reason: '' };
-  const found = sent.filter((c) => c.ref === ref);
+  const found = sent.filter((c) => c.ref.normalize('NFC') === ref);
   if (found.length !== 1 || found[0]!.typeKey !== refType) return refused(FILL_REFERENCE_NOT_LISTED);
   return { ok: true, value: found[0]!.id };
 }
