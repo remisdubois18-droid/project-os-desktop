@@ -10,7 +10,7 @@
  * par le contrôle d'accès lui-même (message exigé), sur leur propre compte ; le Journal ne porte que le libellé du compte.
  */
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { M365Account } from '../../src/core/contracts/api/connectors';
@@ -245,6 +245,25 @@ describe('Microsoft 365 : le Journal ne contourne pas « Seulement le sien » (r
     // Témoin : il lit bien le Journal (la création du projet A y est).
     expect((await app.call('backup.auditQuery', { limit: 200 })).events.some((e) => e.entityKind === 'project')).toBe(true);
     expect(JSON.stringify(await app.call('history.list', {}))).not.toContain('camille.essai');
+  });
+});
+
+describe('Microsoft 365 : la liste ne relit les permissions que si la réponse en dépend (relance 1)', () => {
+  it('seulement ses propres comptes : aucune lecture des droits ; dès qu’un compte d’un autre existe : lecture, et il reste caché', async () => {
+    await as('responsable-projet');
+    await connected('Compte du responsable');
+    const spy = vi.spyOn(app, 'call');
+    // Appels imbriqués du service vers le module des droits (ils passent par cette même `app.call`).
+    const nested = () => spy.mock.calls.map((c) => c[0] as string).filter((m) => m.startsWith('access.'));
+    expect(await listed()).toEqual(['Compte du responsable']);
+    expect(nested()).toEqual([]);
+    await as('administrateur');
+    await create('Compte de l’administrateur');
+    await as('responsable-projet');
+    spy.mockClear();
+    expect(await listed()).toEqual(['Compte du responsable']);
+    expect(nested()).toContain('access.myPermissions');
+    spy.mockRestore();
   });
 });
 

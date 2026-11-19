@@ -85,6 +85,16 @@ async function addAndConnect(page: Page, sim: SimulatedM365, label: string) {
   return card;
 }
 
+/**
+ * Un accord ne vaut que dans la minute de son aperçu (règle du produit, heure du poste) : l'essai ne demande pas un
+ * aperçu dans les quinze dernières secondes d'une minute, sans quoi l'envoi qui suit tomberait dans la minute d'après
+ * et serait refusé à juste titre (vu une fois à la relance 1 : aperçu à 00:55, envoi à 00:56).
+ */
+async function awayFromMinuteEnd(): Promise<void> {
+  const seconds = new Date().getSeconds();
+  if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
+}
+
 async function openMeeting(page: Page, projectName: string) {
   await page.locator('.sidebar-sub').getByRole('button', { name: projectName }).click();
   await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
@@ -101,6 +111,7 @@ async function sendMinutes(outlook: ReturnType<Page['locator']>, to: string) {
   await mail.getByLabel('Texte', { exact: true }).fill('Bonjour,\nveuillez trouver le compte rendu en pièce jointe.');
   await expect(mail.getByLabel('Compte rendu à joindre')).toContainText('Version 1');
   await expect(mail.getByLabel('Format de la pièce jointe')).toHaveValue('docx');
+  await awayFromMinuteEnd();
   await mail.getByRole('button', { name: 'Voir le message exact' }).click();
   const preview = mail.getByLabel('Message exact');
   await expect(preview.locator('[data-m365-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié, .* octets, empreinte SHA-256 [0-9a-f]{64}/);
@@ -177,6 +188,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await invite.getByLabel('Début').fill('14:00');
     await invite.getByLabel('Fin', { exact: true }).fill('15:00');
     await invite.getByLabel('Invités').fill('alice@exemple.test, bruno@exemple.test');
+    await awayFromMinuteEnd();
     await invite.getByRole('button', { name: 'Voir l’invitation exacte' }).click();
     const invitation = invite.getByLabel('Invitation exacte');
     await expect(invitation).toContainText('2 invités : alice@exemple.test, bruno@exemple.test');
@@ -192,6 +204,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await mail.getByLabel('Destinataires').fill('alice@exemple.test');
     await mail.getByLabel('Texte', { exact: true }).fill('Bonjour, un mot avant le comité.');
     await mail.getByLabel('Compte rendu à joindre').selectOption({ label: 'Ne rien joindre' });
+    await awayFromMinuteEnd();
     await mail.getByRole('button', { name: 'Voir le message exact' }).click();
     const plain = mail.getByLabel('Message exact');
     await expect(plain).toContainText('sans pièce jointe');
