@@ -31,17 +31,20 @@ export function currentAsText(def: FieldDef, value: FieldValue | undefined): str
 /**
  * Réponse d'une liste lue **dans le texte masqué** (relance 2) : une ligne qui recopie exactement une option telle
  * qu'elle est partie (masquée) désigne cette option, quelle que soit l'écriture du nom qu'elle porte ; toute autre ligne
- * est retraduite et devra, à la conversion, être exactement une option. Deux options parties sous la même écriture ne
- * sont pas départagées ici.
+ * est retraduite et devra, à la conversion, être exactement une option. Une ligne qui recopie une écriture sous
+ * laquelle **deux options** sont parties (« Jean Martin » et « MARTIN Jean », « 500 € » et « 500,00 € ») ne désigne
+ * aucune des deux : `null`, à l'appelant de refuser — jamais la première option (relance 3).
  */
-export function optionReply(raw: string, sent: readonly string[], options: readonly string[], restore: (text: string) => string): string {
+export function optionReply(raw: string, sent: readonly string[], options: readonly string[], restore: (text: string) => string): string | null {
   const unique = new Map<string, string | null>();
   sent.forEach((masked, i) => unique.set(masked, unique.has(masked) ? null : (options[i] ?? null)));
-  return raw
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => unique.get(line.replace(/^\s*-\s*/, '').replace(/\s+/g, ' ').trim()) ?? restore(line))
-    .join('\n');
+  const lines: string[] = [];
+  for (const line of raw.replace(/\r\n?/g, '\n').split('\n')) {
+    const option = unique.get(line.replace(/^\s*-\s*/, '').replace(/\s+/g, ' ').trim());
+    if (option === null) return null;
+    lines.push(option ?? restore(line));
+  }
+  return lines.join('\n');
 }
 
 export function convertFillReply(def: FieldDef, reply: string): FillConversion {

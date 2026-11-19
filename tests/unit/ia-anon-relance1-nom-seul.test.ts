@@ -3,9 +3,10 @@
  * mot) : « Oui, 4 lettres et + » — « Martin » est masqué ; « Roy » ne l'est pas. Masquage pur, aucun réseau, aucune base.
  *
  * Relance 2 (décision de l'orchestrateur après la relecture de suivi) : un nom seul reçoit **sa propre étiquette**,
- * retraduite par le mot tel qu'il était écrit, jamais par le nom entier ; quand l'écriture du nom ne dit pas l'ordre
- * (ni capitales, ni virgule), chaque mot de quatre lettres et plus compte. Les essais ci-dessous figeaient l'ancien
- * comportement (« Martin » → « Jean Martin », « Paul Durand seul ») et ont été corrigés.
+ * retraduite par le mot tel qu'il était écrit, jamais par le nom entier. Relance 3 (décision de l'orchestrateur) : le nom
+ * de famille seul est le **dernier mot** du nom (ou ce qui suit le premier mot), sauf écriture marquée par des capitales
+ * ou une virgule ; la règle « chaque mot quand l'ordre est inconnu » de la relance 2 est retirée, et les essais qui la
+ * figeaient ont été corrigés.
  */
 import { describe, expect, it } from 'vitest';
 import { maskText, unmaskText, type KnownData } from '../../src/core/providers/anonymize';
@@ -25,8 +26,8 @@ describe('nom de famille seul', () => {
 
   it('mots entiers : « Martinez » n’est pas « Martin » ; le prénom seul reste quand l’écriture dit lequel est le nom', () => {
     expect(maskText('Martinez arrive avec Jean.', { people: [['MARTIN Jean']], amounts: [] }).text).toBe('Martinez arrive avec Jean.');
-    // Écriture sans capitales ni virgule : l'ordre est inconnu, « Jean » seul est masqué aussi (relance 2).
-    expect(maskText('Martinez arrive avec Jean.', KNOWN).text).toBe('Martinez arrive avec Personne 1.');
+    // Écriture sans capitales ni virgule : le nom de famille est le dernier mot, « Jean » seul reste (relance 3).
+    expect(maskText('Martinez arrive avec Jean.', KNOWN).text).toBe('Martinez arrive avec Jean.');
   });
 
   it('nom à particule : « de La Tour » seul est masqué entier, sous sa propre étiquette', () => {
@@ -62,8 +63,8 @@ describe('nom de famille seul', () => {
     expect(unmaskText(m.text, m).text).toBe('Marie Paul Durand vient, puis Durand seul.');
   });
 
-  it('un nom de famille séparé de son prénom par un séparateur de données est masqué, le prénom de quatre lettres aussi', () => {
-    expect(maskText('Jean | Martin\nJean\nMartin', KNOWN).text).toBe('Personne 1 | Personne 2\nPersonne 1\nPersonne 2');
+  it('un nom de famille séparé de son prénom par un séparateur de données est masqué ; le prénom seul reste (relance 3)', () => {
+    expect(maskText('Jean | Martin\nJean\nMartin', KNOWN).text).toBe('Jean | Personne 1\nJean\nPersonne 1');
     expect(maskText('Luc | Roy', { people: [['Luc Roy']], amounts: [] }).text).toBe('Luc | Roy');
   });
 });

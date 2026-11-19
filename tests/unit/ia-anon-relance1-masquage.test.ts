@@ -94,11 +94,11 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
     const m = maskText('Paul Henri et Henri Paul', { people: [['Paul Henri'], ['Henri Paul']], amounts: [] });
     expect(m.text).toBe('Personne 1 et Personne 2');
   });
-  it('deux mots séparés par une fin de ligne ne se recollent pas ; chaque mot seul de 4 lettres et plus est masqué sous sa propre étiquette', () => {
-    // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») et relance 2 (ordre du nom inconnu : chaque mot) :
-    // voir `ia-anon-relance1-nom-seul.test.ts` et `ia-anon-relance2-masquage.test.ts`.
+  it('deux mots séparés par une fin de ligne ne se recollent pas ; le nom de famille seul de 4 lettres et plus est masqué sous sa propre étiquette', () => {
+    // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») et relance 3 (le nom de famille seul est le dernier
+    // mot du nom : « Jean » seul reste) : voir `ia-anon-relance1-nom-seul.test.ts` et `ia-anon-relance3.test.ts`.
     const m = maskText('Martin\nJean et Martin seul', known);
-    expect(m.text).toBe('Personne 1\nPersonne 2 et Personne 1 seul');
+    expect(m.text).toBe('Personne 1\nJean et Personne 1 seul');
     expect(m.table.get('Personne 1')).toBe('Martin');
   });
 });
