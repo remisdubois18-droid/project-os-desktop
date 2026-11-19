@@ -8,12 +8,12 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { findType } from '../domain/method-model';
 import { validateMethodDefinition } from '../domain/method-validation';
 import { setModuleBlock } from '../studio/module-blocks';
-import { AGILE_MODULE_ID, validateAgileConfig, type AgileConfig } from './config';
+import { AGILE_MODULE_ID, validateAgileConfig, type AgileConfig, type AgileItemConfig } from './config';
 
 export interface AgileChoices {
   /** Types qui peuvent servir de sprint : dates de début et de fin désignées, statuts. */
   sprintTypes: ObjectTypeDef[];
-  /** Types qui peuvent porter des points (tout type autre que le sprint choisi). */
+  /** Types qui peuvent porter des points (tout type autre que le sprint choisi et que les types porteurs conservés). */
   itemTypes: ObjectTypeDef[];
   /** Champs `number` du type porteur. */
   pointsFields: FieldDef[];
@@ -21,11 +21,22 @@ export interface AgileChoices {
   sprintFields: FieldDef[];
 }
 
-export function agileChoices(def: MethodDefinition, sprintType: string, itemType: string): AgileChoices {
+/**
+ * Types porteurs déjà déclarés au-delà du premier : l'insertion ne règle que le premier et garde les suivants tels quels (relance 1).
+ * Lecture ouverte : un bloc mal formé rend une liste vide.
+ */
+export function otherCarriers(def: MethodDefinition): AgileItemConfig[] {
+  const items = (def.modules?.[AGILE_MODULE_ID] as { items?: unknown } | undefined)?.items;
+  if (!Array.isArray(items)) return [];
+  return items.slice(1).filter((c): c is AgileItemConfig => !!c && typeof c === 'object' && typeof (c as { typeKey?: unknown }).typeKey === 'string');
+}
+
+/** `kept` : types porteurs conservés (`otherCarriers`), retirés des choix pour qu'un type ne soit pas déclaré deux fois. */
+export function agileChoices(def: MethodDefinition, sprintType: string, itemType: string, kept: readonly string[] = []): AgileChoices {
   const item = findType(def, itemType);
   return {
     sprintTypes: def.objectTypes.filter((t) => !!t.roles?.start && !!t.roles?.due && !!t.workflow),
-    itemTypes: def.objectTypes.filter((t) => t.key !== sprintType),
+    itemTypes: def.objectTypes.filter((t) => t.key !== sprintType && !kept.includes(t.key)),
     pointsFields: item?.fields.filter((f) => f.type === 'number') ?? [],
     sprintFields: item?.fields.filter((f) => f.type === 'reference' && f.refType === sprintType) ?? [],
   };

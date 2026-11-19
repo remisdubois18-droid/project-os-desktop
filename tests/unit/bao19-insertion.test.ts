@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { agileChoices, insertAgileBlock, removeAgileBlock } from '../../src/core/agile/insert';
+import { agileChoices, insertAgileBlock, otherCarriers, removeAgileBlock } from '../../src/core/agile/insert';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iterations-courtes-2.0.0';
 
@@ -48,5 +48,20 @@ describe('insertion du bloc modules.agile', () => {
     expect(c.sprintFields.map((f) => f.key)).toEqual(['sprint']);
     // Type sans référence vers le sprint choisi : aucun champ de sprint proposé.
     expect(agileChoices(def, 'sprint', 'tache').sprintFields).toEqual([]);
+  });
+
+  // Relance 1 : l'insertion ne règle que le premier type porteur ; les suivants, déjà déclarés, sont conservés, listés à l'écran
+  // et retirés des choix (sinon un même type serait déclaré deux fois).
+  it('types porteurs au-delà du premier : listés et retirés des choix', () => {
+    const draft = base();
+    draft.modules = { ...draft.modules, agile: { ...choice, items: [choice.items[0]!, { typeKey: 'tache', pointsField: 'x', sprintField: 'y' }] } };
+    expect(otherCarriers(draft).map((c) => c.typeKey)).toEqual(['tache']);
+    const kept = otherCarriers(draft).map((c) => c.typeKey);
+    expect(agileChoices(draft, 'sprint', 'histoire', kept).itemTypes.map((t) => t.key)).not.toContain('tache');
+    expect(agileChoices(draft, 'sprint', 'histoire', kept).itemTypes.map((t) => t.key)).toContain('histoire');
+    expect(otherCarriers(base())).toEqual([]);
+    const odd = base();
+    odd.modules = { ...odd.modules, agile: { items: 'faux' } };
+    expect(otherCarriers(odd)).toEqual([]);
   });
 });

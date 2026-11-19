@@ -6,7 +6,8 @@
  */
 import { useMemo, useState } from 'react';
 import { resolveAgileConfig, type AgileConfig } from '../../../core/agile/config';
-import { agileChoices, insertAgileBlock, removeAgileBlock } from '../../../core/agile/insert';
+import { agileChoices, insertAgileBlock, otherCarriers, removeAgileBlock } from '../../../core/agile/insert';
+import { findType } from '../../../core/domain/method-model';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 
@@ -25,15 +26,15 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
   const [sprintField, setSprintField] = useState<string>(first?.sprintField ?? '');
   const [unit, setUnit] = useState<string>(typeof raw?.unit === 'string' ? raw.unit : EXAMPLE_UNIT);
   const [windowSize, setWindowSize] = useState<string>(String(typeof raw?.velocityWindow === 'number' ? raw.velocityWindow : EXAMPLE_WINDOW));
-  const choices = agileChoices(draft, sprintType, typeKey);
+  // Les types porteurs déjà déclarés au-delà du premier sont gardés tels quels : listés à l'écran et retirés des choix.
+  const others = useMemo(() => otherCarriers(draft), [draft]);
+  const choices = agileChoices(draft, sprintType, typeKey, others.map((c) => c.typeKey));
   const ready = !!(sprintType && typeKey && pointsField && sprintField);
   const result = useMemo(() => {
     if (!ready) return null;
-    // Les autres types porteurs déjà déclarés (au-delà du premier) sont gardés tels quels.
-    const others = Array.isArray(raw?.items) ? raw!.items.slice(1) : [];
     const config: AgileConfig = { sprintType, items: [{ typeKey, pointsField, sprintField }, ...others], unit: unit.trim(), velocityWindow: Number(windowSize) };
     return insertAgileBlock(draft, config);
-  }, [draft, ready, raw, sprintType, typeKey, pointsField, sprintField, unit, windowSize]);
+  }, [draft, ready, others, sprintType, typeKey, pointsField, sprintField, unit, windowSize]);
 
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -100,6 +101,12 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
               <input id="agile-window" type="number" min={1} max={50} step={1} value={windowSize} onChange={(e) => setWindowSize(e.target.value)} />
             </div>
           </div>
+          {others.length > 0 && (
+            <p className="muted small" data-agile="autres-porteurs">
+              Autres types qui portent des points, déjà déclarés et conservés tels quels :{' '}
+              {others.map((c) => findType(draft, c.typeKey)?.label ?? c.typeKey).join(', ')}. Pour les changer, retirez le suivi agile puis réécrivez-le.
+            </p>
+          )}
           {typeKey && sprintType && choices.sprintFields.length === 0 && (
             <p className="muted small">Ce type n’a aucun champ « référence » vers le type sprint choisi : ajoutez-en un dans ses champs.</p>
           )}
