@@ -22,18 +22,34 @@
  *
  * Jamais d'écriture dans l'espace : seules les données du document exporté sont transformées.
  *
- * Limites connues : un nom de personne qui n'est ni un compte ni relevé dans une position dédiée
+ * Adresses, identifiants de connexion et libellés (chantier SAV-ANON-COURRIELS, réponse du propriétaire du 2026-11-19) :
+ * - une adresse **enregistrée** (élément d'une liste de destinataires, adresse d'un compte, identifiant de connexion ou
+ *   expéditeur rangé en JSON) est relevée telle quelle, quelle que soit sa forme, et remplacée partout par une adresse
+ *   fictive `personne-N@anonyme.invalid` (domaine réservé, jamais joignable) — sans égard à la casse ; N est le numéro
+ *   de « Personne N » quand l'adresse est liée à une personne connue (adresse et nom d'un même compte Microsoft 365, ou
+ *   compte dont le nom est cette adresse), sinon un numéro propre, pris à la suite ;
+ * - une adresse **découverte** dans un texte (résumé, texte libre, lien `mailto:`) l'est par la règle de l'anonymisation
+ *   avant envoi à une IA (`maskText`, IA-ANON) — une seule règle de découverte dans le produit ;
+ * - un identifiant de connexion qui n'est pas une adresse et le libellé d'un compte ou d'une connexion reçoivent un
+ *   pseudonyme « Personne N », remplacé partout (question Q1 de la fiche : choix prudent en attendant) ;
+ * - une seule passe de remplacement, sur le texte d'origine : une adresse l'emporte toujours sur le nom qu'elle contient.
+ *
+ * Limites connues : une adresse d'une forme inhabituelle (sans point dans le domaine, comme `x@localhost`) n'est
+ * remplacée que si elle est enregistrée ; une adresse encodée (`%40`, `&amp;`) dans un texte libre n'est reconnue que
+ * pour les adresses enregistrées (forme d'URL et forme JSON) ; le nom de session d'un chemin local (`C:\Users\<nom>\…`)
+ * et un nom venu d'un outil relié rangé dans un champ de texte restent tels quels ; un nom de personne qui n'est ni un compte ni relevé dans une position dédiée
  * (par exemple cité uniquement dans un texte libre sous une orthographe inconnue de l'espace) n'est
  * pas traçable et reste tel quel ; la correspondance est sensible à la casse enregistrée ; deux
  * comptes portant le même nom partagent le pseudonyme de ce nom.
  */
 import { UUID_PATTERN } from '../../../core/domain/ids';
+import { maskText, NO_KNOWN_DATA } from '../../../core/providers/anonymize';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 
 export interface ExportAnonymizer {
-  /** Nombre de pseudonymes attribués (autres comptes + noms orphelins). */
+  /** Nombre de numéros attribués (autres comptes, noms orphelins, identifiants de connexion, libellés, adresses sans personne connue). */
   readonly persons: number;
   /** Remplace les valeurs connues dans un texte (sous-chaînes délimitées, casse conservée). */
   text(value: string): string;
@@ -49,7 +65,7 @@ interface TableDumpLike {
 }
 
 /** Colonnes « nom d'une personne » quelle que soit la table (rédaction, décision, application…). */
-const PERSON_NAME_COLUMNS = new Set([
+export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
   'actor_name',
   'account_name',
   'by_name',
@@ -78,16 +94,12 @@ const PERSON_NAME_COLUMNS = new Set([
 
 /**
  * Colonnes « nom d'une personne » propres à une table (le nom y désigne une personne — pas un rôle,
- * un modèle ou une extension). `meeting_participants` : participants, comptes ou extérieurs ;
- * `connector_mail_accounts` : libellés de boîtes (souvent une adresse ou un nom de personne).
+ * un modèle ou une extension). `meeting_participants` : participants, comptes ou extérieurs.
  */
-const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
+export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   meeting_participants: new Set(['name']),
-  connector_mail_accounts: new Set(['name']),
-  // CONN-M365-2 (demande M365-D8) : compte Microsoft 365 d'une personne — son adresse, son nom et le libellé du compte (souvent un
-  // nom) ; destinataires d'un envoi (liste JSON d'adresses, relevée telle quelle : la liste entière reçoit un pseudonyme).
-  connector_m365_accounts: new Set(['username', 'display_name', 'label']),
-  connector_m365_sends: new Set(['recipients']),
+  // Compte Microsoft 365 d'une personne : son nom. Son adresse, son libellé et ses destinataires ont leurs propres listes plus bas.
+  connector_m365_accounts: new Set(['display_name']),
   // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
   workcal_people: new Set(['name']),
   // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).
@@ -101,7 +113,84 @@ const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
-const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
+export const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
+
+/**
+ * Colonnes « identifiant d'un compte » propres à une table, que le motif général ne reconnaît pas. `owner_id` : le compte
+ * Project OS qui a relié un compte Microsoft 365 — relevé même si ce compte a été retiré de l'annuaire.
+ */
+export const PERSON_ID_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['owner_id']),
+};
+
+/** Colonnes « adresse ou identifiant de connexion » : une adresse devient une adresse fictive, un autre identifiant « Personne N ». */
+export const ADDRESS_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['username']),
+};
+
+/**
+ * Colonnes « liste JSON d'adresses » (destinataires d'un envoi) : chaque élément est relevé tel quel, quelle que soit sa
+ * forme, et remplacé à sa place — la colonne reste une liste JSON d'autant d'adresses, dans le même ordre.
+ */
+export const ADDRESS_LIST_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_sends: new Set(['recipients']),
+  connector_mail_sends: new Set(['recipients']),
+};
+
+/**
+ * Colonnes JSON qui rangent un identifiant de connexion ou une adresse : clés lues dans l'objet (jamais un secret, qui
+ * reste dans le coffre du poste). Les autres clés (hôte, port, adresse du serveur) ne sont pas des données de personne.
+ */
+export const JSON_IDENTIFIER_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  connector_connections: { remote: ['username'] },
+  connector_mail_accounts: { imap: ['username'], smtp: ['username', 'from'] },
+};
+
+/** Colonnes « libellé d'un compte ou d'une connexion » (souvent un nom ou une adresse) : remplacé partout dans le document. */
+export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['label']),
+  connector_mail_accounts: new Set(['label']),
+  connector_connections: new Set(['label']),
+};
+
+/** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */
+export const FICTITIOUS_DOMAIN = 'anonyme.invalid';
+const fictitiousAddress = (n: number): string => `personne-${n}@${FICTITIOUS_DOMAIN}`;
+const pseudonym = (n: number): string => `Personne ${n}`;
+const numberOf = (pseudo: string): number => Number(pseudo.slice('Personne '.length));
+
+/** Une valeur entière a la forme d'une adresse (un seul mot avec « @ ») : elle devient une adresse fictive, pas « Personne N ». */
+const addressShaped = (v: string): boolean => /^\S+@\S+$/.test(v.trim());
+/** Clé d'une adresse dans la table de correspondance : forme composée, sans la casse. */
+const addressKey = (v: string): string => v.trim().normalize('NFC').toLowerCase();
+const escapeRegExp = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Lecture tolérante d'un JSON rangé en texte (une valeur illisible ne fait jamais échouer l'export). */
+function parseStored(v: unknown): unknown {
+  if (typeof v !== 'string') return undefined;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Tous les textes d'une valeur (objets, listes), sauf un contenu binaire en base64. */
+function eachText(value: unknown, visit: (text: string) => void, key?: string): void {
+  if (typeof value === 'string') {
+    if (key !== 'base64') visit(value);
+  } else if (Array.isArray(value)) {
+    for (const v of value) eachText(v, visit);
+  } else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) eachText(v, visit, k);
+  }
+}
+
+interface Span {
+  start: number;
+  end: number;
+  to: string;
+}
 
 /**
  * Couples (colonne d'identifiant, colonne de nom) d'une même ligne : le nom est un alias du compte
@@ -175,7 +264,7 @@ export function buildExportAnonymizer(
   }
   // Identifiants de compte sans ligne d'annuaire (compte retiré, copie partielle…) : colonnes d'id des tables.
   for (const t of data.tables) {
-    for (const c of t.columns.filter((x) => PERSON_ID_COLUMN.test(x))) {
+    for (const c of t.columns.filter((x) => PERSON_ID_COLUMN.test(x) || PERSON_ID_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) addIdentity(row[c]);
     }
   }
@@ -183,6 +272,62 @@ export function buildExportAnonymizer(
   // Compte exportateur : protégé — son identifiant, et toute identité portant son nom (son profil de
   // poste peut être un identifiant distinct de son compte d'équipe).
   const exporterName = norm(s.actor.name);
+
+  // Adresses enregistrées, identifiants de connexion et libellés (SAV-ANON-COURRIELS). Une adresse est relevée telle quelle,
+  // quelle que soit sa forme ; `link` désigne la valeur (nom ou identifiant) dont elle prend le numéro.
+  const rowsOf = (table: string): Record<string, unknown>[] => data.tables.find((t) => t.name === table)?.rows ?? [];
+  const addressLinks = new Map<string, string | null>(); // clé d'adresse → valeur liée (ou aucune)
+  const lateNames = new Map<string, string | null>(); // identifiant de connexion ou libellé → valeur liée (ou aucune)
+  const urlNames = new Set<string>(); // identifiants de connexion : aussi cherchés sous leur forme d'URL
+  const registerAddress = (v: unknown, link: string | null = null): void => {
+    if (typeof v !== 'string' || v.trim() === '') return;
+    const k = addressKey(v);
+    if (!addressLinks.get(k)) addressLinks.set(k, link);
+  };
+  const registerName = (v: unknown, link: string | null = null): void => {
+    if (typeof v !== 'string' || v.trim() === '') return;
+    if (addressShaped(v)) return registerAddress(v, link);
+    const name = v.trim();
+    if (NON_PERSON_LABELS.has(name) || isIdentityId(name) || norm(name) === exporterName) return;
+    if (!lateNames.get(name)) lateNames.set(name, link);
+  };
+  // Compte Microsoft 365 : la ligne du compte (son identifiant, repris par ses envois), son nom et son adresse sont une seule
+  // personne, sous un seul numéro. Si le nom est celui de l'exportateur, il n'est pas lié : sinon l'identité serait protégée
+  // et l'adresse resterait en clair — l'identifiant et l'adresse prennent alors un numéro à eux et restent remplacés.
+  for (const row of rowsOf('connector_m365_accounts')) {
+    const name = typeof row.display_name === 'string' && row.display_name.trim() !== '' && norm(row.display_name) !== exporterName ? row.display_name : null;
+    addIdentity(row.id, name);
+    for (const c of ADDRESS_COLUMNS.connector_m365_accounts ?? []) registerName(row[c], name ?? (isIdentityId(row.id) ? row.id : null));
+  }
+  for (const [table, columns] of Object.entries(ADDRESS_COLUMNS)) {
+    for (const row of rowsOf(table)) for (const c of columns) registerName(row[c]);
+  }
+  for (const [table, columns] of Object.entries(ADDRESS_LIST_COLUMNS)) {
+    for (const row of rowsOf(table)) {
+      for (const c of columns) {
+        const list = parseStored(row[c]);
+        // Une liste illisible est relevée entière : dans le doute, remplacer.
+        if (!Array.isArray(list)) registerAddress(row[c]);
+        else for (const address of list) registerAddress(address);
+      }
+    }
+  }
+  for (const [table, columns] of Object.entries(JSON_IDENTIFIER_COLUMNS)) {
+    for (const row of rowsOf(table)) {
+      for (const [c, keys] of Object.entries(columns)) {
+        const stored = parseStored(row[c]);
+        if (!stored || typeof stored !== 'object') continue;
+        for (const k of keys) {
+          const v = (stored as Record<string, unknown>)[k];
+          registerName(v);
+          if (typeof v === 'string' && v.trim() !== '' && !addressShaped(v)) urlNames.add(v.trim());
+        }
+      }
+    }
+  }
+  for (const [table, columns] of Object.entries(LABEL_COLUMNS)) {
+    for (const row of rowsOf(table)) for (const c of columns) registerName(row[c]);
+  }
   const isProtected = (id: string): boolean => id === s.actor.id || [...(identities.get(id) ?? [])].some((n) => norm(n) === exporterName);
 
   // 2. Noms → identité (collision de nom entre deux identifiants : le plus petit identifiant gagne, choix stable).
@@ -289,9 +434,9 @@ export function buildExportAnonymizer(
   // 4. Pseudonymes : comptes d'abord (identifiants triés — UUID v7 ≈ chronologique), puis orphelins (nom trié).
   const pseudoByIdentity = new Map<string, string>();
   let next = 1;
-  for (const id of [...identities.keys()].filter((x) => !isProtected(x)).sort()) pseudoByIdentity.set(id, `Personne ${next++}`);
+  for (const id of [...identities.keys()].filter((x) => !isProtected(x)).sort()) pseudoByIdentity.set(id, pseudonym(next++));
   const pseudoByOrphan = new Map<string, string>();
-  for (const name of [...orphans].sort((a, b) => a.localeCompare(b, 'fr'))) pseudoByOrphan.set(name, `Personne ${next++}`);
+  for (const name of [...orphans].sort((a, b) => a.localeCompare(b, 'fr'))) pseudoByOrphan.set(name, pseudonym(next++));
 
   // 5. Paires valeur → pseudonyme : identifiants, noms connus et orphelins ; un nom partagé par deux
   // comptes rend le pseudonyme du plus petit identifiant (choix stable).
@@ -317,17 +462,138 @@ export function buildExportAnonymizer(
     }
   }
 
+  // Identifiants de connexion et libellés (SAV-ANON-COURRIELS) : numérotés **après** les comptes et les noms — les numéros
+  // d'un espace sans compte de courriel ni connexion ne bougent pas. Une valeur déjà connue garde son pseudonyme ; une
+  // valeur liée prend celui de sa personne.
+  for (const name of [...lateNames.keys()].sort((a, b) => a.localeCompare(b, 'fr'))) {
+    if (replacements.has(name)) continue;
+    const link = lateNames.get(name);
+    put(name, (link ? replacements.get(link) : undefined) ?? pseudonym(next++));
+  }
+  // Forme d'URL d'un identifiant de connexion (chemin de l'adresse d'un fichier distant).
+  for (const name of urlNames) {
+    const pseudo = replacements.get(name);
+    if (pseudo && encodeURIComponent(name) !== name) put(encodeURIComponent(name), encodeURIComponent(pseudo));
+  }
+
+  // Adresses : même table de correspondance, clé sans la casse. Liée à une personne connue (nom du même compte, ou compte
+  // dont le nom est cette adresse) : le numéro de cette personne ; sinon un numéro propre, à la suite.
+  const pseudoByFoldedName = new Map<string, string>();
+  for (const [value, pseudo] of replacements) if (!pseudoByFoldedName.has(addressKey(value))) pseudoByFoldedName.set(addressKey(value), pseudo);
+  const addresses = new Map<string, string>(); // forme cherchée (minuscules) → texte remplaçant
+  const addressOf = (key: string): string => {
+    let to = addresses.get(key);
+    if (to === undefined) {
+      to = fictitiousAddress(next++);
+      addresses.set(key, to);
+    }
+    return to;
+  };
+  for (const key of [...addressLinks.keys()].sort()) {
+    const link = addressLinks.get(key);
+    const known = (link ? replacements.get(link) : undefined) ?? pseudoByFoldedName.get(key);
+    const to = known && /^Personne \d+$/.test(known) ? fictitiousAddress(numberOf(known)) : addressOf(key);
+    addresses.set(key, to);
+    // Formes rangées : dans une adresse d'URL (`%40`) et dans un texte JSON (guillemet ou barre oblique échappés).
+    const inUrl = encodeURIComponent(key).toLowerCase();
+    if (inUrl !== key) addresses.set(inUrl, encodeURIComponent(to));
+    const inJson = JSON.stringify(key).slice(1, -1);
+    if (inJson !== key) addresses.set(inJson, to);
+  }
+  // Adresses enregistrées : cherchées partout sans la casse, la plus longue d'abord, sans borne de mot (dans le doute, remplacer).
+  const addressPattern =
+    addresses.size === 0
+      ? null
+      : new RegExp(
+          [...addresses.keys()]
+            .sort((a, b) => b.length - a.length || a.localeCompare(b))
+            .map(escapeRegExp)
+            .join('|'),
+          'giu',
+        );
+  // Adresses découvertes dans un texte : règle d'IA-ANON (`maskText`), jamais un motif recopié. Seuls les textes qui portent
+  // « @ » sont lus (une adresse en porte toujours une) ; écritures exactes des découvertes, gardées par texte.
+  const discoveredIn = new Map<string, readonly string[]>();
+  const discover = (composed: string): readonly string[] => {
+    let found = discoveredIn.get(composed);
+    if (!found) {
+      found = [...new Set(maskText(composed, NO_KNOWN_DATA).spans.map((x) => x.original).filter((x) => x.includes('@')))];
+      discoveredIn.set(composed, found);
+    }
+    return found;
+  };
+  /** Adresses d'un texte en forme composée : enregistrées (sans la casse) et découvertes, avec leur remplaçante. */
+  const addressSpans = (value: string): Span[] => {
+    const spans: Span[] = [];
+    const add = (start: number, written: string) => spans.push({ start, end: start + written.length, to: addressOf(written.toLowerCase()) });
+    if (addressPattern) for (const m of value.matchAll(addressPattern)) add(m.index, m[0]);
+    if (value.includes('@')) {
+      for (const written of discover(value)) {
+        for (let i = value.indexOf(written); i !== -1; i = value.indexOf(written, i + written.length)) add(i, written);
+      }
+    }
+    return spans;
+  };
+  /** Portées retenues : la plus à gauche d'abord, puis la plus longue ; une portée contenue dans une autre est écartée. */
+  const kept = (spans: Span[]): Span[] => {
+    const out: Span[] = [];
+    let at = 0;
+    for (const span of spans.sort((a, b) => a.start - b.start || b.end - a.end)) {
+      if (span.end <= at) continue;
+      out.push(span);
+      at = span.end;
+    }
+    return out;
+  };
+  // Numéros des adresses découvertes fixés d'avance, par ordre de clé : ils ne dépendent pas de l'ordre de lecture du document.
+  // (Une adresse d'un texte hors de ces sections — nom de l'espace, chemin d'un fichier — reçoit son numéro à la lecture.)
+  {
+    const fresh = new Set<string>();
+    const scan = (raw: string): void => {
+      if (!raw.includes('@')) return;
+      const value = raw.normalize('NFC');
+      const spans: Span[] = [];
+      for (const written of discover(value)) {
+        for (let i = value.indexOf(written); i !== -1; i = value.indexOf(written, i + written.length)) spans.push({ start: i, end: i + written.length, to: written.toLowerCase() });
+      }
+      if (addressPattern) for (const m of value.matchAll(addressPattern)) spans.push({ start: m.index, end: m.index + m[0].length, to: '' });
+      for (const span of kept(spans)) if (span.to !== '' && !addresses.has(span.to)) fresh.add(span.to);
+    };
+    eachText(data, scan);
+    for (const key of [...fresh].sort()) addressOf(key);
+  }
+
   const pattern =
     replacements.size === 0
       ? null
       : new RegExp(
           `(?<![\\p{L}\\p{N}_'’\\-])(?:${[...replacements.keys()]
             .sort((a, b) => b.length - a.length || a.localeCompare(b))
-            .map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .map(escapeRegExp)
             .join('|')})(?![\\p{L}\\p{N}_'’\\-])`,
           'gu',
         );
-  const text = (value: string): string => (pattern ? value.replace(pattern, (m) => replacements.get(m) ?? m) : value);
+  // Une seule passe, sur le texte d'origine : adresses et noms relevés ensemble, puis un seul remplacement. Une adresse
+  // l'emporte sur le nom qu'elle contient (« Bernard.Martin@ville.fr » ne devient jamais « Personne N.Martin@ville.fr ») ;
+  // un nom qui déborde d'une adresse est remplacé lui aussi. Un texte qui porte « @ » est lu en forme composée.
+  const text = (raw: string): string => {
+    const value = raw.includes('@') ? raw.normalize('NFC') : raw;
+    const spans = addressSpans(value);
+    if (pattern) {
+      for (const m of value.matchAll(pattern)) {
+        const to = replacements.get(m[0]);
+        if (to !== undefined) spans.push({ start: m.index, end: m.index + m[0].length, to });
+      }
+    }
+    if (spans.length === 0) return raw;
+    let out = '';
+    let at = 0;
+    for (const span of kept(spans)) {
+      out += value.slice(Math.min(at, span.start), span.start) + span.to;
+      at = span.end;
+    }
+    return out + value.slice(at);
+  };
   const deep = <T,>(value: T, key?: string): T => {
     if (typeof value === 'string') return (key === 'base64' ? value : text(value)) as T;
     if (Array.isArray(value)) return value.map((v) => deep(v)) as T;
@@ -336,5 +602,11 @@ export function buildExportAnonymizer(
     }
     return value;
   };
-  return { persons: pseudoByIdentity.size + pseudoByOrphan.size, text, deep };
+  return {
+    get persons() {
+      return next - 1;
+    },
+    text,
+    deep,
+  };
 }
