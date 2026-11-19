@@ -2,9 +2,15 @@
  * Champ « description » d'une carte (T7c) : le même texte qu'avant, avec une barre qui pose des marques simples et un bouton qui montre
  * le rendu. Mêmes `id`, `aria-describedby`, `aria-labelledby` et `aria-invalid` que `FieldInput` (le conteneur `FormField` les pose).
  * Le texte saisi est la seule valeur : l'aperçu ne l'altère jamais.
+ *
+ * EDITEUR (D-258) : la saisie se fait par défaut dans l'éditeur riche (`components/rich-editor/`), qui écrit le MÊME texte, avec les
+ * mêmes marques ; la zone de texte de T7c reste derrière le bouton « Modifier le texte avec ses marques ». Passer de l'une à l'autre
+ * n'écrit rien.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
+import { RichEditor } from '../../components/rich-editor/RichEditor';
+import { RICH_EDITOR_MARKS_MODE } from '../../components/rich-editor/labels';
 import { RichText } from './RichText';
 import {
   RICH_BOLD, RICH_BULLETS, RICH_HEADING, RICH_HINT, RICH_ITALIC, RICH_NUMBERS, RICH_PREVIEW, RICH_PREVIEW_EMPTY, RICH_PREVIEW_ON, RICH_TOOLBAR_LABEL,
@@ -40,6 +46,21 @@ export function DescriptionField({
   'aria-invalid'?: boolean | undefined;
 }) {
   const [preview, setPreview] = useState(false);
+  // Saisie « avec ses marques » (zone de texte de T7c) ou, par défaut, éditeur riche. La bascule ne touche jamais la valeur.
+  const [marksMode, setMarksMode] = useState(false);
+  const switched = useRef(false);
+  const switchMode = (marks: boolean): void => {
+    switched.current = true;
+    setPreview(false);
+    setMarksMode(marks);
+  };
+  // Après une bascule, le curseur va dans la zone qui vient d'apparaître (le bouton cliqué n'existe plus).
+  useEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    const el = document.getElementById(id);
+    (el?.matches('textarea') ? el : el?.querySelector<HTMLElement>('[tabindex]'))?.focus();
+  }, [marksMode, id]);
   const area = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<{ start: number; end: number } | null>(null);
   // Une erreur de champ doit pouvoir recevoir le focus : on revient à la saisie.
@@ -58,6 +79,20 @@ export function DescriptionField({
   if (readOnly) {
     return value.trim() ? <RichText text={value} id={id} labelledBy={labelledBy} /> : <div id={id} className="muted small" role="group" aria-labelledby={labelledBy}>—</div>;
   }
+  if (!marksMode) {
+    return (
+      <RichEditor
+        id={id}
+        value={value}
+        onChange={onChange}
+        toolbarLabel={RICH_TOOLBAR_LABEL}
+        onMarksMode={() => switchMode(true)}
+        aria-describedby={describedBy}
+        aria-labelledby={labelledBy}
+        aria-invalid={invalid}
+      />
+    );
+  }
   const apply = (g: RichGesture): void => {
     const el = area.current;
     if (!el) return;
@@ -75,6 +110,9 @@ export function DescriptionField({
         ))}
         <Button size="sm" type="button" aria-pressed={preview} onClick={() => setPreview(!preview)} data-testid="rich-preview-toggle">
           {RICH_PREVIEW}
+        </Button>
+        <Button size="sm" type="button" aria-pressed={true} onClick={() => switchMode(false)} data-testid="rich-marks-toggle">
+          {RICH_EDITOR_MARKS_MODE}
         </Button>
       </div>
       <textarea
