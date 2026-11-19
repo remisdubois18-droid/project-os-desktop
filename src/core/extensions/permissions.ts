@@ -127,6 +127,7 @@ export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
   'projects.archive',
   'links.create',
   'links.delete',
+  'links.update',
   'proposals.accept',
   'proposals.reject',
   'phases.decide',
