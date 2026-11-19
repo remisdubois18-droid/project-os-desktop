@@ -98,3 +98,29 @@
   - **Captures du guide : aucune refaite.** Recherche par pixels des deux anciennes couleurs dans les 120 `docs/guide/images/*.webp`, puis ouverture de `05-planning`, `12-phases`, `14-references`, `l03-export-vue` : seule `05-planning.webp` (`tranche1.spec.ts`, l. 86) montre une frise, et sa barre est « en cours » (`--primary`, inchangé) ; aucune barre « à faire » ni « annulé » n'est visible dans le guide. Le gris `#9aa3b0` trouvé sur beaucoup d'images est la couleur du texte de la barre latérale (faux positif). Liste des images gardées (image → e2e) : vide. `CAPTURES_A_RELIRE.md` non touché. E2E non lancés (rien à refaire).
   - **Limites** : l'essai de contraste calcule les ratios sur les valeurs des jetons, pas sur un rendu ; pas de parcours e2e sur le produit assemblé. Dépendances installées par `npm ci --ignore-scripts` pour lancer les essais (aucun changement de `package.json`).
   - **Décisions ouvertes** : aucune pour le propriétaire ; la demande BAO-3 ci-dessus est au coordinateur.
+
+### Relance 1 (2026-11-19) — suites de la relecture adverse (I2, I3, I4, mineur, information)
+
+Résultat vérifié par essais unitaires et e2e ci-dessous ; pas de preuve d'intégration sur le produit assemblé (l'orchestrateur intègre).
+
+- **I2 — fait.** `tests/unit-web/ui-sombre-clair-identique.test.ts:107` (`CHANGED_OK_FILE = 'src/renderer/styles.css'`) et `:126` (`path === CHANGED_OK_FILE ? CHANGED_OK[k] : undefined`) : l'exception ne s'applique plus qu'à `styles.css`, plus à toute feuille CSS. Mêmes deux clés, mêmes deux valeurs, aucun autre jeton.
+- **I3 — fait, deux mutations distinctes, sorties gardées** (dans le dossier de travail de la session : `mutA.txt`, `mutB.txt` ; extraits recopiés ici).
+  - (a) `--timeline-cancelled` posé à `#4a6fb5` (valeur exacte de `--timeline-todo`, clé croisée) : `ui-sombre-clair-identique` rouge, `FAIL … > src/renderer/styles.css`, `base : #9aa3b0` / `clair : #4a6fb5`, « Tests 1 failed | 57 passed (58) ». L'exception exige la valeur propre à la clé (`#6b7686`).
+  - (b) `--hatch` clair `rgba(0, 0, 0, 0.32)` → `0.33` (jeton sans lien) : rouge, `FAIL … > src/renderer/features/projects/views/timeline-days.css`, `base : …rgba(0,0,0,0.32)…` / `clair : …rgba(0,0,0,0.33)…`, « Tests 1 failed | 57 passed (58) ».
+  - Les deux mutations ont été défaites (`git checkout src/renderer/styles.css`) ; `styles.css` n'a aucun écart au dépôt.
+- **I4 — e2e lancés (`node scripts/build.mjs` ok, un fichier à la fois, `PROJECT_OS_REQUIRE_ACCESS=1`).** Liste exacte image → e2e → gardée ou non :
+  - `05-planning.webp` → `tests/e2e/tranche1.spec.ts` (4 réussis) → **non gardée** : octets identiques avant/après (`cmp`) ; l'image ouverte montre une seule barre « en cours » (`--primary`, inchangé), aucune barre « à faire » ni « annulée ».
+  - `14-references.webp` → `tests/e2e/baselines.spec.ts` (1 réussi) → **non gardée** : octets identiques ; l'image ouverte est l'onglet « Références », sans frise.
+  - `l13-export-vsdx-projet.webp` → `tests/e2e/portfolio-export-vsdx.spec.ts` (1 réussi) → **non gardée** : octets identiques ; l'image ouverte est l'onglet « Dépendances », sans frise.
+  - Aucune autre image réécrite : `git status` ne montre aucune image modifiée, donc aucun `git checkout` nécessaire. `CAPTURES_A_RELIRE.md` non touché. Limite : le guide ne contient donc toujours aucune barre « à faire » / « annulée » ; si le propriétaire veut en montrer, il faut un e2e dédié (non demandé ici).
+- **Mineur — fait.** `tests/unit-web/ui-frise-contraste.test.ts:42-45` : la lecture `git show 990da057:…` est dans un `try` ; sur clone peu profond sans cette base, `SUCCESS_AVANT` vaut `null` et seul l'essai `--success inchangé en clair` (`:73`, `it.skipIf`) est **sauté, explicitement et par son titre**. Les assertions de contraste et des valeurs d'avant ne changent pas. Ici le clone est peu profond mais la base est présente : l'essai s'exécute (9/9, aucun sauté).
+- **Information BAO-3** : noté (`gantt.css:39` réutilise `--timeline-todo` sous texte blanc, il profite de `#4a6fb5`). Rien à faire.
+
+Commandes exécutées (décomptes recopiés de la sortie) :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier UI-FRISE` au début et à la fin : « aucun chevauchement trouvé » (deux fois).
+- `npm ci --ignore-scripts` (dépendances absentes de ce conteneur ; `package.json` inchangé).
+- `npx vitest run tests/unit-web/ui-sombre-clair-identique.test.ts` : 58 passed (58) ; mutation (a) : 1 failed | 57 passed (58) ; mutation (b) : 1 failed | 57 passed (58).
+- `npx vitest run tests/unit-web/ui-frise-contraste.test.ts` : 9 passed (9).
+- `node scripts/build.mjs` : « Build terminé ».
+- `node scripts/run-e2e.mjs` sur `tranche1.spec.ts` : 4 passed ; `baselines.spec.ts` : 1 passed ; `portfolio-export-vsdx.spec.ts` : 1 passed.
+- Non relancés dans cette relance : `typecheck`, `lint:boundaries`, `ui-sombre-couleurs` (aucun fichier concerné modifié).
