@@ -27,6 +27,19 @@ import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common
 export const SURVEY_MAX_RESPONSES = 2000;
 export const SURVEY_RESPONDENT_NAME_MAX = 200;
 
+export const SURVEY_EXPORT_FORMATS = ['csv', 'ods'] as const;
+export type SurveyExportFormat = (typeof SURVEY_EXPORT_FORMATS)[number];
+/** Contenus d'un export lisible par qui lit le projet : la synthèse, ou les commentaires seuls (mélangés). */
+export const SURVEY_EXPORT_CONTENTS = ['summary', 'comments'] as const;
+export type SurveyExportContent = (typeof SURVEY_EXPORT_CONTENTS)[number];
+export interface SurveyExportResult {
+  path: string;
+  format: SurveyExportFormat;
+  rows: number;
+  sha256: string;
+  replaced: boolean;
+}
+
 /** Où sont tenus les bulletins d'un sondage anonyme ouvert : `here` (ce poste), `elsewhere` (un autre poste), `none` (sans objet). */
 export type SurveyUrn = 'none' | 'here' | 'elsewhere';
 
@@ -74,6 +87,7 @@ export interface SurveyResponse {
 }
 
 const threshold = z.number().int().min(SURVEY_MIN_THRESHOLD, `Le seuil d’anonymat ne descend pas sous ${SURVEY_MIN_THRESHOLD} réponses.`).max(SURVEY_MAX_THRESHOLD);
+const pathParam = z.string().min(1).max(4096);
 const respondentName = z.string().trim().min(1, 'Le nom du répondant est obligatoire.').max(SURVEY_RESPONDENT_NAME_MAX);
 
 export const surveyParams = {
@@ -99,6 +113,10 @@ export const surveyParams = {
   'survey.removeResponse': z.strictObject({ id: idSchema }),
   // Bulletin anonyme : jamais capté ni journalisé (voir l'en-tête). Aucun champ de nom n'existe.
   'survey.castBallot': z.strictObject({ id: idSchema, answers: fieldValuesSchema }),
+  // Exports (chemin local : jamais captés). Synthèse ou commentaires : lecture du projet ; anonyme : refusé avant la clôture et sous le seuil.
+  'survey.exportResults': z.strictObject({ id: idSchema, content: z.enum(SURVEY_EXPORT_CONTENTS), format: z.enum(SURVEY_EXPORT_FORMATS), targetPath: pathParam, overwrite: z.boolean().optional() }),
+  // Réponses nominatives, une ligne par réponse : droit de modifier le projet ; jamais pour un sondage anonyme.
+  'survey.exportResponses': z.strictObject({ surveyId: idSchema, format: z.enum(SURVEY_EXPORT_FORMATS), pseudonyms: z.boolean().optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
   'survey.checkUrn': z.strictObject({ id: idSchema }),
   // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
@@ -120,6 +138,8 @@ export interface SurveyResults {
   'survey.removeResponse': { id: string };
   /** Rien de la réponse n'est rendu : seulement l'accusé. */
   'survey.castBallot': { recorded: true };
+  'survey.exportResults': SurveyExportResult;
+  'survey.exportResponses': SurveyExportResult;
   'survey.checkUrn': { ok: true };
   'survey.recordClosing': Survey;
 }

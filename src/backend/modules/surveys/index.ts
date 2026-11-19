@@ -15,6 +15,7 @@
 import type { SurveysApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveSurveyAccessTarget } from './access';
+import { exportResponses, exportResults } from './export';
 import { surveysMigrations } from './migrations';
 import { SurveyService } from './service';
 
@@ -45,6 +46,8 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
     'survey.answer': (p) => svc().answer(p),
     'survey.removeResponse': (p) => svc().removeResponse(p.id),
     'survey.castBallot': async (p) => svc().castBallot(p, await station()),
+    'survey.exportResults': (p) => exportResults(ctx.requireSession(), svc(), p),
+    'survey.exportResponses': (p) => exportResponses(ctx.requireSession(), svc(), p),
     'survey.checkUrn': async (p) => svc().checkUrn(p.id, await station()),
     'survey.recordClosing': (p) => svc().recordClosing(p),
   };

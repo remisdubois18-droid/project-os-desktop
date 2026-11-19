@@ -388,6 +388,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'survey.recordClosing': none(),
   'survey.castBallot': station('bulletins anonymes de ce poste (`survey_ballot_answers`, `survey_ballot_counts`), propres au poste de l’urne : ni réplication, ni capture, ni événement'),
   'survey.responses': station('n’écrit rien : lecture des réponses nominatives, classée « écriture » pour suivre le droit de modifier le projet'),
+  'survey.exportResponses': station('n’écrit rien dans l’espace : fichier exporté à un emplacement choisi, hors de l’espace'),
   'survey.checkUrn': station('n’écrit rien : vérification avant l’ouverture d’une urne'),
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
