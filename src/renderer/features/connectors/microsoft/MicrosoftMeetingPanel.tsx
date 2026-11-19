@@ -10,6 +10,7 @@ import { useId, useState } from 'react';
 import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M365MailPreview } from '../../../../core/contracts/api/connectors';
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
+import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -128,6 +129,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   const detail = useQuery(() => call('meetings.get', { meetingId: ctx.meetingId }), [ctx.meetingId]);
   const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version);
   const latest = versions[0]?.version ?? null;
+  const minutes = minutesReadState(detail);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(meeting ? `Compte rendu — ${meeting.title}` : '');
   const [body, setBody] = useState('');
@@ -193,15 +195,19 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
         </>
       ) : (
         <div className="connectors-actions" data-m365-no-minutes>
-          <span className="small" role="status">
-            {detail.error ? 'Le compte rendu de cette réunion n’a pas pu être lu : aucune pièce ne sera jointe.' : 'Aucune version publiée du compte rendu. Publiez le compte rendu avant de l’envoyer en pièce jointe ; d’ici là, le courriel part sans pièce.'}
+          <span className="small" role="status" data-m365-minutes={minutes}>
+            {minutes === 'reading'
+              ? 'Lecture des versions publiées du compte rendu en cours…'
+              : minutes === 'unreadable'
+                ? 'Le compte rendu de cette réunion n’a pas pu être lu : aucune pièce ne sera jointe.'
+                : 'Aucune version publiée du compte rendu. Publiez le compte rendu avant de l’envoyer en pièce jointe ; d’ici là, le courriel part sans pièce.'}
           </span>
-          <Button disabled={busy} onClick={detail.reload}>
+          <Button disabled={busy || minutes === 'reading'} onClick={detail.reload}>
             Relire les versions publiées
           </Button>
         </div>
       )}
-      <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(null); setPreview(await call('connectors.m365MailPreview', input)); })}>
+      <Button disabled={previewBlocked({ busy, to, subject, body, minutes })} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(null); setPreview(await call('connectors.m365MailPreview', input)); })}>
         Voir le message exact
       </Button>
       {preview && (

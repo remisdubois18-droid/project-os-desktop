@@ -1,6 +1,6 @@
 /**
  * Chantier CONN-M365, relance 1 (constat I3) — la **vie du compte Microsoft 365** (création, connexion, déconnexion,
- * retrait : identifiant d'application, annuaire, adresse de la personne) est propre au poste : ni ses tables
+ * retrait ; son résumé ne porte que le libellé du compte depuis la relance 1 de CONN-M365-2) est propre au poste : ni ses tables
  * (`connector_m365_accounts`, `connector_m365_sends`) ni ses événements d'historique (genre `m365_account`) ne quittent
  * le poste — état initial du point comme espace rejoint. Seul le **résumé d'un envoi** (genre `m365_send`, dans le
  * projet) est partagé. Même parcours que `connectors-station.test.ts` (R-48), contre le faux fournisseur d'identité et
@@ -81,12 +81,14 @@ describe('Microsoft 365 : la vie du compte ne quitte pas le poste', () => {
     expect(count(a, 'connector_m365_sends')).toBe(1);
     const life = events(a, 'm365_account');
     expect(life.map((e) => e.action)).toEqual(['created', 'secret_set', 'created', 'secret_set', 'secret_cleared', 'archived']);
-    // Aucun événement du compte n'est rattaché à un projet ; ils portent bien ce qui ne doit pas sortir.
+    // Aucun événement du compte n'est rattaché à un projet. Depuis la relance 1 de CONN-M365-2, ils ne portent plus que
+    // le libellé du compte : ni l'application, ni l'annuaire, ni l'adresse (qui restent dans la table, sur ce poste).
     expect(life.every((e) => e.project_id === null)).toBe(true);
     const lifeText = JSON.stringify(life);
-    expect(lifeText).toContain(sim.clientId);
-    expect(lifeText).toContain(sim.tenant);
-    expect(lifeText).toContain('camille.essai@exemple.test');
+    expect(lifeText).not.toContain(sim.clientId);
+    expect(lifeText).not.toContain(sim.tenant);
+    expect(lifeText).not.toContain('camille.essai');
+    expect(JSON.stringify(a.requireSession().db.all('SELECT client_id, tenant, username FROM connector_m365_accounts'))).toContain('camille.essai@exemple.test');
     const sent = events(a, 'm365_send');
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ action: 'sent', project_id: projectId });
