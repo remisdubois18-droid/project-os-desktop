@@ -30,18 +30,18 @@ describe('noms connus', () => {
   it('mots entiers seulement, nom le plus long d’abord', () => {
     const known: KnownData = { people: [['Jean Martin'], ['Jean Martin-Dupont'], ['Martine']], amounts: [] };
     const m = maskText('Jean Martin-Dupont, Jean Martin, Martinez et Jean Martinet.', known);
-    // Relance 2 : « Jean » écrit seul devant un nom inconnu reçoit sa propre étiquette (ordre du nom connu non marqué).
-    expect(m.text).toBe('Personne 1, Personne 2, Martinez et Personne 3 Martinet.');
+    // Relance 3 : le nom de famille seul est le dernier mot du nom ; « Jean » écrit seul devant un nom inconnu reste.
+    expect(m.text).toBe('Personne 1, Personne 2, Martinez et Jean Martinet.');
     expect(m.table.get('Personne 1')).toBe('Jean Martin-Dupont');
-    expect(m.table.get('Personne 3')).toBe('Jean');
   });
 
   it('un nom ne se recolle pas par-dessus un séparateur de données ou une fin de ligne', () => {
-    // Relance 1 (réponse du propriétaire : « Oui, 4 lettres et + ») puis relance 2 : chaque mot seul reçoit sa propre
-    // étiquette, retraduite par le mot écrit ; le nom entier ne se recolle toujours pas par-dessus le séparateur ou la fin de ligne.
+    // Relance 1 (réponse du propriétaire : « Oui, 4 lettres et + »), relance 2 (étiquette propre au nom seul, retraduite
+    // par le mot écrit) puis relance 3 (le nom de famille seul est le dernier mot : « Jean » seul reste) ; le nom entier
+    // ne se recolle toujours pas par-dessus le séparateur ou la fin de ligne.
     const m = maskText('Jean | Martin\nJean\nMartin', KNOWN);
-    expect(m.text).toBe('Personne 1 | Personne 2\nPersonne 1\nPersonne 2');
-    expect([...m.table.values()]).toEqual(['Jean', 'Martin']);
+    expect(m.text).toBe('Jean | Personne 1\nJean\nPersonne 1');
+    expect([...m.table.values()]).toEqual(['Martin']);
   });
 
   it('un nom trop court (une ou deux lettres) n’est pas cherché', () => {
