@@ -15,7 +15,7 @@
  * (`recommendedAdditions`) ne sert que ses trois modules (demande D1 de la fiche : aide commune à extraire par la coordination).
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
-import { STAKEHOLDERS_MODULE_ID, type StakeholderTypeConfig, type StakeholdersConfig } from './config';
+import { STAKEHOLDERS_MODULE_ID, validateStakeholdersConfig, type StakeholderTypeConfig, type StakeholdersConfig } from './config';
 
 export const RECOMMENDED_STAKEHOLDER_TYPE: ObjectTypeDef = {
   key: 'partie_prenante',
@@ -149,8 +149,23 @@ export function withRecommendedStakeholders(def: MethodDefinition): MethodDefini
     const block: StakeholdersConfig = { types: [typeConfigFor(type)] };
     modules[STAKEHOLDERS_MODULE_ID] = block;
   }
+  // Parties facultatives du bloc : ajoutées seulement si le bloc (le nôtre ou un bloc valide déjà là) ne les porte pas.
+  const current = validateStakeholdersConfig(modules[STAKEHOLDERS_MODULE_ID]).config;
+  if (current) {
+    const next: StakeholdersConfig = { ...current };
+    const raci = recommendedRaci(out, current);
+    if (!next.raci && raci) next.raci = raci;
+    modules[STAKEHOLDERS_MODULE_ID] = next;
+  }
   out.modules = modules;
   return out;
+}
+
+/** Lignes de la matrice RACI de l'exemple : les types d'action et de livrable de la méthode (usages du noyau), s'il y en a. */
+function recommendedRaci(def: MethodDefinition, config: StakeholdersConfig): StakeholdersConfig['raci'] {
+  const stakeholderTypes = new Set(config.types.map((t) => t.typeKey));
+  const activityTypes = def.objectTypes.filter((t) => !stakeholderTypes.has(t.key) && (t.traits.includes('action') || t.traits.includes('deliverable'))).map((t) => t.key);
+  return activityTypes.length > 0 ? { activityTypes: activityTypes.slice(0, 20) } : undefined;
 }
 
 /** Ce que « Partir de l'exemple recommandé » ajouterait à la définition (libellés lisibles) ; vide : rien à ajouter. */
@@ -164,5 +179,11 @@ export function recommendedStakeholderAdditions(def: MethodDefinition): string[]
     if (before) for (const f of t.fields) if (!before.fields.some((x) => x.key === f.key)) out.push(`champ « ${f.label} » du type « ${t.label} »`);
   }
   if (def.modules?.[STAKEHOLDERS_MODULE_ID] === undefined) out.push('configuration « Parties prenantes » (registre et carte)');
+  const before = validateStakeholdersConfig(def.modules?.[STAKEHOLDERS_MODULE_ID]).config;
+  const now = validateStakeholdersConfig(after.modules?.[STAKEHOLDERS_MODULE_ID]).config;
+  if (now?.raci && !before?.raci) {
+    const labels = now.raci.activityTypes.map((k) => `« ${after.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k} »`).join(', ');
+    out.push(`matrice RACI sur ${labels}`);
+  }
   return out;
 }

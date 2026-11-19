@@ -97,6 +97,36 @@ Limites de cette étape :
   l’exemple mais n’offre pas encore de les modifier un par un.
 - Une méthode déjà publiée ne change pas : il faut publier une nouvelle version, puis y faire passer le projet.
 
+### Matrice RACI
+
+Sous-onglet **Matrice RACI** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne des types
+d’activité (l’exemple recommandé prend les types d’action et de livrable de la méthode).
+
+- **Lignes** : les activités ouvertes (choisissez « Toutes » pour voir aussi les terminées et annulées). **Colonnes** : les
+  parties prenantes. Dans chaque case, une liste propose **R** (réalise), **A** (approuve et rend compte), **C** (consulté),
+  **I** (informé) ou « — ». Tout se fait au clavier ; les lettres sont écrites, jamais dites par une couleur.
+- Une lettre posée est un **lien** entre la partie prenante et l’activité : elle suit le projet d’un poste à l’autre comme
+  les autres liens. Recharger l’écran rend la même matrice.
+- **Aucune règle n’est imposée** : la colonne « À vérifier » signale une ligne sans « A » ou avec plusieurs « A », sans
+  rien empêcher (décision en attente du propriétaire).
+- **Case « à corriger »** : si deux postes remplissent la même case avant de se synchroniser, ou si un changement s’arrête
+  en chemin, la case porte deux lettres. Elles sont toutes montrées ; choisissez « Garder … seulement ».
+- **Droits** : lire la matrice demande de lire les liens du projet. Poser une lettre demande le droit de **créer un lien**
+  pour le projet ; la changer ou la retirer demande en plus le droit de **supprimer un lien**. Sans ce second droit, vous ne
+  remplissez que les cases vides, et l’écran le dit. Avec un droit d’écriture limité à certains types d’éléments, la matrice
+  reste en lecture : l’application ne tente rien sans votre clic sur « Essayer de modifier quand même », et le noyau refuse
+  alors l’écriture (refus inscrit au Journal).
+
+Limites de cette étape :
+
+- **Historique** : une lettre y apparaît comme un lien ordinaire (« est lié à ») ; la lettre elle-même n’y est pas écrite.
+- Un droit d’écriture limité au type « Partie prenante » ne suffit pas pour poser une lettre (le droit de créer un lien se
+  donne pour tout le projet).
+- La **même lettre** posée dans la **même case** sur deux postes avant synchronisation n’est pas rejouée proprement par la
+  synchronisation (opération reçue en échec) : chaque poste montre la lettre, mais un retrait fait sur un poste peut ne pas
+  être suivi sur l’autre. Défaut du noyau signalé à la coordination (essai `bao12-raci-deux-postes`, cas attendu en échec).
+- Non essayé sur deux postes réels : seulement en intégration, deux postes et un point dans le même processus.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
