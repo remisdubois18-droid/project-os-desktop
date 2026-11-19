@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/editeur-riche`
 - **UC** : UC-16 (correction de la relecture de l'étude)
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; étapes 1 à 8 livrées sur la branche, **à intégrer et à vérifier par l'orchestrateur** (voir le journal)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (sécurité : liens ouverts depuis l'application et texte collé, cas d), signalé au propriétaire
 - **Mission** : Construire l'éditeur riche étudié par BAO-20 (`docs/conception/EDITEUR_RICHE_2026-11-18.md`, intégrée à D-257),
   dans la **description d'une carte** seulement.
@@ -446,7 +446,38 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Écrites par la session du chantier le 2026-11-19 ; aucune n'est exécutée par elle.
+
+1. **EDITEUR-D2 — `tests/e2e/forms.spec.ts` (zone d'un autre chantier, hors de mes passages) : rouge légitime.** Ce parcours
+   rend la description obligatoire dans une section repliée d'une méthode tirée de `builtin.simple`, puis remplit
+   `textarea[name="description"]` (l. 57, 66, 68). Depuis l'étape E2, la fiche s'ouvre sur l'éditeur riche : cette zone de
+   texte n'existe plus que derrière « Modifier le texte avec ses marques ». Adaptation proposée (geste seulement, sens du
+   parcours gardé), essayée à l'identique par mon propre parcours `tests/e2e/editeur-description.spec.ts` (« description
+   obligatoire dans une section repliée ») :
+   - l. 57 : `await expect(dialog.getByTestId('rich-editor-input')).toBeHidden();`
+   - l. 66 : `await expect(dialog.getByTestId('rich-editor-input')).toBeVisible();`
+   - l. 68 : `await dialog.getByTestId('rich-editor-input').fill('Ordre du jour et participants.');`
+2. **EDITEUR-D3 — à SAV-ANON-COURRIELS (CH-130), export anonymisé (`src/backend/modules/backup/anonymize.ts`, non modifié).**
+   Deux limites constatées par `tests/integration/editeur-anonymisation.test.ts` (attentes écrites « LIMITE CONNUE », à
+   retourner à la correction) :
+   - un nom **coupé par une marque** n'est pas remplacé : `++Jean++ Dupont` (comme `**Jean** Dupont` avant ce chantier) ;
+   - l'**adresse de courriel d'un lien `mailto:`** reste en clair : `[Personne 1](mailto:jean.dupont@mairie.example)` — le nom
+     est remplacé, pas l'adresse. Même famille que les adresses des destinataires.
+   Ce qui marche déjà (constaté) : `++Jean Dupont++`, `**Jean Dupont**` et `[Jean Dupont](https://…)` sont remplacés.
+3. **EDITEUR-D4 — à la recherche (T10 ; tranche E5 de l'étude, hors mission).** La recherche globale et le filtre du tableau
+   lisent la description **avec ses marques** (constat : `tests/integration/editeur-voyage.test.ts`, bloc « recherche ») :
+   `++` et `[texte](adresse)` apparaissent dans l'extrait de 120 signes ; l'adresse d'un lien est cherchable ; un mot coupé par
+   une marque (`ré++union++`) n'est pas trouvé sous « réunion ». Proposé : chercher dans `renderPlain(texte)` (qui rend déjà
+   le texte d'un lien sans son adresse et le souligné sans `++`). Aucun changement fait ici.
+4. **EDITEUR-D5 — textes à verser par l'orchestrateur** (je ne modifie ni `docs/CONTRACTS.md` ni
+   `docs/securite/SEC01_MODELE_MENACES.md`) : voir « Textes proposés » au journal.
+5. **EDITEUR-D6 — écarts à la fiche, à confirmer ou à défaire par la coordination** (détail et raisons au journal, « Écarts ») :
+   paquets adoptés (quatre au lieu de six ou sept : ni `@lexical/react`, ni `@lexical/link`) ; `![…](…)` reste du texte ; un
+   « @ » dans la partie hôte d'une adresse est toujours refusé (`https://@b.fr` compris) ; l'`id` du champ est porté par
+   l'enveloppe de la zone de saisie ; le titre se rend en `h3` ; message de la confirmation d'un courriel « Écrire à … ? » ;
+   phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien ».
+6. **EDITEUR-D7 — `tests/unit/access.test.ts`** : plafond des « toujours permises » passé de 85 à 86 (passage accordé) ; la
+   valeur est à recaler à l'intégration si un autre chantier de la vague y touche.
 
 ## Questions au propriétaire
 
@@ -456,6 +487,15 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
    (`http://` exact, casse ignorée, ni `\`, ni blanc, ni contrôle, 2 048 signes au plus, `username` et `password` vides).
    Essais : la table des adresses est rejouée avec `http://` ; la confirmation d'un lien `http://` montre l'avertissement,
    celle d'un lien `https://` ne le montre pas.
+
+2. **[Ouvert, posé par la session du chantier le 2026-11-19]** **Où ouvre-t-on un lien d'une carte ?** Aujourd'hui, la fiche
+   d'une carte modifiable s'ouvre sur l'éditeur, où un clic sur un lien n'ouvre rien (c'est voulu : on y écrit). Un lien
+   s'ouvre donc par **Ctrl+K puis « Ouvrir le lien actuel »**, par le bouton « Voir la mise en forme » de la zone « avec ses
+   marques », ou sur une carte supprimée (lecture seule). Faut-il en plus **afficher la description en lecture** (liens
+   cliquables, avec la confirmation) quand on ouvre une fiche, et ne passer à l'éditeur qu'au clic sur « Modifier » ? Proposé :
+   garder l'ouverture directe sur l'éditeur (une fiche sert d'abord à écrire) ; autre voie : lecture d'abord.
+3. **[Ouvert]** **Une image écrite `![texte](adresse)` reste du texte**, sans lien (P6 : « ni image »). Proposé : oui. Autre
+   voie : en faire un lien précédé d'un point d'exclamation (l'essai de T7c `t7-texte-riche.test.ts` devrait alors changer).
 
 ## Journal
 

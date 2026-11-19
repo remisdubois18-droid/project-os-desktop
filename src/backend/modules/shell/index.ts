@@ -30,5 +30,6 @@ export const shellModule: BackendModule = {
     'shell.getShortcutSettings': unsupported,
     'shell.setShortcutSettings': unsupported,
     'shell.notifyBoardCards': unsupported,
+    'shell.openExternal': unsupported,
   }),
 };

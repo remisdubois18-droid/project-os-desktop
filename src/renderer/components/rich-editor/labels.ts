@@ -17,6 +17,9 @@ export const RICH_LINK_ADDRESS_HINT = 'Une adresse complète : https://…, http
 export const RICH_LINK_APPLY = 'Poser le lien';
 export const RICH_LINK_REMOVE = 'Retirer le lien';
 export const RICH_LINK_CANCEL = 'Annuler';
+export const RICH_LINK_OPEN_CURRENT = 'Ouvrir le lien actuel (une confirmation montrera l’adresse) :';
 export const RICH_LINK_TEXT_REFUSAL = 'Le texte d’un lien tient sur une ligne, n’est pas vide et ne contient pas de crochet fermant « ] ».';
+export const RICH_LINK_OPEN_FAILED = 'Ce lien n’a pas pu être ouvert.';
+export const RICH_LINK_NOT_ALLOWED = 'Votre compte ne peut pas ouvrir de lien depuis cet écran.';
 /** Nom accessible d'un lien affiché : son texte, puis où il mène. */
 export const richLinkTitle = (address: string): string => `Ouvrir le lien : ${address}`;

@@ -185,6 +185,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // SM-05 : journal technique du poste (lignes sans donnée de l'espace) ; lecture de l'espace exigée (le plafond des « toujours permises » reste à 83) ; destination choisie par la personne, jamais dans l'espace.
   'techlog.export': r('Exporter le journal technique de ce poste', 'workspace'),
   'shell.notifyBoardCards': always('Afficher la notification des cartes du tableau (nombres seulement)', 'workspace', POSTE),
+  // EDITEUR (EDITEUR-D1, CH-129) : lien d'une description ouvert après une confirmation posée par le processus principal, qui rejuge
+  // l'adresse (https, http, mailto) ; aucune donnée de l'espace lue ni écrite, rien de journalisé.
+  'shell.openExternal': always('Ouvrir un lien dans le navigateur ou la messagerie du poste', 'workspace', POSTE),
   // Coffre des secrets du poste (CH-87, SEC-01) : réglage du poste lui-même, jamais les données de l'espace.
   'vault.status': always('Lire l’état du coffre des secrets', 'workspace', POSTE),
   'vault.create': always('Créer un coffre applicatif', 'workspace', POSTE, 'write'),
