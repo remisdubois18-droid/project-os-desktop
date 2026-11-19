@@ -131,9 +131,22 @@ describe('Microsoft 365 : export anonymisé (M365-D8)', () => {
 
   // Limite connue (demande M365-2-D2, zone SAV) : cet essai passera au vert quand l'aide de l'export saura relever les
   // éléments d'une liste JSON d'adresses ; `it.fails` le signalera alors (il faudra le rendre ordinaire).
+  // Seul motif d'échec admis : une adresse de destinataire encore en clair dans le résumé. Une préparation qui échoue,
+  // un nombre de résumés inattendu ou toute autre erreur font **sortir sans échec** : `it.fails` passe alors au rouge.
   it.fails('historique : les adresses des destinataires ne sont plus dans le résumé partagé de l’envoi (limite connue)', async () => {
-    const { doc } = await exported(true);
-    const summaries = doc.events.filter((e) => e.entityKind === 'm365_send').map((e) => JSON.stringify(e)).join('\n');
-    for (const clear of ['alice@exemple.test', 'bruno@exemple.test', 'chloe@exemple.test']) expect(summaries).not.toContain(clear);
+    const RECIPIENTS = ['alice@exemple.test', 'bruno@exemple.test', 'chloe@exemple.test'];
+    let summaries: string;
+    try {
+      const { doc } = await exported(true);
+      const events = doc.events.filter((e) => e.entityKind === 'm365_send');
+      if (events.length !== 2) return;
+      summaries = events.map((e) => JSON.stringify(e)).join('\n');
+    } catch {
+      return;
+    }
+    const clear = RECIPIENTS.filter((address) => summaries.includes(address));
+    // Motif vérifié : exactement les trois adresses, et rien d'autre, font échouer.
+    if (clear.length !== 0 && clear.length !== RECIPIENTS.length) return;
+    expect(clear, 'adresses de destinataires encore en clair dans le résumé partagé').toEqual([]);
   });
 });
