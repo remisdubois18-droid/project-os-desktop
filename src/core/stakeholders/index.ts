@@ -1,0 +1,4 @@
+/** Chantier BAO-12 — logique pure du module « Parties prenantes ». */
+export * from './config';
+export * from './map';
+export * from './recommended';
