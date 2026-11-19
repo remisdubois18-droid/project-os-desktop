@@ -74,6 +74,8 @@ export const importSettingsSchema = z.strictObject({
   /** Outil d'origine du fichier (clé d'un profil, ex. `jira`) : borne la clé externe, qui n'a de sens que dans son outil. */
   externalSource: z.string().min(1).max(80).optional(),
   decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).refine((m) => Object.keys(m).length <= IMPORT_MAX_ROWS, 'Trop de décisions de lignes.').optional(),
+  /** BAO-2 : garder la hiérarchie d'un planning (colonne « Niveau hiérarchique ») ; absent ou faux : import à plat, comme avant. */
+  keepHierarchy: z.boolean().optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
 
@@ -142,6 +144,8 @@ const applyRowSchema = z.strictObject({
       externalSource: z.string().max(80).nullable(),
       /** Mise à jour : révision de l'objet attendue (celle de l'aperçu confirmé) ; `null` pour une création. */
       rev: z.number().int().min(0).nullable(),
+      /** BAO-2 : création sous l'élément de la ligne d'index donné du même lot (créé ou rapproché) ; absent : à la racine. */
+      parentIndex: z.number().int().min(0).max(IMPORT_MAX_ROWS).optional(),
     })
     .optional(),
 });
@@ -341,6 +345,8 @@ export interface ImportRowPreview {
    * distincte à l'exécution (réponse H-5).
    */
   decisionTaken: boolean;
+  /** BAO-2 (`keepHierarchy`) : ligne du fichier sous laquelle l'élément créé sera rangé ; absent : à la racine. */
+  parentLine?: number;
 }
 
 export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
