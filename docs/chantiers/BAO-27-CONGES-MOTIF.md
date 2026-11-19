@@ -17,7 +17,7 @@
 - **UC** : UC-18 (ressources et charge : une absence validée compte comme aujourd'hui) ; UC-36 (droits : qui valide, qui lit
   une demande) ; UC-37 (trace de la demande et de la décision, lue par les seuls intéressés) ; UC-03 (export). D'après
   `docs/USE_CASES.md` l. 11, 36, 69, 70. Aucun UC n'est clos par ce chantier.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
 - **Niveau du modèle** : **niveau 3, Fable 5.2 (confirmé par la coordination le 2026-11-19).** Raison : droits d'accès (lecture
   réservée à la personne et à qui valide, décision par un autre compte, piège des préréglages) et données propres au poste.
 - **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : « Maintenant aussi », pour le groupe des outils
@@ -263,7 +263,26 @@ Le module `workcal` appartient à CAL-JOURS-DE-TRAVAIL, **clos** : la coordinati
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant ; l'exclusion de l'export, `export.ts`, est à demander à SAV dès le lancement)
+1. **À SAV, par la coordination — `src/backend/modules/backup/export.ts` (bloquant pour l'intégration).** Ajouter
+   `'workcal_leave_requests'` à `STATION_ONLY_TABLES` (l. 54), la sauvegarde complète la gardant. Sans cela l'export JSON
+   porte la table et les dates des demandes : l'essai `tests/integration/bao27-export.test.ts` (« export JSON et export
+   anonymisé : aucune demande ») est **rouge** sur cette branche, exprès. Vérifié à blanc le 2026-11-19 : avec cette seule
+   ligne (posée puis retirée, non versée), les quatre essais du fichier sont verts, export anonymisé compris ;
+   `anonymize.ts` n'a rien à traiter et n'a pas été touché.
+2. **À l'orchestrateur — `tests/unit/migrations-frozen.test.ts`.** L'essai de complétude rougit pour
+   `workcal.0005_leave_requests` (attendu : la migration est figée à l'intégration, fiche « Inventaires »).
+3. **À l'orchestrateur (essais du chantier CAL, clos) — deux listes figées rougissent pour une raison légitime :**
+   - `tests/integration/cal-rythme-equipe-api.test.ts` l. 192 : liste des migrations de `workcal` (ajouter
+     `workcal.0005_leave_requests`) ;
+   - `tests/integration/cal-personnes-fuites.test.ts` l. 187 : liste des méthodes `workcal.*` de `RECOVERY_FIELDS`
+     (ajouter `workcal.leaveDecide`, `workcal.leaveRequest`, `workcal.leaveWithdraw`, toutes `none()`).
+   Aucun autre essai `cal-*` ne rougit ; je n'y ai pas touché.
+4. **Constat pour la coordination (zone SD), sans demande de changement.** Une méthode déclarée dans `uncapturedMethods`
+   qui écrit laisse quand même une ligne au journal de synchronisation du poste (`sync_ops`, état « locale », avec la
+   méthode et ses paramètres), dès que le poste est inscrit. La fiche attendait « aucune ligne de `sync_ops` ne porte une
+   méthode `workcal.leave*` » : pour le tenir sans toucher à `sync`, le service écrit **hors opération**
+   (`session.outsideOperation`, déjà employé par le refus de `setPerson`). La déclaration `uncapturedMethods` est gardée
+   en plus.
 
 ## Questions au propriétaire
 
