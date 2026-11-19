@@ -53,8 +53,8 @@ interface RemainingRow {
   item_id: string;
   remaining: number;
   unit: string;
-  estimated_at: string;
-  estimated_by: string;
+  updated_at: string;
+  updated_by: string;
 }
 
 /** Ce que le gestionnaire sait de l'appel (lu par `access.status`, toujours permise). */
@@ -85,7 +85,7 @@ const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : au
 const NO_PERSON =
   'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes) avant de saisir des temps. Aucune personne n’est créée automatiquement.';
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
-const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.estimated_at, estimatedBy: r.estimated_by });
+const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
 const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
 
 export class TimesheetsService {
@@ -211,7 +211,7 @@ export class TimesheetsService {
       .filter((e) => read.has(e.item_id))
       .map(toEntry);
     const estimates = this.s.db
-      .all<RemainingRow>('SELECT item_id, remaining, unit, estimated_at, estimated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
+      .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
       .filter((e) => read.has(e.item_id))
       .map(toEstimate);
     const core = summarize(sc.def, sc.workload, sc.items, entries, estimates);
@@ -293,9 +293,9 @@ export class TimesheetsService {
           removed += 1;
         } else if (!before || before.quantity !== quantity || before.unit !== workload.unit) {
           this.s.db.run(
-            `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, entered_at, entered_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, quantity = excluded.quantity, unit = excluded.unit,
-               entered_at = excluded.entered_at, entered_by = excluded.entered_by`,
+               updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
             projectId,
             c.itemId,
             person.id,
@@ -349,9 +349,9 @@ export class TimesheetsService {
       } else {
         if (before && before.remaining === value && before.unit === workload.unit) return;
         this.s.db.run(
-          `INSERT INTO timesheets_remaining (item_id, project_id, remaining, unit, estimated_at, estimated_by) VALUES (?, ?, ?, ?, ?, ?)
+          `INSERT INTO timesheets_remaining (item_id, project_id, remaining, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT (item_id) DO UPDATE SET project_id = excluded.project_id, remaining = excluded.remaining, unit = excluded.unit,
-             estimated_at = excluded.estimated_at, estimated_by = excluded.estimated_by`,
+             updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
           itemId,
           projectId,
           value,
