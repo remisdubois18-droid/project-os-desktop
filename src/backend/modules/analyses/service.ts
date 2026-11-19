@@ -1,7 +1,8 @@
 /**
  * Service du module Analyses (BAO-22) : analyses d'un projet (créer, modifier avec contrôle de révision, archiver,
  * restaurer ; jamais supprimer, D-64). Chaque écriture est atomique, passe par `assertWritable` à l'origine (projet clos,
- * copie rendue ou prêtée sans accord : refus ; jamais au rejeu) et est tracée dans l'historique du projet. Le contenu est contrôlé par le schéma strict de
+ * copie rendue ou prêtée sans accord : refus ; jamais au rejeu) et est tracée dans l'historique du projet. Révision et état
+ * « archivée » contrôlés à l'origine et au point, jamais pour une opération reçue du point (déjà acceptée, relance 2). Le contenu est contrôlé par le schéma strict de
  * sa sorte (noyau, `src/core/analyses/model.ts`) ; une sorte connue mais pas encore livrée est refusée avec une phrase.
  *
  * Identifiants créés par `session.newEntityId()` (imposés au rejeu) ; heure et auteur de l'opération.
@@ -115,7 +116,18 @@ export class AnalysesService {
     return v.data;
   }
 
+  /**
+   * Opération **reçue du point** (`replaySource === 'received'`) : le point l'a déjà acceptée dans son ordre, qui fait foi.
+   * Ni la révision ni l'état « archivée » de ce poste ne la refusent : ils ont pu être décalés par une écriture locale que
+   * le point n'a pas retenue (relance 2 ; pour les éléments, `sync/service.ts` réaligne la révision de la même façon). Au
+   * point (`'point'`) ou sans source dite, les contrôles restent entiers : c'est là qu'une écriture périmée est refusée.
+   */
+  private get acceptedByPoint(): boolean {
+    return this.s.callInfo().replaySource === 'received';
+  }
+
   private checkRev(row: Row, rev: number | undefined): void {
+    if (this.acceptedByPoint) return;
     if (rev !== undefined && rev !== Number(row.rev)) {
       throw new PosError('CONFLICT', 'Cette analyse a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { currentRev: Number(row.rev) });
     }
@@ -154,7 +166,7 @@ export class AnalysesService {
       this.writableProject(projectId);
       const before = this.row(projectId, id);
       this.checkRev(before, rev);
-      if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette analyse est archivée : restaurez-la avant de la modifier.');
+      if (before.archived_at !== null && !this.acceptedByPoint) throw new PosError('IMMUTABLE', 'Cette analyse est archivée : restaurez-la avant de la modifier.');
       if (!isAnalysisKind(before.kind) || !isDeliveredKind(before.kind)) {
         throw new PosError('VALIDATION', isAnalysisKind(before.kind) ? undeliveredKindMessage(before.kind) : 'Sorte d’analyse inconnue.');
       }
