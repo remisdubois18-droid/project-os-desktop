@@ -1,0 +1,30 @@
+/**
+ * Module d'interface « procurement » — responsable : chantier BAO-10 — Marchés et contrats, achats détaillés (UC-18).
+ * Onglet « Marchés et achats » (groupe pilotage, ordre 34) et encart du tableau de bord (ordre 34) si la méthode a un bloc
+ * `modules.procurement` ; réglage guidé et « Partir de l'exemple recommandé » au Studio par un emplacement `studioInserts`
+ * (onglet « Types d'objets »). Les échéances de fin entrent dans les rappels existants par le rôle « échéance » du type.
+ */
+import type { FeatureModule } from '../types';
+import { ProcurementCockpitCard } from './ProcurementCockpitCard';
+import { ProcurementStudioInsert } from './ProcurementStudioInsert';
+import { ProcurementTab } from './ProcurementTab';
+import './procurement.css';
+
+const hasBlock = (modules: Record<string, unknown> | undefined): boolean => modules?.procurement !== undefined;
+
+export const procurementFeature: FeatureModule = {
+  id: 'procurement',
+  sections: [],
+  projectTabs: [
+    {
+      key: 'procurement',
+      label: 'Marchés et achats',
+      order: 34,
+      group: 'pilotage',
+      isAvailable: (ctx) => hasBlock(ctx.method.definition.modules),
+      render: (ctx) => <ProcurementTab ctx={ctx} />,
+    },
+  ],
+  cockpitCards: [{ key: 'procurement', order: 34, isAvailable: (ctx) => hasBlock(ctx.method.definition.modules), render: (ctx) => <ProcurementCockpitCard ctx={ctx} /> }],
+  studioInserts: [{ key: 'procurement-block', target: 'types', order: 40, render: (ctx) => <ProcurementStudioInsert {...ctx} /> }],
+};

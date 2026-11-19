@@ -208,6 +208,27 @@ négatif ; montant supérieur ou égal à un **seuil saisi par la méthode** ; p
 méthode**. Aucun seuil n’est fourni : sans réglage, aucune alerte de seuil. Une alerte de seuil ou de ratio dit « à vérifier
 par une personne » : **le logiciel ne prend aucune décision juridique** et ne connaît aucune règle de marchés publics.
 
+**À l’écran.** L’onglet « Marchés et achats » (groupe de pilotage) apparaît quand la méthode a le bloc. Chaque marché
+montre ses montants avec leur explication, ses alertes, ses avenants et pièces, et les boutons « Ajouter : Avenant »,
+« Ajouter : Commande »… qui ouvrent la fiche d’élément habituelle avec le marché déjà choisi. La date limite de préavis
+est affichée « dans N jours de travail », comptée comme dans le centre « Rappels ». L’encart « Marchés et achats » du
+tableau de bord reprend les marchés ouverts, le consommé et les alertes. Projet clos, archivé ou copie reçue : aucun
+bouton de création. Sans le droit de lecture, l’onglet et l’encart le disent sans rien demander (aucun refus inscrit au
+Journal).
+
+**Registre, impression et export.** L’exemple ajoute la vue liste « Registre des marchés » : on l’imprime et on l’exporte
+comme toute vue. Il n’existe pas d’export PDF ou Excel propre aux marchés.
+
+**Échéances dans les rappels.** La date de fin du marché d’exemple est son « échéance » : un marché ouvert dont la fin
+approche entre dans « Échéances proches » du centre « Rappels », puis « En retard ». **Passez un marché terminé à l’état
+« Soldé »** : sinon il reste « en retard » au tableau de bord. La date limite de préavis n’est pas encore une ligne des
+rappels ; elle est visible dans l’onglet, l’encart (alerte) et le registre.
+
+**Au Studio.** Dans l’onglet « Types d’éléments » du brouillon, la rubrique « Marchés et achats » propose « Partir de
+l’exemple recommandé », puis le choix des champs du marché, le seuil d’alerte du plafond, l’horizon du préavis, la part
+des avenants signalée, la devise et vos seuils. Les avenants, pièces et fournisseurs se règlent dans « Autres blocs
+conservés tels quels ».
+
 **Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
 montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
 

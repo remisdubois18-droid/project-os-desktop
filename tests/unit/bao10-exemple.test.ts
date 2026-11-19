@@ -18,6 +18,7 @@ describe('withRecommendedProcurement', () => {
       expect(resolveProcurementConfig(d).issues).toEqual([]);
       for (const k of KEYS) expect(d.objectTypes.some((t) => t.key === k)).toBe(true);
       expect(d.workflows.map((w) => w.key)).toEqual(expect.arrayContaining(['cycle_marche', 'cycle_piece_achat']));
+      expect(d.views.find((v) => v.key === 'registre_marches')).toMatchObject({ kind: 'list', typeKeys: ['marche'] });
     }
   });
 
