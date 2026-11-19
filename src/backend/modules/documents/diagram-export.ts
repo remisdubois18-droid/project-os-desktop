@@ -109,7 +109,7 @@ export async function exportDiagramPng(ctx: ModuleContext, documents: DocumentSe
   const image = checkPngBytes(bytes);
   const drawing = diagramSvg(stored.model, { title: stored.title });
   if (!pngMatchesDrawing(image, drawing)) {
-    throw new PosError('VALIDATION', `Image refusée : ses dimensions (${image.width} × ${image.height}) ne sont pas celles du dessin de ce schéma (${drawing.width} × ${drawing.height}, un multiple entier de 1 à 4, ou une réduction de 1/2 à 1/64). Rien n’a été écrit.`);
+    throw new PosError('VALIDATION', `Image refusée : ses dimensions (${image.width} × ${image.height}) ne sont pas celles du dessin de ce schéma (${drawing.width} × ${drawing.height}, un multiple entier de 1 à 4, ou, pour un dessin plus grand que les bornes, une réduction de 1/2 à 1/64). Rien n’a été écrit.`);
   }
   const written = writeExport(target, bytes, WHAT.png.subject);
   return { path: written.path, format: 'png', version: stored.version, width: image.width, height: image.height, sha256: written.sha256, size: written.size, replaced: written.replaced };

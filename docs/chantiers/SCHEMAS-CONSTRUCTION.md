@@ -814,3 +814,100 @@ ExportActions.tsx,png-export.ts,model-ops.ts}`, `src/core/diagrams/{png.ts,svg-w
 **Limites et points ouverts.** Un PNG réduit peut avoir des libellés petits (dit à l'écran et au guide). La recherche de la
 dernière version valide s'arrête à vingt versions plus anciennes. La reprise d'une version ancienne exige le droit d'écrire ;
 en lecture seule, la version valide est montrée, sans enregistrement possible. DS-1 reste ouverte (orchestrateur).
+
+### 2026-11-19 — Relance 2 (relecture de suivi : « à corriger »)
+
+Partie de `claude/schemas` (relance 1 `30a568a` récupérée d'abord : la copie locale ne l'avait pas). Hors de cette relance
+(orchestrateur) : DS-1, DS-2, DS-6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` — non touchés. Aucun contrat changé
+(`documents.ts` et `print-html.ts` non touchés). Lecteur OneNote : non touché.
+
+**1. Version ancienne ouverte qui écrasait le travail d'un autre poste — fait.**
+- Noyau : `src/core/diagrams/model.ts:223` `newerFormatIn` et `:238` : un `schemaVersion` entier plus grand que celui du poste
+  est refusé **avant** la forme stricte (un format futur a des champs inconnus) par « Schéma refusé : écrit par une version plus
+  récente de l’application (format N ; ce poste lit le format 1)… », marqué `details.newerFormat` ; `:230` `newerDiagramFormat`
+  lit cette marque. Le service (`diagram-store.ts`) n'a pas changé : il relaie le refus du noyau.
+- `open-latest-valid.ts:32` rend aussi `newerFormat` (le plus récent parmi les versions écartées) ; `:66` `olderOpenSentence`
+  remplace `skippedSentence` : format plus récent → « Ce schéma a été écrit par une version plus récente de l’application (la
+  version N) : ce poste ne sait pas le lire. La version N-1… est ouverte en lecture seule ; rien ne sera enregistré ici… » ;
+  sinon → « … est ouverte en lecture seule. « Repartir de cette version » permet de l’enregistrer comme version N+1… ».
+- `DiagramEditor.tsx` : `:48` état `OlderOpen` ; `:116` plus aucun état « modifié » à l'ouverture (`setDirty(false)`) ; `:129`
+  lecture seule tant qu'une version ancienne est ouverte et que le geste n'a pas été fait ; `:144` `apply` ne fait rien en
+  lecture seule ; `:216` `restart` et `:399` bouton « Repartir de cette version » (absent pour un format plus récent, sans
+  droit, ou projet non actif) : lui seul rend l'enregistrement possible (`dirty` après ce geste) ; `:403` exports retirés tant
+  qu'une version ancienne est montrée (ils partent de la dernière version rangée, refusée) ; `:195`, `:541` la phrase disparaît
+  après un enregistrement ; `:348` échec total sur un format plus récent : phrase propre, pas « aucune version… valide ».
+  Version affichée : « version N-1 (la dernière est la N) ».
+- e2e `schemas-t2-carte-reliee.spec.ts` : nouvel essai « format plus récent » (version 2 écrite au format 2 avec des champs
+  inconnus, relevée par `documents.syncExternal`) : phrase dite, `data-dirty` faux, ni Enregistrer, ni Repartir, ni export ;
+  Alt + N et Ctrl + S sans effet ; changer d'onglet et Fermer n'ouvrent aucune fenêtre ; versions toujours `[1, 2]`, fichier de
+  la version 2 identique octet pour octet au JSON écrit. Essai « contenus hostiles » adapté : lecture seule, puis « Repartir de
+  cette version », puis version 4. **Rouge** (produit d'avant, `src/` mis de côté puis reconstruit) : 2 échoués, 2 réussis —
+  le premier constat qui échoue est la phrase : l'ancien produit disait « La version 2 n’est pas un schéma valide : la version
+  1… Enregistrer fera la version 3… » pour la version au format 2. **Vert** ensuite : 4 réussis.
+
+**2. Mineurs.**
+- Garde de sortie en lecture seule — **fait** : `DiagramEditor.tsx:213` `useDirtyGuard(…, readOnly ? undefined : save)` ;
+  `draftPending` est faux en lecture seule. La fermeture de la fenêtre (`WorkspaceLayout.tsx:409`) ne propose « Enregistrer »
+  que si chaque garde a `save`. Pas d'essai rouge propre à ce point : le seul chemin vers « modifié + lecture seule » était
+  l'ouverture d'une version ancienne, couverte par l'e2e ci-dessus.
+- « Enregistrer » actif pendant la saisie d'un libellé — **fait** : `DiagramEditor.tsx:376`
+  `disabled={!(dirty || draftPending) || busy}`. e2e `schemas-t2-carte.spec.ts` : après la version 2, saisir un libellé sans
+  Entrée → bouton actif ; Échap → inactif, libellé inchangé. **Rouge** (seule la ligne d'avant remise, produit reconstruit) :
+  l. 180 « Expected: enabled, Received: disabled ». En le passant au vert, l'essai a montré un **défaut de plus** : Échap
+  déplaçait le focus et la perte du focus **validait** le libellé qu'Échap devait abandonner (l. 182 « Expected: disabled,
+  Received: enabled »). Corrigé : `labelAbandoned` (`DiagramEditor.tsx:91`, `:499`), la perte du focus causée par Échap ne
+  valide rien. Vert ensuite.
+- Réduction du PNG seulement si le facteur 1 ne tient pas — **fait** : `src/core/diagrams/png.ts:100` (bornes de côté **et**
+  de surface, les mêmes que l'écran) ; commentaire de `PNG_MAX_PIXELS` corrigé ; message de refus du service
+  (`diagram-export.ts:112`) : « ou, pour un dessin plus grand que les bornes, une réduction de 1/2 à 1/64 ».
+- Phrase « trop grand… SVG ou PDF » seulement pour un refus de taille ou de dimensions — **fait** : `png.ts:37` `tooLarge`
+  marque ces deux refus `details.reason = 'png_too_large'` ; `png-export.ts:27` `pngRefusalSentence` n'ajoute la phrase qu'à
+  eux (pas à « PNG altéré », ni au désaccord avec le dessin) ; `ExportActions.tsx:66`. Plus aucune lecture du texte du message.
+- `PNG_REDUCED` cite la borne de surface — **fait** : `png-export.ts:19` (« … 16 384 points de côté et 67 108 864 points de
+  surface »). e2e `schemas-t4-exports` mis à jour.
+- T2b, `apply` avec sa base — **fait** : `task-from-branch-run.ts:107` `unsavedLink(result, base, nodeId)` rend l'opération
+  **et** sa base (le modèle fondu) ; `TaskFromBranch.tsx:62` `apply(link.op, link.base)` ; type `apply(op, base?)` dans
+  `EditorExtras.nodeActions`. Rouge par l'essai unitaire (fonction absente) ; à l'écran, toujours pas d'essai rouge
+  constructible (voir relance 1 : le clic fait perdre le focus au champ, qui valide d'abord).
+- `schemas-t1-modele.test.ts` : « version 2 » et « version 7 » attendent désormais « écrit par une version plus récente » ;
+  « version 0 » ajoutée (toujours « Version de format inconnue »). Changement voulu.
+- Guide (`docs/guide/04-projets-vues.md`, ma section « Les schémas », +15 −7) : version ancienne en lecture seule et geste
+  « Repartir de cette version », format plus récent, Échap, Enregistrer pendant la saisie, bornes du PNG réduit.
+
+**Essais nouveaux.** `tests/unit/schemas-r2-format-png.test.ts` (6) et `tests/unit-web/schemas-r2-ouverture.test.ts` (7).
+**Rouge** : « Tests 12 failed | 1 passed (13) » (l'essai « dessin plus grand que les bornes : réduction admise » passait déjà ;
+gardé en garde). **Vert** : « Tests 13 passed (13) » (après correction d'un essai qui attendait une espace ordinaire là où
+`fr-FR` écrit une espace insécable).
+
+**Mutations (une à la fois, fichier rétabli après chacune) : 9 lancées, 9 tuées** (une survivante d'abord — format non entier
+admis par `newerDiagramFormat` — tuée après ajout de l'assertion `newerFormat: 2.5`) : pas de refus « plus récent » ; refus de
+taille non marqué ; réduction admise pour un dessin qui tient ; renvoi SVG/PDF ajouté à tout refus ; format plus récent de la
+dernière version oublié ; phrase « plus récente » jamais dite ; lien rejoué alors qu'il est enregistré. Les correctifs de
+l'éditeur (pas d'état modifié, geste Repartir, Enregistrer pendant la saisie, Échap) sont tués par les e2e rouges ci-dessus.
+
+**Commandes exécutées (décomptes recopiés de la sortie).**
+- Conteneur sans `node_modules` : `npm ci --ignore-scripts`, puis `node install.js` d'Electron et `npm rebuild` (« rebuilt
+  dependencies successfully »).
+- Début : `npm run typecheck` : passe. `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` : Bloquants
+  nouveaux (0), Bloquants déjà connus (registre) (0), À examiner par la revue (2), Informations (1) ; « Verdict : aucun
+  chevauchement trouvé ».
+- `npx vitest run` sur 47 fichiers (tous les `schemas-*`, les essais qui lisent le guide, l'impression ou la garde
+  d'inventaire) : « Test Files 47 passed (47) », « Tests 562 passed (562) ».
+- `node scripts/build.mjs` : « Build terminé : dist/ (66 paquets regroupés… ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les cinq `schemas-*` (`--trace off`) : « 9 passed ».
+- Fin : `npm run typecheck` : passe ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  `npm run licenses` : passe ; `check-overlaps --statique --chantier SCHEMAS` : 0 bloquant nouveau, 0 connu, 2 « à examiner »
+  (UC-21, UC-16 partagés), 1 information (CH-131) ; « Verdict : aucun chevauchement trouvé ».
+- Non lancés : la suite complète (`npm test`), la suite e2e complète ; aucun essai sous Windows ni sur l'application empaquetée.
+
+**Fichiers.** Nouveaux : `tests/unit/schemas-r2-format-png.test.ts`, `tests/unit-web/schemas-r2-ouverture.test.ts`. Modifiés
+(mes fichiers) : `src/core/diagrams/{model.ts,png.ts}`, `backend/modules/documents/diagram-export.ts`,
+`features/diagrams/{DiagramEditor.tsx,ExportActions.tsx,TaskFromBranch.tsx,open-latest-valid.ts,png-export.ts,task-from-branch-run.ts}`,
+`tests/e2e/schemas-t2-carte.spec.ts`, `schemas-t2-carte-reliee.spec.ts`, `schemas-t4-exports.spec.ts`,
+`tests/unit/schemas-t1-modele.test.ts`. Partagé : `docs/guide/04-projets-vues.md` (dans ma section).
+
+**Limites et points ouverts.** Un format plus récent ne se lit pas ici : la personne doit mettre l'application à jour (rien
+n'est converti). Un schéma dont **toutes** les versions récentes sont d'un format plus récent ne s'ouvre pas (phrase dite). Le
+geste « Repartir de cette version » masque, par choix explicite de la personne, une dernière version simplement non valide
+(elle reste dans l'onglet « Documents »). Pas d'essai rouge à l'écran pour la base de `apply` en T2b ni pour la garde en
+lecture seule seule. L'intégration sur le produit assemblé reste à faire par l'orchestrateur.
