@@ -492,9 +492,12 @@ effet de 500 signes au plus ; contenu d’une analyse de 64 Kio au plus ; 200 an
 
 Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
 « Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y
-est appliquée quand elle arrive : les postes gardent la même analyse.
+est appliquée quand elle arrive : les postes gardent la même analyse. Si deux personnes modifient la même analyse sur deux postes avant de
+synchroniser, la modification arrivée la première au point est gardée **partout** ; celle de l’autre poste est refusée au point et y reste présentée
+comme opération refusée (elle peut être renvoyée). Un archivage refusé ainsi laisse l’analyse archivée sur ce poste seulement, tant que le refus
+n’est pas traité.
 
-Données : l’historique d’une modification garde le nouveau contenu, pas l’ancien (taille bornée). Une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
+Données : l’historique d’une modification garde le nouveau contenu, pas l’ancien (taille bornée) ; ne garder que le résumé (« Analyse SWOT modifiée »), sans le contenu, est une proposition qui attend l’accord du propriétaire. Une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
 noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
