@@ -293,6 +293,19 @@ describe('tous les champs, « personne » compris (relance 1)', () => {
     expect(await field('priorite')).toBe('haute');
   });
 
+  it('la structure n’est jamais masquée : une option ou un libellé de champ qui porte le nom d’une personne connue part tel quel', async () => {
+    await app.call('people.add', { name: 'Haute' });
+    await app.call('people.add', { name: 'Priorité' });
+    const c = await connect();
+    reply('Haute');
+    const { preview, result } = await fillOnce(c.id, 'priorite');
+    const text = (JSON.parse(preview.request.body) as { messages: { role: string; content: string }[] }).messages.find((m) => m.role === 'user')!.content;
+    expect(text).toContain('« Priorité »');
+    expect(text).toContain('- Basse\n- Normale\n- Haute');
+    expect(result.error).toBeNull();
+    expect(await field('priorite')).toBe('haute');
+  });
+
   it('champ calculé : toujours refusé avant tout envoi ; champ « référence » : refusé, avec la raison', async () => {
     const c = await connect();
     const risk = (await app.call('items.create', { projectId, typeKey: 'risque', title: 'Retard du prestataire', fields: { probabilite: 'possible', impact: 'fort' } })).id;

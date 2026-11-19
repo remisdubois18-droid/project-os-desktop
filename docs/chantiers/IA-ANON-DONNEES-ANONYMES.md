@@ -359,6 +359,45 @@ dans mes fichiers : la limite (la voix part, rien n’est masquable) est écrite
 **D9 — Captures et documents générés.** `docs/formats/MATRICE.md`, `docs/STATUS.md`, `docs/DECISIONS.md`, le registre et le journal des
 contrats ne sont pas touchés. Les captures des parcours (`ia-anon-01` à `ia-anon-11`) ne sont pas versées au guide.
 
+**D10 (relance 1) — Listes figées : une migration et une table de plus.** D1 est dite appliquée par l’orchestrateur ; la relance 1
+ajoute, pour la trace d’envoi de la formule (D6), une **seconde migration** et une table du poste. À compléter dans les mêmes fichiers,
+que je n’ai pas touchés (les 7 essais de D1 restent rouges **sur ma branche**, avec ces lignes en plus) :
+
+1. `tests/unit/migrations-frozen.test.ts`, `INTEGRATED` : `'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',`
+   (relevée par `MIGRATIONS_FINGERPRINTS_OUT` ; lectures : même valeur ; texte de la migration :
+   `691857238151aa1cab9701ecabcafa27dcaaa2ec41bcf290354d0a191389ebe9`). L’empreinte de `providers.0006_fills` est **inchangée**
+   (`423c69d6…`, texte `1ce1353d…`).
+2. `tests/integration/providers-migration-0003.test.ts` : ajouter `'providers.0007_formula_runs'` après `'providers.0006_fills'`.
+3. `tests/integration/connectors-portees.test.ts` : `stationTables` reçoit aussi `'provider_formula_runs'`.
+
+Aucune méthode nouvelle, aucune entrée nouvelle au catalogue des droits ni à `recovery-fields.ts` : le contrat n’a pas changé de forme.
+
+**D11 (relance 1) — Passages faits au-delà de ce que la fiche bornait : à valider ou à défaire.**
+
+- `src/renderer/features/projects/ItemEditor.tsx` (zone COORD) : **une ligne ajoutée dans la boucle des champs** (l. 402-403, après
+  `</FormField>`), en plus du montage près de l’historique (l. 545, qui passe maintenant `dirty`). C’est la seule façon de montrer la
+  marque **à côté du champ** (I6) sans que `projects` importe `providers` : elle appelle `itemFieldMarks()` du registre.
+- `src/renderer/features/types.ts` (zone COORD) : le point d’extension d’IA-ANON reçoit deux ajouts facultatifs — `dirty?` dans
+  `ItemFieldMarksContext` (l. 144) et `renderField?` dans `ItemFieldMarks` (l. 153). `registry.ts` n’est pas touché.
+- `src/renderer/features/recordings/TranscribeStep.tsx` (zone COORD, passage accordé par l’orchestrateur à la relance 1) : un import et
+  le paragraphe d’avertissement avant la case d’accord (l. 158-163). `src/backend/modules/recordings/service.ts` : **non touché**
+  (l’avertissement n’est pas dans `dataSent`, pour ne pas le montrer deux fois).
+- `src/backend/modules/providers/migrations.ts` : une **seconde** migration à la fin (`providers.0007_formula_runs`) ;
+  `providers/index.ts` : `provider_formula_runs` dans `stationTables`.
+- `src/backend/modules/providers/ask-service.ts` : la condition « Administration non masquée » retirée (I3), même ligne que le masquage.
+- `src/backend/modules/providers/service.ts` : la ligne de retraduction de `run` (l. 1026-1030) rend maintenant à part les étiquettes
+  inconnues et retire les propositions qui en citent (M6) ; deux commentaires reformulés (« store: false », I4).
+- `src/core/providers/protocols.ts` : deux commentaires reformulés (I4) ; aucun code changé.
+
+**D12 (relance 1) — Lecture de la trace des demandes de formule.** La trace existe (`provider_formula_runs`, sans contenu) mais
+**aucun écran ne la montre** : la lire demanderait une méthode de plus au contrat (`assistantFill.*`), donc catalogue des droits,
+`recovery-fields.ts` et inventaires. Non fait dans cette relance ; à décider.
+
+**D13 (relance 1) — Texte d’origine en accents décomposés et citations de réunion.** Le texte est mis en forme composée (NFC) avant le
+masquage (I2). Pour « Réunion — actions », la citation est comparée à la partie envoyée **retraduite**, elle aussi composée : un texte
+d’origine décomposé donne donc une position de citation calculée sur sa forme composée. Rien ne part en clair ; l’effet sur le
+surlignage d’une citation dans un texte décomposé n’a pas été éprouvé.
+
 ## Questions au propriétaire
 
 **Réponses du propriétaire (mot pour mot, 2026-11-18, D-256), transmises par l’orchestrateur à la relance 1 :**
@@ -566,3 +605,103 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
   conteneur (`build/one/win32-x64/project-os-one.wasm`, composant ONE non construit ici) ; ce sont les mêmes 19 que ceux qu’AP-T15 a
   relevés identiques sur la base. **Je ne les ai pas relancés sur la base moi-même** : à confirmer à l’intégration. Tous les essais
   `ia-anon-*` passent dans ce passage. La suite n’a pas été relancée après ce passage (seule la fiche a changé depuis).
+- 2026-11-19 — **Relance 1** (après la relecture adverse « à corriger » et les réponses du propriétaire ; rien n’est intégré ici : à
+  vérifier par l’orchestrateur sur le produit assemblé). `check-overlaps --statique --chantier IA-ANON` au début : « Verdict : aucun
+  chevauchement trouvé » (13 informations d’attribution double AP / IA-ANON) ; à la fin : voir la ligne suivante du journal.
+
+  **UC visés** : UC-41 ; UC-31 et UC-32 pour les réunions et la transcription. Aucun UC n’est clos par cette relance. Statut le plus
+  haut atteint : essais sur serveur simulé et application assemblée sous Linux ; aucun service réel, aucune recette Windows.
+
+  **Réponses du propriétaire** : écrites en tête de « Questions au propriétaire » (questions 1 à 7 closes). Conséquences dans le code :
+  « Tous les champs » et « Prévenir avant » (ci-dessous) ; les cinq autres réponses confirment ce qui était déjà en vigueur.
+
+  **Point par point**
+  - **B1 — fait.** Une étiquette écrite n’est gardée que si aucune donnée reconnue ne déborde de sa portée
+    (`src/core/providers/anonymize.ts:183`, `keptLabels`) ; un rang à zéro initial n’est plus une étiquette (`:147`) ; un masquage qui
+    chevauche une zone protégée est **rogné**, plus jamais rejeté (`:209` `outsideGuards`, `:200` `fragment`). « Téléphone 06 12 34 56
+    78 », « Adresse 12 rue Victor Hugo 01234 Exempleville » et « Personne 12 500 € » partent sous étiquette : essais unitaires
+    (`tests/unit/ia-anon-relance1-masquage.test.ts`) et un essai d’intégration de l’étape 1 (`tests/integration/ia-anon-relance1.test.ts`).
+  - **B2 — fait.** Milliers séparés par espace, espace insécable, espace fine insécable, point, virgule, apostrophe droite ou
+    typographique (`:91`) ; devises sans égard à la casse, codes placés avant ou après (`:93-95`) ; un montant collé à un mot ou à une
+    date est relu après le premier groupe de chiffres (`:297`). Un essai par forme demandée, plus « 12’500 chf », « 12.500 € »,
+    « 12,500 € », « $1,234.56 », « EUR 12 500 », « 3 K€ ».
+  - **I1 — fait** (`:75` `PERMUTED_GAP`, `:270`) : les mots d’un nom connu dans un autre ordre, avec espace, virgule ou trait d’union ;
+    jamais par-dessus un point. L’ordre exact l’emporte quand deux personnes ont des noms permutés.
+  - **I2 — fait** (`:346` au masquage, `:190` pour les textes protégés ; la réponse est composée aussi avant retraduction). Voir D13.
+  - **I3 — fait.** `src/backend/modules/providers/ask-service.ts:150` : le texte entier de l’assistant « Administration » (question
+    comprise) est masqué en ligne ; `ADMIN_INTRO` corrigé (`src/renderer/features/providers/anonymize-texts.ts:12`) ;
+    `AnonymizedPreview.tsx:14`. **Choix à connaître** : c’est le texte entier qui est masqué, pas la seule question ; un libellé de
+    méthode identique au nom d’une personne connue part donc sous étiquette et la réponse est retraduite.
+  - **I4 — fait, « non vérifié » partout.** `src/core/providers/retention.ts:12` (`RETENTION_VERIFIED = { openai: false }`), `:38`
+    (mention de l’aperçu : « transmis », « non vérifié », « ne change pas la conservation ordinaire du service ») ; commentaires de
+    `protocols.ts:45` et `:151` ; guide. **La documentation officielle d’OpenAI n’a toujours pas été lue** : `platform.openai.com`
+    refusé par le proxy de la session (403). Le paramètre reste envoyé au seul service OpenAI en ligne ; rien n’est affirmé sur son effet.
+  - **I6 — fait.** Marque à côté du champ : `AssistantFillPanel.tsx:82` (`FieldFillMarkView`), montée par `ItemEditor.tsx:403` (D11) ;
+    elle n’apparaît que si le champ porte encore la valeur écrite par l’assistant (`:76`). Blocage tant que la fiche a des
+    modifications non enregistrées : `:122` (`FillSendButton`, message `FILL_UNSAVED_BLOCK`), aperçu, remplissage et « Annuler »
+    compris. **Limite** : ce blocage est celui de l’écran ; côté serveur, la protection reste la révision de l’élément. L’e2e vérifie
+    le champ affiché, la marque dans le formulaire, le blocage et son retrait.
+  - **M1 — fait** (`:368` : ce qui dépasse d’un masquage voisin est masqué aussi ; courriel accentué `:80` ; téléphone à espaces
+    insécables `:83`). **M2 — fait** (`:145`, `:148` ; une étiquette neuve ne s’écrit jamais « Montant HT », `:152`).
+  - **M4 — fait** : les cinq parcours `tests/e2e/ia-anon-etape{1..5}.spec.ts` (l. 62 du premier) et les deux nouveaux échouent sous
+    `PROJECT_OS_REQUIRE_ACCESS=1` si l’interface réseau manque. **M5 — fait** : guide l. 453 (« ceux qu’il reconnaît ») et `MASKED_INTRO`.
+  - **M6 — fait.** Remplissage : `src/backend/modules/providers/fill.ts:216` (refus, étiquette dite à l’écran, rien d’écrit, y compris
+    vers une IA de ce poste — question 12). Actions de réunion : `src/backend/modules/providers/anonymize.ts:160`
+    (`withoutUnknownLabels`) appelé par `service.ts:1028` ; la proposition n’est pas créée, un avertissement nomme l’étiquette.
+    **Limite** : vers une connexion de ce poste, les actions de réunion ne sont pas contrôlées (rien n’y est masqué). Formule :
+    `formula.ts:58`, seule la consigne de la personne est masquée ; clés et libellés partent tels quels.
+  - **D6 — fait en partie.** Trace d’envoi de la formule : `formula.ts:92`, table `provider_formula_runs`
+    (`migrations.ts:231`), sans contenu. **Non fait** : la lire à l’écran (D12) ; la case d’accord propre (question 8).
+  - **Tous les champs — fait, sauf la référence.** `fill.ts:124-126` (calculé : refus ; référence : refus avec la raison, question
+    11) ; `:138` (valeur actuelle de tout type, en texte, masquée) ; `:143` (seules les données sont masquées) ; `:218` et
+    `fill-value.ts:30` (conversion par type : nombre par `parseNumber`, date AAAA-MM-JJ, option exacte, « Oui »/« Non », personne sur
+    une ligne, puis `normalizeFieldValue`) ; `contexts/fill.ts:18` (`FILL_SYSTEM`) et `:29` (consigne par type, options de liste) ;
+    `anonymize-texts.ts:65` (`fillableFields`) ; en-tête de `assistantFill.ts`. Essais : celui de `ia-anon-etape3.test.ts` inversé ;
+    personne en ligne (aucun nom dans le corps, vrai nom écrit, marque, annulation) ; « Personne 9 » refusée ; nombre et date
+    invalides refusés sans écriture ; champ calculé refusé ; un e2e sur un champ « personne ».
+  - **Avertissement voix — fait.** `src/core/providers/anonymize-voice.ts` (texte) ; `TranscribeStep.tsx:160`, avant la case
+    d’accord, pour tout envoi hors du poste. `recordings/service.ts` non touché. Essais `tests/unit-web/ia-anon-voix.test.ts` et
+    `tests/e2e/ia-anon-voix.spec.ts`.
+  - **Non faits, comme demandé** : `directoryOf` (RES-PERS2), `CONTRACTS.md` § 8 (texte de D2 mis à jour ici), registre, STATUS,
+    `.github/`.
+
+  **Repris de l’existant (CH-12), et un écart à dire** : `parseNumber`, `isIsoDate`, `normalizeFieldValue`, `displayValue` pour la
+  valeur d’un champ ; `normalizeLabel` pour les noms. **Écart** : `numberReadings` (`anonymize.ts:117`) lit un nombre écrit pour le
+  **masquer** et n’est pas `parseNumber` — celui-ci refuse les écritures ambiguës (« 12.500 », « 12'500 »), alors que le masquage
+  doit, dans le doute, retenir les deux lectures. Elle ne sert à aucune saisie. À confirmer à la revue.
+
+  **Rouge d’abord** (sorties gardées pendant la session, décomptes recopiés) : masquage `Tests 23 failed | 4 passed (27)` ; B1 en
+  intégration, contre le cœur d’avant, `1 failed | 2 skipped (3)` ; I3 `1 failed | 2 passed (3)` ; I4 `4 failed (4)` ; tous les
+  champs `9 failed | 11 passed (20)` ; formule `2 failed | 6 passed (8)` ; étiquette inconnue en réunion `1 failed | 6 passed (7)` ;
+  marque à côté du champ et blocage `5 failed | 6 passed (11)` ; voix : rouge par module absent (aucun essai compté). **Pas rouge
+  d’abord** : les trois parcours e2e nouveaux ou étendus (écrits après le code, passés d’emblée) ; l’essai « la structure n’est
+  jamais masquée » (ajouté pour tuer une mutation).
+
+  **Mutations** : 21 posées puis retirées, sur `npx vitest run ia-anon` ; **20 tuées**, 1 survivante équivalente (« date non
+  contrôlée » dans la conversion : `normalizeFieldValue` refait le même contrôle). Tuées : B1 étiquettes jamais abandonnées (3
+  échecs), B1 rejet au lieu du rognage (1), B2 casse des devises (5), B2 séparateurs réduits à l’espace (7), I1 (2), I2 (1), M1 (1),
+  M2 (2), I3 (2), M6 champ (3), option non exacte (2), champ calculé permis (1), structure masquée (1, **survivante au premier
+  passage**, tuée après l’ajout d’un essai), M6 réunion (2), formule structure masquée (1), formule sans trace (1), I4 (2), voix (1),
+  I6 blocage (1), I6 marque d’un champ modifié (1).
+
+  **Commandes exécutées et décomptes recopiés des sorties**
+  - `npm ci` : code de sortie 0. `npm run typecheck` : code de sortie 0. `npm run lint:boundaries` : « Frontières d’architecture :
+    conformes. »
+  - Essais du chantier, `npx vitest run ia-anon` (dernier passage, pendant les mutations) : `178 passed (178)`.
+  - Essais voisins, un seul vitest (`npx vitest run providers acces access preset connectors migrations-frozen inventaire inventory
+    ap-t15 guide assistant catalog ia-anon contract registry item-editor recordings c2- transcri meeting`) : `Test Files 5 failed | 206
+    passed (211)` ; `Tests 7 failed | 2529 passed | 54 skipped (2590)`. Les 7 échoués sont ceux de D1 (mêmes essais, voir D10).
+  - `node scripts/build.mjs` : code de sortie 0.
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les sept parcours du chantier (`ia-anon-etape1` à `5`, dont deux
+    essais dans `etape3`, et `ia-anon-voix`) et douze fichiers voisins (`a4-corbeille`, `ap-t15-donnees-ia`, `c2-transcription`,
+    `fin-b2-transcription-externe`, `packs`, `providers`, `providers-assistant-administration`, `providers-assistant-projet`,
+    `providers-assistants-accord`, `providers-meeting-source`, `recordings`, `tranche1`) : `25 passed`, 0 échoué, 0 ignoré.
+
+  **Limites nouvelles ou toujours vraies** : le masquage réduit ce qui part, il ne garantit rien (prénom ou nom seul, nom inconnu,
+  forme inhabituelle) ; sur-masquage voulu dans le doute (liste « 10,200,300 € » masquée d’un bloc, « Personne 1 200 € » lu comme un
+  montant) ; champ « référence » non rempli ; « ne rien conserver » non vérifié ; trace de formule non lisible à l’écran ; blocage
+  « non enregistré » fait par l’écran seulement ; remplissage en espace individuel seulement (D4) ; parcours sous Linux, serveur simulé.
+
+  **Décisions ouvertes** : questions 8 à 12 ; D10 (listes figées), D11 (passages élargis), D12 (lecture de la trace), D13 (citations
+  et accents décomposés) ; D4, D5 et D7 de la première session.
+
