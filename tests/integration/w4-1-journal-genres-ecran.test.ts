@@ -8,7 +8,7 @@ function table(source: string, name: string): Record<string, string> {
   const start = source.indexOf(`${name}: Record<string, string> = {`);
   expect(start, name).toBeGreaterThan(-1);
   const block = source.slice(start, source.indexOf('\n};', start));
-  return Object.fromEntries([...block.matchAll(/^\s+([a-z_]+): '((?:[^'\\]|\\.)*)',/gm)].map((m) => [m[1]!, m[2]!]));
+  return Object.fromEntries([...block.matchAll(/^\s+([a-z0-9_]+): '((?:[^'\\]|\\.)*)',/gm)].map((m) => [m[1]!, m[2]!]));
 }
 
 describe('W4-1 — genres du Journal : écran et export disent la même chose', () => {
