@@ -510,16 +510,15 @@ n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus 
 connexion doit être accordée à l’assistant « Administration ». Limite : sur la copie d’une méthode, aucun projet
 n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
 
-**IA de ce poste d’abord, et demande « ne rien conserver ».** Quand plusieurs connexions sont activées, les assistants
+**IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
 en est de la conservation par le service :
 
-- **OpenAI** : la requête porte le paramètre « store: false », qui demande au service de ne pas garder la réponse pour
-  ses outils d’évaluation. **Ce n’est pas une garantie** : le service peut tout de même garder des données selon ses
-  conditions, par exemple pour détecter les abus (référence du paramètre :
-  <https://platform.openai.com/docs/api-reference/chat/create> ; conservation des données :
-  <https://platform.openai.com/docs/guides/your-data>).
+- **OpenAI** : la requête porte le paramètre « store: false ». **Son effet est non vérifié** : la documentation
+  officielle du service n’a pas été lue pour cette version, et rien n’est affirmé ici sur ce qu’il fait. Il ne change
+  pas la conservation ordinaire du service, dont les conditions s’appliquent ; **ce n’est pas une garantie**, et ce
+  n’est pas une demande « ne rien conserver » à laquelle le service serait tenu.
 - **Anthropic** : aucun réglage par requête n’existe (<https://platform.claude.com/docs/en/api/messages/create>) ;
   l’absence de conservation se demande au fournisseur, pour toute l’organisation
   (<https://platform.claude.com/docs/en/manage-claude/api-and-data-retention>).

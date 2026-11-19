@@ -11,8 +11,10 @@
  * - `marks` : marques d'un projet (ou d'un élément), sans valeur.
  * - `undo` : remet la valeur d'avant par une écriture ordinaire, seulement si le champ porte encore la valeur écrite par
  *   l'assistant ; sinon refus (`CONFLICT`), rien n'est écrasé.
- * Champs permis (choix prudent de D-256, question 4 ouverte) : textes courts et longs non calculés ; jamais un champ
- * « personne ». Espace individuel seulement dans cette version (équipe : refus clair, voir la fiche du chantier).
+ * Champs permis (décision du propriétaire, 2026-11-18 : « Tous les champs », champ « personne » compris) : tout champ
+ * non calculé, sauf la référence à un autre élément ; la réponse est convertie selon le type du champ, et une réponse
+ * qui ne se convertit pas, ou qui cite une étiquette inconnue, n'est jamais écrite. Espace individuel seulement dans
+ * cette version (équipe : refus clair, voir la fiche du chantier).
  */
 import { z } from 'zod';
 import type { Item } from '../entities';
@@ -60,7 +62,7 @@ export interface FillPreview {
   field: { key: string; label: string };
   /** Requête exacte (en-têtes masqués, corps exact). */
   request: { method: string; url: string; headers: Record<string, string>; body: string };
-  /** Mentions fixes : étiquettes posées, demande « ne rien conserver », ce qui sera écrit. */
+  /** Mentions fixes : étiquettes posées, paramètre transmis sur la conservation (effet non vérifié), ce qui sera écrit. */
   notices: string[];
   size: number;
   fingerprint: string;

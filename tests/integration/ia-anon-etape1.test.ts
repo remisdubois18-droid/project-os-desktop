@@ -275,7 +275,7 @@ describe('assistant « Administration » : sans donnée personnelle dans la ques
     const local = await connect(server.base.openai);
     const a = await app.call('providers.askPreview', admin(online.id) as never);
     const b = await app.call('providers.askPreview', admin(local.id) as never);
-    // Seule différence permise : la demande « ne rien conserver » de l'étape 2 (service OpenAI en ligne).
+    // Seule différence permise : le paramètre « store: false » de l’étape 2 (service OpenAI en ligne).
     const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X').replace(',"store":false}', '}');
     expect(a.request.body).toContain(',"store":false}');
     expect(strip(a.request.body)).toBe(strip(b.request.body));

@@ -41,8 +41,8 @@ export interface EndpointSettings {
   /** Azure : version d'API saisie par l'utilisateur. */
   apiVersion?: string | null | undefined;
   /**
-   * Demande « ne rien conserver » (chantier IA-ANON, étape 2) : posée par l'appelant pour une connexion en ligne dont le
-   * service documente un paramètre (`core/providers/retention.ts`). Absente ou fausse : corps inchangé octet pour octet.
+   * Option « store: false » (chantier IA-ANON, étape 2) : posée par l'appelant pour une connexion en ligne au service
+   * OpenAI (`core/providers/retention.ts` ; effet non vérifié). Absente ou fausse : corps inchangé octet pour octet.
    */
   noRetention?: boolean | undefined;
 }
@@ -148,7 +148,7 @@ export function chatBody(protocol: AssistantProtocol, settings: EndpointSettings
         ...(protocol === 'openai' ? { model: settings.model } : {}),
         messages: [{ role: 'system', content: req.system }, ...req.messages.map((m) => ({ role: m.role, content: m.content }))],
         max_tokens: req.maxTokens,
-        // OpenAI seulement (paramètre documenté) ; Azure partage cette branche mais n'a pas de paramètre vérifié.
+        // OpenAI seulement (effet non vérifié, voir `retention.ts`) ; Azure partage cette branche et ne reçoit rien.
         ...(protocol === 'openai' && settings.noRetention === true ? { store: false } : {}),
       };
     case 'anthropic':
