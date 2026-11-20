@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -88,7 +89,9 @@ test('modèles de livrables : sept modèles, aperçu, ajout, méthode, générat
   expect(absents).not.toContain('objectifs');
 
   await page.getByRole('button', { name: 'Projet livrables' }).first().click();
-  await page.locator('[role="tab"][data-tab="view:documents"]').click(); // sur cette méthode, le type Document a son propre onglet : le document généré y est un élément
+  // Sur cette méthode, le type Document a son propre onglet (vue `view:documents`), homonyme du module Documents : la clé
+  // les distingue (D-262). Le document généré y est un élément.
+  await ongletProjet(page, 'Documents', { exact: true, cle: 'view:documents' });
   await expect(page.getByRole('row', { name: /DOC-1 Note de cadrage du projet/ })).toBeVisible();
   await app.close();
 });

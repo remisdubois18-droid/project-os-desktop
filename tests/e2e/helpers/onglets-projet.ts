@@ -72,11 +72,15 @@ class ErreurDefinitive extends Error {}
  * Échec rapide et nommé : barre du projet absente, onglet absent de la barre et du menu (message avec l'onglet cherché
  * et les onglets présents), ou nom partiel qui désigne plusieurs onglets (erreur immédiate, sans attendre le délai).
  */
-export async function ongletProjet(page: Page, nom: string, options: { exact?: boolean } = {}): Promise<void> {
+export async function ongletProjet(page: Page, nom: string, options: { exact?: boolean; cle?: string } = {}): Promise<void> {
   const exact = options.exact ?? false;
+  const cle = options.cle;
   const liste = barre(page);
-  const onglet = liste.getByRole('tab', { name: nom, exact });
-  const cherche = `ongletProjet(« ${nom} »${exact ? ', exact' : ''})`;
+  // `cle` (valeur de `data-tab`, ex. `view:documents`) : seulement pour deux onglets homonymes de la barre du projet
+  // (D-262) ; le nom reste écrit pour le message et doit être celui de l'onglet visé.
+  const parCle = (racine: Locator, attribut: string) => racine.locator(`[${attribut}="${cle}"]`);
+  const onglet = cle ? parCle(liste, 'data-tab').and(liste.getByRole('tab', { name: nom, exact })) : liste.getByRole('tab', { name: nom, exact });
+  const cherche = `ongletProjet(« ${nom} »${exact ? ', exact' : ''}${cle ? `, clé ${cle}` : ''})`;
   let definitive: Error | null = null;
   try {
     await expect(async () => {
@@ -96,7 +100,8 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
       if ((await plus.count()) === 0) throw new Error(`${cherche} : l’onglet n’est pas (encore) dans la barre du projet.`);
       if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click();
       await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: 2_000 });
-      const entree = (await menuPlus(page, plus)).getByRole('menuitem', { name: nom, exact });
+      const menu = await menuPlus(page, plus);
+      const entree = cle ? parCle(menu, 'data-testid').and(menu.getByRole('menuitem', { name: nom, exact })) : menu.getByRole('menuitem', { name: nom, exact });
       const entrees = await entree.count();
       if (entrees > 1) {
         const noms = (await entree.allTextContents()).map((t) => `« ${t.trim()} »`).join(', ');
@@ -120,7 +125,7 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
     throw new Error(`${cherche} : après ${ATTENTE_ONGLET_MS / 1000} s, ${etat}. ${SEULEMENT_BARRE}`, { cause: e });
   }
   if (definitive) throw definitive;
-  await expect(liste.getByRole('tab', { name: nom, exact })).toHaveAttribute('aria-selected', 'true');
+  await expect(onglet).toHaveAttribute('aria-selected', 'true');
 }
 
 /** Un onglet lu dans la barre ou dans le menu, avec sa famille et son rang d'affichage. */
