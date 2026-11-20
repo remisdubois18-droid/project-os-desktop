@@ -107,6 +107,8 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/ux-mon-travail-liste.spec.ts', motif: '.tab-group-label', nombre: 1, raison: 'Réunion : intitulés Avant / Pendant / Après de la barre de la réunion (`MeetingView.tsx`, `TabGroups`), fiche ONGLETS-PLUS « hors mission ».' },
   { fichier: 'tests/e2e/sm09-frise-etapes.spec.ts', motif: 'liste des onglets', nombre: 1, raison: 'Studio : liste « Parties de la méthode » de l’éditeur (`DraftEditor.tsx`), pas la barre du projet.' },
   { fichier: 'tests/e2e/bao17-feuille-de-route.spec.ts', motif: 'liste des onglets', nombre: 1, raison: 'Portefeuille : liste des onglets de l’écran du portefeuille (`PortfolioPage.tsx`), pas la barre du projet.' },
+  { fichier: 'tests/e2e/portfolio-export-vsdx.spec.ts', motif: 'Dépendances', nombre: 1, raison: 'Portefeuille : onglet « Dépendances » de l’écran du portefeuille (`PortfolioPage.tsx`), après le bouton « Portefeuille » ; les deux autres « Dépendances » du fichier sont celles du projet, adaptées.' },
+  { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: 'Actions', nombre: 2, raison: 'Garde UI-02 : le clic doit ouvrir la fenêtre « saisie non enregistrée » sans changer d’onglet ; `ongletProjet` attend l’onglet ouvert et ne convient pas. Étape 2 : « Actions » reste visible (vue de travail, priorité 3).' },
 ];
 
 /**
