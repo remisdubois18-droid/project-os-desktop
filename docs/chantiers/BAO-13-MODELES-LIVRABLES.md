@@ -224,6 +224,15 @@
   service des documents, plus quelques nombres (éléments en retard, terminés) ; `ListBinding` désignerait un `typeKey`
   d'étape ; après SCHEMAS T0 et un seul responsable désigné entre BAO-13, BAO-14 et BAO-16.
 
+## Demandes reçues
+
+Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- **Demande 3 (de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, D-264/D-265)**, facultative : à la prochaine relance de BAO-13,
+  passer `tests/e2e/bao13-modeles-livrables.spec.ts` sur `hybride_1_1_0` (vue « Registre des documents ») et retirer l'option `cle`
+  (l. 94) ; sans cela, l'essai reste vert sur la 1.0.0. Source : `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`,
+  « Demandes au coordinateur ».
+
 ## Questions au propriétaire
 
 - **Q1 — Jusqu'où va le « bilan généré » ?** Faut-il que le bilan reprenne aussi, tout seul, les étapes, les jalons et des
@@ -347,3 +356,4 @@ vérifie sur le produit assemblé. Étape 2 non permise, non codée. Non traité
   - Lecteur OneNote (`build/one` absent du conteneur) : non touché, non lancé.
 - **Limites** : l'écran de liaison automatique est parcouru, mais les emplacements restants et la publication passent par l'API ; l'ouverture du DOCX dans un
   traitement de texte n'est pas vérifiée ; rien n'est vérifié sur le produit assemblé.
+- 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*

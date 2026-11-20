@@ -295,7 +295,7 @@ autre chantier les modifie.
 
 ## Questions au propriétaire
 
-Questions 1 à 3 répondues le 2026-11-20 (D-260), mot pour mot ; question 4 ouverte (étape 2) :
+Questions 1 à 3 répondues le 2026-11-20 (D-260), mot pour mot ; question 4 répondue (D-264, D-265) :
 
 1. **Répondue.** « Menu « Plus » de la barre d'onglets : la relecture montre qu'il est plus gros que prévu. Environ 160
    essais automatiques cliquent un onglet qui pourrait passer dans « Plus », et les chantiers en cours devront suivre une
@@ -308,7 +308,7 @@ Questions 1 à 3 répondues le 2026-11-20 (D-260), mot pour mot ; question 4 ouv
    proposé (Recommandé) » : « Onglet ouvert, puis Tableau de bord, vues de travail (Liste, Kanban…), Réunions, Documents,
    Fiche projet, Étapes et jalons, Historique, puis le reste, tant que ça tient sur la ligne. »
 
-4. **Ouverte (étape 2, 2026-11-20).** « Un projet sur la méthode hybride a deux onglets qui s'appellent tous deux
+4. **Répondue (D-264, D-265) et transférée à la fiche** `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md` : D-264 « Renommer la vue (Recommandé) », puis D-265 « Partout, en un lot (Recommandé) » (vue « Registre des documents » dans une version nouvelle de chaque méthode de la bibliothèque). *(Orchestrateur, moment A, D-265, après relecture.)* Texte d'origine : « Un projet sur la méthode hybride a deux onglets qui s'appellent tous deux
    « Documents » (la vue de la méthode qui liste les éléments Document, et le module Documents). Dans le menu « Plus », on
    voit alors deux entrées « Documents » identiques. Que préférez-vous ? » Propositions : (A, recommandée) renommer la vue
    de la méthode hybride, par exemple « Registre des documents » (comme « Registre des réunions ») ; (B) garder les deux
@@ -626,4 +626,4 @@ les emploie, pour mesurer et essayer le clavier.
 
 **Points ouverts.** Demande 6 (`bao13`, rouge après l'étape 2), Demande 7 (texte d'exception de la garde), question 4
 (deux onglets « Documents »).
-
+- 2026-11-20 — **Annonce P-6 (coordination)** : BAO-22 (relance D-264) reçoit un **passage borné** sur `tests/e2e/onglets-plus.spec.ts` l. 37 (liste `TOUS` de la méthode simple : « Analyses » retiré, l'onglet « Analyses » n'étant plus présent par défaut sur les méthodes simples) ; rien d'autre dans ce fichier. Question 4 répondue (D-264, D-265) et transférée à `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`. *(Orchestrateur, moment A, D-265, après relecture.)*
