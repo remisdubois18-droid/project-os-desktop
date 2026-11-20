@@ -241,6 +241,8 @@ message, après aperçu exact et accord ; il ne paraît que si une messagerie es
 envoyer par elle. Le panneau **Outlook** fait de même depuis votre compte Microsoft 365. Voir le chapitre des connecteurs.
 Dans les deux panneaux, le texte du message est prérempli d’une phrase type, modifiable avant l’aperçu (« Reprendre la
 phrase type » la rétablit).
+La phrase préremplie est celle réglée pour le projet (onglet Communications), sinon pour l’espace (page Connecteurs),
+sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jointe.
 
 ## Examiner les propositions
 
