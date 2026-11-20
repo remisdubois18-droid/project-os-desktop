@@ -12,7 +12,9 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ACCESS_PRESETS } from '../../src/core/access';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadSummary } from '../../src/core/contracts/api/finance';
-import { toIsoDate } from '../../src/core/domain/dates';
+import type { SharedWorkload } from '../../src/core/contracts/api/portfolio';
+import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
+import { periodOf } from '../../src/core/finance';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -30,6 +32,8 @@ afterEach(() => {
   env = undefined;
 });
 
+/** Lundi de la semaine d'un jour (clé de période de la charge). */
+const periodOfWeek = (day: string) => periodOf('week', day).key;
 const totals = (w: WorkloadSummary) => w.resources.map((r) => [r.resource, r.total, r.unscheduled]);
 const numbers = (w: WorkloadSummary) => ({ ...w, explanations: [] });
 
@@ -190,6 +194,57 @@ describe('BAO-4 étape 2 : même règle en lecture partielle, sur les seuls él�
     expect(numbers(await a.call('finance.workload', { projectId: alpha }))).toEqual(numbers(partial));
     expect((await a.call('finance.workload', { projectId: alpha })).explanations).toEqual(partial.explanations);
     expect(denials()).toBe(before);
+  });
+});
+
+describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit la règle du retard', () => {
+  const PORTFOLIO_LATE = 'est compté « non planifié », comme dans l’onglet « Charge » du projet';
+  /** Cellules (période, charge) et charge non planifiée d'une ressource, onglet « Charge » puis portefeuille. */
+  const finCells = (w: WorkloadSummary, name: string) => {
+    const r = w.resources.find((x) => x.resource === name);
+    return { cells: (r?.cells ?? []).map((c) => [c.period, c.load]), unscheduled: r?.unscheduled ?? 0 };
+  };
+  const sharedCells = (s: SharedWorkload, name: string) => {
+    const r = s.groups[0]?.resources.find((x) => x.resource === name);
+    return { cells: (r?.cells ?? []).map((c) => [c.period, c.load]), unscheduled: r?.unscheduled ?? 0 };
+  };
+
+  it('élément en retard sans aucun temps : « non planifié » au portefeuille comme dans l’onglet « Charge » ; cellule du portefeuille = cellule de l’onglet', async () => {
+    const w = await solo();
+    const late = await w.action('En retard', { responsable: 'Claire', charge: 10, debut: '2019-12-30', echeance: PAST });
+    await w.action('À venir', { responsable: 'Claire', charge: 2, echeance: FAR });
+    const fin = await w.workload();
+    const shared = await w.app.call('portfolio.workload', { period: 'week' });
+    expect(finCells(fin, 'Claire')).toEqual({ cells: [[periodOfWeek(FAR), 2]], unscheduled: 10 });
+    expect(sharedCells(shared, 'Claire')).toEqual(finCells(fin, 'Claire'));
+    expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
+    expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain(`avant le ${formatDateFr(toIsoDate(new Date()))}`);
+    // Limite (D15 ouverte) : les temps passés ne sont pas repris au portefeuille — la phrase le dit.
+    expect(shared.explanations.some((e) => e.includes('les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici'))).toBe(true);
+  });
+
+  it('même règle au recalcul en lecture partielle : un compte qui ne lit que l’élément en retard le voit « non planifié » ; rien de l’élément non lu', async () => {
+    env = testEnv();
+    const a: BackendApp = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+    await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+    const late = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'En retard', fields: { responsable: 'Claire', charge: 10, echeance: PAST } });
+    await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Secret à venir', fields: { responsable: 'Zoé', charge: 4, echeance: FAR } });
+    await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' });
+    const acc = await a.call('access.createAccount', { name: 'Léa' });
+    const readGroup = (group: string): AccessPermission => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } });
+    const role = await a.call('access.createRole', { name: 'Rôle de Léa', permissions: [readGroup('projects'), readGroup('finance'), readGroup('portfolio'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: late.id } }] });
+    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: acc.id });
+    const fin = await a.call('finance.workload', { projectId: alpha });
+    const shared = await a.call('portfolio.workload', { period: 'week' });
+    expect(finCells(fin, 'Claire')).toEqual({ cells: [], unscheduled: 10 });
+    expect(sharedCells(shared, 'Claire')).toEqual(finCells(fin, 'Claire'));
+    expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
+    expect(shared.explanations.some((e) => e.includes(PORTFOLIO_LATE))).toBe(true);
+    expect(JSON.stringify(shared)).not.toContain('Secret');
+    expect(JSON.stringify(shared)).not.toContain('Zoé');
   });
 });
 
