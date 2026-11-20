@@ -34,7 +34,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(16); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36) : les assertions par clé lisent la première entrée, la 1.0.0
+  await expect(list.locator('[data-library]')).toHaveCount(26); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) : les assertions par clé lisent la première entrée, la 1.0.0
   await expect(list.locator('[data-library="pret.services"]').first()).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
   await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Pas encore dans l’espace');
@@ -48,8 +48,10 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await expect(list.locator('[data-library="pret.iterations_courtes"]').first()).toContainText('Déjà dans l’espace');
-  // Seule la 1.0.0 est ajoutée : la 2.0.0 de même nom reste proposée.
-  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' })).toHaveCount(1);
+  // Seule la 1.0.0 est ajoutée : la 2.0.0 et la 2.1.0 (D-265) de même nom restent proposées.
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v1.0.0', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.0.0', exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.1.0', exact: true })).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Cycle en V »' }).first().click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
@@ -61,7 +63,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations »' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
 
