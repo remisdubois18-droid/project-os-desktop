@@ -261,16 +261,16 @@ describe('SONDAGES — relance 2 : sauvegarde prise pendant un sondage anonyme o
 
 describe('SONDAGES — relance 2 : clôture faite sur un poste qui n’était pas le poste de l’urne', () => {
   it('le poste concerné le dit, sondage rouvert puis clos, avec le nombre quand il est connu', () => {
-    expect(messages.closingUndoneNote(7, false)).toBe(
+    expect(messages.closingUndoneNote(7, 'open')).toBe(
       'Ce poste avait clos ce sondage de son côté, mais un autre poste en est le poste de l’urne (deux postes l’avaient ouvert en même temps). ' +
         'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' +
         'Les 7 bulletins déposés sur ce poste ont été supprimés par cette clôture et ne seront pas comptés : faites répondre de nouveau ces personnes sur le poste de l’urne.',
     );
-    expect(messages.closingUndoneNote(null, false)).toContain('Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés par cette clôture et ne seront pas comptés');
-    expect(messages.closingUndoneNote(7, true)).toMatch(/^Ce poste avait clos ce sondage de son côté.*La synthèse affichée est celle du poste de l’urne : elle ne contient pas les 7 bulletins déposés sur ce poste\.$/);
-    expect(messages.closingUndoneNote(null, true)).toContain('elle ne contient pas les bulletins déposés sur ce poste (moins que le seuil).');
+    expect(messages.closingUndoneNote(null, 'open')).toContain('Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés par cette clôture et ne seront pas comptés');
+    expect(messages.closingUndoneNote(7, 'closed')).toMatch(/^Ce poste avait clos ce sondage de son côté.*La synthèse affichée est celle du poste de l’urne : elle ne contient pas les 7 bulletins déposés sur ce poste\.$/);
+    expect(messages.closingUndoneNote(null, 'closed')).toContain('elle ne contient pas les bulletins déposés sur ce poste (moins que le seuil).');
     const tab = stripComments(tabSource);
-    expect(tab).toMatch(/survey\.closingUndone && \([\s\S]{0,200}data-survey="cloture-defaite"[\s\S]{0,120}closingUndoneNote\(survey\.uncounted, survey\.state === 'closed'\)/);
+    expect(tab).toMatch(/survey\.closingUndone && \([\s\S]{0,200}data-survey="cloture-defaite"[\s\S]{0,120}closingUndoneNote\(survey\.uncounted, survey\.state\)/);
     // Un seul avertissement à la fois : celui des bulletins non comptés ne double pas celui de la clôture défaite.
     expect(tab).toMatch(/!survey\.closingUndone && survey\.uncounted !== null && \(/);
   });
@@ -278,11 +278,11 @@ describe('SONDAGES — relance 2 : clôture faite sur un poste qui n’était pa
 
 describe('SONDAGES — relance 2 : urne', () => {
   it('sondage retiré ou droit perdu pendant l’urne : formulaire vidé, phrase neutre ; les autres refus gardent la saisie', () => {
-    expect(['NOT_FOUND', 'FORBIDDEN', 'VALIDATION', 'CONFLICT', 'INTERNAL', ''].map(urnRefusalClearsForm)).toEqual([true, true, false, false, false, false]);
+    expect(['NOT_FOUND', 'FORBIDDEN'].map((code) => urnRefusalClearsForm(code, [{ path: 'fields.note', message: 'x' }]))).toEqual([true, true]);
     expect(messages.URN_REFUSED).toBe('Votre réponse n’a pas pu être enregistrée, et rien n’en a été gardé. Prévenez la personne qui tient l’urne.');
     expect(messages.URN_REFUSED).not.toMatch(/introuvable|retiré|droit|poste|\$\{/);
     const urn = stripComments(urnSource);
-    expect(urn).toMatch(/urnRefusalClearsForm\(api\.code\)\) \{\s*onRefused\(\);\s*return;/);
+    expect(urn).toMatch(/urnRefusalClearsForm\(api\.code, api\.details\)\) \{\s*onRefused\(\);\s*return;/);
     // Le refus démonte le formulaire (nouvelle clé) et retire l'accusé de la réponse précédente.
     expect(urn).toMatch(/onRefused=\{\(\) => \{\s*setRecorded\(false\);\s*setRefused\(true\);\s*setTurn\(\(n\) => n \+ 1\);/);
     expect(urn).toMatch(/data-survey="urne-refus">\s*\{URN_REFUSED\}/);
@@ -301,5 +301,31 @@ describe('SONDAGES — relance 2 : urne', () => {
     expect(urn).toMatch(/aria-hidden="true" data-survey="urne-delai"/);
     expect(urn).not.toMatch(/role="status" data-survey="urne-delai"/);
     expect(urn).toMatch(/wasLocked\.current && !locked\) codeInput\.current\?\.focus\(\)/);
+  });
+});
+
+describe('SONDAGES — relance 3', () => {
+  it('urne : tout refus qui ne dit rien à corriger vide le formulaire ; seule une liste de réponses à corriger garde la saisie', () => {
+    const issues = [{ path: 'fields.note', message: '« Note » est obligatoire.' }];
+    // Refus qui tient à la saisie : le serveur dit quelles réponses corriger.
+    expect(urnRefusalClearsForm('VALIDATION', issues)).toBe(false);
+    // Tout autre refus, quel que soit son code : le répondant n'y peut rien, rien de sa réponse ne reste affiché.
+    for (const code of ['VALIDATION', 'CONFLICT', 'INTERNAL', 'IMMUTABLE', 'UNSUPPORTED', '']) {
+      for (const details of [undefined, null, [], { reason: 'autre' }, 'texte']) expect([code, details, urnRefusalClearsForm(code, details)]).toEqual([code, details, true]);
+    }
+    // Sondage retiré ou droit perdu : vidé même si le refus portait des détails.
+    expect([urnRefusalClearsForm('NOT_FOUND', issues), urnRefusalClearsForm('FORBIDDEN', issues)]).toEqual([true, true]);
+  });
+
+  it('l’ouverture et la réouverture disent ce qu’elles figent ; la clôture défaite est dite aussi quand le sondage est revenu en brouillon', () => {
+    const tab = stripComments(tabSource);
+    expect(tab.match(/call\('survey\.open', \{[^}]*definition: surveyDefinition\(survey\)/g)).toHaveLength(2);
+    expect(messages.closingUndoneNote(6, 'draft')).toBe(
+      'Ce poste avait ouvert puis clos ce sondage de son côté, sur une version que l’équipe n’a pas gardée. ' +
+        'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : le sondage est revenu au brouillon de l’équipe. ' +
+        'Les 6 bulletins déposés sur ce poste ont été supprimés par cette clôture et ne seront pas comptés.',
+    );
+    expect(messages.closingUndoneNote(null, 'draft')).toContain('Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés par cette clôture et ne seront pas comptés.');
+    expect(messages.uncountedDraftNote(3)).toContain('l’équipe a gardé une autre version du sondage, ou un autre poste l’a ouvert le premier');
   });
 });

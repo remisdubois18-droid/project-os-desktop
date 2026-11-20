@@ -60,17 +60,29 @@ export const uncountedClosedNote = (n: number) =>
   `${ballots(n)} déposé${n > 1 ? 's' : ''} sur ce poste n’${n > 1 ? 'ont' : 'a'} pas été compté${n > 1 ? 's' : ''} : le sondage a été clos depuis un autre poste, qui était le poste de l’urne. ` +
   `Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.`;
 export const uncountedDraftNote = (n: number) =>
-  `Ce poste tient encore ${ballots(n)} d’une ouverture de ce sondage qui n’a pas été retenue. Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.`;
+  `Ce poste tient encore ${ballots(n)} d’une ouverture de ce sondage qui n’a pas été retenue (l’équipe a gardé une autre version du sondage, ou un autre poste l’a ouvert le premier). Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.`;
 /**
  * Clôture faite sur ce poste alors qu'un autre était le poste de l'urne, puis défaite à la synchronisation (`Survey.closingUndone`).
- * `n` : bulletins que la synthèse locale comptait, `null` si elle ne disait aucun nombre (clôture sous le seuil).
+ * `n` : bulletins que la synthèse locale comptait, `null` si elle ne disait aucun nombre (clôture sous le seuil). `state` : état
+ * du sondage aujourd'hui — `draft` quand l'équipe avait gardé une autre version, encore en brouillon (relance 3).
  */
-export const closingUndoneNote = (n: number | null, closed: boolean) =>
-  'Ce poste avait clos ce sondage de son côté, mais un autre poste en est le poste de l’urne (deux postes l’avaient ouvert en même temps). ' +
-  (closed
-    ? `À la synchronisation, cette clôture a été annulée et sa synthèse effacée. La synthèse affichée est celle du poste de l’urne : elle ne contient pas les ${n === null ? 'bulletins déposés sur ce poste (moins que le seuil)' : `${ballots(n)} déposé${n > 1 ? 's' : ''} sur ce poste`}.`
-    : 'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' +
-      `${n === null ? 'Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés' : n > 1 ? `Les ${ballots(n)} déposés sur ce poste ont été supprimés` : 'Le bulletin déposé sur ce poste a été supprimé'} par cette clôture et ne ${n === 1 ? 'sera pas compté' : 'seront pas comptés'} : faites répondre de nouveau ces personnes sur le poste de l’urne.`);
+export const closingUndoneNote = (n: number | null, state: 'draft' | 'open' | 'closed') => {
+  const lost = n === null ? 'Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés' : n > 1 ? `Les ${ballots(n)} déposés sur ce poste ont été supprimés` : 'Le bulletin déposé sur ce poste a été supprimé';
+  const notCounted = `par cette clôture et ne ${n === 1 ? 'sera pas compté' : 'seront pas comptés'}`;
+  if (state === 'draft') {
+    return (
+      'Ce poste avait ouvert puis clos ce sondage de son côté, sur une version que l’équipe n’a pas gardée. ' +
+      'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : le sondage est revenu au brouillon de l’équipe. ' +
+      `${lost} ${notCounted}.`
+    );
+  }
+  return (
+    'Ce poste avait clos ce sondage de son côté, mais un autre poste en est le poste de l’urne (deux postes l’avaient ouvert en même temps). ' +
+    (state === 'closed'
+      ? `À la synchronisation, cette clôture a été annulée et sa synthèse effacée. La synthèse affichée est celle du poste de l’urne : elle ne contient pas les ${n === null ? 'bulletins déposés sur ce poste (moins que le seuil)' : `${ballots(n)} déposé${n > 1 ? 's' : ''} sur ce poste`}.`
+      : 'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' + `${lost} ${notCounted} : faites répondre de nouveau ces personnes sur le poste de l’urne.`)
+  );
+};
 /** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
 export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';
