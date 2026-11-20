@@ -75,13 +75,17 @@ describe('boîte ouverte avec une voie', () => {
     expect(html).toContain('Envoyer par');
     expect(html.indexOf('Messagerie du projet')).toBeLessThan(html.indexOf('Mon compte Outlook'));
   });
-  it('compte rendu joignable seulement par Outlook et seulement si la communication cite une réunion publiée ; non coché d’office', () => {
+  it('compte rendu joignable par les deux voies (étape 2), seulement si la communication cite une réunion publiée ; non coché d’office', () => {
     const cited = { meetingId: 'r1', published: [{ id: 'r1', title: 'Comité de suivi', version: 2 }] };
     const viaOutlook = panel({ routes: [outlook], ...cited });
     expect(viaOutlook).toContain('Joindre le compte rendu publié de « Comité de suivi » (version 2)');
     expect(viaOutlook).not.toMatch(/type="checkbox" checked=""/);
     expect(viaOutlook).not.toContain('Format de la pièce jointe');
-    expect(panel({ routes: [smtp], ...cited })).not.toContain('Joindre le compte rendu');
+    // Étape 2 : la messagerie du projet joint aussi le compte rendu publié ; rien n'est coché d'office.
+    const viaSmtp = panel({ routes: [smtp], ...cited });
+    expect(viaSmtp).toContain('Joindre le compte rendu publié de « Comité de suivi » (version 2)');
+    expect(viaSmtp).not.toMatch(/type="checkbox" checked=""/);
+    expect(panel({ routes: [smtp], meetingId: 'r1', published: [] })).not.toContain('Joindre le compte rendu');
     expect(panel({ routes: [outlook], meetingId: null, published: cited.published })).not.toContain('Joindre le compte rendu');
   });
 });
