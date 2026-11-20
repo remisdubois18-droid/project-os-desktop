@@ -22,6 +22,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { TabPanel, useTabNav } from '../../../components/ui';
 import { rangerBarre, sansMesure, type MesuresBarre } from './regle';
+import './tab-bar.css';
 
 export interface ProjectTabBarGroup<K extends string> {
   key: string;
