@@ -214,6 +214,11 @@ exemple multiplier un texte) et montre un **aperçu** avec des valeurs d’exemp
 
 ![Formule et aperçu](images/studio-09-formule.webp)
 
+**Onglet « Analyses »** : dans le même onglet, la case **« Onglet « Analyses » dans les projets de cette méthode »** donne aux projets de
+la méthode l’onglet « Analyses » (SWOT, Ishikawa, Pareto, matrice de décision ; voir le chapitre 6, « Analyses du projet »). Elle est utile
+pour une méthode complète et peut alourdir une méthode simple. La **copie** d’une méthode prête à l’emploi garde l’onglet : la case y
+arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. La copie d’une autre méthode reprend la case telle quelle.
+
 ### Formulaires en sections
 
 **Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans

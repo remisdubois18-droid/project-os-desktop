@@ -2,12 +2,19 @@
  * BAO-22 (D-259) — onglet « Analyses » dans l'application assemblée. Étape 1a : créer une SWOT, la modifier, l'archiver et la
  * restaurer ; relancer l'application (les données restent) ; projet clos : lecture seule, sans bouton. Étape 2 : Pareto et
  * Ishikawa. Étape 1b : matrice de décision (score de l'aide de BAO-17, phrase « il ne décide pas »), relue après relance.
+ * Relance D-264, étape R-1 : l'onglet selon la méthode — absent sur la méthode simple, présent sur une méthode de la
+ * bibliothèque, présent sur une méthode copiée dans le Studio avec la case cochée, présent sur une copie d'une méthode de la
+ * bibliothèque (case cochée d'office, relance R-1, demande D1), et gardé par un projet qui a des analyses.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { simpleMethod } from '../../src/core/methods/builtin';
+import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -22,6 +29,24 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 const PROJECT = 'Projet analysé';
+const WITH_ANALYSES = 'Méthode simple avec analyses';
+
+/** Publie une copie de la méthode simple qui porte le bloc `modules.analyses: {}` (case du Studio, par l'API). */
+async function publishWithAnalyses(page: Page): Promise<void> {
+  const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', {
+    from: { key: simpleMethod.key, version: simpleMethod.version },
+    key: 'test.analyses',
+    name: WITH_ANALYSES,
+  });
+  const definition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), analyses: {} } };
+  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
+  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
+}
+
+/** Libellés de tous les onglets de la barre « Rubriques du projet ». */
+async function tabLabels(page: Page): Promise<string[]> {
+  return (await ongletsProjet(page)).flatMap((f) => f.onglets);
+}
 
 async function openAnalyses(page: Page): Promise<void> {
   await ongletProjet(page, 'Analyses', { exact: true });
@@ -34,8 +59,11 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
   await page.getByLabel('Nom de l’espace').fill('Analyses');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Relance D-264 (R-1) : méthode de l'espace avec le bloc « modules.analyses » (règle 1 a). La méthode de la bibliothèque
+  // (règle 1 b) est essayée par le dernier essai : sa clôture demande des prérequis que cet essai n'a pas à remplir.
+  await publishWithAnalyses(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('radio', { name: new RegExp(WITH_ANALYSES) }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(PROJECT);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -116,8 +144,10 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await page.getByLabel('Nom de l’espace').fill('Analyses 2');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 2'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
+  await publishWithAnalyses(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('radio', { name: new RegExp(WITH_ANALYSES) }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(PROJECT);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -189,8 +219,10 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   await page.getByLabel('Nom de l’espace').fill('Analyses 3');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 3'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
+  await publishWithAnalyses(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('radio', { name: new RegExp(WITH_ANALYSES) }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(PROJECT);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -254,5 +286,103 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   // Archiver la matrice : elle quitte la liste comme les autres analyses (la restauration est essayée ailleurs).
   await again.getByRole('button', { name: 'Archiver' }).click();
   await expect(page.locator('[data-analyses="vide"]')).toBeVisible();
+  await app.close();
+});
+
+test('analyses selon la méthode : absent sur la méthode simple, présent sur la bibliothèque, sur une copie du Studio à la case cochée et sur une copie de la bibliothèque', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByLabel('Nom de l’espace').fill('Analyses 4');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 4'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+
+  // Méthode simple : pas d'onglet « Analyses ».
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /^Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet simple');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(false);
+  await expect.poll(async () => (await tabLabels(page)).includes('RAID')).toBe(true);
+
+  // Méthode de la bibliothèque (règle 1 b) : onglet présent, sans version nouvelle de la méthode.
+  await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet hybride');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  // La méthode Hybride propose des éléments de départ : l'essai passe cette étape.
+  await page.getByRole('button', { name: 'Passer cette étape' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
+
+  // Studio : copie de la méthode simple, case cochée dans « Types d'éléments », publiée.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: `Copier « ${simpleMethod.name} » v${simpleMethod.version}` }).click();
+  await page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Méthode simple choisie');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode simple choisie/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  const insert = page.getByTestId('analyses-studio');
+  await expect(insert).toContainText('peut alourdir une méthode simple');
+  const box = insert.getByLabel('Onglet « Analyses » dans les projets de cette méthode');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(box).toBeChecked();
+  await shot(page, 'bao22-06-studio-case');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  const drafts = await api<{ key: string; version: string; status: string }[]>(page, 'methods.list', { includeDrafts: true });
+  const draft = drafts.find((d) => d.status === 'draft')!;
+  expect((await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: draft.key, version: draft.version })).definition.modules!.analyses).toEqual({});
+  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
+
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple choisie/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet choisi');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
+
+  // Copie d'une méthode de la bibliothèque dans le Studio (relance R-1, demande D1) : la case arrive cochée, la copie garde l'onglet.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: `Copier « ${hybride_1_0_0.name} » v${hybride_1_0_0.version}` }).click();
+  await page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Hybride copiée');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Hybride copiée/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await expect(page.getByTestId('analyses-studio').getByLabel('Onglet « Analyses » dans les projets de cette méthode')).toBeChecked();
+  const copies = await api<{ key: string; version: string; status: string; name: string }[]>(page, 'methods.list', { includeDrafts: true });
+  const copie = copies.find((d) => d.status === 'draft' && d.name === 'Hybride copiée')!;
+  expect((await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: copie.key, version: copie.version })).definition.modules!.analyses).toEqual({});
+  await api(page, 'methods.publish', { key: copie.key, version: copie.version });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Hybride copiée/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet hybride copié');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: 'Passer cette étape' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
+
+  // Règle 1 c : un projet de la méthode simple qui a une analyse garde l'onglet (aucune donnée cachée), après relance.
+  const simple = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet simple')!;
+  await api(page, 'analysis.create', { projectId: simple.id, kind: 'swot', title: 'Faite avant D-264' });
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projet simple' }).first().click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await openAnalyses(page);
+  await expect(page.locator('[data-analyses="liste"]')).toContainText('Faite avant D-264');
   await app.close();
 });

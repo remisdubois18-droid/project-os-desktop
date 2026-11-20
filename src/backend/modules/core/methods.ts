@@ -5,6 +5,7 @@
  */
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withAnalysesTabOnCopy } from '../../../core/analyses/config';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import {
@@ -439,7 +440,8 @@ export class MethodService {
         definition = initial
           ? { ...structuredClone(initial), key, version, name }
           : source
-            ? { ...structuredClone(source.definition), key, version, name }
+            ? // Copie d'une méthode complète de la bibliothèque : elle garde l'onglet « Analyses » (BAO-22, relance R-1, demande D1).
+              withAnalysesTabOnCopy({ ...structuredClone(source.definition), key, version, name }, source.key)
             : emptyDefinition(key, version, name);
       }
       // La plus ancienne forme qui suffit (SM-13, ARB-R-01), quelle que soit l'origine de la définition construite. Un document reçu

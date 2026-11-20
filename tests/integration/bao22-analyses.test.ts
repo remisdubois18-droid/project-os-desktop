@@ -10,9 +10,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { analysesTabAvailable } from '../../src/core/analyses/config';
 import { ANALYSES_PER_PROJECT_MAX, ANALYSIS_TEXT_MAX, SWOT_LINES_MAX } from '../../src/core/analyses/model';
 import { PROJECT_CLOSED_PHRASE } from '../../src/core/domain/project-trash';
 import { newId } from '../../src/core/domain/ids';
+import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -335,5 +337,58 @@ describe('rejeu : projet clos sur ce poste, opération faite ailleurs avant la c
     const created = newId();
     expect(await replay('analysis.create', { projectId: alpha, kind: 'swot', title: 'Faite sur A' }, owner, [created])).toMatchObject({ ok: true });
     expect((await app.call('analysis.get', { projectId: alpha, id: created })).title).toBe('Faite sur A');
+  });
+});
+
+describe('relance D-264, étape R-1 : onglet selon la méthode (données du projet, contrôle du bloc)', () => {
+  beforeEach(open);
+
+  it('`projects.get` rend `moduleData.analyses` faux avant une analyse, vrai après (même archivée)', async () => {
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(false);
+    const a = await app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Diagnostic' });
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(true);
+    expect((await app.call('projects.get', { id: beta })).moduleData.analyses).toBe(false);
+    await app.call('analysis.archive', { projectId: alpha, id: a.id, rev: a.rev });
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(true);
+  });
+
+  it('bloc `modules.analyses: {}` publié ; `{ x: 1 }` refusé à la publication et à l’import, avec une phrase', async () => {
+    const draftWith = async (key: string, block: unknown) => {
+      const d = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key, name: `Méthode ${key}` });
+      const definition = { ...d.definition, modules: { ...(d.definition.modules ?? {}), analyses: block } };
+      await app.call('methods.updateDraft', { key: d.key, version: d.version, definition });
+      return { key: d.key, version: d.version, definition };
+    };
+    const ok = await draftWith('test.analyses', {});
+    expect(await app.call('methods.validate', { definition: ok.definition })).toEqual({ issues: [] });
+    await app.call('methods.publish', { key: ok.key, version: ok.version });
+    expect((await app.call('projects.create', { name: 'Gamma', methodKey: ok.key })).id).toBeTruthy();
+
+    const bad = await draftWith('test.analyses_faux', { x: 1 });
+    const phrase = 'Le bloc « modules.analyses » ne porte aucun réglage : la clé « x » n’est pas permise.';
+    expect((await app.call('methods.validate', { definition: bad.definition })).issues).toEqual([{ path: 'modules.analyses.x', message: phrase }]);
+    await expect(app.call('methods.publish', { key: bad.key, version: bad.version })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('methods.get', { key: bad.key, version: bad.version })).status).toBe('draft');
+    await expect(app.call('methods.importDefinition', { definition: { ...bad.definition, key: 'test.importee' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('copie (`methods.createDraft`) d’une méthode de la bibliothèque : le brouillon porte `modules.analyses: {}` ; une méthode fournie est copiée telle quelle', async () => {
+    await app.call('methods.importDefinition', { definition: hybride_1_0_0 });
+    const copie = await app.call('methods.createDraft', { from: { key: hybride_1_0_0.key, version: hybride_1_0_0.version }, key: 'user.hybride_copie', name: 'Hybride copiée' });
+    expect(copie.definition.modules?.analyses).toEqual({});
+    for (const [k, v] of Object.entries(hybride_1_0_0.modules ?? {})) expect(copie.definition.modules?.[k]).toEqual(v);
+    expect((await app.call('methods.get', { key: copie.key, version: copie.version })).definition.modules?.analyses).toEqual({});
+    expect(analysesTabAvailable({ methodKey: copie.key, modules: copie.definition.modules, hasData: false })).toBe(true);
+    // La copie se publie et sert un projet (bloc accepté par le contrôle du module).
+    await app.call('methods.publish', { key: copie.key, version: copie.version });
+    expect((await app.call('projects.create', { name: 'Hybride', methodKey: copie.key })).id).toBeTruthy();
+
+    const simple = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'user.simple_copie', name: 'Simple copiée' });
+    expect(simple.definition.modules?.analyses).toBeUndefined();
+    expect(analysesTabAvailable({ methodKey: simple.key, modules: simple.definition.modules, hasData: false })).toBe(false);
+    // Une nouvelle version d'une méthode de l'espace reprend sa définition telle quelle (pas de bloc ajouté par la clé `user.*`).
+    await app.call('methods.publish', { key: simple.key, version: simple.version });
+    const v2 = await app.call('methods.createDraft', { from: { key: simple.key, version: simple.version } });
+    expect(v2.definition.modules?.analyses).toBeUndefined();
   });
 });

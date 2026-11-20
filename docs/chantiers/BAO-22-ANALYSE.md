@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 et relances 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues (la relecture de suivi de la relance 3, « à corriger », est corrigée par l'orchestrateur : voir « Journal ») ; reste : étape 1b (matrice de décision, après l'étape 2 de BAO-17 intégrée dans l'assemblage D-260), étape 3 (après D1) et D7 (réalignement d'un archivage refusé) ; **étape 1b livrée sur la branche le 2026-11-20 (vague D-262), à intégrer** (voir « Journal »)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 et relances 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues (la relecture de suivi de la relance 3, « à corriger », est corrigée par l'orchestrateur : voir « Journal ») ; reste : étape 1b (matrice de décision, après l'étape 2 de BAO-17 intégrée dans l'assemblage D-260), étape 3 (après D1) et D7 (réalignement d'un archivage refusé) ; **étape 1b livrée sur la branche le 2026-11-20 (vague D-262), à intégrer** (voir « Journal ») ; **relance D-264, étape R-1 (onglet selon la méthode) livrée sur la branche le 2026-11-20, à intégrer** ; **relance 1 de R-1 (relecture de `5e69119d` : D1, m1, D2) livrée sur la branche le 2026-11-20, à intégrer** (voir « Journal »)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -360,8 +360,9 @@ le crochet du module).
 
 **Export anonymisé et rejeu** : rien de nouveau (table `analyses` inchangée ; `hasProjectData` est une lecture).
 
-**Limite à écrire** : une **copie** d'une méthode de la bibliothèque faite dans le Studio reçoit une clé `user.*`
-(`src/backend/modules/studio/packs.ts` l. 273) : sans la case cochée, ses nouveaux projets n'ont plus l'onglet. Proposition : le
+**Limite à écrire** *(levée par la relance 1 de R-1 : demande D1 accordée et faite)* : une **copie** d'une méthode de la bibliothèque faite dans le Studio reçoit une clé `user.*`
+(par `methods.createDraft`, `src/backend/modules/core/methods.ts` l. 421-440, appelé par `src/renderer/features/studio/CreateDialogs.tsx`
+l. 96-97 ; **et non** `suggestKey` de `src/backend/modules/studio/packs.ts` l. 273, cible fausse corrigée, constat m1 de la relecture) : sans la case cochée, ses nouveaux projets n'ont plus l'onglet. Proposition : le
 Studio coche la case d'office à la copie d'une méthode `pret.*` — fichier de la coordination, **Demande R-1** (sinon limite au
 guide).
 
@@ -446,6 +447,19 @@ Questions **1, 2, 3 : répondues (D-264)**.
   point (les deux lignes `expect(onB.archived_at).not.toBeNull()` et suivantes à retourner par le responsable de SD, qui m'en avertit). En attendant,
   le guide (`docs/guide/06-risques-budget.md`, section « Analyses du projet ») dit où l'analyse reste archivée et comment la restaurer ; la
   restauration faite sur B est acceptée au point et rend l'analyse identique partout (même essai).
+
+- **BAO-22-R1-D1 — accordée par la coordination (application de D-264 « Selon la méthode ») et faite (relance 1 de R-1, voir « Journal »).**
+  Cible corrigée (constat m1) : le bouton « Copier » du Studio passe par `methods.createDraft` (`src/backend/modules/core/methods.ts`
+  l. 421-440, appelé par `src/renderer/features/studio/CreateDialogs.tsx` l. 96-97), **pas** par `suggestKey` (`packs.ts` l. 273) ; passage
+  borné accordé dans `createDraft` seulement. Texte d'origine, pour mémoire : à la copie d'une méthode
+  `pret.*` dans le Studio (clé `user.*`), ajouter `modules.analyses: {}` au brouillon (la case du Studio arrive cochée), pour que les
+  projets de la copie gardent l'onglet comme la méthode d'origine. Une ligne, par l'aide `withAnalysesTab(def, true)` de
+  `src/core/analyses/config.ts`. En attendant : limite écrite au guide (« cochez-la avant de publier la copie »), essai
+  `tests/unit-web/bao22-onglet-methode.test.ts` (« Copie d'une méthode de la bibliothèque … sans la case : absent »), à retourner avec la reprise.
+- **BAO-22-R1-D2 — accordée et faite (relance 1 de R-1)** : un paragraphe « Onglet « Analyses » » ajouté à la partie « Types d'éléments et
+  champs » de `docs/guide/03-methodes-studio.md` (ajout seul). Texte d'origine (Demande R-2, guide du Studio, non attribué) : si la coordination veut une ligne sur la case
+  « Onglet « Analyses » dans les projets de cette méthode » au chapitre du Studio ; elle est aujourd'hui décrite seulement dans la section
+  « Analyses du projet » de `docs/guide/06-risques-budget.md`.
 
 ## Questions au propriétaire
 
@@ -761,3 +775,110 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
 - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` ; D1, D6, D7 inchangées.
 - Décisions ouvertes : questions 1 à 4 au propriétaire ; D7 ; étape 3 (après D1).
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+- 2026-11-20 — **Relance D-264, étape R-1 : onglet « Analyses » selon la méthode** (session BAO-22, branche `claude/bao-22-analyse`, partie de
+  `claude/scr-integration` a992ee74). Réponses du propriétaire appliquées (D-264, question 2) : « Selon la méthode (Recommandé) » ; règle 1 b,
+  option A de la coordination, sans version nouvelle de méthode ; Pareto à plus de 50 catégories (question 3) : refus avec une phrase, déjà en
+  place depuis la relance 1, **aucun code de plus**. L'étape du dessin (Ishikawa, matrice) n'est pas commencée.
+  - UC : rattachement inchangé (UC-17, UC-18, UC-19) ; aucun UC clos.
+  - Comportement livré : l'onglet est présent si (a) la méthode porte `modules.analyses` (case du Studio), (b) la clé de la méthode commence par
+    `pret.` (constante locale, comme `core/documents/field-controls.ts` ; l'import de `METHOD_LIBRARY_PREFIX` n'est fait que par l'essai, qui garde
+    l'égalité), ou (c) le projet a déjà des analyses, archivées comprises (`moduleData.analyses`). Absent par défaut des méthodes `builtin.*` et des
+    méthodes de l'espace sans le bloc. Case du Studio (onglet « Types d'éléments ») : cochée, `modules.analyses: {}` ; décochée, bloc retiré ; la phrase
+    du propriétaire (« peut alourdir une méthode simple ») est écrite ; brouillon jugé par `validateMethodDraft` avant `apply` (case grisée avec une
+    phrase si le brouillon est déjà invalide). Bloc contrôlé par `validateMethodBlock` : `{}` seulement, toute clé refusée avec une phrase (publication,
+    validation, import). Rien ne change dans les données, les droits, la réplication ni les exports ; `src/core/methods/**` non touché.
+  - Fichiers (attribués) : `src/core/analyses/config.ts` (nouveau), `src/renderer/features/analyses/AnalysesStudioInsert.tsx` (nouveau),
+    `src/renderer/features/analyses/index.tsx` (en-tête, `isAvailable`, `studioInserts` cible `'types'`, ordre 45),
+    `src/backend/modules/analyses/index.ts` (`hasProjectData`, `validateMethodBlock`, en-tête), `tests/unit/bao22-onglet-config.test.ts` (nouveau),
+    `tests/unit-web/bao22-onglet-methode.test.ts` (nouveau ; `.test.ts`, la configuration n'inclut pas `.test.tsx`), `tests/integration/bao22-analyses.test.ts`
+    (bloc « relance D-264, étape R-1 »), `tests/e2e/bao22-analyses.spec.ts`, `docs/guide/06-risques-budget.md` (section du chantier : phrase « dans
+    chaque projet quelle que soit sa méthode » corrigée, paragraphe « Où l'onglet apparaît » et limite de la copie), cette fiche.
+  - **Passages bornés de CH-147** (la seule attente citée, rien d'autre) : `tests/e2e/tranche1.spec.ts` l. 192-197 (« Analyses » retiré de la famille
+    « Pilotage » attendue ; commentaire corrigé, sur deux lignes au lieu d'une) ; `tests/e2e/onglets-plus.spec.ts` l. 37 (« Analyses » retiré de `TOUS`) ;
+    `tests/e2e/ux-six-familles.spec.ts` l. 87-88 (« Analyses » retiré, commentaire corrigé).
+  - Écart à la fiche (e2e du chantier) : la fiche proposait de créer le projet du premier essai (SWOT) sur une méthode `pret.*` importée. Essayé :
+    la méthode Hybride propose des éléments de départ (« Passer cette étape ») et **sa clôture demande des prérequis** (« Des prérequis ne sont pas
+    remplis… »), ce qui casse la partie « projet clos » de l'essai. Les trois essais existants (SWOT, Pareto/Ishikawa, matrice) partent donc d'une
+    méthode de l'espace copiée de la méthode simple **avec le bloc** (règle 1 a, `publishWithAnalyses`) ; la règle 1 b est prouvée par le quatrième
+    essai, nouveau, sur `pret.hybride@1.0.0` importée.
+  - Essais rouges d'abord (sortie gardée) : `npx vitest run tests/unit/bao22-onglet-config.test.ts tests/unit-web/bao22-onglet-methode.test.ts
+    tests/integration/bao22-analyses.test.ts` : « Cannot find module '../../src/core/analyses/config' », « Cannot find module
+    …/AnalysesStudioInsert », et dans l'intégration « expected undefined to be false » (`moduleData.analyses`) et « expected [] to deeply equal
+    [ Array(1) ] » (bloc `{ x: 1 }` non contrôlé) — **Test Files 3 failed ; Tests 2 failed | 13 passed**. E2E : les trois fichiers à passage borné, dans
+    leur version d'origine, rejoués sur le produit modifié : **5 failed | 4 passed** (onglets-plus × 3, tranche1 « méthode vierge », ux-six-familles
+    UI-06/UI-10 : `- "Analyses"` dans la différence), puis remis.
+  - Verts : mêmes essais unitaires et d'intégration : **Test Files 3 passed ; Tests 37 passed** (rejoué après l'ajout du cas de M5, une attente de plus dans un essai existant : 37 passed).
+    `npx vitest run tests/unit/onglets-projet-garde.test.ts tests/integration/t4-sans-effet.test.ts tests/integration/t5-sans-effet.test.ts
+    tests/integration/f1a-sans-migration.test.ts tests/unit-web/f3-ecrans.test.ts tests/unit-web/onglets-plus-regle.test.ts tests/unit/bao22-*.test.ts
+    tests/unit-web/bao22-*.test.ts tests/integration/bao22-*.test.ts` : **Test Files 17 passed ; Tests 171 passed**.
+    `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts` : **4 passed**
+    (dont « analyses selon la méthode » : méthode simple sans onglet, RAID présent ; Hybride importée avec onglet ; copie de la méthode simple dans le
+    Studio, case cochée, brouillon enregistré avec `modules.analyses: {}`, publiée, projet avec onglet ; projet de la méthode simple qui reçoit une
+    analyse : onglet et analyse visibles après relance). `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tranche1.spec.ts
+    tests/e2e/ux-six-familles.spec.ts tests/e2e/onglets-plus.spec.ts` : **9 passed** (la barre et ses essais de place ne cassent pas).
+  - `npx vitest run tests/unit tests/unit-web` : **14 failed**, tous du lecteur OneNote facultatif absent du conteneur (`one-wasm-component` 11,
+    `one-wasm-parity` 1, `formats-pieces` 1, `formats-matrix` 1 : « Module absent (…/build/one/win32-x64/project-os-one.wasm) »), connus et sans lien ;
+    aucun autre rouge.
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` : « Verdict : aucun chevauchement trouvé ». `node docs/guide/verifier-guide.mjs` :
+    sortie 1, avertissements seulement sur des captures d'autres e2e non rejoués dans ce conteneur (`e01-risques-matrice`, `e03-budget`…), aucun sur la
+    section « Analyses du projet ».
+  - Mutations tuées (7), chacune seule, fichier remis ensuite : M1 règle 1 b retirée (2 échecs) ; M2 règle 1 c retirée (2) ; M3 bloc ignoré (2) ;
+    M4 toute clé du bloc acceptée (2) ; M5 préfixe `pret` sans point (survivante au premier passage, tuée après l'ajout du cas `pretexte.methode` : 1) ;
+    M6 crochet `validateMethodBlock` retiré (intégration : 1) ; M7 analyses archivées non comptées par `hasProjectData` (intégration : 1).
+  - Deux postes : sans objet (aucune donnée nouvelle ; le bloc voyage avec la méthode par le chemin existant). Export anonymisé et rejeu : rien de nouveau.
+  - Limites : une copie d'une méthode `pret.*` faite dans le Studio n'a l'onglet que si la case est cochée (demande BAO-22-R1-D1, limite au guide) ;
+    le bloc présent mais invalide (`{ x: 1 }`, refusé à la publication) compte encore comme « présent » pour l'affichage d'un brouillon importé par le
+    relais d'un fichier de projet ; l'ordre 45 de l'emplacement du Studio est une proposition (après les blocs à 40, avant `quality` à 50).
+  - Demandes : BAO-22-R1-D1 et R1-D2 (ci-dessus). Questions nouvelles au propriétaire : aucune.
+  - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, README ; annonce du passage borné au journal de la fiche d'ONGLETS-PLUS (P-6).
+- 2026-11-20 — **Relance 1 de R-1** (relecture indépendante de `5e69119d` : « conforme avec réserves », rien de bloquant ; l'« écart SWOT » est
+  accepté et déjà écrit au journal). Session BAO-22, branche `claude/bao-22-analyse`, partie de `5e69119` (tête de la branche). Conteneur sans
+  dépendances au départ : `npm ci --ignore-scripts`.
+  - **D1 (décision de la coordination, application de D-264 « Selon la méthode »)** : la copie dans le Studio d'une méthode de la bibliothèque
+    (`pret.*`) reçoit `modules.analyses: {}` ; la case arrive cochée et la copie garde l'onglet ; l'utilisateur peut la décocher. Une seule règle
+    (CH-12) : la règle 1 b est désormais la fonction `isCompleteLibraryMethod` de `src/core/analyses/config.ts`, employée par
+    `analysesTabAvailable` et par la nouvelle aide `withAnalysesTabOnCopy(copie, cléSource)` (rend le même objet si la source n'est pas `pret.*` ou
+    si la copie porte déjà le bloc). **Passage borné sur `src/backend/modules/core/methods.ts`** (accordé, `createDraft` seulement) : un import et,
+    dans la branche « copie » (`source` sans définition initiale), l'appel `withAnalysesTabOnCopy(…, source.key)`. Rien d'autre ne change dans
+    `createDraft` : une nouvelle version d'une méthode de l'espace, une copie d'une méthode fournie ou de l'espace, une création vide ou avec
+    définition initiale sont faites comme avant.
+  - **m1** : cible de D1 corrigée dans cette fiche (section « Relance D-264 », « Limite à écrire », et demande BAO-22-R1-D1) : `methods.createDraft`,
+    pas `suggestKey` de `packs.ts`.
+  - **D2** : paragraphe « Onglet « Analyses » » ajouté au chapitre Studio du guide (`docs/guide/03-methodes-studio.md`, partie « Types d'éléments et
+    champs », après l'image de la formule ; ajout seul, aucune phrase existante modifiée ; la liste des méthodes prêtes l. 167-179 non touchée). Il
+    dit aussi que la copie d'une méthode de la bibliothèque garde l'onglet.
+  - **Point 3** : la limite « une copie perd l'onglet » est retirée de la section « Analyses du projet » (`docs/guide/06-risques-budget.md`,
+    section du chantier), remplacée par la phrase « la copie … garde l'onglet : la case y arrive cochée ».
+  - Fichiers : `src/core/analyses/config.ts`, `src/backend/modules/core/methods.ts` (passage borné), `tests/unit/bao22-onglet-config.test.ts`
+    (3 essais), `tests/integration/bao22-analyses.test.ts` (1 essai), `tests/unit-web/bao22-onglet-methode.test.ts` (commentaire seulement),
+    `tests/e2e/bao22-analyses.spec.ts` (quatrième essai prolongé : copie de `pret.hybride` dans le Studio), `docs/guide/03-methodes-studio.md`,
+    `docs/guide/06-risques-budget.md`, cette fiche.
+  - Essais rouges d'abord (sortie gardée) : `npx vitest run tests/unit/bao22-onglet-config.test.ts tests/integration/bao22-analyses.test.ts` :
+    « TypeError: withAnalysesTabOnCopy is not a function » (×3) et « AssertionError: expected undefined to deeply equal {} » (copie de
+    `pret.hybride`) — **Test Files 2 failed ; Tests 4 failed | 29 passed**. E2E (`node scripts/build.mjs` sur le produit non modifié, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts`) : **1 failed | 3 passed** (« expect(locator).toBeChecked()
+    failed … Received: unchecked » sur la case de la copie de l'Hybride).
+  - Verts : mêmes essais : **Test Files 2 passed ; Tests 33 passed** ; avec `tests/unit-web/bao22-onglet-methode.test.ts` : 41 passed.
+    `node scripts/build.mjs` (sortie 0) puis le même e2e : **4 passed** (copie de l'Hybride : case cochée, brouillon avec `modules.analyses: {}`,
+    publiée, projet avec onglet ; copie de la méthode simple : case non cochée, comme avant). E2E voisins qui copient ou importent des méthodes de
+    la bibliothèque : `bao19-sprints`, `editeur-description`, `ia-anon-etape5`, `ia-ref-trace-formule`, `sm12-galerie` : **18 passed**. Intégration
+    et unitaires qui appellent `methods.createDraft` avec la bibliothèque (`sm13-consommateurs`, `stu-depart`, `stu-bibliotheque`,
+    `sm06-changement-version`, `extensions`, `documents`, `bao19-publication`, `f3b-garde-inventaire`, `sm04-garde-entree`,
+    `sm36-barre-et-reimport`, `sm12-galerie`, `sm12-galerie-ecrans`, `bao22-onglet-methode`) : **13 passed ; 295 passed**.
+    `npx vitest run tests/unit tests/unit-web tests/integration` : **Test Files 6 failed | 1898 passed | 5 skipped ; Tests 19 failed | 20987 passed**,
+    tous du lecteur OneNote facultatif absent du conteneur (`one-wasm-component` 10, `one-wasm-parity` 2, `documents-one` 4, `formats-pieces` unitaire 1
+    et intégration 1, `formats-matrix` 1 : « Module absent (…/build/one/win32-x64/…) », « Le lecteur OneNote facultatif est absent »), connus et sans
+    lien ; aucun autre rouge (garde `tests/unit/onglets-projet-garde.test.ts` verte).
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` : « Verdict : aucun chevauchement trouvé ». `node docs/guide/verifier-guide.mjs` :
+    sortie 1, avertissements seulement sur des captures non rejouées dans ce conteneur (« n'est plus produite par les e2e »), comme à R-1.
+  - Mutations tuées (6), chacune seule, fichier remis ensuite (3 fichiers d'essai bao22 rejoués) : M1 aide sans effet (2 échecs) ; M2 origine de la
+    source non contrôlée, bloc ajouté à toute copie (2) ; M3 bloc déjà présent non contrôlé (1) ; M4 appel retiré de `createDraft` (1) ; M5 préfixe
+    cherché partout dans la clé (`includes`, 2) ; M6 clé de la copie passée au lieu de la clé source (1).
+  - Limites : la règle s'applique à la copie faite par `methods.createDraft` sans définition initiale ; une copie dont la définition est fournie par
+    l'appel (assistant, document reçu) est prise telle quelle. Une copie faite sur un poste d'une version antérieure, rejouée ici, reçoit le bloc
+    ici (la définition est recalculée au rejeu à partir de la source) : les deux postes ne divergent que si leurs versions du produit diffèrent.
+    Le bloc présent mais invalide compte encore comme « présent » pour l'affichage d'un brouillon importé (inchangé depuis R-1).
+  - Demandes nouvelles : aucune. Questions nouvelles au propriétaire : aucune.
+  - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, README.
