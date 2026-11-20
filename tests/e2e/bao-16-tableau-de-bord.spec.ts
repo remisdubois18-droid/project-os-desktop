@@ -4,6 +4,11 @@
  * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours, compte sans droit sur le budget compris
  * (le budget n'est alors ni demandé ni écrit, et l'encart « Budget » de l'écran s'abstient). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
  * jamais Windows.
+ *
+ * Relance D-264, étape E1 : le fichier suit **la disposition choisie** — « Personnaliser le tableau de bord » à la souris
+ * (un encart masqué, un encart déplacé), puis « Exporter… » en Excel : le classeur suit l'ordre de l'écran et n'a pas
+ * l'encart masqué ; méthode composée avec une liste de vue (`pret.hybride` 1.0.0, « Itération en cours ») : tableau présent,
+ * liste entière.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -11,6 +16,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
+import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
@@ -141,5 +147,90 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const limitedText = JSON.stringify(xlsxRows(limited));
   expect(limitedText).toContain('Recenser les besoins');
   expect(limitedText).not.toContain('Montant prévu');
+  await app.close();
+});
+
+test('tableau de bord : le fichier suit la disposition choisie (encart masqué, encart déplacé, liste de vue)', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Disposition');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Disposition'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('button', { name: 'Nouveau projet' })).toBeVisible();
+  const out = join(s.root, 'sorties');
+  mkdirSync(out);
+  const open = page.locator('[data-export="dashboard"]');
+  const dialog = page.getByRole('dialog', { name: 'Exporter le tableau de bord' });
+  const exportXlsx = async (name: string) => {
+    const file = join(out, name);
+    await stubSave(app, file);
+    await open.click();
+    await dialog.getByRole('radio', { name: /^Excel/ }).check();
+    await dialog.locator('[data-export-submit="dashboard"]').click();
+    await expect(dialog.locator('[data-export-done="dashboard"]')).toContainText(`Fichier Excel (.xlsx) écrit : ${file}`);
+    await dialog.locator('[data-export-close="dashboard"]').click();
+    return xlsxRows(file).map((r) => r[0] ?? '');
+  };
+
+  // Méthode simple : un projet, un retard, une décision.
+  const simple = await api<{ id: string }>(page, 'projects.create', { name: 'Projet simple', methodKey: 'builtin.simple' });
+  await api(page, 'items.create', { projectId: simple.id, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2001-01-10' } });
+  await api(page, 'items.create', { projectId: simple.id, typeKey: 'decision', title: 'Choisir l’hébergeur', fields: {} });
+  await page.reload();
+  await page.getByRole('button', { name: 'Projet simple' }).first().click();
+  await ongletProjet(page, 'Tableau de bord');
+  await expect(open).toBeVisible();
+
+  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions attendues » montée au-dessus de « Blocages ».
+  await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
+  const customize = page.getByTestId('dashboard-customize');
+  await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
+  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
+  await expect(page.locator('[data-personal="true"]')).toBeVisible();
+  await expect(page.locator('[data-cockpit="prochaine-action"]')).toHaveCount(0);
+  const screenOrder = await page.locator('.cockpit-grid > [data-card-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-card-id')));
+  expect(screenOrder.indexOf('builtin:decisions')).toBeLessThan(screenOrder.indexOf('builtin:blocages'));
+
+  // La boîte nomme les encarts repris, dans l'ordre de l'écran, sans l'encart masqué.
+  await open.click();
+  const intro = (await dialog.locator('p.muted').first().textContent()) ?? '';
+  expect(intro).not.toContain('Prochaine action');
+  expect(intro.indexOf('Décisions attendues')).toBeLessThan(intro.indexOf('Blocages'));
+  await shot(page, 'bao16-e1-01-exporter-disposition');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  const rows = await exportXlsx('disposition.xlsx');
+  expect(rows).not.toContain('Prochaine action');
+  const at = (heading: string) => rows.findIndex((r) => r.startsWith(heading));
+  expect(at('Décisions attendues (1)')).toBeGreaterThan(0);
+  expect(at('Décisions attendues')).toBeLessThan(at('Blocages'));
+  expect(at('En retard (1)')).toBeGreaterThan(0);
+  expect(at('Avancement')).toBeLessThan(at('En retard'));
+  // Ordre des tableaux du classeur = ordre des encarts de l'écran (encarts repris).
+  const titles: Record<string, string> = { 'builtin:avancement': 'Avancement', 'builtin:prochaine-reunion': 'Prochaine réunion', 'builtin:prochain-jalon': 'Prochain jalon', 'builtin:retards': 'En retard', 'builtin:blocages': 'Blocages', 'builtin:decisions': 'Décisions attendues', 'builtin:alertes': 'À vérifier', 'builtin:propositions': 'Propositions à valider', 'builtin:activite': 'Dernières modifications' };
+  const expected = screenOrder.filter((id) => id && titles[id]).map((id) => titles[id!]!);
+  const found = rows.filter((r) => Object.values(titles).some((t) => r === t || r.startsWith(`${t} (`))).map((r) => r.replace(/ \(\d+\)$/, ''));
+  expect(found).toEqual(expected);
+
+  // Méthode composée avec une liste de vue : « Itération en cours » (écran : 3 au plus ; fichier : liste entière).
+  await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
+  const hy = await api<{ id: string }>(page, 'projects.create', { name: 'Projet hybride', methodKey: 'pret.hybride' });
+  for (let n = 1; n <= 4; n++) {
+    const it = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: hy.id, typeKey: 'iteration', title: `Itération ${n}`, fields: { objectif: `Objectif ${n}` } });
+    await api(page, 'items.transition', { id: it.id, rev: it.rev, to: 'en_cours' });
+  }
+  await api(page, 'items.create', { projectId: hy.id, typeKey: 'iteration', title: 'Itération planifiée', fields: {} });
+  await page.reload();
+  await page.getByRole('button', { name: 'Projet hybride' }).first().click();
+  await ongletProjet(page, 'Tableau de bord');
+  await expect(page.locator('[data-dashboard="composed"]')).toBeVisible();
+  await expect(open).toBeVisible();
+  const hyRows = await exportXlsx('hybride.xlsx');
+  expect(hyRows).toContain('Itération en cours (4)');
+  const all = JSON.stringify(xlsxRows(join(out, 'hybride.xlsx')));
+  for (let n = 1; n <= 4; n++) expect(all).toContain(`Itération ${n}`);
+  expect(all).not.toContain('Itération planifiée');
   await app.close();
 });

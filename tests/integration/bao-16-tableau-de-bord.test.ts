@@ -17,6 +17,7 @@ import { computeCockpit } from '../../src/core/domain/cockpit';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
+import type { DashboardOverlay } from '../../src/core/ui/layout';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
@@ -60,7 +61,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
+type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
 const exportTo = (name: string, extra: Extra = {}) =>
   app.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, name), ...extra } as never);
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
@@ -109,17 +110,20 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(cockpit.nextAction!.title).toBe('Recenser les besoins');
     expect(html).toContain('Comité de pilotage');
     expect(html).toContain('10/01/2031');
-    // Encarts non demandés : ni budget, ni risques, ni jalon d'étape.
+    // Lectures non demandées : ni budget, ni risques, ni jalon d'étape ; leurs encarts le disent (jamais une liste vide).
     expect(html).not.toContain('Licences');
     expect(html).not.toContain('Retard du prestataire');
-    expect(html).not.toContain('<h2>Budget</h2>');
+    expect(html).toContain('Votre compte ne lit pas le budget de ce projet.');
     expect(html).not.toContain('Secret ailleurs');
-    expect(r.tables).toBe(7);
+    // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Risques, Budget, « À vérifier »,
+    // Propositions, Dernières modifications, puis « Encarts non repris » (Météo et Documents : étapes E2, E3).
+    expect(r.tables).toBe(13);
+    expect(r.omitted.map((o) => o.label)).toEqual(['Météo du projet', 'Documents à examiner']);
   });
 
   it('classeur : une feuille, valeurs du même calcul, relu par le lecteur du produit', async () => {
     const r = await exportTo('tdb.xlsx', { format: 'xlsx' });
-    expect(r).toMatchObject({ format: 'xlsx', tables: 7 });
+    expect(r).toMatchObject({ format: 'xlsx', tables: 13 });
     expect(printer.calls).toHaveLength(0);
     const rows = xlsxRows(r.path);
     expect(rows[0]).toEqual(['Tableau de bord — PRJ — Refonte intranet']);
@@ -162,7 +166,7 @@ describe('le serveur ne croit pas l’écran', () => {
     const calls: string[] = [];
     const ctx = {
       requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
-      app: { call: async (m: string) => (calls.push(m), m === 'projects.get' ? detail : m === 'items.list' ? shown : Promise.reject(new Error(`appel inattendu ${m}`))) },
+      app: { call: async (m: string) => (calls.push(m), m === 'projects.get' ? detail : m === 'items.list' ? shown : m === 'ui.getPreferences' ? { entries: [] } : Promise.reject(new Error(`appel inattendu ${m}`))) },
       print: { htmlToPdf: async (html: string) => (sent.push(html), new TextEncoder().encode('%PDF-1.7')) },
     } as unknown as ModuleContext;
     const base = { projectId, today: TODAY, sections: [] as never[], overwrite: false };
@@ -180,8 +184,8 @@ describe('le serveur ne croit pas l’écran', () => {
     expect(sent[0]).toContain('Blocages (0)');
     expect(sent[0]).toContain('Décisions attendues (0)');
     expect(sent[0]).toContain('<td>Actions</td><td>0</td><td>1</td><td>0</td><td>1</td>');
-    // Sans section demandée, seules les deux lectures de base partent (aucune lecture « pour voir »).
-    expect([...new Set(calls)]).toEqual(['projects.get', 'items.list']);
+    // Sans section demandée, seules les lectures de base partent (aucune lecture « pour voir ») : projet, disposition, éléments.
+    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list']);
   });
 
   it('projet hors des droits du compte : refusé, rien d’écrit, port non appelé', async () => {
@@ -252,9 +256,157 @@ describe('destination et imprimeur', () => {
   it('opérations forgées : refus entier avant toute écriture', async () => {
     await expect(exportTo('f.pdf', { format: 'docx' as never })).rejects.toBeDefined();
     await expect(exportTo('f.pdf', { sections: ['activite' as never] })).rejects.toBeDefined();
+    await expect(exportTo('f.pdf', { sections: ['layout' as never] })).rejects.toBeDefined();
     await expect(exportTo('f.pdf', { today: '1er février' })).rejects.toBeDefined();
     await expect(app.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, 'f.pdf'), title: 'forgé' } as never)).rejects.toBeDefined();
     expect(existsSync(join(env.root, 'f.pdf'))).toBe(false);
     expect(printer.calls).toHaveLength(0);
+  });
+});
+
+describe('disposition choisie (relance D-264, étape E1)', () => {
+  const headings = (html: string) => [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]!.replace(/ \(\d+\)$/, ''));
+  const overlayOf = async (order: string[], hidden: string[]): Promise<DashboardOverlay> => {
+    const detail = await app.call('projects.get', { id: projectId });
+    return { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order, hidden, known: order };
+  };
+  // L'écran enregistre l'ordre entier (`DashboardPersonalization`) : `first(id)` met l'encart en tête, les autres suivent.
+  const BASE = ['builtin:avancement', 'builtin:prochaine-action', 'builtin:prochaine-reunion', 'builtin:prochain-jalon', 'builtin:retards', 'builtin:blocages', 'builtin:decisions', 'module:reports', 'module:risks', 'module:finance', 'module:documents', 'builtin:alertes', 'builtin:propositions', 'builtin:activite'];
+  const first = (id: string) => [id, ...BASE.filter((x) => x !== id)];
+  const methodOrder = async () => {
+    await exportTo('ordre.pdf');
+    return headings(lastHtml());
+  };
+
+  it('la disposition est celle du compte qui exporte : deux comptes, deux dispositions, deux fichiers différents', async () => {
+    expect((await methodOrder()).slice(0, 3)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
+    const owner = await app.call('access.enableTeam', { confirm: true });
+    // Propriétaire : « En retard » en tête, « Blocages » masqué.
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:retards'), ['builtin:blocages']) });
+    const bea = await app.call('access.createAccount', { name: 'Béa' });
+    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [group('projects'), group('items'), canExport, { grant: { kind: 'group', group: 'default' }, scope: WS }] });
+    await app.call('access.assign', { accountId: bea.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: bea.id });
+    // Béa : « Décisions attendues » en tête, « Avancement » et « En retard » masqués.
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:decisions'), ['builtin:avancement', 'builtin:retards']) });
+    const before = denials();
+    await exportTo('bea.pdf');
+    const beaHeadings = headings(lastHtml());
+    expect(denials()).toBe(before);
+    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
+    await exportTo('proprietaire.pdf');
+    const ownerHeadings = headings(lastHtml());
+    expect(ownerHeadings[0]).toBe('En retard');
+    expect(ownerHeadings).not.toContain('Blocages');
+    expect(ownerHeadings).toContain('Avancement');
+    expect(beaHeadings[0]).toBe('Décisions attendues');
+    expect(beaHeadings).not.toContain('Avancement');
+    expect(beaHeadings).not.toContain('En retard');
+    expect(beaHeadings).toContain('Blocages');
+    expect(readFileSync(join(env.root, 'bea.pdf'))).toBeDefined();
+  });
+
+  it('disposition gardée sur le poste (`ui.setStationPreferences`) : suivie, elle prime sur celle de l’espace', async () => {
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    await app.call('access.enableTeam', { confirm: true });
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:blocages'), []) });
+    await app.call('workspace.close');
+    // Même espace, même compte, poste inscrit dont le jeton appartient à un autre compte (modèle `ui-preferences.test.ts`).
+    const modules = BACKEND_MODULES.map((m) =>
+      m.id === 'sync'
+        ? { ...m, createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({ ...m.createHandlers!(ctx), 'sync.node': () => ({ state: 'registered', node: 'n1', since: null, tokenAccountId: 'compte-d-une-autre-personne' }) }) }
+        : m,
+    );
+    const station = env.makeApp({ modules, printer });
+    await station.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
+    expect((await station.call('ui.getPreferences')).writesTo).toBe('station');
+    const detail = await station.call('projects.get', { id: projectId });
+    await station.call('ui.setStationPreferences', { scope: `dashboard:${methodKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: first('builtin:prochaine-reunion'), hidden: ['builtin:avancement'], known: BASE } });
+    await station.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, 'poste.pdf') });
+    const h = headings(lastHtml());
+    expect(h[0]).toBe('Prochaine réunion');
+    expect(h).not.toContain('Avancement');
+    expect(h[1]).not.toBe('Blocages');
+  });
+
+  it('classeur : même ordre que le PDF, encart masqué absent', async () => {
+    const base = await methodOrder();
+    expect(base).toContain('Décisions attendues');
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:decisions'), ['builtin:prochaine-action']) });
+    const r = await exportTo('perso.xlsx', { format: 'xlsx' });
+    const rows = xlsxRows(r.path).map((x) => x[0]);
+    const firstTable = rows.findIndex((x) => x === 'Décisions attendues (1)');
+    expect(firstTable).toBeGreaterThan(0);
+    expect(rows.slice(0, firstTable).some((x) => x === 'Avancement')).toBe(false);
+    expect(rows).not.toContain('Prochaine action');
+  });
+
+  it('section demandée mais encart masqué : jamais lue ; propositions et historique lus seulement s’ils sont demandés', async () => {
+    const detail = await app.call('projects.get', { id: projectId });
+    const all = await app.call('items.list', { projectId });
+    const calls: string[] = [];
+    let prefs: unknown = { entries: [] };
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'ui.getPreferences' ? prefs : app.call(m as never, a as never)) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const base = { projectId, today: TODAY, format: 'xlsx' as const, overwrite: true };
+    await exportDashboard(ctx, { ...base, sections: [], targetPath: join(env.root, 's1.xlsx') });
+    expect(calls).not.toContain('proposals.list');
+    expect(calls).not.toContain('history.list');
+    calls.length = 0;
+    await exportDashboard(ctx, { ...base, sections: ['proposals', 'activity', 'budget'], targetPath: join(env.root, 's2.xlsx') });
+    expect(calls).toEqual(expect.arrayContaining(['proposals.list', 'history.list', 'finance.budget']));
+    // Encarts masqués par la disposition : la section demandée n'est pas lue.
+    prefs = { entries: [{ scope: `dashboard:${methodKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: [], hidden: ['builtin:propositions', 'builtin:activite', 'module:finance'], known: [] } }] };
+    calls.length = 0;
+    const r = await exportDashboard(ctx, { ...base, sections: ['proposals', 'activity', 'budget'], targetPath: join(env.root, 's3.xlsx') });
+    expect(calls).not.toContain('proposals.list');
+    expect(calls).not.toContain('history.list');
+    expect(calls).not.toContain('finance.budget');
+    const rows = xlsxRows(r.path).map((x) => x[0]);
+    expect(rows.some((x) => x?.startsWith('Propositions à valider'))).toBe(false);
+    expect(rows).not.toContain('Budget');
+    expect(all.length).toBeGreaterThan(0);
+  });
+
+  it('« Dernières modifications » lues : 8 au plus, action en clair, élément lu nommé', async () => {
+    const r = await exportTo('activite.xlsx', { format: 'xlsx', sections: ['activity', 'proposals'] });
+    const rows = xlsxRows(r.path);
+    const at = rows.findIndex((x) => x[0] === 'Dernières modifications');
+    expect(at).toBeGreaterThan(0);
+    expect(rows[at + 1]).toEqual(['Date', 'Auteur', 'Action', 'Objet']);
+    const body = rows.slice(at + 2).filter((x) => x.length === 4 && /\d{2}\/\d{2}\/\d{4}/.test(x[0]!));
+    expect(body.length).toBe(8);
+    expect(body.map((x) => x[2])).toContain('Changement d’état');
+    expect(body.some((x) => /« (Rédiger le cahier|Ouvrir le projet|Licences|Retard du prestataire) »/.test(x[3]!))).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain('Secret ailleurs');
+    expect(rows).toContainEqual(['Propositions à valider (0)']);
+  });
+
+  it('liste de vue d’une méthode composée, compte qui ne lit qu’un type (lecture partielle servie) : aucun élément d’un autre type, liste entière', async () => {
+    const detail = await app.call('projects.get', { id: projectId });
+    const full = await app.call('items.list', { projectId });
+    const def = detail.method.definition;
+    const actionsView = def.views.find((v) => v.typeKeys.length === 1 && v.typeKeys[0] === 'action') ?? { key: 'v-actions', label: 'Actions', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title'] };
+    const composed = {
+      ...detail,
+      method: { ...detail.method, definition: { ...def, views: def.views.some((v) => v.key === actionsView.key) ? def.views : [...def.views, actionsView], dashboard: { cards: [{ kind: 'view', view: actionsView.key, label: 'Toutes les actions ouvertes', limit: 1 }, { kind: 'builtin', key: 'retards' }] } } },
+    };
+    const shown = full.filter((i) => i.typeKey === 'action');
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string) => (m === 'projects.get' ? composed : m === 'items.list' ? shown : m === 'ui.getPreferences' ? { entries: [] } : Promise.reject(new Error(`appel inattendu ${m}`))) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const r = await exportDashboard(ctx, { projectId, today: TODAY, sections: [], format: 'xlsx', targetPath: join(env.root, 'vue.xlsx'), overwrite: false });
+    const rows = xlsxRows(r.path);
+    // Liste entière (l'encart de l'écran n'en montre qu'une, `limit: 1`) : les quatre actions ouvertes lues.
+    expect(rows[2]).toEqual(['Toutes les actions ouvertes (4)']);
+    const text = JSON.stringify(rows);
+    for (const t of ['Recenser les besoins', 'Rédiger le cahier', 'Planifier la recette', 'Ouvrir le projet']) expect(text).toContain(t);
+    for (const t of ['Choisir l’hébergeur', 'Comité de pilotage', 'Retard du prestataire', 'Licences', 'Secret ailleurs']) expect(text).not.toContain(t);
+    expect(r.tables).toBe(2);
   });
 });

@@ -1,25 +1,104 @@
 /**
- * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonction pure : elle met en tableaux le calcul
- * unique du tableau de bord (`computeCockpit`, `core/domain/cockpit.ts`) et, s'ils ont été lus, le jalon de l'étape
- * courante, le budget et les risques ouverts. Le même document sert au PDF (`printHtml`) et au classeur
- * (`printWorkbook`).
+ * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonctions pures : le **plan** de l'export
+ * (`dashboardExportPlan`, la disposition choisie, D-264) et sa mise en tableaux (`dashboardPrintDocument`) à partir du
+ * calcul unique du tableau de bord (`computeCockpit`, `viewCardEntries`, `core/domain/cockpit.ts`) et des lectures
+ * facultatives faites par le serveur (jalon de l'étape, budget, risques, propositions, dernières modifications). Le même
+ * document sert au PDF (`printHtml`) et au classeur (`printWorkbook`).
  *
- * Encarts repris (première version, Question 2 de la fiche) : les encarts **de base** — avancement, prochaine action,
- * prochaine réunion, prochain jalon, en retard, blocages, décisions attendues — puis Budget et Risques. Les listes de
- * vues d'un tableau de bord composé et la disposition personnelle ne sont pas reprises. Les listes sont **entières**
- * (l'écran n'en montre que les premières). Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon de sortie
- * de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative (« aujourd'hui ») :
- * la date de situation est écrite en tête.
+ * Disposition suivie (relance D-264) : la composition de la méthode (`dashboard.cards`) ou, sans composition, la
+ * composition par défaut du projet (`projectDefaultDashboard`, règle unique partagée avec l'écran), à laquelle s'applique la
+ * surcouche personnelle du compte (`applyOverlay`, `core/ui/dashboard.ts`) : mêmes encarts, même ordre, encarts masqués
+ * absents, listes de vues comprises. Les listes sont **entières** (l'écran n'en montre que les premières), sauf
+ * « Dernières modifications », bornée à 8 comme l'écran. Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon
+ * de sortie de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative
+ * (« aujourd'hui ») : la date de situation est écrite en tête. Un encart affiché que le fichier ne reprend pas est nommé
+ * (`omitted`, tableau « Encarts non repris ») ; « Météo », « Marchés et achats » et « Documents à examiner » le sont
+ * jusqu'aux étapes E2 à E4 (D-265).
  */
+import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
 import type { RiskRegister } from '../contracts/api/risks';
-import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
+import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
+import { viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cockpit';
+import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
+import { journalActionText } from '../journal/action-labels';
+import { applyOverlay, composedCardIds } from '../ui/dashboard';
+import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
 import type { PrintDocument, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const NO_VALUE = '—';
+
+/** Encart du plan de l'export, dans l'ordre de la disposition. */
+export type DashboardPlanCard =
+  | { id: string; kind: 'builtin'; key: DashboardBuiltinCard; label: string }
+  | { id: string; kind: 'module'; key: string; label: string }
+  | { id: string; kind: 'view'; label: string; typeKeys: string[]; categories?: StateCategory[] };
+
+export interface DashboardExportPlan {
+  /** Encarts repris, dans l'ordre affiché. */
+  cards: DashboardPlanCard[];
+  /** Encarts affichés que le fichier ne reprend pas (nommés à l'écran et dans le fichier). */
+  omitted: { label: string; reason: string }[];
+  /** Lectures facultatives utiles aux encarts affichés (l'écran n'en demande que celles que le compte lit). */
+  sections: DashboardExportSection[];
+}
+
+/** Encarts de modules repris dans le fichier (les autres encarts de modules affichés sont nommés dans `omitted`). */
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { risks: 'risks', finance: 'budget' };
+/** Lecture facultative d'un encart fixe. */
+const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
+/** Raison écrite pour un encart affiché non repris. */
+export const NOT_EXPORTED = 'Cet encart n’est pas repris dans le fichier.';
+/** Libellé neutre d'un encart de module inconnu : jamais sa clé technique (MC73-UB-8, comme l'écran). */
+const UNKNOWN_MODULE_LABEL = 'Encart d’un module';
+
+/**
+ * Plan de l'export du tableau de bord (BAO-16, relance D-264) : **seule règle**, appelée par le serveur
+ * (`documents.exportDashboard`) et par l'écran (boîte « Exporter… »). Identifiants de la composition de la méthode
+ * (`composedCardIds`) ou de la composition par défaut du projet (`projectDefaultDashboard`), surcouche appliquée par
+ * `applyOverlay` (encart masqué absent ; encart retiré par la méthode ignoré ; encart nouveau à sa place). Un encart de
+ * module que le projet n'a pas (l'écran ne l'affiche pas) et une liste de vue inconnue de la méthode sont écartés sans le
+ * dire, comme à l'écran.
+ */
+export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: Readonly<Record<string, boolean>>; overlay: DashboardOverlay | null; methodVersion: string }): DashboardExportPlan {
+  const { def } = input;
+  const defaults = projectDefaultDashboard(def, input.moduleData);
+  const source = def.dashboard?.cards ?? defaults;
+  const sourceIds = composedCardIds(source);
+  const byId = new Map(sourceIds.map((id, i) => [id, source[i]!]));
+  const available = new Set(defaults.filter((c) => c.kind === 'module').map((c) => (c.kind === 'module' ? c.key : '')));
+  const cards: DashboardPlanCard[] = [];
+  const omitted: DashboardExportPlan['omitted'] = [];
+  const sections = new Set<DashboardExportSection>();
+  for (const id of applyOverlay(sourceIds, input.overlay, input.methodVersion).shown) {
+    const card = byId.get(id)!;
+    if (card.kind === 'builtin') {
+      cards.push({ id, kind: 'builtin', key: card.key, label: BUILTIN_CARD_LABELS[card.key] });
+      const s = BUILTIN_SECTIONS[card.key];
+      if (s && (s !== 'milestone' || def.phases.length > 0)) sections.add(s);
+    } else if (card.kind === 'module') {
+      const known = MODULE_DASHBOARD_CARDS.find((m) => m.key === card.key);
+      if (known && !available.has(card.key)) continue;
+      const label = known?.label ?? UNKNOWN_MODULE_LABEL;
+      const s = EXPORTED_MODULE_CARDS[card.key];
+      if (!s) {
+        omitted.push({ label, reason: NOT_EXPORTED });
+        continue;
+      }
+      cards.push({ id, kind: 'module', key: card.key, label });
+      sections.add(s);
+    } else {
+      const view = def.views.find((v) => v.key === card.view);
+      if (!view) continue;
+      cards.push({ id, kind: 'view', label: card.label ?? view.label, typeKeys: [...view.typeKeys], ...(card.categories ? { categories: [...card.categories] } : {}) });
+    }
+  }
+  return { cards, omitted, sections: [...sections] };
+}
 
 /** Jalon de l'étape courante (`phases.overview`), réduit à ce qui est imprimé. */
 export interface DashboardPhaseMilestone {
@@ -39,13 +118,25 @@ export interface DashboardPrintInput {
   today: string;
   /** Projet actif : une date de jalon dépassée n'est signalée que pour un projet actif (règle de l'écran). */
   projectActive: boolean;
+  /** Définition de la méthode du projet (listes de vues). */
+  def: MethodDefinition;
   cockpit: Cockpit;
+  /** Éléments lus sous les droits du compte (listes de vues, objet des dernières modifications). */
+  items: Item[];
+  /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
+  cards: DashboardPlanCard[];
+  /** Encarts affichés non repris (`dashboardExportPlan`). */
+  omitted: DashboardExportPlan['omitted'];
   /** Jalon de l'étape courante ; absent : non lu (méthode sans étapes, ou encart non demandé). */
   phase?: DashboardPhaseMilestone;
   /** Budget lu (`finance.budget`) ; absent : non demandé. */
   budget?: BudgetSummary;
   /** Registre des risques ouverts (`risks.register`) ; absent : non demandé. */
   risks?: RiskRegister;
+  /** Propositions en attente (`proposals.list`) ; absentes : non lues. */
+  proposals?: Proposal[];
+  /** Dernières modifications (`history.list`, 8 au plus) ; absentes : non lues. */
+  activity?: HistoryEvent[];
   footer: string;
 }
 
@@ -94,24 +185,102 @@ function risksTable(r: RiskRegister): PrintTable {
   };
 }
 
-export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
-  const c = input.cockpit;
-  const progress: PrintTable = {
-    heading: 'Avancement',
-    columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
-    rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
+/** Nombre de dernières modifications écrites (comme l'écran, `CockpitView.tsx` : `limit: 8`). */
+export const DASHBOARD_ACTIVITY_LIMIT = 8;
+const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement d’état de ' };
+/** Date et heure d'un horodatage, à l'heure du poste (comme l'écran). */
+const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+function warningsTable(c: Cockpit): PrintTable {
+  return {
+    heading: counted('À vérifier', c.warnings.length),
+    columns: [...ENTRY_COLUMNS('Échéance'), 'Contrôles'],
+    rows: c.warnings.map((w) => [...entryRow(w), w.messages.join(' ; ')]),
   };
-  const tables: PrintTable[] = [
-    progress,
-    entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance'),
-    c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date'),
-    milestoneTable(input),
-    entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance'),
-    entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance'),
-    entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date'),
-  ];
-  if (input.budget) tables.push(...budgetTables(input.budget));
-  if (input.risks) tables.push(risksTable(input.risks));
+}
+
+function proposalsTable(list: Proposal[] | undefined): PrintTable {
+  if (!list) return note('Propositions à valider', 'Votre compte ne lit pas les propositions de ce projet.');
+  return {
+    heading: counted('Propositions à valider', list.length),
+    columns: ['Proposition', 'Proposé par', 'Le'],
+    rows: list.map((p) => [`${PROPOSAL_KIND_PREFIX[p.kind] ?? ''}${p.payload.title}`, or(p.createdBy), dateTime(p.createdAt)]),
+  };
+}
+
+/**
+ * « Dernières modifications » : date, auteur, action en clair (`journalActionText`, table unique du Journal) et objet
+ * (référence et titre d'un élément lu, sinon la référence et le titre portés par l'événement servi sous les droits).
+ * Écart avec l'écran (limite) : la phrase détaillée de l'écran (`describeProjectEvent`, interface) n'est pas reprise.
+ */
+function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTable {
+  if (!list) return note('Dernières modifications', 'Votre compte ne lit pas l’historique de ce projet.');
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const subject = (ev: HistoryEvent): string => {
+    if (ev.entityKind === 'project') return 'Projet';
+    const it = byId.get(ev.entityId);
+    if (it) return `${it.ref} « ${it.title} »`;
+    const d = (ev.data ?? {}) as { ref?: unknown; title?: unknown };
+    const ref = typeof d.ref === 'string' ? d.ref : null;
+    const title = typeof d.title === 'string' ? d.title : null;
+    return ref ? `${ref}${title ? ` « ${title} »` : ''}` : NO_VALUE;
+  };
+  return {
+    heading: 'Dernières modifications',
+    columns: ['Date', 'Auteur', 'Action', 'Objet'],
+    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalActionText(ev.action, ev.entityKind, ev.changes), subject(ev)]),
+  };
+}
+
+function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): PrintTable[] {
+  const c = input.cockpit;
+  switch (key) {
+    case 'avancement':
+      return [
+        {
+          heading: 'Avancement',
+          columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
+          rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
+        },
+      ];
+    case 'prochaine-action':
+      return [entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance')];
+    case 'prochaine-reunion':
+      return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
+    case 'prochain-jalon':
+      return [milestoneTable(input)];
+    case 'retards':
+      return [entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance')];
+    case 'blocages':
+      return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
+    case 'decisions':
+      return [entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
+    case 'alertes':
+      return [warningsTable(c)];
+    case 'propositions':
+      return [proposalsTable(input.proposals)];
+    case 'activite':
+      return [activityTable(input.activity, input.items)];
+  }
+}
+
+function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
+  if (key === 'finance') return input.budget ? budgetTables(input.budget) : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
+  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note('Risques ouverts', 'Votre compte ne lit pas les risques de ce projet.')];
+  return [];
+}
+
+export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
+  const tables: PrintTable[] = [];
+  for (const card of input.cards) {
+    if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
+    else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
+    else {
+      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, limit: Number.MAX_SAFE_INTEGER });
+      tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));
+    }
+  }
+  if (input.omitted.length > 0) tables.push({ heading: 'Encarts non repris', columns: ['Encart', 'Raison'], rows: input.omitted.map((o) => [o.label, o.reason]) });
   const name = input.projectCode ? `${input.projectCode} — ${input.projectName}` : input.projectName;
   return { title: `Tableau de bord — ${name}`, subtitle: `Situation au ${formatDateFr(input.today)}`, tables, footer: input.footer, orientation: 'portrait' };
 }
