@@ -180,7 +180,10 @@ Les deux formes suivent la même règle sur les autres comptes :
 - **« Anonymiser les données des autres comptes »** (recommandé pour transmettre l’export) : les noms et
   identifiants des autres comptes sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »…,
   le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
-  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Les noms de
+  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Écrit exactement
+  (même casse), votre nom reste entier même si l’un de ses mots est par ailleurs un nom ou un titre remplacé (vous êtes
+  « Noémie Durand », une partie prenante s’appelle « Durand ») ; ce mot écrit seul, votre nom écrit dans une autre casse
+  ou collé derrière un trait d’union (« Anne-Noémie Durand ») ne sont pas protégés. Les noms de
   personnes qui ne sont pas des comptes de l’espace et n’apparaissent que dans des textes libres peuvent subsister.
   Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes Microsoft 365 et de messagerie,
   identifiants de connexion, adresses citées dans un texte ou un lien) sont remplacées par des adresses fictives
@@ -208,16 +211,22 @@ Les deux formes suivent la même règle sur les autres comptes :
     lettres ou abrégé, avec ou sans point, devant l’année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 »,
     « févr. 2026 », « déc 2026 ») ; mois et année en chiffres (« 11/2026 », mois de 1 à 12) ; deux années (« 2025/2026 »,
     années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois espaces, insécables
-    comprises, entre le mois ou le trimestre et l’année (« mars  2026 »). « 11/2026 » et « 2025/2026 » ne sont pas
-    reconnus dans un chemin (« /dav/11/2026/ ») : le nombre y est remplacé ;
+    comprises, entre le mois ou le trimestre et l’année (« mars  2026 ») ; année puis mois (« 2026/11 », année 19xx ou
+    20xx, mois de 1 à 12) ; deux années séparées par un tiret demi-cadratin sans espace (« 2026–2027 », années 19xx ou
+    20xx). Ces formes à barre oblique ou à tiret demi-cadratin ne sont pas reconnues dans un chemin
+    (« /dav/11/2026/ », « /dav/2026/11/ ») : le nombre y est remplacé. Derrière un trait d’union, un nombre n’est
+    jamais remplacé (« 19-11-2026 », « 2025-2026 », « REF-104233 ») ;
   - **montant** : un ou deux chiffres après la virgule ou le point (« 2026,50 ») ; derrière le nombre, avec au plus une
     espace : €, k€, M€, EUR, euro(s), $, £, CHF, USD, GBP, HT, TTC, % ; devant le nombre : €, $, £, CHF, USD, GBP, EUR.
-    Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé ;
+    Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé. Limite :
+    dans une liste de matricules (« 104233,12, 15 »), « 104233,12 » est lu comme un montant et le matricule reste ;
   - **port d’une adresse** : « https://hôte:8080/ », et sans « :// » après un nom à point, « localhost » ou une adresse
     IP (« smtp.ville.fr:1430 », « localhost:1430 »), pour un nombre d’au plus 65535 ;
   - **valeur nue d’une donnée technique rangée en JSON** (« "size":104233 »), qui reste lisible — aussi quand l’objet
     JSON est écrit dans un texte, après un préfixe (« Réponse : {"size":104233} ») ou une ligne par objet. Une liste de
-    nombres entre crochets dans une phrase n’est pas reconnue comme un JSON : le nombre y est remplacé.
+    nombres entre crochets dans une phrase n’est pas reconnue comme un JSON : le nombre y est remplacé. Dans un même
+    texte, au plus 200 lectures d’objet sont tentées, accolades ouvertes jamais refermées comprises : au-delà, la suite
+    est lue comme un texte libre (le nombre y est remplacé).
 
   Conséquences : un matricule enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule
   (« Budget 2026 ») est remplacée si « 2026 » est le libellé d’un compte, y compris quand elle est le texte entier
@@ -236,10 +245,23 @@ Les deux formes suivent la même règle sur les autres comptes :
   même pseudonyme : l’élément, son historique, une proposition, l’historique d’une étiquette, d’une carte du tableau ou
   d’une affectation, les opérations du journal, les textes libres. Conséquence à connaître : un titre de groupe
   (« Presse », « Usagers », « Direction ») est lui aussi remplacé partout où ce mot apparaît, dans tout le document
-  (« le dossier de Presse » devient « le dossier de Personne N »). Seule exception : un titre fait d’un seul signe, d’un
-  nombre d’un à trois chiffres ou d’un petit mot courant (« de ») n’est remplacé que là où il sert de titre. Le
+  (« le dossier de Presse » devient « le dossier de Personne N »). Exceptions, toutes : un titre fait d’un seul signe,
+  d’un nombre d’un à trois chiffres, d’un mot réservé (« true », « false », « null ») ou d’un petit mot courant
+  (« de ») n’est remplacé que là où il sert de titre ; un titre qui est « Project OS », un identifiant technique (UUID)
+  ou votre propre nom n’est pas traité comme un nom (il reste, sauf s’il est par ailleurs le nom ou l’identifiant d’un
+  autre compte). Le
   remplacement respecte l’écriture exacte du titre : la même personne écrite autrement ailleurs (autre casse, sans la
-  parenthèse) n’est remplacée que si cette écriture est elle-même connue de l’espace. Un titre plus long que la personne
+  parenthèse) n’est remplacée que si cette écriture est elle-même connue de l’espace. Une autre casse que le nom d’un
+  compte (« Jean Dupont » à côté du compte « Jean DUPONT »), écrite dans un titre ou dans un champ « personne », est
+  remplacée elle aussi, sous son propre numéro. Un nom ou un titre remplacé l’est entre deux bornes de mot, et aussi :
+  juste après une élision — l’, d’, j’, m’, n’, s’, t’, c’, qu’, jusqu’, lorsqu’, puisqu’, quoiqu’, presqu’, quelqu’,
+  majuscules ou minuscules, avec l’une ou l’autre apostrophe ; l’élision reste écrite (« l’avis d’Personne 2 ») — et
+  collé derrière « _ » ou un trait d’union (« CR_Octave Lemarchand.docx » devient « CR_Personne 2.docx ») ; un nombre
+  est remplacé derrière « _ », jamais derrière un trait d’union. Suivi de « _ », il est remplacé aussi
+  (« Octave Lemarchand_CR.docx ») ; suivi d’un trait d’union ou d’une apostrophe, il ne l’est pas (« Élus-locaux »). Toute valeur écrite dans le fichier est traitée, quelle que
+  soit sa case : une valeur technique (nom d’une table ou d’une colonne, clé d’un type de la méthode, état) égale à un
+  nom ou à un titre remplacé l’est elle aussi — un titre comme « people » ou « action » abîme donc ces valeurs ; seuls
+  les noms des cases (clés) et les contenus binaires ne changent pas. Un titre plus long que la personne
   choisie (« Inès Rochebrune (riveraine) ») est remplacé
   en entier, sous le numéro de cette personne. Dans un
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
