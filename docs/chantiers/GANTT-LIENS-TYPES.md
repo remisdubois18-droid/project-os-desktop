@@ -4,7 +4,7 @@
 - **UC** : UC-16 (Planning et Gantt : une vue de plus sur les mêmes éléments) ; UC-21 (dépendances visibles : le contrat
   des liens `depends_on` change) ; UC-20 seulement en lecture (jalons d'étape montrés, jamais déplacés). Confirmé d'après
   `docs/USE_CASES.md` (l. 34, 38, 39) : UC-20 porte la validation des jalons, que ce chantier ne touche pas.
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; tranche livrée sur la branche, à intégrer et vérifier par l'orchestrateur
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; tranche (quatre types de liens, décalage, successeurs repoussés) intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : question 7 (règle de départage) ouverte au propriétaire
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Réponse du propriétaire (2026-11-18, D-256, mot pour mot) : « Oui, à prévoir », à la question
   (`docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` l. 284, mot pour mot) : « Ouvrir plus tard une suite pour les liens typés avec

@@ -6,7 +6,7 @@
 - **Branche** : `claude/bao-4-temps-passes`
 - **UC** : UC-18 (« suivre budget, achats, ressources et charge » : temps saisis, prévu contre réalisé, reste à faire ; charge
   restante à l'étape 2)
-- **État** : actif — session lancée le 2026-11-19 ; étape 1 livrée sur la branche, à intégrer et à vérifier par l'orchestrateur (moment A du 2026-11-19, D-259)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (reste à faire dans la charge, prévu par affectation ; préalable, l'étape 1 de BAO-5, intégré dans l'assemblage D-260 ; à lancer) et étape 3 (feuille de la semaine tous projets, par demande à la coordination)
 - **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : des temps saisis par personne et
   par jour décrivent le travail d'une personne nommée ; qui peut les saisir pour un autre et qui peut les lire est une règle de
   droits.
@@ -592,6 +592,6 @@
     - un même refus répété (même compte, même méthode, même projet) n'est inscrit qu'une fois au Journal : comportement du contrôle
       d'accès, constaté par l'essai (`access/service.ts`, `recordDenial`) ;
     - les entrées `station(...)` de `recovery-fields.ts` sont inchangées (les deux méthodes restent des écritures) ;
-    - non faits, laissés à l'orchestrateur comme demandé : D1, D3 (plafond), D6 à D8, D12, lien personne-compte, registre, STATUS,
+    - non faits, laissés à l'orchestrateur comme demandé : D1, D3 (plafond ; posé depuis par l'orchestrateur à 94 dans `access.test.ts`, commits `4f02e9b9` puis `6e7ed88a`), D6 à D8, D12, lien personne-compte, registre, STATUS,
       DECISIONS, § 8 de `docs/CONTRACTS.md` ; échecs du lecteur OneNote non touchés.
   - **Décisions ouvertes** : questions 2 à 9 (la 1 est répondue pour la saisie par un compte en lecture seule) ; demandes D1 à D13.

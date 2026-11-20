@@ -17,7 +17,7 @@
 - **UC** : UC-18 (ressources et charge : une absence validée compte comme aujourd'hui) ; UC-36 (droits : qui valide, qui lit
   une demande) ; UC-37 (trace de la demande et de la décision, lue par les seuls intéressés) ; UC-03 (export). D'après
   `docs/USE_CASES.md` l. 11, 36, 69, 70. Aucun UC n'est clos par ce chantier.
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 5 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche
 - **Niveau du modèle** : **niveau 3, Fable 5.2 (confirmé par la coordination le 2026-11-19).** Raison : droits d'accès (lecture
   réservée à la personne et à qui valide, décision par un autre compte, piège des préréglages) et données propres au poste.
 - **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : « Maintenant aussi », pour le groupe des outils

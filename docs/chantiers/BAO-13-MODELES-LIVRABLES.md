@@ -8,7 +8,7 @@
 - **UC** : UC-23 (modèles fournis neutres, sans appartenance, décision R-16), UC-24 (emplacements reliés aux champs configurés,
   liaison par le nom), UC-25 (document prérempli, valeur absente signalée, jamais inventée) ; UC-22 pour le bilan de clôture.
   D'après `docs/USE_CASES.md` l. 40 et 46-48.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 (quatre entrées du catalogue de modèles) intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (bilan généré par les étapes, jalons et chiffres ; contrat des documents, un seul responsable à désigner, question 1 au propriétaire)
 - **Niveau du modèle** : **niveau 2, Sonnet 5.5** pour l'étape 1, confirmé par la coordination (2026-11-19) : travail routinier
   (quatre entrées d'un catalogue pur, sur un moule existant, et leurs essais) ; aucune donnée personnelle, aucun droit.
   **Niveau 1, Opus 5.5, effort moyen** si la coordination ouvre l'étape 2 (contrat des documents).

@@ -3,7 +3,7 @@
 - **Branche** : `claude/sav-anon-courriels`
 - **UC** : UC-03 (export anonymisé de l'espace, EC-61 bis), UC-39 (connecteurs Microsoft 365, messagerie, Jira et Trello :
   comptes, connexions et traces d'envoi)
-- **État** : actif — session lancée le 2026-11-19 (D-258) ; tranche livrée sur la branche, à intégrer et vérifier par l'orchestrateur
+- **État** : actif — session lancée le 2026-11-19 (D-258) ; tranche et relance 1 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), suivies de six passages de l'export anonymisé par l'orchestrateur, le dernier relu « conforme » ; points ouverts au propriétaire (voir le journal)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (données personnelles, cas d), signalé au propriétaire
 - **Mission** : Réponse du propriétaire (2026-11-19, D-257, mot pour mot) : « Oui, corriger ».
 
@@ -943,8 +943,8 @@ et les jours de travail (point 5) ; casse exacte gardée pour les noms d'un seul
 
 ### 2026-11-20 — Sixième passage (D-260) : relecture indépendante de `b15ca8da` (« à corriger » : coût)
 
-Travail laissé dans l'arbre `integ-g54-export`, **non commité, rien de poussé** : l'orchestrateur commite. La relecture ne
-trouve ni fuite ni régression ; un point important (coût), quatre mineurs.
+Travail fait dans l'arbre `integ-g54-export`, commité par l'orchestrateur (`1b0fcef5`), fusionné dans `integ-g54`. La
+relecture du cinquième passage ne trouvait ni fuite ni régression ; un point important (coût), quatre mineurs.
 
 **UC couverts** : UC-03 (export anonymisé), UC-37 pour la part des autres comptes.
 
@@ -1020,3 +1020,11 @@ identifiant de compte en casse mêlée ; nombre ou identifiant relevé avec des 
 remplacé partout où ces mots se suivent, dans toutes les casses.
 
 **Points ouverts pour le propriétaire** : inchangés (cinquième passage).
+
+**Relecture indépendante du sixième passage (orchestrateur, 2026-11-20) : conforme.** Mêmes remplacements que `b15ca8da`
+(274 288 textes comparés octet à octet, aucun écart ; seul écart voulu : l'UUID tout en majuscules) ; positions de la copie
+en minuscules gardées sur tous les points de code ; repli vérifié ; banc rejoué : 3 000 noms sur 200 000 caractères, 9 794 ms
+avant, 226 ms après ; `deep` 20 000 lignes et 1 000 noms, 9 672 ms avant, 255 ms après. Limite ajoutée par l'orchestrateur :
+le coût reste élevé quand de très nombreux noms relevés partagent le même premier mot (3 000 noms « Jean … » : 13 s sur un
+texte de 200 000 caractères qui répète « jean ») ; un espace réel en est loin. Le « rouge d'abord » de cet essai a été lu, non
+rejoué par la relecture.
