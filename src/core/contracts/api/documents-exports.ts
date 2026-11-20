@@ -28,6 +28,9 @@ export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
 export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
+/** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */
+export const PORTFOLIO_EXPORT_MAX_PROJECTS = 5_000;
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() };
 
@@ -45,6 +48,20 @@ export const documentsExportsParams = {
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,
   }),
+  /**
+   * Indicateurs du portefeuille (UC-21) en PDF (A4 paysage) ou en `.xlsx`. Le serveur lit `portfolio.overview` (`today`,
+   * `includeClosed`, sous les droits du compte) et ne garde que les projets **affichés** que l'écran envoie
+   * (`projectIds` : même recherche et mêmes filtres que la synthèse) ; un identifiant inconnu ou illisible est ignoré sans
+   * le dire. Aucun projet restant : refus « Aucun projet à exporter. ». Une valeur sans objet est écrite « Sans objet »,
+   * une valeur absente « — », jamais 0 ; aucun total de montants de devises différentes.
+   */
+  'documents.exportPortfolio': z.strictObject({
+    today: isoDate,
+    includeClosed: z.boolean().optional(),
+    projectIds: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_PROJECTS, `On n’exporte pas plus de ${PORTFOLIO_EXPORT_MAX_PROJECTS.toLocaleString('fr-FR')} projets à la fois.`),
+    format: z.enum(SCREEN_EXPORT_FORMATS),
+    ...exportTarget,
+  }),
 } as const;
 
 /** Résultat d'un export d'écran : fichier écrit, nombre de tableaux, cellules raccourcies (classeur), empreinte. */
@@ -59,4 +76,5 @@ export interface ScreenExportResult {
 
 export interface DocumentsExportsResults {
   'documents.exportDashboard': ScreenExportResult;
+  'documents.exportPortfolio': ScreenExportResult & { projects: number };
 }

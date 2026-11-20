@@ -1,0 +1,93 @@
+/**
+ * Indicateurs du portefeuille → document imprimable (BAO-16, étape 2, UC-21). Fonction pure : elle met en tableaux les
+ * lignes de `portfolio.overview` (déjà calculées par le noyau, sous les droits du compte) pour les **projets affichés**
+ * à l'écran, puis les synthèses du portefeuille telles que le noyau les rend. Le même document sert au PDF (A4 paysage,
+ * `printHtml`) et au classeur (`printWorkbook`).
+ *
+ * Règles reprises de l'écran (`IndicatorsPanel.tsx`) : un indicateur sans objet pour la méthode est écrit « Sans objet »
+ * avec sa raison, jamais 0 ; une valeur absente (avancement sans objet de travail, montant non renseigné) est écrite
+ * « — ». **Aucun total de montants de devises différentes** : chaque montant porte la devise de son projet
+ * (`PortfolioBudget.currency`) et les synthèses de budget sont celles du noyau, une par devise. Les synthèses portent sur
+ * tous les projets retenus par le filtre du portefeuille (la recherche et les filtres d'affichage ne les changent pas,
+ * comme à l'écran) ; le document le dit.
+ */
+import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../contracts/api/portfolio';
+import type { ProjectStatus } from '../contracts/entities';
+import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
+import { formatAmount } from '../finance/format';
+import { NO_VALUE } from './dashboard-print';
+import type { PrintDocument, PrintTable } from './print-html';
+
+/** Écrit pour un indicateur sans objet pour la méthode du projet. */
+export const NOT_APPLICABLE = 'Sans objet';
+
+const STATUS_LABELS: Record<ProjectStatus, string> = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' };
+
+/** Raison écrite telle que le noyau la donne ; préfixée de « Sans objet » si elle ne commence pas déjà ainsi. */
+const notApplicable = (reason: string) => (reason.startsWith(NOT_APPLICABLE) ? reason : `${NOT_APPLICABLE} (${reason})`);
+const cell = <T>(ind: Indicator<T>, render: (v: T) => string): string => (ind.applicable ? render(ind.value) : notApplicable(ind.reason));
+const count = (ind: Indicator<unknown[]>) => cell(ind, (v) => String(v.length));
+const money = (n: number | null, currency: string) => (n === null ? NO_VALUE : `${formatAmount(n)} ${currency}`);
+const projectLabel = (r: PortfolioProjectRow) => (r.code ? `${r.code} — ${r.name}` : r.name);
+
+function priorityRow(r: PortfolioProjectRow): string[] {
+  return [
+    projectLabel(r),
+    STATUS_LABELS[r.status] ?? r.status,
+    cell(r.progress, (p) => (p.ratio === null ? NO_VALUE : `${Math.round(p.ratio * 100)} % (${p.done}/${p.counted})`)),
+    count(r.overdue),
+    count(r.blocked),
+    count(r.pendingDecisions),
+    String(r.dependencyConflicts),
+    cell(r.nextMilestone, (m) => (m ? `${m.label}${m.date ? ` (${formatDateFr(m.date)})` : ' (non planifié)'}${m.late ? ' — date dépassée' : ''}` : 'Aucun')),
+  ];
+}
+
+function detailRow(r: PortfolioProjectRow): string[] {
+  const budget = (k: 'planned' | 'committed' | 'actual') => cell(r.budget, (b) => money(b[k], b.currency));
+  return [
+    projectLabel(r),
+    `${r.methodName} v${r.methodVersion}`,
+    cell(r.phase, (p) => `${p.label}${p.position !== null ? ` (${p.position}/${p.count})` : ''}`),
+    cell(r.risks, (x) => String(x.open)),
+    cell(r.risks, (x) => (x.highest ? `${x.highest.label} × ${x.highest.count}` : 'Aucun coté')),
+    budget('planned'),
+    budget('committed'),
+    budget('actual'),
+    cell(r.budget, (b) => (b.overrun ? 'Oui' : 'Non')),
+    r.lastActivity ? `${formatDateFr(r.lastActivity.at.slice(0, 10))} · ${r.lastActivity.summary}` : NO_VALUE,
+  ];
+}
+
+export interface PortfolioPrintInput {
+  overview: PortfolioOverview;
+  /** Projets affichés, déjà croisés avec `overview.rows` par l'appelant (ordre du portefeuille). */
+  rows: PortfolioProjectRow[];
+  footer: string;
+}
+
+export function portfolioPrintDocument({ overview, rows, footer }: PortfolioPrintInput): PrintDocument {
+  const scope = overview.includeClosed ? 'actifs, clôturés et archivés' : 'actifs';
+  const tables: PrintTable[] = [
+    {
+      heading: 'Priorités par projet',
+      columns: ['Projet', 'Statut', 'Avancement', 'En retard', 'Bloqués', 'Décisions attendues', 'Dépendances en conflit', 'Prochain jalon'],
+      rows: rows.map(priorityRow),
+    },
+    {
+      heading: 'Détails par projet',
+      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget engagé', 'Budget réalisé', 'Dépassement', 'Dernière activité'],
+      rows: rows.map(detailRow),
+    },
+    {
+      heading: `Synthèses du portefeuille — ${plural(overview.rows.length, 'projet retenu', 'projets retenus')} par le filtre (${scope}) ; la recherche et les filtres d’affichage ne les modifient pas`,
+      columns: ['Synthèse', 'Valeur', 'Règle de calcul', 'Projets exclus'],
+      rows: overview.totals.map((t) => [t.label, t.value, t.rule, t.exclusion ?? NO_VALUE]),
+    },
+    { heading: 'Règles', columns: ['Règle'], rows: overview.rules.map((r) => [r]) },
+  ];
+  const shown = rows.length === overview.rows.length ? plural(rows.length, 'projet', 'projets') : `${plural(rows.length, 'projet affiché', 'projets affichés')} sur ${overview.rows.length}`;
+  const excluded = overview.excluded.count > 0 ? ` ; ${plural(overview.excluded.count, 'projet clôturé ou archivé exclu', 'projets clôturés ou archivés exclus')} par le filtre` : '';
+  return { title: 'Indicateurs du portefeuille', subtitle: `Situation au ${formatDateFr(overview.today)} — ${shown} (${scope})${excluded}`, tables, footer, orientation: 'landscape' };
+}
