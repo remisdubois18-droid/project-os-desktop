@@ -3,8 +3,9 @@
  * par personne d'après les affectations de BAO-5. Noyau pur : ni base, ni horloge, ni droit.
  *
  * Règle (fiche BAO-4) : la charge compte, pour un élément **ouvert** qui a des temps comptés ou un reste réestimé, son **reste à faire**
- * au lieu de sa charge entière (`computeWorkload`, paramètre `remaining`). Les autres éléments gardent la règle d'avant : un élément sans
- * aucun temps compte pour sa charge saisie ; un élément terminé suit le réglage de la méthode (`includeDone`) ; un annulé est exclu.
+ * au lieu de sa charge entière (`computeWorkload`, paramètre `remaining`), réparti à partir du jour du serveur inclus. Un élément sans aucun
+ * temps compte pour sa charge saisie ; un élément **terminé** ou **annulé** n'y compte jamais (R-a, D-265 : l'onglet « Charge » montre le
+ * travail qui reste à faire ; `includeDone` n'y a plus d'effet). Le prévu par personne d'un élément annulé : aucun (l'appelant passe `null`).
  */
 import { roundAmount } from '../finance/format';
 import { restOf } from '../resources';
@@ -12,7 +13,7 @@ import type { ItemSummary } from './summary';
 
 /** Restes à faire connus d'un projet pour `computeWorkload` : jour du serveur et, par élément, le reste dans l'unité de la méthode. */
 export interface WorkloadRemaining {
-  /** Jour du serveur (AAAA-MM-JJ) : le reste est réparti à partir du lendemain. */
+  /** Jour du serveur (AAAA-MM-JJ) : le reste est réparti à partir de ce jour, inclus (R-a). */
   readonly asOf: string;
   readonly byItem: ReadonlyMap<string, number>;
 }

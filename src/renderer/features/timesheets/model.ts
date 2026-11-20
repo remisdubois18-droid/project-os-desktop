@@ -2,7 +2,7 @@
  * Modèle d'écran de la feuille de temps (BAO-4, UC-18) — fonctions pures, sans appel ni horloge : ce que la personne a tapé dans la
  * grille, les cases à enregistrer (seulement celles qui changent), les totaux affichés. Le serveur décide et calcule tout le reste.
  */
-import type { TimesheetCell, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
+import type { TimesheetCell, TimesheetSummaryRow, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
 import { roundAmount } from '../../../core/finance/format';
 import { TIME_QUANTITY_MAX } from '../../../core/timesheets';
 
@@ -71,9 +71,39 @@ export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: 
   return { entries, invalid };
 }
 
-/** Raison des cases désactivées d'une ligne terminée ou annulée (même règle que le service) : écrite sous la grille, liée à chaque case. */
-export const CLOSED_CELL_REASON =
-  'Case désactivée : l’élément est terminé ou annulé, aucun temps nouveau ne s’y saisit. Un temps déjà saisi s’y corrige ou s’y retire ; pour en ajouter, rouvrez l’élément.';
+/**
+ * R-a (D-264, question 9 : « Autorisé ») — un temps se saisit aussi sur un élément terminé ou annulé (saisie tardive). La grille range ces
+ * lignes dans un groupe « Terminés et annulés » après les lignes ouvertes, dans l'ordre rendu par le serveur.
+ */
+export function splitRows(rows: readonly TimesheetWeekRow[]): { open: TimesheetWeekRow[]; closed: TimesheetWeekRow[] } {
+  return { open: rows.filter((r) => r.status === 'open'), closed: rows.filter((r) => r.status !== 'open') };
+}
+
+/** Le groupe « Terminés et annulés » est replié par défaut, sauf s'il porte un temps de la semaine (les totaux du jour le comptent). */
+export function closedGroupOpenByDefault(closed: readonly Pick<TimesheetWeekRow, 'cells'>[]): boolean {
+  return closed.some((r) => r.cells.length > 0);
+}
+
+/** Prévu d'une ligne du tableau : le nombre ; élément annulé : « 10 — retiré du prévu (élément annulé) » (D-264, question 8) ; sans prévu : « — ». */
+export function plannedText(row: Pick<TimesheetSummaryRow, 'planned' | 'status' | 'plannedCounted'>, format: (n: number) => string): string {
+  if (row.planned === null) return '—';
+  return row.status === 'cancelled' ? `${format(row.planned)} — retiré du prévu (élément annulé)` : format(row.planned);
+}
+
+/**
+ * Relecture m9 — un élément annulé qui porte des temps : ses temps comptent dans la charge réalisée, mais il n'a ni reste ni écart. L'écart
+ * total n'est donc pas « charge réalisée + charge restante − charge totale » du pied : une phrase le dit ; `null` s'il n'y en a aucun.
+ */
+export function cancelledVarianceText(rows: readonly Pick<TimesheetSummaryRow, 'status' | 'actual'>[]): string | null {
+  const n = rows.filter((r) => r.status === 'cancelled' && r.actual > 0).length;
+  if (n === 0) return null;
+  return n === 1
+    ? '1 élément annulé porte des temps : ils restent dans la charge réalisée, mais un élément annulé n’a ni reste ni écart. L’écart total ne se recalcule donc pas à la main depuis le pied du tableau (charge réalisée + charge restante − charge totale).'
+    : `${n} éléments annulés portent des temps : ils restent dans la charge réalisée, mais un élément annulé n’a ni reste ni écart. L’écart total ne se recalcule donc pas à la main depuis le pied du tableau (charge réalisée + charge restante − charge totale).`;
+}
+
+/** Les trois mots du pied du tableau (D-264, question 11) : prévu total, réalisé, reste. */
+export const FOOTER_WORDS = { planned: 'charge totale', actual: 'charge réalisée', remaining: 'charge restante' } as const;
 
 /** Droit du compte courant lu dans l'aperçu de ses droits (`permissionFor`), sans appel « pour voir ». */
 export type EntryPermission = 'yes' | 'partial' | 'no';

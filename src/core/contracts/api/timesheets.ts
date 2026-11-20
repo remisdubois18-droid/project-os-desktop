@@ -65,7 +65,7 @@ export interface TimesheetWeek {
   person: TimesheetPerson | null;
   /** Autres écritures du nom de la personne affichée (liste des personnes) : ses jours de travail peuvent être notés sous l'une d'elles. */
   personAliases: string[];
-  /** Éléments lus par le compte : ouverts, ou qui portent un temps de la personne cette semaine. */
+  /** Éléments lus par le compte qui portent une charge, terminés et annulés compris (R-a : un temps s'y saisit encore ; `status` le dit). */
   rows: TimesheetWeekRow[];
   /** Temps de la semaine, de cette personne, saisis dans une autre unité : ni affichés ni comptés. */
   otherUnitEntries: number;
@@ -79,6 +79,12 @@ export interface TimesheetSummaryRow {
   typeKey: string;
   status: SummaryStatus;
   planned: number | null;
+  /**
+   * R-a (D-264, question 8) : le prévu entre-t-il dans le total du prévu (`totals.planned`) ? Faux pour un élément annulé — sa ligne garde
+   * son prévu, affiché « retiré du prévu » ; ses temps restent dans le réalisé — et pour un élément sans prévu. Absent : vrai si `planned`
+   * n'est pas nul et l'élément n'est pas annulé.
+   */
+  plannedCounted?: boolean;
   /** Réalisé de l'élément, toutes personnes confondues, **cumulé** (jamais par jour ni par semaine). */
   actual: number;
   remaining: number | null;
@@ -107,6 +113,11 @@ export interface TimesheetSummaryRow {
 
 export interface TimesheetSummary {
   projectId: string;
+  /**
+   * R-d : jour de référence du serveur (jour **local** du poste, AAAA-MM-JJ), le même que la charge (`remainingForWorkload`) : l'alerte
+   * « À replanifier » et les propositions de date le prennent, **jamais l'horloge de l'écran**.
+   */
+  asOf: string;
   configured: boolean;
   unit: string | null;
   canManage: boolean;
@@ -148,7 +159,8 @@ export const timesheetsParams = {
   'timesheets.week': z.strictObject({ projectId: idSchema, weekOf: day, personId: idSchema.optional() }),
   /**
    * Enregistre **ses propres** temps (valeurs absolues par case ; `null` ou 0 retire le temps). Tout est refusé si une case l'est. Une
-   * seule ligne au Journal par enregistrement : qui a saisi, pour qui — ni jour ni quantité.
+   * seule ligne au Journal par enregistrement : qui a saisi, pour qui — ni jour ni quantité. R-a (D-264, question 9 : « Autorisé ») : un
+   * temps nouveau se saisit aussi sur un élément terminé ou annulé (saisie tardive).
    */
   'timesheets.set': z.strictObject({
     projectId: idSchema,

@@ -6,7 +6,7 @@
  * projet clôturé exclu par défaut, persistance après réouverture, erreurs.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -33,6 +33,7 @@ beforeEach(async () => {
   phased = (await app.call('projects.create', { name: 'Messagerie', methodKey: 'exemple.phases_pilotage' })).id;
   blank = (await app.call('projects.create', { name: 'Vierge', methodKey: 'builtin.blank' })).id;
 });
+afterEach(() => vi.useRealTimers()); // R5-D1, BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => env.cleanup());
 
 const overview = (includeClosed?: boolean) => app.call('portfolio.overview', { today: TODAY, ...(includeClosed !== undefined ? { includeClosed } : {}) });
@@ -147,6 +148,9 @@ describe('dépendances entre projets', () => {
 
 describe('charge partagée', () => {
   it('somme par ressource et période sur les projets, capacité partagée tracée, surcharge', async () => {
+    // R5-D1 (b), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ; depuis que la
+    // charge partagée suit la règle du retard, ses dates passées rendraient l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Claire', charge: 3, echeance: '2026-10-07' } });
     await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Bascule', fields: { responsable: 'Claire', charge: 4, echeance: '2026-10-08' } });
     await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Recette', fields: { responsable: 'Claire', charge: 1 } });
@@ -187,6 +191,9 @@ describe('charge partagée', () => {
 
 describe('persistance', () => {
   it('indicateurs, dépendances et capacités identiques après fermeture et réouverture', async () => {
+    // R5-D1 (b), BAO-4 relance 6 : horloge fixée (seule `Date`), mardi 1er septembre 2026, jour de l’échéance de l’élément, 10 h du poste — l’essai suppose ce jour ; depuis que la
+    // charge partagée suit la règle du retard, ses dates passées rendraient l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 1, 10, 0, 0) });
     const up = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Amont', fields: { echeance: '2026-09-01', responsable: 'Paul', charge: 2 } });
     const down = await app.call('items.create', { projectId: blank, typeKey: 'action', title: 'Aval' });
     await app.call('links.create', { projectId: blank, fromId: down.id, toId: up.id, kind: 'depends_on' });

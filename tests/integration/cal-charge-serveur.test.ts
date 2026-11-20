@@ -4,7 +4,7 @@
  * posés par `workcal.setTeam` **sans date** (rythme de base) ; aucune assertion ne dépend d'une date « à partir du ». Dates écrites en dur.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -23,6 +23,7 @@ beforeEach(async () => {
   alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
   beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'exemple.phases_pilotage' })).id;
 });
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => env.cleanup());
 
 const action = (projectId: string, title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
@@ -34,6 +35,9 @@ const shared = async (resource: string, period: 'week' | 'month' = 'week') => (a
 
 describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur', () => {
   it('10 j du vendredi 7 au lundi 10 août 2026 : 5 et 5 dans l’onglet « Charge » et dans le portefeuille, avec l’équipe lundi-vendredi posée sans date', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 3 août 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await team();
     await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, debut: '2026-08-07', echeance: '2026-08-10' });
     expect((await fin(alpha, 'Claire')).cells.map((c) => [c.period, c.load])).toEqual([['2026-08-03', 5], ['2026-08-10', 5]]);
@@ -42,6 +46,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('rien de réglé : jours de départ (lundi à vendredi) ; le rythme de l’équipe (lundi à jeudi) change la répartition, sans date', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 3 août 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await action(alpha, 'Migration', { responsable: 'Claire', charge: 12, debut: '2026-08-06', echeance: '2026-08-10' });
     const before = await fin(alpha, 'Claire');
     expect(before.cells.map((c) => c.load)).toEqual([8, 4]);
@@ -52,6 +59,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('une absence notée par workcal.setPerson : la capacité de la semaine est réduite (3 sur 5), dans l’onglet « Charge » et dans le portefeuille ; la ligne dit les jours de la personne', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 3 août 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await action(alpha, 'Recette', { responsable: 'Claire', charge: 2, echeance: '2026-08-12' });
     await app.call('finance.setCapacity', { projectId: alpha, resource: 'Claire', capacity: 5 });
     await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
@@ -74,6 +84,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('la ressource partagée entre deux projets garde ses jours : mêmes cellules dans chaque projet, cellule du portefeuille = somme des cellules affichées', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 3 août 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await away('Claire', [span('2026-08-10')]);
     await action(alpha, 'Alpha', { responsable: 'Claire', charge: 3, debut: '2026-08-07', echeance: '2026-08-12' });
     await action(beta, 'Beta', { responsable: 'Claire', charge: 3, debut: '2026-08-07', echeance: '2026-08-12' });
@@ -107,6 +120,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('Alsace-Moselle cochée après coup (comportement retenu, figé) : le vendredi saint 3 avril 2026 réduit la capacité de la semaine du 30 mars, déjà passée', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), mercredi 1er avril 2026, jour de l’échéance de l’élément : la semaine du 30 mars est entamée, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 1, 10, 0, 0) });
     await action(alpha, 'Passé', { responsable: 'Dan', charge: 1, echeance: '2026-04-01' });
     await app.call('finance.setCapacity', { projectId: alpha, resource: 'Dan', capacity: 5 });
     expect((await fin(alpha, 'Dan')).cells[0]!.capacity).toBeUndefined();
@@ -118,6 +134,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('une fermeture notée sur une date passée change la charge et la capacité de cette période (correction du passé, limite écrite)', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), vendredi 13 mars 2026, jour de la fin de l’élément : la fermeture du 9 au 12 mars est passée, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 13, 10, 0, 0) });
     await action(alpha, 'Passé', { responsable: 'Dan', charge: 10, debut: '2026-03-02', echeance: '2026-03-13' });
     await app.call('finance.setCapacity', { projectId: alpha, resource: 'Dan', capacity: 5 });
     expect((await fin(alpha, 'Dan')).cells.map((c) => c.load)).toEqual([5, 5]);
@@ -127,6 +146,9 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('un élément sans aucun jour de travail est réparti en jours du calendrier, une phrase le dit ; aucune erreur', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 3 août 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await team({ closed: [span('2026-08-07', '2026-08-10')] });
     await action(alpha, 'Fermé', { responsable: 'Claire', charge: 10, debut: '2026-08-07', echeance: '2026-08-10' });
     const w = await app.call('finance.workload', { projectId: alpha });

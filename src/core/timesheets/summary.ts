@@ -1,9 +1,11 @@
 /**
  * Temps passés (chantier BAO-4, UC-18) — **prévu, réalisé, reste à faire, écart** par élément. Noyau pur : ni base, ni horloge.
  *
- * Règles (fiche BAO-4, appliquées en attendant la réponse à la question 2) :
+ * Règles (fiche BAO-4 ; réponses du propriétaire, D-264 : question 2 « calculé puis corrigeable », question 8 « il retire les 10 h »,
+ * question 11 « charge totale et réalisée : comptée ; charge restante : non ») :
  *   - **prévu** : le champ de charge de l'élément (`loadField` du bloc `modules.finance.workload` de la méthode) ; absent, nul ou négatif :
- *     l'élément est « sans prévu » ;
+ *     l'élément est « sans prévu » ; un élément **annulé** garde son prévu sur sa ligne, mais il est **retiré du total du prévu**
+ *     (`plannedCounted` faux) — ses temps restent dans le réalisé ; un élément **terminé** compte au total du prévu (charge totale) ;
  *   - **réalisé** : la somme des temps saisis sur l'élément, dans l'unité de la méthode ; un temps saisi dans une autre unité (méthode
  *     migrée depuis) n'est **ni compté ni converti**, il est compté à part pour être dit (même règle que les capacités, écart EC-26) ;
  *   - **reste à faire** : la valeur réestimée si elle existe (même unité), sinon `max(prévu − réalisé, 0)` ; sa source est dite ;
@@ -52,6 +54,8 @@ export interface ItemSummary {
   status: SummaryStatus;
   /** Charge prévue ; `null` : élément sans prévu. */
   planned: number | null;
+  /** Le prévu entre-t-il dans le total du prévu ? Faux pour un élément annulé (retiré du prévu, D-264 q. 8) ou sans prévu. */
+  plannedCounted: boolean;
   /** Somme des temps de l'unité de la méthode. */
   actual: number;
   /** Reste à faire ; `null` : élément annulé, ou sans prévu ni réestimation. */
@@ -68,7 +72,7 @@ export interface ItemSummary {
 }
 
 export interface TimesheetTotals {
-  /** Somme des prévus des éléments qui en ont un. */
+  /** Somme des prévus comptés (`plannedCounted`) : éléments qui en ont un, hors annulés. */
   planned: number;
   actual: number;
   /** Somme des restes à faire connus. */
@@ -137,6 +141,7 @@ export function summarize(
       title: it.title,
       status,
       planned,
+      plannedCounted: planned !== null && status !== 'cancelled',
       actual,
       remaining,
       remainingSource,
@@ -150,7 +155,7 @@ export function summarize(
     unit: workload.unit,
     rows,
     totals: {
-      planned: sum(rows.flatMap((r) => (r.planned === null ? [] : [r.planned]))),
+      planned: sum(rows.flatMap((r) => (r.plannedCounted && r.planned !== null ? [r.planned] : []))),
       actual: sum(rows.map((r) => r.actual)),
       remaining: sum(rows.flatMap((r) => (r.remaining === null ? [] : [r.remaining]))),
       variance: sum(rows.flatMap((r) => (r.variance === null ? [] : [r.variance]))),
