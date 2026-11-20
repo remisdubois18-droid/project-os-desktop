@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -129,12 +130,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByLabel('Charge (j)').fill('2.5');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Chiffrer la solution');
 
   // 9. Kanban : la colonne « En validation » existe ; K-LIBRE (D-66) : le tableau range les cartes, il ne passe aucune règle de la
   // méthode et ne change pas l'étape ; le passage sans responsable est bloqué et expliqué dans la fiche (volet « Statut »).
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne En validation"]')).toContainText('En validation');
   // Glisser à la souris réelle (helpers/kanban.ts) : le dépôt doit atteindre la colonne, le résultat est vérifié ici.
   await dragCardToColumn(page, 'A-1', { name: 'En cours' });
@@ -315,7 +316,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await dialog.getByLabel('Taux journalier', { exact: true }).fill('450');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('1125');
   await app.close();
 
@@ -323,7 +324,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   ({ app, page } = await launch(s));
   dialog = page.getByRole('dialog');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet chiffré' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(row).toContainText('1125');
   await row.getByRole('button', { name: 'Développer le connecteur' }).click();

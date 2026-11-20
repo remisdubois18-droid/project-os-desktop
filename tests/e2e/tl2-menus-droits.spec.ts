@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, boardMenuButton, column, columnMenuButton, headers, refsIn } from './helpers/tl2-menus';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const WS = { kind: 'workspace' } as const;
 const read = (group: string) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: WS });
@@ -57,7 +58,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
     await api(page, 'access.selectAccount', { accountId: accounts[name] });
     await expect(page.getByTestId('current-account')).toContainText(name);
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-    await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await ongletProjet(page, 'Kanban', { exact: true });
     await expect(page.locator('.kanban-col')).toHaveCount(5);
   };
 
@@ -78,7 +79,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await boardMenuButton(page).click();
   await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
   await expect(page.getByTestId('history-unreadable')).toHaveText('Votre compte ne lit pas l’historique de ce projet.');
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
 
   // Dana : crée sans pouvoir réordonner — « Ajouter une carte en haut » absent ; renommer présent, geste complet.
   await openBoard('Dana');
@@ -110,7 +111,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   await boardMenuButton(page).click();
   await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
   await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await boardMenuButton(page).click();
   await page.getByRole('menuitem', { name: 'Clôturer le projet…' }).click();
   await expect(page.getByRole('dialog', { name: 'Clôturer le projet' })).toBeVisible();

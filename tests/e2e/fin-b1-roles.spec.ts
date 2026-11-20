@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_0_0 as phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 function methode(version: string, avecSponsor: boolean): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -50,7 +51,7 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
 
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Projet à rôles' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
 
   // Attribuer deux rôles.
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('');
@@ -72,18 +73,18 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Projet à rôles' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('Dominique Durand');
   await expect(page.getByLabel('Personne du rôle « Chef de projet »')).toHaveValue('');
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
 
   // Migration vers la version 1.1.0, qui n'a plus le rôle « Sponsor ».
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
 
   // Rôle absent de la version : listé avec son attribution, signalé, sans saisie, seulement retirable.
   await expect(ligne(page, 'sponsor')).toContainText('absent de la version de la méthode');
@@ -97,7 +98,7 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   await expect(ligne(page, 'sponsor')).toHaveCount(0);
 
   // Historique : attribution, retrait, retrait du rôle absent.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const histo = page.locator('.project-history');
   await expect(histo).toContainText('Rôle « Sponsor » attribué à Dominique Durand');
   await expect(histo).toContainText('Rôle « Chef de projet » attribué à Alex Martin');
@@ -129,7 +130,7 @@ test('rôles de projet et droits réduits du recadrage : Lecture lit sans attrib
 
   const ouvrir = async () => {
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet partagé' }).click();
-    await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await ongletProjet(page, 'Étapes et jalons');
   };
 
   // Lecture : les rôles se lisent, aucune saisie, la note dit pourquoi ; l'appel est refusé par le moteur de droits.

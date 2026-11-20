@@ -11,6 +11,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, type Sandbox } from './app';
 import { api } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 const VIEW = 'kanban';
@@ -65,7 +66,7 @@ async function prepare(s: Sandbox) {
 
 async function openBoard(page: Page, name: string) {
   await page.locator('.sidebar-sub').getByRole('button', { name }).click();
-  await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
 }
 
 test('bouton de carte « dans N jours de travail » : jours de l’équipe, jours de Paul, « tombe un jour non travaillé »', async () => {
@@ -124,7 +125,7 @@ test('carte qui se répète : « N jours de travail après » la date, jours de 
   await w.app.close();
   const next = await launch(s);
   await next.page.locator('.sidebar-sub').getByRole('button', { name: 'Tableau jours' }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   const banner = next.page.getByTestId('automation-open-banner');
   await expect(banner).toContainText('2 cartes ont été créées à l’ouverture');
   await expect(banner).toContainText(`L’échéance de « Point Paul » est le ${formatDateFr(w.p4)} (jours de Paul).`);
@@ -135,7 +136,7 @@ test('carte qui se répète : « N jours de travail après » la date, jours de 
   await next.app.close();
   const again = await launch(s);
   await again.page.locator('.sidebar-sub').getByRole('button', { name: 'Tableau jours' }).click();
-  await again.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(again.page, 'Kanban', { exact: true });
   await expect(again.page.locator('.kanban-card[data-item-ref]')).toHaveCount(2);
   expect((await items(again.page, projectId)).map((i) => i.title).sort()).toEqual(['Bilan équipe', 'Point Paul']);
   await expect(again.page.getByTestId('automation-open-banner')).toHaveText(''); // la zone annoncée est là, vide : rien n'a été créé de plus
@@ -156,7 +157,7 @@ test('« Créer aussi les cartes manquées » : le bandeau dit l’échéance et
   await w.app.close();
   const next = await launch(s);
   await next.page.locator('.sidebar-sub').getByRole('button', { name: 'Tableau jours' }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   const banner = next.page.getByTestId('automation-open-banner');
   await expect(banner).toContainText('1 carte a été créée à l’ouverture');
   await next.page.getByTestId('automation-open-missed').click();

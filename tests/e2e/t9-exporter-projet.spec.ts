@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, sandbox, shot } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -98,7 +99,7 @@ test('espace d’équipe : ni entrée dans le menu du tableau, ni bouton dans la
   await page.reload();
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Equipe/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const journal = await api<unknown[]>(page, 'history.list', { limit: 1000 });
   await menu(page).click();
   await expect(page.getByRole('menuitem', { name: 'Historique du projet' })).toBeVisible();
@@ -124,7 +125,7 @@ test('projet prêté : l’entrée du menu n’est pas offerte et la page Partag
   await page.reload();
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Prêté/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await menu(page).click();
   await expect(page.getByRole('menuitem', { name: 'Historique du projet' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Exporter le projet…' })).toHaveCount(0);

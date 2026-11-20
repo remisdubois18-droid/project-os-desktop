@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('passage d’un projet à une copie de sa méthode, puis annulation', async () => {
   const s = sandbox();
@@ -33,7 +34,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(dialog).toBeHidden();
 
   // Tableau de bord personnel sur la méthode d'origine.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
@@ -51,7 +52,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   // Fiche du projet : copie proposée, examen, passage.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Travaux/ }).first().click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const copies = page.getByRole('list', { name: 'Copies de la méthode du projet' });
   await expect(copies).toContainText('Méthode Mairie');
   await copies.getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
@@ -64,10 +65,10 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(page.locator('.migration-history')).toContainText('« Méthode simple » v1.6.0 → « Méthode Mairie » v1.0.0');
   await expect(page.getByRole('list', { name: 'Copies de la méthode du projet' })).toHaveCount(0);
   // Disposition reprise : l'encart masqué le reste sur la copie ; la mention invite à revoir le tableau de bord.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.getByTestId('dashboard-method-changed')).toBeVisible();
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
 
   // Annulation : retour à la méthode d'origine.
   await page.getByRole('button', { name: 'Annuler la migration' }).click();
@@ -75,7 +76,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
   // Copiée, jamais déplacée : la disposition de la méthode d'origine est intacte (encart masqué, aucune mention).
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
   await expect(page.getByTestId('dashboard-method-changed')).toHaveCount(0);
 
@@ -85,7 +86,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.getByRole('button', { name: 'Commander les fournitures' })).toBeVisible();
   await app.close();
 });
@@ -107,7 +108,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await page.getByLabel('Nom du projet').fill('Travaux');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
@@ -132,7 +133,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
 
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Travaux/ }).first().click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('list', { name: 'Copies de la méthode du projet' }).getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
   await expect(dialog.locator('[data-migration="modeles"]')).toBeVisible();
   await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toHaveCount(0);
@@ -143,7 +144,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   // Voirie garde le tableau de bord de la méthode : l'encart n'a pas été masqué par la disposition de Travaux.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Voirie/ }).first().click();
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="activite"]')).toBeVisible();
   await expect(page.getByTestId('dashboard-method-changed')).toHaveCount(0);
   await app.close();

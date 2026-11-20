@@ -14,6 +14,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ongletProjet } from './helpers/onglets-projet';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -145,7 +146,7 @@ test('« Cartes du tableau » : groupe, second nombre, ligne qui ouvre la fiche,
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets' }).first().click().catch(() => undefined);
   await api(page, 'projects.get', { id: projectId });
   await page.getByText('Tableau en retard', { exact: true }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const box = doneBox(page, 'C-1', 'Carte 1');
   await box.click();
   await expect(box).toBeChecked();

@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
@@ -39,7 +40,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
@@ -127,13 +128,13 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // Données visibles dans les vues.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const restoredRow = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(restoredRow).toContainText('Recenser les besoins des services');
   await expect(restoredRow).toContainText('À faire');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
 
   // Nouvelle écriture par la personne du poste 2.
   await page.getByRole('button', { name: '+ Action' }).click();
@@ -180,7 +181,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   ({ app, page } = await launch(poste2));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
 
   // Restauration comme copie (R-14, EC-35) de la même sauvegarde, l'espace restauré restant connu du poste :
@@ -204,7 +205,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await copyDone.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI — essai');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Journal', exact: true }).click();

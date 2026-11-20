@@ -13,6 +13,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -63,7 +64,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   // Onglet « Charge » du projet.
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Chantier' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   const claire = page.locator('tr[data-resource="Claire"]');
   const dan = page.locator('tr[data-resource="Dan"]');
   await expect(claire.locator('[data-finance="jours-ressource"]')).toHaveText('jours de Claire');

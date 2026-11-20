@@ -12,6 +12,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuEntries } from './helpers/tl2-menus';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,12 +66,12 @@ test('ajout rapide : le type vient du tableau courant, un titre à moitié saisi
 
   // Premier tableau (tâches) : un titre à moitié saisi, puis on change de tableau.
   await page.getByRole('button', { name: 'Passer cette étape' }).click(); // éléments de départ proposés par la méthode : aucun
-  await page.getByRole('tab', { name: 'Tableau des tâches', exact: true }).click();
+  await ongletProjet(page, 'Tableau des tâches', { exact: true });
   await expect(page.locator('.kanban[data-view="tableau_taches"]')).toBeVisible();
   const first = page.locator('.kanban-col').first().locator('.kanban-add');
   await first.click();
   await page.getByLabel('Titre de la carte').fill('Brouillon de tâche');
-  await page.getByRole('tab', { name: 'Tableau des actions', exact: true }).click();
+  await ongletProjet(page, 'Tableau des actions', { exact: true });
   await expect(page.locator('.kanban[data-view="tableau_actions"]')).toBeVisible();
   await expect(page.getByLabel('Titre de la carte')).toHaveCount(0);
 
@@ -99,7 +100,7 @@ test('ajout rapide : Échap, « Annuler » et « Fiche complète… » (puis sa 
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet focus', /Méthode simple/);
   await api(page, 'items.create', { projectId, typeKey: 'action', title: 'Carte 1' });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const add = addButton(page, 'a_faire');
   await add.click();
   await page.getByLabel('Titre de la carte').fill('abandon');
@@ -133,7 +134,7 @@ async function publishFreeMethod(page: Page): Promise<void> {
 test('tableau libre sans colonne : « Colonnes » ne promet rien, et la fenêtre ne s’ouvre pas toute seule à la première colonne', async () => {
   const s = sandbox();
   const { app, page } = await setup(s, 'Projet libre vide', /Tableau libre d’essai/, publishFreeMethod);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   // TL2 : « Colonnes… » est une entrée du menu du tableau ; sans colonne, elle ne promet rien (absente).
   expect(await boardMenuEntries(page)).not.toContain('Colonnes…');
@@ -163,7 +164,7 @@ test('plus de « Exception justifiée… » au tableau : déposer une carte vers
   const put = async (id: string, to: string) => api(page, 'items.transition', { id, rev: (await api<{ rev: number }>(page, 'items.get', { id })).rev, to });
   const a1 = await make('Une');
   await put(a1.id, 'en_cours');
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   const before = await api<{ state: string; rev: number }>(page, 'items.get', { id: a1.id });
 
@@ -192,7 +193,7 @@ test('filtre « En retard » : déplacer une carte au clavier ne la fait pas sor
   const { app, page, projectId } = await setup(s, 'Projet retard', /Méthode simple/);
   const old = '2020-01-01';
   for (const [n, due] of [[1, old], [2, isoToday()]] as const) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}`, fields: { echeance: due, responsable: 'Alex' } });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await page.getByTestId('kanban-filter-open').click();
   const dlg = page.getByRole('dialog', { name: 'Filtrer les cartes' });
@@ -230,7 +231,7 @@ test('filtre : la pose d’une étiquette qui fait sortir la carte rend le focus
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet étiquettes', /Méthode simple/);
   for (const n of [1, 2, 3]) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   const urgent = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Urgent', color: 'rouge' })).labels[0]!.id;
   const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });
@@ -263,7 +264,7 @@ test('filtre : « Effacer » du bandeau rend le focus au bouton « Filtrer »', 
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet effacer', /Méthode simple/);
   for (const n of [1, 2, 3]) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   await page.getByTestId('kanban-filter-open').click();
   const dlg = page.getByRole('dialog', { name: 'Filtrer les cartes' });
@@ -282,7 +283,7 @@ test('filtre : une étiquette retirée alors qu’elle est cochée sort du filtr
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet étiquette retirée', /Méthode simple/);
   for (const n of [1, 2, 3]) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   const urgent = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Urgent', color: 'rouge' })).labels[0]!.id;
   const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });

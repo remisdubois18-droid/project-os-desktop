@@ -16,6 +16,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
@@ -63,7 +64,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
@@ -156,7 +157,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   const verifier = async (): Promise<void> => {
     await nav(page, 'Projets');
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Actions' }).click();
+    await ongletProjet(page, 'Actions');
     await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
     await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Former les équipes');
     // Relation et document relus (l’API sert à relire, dit plus haut).
@@ -172,7 +173,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
     expect(detail.versions.every((v) => v.intact)).toBe(true);
     await nav(page, 'Projets');
     await page.getByRole('button', { name: 'Archives' }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await expect(page.locator('.documents-row').filter({ hasText: 'Note de cadrage' }).first()).toBeVisible();
     await controlerEcran(page, 'Documents restaurés');
     // Historique : l’édition de l’action et la création de l’autre action sont là (la sauvegarde est écrite après l’instantané).

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
   page.evaluate((k) => {
@@ -24,9 +25,8 @@ const historyCount = async (page: Page, projectId: string) => {
 };
 /** Quitte la rubrique puis y revient : le tableau est monté de nouveau (un nouveau tour de l'ouverture). */
 async function remountBoard(page: Page) {
-  const tabs = page.getByRole('tablist', { name: 'Rubriques du projet' });
-  await tabs.getByRole('tab', { name: 'Liste', exact: true }).click();
-  await tabs.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Liste', { exact: true });
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
 }
 
@@ -108,7 +108,7 @@ test('projet prêté depuis ce poste : la règle d’échéance n’agit pas, la
     // Ouvrir le projet : le tableau est monté, le tour de l'ouverture a lieu.
     await section(page, 'Projets').click();
     await page.getByRole('link', { name: /Prêté/ }).or(page.getByRole('button', { name: /^Prêté/ })).first().click();
-    await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await ongletProjet(page, 'Kanban', { exact: true });
     await expect(page.getByText('Règles d’échéance non appliquées sur 1 carte : le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('dialog', { name: /Ce projet est chez/ })).toHaveCount(0);
     await expect(page.getByText(/Modifier quand même|Ne rien modifier/)).toHaveCount(0);

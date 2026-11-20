@@ -13,6 +13,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuButton, boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -51,7 +52,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: projectName }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
 
@@ -72,7 +73,7 @@ const live = (page: Page) => page.getByTestId('kanban-live');
 
 /** Relevé de tout ce que le tableau ne doit jamais faire bouger : encart « Avancement », « En retard », centre de rappels. */
 async function readout(page: Page): Promise<{ avancement: string; retards: string; rappels: string }> {
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   const avancement = (await page.locator('[data-cockpit="avancement"]').textContent()) ?? '';
   const retards = (await page.locator('[data-cockpit="retards"]').textContent()) ?? '';
   // Le centre de rappels se charge après l'écran : on attend deux lectures identiques à 700 ms d'intervalle.
@@ -83,7 +84,7 @@ async function readout(page: Page): Promise<{ avancement: string; retards: strin
     if (again === rappels) break;
     rappels = again;
   }
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   return { avancement, retards, rappels };
 }
 
@@ -95,7 +96,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   const a1 = await make('Relancer le fournisseur', addDays(isoToday(), -3)); // en retard
   const a2 = await make('Valider le budget', addDays(isoToday(), 10));
   const a3 = await make('Préparer la recette', addDays(isoToday(), 5));
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   // Colonnes de départ créées avec le projet : une par étape, aux noms de la méthode, étape de chaque carte en texte.
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
@@ -204,7 +205,7 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet clavier colonnes');
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
 
   // La fenêtre « Colonnes » : ouverture au clavier par le menu du tableau (Entrée, puis l'entrée « Colonnes… ») ; Échap la ferme
@@ -310,14 +311,14 @@ test('deux tableaux d’un même projet : un menu, un titre à moitié saisi ou 
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   });
   await page.getByRole('button', { name: 'Passer cette étape' }).click(); // éléments de départ proposés par la méthode : aucun
-  await page.getByRole('tab', { name: 'Tableau des tâches', exact: true }).click();
+  await ongletProjet(page, 'Tableau des tâches', { exact: true });
   await expect(page.locator('.kanban[data-view="tableau_taches"]')).toBeVisible();
   const tasksColumns = await headers(page);
   expect(tasksColumns.length).toBeGreaterThan(1);
   // Un titre à moitié saisi sur le premier tableau ne passe pas au second (une fenêtre ouverte masque les onglets : elle ne peut pas suivre).
   await page.locator('.kanban-col').first().locator('.kanban-add').click();
   await page.getByLabel('Titre de la carte').fill('Brouillon de tâche');
-  await page.getByRole('tab', { name: 'Tableau des actions', exact: true }).click();
+  await ongletProjet(page, 'Tableau des actions', { exact: true });
   await expect(page.locator('.kanban[data-view="tableau_actions"]')).toBeVisible();
   await expect(page.getByLabel('Titre de la carte')).toHaveCount(0);
   await expect(panel(page)).toHaveCount(0);
@@ -342,7 +343,7 @@ test('projet clôturé : la ligne du tableau reste, aucune commande de colonne, 
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet clos libre');
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   expect(await boardMenuEntries(page)).toContain('Colonnes…');
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Projet terminé, bilan établi.' });

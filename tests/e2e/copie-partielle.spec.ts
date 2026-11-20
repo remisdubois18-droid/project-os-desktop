@@ -14,6 +14,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot, passerEnEquipe, prendreCompte, creerCompte } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l53b-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -169,11 +170,10 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
 
     // Onglets honnêtes seulement : vues de la méthode (ou « Éléments »), fiche projet, historique —
     // ni tableau de bord, ni phases, ni onglets de modules, ni propositions.
-    const tablist = pageB.getByRole('tablist', { name: 'Rubriques du projet' });
-    await expect(tablist.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
-    await expect(tablist.getByRole('tab', { name: 'Historique' })).toBeVisible();
+    await expect.poll(async () => (await ongletsProjet(pageB)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
+    await expect.poll(async () => (await ongletsProjet(pageB)).flatMap((f) => f.onglets).join('\n')).toContain('Historique');
     for (const absent of ['Tableau de bord', 'Étapes', 'Références', 'Propositions', 'Réunions', 'Documents', 'Risques']) {
-      await expect(tablist.getByRole('tab', { name: absent, exact: true })).toHaveCount(0);
+      await expect.poll(async () => (await ongletsProjet(pageB)).flatMap((f) => f.onglets)).not.toContain(absent);
     }
     // Aucune création proposée (ni bouton d'en-tête, ni ajout de kanban).
     await expect(page.locator('.create-group')).toHaveCount(0);
@@ -197,7 +197,7 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
     await expect(fiche).toBeHidden();
 
     // Fiche projet : lecture seule, champs absents neutres.
-    await tablist.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(pageB, 'Fiche projet');
     const sheet = page.locator('[data-testid="copy-project-sheet"]');
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText('Alpha');
@@ -206,7 +206,7 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
 
     // Historique : source distinguée, note permanente de périmètre, récupération du point tentée
     // (point configuré sur le poste B : appel automatique à l'ouverture — succès rendu ou raison lisible).
-    await tablist.getByRole('tab', { name: 'Historique' }).click();
+    await ongletProjet(pageB, 'Historique');
     await expect(pageB.getByRole('heading', { name: 'Historique disponible sur ce poste' })).toBeVisible();
     await expect(pageB.getByTestId('copy-history-note')).toContainText('Les événements des éléments hors de votre périmètre ne sont pas affichés.');
     await expect(page.locator('[data-testid="remote-history"]')).toBeVisible();

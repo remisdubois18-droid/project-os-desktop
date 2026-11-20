@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -52,7 +53,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   const dialog = page.getByRole('dialog');
 
   // Lignes budgétaires.
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire.');
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
     await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
@@ -94,10 +95,10 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.locator('[data-finance="par-etat"]')).toContainText('Annulée (exclu des totaux)');
 
   // Enveloppe saisie dans la fiche projet.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('9000');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(alerts).toContainText('dépasse « Enveloppe budgétaire »');
 
   // Charge : deux actions d'Alice dans la même semaine.
@@ -113,7 +114,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   };
   await createAction('Analyse des besoins', '2026-10-05', '2026-10-06', '4');
   await createAction('Recette', null, '2026-10-09', '3');
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   // Capacité appliquée nommée (R-12, EC-36) : celle du projet ; la capacité partagée n'est pas appliquée ici.
   await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
   await expect(page.getByRole('columnheader', { name: 'Capacité du projet, appliquée ici (j / semaine)' })).toBeVisible();
@@ -133,10 +134,10 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet chiffré' }).first().click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('10 000'));
   await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : engagé');
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.getByLabel('Capacité de Alice (j par semaine)')).toHaveValue('5');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité du projet de 5 j');
   await app.close();
@@ -165,7 +166,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
   }
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   // Avant correction, les deux champs partageaient l'identifiant « finance-capacity-Chlo- » : la capacité
   // saisie pour Chloë était enregistrée pour Chloé.
   await page.getByLabel('Capacité de Chloë (j par semaine)').fill('1');

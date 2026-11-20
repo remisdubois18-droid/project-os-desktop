@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('changement majeur : nouvelle référence sans écraser l’état initial', async () => {
   const s = sandbox();
@@ -21,7 +22,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
 
   // Un livrable planifié.
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await ongletProjet(page, 'Livrables');
   await page.getByRole('button', { name: '+ Livrable' }).click();
   await dialog.getByLabel('Titre').fill('Maquettes validées');
   await dialog.getByLabel('Échéance').fill('2027-03-01');
@@ -29,14 +30,14 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(dialog).toBeHidden();
 
   // Jalon de sortie du cadrage planifié : sa date prévue est capturée avec la référence (écart EC-27).
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   const milestone = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
   await milestone.fill('2027-01-15');
   await milestone.press('Enter');
   await expect(page.getByText('jalon le 15/01/2027')).toBeVisible();
 
   // Référence initiale.
-  await page.getByRole('tab', { name: 'Références' }).click();
+  await ongletProjet(page, 'Références');
   await expect(page.getByText('Aucune référence enregistrée')).toBeVisible();
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await expect(dialog.getByLabel('Libellé')).toHaveValue('Référence initiale');
@@ -47,7 +48,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
 
   // Demande de changement : l'approbation exige un impact, puis un commentaire d'arbitrage.
-  await page.getByRole('tab', { name: 'Changements' }).click();
+  await ongletProjet(page, 'Changements');
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
   await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
@@ -70,18 +71,18 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(changeRow).toContainText('Approuvée');
 
   // Le planning bouge en conséquence.
-  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await ongletProjet(page, 'Livrables');
   await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Maquettes validées' }).click();
   await dialog.getByLabel('Échéance').fill('2027-03-15');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await milestone.fill('2027-01-29');
   await milestone.press('Enter');
   await expect(page.getByText('jalon le 29/01/2027')).toBeVisible();
 
   // Écarts avec la référence initiale, puis nouvelle référence liée au changement approuvé.
-  await page.getByRole('tab', { name: 'Références' }).click();
+  await ongletProjet(page, 'Références');
   await expect(page.getByRole('status').filter({ hasText: 'pas encore donné lieu' })).toContainText('C-1');
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('01/03/2027');
@@ -106,7 +107,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await shot(page, '14-references');
 
   // L'historique trace l'arbitrage et la nouvelle référence.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const history = page.locator('.project-history');
   await expect(history).toContainText('Accord du comité de pilotage');
   await expect(history).toContainText('Référence n° 2 « Après C-1 — Ajouter le paiement en ligne » enregistrée');
@@ -115,7 +116,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   // Relance : les deux références sont conservées, la référence initiale reste comparable.
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Portail usagers' }).first().click();
-  await page.getByRole('tab', { name: 'Références' }).click();
+  await ongletProjet(page, 'Références');
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
   await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+10 jours de travail');

@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -59,7 +60,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -69,7 +70,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: projectName }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
 
@@ -210,7 +211,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   // Cartes en retard, sans étapes : la case existe, le retard aussi.
   await expect(page.locator('.kanban-card.is-overdue')).toHaveCount(3);
   const dashboardOnce = async () => {
-    await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+    await ongletProjet(page, 'Tableau de bord');
     await expect(page.getByText('Dernières modifications')).toBeVisible();
     return page.evaluate(() => {
       const d = globalThis as unknown as { document: { querySelectorAll(s: string): ArrayLike<{ innerText: string }> } };
@@ -260,7 +261,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
     }, { timeout: 8000 })
     .toMatch(/Carte 1/);
   expect(projectsBefore.join(' ')).toContain('Projet en retard');
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   for (const n of [1, 2, 3]) {
     await doneBox(page, `A-${n}`, `Carte ${n}`).click();
     await expect(doneBox(page, `A-${n}`, `Carte ${n}`)).toBeChecked();
@@ -340,7 +341,7 @@ test('deux tableaux d’un même projet : la marque suit la carte, aucun état d
   await doneBox(page, 'I-2', 'Idée 2').click();
   await expect(doneBox(page, 'I-2', 'Idée 2')).toBeChecked();
   // Retour au premier : A-1 terminée, aucune idée (le tableau ne montre que ses cartes).
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(card(page, 'A-1')).toHaveAttribute('data-done', 'true');
   await expect(page.locator('.kanban-card[data-item-ref^="I-"]')).toHaveCount(0);
   await expect(page.locator('[data-done="true"]')).toHaveCount(1);
@@ -363,7 +364,7 @@ test('compte à lecture limitée : ni case, ni état, ni compteur, ni critère �
   // Constat (comme D2A pour les étiquettes) : un compte à lecture limitée ne reçoit pas la vue Kanban — la page du projet dit que la
   // vue partielle n'est pas disponible ; la marque n'est atteignable nulle part, sans erreur ni message de plus.
   await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Kanban');
   await expect(page.getByTestId('kanban-done-box')).toHaveCount(0);
   await expect(page.locator('[data-done], [data-testid="kanban-done-mark"], [data-testid="kanban-done-count"], [data-testid="item-done-section"], .kanban-card')).toHaveCount(0);
   await shot(page, 'd3-lecture-limitee');
@@ -372,7 +373,7 @@ test('compte à lecture limitée : ni case, ni état, ni compteur, ni critère �
   // Le compte d'origine retrouve la marque.
   await api(page, 'access.selectAccount', { accountId: owner.id });
   await page.getByRole('button', { name: 'Lecture limitée' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
   await app.close();
 });
@@ -452,8 +453,8 @@ test('compteur, limite de cartes et filtre « Masquer les cartes terminées » :
   await page.getByTestId('kanban-filter-hide-done').check();
   await page.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
   await expect(page.getByTestId('kanban-filter-banner')).toBeVisible();
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Tableau de bord');
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-banner')).toBeVisible();
   await expect(card(page, 'C-2')).toHaveCount(0);
   await app.close();

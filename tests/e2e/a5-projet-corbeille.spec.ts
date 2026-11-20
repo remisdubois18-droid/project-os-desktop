@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,7 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   // « Fiche projet » → « Supprimer le projet… » à la souris : focus initial sur « Annuler », Échap ferme et rend le focus.
   await page.getByRole('button', { name: 'Actifs', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const trigger = page.getByRole('button', { name: 'Supprimer le projet « Alpha »' });
   await shot(page, 'a5-projet-corbeille-01-fiche', { hideNotifications: true });
   await trigger.click();
@@ -165,7 +166,7 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   await page.getByRole('button', { name: 'Restaurer Alpha' }).click();
   await page.getByRole('button', { name: 'Actifs', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Alpha' }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
   await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
   const notice = page.getByTestId('trashed-project-notice');
   await expect(notice.getByRole('heading', { name: '« Alpha » est supprimé' })).toBeVisible();
@@ -190,7 +191,7 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   await page.locator('.project-card', { hasText: 'Alpha' }).click();
   await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
   await page.getByTestId('trashed-project-notice').getByRole('button', { name: 'Restaurer le projet' }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
   await app.close();
 });
 
@@ -226,7 +227,7 @@ test('équipe : Observateur et Contributeur n’ont ni la section ni la puce ; l
     await goProjects(page);
     await expect(page.getByRole('button', { name: /^Supprimés/ })).toHaveCount(0);
     await page.locator('.project-card', { hasText: 'Alpha' }).click();
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await expect(page.getByRole('heading', { name: 'Supprimer ce projet' })).toBeVisible();
     await expect(page.getByText('Vous n’avez pas le droit de supprimer ce projet.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Supprimer le projet/ })).toHaveCount(0);
@@ -237,7 +238,7 @@ test('équipe : Observateur et Contributeur n’ont ni la section ni la puce ; l
   await expect(page.getByTestId('current-account')).toContainText('Rémi');
   await goProjects(page);
   await page.locator('.project-card', { hasText: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Supprimer le projet « Alpha »' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Supprimer le projet', exact: true }).click();
   await expect(title(page)).toBeFocused();

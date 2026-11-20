@@ -12,6 +12,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 import { launch, sandbox, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
   page.evaluate((k) => {
@@ -31,7 +32,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   const next = await launch(s);
   await next.page.setViewportSize({ width: 1280, height: 813 });
   await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   await expect(next.page.locator('.kanban-card')).toHaveCount(cards, { timeout: 30_000 });
   return next;
 }
