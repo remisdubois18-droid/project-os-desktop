@@ -65,7 +65,7 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   const insert = page.locator('details[data-milestone-type]');
   await insert.locator('summary').click();
   await expect(insert).toContainText('il ne figure ni parmi les échéances proches');
