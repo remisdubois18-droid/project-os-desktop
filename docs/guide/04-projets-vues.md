@@ -22,6 +22,16 @@ Références, Dépendances, Propositions selon la méthode), **Réunions** (Réu
 Historique…). Une famille vide n’est pas affichée. L’onglet **Actions** du texte ci-dessous est la vue qui liste les
 actions — son nom exact vient de la méthode.
 
+**Le menu « Plus ».** La barre d'onglets du projet tient toujours sur **une seule ligne**. Quand la place manque
+(écran de portable, fenêtre réduite, zoom), les onglets qui ne tiennent pas vont dans le bouton **« Plus (N) ▾ »** au
+bout de la barre, N étant le nombre d'onglets rangés ; le nom de chaque famille devient alors un simple trait pour
+laisser plus de place aux onglets. Restent visibles en priorité : l'onglet ouvert, puis le Tableau de bord, les vues de
+travail (Liste, Kanban…), Réunions, Documents, Fiche projet, Étapes et jalons, Historique, puis les autres, tant que ça
+tient. Choisir un onglet dans « Plus » l'ouvre comme un clic : il apparaît dans la barre, et un autre onglet peut passer
+dans « Plus » à sa place. Aucun onglet ne disparaît : les liens vers un onglet (une réunion, un encart du tableau de bord…)
+ouvrent l'onglet demandé même s'il était rangé. Au clavier, Tab mène de la barre au bouton « Plus » ; Entrée, Espace ou
+flèche bas l'ouvrent, les flèches parcourent les onglets rangés et Échap le referme.
+
 ![Projet rangé en six familles d’onglets](images/ui-d-02-six-familles.webp)
 
 Les **repères de session** vous évitent de repartir de zéro : quand vous rouvrez le même projet dans la même session,

@@ -12,7 +12,8 @@
   lancement (Demande 1).
 - **État** : actif — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
   étape 1 lancée le 2026-11-20 (depuis `63d001d9`), livrée sur `claude/onglets-plus-aide-essai` avec ses relances 1 et 2
-  du même jour, intégrée par l'orchestrateur (relecture et vérification au journal) ; étape 2 après son intégration.
+  du même jour, intégrée par l'orchestrateur (relecture et vérification au journal) ; étape 2 lancée le 2026-11-20 (depuis
+  `a8d14f0b`), livrée sur `claude/onglets-plus`, à intégrer (journal, Demandes 6 et 7, question 4).
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen, **pour chaque étape**. Étape 1 : adaptation large mais mécanique
   des essais, plus une garde statique. Étape 2 : composant partagé d'interface, accessibilité (clavier, lecteur d'écran,
   focus), mesure de place. Ni sécurité, ni droits, ni données personnelles : le niveau 3 n'est pas justifié.
@@ -274,9 +275,27 @@ autre chantier les modifie.
    repli « Suivi ». **Décidé par la coordination (D-260)** : il est rangé dans la famille **Documents**, à l'étape 2 de ce
    chantier (passage borné ci-dessus, « Étape 2 »).
 
+6. **`bao13-modeles-livrables.spec.ts` l. 91 (étape 2, ouverte le 2026-11-20).** L'essai clique
+   `[role="tab"][data-tab="view:documents"]` (exception écrite de la garde, raison « Étape 2 : vue de travail, toujours
+   visible (priorité 3) »). Constat de l'étape 2 : sur la méthode hybride, la famille Travail compte **9 vues** (Carnet,
+   Tableau des tâches, Itérations, Versions, Actions, Tableau des actions, Planning, Calendrier, Décisions) ; à 1280×813,
+   8 onglets tiennent (Tableau de bord + 7 vues, relevé par une sonde e2e non commitée). La vue « Documents » (famille
+   Documents) est donc dans « Plus » sous **toute** lecture de l'ordre Q3, et l'essai est rouge (`locator.click` : 30 s).
+   Il passe sur la base `a8d14f0`. `ongletProjet` ne peut pas la viser : deux onglets s'appellent exactement « Documents »
+   (la vue et le module). Fichier hors de mes attributions, non touché. Propositions, au choix de la coordination :
+   (a) une option `cle` (valeur `data-tab`) ajoutée à `ongletProjet` pour les onglets homonymes, puis `bao13` l. 91 →
+   `await ongletProjet(page, 'Documents', { cle: 'view:documents' })` et l'exception retirée de la garde ; (b) le libellé
+   de la vue changé dans la méthode hybride (décision métier : question 4). Dans les deux cas, la raison de l'exception
+   `bao13` de la garde est à corriger (elle n'est plus vraie).
+7. **Garde, raison de l'exception `ux-garde-sortie`** (« l'essai est à revoir avec la barre ») : revu à l'étape 2, sans
+   changement du fichier : `.first()`, `.nth(1)` et `.last()` de `[role="tablist"] [data-tab]` désignent les onglets
+   **visibles** (la liste ne contient qu'eux, les copies de mesure n'ont ni rôle ni `data-tab`) ; Fin va au dernier
+   visible, comme l'essai l'attend, et `ux-garde-sortie` passe (journal). Phrase de la raison à mettre à jour par la
+   coordination (fichier de la garde hors de mes attributions à l'étape 2).
+
 ## Questions au propriétaire
 
-Toutes répondues le 2026-11-20 (D-260), mot pour mot :
+Questions 1 à 3 répondues le 2026-11-20 (D-260), mot pour mot ; question 4 ouverte (étape 2) :
 
 1. **Répondue.** « Menu « Plus » de la barre d'onglets : la relecture montre qu'il est plus gros que prévu. Environ 160
    essais automatiques cliquent un onglet qui pourrait passer dans « Plus », et les chantiers en cours devront suivre une
@@ -288,6 +307,14 @@ Toutes répondues le 2026-11-20 (D-260), mot pour mot :
 3. **Répondue.** « Quels onglets restent visibles en priorité dans la barre, le reste allant dans « Plus » ? » → « Ordre
    proposé (Recommandé) » : « Onglet ouvert, puis Tableau de bord, vues de travail (Liste, Kanban…), Réunions, Documents,
    Fiche projet, Étapes et jalons, Historique, puis le reste, tant que ça tient sur la ligne. »
+
+4. **Ouverte (étape 2, 2026-11-20).** « Un projet sur la méthode hybride a deux onglets qui s'appellent tous deux
+   « Documents » (la vue de la méthode qui liste les éléments Document, et le module Documents). Dans le menu « Plus », on
+   voit alors deux entrées « Documents » identiques. Que préférez-vous ? » Propositions : (A, recommandée) renommer la vue
+   de la méthode hybride, par exemple « Registre des documents » (comme « Registre des réunions ») ; (B) garder les deux
+   noms et laisser l'ordre de la barre les distinguer. Dans l'ordre de priorité, « Documents » (rang 5) est appliqué au
+   **module** Documents, par sa clé ; une vue homonyme suit le reste (choix provisoire de la session, écrit dans
+   `tab-bar/regle.ts`).
 
 Le menu « Plus » ne montre pas le nom des familles : un séparateur entre familles (le menu partagé ne sait pas afficher un
 titre de groupe). Proposition du moment A gardée, non contestée.
@@ -528,4 +555,75 @@ relance 1, poussé pendant la relance 2 (« clics d'onglets du Studio et des mod
 `core/procurement/recommended.ts:189`) et `documents-export-vues:95` (« Actions détaillées », vue ajoutée à la méthode
 l. 42). La relance 2 les rétablit à `ongletProjet`. Les deux fichiers ont réussi avec `ongletProjet` dans la série
 « après », et l'aide ne cherche que dans « Rubriques du projet ».
+
+### Étape 2 — 2026-11-20 (session `claude/onglets-plus`, depuis `claude/scr-integration` `a8d14f0b`)
+
+Décisions appliquées : D-260 (Q1 à Q3), correction du moment A (D-262 : « Schémas » dans Documents par sa clé). UC servis :
+aucun UC métier nouveau ; UI-04 (clavier), UI-06 (familles), UI-10 (mémoire), UI-02 (garde de saisie) gardés.
+
+**Fichiers.** Nouveaux : `src/renderer/features/projects/tab-bar/regle.ts` (règle pure),
+`src/renderer/features/projects/tab-bar/ProjectTabBar.tsx` (composant), `tests/unit-web/onglets-plus-regle.test.ts`,
+`tests/unit-web/onglets-plus-composant.test.ts`, `tests/e2e/onglets-plus.spec.ts`. Modifiés : `tests/e2e/helpers/onglets-projet.ts`
+(lecture du menu et du trait, conteneur `.tab-bar` ; forme des deux fonctions inchangée), cette fiche. Passages bornés :
+`ui.tsx` (`export` devant `useTabNav` et `TabPanel`, rien d'autre), `ProjectPage.tsx` (import et balise `TabGroups` →
+`ProjectTabBar`, mêmes propriétés), `projectNavAdapter.ts` (une ligne `if (tab.key === 'diagrams') return 'documents';`),
+`tranche1.spec.ts` et `ux-six-familles.spec.ts` (listes attendues : « Schémas » passe de Suivi à Documents, passage
+« Étape 2 » de la fiche ; une ligne chacune, deux listes). Ajouts aux fichiers partagés : `styles.css` (bloc final
+`/* ONGLETS-PLUS */`, classes nouvelles `.tab-bar`, `.tab-bar-list`, `.tab-bar-more`, `.tab-bar-trait`, `.tab-bar-measure`,
+variables existantes seulement) ; `docs/guide/04-projets-vues.md` (paragraphe « Le menu Plus » après les six familles).
+Aucune dépendance nouvelle, aucun appel `call`, aucun autre fichier.
+
+**Ce qui est fait.** Règle gloutonne dans l'ordre Q3 (ouvert, `cockpit`, onglets de la famille Travail, `tab:meetings`,
+`tab:documents`, `sheet`, `phases`, `history`, le reste), arrêt au premier onglet qui ne tient pas, place de « Plus »
+réservée dès qu'un onglet reste dehors, trait pour toutes les familles si les intitulés ne laissent pas tout tenir (la
+première famille visible ne porte pas de trait : le trait sépare). Composant : une liste `tablist` des onglets visibles
+(`useTabNav` sur ces seules clés), bouton `MenuButton` flottant hors de la liste (« Plus (N) ▾ », nom lu « Plus (N) :
+onglets rangés », séparateur entre familles), copies de mesure `aria-hidden`, `inert`, sans rôle, `id`, `data-tab` ni texte
+(libellé posé par `::before`), `ResizeObserver` et `document.fonts.ready`. Choix dans « Plus » → même `onChange` qu'un
+clic, focus posé sur l'onglet ouvert après rendu ; toute fermeture du menu efface un focus en attente (garde annulée :
+le focus reste sur « Plus »). `ongletsProjet` lit `data-famille` et `data-rang` de chaque onglet et entrée, ouvre puis
+referme le menu, rend le focus, et vérifie « N annoncé = N entrées » et des rangs sans trou ni doublon.
+
+**Constats.** À 1280×813 la méthode simple montre 8 onglets et « Plus (12) », traits (les intitulés ne tiennent plus) ; à
+1008×663, 6 onglets et « Plus (14) » (captures `test-results/screens/onglets-plus-*`, regardées). `ux-garde-sortie` passe
+sans changement (Demande 7).
+
+**Commandes et résultats réels.**
+- `npm ci` (dépendances absentes du conteneur au départ). `npm run typecheck` → 0 erreur ; `npm run lint:boundaries` →
+  « Frontières d'architecture : conformes » ; `node scripts/controle/check-overlaps.mjs --statique` → « aucun chevauchement
+  trouvé ».
+- Rouge d'abord : `npx vitest run tests/unit-web/onglets-plus-regle.test.ts` sans la règle → « Cannot find module …/regle »
+  (Test Files 1 failed) ; avec → 9 puis 10 réussis. Composant : premier passage 2 échecs (assertions de l'essai mal
+  écrites : « Plus ( » présent dans `data-libelle` des copies, découpe de la chaîne), corrigées → 6 réussis.
+- Mutations, une à la fois, remises : M1 onglet ouvert non gardé (1 échec), M2 sauter au lieu de s'arrêter (1), M3 pas de
+  trait (4), M4 place de « Plus » non réservée (2), M5 famille vide affichée (2), M6 trait non compté (1) ; M7 texte dans
+  les copies de mesure (composant, 1) ; M8 focus après choix retiré (e2e `onglets-plus` « clavier » : `toBeFocused` en
+  échec). Après remise : 10 + 6 réussis.
+- Unitaires demandés : `npx vitest run tests/unit-web/ux-six-familles.test.ts tests/unit-web/ux-saisie-fiable.test.ts
+  tests/unit/onglets-projet-garde.test.ts tests/unit-web/onglets-plus-regle.test.ts tests/unit-web/onglets-plus-composant.test.ts`
+  → 5 fichiers, 44 réussis. Garde seule : 9 sur 9 avant (base) et après. Essais qui lisent le guide (7 fichiers) → 72 réussis.
+- e2e « avant », base `a8d14f0b` (arbre séparé, `node scripts/build.mjs`) : `tranche1`, `ux-six-familles`,
+  `ux-personnalisation`, `ux-garde-sortie`, `t8-planning-echelle-couloirs` → 11 réussis, 1 échec
+  `t8-planning-echelle-couloirs:222` (l. 241 : frise sous la fenêtre de 813 px, reçu 847,25). Puis `bao13`,
+  `copie-partielle`, `sm29-accessibilite` → 4 réussis.
+- e2e « après » (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --reporter=line`) :
+  mêmes 5 fichiers + `onglets-plus`, `copie-partielle`, `a5-projet-corbeille`, `a5-restaurer-fiche`, `a5b-fiche-supprimee`,
+  `bao13-modeles-livrables`, `sm29-accessibilite` → 24 réussis, 1 échec (`bao13`, Demande 6). **`t8:222` passe.**
+- Série complète de l'aide commune : 236 fichiers (tous les `*.spec.ts` qui importent `helpers/onglets-projet`, ceux qui
+  importent `helpers/t6-colonnes` ou `helpers/tl2-menus`, plus `onglets-plus`, `bao13`, `sm29-accessibilite`), 4 lots :
+  lot 1 106 réussis, 2 échecs, 2 ignorés ; lot 2 133 réussis, 1 échec ; lot 3 122 réussis ; lot 4 160 réussis, 1 ignoré.
+  Échecs : `bao13-modeles-livrables:24` (dû à la barre, Demande 6) ; `bao9-envoi-courriel:160` (rejoué seul sur la branche :
+  2 réussis ; intermittent, déjà relevé avant et après à l'étape 1) ; `documents-one:19` (OneNote absent du conteneur,
+  échoue aussi sur la base).
+
+**Limites.** Copie partielle : essayée par `copie-partielle.spec.ts` (fenêtre par défaut) et par la règle, pas par
+`onglets-plus` aux deux largeurs (montage à deux postes trop lourd pour cet essai). Ouvrier Windows non joué : limite
+`ATTENTE_ONGLET_MS` (15 s) gardée ; la branche « menu » de l'aide ajoute une ouverture de menu, aucun dépassement vu ici.
+Liens directs essayés : encart du tableau de bord (`showTab('reports')`), `tab:meetings` depuis la page des réunions
+(`initialTab`, onglet rangé à 1008), mémoire UI-10 ; la recherche et « Mon travail » passent par le même `setTab`, non
+essayés à part. La garde ne relève pas les accès par classe de la barre (`.tab-bar-list`) : seul `onglets-plus.spec.ts`
+les emploie, pour mesurer et essayer le clavier.
+
+**Points ouverts.** Demande 6 (`bao13`, rouge après l'étape 2), Demande 7 (texte d'exception de la garde), question 4
+(deux onglets « Documents »).
 

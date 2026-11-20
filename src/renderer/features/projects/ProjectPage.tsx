@@ -15,7 +15,8 @@ import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation } from '../../shell/navigation';
-import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
@@ -306,7 +307,7 @@ export function ProjectPage({
           {itemNotice}
         </p>
       )}
-      <TabGroups
+      <ProjectTabBar
         label="Rubriques du projet"
         groups={groups}
         // `ctx` non nul : la famille « Projet » fournit toujours au moins deux onglets — `active` est défini.
@@ -339,7 +340,7 @@ export function ProjectPage({
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
-      </TabGroups>
+      </ProjectTabBar>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />

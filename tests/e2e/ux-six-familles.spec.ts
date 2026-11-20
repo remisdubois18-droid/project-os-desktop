@@ -87,9 +87,9 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     // Outils offerts à tout projet depuis D-259 (intégration D-260).
     { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages'] },
     { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
-    { famille: 'Documents', onglets: ['Documents'] },
+    { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
     { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
-    { famille: 'Suivi', onglets: ['Schémas', 'Communications'] },
+    { famille: 'Suivi', onglets: ['Communications'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');

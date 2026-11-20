@@ -194,9 +194,9 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
     { famille: 'Synthèse', onglets: ['Tableau de bord'] },
     { famille: 'Travail', onglets: ['Liste', 'Kanban', 'Calendrier'] },
     { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages'] },
-    { famille: 'Documents', onglets: ['Documents'] },
+    { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
     { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
-    { famille: 'Suivi', onglets: ['Schémas', 'Communications'] },
+    { famille: 'Suivi', onglets: ['Communications'] },
   ]);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');

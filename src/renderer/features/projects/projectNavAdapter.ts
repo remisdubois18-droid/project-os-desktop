@@ -73,6 +73,7 @@ export function viewNavFamily(def: MethodDefinition, view: ViewDef): ProjectNavF
 function moduleTabGroupKey(tab: ProjectTab): string {
   if (tab.key === 'meetings') return 'reunions';
   if (tab.key === 'documents') return 'documents';
+  if (tab.key === 'diagrams') return 'documents';
   const group = tab.group ?? 'suivi';
   if (group === 'pilotage') return 'pilotage';
   if (group === 'vues') return 'travail';
