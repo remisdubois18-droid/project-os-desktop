@@ -324,6 +324,8 @@
   deviennent « les siens » dans tous les projets qu'il lit. Constat par lecture du code, **non rejoué par un essai**. Voir la
   question 6. Demande : réserver ou tracer le changement du lien personne-compte.
 - **D14 — `src/core/access/presets.ts`, rôle prédéfini « Valideur » (relance 3, D-261 ; fichier des rôles, non modifié par la session)**.
+  **Versée par l'orchestrateur à l'intégration (D-261)**, texte exact ci-dessous ; essais des droits et du Valideur rejoués
+  sur l'assemblage (48 fichiers, 870 réussis, dont la garde `bao4-droits.test.ts:129`).
   Demande exacte, essayée à blanc puis retirée (voir le journal) :
   - après la ligne 66 (`      cap('projects.close'),`), ajouter trois lignes :
     `      // D-261 : un Valideur saisit ses propres temps passés et réestime le reste de l'élément dont il a la charge, sans modifier les éléments.`
