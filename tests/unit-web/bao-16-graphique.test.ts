@@ -1,0 +1,123 @@
+/**
+ * BAO-16, relance D-264/D-265, étape E5 (UC-15) — même modèle du graphique du budget à l'écran et dans le fichier.
+ * - `budgetCockpitChartModel` est **déplacé** dans le noyau (Demande BAO-16-R4) : l'encart l'importe (même fonction, plus
+ *   aucune définition dans l'écran) ; le tableau équivalent de l'écran (`ChartTable`, rendu statique) et celui du fichier
+ *   (`chartTable` du noyau) ont les mêmes en-têtes et les mêmes cellules ; palette du fichier = jetons clairs de l'écran.
+ * - Boîte « Exporter… » : `budgetChart` demandé seulement si l'encart « Budget » est affiché et que le compte lit
+ *   `finance.budget` ; la note « Les graphiques ne sont pas dans le fichier… » a disparu.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BudgetSummary } from '../../src/core/contracts/api/finance';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import type { DashboardOverlay } from '../../src/core/ui/layout';
+
+const state: { allowed: Set<string> } = { allowed: new Set() };
+vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  permissionFor: async (m: string) => (state.allowed.has(m) ? 'yes' : 'no'),
+}));
+
+const core = await import('../../src/core/documents/chart-svg');
+const screen = await import('../../src/renderer/features/finance/BudgetCockpitChart');
+const { tableRows, valueText } = await import('../../src/renderer/components/chart/model');
+const { dashboardExportPlan, dashboardPrintDocument } = await import('../../src/core/documents/dashboard-print');
+const { computeCockpit } = await import('../../src/core/domain/cockpit');
+const { dashboardExportSections, dashboardExportText, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
+const { withRecommendedFinance } = await import('../../src/core/finance');
+const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
+
+const nodeFs = 'node:fs';
+const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
+
+const summary = (over: Partial<BudgetSummary> = {}): BudgetSummary => ({
+  configured: true,
+  issues: [],
+  currency: 'EUR',
+  measures: [
+    { key: 'planned', label: 'Prévu', available: true },
+    { key: 'committed', label: 'Engagé', available: true },
+    { key: 'actual', label: 'Réalisé', available: true },
+  ],
+  totals: { planned: 17000, committed: 13500.5, actual: -250 },
+  variances: { committed: 3500, actual: 17000 },
+  envelope: { label: 'Enveloppe', value: 20000 },
+  lines: [],
+  byCategory: [],
+  byState: [],
+  alerts: [],
+  explanations: [],
+  types: [],
+  ...over,
+});
+
+beforeEach(() => {
+  state.allowed = new Set();
+});
+
+describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', () => {
+  it('l’encart emploie la fonction du noyau ; l’écran n’en garde aucune définition', () => {
+    expect(screen.budgetCockpitChartModel).toBe(core.budgetCockpitChartModel);
+    const src = fs.readFileSync('src/renderer/features/finance/BudgetCockpitChart.tsx', 'utf8');
+    expect(src).not.toMatch(/function budgetCockpitChartModel|categoryTones|Totaux du budget/);
+    expect(src).toContain("from '../../../core/documents/chart-svg'");
+  });
+
+  it('même rendu à l’écran : tableau équivalent de l’encart = tableau du fichier (en-têtes et cellules)', () => {
+    for (const s of [summary(), summary({ envelope: null }), summary({ currency: '€', measures: summary().measures.map((m, i) => ({ ...m, available: i !== 1 })) })]) {
+      const model = core.budgetCockpitChartModel(s);
+      const html = renderToStaticMarkup(createElement(screen.BudgetCockpitChart, { summary: s }));
+      const head = [...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+      const body = [...html.matchAll(/<tr><th scope="row">([^<]*)<\/th>((?:<td[^>]*>[^<]*<\/td>)+)<\/tr>/g)].map((m) => [m[1], ...[...m[2]!.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((x) => x[1])]);
+      const file = core.chartTable(core.checkChartModel(model));
+      expect(head).toEqual(file.columns);
+      expect(body).toEqual(file.rows);
+      expect(tableRows(model).map((r) => [r.label, ...r.cells])).toEqual(file.rows);
+    }
+  });
+
+  it('mêmes textes de valeurs que l’écran pour chaque unité', () => {
+    for (const unit of [{ kind: 'amount', currency: 'EUR' }, { kind: 'percent' }, { kind: 'count', label: 'points' }] as const) {
+      for (const v of [0, 12.5, -3, 1234567.891, 99.5]) expect(core.chartValueText(unit, v)).toBe(valueText(unit, v));
+    }
+  });
+
+  it('palette du fichier : les jetons clairs `--chart-*` de l’écran', () => {
+    const css = fs.readFileSync('src/renderer/styles.css', 'utf8');
+    const light = css.slice(0, css.indexOf('--chart-decal'));
+    for (const tone of core.CHART_TONES) expect(light).toContain(`--chart-${tone}: ${core.CHART_PALETTE[tone]};`);
+  });
+
+  it('même modèle à l’écran et dans le fichier : la figure du tableau de bord est celle de l’encart', () => {
+    const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS[0]!);
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    const s = summary();
+    const d = dashboardPrintDocument({ projectName: 'P', projectCode: null, today: '2031-02-01', projectActive: true, def, cockpit: computeCockpit(def, [], '2031-02-01'), items: [], cards: plan.cards, omitted: plan.omitted, budget: s, budgetChart: true, footer: 'f' });
+    expect(d.figures).toHaveLength(1);
+    expect((d.figures![0] as { chart: unknown }).chart).toEqual(screen.budgetCockpitChartModel(s));
+  });
+});
+
+describe('E5 — boîte « Exporter… » du tableau de bord', () => {
+  const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS[0]!);
+  const overlay = (hidden: string[]): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden, known: [] });
+
+  it('`budgetChart` lu par `finance.budget`, demandé seulement si l’encart est affiché et le budget lisible', async () => {
+    expect(DASHBOARD_SECTION_METHODS.budgetChart).toBe('finance.budget');
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    expect(await dashboardExportSections(plan, 'p')).not.toContain('budgetChart');
+    state.allowed = new Set(['finance.budget']);
+    expect(await dashboardExportSections(plan, 'p')).toEqual(expect.arrayContaining(['budget', 'budgetChart']));
+    const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version });
+    expect(await dashboardExportSections(hidden, 'p')).not.toContain('budgetChart');
+  });
+
+  it('la note « Les graphiques ne sont pas dans le fichier » a disparu ; le graphique du budget est annoncé avec l’encart', () => {
+    const shown = dashboardExportText(dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version }));
+    expect(shown.notes.join(' ')).not.toMatch(/graphiques ne sont pas/i);
+    expect(shown.notes).toContain('Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.');
+    const hidden = dashboardExportText(dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version }));
+    expect(hidden.notes.join(' ')).not.toMatch(/graphique/i);
+  });
+});

@@ -14,6 +14,7 @@ import type { ModuleContext } from '../../src/backend/modules/types';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
+import { budgetCockpitChartModel, chartTable } from '../../src/core/documents/chart-svg';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount } from '../../src/core/finance/format';
 import { procurementCockpitFigures, withRecommendedProcurement } from '../../src/core/procurement';
@@ -65,7 +66,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity' | 'documents' | 'weather' | 'procurement')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
+type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity' | 'documents' | 'weather' | 'procurement' | 'budgetChart')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
 const exportTo = (name: string, extra: Extra = {}) =>
   app.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, name), ...extra } as never);
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
@@ -643,5 +644,83 @@ describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` so
     expect(rows.some((x) => x[0]?.startsWith('Alertes des marchés'))).toBe(false);
     await expect(exportP('force-marches.xlsx', { format: 'xlsx', sections: ['procurement'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(existsSync(join(env.root, 'force-marches.xlsx'))).toBe(false);
+  });
+});
+
+describe('étape E5 : graphique du budget dans le PDF, ses valeurs en tableau dans le classeur', () => {
+  const spyCtx = async (calls: string[]) => {
+    const detail = await app.call('projects.get', { id: projectId });
+    return {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
+      print: { htmlToPdf: async (html: string) => (printer.calls.push({ html, options: {} } as never), new TextEncoder().encode('%PDF-1.7')) },
+    } as unknown as ModuleContext;
+  };
+
+  it('PDF : la figure (SVG en ligne, sans script ni lien) puis son tableau équivalent, même modèle que l’encart ; fichier `%PDF-`', async () => {
+    const budget = await app.call('finance.budget', { projectId });
+    const equivalent = chartTable(budgetCockpitChartModel(budget));
+    expect(equivalent.rows.length).toBeGreaterThan(0);
+    const r = await exportTo('graphique.pdf', { sections: ['budget', 'budgetChart'] });
+    expect(r.omitted).toEqual([]);
+    expect(readFileSync(r.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const html = lastHtml();
+    const h2 = html.indexOf('<h2>Graphique du budget</h2>');
+    expect(h2).toBeGreaterThan(html.indexOf('<h2>Budget</h2>'));
+    const svgAt = html.indexOf('<svg ', h2);
+    expect(svgAt).toBeGreaterThan(h2);
+    const tableAt = html.indexOf('<table>', html.indexOf('</svg>', svgAt));
+    const table = html.slice(tableAt, html.indexOf('</table>', tableAt));
+    expect(table).toContain(`<th>${equivalent.columns.join('</th><th>')}</th>`);
+    for (const row of equivalent.rows) expect(table).toContain(`<tr><td>${row.join('</td><td>')}</td></tr>`);
+    expect(html.match(/<svg /g)).toHaveLength(1);
+    expect(html).not.toMatch(/<script|foreignObject|href=|url\(|<img/i);
+    expect(html).toContain('img-src \'none\'');
+  });
+
+  it('classeur : les valeurs du graphique en tableau, toutes en texte (aucune formule)', async () => {
+    const budget = await app.call('finance.budget', { projectId });
+    const equivalent = chartTable(budgetCockpitChartModel(budget));
+    const r = await exportTo('graphique.xlsx', { format: 'xlsx', sections: ['budget', 'budgetChart'] });
+    const rows = xlsxRows(r.path);
+    const at = rows.findIndex((x) => x[0] === 'Graphique du budget');
+    expect(at).toBeGreaterThan(rows.findIndex((x) => x[0] === 'Budget'));
+    expect(rows[at + 1]).toEqual(equivalent.columns);
+    expect(rows.slice(at + 2, at + 2 + equivalent.rows.length)).toEqual(equivalent.rows);
+    const sheet = zipEntries(r.path).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
+    expect(sheet).not.toContain('<f>');
+  });
+
+  it('une seule lecture du budget pour le tableau et la figure ; graphique non demandé : pas de figure', async () => {
+    const calls: string[] = [];
+    await exportDashboard(await spyCtx(calls), { projectId, today: TODAY, sections: ['budget', 'budgetChart'], format: 'pdf', targetPath: join(env.root, 'une-lecture.pdf'), overwrite: false });
+    expect(calls.filter((m) => m === 'finance.budget')).toHaveLength(1);
+    await exportTo('sans-graphique.pdf', { sections: ['budget'] });
+    expect(lastHtml()).not.toMatch(/<svg|Graphique du budget/);
+  });
+
+  it('encart « Budget » masqué : graphique demandé, jamais lu ni écrit', async () => {
+    const detail = await app.call('projects.get', { id: projectId });
+    const known = ['builtin:avancement', 'builtin:prochaine-action', 'builtin:prochaine-reunion', 'builtin:prochain-jalon', 'builtin:retards', 'builtin:blocages', 'builtin:decisions', 'module:reports', 'module:risks', 'module:finance', 'module:documents', 'builtin:alertes', 'builtin:propositions', 'builtin:activite'];
+    const data: DashboardOverlay = { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: known, hidden: ['module:finance'], known };
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data });
+    const calls: string[] = [];
+    await exportDashboard(await spyCtx(calls), { projectId, today: TODAY, sections: ['budget', 'budgetChart'], format: 'pdf', targetPath: join(env.root, 'masque.pdf'), overwrite: false });
+    expect(calls).not.toContain('finance.budget');
+    expect(lastHtml()).not.toMatch(/<svg|Graphique|Totaux du budget|Licences/);
+  });
+
+  it('droits : compte sans lecture du budget — ni graphique ni tableau, aucun signe d’existence, aucun refus inscrit ; demandé quand même : erreur claire, rien d’écrit', async () => {
+    await member('Sans budget', [group('projects'), group('items'), canExport]);
+    const before = denials();
+    const pdf = await exportTo('sans-budget.pdf');
+    const html = lastHtml();
+    expect(readFileSync(pdf.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(html).not.toMatch(/<svg|Graphique|Totaux du budget|1\s500/);
+    const xlsx = await exportTo('sans-budget.xlsx', { format: 'xlsx' });
+    expect(JSON.stringify(xlsxRows(xlsx.path))).not.toMatch(/Graphique|Totaux du budget|Montant prévu/);
+    expect(denials()).toBe(before);
+    await expect(exportTo('force-graphique.pdf', { sections: ['budgetChart'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(join(env.root, 'force-graphique.pdf'))).toBe(false);
   });
 });

@@ -16,7 +16,10 @@
  * examiner » depuis l'étape E2, « Météo du projet » et « Marchés et achats » depuis les étapes E3 et E4, D-265) ; seul un
  * encart de module inconnu, ajouté plus tard sans lecture pour l'export, est nommé (`omitted`, tableau « Encarts non
  * repris »). Météo et marchés : texte et chiffres par les règles du noyau de leurs modules (`weatherCardText`,
- * `procurementCockpitFigures`), les mêmes que les encarts de l'écran (CH-12).
+ * `procurementCockpitFigures`), les mêmes que les encarts de l'écran (CH-12). Graphique du budget (étape E5) : une figure
+ * « graphique » du document (`budgetCockpitChartModel`, la règle de l'écran, modèle validé par `checkChartModel`), placée
+ * après les tableaux et suivie de son tableau de valeurs dans le PDF ; dans le classeur, ses valeurs en tableau. Il n'est là
+ * que si le budget a été lu (section `budgetChart` demandée, encart « Budget » affiché) : sinon, aucun signe du graphique.
  */
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
@@ -36,7 +39,8 @@ import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
-import type { PrintDocument, PrintTable } from './print-html';
+import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
+import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const NO_VALUE = '—';
@@ -56,8 +60,8 @@ export interface DashboardExportPlan {
   sections: DashboardExportSection[];
 }
 
-/** Encarts de modules repris dans le fichier (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { reports: 'weather', risks: 'risks', finance: 'budget', procurement: 'procurement', documents: 'documents' };
+/** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -99,7 +103,7 @@ export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: 
         continue;
       }
       cards.push({ id, kind: 'module', key: card.key, label });
-      sections.add(s);
+      for (const x of s) sections.add(x);
     } else {
       const view = def.views.find((v) => v.key === card.view);
       if (!view) continue;
@@ -152,6 +156,8 @@ export interface DashboardPrintInput {
   weather?: WeatherCardSource | null;
   /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
   procurement?: ProcurementSummary;
+  /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
+  budgetChart?: boolean;
   footer: string;
 }
 
@@ -329,7 +335,8 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
     },
     f.alertCount === 0
       ? note(alerts, 'Aucune alerte sur les marchés et achats.')
-      : { heading: counted(alerts, f.alertCount), columns: ['Niveau', 'Message'], rows: f.alerts.map((a) => [a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
+      : // n2 : mots neutres (« Dépassement », « Seuil d'alerte » sont ceux du budget, faux pour un préavis ou une facture sans commande).
+        { heading: counted(alerts, f.alertCount), columns: ['Niveau', 'Message'], rows: f.alerts.map((a) => [a.level === 'danger' ? 'Alerte forte' : 'Alerte', a.message]) },
   ];
 }
 
@@ -337,9 +344,34 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);
   if (key === 'documents') return [documentsTable(input.documents)];
-  if (key === 'finance') return input.budget ? budgetTables(input.budget) : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
+  if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
   if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, 'Votre compte ne lit pas les risques de ce projet.')];
   return [];
+}
+
+/** Titre de la figure du graphique du budget (et de son tableau de valeurs dans le classeur). */
+export const BUDGET_CHART_HEADING = 'Graphique du budget';
+/** Phrase écrite à la place du graphique quand son modèle est refusé par la validation (jamais le libellé refusé). */
+export const BUDGET_CHART_REFUSED = 'Le graphique du budget n’a pas pu être dessiné : un libellé du budget n’est pas admis dans un graphique (balise, caractère de contrôle ou plus de 120 signes). Ses valeurs sont dans le tableau « Budget ».';
+
+/**
+ * Modèle du graphique du budget, validé, ou `null` : graphique non demandé, budget non lu ou non configuré, aucune barre
+ * (l'écran n'en dessine pas non plus), ou modèle refusé (`refused`).
+ */
+function budgetChartModel(input: DashboardPrintInput): { chart: ReturnType<typeof checkChartModel> | null; refused: boolean } {
+  const b = input.budget;
+  if (!input.budgetChart || !b || !b.configured) return { chart: null, refused: false };
+  const model = budgetCockpitChartModel(b);
+  if (model.categories.length === 0) return { chart: null, refused: false };
+  try {
+    return { chart: checkChartModel(model), refused: false };
+  } catch {
+    return { chart: null, refused: true };
+  }
+}
+
+function budgetChartRefused(input: DashboardPrintInput): PrintTable[] {
+  return budgetChartModel(input).refused ? [note(BUDGET_CHART_HEADING, BUDGET_CHART_REFUSED)] : [];
 }
 
 export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
@@ -354,5 +386,9 @@ export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocumen
   }
   if (input.omitted.length > 0) tables.push({ heading: 'Encarts non repris', columns: ['Encart', 'Raison'], rows: input.omitted.map((o) => [o.label, o.reason]) });
   const name = input.projectCode ? `${input.projectCode} — ${input.projectName}` : input.projectName;
-  return { title: `Tableau de bord — ${name}`, subtitle: `Situation au ${formatDateFr(input.today)}`, tables, footer: input.footer, orientation: 'portrait' };
+  // Étape E5 : la figure du graphique du budget, si l'encart « Budget » est repris et le budget lu.
+  const figures: PrintFigure[] = [];
+  const chart = input.cards.some((c) => c.kind === 'module' && c.key === 'finance') ? budgetChartModel(input).chart : null;
+  if (chart) figures.push({ kind: 'chart', heading: BUDGET_CHART_HEADING, chart });
+  return { title: `Tableau de bord — ${name}`, subtitle: `Situation au ${formatDateFr(input.today)}`, tables, footer: input.footer, orientation: 'portrait', ...(figures.length > 0 ? { figures } : {}) };
 }
