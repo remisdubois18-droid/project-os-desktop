@@ -10,8 +10,8 @@ import { ReminderPanel } from '../../src/renderer/features/reminders/ReminderCen
 import { WORKDAYS_NOTE, WORKDAYS_UNREAD } from '../../src/renderer/features/reminders/reminders-model';
 
 const empty: Reminders = {
-  groups: (['overdue', 'milestones', 'meetings', 'soon', 'decisions'] as const).map((key) => ({ key, lines: [] })),
-  counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 },
+  groups: (['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules'] as const).map((key) => ({ key, lines: [] })),
+  counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 },
   total: 0,
 };
 

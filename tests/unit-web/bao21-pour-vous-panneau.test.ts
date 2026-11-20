@@ -15,7 +15,7 @@ import { activityNoticesRelevant } from '../../src/renderer/features/reminders/a
 import * as section from '../../src/renderer/features/reminders/activity-section';
 import { ReminderPanel } from '../../src/renderer/features/reminders/ReminderCenter';
 
-const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 };
+const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 };
 const cases = computeCaseReminders([{ id: 'p1', name: 'Tableau', cards: [{ id: 'c1', ref: 'C-1', title: 'Payer', dues: ['2026-11-01'] }] }], '2026-11-19');
 const board = { groups: [{ key: 'overdue' as const, lines: [] }, { key: 'soon' as const, lines: [] }], counts: { overdue: 0, soon: 0 }, total: 0, skippedDone: 0 };
 

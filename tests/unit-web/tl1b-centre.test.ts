@@ -19,10 +19,10 @@ import { REMINDERS_EMPTY, badgeName, lineRoute, skippedMessages } from '../../sr
 const line = (over: Partial<ReminderLine> & Pick<ReminderLine, 'group'>): ReminderLine => ({
   projectId: 'p1', projectName: 'Tableau perso', itemId: 'c1', ref: 'C-1', title: 'Appeler le plombier', date: '2026-10-27', days: -3, phaseKey: null, ...over,
 });
-const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 };
+const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 };
 const project: Reminders = {
   groups: [{ key: 'overdue', lines: [{ ...line({ group: 'overdue' }), projectName: 'Alpha', ref: 'A-1', title: 'Relancer', itemId: 'a1' }] }, { key: 'milestones', lines: [] }, { key: 'meetings', lines: [] }, { key: 'soon', lines: [] }, { key: 'decisions', lines: [] }],
-  counts: { overdue: 1, milestones: 0, meetings: 0, soon: 0, decisions: 0 },
+  counts: { overdue: 1, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 },
   total: 1,
 };
 function cards(lines: ReminderLine[]): BoardCardReminders {
