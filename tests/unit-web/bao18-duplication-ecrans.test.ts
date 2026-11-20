@@ -39,7 +39,7 @@ const form = (over: Partial<ProjectCopyFormProps> = {}) =>
       ...over,
     }),
   );
-const skipped = { notChosen: 0, parentsAtRoot: 0, refsCleared: 0, requiredDatesKept: 0, linksOutside: 0, linksOtherKind: 0, projectRefsCleared: 0 };
+const skipped = { notChosen: 0, archived: 0, labelsUnused: 0, parentsAtRoot: 0, refsCleared: 0, requiredDatesKept: 0, linksOutside: 0, linksOtherKind: 0, projectRefsCleared: 0 };
 const result = (over: Partial<ProjectCopyResult> = {}): ProjectCopyResult => ({
   project: { id: 'n1', name: 'Copie de Refonte' } as Project,
   stopped: false,
@@ -117,6 +117,15 @@ describe('le bilan', () => {
     expect(s).toContain('1 dépendance vers un autre projet ou un élément non dupliqué n’est pas reprise.');
     expect(s).toContain('1 élément est rangé à la racine : leur parent n’est pas dupliqué.');
     expect(s).toContain('2 dates obligatoires sont gardées : elles ne se vident pas.');
+  });
+  it('cartes archivées et étiquettes non posées : dites au bilan, au singulier comme au pluriel', () => {
+    const one = M.projectCopyOutcome(result({ skipped: { ...skipped, archived: 1, labelsUnused: 1 } }), 'X');
+    expect(one).toContain('1 carte archivée du tableau n’est pas dupliquée.');
+    expect(one).toContain('1 étiquette posée sur aucun élément dupliqué n’est pas recréée.');
+    const many = M.projectCopyOutcome(result({ skipped: { ...skipped, archived: 3, labelsUnused: 2 } }), 'X');
+    expect(many).toContain('3 cartes archivées du tableau ne sont pas dupliquées.');
+    expect(many).toContain('2 étiquettes posées sur aucun élément dupliqué ne sont pas recréées.');
+    expect(M.PROJECT_COPY_NEVER).toContain('Les cartes archivées du tableau.');
   });
   it('arrêté : projet en partie créé, à ouvrir ; source inchangée', () => {
     expect(M.projectCopyOutcome(result({ complete: false, stopped: true, itemsDone: 1, linksDone: 0 }), 'X')).toBe(
