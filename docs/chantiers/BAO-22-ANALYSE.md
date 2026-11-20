@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relances 1 et 2 appliquées (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relances 1, 2 et 3 appliquées (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -292,6 +292,20 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
   tableau de l'onglet. Une fois BAO-19 intégré, une petite reprise dans `src/renderer/features/analyses/pareto-chart.ts` seulement : part cumulée
   en courbe, nombres en barres avec l'unité « quantité ». Aucun fichier commun touché par BAO-22.
 
+- **BAO-22-D7 (zone SD, `src/backend/modules/sync/service.ts`, relance 3)** : réaligner une analyse dont l'**archivage** (ou la restauration) a été
+  refusé au point. Constat, figé par `tests/integration/bao22-deux-postes.test.ts` (deuxième essai, « Limite constatée ») : B archive une analyse
+  (rev 1 → 2) ; A la modifie sur la rev 1 et arrive le premier au point ; l'archivage de B est refusé au point (`CONFLICT`), reste `refused` dans
+  `sync_ops` de B, n'ouvre aucun conflit et n'est pas défait : l'analyse reste archivée sur B seulement (`archived_at` non nul sur B, nul au point et
+  sur A). La modification de A s'applique bien sur B (révision réalignée par la relance 3). Le module ne peut pas défaire seul cet archivage : rien
+  ne lui dit, au rejeu d'une opération reçue, qu'une écriture locale a été refusée. Demande, au choix du responsable de SD : (a) traiter un refus
+  d'`analysis.archive` ou `analysis.restore` comme le refus d'un changement de façon de compter, `noteModeChangeRefused` (`sync/service.ts` ≈ l. 2571,
+  appelé ≈ l. 2998) : `realign_requested` posé, la copie reprend l'état du point en fin de synchronisation, l'écriture refusée versée au dossier de
+  récupération ; ou (b) une règle commune à toutes les tables de module répliquées (une écriture refusée au point demande le réalignement des lignes
+  qu'elle a touchées), dont les analyses ne seraient qu'un cas. Essai attendu : dans le deuxième essai, après `settle`, `onB.archived_at` nul comme au
+  point (les deux lignes `expect(onB.archived_at).not.toBeNull()` et suivantes à retourner par le responsable de SD, qui m'en avertit). En attendant,
+  le guide (`docs/guide/06-risques-budget.md`, section « Analyses du projet ») dit où l'analyse reste archivée et comment la restaurer ; la
+  restauration faite sur B est acceptée au point et rend l'analyse identique partout (même essai).
+
 ## Questions au propriétaire
 
 1. **Ishikawa et matrice : tableau, ou dessin ?** Proposition appliquée en attendant : des tableaux dans ce chantier (rapides,
@@ -485,3 +499,57 @@ et 3 non touchées. Conteneur sans dépendances au départ : `npm ci --ignore-sc
 - Non fait ici (orchestrateur) : D1 à D6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
 - Décisions ouvertes : questions 1 à 4 au propriétaire ; réalignement commun d'un archivage refusé (limite ci-dessus) ; étape 1b (après l'étape 2 de
   BAO-17) ; étape 3 (après D1).
+2026-11-20 — **relance 3** (relecture de suivi indépendante « à corriger »), partie de `claude/bao-22-analyse` (`75079d0`, relance 2 ; la copie
+locale était en retard sur le distant : mise à jour en avance rapide avant tout travail). Étapes 1b et 3 non touchées. Conteneur sans dépendances au
+départ : `npm ci --ignore-scripts` (sortie 0).
+- **1. Révision décalée après le règlement** — fait.
+  - `src/backend/modules/analyses/service.ts:144` (`nextRev`) : une écriture acceptée qui porte `rev` rend **toujours `rev + 1`**, à l'origine, au
+    point et sur un poste qui la reçoit ; pour une opération reçue, la révision locale décalée (écriture de ce poste refusée au point) est donc
+    remise sur celle du point, jamais `rev locale + 1`. Employé `:205` (modification) et `:240`, `:246` (archivage, restauration).
+  - `:201-206` : une modification acceptée **sans changement ici** fait aussi avancer la révision (aucun événement) — sinon un poste dont le contenu
+    local diffère garderait une autre révision que le point. Changement de comportement assumé : l'attente « ni révision ni événement » de
+    `tests/integration/bao22-analyses.test.ts:74-76` devient « aucun événement, révision avancée » (révisions suivantes décalées d'un cran,
+    `:78-89`).
+  - `:229-241` : archiver une analyse déjà archivée (ou restaurer une analyse non archivée) **avec** `rev` contrôle la révision et la fait avancer ;
+    sans `rev`, rien ne change (`bao22-analyses.test.ts:84-85`). C'est ce qui rend la restauration de B acceptée au point (point 2).
+  - `:130-135` (`write`, `atInstant` comme `boards/templates.ts:97`) : l'heure écrite dans `updated_at` est celle de l'opération journalisée ;
+    sans cela, l'origine et le rejeu différaient d'une milliseconde (constaté en ajoutant `updated_at` à la comparaison).
+  - Essai `tests/integration/bao22-deux-postes.test.ts:54` : `ROW` compare aussi `rev`, `updated_at`, `updated_by`. `:164` nouvel essai « B modifie
+    de nouveau après le règlement » : B relit la version du point (même révision), modifie, synchronise : acceptée au point, lignes identiques sur
+    A, B et le point, une seule écriture refusée (la première de B) ; puis A modifie sur la révision reçue : acceptée, rien d'écrasé.
+  - Rouge d'abord (code de la relance 2, sortie gardée) : **Tests 3 failed (3)** — essai 1 : ligne de B ≠ ligne du point (`rev`) ; essai 2 : ligne de
+    B ≠ ligne de A dès la création (`updated_at` …078Z contre …079Z) ; essai 3 : `expected 3 to be 2` (révision de B 3, point 2). Vert ensuite :
+    **Tests 3 passed (3)** ; avec `bao22-analyses` : **Tests 16 passed (16)**.
+  - Mutations tuées (3) : M1 `nextRev` = `rev locale + 1` (3 échecs) ; M2 `write` sans `atInstant` (3 échecs) ; M3 restauration sans effet sans
+    avance de révision (2 échecs : `bao22-analyses` et deuxième essai de `bao22-deux-postes`).
+  - **Renvoi (`resendWith`) vérifié** : `src/backend/modules/sync/service.ts:4126` n'est appelé que par `sync/index.ts:612` (conflit « code de
+    projet ») ; une écriture d'analyse refusée n'ouvre aucun conflit, elle **ne peut pas être renvoyée**. Le guide le promettait (« elle peut être
+    renvoyée ») : corrigé, `docs/guide/06-risques-budget.md:214-217` (non renvoyée ; l'analyse prend la version du point ; la personne refait sa
+    modification, acceptée partout — c'est l'essai `:164`).
+- **2. Archivage divergent** — demande écrite, écart gardé, limite au guide.
+  - Demande **BAO-22-D7** (« Demandes au coordinateur ») : réalignement par SD d'un archivage ou d'une restauration d'analyse refusé au point
+    (forme proposée : comme `noteModeChangeRefused`, `sync/service.ts` ≈ l. 2571, ou règle commune aux tables de module), avec l'essai à retourner.
+  - Essai qui fige l'écart gardé : `tests/integration/bao22-deux-postes.test.ts:137-141` (archivée sur B seulement après `settle`). Prolongé
+    `:142-161` : sur B, « Restaurer » (révision lue sur B) est acceptée au point et rend les trois lignes identiques ; archiver de nouveau est accepté
+    et archive partout.
+  - Guide `docs/guide/06-risques-budget.md:219-223` : où l'analyse reste archivée (ce poste seulement), comment la retrouver (onglet « Analyses »,
+    « Afficher les archivées », mention « archivée »), comment revenir à l'état commun (« Restaurer », puis archiver de nouveau si voulu), réalignement
+    automatique demandé.
+- Commandes exécutées (décomptes recopiés de la sortie) :
+  - `npm run typecheck` au début : sortie 0 ; à la fin : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` au début et à la fin : « Verdict : aucun chevauchement trouvé » (« À
+    examiner par la revue (2) », déjà connus).
+  - `npx vitest run tests/integration/bao22-deux-postes.test.ts` : rouge **Tests 3 failed (3)**, puis vert **Tests 3 passed (3)**.
+  - `npx vitest run` sur `bao22-analyses`, `bao22-pareto-ishikawa`, `bao22-deux-postes`, `bao22-pareto`, `bao22-droits`, `bao22-pareto-ecran`,
+    `f3b-garde-inventaire`, `recovery-fields-inventory`, `f1a-classement-tables`, `connectors-portees` : **Test Files 10 passed (10), Tests 101 passed (101)**.
+  - `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts` : **2 passed**
+    (relancé parce que la révision d'un enregistrement change côté service ; écran non touché).
+  - `npx vitest run tests/unit tests/unit-web` : **Test Files 6 failed | 851 passed | 2 skipped (859) ; Tests 16 failed | 10542 passed | 72 skipped
+    (10630)**. Les mêmes qu'aux relances 1 et 2 : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-matrix`, `formats-pieces` (lecteur
+    OneNote, composant `build/one` absent du conteneur, connus, non touchés), `migrations-frozen` (D2), `aud-8-journal-actions` (D4). Aucun nouveau.
+- Limites : une opération reçue **sans** `rev` (archivage ou restauration appelés sans révision ; l'écran la donne toujours) avance la révision
+  locale d'un cran, qui peut rester décalée ; l'archivage refusé reste divergent jusqu'à D7 ; l'écriture refusée reste présentée sur le poste mais
+  n'est pas renvoyable (aucun conflit ouvert pour une analyse).
+- Non fait ici (orchestrateur) : D1 à D7, question 4, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
+- Décisions ouvertes : questions 1 à 4 au propriétaire ; D7 (réalignement d'un archivage refusé) ; étape 1b (après l'étape 2 de BAO-17) ; étape 3
+  (après D1).

@@ -71,19 +71,24 @@ describe('cycle de vie d’une SWOT', () => {
     expect(edited.rev).toBe(2);
     expect(edited.data).toEqual({ ...SWOT, strengths: ['Équipe motivée', 'Sponsor présent'] });
 
-    // Enregistrer sans rien changer : ni révision ni événement.
+    // Enregistrer sans rien changer : aucun événement, mais la révision avance (relance 3 : toute écriture acceptée qui
+    // porte `rev` rend `rev + 1`, sur chaque poste et au point, pour que les révisions restent égales partout).
     const same = await app.call('analysis.update', { projectId: alpha, id: created.id, rev: 2, title: 'Diagnostic', data: edited.data });
-    expect(same.rev).toBe(2);
+    expect(same.rev).toBe(3);
+    expect(same.data).toEqual(edited.data);
 
-    const archived = await app.call('analysis.archive', { projectId: alpha, id: created.id, rev: 2 });
-    expect(archived).toMatchObject({ archived: true, archivedBy: 'Responsable', rev: 3 });
+    const archived = await app.call('analysis.archive', { projectId: alpha, id: created.id, rev: 3 });
+    expect(archived).toMatchObject({ archived: true, archivedBy: 'Responsable', rev: 4 });
     expect(await app.call('analysis.list', { projectId: alpha })).toEqual([]);
     expect((await app.call('analysis.list', { projectId: alpha, includeArchived: true })).map((a) => a.id)).toEqual([created.id]);
     // Une analyse archivée ne se modifie pas.
-    expect((await failure(app.call('analysis.update', { projectId: alpha, id: created.id, rev: 3, title: 'X', data: SWOT }))).code).toBe('IMMUTABLE');
+    expect((await failure(app.call('analysis.update', { projectId: alpha, id: created.id, rev: 4, title: 'X', data: SWOT }))).code).toBe('IMMUTABLE');
+    // Archiver de nouveau : sans `rev`, rien ne change ; avec une révision dépassée, refus `CONFLICT`.
+    expect((await app.call('analysis.archive', { projectId: alpha, id: created.id })).rev).toBe(4);
+    expect((await failure(app.call('analysis.archive', { projectId: alpha, id: created.id, rev: 3 }))).code).toBe('CONFLICT');
 
-    const restored = await app.call('analysis.restore', { projectId: alpha, id: created.id, rev: 3 });
-    expect(restored).toMatchObject({ archived: false, archivedAt: null, archivedBy: null, rev: 4 });
+    const restored = await app.call('analysis.restore', { projectId: alpha, id: created.id, rev: 4 });
+    expect(restored).toMatchObject({ archived: false, archivedAt: null, archivedBy: null, rev: 5 });
 
     const history = (await app.call('history.list', { projectId: alpha })) as unknown as { items?: { action: string; data: any; changes: any[] }[] } | { action: string; data: any; changes: any[] }[];
     const events = (Array.isArray(history) ? history : (history.items ?? [])).filter((e) => e.action.startsWith('analysis.'));
