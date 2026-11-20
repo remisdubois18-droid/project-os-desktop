@@ -10,7 +10,7 @@
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
+import type { TimesheetReviewPeriodRow, TimesheetReviewSettings, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
 import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
@@ -20,7 +20,7 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
-import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
@@ -32,6 +32,8 @@ import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
 import { NoteField } from './NoteField';
 import { ReplanView } from './ReplanView';
+import { lockedDays, refusalText } from './review';
+import { ReviewView } from './ReviewView';
 import {
   cancelledVarianceText,
   cellKey,
@@ -65,6 +67,8 @@ interface Loaded {
   calendars: WorkcalCalendars | null;
   /** Droit de saisir les temps de la personne affichée dans ce projet (aperçu des droits du compte, jamais un appel « pour voir »). */
   entry: EntryPermission;
+  /** R-c : réglage de la validation des temps (tout lecteur du projet) et, au viseur, les états par personne et période. */
+  review: TimesheetReviewSettings;
 }
 
 const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -104,6 +108,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
+  // R-c : jours couverts par un visa posé (cases désactivées, phrase rattachée) ; périodes refusées de la personne, avec le motif.
+  const locks = useMemo(() => lockedDays(week.review), [week.review]);
+  const lockId = `timesheets-lock-${useId()}`;
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
   // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
@@ -181,9 +188,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               onChange={(e) => type(r.itemId, d, e.target.value)}
               onKeyDown={(e) => move(e, i, k)}
               onFocus={() => setActive({ itemId: r.itemId, day: d })}
-              disabled={!writable || busy}
+              disabled={!writable || busy || locks.has(d)}
               aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}${hasNote ? ', avec une note' : ''}`}
-              aria-describedby={[access.reason ? reasonId : null, writable ? noteId : null].filter(Boolean).join(' ') || undefined}
+              aria-describedby={[access.reason ? reasonId : null, locks.has(d) ? lockId : null, writable ? noteId : null].filter(Boolean).join(' ') || undefined}
               aria-invalid={invalid ? true : undefined}
               data-row={i}
               data-day={k}
@@ -258,6 +265,16 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           </tfoot>
         </table>
       </div>
+      {locks.size > 0 && (
+        <p className="timesheets-note" role="note" id={lockId} data-timesheets="verrou">
+          {[...new Set(locks.values())].join(' ')} Jours verrouillés : {[...locks.keys()].map((d) => dayLongName(d)).join(', ')}. La réestimation du reste à faire reste possible.
+        </p>
+      )}
+      {(week.review?.refusals ?? []).map((r) => (
+        <p key={`${r.start}|${r.end}`} className="timesheets-note" role="note" data-timesheets="refus">
+          {refusalText(r)}
+        </p>
+      ))}
       <div id={noteId} className="timesheets-note-zone">
         {!writable ? (
           // Lecture seule (cases désactivées) : les notes de la semaine sont listées, lues par la personne et le responsable seulement.
@@ -558,6 +575,12 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                 </td>
                 <td className="timesheets-num" data-col="realise">
                   {formatAmount(summary.totals.actual)} <span className="muted small">{FOOTER_WORDS.actual}</span>
+                  {summary.notReviewed !== undefined && (
+                    <span className="muted small" data-timesheets="non-vises">
+                      {' '}
+                      ({notReviewedText(summary.notReviewed, unit, formatAmount)})
+                    </span>
+                  )}
                 </td>
                 {showMine && <td />}
                 <td className="timesheets-num" data-col="reste">
@@ -633,7 +656,9 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
       // autre personne n'est rendue par le serveur qu'avec « Saisir les temps d'une autre personne » : c'est alors ce droit qui compte.
       const own = week.person !== null && week.person.id === week.self?.id;
       const entry = await permissionFor(own || !week.person ? 'timesheets.set' : 'timesheets.setFor', projectId);
-      return { account, week, summary, calendars, entry };
+      // R-c : lecture toujours permise (le service rend le réglage à tout lecteur du projet, les états au seul viseur).
+      const review = await callFor(account, 'timesheets.reviewSettings', { projectId });
+      return { account, week, summary, calendars, entry, review };
     },
     [projectId, weekOf, personId],
     concerns,
@@ -730,6 +755,46 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       <SummaryTable data={data} ctx={ctx} onChanged={reload} />
+      <ReviewSection data={data} ctx={ctx} onChanged={reload} />
     </div>
+  );
+}
+
+/** R-c — section « Validation des temps » : appels du réglage et des décisions, sous le compte lu au chargement ; aucun appel « pour voir ». */
+function ReviewSection({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectContext; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const ids = useId();
+  const projectId = ctx.project.id;
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+      toast.success(done);
+      onChanged();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const target = (r: TimesheetReviewPeriodRow) => ({ projectId, personId: r.personId, start: r.start, end: r.end });
+  return (
+    <>
+      <ErrorBanner error={error} title="Validation non enregistrée." />
+      <ReviewView
+        ids={ids}
+        settings={data.review}
+        unit={data.summary.unit ?? ''}
+        writable={projectWritable(ctx.project)}
+        busy={busy}
+        onSettings={(mode: ReviewMode, period: ReviewPeriod) => run(() => callFor(data.account, 'timesheets.setReviewSettings', { projectId, mode, period }), 'Réglage de la validation des temps enregistré')}
+        onApprove={(r) => run(() => callFor(data.account, 'timesheets.approve', target(r)), 'Période visée')}
+        onUnapprove={(r) => run(() => callFor(data.account, 'timesheets.unapprove', target(r)), r.state === 'approved' ? 'Visa retiré' : 'Refus retiré')}
+        onRefuse={(r, reason) => run(() => callFor(data.account, 'timesheets.refuse', { ...target(r), reason }), 'Période refusée')}
+      />
+    </>
   );
 }

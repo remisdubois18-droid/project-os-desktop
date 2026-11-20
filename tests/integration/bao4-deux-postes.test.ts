@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { testEnv } from '../helpers/backend';
 import { app, banc, BOOT, nettoyer, rows, settle } from './doc-versions-montage';
 
@@ -111,5 +112,37 @@ describe('BAO-4 : temps passés, deux postes', () => {
     // Après les échanges : les lignes de A sont restées locales, le témoin est appliqué.
     expect(ops()).toEqual(local);
     expect(rows<{ state: string }>(a, "SELECT state FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")).toEqual([{ state: 'applied' }]);
+  }, 180_000);
+
+  it('R-c : réglage, visa et refus (avec son motif) restent sur A — rien au point ni sur B ; aucune ligne locale de `sync_ops` ne garde un paramètre', async () => {
+    const { a, b, p, projectId } = await montageTemps();
+    const item = await a.call('items.create', { projectId, typeKey: 'action', title: 'Migration', fields: { charge: 10 } });
+    const hugo = (await a.call('people.add', { name: 'Hugo' })).people.find((x) => x.name === 'Hugo')!.id;
+    // Dates calculées à partir du jour : deux semaines finies (il y a 14 et 28 jours).
+    const today = toIsoDate(new Date());
+    const [d1, d2] = [addDays(today, -14), addDays(today, -28)];
+    await a.call('timesheets.setFor', { projectId, personId: hugo, entries: [{ itemId: item.id, day: d1, quantity: 1 }, { itemId: item.id, day: d2, quantity: 2 }] });
+    await a.call('timesheets.setReviewSettings', { projectId, mode: 'visa', period: 'week' });
+    const s1 = await a.call('timesheets.reviewSettings', { projectId });
+    const week = (d: string) => s1.periods!.find((r) => r.personId === hugo && r.start <= d && d <= r.end)!;
+    await a.call('timesheets.approve', { projectId, personId: hugo, start: week(d1).start, end: week(d1).end });
+    await a.call('timesheets.refuse', { projectId, personId: hugo, start: week(d2).start, end: week(d2).end, reason: 'Motif Zéphyrin' });
+    await a.call('timesheets.unapprove', { projectId, personId: hugo, start: week(d1).start, end: week(d1).end });
+    await a.call('timesheets.approve', { projectId, personId: hugo, start: week(d1).start, end: week(d1).end });
+    await settle(a, b);
+    for (const x of [b, p]) {
+      expect(count(x, 'timesheets_review_settings')).toBe(0);
+      expect(count(x, 'timesheets_visas')).toBe(0);
+      expect(rows(x, "SELECT method FROM sync_ops WHERE method LIKE 'timesheets.%'")).toEqual([]);
+      expect(JSON.stringify(rows(x, 'SELECT * FROM sync_ops'))).not.toContain('Zéphyrin');
+    }
+    expect(count(a, 'timesheets_visas')).toBe(2);
+    expect(rows(a, 'SELECT mode, period FROM timesheets_review_settings')).toEqual([{ mode: 'visa', period: 'week' }]);
+    const ops = rows<{ method: string; state: string; params: string | null }>(a, "SELECT method, state, params FROM sync_ops WHERE method LIKE 'timesheets.%' ORDER BY local_seq");
+    expect(ops.map((o) => o.method)).toEqual(['timesheets.setFor', 'timesheets.setReviewSettings', 'timesheets.approve', 'timesheets.refuse', 'timesheets.unapprove', 'timesheets.approve']);
+    for (const o of ops) expect(o, o.method).toMatchObject({ state: 'local', params: null });
+    expect(JSON.stringify(rows(a, 'SELECT * FROM sync_ops'))).not.toContain('Zéphyrin');
+    // B lit le réglage de son poste : « Pas de validation ».
+    expect(await b.call('timesheets.reviewSettings', { projectId })).toMatchObject({ mode: 'none' });
   }, 180_000);
 });
