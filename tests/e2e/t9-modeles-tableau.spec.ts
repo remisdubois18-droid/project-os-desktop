@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 const toProjects = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
@@ -124,7 +125,7 @@ test('un autre compte ne voit pas mes modèles ; un compte à lecture partielle 
   await sansCodeSurCePoste(page);
   // Les modèles de l'espace individuel (clé `local`) ne suivent pas le premier compte : on garde celui-ci en tant que Camille.
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Équipe' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await keepModel(page, 'Modèle de Camille', false);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
@@ -141,7 +142,7 @@ test('un autre compte ne voit pas mes modèles ; un compte à lecture partielle 
   // Lou ne voit aucun modèle de Camille.
   expect((await api<{ models: unknown[] }>(page, 'boardmodel.list', {})).models).toEqual([]);
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Équipe' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   const menuCount = await menu(page).count();
   if (menuCount > 0) {

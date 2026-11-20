@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -68,7 +69,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   const today = isoToday();
   const items = await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId });
   const idOf = (ref: string) => items.find((i) => i.ref === ref)!.id;
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(4);
   for (const t of ['Kanban', 'Liste', 'Calendrier', 'Planning']) await expect(page.getByRole('tab', { name: t, exact: true })).toBeVisible();
 
@@ -130,13 +131,13 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   await page.keyboard.press('Escape');
 
   // 5. Calendrier : la carte au bon jour, les cartes sans échéance comptées ; Planning : une barre ; Liste : cinq colonnes.
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.getByText('1 élément sans date non affiché')).toBeVisible();
   await shot(page, 'tl1-calendrier');
-  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row[data-item-ref="C-3"]')).toBeVisible();
   await shot(page, 'tl1-planning');
-  await page.getByRole('tab', { name: 'Liste', exact: true }).click();
+  await ongletProjet(page, 'Liste', { exact: true });
   for (const h of ['Réf', 'Titre', 'Responsable', 'Début', 'Échéance']) await expect(page.getByRole('columnheader', { name: new RegExp(h) })).toBeVisible();
   await shot(page, 'tl1-liste');
 });
@@ -148,14 +149,14 @@ test('deux tableaux : aucun filtre ni état de l’un ne subsiste dans l’autre
   const a = await createBoard(page, 'Tableau A', 2);
   const itemA = (await api<{ id: string }[]>(page, 'items.list', { projectId: a }))[0]!;
   await api(page, 'items.update', { id: itemA.id, rev: itemA.id ? (await api<{ rev: number }>(page, 'items.get', { id: itemA.id })).rev : 1, fields: { echeance: addDays(isoToday(), -3) } });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await page.getByTestId('kanban-filter-open').click();
   await page.getByRole('dialog', { name: 'Filtrer les cartes' }).getByTestId('kanban-filter-overdue').check();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-date-passed-note')).toBeVisible();
   await page.getByRole('link', { name: 'Projets' }).first().click().catch(() => page.getByRole('button', { name: 'Projets' }).first().click());
   await createBoard(page, 'Tableau B', 2);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-date-passed-note')).toHaveCount(0);
   await expect(page.locator('.kanban-card')).toHaveCount(2);
 });

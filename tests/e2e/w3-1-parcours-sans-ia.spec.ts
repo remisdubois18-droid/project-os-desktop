@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { isoToday, launch, passerEnEquipe, sandbox, shot } from './app';
 import { appelPont as appel } from './helpers/compte-equipe';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -392,7 +393,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await creer.click();
   await expect(page.getByRole('heading', { name: /Projet d’essai/ })).toBeVisible();
   // Action : échéance avant le début → refus dit en français, la fenêtre reste ouverte avec la saisie.
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog().getByLabel('Titre').fill('Essai');
   await dialog().getByLabel('Début').fill('2026-12-10');
@@ -427,7 +428,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
   // Réunion sans objet ; recherche d'une seule lettre.
   await page.getByRole('button', { name: 'Projet d’essai' }).first().click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog().getByLabel('Objet').fill('');
   await expect(dialog().getByRole('button', { name: 'Planifier' })).toBeDisabled();
@@ -459,7 +460,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Essai clavier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog().getByLabel('Titre').fill('Première action');
   await dialog().getByRole('button', { name: 'Créer' }).click();

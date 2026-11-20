@@ -16,6 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { focusVisible } from './helpers/w3-1-ecran';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -412,7 +413,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ecran(page, 'nouveau projet, nom et questions');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
-    await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await ongletProjet(page, 'Étapes et jalons');
     await expect(documents).toContainText('Fiche de demande');
     await documents.getByRole('button', { name: 'Créer ce document' }).click();
     await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminé', exact: true }).click();
@@ -460,7 +461,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   await test.step('08 — le projet sait qu’une version existe ; examen sans écriture', async () => {
     await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByText('Projet A', { exact: true }).first().click();
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
     await ecran(page, 'fiche du projet');
     const avant = await lire<Json>(page, 'projects.get', { id: (await lire<Json[]>(page, 'projects.list'))[0]!.id });
@@ -493,7 +494,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     dialog = page.getByRole('dialog');
     await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByText('Projet A', { exact: true }).first().click();
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
     const tranches = page.locator('[data-migration="tranches"]');
     await expect(tranches).toContainText('Non applicable : projet géré sous la version 1.0.0 — validé par');

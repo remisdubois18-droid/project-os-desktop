@@ -17,6 +17,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -135,7 +136,7 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
     await navigation.getByRole('button', { name: 'Projets', exact: true }).click();
     await expect(page.locator('.project-card', { hasText: 'Alpha' })).toBeVisible();
     await page.locator('.project-card', { hasText: 'Alpha' }).click();
-    await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
+    await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
     await expect(notice).toHaveCount(0);
 
     // Aucun appel contrôlé ajouté : aucun refus n'est inscrit pendant le parcours (« Lister les projets » n'est plus refusée).

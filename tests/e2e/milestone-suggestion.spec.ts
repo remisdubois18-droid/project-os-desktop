@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('durée indicative au Studio, date suggérée retenue sur action puis modifiée, historique', async () => {
   const s = sandbox();
@@ -41,7 +42,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet jalonné');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   const suggested = addDays(isoToday(), 20);
   const row = page.locator('tr[data-phase="cadrage"]');
   const input = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
@@ -64,7 +65,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await expect(row.locator('[data-suggestion="cadrage"]')).not.toContainText('retenue');
 
   // Historique : les deux modifications, la première comme date suggérée.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const history = page.locator('.project-history');
   await expect(history).toContainText(`Jalon « Validation du cadrage » prévu le ${formatDateFr(suggested)} (date suggérée par la méthode)`);
   await expect(history).toContainText(`Jalon « Validation du cadrage » prévu le ${formatDateFr(moved)} (au lieu du ${formatDateFr(suggested)})`);

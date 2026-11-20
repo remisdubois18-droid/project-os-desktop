@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>;
 
@@ -99,7 +100,7 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à points');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
 
   // Le point d'information se décide sans rien arrêter ; le passage reste refusé tant que le point obligatoire manque.
   const liste = page.getByRole('list', { name: 'Points de validation de l’étape' });

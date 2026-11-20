@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('examiner, accepter puis annuler une migration de méthode', async () => {
   const s = sandbox();
@@ -40,7 +41,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await expect(dialog).toBeHidden();
 
   // Examen de l'impact puis migration.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.2.0' }).click();
   await expect(dialog).toContainText('Durée (jours calendaires)');
   await expect(dialog).toContainText('Nouveau champ');
@@ -49,19 +50,19 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Méthode simple · v1.2.0')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Préparer le marché' }).click();
   await expect(dialog.locator('#item-f-duree')).toContainText('10');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Retour arrière : le projet revient en 1.0.0, la durée disparaît.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Annuler la migration' }).click();
   // W4-4 : la confirmation est la fenêtre de l'application (jamais la boîte du système).
   await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
   await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('migration');
   await app.close();
 });
@@ -94,7 +95,7 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
     { v1: noteMethod(), v11: noteMethodRenamed(), path: template, bindings: NOTE_BINDINGS, key: NOTE_METHOD_KEY },
   );
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
   const impact = page.getByRole('dialog').locator('[data-migration="documents"]');
   await expect(impact).toContainText('Modèles de documents à revoir');
@@ -129,10 +130,9 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
     await call('methods.publish', { key: v2.key, version: v2.version });
   });
   await page.getByRole('button', { name: 'Suivi des usages' }).first().click();
-  const moduleTab = page.getByRole('tab', { name: 'Réunions', exact: true });
-  await expect(moduleTab).toHaveCount(1);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).filter((n) => n === 'Réunions')).toHaveLength(1);
 
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
   const dialog = page.getByRole('dialog');
   const row = dialog.locator('[data-migration="trait"]');
@@ -145,8 +145,8 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
   await expect(page.getByText('Méthode à usages · v1.1.0')).toBeVisible();
 
   // Le module ne présente plus la réunion ; la vue de la méthode la garde, avec ses données.
-  await expect(moduleTab).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Réunions');
+  await ongletProjet(page, 'Registre des réunions');
   await expect(page.getByText('Point d’étape')).toBeVisible();
   await app.close();
 });

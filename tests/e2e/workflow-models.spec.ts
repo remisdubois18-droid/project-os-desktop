@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans un projet', async () => {
   const s = sandbox();
@@ -69,7 +70,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await dialog.getByLabel('Titre').fill('Rédiger le rapport');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(row).toContainText('Rédiger le rapport');
   await expect(row).toContainText('Premier jet');

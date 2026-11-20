@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sandbox, sansCodeSurCePoste, shot } from './app';
 import { api, boardMenuButton, chooseBoardEntry, chooseColumnEntry, column, columnMenuButton, setupBoard } from './helpers/tl2-menus';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 
@@ -140,8 +141,8 @@ test('un compte sans droit d’enregistrer ne voit pas « Garder comme modèle d
   const before = await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 });
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits des modèles' }).click();
-  await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
-  await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   // Aucune entrée de modèles dans le menu du tableau, ni dans celui d'une colonne ; le texte du modèle n'est nulle part.
   if ((await boardMenuButton(page).count()) > 0) {

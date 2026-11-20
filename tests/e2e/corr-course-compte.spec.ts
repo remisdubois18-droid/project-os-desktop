@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -21,7 +22,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 test('CORR-COURSE-COMPTE : changements de compte pendant les chargements du tableau de bord, du Kanban et de la répartition — aucun refus inscrit, sauf le témoin', async () => {
   test.setTimeout(300_000);
@@ -60,7 +60,7 @@ test('CORR-COURSE-COMPTE : changements de compte pendant les chargements du tabl
   for (let round = 0; round < 4; round++) {
     for (const name of names) {
       // Changement de compte lancé tout de suite après l'ouverture de la rubrique : aucune attente de fin de lecture.
-      await tab(page, name).click();
+      await ongletProjet(page, name, { exact: true });
       if (name === 'Tableau de bord') {
         const toggle = page.getByTestId('board-spread-toggle');
         if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();

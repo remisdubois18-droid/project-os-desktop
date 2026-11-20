@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -132,7 +133,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('link', { name: 'Projet cases' }).or(page.getByRole('button', { name: 'Projet cases' })).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(late(page, 'A-1')).toHaveText(/^1 case en retard/);
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const again = page.getByRole('dialog').getByTestId('checklist-block');

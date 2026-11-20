@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -47,7 +48,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   }
 
   // Suppression depuis la fiche : la confirmation annonce la corbeille.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Première action' }).click();
   // W4-4 : la confirmation est la fenêtre de l'application (titre et boutons en français), pas la boîte du système.
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
@@ -61,7 +62,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toHaveCount(1);
 
   // Onglet « Éléments supprimés » : A-1 avec date et auteur, A-2 absent.
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   const trash = page.getByTestId('trash');
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toContainText('Première action');
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toContainText(/le .* par /);
@@ -76,17 +77,17 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toHaveCount(0);
   await expect(trash).toContainText('Aucun élément supprimé dans ce projet.');
   await shot(page, 'a4-corbeille-02-vide', { hideNotifications: true });
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText(/\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2}/);
 
   // Historique du projet : suppression puis restauration.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.getByText(/Restauration|restaur/i).first()).toBeVisible();
   await expect(page.getByText(/Suppression|suppr/i).first()).toBeVisible();
 
   // Supprimer de nouveau, relancer : la corbeille contient encore A-1 ; bascule « Tous les projets ».
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Première action' }).click();
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
   await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
@@ -94,7 +95,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: /Méthode simple/ }).first().click();
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   await expect(page.getByTestId('trash').locator('tr[data-item-ref="A-1"]')).toBeVisible();
   await page.getByRole('button', { name: 'Tous les projets' }).click();
   await expect(page.getByRole('heading', { name: 'Méthode simple', level: 3 })).toBeVisible();
@@ -141,7 +142,7 @@ test('équipe : un compte limité à la lecture ouvre l’onglet sans refus insc
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   const trash = page.getByTestId('trash');
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toContainText('Action supprimée');
   await expect(page.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
@@ -154,7 +155,7 @@ test('équipe : un compte limité à la lecture ouvre l’onglet sans refus insc
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await expect(page.getByTestId('current-account')).toContainText('Camille');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   await page.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect(page.getByText('A-1 « Action supprimée » est revenu dans le projet « Alpha ».')).toBeVisible();
 

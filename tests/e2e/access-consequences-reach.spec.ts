@@ -11,6 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot, passerEnEquipe, prendreCompte, creerCompte } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l34-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -70,7 +71,7 @@ async function createProject(page: Page, name: string) {
 
 /** Planifie une réunion dans le projet ouvert (Méthode simple : le type « Réunion » porte le trait meeting). */
 async function planMeeting(page: Page, title: string) {
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill(title);

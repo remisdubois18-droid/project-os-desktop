@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { api, boardOf, col, colId, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const doneIds = async (page: Page, projectId: string) => (await api<{ done: { itemId: string }[] }>(page, 'board.getDone', { projectId })).done.map((d) => d.itemId);
 const cardId = async (page: Page, projectId: string, title: string) => (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!.id;
@@ -54,7 +55,7 @@ test('bouton de carte : le créer dans la fiche, l’appuyer, attendre l’état
   // Relancer : le bouton est retrouvé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click().catch(() => undefined);
+  await ongletProjet(page, 'Kanban', { exact: true }).catch(() => undefined);
   const again = await api<{ buttons: { title: string }[] }>(page, 'automation.list', { projectId });
   expect(again.buttons.map((b) => b.title)).toEqual(['Terminer la carte']);
   await app.close();
@@ -139,7 +140,7 @@ test('compte à lecture limitée : ni section « Boutons » ni entrée « Automa
   await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Limité' }).click();
-  await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   const menu = page.getByTestId('kanban-board-menu');
   if ((await menu.count()) > 0) {

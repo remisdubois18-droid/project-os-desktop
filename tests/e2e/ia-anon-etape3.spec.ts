@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -79,7 +80,7 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    await ongletProjet(page, 'Actions', { exact: true });
     await page.getByRole('button', { name: TITLE }).click();
     const fill = page.locator('[data-assistant-fill]');
     await expect(fill).toBeVisible();
@@ -169,7 +170,7 @@ test('relance 1 — remplir un champ « personne » : aucun nom ne part, le vrai
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    await ongletProjet(page, 'Actions', { exact: true });
     await page.getByRole('button', { name: TITLE }).click();
     const fill = page.locator('[data-assistant-fill]');
     await fill.getByText('Remplir un champ avec l’assistant').click();

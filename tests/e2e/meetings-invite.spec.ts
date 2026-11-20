@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -29,7 +30,7 @@ async function createProject(page: Page, name: string) {
 }
 
 async function planMeeting(page: Page, title: string) {
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill(title);
@@ -53,7 +54,7 @@ async function createAccount(page: Page, name: string) {
 async function openMeeting(page: Page, projectName: string, meetingTitle: string) {
   await nav(page, 'Projets');
   await page.locator('button.project-card', { hasText: projectName }).click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row', { hasText: meetingTitle }).click();
   await expect(page.getByRole('heading', { name: new RegExp(meetingTitle) })).toBeVisible();
 }

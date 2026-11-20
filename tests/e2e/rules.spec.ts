@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogation tracée', async () => {
   const s = sandbox();
@@ -43,7 +44,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(dialog).toBeHidden();
 
   // Contrôle bloquant : échéance avant le début.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   // Ce clic ouvre le dialogue d'édition : dispatchEvent évite la course où le fond du dialogue intercepte le clic retenté.
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).dispatchEvent('click');
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
@@ -61,7 +62,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await dialog.getByRole('button', { name: 'En cours' }).click();
   await expect(dialog.locator('.rule-warning')).toContainText('devrait avoir un responsable');
   await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="alertes"]')).toContainText('A-1');
 
   // Dérogation : décision prise sans décideur ni date, avec justification.
@@ -70,7 +71,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await dialog.getByLabel('Titre').fill('Lancer la consultation');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Lancer la consultation' }).dispatchEvent('click');
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Exception justifiée…' }).click();
@@ -78,7 +79,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await dialog.getByRole('button', { name: 'Passer avec une exception justifiée', exact: true }).click();
   await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByLabel('Exceptions justifiées uniquement').check();
   const rows = page.locator('.project-history tbody tr');
   await expect(rows).toHaveCount(1);

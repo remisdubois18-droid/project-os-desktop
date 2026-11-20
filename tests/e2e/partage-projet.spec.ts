@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot, passerEnEquipe, creerCompte } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -43,7 +44,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await createProject(page, 'Ancien projet');
 
   // En mode individuel, le projet n'a pas d'onglet « Partage ».
-  await expect(page.getByRole('tab', { name: 'Partage' })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).not.toContain('Partage');
 
   // Passage en équipe : les projets existants ont l'administratrice pour propriétaire.
   await nav(page, 'Membres et rôles');
@@ -60,7 +61,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await expect(page.getByRole('table', { name: 'Rôles' }).getByText('rôle système du partage')).toHaveCount(3);
 
   await openProject(page, 'Ancien projet');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="proprietaire"]')).toContainText('Camille Test');
 
   // Nina n'a aucun rôle : elle crée son projet et l'ouvre.
@@ -69,7 +70,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await nav(page, 'Projets');
   await expect(page.getByRole('button', { name: /Ancien projet/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Projet de Nina/ }).first().click();
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="proprietaire"]')).toContainText('Nina');
 
   // Elle partage seule : Max en Lecture, puis en Modification.
@@ -85,7 +86,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   // Max (Modification) travaille dans le projet, mais ne gère pas la liste.
   await useAccount(page, 'Max');
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="lecture-seule"]')).toContainText('géré');
   await expect(page.getByRole('button', { name: 'Donner accès' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Changer le propriétaire' })).toHaveCount(0);
@@ -98,7 +99,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await page.getByLabel('Max lit tout l’espace').click();
   await expect(page.getByLabel('Max lit tout l’espace')).toBeChecked();
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await page.getByLabel('Nouveau propriétaire').selectOption({ label: 'Max' });
   await expect(page.getByRole('button', { name: 'Changer le propriétaire' })).toBeDisabled();
   await page.getByLabel('L’ancien propriétaire garde').selectOption('read');
@@ -112,7 +113,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await useAccount(page, 'Max');
   await openProject(page, 'Ancien projet');
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.getByRole('button', { name: 'Changer le propriétaire' })).toBeVisible();
 
   // Relance : espace rouvert, compte choisi, propriétaire et accès conservés.
@@ -121,7 +122,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   await nav(page, 'Membres et rôles');
   await expect(page.getByTestId('access-current-account')).toHaveText('Max');
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="proprietaire"]')).toContainText('Max');
   await expect(page.locator('tr[data-account="Nina"]').getByLabel('Accès de Nina', { exact: true })).toHaveValue('read');
   await app.close();
@@ -161,13 +162,13 @@ test('N+1 en lecture seule, retrait du lien, projet sans propriétaire actif tra
   await expect(page.getByRole('button', { name: /Projet de Nina/ }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Projet de Léa/ })).toHaveCount(0);
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="lecture-seule"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Donner accès' })).toHaveCount(0);
   await shot(page, 'n-plus-un-01-max-lit');
   await useAccount(page, 'Nina');
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="n-plus-un"]')).toContainText('Max (équipe de Nina)');
   await expect(page.locator('tr[data-account="Max"]')).toHaveCount(0);
 
@@ -198,7 +199,7 @@ test('N+1 en lecture seule, retrait du lien, projet sans propriétaire actif tra
   await transfer.click();
   await expect(box).toHaveCount(0);
   await openProject(page, 'Projet de Nina');
-  await page.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(page, 'Partage');
   await expect(page.locator('[data-sharing="proprietaire"]')).toContainText('Léa');
   await app.close();
 });

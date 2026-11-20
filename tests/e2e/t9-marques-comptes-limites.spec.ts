@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -61,7 +62,7 @@ test('comptes limités : favoris propres à chaque compte, aucun nom de projet n
   await page.getByRole('button', { name: 'Mettre en favori : Alpha confidentiel' }).click();
   await expect(favorites(page).locator('.project-card-title')).toHaveText(['Alpha confidentiel']);
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Alpha confidentiel' }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await expect(recents(page).locator('.project-card-title')).toHaveText(['Alpha confidentiel']);
 

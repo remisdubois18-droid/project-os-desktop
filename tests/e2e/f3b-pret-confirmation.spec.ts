@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -90,7 +91,7 @@ async function openProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 async function openItem(page: Page, title: string): Promise<void> {
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: title }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }

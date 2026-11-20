@@ -17,6 +17,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `meetings-slides.spec.ts` et `b1-visionneuse.spec.ts` : exigé
@@ -97,7 +98,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     const ref = g.document.item.ref;
     await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
     const target = join(out, 'Présentation de lancement v1.pdf');

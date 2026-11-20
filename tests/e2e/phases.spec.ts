@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
@@ -23,7 +24,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
 
   // Un livrable créé pendant le cadrage y est rattaché.
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await ongletProjet(page, 'Livrables');
   await page.getByRole('button', { name: '+ Livrable' }).click();
   await dialog.getByLabel('Titre').fill('Note d’objectifs');
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -31,16 +32,16 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.locator('tr[data-item-ref="L-1"]')).toContainText('Cadrage');
 
   // Planning des jalons (F-3) : date prévue dépassée → signalée au tableau de bord.
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   const planned = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
   await planned.fill(addDays(isoToday(), -3));
   await planned.press('Enter');
   await expect(stepper.locator('[aria-current="step"]')).toContainText('jalon le');
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('date dépassée');
 
   // Jalon non satisfait : prérequis expliqués, seuls refus et dérogation possibles ; refus motivé.
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ko').first()).toContainText('Au moins un livrable du cadrage est validé.');
   await expect(page.locator('.check-failing')).toContainText('L-1');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
@@ -79,7 +80,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.getByText('Toutes les étapes sont passées')).toBeVisible();
 
   // Clôture : l'action ouverte bloque ; on la termine puis on clôture avec un bilan.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const closure = page.locator('.closure-panel');
   await expect(closure.locator('.check-ko')).toContainText('Aucune action ne reste ouverte.');
   await closure.getByRole('button', { name: /Migrer les boîtes aux lettres/ }).click();
@@ -99,13 +100,13 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('.phase-passed')).toHaveCount(3);
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée');
   await page.getByRole('button', { name: 'Rouvrir le projet…' }).click();
   await page.getByRole('dialog').getByLabel('Motif de la réouverture').fill('Réserve budgétaire à lever');
   await page.getByRole('dialog').getByRole('button', { name: 'Rouvrir' }).click();
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('Projet rouvert — motif : « Réserve budgétaire à lever »');
   await expect(page.locator('.project-history')).toContainText('passage par exception justifiée');
   await app.close();

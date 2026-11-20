@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -34,7 +35,7 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
       await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
       await page.getByRole('button', { name: 'Projets', exact: true }).click();
       await page.getByRole('button', { name: 'Test interruption', exact: true }).first().click();
-      await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+      await ongletProjet(page, 'Réunions', { exact: true });
       await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Réunion fictive/ }).click();
       await page.evaluate(() => {
         const host = globalThis as unknown as MediaTestGlobal;

@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -129,7 +130,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await openProject(page, 'Alpha');
 
   // Chemin 1 — l'Historique : le bouton existe, la fiche s'ouvre avec « Restaurer A-1 » ; à la fermeture, le bouton d'ouverture reprend le focus.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const fromHistory = page.getByRole('button', { name: /A-1.*Première action/ }).first();
   await fromHistory.click();
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
@@ -139,7 +140,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await expect(fromHistory).toBeFocused();
 
   // Chemin 2 — l'onglet « Éléments supprimés » : « Ouvrir A-1 », restauration dans la fiche, fermeture : le focus reste dans l'onglet.
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   const panel = page.locator('.trash-panel');
   await expect(panel.locator('tr[data-item-id]')).toHaveCount(2);
   await shot(page, 'a5b-fiche-supprimee-03-onglet', { hideNotifications: true });
@@ -182,13 +183,13 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await expect(page.locator('body')).not.toBeFocused();
 
   // Instance réutilisée (leçon 6) : Alpha puis Bêta, sur l'Historique : rien d'Alpha ne se retrouve chez Bêta.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.getByRole('button', { name: /Première action/ }).first()).toBeVisible();
   await openProject(page, 'Bêta');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.getByRole('button', { name: /Carte de Bêta/ }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Première action|Seconde action/ })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   await expect(page.locator('.trash-panel').getByText('Carte de Bêta')).toBeVisible();
   await expect(page.locator('.trash-panel').getByText('Première action')).toHaveCount(0);
   // « Tous les projets » : deux projets ont chacun « A-1 » ; « Ouvrir A-1 » du groupe d'Alpha ouvre la fiche d'Alpha (lien direct).
@@ -276,7 +277,7 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await api(page, 'access.selectAccount', { accountId: accounts['observateur'] });
   await expect(page.getByTestId('current-account')).toContainText('Olivia');
   await openProject(page, 'Alpha');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1.*Première action/ }).first().click();
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
@@ -296,14 +297,14 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
   await expect(page.getByText(/Votre compte ne lit/).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Restaurer|Ouvrir A-1|Première action/ })).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Éléments supprimés' })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).not.toContain('Éléments supprimés');
   expect((await denialsSince(limited.id)).length).toBe(deniedBefore);
 
   // Contributeur : restaure depuis l'onglet « Éléments supprimés » ; et, avant, enregistre le titre d'une fiche supprimée.
   await api(page, 'access.selectAccount', { accountId: accounts['contributeur'] });
   await expect(page.getByTestId('current-account')).toContainText('Chloé');
   await openProject(page, 'Alpha');
-  await page.getByRole('tab', { name: 'Éléments supprimés' }).click();
+  await ongletProjet(page, 'Éléments supprimés');
   await page.locator('.trash-panel').getByRole('button', { name: 'Ouvrir A-1' }).click();
   const asRead = await api<{ rev: number; title: string }>(page, 'items.get', { id: made.alpha.a1 });
   await dialog.getByLabel('Titre').fill('Titre modifié dans une fiche supprimée');

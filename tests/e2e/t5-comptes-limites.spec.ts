@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -24,7 +25,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 const history = (page: Page) => api<{ seq: number; entityKind: string; action: string }[]>(page, 'history.list', { limit: 1000 });
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 async function start(s: Sandbox, projectName: string) {
   const { app, page } = await launch(s);
@@ -71,8 +71,8 @@ test('compte à lecture partielle : ni « Choisir des cartes », ni case, ni ref
 
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
-  await tab(page, 'Kanban').click();
+  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   const menu = page.getByTestId('kanban-board-menu');
   if ((await menu.count()) > 0) {
@@ -109,7 +109,7 @@ test('projet clos : plus d’entrée « Choisir des cartes » ni de case', async
   await api(page, 'items.create', { projectId, typeKey: 'carte', title: 'Carte', fields: {} });
   const project = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;
   await api(page, 'projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   const menu = page.getByTestId('kanban-board-menu');
   if ((await menu.count()) > 0) {
@@ -126,7 +126,7 @@ test('le mode se ferme quand le projet est clos par un autre poste : plus de bar
   const s = sandbox();
   const { app, page, projectId } = await start(s, 'Clos pendant le choix');
   await api(page, 'items.create', { projectId, typeKey: 'carte', title: 'Carte', fields: {} });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await page.getByTestId('kanban-board-menu').click();
   await page.getByRole('menuitem', { name: 'Choisir des cartes' }).click();
   await expect(page.getByTestId('kanban-select-bar')).toBeVisible();

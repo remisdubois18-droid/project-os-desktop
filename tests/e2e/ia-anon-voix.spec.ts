@@ -16,6 +16,7 @@ import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ok } from './helpers/fin-b2-api';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const lanAddress = (): string | null =>
   Object.values(networkInterfaces())
@@ -71,7 +72,7 @@ test('transcription en ligne : « la voix part telle quelle » est dit avant la 
 
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Projet voix' }).first().click();
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /Comité de pilotage/ }).click();
     const card = page.locator(`[data-recording-panel="${meeting.id}"]`).locator('[data-recording="comite.wav"]');
     await expect(card).toBeVisible();

@@ -12,6 +12,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 /** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Jour de l'application (AAAA-MM-JJ, local) décalé de `n` jours : l'horloge du navigateur, jamais une date écrite en dur. */
 const dayOf = (page: Page, n = 0): Promise<string> =>
@@ -49,7 +50,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   const next = await launch(s);
   await next.page.clock.install();
   await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   await expect(next.page.locator('.kanban-card')).toHaveCount(cards, { timeout: 30_000 });
   return next;
 }

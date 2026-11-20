@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'imports');
 
@@ -102,7 +103,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
 
   // 3. Le noyau n'annule pas par lot un changement de statut (il passe par le workflow) : le dit à l'écran.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
 
   // 3b. Troisième export (échéance changée, ligne ajoutée, aucun statut changé) : le lot s'annule.
@@ -115,7 +116,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 1 créé, 1 mis à jour, 4 inchangés, 0 ignoré, 0 en erreur.');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   const lot = page.locator('.imports-batch[data-batch="export-3.csv"]');
   await lot.getByRole('button', { name: 'Annuler ce lot…' }).click();
   const dialog = page.getByRole('dialog');
@@ -147,7 +148,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   expect(asana).toHaveLength(4);
   expect(asana.find((i) => i.title === 'Rédiger la charte graphique')!.state).toBe('en_cours');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
   await shot(page, 'conn-s1a-03-asana-annule');
   await app.close();
@@ -192,7 +193,7 @@ test('profils d’outils : numéro de ticket (clé externe), titre modifié retr
 
   // 3. Le compte rendu le dit ; le lot (aucun statut changé) s'annule et rend les anciens titres.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   const lot = page.locator('.imports-batch[data-batch="export-4.csv"]');
   await lot.getByRole('button', { name: 'Voir le détail' }).click();
   await expect(page.locator('[data-imports="cle-externe-lot"]')).toContainText('4 lignes retrouvées par le numéro de ticket');
@@ -261,7 +262,7 @@ test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second expor
 
   // 3. Le changement de statut n'est pas annulable par lot ; le troisième export (échéance et titre changés, aucun statut) l'est.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
   await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
   await openWithProfile(app, page, project, join(FIXTURES, 'redmine', 'export-3.csv'), redmine);
@@ -271,7 +272,7 @@ test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second expor
   await page.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText('Import terminé : 0 créé, 1 mis à jour, 4 inchangés, 0 ignoré, 0 en erreur.');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   await page.locator('.imports-batch[data-batch="export-3.csv"]').getByRole('button', { name: 'Annuler ce lot…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Motif de l’annulation').fill('Essai du profil Redmine');

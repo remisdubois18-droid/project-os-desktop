@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
@@ -84,7 +85,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await dialog.getByLabel('Titre').fill('Rédiger la note de cadrage');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
@@ -96,11 +97,11 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
 
   // L'action est terminée : le prérequis est rempli, validation, passage en réalisation.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Rédiger la note de cadrage' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ok').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();

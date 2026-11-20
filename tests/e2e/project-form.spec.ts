@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
@@ -45,7 +46,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en sections');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const general = page.locator('fieldset.form-section[data-section="informations_generales"]');
   await expect(general.locator('legend')).toHaveText('Informations générales');
   await expect(general.getByLabel('Objectif')).toBeVisible();
@@ -62,7 +63,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   // Relance : mise en page et valeur conservées.
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet en sections' }).first().click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const again = page.locator('details.form-section[data-section="calendrier"]');
   await again.locator('summary').click();
   await expect(again.getByLabel('Date de fin prévue')).toHaveValue('2026-12-31');

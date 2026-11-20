@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
 import { api, col, colId, header, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 async function openCopy(page: Page) {
@@ -79,7 +80,7 @@ test('le tableau avec ses cartes : cartes dans leurs colonnes et leur ordre ; re
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Ma copie/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   await app.close();
 });
@@ -139,7 +140,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   await page.getByRole('button', { name: 'Nouveau tableau' }).click();
   await page.getByLabel('Nom du tableau').fill('Second');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Kanban');
   const second = await openCopy(page);
   await expect(second.getByTestId('board-copy-name')).toHaveValue('Copie de Second');
   await page.keyboard.press('Escape');
@@ -148,7 +149,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.getByRole('button', { name: /Premier/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await menu(page).click();
   await expect(page.getByRole('menuitem', { name: 'Copier le tableau…' })).toBeVisible();
   await app.close();

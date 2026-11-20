@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -54,7 +55,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -63,7 +64,6 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 const openBtn = (page: Page, ref: string) => card(page, ref).locator('.kanban-card-open');
 const bar = (page: Page) => page.getByTestId('kanban-archive-bar');
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 const col = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"]`);
 const colMenu = (page: Page, columnId: string) => col(page, columnId).getByTestId('kanban-col-menu');
 const colId = async (page: Page, projectId: string, label: string) => (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns.find((c) => c.label === label)!.id;
@@ -190,10 +190,10 @@ test('archiver toutes les cartes de la colonne : la confirmation dit le nombre, 
   await page.getByRole('menuitem', { name: 'Archiver toutes les cartes de cette colonne' }).click();
   await dialog.getByTestId('archive-all-confirm').click();
   await expect.poll(() => refsIn(page, todo)).toEqual([]);
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(2);
   await expect(page.getByTestId('view-archive-mention')).toContainText('3 éléments archivés masqués.');
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const panel = await openPanel(page, 3);
   await expect(panel.locator('.archive-row[data-item-ref]')).toHaveCount(3);
   await page.keyboard.press('Escape');

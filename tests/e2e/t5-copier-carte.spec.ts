@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,7 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   await api(page, 'checklist.toggle', { id: first, done: true });
   await api(page, 'comment.add', { itemId: c1, text: 'Un commentaire à ne pas copier' });
   await api(page, 'board.setDone', { itemId: c1, done: true });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   const before = await api<{ id: string; rev: number; rank: string }[]>(page, 'items.list', { projectId });
 
@@ -120,7 +121,7 @@ test('copier au clavier seul ; « Enregistrez d’abord la carte » quand la fic
   const { app, page, projectId, make } = await actionBoard(s, 'Copier au clavier');
   const c1 = await make('Première carte');
   await make('Seconde carte');
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await card(page, 'A-1').locator('.kanban-card-open').focus();
   await page.keyboard.press('Enter');

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox } from './app';
 import { call, ok, refused } from './helpers/fin-b2-api';
+import { ongletsProjet } from './helpers/onglets-projet';
 
 interface Config { id: string; rev: number; enabled: boolean; consent: { assistants?: string[] } | null; lastTest: { ok?: boolean } | null }
 interface Preview { fingerprint: string }
@@ -34,7 +35,7 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveCount(0);
+    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistants');
     // Sans connexion, aucun envoi n'est possible : refus du serveur de l'application.
     const fake = { configId: item.id, projectId: project.id, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: TEXT };
     await refused(page, 'providers.preview', fake);

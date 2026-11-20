@@ -13,6 +13,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -95,7 +96,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   page.on('pageerror', (e) => problems.push(e.message));
   await firstProject(page, s);
 
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
   await shot(page, 'a2-01-onglet-vide');
 
@@ -159,7 +160,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Premier projet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Plan de projet').click();
   await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
@@ -183,7 +184,7 @@ test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », 
   const { app, page } = await launch(s);
   await firstProject(page, s);
   await twoActions(page);
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   const card = page.locator('[data-example-model="offer"]');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Tableau de suivi');
@@ -216,8 +217,8 @@ test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », 
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
   // Le modèle est publié : la carte a disparu (onglet rouvert, aucun document sélectionné).
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Sélectionnez un document')).toBeVisible();
   await expect(page.locator('[data-example-model]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ajouter le modèle d’exemple' })).toHaveCount(0);
@@ -239,7 +240,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('[data-example-model="unavailable"]')).toContainText('Pas de modèle d’exemple pour cette méthode');
   await expect(page.locator('[data-example-model="offer"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ajouter le modèle d’exemple' })).toHaveCount(0);
@@ -273,8 +274,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await firstProject(page, s);
   await twoActions(page);
   // L'onglet « Documents » est dans la famille « Documents ».
-  await expect(page.locator('.tab-group-label')).toContainText(['Documents']);
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toContain('Documents');
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter un document…' }).click();
   const add = page.getByRole('dialog', { name: 'Ajouter un document' });
@@ -289,8 +290,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect(page.getByRole('dialog', { name: 'Générer un document' })).toContainText('Aucun modèle publié pour la méthode de ce projet.');
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   await row(page, 'Plan de projet').click(); // déjà sélectionné : la carte n'est montrée que sans sélection
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('[data-example-model="offer"]').getByRole('button', { name: 'Ajouter le modèle d’exemple' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   await gen.getByLabel('Titre du document').fill('Suivi');
@@ -305,7 +306,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Premier projet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Suivi').click();
   await voirV1(page).click();
@@ -323,7 +324,7 @@ test('sans LibreOffice : le Word généré dit quoi faire ; le PDF et l’image 
     const { app, page } = await launch(s);
     await firstProject(page, s);
     await twoActions(page);
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('[data-example-model="offer"]').getByRole('button', { name: 'Ajouter le modèle d’exemple' }).click();
     const gen = page.getByRole('dialog', { name: 'Générer un document' });
     await gen.getByLabel('Titre du document').fill('Suivi');
@@ -370,7 +371,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await page.getByLabel('Version de la méthode').selectOption('1.3.0');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Documents');
 
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
@@ -378,7 +379,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.6.0' }).click();
   await expect(dialog).toContainText('1.6.0');
   await shot(page, 'a2-10-migration-1-6-0');
@@ -386,10 +387,10 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
   await shot(page, 'a2-11-fiche-projet-migre');
-  await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.getByRole('button', { name: 'Préparer le marché' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByRole('button', { name: 'Ajouter un document…' })).toBeVisible();
   await app.close();
 });

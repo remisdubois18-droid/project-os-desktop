@@ -16,8 +16,8 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
-const documentsTab = (page: Page) => page.getByRole('tab', { name: 'Documents', exact: true });
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -63,7 +63,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
   await api(page, 'documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
 
   // Génération par l'écran.
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
@@ -88,16 +88,16 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
   await shot(page, 'fmt-pptx-ecart', { hideNotifications: true });
 
   // Aucune correction silencieuse ; report confirmé seulement.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser l’intranet');
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   await row.getByRole('button', { name: 'Reporter dans la donnée : Projet — Objectif' }).click();
   await expect(dialog).toContainText('Nouvelle valeur (lue dans le document) : Moderniser et simplifier l’intranet');
   await dialog.getByRole('button', { name: 'Confirmer le report' }).click();
   await expect(dialog).toBeHidden();
   await expect(doc.locator('tr[data-divergence="objectif"]')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser et simplifier l’intranet');
 
   // Relance : version 2 et report conservés.
@@ -105,7 +105,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
   const second = await launch(s);
   const p2 = second.page;
   await p2.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await documentsTab(p2).click();
+  await ongletProjet(p2, 'Documents', { exact: true });
   await p2.locator('.documents-row[data-item-ref="N-1"]').click();
   const again = p2.locator('.documents-document[data-document-ref="N-1"]');
   await expect(again.locator('.documents-header')).toContainText('Version 2');

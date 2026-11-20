@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>;
 
@@ -108,7 +109,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à criticité');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const question = page.getByLabel('Niveau d’importance');
   await expect(question.locator('option')).toContainText(['Courant', 'Sensible', 'Vital']);
   await question.selectOption({ label: 'Vital' });
