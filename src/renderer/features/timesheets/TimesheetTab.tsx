@@ -4,7 +4,7 @@
  *
  * Droits : le **serveur** décide tout, par projet et par élément. L'écran n'appelle jamais « pour voir » : les lectures sont toujours
  * permises au catalogue (le service filtre) ; la saisie de ses temps n'est offerte qu'au compte qui en tient le droit dans ce projet, lu
- * dans l'aperçu de ses droits (`permissionFor`, D-260 : un compte en lecture seule lit, il ne saisit pas) ; la réestimation, que si le
+ * dans l'aperçu de ses droits (`permissionFor` ; D-260 : un Observateur lit, il ne saisit pas ; D-261 : un Valideur saisit les siens) ; la réestimation, que si le
  * serveur le dit par ligne (`canReestimate`) ; la saisie pour une autre personne, que s'il le dit (`canManage`). Chaque appel part sous le compte lu au chargement (`callFor`) : un changement de compte entre la lecture
  * et l'enregistrement est refusé par le noyau, jamais écrit sous un autre compte.
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
@@ -503,7 +503,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             ? week.team
               ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
               : 'Vous saisissez les temps de toute personne de la liste.'
-            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (votre rôle lit ce projet sans le modifier)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.`}{' '}
+            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (aucun de vos rôles ne porte le droit de saisir ses temps dans ce projet)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.`}{' '}
           Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
         </p>
         <div className="timesheets-toolbar">
