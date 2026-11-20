@@ -3,7 +3,8 @@
  * un avenant créé depuis le marché (référence préremplie), une commande et une facture liées ; l'onglet montre les montants et
  * l'alerte de plafond ; l'encart du tableau de bord la reprend ; le marché dont la fin tombe dans trois jours de travail est
  * dans « Échéances proches » du centre « Rappels » ; registre par la vue liste générique ; projet clos : lecture seule ;
- * compte sans droit sur le module : aucun appel, aucun refus inscrit au Journal.
+ * compte sans droit sur le module : aucun appel, aucun refus inscrit au Journal. Étape 5 : la date limite de préavis d'un
+ * marché ouvert est dans « Échéances des modules » du centre « Rappels » (point d'extension de BAO-11), absente sans le droit.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -80,6 +81,8 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
     title: 'Marché de maintenance',
     fields: { numero: 'M-2026-01', titulaire: fo.id, montant_initial: 1000, plafond: 1000, date_fin: addDays(isoToday(), 2) },
   });
+  // Étape 5 : marché à reconduire, fin dans 40 jours, préavis de 38 jours → date limite de préavis dans 2 jours.
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'marche', title: 'Marché à reconduire', fields: { date_fin: addDays(isoToday(), 40), preavis_jours: 38 } });
 
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Marchés et achats', { exact: true });
@@ -127,7 +130,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await ongletProjet(page, 'Tableau de bord');
   const cockpit = page.locator('[data-cockpit="marches"]');
   await expect(cockpit).toContainText('Marchés et achats');
-  await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('1');
+  await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('2');
   await expect(cockpit).toContainText(/consommé 950\s€, soit 95 % du plafond/);
 
   // Rappels existants (rôle « échéance » = date de fin) : fin dans 2 jours = 3 jours de travail (aujourd'hui et la fin compris).
@@ -136,6 +139,14 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   const panel = page.getByTestId('reminders-panel');
   await expect(panel.locator('[data-group="soon"]')).toContainText('Marché de maintenance');
   await expect(panel.locator('[data-group="soon"]')).toContainText('dans 3 jours de travail');
+  // Étape 5 : préavis du marché par le point d'extension « échéances des modules » (BAO-11), en jours de travail.
+  const notice = panel.locator('[data-group="modules"]');
+  await expect(notice.getByRole('heading')).toHaveText('Échéances des modules (1)');
+  await expect(notice).toContainText('Préavis du marché : Marché à reconduire');
+  await expect(notice).toContainText('dans 3 jours de travail');
+  await expect(notice).not.toContainText('Marché de maintenance');
+  await expect(panel.locator('[data-group="soon"]')).not.toContainText('Marché à reconduire');
+  await shot(page, 'bao10-03-rappels-preavis');
   await page.keyboard.press('Escape');
 
   // Registre des marchés : vue liste générique du type (impression et exports des vues).
@@ -161,6 +172,12 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(page.locator('[data-procurement="sans-droit"]')).toContainText('lecture non accordée');
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="marches"]')).toContainText('non accordée');
+  // Sans le droit `procurement.summary` : aucun préavis dans le centre « Rappels » (la fin du marché, lue, y reste).
+  await page.getByTestId('reminders-button').click();
+  await expect(page.getByTestId('reminders-panel').locator('[data-group="soon"]')).toContainText('Marché de maintenance');
+  await expect(page.getByTestId('reminders-panel').locator('[data-group="modules"]')).toHaveCount(0);
+  await expect(page.getByTestId('reminders-panel')).not.toContainText('Préavis du marché');
+  await page.keyboard.press('Escape');
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   const denials = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
