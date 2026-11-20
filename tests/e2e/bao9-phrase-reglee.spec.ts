@@ -7,7 +7,8 @@
  * Parcours : variable hors liste refusée avec la phrase, avant tout appel ; phrase de l'espace enregistrée ; l'onglet du
  * projet la montre comme phrase employée ; phrase du projet enregistrée ; les deux panneaux en sont préremplis aux vraies
  * valeurs ; « Ne rien joindre » (Outlook) : variante du produit sans pièce jointe (m-c) ; envoi par la messagerie du projet
- * du texte prérempli, reçu tel quel ; « Revenir à la phrase de l'espace » : les panneaux reprennent celle de l'espace.
+ * du texte prérempli, reçu tel quel ; « Revenir à la phrase de l'espace » : les panneaux reprennent celle de l'espace ;
+ * relance 1 (m4) : une phrase réglée ailleurs pendant une modification garde le brouillon et propose de reprendre la reçue.
  * Envoi en page web (demande D8 : l'export Word n'est pas reproductible d'une seconde à l'autre).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -158,6 +159,20 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await expect(smtpPanel.getByLabel('Texte', { exact: true })).toHaveValue(fromSpace);
     await expect(outlook.getByLabel('Texte', { exact: true })).toHaveValue(fromSpace);
     expect(sim.mails).toHaveLength(0);
+
+    // 6. Relance 1 (m4) : une phrase réglée ailleurs pendant une modification n'efface pas le brouillon ; l'écran le dit et
+    //    propose de reprendre la version reçue. (Réglée ici par l'API, hors de ce formulaire, comme une phrase reçue.)
+    await ongletProjet(page, 'Communications', { exact: true });
+    const pjField = pj.getByLabel('Phrase', { exact: true });
+    await pjField.fill('Mon brouillon : {{reunion}}');
+    const current = await api<{ project: { rev: number } }>(page, 'mailsend.phrase', { projectId: project.id });
+    await api(page, 'mailsend.setProjectPhrase', { projectId: project.id, body: 'Reçue d’ailleurs : {{reunion}}', rev: current.project.rev });
+    await expect(pj.locator('[data-mailsend-phrase-newer]')).toContainText('Une version plus récente de cette phrase est arrivée');
+    await expect(pj.locator('[data-mailsend-phrase-source="project"]')).toBeVisible();
+    await expect(pjField).toHaveValue('Mon brouillon : {{reunion}}');
+    await pj.getByRole('button', { name: 'Reprendre la version reçue' }).click();
+    await expect(pjField).toHaveValue('Reçue d’ailleurs : {{reunion}}');
+    await expect(pj.locator('[data-mailsend-phrase-newer]')).toHaveCount(0);
   } finally {
     await app.close();
     await mail.close();

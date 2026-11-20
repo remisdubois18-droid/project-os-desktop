@@ -10,6 +10,11 @@
  * Lectures sans trace (`callIfAllowed`, `decisionFor`) : sans droit de lecture, rien n'est rendu ; sans droit de régler, la
  * phrase employée est montrée en lecture seule. Le noyau contrôle chaque appel ; l'écriture part épinglée au compte de la
  * décision (D-116). Même règle de la phrase qu'au serveur (`minutesPhraseProblem`), dite avant tout appel.
+ *
+ * Brouillon (relecture de niveau 3, relance 1, m4) : une phrase réglée ailleurs (autre poste, autre fenêtre) pendant que la
+ * personne modifie le champ **n'efface pas** sa modification : l'écran dit en une phrase qu'une version plus récente est
+ * arrivée et propose de la reprendre ; « Régler » enregistre alors le brouillon par-dessus la version reçue, en le sachant.
+ * Le brouillon n'est remis à la phrase réglée qu'après un enregistrement réussi d'ici, ou à la demande.
  */
 import { useId, useState } from 'react';
 import type { MailPhrases } from '../../../core/contracts/api/mailsend';
@@ -51,6 +56,17 @@ export function phraseView(level: PhraseLevel, phrases: MailPhrases): PhraseView
   return { own: own.body, rev: own.rev, updatedAt: own.updatedAt, updatedBy: own.updatedBy, effective: chosenMinutesPhrase(settings, true), fallback };
 }
 
+/** Modification en cours : texte saisi et révision sur laquelle il a été commencé. */
+export interface PhraseDraft {
+  text: string;
+  rev: number;
+}
+
+/** Une version réglée ailleurs est arrivée depuis le début du brouillon (et elle diffère du brouillon). */
+export function newerArrived(draft: PhraseDraft | null, view: Pick<PhraseView, 'rev' | 'own'>): boolean {
+  return draft !== null && draft.rev !== view.rev && draft.text !== view.own;
+}
+
 /** Raison qui empêche d'enregistrer, ou `null` (même règle qu'au serveur) ; texte inchangé : rien à enregistrer. */
 export function phraseSaveBlock(draft: string, own: string | null): string | null {
   return minutesPhraseProblem(draft) ?? (draft === own ? 'Phrase inchangée : rien à enregistrer.' : null);
@@ -81,13 +97,23 @@ export function PhraseSettingsForm(props: {
   busy: boolean;
   error: ApiError | null;
   notice: string | null;
-  onSave: (body: string | null, rev: number) => void;
+  /** Enregistre ; `true` quand l'enregistrement a réussi (le brouillon est alors remis à la phrase réglée). */
+  onSave: (body: string | null, rev: number) => Promise<boolean> | void;
+  /** Brouillon de départ (essais de rendu) ; absent : texte non touché. */
+  initialDraft?: PhraseDraft | null;
 }) {
   const uid = useId();
   const words = LEVEL_WORDS[props.level];
   const view = phraseView(props.level, props.phrases);
-  // `null` : texte non touché, il montre la phrase réglée à ce niveau, sinon la phrase de repli (point de départ).
-  const [draft, setDraft] = useState<string | null>(null);
+  // `null` : texte non touché, il montre la phrase réglée à ce niveau, sinon la phrase de repli (point de départ). Une phrase
+  // reçue d'ailleurs ne remplace jamais un brouillon (m4).
+  const [edit, setEdit] = useState<PhraseDraft | null>(props.initialDraft ?? null);
+  const draft = edit?.text ?? null;
+  const setDraft = (text: string) => setEdit((e) => ({ text, rev: e?.rev ?? view.rev }));
+  const newer = newerArrived(edit, view);
+  const save = async (body: string | null) => {
+    if ((await props.onSave(body, view.rev)) === true) setEdit(null);
+  };
   const shown = draft ?? view.own ?? view.fallback.body;
   const block = draft === null ? null : phraseSaveBlock(draft, view.own);
   return (
@@ -111,22 +137,30 @@ export function PhraseSettingsForm(props: {
               Rien n’est réglé ici : le champ montre la {MINUTES_PHRASE_SOURCE_LABELS[view.fallback.source]}, point de départ à modifier.
             </p>
           )}
+          {newer && (
+            <p className="small send-mail-phrase-newer" role="status" data-mailsend-phrase-newer>
+              Une version plus récente de cette phrase est arrivée{view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''} : votre modification est gardée, et « {words.save} » la remplacerait.{' '}
+              <Button size="sm" disabled={props.busy} onClick={() => setEdit(null)}>
+                Reprendre la version reçue
+              </Button>
+            </p>
+          )}
           {block && draft !== view.own && (
             <p className="small send-mail-block" role="note" data-mailsend-phrase-block>
               {block}
             </p>
           )}
           <div className="send-mail-actions">
-            <Button disabled={props.busy || draft === null || block !== null} onClick={() => draft !== null && props.onSave(draft, view.rev)}>
+            <Button disabled={props.busy || draft === null || block !== null} onClick={() => draft !== null && void save(draft)}>
               {words.save}
             </Button>
             {view.own !== null && (
-              <Button disabled={props.busy} onClick={() => props.onSave(null, view.rev)}>
+              <Button disabled={props.busy} onClick={() => void save(null)}>
                 {words.back}
               </Button>
             )}
             {draft !== null && (
-              <Button disabled={props.busy} onClick={() => setDraft(null)}>
+              <Button disabled={props.busy} onClick={() => setEdit(null)}>
                 Défaire la modification
               </Button>
             )}
@@ -174,7 +208,7 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
   const [notice, setNotice] = useState<string | null>(null);
   const data = q.data;
   if (!data?.phrases) return null;
-  const save = async (body: string | null, rev: number) => {
+  const save = async (body: string | null, rev: number): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -183,15 +217,17 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
       else await callFor(data.account, 'mailsend.setWorkspacePhrase', { body, rev });
       setNotice(body === null ? 'Réglage retiré.' : 'Phrase enregistrée.');
       q.reload();
+      return true;
     } catch (e) {
       setError(toApiError(e));
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const view = phraseView(props.level, data.phrases);
-  // Clé : la révision lue ; une phrase enregistrée ou reçue d'un autre poste remet le champ à la valeur réglée.
-  return <PhraseSettingsForm key={`${props.level}-${view.rev}`} level={props.level} phrases={data.phrases} canSet={data.canSet} busy={busy} error={error} notice={notice} onSave={(b, r) => void save(b, r)} />;
+  // Clé : le niveau et le projet seulement, jamais la révision : une phrase reçue d'un autre poste ne remet pas le champ
+  // (m4) ; le formulaire le dit et propose de la reprendre.
+  return <PhraseSettingsForm key={`${props.level}-${projectId ?? ''}`} level={props.level} phrases={data.phrases} canSet={data.canSet} busy={busy} error={error} notice={notice} onSave={save} />;
 }
 
 /**

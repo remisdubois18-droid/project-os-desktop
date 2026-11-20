@@ -898,6 +898,9 @@ describe('T1c — clés de changement réellement écrites (majeur 1 de la relec
       'links.update': () => ({ id: lien.id, dependencyType: 'ss', lagDays: 2 }),
       'analysis.update': () => ({ projectId: s.alpha, id: analysis.id, rev: rev('analyses', analysis.id), title: '  Analyse changée  ', data: { strengths: ['Force saisie'], weaknesses: [], opportunities: [], threats: [] } }),
       'report.update': () => ({ id: point.id, rev: rev('progress_reports', point.id), weather: 'bad', weatherNote: 'Note changée' }),
+      // BAO-9 R-2 (D16) : rien de réglé (révision 0).
+      'mailsend.setProjectPhrase': () => ({ projectId: s.alpha, body: 'Phrase du projet : {{reunion}}', rev: 0 }),
+      'mailsend.setWorkspacePhrase': () => ({ body: 'Phrase de l’espace : {{reunion}}', rev: 0 }),
       'portfolio.saveCriterion': () => ({ id: criterion.id, name: '  Critère changé  ', weight: 5, direction: 'higher_worse' }),
     };
     const updates = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'update').map(([m]) => m).sort();

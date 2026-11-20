@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MINUTES_MAIL_PHRASES, type SendRoute } from '../../src/core/connectors/send-choice';
 import type { MailPhrases } from '../../src/core/contracts/api/mailsend';
-import { PHRASE_SYNTAX_HELP, PhraseSettingsForm, phraseNotice, phraseSaveBlock, phraseView } from '../../src/renderer/components/send-by-mail/PhraseSettings';
+import { PHRASE_SYNTAX_HELP, PhraseSettingsForm, newerArrived, phraseNotice, phraseSaveBlock, phraseView } from '../../src/renderer/components/send-by-mail/PhraseSettings';
 import { MinutesMailForm } from '../../src/renderer/features/mailsend/MinutesMailPanel';
 
 const SOURCES = import.meta.glob(
@@ -119,6 +119,30 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(phraseNotice([{ entityKind: 'mailsend_phrase', action: 'updated' }])).toBe(true);
     expect(phraseNotice([{ entityKind: 'access_account', action: 'access.selected' }])).toBe(true);
     expect(phraseNotice([{ entityKind: 'item', action: 'updated' }])).toBe(false);
+  });
+
+  it('m4 : une version reçue d’ailleurs pendant une modification garde le brouillon, le dit en une phrase et propose de la reprendre', () => {
+    const form = (draft: { text: string; rev: number } | null) =>
+      unescape(
+        renderToStaticMarkup(
+          createElement(PhraseSettingsForm, { level: 'project', phrases: { project: level(PROJET, 2), workspace: level(ESPACE) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined, initialDraft: draft }),
+        ),
+      );
+    const kept = form({ text: 'Mon brouillon : {{reunion}}', rev: 1 });
+    expect(kept).toContain('>Mon brouillon : {{reunion}}</textarea>');
+    expect(kept).toMatch(/data-mailsend-phrase-newer="true">Une version plus récente de cette phrase est arrivée \(réglée le [^)]+ par Camille\) : votre modification est gardée, et « Régler pour ce projet » la remplacerait\./);
+    expect(kept).toContain('Reprendre la version reçue</button>');
+    // « Régler » reste permis : il enregistre le brouillon sur la révision lue, en le sachant.
+    expect(kept).not.toMatch(/<button[^>]*disabled=""[^>]*>Régler pour ce projet<\/button>/);
+    // Brouillon commencé sur la révision lue : aucun avis ; brouillon égal à la version reçue : aucun avis.
+    expect(form({ text: 'Mon brouillon : {{reunion}}', rev: 2 })).not.toContain('data-mailsend-phrase-newer');
+    expect(form({ text: PROJET, rev: 1 })).not.toContain('data-mailsend-phrase-newer');
+    expect(form(null)).not.toContain('data-mailsend-phrase-newer');
+    expect(newerArrived({ text: 'x', rev: 1 }, { rev: 2, own: 'y' })).toBe(true);
+    expect(newerArrived({ text: 'x', rev: 2 }, { rev: 2, own: 'y' })).toBe(false);
+    // Garde de source : le formulaire n'est plus remonté à chaque révision (clé sans la révision).
+    expect(src('PhraseSettings.tsx')).not.toMatch(/key=\{`\$\{props\.level\}-\$\{view\.rev\}`\}/);
+    expect(src('PhraseSettings.tsx')).toMatch(/<PhraseSettingsForm key=\{`\$\{props\.level\}-\$\{projectId \?\? ''\}`\}/);
   });
 
   it('lectures sans trace ; écriture épinglée au compte de la décision ; placée dans les deux écrans', () => {
