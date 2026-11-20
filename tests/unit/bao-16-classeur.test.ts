@@ -11,7 +11,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { packageBytes } from '../../src/backend/modules/documents/package';
 import { cutAt as viaExportView, sheetNameOf as sheetViaExportView } from '../../src/backend/modules/documents/export-view';
 import type { PrintDocument } from '../../src/core/documents/print-html';
-import { cutAt, printWorkbook, printWorkbookRows, sheetNameOf } from '../../src/core/documents/print-workbook';
+import { PRINT_HTML_LIMITS } from '../../src/core/documents/print-html';
+import { cutAt, PRINT_WORKBOOK_MAX_ROWS, printWorkbook, printWorkbookRows, sheetNameOf } from '../../src/core/documents/print-workbook';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { MAX_CELL_CHARS } from '../../src/core/spreadsheets/ods';
 import { zipEntries } from '../fixtures/formats/odf-builder';
@@ -119,5 +120,36 @@ describe('BAO-16 — document imprimable → classeur', () => {
   it('`sheetNameOf` et `cutAt` déplacés : `export-view.ts` réexporte les mêmes fonctions', () => {
     expect(viaExportView).toBe(cutAt);
     expect(sheetViaExportView).toBe(sheetNameOf);
+  });
+
+  // Relance 1 : même borne en lignes que le PDF (`PRINT_HTML_LIMITS.maxRows`, 20 000), refus expliqué avant toute archive.
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => [`Ligne ${i + 1}`]);
+  const big = (...counts: number[]): PrintDocument => ({ title: 'Portefeuille', tables: counts.map((n, i) => ({ heading: `T${i + 1}`, columns: ['Projet'], rows: lines(n) })), footer: 'Produit par Project OS' });
+
+  it('borne en lignes : la même que le PDF (20 000)', () => {
+    expect(PRINT_WORKBOOK_MAX_ROWS).toBe(20_000);
+    expect(PRINT_WORKBOOK_MAX_ROWS).toBe(PRINT_HTML_LIMITS.maxRows);
+  });
+
+  it('20 000 lignes de tableaux : classeur écrit et relu en entier', () => {
+    const { rows } = reread(big(20_000), 'borne-20000.xlsx');
+    expect(rows.filter((r) => /^Ligne \d+$/.test(r[0] ?? ''))).toHaveLength(20_000);
+    expect(rows.some((r) => r[0] === 'Ligne 20000')).toBe(true);
+  });
+
+  it('20 001 lignes (même réparties sur deux tableaux) : refus expliqué en français, qui dit quoi faire', () => {
+    for (const d of [big(20_001), big(10_000, 10_001)]) {
+      let err: unknown;
+      try {
+        printWorkbook(d);
+      } catch (e) {
+        err = e;
+      }
+      expect(err, 'refus attendu').toBeDefined();
+      const e = err as { code: string; message: string; details?: Record<string, unknown> };
+      expect(e.code).toBe('VALIDATION');
+      expect(e.message).toBe('Export Excel impossible : 20\u202f001 lignes, au-delà de 20\u202f000 lignes par classeur. Réduisez le contenu (recherche, filtre), puis recommencez.');
+      expect(e.details).toMatchObject({ rows: 20_001, maxRows: 20_000 });
+    }
   });
 });
