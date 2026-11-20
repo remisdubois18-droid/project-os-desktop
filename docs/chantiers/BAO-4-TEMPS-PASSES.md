@@ -840,6 +840,14 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
 - **R-a-D3 — D15 réduite** : la phrase de la charge partagée du portefeuille dit désormais « objets terminés et annulés exclus » (R-a) ; elle
   dit toujours « pas de « reste à faire » calculé », ce qui reste vrai tant que D15 (restes passés au portefeuille) n'est pas faite.
 
+- **R-d-D1 — `docs/CONTRACTS.md` § 8** : ligne à inscrire — « 2026-11-20 | `src/core/contracts/api/timesheets.ts` (`TimesheetSummary.asOf`,
+  jour local du poste) ; `src/core/timesheets/replan.ts` (`itemDates`, `lateItems`, `lateItemsText`, `proposeEnd`, `ReplanCandidate`,
+  `ProposeInput`, `DateProposal`) ; `src/core/finance/workload.ts` (`workloadLateRemainingText` renvoie à « À replanifier ») (chantier BAO-4,
+  R-d, UC-18, D-264) | Alerte « à replanifier » et propositions de date, sans IA | Additif ».
+- **R-d-D2 — à la zone des droits, pour information** : un compte dont l'aperçu des droits rend `'partial'` pour `items.list` (compte limité à
+  un type d'élément) ne voit pas la section « À replanifier » (`callIfAllowed` s'abstient, aucun refus inscrit). Écrit en limite au guide. Une
+  lecture « éléments lus seulement » sans abstention demanderait une méthode qui ne rend que les éléments lus sans refus (non demandée ici).
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : questions 2, 3, 4, 5, 7, 8, 9, 11, 12, 13 répondues (D-264), 6 et 10 renvoyées au sujet « équipe et droits » ; questions 14, 16, 19 et 20 répondues (D-265) ; 15 et 17 retirées, 18 renvoyée — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -1385,4 +1393,45 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   - **Limites** : le Studio propose encore la case « compter les terminés » (R-a2) ; la charge par personne et le coût de l'onglet
     « Ressources » suivent encore `includeDone` (R-a3, à étendre aux `loads`) ; le portefeuille ne compte toujours pas le reste à faire (D15).
   - **Demandes** : R-a-D1, R-a-D2, R-a-D3 (ci-dessus). **Questions** : aucune nouvelle.
+- 2026-11-20 — **Relance D-264, étape R-d (alerte « à replanifier » et propositions de date)**, même session, après R-a (commit 3b4e6f8).
+  - **UC servi** : UC-18 (reste à faire, charge restante, mise à jour des dates) ; aucun UC clos.
+  - **Fait** (D-264 question 4, lecture d'ORCH « propositions calculées par le produit, sans IA ») :
+    1. noyau pur `src/core/timesheets/replan.ts` : `lateItems` (ouvert, fin ou seule date **avant** `asOf`, reste positif), `lateItemsText`,
+       `itemDates` (par `workloadDateKeys` de R-a, importée), `proposeEnd` — P1 « au rythme prévu » (prévu ÷ jours de travail du début à la
+       fin) et P2 « selon la capacité » (capacité ÷ jours de travail de la semaine ou du mois qui contient `asOf`), épuisement du reste à partir
+       d'`asOf` **inclus**, demi-journée 0,5 (`workWeight`, `workWeightBetween`), jours non lus : chaque jour du calendrier compte ; aucune
+       date inventée (phrase de la raison : sans prévu, sans début, sans capacité, sans personne en charge, zéro jour de travail) ; note pour
+       un élément à plusieurs affectés (parts lues dans `finance.workload.unscheduled`) ; « ne tient pas compte des autres charges » dit en P2 ;
+    2. `timesheets.summary` rend `asOf` (jour local du poste, même aide `today()` que `remainingForWorkload`) ;
+    3. écran : `src/renderer/features/timesheets/replan.ts` (`loadReplan` : `items.list` et `finance.workload` par `callIfAllowed`,
+       `permissionFor('items.update')` = `'yes'` pour le bouton ; `applyEnd` par `items.update` avec la version lue ; `buildReplan`, pur),
+       section « À replanifier » en tête de l'onglet (`TimesheetTab.tsx`, `ReplanSection`), « Ne pas appliquer » sans rien garder, refus du
+       service affiché tel quel ; styles dans `timesheets.css` (jetons seulement) ;
+    4. la phrase de l'onglet « Charge » (`workloadLateRemainingText`) renvoie à « l’onglet « Temps », section « À replanifier » ».
+  - **Fichiers** — chantier : `src/core/timesheets/replan.ts` (nouveau), `src/core/timesheets/index.ts`, `src/core/contracts/api/timesheets.ts`,
+    `src/backend/modules/timesheets/service.ts`, `src/renderer/features/timesheets/replan.ts` (nouveau), `TimesheetTab.tsx`, `timesheets.css`,
+    `tests/unit/bao4-replanifier.test.ts` (nouveau), `tests/unit-web/bao4-replanifier.test.ts` (nouveau), `tests/integration/bao4-temps.test.ts`
+    (essai R-d), `tests/unit/bao4-charge-reste.test.ts` (phrase), `tests/e2e/bao4-replanifier.spec.ts` (nouveau), cette fiche ; passage borné :
+    `src/core/finance/workload.ts` (la seule phrase `workloadLateRemainingText`) ; guide : paragraphe « À replanifier » de la section du chantier.
+  - **Essais rouges d'abord** (sorties gardées) : `tests/unit/bao4-replanifier.test.ts` → « Cannot find module '../../src/core/timesheets/replan' »
+    (aucun essai jouable) ; `tests/unit-web/bao4-replanifier.test.ts` → « Cannot find module …/features/timesheets/replan » ; essai
+    d'intégration R-d → « Tests 1 failed | 15 skipped », « expected undefined to be '2026-11-20' » (`asOf` absent). L'e2e n'a pas été joué rouge.
+  - **Verts** : `npx vitest run tests/unit/bao4-* tests/integration/bao4-* tests/unit-web/bao4-*` → « Test Files 14 passed (14) ; Tests 111
+    passed (111) » ; `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « conformes » ; gardes statiques
+    `t4-sans-effet`, `t5-sans-effet`, `f1a-sans-migration`, `f3-ecrans` → « Test Files 4 passed (4) ; Tests 51 passed (51) » ;
+    `onglets-projet-garde` et `ui-sombre-clair-identique` → verts ; `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-replanifier.spec.ts tests/e2e/bao4-temps.spec.ts` → « 4 passed ».
+  - **Mutations tuées** (`replan.ts` muté, essais R-d rejoués, rétabli) : départ au lendemain (6 rouges) ; jours non travaillés comptés
+    (3 rouges) ; alerte sur un élément terminé (1 rouge) ; fin aujourd'hui alertée (1 rouge).
+  - **Autres zones** rejouées (50 fichiers de la charge, du portefeuille, des ressources) : « 3 failed | 591 passed » — les trois rouges de
+    R-a-D1, aucun nouveau.
+  - **Deux postes** : la date validée est une modification ordinaire d'élément ; l'essai d'intégration vérifie que `items.update` est
+    classée comme opération répliquée (`RECOVERY_FIELDS['items.update']` n'est pas « sans effet répliqué »), que le module n'a aucune
+    écriture nouvelle (liste des six méthodes `timesheets.*` inchangée) et qu'un événement `item`/`updated` est inscrit ; aucun essai nouveau à
+    deux postes (chemin couvert).
+  - **Limites** : un compte à lecture partielle des éléments ne voit pas la section (R-d-D2) ; P2 emploie la capacité de la personne en
+    charge saisie dans l'onglet « Charge » (pas la capacité partagée du portefeuille) ; « Ne pas appliquer » ne se souvient de rien (choix
+    du propriétaire, ancienne question 15) ; aucune proposition par l'assistant.
+  - **Demandes** : R-d-D1, R-d-D2. **Questions** : aucune nouvelle.
+  - **Non fait dans cette session** (consigne) : R-b (note) et R-c (visa), niveau 3.
 

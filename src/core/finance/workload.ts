@@ -379,8 +379,8 @@ export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string,
 export function workloadLateRemainingText(count: number, asOf: string): string | null {
   if (count <= 0) return null;
   return count === 1
-    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`
-    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`;
+    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».`
+    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».`;
 }
 
 /**

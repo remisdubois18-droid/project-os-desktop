@@ -13,7 +13,10 @@ import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
 import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
-import { nonWorkedText, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_ITEM, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
+import { timesheetsParams } from '../../src/core/contracts/api/timesheets';
+import { toIsoDate } from '../../src/core/domain/dates';
+import { resolveFinanceConfig } from '../../src/core/finance/config';
+import { itemDates, lateItems, nonWorkedText, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_ITEM, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -321,6 +324,31 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     const last = db().all<{ entity_kind: string; entity_id: string; data: string }>('SELECT * FROM events ORDER BY seq').at(-1)!;
     expect(last).toMatchObject({ entity_kind: 'timesheet_remaining', entity_id: a.id });
     expect(last.data).not.toContain('Migration secrète');
+  });
+
+  it('R-d : jour du serveur rendu par le tableau ; élément à replanifier ; la date choisie passe par `items.update` (opération ordinaire, captée), aucune écriture du module', async () => {
+    const late = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, debut: '2020-01-06', echeance: '2020-01-17' });
+    await setFor(claire, [{ itemId: late.id, day: MON, quantity: 4 }]);
+    const s = await summary();
+    expect(s.asOf).toBe(toIsoDate(new Date()));
+    const def = (await app.call('projects.get', { id: alpha })).method.definition;
+    const workload = resolveFinanceConfig(def).config!.workload!;
+    const candidates = async () => {
+      const rows = (await summary()).rows;
+      const items = await app.call('items.list', { projectId: alpha });
+      return rows.map((r) => ({ ...r, ...itemDates(def, workload, items.find((i) => i.id === r.itemId)!) }));
+    };
+    expect(lateItems(await candidates(), s.asOf).map((r) => [r.ref, r.remaining])).toEqual([[late.ref, 6]]);
+    // L'onglet « Charge » renvoie à la section « À replanifier ».
+    expect((await app.call('finance.workload', { projectId: alpha })).explanations.join(' ')).toContain('Voir l’onglet « Temps », section « À replanifier ».');
+    // La date validée : une modification ordinaire de l'élément (Journal et réplication d'un élément), pas une écriture du module.
+    const item = await app.call('items.get', { id: late.id });
+    await app.call('items.update', { id: late.id, rev: item.rev, fields: { echeance: '2031-03-14' } });
+    expect(lateItems(await candidates(), s.asOf)).toEqual([]);
+    expect(RECOVERY_FIELDS['items.update']).toBeDefined();
+    expect(RECOVERY_FIELDS['items.update']).not.toMatchObject({ kind: 'no-replicated-effect' });
+    expect(Object.keys(timesheetsParams).sort()).toEqual(['timesheets.erasePerson', 'timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.summary', 'timesheets.week']);
+    expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'item' AND action = 'updated' AND entity_id = ?", late.id)!.n).toBe(1);
   });
 
   it('tables propres au poste : classées « station » dans le fichier d’un projet, aucune table non classée ; rien n’est capté ni rejoué', async () => {
