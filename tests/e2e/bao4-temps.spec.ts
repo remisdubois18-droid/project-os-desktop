@@ -26,11 +26,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-/**
- * Le droit nommé de la saisie (D-261), ajouté au rôle prédéfini « Valideur » de l'essai : tant que la Demande D14 de la fiche (deux lignes
- * dans `src/core/access/presets.ts`, hors de ce chantier) n'est pas versée, le préréglage seul ne le porte pas. Sans effet une fois versée.
- */
-const VALIDEUR_OWN_TIMES: readonly string[] = ['timesheets.set', 'timesheets.setRemaining'];
 const WED = '2026-11-18';
 const cell = (page: Page, item: string, day: string) => page.getByLabel(`${item}, ${day}, temps en j`);
 
@@ -220,8 +215,8 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   const paul = await account('Paul', 'responsable-projet');
   const claire = await account('Claire', 'contributeur');
   const olga = await account('Olga', 'observateur', olgaPerson);
-  // Véra : le rôle prédéfini « Valideur », avec le droit nommé de saisir ses temps (D-261).
-  const vera = await account('Véra', 'valideur', veraPerson, VALIDEUR_OWN_TIMES);
+  // Véra : le rôle prédéfini « Valideur » seul, qui porte le droit nommé de saisir ses temps (D-261, demande D14 versée).
+  const vera = await account('Véra', 'valideur', veraPerson);
   const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
   const fromSeq = before[0]?.seq ?? 0;
 

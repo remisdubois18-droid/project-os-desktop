@@ -698,4 +698,4 @@
       réestimation sans la saisie pourrait réestimer par le serveur, sans bouton à l'écran. Non corrigé (cas hors des rôles prédéfinis) ;
     - les limites de la relance 2 sur la portée (droit attendu sur le projet, pas sur un type ou un élément) et sur `setFor`
       restent ; celle qui disait « un Valideur ne saisit pas ses temps » est levée par D-261, sous réserve de D14.
-  - **Décisions ouvertes** : questions 2 à 10 ; demandes D1 à D14.
+  - **Décisions ouvertes** : questions 2 à 10 ; demandes D1 à D13 (D14 versée par l'orchestrateur, D-261).
