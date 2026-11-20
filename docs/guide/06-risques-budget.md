@@ -491,10 +491,24 @@ L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, da
     la main remplace le comptage par une saisie à la main.
 - **Ishikawa** : un effet étudié, des familles de causes (six proposées d’office : main-d’œuvre, méthodes, matériel, matières, milieu, mesure ;
   modifiables) et des causes dans chaque famille. Elle se lit en tableau (famille, causes).
+- **Matrice de décision** : des **critères** (« Ajouter un critère » : un nom, un poids de 1 à 10, un sens « plus haut = mieux » ou « plus haut =
+  moins bien », pour un coût ou un délai par exemple), des **options** (« Ajouter une option ») et une **note de 1 à 5** par option et par critère
+  (case « non notée » possible). Aucun critère n’est proposé d’office. Le **score pondéré** de chaque option est calculé sur le poste, à chaque
+  lecture, par la **même règle que le score des priorités du portefeuille** (chapitre 7) : valeur d’une note = (note − 1) / 4, et 1 − cette valeur
+  pour un critère « plus haut = moins bien » ; score = somme des poids × valeurs, divisée par la somme des poids, en pour cent du score maximal.
+  Le tableau du résultat classe les options du plus haut score au plus bas, avec un **rang proposé** ; deux scores égaux partagent le rang et sont
+  dits « à égalité », dans l’ordre de saisie. Une option à qui il manque une note est dite **« incomplète »** (« Incomplète : 1 note sur 2 »), sans
+  score ni rang : une note absente n’est jamais comptée comme 0.
+  - **Ce score aide à comparer ; il ne décide pas.** L’écran l’écrit à côté du score. La matrice ne retient aucune option, n’a pas de bouton
+    « Décider » et n’écrit rien dans le registre des décisions : la décision reste à prendre par les personnes, par le chemin habituel du projet.
+    Seuls les critères, les options et les notes sont gardés ; le score n’est pas enregistré.
+  - Renommer un critère garde ses notes ; retirer un critère retire ses notes. Les critères et options sans nom ni note ne sont pas gardés à
+    l’enregistrement.
 
 Bornes (refus expliqué) : titre de 200 signes au plus ; ligne de 500 signes au plus ; 50 lignes par case d’une SWOT ; 50 catégories d’une Pareto, aux
 libellés distincts, chacune avec un nombre entier de 0 à 1 000 000 000 ; 12 familles d’une Ishikawa, aux noms distincts, et 50 causes par famille ;
-effet de 500 signes au plus ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par projet, archivées comprises.
+effet de 500 signes au plus ; matrice de décision de 20 critères et 20 options au plus, aux noms distincts, poids entier de 1 à 10, note entière de
+1 à 5 (bornes du score des priorités du portefeuille) ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par projet, archivées comprises.
 
 Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
 « Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y
@@ -513,5 +527,5 @@ Données : l’historique d’une modification garde le nouveau contenu, pas l�
 noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
-graphique de Pareto montre la part cumulée en barres, sans courbe ; l’Ishikawa se lit en tableau, sans dessin en arêtes de poisson ; la matrice de
-décision et le dossier d’opportunité viennent dans des étapes suivantes.
+graphique de Pareto montre la part cumulée en barres, sans courbe ; l’Ishikawa et la matrice de décision se lisent en tableaux, sans dessin ; le
+dossier d’opportunité vient dans une étape suivante.

@@ -116,12 +116,11 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(html).not.toContain('<button');
   });
 
-  it('avec droit : « Nouvelle analyse » offre les sortes livrées seulement (SWOT, Pareto, Ishikawa)', () => {
+  it('avec droit : « Nouvelle analyse » offre les sortes livrées seulement (SWOT, Pareto, Ishikawa, matrice de décision)', () => {
     screen.view = { records: [], canWrite: true };
     const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
     expect(html).toContain('Nouvelle analyse');
-    for (const k of ['swot', 'pareto', 'ishikawa']) expect(html).toContain(`<option value="${k}"`);
-    expect(html).not.toContain('value="decision_matrix"');
+    for (const k of ['swot', 'pareto', 'ishikawa', 'decision_matrix']) expect(html).toContain(`<option value="${k}"`);
     expect(html).not.toContain('value="opportunity"');
   });
 
@@ -130,6 +129,21 @@ describe('rendu de l’onglet selon les droits', () => {
     for (const t of ['Forces', 'Faiblesses', 'Opportunités', 'Menaces', 'Équipe motivée', 'Subvention', 'Retard', 'Rien d’écrit.']) expect(html).toContain(t);
     expect(html).not.toContain('<button');
     expect(html).not.toContain('<input');
+  });
+
+  it('éditeur de la matrice sans droit d’écrire : notes et score lisibles, phrase de l’aide ; aucun bouton, champ ni liste', () => {
+    const matrix: AnalysisRecord = {
+      ...SWOT,
+      id: 'a2',
+      kind: 'decision_matrix',
+      title: 'Choix',
+      data: { criteria: [{ id: 'c1', label: 'Coût', weight: 2, direction: 'higher_worse' }], options: [{ id: 'o1', label: 'A', scores: { c1: 1 } }] },
+    };
+    const html = renderToStaticMarkup(createElement(AnalysisEditor, { ctx: ctx(), record: matrix, canWrite: false }));
+    expect(html).toContain('Ce score aide à comparer ; il ne décide pas.');
+    expect(html).toContain('100 %');
+    expect(html).not.toMatch(/<button|<input|<select/);
+    expect(server.calls).toEqual([]);
   });
 
   it('éditeur SWOT avec droit : champs, « Enregistrer » et « Archiver » ; archivée : « Restaurer » seul, sans champ', () => {

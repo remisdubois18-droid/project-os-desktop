@@ -1,9 +1,9 @@
 /** Textes et aides pures de l'onglet « Analyses » (BAO-22). */
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { ANALYSIS_KIND_LABELS, DELIVERED_KINDS, SWOT_BOXES, type AnalysisKind, type IshikawaData, type ParetoData, type SwotData } from '../../../core/analyses/model';
+import { ANALYSIS_KIND_LABELS, DELIVERED_KINDS, MATRIX_SCORE_BOUNDS, SWOT_BOXES, type AnalysisKind, type DecisionMatrixData, type IshikawaData, type ParetoData, type SwotData } from '../../../core/analyses/model';
 
 export const ANALYSES_INTRO =
-  'Les analyses rangent des réflexions du projet (SWOT, Pareto, Ishikawa…). Ce sont des instantanés : rien n’y est recalculé seul, rien n’y est décidé.';
+  'Les analyses rangent des réflexions du projet (SWOT, Pareto, Ishikawa, matrice de décision…). Ce sont des instantanés : rien n’y est recalculé seul, rien n’y est décidé.';
 export const ANALYSES_NO_READ = 'Vous ne pouvez pas lire les analyses de ce projet.';
 export const ANALYSES_READ_ONLY = 'Vous pouvez lire les analyses de ce projet ; les modifier demande le droit de modifier le projet, et un projet modifiable.';
 export const ANALYSES_EMPTY = 'Aucune analyse dans ce projet.';
@@ -58,4 +58,43 @@ export function cleanIshikawa(data: IshikawaData): IshikawaData {
 /** Pour cent au dixième, virgule décimale, sans dépendre de la langue du poste. */
 export function percentText(value: number | null): string {
   return value === null ? '—' : `${String(value).replace('.', ',')} %`;
+}
+
+/* ------------------------------------------------------------------ Étape 1b : matrice de décision ---------- */
+
+/** Phrase montrée à côté du score (fiche BAO-22, résultat attendu de l'étape 1). */
+export const MATRIX_AID_NOTE = 'Ce score aide à comparer ; il ne décide pas.';
+export const MATRIX_NOT_A_DECISION =
+  'La matrice ne retient aucune option et n’écrit rien dans le registre des décisions : la décision reste à prendre par les personnes, par le chemin habituel du projet.';
+export const MATRIX_RULE_NOTE = `Score de chaque option, en pour cent du score maximal : valeur d’une note = (note − ${MATRIX_SCORE_BOUNDS.min}) / ${MATRIX_SCORE_BOUNDS.max - MATRIX_SCORE_BOUNDS.min}, et 1 − cette valeur pour un critère « plus haut = moins bien » ; puis la somme des poids × valeurs, divisée par la somme des poids. C’est la règle du score des priorités du portefeuille.`;
+export const MATRIX_MISSING_NOTE = 'Une note manque : l’option est « incomplète », sans score ni rang (jamais comptée comme 0). Deux scores égaux partagent le rang, « à égalité », dans l’ordre de saisie.';
+export const MATRIX_EMPTY = 'Aucun critère ni option : ajoutez des critères et des options pour comparer.';
+
+/** Identifiant suivant d'une matrice (`c1`, `c2`… pour les critères ; `o1`… pour les options) : un de plus que le plus grand déjà pris. */
+export function nextMatrixId(prefix: 'c' | 'o', taken: readonly string[]): string {
+  let max = 0;
+  for (const id of taken) {
+    const m = new RegExp(`^${prefix}(\\d+)$`).exec(id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}${max + 1}`;
+}
+
+/** Score à l'écran : pour cent au dixième (mise en forme seulement ; le score vient de l'aide de BAO-17). */
+export function scoreText(score: number | null): string {
+  return score === null ? '—' : percentText(Math.round(score * 10) / 10);
+}
+
+/**
+ * Matrice prête à l'envoi : libellés rognés ; critère ou option sans nom **et** sans note retirés (une ligne nommée vide avec des
+ * notes reste, et le noyau la refuse avec sa phrase) ; notes rattachées à un critère absent retirées.
+ */
+export function cleanMatrix(data: DecisionMatrixData): DecisionMatrixData {
+  const noted = (criterionId: string) => data.options.some((o) => o.scores[criterionId] !== undefined);
+  const criteria = data.criteria.map((c) => ({ ...c, label: c.label.trim() })).filter((c) => c.label !== '' || noted(c.id));
+  const known = new Set(criteria.map((c) => c.id));
+  const options = data.options
+    .map((o) => ({ id: o.id, label: o.label.trim(), scores: Object.fromEntries(Object.entries(o.scores).filter(([k]) => known.has(k))) }))
+    .filter((o) => o.label !== '' || Object.keys(o.scores).length > 0);
+  return { criteria, options };
 }
