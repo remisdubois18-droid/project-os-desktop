@@ -2,9 +2,9 @@
 
 - **Branche** : `claude/sondages`
 - **UC** : UC-22, en partie
-- **État** : actif — session lancée le 2026-11-19 ; tranches 1-2, 3, 6 et 4 poussées sur `claude/sondages`, puis **relance 1**
-  et **relance 2** (corrections des relectures indépendantes, voir le journal), **à intégrer et à vérifier sur le produit assemblé par
-  l'orchestrateur** (rien n'est intégré)
+- **État** : actif — session lancée le 2026-11-19 ; tranches 1-2, 3, 6 et 4 poussées sur `claude/sondages`, puis **relance 1**,
+  **relance 2** et **relance 3** (corrections des relectures indépendantes, voir le journal), **à intégrer et à vérifier sur le
+  produit assemblé par l'orchestrateur** (les relances 1 et 2 ont été versées à D-260 selon la coordination ; la relance 3 ne l'est pas)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (anonymat et données personnelles, droits d'accès, cas d), signalé au propriétaire
 - **Mission** : construire les sondages dans le produit, en code maison, sur la base de l'étude
   `docs/conception/SONDAGES_2026-11-18.md` (BAO-25, intégrée à D-257).
@@ -959,7 +959,7 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     tirée **à la création** du sondage (`:317`), donc imposée à tous les postes par l'opération de création, avant toute
     ouverture ; l'ouverture ne crée plus d'identifiant (`:418` ; un sondage créé avant cette relance, sans clé, la reçoit encore
     à sa première ouverture — il n'en existe que sur des espaces d'essai, rien n'étant intégré). Un sondage ouvert en anonyme
-    perd sa clé à l'ouverture, comme avant. *Pourquoi à la création* : au rejeu, le poste ne peut pas savoir si l'origine a créé
+    perd sa clé à l'ouverture, comme avant (*changé à la relance 3* : la clé est gardée quel que soit le mode). *Pourquoi à la création* : au rejeu, le poste ne peut pas savoir si l'origine a créé
     une clé (première ouverture) ou gardé l'ancienne (réouverture) ; tirée à l'ouverture, la clé ferait diverger le rejeu.
   - *Essai* `:413` : deux postes ouvrent le même brouillon nominatif, chacun saisit une réponse ; 1 opération refusée,
     0 reçue en échec ; `survey_defs` et `survey_responses` égales sur les trois postes ; une seule clé, qui n'est pas
@@ -1050,7 +1050,7 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   - Une clôture **sans** `station` sur un sondage qui désigne un poste reste acceptée au rejeu (poste qui n'a pas pu lire son
     identifiant) : dit dans le texte proposé pour le § 8.
   - Sondage nominatif : si un poste a ouvert **puis clos** de son côté avant de se synchroniser pendant qu'un autre ouvrait, le
-    point accepte sa clôture et ce poste reçoit ensuite l'ouverture de l'autre ; je n'ai pas essayé ce cas (il n'y a aucune
+    point accepte sa clôture et ce poste reçoit ensuite l'ouverture de l'autre ; je n'ai pas essayé ce cas (*essayé et dit au guide à la relance 3*) (il n'y a aucune
     synthèse figée ni bulletin en jeu, un sondage nominatif se rouvre et se reclôt).
   - Limites (b) et (c) de la relance 1 : inchangées.
 
@@ -1058,3 +1058,150 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   la coordination** : (1) l'arbitrage par la source du rejeu plutôt que par la condition littérale de la consigne (voir point 1) ;
   (2) la clé du formulaire tirée à la création (un brouillon anonyme en porte une, inutilisée, jusqu'à son ouverture) ;
   (3) le témoin gardé en négatif dans le compteur du poste, faute de colonne (sinon : migration retouchée, nouvelle empreinte).
+
+- 2026-11-20 (session SONDAGES, **relance 3**) — point important de la relecture de suivi (« conforme », un point à établir par
+  un essai avant l'usage en équipe) et quatre points mineurs. Poussé sur `claude/sondages`. **La relance 3 n'est pas intégrée** ;
+  à vérifier sur le produit assemblé par l'orchestrateur. UC : inchangé (UC-22 en partie ; aucun UC clos).
+
+  **État de départ.** La copie locale de la branche était en retard de sept commits (relances 1 et 2) : avancée sans fusion
+  sur `origin/claude/sondages` (`1d96d51`) avant tout travail. La branche `claude/scr-integration` distante lue ce jour ne
+  porte aucun fichier des sondages : je n'ai donc **pas pu lire** l'essai retourné par l'orchestrateur à D-260.
+
+  **Point 1 (important) — même état, questionnaire différent : corrigé, par essai rouge puis vert.**
+  - *Rouge gardé* (essais écrits avant le code, écran d'avant la relance — l'ouverture n'envoie rien) :
+    `npx vitest run tests/integration/sondages-deux-postes.test.ts` — « Tests 6 failed | 14 passed (20) ». Constats lus dans la
+    sortie : la modification reçue échoue (« receivedFailed: 1 » au lieu de 0) dans quatre cas ; les lignes `survey_defs`
+    diffèrent dans le cas miroir ; **et le point acceptait l'ouverture d'une version qu'il n'avait pas** (« refused: 0 » au
+    lieu de 1 quand l'autre poste n'avait fait que modifier le brouillon ; « refused: 1 » au lieu de 2 quand les deux postes
+    avaient modifié le brouillon chacun de son côté) : le contrôle de révision de l'ouverture était sauté à tout rejeu.
+  - *Fait*, dans `src/backend/modules/surveys/service.ts` :
+    - `:363` (`update`) — une modification **reçue du point** (`:253`, `replaySource === 'received'`) s'applique quel que soit
+      l'état local : ni contrôle de révision (`:367`), ni refus « ouvert ou clos » (`:369`) ; la ligne redevient le brouillon de
+      l'équipe (questions, mode, seuil ; `state`, `opened_at`, `closed_at`, `results`, `urn_station` d'un brouillon ; révision
+      du point, `:385`). À l'origine et **au point**, les contrôles restent entiers. **Aucun bulletin n'est touché** ; une
+      clôture faite ici seulement laisse son témoin (`:372`), comme à la relance 2 ;
+    - `:439` (`open`) — **l'ouverture porte ce qu'elle fige** : `survey.open.definition` (questionnaire, mode, seuil). Reçue
+      du point, elle s'applique sur le poste (`:458`), révision du point (`:483`). À l'origine et au point, l'ouverture ne vaut
+      que pour le sondage tel que l'appelant le voyait : même révision (`:446`, contrôle désormais fait **aussi au point**) et
+      même définition (`:448`, comparaison des formes contrôlées, `:264`) ; sinon elle est refusée ;
+    - `:479` — la clé du formulaire est **gardée quel que soit le mode** (elle était effacée à l'ouverture d'un sondage
+      anonyme) : un poste remis au brouillon de l'équipe doit retrouver la même ligne. Elle ne sert à rien pour un sondage
+      anonyme (fichier de questionnaire et import y restent refusés, essais `sondages-fichier` inchangés et verts) ;
+    - `:468` — un témoin de clôture défaite n'est pas un nombre de bulletins tenus : rouvrir ne demande alors aucune suppression.
+  - *Pourquoi plus que la consigne littérale* (« fais appliquer une modification reçue ») : appliquer la seule modification
+    reçue ne suffit pas, et ouvre un trou si le point n'est pas resserré. (a) **Cas miroir** : un poste modifie le brouillon de
+    son côté pendant que l'autre l'ouvre ; aucune modification n'est reçue, seule l'ouverture l'est — elle doit donc porter le
+    questionnaire. (b) **Point trop large** : si le point acceptait l'ouverture faite sur une ancienne révision, le poste
+    recevrait ensuite la modification, reviendrait seul au brouillon, et le point resterait ouvert sous son nom. Les deux essais
+    « au point » (`:604`, `:627`) le prouvent. **L'arbitrage des relances 1 et 2 n'est pas cassé** : ses essais passent
+    inchangés (14 sur 14).
+  - *Contrat touché* (`src/core/contracts/api/surveys.ts`, à moi) : `survey.open { …, definition? }` (`:135-138`),
+    `surveyDefinition()` et `SurveyDefinition` (`:117-123`), principe écrit en tête (`:10`). Facultatif : un appel direct sans
+    définition garde le comportement d'avant (une ouverture reçue ne corrige alors pas un brouillon modifié ici seulement).
+    **L'écran l'envoie toujours** : `src/renderer/features/surveys/SurveysTab.tsx:396` (ouvrir) et `:405` (rouvrir).
+    `journalUnder` sous la même méthode n'était pas possible sans toucher `src/backend/api/dispatcher.ts` (liste fermée
+    `JOURNAL_ADDABLE_KEYS`, hors de mes fichiers) : c'est donc l'appelant qui joint la définition, le service la vérifie.
+    **Migration non touchée : l'empreinte de D3 ne change pas.** Aucun fichier partagé ni passage borné touché.
+  - *Essais* (`tests/integration/sondages-deux-postes.test.ts`, deux postes et un point réels, bloc `:443`) — chacun affirme
+    **l'égalité des `survey_defs` (questions comprises) sur les trois postes**, « receivedFailed: 0 », et les refus du point :
+    `:474` nominatif, le cas de la relecture ; `:502` anonyme avec 7 bulletins sur le poste non retenu (lignes de bulletins
+    identiques avant et après, `uncounted: 7`, puis clôture de l'urne) ; `:529` l'équipe n'a que modifié le brouillon (retour
+    au brouillon, 3 bulletins gardés et dits, nouvelle ouverture seulement avec `discardBallots`) ; `:551` et `:566` ancienne
+    version ouverte puis close ici (clôture défaite, témoin) ; `:586` cas miroir (mode changé ici aussi) ; `:604` et `:627` le
+    point refuse.
+  - *Dit à l'écran et au guide.* Écran : avertissement des bulletins non comptés précisé (`messages.ts:62`), clôture défaite
+    dite aussi quand le sondage est revenu en brouillon (`messages.ts:69`, `SurveysTab.tsx:441`). Guide 09 : « Même
+    questionnaire pour toute l'équipe » (`docs/guide/09-reunions-enregistrements.md:450`) et « Ce poste avait ouvert une
+    ancienne version du sondage » (`:552`).
+  - **Limites du point 1.**
+    - Une réponse **nominative** saisie avant la synchronisation l'a été sur l'ancien questionnaire : le point la juge sur
+      celui de l'équipe. **Vérifié** (`:474`) : celle qui ne répond qu'à des questions gardées est acceptée ; celle qui répond
+      à une question retirée est refusée et **reste sur le poste qui l'a saisie, sur lui seul** (comportement commun de la
+      synchronisation pour une écriture refusée). Dit au guide (`:456`), **pas à l'écran des sondages** : seul le compte rendu
+      de la synchronisation le signale.
+    - Une modification reçue qui ne porte pas le questionnaire entier (appel direct ; l'écran envoie toujours questionnaire,
+      mode et seuil) ne corrige que ce qu'elle porte. Non essayé.
+    - Un sondage **retiré** ici seulement, puis une modification ou une ouverture reçue : elle échoue (« introuvable »),
+      comme avant. Non traité, non essayé.
+    - Un projet clos ou prêté **ici seulement** : la modification reçue passe encore par le contrôle du projet modifiable
+      (inchangé). Non essayé.
+
+  **Point 2 — mineurs.**
+  - *Nominatif ouvert puis clos ici avant la synchronisation, puis ouverture reçue de l'autre poste* : **dit au guide, avec un
+    essai** ; non corrigé. Essai `sondages-deux-postes.test.ts:642` : le point refuse l'ouverture de ce poste et **accepte sa
+    clôture** ; l'ouverture reçue ensuite rouvre le sondage ici — équipe « clos, révision 3 », ce poste « ouvert, révision 2 »,
+    sans aucune opération en échec. Clore de nouveau ici : refusé par le point, état et révision concordent alors, mais la
+    ligne de ce poste garde sa propre heure de clôture (`survey_defs` différente : affirmé par l'essai). Guide : `:459`.
+    *Pourquoi non corrigé* : la clôture de ce poste porte la même révision que celle du point après l'autre ouverture (les deux
+    postes sont partis de la révision 1) ; rien dans l'opération ne permet au point de la distinguer d'une clôture légitime, et
+    le poste ne sait pas, en recevant l'ouverture, si sa propre clôture a été retenue.
+  - *Urne — tout refus sans réponse à corriger vide le formulaire* : `src/renderer/features/surveys/urn-lock.ts:16`
+    (`urnRefusalClearsForm(code, details)`), `Urn.tsx:69`. La saisie ne reste que si le refus porte une **liste non vide** de
+    réponses à corriger ; `NOT_FOUND` et `FORBIDDEN` vident toujours. Guide `:478`. Rouges gardés : essai d'écran (ci-dessous)
+    et e2e sur l'ancienne urne — « 1 failed », « element(s) not found — locator('[data-survey="urne-refus"]') ». Essais :
+    `tests/unit-web/sondages-ecrans.test.ts:308` ; `tests/e2e/sondages-relance3.spec.ts:23` (sondage ouvert **par l'écran**,
+    refus de saisie qui garde la saisie, puis sondage clos pendant l'urne : page vidée, phrase neutre, le mot « clos » n'y est pas).
+  - *Deux postes à l'identifiant illisible* : **limite écrite**, non corrigée — commentaire `service.ts:431` et guide `:558`.
+    Rien ne distingue les deux ouvertures (toutes deux « aucun poste ») : l'ouverture reçue échoue sur le second, chacun garde
+    son urne, la clôture de l'un supprime au rejeu les bulletins de l'autre en gardant leur nombre. **Lu dans le code, non
+    essayé** (je n'ai pas su rendre un identifiant de poste illisible dans le montage sans toucher au module `sync`).
+  - *Témoin négatif de `survey_ballot_counts`* : dit au contrat, `src/core/contracts/api/surveys.ts:82` (sous
+    `Survey.closingUndone`) : négatif = témoin, jamais un nombre de bulletins, à ne pas additionner, ne quitte pas le poste.
+
+  **Essai d'anonymat aligné sur D-260.** `tests/integration/sondages-anonymat.test.ts:135` attend maintenant `false`
+  (l'export ne contient pas les bulletins), commentaire `:129-131`. **Rouge sur cette branche seule, attendu** (`backup/**`
+  n'y est pas modifié) : « AssertionError: export, masquage false: expected true to be false ». *À savoir pour la fusion* :
+  si l'orchestrateur a retourné la même ligne avec un autre commentaire, un conflit de trois lignes de commentaire est possible.
+
+  **Texte proposé pour le journal des contrats (D6, `docs/CONTRACTS.md` § 8) — à verser par l'orchestrateur ; il complète les
+  deux textes précédents :**
+  `| 2026-11-20 | src/core/contracts/api/surveys.ts (relance 3 du chantier SONDAGES : survey.open { …, definition? } ; surveyDefinition(), SurveyDefinition) | **Sondage en équipe : même état, même questionnaire.** Une ouverture dit ce qu'elle fige (definition : questionnaire, mode, seuil ; l'écran l'envoie toujours). À l'origine et au point, elle n'est acceptée que pour le sondage tel que l'appelant le voyait — même révision (contrôlée désormais aussi au point) et même définition — sinon refus CONFLICT. Reçue du point, elle s'applique sur le poste, questions comprises. Une modification (survey.update) reçue du point s'applique de même quel que soit l'état local : le sondage y redevient le brouillon de l'équipe. Ni l'une ni l'autre ne touche aux bulletins d'un poste : leur nombre reste dit (Survey.uncounted), une clôture faite ici seulement laisse son témoin (Survey.closingUndone ; compteur négatif dans survey_ballot_counts, table du poste, à ne jamais additionner). survey.create crée deux identifiants (le sondage, puis la clé du formulaire des fichiers de réponse) ; cette clé est gardée quel que soit le mode, y compris après l'ouverture d'un sondage anonyme, où elle ne sert à rien. Sans definition (appel direct), l'ouverture garde le comportement d'avant. **Limites** : sondage nominatif ouvert puis clos sur un poste avant sa synchronisation pendant qu'un autre l'ouvrait — ce poste le montre ouvert, l'équipe l'a clos ; deux postes à l'identifiant illisible qui ouvrent le même brouillon anonyme ne sont pas arbitrés. |`
+
+  **Non fait, comme demandé** : `backup/**`, D1, D2, D3 (empreinte inchangée), D6 (texte proposé seulement), D7 à D9, registre,
+  STATUS, DECISIONS, lecteur OneNote, `.github/`. Aucune exécution GitHub Actions. Aucune pull request.
+
+  **Fichiers modifiés (tous attribués, ou section du guide qui est la mienne)** : `src/backend/modules/surveys/service.ts` ;
+  `src/core/contracts/api/surveys.ts` ; `src/renderer/features/surveys/{SurveysTab.tsx,Urn.tsx,messages.ts,urn-lock.ts}` ;
+  `tests/integration/sondages-{deux-postes,anonymat}.test.ts` ; `tests/unit-web/sondages-ecrans.test.ts` ; neuf :
+  `tests/e2e/sondages-relance3.spec.ts` ; `docs/guide/09-reunions-enregistrements.md` (ma section) ; cette fiche.
+
+  **Commandes exécutées (2026-11-20, conteneur Linux, `npm ci --ignore-scripts` d'abord) et décomptes recopiés des sorties**
+  - Début : `npm run typecheck` — passe (0 erreur) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` —
+    « Verdict : aucun chevauchement trouvé ».
+  - Rouges gardés, avant le code :
+    - `npx vitest run tests/integration/sondages-deux-postes.test.ts` — « Tests 6 failed | 14 passed (20) » ;
+    - `npx vitest run tests/unit-web/sondages-ecrans.test.ts` (anciens écrans) — « Tests 4 failed | 24 passed (28) » ;
+    - `node scripts/build.mjs` (ancienne urne) puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-relance3.spec.ts --trace off` — « 1 failed ».
+  - Verts, sur l'état final :
+    - `npx vitest run tests/unit/sondages-*.test.ts tests/unit-web/sondages-*.test.ts tests/unit-web/c2-procedure.test.ts tests/integration/sondages-*.test.ts`
+      — « Test Files 1 failed | 11 passed (12) ; Tests 1 failed | 151 passed (152) ». Le seul échec est l'essai d'anonymat
+      aligné sur D-260 (rouge attendu, ci-dessus). 141 essais avant la relance ; `sondages-deux-postes` : 23 (14 avant).
+    - `node scripts/build.mjs` — « Build terminé » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-creer.spec.ts tests/e2e/sondages-urne.spec.ts tests/e2e/sondages-synthese.spec.ts tests/e2e/sondages-fichier.spec.ts tests/e2e/sondages-relance1.spec.ts tests/e2e/sondages-relance3.spec.ts --trace off`
+      — « 7 passed (22.9s) ». Les essais ajoutés ensuite ne touchent ni le service ni les écrans : parcours non relancés.
+  - Mutations de `service.ts`, une à la fois, fichier restauré après chacune
+    (`npx vitest run tests/integration/sondages-deux-postes.test.ts tests/integration/sondages-module.test.ts tests/integration/sondages-fichier.test.ts`,
+    41 puis 42 essais) : **12 tuées sur 12, dont une d'abord survivante.** Modification reçue : contrôle de révision gardé
+    (6 échoués) ; refusée hors brouillon (6) ; état local gardé (3) ; révision locale plus un (3) ; aucun témoin (2) ; bulletins
+    supprimés (5). Ouverture : le point ne contrôle pas la révision — **d'abord survivante** (« 41 passed »), l'essai `:627` a
+    été ajouté, puis tuée (1) ; le point ne contrôle pas la définition (1) ; définition reçue non appliquée (1) ; clé perdue en
+    anonyme (3) ; révision locale plus un (7) ; témoin pris pour des bulletins tenus (1). *Non mutés* : les écrans (les passages
+    rouges sur les anciens écrans en tiennent lieu).
+  - Suite complète `npx vitest run` : SUITE_COMPLETE
+  - Fin : FIN_CONTROLES
+
+  **Limites de la relance 3**
+  - Vérifié sous Linux seulement. Toujours aucun parcours e2e **en équipe** : le point 1 est prouvé en intégration (deux postes
+    et un point réels), pas en le cliquant sur deux applications construites ; l'e2e prouve seulement que l'ouverture par
+    l'écran, qui porte la définition, est acceptée.
+  - Les limites écrites au point 1 et au point 2 ci-dessus (réponse nominative refusée gardée sur un seul poste ; nominatif
+    ouvert puis clos ici ; identifiants illisibles, non essayé ; modification partielle ; sondage retiré ici seulement).
+  - L'événement « Sondage ouvert » ou « Sondage clos » du geste local non retenu reste dans l'historique du poste concerné ;
+    seules les lignes `survey_defs` sont prouvées égales entre les postes.
+
+  **Décisions ouvertes** : les questions 1 à 10 au propriétaire et les points des relances 1 et 2, inchangés. **À valider par
+  la coordination** : (1) l'extension du contrat `survey.open.definition` et le contrôle de la révision et de la définition
+  **au point**, que la consigne ne demandait pas mot pour mot (raisons au point 1) ; (2) la clé du formulaire gardée après
+  l'ouverture d'un sondage anonyme ; (3) faut-il rendre `definition` **obligatoire** (plus strict ; tous les appels directs
+  et essais existants devraient alors la joindre) ? Non fait.
