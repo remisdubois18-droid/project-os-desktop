@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -21,7 +22,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 type ItemLite = { id: string; ref: string; title: string; parentId?: string };
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « Découpage », thème sombre, liste inchangée', async () => {
   test.setTimeout(300_000);
@@ -45,7 +45,7 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   const c = await mk('Recetter', { debut: '2031-10-27', echeance: '2031-10-28' });
   const get = async (it: ItemLite) => api<ItemLite>(page, 'items.get', { id: it.id });
 
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   const sw = page.getByRole('radiogroup', { name: 'Affichage de la liste' });
   await expect(sw.getByRole('radio', { name: 'Liste' })).toBeChecked();
   // Liste inchangée : un tableau ordinaire, une ligne par élément, pas d'arbre.
@@ -118,8 +118,8 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   await page.keyboard.press('Escape');
 
   // Le choix reste pour la session ; retour à la liste : inchangée.
-  await tab(page, 'Historique').click();
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Historique', { exact: true });
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.getByRole('radiogroup', { name: 'Affichage de la liste' }).getByRole('radio', { name: 'Arbre' })).toBeChecked();
   await page.getByRole('radiogroup', { name: 'Affichage de la liste' }).getByRole('radio', { name: 'Liste' }).check();
   await expect(page.locator('.view-list table.table tbody tr')).toHaveCount(5);

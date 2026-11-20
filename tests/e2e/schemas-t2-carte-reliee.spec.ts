@@ -11,6 +11,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -26,7 +27,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 type ItemLite = { id: string; ref: string; title: string; rev: number };
 type Detail = { item: { id: string }; workingPath: string; versions: { id: string; version: number; absolutePath: string }[] };
 type Model = { schemaVersion: 1; kind: 'mindmap'; nodes: { id: string; label: string; x: number; y: number; parent?: string; itemId?: string }[]; edges: { from: string; to: string }[] };
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 async function watch(page: Page): Promise<{ requests: string[]; errors: string[]; violations(): Promise<string[]> }> {
   const requests: string[] = [];
@@ -80,7 +80,7 @@ test('carte reliée : le libellé suit la tâche ; tâche supprimée ou inconnue
   const b = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Choisir un hébergeur confidentiel' });
   const doc = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte reliée', content: linked(a.id, 'tache-d-un-autre-projet') });
 
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   const canvas = page.getByTestId('diagram-canvas');
   const task = (id: string) => canvas.locator(`[data-diagram-task="${id}"]`);
@@ -159,7 +159,7 @@ test('équipe : une branche reliée à une tâche que le compte ne lit pas montr
   // un appel refusé serait inscrit au Journal, et l'essai compte justement ces inscriptions).
   await expect(page.locator('.sidebar-sub').getByRole('button', { name: 'Projet réservé' })).toHaveCount(0);
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Refonte du site' }).click();
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   // Lecture seule : pas de création pour ce compte.
   await expect(page.getByTestId('diagrams-tab')).toBeVisible();
   await expect(page.locator(`[data-diagram-row="${doc.item.id}"]`)).toBeVisible();
@@ -208,7 +208,7 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   const model = { schemaVersion: 1, kind: 'mindmap', nodes: hostile.map((label, k) => ({ id: `h${k}`, label, x: 0, y: k * 80, ...(k > 0 ? { parent: 'h0' } : {}) })), edges: [{ from: 'h1', to: 'h2', label: '<b onmouseover="globalThis.__pwned=5">x</b>' }] };
   const doc = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: '<img src=x onerror="globalThis.__pwned=6">', content: model });
 
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   const editor = page.getByTestId('diagram-editor');
   const canvas = page.getByTestId('diagram-canvas');
@@ -300,8 +300,8 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   const altered = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte altérée', content: model });
   chmodSync(altered.versions[0]!.absolutePath, 0o644);
   writeFileSync(altered.versions[0]!.absolutePath, JSON.stringify({ ...model, nodes: model.nodes.slice(0, 1), edges: [] }));
-  await tab(page, 'Documents').click();
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Documents', { exact: true });
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${altered.item.id}"]`).click();
   const refused = page.getByTestId('diagram-editor-error');
   await expect(refused).toContainText('Ce schéma ne peut pas être ouvert');
@@ -333,7 +333,7 @@ test('format plus récent : la version écrite par une application plus récente
   const versionsOf = async () => (await api<Detail>(page, 'documents.get', { documentId: doc.item.id })).versions.map((v) => v.version);
   expect(await versionsOf()).toEqual([1, 2]);
 
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   const editor = page.getByTestId('diagram-editor');
   const notice = page.getByTestId('diagram-open-notice');
@@ -357,10 +357,10 @@ test('format plus récent : la version écrite par une application plus récente
   await expect(editor).toHaveAttribute('data-dirty', 'false');
 
   // Quitter ne propose rien : rien n'est à enregistrer.
-  await tab(page, 'Documents').click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   await expect(notice).toBeVisible();
   await page.getByTestId('diagram-close').click();

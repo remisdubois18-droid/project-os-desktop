@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -33,7 +34,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
     await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
-    await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+    await ongletProjet(page, 'Types d’éléments');
     const insert = page.getByTestId('changes-studio');
     await expect(insert).toContainText('non réglés');
     await insert.getByRole('button', { name: 'Impacts des demandes de changement…' }).click();
@@ -55,7 +56,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
 
     // Demande créée à la main dans la vue de la méthode, instruite avec ses impacts.
     const dialog = page.getByRole('dialog');
-    await page.getByRole('tab', { name: 'Changements', exact: true }).click();
+    await ongletProjet(page, 'Changements', { exact: true });
     await page.getByRole('button', { name: '+ Demande de changement' }).click();
     await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
     await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
@@ -70,15 +71,14 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await expect(dialog).toBeHidden();
 
     // En attente : compté à part, pas dans le cumul des approuvées.
-    const tab = page.getByRole('tab', { name: 'Impacts et fins réelles', exact: true });
-    await tab.click();
+    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     const cumul = page.locator('[data-changes="cumul"]');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('+14 jours de travail');
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('0 jour de travail');
     await expect(page.getByText('Les impacts sur le délai sont comptés en jours de travail.')).toBeVisible();
 
     // Approbation : la transition existante, faite par la personne, avec son commentaire.
-    await page.getByRole('tab', { name: 'Changements', exact: true }).click();
+    await ongletProjet(page, 'Changements', { exact: true });
     await changeRow.getByRole('button', { name: 'Ajouter le paiement en ligne' }).click();
     await dialog.getByRole('button', { name: 'Approuver' }).click();
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
@@ -87,7 +87,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(changeRow).toContainText('Approuvée');
 
-    await tab.click();
+    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('+14 jours de travail');
     await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('0 jour de travail');

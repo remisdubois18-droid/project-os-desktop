@@ -25,6 +25,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
 import { envoyerDepuisLePoste, prendreCompteParJeton } from './helpers/compte-equipe';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const RW = [
@@ -83,7 +84,7 @@ test('capacité écrite sur deux postes : charge de B sur la valeur du point, co
   // Écran de charge de B : la capacité est celle du point (11), jamais la valeur refusée (12).
   const workload = async () => {
     await page.getByRole('button', { name: 'Alpha' }).first().click();
-    await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+    await ongletProjet(page, 'Charge', { exact: true });
     return page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (j par semaine)');
   };
   await expect(await workload()).toHaveValue('11');
@@ -186,7 +187,7 @@ test('droit retiré puis rendu : « Renvoyer ma saisie » sur B, envoyée au poi
   await expect(page.getByTestId('access-current-account')).toHaveText('Lou');
   // Charge de B : la saisie de Lou, restée sur ce poste (non synchronisée).
   await page.getByRole('button', { name: 'Alpha' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (j par semaine)')).toHaveValue('7');
 
   await nav('Point de synchronisation');
@@ -311,7 +312,7 @@ test('méthode migrée pendant une saisie : conflit « autre sens » présenté 
   await expect(section).toContainText('Aucun conflit à arbitrer');
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('finance.setCapacity');
   await page.getByRole('button', { name: 'Alpha' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (h par semaine)')).toHaveValue('40');
   await shot(page, 'sync-capacites-06');
 
@@ -391,7 +392,7 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
 
   // Charge du projet : 7 restée sur ce poste ; « Enregistrer » actif sur la valeur inchangée, aide dite.
   await page.getByRole('button', { name: 'Alpha' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(claire.getByLabel('Capacité de Claire (j par semaine)')).toHaveValue('7');
   const save = claire.getByRole('button', { name: 'Enregistrer' });
@@ -403,7 +404,7 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
 
   // Charge partagée : même règle.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await ongletProjet(page, 'Charge partagée');
   const shared = page.locator('tr[data-resource="Claire"]');
   await expect(shared.getByLabel('Capacité partagée de Claire (j par semaine)')).toHaveValue('7');
   const saveShared = shared.getByRole('button', { name: 'Enregistrer' });
@@ -445,14 +446,14 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
   await page.getByLabel('Chemin d’un espace existant').fill(dirSolo);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.getByRole('button', { name: 'Gamma' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   const soloRow = page.locator('tr[data-resource="Claire"]');
   await expect(soloRow.getByLabel('Capacité de Claire (j par semaine)')).toHaveValue('4');
   await expect(soloRow.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await soloRow.getByLabel('Capacité de Claire (j par semaine)').fill('5');
   await expect(soloRow.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await ongletProjet(page, 'Charge partagée');
   const soloShared = page.locator('tr[data-resource="Claire"]');
   await expect(soloShared.getByLabel('Capacité partagée de Claire (j par semaine)')).toHaveValue('4');
   await expect(soloShared.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();

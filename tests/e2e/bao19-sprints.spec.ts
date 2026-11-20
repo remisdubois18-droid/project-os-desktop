@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iterations-courtes-2.0.0';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -56,7 +57,7 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: `Modifier « Agile d’essai » v${draft.version}` }).click();
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
   await page.getByText('Suivi agile (sprints et points)').click();
   await page.getByLabel('Type qui représente le sprint').selectOption({ label: 'Sprint' });
   await page.getByLabel('Type qui porte les points').selectOption({ label: 'Élément du carnet' });
@@ -105,11 +106,11 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Sans suivi agile' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sans suivi agile' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Suivi des sprints', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Suivi des sprints');
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Portail citoyen' }).click();
-  await page.getByRole('tab', { name: 'Suivi des sprints', exact: true }).click();
+  await ongletProjet(page, 'Suivi des sprints', { exact: true });
   const tab = page.locator('[data-agile="onglet"]');
   const row1 = tab.locator(`tr[data-sprint="${s1.ref}"]`);
   const row2 = tab.locator(`tr[data-sprint="${s2.ref}"]`);

@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   const tasks = async () => (await api<ItemLite[]>(page, 'items.list', { projectId })).filter((i) => i.typeKey !== 'document');
   expect(await tasks()).toEqual([]);
 
-  await page.getByRole('tab', { name: 'Schémas', exact: true }).click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   const editor = page.getByTestId('diagram-editor');
   const canvas = page.getByTestId('diagram-canvas');

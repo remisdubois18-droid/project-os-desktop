@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -46,7 +47,7 @@ test('mentions : saisie au clavier, publication, modification ; « Pour vous » 
   // Ouvrir la carte depuis le tableau.
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Projet mentions' }).click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const block = dialog.getByTestId('comments-block');

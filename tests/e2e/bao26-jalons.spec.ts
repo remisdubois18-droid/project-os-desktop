@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { longDate } from '../../src/core/domain/board-print';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -33,7 +34,7 @@ async function checkProject(page: Page, today: string) {
   await expect(card).toContainText('Mise en service');
   await expect(card).not.toContainText('ne définit pas de jalons');
   // Frise : un point nommé « jalon le … » ; l'action reste une barre.
-  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await ongletProjet(page, 'Planning', { exact: true });
   const point = page.getByRole('button', { name: `J-1 Mise en service, jalon le ${longDate(today)}`, exact: true });
   await expect(point).toBeVisible();
   await expect(point).toHaveClass(/is-milestone/);
@@ -41,7 +42,7 @@ async function checkProject(page: Page, today: string) {
   await point.scrollIntoViewIfNeeded();
   await shot(page, 'bao26-04-jalon-frise');
   // Calendrier : « Jalon » sur la pastille du jalon, pas sur celle de la réunion.
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   const cell = page.locator(`td[data-date="${today}"]`);
   await expect(cell.locator('li[data-item-ref="J-1"] .calendar-chip')).toHaveText('Jalon J-1 Mise en service');
   await expect(cell.locator('li[data-item-ref="R-1"] .calendar-chip')).toHaveText('R-1 Comité');
@@ -64,7 +65,7 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
   const insert = page.locator('details[data-milestone-type]');
   await insert.locator('summary').click();
   await expect(insert).toContainText('il ne figure ni parmi les échéances proches');

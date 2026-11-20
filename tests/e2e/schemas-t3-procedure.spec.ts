@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { ZipReader } from '../../src/backend/util/zip';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -59,7 +60,7 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Guichet unique')!.id;
 
   // Création d'une procédure.
-  await page.getByRole('tab', { name: 'Schémas', exact: true }).click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.getByTestId('diagram-new').click();
   const dialog = page.getByRole('dialog', { name: 'Nouveau schéma' });
   await dialog.getByLabel('Titre du schéma').fill('Instruction d’une demande');

@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -39,7 +40,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple — exemple documentaire · v1.0.0')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
 
   // Modèle rattaché à la méthode fournie et à son type « Document ».
   const dialog = page.getByRole('dialog');
@@ -64,7 +65,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   // Génération pour le projet : le document suit le cycle documentaire d'exemple de la méthode.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
@@ -83,7 +84,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   // Relance : document, version et statut conservés.
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="DOC-1"]').click();
   const again = page.locator('.documents-document[data-document-ref="DOC-1"]');
   await expect(again.locator('.documents-header')).toContainText('Version 1');

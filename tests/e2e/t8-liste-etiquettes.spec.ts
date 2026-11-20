@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,11 +46,10 @@ test('Liste : la colonne « Étiquettes » suit le tableau, ne change ni la rech
   const ids: string[] = [];
   for (const title of ['Rapport annuel', 'Réunion', 'Rapport mensuel', 'Budget']) ids.push((await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'carte', title, fields: {} })).id);
   const eventsBefore = (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   const headers = () => page.locator('table.table thead th').allTextContents();
 
   // Sans aucune étiquette posée : pas de colonne vide.
-  await tab('Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(4);
   const baseHeaders = await headers();
   expect(baseHeaders.join('|')).not.toContain('Étiquettes');

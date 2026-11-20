@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -39,7 +40,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveCount(0);
+    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistants');
 
     // 1. Section « Fournisseurs » : états affichés ; un fournisseur conçu n'est pas configurable.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -108,7 +109,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     // 4. Onglet de projet « Assistants » : aperçu exact, envoi, propositions à valider.
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     const preview = page.getByLabel('Données envoyées');
@@ -141,7 +142,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace assistants');
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await expect(page.getByRole('table')).toContainText('2 propositions');
     await app.close();
   } finally {

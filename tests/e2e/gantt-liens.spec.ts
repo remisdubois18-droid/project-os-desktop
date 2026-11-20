@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -23,7 +24,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 type ItemLite = { id: string; ref: string; title: string; fields: Record<string, unknown> };
 type LinkLite = { id: string; fromId: string; toId: string; dependencyType?: string; lagDays?: number };
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 test('Gantt : lien typé au clavier, « Changer… », successeurs repoussés, un seul « Annuler », jamais avancés', async () => {
   test.setTimeout(300_000);
@@ -46,7 +46,7 @@ test('Gantt : lien typé au clavier, « Changer… », successeurs repoussés, u
   const C = await mk('Charger', { debut: '2031-10-23', echeance: '2031-10-24' });
   await api(page, 'links.create', { projectId, fromId: C.id, toId: B.id, kind: 'depends_on' });
 
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
   const view = page.getByTestId('gantt-view');
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
@@ -107,7 +107,7 @@ test('Gantt : lien typé au clavier, « Changer… », successeurs repoussés, u
   expect(await fields(C)).toMatchObject({ debut: '2031-10-24', echeance: '2031-10-27' });
 
   // L'historique du projet inscrit le changement de lien, avant et après.
-  await tab(page, 'Historique').click();
+  await ongletProjet(page, 'Historique', { exact: true });
   await expect(page.getByText(/début → début, \+ 2 jours \(avant : fin → début, \+ 3 jours\)/).first()).toBeVisible();
   await app.close();
 });

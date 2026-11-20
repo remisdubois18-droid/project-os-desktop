@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { parseCsv } from '../../src/core/imports/csv';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,7 +66,6 @@ const proposedNames = (app: ElectronApplication) => app.evaluate(() => (globalTh
 
 const exportButton = (page: Page, view: string) => page.locator(`[data-view-export="${view}"]`);
 const exportDialog = (page: Page) => page.getByRole('dialog', { name: /Exporter la vue/ });
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const listRows = (page: Page) =>
   page.locator('table.table tbody tr[data-item-ref]').evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll('td')].slice(0, 2).map((c) => (c.textContent ?? '').trim())));
 const listHeaders = (page: Page) => page.locator('table.table thead th').evaluateAll((ths) => ths.map((t) => (t.textContent ?? '').replace(/[▲▼]/g, '').trim()));
@@ -107,7 +107,7 @@ test('Liste : le choix, tout comme avant, seulement ce qui est affiché dans le 
   const s = sandbox();
   const { app, page } = await start(s);
   const { projectId } = await createBoard(page, 'Choix export');
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(5);
   const eventsBefore = await eventsOf(page, projectId);
   const out = (n: string) => join(s.root, n);
@@ -211,7 +211,7 @@ test('Liste : le choix revient à « tout » après un changement de vue, le foc
   const s = sandbox();
   const { app, page } = await start(s);
   await createBoard(page, 'Choix clavier');
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await setFilter(page, 'rapport');
   await expect.poll(async () => (await listRows(page)).length).toBe(2);
   await stubSave(app, join(s.root, 'clavier.csv'));
@@ -224,8 +224,8 @@ test('Liste : le choix revient à « tout » après un changement de vue, le foc
   await expect(exportButton(page, 'liste')).toBeFocused();
 
   // Changement de vue puis retour : « tout » de nouveau.
-  await tab(page, 'Kanban').click();
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
+  await ongletProjet(page, 'Liste', { exact: true });
   dlg = await openExport(page, 'liste');
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes de la liste/ })).toBeChecked();
   await page.keyboard.press('Escape');
@@ -275,7 +275,7 @@ test('cartes archivées seules : le choix est offert, « tout » les contient, �
   const { app, page } = await start(s);
   const { projectId, ids } = await createBoard(page, 'Choix archives');
   await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [ids[1]!] });
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(4);
   await expect(page.getByTestId('view-archive-mention')).toContainText('L’export de la vue les contient, sauf si vous choisissez « seulement ce qui est affiché ».');
   const eventsBefore = await eventsOf(page, projectId);

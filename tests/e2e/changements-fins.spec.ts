@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays, formatDateFr, toIsoDate } from '../../src/core/domain/dates';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -41,7 +42,7 @@ test('dates réelles de fin : référence, prévu actuel, réel et écarts', asy
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Portail usagers' }).first().click();
-  await page.getByRole('tab', { name: 'Impacts et fins réelles', exact: true }).click();
+  await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
   const check = async () => {
     const row = page.locator('.changes-ends tr[data-item-ref="L-1"]');
     await expect(row.locator('[data-col="reference"]')).toHaveText(formatDateFr(today));
@@ -56,7 +57,7 @@ test('dates réelles de fin : référence, prévu actuel, réel et écarts', asy
 
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Portail usagers' }).first().click();
-  await page.getByRole('tab', { name: 'Impacts et fins réelles', exact: true }).click();
+  await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
   await check();
   await app.close();
 });

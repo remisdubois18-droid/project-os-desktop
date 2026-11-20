@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iterations-courtes-2.0.0';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -67,7 +68,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Portail' }).click();
-  await page.getByRole('tab', { name: 'Suivi des sprints', exact: true }).click();
+  await ongletProjet(page, 'Suivi des sprints', { exact: true });
   const section = page.locator('section[data-agile="burndown"]');
   await expect(section.getByLabel('Sprint du burndown')).toHaveValue(sprint.id);
   const chart = section.locator('[data-chart="agile-burndown"]');

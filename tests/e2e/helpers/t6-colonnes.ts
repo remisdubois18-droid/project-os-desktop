@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../../src/core/contracts/method';
 import { launch, type Sandbox } from '../app';
 import { applyHostedDisplay } from './kanban';
+import { ongletProjet } from './onglets-projet';
 
 export async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -59,7 +60,7 @@ export async function setupFree(s: Sandbox, projectName: string, count: number, 
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   if (count > 0) await expect(page.locator('.kanban-card')).toHaveCount(count);
   if (withColumns) {
     await page.getByTestId('kanban-start-columns').click();
