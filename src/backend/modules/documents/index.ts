@@ -31,6 +31,8 @@ import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
 import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
+import { exportDashboard } from './bao16-dashboard';
+import { exportPortfolio } from './bao16-portfolio';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -196,6 +198,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
+    'documents.exportDashboard': (p) => exportDashboard(ctx, p),
+    'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
@@ -454,6 +458,8 @@ export const documentsModule: BackendModule = {
       'documents.listDiagrams',
       'documents.exportDiagram',
       'documents.exportDiagramPng',
+      'documents.exportDashboard',
+      'documents.exportPortfolio',
       'documents.exportProjectXml',
       'documents.exportPlanningPdf',
       'documents.exportTemplateFile',

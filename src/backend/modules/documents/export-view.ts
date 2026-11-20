@@ -16,11 +16,14 @@ import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
-import { xmlSafeText } from '../../../core/documents/xml';
+import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { packageBytes } from './package';
+
+// BAO-16 (D2) : `sheetNameOf` et `cutAt` déplacés dans la brique commune du noyau ; réexportés pour les appelants.
+export { sheetNameOf, cutAt } from '../../../core/documents/print-workbook';
 
 /**
  * Cellules au plus dans un export (lignes × colonnes, en-tête compris ; relance 1 de la mission 3, M3-L-4) : au-delà,
@@ -37,22 +40,6 @@ export const exportViewLimits = { maxCells: MAX_EXPORT_CELLS };
 
 /** Colonnes calculées demandées par appel (`projects.columnValues` en accepte 20). */
 const COLUMN_BATCH = 20;
-
-/**
- * Nom de feuille accepté par les tableurs : 31 caractères au plus, sans `[ ] : * ? / \` ni caractère interdit par XML 1.0
- * (R1-L-1 : règle de `xml.ts`, U+000B et U+000C en espace), sans moitié de paire coupée, jamais vide.
- */
-export function sheetNameOf(label: string): string {
-  const name = cutAt(xmlSafeText(label).replace(/[[\]:*?/\\]/g, ' ').trim(), 31).trim();
-  return name || 'Vue';
-}
-
-/** Coupe un texte à `max` unités UTF-16 sans séparer une paire de substitution (R1-L-4). */
-export function cutAt(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const code = text.charCodeAt(max - 1);
-  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
-}
 
 /**
  * Borne de l'export, contrôle pur (R1-L-9) : au plus `MAX_EXPORT_CELLS` cellules (lignes × colonnes, en-tête compris) ;

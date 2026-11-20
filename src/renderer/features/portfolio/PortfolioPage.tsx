@@ -14,6 +14,8 @@ import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
+import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
+import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities';
 
@@ -46,6 +48,8 @@ export function PortfolioPage() {
   const [includeClosed, setIncludeClosed] = useState(false);
   const today = todayIso();
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
+  // BAO-16 (ajout) : projets affichés par l'onglet « Indicateurs » (recherche et filtres appliqués), pour l'export.
+  const [shownIds, setShownIds] = useState<string[] | null>(null);
   return (
     <div className="page portfolio">
       <header className="page-header">
@@ -57,6 +61,12 @@ export function PortfolioPage() {
       <div className="portfolio-toolbar">
         <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
         <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
+        {panel === 'indicators' && overview.data && (
+          <span className="screen-export-bar" data-print-hide="">
+            <PortfolioExportButton today={today} includeClosed={includeClosed} projectIds={shownIds} />
+            <PrintButton root="portfolio" />
+          </span>
+        )}
       </div>
       <Tabs
         label="Vues du portefeuille"
@@ -71,7 +81,12 @@ export function PortfolioPage() {
           { key: 'priorities', label: 'Priorités' },
         ]}
       >
-        {panel === 'indicators' && (overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} /> : <Spinner />)}
+        {panel === 'indicators' && (
+          <div data-print-root="portfolio">
+            <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
+            {overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} onShownChange={setShownIds} /> : <Spinner />}
+          </div>
+        )}
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
