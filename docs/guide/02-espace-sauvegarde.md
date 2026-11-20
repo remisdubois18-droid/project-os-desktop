@@ -203,11 +203,26 @@ Les deux formes suivent la même règle sur les autres comptes :
   de quatre mots. Un nom déjà connu de l’espace (compte, liste des personnes, champ « personne ») est remplacé dans
   tous les cas.
   Un identifiant de connexion fait d’un nombre n’est gardé hors de sa case que s’il a un à trois chiffres : un matricule
-  ou un numéro de téléphone est remplacé partout — sauf là où ce nombre est autre chose : dans une date (« 19/11/2026 »,
-  « 19 novembre 2026 »), dans un montant (« 2026 € », « 2026,50 »), dans le port d’une adresse (« :8080 ») et comme
-  valeur nue d’une donnée technique rangée en JSON (« "size":104233 »), qui reste lisible. Conséquence : un matricule
-  enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule (« Budget 2026 ») est remplacée
-  si « 2026 » est le libellé d’un compte — préférez un libellé distinctif. Un nom entre guillemets devant une adresse
+  ou un numéro de téléphone est remplacé partout — sauf là où ce nombre est autre chose. Formes protégées, exactement :
+  - **date**, pour un nombre de quatre chiffres : « 19/11/2026 », « 2026/11/19 » (aussi avec des points) ; mois en toutes
+    lettres ou abrégé, avec ou sans point, devant l’année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 »,
+    « févr. 2026 », « déc 2026 ») ; mois et année en chiffres (« 11/2026 », mois de 1 à 12) ; deux années (« 2025/2026 »,
+    années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois espaces, insécables
+    comprises, entre le mois ou le trimestre et l’année (« mars  2026 »). « 11/2026 » et « 2025/2026 » ne sont pas
+    reconnus dans un chemin (« /dav/11/2026/ ») : le nombre y est remplacé ;
+  - **montant** : un ou deux chiffres après la virgule ou le point (« 2026,50 ») ; derrière le nombre, avec au plus une
+    espace : €, k€, M€, EUR, euro(s), $, £, CHF, USD, GBP, HT, TTC, % ; devant le nombre : €, $, £, CHF, USD, GBP, EUR.
+    Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé ;
+  - **port d’une adresse** : « https://hôte:8080/ », et sans « :// » après un nom à point, « localhost » ou une adresse
+    IP (« smtp.ville.fr:1430 », « localhost:1430 »), pour un nombre d’au plus 65535 ;
+  - **valeur nue d’une donnée technique rangée en JSON** (« "size":104233 »), qui reste lisible — aussi quand l’objet
+    JSON est écrit dans un texte, après un préfixe (« Réponse : {"size":104233} ») ou une ligne par objet. Une liste de
+    nombres entre crochets dans une phrase n’est pas reconnue comme un JSON : le nombre y est remplacé.
+
+  Conséquences : un matricule enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule
+  (« Budget 2026 ») est remplacée si « 2026 » est le libellé d’un compte, y compris quand elle est le texte entier
+  d’une valeur ou d’une clé d’une donnée technique (« "annee":"2026" ») — préférez un libellé distinctif ; un autre
+  nombre (« "cp":"03100" » à côté de l’identifiant « 3100 ») n’est pas touché. Un nom entre guillemets devant une adresse
   est reconnu dans une donnée technique jusqu’à deux niveaux d’imbrication ; plus profond, seule l’adresse est
   remplacée. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
   d’une personne (onglet Ressources) et l’empreinte de son nom ; les paramètres des opérations du journal de ce poste
@@ -216,12 +231,16 @@ Les deux formes suivent la même règle sur les autres comptes :
   temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
-  dans l’historique. Règle : un titre qui a la forme d’un nom de personne — deux à quatre mots commençant par une
-  majuscule (« Octave Lemarchand ») — ou qui est un nom de la liste des personnes est remplacé partout où il est écrit ;
-  tout autre titre (« Presse », « Usagers », « Direction », « Durand ») n’est remplacé que là où il sert de titre
-  (l’élément, son historique, une proposition) : le mot reste ailleurs dans le document. Pour qu’une personne nommée
-  d’un seul mot soit remplacée partout, choisissez-la dans le champ « personne » de la partie prenante ou inscrivez-la
-  dans la liste des personnes. Un titre plus long que la personne choisie (« Inès Rochebrune (riveraine) ») est remplacé
+  dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
+  Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le
+  même pseudonyme : l’élément, son historique, une proposition, l’historique d’une étiquette, d’une carte du tableau ou
+  d’une affectation, les opérations du journal, les textes libres. Conséquence à connaître : un titre de groupe
+  (« Presse », « Usagers », « Direction ») est lui aussi remplacé partout où ce mot apparaît, dans tout le document
+  (« le dossier de Presse » devient « le dossier de Personne N »). Seule exception : un titre fait d’un seul signe, d’un
+  nombre d’un à trois chiffres ou d’un petit mot courant (« de ») n’est remplacé que là où il sert de titre. Le
+  remplacement respecte l’écriture exacte du titre : la même personne écrite autrement ailleurs (autre casse, sans la
+  parenthèse) n’est remplacée que si cette écriture est elle-même connue de l’espace. Un titre plus long que la personne
+  choisie (« Inès Rochebrune (riveraine) ») est remplacé
   en entier, sous le numéro de cette personne. Dans un
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
 

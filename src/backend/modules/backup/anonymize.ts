@@ -60,11 +60,19 @@
  * - un nombre relevé (matricule, libellé « 2026 ») n'est jamais remplacé dans un JSON rangé en texte hors d'une chaîne (le
  *   JSON se relit toujours), ni quand il fait partie d'une date, d'un montant ou du port d'une adresse (`numberAt`) ;
  * - le titre d'une partie prenante est relevé aussi dans une proposition (toute source, tout état) et dans ses événements ;
- *   il n'est remplacé **partout** que s'il a la forme d'un nom de personne (deux à quatre mots à majuscule initiale) ou s'il
- *   est déjà un nom connu ; sinon il n'est remplacé que dans les positions de titre (élément, historique, proposition) ;
  *   un titre plus long que la personne qu'il cite est relevé entier, sous le numéro de cette personne ;
  * - l'auteur (`createdBy`) gardé par l'événement d'un lien remplacé (GANTT-LIENS) est un nom de personne ;
  * - les paramètres d'une opération du journal local **restée sur ce poste** sont retirés, opération en attente d'envoi comprise.
+ * Seconde relecture indépendante (décisions de l'orchestrateur en attendant le propriétaire, le plus strict) :
+ * - le titre d'une partie prenante est remplacé **partout**, quelle que soit sa forme (un mot, particule, virgule, minuscules,
+ *   parenthèses, nom de groupe comme « Presse »), sous le même pseudonyme dans toutes ses positions : élément, historique,
+ *   proposition, événement d'un autre genre qui le recopie (étiquette, carte du tableau, affectation), paramètres d'une
+ *   opération du journal reçue par le point, texte libre. Seul un titre fait d'un mot gardé (`columnOnlyWord` : un signe, un
+ *   nombre d'un à trois chiffres, un mot vide) n'est remplacé que dans les positions de titre et dans le titre recopié par
+ *   un événement de l'élément ;
+ * - dates protégées quand un nombre de quatre chiffres est un libellé : voir `partOfDateOrAmount` (formes exactes) ;
+ * - un JSON écrit dans un texte (après un préfixe, ou une ligne par objet) est lu comme un JSON : nombre nu gardé ;
+ * - port d'un hôte écrit sans « :// » (« smtp.ville.fr:1430 », « localhost:1430 ») : jamais remplacé.
  * Limite : un nom entre guillemets doublement échappés (JSON rangé dans une chaîne d'un JSON) est relevé de l'intérieur, donc
  * remplacé ; plus profond (trois niveaux), seule l'adresse est remplacée et le nom reste.
  * Limites : devant une adresse entre chevrons, un nom d'un seul mot ou à particule n'est relevé qu'en partie hors de
@@ -248,22 +256,57 @@ export const columnOnlyWord = (v: string): boolean => {
 const NUMERIC = /^[\p{N}\s.,+\-]*\p{N}[\p{N}\s.,+\-]*$/u;
 /** Même borne de mot que le motif général, pour un seul mot. */
 const wordIn = (word: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}_'’\\-])${escapeRegExp(word)}(?![\\p{L}\\p{M}\\p{N}_'’\\-])`, 'gu');
-/** Le nombre placé là est le port d'une adresse (« https://hôte:443/… ») : jamais remplacé. */
-const portAt = (value: string, start: number, end: number): boolean => /:\/\/[^\s/?#@]*:$/.test(value.slice(Math.max(0, start - 300), start)) && value[end] !== '@';
-const MONTH_BEFORE = /(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)[ \u00A0]$/iu;
 /**
- * Dans un texte libre, le nombre placé là fait partie d'une date (« 19/11/2026 », « 2026/11/19 », « 19 novembre 2026 »),
- * d'un montant (partie décimale d'un ou deux chiffres, monnaie devant ou derrière) ou d'une adresse (port) : il n'est pas
- * l'identifiant relevé, et reste.
+ * Le nombre placé là est le port d'une adresse : après « ://hôte: » (« https://hôte:443/… »), ou après un hôte écrit sans
+ * « :// » — « localhost », un nom à point (« smtp.ville.fr:1430 ») ou une adresse IPv4 —, s'il vaut au plus 65535 et n'est
+ * pas suivi de « @ » (ce serait un mot de passe ou un identifiant devant un hôte). Jamais remplacé.
+ */
+const BARE_HOST_BEFORE = /(?<![\p{L}\p{N}._\-@])(?:localhost|[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)+):$/iu;
+const portAt = (value: string, start: number, end: number): boolean => {
+  if (value[end] === '@') return false;
+  const before = value.slice(Math.max(0, start - 300), start);
+  if (/:\/\/[^\s/?#@]*:$/.test(before)) return true;
+  return /^\d{1,5}$/.test(value.slice(start, end)) && Number(value.slice(start, end)) <= 65535 && BARE_HOST_BEFORE.test(before);
+};
+/** Espaces d'une date ou d'un montant : espace, espace insécable, espace fine insécable. */
+const SP = '[ \\u00A0\\u202F]';
+/**
+ * Mois devant l'année, en toutes lettres ou abrégé, avec ou sans point (« novembre », « nov. », « sept », « févr. », « déc »),
+ * sans la casse, suivi d'une à trois espaces.
+ */
+const MONTH_BEFORE = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:janvier|janv\.?|jan\.?|f[ée]vrier|f[ée]vr\.?|f[ée]v\.?|mars|avril|avr\.?|mai|juin|juillet|juil\.?|ao[ûu]t|septembre|sept\.?|octobre|oct\.?|novembre|nov\.?|d[ée]cembre|d[ée]c\.?)${SP}{1,3}$`,
+  'iu',
+);
+/** Trimestre devant l'année : « T1 » à « T4 », suivi d'une à trois espaces. */
+const QUARTER_BEFORE = new RegExp(String.raw`(?<![\p{L}\p{N}])T[1-4]${SP}{1,3}$`, 'u');
+/** Unité d'un montant derrière le nombre (au plus une espace) : €, k€, M€, EUR, euro(s), $, £, CHF, USD, GBP, HT, TTC, %. */
+const AMOUNT_AFTER = new RegExp(String.raw`^${SP}?(?:[kM]?€|k?(?:eur|EUR)(?![\p{L}\p{N}])|(?:[eE]uros?|EUROS?)(?![\p{L}\p{N}])|\$|£|%|(?:CHF|USD|GBP|HT|TTC)(?![\p{L}\p{N}]))`, 'u');
+/** Monnaie devant le nombre (au plus une espace) : €, $, £, CHF, USD, GBP, EUR. */
+const AMOUNT_BEFORE = new RegExp(String.raw`(?:[€$£]|(?<![\p{L}\p{N}])(?:CHF|USD|GBP|EUR))${SP}?$`, 'u');
+/**
+ * Dans un texte libre, le nombre placé là fait partie d'une date, d'un montant ou d'une adresse (port) : il n'est pas
+ * l'identifiant relevé, et reste. Formes protégées, exactement :
+ * - date, pour un nombre de **quatre chiffres** : jj/mm/aaaa et aaaa/mm/jj (aussi avec des points) ; mois en toutes lettres
+ *   ou abrégé, avec ou sans point, devant l'année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 ») ; mm/aaaa
+ *   (« 11/2026 », mois de 1 à 12) ; aaaa/aaaa (« 2025/2026 », années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l'année
+ *   (« T4 2026 ») ; une à trois espaces (insécables comprises) entre le mois ou le trimestre et l'année. mm/aaaa et aaaa/aaaa
+ *   ne sont pas reconnus dans un chemin (précédés ou suivis d'une barre oblique : « /dav/11/2026/ ») ;
+ * - montant : partie décimale d'un ou deux chiffres (« 104233,12 ») ; unité derrière (`AMOUNT_AFTER`) ou monnaie devant
+ *   (`AMOUNT_BEFORE`). Trois décimales ne sont pas un montant reconnu (ce peut être une liste : dans le doute, remplacé) ;
+ * - port (`portAt`).
  */
 function partOfDateOrAmount(value: string, start: number, end: number): boolean {
-  const before = value.slice(Math.max(0, start - 16), start);
+  const before = value.slice(Math.max(0, start - 24), start);
   const after = value.slice(end, end + 12);
   if (/^\d{4}$/.test(value.slice(start, end))) {
-    if (/(?<!\d)\d{1,2}[/.]\d{1,2}[/.]$/.test(before) || /^[/.]\d{1,2}[/.]\d{1,2}(?!\d)/.test(after) || MONTH_BEFORE.test(before)) return true;
+    if (/(?<!\d)\d{1,2}[/.]\d{1,2}[/.]$/.test(before) || /^[/.]\d{1,2}[/.]\d{1,2}(?!\d)/.test(after) || MONTH_BEFORE.test(before) || QUARTER_BEFORE.test(before)) return true;
+    // mm/aaaa et aaaa/aaaa, hors d'un chemin.
+    if (!/^[/\d]/.test(after) && /(?<![\p{L}\p{N}/.\\_\-])(?:0?[1-9]|1[0-2]|(?:19|20)\d{2})\/$/u.test(before)) return true;
+    if (!/[\p{L}\p{N}/.\\_\-]$/u.test(before) && /^(?:19|20)\d{2}$/.test(value.slice(start, end)) && /^\/(?:19|20)\d{2}(?![\d/\p{L}_\-])/u.test(after)) return true;
   }
   if (/^[.,]\d{1,2}(?!\d)/.test(after)) return true;
-  if (/^[ \u00A0\u202F]?(?:[kM]?€|k?eur(?![\p{L}\p{N}])|euros?(?![\p{L}\p{N}])|\$|£)/iu.test(after) || /[€$£][ \u00A0\u202F]?$/.test(before)) return true;
+  if (AMOUNT_AFTER.test(after) || AMOUNT_BEFORE.test(before)) return true;
   return portAt(value, start, end);
 }
 /** Chaînes d'un JSON rangé en texte : place du guillemet ouvrant et du guillemet fermant de chacune. */
@@ -278,8 +321,34 @@ function jsonStrings(value: string): [number, number][] {
   }
   return out;
 }
-/** Forme d'un nom de personne : deux à quatre mots à majuscule initiale. */
-const NAME_SHAPED = new RegExp(String.raw`^\p{Lu}[\p{L}\p{M}'’.\-]*(?:[ \u00A0]\p{Lu}[\p{L}\p{M}'’.\-]*){1,3}$`, 'u');
+/**
+ * Objets JSON écrits dans un texte qui n'est pas lui-même un JSON (« Réponse : {"size":104233} », une ligne par objet) :
+ * place de chacun (début, fin exclue). Seul un objet, ou une liste qui commence par un objet, est reconnu — une liste de
+ * nombres entre crochets dans une phrase reste du texte libre. Au plus 200 essais de lecture par texte.
+ */
+function jsonSegments(value: string): [number, number][] {
+  const out: [number, number][] = [];
+  let tries = 0;
+  for (let i = 0; i < value.length && tries < 200; i++) {
+    if (value[i] !== '{' && !(value[i] === '[' && /^\[\s*\{/.test(value.slice(i, i + 40)))) continue;
+    let depth = 0;
+    let j = i;
+    for (; j < value.length; j++) {
+      const c = value[j];
+      if (c === '"') {
+        j++;
+        while (j < value.length && value[j] !== '"') j += value[j] === '\\' ? 2 : 1;
+      } else if (c === '{' || c === '[') depth++;
+      else if ((c === '}' || c === ']') && --depth === 0) break;
+    }
+    if (j >= value.length) continue;
+    tries++;
+    if (parseStored(value.slice(i, j + 1)) === undefined) continue;
+    out.push([i, j + 1]);
+    i = j;
+  }
+  return out;
+}
 
 /** Extrait d'une proposition venue d'un message (`connectors/mail-service.ts`) : « Message de <expéditeur>[ du <date>], objet « … ». */
 const SENDER_EXCERPT = /^Message de (.+?)(?: du \d{4}-\d{2}-\d{2})?, objet «/s;
@@ -587,12 +656,13 @@ export function buildExportAnonymizer(
   // est un nom (lecture tolérante du bloc, sans dépendre du module) — titres d'avant un renommage (historique) et titres des
   // propositions de ce type compris (toute source, tout état, avec leurs événements).
   // - Titre qui est exactement la personne choisie : rien à relever, le remplacement général s'en charge.
-  // - Titre qui a la forme d'un nom de personne : remplacé partout (relevé comme un nom).
-  // - Autre titre (« Presse », « Direction », « Durand (riverain) ») : remplacé dans les seules positions de titre
-  //   (`titleOnly`), pour ne pas effacer un mot courant dans tout le document.
-  // Un titre qui cite une seule personne choisie, entre bornes de mot, prend le numéro de cette personne.
-  const titleOnly = new Map<string, string | null>(); // titre remplacé dans les positions de titre → personne citée (ou aucune)
-  const linkedTitles = new Map<string, string>(); // titre à forme de nom → personne citée, dont il prend le numéro
+  // - Tout autre titre, **quelle que soit sa forme** (un mot, particule, virgule, minuscules, parenthèses, nom de groupe) :
+  //   relevé comme un nom, donc remplacé partout où il est écrit (décision de l'orchestrateur, le plus strict). Une autre
+  //   casse que le nom d'un compte est relevée sous sa forme exacte (sinon elle sortirait en clair).
+  // - Titre qui cite une seule personne choisie, entre bornes de mot : il prend le numéro de cette personne.
+  // - Titre fait d'un mot gardé (`columnOnlyWord`) : remplacé dans les positions de titre seulement (`titleOnly`).
+  const titleOnly = new Map<string, string | null>(); // mot gardé servant de titre → personne citée (ou aucune)
+  const linkedTitles = new Map<string, string>(); // titre → personne citée, dont il prend le numéro
   const titleItems = new Set<string>(); // éléments « partie prenante »
   const titleProposals = new Set<string>(); // propositions d'un type « partie prenante »
   {
@@ -608,7 +678,7 @@ export function buildExportAnonymizer(
     const namedBy = new Map<string, string[]>(); // élément « partie prenante » → personnes choisies
     const proposedBy = new Map<string, string[]>(); // proposition d'une partie prenante → personnes choisies
     const title = (v: unknown, persons: readonly string[]): void => {
-      if (typeof v !== 'string' || v.trim() === '' || columnOnlyWord(v)) return;
+      if (typeof v !== 'string' || v.trim() === '') return;
       const t = v.trim();
       if (NON_PERSON_LABELS.has(t) || UUID_PATTERN.test(t) || norm(t) === exporterName) return;
       const chosen = [...new Set(persons.map((p) => p.trim()).filter((p) => p !== '' && norm(p) !== exporterName))];
@@ -616,10 +686,10 @@ export function buildExportAnonymizer(
       // Même borne de mot que le motif général : « Martin » n'est pas cité dans « Martine Dubosc ».
       const cited = chosen.filter((p) => wordIn(p).test(t));
       const link = cited.length === 1 ? cited[0]! : null;
-      if (NAME_SHAPED.test(t.normalize('NFC'))) {
-        if (link) linkedTitles.set(t, link);
-        else orphan(t);
-      } else if (!titleOnly.get(t)) titleOnly.set(t, link);
+      if (columnOnlyWord(t)) {
+        if (!titleOnly.get(t)) titleOnly.set(t, link);
+      } else if (link) linkedTitles.set(t, link);
+      else if (!exactKnown.has(t)) orphans.add(t);
     };
     for (const i of data.items) {
       const type = stakeholderTypes(i.projectId).find((t) => t.typeKey === i.typeKey);
@@ -752,8 +822,9 @@ export function buildExportAnonymizer(
       put(name, (link ? replacements.get(link) : undefined) ?? (ofAddress && /^Personne \d+$/.test(ofAddress) ? ofAddress : undefined) ?? pseudonym(next++));
     }
   }
-  // Titres de parties prenantes : un titre qui cite une personne prend son numéro ; un titre à forme de nom entre dans la
-  // table générale ; un autre titre n'est remplacé que dans les positions de titre (`titlePseudo`, appliqué par `deep`).
+  // Titres de parties prenantes : un titre qui cite une personne prend son numéro et entre dans la table générale, comme
+  // tout autre titre (relevé plus haut) ; un mot gardé n'est remplacé que dans les positions de titre (`titlePseudo`,
+  // appliqué par `deep`).
   for (const [t, link] of [...linkedTitles].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
     if (!replacements.has(t)) put(t, replacements.get(link) ?? pseudonym(next++));
   }
@@ -917,14 +988,30 @@ export function buildExportAnonymizer(
   /**
    * Un nombre relevé (matricule, année servant de libellé) est-il à remplacer à cette place ? Dans un JSON rangé en texte :
    * seulement à l'intérieur d'une chaîne (un nombre nu est une valeur du JSON : le remplacer le rendrait illisible) — la
-   * chaîne entière, ou une place qui suit la règle du texte libre, la chaîne étant lue de l'intérieur (JSON rangé dans une
-   * chaîne compris). Dans un texte libre : partout, sauf dans une date, un montant ou le port d'une adresse.
+   * chaîne entière (valeur ou clé exactement égale à l'identifiant relevé), ou une place qui suit la règle du texte libre,
+   * la chaîne étant lue de l'intérieur (JSON rangé dans une chaîne compris). Dans un texte libre : partout, sauf dans une
+   * date, un montant ou le port d'une adresse ; un objet JSON écrit dans ce texte y est lu comme un JSON.
    */
-  let stringsOf: { value: string; ranges: [number, number][] } | null = null;
+  // Chaînes et objets JSON d'un texte, gardés par texte (la lecture de l'intérieur ne les efface plus : coût seulement).
+  const stringsOf = new Map<string, [number, number][]>();
+  const segmentsOf = new Map<string, [number, number][]>();
+  const cached = (cache: Map<string, [number, number][]>, value: string, read: (v: string) => [number, number][]): [number, number][] => {
+    let ranges = cache.get(value);
+    if (!ranges) {
+      if (cache.size >= 64) cache.clear();
+      ranges = read(value);
+      cache.set(value, ranges);
+    }
+    return ranges;
+  };
   const numberAt = (value: string, start: number, end: number, depth = 0): boolean => {
-    if (!isJsonText(value)) return !partOfDateOrAmount(value, start, end);
-    if (stringsOf?.value !== value) stringsOf = { value, ranges: jsonStrings(value) };
-    const range = stringsOf.ranges.find(([open, close]) => open < start && end <= close);
+    if (!isJsonText(value)) {
+      // Objet JSON écrit dans un texte (après un préfixe, une ligne par objet) : lu comme un JSON.
+      const segment = depth < 4 && value.includes('{') ? cached(segmentsOf, value, jsonSegments).find(([from, to]) => from <= start && end <= to) : undefined;
+      if (segment) return numberAt(value.slice(segment[0], segment[1]), start - segment[0], end - segment[0], depth + 1);
+      return !partOfDateOrAmount(value, start, end);
+    }
+    const range = cached(stringsOf, value, jsonStrings).find(([open, close]) => open < start && end <= close);
     if (!range) return false;
     if (range[0] + 1 === start && end === range[1]) return true;
     if (depth < 4) {
@@ -999,9 +1086,10 @@ export function buildExportAnonymizer(
     }
     return changed ? JSON.stringify(after) : out;
   };
-  // Positions de titre d'une partie prenante : titre de l'élément, titre (nouveau et attendu) d'une proposition, titre gardé
-  // par leur historique (données de l'événement, changement de titre). Un titre gardé hors de ces positions y reçoit son
-  // pseudonyme, la valeur entière.
+  // Positions de titre d'une partie prenante, pour un titre fait d'un mot gardé (les autres sont remplacés partout) : titre
+  // de l'élément, titre (nouveau et attendu) d'une proposition, titre gardé par leur historique (données de l'événement,
+  // changement de titre) et titre recopié par un événement d'un autre genre dont l'entité est l'élément (étiquette, carte
+  // du tableau, affectation). Le titre y reçoit son pseudonyme, la valeur entière.
   const titleAt = (source: unknown, generic: unknown): unknown => (typeof source === 'string' ? (titlePseudo.get(source.trim()) ?? generic) : generic);
   const titled = (source: Record<string, unknown>, out: Record<string, unknown>): Record<string, unknown> => {
     if (titlePseudo.size === 0) return out;
@@ -1019,7 +1107,7 @@ export function buildExportAnonymizer(
       }
     }
     const entity = source.entityId;
-    if (typeof entity === 'string' && ((source.entityKind === 'item' && titleItems.has(entity)) || (source.entityKind === 'proposal' && titleProposals.has(entity)))) {
+    if (typeof entity === 'string' && (titleItems.has(entity) || (source.entityKind === 'proposal' && titleProposals.has(entity)))) {
       const d = part('data');
       if (d) d[1].title = titleAt(d[0].title, d[1].title);
       if (Array.isArray(source.changes) && Array.isArray(out.changes)) {
