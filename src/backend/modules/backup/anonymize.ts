@@ -73,6 +73,20 @@
  * - dates protégées quand un nombre de quatre chiffres est un libellé : voir `partOfDateOrAmount` (formes exactes) ;
  * - un JSON écrit dans un texte (après un préfixe, ou une ligne par objet) est lu comme un JSON : nombre nu gardé ;
  * - port d'un hôte écrit sans « :// » (« smtp.ville.fr:1430 », « localhost:1430 ») : jamais remplacé.
+ * Quatrième passage (intégration D-260, relecture indépendante) :
+ * - un nom relevé est aussi remplacé juste après une élision (`ELISIONS` : « l’ », « d’ », « qu' », « jusqu’ »… — toutes casses,
+ *   les deux apostrophes ; l'élision reste écrite : « d’Personne 2 »), collé derrière « _ » ou « - » (« CR_Nom.docx ») et
+ *   suivi de « _ » (« Nom_CR.docx ») ; un **nombre** relevé est remplacé derrière « _ », jamais derrière « - » (date à
+ *   tirets « 19-11-2026 », plage « 2025-2026 »). Limite : un nom suivi de « - » ou d'une apostrophe reste (« Élus-locaux ») ;
+ * - un nom écrit dans une position de personne, ou un titre de partie prenante qui est la personne choisie, dans une autre
+ *   casse que le nom d'un compte, est relevé sous sa forme exacte (il sortait en clair) ;
+ * - le nom du compte exportateur, écrit exactement, est protégé dans un texte : un nom relevé qui est un mot de ce nom n'y
+ *   est pas remplacé (`protectedPattern`) ;
+ * - dates protégées en plus : aaaa/mm (« 2026/11 ») et aaaa–aaaa (tiret demi-cadratin), voir `partOfDateOrAmount` ;
+ * - `jsonSegments` : une lecture qui n'aboutit pas compte dans la borne des 200 essais ;
+ * - `deep` remplace toute chaîne, quelle que soit sa clé, valeur de structure comprise (nom d'une table ou d'une colonne,
+ *   clé d'un type, état) : choix le plus strict, écrit au guide.
+ * Limite : « 104233,12 » dans une liste de matricules est pris pour un montant (le matricule reste).
  * Limite : un nom entre guillemets doublement échappés (JSON rangé dans une chaîne d'un JSON) est relevé de l'intérieur, donc
  * remplacé ; plus profond (trois niveaux), seule l'adresse est remplacée et le nom reste.
  * Limites : devant une adresse entre chevrons, un nom d'un seul mot ou à particule n'est relevé qu'en partie hors de
@@ -97,7 +111,11 @@ export interface ExportAnonymizer {
   readonly persons: number;
   /** Remplace les valeurs connues dans un texte (sous-chaînes délimitées, casse conservée). */
   text(value: string): string;
-  /** Applique le pseudonymage en profondeur : objets (clés inchangées), listes, textes. */
+  /**
+   * Applique le pseudonymage en profondeur : objets (clés inchangées), listes, textes. Toute chaîne est traitée, quelle que
+   * soit sa clé — une valeur de structure (nom d'une table ou d'une colonne, clé d'un type, état) égale à un nom relevé est
+   * remplacée elle aussi (le plus strict) ; seul un contenu `base64` est laissé.
+   */
   deep<T>(value: T): T;
   /**
    * Ligne d'une table ligne à ligne, avant `deep` : les colonnes retirées de l'export anonymisé (`WITHHELD_COLUMNS`) y sont
@@ -254,8 +272,26 @@ export const columnOnlyWord = (v: string): boolean => {
 
 /** Valeur faite de chiffres (et de signes de nombre) : matricule, téléphone, année servant de libellé. */
 const NUMERIC = /^[\p{N}\s.,+\-]*\p{N}[\p{N}\s.,+\-]*$/u;
-/** Même borne de mot que le motif général, pour un seul mot. */
-const wordIn = (word: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}_'’\\-])${escapeRegExp(word)}(?![\\p{L}\\p{M}\\p{N}_'’\\-])`, 'gu');
+/** Borne de début de mot : ni lettre, ni chiffre, ni « _ », apostrophe ou trait d'union juste avant. */
+const WORD_BEFORE = String.raw`(?<![\p{L}\p{N}_'’\-])`;
+/** Borne de fin de mot. */
+const WORD_AFTER = String.raw`(?![\p{L}\p{M}\p{N}_'’\-])`;
+/** Fin d'un nom relevé dans un texte : borne de mot, ou nom suivi de « _ » (« Nom_CR.docx »). Suivi de « - » ou d'une apostrophe, il reste. */
+const NAME_AFTER = String.raw`(?![\p{L}\p{M}\p{N}'’\-])`;
+/**
+ * Élisions admises juste devant un nom relevé (« l’Association », « d’Octave », « qu'Octave », « jusqu’Octave ») : le mot élidé
+ * entier, toutes casses, suivi de « ' » ou de « ’ ». Une autre apostrophe (« prud’… », « O’… ») n'ouvre pas le mot.
+ */
+const ELISIONS: readonly string[] = ['l', 'd', 'j', 'm', 'n', 's', 't', 'c', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'quoiqu', 'presqu', 'quelqu'];
+/** Le motif général est sensible à la casse des noms : l'élision est écrite dans les deux casses, lettre par lettre. */
+const anyCase = (word: string): string => [...word].map((c) => `[${c}${c.toUpperCase()}]`).join('');
+const AFTER_ELISION = `(?<=${WORD_BEFORE}(?:${ELISIONS.map(anyCase).join('|')})['’])`;
+/** Début d'un nom relevé dans un texte : borne de mot, élision, ou nom collé derrière « _ » ou « - » (« CR_Nom.docx »). */
+const NAME_BEFORE = `(?:${WORD_BEFORE}|${AFTER_ELISION}|(?<=[_\\-]))`;
+/** Début du nom de l'exportateur à protéger : comme un nom relevé, sauf derrière « - » (« Anne-Noémie » est un autre prénom). */
+const PROTECTED_BEFORE = `(?:${WORD_BEFORE}|${AFTER_ELISION}|(?<=_))`;
+/** Un seul mot entre bornes de mot ; `open` : les bornes du motif général (pour un nom cité dans un titre). */
+const wordIn = (word: string, open = false): RegExp => new RegExp(`${open ? NAME_BEFORE : WORD_BEFORE}${escapeRegExp(word)}${open ? NAME_AFTER : WORD_AFTER}`, 'gu');
 /**
  * Le nombre placé là est le port d'une adresse : après « ://hôte: » (« https://hôte:443/… »), ou après un hôte écrit sans
  * « :// » — « localhost », un nom à point (« smtp.ville.fr:1430 ») ou une adresse IPv4 —, s'il vaut au plus 65535 et n'est
@@ -291,9 +327,12 @@ const AMOUNT_BEFORE = new RegExp(String.raw`(?:[€$£]|(?<![\p{L}\p{N}])(?:CHF|
  *   ou abrégé, avec ou sans point, devant l'année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 ») ; mm/aaaa
  *   (« 11/2026 », mois de 1 à 12) ; aaaa/aaaa (« 2025/2026 », années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l'année
  *   (« T4 2026 ») ; une à trois espaces (insécables comprises) entre le mois ou le trimestre et l'année. mm/aaaa et aaaa/aaaa
- *   ne sont pas reconnus dans un chemin (précédés ou suivis d'une barre oblique : « /dav/11/2026/ ») ;
+ *   ne sont pas reconnus dans un chemin (précédés ou suivis d'une barre oblique : « /dav/11/2026/ ») ; aaaa/mm (« 2026/11 »,
+ *   année 19xx ou 20xx, mois de 1 à 12) et aaaa–aaaa avec un tiret demi-cadratin sans espace (« 2026–2027 », deux années
+ *   19xx ou 20xx), hors d'un chemin eux aussi ;
  * - montant : partie décimale d'un ou deux chiffres (« 104233,12 ») ; unité derrière (`AMOUNT_AFTER`) ou monnaie devant
- *   (`AMOUNT_BEFORE`). Trois décimales ne sont pas un montant reconnu (ce peut être une liste : dans le doute, remplacé) ;
+ *   (`AMOUNT_BEFORE`). Trois décimales ne sont pas un montant reconnu (ce peut être une liste : dans le doute, remplacé).
+ *   Limite : dans une liste de matricules, « 104233,12 » est pris pour un montant (le matricule reste) ;
  * - port (`portAt`).
  */
 function partOfDateOrAmount(value: string, start: number, end: number): boolean {
@@ -304,6 +343,11 @@ function partOfDateOrAmount(value: string, start: number, end: number): boolean 
     // mm/aaaa et aaaa/aaaa, hors d'un chemin.
     if (!/^[/\d]/.test(after) && /(?<![\p{L}\p{N}/.\\_\-])(?:0?[1-9]|1[0-2]|(?:19|20)\d{2})\/$/u.test(before)) return true;
     if (!/[\p{L}\p{N}/.\\_\-]$/u.test(before) && /^(?:19|20)\d{2}$/.test(value.slice(start, end)) && /^\/(?:19|20)\d{2}(?![\d/\p{L}_\-])/u.test(after)) return true;
+    if (/^(?:19|20)\d{2}$/.test(value.slice(start, end))) {
+      // aaaa/mm, et aaaa–aaaa (tiret demi-cadratin) pour l'une ou l'autre année, hors d'un chemin.
+      if (!/[\p{L}\p{N}/.\\_\-–]$/u.test(before) && /^(?:\/(?:0?[1-9]|1[0-2])|–(?:19|20)\d{2})(?![\d/\p{L}_\-–])/u.test(after)) return true;
+      if (!/^[/\d\p{L}_\-–]/u.test(after) && /(?<![\p{L}\p{N}/.\\_\-–])(?:19|20)\d{2}–$/u.test(before)) return true;
+    }
   }
   if (/^[.,]\d{1,2}(?!\d)/.test(after)) return true;
   if (AMOUNT_AFTER.test(after) || AMOUNT_BEFORE.test(before)) return true;
@@ -324,7 +368,8 @@ function jsonStrings(value: string): [number, number][] {
 /**
  * Objets JSON écrits dans un texte qui n'est pas lui-même un JSON (« Réponse : {"size":104233} », une ligne par objet) :
  * place de chacun (début, fin exclue). Seul un objet, ou une liste qui commence par un objet, est reconnu — une liste de
- * nombres entre crochets dans une phrase reste du texte libre. Au plus 200 essais de lecture par texte.
+ * nombres entre crochets dans une phrase reste du texte libre. Au plus 200 essais de lecture par texte, lectures qui
+ * n'aboutissent pas comprises (accolade ouverte jamais refermée) : au-delà, la suite est du texte libre.
  */
 function jsonSegments(value: string): [number, number][] {
   const out: [number, number][] = [];
@@ -341,8 +386,8 @@ function jsonSegments(value: string): [number, number][] {
       } else if (c === '{' || c === '[') depth++;
       else if ((c === '}' || c === ']') && --depth === 0) break;
     }
-    if (j >= value.length) continue;
     tries++;
+    if (j >= value.length) continue;
     if (parseStored(value.slice(i, j + 1)) === undefined) continue;
     out.push([i, j + 1]);
     i = j;
@@ -513,9 +558,6 @@ export function buildExportAnonymizer(
     registerName(v, link);
     if (typeof v === 'string' && v.trim() !== '' && !addressShaped(v) && columnOnlyWord(v) && typeof row.id === 'string') columnOnlyRows.set(row.id, table);
   };
-  // Noms des comptes connus avant ceux des comptes Microsoft 365, sans la casse (relance 1) : le nom d'un compte Microsoft
-  // n'écarte une écriture voisine du relevé des orphelins que sous sa forme exacte.
-  const foldedAccountNames = new Set([...identities.values()].flatMap((names) => [...names].map(norm)));
   // Compte Microsoft 365 : la ligne du compte (son identifiant, repris par ses envois), son nom et son adresse sont une seule
   // personne, sous un seul numéro. Si le nom est celui de l'exportateur, il n'est pas lié : sinon l'identité serait protégée
   // et l'adresse resterait en clair — l'identifiant et l'adresse prennent alors un numéro à eux et restent remplacés.
@@ -591,14 +633,7 @@ export function buildExportAnonymizer(
   eachText(data, (raw) => senders(raw));
   const isProtected = (id: string): boolean => id === s.actor.id || [...(identities.get(id) ?? [])].some((n) => norm(n) === exporterName);
 
-  // 2. Noms → identité (collision de nom entre deux identifiants : le plus petit identifiant gagne, choix stable).
-  const canonicalByName = new Map<string, string>();
-  for (const id of [...identities.keys()].sort()) {
-    for (const n of identities.get(id)!) {
-      const k = norm(n);
-      if (!canonicalByName.has(k)) canonicalByName.set(k, id);
-    }
-  }
+  // 2. (Collision de nom entre deux identifiants : le plus petit identifiant gagne, voir l'étape 5.)
 
   // 3. Noms orphelins : positions de personnes sans identité connue (participants externes, saisies libres).
   const exactKnown = new Set([...identities.values()].flatMap((names) => [...names]));
@@ -606,9 +641,10 @@ export function buildExportAnonymizer(
   const orphan = (v: unknown) => {
     if (typeof v !== 'string' || v.trim() === '' || NON_PERSON_LABELS.has(v) || isIdentityId(v)) return;
     if (norm(v) === exporterName) return;
-    // Nom d'un compte (sans la casse, comme avant) ; nom d'un compte Microsoft 365 : sa forme exacte seulement, sinon une
-    // autre casse (« Jean Dupont » à côté de « Jean DUPONT ») ne serait relevée nulle part et sortirait en clair.
-    if (canonicalByName.has(norm(v)) && (foldedAccountNames.has(norm(v)) || exactKnown.has(v))) return;
+    // Nom d'un compte : sa forme exacte seulement (quatrième passage). Une autre casse (« Jean Dupont » à côté du compte
+    // « Jean DUPONT ») n'est pas remplacée par le nom du compte — le motif est sensible à la casse — : elle est relevée ici,
+    // sous son propre pseudonyme, sinon elle sortirait en clair.
+    if (exactKnown.has(v)) return;
     orphans.add(v);
   };
   for (const t of data.tables) {
@@ -655,7 +691,8 @@ export function buildExportAnonymizer(
   // Parties prenantes (BAO-12 D2) : le titre d'un élément d'un type désigné par le bloc `modules.stakeholders` de la méthode
   // est un nom (lecture tolérante du bloc, sans dépendre du module) — titres d'avant un renommage (historique) et titres des
   // propositions de ce type compris (toute source, tout état, avec leurs événements).
-  // - Titre qui est exactement la personne choisie : rien à relever, le remplacement général s'en charge.
+  // - Titre qui est exactement la personne choisie : relevé sous cette forme exacte s'il n'est pas déjà le nom exact d'un
+  //   compte (quatrième passage : la personne choisie peut n'être relevée nulle part ailleurs sous cette casse).
   // - Tout autre titre, **quelle que soit sa forme** (un mot, particule, virgule, minuscules, parenthèses, nom de groupe) :
   //   relevé comme un nom, donc remplacé partout où il est écrit (décision de l'orchestrateur, le plus strict). Une autre
   //   casse que le nom d'un compte est relevée sous sa forme exacte (sinon elle sortirait en clair).
@@ -682,9 +719,12 @@ export function buildExportAnonymizer(
       const t = v.trim();
       if (NON_PERSON_LABELS.has(t) || UUID_PATTERN.test(t) || norm(t) === exporterName) return;
       const chosen = [...new Set(persons.map((p) => p.trim()).filter((p) => p !== '' && norm(p) !== exporterName))];
-      if (chosen.includes(t)) return;
+      if (chosen.includes(t) && !columnOnlyWord(t)) {
+        if (!exactKnown.has(t)) orphans.add(t);
+        return;
+      }
       // Même borne de mot que le motif général : « Martin » n'est pas cité dans « Martine Dubosc ».
-      const cited = chosen.filter((p) => wordIn(p).test(t));
+      const cited = chosen.filter((p) => wordIn(p, true).test(t));
       const link = cited.length === 1 ? cited[0]! : null;
       if (columnOnlyWord(t)) {
         if (!titleOnly.get(t)) titleOnly.set(t, link);
@@ -964,12 +1004,21 @@ export function buildExportAnonymizer(
     replacements.size === 0
       ? null
       : new RegExp(
-          `(?<![\\p{L}\\p{N}_'’\\-])(?:${[...replacements.keys()]
+          `${NAME_BEFORE}(?:${[...replacements.keys()]
             .sort((a, b) => b.length - a.length || a.localeCompare(b))
             .map(escapeRegExp)
-            .join('|')})(?![\\p{L}\\p{M}\\p{N}_'’\\-])`,
+            .join('|')})${NAME_AFTER}`,
           'gu',
         );
+  // Nom du compte exportateur, écrit exactement (formes composée, décomposée et rangée dans un texte JSON) : ses portées sont
+  // protégées — un nom relevé qui n'en est qu'une partie (titre « Durand », exportateur « Noémie Durand ») n'y est pas
+  // remplacé. Un nom relevé plus long qui contient ce nom (titre « Noémie Durand (élue) ») reste remplacé entier.
+  const protectedPattern = ((): RegExp | null => {
+    const name = s.actor.name.trim();
+    if (replacements.size === 0 || name === '') return null;
+    const forms = new Set([name, name.normalize('NFC'), name.normalize('NFD')].flatMap((f) => [f, JSON.stringify(f).slice(1, -1)]));
+    return new RegExp(`${PROTECTED_BEFORE}(?:${[...forms].sort((a, b) => b.length - a.length || a.localeCompare(b)).map(escapeRegExp).join('|')})${NAME_AFTER}`, 'gu');
+  })();
   // Même motif pour une valeur placée juste après un échappement d'un JSON rangé en texte (« \nJean Dupont ») : la lettre
   // de l'échappement n'est pas une lettre du mot (relecture de suivi ; même règle que `escapeLetterAt` pour les adresses).
   const patternAfterEscape =
@@ -979,7 +1028,7 @@ export function buildExportAnonymizer(
           `(?<=(?<!\\\\)(?:\\\\\\\\)*\\\\[nrtbf])(?:${[...replacements.keys()]
             .sort((a, b) => b.length - a.length || a.localeCompare(b))
             .map(escapeRegExp)
-            .join('|')})(?![\\p{L}\\p{M}\\p{N}_'’\\-])`,
+            .join('|')})${NAME_AFTER}`,
           'gu',
         );
   // Une seule passe, sur le texte d'origine : adresses et noms relevés ensemble, puis un seul remplacement. Une adresse
@@ -1033,11 +1082,14 @@ export function buildExportAnonymizer(
       for (const m of value.matchAll(p)) {
         const to = replacements.get(m[0]);
         if (to === undefined) continue;
-        if (NUMERIC.test(m[0]) && !numberAt(value, m.index, m.index + m[0].length)) continue;
+        // Un nombre relevé n'est jamais remplacé derrière un trait d'union (date à tirets, plage d'années, nombre négatif).
+        if (NUMERIC.test(m[0]) && (value[m.index - 1] === '-' || !numberAt(value, m.index, m.index + m[0].length))) continue;
         spans.push({ start: m.index, end: m.index + m[0].length, to });
       }
     }
     if (spans.length === 0) return raw;
+    // Portées du nom de l'exportateur : rendues telles quelles (une portée relevée qu'elles contiennent est écartée par `kept`).
+    if (protectedPattern) for (const m of value.matchAll(protectedPattern)) spans.push({ start: m.index, end: m.index + m[0].length, to: m[0] });
     let out = '';
     let at = 0;
     for (const span of kept(spans)) {
