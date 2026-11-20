@@ -346,8 +346,14 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   for (const l of lines) days.push(l.day);
   let periods: WorkloadPeriod[] = [];
   if (days.length > 0) {
-    const lo = Math.min(...days);
-    const hi = Math.max(...days);
+    // Boucle et non `Math.min(...days)` : l'étalement des arguments lève une RangeError au-delà d'environ 100 000 dates
+    // (relecture indépendante, D-262).
+    let lo = days[0]!;
+    let hi = days[0]!;
+    for (const d of days) {
+      if (d < lo) lo = d;
+      if (d > hi) hi = d;
+    }
     const withAsOf = periodsBetween(kind, fromDayNumber(Math.min(lo, asOf)), fromDayNumber(Math.max(hi, asOf)));
     periods = withAsOf.length <= MAX_PERIODS ? withAsOf : periodsBetween(kind, fromDayNumber(lo), fromDayNumber(hi));
   }
