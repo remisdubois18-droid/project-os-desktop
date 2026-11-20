@@ -24,6 +24,8 @@ import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } fro
 import { ProjectSearchField } from './ProjectSearchField';
 import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
 import { useProjectMarks } from './use-project-marks';
+import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
+import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -71,6 +73,8 @@ export function ProjectsPage() {
   const [newBoard, setNewBoard] = useState(false);
   // T9b : « Créer à partir d'un modèle ou d'un tableau… » (le focus revient au bouton qui l'a ouvert).
   const [fromModel, setFromModel] = useState(false);
+  // BAO-18 (étape B) : « Dupliquer un projet… » (le focus revient au bouton qui l'a ouvert, `Modal`).
+  const [duplicating, setDuplicating] = useState(false);
   const boardTrigger = useRef<HTMLElement | null>(null);
   const openNewBoard = (e: { currentTarget: HTMLElement }) => {
     boardTrigger.current = e.currentTarget;
@@ -183,6 +187,9 @@ export function ProjectsPage() {
           <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
             {FROM_MODEL_ENTRY}
           </Button>
+          <Button onClick={() => setDuplicating(true)} data-testid="project-copy-open-dialog">
+            {PROJECT_COPY_ENTRY}
+          </Button>
         </div>
       </header>
       {newBoard && (
@@ -195,6 +202,7 @@ export function ProjectsPage() {
         />
       )}
       {fromModel && <NewFromModelDialog projects={everyone.data ?? []} onClose={() => setFromModel(false)} onOpen={(id) => { setFromModel(false); navigate({ kind: 'project', projectId: id, tab: 'view:kanban' }); }} />}
+      {duplicating && <ProjectCopyDialog projects={everyone.data ?? []} onClose={() => setDuplicating(false)} onOpen={(id) => { setDuplicating(false); navigate({ kind: 'project', projectId: id }); }} />}
       <div className="view-toolbar" role="group" aria-label="Filtrer les projets">
         {(
           [
