@@ -126,6 +126,25 @@ export class AnalysesService {
     return this.s.callInfo().replaySource === 'received';
   }
 
+  /**
+   * Écriture à **un seul instant** (`atInstant`, comme `boards/templates.ts`) : l'opération journalisée porte l'heure
+   * écrite dans `updated_at`, que le point et les autres postes reprennent au rejeu (sinon une milliseconde d'écart).
+   */
+  private write<T>(fn: () => T): T {
+    return this.s.atInstant(this.s.now(), () => this.s.tx(fn));
+  }
+
+  /**
+   * Révision après une écriture acceptée qui porte `rev` : **toujours `rev + 1`**, sur l'origine, au point et sur les
+   * autres postes (relance 3). Pour une opération reçue du point, la révision locale peut être décalée (écriture de ce
+   * poste refusée au point, non défaite) : elle est remise sur celle du point, jamais `rev locale + 1`, sinon chaque
+   * écriture suivante de ce poste partirait d'une révision que le point n'a pas et y serait refusée. Sans `rev` (appel
+   * qui ne le donne pas), la révision locale avance d'un cran.
+   */
+  private nextRev(row: Row, rev: number | undefined): number {
+    return rev !== undefined ? rev + 1 : Number(row.rev) + 1;
+  }
+
   private checkRev(row: Row, rev: number | undefined): void {
     if (this.acceptedByPoint) return;
     if (rev !== undefined && rev !== Number(row.rev)) {
@@ -134,7 +153,7 @@ export class AnalysesService {
   }
 
   create(projectId: string, kind: AnalysisKind, rawTitle: string, rawData?: unknown): AnalysisRecord {
-    return this.s.tx(() => {
+    return this.write(() => {
       this.writableProject(projectId);
       if (!isDeliveredKind(kind)) throw new PosError('VALIDATION', undeliveredKindMessage(kind), [{ path: 'kind', message: undeliveredKindMessage(kind) }]);
       const title = this.checkedTitle(rawTitle);
@@ -162,7 +181,7 @@ export class AnalysesService {
   }
 
   update(projectId: string, id: string, rev: number, rawTitle: string, rawData: unknown): AnalysisRecord {
-    return this.s.tx(() => {
+    return this.write(() => {
       this.writableProject(projectId);
       const before = this.row(projectId, id);
       this.checkRev(before, rev);
@@ -179,11 +198,13 @@ export class AnalysesService {
       // irait jusqu'à deux fois ANALYSIS_DATA_MAX_BYTES, répliqué. L'après reste : le dossier de récupération verse `after`
       // (règle `update`, `recovery-fields.ts`), jamais `before`. L'historique du projet montre le résumé du module.
       if (dataText !== before.data) changes.push({ field: 'data', before: null, after: data });
-      if (changes.length === 0) return toRecord(before);
+      // Écriture acceptée sans changement ici : la révision avance quand même (`nextRev`) — ce poste peut avoir un
+      // contenu que le point n'a pas, et le point, lui, a changé ; les révisions restent égales partout. Aucun événement.
       this.s.db.run(
-        'UPDATE analyses SET title = ?, data = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ? AND project_id = ?',
-        title, dataText, this.s.now(), this.s.actor.name, id, projectId,
+        'UPDATE analyses SET title = ?, data = ?, updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?',
+        title, dataText, this.s.now(), this.s.actor.name, this.nextRev(before, rev), id, projectId,
       );
+      if (changes.length === 0) return toRecord(this.row(projectId, id));
       this.s.record({
         projectId,
         entityKind: ENTITY,
@@ -205,16 +226,24 @@ export class AnalysesService {
   }
 
   private setArchived(projectId: string, id: string, archived: boolean, rev?: number): AnalysisRecord {
-    return this.s.tx(() => {
+    return this.write(() => {
       this.writableProject(projectId);
       const before = this.row(projectId, id);
-      if ((before.archived_at !== null) === archived) return toRecord(before);
-      this.checkRev(before, rev);
       const now = this.s.now();
       const who = this.s.actor.name;
+      if ((before.archived_at !== null) === archived) {
+        // Déjà dans l'état voulu. Sans `rev` : rien. Avec `rev` : contrôlée puis avancée comme une écriture (relance 3) —
+        // l'archivage de ce poste a pu être refusé au point (analyse archivée ici seulement) : la restauration faite ici
+        // change cette ligne, ne change rien au point, et les révisions doivent rester égales des deux côtés.
+        if (rev === undefined) return toRecord(before);
+        this.checkRev(before, rev);
+        this.s.db.run('UPDATE analyses SET updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?', now, who, this.nextRev(before, rev), id, projectId);
+        return toRecord(this.row(projectId, id));
+      }
+      this.checkRev(before, rev);
       this.s.db.run(
-        'UPDATE analyses SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ? AND project_id = ?',
-        archived ? now : null, archived ? who : null, now, who, id, projectId,
+        'UPDATE analyses SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?',
+        archived ? now : null, archived ? who : null, now, who, this.nextRev(before, rev), id, projectId,
       );
       this.s.record({
         projectId,
