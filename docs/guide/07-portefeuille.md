@@ -90,6 +90,11 @@ saisie ici, réduite des jours non travaillés de la ressource ; elle est dite d
 qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit aucun élément, que sa capacité saisie ; une ressource sans aucun élément compté
 (capacité saisie seule) ne montre, elle aussi, que sa capacité saisie, quel que soit le compte.
 
+**Élément en retard et temps passés.** Deux limites à connaître dans ce tableau :
+
+- un élément ouvert dont la fin (ou la seule date) est **passée** y est compté **« non planifié »**, comme dans l’onglet « Charge » du projet : sa charge n’est reportée sur aucune semaine ni aucun mois, et l’écran le dit sous le tableau ;
+- les **temps passés** et les **restes à faire** saisis dans l’onglet « Temps » ne sont **pas repris** ici : seule la charge saisie de chaque élément est répartie. Pour un élément qui a des temps, la cellule de ce tableau peut donc différer de celle de l’onglet « Charge » du projet (voir le [chapitre 6](06-risques-budget.md), « Temps passés »).
+
 **Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
 ![Charge partagée](images/f03-charge-partagee.webp)

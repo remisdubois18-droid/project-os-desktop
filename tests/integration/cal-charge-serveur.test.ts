@@ -120,10 +120,12 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   });
 
   it('Alsace-Moselle cochée après coup (comportement retenu, figé) : le vendredi saint 3 avril 2026 réduit la capacité de la semaine du 30 mars, déjà passée', async () => {
-    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), mercredi 1er avril 2026, jour de l’échéance de l’élément : la semaine du 30 mars est entamée, 10 h du poste — l’essai suppose ce jour ;
-    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 1, 10, 0, 0) });
-    await action(alpha, 'Passé', { responsable: 'Dan', charge: 1, echeance: '2026-04-01' });
+    // R5-D1 (a), BAO-4 relance 6 puis relance 7 (n3) : horloge fixée (seule `Date`), lundi 6 avril 2026, 10 h du poste — la semaine du 30 mars
+    // est entièrement passée, comme le dit le titre. Sous la règle du retard (D-264, question 4), un élément sans temps dont la fin est passée
+    // est « non planifié » et ne donne aucune cellule : l'élément court donc du 30 mars au 10 avril (fin à venir, il garde sa répartition et sa
+    // cellule de la semaine du 30 mars). Attentes inchangées.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 6, 10, 0, 0) });
+    await action(alpha, 'Passé', { responsable: 'Dan', charge: 1, debut: '2026-03-30', echeance: '2026-04-10' });
     await app.call('finance.setCapacity', { projectId: alpha, resource: 'Dan', capacity: 5 });
     expect((await fin(alpha, 'Dan')).cells[0]!.capacity).toBeUndefined();
     await team({ alsaceMoselle: true });
