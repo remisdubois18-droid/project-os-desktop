@@ -9,7 +9,9 @@
  *   sont figés à l'ouverture ; un sondage anonyme clos ne se rouvre pas (une copie reste possible) ;
  * - **en équipe, le point fait foi** (relance 3) : une modification (`survey.update`) ou une ouverture (`survey.open`) reçue du
  *   point s'applique sur un poste quel que soit l'état qu'il s'était donné seul, questions comprises, sans jamais toucher à ses
- *   bulletins ; le point n'accepte une ouverture que pour le sondage tel que l'appelant le voyait (révision et `definition`) ;
+ *   bulletins ; le point n'accepte une ouverture, une clôture (`survey.close`) ou un retrait (`survey.remove`) que pour le
+ *   sondage tel que l'appelant le voyait : même révision **et** même `definition` (relance 5 — la révision seule ne suffit pas,
+ *   deux postes peuvent arriver au même numéro avec deux questionnaires) ;
  * - une réponse nominative est **posée en entier** (`survey.answer`), jamais fusionnée ;
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
@@ -78,6 +80,13 @@ export interface Survey {
    */
   uncounted: number | null;
   /**
+   * Des bulletins bruts non comptés sont-ils **encore sur ce poste** (relance 5) ? `uncounted` est un nombre gardé : il reste
+   * dit après la suppression des bulletins bruts (clôture reçue, clôture nominative, clôture défaite). Ce champ dit s'il reste
+   * des lignes de bulletins ici pour ce sondage — donc si une clôture ou un retrait en supprimerait. `false` quand `uncounted`
+   * est `null`. Un booléen seulement : aucun contenu, aucun nombre de lignes.
+   */
+  uncountedRaw: boolean;
+  /**
    * Ce poste avait **clos ce sondage anonyme de son côté** sans être le poste de l'urne (deux postes l'avaient ouvert, il a clos
    * avant de se synchroniser) : sa clôture et sa synthèse locale ont été défaites à la synchronisation, et seule la synthèse du
    * poste de l'urne vaut. `uncounted` dit alors le nombre de bulletins que sa synthèse locale comptait, `null` si elle ne disait
@@ -140,8 +149,13 @@ export const surveyParams = {
   // doit être celle du sondage, sinon l'ouverture est refusée ; reçue du point, elle s'applique sur le poste (questions comprises).
   // L'écran l'envoie toujours. Sans elle (appel direct ancien), l'ouverture reçue ne peut pas corriger un brouillon modifié ici seulement.
   'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional(), definition: definitionSchema.optional() }),
-  'survey.close': z.strictObject({ id: idSchema, rev: revSchema }),
-  'survey.remove': z.strictObject({ id: idSchema, rev: revSchema }),
+  // `definition` (relance 5) : le sondage tel que l'appelant le voit (`surveyDefinition`), même forme que pour `survey.open`.
+  // **La révision est un compteur, pas une version** : deux postes qui font chacun « modifier puis ouvrir » arrivent à la même
+  // révision avec deux questionnaires. À l'origine et au point, une clôture ou un retrait n'est accepté que si cette définition
+  // est celle du sondage (refus CONFLICT, `reason: 'definition_changed'`) ; reçus du point, ils s'appliquent sans ce contrôle.
+  // L'écran l'envoie toujours. Sans elle (appel direct), seule la révision est contrôlée.
+  'survey.close': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
+  'survey.remove': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
   // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).
   'survey.answer': z.strictObject({
     surveyId: idSchema,

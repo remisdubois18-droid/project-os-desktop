@@ -89,11 +89,17 @@ export const closingUndoneNote = (n: number | null, state: 'draft' | 'open' | 'c
 /**
  * Relance 4 — l'équipe a passé le sondage en **nominatif** alors que ce poste avait ouvert l'ancienne version anonyme et tient
  * des bulletins : dits dans les trois états. Ils restent ici jusqu'à la clôture nominative (ou le retrait), qui les supprime.
+ *
+ * Relance 5 — `raw` (`Survey.uncountedRaw`) : des bulletins bruts sont-ils encore sur ce poste ? Le nombre, lui, est gardé après
+ * leur suppression. Sondage clos puis **rouvert** : il n'y a plus rien de brut ici ; la phrase ne dit alors ni « ce poste tient »
+ * ni « jusqu'à la clôture », mais ce qui est vrai — ils ont déjà été supprimés.
  */
-export const uncountedNamedNote = (n: number, state: 'draft' | 'open' | 'closed') =>
-  state === 'closed'
+export const uncountedNamedNote = (n: number, state: 'draft' | 'open' | 'closed', raw: boolean) =>
+  state === 'closed' || !raw
     ? `${ballots(n).replace(/(bulletins?)/, n > 1 ? '$1 anonymes' : '$1 anonyme')} déposé${n > 1 ? 's' : ''} sur ce poste n’${n > 1 ? 'ont' : 'a'} pas été compté${n > 1 ? 's' : ''} : ce poste avait ouvert ce sondage en anonyme de son côté, et l’équipe a gardé une version nominative. ` +
-      'Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.'
+      (state === 'closed'
+        ? 'Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.'
+        : 'Ces bulletins ont été supprimés de ce poste à une clôture précédente du sondage : il n’en reste que le nombre. La synthèse ne les contient pas.')
     : `Ce poste tient ${ballots(n)} déposé${n > 1 ? 's' : ''} quand il avait ouvert ce sondage en anonyme, de son côté. L’équipe a gardé une version nominative : ces bulletins ne peuvent pas être comptés. ` +
       'Ils restent sur ce poste, sans nom ni date, jusqu’à la clôture du sondage ou son retrait, qui les supprime. Faites répondre de nouveau ces personnes, sous leur nom.';
 /** Clôture anonyme faite ici puis défaite, sur un sondage que l'équipe a passé en nominatif. */
