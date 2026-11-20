@@ -40,6 +40,7 @@ export async function writeScreenExport(
     content = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: doc.orientation === 'portrait' ? 'portrait' : 'landscape', pageSize: 'A4' }));
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', opts.notPdf);
   } else {
+    // Même borne en lignes que le PDF (20 000), contrôlée par `printWorkbook` avant toute archive ni écriture.
     const wb = printWorkbook(doc, opts.sheetName);
     truncated = wb.truncated;
     content = packageBytes(wb.parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']);

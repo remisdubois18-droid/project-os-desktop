@@ -308,12 +308,14 @@ PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pa
   BAO-10, Demande 4). L'e2e `bao-16-tableau-de-bord.spec.ts` compte les refus du parcours **hors** `finance.budget` pour
   cette seule raison ; l'export lui-même ne demande pas le budget à un tel compte (preuve : classeur écrit, sans « Montant
   prévu »). Demande : passer l'encart par `callIfAllowed` (titulaire de l'encart), puis retirer ce filtre de l'e2e.
+  **Acceptée par la coordination (D-262)** : passage borné accordé à BAO-16 sur l'encart ; fait en relance 1 (journal).
 - **BAO-16-D6 (session, 2026-11-20)** — `src/renderer/features/portfolio/PortfolioPage.tsx` : le passage borné dit « aucune
   ligne existante modifiée », mais le rappel `onShownChange` prévu par la même fiche ne se branche qu'en modifiant la ligne
   `<IndicatorsPanel data={overview.data} />` (ajout de `onShownChange={setShownIds}`). Ligne modifiée et annoncée ; à
   accepter ou à refaire par l'orchestrateur à la fusion (recoupement avec BAO-17 sur le même écran). **Étendue à l'étape
   4** : la même ligne est enveloppée dans `<div data-print-root="portfolio">` (avec le titre imprimé `PrintHeading`) pour
   donner sa zone au bouton « Imprimer » ; aucune autre ligne existante du fichier n'est changée.
+  **Acceptée par la coordination (D-262)** : l'enveloppe reste ; passage accordé, écrit au journal (relance 1).
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -341,7 +343,8 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 2. **Tableau de bord exporté : encarts de base ou disposition choisie ?** **Proposition appliquée en attendant** : les
    encarts de base, plus Budget et Risques s'ils sont configurés et permis ; les listes de vues ajoutées au tableau de
    bord ne sont pas reprises (limite écrite au guide).
-3. **Compte rendu en Excel : utile ?** Le relevé cite « compte rendu en PDF et Excel » ; un compte rendu est un texte par
+3. **Compte rendu en Excel : utile ?** — **Sans objet dans cette mission** : l'étape 3 est retirée (D-259) et « Imprimer »
+   ne vaut pas pour le compte rendu (D-262) ; aucun export du compte rendu n'est livré par BAO-16. Texte historique : le relevé cite « compte rendu en PDF et Excel » ; un compte rendu est un texte par
    sections. **Proposition appliquée en attendant** : pas de compte rendu en Excel (page web et Word seulement) ;
    Excel pour le tableau de bord et le portefeuille.
 
@@ -401,7 +404,8 @@ contexte d'essai, comme pour la frise.
 Commandes exécutées et résultats réels :
 - Rouge d'abord : `npx vitest run tests/unit/bao-16-classeur.test.ts` brique retirée → « Test Files 1 failed, no tests »
   (module `print-workbook` introuvable) ; `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` gestionnaire
-  débranché → « Tests 10 failed | 1 passed (11) » ; e2e sur un build sans le bouton → « 1 failed » (attente de
+  débranché → « Tests 10 failed | 1 passed (11) » (onze essais à ce moment ; le douzième, « lecture partielle servie par
+  `items.list` », a été ajouté **après** ce rouge — voir la correction de la relance 1) ; e2e sur un build sans le bouton → « 1 failed » (attente de
   `[data-export="dashboard"]`).
 - Vert : `npx vitest run tests/unit/bao-16-classeur.test.ts tests/unit/formats-mission3-relance2.test.ts` → 16 passed ;
   `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` → 12 passed ;
@@ -507,8 +511,9 @@ Fichiers attribués :
 
 Passages bornés :
 - `src/renderer/features/projects/CockpitView.tsx` : le fragment qui enveloppe le tableau de bord devient
-  `<div data-print-root="dashboard">` (ligne existante modifiée, autorisée par la fiche) ; ajouts : un import,
-  `PrintHeading`, `PrintButton` dans la barre de l'étape 1.
+  `<div data-print-root="dashboard">` (ligne existante modifiée, autorisée par la fiche) ; ajouts : une seconde ligne
+  d'import (`PrintButton`, `PrintHeading`), `PrintHeading`, `PrintButton` dans la barre de l'étape 1. Avec celle de
+  l'étape 1 (`DashboardExportButton`), **deux** lignes d'import ajoutées au fichier en tout (correction de la relance 1).
 - `src/renderer/features/portfolio/PortfolioPage.tsx` : un import, `PrintButton` dans la barre (onglet « Indicateurs »
   seulement) ; zone `data-print-root="portfolio"` autour de l'onglet (voir Demande BAO-16-D6 étendue).
 - Guides 04 et 07 : une phrase « Imprimer » ajoutée à chaque paragraphe BAO-16.
@@ -546,3 +551,91 @@ de BAO-6.
 produit assemblé** : intégration, registre (`UC15.export-tableau-de-bord`, `UC21.export-indicateurs`, fichiers `bao16-*.ts`),
 journal des contrats et `docs/STATUS.md` restent à l'orchestrateur. Questions 2 et 3 : propositions appliquées en attendant,
 toujours ouvertes.
+
+### 2026-11-20 — session BAO-16, relance 1 (réserves de la relecture indépendante, D-262) — sur `claude/bao-16-exports`
+
+Départ : tête de `claude/bao-16-exports` à `1f9eb29`. Seuls les six points de la relance sont traités. UC : UC-15 et UC-21
+(aucun UC clos).
+
+**Décisions confirmées appliquées** (coordination, D-262) :
+- **D5 acceptée — passage accordé** sur `src/renderer/features/finance/BudgetCockpitCard.tsx` : l'encart appelle
+  `finance.budget` par `callIfAllowed(…, ctx.project.id)` au lieu de `call` (import de `call` remplacé par celui de
+  `callIfAllowed`). Conséquence nécessaire du changement, seul autre ajout : quand `callIfAllowed` rend `null`
+  (droit absent ou partiel), l'encart dit « Votre compte ne lit pas le budget de ce projet. » au lieu de rester sur
+  « Chargement… » (le chargement ne finirait jamais). Rien d'autre dans ce fichier.
+- **D6 acceptée — passage accordé** sur `src/renderer/features/portfolio/PortfolioPage.tsx` : l'enveloppe
+  `<div data-print-root="portfolio">` autour d'`IndicatorsPanel` (avec `PrintHeading`) et la ligne
+  `<IndicatorsPanel data={overview.data} onShownChange={setShownIds} />` restent telles que livrées à l'étape 4 ; fichier
+  non retouché par la relance.
+
+Fichiers modifiés :
+- `src/renderer/features/finance/BudgetCockpitCard.tsx` (passage D5, ci-dessus).
+- `tests/e2e/bao-16-tableau-de-bord.spec.ts` : filtre des refus de `finance.budget` retiré (dernier bloc de l'essai) :
+  `expect(await deniedSince(page, seq)).toEqual([])` sur **tout** le parcours de Lou ; écran **rechargé** après
+  `access.selectAccount` (sans rechargement, le tableau de bord monté sous le propriétaire restait affiché à Lou et
+  l'encart n'était pas rejoué : l'essai passait sans rien prouver, constat ci-dessous) ; l'encart « Budget » doit dire
+  « Votre compte ne lit pas le budget de ce projet. ».
+- `src/core/documents/print-workbook.ts` : borne `PRINT_WORKBOOK_MAX_ROWS` = `PRINT_HTML_LIMITS.maxRows` (20 000 lignes de
+  tableaux, même borne que le PDF, même compte : somme des lignes de tous les tableaux) ; au-delà, `VALIDATION` avant que la
+  moindre partie ne soit écrite : « Export Excel impossible : 20 001 lignes, au-delà de 20 000 lignes par classeur.
+  Réduisez le contenu (recherche, filtre), puis recommencez. » (nombres écrits par `toLocaleString('fr-FR')`, comme le
+  message du PDF), détails `{ rows, maxRows }`.
+- `src/backend/modules/documents/bao16-common.ts` : un commentaire seulement (la borne est contrôlée par `printWorkbook`
+  avant l'archive et l'écriture).
+- `tests/unit/bao-16-classeur.test.ts` : trois essais (borne égale à celle du PDF ; 20 000 lignes écrites et relues en
+  entier ; 20 001 lignes, en un tableau ou réparties sur deux, refusées avec le message exact).
+- `docs/guide/07-portefeuille.md` : ligne vide ajoutée avant « **Imprimer**, à côté… » (deux paragraphes distincts).
+- Cette fiche : D5 et D6 marquées acceptées ; Question 3 marquée « sans objet dans cette mission » (texte gardé) ; deux
+  corrections du journal (ci-dessous).
+
+Corrections du journal :
+- Étape 1, rouge de l'intégration : « 10 failed | 1 passed (11) » comptait **onze** essais ; le douzième, « lecture
+  partielle servie par `items.list` (copie partielle) », a été ajouté après ce rouge (déduction vérifiée : il appelle
+  `exportDashboard` directement, donc reste vert quand le gestionnaire est débranché ; le rouge refait en relance 1 donne
+  « 10 failed | 2 passed (12) », les deux verts étant cet essai et « opérations forgées », qui attend un refus quel qu'il
+  soit). Son rouge propre est donné par une mutation (budget lu sans être demandé : il tombe, ci-dessous).
+- `CockpitView.tsx` : **deux** lignes d'import ajoutées (`DashboardExportButton` à l'étape 1, `PrintButton` /
+  `PrintHeading` à l'étape 4), et non une ; le passage borné disait « un import ».
+
+Constat vérifié (hors BAO-16, pour la coordination) : après `access.selectAccount` **sans** rechargement, le tableau de
+bord déjà monté garde les montants du budget lus sous le compte précédent (l'encart ne se recharge que sur le projet ou
+une écriture qui le concerne) ; l'ancien e2e passait d'ailleurs sans filtre pour cette raison. Ce n'est pas corrigé ici
+(hors des six points) ; noté pour le titulaire de l'écran du projet.
+
+Commandes exécutées et résultats réels (conteneur neuf : `npm ci` d'abord) :
+- Rouge d'abord, e2e : filtre retiré, encart encore sur `call`, `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts --trace off` →
+  sans rechargement : **1 passed** (essai sans preuve, voir constat) ; avec rechargement : **1 failed**, refus reçus
+  `["finance.budget"]` au lieu de `[]` ; avec l'assertion de l'encart : **1 failed** (« Votre compte ne lit pas le budget
+  de ce projet. » attendu, montants du budget reçus).
+- Rouge d'abord, unitaire : `npx vitest run tests/unit/bao-16-classeur.test.ts` → « Tests 2 failed | 8 passed (10) »
+  (`PRINT_WORKBOOK_MAX_ROWS` absent ; aucun refus à 20 001).
+- Vert : même unitaire → 10 passed (après alignement de l'attente sur les espaces fines U+202F de `toLocaleString`) ;
+  e2e `bao-16-tableau-de-bord.spec.ts` → 1 passed ; e2e voisins `bao-16-tableau-de-bord`, `bao-16-portefeuille`,
+  `bao-16-imprimer`, `risks`, `cockpit`, `dashboard`, `finance`, `bao8-budget-complet` → **10 passed**.
+- `npx vitest run tests/unit-web/bao-6-graphiques.test.ts tests/unit-web/bao-16-imprimer.test.ts tests/unit/bao-16-*.test.ts
+  tests/integration/bao-16-*.test.ts tests/unit/onglets-projet-garde.test.ts tests/unit/formats-mission3-relance2.test.ts
+  tests/integration/documents-export-vues.test.ts` → 9 fichiers, 118 passed (garde des onglets comprise).
+- `npx vitest run tests/unit-web tests/unit/bao8-prevision.test.ts tests/unit/schemas-t2-garde-paquets.test.ts` → 377
+  fichiers, 3 881 passed, **1 failed** : `ui-sombre-clair-identique` (« la base est lisible (historique git présent) ») ;
+  **déjà rouge sans mes changements** (`git stash` : même échec) : le commit de base n'est pas dans ce clone peu profond ;
+  hors BAO-16.
+- `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+- Intégration, rouge refait : gestionnaire débranché (`index.ts` l. 201 commentée, remise ensuite) → « 10 failed | 2 passed
+  (12) ».
+
+Mutations (6, toutes tuées) :
+- R1 `count >= 20 000` au lieu de `>` : 1 rouge (20 000 lignes refusées).
+- R2 lignes du premier tableau seulement : 1 rouge (10 000 + 10 001 acceptées).
+- R3 borne 50 000 au lieu de celle du PDF : 2 rouges.
+- R4 message sans « Réduisez le contenu (recherche, filtre), puis recommencez. » : 1 rouge.
+- R5 encart : branche « pas de droit » retirée : e2e 1 failed (« Chargement… » reçu).
+- R6 budget lu même sans être demandé (`bao16-dashboard.ts` l. 39) : intégration 4 failed | 8 passed (12), dont « lecture
+  partielle ».
+- La version d'origine de l'encart (`call`) est elle-même le rouge de l'e2e (`["finance.budget"]`).
+
+Limites : la borne du classeur compte les lignes de tableaux comme le PDF (titre, intitulés et lignes vides non comptés) ;
+le portefeuille (≤ 5 000 projets) ne l'atteint pas, le tableau de bord seulement avec un très grand projet. Vérification à
+la main sous Windows : toujours non faite (point ouvert du propriétaire). **Non intégré au produit assemblé** : intégration,
+registre, journal des contrats et `docs/STATUS.md` restent à l'orchestrateur. Question 2 toujours ouverte (proposition
+appliquée en attendant).
