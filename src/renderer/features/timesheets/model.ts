@@ -90,6 +90,18 @@ export function plannedText(row: Pick<TimesheetSummaryRow, 'planned' | 'status' 
   return row.status === 'cancelled' ? `${format(row.planned)} — retiré du prévu (élément annulé)` : format(row.planned);
 }
 
+/**
+ * Relecture m9 — un élément annulé qui porte des temps : ses temps comptent dans la charge réalisée, mais il n'a ni reste ni écart. L'écart
+ * total n'est donc pas « charge réalisée + charge restante − charge totale » du pied : une phrase le dit ; `null` s'il n'y en a aucun.
+ */
+export function cancelledVarianceText(rows: readonly Pick<TimesheetSummaryRow, 'status' | 'actual'>[]): string | null {
+  const n = rows.filter((r) => r.status === 'cancelled' && r.actual > 0).length;
+  if (n === 0) return null;
+  return n === 1
+    ? '1 élément annulé porte des temps : ils restent dans la charge réalisée, mais un élément annulé n’a ni reste ni écart. L’écart total ne se recalcule donc pas à la main depuis le pied du tableau (charge réalisée + charge restante − charge totale).'
+    : `${n} éléments annulés portent des temps : ils restent dans la charge réalisée, mais un élément annulé n’a ni reste ni écart. L’écart total ne se recalcule donc pas à la main depuis le pied du tableau (charge réalisée + charge restante − charge totale).`;
+}
+
 /** Les trois mots du pied du tableau (D-264, question 11) : prévu total, réalisé, reste. */
 export const FOOTER_WORDS = { planned: 'charge totale', actual: 'charge réalisée', remaining: 'charge restante' } as const;
 

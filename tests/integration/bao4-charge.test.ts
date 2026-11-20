@@ -78,12 +78,15 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     expect(totals(await w.workload())).toEqual([['Claire', 6, 0], ['Paul', 1.5, 0]]);
   });
 
-  it('élément en retard qui garde un reste : compté « non planifié », dit à l’écran, jamais reporté ; sans temps, il garde sa période', async () => {
+  it('élément en retard qui garde un reste : compté « non planifié », dit à l’écran, jamais reporté ; sans temps aussi (relecture m1, D-264 q. 4)', async () => {
     const w = await solo();
     const a = await w.action('En retard', { responsable: 'Claire', charge: 10, debut: '2019-12-30', echeance: PAST });
+    // Sans aucun temps : sa charge entière, qui est son reste, est « non planifiée », comme dans la section « À replanifier ».
     const before = await w.workload();
-    expect(before.unscheduled).toEqual([]);
-    expect(before.explanations.some((e) => e.includes(LATE))).toBe(false);
+    expect(totals(before)).toEqual([['Claire', 10, 10]]);
+    expect(before.periods).toEqual([]);
+    expect(before.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: 'En retard', load: 10 }]);
+    expect(before.explanations.find((e) => e.includes(LATE))).toMatch(/^1 élément garde un reste à faire/);
     await w.setFor('Claire', a.id, 4);
     const after = await w.workload();
     expect(totals(after)).toEqual([['Claire', 6, 6]]);

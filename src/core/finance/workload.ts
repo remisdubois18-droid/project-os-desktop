@@ -274,7 +274,7 @@ export function workloadCapacityLabel(capacity: number, unit: string): string {
  */
 const USABLE_FROM = '1001-01-01';
 const USABLE_TO = '9998-12-31';
-const usableDate = (v: unknown): string | null => (isIsoDate(v) && (v as string) >= USABLE_FROM && (v as string) <= USABLE_TO ? (v as string) : null);
+export const usableDate = (v: unknown): string | null => (isIsoDate(v) && (v as string) >= USABLE_FROM && (v as string) <= USABLE_TO ? (v as string) : null);
 
 /** Phrase des éléments dont une date n'est pas utilisée pour placer la charge (D-174) ; `null` si aucun. */
 export function workloadUnusableDatesText(count: number): string | null {
@@ -371,7 +371,8 @@ export function computeWorkload(
  * BAO-4 (facultatif) : restes à faire connus des éléments (`core/timesheets`, identifiant d'élément → reste, dans l'unité de la méthode) et jour du
  * serveur (`asOf`). L'élément cité compte pour **son reste** au lieu de sa charge saisie, réparti **à partir de `asOf` inclus** jusqu'à sa fin (un
  * début à venir est gardé ; relance D-264, question 12 : « la charge du jour doit être comptée au jour J ») ; si sa fin (ou sa seule date) est
- * **avant** `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Absent, `null`, ou `asOf` illisible : inchangé.
+ * **avant** `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Un élément ouvert **non cité** (sans aucun temps) dont la fin (ou la seule
+ * date) est avant `asOf` suit la même règle : sa charge saisie, qui est son reste, est « non planifiée » (D-264 q. 4). Absent, `null`, ou `asOf` illisible : inchangé.
  */
 export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
 
@@ -499,14 +500,16 @@ export function computeWorkloadDetailed(
     let start = usableDate(rawStart);
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
-    if (known !== undefined && asOf !== null) {
+    if (asOf !== null) {
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
+      // D-264 q. 4 (relecture m1) : un élément ouvert **sans aucun temps** dont la fin est passée suit la même règle — son reste (sa charge saisie)
+      // est « non planifié », comme dans la section « À replanifier » ; sa répartition n'est pas autrement changée (début gardé).
       const last = end ?? start;
       if (last !== null && last < asOf) {
         start = null;
         end = null;
         lateRemaining++;
-      } else if (start !== null && end !== null && start < asOf) start = asOf;
+      } else if (known !== undefined && start !== null && end !== null && start < asOf) start = asOf;
     }
     // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
     const parts = assignments?.get(it.id);
