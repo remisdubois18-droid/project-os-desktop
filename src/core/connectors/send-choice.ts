@@ -7,8 +7,8 @@
  * `connectors.m365MailSend`). Rien n'est envoyé sans l'aperçu exact rendu par le serveur et l'accord de la personne.
  */
 import { buildCommunicationContext } from '../communications/context';
-import type { CommunicationContext, CommunicationTemplate } from '../communications/model';
-import { renderCommunication } from '../communications/render';
+import { COMMUNICATION_VARIABLE_NAMES, type CommunicationContext, type CommunicationTemplate } from '../communications/model';
+import { renderCommunication, usedVariables } from '../communications/render';
 import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
 import { toIsoDate } from '../domain/dates';
 
@@ -120,8 +120,8 @@ export const MINUTES_MAIL_VARIABLES = ['projet', 'reunion', 'version_compte_rend
 /**
  * Phrases type du produit (D-264 : « Phrase type modifiable »), modèle des communications (`subject` non employé) :
  * avec le compte rendu joint, et sans pièce jointe quand rien n'est joint (Outlook, « Ne rien joindre », m13).
- * **Seule source du texte** : `minutesMailBody` rend ces gabarits, rien d'autre (relecture de R-1, m2) ; R-2 les rendra
- * réglables par espace et par projet. Un morceau entre crochets `[…]` qui contient une variable est retiré quand une de
+ * **Seule source du texte du produit** : `minutesMailBody` rend ces gabarits (relecture de R-1, m2) ; R-2 : une phrase
+ * réglée par l'espace ou par le projet passe avant le gabarit « avec pièce jointe » (`chosenMinutesPhrase`). Un morceau entre crochets `[…]` qui contient une variable est retiré quand une de
  * ses variables n'a pas de valeur (aucune valeur inventée, jamais « à compléter »). Préremplies dans le champ « Texte »,
  * modifiables à chaque envoi ; rien n'est gardé (R-1).
  */
@@ -161,15 +161,27 @@ export function publicationDay(publishedAt: string | null | undefined): string |
   return Number.isNaN(d.getTime()) ? null : toIsoDate(d);
 }
 
-const VARIABLE_IN = /\{\{\s*([A-Za-zÀ-ÿ0-9_]+)\s*\}\}/g;
 const OPTIONAL_PIECE = /\[([^[\]]*)\]/g;
+
+/** Variables d'un texte, lues par le moteur des communications (`usedVariables`, CH-12 ; relecture de R-1, v3). */
+const variablesOf = (text: string): string[] => usedVariables({ title: '', subject: '', body: text });
+
+/** Valeur qui fait disparaître une variable sans valeur : liste connue et vide, dont la phrase est vide (v1). */
+const REMOVED: CommunicationContext[string] = { kind: 'list', items: [], empty: '' };
 
 /**
  * Moteur unique de la phrase d'envoi : le gabarit est rendu par `renderCommunication` (format « Mail ») sur les
- * **seules** variables de la liste fermée (`MINUTES_MAIL_VARIABLES`) ; toute autre variable est inconnue de ce contexte
- * (rendue « à compléter », jamais remplacée par sa valeur ; R-2 la refusera à l'enregistrement). Les morceaux facultatifs
- * `[…]` sont choisis sur le gabarit seul, avant le remplacement : une valeur qui contient `{{…}}` ou des crochets n'est
+ * **seules** variables de la liste fermée (`MINUTES_MAIL_VARIABLES`). Les morceaux facultatifs `[…]` sont choisis sur le
+ * gabarit seul, avant le remplacement : un morceau qui contient une variable sans valeur est retiré ; ses crochets ne sont
+ * jamais envoyés (v2) ; un crochet sans variable reste du texte. Une valeur qui contient `{{…}}` ou des crochets n'est
  * jamais réinterprétée (le remplacement se fait en un seul passage).
+ *
+ * Règle v1 (relance R-2) : une variable **écrite hors crochets** et sans valeur (réunion sans titre, version sans date
+ * connue, variable hors de la liste fermée que les communications connaissent) est **retirée** du texte : rien n'est écrit
+ * à sa place, jamais « à compléter » ; les mots qui l'entourent restent (les placer entre crochets pour qu'ils
+ * disparaissent avec elle). Une variable que les communications ne connaissent pas du tout n'arrive jamais ici depuis un
+ * réglage : elle est refusée à l'enregistrement, et une phrase réglée qui en porterait une n'est pas employée
+ * (`chosenMinutesPhrase`).
  */
 export function renderMinutesPhrase(template: CommunicationTemplate, input: MinutesMailBodyInput): string {
   const full = buildCommunicationContext({
@@ -188,19 +200,77 @@ export function renderMinutesPhrase(template: CommunicationTemplate, input: Minu
     return v?.kind === 'text' && v.value !== null && v.value.trim() !== '';
   };
   const body = template.body.replace(OPTIONAL_PIECE, (whole, piece: string) => {
-    const names = [...piece.matchAll(VARIABLE_IN)].map((m) => m[1]!);
+    const names = variablesOf(piece);
     if (names.length === 0) return whole;
     return names.every(has) ? piece : '';
   });
-  return renderCommunication({ title: template.title, subject: '', body }, context, 'mail').body;
+  // v1 : hors crochets, une variable sans valeur est retirée (liste vide, phrase vide), jamais « à compléter ».
+  for (const name of variablesOf(body)) if (!has(name) && COMMUNICATION_VARIABLE_NAMES.has(name)) context[name] = REMOVED;
+  // Une variable retirée seule sur sa ligne laisse un paragraphe vide : une seule ligne vide entre deux paragraphes.
+  return renderCommunication({ title: template.title, subject: '', body }, context, 'mail')
+    .body.replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Longueur maximale d'une phrase réglée (borne proposée par la relance D-264, appliquée). */
+export const MINUTES_PHRASE_MAX = 1000;
+
+/** Noms des variables permises, dans une phrase pour la personne. */
+export const MINUTES_MAIL_VARIABLE_WORDS = 'projet, réunion, version du compte rendu, date';
+
+/**
+ * Raison qui refuse une phrase à l'enregistrement (réglage de l'espace ou du projet), ou `null` (B5). Même règle à
+ * l'écran et au serveur : texte non vide, 1 000 caractères au plus, variables de la liste fermée seulement — **toute
+ * autre variable** est refusée, même une variable connue des communications comme `{{retards}}`.
+ */
+export function minutesPhraseProblem(body: string): string | null {
+  if (!body.trim()) return 'La phrase d’envoi est vide : écrivez un texte, ou revenez à la phrase précédente.';
+  if (body.length > MINUTES_PHRASE_MAX) return `La phrase d’envoi dépasse 1 000 caractères (${body.length} saisis).`;
+  const allowed: readonly string[] = MINUTES_MAIL_VARIABLES;
+  const refused = variablesOf(body).filter((n) => !allowed.includes(n));
+  if (refused.length === 0) return null;
+  const listed = refused.map((n) => `{{${n}}}`).join(', ');
+  return `${refused.length > 1 ? 'Variables non permises' : 'Variable non permise'} dans la phrase d’envoi : ${listed}. Variables permises : ${MINUTES_MAIL_VARIABLE_WORDS}.`;
+}
+
+/** Phrases réglées lues pour un projet (`mailsend.phrase`) : `null` = aucune phrase réglée à ce niveau. */
+export interface MinutesPhraseSettings {
+  project: string | null;
+  workspace: string | null;
+}
+
+export type MinutesPhraseSource = 'project' | 'workspace' | 'product';
+
+/** Libellés des sources, pour l'écran des réglages. */
+export const MINUTES_PHRASE_SOURCE_LABELS: Record<MinutesPhraseSource, string> = {
+  project: 'phrase du projet',
+  workspace: 'phrase de l’espace',
+  product: 'phrase du produit',
+};
+
+/**
+ * Phrase employée (D-265) : celle du projet l'emporte, sinon celle de l'espace, sinon celle du produit. Quand rien n'est
+ * joint (`piece` faux), c'est **toujours** la variante du produit sans pièce jointe (m-c) : une phrase réglée parle d'une
+ * pièce jointe qui n'est pas là. Une phrase réglée que la règle d'enregistrement refuserait (impossible après
+ * l'enregistrement, mais lue d'un autre poste ou d'une version plus ancienne) n'est pas employée : le niveau suivant sert.
+ */
+export function chosenMinutesPhrase(settings: MinutesPhraseSettings | null | undefined, piece: boolean): { source: MinutesPhraseSource; body: string } {
+  if (!piece) return { source: 'product', body: MINUTES_MAIL_PHRASES.noPiece.body };
+  for (const source of ['project', 'workspace'] as const) {
+    const body = settings?.[source] ?? null;
+    if (body !== null && minutesPhraseProblem(body) === null) return { source, body };
+  }
+  return { source: 'product', body: MINUTES_MAIL_PHRASES.piece.body };
 }
 
 /**
- * Texte prérempli du message qui accompagne un compte rendu : la phrase type du produit (`MINUTES_MAIL_PHRASES`),
- * rendue par `renderMinutesPhrase` aux valeurs réelles ; variante sans pièce jointe quand rien n'est joint.
+ * Texte prérempli du message qui accompagne un compte rendu : la phrase choisie par `chosenMinutesPhrase` (projet,
+ * espace, produit ; variante du produit sans pièce jointe quand rien n'est joint), rendue par `renderMinutesPhrase` aux
+ * valeurs réelles. Sans réglages lus (`settings` absent) : la phrase du produit (R-1).
  */
-export function minutesMailBody(input: MinutesMailBodyInput): string {
-  return renderMinutesPhrase(MINUTES_MAIL_PHRASES[input.version !== null ? 'piece' : 'noPiece'], input);
+export function minutesMailBody(input: MinutesMailBodyInput, settings?: MinutesPhraseSettings | null): string {
+  const { body } = chosenMinutesPhrase(settings, input.version !== null);
+  return renderMinutesPhrase({ title: 'Envoi du compte rendu', subject: '', body }, input);
 }
 
 /* ------------------------------------------------------------------ Lecture de l'aperçu exact */

@@ -103,7 +103,9 @@ describe('relecture de R-1 : date locale, une seule source, valeurs non réinter
     // `retards` vaut « Aucun élément en retard. » et `date` est connue dans le contexte des communications.
     const tpl = { title: 'Essai', subject: '', body: 'Réunion {{reunion}} le {{date}}.[ Retards : {{retards}}.][ Action : {{prochaine_action}}.]\n\n{{retards}}' };
     const text = renderMinutesPhrase(tpl, base);
-    expect(text).toBe(`Réunion Comité 3 le 20/11/2026.\n\n${TO_COMPLETE}`);
+    // R-2, v1 : hors crochets, la variable sans valeur est retirée, jamais « à compléter » (elle l'était à R-1).
+    expect(text).toBe('Réunion Comité 3 le 20/11/2026.');
+    expect(text).not.toContain(TO_COMPLETE);
     expect(text).not.toContain('Aucun élément en retard.');
   });
 
