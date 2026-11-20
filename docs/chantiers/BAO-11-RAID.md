@@ -8,7 +8,7 @@
   « Rappels ») : **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx`) ; l'orchestrateur le dit par une relance.
   Décision de la coordination (relecture du moment A, D-259) : BAO-11 est le **titulaire unique** des fichiers des rappels
   pendant la vague ; BAO-10 (étape 5) emploie ensuite ce point d'extension, sans passage propre.
-- **État** : actif — session lancée le 2026-11-19 ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 4 (échéances des modules dans le centre « Rappels ») faite sur la branche le 2026-11-20 (vague D-262), à intégrer ; demandes 3 et 4 ouvertes
+- **État** : actif — session lancée le 2026-11-19 ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 4 (échéances des modules dans le centre « Rappels ») faite sur la branche le 2026-11-20 (vague D-262) ; relance 1 de l'étape 4 faite sur la branche le 2026-11-20 (droit `risks.register`, notification de bureau, cycle d'import), à relire et à intégrer ; demande 3 tenue par l'orchestrateur, demande 4 faite par passage borné
 - **Niveau du modèle** : **proposé : niveau 1, Opus 5.5, effort moyen.** Raison : calculs purs et écrans ; aucune méthode
   d'écriture nouvelle, aucune table, aucun droit nouveau, aucune donnée personnelle nouvelle (les écritures passent par
   `items.update`, `links.create` et `links.delete`, déjà contrôlées). **Niveau 1 confirmé par la coordination** (relecture du
@@ -288,6 +288,7 @@ BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registre
    `modules` au contrat (`.optional()`, pour qu'un processus principal plus ancien reste compatible), sa recopie dans
    `boundedCounts` et la somme l. 58, et une part « N échéance(s) de module » dans `reminderText` — fichiers de
    P3a/A4/shell, à confier à leur titulaire.
+   **Faite à la relance 1 de l'étape 4** par passages bornés accordés par la coordination (D-262) : voir le journal.
 
 ## Questions au propriétaire
 
@@ -303,6 +304,10 @@ BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registre
 3. **Étape 4 — un risque déjà rappelé ailleurs** (par exemple dans « Échéances proches » pour son échéance de traitement)
    n'apparaît pas une seconde fois pour sa revue (règle de la fiche : « un élément n'apparaît qu'une fois »). La ligne
    montrée est alors celle de l'autre groupe, avec son autre date. À confirmer si la revue doit primer.
+
+4. **Relance 1 de l'étape 4 — mots de la notification de bureau pour ce groupe.** Proposition appliquée : « 1 échéance de
+   module » / « N échéances de modules », à la fin de la phrase. Autre option : nommer la nature (« 2 revues de risques »),
+   ce qui demanderait un nombre par module. À confirmer.
 
 (Ancienne question 2, rappel des revues : retirée. Le rappel est dans la ligne du relevé cochée par le propriétaire ; sa
 place est un point de coordination, tranché : étape 4, point d'extension « échéances des modules ».)
@@ -535,3 +540,96 @@ règle) filtré sur « en retard » et « à faire » ; titre « Revue du risque
   l'écran de l'onglet lit d'autres jours (même règle, sources lues séparément).
 - La suite complète n'a pas été lancée ; seuls les essais touchés et ceux qui citent les rappels ou le guide.
 
+### Relance 1 de l'étape 4 (2026-11-20, vague D-262) — droit des revues, notification de bureau, cycle d'import
+
+Départ : tête `a755956c` de la branche. Seuls le bloquant B1 et les mineurs M1 à M3 de la relecture indépendante ont été
+traités. Rien dans `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre ; les six essais d'autres chantiers
+adaptés par l'orchestrateur sur sa branche d'intégration n'ont pas été touchés.
+
+**UC servis** : UC-15 et UC-17 (rappel des revues, sous le droit de lire le registre ; notification de bureau).
+
+**B1 — une revue ne sort plus pour un compte qui ne lit pas les risques.**
+- `src/core/reminders/compute.ts` : `MODULE_DEADLINES` est une liste d'entrées `{ needs, helper }` (première :
+  `{ needs: 'risks.register', helper: riskReviewDeadlines }`) ; `ReminderProject.canRead?: (method) => boolean` ;
+  `computeReminders` saute l'aide quand `canRead` existe et refuse `needs` (ni ligne, ni nombre, ni `total`). `canRead`
+  absent = aucune restriction (calcul pur, hors équipe) : choix écrit, le seul appelant du produit (`data.ts`) le remplit
+  toujours.
+- Passage borné `src/renderer/features/reminders/data.ts` (D-262) : `canRead: can` dans l'entrée du projet (le `can(...)`
+  déjà rendu par `rights.forProject`). **Écart au passage, nécessaire, à relire** : `RIGHTS` reçoit aussi les droits des
+  aides (`...MODULE_DEADLINES.map((e) => e.needs)`), car `readProjectRights` ne répond « oui » que pour les méthodes de la
+  liste qu'on lui donne ; sans cela `can('risks.register')` vaut toujours « non » et plus personne ne voit les revues
+  (mutation M3 ci-dessous). Aucun appel du noyau soumis à un droit n'est ajouté ; pour un compte qui n'a pas ce droit sur
+  tout l'espace, l'aperçu `access.myPermissions` est relu par projet (lecture exemptée, jamais un refus). BAO-10 n'aura
+  donc rien à changer dans `data.ts`.
+
+**M1 — notification de bureau** (passages bornés D-262, ajouts seuls).
+- `src/core/contracts/api/shell.ts` : `ReminderCounts.modules?: number` ; `modules` facultatif (entier, 0 à
+  `REMINDER_COUNT_MAX`) dans le schéma strict de `shell.notifyDesktop`. Entrée au journal § 8 de `docs/CONTRACTS.md`
+  (ajoutée en fin de fichier, où sont les entrées récentes).
+- `src/renderer/shell/launch-reminder.ts` : `boundedCounts` recopie `modules` s'il est donné (un objet à cinq nombres est
+  rendu sans clé de plus) ; la somme « rien à signaler » le compte.
+- `src/main/desktop-reminders.ts` : `reminderText` ajoute, à la fin, « 1 échéance de module » / « N échéances de modules ».
+  **Libellé proposé, à confirmer** (question 4 ci-dessous).
+- En-tête de `compute.ts` corrigé (six groupes ; six nombres pour la notification).
+- Limite : un processus principal plus ancien (schéma strict à cinq nombres) refuserait un envoi à six ; interface et
+  processus principal sont livrés ensemble, écrit au journal des contrats. Les commentaires d'en-tête de
+  `launch-reminder.ts` et de `desktop-reminders.ts` disent encore « cinq entiers » (hors des ajouts accordés, non
+  retouchés).
+
+**M2 — cycle d'import rompu.** Sortir les deux types seuls ne suffisait pas : `review.ts` importait aussi de `compute.ts`
+des valeurs (`reminderWork`, `assigneeOf`, `SOON_DAYS`). **Écart à la consigne, à relire** : deux fichiers nouveaux au
+lieu d'un, dans `src/core/reminders/` :
+- `module-deadlines.ts` : `ModuleDeadline`, `ModuleDeadlineHelper`, `ModuleDeadlineEntry` (types seuls) ;
+- `work.ts` : `SOON_DAYS`, `CalendarOfPerson`, `ReminderWork`, `reminderWork`, `assigneeOf`, **déplacés de `compute.ts`
+  sans changement de corps**. `compute.ts` les rend sous les mêmes noms (`export … from './work'`) : aucun appelant
+  existant ne change, une seule règle de compte.
+`src/core/raid/review.ts` importe désormais ces deux fichiers et plus `compute.ts` ; `MODULE_DEADLINES` reste fermée dans
+`compute.ts` et cite l'aide directement (plus de flèche d'appel différé).
+
+**M3** : `tests/unit/raid-rappels.test.ts` ne fige plus la longueur de la liste ; il cherche l'entrée de l'aide RAID et
+son droit.
+
+**Fichiers** — modifiés : `src/core/reminders/compute.ts`, `src/core/raid/review.ts`,
+`src/renderer/features/reminders/data.ts`, `src/core/contracts/api/shell.ts`, `src/renderer/shell/launch-reminder.ts`,
+`src/main/desktop-reminders.ts`, `docs/CONTRACTS.md` (une ligne), `docs/guide/06-risques-budget.md` (dernière phrase de
+mon paragraphe « Dans le centre « Rappels » » : la notification compte le groupe ; sans droit, aucune revue),
+`tests/unit/raid-rappels.test.ts`, `tests/e2e/raid-rappels.spec.ts`, cette fiche. Nouveaux :
+`src/core/reminders/module-deadlines.ts`, `src/core/reminders/work.ts`, `tests/unit/raid-rappels-notification.test.ts`,
+`tests/unit-web/raid-rappels-notification.test.ts`, `tests/integration/raid-rappels-droits.test.ts`.
+
+**Commandes exécutées (décomptes recopiés de la sortie)**
+- Début : `npm ci --ignore-scripts` (sortie 0).
+- Rouge d'abord, avant tout code : `npx vitest run tests/unit/raid-rappels.test.ts
+  tests/unit/raid-rappels-notification.test.ts tests/unit-web/raid-rappels-notification.test.ts
+  tests/integration/raid-rappels-droits.test.ts` → 4 fichiers en échec, 14 échecs, 19 réussis (dont : Observateur et
+  Contributeur sans le groupe « Risques » voient la revue ; droit absent ignoré ; `modules` refusé par le schéma ; phrase
+  et somme sans `modules` ; `review.ts` importe `compute.ts`). Après le code : 4 fichiers, 33 réussis, 0 échec.
+- Intégration (`raid-rappels-droits`) : vrai chargeur `loadReminders` et vrai client contre une application réelle ;
+  Observateur et Contributeur sans « Risques » : projet lu (ni sauté ni en échec), groupe vide, `total` 0, `risks.register`
+  jamais appelé, nombre de `access.denied` au Journal inchangé ; Observateur et propriétaire : la revue sort, sans refus.
+- e2e rouge d'abord : `git stash push -- src`, `node scripts/build.mjs`, `PROJECT_OS_REQUIRE_ACCESS=1 node
+  scripts/run-e2e.mjs tests/e2e/raid-rappels.spec.ts` → 1 échec (aucune notification : longueur attendue 1, reçue 0) ;
+  sources remises, reconstruction, puis `… run-e2e.mjs tests/e2e/raid-rappels.spec.ts tests/e2e/a4-rappels.spec.ts
+  tests/e2e/raid.spec.ts tests/e2e/raid-revue.spec.ts tests/e2e/raid-decisions.spec.ts` → 10 réussis, 0 échec
+  (notification lue par le double de développement : « 1 échéance de module », sans le titre du risque).
+- Mutations tuées (les quatre fichiers ci-dessus rejoués, fichier restauré après chacune) : droit ignoré dans
+  `computeReminders` → 5 échecs ; `canRead` non rempli dans `data.ts` → 2 ; droits des aides retirés de `RIGHTS` → 2 ;
+  somme sans `modules` → 2 ; recopie de `modules` oubliée → 3 ; phrase sans la part des modules → 2 ; `modules`
+  obligatoire au schéma → 1 ; mauvais droit exigé (`items.list`) → 4.
+- Suite élargie (79 fichiers : essais `raid-*`, garde des onglets, risques, et tout essai qui cite les rappels, la
+  notification, le contrat `shell`, le guide ou `CONTRACTS.md`) → 77 fichiers réussis, 2 en échec ; 903 essais réussis,
+  2 échecs, 1 ignoré (marqué ignoré dans un essai existant). Les 2 échecs sont ceux de la demande 3
+  (`tests/unit/a4-rappels-calcul.test.ts`, `tests/unit/tl1b-noyau-sans-effet.test.ts`), adaptés par l'orchestrateur sur
+  sa branche, non touchés ici.
+- Fin : essais touchés et essais existants de la notification (23 fichiers) → 188 réussis, 0 échec.
+  `npm run lint:boundaries` → « conformes ». `tsc -p tsconfig.node.json` → 0 erreur ; `npm run typecheck` → **sortie 1**,
+  les 5 mêmes erreurs TS2741 qu'à l'étape 4, toutes dans les quatre essais d'autres chantiers de la demande 3 (aucune
+  dans `src/` ni dans mes essais). `check-overlaps.mjs --statique --chantier BAO-11` → « aucun chevauchement trouvé ».
+
+**Limites**
+- `npm run typecheck` et deux essais restent rouges **sur cette branche** jusqu'à la fusion avec les essais adaptés par
+  l'orchestrateur ; non vérifié ici sur le produit assemblé.
+- Aucun outil du dépôt ne détecte les cycles d'import (`check-boundaries.mjs` ne le fait pas) : la rupture est prouvée
+  par un essai qui lit les imports des trois fichiers, pas par un outil.
+- Suite complète non lancée.
+- Les limites de l'étape 4 restent (questions 2 et 3).
