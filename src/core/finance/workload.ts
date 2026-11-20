@@ -369,18 +369,31 @@ export function computeWorkload(
 
 /**
  * BAO-4 (facultatif) : restes à faire connus des éléments (`core/timesheets`, identifiant d'élément → reste, dans l'unité de la méthode) et jour du
- * serveur (`asOf`). L'élément cité compte pour **son reste** au lieu de sa charge saisie, réparti du lendemain de `asOf` à sa fin (un début à venir
- * est gardé) ; si sa fin (ou sa seule date) n'est pas après `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne
- * compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Absent, `null`, ou `asOf` illisible : inchangé.
+ * serveur (`asOf`). L'élément cité compte pour **son reste** au lieu de sa charge saisie, réparti **à partir de `asOf` inclus** jusqu'à sa fin (un
+ * début à venir est gardé ; relance D-264, question 12 : « la charge du jour doit être comptée au jour J ») ; si sa fin (ou sa seule date) est
+ * **avant** `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Absent, `null`, ou `asOf` illisible : inchangé.
  */
 export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
 
-/** Phrase des éléments dont le reste à faire est « non planifié » parce que leur fin n'est plus à venir (BAO-4) ; `null` si aucun. */
+/** Phrase des éléments dont le reste à faire est « non planifié » parce que leur fin est passée (BAO-4) ; `null` si aucun. */
 export function workloadLateRemainingText(count: number, asOf: string): string | null {
   if (count <= 0) return null;
   return count === 1
-    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) n’est pas après le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`
-    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) n’est pas après le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`;
+    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`
+    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`;
+}
+
+/**
+ * Clés des champs de dates de la charge, par type du bloc `workload` (BAO-4, R-a) : le champ dit par le bloc, sinon le rôle du type (début,
+ * échéance). Une seule règle pour la charge et pour les propositions de date de l'onglet « Temps » (R-d). Type absent de la méthode : écarté.
+ */
+export function workloadDateKeys(def: MethodDefinition, config: Pick<WorkloadConfig, 'types'>): Map<string, { start: string | undefined; end: string | undefined }> {
+  const out = new Map<string, { start: string | undefined; end: string | undefined }>();
+  for (const cfg of config.types) {
+    const type = findType(def, cfg.typeKey);
+    if (type) out.set(type.key, { start: cfg.startField ?? type.roles?.start, end: cfg.endField ?? type.roles?.due });
+  }
+  return out;
 }
 
 /**
@@ -443,6 +456,8 @@ export function computeWorkloadDetailed(
   for (const written of Object.keys(capacities)) personOf(written.trim());
   capacities = byPerson.applied;
   const daysOf = workloadDaysResolver(days, resolver);
+  // Clés des dates : la même aide que les propositions de date de l'onglet « Temps » (R-a, R-d).
+  const dateKeys = workloadDateKeys(def, config);
   const resolved: Resolved[] = config.types
     .map((cfg) => ({ cfg, type: findType(def, cfg.typeKey) }))
     .filter((x): x is { cfg: WorkloadTypeConfig; type: ObjectTypeDef } => !!x.type)
@@ -450,8 +465,8 @@ export function computeWorkloadDetailed(
       cfg,
       type,
       resourceKey: cfg.resourceField ?? type.roles?.assignee,
-      startKey: cfg.startField ?? type.roles?.start,
-      endKey: cfg.endField ?? type.roles?.due,
+      startKey: dateKeys.get(type.key)?.start,
+      endKey: dateKeys.get(type.key)?.end,
     }));
   const byType = new Map(resolved.map((r) => [r.type.key, r]));
 
@@ -460,21 +475,21 @@ export function computeWorkloadDetailed(
   let skippedDone = 0;
   let calendarFallback = 0;
   let unusableDates = 0;
-  // BAO-4 : jour du serveur et lendemain, d'où part le reste à faire ; `null` : aucun reste appliqué (paramètre absent, jour illisible).
+  // BAO-4 : jour du serveur, d'où part le reste à faire, ce jour compris (R-a) ; `null` : aucun reste appliqué (paramètre absent, jour illisible).
   const asOf = remaining ? usableDate(remaining.asOf) : null;
-  const tomorrow = asOf !== null ? fromDayNumber(dayNumber(asOf) + 1) : null;
   let lateRemaining = 0;
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
     const cat = stateCategory(def, it.typeKey, it.state);
     if (cat === 'cancelled') continue;
-    if (cat === 'done' && !config.includeDone) {
+    // R-a (D-265, question 14) : l'onglet montre le travail qui reste à faire ; un élément terminé n'y compte jamais (`includeDone` sans effet ici).
+    if (cat === 'done') {
       skippedDone++;
       continue;
     }
     // BAO-4 : charge = reste à faire quand il est connu, sinon la charge saisie.
-    const known = tomorrow !== null ? remaining!.byItem.get(it.id) : undefined;
+    const known = asOf !== null ? remaining!.byItem.get(it.id) : undefined;
     const load = known !== undefined ? known : it.fields[r.cfg.loadField];
     if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) continue;
     const res = r.resourceKey ? it.fields[r.resourceKey] : null;
@@ -484,14 +499,14 @@ export function computeWorkloadDetailed(
     let start = usableDate(rawStart);
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
-    if (known !== undefined && tomorrow !== null) {
-      // Le reste part de demain : une fin (ou une seule date) qui n'est plus à venir ne le place nulle part ; un début passé est ramené à demain.
+    if (known !== undefined && asOf !== null) {
+      // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
       const last = end ?? start;
-      if (last !== null && last < tomorrow) {
+      if (last !== null && last < asOf) {
         start = null;
         end = null;
         lateRemaining++;
-      } else if (start !== null && end !== null && start < tomorrow) start = tomorrow;
+      } else if (start !== null && end !== null && start < asOf) start = asOf;
     }
     // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
     const parts = assignments?.get(it.id);
@@ -582,8 +597,8 @@ export function computeWorkloadDetailed(
   const fallbackText = workloadFallbackText(calendarFallback);
   const unusableText = workloadUnusableDatesText(unusableDates);
   const lateText = asOf !== null ? workloadLateRemainingText(lateRemaining, asOf) : null;
-  const doneText = `éléments terminés et annulés exclus${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
-  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti du lendemain du ${formatDateFr(asOf)} à sa fin` : null;
+  const doneText = `éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
+  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à sa fin` : null;
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],
@@ -604,13 +619,10 @@ export function computeWorkloadDetailed(
       ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
       ...byPerson.notes,
       `${typeTexts.join(' ; ')}.`,
-      config.includeDone
-        ? remainingRule !== null
-          ? `Éléments annulés exclus ; éléments terminés comptés pour leur charge saisie (réglage de la méthode). ${remainingRule} ; les autres comptent pour leur charge saisie, en entier.`
-          : 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
-        : remainingRule !== null
-          ? `${remainingRule} ; les autres éléments non terminés comptent pour leur charge saisie, en entier : ${doneText}`
-          : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : ${doneText}`,
+      // R-a (D-265) : une seule phrase, que la méthode coche ou non « compter les terminés » (`includeDone` sans effet sur cet onglet).
+      remainingRule !== null
+        ? `${remainingRule} ; les autres éléments non terminés comptent pour leur charge saisie, en entier : ${doneText}`
+        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : ${doneText}`,
       ...(lateText ? [lateText] : []),
       days === null
         ? `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`

@@ -110,27 +110,43 @@ describe('BAO-4 : saisie des temps', () => {
     expect(entries()).toEqual([]);
   });
 
-  it('relance 1 : élément terminé ou annulé — aucun temps nouveau par appel direct ; un temps déjà saisi se corrige ou se retire', async () => {
-    const done = await action(alpha, 'Migration', { charge: 10 });
-    const cancelled = await action(alpha, 'Recette', { charge: 4 });
-    const open = await action(alpha, 'Bilan', { charge: 1 });
-    await setFor(claire, [{ itemId: done.id, day: MON, quantity: 2 }, { itemId: cancelled.id, day: MON, quantity: 1 }]);
+  it('R-a (D-264, question 9 « Autorisé ») : temps nouveau accepté sur un élément terminé et sur un annulé ; la grille les rend sans temps ; une ligne au Journal par enregistrement ; charge et tableau suivent la règle', async () => {
+    const done = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
+    const cancelled = await action(alpha, 'Recette', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
+    const open = await action(alpha, 'Bilan', { responsable: 'Claire', charge: 1, echeance: '2026-11-27' });
     let item = await app.call('items.get', { id: done.id });
     item = await app.call('items.transition', { id: done.id, rev: item.rev, to: 'en_cours' });
     await app.call('items.transition', { id: done.id, rev: item.rev, to: 'terminee' });
     item = await app.call('items.get', { id: cancelled.id });
     await app.call('items.transition', { id: cancelled.id, rev: item.rev, to: 'annulee' });
-    const before = entries();
-    // Un temps nouveau (autre jour, ou autre personne) : refusé avec une phrase ; rien n'est écrit, pas même la case permise du même envoi.
-    const r1 = await refused(setFor(claire, [{ itemId: open.id, day: TUE, quantity: 1 }, { itemId: done.id, day: TUE, quantity: 1 }]));
-    expect(r1).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Migration » est terminé') });
-    const r2 = await refused(setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 1 }]));
-    expect(r2).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Recette » est annulé') });
-    expect(entries()).toEqual(before);
-    // Corriger ou retirer un temps déjà saisi reste permis (l'écran montre ces lignes pour cela) ; une case vide sans temps : sans effet.
-    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 1.5 }, { itemId: done.id, day: WED, quantity: null }])).toEqual({ written: 1, removed: 0 });
-    expect(await setFor(claire, [{ itemId: cancelled.id, day: MON, quantity: 0 }])).toEqual({ written: 0, removed: 1 });
-    expect(entries().map((e) => [e.item_id, e.day, e.quantity])).toEqual([[done.id, MON, 1.5]]);
+    // La grille rend les deux éléments fermés même sans aucun temps (l'écran les range dans un groupe replié).
+    expect((await week(claire)).rows.map((r) => [r.title, r.status, r.cells.length])).toEqual([
+      ['Migration', 'done', 0],
+      ['Recette', 'cancelled', 0],
+      ['Bilan', 'open', 0],
+    ]);
+    const lines = () => db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'timesheets.entries_set'")!.n;
+    const before = lines();
+    // Temps nouveaux : sur le terminé (Claire, deux jours), sur l'annulé (Paul) — acceptés ; une ligne au Journal par enregistrement.
+    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 2 }, { itemId: done.id, day: TUE, quantity: 1 }, { itemId: open.id, day: TUE, quantity: 0.5 }])).toEqual({ written: 3, removed: 0 });
+    expect(await setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 3 }])).toEqual({ written: 1, removed: 0 });
+    expect(lines()).toBe(before + 2);
+    expect(entries().map((e) => [e.item_id, e.person_id, e.day, e.quantity])).toEqual(
+      [[done.id, claire, MON, 2], [done.id, claire, TUE, 1], [cancelled.id, paul, MON, 3], [open.id, claire, TUE, 0.5]].sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0)),
+    );
+    // Tableau : le terminé compte au prévu (10) et au réalisé (3), reste nul ; l'annulé garde sa ligne et son prévu, retiré du total,
+    // ses 3 j restent au réalisé ; ni reste ni écart.
+    const s = await summary();
+    expect(s.rows.find((r) => r.itemId === done.id)).toMatchObject({ status: 'done', planned: 10, plannedCounted: true, actual: 3, remaining: 0 });
+    expect(s.rows.find((r) => r.itemId === cancelled.id)).toMatchObject({ status: 'cancelled', planned: 10, plannedCounted: false, actual: 3, remaining: null, variance: null });
+    expect(s.totals).toMatchObject({ planned: 11, actual: 6.5, remaining: 0.5 });
+    // Charge (onglet « Charge ») après la saisie : ni le terminé ni l'annulé ; seul le reste de « Bilan » (1 − 0,5).
+    const w = await app.call('finance.workload', { projectId: alpha });
+    expect(w.resources.map((r) => [r.resource, r.total])).toEqual([['Claire', 0.5]]);
+    expect(w.resources.flatMap((r) => r.cells.flatMap((c) => c.contributions.map((x) => x.itemId)))).toEqual([open.id]);
+    // Corriger ou retirer un temps reste permis.
+    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 1.5 }])).toEqual({ written: 1, removed: 0 });
+    expect(await setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 0 }])).toEqual({ written: 0, removed: 1 });
   });
 
   it('projet à la corbeille : aucune saisie ; méthode sans charge : onglet non configuré, saisie refusée', async () => {

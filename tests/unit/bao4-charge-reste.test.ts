@@ -1,6 +1,6 @@
 /**
  * BAO-4 étape 2 (UC-18) — le reste à faire dans la charge du projet (`computeWorkload`, paramètre facultatif `remaining`, en fin de
- * signature) : un élément dont le reste est connu compte pour ce reste, réparti du lendemain du jour du serveur à sa fin ; un élément en
+ * signature) : un élément dont le reste est connu compte pour ce reste, réparti à partir du jour du serveur inclus (R-a) jusqu'à sa fin ; un élément en
  * retard garde son reste « non planifié », jamais reporté sur une date inventée ; le reste suit les parts de BAO-5. Sans le paramètre :
  * résultat inchangé. Semaines du lundi 5 et du lundi 12 octobre 2026 ; nombres écrits en dur.
  * Mutations visées : charge entière comptée malgré le reste, reste réparti depuis le début passé, reste d'un élément en retard reporté.
@@ -24,7 +24,7 @@ function action(fields: FieldValues, over: Partial<Item> = {}): Item {
   return { id: `id-${seq}`, projectId: 'p', typeKey: 'action', ref: `A-${seq}`, title: `Élément ${seq}`, state: 'a_faire', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null, ...over } as unknown as Item;
 }
 const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', accountId: null, aliases: [] }, { id: 'p', name: 'Paul Petit', accountId: null, aliases: [] }] };
-/** Jour du serveur : mardi 6 octobre 2026 ; le reste se répartit donc à partir du mercredi 7. */
+/** Jour du serveur : mardi 6 octobre 2026 ; le reste se répartit à partir de ce jour, inclus (R-a). */
 const TODAY = '2026-10-06';
 const rest = (entries: [string, number][]) => ({ asOf: TODAY, byItem: new Map(entries) });
 const W1 = '2026-10-05';
@@ -42,12 +42,12 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect(w.resources[0]!.cells[0]!.contributions).toEqual([{ itemId: a.id, ref: a.ref, title: a.title, load: 6 }]);
   });
 
-  it('le reste est réparti du lendemain du jour du serveur à la fin de l’élément, jamais sur les jours déjà passés', () => {
-    // Du lundi 5 au vendredi 16 octobre : entière, la charge de 10 j tombe à 5 j par semaine. Le reste de 8 j part du mercredi 7 :
-    // 3 jours de travail la première semaine, 5 la seconde → 3 j et 5 j.
+  it('le reste est réparti à partir du jour du serveur inclus jusqu’à la fin de l’élément, jamais sur les jours déjà passés', () => {
+    // Du lundi 5 au vendredi 16 octobre : entière, la charge de 10 j tombe à 5 j par semaine. Le reste de 9 j part du mardi 6 (R-a) :
+    // 4 jours de travail la première semaine, 5 la seconde → 4 j et 5 j.
     const a = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-10-05', echeance: '2026-10-16' });
     expect(cellsOf(computeWorkload(def, state, [a], {}, undefined, people), 'Marie Durand')).toEqual({ [W1]: 5, [W2]: 5 });
-    expect(cellsOf(computeWorkload(def, state, [a], {}, undefined, people, null, rest([[a.id, 8]])), 'Marie Durand')).toEqual({ [W1]: 3, [W2]: 5 });
+    expect(cellsOf(computeWorkload(def, state, [a], {}, undefined, people, null, rest([[a.id, 9]])), 'Marie Durand')).toEqual({ [W1]: 4, [W2]: 5 });
   });
 
   it('un élément qui commence plus tard garde son début : le reste n’est pas avancé à demain', () => {
@@ -57,15 +57,15 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
 
   it('élément en retard (fin passée) qui garde un reste : compté « non planifié », dit par une phrase, jamais reporté sur une date', () => {
     const late = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-09-28', echeance: '2026-10-02' });
-    const today = action({ responsable: 'Marie Durand', charge: 5, echeance: TODAY });
-    const w = computeWorkload(def, state, [late, today], {}, undefined, people, null, rest([[late.id, 6], [today.id, 2]]));
+    const yesterday = action({ responsable: 'Marie Durand', charge: 5, echeance: '2026-10-05' });
+    const w = computeWorkload(def, state, [late, yesterday], {}, undefined, people, null, rest([[late.id, 6], [yesterday.id, 2]]));
     expect(w.periods).toEqual([]);
     expect(w.unscheduled).toEqual([
       { itemId: late.id, ref: late.ref, title: late.title, load: 6 },
-      { itemId: today.id, ref: today.ref, title: today.title, load: 2 },
+      { itemId: yesterday.id, ref: yesterday.ref, title: yesterday.title, load: 2 },
     ]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 8, 8]]);
-    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) n’est pas après le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date.');
+    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date.');
     // Sans reste connu, un élément en retard garde la règle d'avant (charge entière à sa période) : rien n'est changé pour lui.
     const before = computeWorkload(def, state, [late], {}, undefined, people, null, rest([]));
     expect(cellsOf(before, 'Marie Durand')).toEqual({ '2026-09-28': 10 });
@@ -102,7 +102,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect({ ...none, explanations: [] }).toEqual({ ...before, explanations: [] });
     expect(none.explanations.some((e) => e.includes('pas de « reste à faire » calculé'))).toBe(false);
     expect(none.explanations).toContain(
-      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti du lendemain du 06/10/2026 à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus.',
+      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti à partir du 06/10/2026 inclus jusqu’à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire.',
     );
     // Jour du serveur illisible : le reste n'est pas appliqué (aucune date inventée).
     expect(computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: 'demain', byItem: new Map([[a.id, 1]]) })).toEqual(before);
