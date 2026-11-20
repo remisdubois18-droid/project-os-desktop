@@ -341,8 +341,17 @@ Les flèches sautent une case désactivée.
 
 Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
 
-Un temps est saisi pour une **personne de la liste des personnes**. Un temps garde l’élément, la personne, le jour, la quantité, et qui l’a saisi et
-quand : aucune note, aucune heure de début ni de fin.
+Un temps est saisi pour une **personne de la liste des personnes**. Un temps garde l’élément, la personne, le jour, la quantité, qui l’a saisi et
+quand, et une **note facultative** : aucune heure de début ni de fin.
+
+**Note facultative.** Chaque case qui porte un temps peut recevoir une note d’une ligne (500 caractères au plus) : choisissez la case dans la grille,
+puis écrivez sous la grille, dans « Note de la case … ». Sous le champ, l’écran dit qui la lit : « Lue par vous et par qui gère les temps du projet ;
+personne d’autre. » — la personne elle-même et un responsable du projet (droit « Saisir les temps d’une autre personne »). Une case qui porte une note
+est marquée ✎, et le lecteur d’écran dit « avec une note ». Une note se saisit avec un temps : une note sur une case vide est refusée avec une phrase
+(« Une note accompagne un temps : saisissez le temps, ou retirez la note ») ; retirer le temps retire sa note ; une note faite d’espaces est retirée.
+La note n’est jamais dans le tableau, ni au Journal, ni dans un envoi à l’assistant ; l’export « sans les noms des autres » la retire (elle peut citer
+un nom). Comme les temps, elle reste sur ce poste. La note d’un temps saisi dans une ancienne unité n’est pas affichée. Après la fusion de deux
+personnes, deux notes du même jour sont jointes par « ; ». En lecture seule, les notes de la semaine sont listées sous la grille.
 
 **Qui saisit et qui voit quoi** :
 
@@ -370,9 +379,40 @@ Le Journal garde une ligne par enregistrement : qui a saisi, et pour qui. Il ne 
 remplace aussi le nom de qui a saisi un temps ou réestimé un reste à faire, et le nom cité par cette ligne du Journal. **Limite** : pour l’instant,
 tout export des données, même « sans les noms des autres », garde les lignes de temps des autres personnes (élément, jour, quantité), chacune sous un
 identifiant de personne **stable** : le même d’un export à l’autre et d’un projet à l’autre. Qui connaît par ailleurs le travail d’une personne peut donc
-la reconnaître. Le traitement de ces lignes sera décidé avec l’export anonymisé. De plus, sur un poste relié à un point de synchronisation, le journal
-de synchronisation du poste garde une trace locale de chaque enregistrement de temps (élément, personne par son identifiant, jour, quantité), y compris
-après une correction ou un effacement : cette trace n’est jamais envoyée aux autres postes, mais elle figure dans l’export des données de ce poste.
+la reconnaître. Le traitement de ces lignes sera décidé avec l’export anonymisé. Sur un poste relié à un point de synchronisation, le journal de
+synchronisation du poste garde une ligne locale de chaque enregistrement de temps et de chaque geste de la validation des temps (la méthode appelée,
+qui, quand), jamais envoyée aux autres postes ; depuis la relance D-264, cette ligne ne garde **plus les paramètres** de l’appel : ni élément, ni
+personne, ni jour, ni quantité, ni note, ni motif. Les lignes écrites avant cette version les gardent encore.
+
+**Validation des temps.** La section **Validation des temps**, en bas de l’onglet, dit le réglage du projet à tout lecteur : « Pas de validation »
+(le défaut : rien ne change) ou « Visa du chef de projet » avec une **période** — hebdomadaire (semaine du lundi au dimanche), mensuelle,
+trimestrielle ou semestrielle (mois, trimestres et semestres du calendrier). Un responsable du projet (droit « Saisir les temps d’une autre
+personne ») change ce réglage ; le Journal du projet en garde une ligne, « Validation des temps : réglage changé », sans nom de personne.
+
+En mode visa, le **viseur** — un compte qui tient à la fois « Saisir les temps d’une autre personne » et « Viser les temps » sur le projet, et lit
+tous ses éléments (le Responsable de projet et l’Administrateur) — lit un tableau par personne et par période : **ouverte** (en cours ou à venir),
+**à viser** (finie, avec au moins un temps), **visée** (par qui, quand), **refusée** (par qui, quand, avec le motif). Le même droit sert à lire ces
+états et à viser ; personne d’autre ne les lit, et une période « à viser » n’est jamais une alerte sur la personne. Les gestes :
+
+- **Viser** une période finie qui porte au moins un temps : ses jours sont **verrouillés** pour la personne — ses cases sont désactivées, et une
+  saisie est refusée avec la phrase « Période visée le … par … : demandez le retrait du visa », temps tardif sur un élément terminé compris. La
+  réestimation du reste à faire n’est pas verrouillée. Un responsable seul sur son poste vise aussi ses propres temps, et la trace le dit ;
+- **Retirer le visa** : la période redevient « à viser » et se corrige ;
+- **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
+  n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
+  « Retirer le refus » le lève aussi. Le motif n’est lu que par la personne et par le viseur : jamais au Journal, dans un export « sans les noms
+  des autres », ni dans un envoi à l’assistant.
+
+Les temps sont **comptés tout de suite**, visés ou non : réalisé, reste à faire, charge, coût. Au responsable, le pied du tableau dit la part qui
+n’est pas visée (« dont 3 h non visées », « dont 1,5 j non visé »), période refusée comprise. Le Journal du projet ne garde **aucune ligne** pour un
+visa, un refus, leur retrait ou leur levée : un Observateur qui lit le Journal n’y voit ni la personne visée ni l’état ; la trace (qui, quand)
+reste avec le visa. Une période d’un autre réglage reste ce qu’elle est : un visa posé à la semaine garde ses jours verrouillés si le réglage passe
+au mois, et une période qui chevaucherait un visa déjà posé ne se vise pas (retirez d’abord ce visa). Une période sans aucun temps ne se vise pas.
+Repasser en « Pas de validation » garde les visas comme trace et lève le verrou. Après la fusion de deux personnes, les visas suivent la personne
+gardée ; une période visée qui reçoit des temps de l’autre personne perd son visa. Effacer les temps d’une personne retirée efface aussi ses visas.
+**Limites** : réglage et visas sont **propres à ce poste**, comme les temps — le viseur ne vise que les temps saisis sur son poste ; la question de
+qui est le « chef de projet » qui vise reste à trancher avec le sujet « équipe et droits » (aujourd’hui : le droit « Saisir les temps d’une autre
+personne », sans aucun changement de rôle).
 
 **Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément que vous lisez :
 
@@ -447,7 +487,7 @@ un élément qui a des temps passés ou un reste réestimé y compte pour sa cha
 portefeuille le dit ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
 le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet sur la charge, et le coût de
 l’onglet « Ressources » la lit encore ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
-(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
+(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
 d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
 liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 

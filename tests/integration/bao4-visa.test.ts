@@ -1,0 +1,459 @@
+/**
+ * BAO-4 relance D-264, étape R-c (UC-18) — visa au choix par projet (D-264 question 3 : « laisser le choix et avoir les deux possibilité :
+ * Pas de validation et visa » ; D-265 question 19 : « Oui, refus avec motif » ; question 20 : « Compté tout de suite (Recommandé) »).
+ * - réglage par projet (mode, période), lu par tout lecteur du projet ; un compte qui ne lit pas le projet reçoit le refus d'un projet
+ *   inconnu (m6) ; une ligne au Journal pour le changement de réglage seulement ;
+ * - le **même droit** sert à lire les états et à viser (m6) : « Saisir les temps d'une autre personne » **et** « Viser les temps » ;
+ * - **aucune ligne au Journal** pour un visa, un refus, leur retrait ou leur levée (B2) ;
+ * - verrou d'une période visée, saisie tardive comprise (m15) ; refus avec motif, levé par une correction ; période ouverte ou vide non
+ *   visable ; chevauchement refusé (m5) ; « dont N non visées » au seul responsable ;
+ * - fusion, effacement d'une personne retirée, purge ; export anonymisé (R-c1).
+ * Horloge fixée : mercredi 2 décembre 2026 (novembre et la semaine du 16 au 22 novembre sont finis ; décembre est en cours).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
+import { ACCESS_PRESETS, buildRules } from '../../src/core/access';
+import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import type { TimesheetReviewSettings } from '../../src/core/contracts/api/timesheets';
+import { TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const RULES = buildRules(API_MODULE_PARAMS);
+const WS = { kind: 'workspace' } as const;
+const READ = { kind: 'nature', nature: 'read' } as const;
+const WRITE_ITEMS = { kind: 'group', group: 'items', nature: 'write' } as const;
+const NOV = { start: '2026-11-01', end: '2026-11-30' };
+const OCT = { start: '2026-10-01', end: '2026-10-31' };
+const DEC = { start: '2026-12-01', end: '2026-12-31' };
+
+let env: TestEnv | undefined;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  env?.cleanup();
+  env = undefined;
+});
+
+const refused = async (p: Promise<unknown>) => {
+  try {
+    await p;
+  } catch (e) {
+    return e as { code: string; message: string };
+  }
+  throw new Error('Un refus était attendu.');
+};
+
+async function team() {
+  env = testEnv();
+  const a: BackendApp = env.makeApp();
+  await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+  const beta = (await a.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id;
+  const a1 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire', charge: 10 } });
+  const a2 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul', charge: 4 } });
+  const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
+  const preset = (key: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
+  const account = async (name: string, permissions: readonly AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) => {
+    const acc = await a.call('access.createAccount', { name });
+    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions: [...permissions] });
+    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
+    return acc.id;
+  };
+  const ids = {
+    marc: admin.id,
+    paul: await account('Paul', preset('responsable-projet')),
+    claire: await account('Claire', preset('contributeur')),
+    nina: await account('Nina', preset('contributeur')),
+    olga: await account('Olga', preset('observateur')),
+    // Sophie : Contributrice du seul projet Beta. Théo : lit le seul type « action » et écrit les éléments d'Alpha.
+    sophie: await account('Sophie', preset('contributeur'), { kind: 'project', projectId: beta }),
+    theo: await account('Théo', [{ grant: READ, scope: { kind: 'type', typeKey: 'action' } }, { grant: WRITE_ITEMS, scope: { kind: 'project', projectId: alpha } }]),
+    // Victor : rôle sur mesure — toutes les lectures et le seul droit « Viser les temps » (`timesheets.approve`), rien d'autre.
+    victor: await account('Victor', [{ grant: READ, scope: WS }, { grant: { kind: 'capability', method: 'timesheets.approve' }, scope: WS }]),
+    // Rémi : rôle sur mesure — toutes les lectures et « Saisir les temps d'une autre personne » seul, sans « Viser les temps ».
+    remi: await account('Rémi', [{ grant: READ, scope: WS }, { grant: { kind: 'capability', method: 'timesheets.setFor' }, scope: WS }]),
+  };
+  let people = (await a.call('people.list')).people;
+  for (const name of ['Marc', 'Paul', 'Claire', 'Nina', 'Olga', 'Sophie', 'Théo', 'Victor', 'Hugo']) people = (await a.call('people.add', { name })).people;
+  const person = (name: string) => people.find((p) => p.name === name)!.id;
+  const as = (accountId: string) => a.call('access.selectAccount', { accountId });
+  const denials = () => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'`)!.n;
+  const settings = (projectId = alpha) => a.call('timesheets.reviewSettings', { projectId });
+  const rowOf = (s: TimesheetReviewSettings, name: string, period: { start: string; end: string }) => s.periods?.find((r) => r.personId === person(name) && r.start === period.start && r.end === period.end);
+  const visas = () => a.requireSession().db.all<{ person_id: string; period_start: string; period_end: string; state: string; reason: string | null }>('SELECT person_id, period_start, period_end, state, reason FROM timesheets_visas ORDER BY person_id, period_start');
+  const reviewEvents = () => a.requireSession().db.all<{ action: string; data: string | null }>("SELECT action, data FROM events WHERE action LIKE 'timesheets.%' AND action NOT IN ('timesheets.entries_set', 'timesheets.remaining_set', 'timesheets.person_erased')");
+  return { a, alpha, beta, a1, a2, ids, person, as, denials, settings, rowOf, visas, reviewEvents };
+}
+type Team = Awaited<ReturnType<typeof team>>;
+
+/** Claire saisit 2 j le 16 et 1 j le 18 novembre sur « Migration » ; Paul passe le projet en visa mensuel. */
+async function monthly(w: Team) {
+  await w.as(w.ids.claire);
+  await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-16', quantity: 2 }, { itemId: w.a1.id, day: '2026-11-18', quantity: 1 }] });
+  await w.as(w.ids.paul);
+  await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' });
+}
+
+describe('R-c : catalogue', () => {
+  it('`reviewSettings` toujours permise avec contrôle de l’appelant ; quatre écritures du groupe « Budget et charge », portée : le projet ; préréglages', () => {
+    expect(RULES.get('timesheets.reviewSettings')).toMatchObject({ status: 'always', nature: 'read', group: 'finance', callerChecked: true });
+    for (const m of ['timesheets.setReviewSettings', 'timesheets.approve', 'timesheets.unapprove', 'timesheets.refuse']) {
+      expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
+    }
+  });
+});
+
+describe('R-c : mode « Pas de validation » (défaut)', () => {
+  it('rien ne change : réglage par défaut, aucun état, aucun « dont N non visées », visa refusé', async () => {
+    const w = await team();
+    await w.as(w.ids.claire);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-16', quantity: 2 }] });
+    expect(await w.settings()).toMatchObject({ projectId: w.alpha, mode: 'none', period: 'week', canReview: false });
+    await w.as(w.ids.paul);
+    const s = await w.settings();
+    expect(s).toMatchObject({ mode: 'none', canReview: true });
+    expect(s.periods).toBeUndefined();
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBeUndefined();
+    expect((await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16', personId: w.person('Claire') })).review).toBeUndefined();
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'VALIDATION' });
+    expect(w.visas()).toEqual([]);
+  }, 120_000);
+});
+
+describe('R-c : réglage, lecture et droits', () => {
+  it('le réglage : écrit par le responsable (une ligne au Journal, sans nom de personne), lu par tout lecteur du projet ; refusé à une Contributrice', async () => {
+    const w = await team();
+    await w.as(w.ids.claire);
+    expect(await refused(w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' }))).toMatchObject({ code: 'FORBIDDEN' });
+    await w.as(w.ids.paul);
+    expect(await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' })).toMatchObject({ mode: 'visa', period: 'month' });
+    // Même réglage : rien de plus au Journal.
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' });
+    expect(w.reviewEvents().map((e) => [e.action, JSON.parse(e.data!).summary])).toEqual([['timesheets.review_set', 'Validation des temps : réglage changé (visa du chef de projet, période mensuelle)']]);
+    for (const reader of [w.ids.olga, w.ids.claire, w.ids.theo]) {
+      await w.as(reader);
+      const before = w.denials();
+      const s = await w.settings();
+      expect(s, reader).toMatchObject({ mode: 'visa', period: 'month', canReview: false });
+      expect(s.periods, reader).toBeUndefined();
+      expect(w.denials(), reader).toBe(before);
+    }
+  }, 120_000);
+
+  it('un compte limité à un autre projet ne lit rien du réglage : même refus qu’un projet inconnu, sans refus inscrit (m6)', async () => {
+    const w = await team();
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' });
+    await w.as(w.ids.sophie);
+    const before = w.denials();
+    const other = await refused(w.settings(w.alpha));
+    const unknown = await refused(w.settings('p-inconnu'));
+    expect(other).toEqual(unknown);
+    expect(other).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_PROJECT });
+    expect(w.denials()).toBe(before);
+    // Son propre projet : lu.
+    expect(await w.settings(w.beta)).toMatchObject({ mode: 'none' });
+    // Une écriture sur Alpha : refusée par le contrôle d'accès, comme pour toute écriture hors de son projet.
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+  }, 120_000);
+
+  it('le même droit lit les états et vise (m6) : la personne, son responsable, une Observatrice, et un rôle sur mesure qui n’a que « Viser les temps »', async () => {
+    const w = await team();
+    await monthly(w);
+    // Responsable : il lit l'état « à viser » de Claire et le « dont N non visés ».
+    const s = await w.settings();
+    expect(s.canReview).toBe(true);
+    expect(w.rowOf(s, 'Claire', NOV)).toMatchObject({ name: 'Claire', state: 'to_review', quantity: 3, entries: 2 });
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBe(3);
+    // La personne : ni états, ni « dont N » ; elle ne vise pas ses temps (droit refusé par le contrôle d'accès).
+    await w.as(w.ids.claire);
+    expect((await w.settings()).periods).toBeUndefined();
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBeUndefined();
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+    // L'Observatrice : mode et période, aucun état par personne, aucun « dont N ».
+    await w.as(w.ids.olga);
+    const o = await w.settings();
+    expect(o).toMatchObject({ mode: 'visa', period: 'month', canReview: false });
+    expect(JSON.stringify(o)).not.toContain(w.person('Claire'));
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBeUndefined();
+    // Victor : « Viser les temps » seul, sans « Saisir les temps d'une autre personne » — il ne lit aucun état et ne vise rien.
+    await w.as(w.ids.victor);
+    expect((await w.settings()).canReview).toBe(false);
+    expect((await w.settings()).periods).toBeUndefined();
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await refused(w.a.call('timesheets.refuse', { projectId: w.alpha, personId: w.person('Claire'), ...NOV, reason: 'Non' }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.visas()).toEqual([]);
+    // Rémi : « Saisir les temps d'une autre personne » sans « Viser les temps » — il gère les temps, ne lit aucun état, ne vise rien.
+    await w.as(w.ids.remi);
+    expect(await w.settings()).toMatchObject({ canManage: true, canReview: false });
+    expect((await w.settings()).periods).toBeUndefined();
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+  }, 120_000);
+});
+
+describe('R-c : visa, verrou, retrait', () => {
+  it('le responsable vise une période finie : jours verrouillés (saisie tardive comprise), réestimation libre, chiffres identiques ; retrait du visa ; aucune ligne au Journal', async () => {
+    const w = await team();
+    await monthly(w);
+    const before = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    const after = await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV });
+    expect(w.rowOf(after, 'Claire', NOV)).toMatchObject({ state: 'approved', decidedBy: 'Paul' });
+    const summary = await w.a.call('timesheets.summary', { projectId: w.alpha });
+    expect(summary.totals).toEqual(before.totals);
+    expect(summary.notReviewed).toBe(0);
+    // Claire : ses jours de novembre sont verrouillés, dits dans sa grille ; une saisie y est refusée avec la phrase.
+    await w.as(w.ids.claire);
+    const wk = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' });
+    expect(wk.review).toMatchObject({ mode: 'visa', period: 'month' });
+    expect(wk.review!.locks.map((l) => l.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']);
+    expect(wk.review!.locks[0]).toMatchObject({ approvedBy: 'Paul' });
+    const e = await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-17', quantity: 1 }] }));
+    expect(e.code).toBe('CONFLICT');
+    expect(e.message).toMatch(/^Période visée le 02\/12\/2026 par Paul : demandez le retrait du visa\./);
+    // Saisie tardive sur un élément terminé (R-a) dans la période visée : même verrou (m15).
+    await w.as(w.ids.marc);
+    let item = await w.a.call('items.get', { id: w.a2.id });
+    item = await w.a.call('items.transition', { id: w.a2.id, rev: item.rev, to: 'en_cours' });
+    await w.a.call('items.transition', { id: w.a2.id, rev: item.rev, to: 'terminee' });
+    expect(await refused(w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Claire'), entries: [{ itemId: w.a2.id, day: '2026-11-20', quantity: 1 }] }))).toMatchObject({ code: 'CONFLICT' });
+    // La réestimation n'est pas verrouillée ; décembre (non visé) se saisit.
+    await w.as(w.ids.claire);
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 5 });
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-12-01', quantity: 1 }] });
+    // Retrait du visa : la période repasse « à viser », la saisie est de nouveau permise.
+    await w.as(w.ids.paul);
+    expect(w.rowOf(await w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }), 'Claire', NOV)).toMatchObject({ state: 'to_review' });
+    await w.as(w.ids.claire);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-17', quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    // B2 : aucune ligne au Journal pour le visa ni pour son retrait (seul le réglage en a une).
+    expect(w.reviewEvents().map((x) => x.action)).toEqual(['timesheets.review_set']);
+  }, 120_000);
+
+  it('période en cours, période vide, période qui n’est pas celle du réglage, chevauchement (m5) ; verrou selon les bornes du visa posé (m13) ; repasser en « Pas de validation » lève le verrou', async () => {
+    const w = await team();
+    await monthly(w);
+    const claire = w.person('Claire');
+    // Décembre porte un temps, mais n'est pas fini : il ne se vise pas.
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: claire, entries: [{ itemId: w.a1.id, day: '2026-12-01', quantity: 1 }] });
+    const current = await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...DEC }));
+    expect(current).toMatchObject({ code: 'VALIDATION' });
+    expect(current.message).toContain('n’est pas finie');
+    const empty = await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...OCT }));
+    expect(empty).toMatchObject({ code: 'VALIDATION' });
+    expect(empty.message).toContain('aucun temps');
+    expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, start: '2026-11-02', end: '2026-11-30' }))).toMatchObject({ code: 'VALIDATION' });
+    // Visa à la semaine, puis réglage au mois : novembre chevauche ce visa, refusé ; le 18 reste verrouillé, le 25 non.
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'week' });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, start: '2026-11-16', end: '2026-11-22' });
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'month' });
+    const overlap = await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV }));
+    expect(overlap).toMatchObject({ code: 'VALIDATION' });
+    expect(overlap.message).toContain('chevauche');
+    expect(w.visas()).toEqual([{ person_id: claire, period_start: '2026-11-16', period_end: '2026-11-22', state: 'approved', reason: null }]);
+    await w.as(w.ids.claire);
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-18', quantity: 3 }] }))).toMatchObject({ code: 'CONFLICT' });
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-25', quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    // « Pas de validation » : le visa reste comme trace, le verrou est levé.
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'none', period: 'month' });
+    expect(w.visas()).toHaveLength(1);
+    await w.as(w.ids.claire);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-18', quantity: 3 }] })).toEqual({ written: 1, removed: 0 });
+  }, 120_000);
+
+  it('projet clos : viser, refuser et régler sont refusés comme toute écriture d’un projet clos (`assertWritable`) ; rien n’est écrit', async () => {
+    const w = await team();
+    await monthly(w);
+    await w.as(w.ids.marc);
+    const p = await w.a.call('projects.get', { id: w.alpha });
+    await w.a.call('projects.close', { id: w.alpha, rev: p.project.rev, kind: 'approved', comment: 'Clôture pour l’essai' });
+    await w.as(w.ids.paul);
+    for (const call of [
+      w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }),
+      w.a.call('timesheets.refuse', { projectId: w.alpha, personId: w.person('Claire'), ...NOV, reason: 'Non' }),
+      w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'none', period: 'week' }),
+    ]) {
+      const e = await refused(call);
+      expect(['VALIDATION', 'CONFLICT', 'FORBIDDEN']).toContain(e.code);
+    }
+    expect(w.visas()).toEqual([]);
+    expect(await w.settings()).toMatchObject({ mode: 'visa' });
+  }, 120_000);
+
+  it('lecture partielle (compte limité à un type) : verrou de ses propres jours seulement, aucun refus inscrit', async () => {
+    const w = await team();
+    await monthly(w);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Théo'), entries: [{ itemId: w.a1.id, day: '2026-11-10', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Théo'), ...NOV });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV });
+    await w.as(w.ids.theo);
+    const before = w.denials();
+    const wk = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-10' });
+    expect(wk.review!.locks).toHaveLength(7);
+    expect(JSON.stringify(wk)).not.toContain(w.person('Claire'));
+    expect((await w.settings()).periods).toBeUndefined();
+    expect(w.denials()).toBe(before);
+  }, 120_000);
+});
+
+describe('R-c : refus avec motif (D-265, question 19)', () => {
+  it('le viseur refuse avec un motif ; la personne le lit et corrige, la période repasse « à viser » ; ni l’Observatrice ni une autre Contributrice ne le lisent ; jamais au Journal', async () => {
+    const w = await team();
+    await monthly(w);
+    const claire = w.person('Claire');
+    for (const reason of ['   ', 'Il manque\nle 18', 'a'.repeat(501)]) expect(await refused(w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason })), JSON.stringify(reason)).toMatchObject({ code: 'VALIDATION' });
+    const s = await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: '  Il manque le 19, Zéphyrin  ' });
+    expect(w.rowOf(s, 'Claire', NOV)).toMatchObject({ state: 'refused', reason: 'Il manque le 19, Zéphyrin', decidedBy: 'Paul' });
+    // Un temps refusé compte comme non visé.
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBe(3);
+    // Une Contributrice ne refuse pas.
+    await w.as(w.ids.nina);
+    expect(await refused(w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'Non' }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Ni Nina, ni l'Observatrice ne lisent le motif, nulle part.
+    for (const reader of [w.ids.nina, w.ids.olga]) {
+      await w.as(reader);
+      const seen = JSON.stringify([await w.settings(), await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' }), await w.a.call('timesheets.summary', { projectId: w.alpha }), await w.a.call('history.list', { projectId: w.alpha })]);
+      expect(seen, reader).not.toContain('Zéphyrin');
+    }
+    // Rémi gère les temps sans viser : la feuille de Claire lui est lue, sans le motif.
+    await w.as(w.ids.remi);
+    expect((await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16', personId: claire })).review!.refusals).toEqual([]);
+    // Claire lit le motif ; la période n'est pas verrouillée ; sa correction lève le refus (sans ligne au Journal).
+    await w.as(w.ids.claire);
+    const wk = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' });
+    expect(wk.review!.refusals).toEqual([{ start: NOV.start, end: NOV.end, reason: 'Il manque le 19, Zéphyrin', refusedAt: expect.any(String) }]);
+    expect(wk.review!.locks).toEqual([]);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-19', quantity: 1 }] });
+    expect(w.visas()).toEqual([]);
+    expect((await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' })).review!.refusals).toEqual([]);
+    await w.as(w.ids.paul);
+    expect(w.rowOf(await w.settings(), 'Claire', NOV)).toMatchObject({ state: 'to_review', quantity: 4 });
+    // Refus de nouveau, puis retiré par le viseur ; une période visée ne se refuse pas sans retirer le visa.
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'Encore' });
+    expect(w.rowOf(await w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: claire, ...NOV }), 'Claire', NOV)).toMatchObject({ state: 'to_review' });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV });
+    expect(await refused(w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'Trop tard' }))).toMatchObject({ code: 'VALIDATION' });
+    // B2 : rien au Journal du projet pour le refus, sa levée, son retrait, le visa.
+    expect(w.reviewEvents().map((x) => x.action)).toEqual(['timesheets.review_set']);
+    expect(JSON.stringify(w.a.requireSession().db.all('SELECT data, changes FROM events'))).not.toContain('Zéphyrin');
+  }, 120_000);
+
+  it('B2 : une Observatrice qui lit l’historique après des visas et un refus n’y voit ni nom de personne visée ni état', async () => {
+    const w = await team();
+    await monthly(w);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a2.id, day: '2026-11-03', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV });
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: w.person('Hugo'), ...NOV, reason: 'À revoir' });
+    await w.as(w.ids.olga);
+    const history = await w.a.call('history.list', { projectId: w.alpha });
+    const reviewLines = history.filter((e) => e.action.startsWith('timesheets.') && e.action !== 'timesheets.entries_set');
+    expect(reviewLines.map((e) => e.action)).toEqual(['timesheets.review_set']);
+    const text = JSON.stringify(reviewLines);
+    for (const word of ['Claire', 'Hugo', 'visée', 'refus', 'approved', 'refused', 'À revoir']) expect(text, word).not.toContain(word);
+  }, 120_000);
+});
+
+describe('R-c : personnes et projet (constat B3)', () => {
+  it('fusion : visas suivis ; une période visée qui reçoit des temps perd son visa ; deux visas qui se chevauchent : celui de la personne gardée reste ; aucune ligne au Journal', async () => {
+    const w = await team();
+    await monthly(w);
+    const [claire, hugo] = [w.person('Claire'), w.person('Hugo')];
+    // Hugo : temps en octobre (visé) et en novembre ; Claire : novembre visé.
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: hugo, entries: [{ itemId: w.a2.id, day: '2026-10-05', quantity: 1 }, { itemId: w.a2.id, day: '2026-11-05', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: hugo, ...OCT });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV });
+    // Hugo : un visa à la semaine du 2 novembre (chevauche celui de Claire après la fusion).
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'week' });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: hugo, start: '2026-11-02', end: '2026-11-08' });
+    const events = w.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
+    const s = w.a.requireSession();
+    const port = s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => {
+      throw new Error('Port absent.');
+    });
+    s.tx(() => port.personMerged(hugo, claire));
+    // Octobre et la semaine du 2 novembre : visas d'Hugo suivis par Claire (aucun temps de Claire dans ces périodes : elles ne reçoivent
+    // rien). Novembre de Claire : il reçoit le temps d'Hugo du 5, il perd son visa — la semaine d'Hugo ne chevauche donc plus rien.
+    expect(w.visas()).toEqual([
+      { person_id: claire, period_start: OCT.start, period_end: OCT.end, state: 'approved', reason: null },
+      { person_id: claire, period_start: '2026-11-02', period_end: '2026-11-08', state: 'approved', reason: null },
+    ]);
+    expect(s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n).toBe(events);
+  }, 120_000);
+
+  it('fusion : un visa de l’absorbée qui chevauche celui de la personne gardée est retiré ; un visa d’un autre projet, qui ne reçoit rien, est suivi', async () => {
+    const w = await team();
+    await monthly(w);
+    const [claire, hugo] = [w.person('Claire'), w.person('Hugo')];
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV });
+    // Hugo : un temps et un visa de novembre dans Beta, où Claire n'a aucun temps.
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.beta, mode: 'visa', period: 'month' });
+    const b1 = await w.a.call('items.create', { projectId: w.beta, typeKey: 'action', title: 'Ailleurs', fields: { charge: 2 } });
+    await w.a.call('timesheets.setFor', { projectId: w.beta, personId: hugo, entries: [{ itemId: b1.id, day: '2026-11-16', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.beta, personId: hugo, ...NOV });
+    // Un visa d'Hugo dans Alpha, posé directement (sans temps : état d'avant une fusion) : il chevauche celui de Claire.
+    w.a.requireSession().db.run("INSERT INTO timesheets_visas (project_id, person_id, period_start, period_end, state, reason, created_at, created_by) VALUES (?, ?, '2026-11-16', '2026-11-22', 'approved', NULL, '2026-12-01T09:00:00.000Z', 'Paul')", w.alpha, hugo);
+    const s = w.a.requireSession();
+    s.tx(() => s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => { throw new Error('Port absent.'); }).personMerged(hugo, claire));
+    expect(s.db.all('SELECT project_id, person_id, period_start, period_end FROM timesheets_visas ORDER BY project_id')).toEqual(
+      [
+        { project_id: w.alpha, person_id: claire, period_start: NOV.start, period_end: NOV.end },
+        { project_id: w.beta, person_id: claire, period_start: NOV.start, period_end: NOV.end },
+      ].sort((x, y) => (x.project_id < y.project_id ? -1 : 1)),
+    );
+  }, 120_000);
+
+  it('effacement d’une personne retirée : ses visas aussi ; purge d’un projet : les deux tables nouvelles vidées', async () => {
+    const w = await team();
+    await monthly(w);
+    const hugo = w.person('Hugo');
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: hugo, entries: [{ itemId: w.a2.id, day: '2026-11-03', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: hugo, ...NOV });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV });
+    await w.as(w.ids.marc);
+    await w.a.call('people.remove', { id: hugo });
+    await w.a.call('timesheets.erasePerson', { projectId: w.alpha, personId: hugo });
+    expect(w.visas().map((v) => v.person_id)).toEqual([w.person('Claire')]);
+    const s = w.a.requireSession();
+    const purged = s.tx(() => new TimesheetsService(s).purgeProject(w.alpha));
+    expect(purged).toBeGreaterThan(0);
+    for (const t of ['timesheets_entries', 'timesheets_remaining', 'timesheets_visas', 'timesheets_review_settings']) {
+      expect(s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE project_id = ?`, w.alpha)!.n, t).toBe(0);
+    }
+  }, 120_000);
+});
+
+describe('R-c : export anonymisé (R-c1)', () => {
+  it('les deux tables : `person_id` gardé, noms remplacés, motif retiré (`null`) ; l’export complet garde le motif', async () => {
+    const w = await team();
+    await monthly(w);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a2.id, day: '2026-11-03', quantity: 1 }] });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV });
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: w.person('Hugo'), ...NOV, reason: 'Vu avec Gaspard Inconnu' });
+    await w.as(w.ids.marc);
+    const read = async (anonymized: boolean) => {
+      const dest = join(env!.root, `export-${anonymized}.json`);
+      await w.a.call('backup.exportData', { destination: dest, plain: true, ...(anonymized ? { privacy: { anonymizeOthers: true } } : {}) });
+      const raw = readFileSync(dest, 'utf8');
+      const doc = JSON.parse(raw) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
+      const t = (name: string) => doc.tables.find((x) => x.name === name)!.rows;
+      return { raw, visas: t('timesheets_visas'), settings: t('timesheets_review_settings') };
+    };
+    const plain = await read(false);
+    expect(plain.visas.map((v) => String(v.reason)).sort()).toEqual(['Vu avec Gaspard Inconnu', 'null']);
+    expect(plain.settings).toEqual([expect.objectContaining({ mode: 'visa', period: 'month', updated_by: 'Paul' })]);
+    const anon = await read(true);
+    expect(anon.visas.map((v) => v.reason)).toEqual([null, null]);
+    expect(anon.visas.map((v) => v.person_id).sort()).toEqual([w.person('Claire'), w.person('Hugo')].sort());
+    for (const v of anon.visas) expect(v.created_by).not.toBe('Paul');
+    expect(anon.settings[0]!.updated_by).not.toBe('Paul');
+    for (const word of ['Gaspard', 'Inconnu']) expect(anon.raw, word).not.toContain(word);
+  }, 120_000);
+});

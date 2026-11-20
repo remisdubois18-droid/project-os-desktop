@@ -365,6 +365,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
   // BAO-4 (relance D-264, R-b, 2026-11-20) : note facultative d'un temps, une colonne ajoutée (`ALTER TABLE`, DDL seul).
   'timesheets.0002_note': '13770bd0285e5bd2a4d1707ee1bec975dbc41666d90e496ab74b077422ec2778',
+  // BAO-4 (relance D-264, R-c, 2026-11-20) : réglage de la validation des temps et visas, deux tables créées vides et deux déclencheurs (DDL seul).
+  'timesheets.0003_visas': '32d62a652ff03b0a5295565a04e756ff1eab338ed19af59b6f1ccb3ecc421d2c',
   // BAO-17 (2026-11-19, D-259) : critères de priorité de l'espace et notes par projet (DDL seul, aucune lecture).
   'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910',
   // BAO-27 (2026-11-19, D-259) : demandes d'absence, table propre au poste (DDL seul, aucune lecture).

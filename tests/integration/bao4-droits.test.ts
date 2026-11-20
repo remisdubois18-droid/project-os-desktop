@@ -108,7 +108,8 @@ describe('BAO-4 : catalogue', () => {
     expect(update).toMatchObject({ nature: 'write', group: 'items' });
     for (const m of ['timesheets.setFor', 'timesheets.erasePerson']) expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
     // Aucune méthode du module ne relève de la règle par défaut ; deux « toujours permises » seulement (nombre dit à l'orchestrateur, D3).
-    expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'precise', 'precise', 'precise', 'precise']);
+    // Relance D-264, R-c : `reviewSettings` toujours permise (lecture du réglage), quatre écritures du projet (D3 : une de plus, demande R-c2).
+    expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'always', 'precise', 'precise', 'precise', 'precise', 'precise', 'precise', 'precise', 'precise']);
   });
 
   it('rôles prédéfinis (D-260, D-261) : Contributeur, Responsable de projet et Administrateur saisissent leurs temps ; l’Observateur lit seulement ; seuls le Responsable et l’Administrateur saisissent pour une autre personne', () => {

@@ -205,6 +205,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'timesheets.setFor': station('temps passés de ce poste (`timesheets_entries`), propres au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
   'timesheets.setRemaining': station('reste à faire réestimé sur ce poste (`timesheets_remaining`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
   'timesheets.erasePerson': station('temps passés de ce poste (`timesheets_entries`), propres au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  // Relance D-264, R-c (m16) : réglage et visas propres au poste comme les temps.
+  'timesheets.setReviewSettings': station('réglage de la validation des temps de ce poste (`timesheets_review_settings`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.approve': station('visa des temps de ce poste (`timesheets_visas`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.unapprove': station('visa ou refus des temps de ce poste (`timesheets_visas`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.refuse': station('refus des temps de ce poste (`timesheets_visas`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
   /* BAO-4 — fin du bloc du chantier */
   /* ------------------------------------------------------------ BAO-5 — Ressources (tables propres au poste `resources_rates`, `resources_assignments`, `resources_known_people`), début du bloc */
   'resources.setRate': station('taux des personnes de ce poste (`resources_rates`, `resources_known_people`), propres au poste tant que le partage en équipe est en pause : ni réplication ni événement répliqué ; jamais un montant versé'),

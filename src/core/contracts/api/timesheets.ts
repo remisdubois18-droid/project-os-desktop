@@ -17,11 +17,23 @@
  *   ou un total d'un élément que le compte ne lit pas n'est ni rendu ni compté ; un élément ou un projet inconnu, supprimé ou non lu
  *   reçoit **le même refus** (`NOT_FOUND`, même message) ;
  * - **aucune surveillance** : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes ;
- * - tant que le partage en équipe est en pause, les temps sont **propres au poste** : ni répliqués, ni captés, ni rejoués.
+ * - tant que le partage en équipe est en pause, les temps sont **propres au poste** : ni répliqués, ni captés, ni rejoués ;
+ * - **validation des temps** (relance D-264, R-c) : au choix par projet, « Pas de validation » (défaut) ou « Visa du chef de projet » avec une
+ *   période ; le réglage se lit par tout lecteur du projet ; le même droit lit les états et vise (m6) ; un temps non visé est compté tout de
+ *   suite ; **aucune ligne au Journal** pour un visa, un refus, leur retrait ou leur levée (B2) ; réglage et visas propres au poste.
  */
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
-import { isOneLine, NOTE_ONE_LINE, NOTE_TOO_LONG, TIME_DAY_MAX, TIME_DAY_MIN, TIME_ENTRIES_MAX, TIME_NOTE_MAX, TIME_QUANTITY_MAX, type RemainingSource, type SummaryStatus, type TimesheetTotals } from '../../timesheets';
+import {
+  isOneLine,
+  NOTE_ONE_LINE,
+  NOTE_TOO_LONG,
+  REVIEW_MODES,
+  REVIEW_PERIODS,
+  type ReviewMode,
+  type ReviewPeriod,
+  type ReviewState,
+  TIME_DAY_MAX, TIME_DAY_MIN, TIME_ENTRIES_MAX, TIME_NOTE_MAX, TIME_QUANTITY_MAX, type RemainingSource, type SummaryStatus, type TimesheetTotals } from '../../timesheets';
 import { idSchema, type ModuleApi } from './common';
 
 /** Une personne de la liste, telle que la feuille de temps la nomme. */
@@ -76,6 +88,61 @@ export interface TimesheetWeek {
   rows: TimesheetWeekRow[];
   /** Temps de la semaine, de cette personne, saisis dans une autre unité : ni affichés ni comptés. */
   otherUnitEntries: number;
+  /**
+   * R-c (D-264, visa) : présent seulement si le projet est en mode visa. `locks` : jours de la semaine affichée couverts par un visa posé
+   * de la personne (`set` et `setFor` y sont refusés ; m13 : selon les bornes du visa, quel que soit le réglage courant). `refusals` :
+   * périodes **refusées** de la personne qui touchent la semaine, avec le **motif** — rendues seulement à la personne elle-même et au
+   * viseur (droits « Saisir les temps d'une autre personne » et « Viser les temps ») ; sinon une liste vide.
+   */
+  review?: {
+    mode: 'visa';
+    period: ReviewPeriod;
+    locks: { day: string; approvedAt: string; approvedBy: string }[];
+    refusals: { start: string; end: string; reason: string; refusedAt: string }[];
+  };
+}
+
+/** R-c : une (personne, période) telle que le viseur la lit. */
+export interface TimesheetReviewPeriodRow {
+  personId: string;
+  /** `null` : personne retirée de la liste (ses temps restent, sans nom). */
+  name: string | null;
+  start: string;
+  end: string;
+  state: ReviewState;
+  /** Total des temps de la période dans l'unité de la méthode (un temps d'une autre unité n'est pas compté), et nombre de cases. */
+  quantity: number;
+  entries: number;
+  /** Trace du visa ou du refus : quand, par qui (ligne du visa ; jamais au Journal, B2). */
+  decidedAt?: string;
+  decidedBy?: string;
+  /** Motif d'un refus (lu par la personne et le viseur seulement). */
+  reason?: string;
+}
+
+/**
+ * R-c : réglage de la validation des temps d'un projet, rendu à **tout lecteur du projet** (mode et période) ; un compte qui ne lit pas le
+ * projet reçoit le refus d'un projet inconnu (m6). Les états par personne (`periods`) ne sont rendus qu'au **viseur** (`canReview`) : le
+ * même droit lit les états et vise (m6).
+ */
+export interface TimesheetReviewSettings {
+  projectId: string;
+  /** Jour de référence du serveur (jour local du poste) : une période est finie si sa fin est avant ce jour. */
+  asOf: string;
+  mode: ReviewMode;
+  period: ReviewPeriod;
+  /** Ce compte change le réglage (droit `timesheets.setFor` sur le projet : le « chef de projet », question 18 renvoyée). */
+  canManage: boolean;
+  /**
+   * Ce compte lit les états et vise : `timesheets.setFor` **et** `timesheets.approve` sur le projet, et la lecture sans condition de tout
+   * élément du projet (un visa couvre tous les temps d'une personne dans le projet).
+   */
+  canReview: boolean;
+  /**
+   * Avec `canReview` et le mode visa seulement : chaque (personne, période) qui porte au moins un temps ou un visa posé, triées par période
+   * puis par nom. Périodes du réglage courant, sauf un jour couvert par un visa posé d'une autre période (sa période reste la sienne).
+   */
+  periods?: TimesheetReviewPeriodRow[];
 }
 
 /** Ligne du tableau « prévu, réalisé, reste à faire, écart ». */
@@ -133,6 +200,11 @@ export interface TimesheetSummary {
   otherUnitEntries: number;
   otherUnitEstimates: number;
   /**
+   * R-c (D-265, question 20 : « Compté tout de suite ») : en mode visa et avec `canManage` seulement, la part du réalisé (`totals.actual`)
+   * qu'aucun visa posé ne couvre — refusée comprise ; tout est déjà compté dans les chiffres. Absent sinon.
+   */
+  notReviewed?: number;
+  /**
    * Personnes retirées de la liste qui gardent des temps dans le projet, et le nombre de ces temps (ils peuvent être effacés). Rendu
    * avec `canManage`, et seulement à qui lit sans condition tout élément du projet.
    */
@@ -163,6 +235,9 @@ const cells = z
   .array(z.strictObject({ itemId: idSchema, day, quantity: quantity.nullable(), note: note.nullable().optional() }))
   .min(1, 'Aucun temps à enregistrer.')
   .max(TIME_ENTRIES_MAX, `Un enregistrement porte ${TIME_ENTRIES_MAX} cases au plus.`);
+
+/** R-c : une (personne, période) visée, refusée ou dont on retire le visa ou le refus. */
+const periodTarget = { projectId: idSchema, personId: idSchema, start: day, end: day };
 
 export const timesheetsParams = {
   /**
@@ -195,6 +270,28 @@ export const timesheetsParams = {
   'timesheets.setRemaining': z.strictObject({ projectId: idSchema, itemId: idSchema, remaining: quantity.nullable() }),
   /** Efface les temps du projet saisis pour une personne **retirée de la liste** (refusé pour une personne encore dans la liste). */
   'timesheets.erasePerson': z.strictObject({ projectId: idSchema, personId: idSchema }),
+  /** R-c : réglage de la validation des temps du projet (tout lecteur du projet) et, au viseur, les états par personne et période. */
+  'timesheets.reviewSettings': z.strictObject({ projectId: idSchema }),
+  /**
+   * R-c : règle la validation des temps du projet — « Pas de validation » (défaut) ou « Visa du chef de projet » avec une période. Droit
+   * `timesheets.setFor` sur le projet. Une ligne au Journal (« réglage changé »), sans nom de personne. Repasser en « Pas de validation »
+   * garde les visas comme trace et lève le verrou.
+   */
+  'timesheets.setReviewSettings': z.strictObject({ projectId: idSchema, mode: z.enum(REVIEW_MODES), period: z.enum(REVIEW_PERIODS) }),
+  /**
+   * R-c : vise les temps d'une personne sur une période **finie** du réglage courant, qui porte au moins un temps ; une période refusée
+   * peut être visée. Chevauchement d'un autre visa de la personne : refusé (m5). Aucune ligne au Journal (B2) ; la trace (qui, quand) est
+   * dans la ligne du visa.
+   */
+  'timesheets.approve': z.strictObject(periodTarget),
+  /** R-c : retire le visa **ou le refus** posé sur cette période exacte : elle redevient « à viser ». Aucune ligne au Journal. */
+  'timesheets.unapprove': z.strictObject(periodTarget),
+  /**
+   * R-c (D-265, question 19 : « Oui, refus avec motif ») : refuse une période « à viser » avec un **motif obligatoire** (une ligne de
+   * texte simple, rognée, 1 à 500 caractères). Lu par la personne et le viseur seulement ; jamais au Journal. La période n'est pas
+   * verrouillée ; dès qu'un temps de la personne y est saisi, corrigé ou retiré, le refus est levé (elle repasse « à viser »).
+   */
+  'timesheets.refuse': z.strictObject({ ...periodTarget, reason: z.string().min(1, 'Le motif du refus est obligatoire.').max(TIME_NOTE_MAX, 'Le motif fait 500 caractères au plus.').refine(isOneLine, 'Le motif tient sur une ligne de texte simple.') }),
 };
 
 export interface TimesheetsResults {
@@ -204,6 +301,11 @@ export interface TimesheetsResults {
   'timesheets.summary': TimesheetSummary;
   'timesheets.setRemaining': TimesheetSummary;
   'timesheets.erasePerson': TimesheetSummary;
+  'timesheets.reviewSettings': TimesheetReviewSettings;
+  'timesheets.setReviewSettings': TimesheetReviewSettings;
+  'timesheets.approve': TimesheetReviewSettings;
+  'timesheets.unapprove': TimesheetReviewSettings;
+  'timesheets.refuse': TimesheetReviewSettings;
 }
 
 export type TimesheetsApi = ModuleApi<typeof timesheetsParams, TimesheetsResults>;
