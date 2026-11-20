@@ -6,6 +6,7 @@ import type { BudgetSummary, FinanceConfigState, ResourceCapacity, WorkloadPerio
 import { computeBudget, computeWorkload, formatAmount, resolveFinanceConfig, splitCapacities } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
+import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
 import { PosError } from '../../../core/contracts/errors';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -60,7 +61,9 @@ export class FinanceService {
     const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
     // BAO-5 : affectations à plusieurs personnes (lues par le serveur, par la clé du module `resources`) ; sans module ou sans affectation, rien ne change.
     const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
-    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId), people, assignments), ignoredCapacities: ignored };
+    // BAO-4 : restes à faire connus (lus par le serveur, par la clé du module `timesheets`) — un élément qui a des temps ou un reste réestimé compte pour son reste ; sans module, rien ne change.
+    const remaining = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE).forProject(projectId);
+    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId), people, assignments, remaining), ignoredCapacities: ignored };
   }
 
   /**
