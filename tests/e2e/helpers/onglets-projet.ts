@@ -30,7 +30,11 @@ const barre = (page: Page): Locator => page.getByRole('tablist', { name: LIBELLE
 /**
  * Conteneur immédiat de la liste « Rubriques du projet » : le bouton « Plus » de l'étape 2 est **voisin** de la liste
  * (hors du `tablist`, fiche ONGLETS-PLUS, « Composant »). Le chercher là, et non dans toute la page, évite de prendre le
- * bouton d'un autre écran ou d'une autre barre.
+ * bouton d'un autre écran.
+ * Point à resserrer à l'étape 2 : aujourd'hui (`TabGroups`, `ui.tsx`), le parent de la liste est le conteneur de toute
+ * la page du projet (liste et panneau de l'onglet ouvert) : un bouton « Plus (N) » d'une barre placée dans un onglet du
+ * projet (ex. réunion ouverte) y serait pris. L'étape 2 pose un conteneur propre à la barre (`.tab-bar`) et l'aide le
+ * vise alors directement.
  */
 const conteneurBarre = (page: Page): Locator => barre(page).locator('xpath=..');
 
@@ -45,35 +49,71 @@ async function menuPlus(page: Page, plus: Locator): Promise<Locator> {
 }
 
 /**
+ * Délai propre à l'aide pour trouver l'onglet (barre ou menu « Plus ») : borné, plus court que le délai de l'essai
+ * (120 s, `playwright.config.ts`), pour échouer vite et clairement quand l'aide est appelée hors de la barre du projet.
+ */
+const ATTENTE_ONGLET_MS = 15_000;
+
+/** Fin de message commune : l'aide ne sert qu'à la barre « Rubriques du projet ». */
+const SEULEMENT_BARRE =
+  'L’aide ne sert qu’à la barre du projet (« Rubriques du projet ») ; un onglet d’une autre barre (Studio, portefeuille, ' +
+  'réunion, parties prenantes…) se clique directement (`getByRole(\'tab\', { name })`).';
+
+/** Erreur levée sans nouvel essai (nom ambigu) : `toPass` ne recommence pas sur elle. */
+class ErreurDefinitive extends Error {}
+
+/**
  * Ouvre l'onglet `nom` de la barre du projet : clic sur l'onglet s'il est dans la barre, sinon choix de l'entrée du
  * menu « Plus » ; attend ensuite que l'onglet ouvert porte `aria-selected="true"`.
  * `exact` a le sens de Playwright (`getByRole`) : par défaut, le nom est cherché sans tenir compte de la casse, en partie.
  *
  * Attente : sans délai fixe ni choix prématuré. Chaque essai relit la barre ; tant que l'onglet n'y est pas, il regarde
- * le menu « Plus » s'il existe (refermé si l'entrée n'y est pas encore), puis recommence (`toPass`, sans limite propre :
- * comme le clic direct qu'elle remplace, l'aide attend jusqu'au délai de l'essai). Un onglet qui arrive après le premier
- * rendu (ex. « Propositions », lu à part) est donc pris dans la barre dès qu'il y paraît, au lieu d'être cherché trop
- * tôt dans le menu.
+ * le menu « Plus » s'il existe (refermé si l'entrée n'y est pas encore), puis recommence, au plus `ATTENTE_ONGLET_MS`
+ * (limite propre à `toPass`). Un onglet qui arrive après le premier rendu (ex. « Propositions », lu à part) est donc pris
+ * dans la barre dès qu'il y paraît, au lieu d'être cherché trop tôt dans le menu.
+ * Échec rapide et nommé : barre du projet absente, onglet absent de la barre et du menu (message avec l'onglet cherché
+ * et les onglets présents), ou nom partiel qui désigne plusieurs onglets (erreur immédiate, sans attendre le délai).
  */
 export async function ongletProjet(page: Page, nom: string, options: { exact?: boolean } = {}): Promise<void> {
   const exact = options.exact ?? false;
   const liste = barre(page);
   const onglet = liste.getByRole('tab', { name: nom, exact });
-  await expect(async () => {
-    if ((await onglet.count()) > 0) {
-      await onglet.click();
-      return;
-    }
-    const plus = boutonPlus(page);
-    if ((await plus.count()) === 0) throw new Error(`ongletProjet : « ${nom} » n’est pas (encore) dans la barre du projet.`);
-    await plus.click();
-    const entree = (await menuPlus(page, plus)).getByRole('menuitem', { name: nom, exact });
-    if ((await entree.count()) === 0) {
-      await page.keyboard.press('Escape');
-      throw new Error(`ongletProjet : « ${nom} » n’est ni dans la barre ni (encore) dans le menu « Plus ».`);
-    }
-    await entree.click();
-  }).toPass();
+  const cherche = `ongletProjet(« ${nom} »${exact ? ', exact' : ''})`;
+  let definitive: Error | null = null;
+  try {
+    await expect(async () => {
+      if (definitive) return;
+      if ((await liste.count()) === 0) throw new Error(`${cherche} : la barre « ${LIBELLE_BARRE} » n’est pas (encore) affichée.`);
+      const trouves = await onglet.count();
+      if (trouves > 1) {
+        const noms = (await onglet.allTextContents()).map((t) => `« ${t.trim()} »`).join(', ');
+        definitive = new ErreurDefinitive(`${cherche} : nom ambigu, ${trouves} onglets de la barre du projet y répondent (${noms}) ; préciser le nom ou passer { exact: true }.`);
+        return;
+      }
+      if (trouves === 1) {
+        await onglet.click();
+        return;
+      }
+      const plus = boutonPlus(page);
+      if ((await plus.count()) === 0) throw new Error(`${cherche} : l’onglet n’est pas (encore) dans la barre du projet.`);
+      await plus.click();
+      const entree = (await menuPlus(page, plus)).getByRole('menuitem', { name: nom, exact });
+      if ((await entree.count()) === 0) {
+        await page.keyboard.press('Escape');
+        throw new Error(`${cherche} : l’onglet n’est ni dans la barre ni (encore) dans le menu « Plus ».`);
+      }
+      await entree.click();
+    }).toPass({ timeout: ATTENTE_ONGLET_MS });
+  } catch (e) {
+    if (e instanceof ErreurDefinitive) throw e;
+    const presents = (await liste.count()) === 0 ? [] : await liste.getByRole('tab').allTextContents();
+    const etat =
+      presents.length === 0
+        ? `la barre « ${LIBELLE_BARRE} » est absente de la page`
+        : `l’onglet cherché n’y est pas ; onglets présents : ${presents.map((t) => `« ${t.trim()} »`).join(', ')}`;
+    throw new Error(`${cherche} : après ${ATTENTE_ONGLET_MS / 1000} s, ${etat}. ${SEULEMENT_BARRE}`, { cause: e });
+  }
+  if (definitive) throw definitive;
   await expect(liste.getByRole('tab', { name: nom, exact })).toHaveAttribute('aria-selected', 'true');
 }
 
