@@ -181,12 +181,12 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await sheetName.fill('Projet gardé');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
-  await ongletProjet(page, 'Actions');
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await fenetre('Continuer la saisie');
   expect(seen).toHaveLength(1);
   await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
   await expect(sheetName).toHaveValue('Projet gardé');
-  await ongletProjet(page, 'Actions');
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
   await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');

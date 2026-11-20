@@ -68,7 +68,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   const portfolioFile = join(s.root, 'portefeuille.vsdx');
   writeFileSync(portfolioFile, 'ancien');
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await ongletProjet(page, 'Dépendances');
+  await page.getByRole('tab', { name: 'Dépendances' }).click();
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
   await expect(page.getByText(`Graphe exporté : 2 éléments, 1 dépendance ; fichier existant remplacé — ${portfolioFile}`)).toBeVisible();
