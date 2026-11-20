@@ -43,6 +43,18 @@ indicateur sans objet est marqué « Non applicable », avec l’explication.
 
 ![Portefeuille](images/f02-portefeuille.webp)
 
+**Exporter ou imprimer les indicateurs.** Sur l’onglet **Indicateurs**, **Exporter…** (barre du portefeuille, à droite)
+enregistre les indicateurs dans un fichier **PDF** (page A4 en largeur) ou **Excel (.xlsx)** (une feuille, valeurs écrites
+comme du texte). Le fichier reprend les **projets affichés** — la recherche et les filtres s’appliquent, comme à la
+synthèse — en deux tableaux (« Priorités par projet », « Détails par projet »), puis les synthèses du portefeuille, qui
+portent sur tous les projets retenus par le filtre du portefeuille (le fichier le dit), et les règles de calcul. Un
+indicateur sans objet pour la méthode d’un projet est écrit « Sans objet » avec la raison, une valeur absente « — »,
+jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
+valeurs sont recalculées au moment de l’export, sous les droits de votre compte : un projet que vous ne lisez pas n’est
+jamais dans le fichier. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
+« Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
+dossier de l’espace.
+
 ## Dépendances entre projets
 
 Dans un projet, onglet **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre

@@ -381,6 +381,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Fichier écrit hors de l'espace ; lecture du projet (aucune écriture dans une table). Budget, risques et jalon d'étape ne
   // sont lus que s'ils sont demandés, sous leurs propres droits.
   'documents.exportDashboard': r('Exporter le tableau de bord du projet', 'documents', project()),
+  // Indicateurs du portefeuille : même groupe et même portée que `portfolio.overview`.
+  'documents.exportPortfolio': r('Exporter les indicateurs du portefeuille', 'portfolio'),
   // --- Fin du bloc BAO-16. ---
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
