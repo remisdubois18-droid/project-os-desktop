@@ -39,7 +39,8 @@ describe('onglet « Analyses » selon la méthode', () => {
   it('méthode de l’espace avec le bloc : présent ; sans le bloc : absent', () => {
     expect(tab.isAvailable(ctx(withBlock(userCopy(simpleMethod), {})))).toBe(true);
     expect(tab.isAvailable(ctx(userCopy(simpleMethod)))).toBe(false);
-    // Copie d'une méthode de la bibliothèque (clé `user.*`) sans la case : absent (limite écrite au guide).
+    // Copie d'une méthode de la bibliothèque (clé `user.*`) dont la case a été décochée : absent. La copie faite par le Studio porte le
+    // bloc d'office (`methods.createDraft`, relance R-1, demande D1 : `tests/integration/bao22-analyses.test.ts`).
     expect(tab.isAvailable(ctx(userCopy(hybride_1_0_0)))).toBe(false);
   });
 });
