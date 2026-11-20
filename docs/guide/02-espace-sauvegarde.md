@@ -180,10 +180,13 @@ Les deux formes suivent la même règle sur les autres comptes :
 - **« Anonymiser les données des autres comptes »** (recommandé pour transmettre l’export) : les noms et
   identifiants des autres comptes sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »…,
   le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
-  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Écrit exactement
-  (même casse), votre nom reste entier même si l’un de ses mots est par ailleurs un nom ou un titre remplacé (vous êtes
-  « Noémie Durand », une partie prenante s’appelle « Durand ») ; ce mot écrit seul, votre nom écrit dans une autre casse
-  ou collé derrière un trait d’union (« Anne-Noémie Durand ») ne sont pas protégés. Les noms de
+  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Votre nom reste
+  entier même si l’un de ses mots est par ailleurs un nom ou un titre remplacé (vous êtes « Noémie Durand », une partie
+  prenante s’appelle « Durand ») — quelle que soit sa casse et quel que soit le blanc entre ses mots s’il a plusieurs
+  mots (« NOÉMIE DURAND »), dans son écriture exacte s’il n’en a qu’un. Ne sont pas protégés : ce mot écrit seul ; votre
+  nom collé à un trait d’union, devant ou derrière (« Anne-Noémie Durand », « Noémie Durand-Petit ») ; ses mots dans un
+  autre ordre (« Durand, Noémie ») ; votre nom à cheval sur un nom remplacé qui commence plus à gauche (« Marie Noémie
+  Durand » quand une partie prenante s’appelle « Marie Noémie »). Les noms de
   personnes qui ne sont pas des comptes de l’espace et n’apparaissent que dans des textes libres peuvent subsister.
   Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes Microsoft 365 et de messagerie,
   identifiants de connexion, adresses citées dans un texte ou un lien) sont remplacées par des adresses fictives
@@ -213,11 +216,14 @@ Les deux formes suivent la même règle sur les autres comptes :
     années 19xx ou 20xx) ; trimestre « T1 » à « T4 » devant l’année (« T4 2026 ») ; une à trois espaces, insécables
     comprises, entre le mois ou le trimestre et l’année (« mars  2026 ») ; année puis mois (« 2026/11 », année 19xx ou
     20xx, mois de 1 à 12) ; deux années séparées par un tiret demi-cadratin sans espace (« 2026–2027 », années 19xx ou
-    20xx). Ces formes à barre oblique ou à tiret demi-cadratin ne sont pas reconnues dans un chemin
-    (« /dav/11/2026/ », « /dav/2026/11/ ») : le nombre y est remplacé. Derrière un trait d’union, un nombre n’est
-    jamais remplacé (« 19-11-2026 », « 2025-2026 », « REF-104233 ») ;
+    20xx) ; année, mois et jour séparés par « _ », dans cet ordre ou dans l’ordre inverse (« export_2026_11_19.json »,
+    « export_19_11_2026.json » : année 19xx ou 20xx, mois de 1 à 12, jour de 1 à 31) — année et mois seuls
+    (« export_2026_11.json ») ne sont pas reconnus : le nombre y est remplacé. Les formes à barre oblique ou à tiret
+    demi-cadratin ne sont pas reconnues dans un chemin (« /dav/11/2026/ », « /dav/2026/11/ ») : le nombre y est
+    remplacé. Collé à un trait d’union, devant ou derrière, un nombre n’est jamais remplacé (« 19-11-2026 »,
+    « 2025-2026 », « REF-104233 », « 104233-fiche.pdf ») ;
   - **montant** : un ou deux chiffres après la virgule ou le point (« 2026,50 ») ; derrière le nombre, avec au plus une
-    espace : €, k€, M€, EUR, euro(s), $, £, CHF, USD, GBP, HT, TTC, % ; devant le nombre : €, $, £, CHF, USD, GBP, EUR.
+    espace : €, k€, M€, EUR, euro ou euros, $, £, CHF, USD, GBP, HT, TTC, % ; devant le nombre : €, $, £, CHF, USD, GBP, EUR.
     Trois chiffres après la virgule (« 104233,125 ») ne sont pas un montant reconnu : le nombre est remplacé. Limite :
     dans une liste de matricules (« 104233,12, 15 »), « 104233,12 » est lu comme un montant et le matricule reste ;
   - **port d’une adresse** : « https://hôte:8080/ », et sans « :// » après un nom à point, « localhost » ou une adresse
@@ -249,19 +255,41 @@ Les deux formes suivent la même règle sur les autres comptes :
   d’un nombre d’un à trois chiffres, d’un mot réservé (« true », « false », « null ») ou d’un petit mot courant
   (« de ») n’est remplacé que là où il sert de titre ; un titre qui est « Project OS », un identifiant technique (UUID)
   ou votre propre nom n’est pas traité comme un nom (il reste, sauf s’il est par ailleurs le nom ou l’identifiant d’un
-  autre compte). Le
-  remplacement respecte l’écriture exacte du titre : la même personne écrite autrement ailleurs (autre casse, sans la
-  parenthèse) n’est remplacée que si cette écriture est elle-même connue de l’espace. Une autre casse que le nom d’un
-  compte (« Jean Dupont » à côté du compte « Jean DUPONT »), écrite dans un titre ou dans un champ « personne », est
-  remplacée elle aussi, sous son propre numéro. Un nom ou un titre remplacé l’est entre deux bornes de mot, et aussi :
-  juste après une élision — l’, d’, j’, m’, n’, s’, t’, c’, qu’, jusqu’, lorsqu’, puisqu’, quoiqu’, presqu’, quelqu’,
-  majuscules ou minuscules, avec l’une ou l’autre apostrophe ; l’élision reste écrite (« l’avis d’Personne 2 ») — et
-  collé derrière « _ » ou un trait d’union (« CR_Octave Lemarchand.docx » devient « CR_Personne 2.docx ») ; un nombre
-  est remplacé derrière « _ », jamais derrière un trait d’union. Suivi de « _ », il est remplacé aussi
-  (« Octave Lemarchand_CR.docx ») ; suivi d’un trait d’union ou d’une apostrophe, il ne l’est pas (« Élus-locaux »). Toute valeur écrite dans le fichier est traitée, quelle que
-  soit sa case : une valeur technique (nom d’une table ou d’une colonne, clé d’un type de la méthode, état) égale à un
-  nom ou à un titre remplacé l’est elle aussi — un titre comme « people » ou « action » abîme donc ces valeurs ; seuls
-  les noms des cases (clés) et les contenus binaires ne changent pas. Un titre plus long que la personne
+  autre compte).
+  Écriture reconnue. Un nom, un titre ou un libellé de **plusieurs mots** est remplacé quelle que soit sa casse
+  (« OCTAVE LEMARCHAND », « octave lemarchand ») et quel que soit le blanc entre ses mots : espace, espace insécable,
+  plusieurs espaces, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
+  que dans son écriture exacte : le titre « Presse » ne remplace pas « presse » ni « PRESSE », sauf si cette autre
+  écriture est elle-même connue de l’espace. Un nombre et un identifiant gardent aussi leur écriture exacte. La même
+  personne écrite autrement (mots dans un autre ordre, prénom abrégé, sans la parenthèse du titre) n’est remplacée que
+  si cette écriture est elle-même connue de l’espace. Une autre casse que le nom d’un compte (« Jean Dupont » à côté du
+  compte « Jean DUPONT »), écrite dans un titre ou dans un champ « personne », reçoit le **même numéro** que ce compte ;
+  exception : une écriture rangée à part dans la liste des personnes ou dans les jours de travail (« sophie roy » à
+  côté du compte « Sophie Roy ») garde son propre numéro.
+  Bornes. Un nom ou un titre est remplacé entre deux bornes de mot, et aussi :
+  - juste après une élision — l’, d’, j’, m’, n’, s’, t’, c’, qu’, jusqu’, lorsqu’, puisqu’, quoiqu’, presqu’, quelqu’,
+    majuscules ou minuscules, avec l’apostrophe droite, courbe ou « ʼ » ; l’élision reste écrite (« l’avis d’Personne 2 ») ;
+  - entre apostrophes (« le dossier 'Octave Lemarchand' », « ‘Octave Lemarchand’ »), quand l’apostrophe ouvrante suit une
+    espace, une ponctuation ou le début du texte ;
+  - suivi d’une apostrophe, quand celle-ci est suivie d’autre chose qu’un mot, ou de « s » en fin de mot
+    (« Octave Lemarchand’s » devient « Personne 2’s ») ; suivi d’une apostrophe puis d’un autre mot, il reste ;
+  - collé derrière ou devant « _ » ou un trait d’union : « CR_Octave Lemarchand.docx », « Octave Lemarchand_CR.docx »,
+    « CR-Octave Lemarchand-v2.docx ». Conséquence à connaître : un nom composé dont une partie est un nom remplacé est
+    coupé — avec le titre « Lemarchand », « Lemarchand-Dupuis » devient « Personne N-Dupuis » ; avec le titre « Martin »,
+    « Saint-Martin » devient « Saint-Personne N ». Un nombre est remplacé collé à « _ », jamais collé à un trait d’union ;
+  - dans une donnée technique rangée en JSON, juste après un retour à la ligne ou une tabulation écrits « \n », « \t »
+    (« \nl’Association des riverains »), et quand les mots du nom sont séparés par un tel signe.
+
+  Un nom remplacé qui commence à l’intérieur d’un autre (« Octave Lemarchand Vasseur », avec « Octave Lemarchand » et
+  « Lemarchand Vasseur ») l’est lui aussi : « Personne 2 Personne 3 », l’espace gardée.
+  Toute valeur écrite dans le fichier est traitée, quelle que soit sa case : une valeur technique (nom d’une table ou
+  d’une colonne, clé d’un type de la méthode, état) égale à un nom ou à un titre remplacé l’est elle aussi, de même
+  qu’un **segment** d’un identifiant technique égal à ce nom : avec un titre comme « people » ou « action », la table
+  « people_aliases » devient « Personne N_aliases » — un tel titre abîme donc ces valeurs. Les **noms des cases** (clés)
+  suivent la même règle : une clé qui porte un nom remplacé est remplacée (« "Octave Lemarchand": 3 » devient
+  « "Personne 2": 3 ») ; si deux clés d’un même objet tombent sur le même texte, la deuxième reçoit le suffixe « (2) »,
+  la suivante « (3) » — sauf dans une donnée technique rangée en texte, où les deux clés portent alors le même texte.
+  Seuls les contenus binaires ne changent pas. Un titre plus long que la personne
   choisie (« Inès Rochebrune (riveraine) ») est remplacé
   en entier, sous le numéro de cette personne. Dans un
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
