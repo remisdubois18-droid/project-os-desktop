@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -67,7 +68,6 @@ const bar = (page: Page) => page.getByTestId('kanban-archive-bar');
 const columnRefs = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
 const colId = async (page: Page, projectId: string, label: string) => (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns.find((c) => c.label === label)!.id;
 const header = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-col-header .count`);
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 const archiveRows = (page: Page, projectId: string) => api<{ cards: { itemId: string }[] }>(page, 'board.getArchive', { projectId, viewKey: 'kanban' }).then((r) => r.cards);
 
 async function freeBoard(s: Sandbox, projectName: string, count: number) {
@@ -150,7 +150,7 @@ test('panneau « Éléments archivés » : personne et date, « Restaurer » ram
   await api(page, 'comment.add', { itemId: c2.id, text: 'Un commentaire à garder' });
   await page.reload();
   await page.getByRole('button', { name: 'Panneau des archives' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(card(page, 'C-2')).toHaveCount(1);
   // Marque « Terminé » : on clique la case puis on attend l'état.
   await page.getByRole('checkbox', { name: 'Terminé : C-2 — Carte 2' }).click();
@@ -207,7 +207,7 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   await archiveBtn(page, 'C-2', 'Carte 2').click();
   await expect(card(page, 'C-2')).toHaveCount(0);
 
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(2);
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"]')).toHaveCount(0);
   const mention = page.getByTestId('view-archive-mention');
@@ -216,13 +216,13 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   await expect(page.getByText('2 éléments')).toBeVisible();
   await shot(page, 't4-mention-liste');
 
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.calendar-chip', { hasText: 'Carte 2' })).toHaveCount(0);
   await expect(page.locator('.calendar-chip', { hasText: 'Carte 1' }).first()).toBeVisible();
   await expect(page.getByTestId('view-archive-mention')).toContainText('1 élément archivé masqué.');
   await shot(page, 't4-mention-calendrier');
 
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.getByTestId('view-archive-mention')).toContainText('1 élément archivé masqué.');
   await expect(page.locator('.view.timeline').getByText('Carte 2')).toHaveCount(0);
   await shot(page, 't4-mention-planning');
@@ -237,16 +237,16 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   await expect(page.locator('.project-meta').getByText('3 éléments', { exact: true })).toBeVisible();
 
   // La restauration la ramène dans les quatre vues.
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const dialog = await openPanel(page, 1);
   await dialog.getByRole('button', { name: 'Restaurer la carte C-2 — Carte 2' }).click();
   await expect(dialog.getByTestId('archive-heading')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(card(page, 'C-2')).toHaveCount(1);
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"]')).toHaveCount(1);
   await expect(page.getByTestId('view-archive-mention')).toHaveCount(0);
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.calendar-chip', { hasText: 'Carte 2' }).first()).toBeVisible();
   await app.close();
 });
@@ -330,7 +330,7 @@ test('instance réutilisée : le panneau ouvert sur un tableau est fermé sur l�
   // Un message « Carte archivée » du premier tableau ne reste pas sur le second.
   await archiveBtn(page, 'A-2', 'Carte 2').click();
   await expect(bar(page)).toBeVisible();
-  await tab(page, 'Idées').click();
+  await ongletProjet(page, 'Idées', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);

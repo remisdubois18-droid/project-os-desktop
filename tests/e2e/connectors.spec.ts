@@ -17,6 +17,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import { dateStyles, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
 import { excelSerial, writeXlsx, type XlsxSheet } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -245,7 +246,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
 
   // 6. Vues du projet à jour ; provenance de l'objet créé ; historique lisible.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('En cours');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('15/10/2026');
   await expect(page.locator(`.view-list tr[data-item-ref="${a2.ref}"]`)).toContainText('20/10/2026');
@@ -255,7 +256,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Issue d’une synchronisation de connecteur : connexion « Suivi partagé », suivi-partage.csv, ligne 4');
   await dialog.getByRole('button', { name: 'Fermer' }).first().click();
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('Synchronisation « Suivi partagé » (suivi-partage.csv) : 3 lignes reportées dans le projet');
 
   // 7. Agenda : export ICS des échéances, jalons et réunions (Project OS maître).
@@ -300,7 +301,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
 
   // 9. Onglet de projet « Connecteurs » (écart EC-21) : présent parce que le projet a des connexions.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Connecteurs' }).click();
+  await ongletProjet(page, 'Connecteurs');
   const tab = page.getByRole('list', { name: 'Connexions du projet' });
   await expect(tab.locator('li[data-connection="Suivi partagé"]')).toContainText('Appliquée');
   await expect(tab.locator('li[data-connection="Agenda du projet"]')).toContainText('Agenda (ICS)');

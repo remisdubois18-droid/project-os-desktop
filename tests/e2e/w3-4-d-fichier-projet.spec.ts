@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
@@ -189,7 +190,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await api(m, 'documents.setFolder', { folderPath: partage });
     await reprendre(m, 'Paul');
     await ouvrirProjet(m, 'Déménagement');
-    await m.getByRole('tab', { name: 'Actions' }).click();
+    await ongletProjet(m, 'Actions');
     await m.locator('.view-list tr[data-item-ref="A-1"]').getByRole('button', { name: 'Réserver le camion' }).click();
     const dialogue = m.getByRole('dialog');
     await dialogue.getByLabel('Titre').fill('Réserver le camion de 20 m³');
@@ -200,7 +201,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     const relais = m.getByRole('region', { name: /Projets donnés et prêtés|Dons et prêts/ }).or(m.locator('section').filter({ hasText: 'Rendre le projet' }));
     await relais.getByRole('button', { name: 'Rendre le projet' }).first().click();
     await ouvrirProjet(m, 'Déménagement');
-    await m.getByRole('tab', { name: 'Tableau de bord', exact: true }).click(); // le bandeau est posé sur la fiche
+    await ongletProjet(m, 'Tableau de bord', { exact: true }); // le bandeau est posé sur la fiche
     const bandeau = m.getByRole('note', { name: 'Partage de ce projet' });
     await expect(bandeau).toContainText(`Rendu à Paul le ${frAujourdhui} : ce projet se consulte ici mais ne se modifie plus.`);
     await expect(m.locator('.create-group')).toHaveCount(0);
@@ -209,7 +210,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     // ------------------------------------------------------------ 4. Paul reprend le retour
     await reprendre(p, 'Marie', true);
     await ouvrirProjet(p, 'Déménagement');
-    await p.getByRole('tab', { name: 'Actions' }).click();
+    await ongletProjet(p, 'Actions');
     await expect(p.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
     expect(existsSync(fichierExport)).toBe(true);
   } finally {

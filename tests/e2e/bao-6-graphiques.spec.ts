@@ -13,6 +13,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -122,7 +123,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
 
   await createProject(page, 'Projet chiffré');
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
     await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
@@ -134,10 +135,10 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   };
   await createLine('Serveurs', 'Matériel', '10000', '12500');
   await createLine('Licences', HOSTILE, '3000');
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('20000');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
 
   // --- Onglet « Budget ».
   const budget = page.locator('[data-chart="budget"]');
@@ -234,7 +235,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   expect(sombre.pires, 'onglet Budget, thème sombre').toEqual([]);
 
   // --- Encart « Budget » du tableau de bord.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   const cockpit = page.locator('[data-chart="budget-tableau-de-bord"]');
   await ready(cockpit);
   await expect(cockpit.locator('.chart-canvas svg')).toContainText('13');

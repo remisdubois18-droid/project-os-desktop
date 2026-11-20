@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('objets liés : transition refusée et expliquée tant qu’une décision liée reste à instruire, puis accordée', async () => {
   const s = sandbox();
@@ -55,14 +56,14 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog.getByLabel('Titre').fill('Choisir la solution');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await page.getByLabel('Élément du projet (aval)').selectOption({ label: 'A-1 — Déployer' });
   await page.getByLabel('Dépend de (amont)').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Dépendance ajoutée' })).toBeVisible();
 
   // Fiche de l'action : « Terminée » bloquée, explication de la méthode ; « En cours » reste permis (autre transition).
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
   const statut = dialog.locator('aside[aria-label="Statut et historique"]');
   await expect(statut.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
@@ -79,7 +80,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   const dialog2 = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Projet à décisions' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
   const statut2 = dialog2.locator('aside[aria-label="Statut et historique"]');
   await expect(statut2.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
@@ -87,7 +88,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await page.keyboard.press('Escape');
 
   // La décision est prise : la condition est satisfaite, le passage est accordé et tracé.
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
   await dialog2.getByLabel('Décideur').fill('Alex');
   await dialog2.getByLabel('Date de décision').fill('2026-11-12');
@@ -97,7 +98,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog2.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
   await dialog2.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminée', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'A-1 : Terminée' })).toBeVisible();

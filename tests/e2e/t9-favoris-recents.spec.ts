@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,7 +46,7 @@ const create = (page: Page, name: string) => api<{ id: string; rev: number }>(pa
 const rev = async (page: Page, id: string) => (await api<{ project: { rev: number } }>(page, 'projects.get', { id })).project.rev;
 async function open(page: Page, name: string) {
   await grid(page).locator('.project-card', { hasText: name }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
 }
 
 test('favoris et récents : mettre, retirer, relancer, ordre, vider, supprimer et restaurer, clôturer', async () => {

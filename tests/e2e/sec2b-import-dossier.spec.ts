@@ -27,6 +27,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -147,7 +148,7 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   const ritaWrites = (writes: string[]): Step => ({ setRole: ritaRole.id, permissions: [readAll, ...writes.map(write)] });
   const openImports = async (project: string) => {
     await page.locator('.sidebar-sub').getByRole('button', { name: project }).click();
-    await page.getByRole('tab', { name: 'Imports' }).click();
+    await ongletProjet(page, 'Imports');
     await expect(page.getByRole('button', { name: 'Importer un fichier…' })).toBeVisible();
   };
   const listFolder = async () => {
@@ -277,7 +278,7 @@ test('import d’un dossier, écran quitté pendant l’import : boucle arrêté
   };
   const openImports = async (project: string) => {
     await page.locator('.sidebar-sub').getByRole('button', { name: project }).click();
-    await page.getByRole('tab', { name: 'Imports' }).click();
+    await ongletProjet(page, 'Imports');
     await expect(page.getByRole('button', { name: 'Importer un fichier…' })).toBeVisible();
   };
   const openFolderScreen = async () => {

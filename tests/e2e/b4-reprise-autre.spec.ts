@@ -12,6 +12,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { b4Method, NEW_VERSION, OLD_VERSION } from '../fixtures/b4-reprise/method';
 import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   const sourceBefore = await sourceSide();
 
   await page.getByRole('button', { name: 'Plan 2026' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
   const mode = dialog.getByLabel('Reprendre depuis', { exact: true });
@@ -200,7 +201,7 @@ test('cas 3 — aucune source lisible : la même phrase, annoncée', async () =>
   await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: NOTE_BINDINGS });
   await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
   await page.getByRole('button', { name: 'Seul' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });

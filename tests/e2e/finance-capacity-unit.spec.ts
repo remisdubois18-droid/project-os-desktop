@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ test('capacité saisie dans une autre unité : signalée, non appliquée, ressai
   await api(page, 'projects.migrate', { id: project.id, rev: detail.project.rev, toVersion: v2.version });
 
   await page.getByRole('button', { name: 'Projet chargé' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   const ignored = page.locator('[data-finance="capacites-ignorees"]');
   await expect(ignored).toContainText('Capacités non appliquées');
   await expect(ignored.locator('li[data-resource="Alice"]')).toHaveText('Alice : 5 j par semaine');

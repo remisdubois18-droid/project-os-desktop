@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('onglet « Documents » conservé pour un projet qui a des documents, même si la méthode ne les gère plus', async () => {
   const s = sandbox();
@@ -46,13 +47,13 @@ test('onglet « Documents » conservé pour un projet qui a des documents, même
 
   await page.reload();
   await page.getByRole('button', { name: 'Archives' }).first().click();
-  await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Note existante').first()).toBeVisible();
   await shot(page, 'ec21-documents-conserves');
 
   await page.getByRole('button', { name: 'Sans document' }).first().click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Documents');
   await app.close();
 });

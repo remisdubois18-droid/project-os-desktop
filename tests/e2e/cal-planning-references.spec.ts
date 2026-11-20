@@ -13,6 +13,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -27,7 +28,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 /** Jours (AAAA-MM-JJ) couverts par les hachures d'une barre. */
 async function hatched(bar: Locator): Promise<string[]> {
@@ -66,7 +66,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   const denialsBefore = (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.entityKind === 'access_denial').length;
 
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' })).toBeChecked();
   // En-tête grisé exactement à J+1 et J+2 (ni samedi ni dimanche, ni férié).
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(2);
@@ -108,7 +108,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await api(page, 'items.update', { id: livrable.id, rev: livrable.rev, fields: { echeance: '2031-03-17' } });
   await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-27' });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Portail' }).click();
-  await tab(page, 'Références').click();
+  await ongletProjet(page, 'Références', { exact: true });
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('03/03/2031');
   await expect(dueGap).toContainText('17/03/2031');

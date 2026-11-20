@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -64,7 +65,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     const openTab = async () => {
       await nav.getByRole('button', { name: 'Projets', exact: true }).click();
       await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-      await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+      await ongletProjet(page, 'Assistants', { exact: true });
     };
     const askPreview = async () => {
       const panel = page.locator('[data-project-assistant]');

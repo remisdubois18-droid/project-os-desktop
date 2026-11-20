@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -43,7 +44,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -53,7 +54,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: projectName }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(next.page, 'Kanban');
   return next;
 }
 
@@ -266,7 +267,7 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   expect(await freeCards(page, todoNow)).toEqual(['A-3']); // les deux cartes de « Fait » sont archivées avec leur colonne (elles reviennent à sa restauration)
 
   // 9. Historique du projet : « Carte placée… » lisible.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.getByText('A-1 placée dans « Je m’en occupe »').first()).toBeVisible();
   await shot(page, 'd1b-libre-historique');
   await app.close();
@@ -358,7 +359,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   const projectId = projects.find((p) => p.name === 'Projet tableau libre')!.id;
 
   // Tableau libre vide : le mode, l'invite, une colonne provisoire sans carte.
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-board-mode', 'free');
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   await expect(page.locator('.kanban-col')).toHaveCount(1);
@@ -383,7 +384,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   await expect.poll(() => freeCards(page, doingId)).toEqual(['C-1']);
 
   // Le tableau de bord n'a aucun encart d'avancement ni de retards.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.getByText('Dernières modifications')).toBeVisible();
   await expect(page.getByText(/Avancement|En retard/)).toHaveCount(0);
   await shot(page, 'd1b-methode-tableau-libre-tableau-de-bord');

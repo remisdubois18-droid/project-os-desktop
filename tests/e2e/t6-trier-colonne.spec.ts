@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
 import { dragCardToPosition } from './helpers/kanban';
 import { api, col, colId, colMenu, live, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Titres des cartes affichées d'une colonne, de haut en bas. */
 const titles = (page: Page, columnId: string) => col(page, columnId).locator('.kanban-card .kanban-card-title').allTextContents();
@@ -95,7 +96,7 @@ test('trier par échéance, par titre, par création ; annuler ; relancer retrou
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Trier/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => titles(page, todo)).toEqual(['Abeille', 'Mouton', 'Carte 1', 'Carte 2', 'Éléphant']);
   await expect(bar(page)).toHaveCount(0);
   await app.close();
@@ -158,12 +159,12 @@ test('leçon 6 : changer de projet remet à zéro la fenêtre « Trier » et le 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Trier deux');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: /^Trier la colonne/ })).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Trier un/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(bar(page)).toHaveCount(0);
   dialog = await openSort(page, todo);
   await expect(dialog).toBeVisible();

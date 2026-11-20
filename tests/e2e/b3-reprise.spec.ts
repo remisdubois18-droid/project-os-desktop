@@ -10,8 +10,8 @@ import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/docum
 import { NOTE_BINDINGS, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { repriseMethod } from '../fixtures/reprise/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
-const documentsTab = (page: Page) => page.getByRole('tab', { name: 'Documents', exact: true });
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -48,7 +48,7 @@ async function typeInFile(page: Page, documentId: string, objectif: string, save
 
 async function openDocuments(page: Page) {
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
 }
 
 test('cas 1 — régénérer en gardant les valeurs saisies dans le fichier : panneau, cases, clavier, copie non enregistrée', async () => {

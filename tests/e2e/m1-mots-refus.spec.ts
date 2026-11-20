@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Mots remplacés à l'écran (liste de l'essai de lecture `m1-mots-ecrans`, lue dans les glossaires). */
 const MOTS = /(?<![\p{L}\p{N}_])(workflows?|objets?|traits?|Studio|dérogations?|déroger)(?![\p{L}\p{N}_])/iu;
@@ -78,7 +79,7 @@ test('la fiche, puis le Kanban : raisons du refus, fenêtre d’exception justif
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet refus')!.id;
   const a1 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Poser les panneaux' });
   await api(page, 'items.transition', { id: a1.id, rev: a1.rev, to: 'en_cours' });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // 1. La fiche : « Terminer » est refusé, les raisons sont lisibles, l'exception justifiée est proposée.

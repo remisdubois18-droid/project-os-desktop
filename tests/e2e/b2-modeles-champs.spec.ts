@@ -10,6 +10,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY } from '../fixtures/modeles-champs/method';
 import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -43,7 +44,7 @@ test('génération : un seul formulaire pour les champs du document, refus au cl
   await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
 
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
 

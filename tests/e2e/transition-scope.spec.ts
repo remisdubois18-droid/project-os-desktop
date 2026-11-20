@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const METHOD: MethodDefinition = {
   format: 'project-os/method',
@@ -92,7 +93,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet portée');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Liste' }).click();
+  await ongletProjet(page, 'Liste');
 
   await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();

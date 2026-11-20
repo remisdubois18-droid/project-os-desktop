@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Une boîte du système serait un défaut : elle est refusée et l'essai échoue à la fin. */
 function surveillerBoitesNatives(page: Page): string[] {
@@ -50,13 +51,13 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   await page.getByLabel('Version de la méthode').selectOption('1.0.0');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.2.0' }).click();
   await expect(page.getByText('Méthode simple · v1.2.0')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const declencheur = page.getByRole('button', { name: 'Annuler la migration' });
   await declencheur.click();
   const confirmation = page.getByRole('dialog', { name: 'Annuler la migration ?' });
@@ -90,7 +91,7 @@ test('supprimer un élément : fenêtre de l’application ; « Garder l’élé
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   const editeur = page.getByRole('dialog').first();
   await editeur.getByLabel('Titre').fill('À supprimer');

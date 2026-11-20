@@ -12,6 +12,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -386,7 +387,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     expect(fiche.methodVersion).toBe('1.0.0');
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
     expect(await api<Json[]>(page, 'items.list', { projectId: a.id })).toHaveLength(0);
-    await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await ongletProjet(page, 'Étapes et jalons');
     const documents = page.locator('[data-expected-documents]');
     await expect(documents).toContainText('Fiche de demande');
     await expect(documents.locator('[data-expected-document="missing"]')).toHaveCount(1);
@@ -511,7 +512,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const a = await projetNomme(page, 'Projet A');
     expect(a.methodVersion).toBe('1.0.0');
     await ouvrirProjet('Projet A');
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
     // Avant toute migration : l'état historique de A (étape 20).
@@ -536,7 +537,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const a = await projetNomme(page, 'Projet A');
     const avant = await instantane(page, a.id);
     await ouvrirProjet('Projet A');
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });
@@ -560,7 +561,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const a = await projetNomme(page, 'Projet A');
     const avant = await instantane(page, a.id);
     await ouvrirProjet('Projet A');
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Ce qui change pour ce projet');
@@ -608,11 +609,11 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     expect(avant.evenements.length).toBeGreaterThan(0);
     for (const e of avant.evenements) expect(apres.evenements, 'événement du Journal gardé').toContainEqual(e);
     expect(apres.evenements.length).toBeGreaterThan(avant.evenements.length); // la migration elle-même est au Journal
-    await page.getByRole('tab', { name: 'Historique' }).click();
+    await ongletProjet(page, 'Historique');
     await expect(page.locator('.project-history')).toContainText('migration');
 
     // Retour : le projet revient en 1.0.0, avec la même histoire.
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Annuler la migration' }).click();
     await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
