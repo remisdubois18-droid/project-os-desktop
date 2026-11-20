@@ -17,6 +17,7 @@ import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../co
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
+import { toIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { foldText } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
@@ -693,7 +694,8 @@ export class PortfolioService {
     const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items, carried: this.carriedDays(project.id) }));
     // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
     const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
-    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays(), people);
+    // BAO-4 (relance 6, R5-D1 b) : jour **local** du poste, comme le départ du reste à faire de l'onglet « Charge » (règle du retard, D-264 q. 4).
+    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays(), people, toIsoDate(new Date(this.s.now())));
   }
 
   /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */

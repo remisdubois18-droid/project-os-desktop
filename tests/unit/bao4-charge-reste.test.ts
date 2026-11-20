@@ -6,12 +6,13 @@
  * Mutations visées : charge entière comptée malgré le reste, reste réparti depuis le début passé, reste d'un élément en retard reporté.
  */
 import { describe, expect, it } from 'vitest';
-import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import type { FieldValues, Item, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { findWorkflow } from '../../src/core/domain/method-model';
 import { computeWorkload, computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import type { PeopleDirectory } from '../../src/core/people';
+import { computeSharedWorkload } from '../../src/core/portfolio';
 import { itemDates, lateItems, plannedByPerson, remainingByItem, summarize, type TimeEntry } from '../../src/core/timesheets';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao4.charge', version: '1.0.0' });
@@ -160,5 +161,34 @@ describe('BAO-4 étape 2 — restes connus et prévu par personne (aides pures)'
     // Personne en charge hors liste, ou part d'une personne retirée : comptée sans personne, jamais perdue ni attribuée à une autre.
     expect(plannedByPerson(10, [{ personId: null, percent: 50 }], null)).toEqual([{ personId: null, planned: 10 }]);
     expect(plannedByPerson(null, [{ personId: 'm', percent: 60 }], 'm')).toEqual([]);
+  });
+});
+
+describe('BAO-4 relance 6 (R5-D1 b) — la charge partagée du portefeuille reçoit le jour du serveur', () => {
+  const project = { id: 'p', name: 'Alpha' } as unknown as Project;
+  const late = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-09-28', echeance: '2026-10-02' });
+  const soon = action({ responsable: 'Marie Durand', charge: 2, echeance: '2026-10-09' });
+  const marie = (s: ReturnType<typeof computeSharedWorkload>) => s.groups[0]!.resources.find((r) => r.resource === 'Marie Durand')!;
+
+  it('élément en retard sans aucun temps : « non planifié », comme dans l’onglet « Charge » (même cellule, même charge non planifiée)', () => {
+    const shared = computeSharedWorkload([{ project, def, items: [late, soon] }], 'week', [], false, undefined, people, TODAY);
+    const tab = computeWorkload(def, state, [late, soon], {}, undefined, people, null, { asOf: TODAY, byItem: new Map() });
+    expect(marie(shared).cells.map((c) => [c.period, c.load])).toEqual([[W1, 2]]);
+    expect(marie(shared).unscheduled).toBe(10);
+    expect(cellsOf(tab, 'Marie Durand')).toEqual({ [W1]: 2 });
+    expect(tab.resources[0]!.unscheduled).toBe(10);
+    expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
+    expect(shared.explanations.join(' ')).toContain('avant le 06/10/2026 est compté « non planifié », comme dans l’onglet « Charge » du projet');
+    expect(shared.explanations.join(' ')).toContain('les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici');
+  });
+
+  it('fin le jour même : planifiée ; sans le jour (absent, `null`, illisible) : résultat et phrases d’avant', () => {
+    const today = action({ responsable: 'Marie Durand', charge: 3, echeance: TODAY });
+    expect(marie(computeSharedWorkload([{ project, def, items: [today] }], 'week', [], false, undefined, people, TODAY)).cells.map((c) => [c.period, c.load])).toEqual([[W1, 3]]);
+    const before = computeSharedWorkload([{ project, def, items: [late, soon] }], 'week', [], false, undefined, people);
+    expect(marie(before).cells.map((c) => [c.period, c.load])).toEqual([['2026-09-28', 10], [W1, 2]]);
+    expect(marie(before).unscheduled).toBe(0);
+    expect(before.explanations.join(' ')).toContain('pas de « reste à faire » calculé');
+    for (const asOf of [null, 'demain'] as const) expect(computeSharedWorkload([{ project, def, items: [late, soon] }], 'week', [], false, undefined, people, asOf)).toEqual(before);
   });
 });
