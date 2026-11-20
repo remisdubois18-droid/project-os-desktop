@@ -152,11 +152,9 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/sm29-petit-ecran.spec.ts', motif: 'nom en variable', nombre: 1, raison: 'Studio : boucle sur les onglets des réglages détaillés de l’éditeur de méthode (`ONGLETS`, `DraftEditor.tsx`), pas la barre du projet.' },
   { fichier: 'tests/e2e/sm09-frise-etapes.spec.ts', motif: 'nom en variable', nombre: 1, raison: 'Studio : boucle sur la liste « Parties de la méthode » de l’éditeur (`DraftEditor.tsx`), pas la barre du projet.' },
   { fichier: 'tests/e2e/helpers/sm29-releves.ts', motif: '[role="tab"]', nombre: 1, raison: 'Relevé d’accessibilité de toute la page (`querySelectorAll` des contrôles, l. 116) : lit les onglets de toutes les barres sans en ouvrir ni en lister un du projet.' },
-  { fichier: 'tests/e2e/bao13-modeles-livrables.spec.ts', motif: '[role="tab"]', nombre: 1, raison: 'Deux onglets du projet portent le nom « Documents » sur cette méthode (vue `view:documents` et module Documents) : seul `data-tab` les distingue, `ongletProjet` cherche par nom. Étape 2 : vue de travail, toujours visible (priorité 3).' },
   { fichier: 'tests/e2e/sm29-accessibilite.spec.ts', motif: 'tablist sans nom', nombre: 1, raison: 'Clavier (aide `onglet`, l. 73) : `getByRole(\'tablist\').first()` est la barre que Tab atteint la première ; même essai au clavier (UI-04) que l’exception `[role="tab"]` ci-dessus.' },
-  { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[role="tablist"]', nombre: 3, raison: 'Essai au clavier de la barre du projet (UI-04, l. 100-116) : premier, deuxième et dernier onglet par position (`.first()`, `.nth(1)`, `.last()`), flèche droite, Entrée, Fin, `tabindex` et panneau relié (`tabpanel`) ; c’est la navigation au clavier qui est essayée, `ongletProjet` la retirerait. Étape 2 : avec le menu « Plus », le dernier onglet de la liste est le dernier visible ; l’essai est à revoir avec la barre.' },
+  { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[role="tablist"]', nombre: 3, raison: 'Essai au clavier de la barre du projet (UI-04, l. 100-116) : premier, deuxième et dernier onglet par position (`.first()`, `.nth(1)`, `.last()`), flèche droite, Entrée, Fin, `tabindex` et panneau relié (`tabpanel`) ; c’est la navigation au clavier qui est essayée, `ongletProjet` la retirerait. Étape 2 (revu, D-262) : `.first()`, `.nth(1)` et `.last()` désignent les onglets visibles (la liste ne contient qu’eux ; les copies de mesure n’ont ni rôle ni `data-tab`), Fin va au dernier visible, comme l’essai l’attend.' },
   { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[data-tab', nombre: 3, raison: 'Mêmes trois lignes que `[role="tablist"]` ci-dessus (`[role="tablist"] [data-tab]`, l. 102, 103 et 112) : essai au clavier (UI-04), borné à ces lignes.' },
-  { fichier: 'tests/e2e/bao13-modeles-livrables.spec.ts', motif: '[data-tab', nombre: 1, raison: 'Même ligne que l’exception `[role="tab"]` ci-dessus (l. 91) : deux onglets « Documents », seul `data-tab="view:documents"` les distingue.' },
   { fichier: 'tests/e2e/providers-meeting-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
 ];
 
@@ -299,7 +297,8 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
 
   it('l’aide commune existe et exporte ses deux fonctions', () => {
     const source = readFileSync(join(RACINE, AIDE), 'utf8');
-    expect(source).toMatch(/export async function ongletProjet\(page: Page, nom: string, options: \{ exact\?: boolean \} = \{\}\)/);
+    // D-262 : option `cle` (valeur de `data-tab`) pour deux onglets homonymes de la barre du projet.
+    expect(source).toMatch(/export async function ongletProjet\(page: Page, nom: string, options: \{ exact\?: boolean; cle\?: string \} = \{\}\)/);
     expect(source).toMatch(/export async function ongletsProjet\(page: Page\): Promise<FamilleOnglets\[\]>/);
   });
 

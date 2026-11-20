@@ -155,6 +155,8 @@ export function ProjectTabBar<K extends string>({
 
   const entrees: MenuEntry[] = rangement.plus.map((p, i) => ({
     key: p.tab.key,
+    // Clé de l'onglet lisible par l'aide d'essai (`ongletProjet(…, { cle })`), pour deux onglets homonymes (D-262).
+    testId: `plus:${p.tab.key}`,
     label: (
       <span data-famille={p.familleLabel} data-rang={rang.get(p.tab.key)}>
         {p.tab.label}
