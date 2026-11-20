@@ -65,7 +65,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
       { itemId: yesterday.id, ref: yesterday.ref, title: yesterday.title, load: 2 },
     ]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 8, 8]]);
-    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date.');
+    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
     // Sans reste connu, un élément en retard garde la règle d'avant (charge entière à sa période) : rien n'est changé pour lui.
     const before = computeWorkload(def, state, [late], {}, undefined, people, null, rest([]));
     expect(cellsOf(before, 'Marie Durand')).toEqual({ '2026-09-28': 10 });

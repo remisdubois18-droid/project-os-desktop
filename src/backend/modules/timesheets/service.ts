@@ -197,6 +197,11 @@ export class TimesheetsService {
    * lecture partielle y passe sa décision de lecture, rien d'un élément non lu n'entre dans le calcul. Ce lecteur ne décide aucun
    * droit lui-même : il n'est appelé que par des services du serveur, jamais par une méthode de l'API. Jamais d'erreur : `null`.
    */
+  /** Jour **local** du poste (comme les réunions et les rapports) : départ du reste à faire (R-a) et jour de référence de « À replanifier » (R-d). */
+  private today(): string {
+    return toIsoDate(new Date(this.s.now()));
+  }
+
   remainingForWorkload(projectId: string, reads?: (itemId: string) => boolean): WorkloadRemaining | null {
     try {
       const project = this.s.projects.get(projectId);
@@ -215,7 +220,7 @@ export class TimesheetsService {
       const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
       // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
-      return { asOf: toIsoDate(new Date(this.s.now())), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+      return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
     } catch {
       return null;
     }
@@ -281,7 +286,7 @@ export class TimesheetsService {
     // Le prévu des autres : le détail par personne **et** la lecture des affectations (même décision qu'un appel direct, sans trace).
     const plannedOfOthers = canManage && sc.d.may(READ_ASSIGNMENTS, projectId);
     if (!sc.workload) {
-      return { projectId, configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
+      return { projectId, asOf: this.today(), configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
     }
     const dir = this.directory();
     const self = this.selfOf(dir, caller);
@@ -333,7 +338,7 @@ export class TimesheetsService {
       }
       return out;
     });
-    const out: TimesheetSummary = { projectId, configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    const out: TimesheetSummary = { projectId, asOf: this.today(), configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
     // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris) — rendu seulement à qui lit, sans
     // condition, tout élément du projet (jamais un nombre tiré d'éléments que le compte ne lit pas).
     if (canManage && sc.d.allItems(projectId)) {
