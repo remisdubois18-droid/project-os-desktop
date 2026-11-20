@@ -16,7 +16,8 @@
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
 - **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (pièce jointe par SMTP, niveau 3) **livrée sur la branche le 2026-11-20** (D-262), à intégrer et vérifier par l'orchestrateur sur le produit assemblé ; défaut de l'export Word porté en demande D8 ;
   relance D-264/D-265, étape R-1 (phrase type préremplie, modifiable, dans les deux panneaux) **livrée sur la branche le
-  2026-11-20**, à intégrer ; étape R-2 non lancée
+  2026-11-20**, à intégrer ; étape R-2 (réglages de l'espace et du projet, niveau 3) **livrée sur la branche le 2026-11-20**,
+  à intégrer et vérifier par l'orchestrateur sur le produit assemblé
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
@@ -484,6 +485,46 @@ Posées par la session de l'étape R-1 (relance D-264/D-265, 2026-11-20) :
   devaient être les mêmes dans les deux panneaux (Q6) et `features/connectors/` ne peut pas importer `features/mailsend/`
   (isolement) ; une seule aide, importée par les deux, au lieu de deux copies.
 
+
+Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
+- **D14 (genre d'historique `mailsend_phrase`, fichiers non attribués)** : les écritures de la phrase inscrivent au Journal le
+  genre `mailsend_phrase` (actions communes `updated` ; aucun libellé d'action à ajouter). À ajouter : `src/core/contracts/api/core.ts`
+  `HISTORY_KINDS` (ordre alphabétique, entre `'mail_account',` l. 90 et `'meeting',` l. 91) `'mailsend_phrase',` ;
+  `src/backend/modules/backup/audit.ts` `ENTITY_KIND_LABELS` (après `report: 'Point d’avancement',` l. 115)
+  `mailsend_phrase: 'Phrase d’envoi du compte rendu',` ; `src/renderer/features/history/JournalPage.tsx` (après `report:`, l. 45)
+  la même ligne. **Rouges sans elles sur la branche** : `tests/integration/tl2-historique-api.test.ts` (« l'énumération contient
+  chaque genre écrit par le code ») et `tests/integration/w4-1-journal-genres.test.ts` (« chaque genre écrit par le produit a un
+  libellé »).
+- **D15 (liste figée du fichier du projet)** : `tests/integration/cal-pret-fichier.test.ts` l. 78-87 : une table répliquée de portée
+  projet de plus (`mailsend_phrases`, la ligne du projet seulement : essai `bao9-phrase-deux-postes`, « fichier du projet ») :
+  titre « 58 au lieu de 57 », `toHaveLength(58)`, et `'mailsend_phrases'` dans la liste `arrayContaining` (commentaire : « BAO-9
+  R-2 »). Rouge sans elle : « expected … to have a length of 57 but got 58 ».
+- **D16 (recette du dossier de récupération, essai « (20 bis) »)** : `tests/integration/sync-dossier-recuperation.test.ts`
+  l. 885 et suivantes, deux recettes (les deux méthodes sont classées `update('body')`) :
+  `'mailsend.setProjectPhrase': () => ({ projectId: s.alpha, body: 'Phrase du projet : {{reunion}}', rev: 0 }),` et
+  `'mailsend.setWorkspacePhrase': () => ({ body: 'Phrase de l’espace : {{reunion}}', rev: 0 }),`. Aucune préparation (révision 0 :
+  rien de réglé). Rouge sans elles : « expected [ 'access.updateAccount', …(17) ] to deeply equal [ … (15) ] ». La même preuve
+  (clé `body` dans `sync_ops.changes`, valeur versée par `enteredValues`) est faite dans `bao9-phrase-deux-postes`.
+- **D17 (contrat nouveau, journal § 8)** : `src/core/contracts/api/mailsend.ts` (titulaire BAO-9) : `mailsend.phrase`,
+  `mailsend.setProjectPhrase`, `mailsend.setWorkspacePhrase` ; additif. Ligne à écrire au journal des contrats
+  (`docs/CONTRACTS.md` § 8, non attribué à R-2) : « 2026-11-20 | API mailsend (BAO-9 R-2) | Module nouveau : phrase d'envoi du
+  compte rendu de l'espace et du projet (lecture, deux réglages, révision) | Additif ».
+- **D18 (intégration — fichiers partagés et passages bornés de R-2)** : `src/core/contracts/api/index.ts` (import, `&
+  MailsendApi`, entrée `mailsend`, deux listes d'export : les lignes `ApiSpec` et `export { … }` sont **modifiées** pour y ajouter
+  le module, comme l'ont fait les modules précédents) ; `src/backend/modules/registry.ts` (import, `mailsendModule,` en fin de
+  liste) ; `src/core/access/catalog.ts` (bloc BAO-9 après celui de BAO-7) ; `src/backend/modules/sync/recovery-fields.ts` (deux
+  entrées après BAO-7) ; `tests/unit/migrations-frozen.test.ts` (`mailsend.0001_init`, empreinte relevée par
+  `MIGRATIONS_FINGERPRINTS_OUT`) ; `tests/integration/f3b-garde-inventaire.test.ts` (`BY_SERVICE.mailsend`, une exception) ;
+  `tests/integration/sav-anon-inventaire.test.ts` (passage CH-130 : la table, ses colonnes, `updated_by` dans la liste des noms
+  de personne) ; passages d'écran : `CommunicationsTab.tsx` (import ; quatre lignes après `</section>` de `comm-main`, avant la
+  fermeture de `.comm` : la section occupe toute la largeur), `ConnectorsPage.tsx` (import ; une ligne après `<MicrosoftPanel />`),
+  `MicrosoftMeetingPanel.tsx` (import ; une ligne `useMinutesPhrases` ; `, phrases` ajouté à l'appel de `minutesMailBody`) ; guides
+  09 (deux lignes), 12 (paragraphe après « Texte prérempli », phrase de fin de ce paragraphe remplacée), 15 (paragraphe avant
+  « ## Droits », puce dans « ## Droits »).
+- **D19 (écart à relire)** : l'écran des réglages est `src/renderer/components/send-by-mail/PhraseSettings.tsx`, pas
+  `features/mailsend/**` (la fiche le nommait là) : l'onglet « Communications » et la page « Connecteurs » ne peuvent pas importer
+  `features/mailsend/` (isolement des modules d'interface), comme pour la boîte d'envoi (D13). La lecture des réglages par les
+  panneaux (`useMinutesPhrases`) y est aussi, pour que l'aide du remplissage (`phrase.tsx`) n'appelle toujours rien (garde de R-1).
 
 ## Questions au propriétaire
 
