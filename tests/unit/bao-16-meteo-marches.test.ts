@@ -127,8 +127,10 @@ describe('étape E4 : « Marchés et achats »', () => {
     const a = table(d, 'Alertes des marchés et achats')!;
     expect(a.heading).toBe('Alertes des marchés et achats (6)');
     expect(a.rows.map((r) => r[1])).toEqual(f.alerts.map((x) => x.message));
-    expect(a.rows[0]).toEqual(['Dépassement', 'MC-1 : plafond dépassé.']);
-    expect(a.rows[1]![0]).toBe('Seuil d’alerte');
+    // n2 (relecture de la relance 2) : mots neutres, ceux du budget seraient faux pour un préavis ou une facture sans commande.
+    expect(a.rows[0]).toEqual(['Alerte forte', 'MC-1 : plafond dépassé.']);
+    expect(a.rows.slice(1).map((r) => r[0])).toEqual(['Alerte', 'Alerte', 'Alerte', 'Alerte', 'Alerte']);
+    expect(JSON.stringify(a.rows)).not.toMatch(/Dépassement|Seuil d’alerte/);
   });
 
   it('aucune alerte : la phrase de l’écran', () => {

@@ -26,6 +26,7 @@ export const DASHBOARD_SECTION_METHODS: Record<DashboardExportSection, string> =
   documents: 'documents.list',
   weather: 'report.latest',
   procurement: 'procurement.summary',
+  budgetChart: 'finance.budget',
 };
 
 /** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`) que le compte lit. */
@@ -46,7 +47,8 @@ export function dashboardExportText(plan: DashboardExportPlan): { intro: string;
       'Les listes sont complètes (l’écran n’en montre que les premières), sauf les dernières modifications (8 au plus, comme l’écran).',
       'Un encart que votre compte ne lit pas le dit dans le fichier.',
       ...(plan.omitted.length > 0 ? [`Non repris dans le fichier : ${plan.omitted.map((o) => o.label).join(', ')}.`] : []),
-      'Les graphiques ne sont pas dans le fichier : pour les imprimer, utilisez « Imprimer ».',
+      // Étape E5 : le graphique du budget est dans le fichier (seul graphique du tableau de bord).
+      ...(plan.cards.some((c) => c.kind === 'module' && c.key === 'finance') ? ['Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.'] : []),
     ],
   };
 }

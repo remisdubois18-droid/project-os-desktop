@@ -7,7 +7,8 @@
  * que le compte ne lit pas n'atteint jamais le fichier. **Disposition choisie** (relance D-264) : celle du compte qui
  * exporte, lue par `ui.getPreferences` (toujours permise, propre au compte, disposition du poste comprise), appliquée par
  * la règle unique `dashboardExportPlan`. **Aucun refus inscrit pour voir** (piège D-257) : une lecture facultative (jalon
- * d'étape, budget, risques, propositions, dernières modifications, documents à examiner, météo, marchés et achats) n'est faite que si elle est demandée dans `sections`
+ * d'étape, budget, risques, propositions, dernières modifications, documents à examiner, météo, marchés et achats, graphique
+ * du budget) n'est faite que si elle est demandée dans `sections`
  * (l'écran ne la demande que si le compte a le droit) **et** que l'encart qui la montre est affiché ; un refus d'une
  * section demandée est une erreur claire (`FORBIDDEN`), rien n'est écrit.
  */
@@ -45,7 +46,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
       checksTotal: o.checks.length,
     };
   }
-  const budget = sections.has('budget') ? await ctx.app.call('finance.budget', { projectId: p.projectId }) : undefined;
+  // Étape E5 : le graphique du budget lit le même budget (une seule lecture pour le tableau et la figure).
+  const budget = sections.has('budget') || sections.has('budgetChart') ? await ctx.app.call('finance.budget', { projectId: p.projectId }) : undefined;
   const risks = sections.has('risks') ? await ctx.app.call('risks.register', { projectId: p.projectId, scope: 'open' }) : undefined;
   const proposals = sections.has('proposals') ? await ctx.app.call('proposals.list', { projectId: p.projectId, status: ['pending'] }) : undefined;
   const activity = sections.has('activity') ? await ctx.app.call('history.list', { projectId: p.projectId, limit: DASHBOARD_ACTIVITY_LIMIT }) : undefined;
@@ -74,6 +76,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(documents ? { documents } : {}),
     ...(weather !== undefined ? { weather } : {}),
     ...(procurement ? { procurement } : {}),
+    ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
     footer: printedBy(new Date()),
   });
   const written = await writeScreenExport(ctx, target, doc, p.format, {

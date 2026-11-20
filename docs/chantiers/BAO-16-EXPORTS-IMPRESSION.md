@@ -540,6 +540,22 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
   `PROPOSAL_SOURCE_LABELS` (l. 57) dans le noyau (par exemple `src/core/journal/`) pour que l'export écrive l'origine d'une
   proposition (« réunion », « assistant »…) comme l'écran ; jamais recopiée. En attendant, le tableau « Propositions à
   valider » du fichier n'a pas de colonne « Origine » (limite).
+- **BAO-16-D9 (session, relance D-264 E5, 2026-11-20)** — encart « Risques principaux » de l'écran
+  (`src/renderer/features/risks/RisksCockpitCard.tsx` l. 17, zone risques, hors BAO-16) : il appelle `risks.register` par `call`
+  et non par `callIfAllowed` ; un compte sans droit sur les risques inscrit donc un refus `access.denied` en ouvrant le tableau
+  de bord (même défaut que D5 pour le budget). Constaté par l'e2e d'E5 (méthode qui montre tous les encarts : Lou, sans droit sur
+  les risques, a inscrit un refus `risks.register` ; l'export lui-même ne l'a pas demandé). L'e2e donne pour cette seule raison
+  le groupe « risques » à Lou (commentaire dans `tests/e2e/bao-16-tableau-de-bord.spec.ts`). Demande : passer l'encart par
+  `callIfAllowed` (titulaire de l'encart), puis retirer `'risks'` du rôle de Lou dans l'e2e.
+- **BAO-16-D10 (session, relance D-264 E5)** — titulaire de `src/renderer/components/chart/**` (coordination, `UC18.graphiques`,
+  CH-136) : `valueText` et `tableRows` (`model.ts` l. 52-90) et `chartValueText` / `chartTable` du noyau
+  (`src/core/documents/chart-svg.ts`) écrivent les mêmes cellules (prouvé par `tests/unit-web/bao-16-graphique.test.ts` sur les
+  trois unités et sur le tableau de l'encart du budget) ; pour **une seule règle** (CH-12), l'écran pourrait importer celles du
+  noyau (et `ChartTone` / `ChartUnit` du noyau). Non fait : hors des fichiers de BAO-16.
+- **BAO-16-D11 (session, relance D-264 E5)** — `src/renderer/features/finance/BudgetCockpitChart.tsx` (R4, accordée) : outre
+  l'import et le retrait de la fonction, une ligne `export { budgetCockpitChartModel };` **réexporte** la fonction du noyau, pour
+  que `tests/unit-web/bao-6-graphiques.test.ts` (fichier de la coordination, l. 18) qui l'importe depuis l'écran reste inchangé
+  et vert. À garder, ou à retirer par la coordination en changeant l'import de cet essai.
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -1111,3 +1127,116 @@ un autre droit : 1 rouge (unit-web) ; M8 origine écrite brute au lieu de `PROPO
   vérification à la main sous Windows non faite. **Non intégré** (D-265 : moment C unique après E5).
 
 **Demandes** : aucune nouvelle (D7, D8, R5 accordées et faites). **Questions** : aucune nouvelle.
+
+### 2026-11-20 — session BAO-16, relance D-264/D-265, étape E5 (graphique du budget dans le PDF) et n2 — sur `claude/bao-16-exports`
+
+Départ : tête distante de la branche (`9615ead9`, E3-E4). Session de **niveau 3** (une image SVG entre dans le PDF par le chemin
+d'impression). UC servi : **UC-15** ; aucun UC clos. Jeton CH-131 tenu (`documents-exports.ts`, `print-html.ts`). Les étapes E1 à
+E5 sont maintenant faites sur la branche ; **non intégré** (D-265 : moment C unique, par la coordination).
+
+**Ce qui est livré (vérifié par les essais ci-dessous)**
+- **Type et validation du modèle** (`src/core/documents/chart-svg.ts`, nouveau, m-a) : `ChartModel` (titre, en-tête des
+  catégories, nom des catégories, catégories, séries `{key, label, tone, values}`, unité, couleurs par catégorie), même forme que
+  le modèle des écrans réduite à ce que l'impression dessine. `checkChartModel` : objet aux seuls champs connus (un `svg`, un
+  `shape`, un `href` sont refusés) ; 1 à 8 séries, 1 à 60 catégories, autant de valeurs que de catégories ; valeurs finies ou
+  `null`, |v| ≤ 10^15 ; libellés non vides, au plus 120 signes (devise et unité 16), sans caractère de contrôle, sans balise
+  (`<` suivi d'une lettre, `/`, `!`, `?`) ni `]]>` ; tons de la liste fermée `CHART_TONES` ; copie neuve rendue ; le message de
+  refus ne recopie jamais le texte reçu.
+- **R4 (CH-146)** : `budgetCockpitChartModel` **déplacé tel quel** dans `chart-svg.ts` ; `BudgetCockpitChart.tsx` l'importe du
+  noyau (import, retrait de la fonction et de l'import des types de l'écran ; réexport pour l'essai de BAO-6, Demande D11).
+  L'écran et le fichier appellent la même fonction.
+- **Écrivain SVG** (`chartSvg`, sur le modèle de `core/diagrams/svg-writer.ts`, `wrapLabel` réemployé) : barres groupées, ligne du
+  zéro, valeur au-dessus de chaque barre (sous la barre si négative, place gardée), « — » pour une valeur absente (aucune barre),
+  libellés des catégories, légende s'il y a plusieurs séries ; `escapeXml` sur tout texte, attributs écrits par une seule aide
+  entre guillemets doubles, noms d'attributs fixés par le code, aucun libellé dans un attribut ; aucun `<script>`,
+  `foreignObject`, `href`, `url(`, `style=` ; palette fixe `CHART_PALETTE` = jetons clairs `--chart-*` de l'écran. **Tableau
+  équivalent** `chartTable` (mêmes cellules que l'écran).
+- **Figure « graphique » de `PrintDocument`** (passage borné, `print-html.ts`) : `PrintFigure` devient l'union
+  `PrintDiagramFigure | PrintChartFigure` (`{ kind: 'chart', heading?, chart }`) ; dans la boucle des figures, branche
+  « graphique » : champs inconnus refusés, `checkChartModel` (revalidation quelle que soit l'origine), SVG du noyau en ligne, puis
+  le tableau équivalent (cellules par `cell`, échappées). `figures` (l. 38), `PRINT_CSP`, `PRINT_MAX_FIGURES` (20, compte les deux
+  sortes) et la branche « schéma » **inchangés** (aucune ligne de SCHEMAS modifiée).
+- **Classeur** (`print-workbook.ts`) : une figure « graphique » est écrite par ses valeurs en tableau (intitulé, colonnes, lignes)
+  après les tableaux, toutes en texte ; modèle revalidé ; bornée avec les tableaux ; les schémas restent ignorés et comptés
+  (`ignoredFigures` ne compte plus les graphiques).
+- **Tableau de bord** : `DASHBOARD_EXPORT_SECTIONS` reçoit `budgetChart` (contrat, CH-131) ; le plan le demande avec l'encart
+  « Budget » affiché ; l'écran le demande seulement si `permissionFor('finance.budget')` rend « oui » ; le serveur lit
+  `finance.budget` **une seule fois** pour le tableau et la figure ; `dashboardPrintDocument` ajoute la figure
+  « Graphique du budget » (`budgetCockpitChartModel`, validé) si le budget est lu, configuré et a au moins une barre (comme
+  l'écran) ; sinon aucun signe du graphique. Modèle refusé par la validation (libellé de mesure avec balise, par exemple
+  « Prévu <HT> ») : pas de figure, une phrase à sa place (« Le graphique du budget n'a pas pu être dessiné… Ses valeurs sont dans
+  le tableau « Budget ». »), l'export reste possible. Boîte : la note « Les graphiques ne sont pas dans le fichier… » est retirée ;
+  avec l'encart « Budget » : « Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses
+  valeurs sont un tableau. » (seul graphique du tableau de bord).
+- **n2** : tableau « Alertes des marchés et achats », colonne « Niveau » : « Alerte forte » (danger) et « Alerte » (au lieu de
+  « Dépassement » et « Seuil d'alerte », mots du budget, gardés pour le tableau des alertes du budget).
+- **Guide** (`04-projets-vues.md`, phrase des limites) : graphique du budget dans le PDF suivi de son tableau ; valeurs en tableau
+  dans le classeur ; rien si le compte ne lit pas le budget ; limite restante : « Répartition des cartes du tableau ».
+- Ligne pour le journal des contrats (§ 8) : « 2026-11-20 — `documents-exports.ts` et `print-html.ts` (BAO-16, CH-131, relance
+  D-264 E5) : section `budgetChart` ; `PrintFigure` devient l'union schéma | graphique (`kind: 'chart'`, modèle
+  `core/documents/chart-svg.ts`), `figures` et `PRINT_CSP` inchangés ; ajouts seulement, aucun appelant à changer. »
+
+**Fichiers modifiés** : `src/core/documents/chart-svg.ts` (nouveau), `src/core/documents/print-html.ts` (passage borné),
+`src/core/documents/print-workbook.ts`, `src/core/documents/dashboard-print.ts`, `src/core/contracts/api/documents-exports.ts`,
+`src/backend/modules/documents/bao16-dashboard.ts`, `src/renderer/components/print/DashboardExportButton.tsx`,
+`src/renderer/features/finance/BudgetCockpitChart.tsx` (R4), `docs/guide/04-projets-vues.md`, cette fiche ; essais :
+`tests/unit/bao-16-graphique.test.ts` (nouveau), `tests/unit-web/bao-16-graphique.test.ts` (nouveau),
+`tests/unit/bao-16-meteo-marches.test.ts` (n2), `tests/unit-web/bao-16-disposition.test.ts` (section `budgetChart` attendue),
+`tests/integration/bao-16-tableau-de-bord.test.ts`, `tests/e2e/bao-16-tableau-de-bord.spec.ts`.
+
+**Commandes exécutées et résultats réels** (dépendances installées par `npm ci` dans ce conteneur neuf)
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-graphique.test.ts tests/unit/bao-16-meteo-marches.test.ts` sans
+  `chart-svg.ts` → « Cannot find module '../../src/core/documents/chart-svg' », « expected [ 'Dépassement', …(1) ] to deeply
+  equal [ 'Alerte forte', …(1) ] », « Test Files 2 failed (2) » ; avec `chart-svg.ts` seul (sans le branchement) → « Tests 11
+  failed | 12 passed (23) » (figure absente de `printHtml`, classeur, plan, tableau de bord). Unit-web, les deux fichiers d'écran
+  remis à `HEAD` → « Tests 3 failed | 4 passed (7) » (fonction encore définie à l'écran, `budgetChart` sans méthode, ancienne
+  note). Intégration, contrat et serveur remis à `HEAD` → « Tests 3 failed | 2 passed | 29 skipped (34) » (`budgetChart`
+  refusé par le contrat). E2E, premier passage → « 1 failed, 1 passed » : refus `risks.register` inscrit par l'**encart de
+  l'écran** pour Lou (Demande D9), tous les contrôles du PDF et du classeur d'E5 passés avant.
+- Vert : `tests/unit/bao-16-graphique.test.ts`, `bao-16-meteo-marches`, `bao-16-disposition`, `bao-16-classeur` → « Tests 61
+  passed (61) » ; unit-web `bao-16-graphique`, `bao-16-disposition`, `bao-6-graphiques`, `ui-sombre-couleurs` → 408 essais, puis
+  `bao-16-disposition` seul « Tests 58 passed (58) » après l'ajout de `budgetChart` à l'attendu ; intégration
+  `bao-16-tableau-de-bord` → « Tests 34 passed (34) » (figure puis tableau équivalent dans le HTML imprimé, fichier `%PDF-`,
+  `omitted` vide ; classeur : valeurs du graphique, aucun `<f>` ; une seule lecture `finance.budget` ; encart masqué : jamais lu ;
+  compte sans budget : ni `<svg`, ni « Graphique », ni montant, aucun refus inscrit ; `budgetChart` forcé : `FORBIDDEN`, rien
+  d'écrit).
+- Voisins et gardes (64 fichiers : tous ceux qui lisent `print-html`, `print-workbook`, `diagrams`, `dashboard-print`,
+  `documents-exports`, `BudgetCockpit…`, `DashboardExportButton`, ceux qui lisent `docs/guide`, `onglets-projet-garde`,
+  `ui-sombre-couleurs`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `presets-sans-assistant`, `access-exports-l18`,
+  `dashboard`, `migrations-frozen`) → « Test Files 64 passed (64) ; Tests 1297 passed | 1 skipped (1298) » ;
+  `acces-fuites-balayage-complet`, `connectors-portees` → « Tests 9 passed (9) ».
+- `npm run typecheck` → code de sortie 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+- E2E : `node scripts/build.mjs` (0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao-16-tableau-de-bord.spec.ts tests/e2e/bao-16-imprimer.spec.ts tests/e2e/cockpit.spec.ts tests/e2e/dashboard.spec.ts
+  tests/e2e/bao-6-graphiques.spec.ts tests/e2e/bao10-marches.spec.ts tests/e2e/bao-7-meteo.spec.ts` → « 9 passed (34.7s) » (rejoué
+  après le dernier changement de l'écrivain). Le projet de l'e2e montre tous les encarts (budget, risques, documents, météo,
+  marchés) : PDF réel relu par `pdfjs-dist` avec « Risques principaux », « Documents à examiner », « Météo du projet », « Marchés et
+  achats », puis « Graphique du budget » ; après ce titre, « Montant prévu » et « 1 500 € » deux fois (valeur dessinée et tableau
+  équivalent) ; couleur `#2b5797` relue parmi les opérateurs de remplissage du PDF (la barre dessinée) ; classeur : tous les
+  encarts, `Graphique du budget` puis `Mesure | Montant` et `Montant prévu | 1 500 €`, aucun `<f>` ; appel direct avec toutes les
+  sections : `omitted` vide, fichier `%PDF-` ; boîte : nouvelle note, ni « Les graphiques ne sont pas dans le fichier », ni
+  « Non repris » ; Lou (sans budget) : classeur sans « Montant prévu » ni « Graphique du budget », aucun refus inscrit.
+- Contrôle visuel (hors essais) : HTML de `printHtml` avec la figure rendu par Chromium ; défaut vu et corrigé (valeur négative
+  écrite sur le libellé de sa catégorie : place gardée sous le zéro), essais rejoués verts.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` → « **Verdict : aucun chevauchement trouvé** » ;
+  bloquants 0 ; à examiner : `UC_PARTAGE` UC-21 (huit fiches, connu) ; information : `ATTRIBUTION_DOUBLE · CH-134` (connu).
+
+**Mutations** (11 essayées, 10 tuées ; essais : `bao-16-graphique` unitaire et unit-web, `bao-16-meteo-marches`) : M1 nombre non
+fini admis (validation) : 1 rouge ; M2 `]]>` admis (validation) : 1 rouge ; M3 texte du SVG non échappé (échappement) : 2 rouges ;
+M4 ton inconnu admis (validation) : 1 rouge ; M5 `printHtml` sans revalidation : 1 rouge ; M7 classeur sans les valeurs du
+graphique : 1 rouge ; M8 figure sans `budgetChart` demandé : 1 rouge ; M9 mots du budget rétablis (n2) : 1 rouge ; M10 borne des
+séries relâchée : 1 rouge ; M11 `budgetChart` lu sur un autre droit à l'écran : 1 rouge. **Survivante** : M6 (valeur d'attribut
+sans `escapeXml`) — mutation équivalente aujourd'hui : aucune valeur venue du modèle n'atteint un attribut (noms, nombres et
+couleurs de la palette viennent du code) ; l'échappement des attributs reste en défense, comme dans `svg-writer.ts`.
+
+**Limites** :
+- La figure est placée **après tous les tableaux** du document (règle des figures de `PrintDocument`, inchangée), pas au rang de
+  l'encart « Budget » ; dans le classeur, ses valeurs suivent de même les tableaux.
+- Un libellé de mesure ou d'enveloppe refusé par la validation (balise, contrôle, plus de 120 signes) remplace la figure par une
+  phrase ; proposition prudente (l'export n'échoue pas), à revoir par la coordination si elle préfère un refus.
+- Le tableau des valeurs de la figure répète les montants du tableau « Budget » (c'est le tableau équivalent du graphique, comme à
+  l'écran).
+- Vérification à la main sous Windows non faite ; « Répartition des cartes du tableau » hors de l'export (B6). **Non intégré**.
+
+**Demandes** : D9 (encart des risques par `callIfAllowed`), D10 (une seule règle des cellules de graphique entre l'écran et le
+noyau), D11 (réexport dans `BudgetCockpitChart.tsx`). **Questions** : aucune nouvelle.
