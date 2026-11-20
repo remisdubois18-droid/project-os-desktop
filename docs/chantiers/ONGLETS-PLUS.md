@@ -10,8 +10,8 @@
 - **Registre** : la fonction `ERGO.ecran-projet` est tenue par COORD (état intégré). Ce chantier n'en prend pas la
   responsabilité sans écrit : transfert d'une sous-fonction ou passage borné, à écrire par la coordination avant le
   lancement (Demande 1).
-- **État** : prévu — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
-  chaque étape passe à « actif » à son lancement.
+- **État** : actif — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
+  étape 1 lancée le 2026-11-20 (depuis `63d001d9`, branche `claude/onglets-plus-aide-essai`) ; étape 2 après son intégration.
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen, **pour chaque étape**. Étape 1 : adaptation large mais mécanique
   des essais, plus une garde statique. Étape 2 : composant partagé d'interface, accessibilité (clavier, lecteur d'écran,
   focus), mesure de place. Ni sécurité, ni droits, ni données personnelles : le niveau 3 n'est pas justifié.
