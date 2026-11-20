@@ -12,8 +12,8 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { countWorkdays, createWorkCalendar } from '../../src/core/domain/workdays';
-import { keyDelta, planCalendarMove, shownDateKey } from '../../src/renderer/features/projects/calendar-move/calendar-move-plan';
-import { NO_DATE, OUT_OF_RANGE, READONLY_COPY } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
+import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from '../../src/renderer/features/projects/calendar-move/calendar-move-plan';
+import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, READONLY_COPY, READONLY_RIGHTS } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
 import calendarSource from '../../src/renderer/features/projects/views/CalendarView.tsx?raw';
 
 const rights = vi.hoisted(() => ({ value: true as boolean | undefined }));
@@ -138,5 +138,39 @@ describe('vue Calendrier', () => {
     expect(calendarSource).toContain('{...move.cellProps(iso)}');
     expect(calendarSource).toContain('{move.bar}');
     expect(calendarSource).not.toMatch(/planCalendarMove|planMove|shiftDays|items\.update|draggable=/);
+  });
+});
+
+describe('relance 1 de l’étape 3 : suivantes contrôlées sur la période de planning, dépendances non lues dites', () => {
+  it('type à rôles date et échéance, date renseignée : les suivantes sont contrôlées sur la période début → échéance, jamais sur la seule date', () => {
+    const d = structuredClone(def);
+    const t = d.objectTypes.find((x) => x.key === 'action')!;
+    t.fields.push({ key: 'jour', label: 'Jour', kind: 'date' } as never);
+    t.roles = { ...t.roles, date: 'jour' };
+    const item = action({ debut: '2027-03-08', echeance: '2027-03-12', jour: '2027-03-10' });
+    const p = ok(planCalendarMove(d, item, '2027-03-11', cal));
+    expect(spanAfterMove(d, item, p.fields)).toEqual({ start: '2027-03-08', end: '2027-03-12' });
+  });
+  it('échéance glissée : période après le geste (début décalé, échéance au jour visé)', () => {
+    const p = ok(planCalendarMove(def, week, '2027-03-17', cal));
+    expect(spanAfterMove(def, week, p.fields)).toEqual({ start: '2027-03-10', end: '2027-03-17' });
+    expect(spanAfterMove(def, meeting, { date_reunion: '2027-03-15' })).toEqual({ start: '2027-03-15', end: '2027-03-15' });
+  });
+  it('phrases des suivantes : liens non lus → « Dépendances non lues : suivantes non vérifiées. », sans bouton', () => {
+    expect(successorsReport(null)).toEqual({ parts: [DEPS_UNREAD], push: false });
+    expect(DEPS_UNREAD).toBe('Dépendances non lues : suivantes non vérifiées.');
+    expect(successorsReport({ ok: false, why: 'boucle.' })).toEqual({ parts: ['Les suivantes ne sont pas calculées : boucle.'], push: false });
+    expect(successorsReport({ ok: true, writes: [], kept: [], note: null })).toEqual({ parts: [], push: false });
+    const w = { ok: true as const, writes: [{ ref: 'A-2' }, { ref: 'A-3' }] as never, kept: [], note: null };
+    expect(successorsReport(w)).toEqual({ parts: ['2 suivantes ne respectent plus leur lien : A-2, A-3.', ONLY_BY_BUTTON], push: true });
+  });
+  it('droit refusé : phrase « votre compte ne peut pas modifier », rien de glissable, aucun raccourci', () => {
+    rights.value = false;
+    const view = def.views.find((v) => v.kind === 'calendar')!;
+    const p = { id: 'p1', name: 'Alpha', status: 'active', rev: 1, fields: {}, methodKey: 'builtin.simple', methodVersion: '1.6.0' };
+    const html = renderToStaticMarkup(createElement(CalendarView, { view, ctx: { project: p, method: { definition: def }, items: [week, meeting], openItem: () => undefined } as never }));
+    expect(html).toContain(READONLY_RIGHTS);
+    expect(html).not.toContain('draggable="true"');
+    expect(html).not.toContain('aria-keyshortcuts');
   });
 });
