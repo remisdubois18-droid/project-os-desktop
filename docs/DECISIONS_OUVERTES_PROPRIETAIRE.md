@@ -415,3 +415,184 @@ Réponses du 2026-11-19 sur quatre outils de la boîte à outils (D-259, par bou
 
 Les autres questions des fiches de D-259 gardent la proposition prudente écrite dans chaque fiche (section « Questions au
 propriétaire ») en attendant votre réponse ; elles ne bloquent aucun lancement.
+
+## Ajoutés par l'intégration de D-258 et D-259 (2026-11-20, D-260)
+
+Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g54`. **La vérification complète sur le produit assemblé n'est pas faite** : rien ci-dessous n'est dit vérifié ni clos. Chaque question reste ouverte avec le choix prudent déjà appliqué (rang (b), peut attendre) ; sources : sections « Questions au propriétaire » des fiches et journaux des relances 1 à 3.
+
+**Réponses reçues du propriétaire (D-260), recopiées mot pour mot**
+
+1. **[Répondu le 2026-11-19, D-260 : « Garder et prévenir »]** Sondage anonyme encore ouvert et sauvegarde complète du poste de l'urne (SONDAGES, question 7 et défaut B1 de la relecture) : les bulletins bruts restent dans la sauvegarde complète. Appliqué : avertissement à l'écran de sauvegarde et au guide ; l'export (ordinaire et anonymisé) garde l'exclusion (`STATION_ONLY_TABLES`).
+2. **[Répondu le 2026-11-19, D-260 : « Garder et le dire (Recommandé) »]** Demandes d'absence (BAO-27, question 4) dans la sauvegarde complète. Appliqué : elles y restent, l'écran de sauvegarde et le guide le disent ; jamais dans l'export.
+3. **[Répondu le 2026-11-19, D-260 : « Garder (Recommandé) »]** Taux d'une personne retirée de la liste des personnes (BAO-5, question 5). Appliqué : il n'est plus affiché ni appliqué, et n'est pas effacé.
+4. **[Répondu le 2026-11-19, D-260 : « Non, lecture seule (Recommandé) »]** Un compte Observateur peut-il saisir ses propres temps passés (BAO-4, question 1) ? Appliqué (relance 2 de BAO-4) : `timesheets.set` et `timesheets.setRemaining` sont réservés aux comptes qui modifient les éléments du projet.
+5. **[Répondu, D-260 : « Menu « Plus » (Recommandé) »]** Barre d'onglets d'un projet (question posée le 2026-11-19) : « Les onglets principaux restent visibles ; les autres vont dans un menu « Plus » au bout de la barre. Tout reste accessible et la barre tient sur une ligne. Petit chantier d'interface à lancer. » → chantier ONGLETS-PLUS (fiche `docs/chantiers/ONGLETS-PLUS.md`).
+6. **[Répondu le 2026-11-20, D-260 : « En deux temps (Recommandé) »]** Coût du menu « Plus » (environ 160 essais e2e à adapter) : « D'abord une petite aide d'essai partagée, intégrée seule (les autres chantiers l'adoptent tout de suite) ; ensuite la barre avec le menu « Plus ». »
+7. **[Répondu le 2026-11-20, D-260 : « Trait à la place (Recommandé) »]** Quand la place manque, intitulés des familles d'onglets : « Sur un écran étroit, l'intitulé de famille devient un simple trait : environ deux onglets de plus restent visibles. »
+8. **[Répondu le 2026-11-20, D-260 : « Ordre proposé (Recommandé) »]** Onglets visibles en priorité : « Onglet ouvert, puis Tableau de bord, vues de travail (Liste, Kanban…), Réunions, Documents, Fiche projet, Étapes et jalons, Historique, puis le reste, tant que ça tient sur la ligne. »
+
+**À confirmer à la suite de ces réponses**
+
+9. **Valideur et temps passés (BAO-4).** Depuis la réponse « Observateur » (n° 4), le rôle prédéfini « Valideur » (qui ne tient que le droit de passer un élément d'un état à l'autre) ne saisit plus de temps passés : conséquence de la règle, non demandée telle quelle au propriétaire (relance 2 et relecture de suivi de BAO-4) ; à confirmer. Appliqué en attendant : lecture seule pour ce rôle ; les autres règles (chacun voit les siens, le Responsable saisit pour une autre personne) inchangées. Point voisin : `timesheets.setFor` reste dans le groupe « Budget et charge » ; un rôle sur mesure qui tiendrait ce droit sans celui d'écrire les éléments saisirait encore pour autrui (aucun rôle prédéfini n'est dans ce cas).
+10. **Fichiers `.posprojet` d'avant la mise à jour (information).** Un fichier de projet fait avant une migration nouvelle (`core.0018`, `core.0019`, `workcal.0005`, `surveys.0001`, `analyses.0001`, `portfolio.0002`…) est refusé par un poste à jour : règle générale du fichier du projet, constatée à la relecture, pas une régression ; à dire au propriétaire ; une tolérance des migrations additives serait une décision de coordination (à vérifier).
+
+**Décisions prises en attendant par l'export anonymisé (journal de SAV-ANON-COURRIELS, intégration D-260 ; passage 2 en cours, à vérifier)**
+
+11. `sync_ops.params` retiré de l'export anonymisé pour toute opération jamais envoyée (pas seulement les taux et les temps) ; la base du poste, la sauvegarde complète et l'export complet gardent ces paramètres (zone SD).
+12. Montant d'un taux et empreinte d'un nom (`resources_rates.amount`, `resources_known_people.name_key`) rendus vides, la ligne est gardée.
+13. Titre d'une partie prenante remplacé là où il est écrit (même effet que la question 1 de SAV-ANON : un titre fait d'un mot courant fait remplacer ce mot) ; la relecture demande de restreindre cette décision aux titres de groupe (à vérifier).
+14. Matricule ou téléphone servant d'identifiant remplacé partout (même effet que la question 4 de SAV-ANON) ; le nom du répondant d'un sondage est lié au compte du répondant, sauf si c'est le compte de l'exportateur.
+
+**Questions encore ouvertes des 25 fiches** (chantier, question, proposition prudente appliquée en attendant)
+
+*Export anonymisé (SAV-ANON-COURRIELS)* — UC-03, UC-39.
+15. SAV-ANON Q1 : libellé d'un compte ou d'une connexion (Microsoft 365, messagerie, Jira, Trello) remplacé partout ou seulement dans sa colonne ? Appliqué : partout (un libellé fait d'un mot courant, « Outlook », fait remplacer ce mot ; le guide conseille un libellé distinctif).
+16. SAV-ANON Q2 : objet d'un courriel envoyé gardé ou remplacé en entier ? Appliqué : gardé, noms connus et adresses masqués (un nom inconnu de l'espace reste).
+17. SAV-ANON Q3 : noms venus de Jira ou Trello (auteur, responsable rangés en texte) laissés ou relevés comme noms ? Appliqué : laissés, limite écrite au guide et à l'inventaire.
+18. SAV-ANON Q4 : identifiant de connexion qui n'est pas une adresse (`h.lemoine`, `admin`) remplacé partout ou seulement dans son JSON ? Appliqué : partout (un identifiant fait d'un mot courant fait remplacer ce mot).
+19. SAV-ANON Q5 : forme des adresses fictives. Appliqué : `personne-N@anonyme.invalid` (à confirmer).
+
+*IA, champ « référence » (IA-REF)* — UC-41.
+20. IA-REF Q1 : borne de la liste envoyée pour un champ « référence ». Appliqué : 200 éléments du type visé, les plus récemment modifiés, dit à l'aperçu (déjà inscrite en n° 14 du moment A de D-258 comme appliquée).
+21. IA-REF Q2 : un nom inconnu du poste, écrit dans un titre de la liste, n'est pas masqué (jusqu'à 200 titres, donc jusqu'à 200 noms en clair si le type visé a des titres qui sont des noms). Appliqué : accepté avec la mention fixe de l'aperçu (la mention a reçu « Accepter, avec mention (Recommandé) », n° 13 du moment A de D-258 ; la relecture demande de redire le risque des noms).
+22. IA-REF Q3 : « Annuler » quand l'élément désigné avant a été supprimé depuis. Appliqué : refus, rien n'est écrit ; la personne choisit la valeur à la main.
+
+*Sondages (SONDAGES)* — UC-22. (Les questions 7 et 8 de la fiche ont reçu une réponse en D-258, n° 5 et 6 du moment A.)
+23. SONDAGES Q1 : seuil des petits groupes. Appliqué : 5, par sondage et par question, réglable vers le haut seulement (la migration porte la garde `threshold >= 5`).
+24. SONDAGES Q2 : synthèse anonyme visible seulement après la clôture, sans réouverture. Appliqué : oui (une copie du sondage reste possible).
+25. SONDAGES Q3 : réponses nominatives dans le fichier du projet donné ou relayé. Appliqué : oui ; réponses anonymes jamais ; synthèse toujours.
+26. SONDAGES Q4 : conservation des réponses brutes. Appliqué : nominatives gardées (suppression manuelle) ; bulletins anonymes bruts supprimés à la clôture.
+27. SONDAGES Q5 : qui lit les réponses nominatives une à une. Appliqué : seulement qui peut modifier le projet ; les autres voient la synthèse.
+28. SONDAGES Q6 : commentaires libres en anonyme. Appliqué : permis avec avertissement, montrés seuls dans un ordre mélangé, jamais envoyés à une IA.
+29. SONDAGES Q9 : commentaires d'un sondage nominatif : qui lit le projet lit les textes sans les noms. Appliqué : oui ; autre voie : textes réservés à qui peut modifier le projet.
+30. SONDAGES Q10 : clôture sous le seuil. Appliqué : aucune synthèse, bulletins supprimés, pas de réouverture, une confirmation avec la phrase « Sous N réponses, aucune synthèse ne sera montrée » (autre voie : refuser de clore sans seconde confirmation).
+
+*Éditeur de texte (EDITEUR)* — UC-16. (La question 1, adresses `http://`, a reçu « Oui, avec un avertissement » en D-258.)
+31. EDITEUR Q2 : où ouvre-t-on un lien d'une carte ? Appliqué : ouverture directe sur l'éditeur ; un lien s'ouvre par Ctrl+K puis « Ouvrir le lien actuel » (autre voie : afficher la description en lecture d'abord).
+32. EDITEUR Q3 : une image écrite `![texte](adresse)` reste du texte, sans lien. Appliqué : oui.
+
+*Schémas (SCHEMAS)* — UC-16, UC-21.
+33. SCHEMAS Q1 : mention « React Flow » à l'écran (déjà n° 22 du moment A de D-258). Appliqué : gardée, sans abonnement, libellé français, aucune ouverture de page.
+34. SCHEMAS Q2 : carte reliée aux tâches, lecture de la réponse « il faut les deux » (déjà n° 3 du moment A de D-258). Appliqué : branche libre, tâche existante ou tâche créée depuis une branche (ajout retirable).
+35. SCHEMAS Q3 : export pour Visio : le `.vsdx` garde nœuds, liens et libellés mais pas le dessin. Appliqué : suffisant ; un export fidèle serait un travail en plus.
+36. SCHEMAS Q4 : un type « Schéma » dans les méthodes fournies ? Appliqué : non (choix de méthode, rien ajouté).
+
+*Gantt (GANTT-LIENS)* — UC-16, UC-20, UC-21.
+37. GANTT-LIENS Q1 : jours du décalage (déjà n° 19 du moment A de D-258). Appliqué : ceux de la personne responsable du successeur, sinon ceux de l'équipe avec mention.
+38. GANTT-LIENS Q2 : portefeuille et liens typés (déjà n° 20). Appliqué : « supprimé », « annulé » et « en retard » gardés, dates non comparées pour un lien autre que « fin → début, 0 jour ».
+39. GANTT-LIENS Q3 : où le repoussement s'applique (déjà n° 21). Appliqué : seulement depuis le Gantt.
+40. GANTT-LIENS Q4 : lien « début → fin » sans décalage. Appliqué : S peut finir la veille du début de P (même lecture des instants que « fin → début ») ; autre voie : un jour de chevauchement obligatoire.
+41. GANTT-LIENS Q5 : retard déjà là quand on touche un prédécesseur. Appliqué : chaque lien qui part d'un élément déplacé est respecté, un successeur déjà en retard est donc repoussé aussi, jamais avancé.
+42. GANTT-LIENS Q6 : lien ajouté ou changé dans le Gantt. Appliqué : seul ce lien est suivi depuis le prédécesseur ; les autres ne sont pas rouverts.
+43. **GANTT-LIENS Q7 (règle de départage).** Même lien posé sur deux postes : lequel garder ? Appliqué : le lien de plus petit identifiant reste (avec son type et son décalage), sans lien avec l'heure ; un retrait efface, pour la même paire, tout lien posé au plus tard à son heure ; un lien posé après le retrait reste ; parmi les liens restants, le plus petit identifiant reste. Autre voie : garder le premier reçu par le point (changement de la synchronisation, zone SD). Dépend des heures des postes.
+
+*Sous-tâches (BAO-2)* — UC-06, UC-16, UC-18, UC-42.
+44. BAO-2 Q1 : charge d'un parent. Appliqué : cumul = somme des sous-éléments, valeur propre du parent montrée à côté avec mention de l'écart (un parent chargé dont les sous-éléments sont chargés est encore compté deux fois dans l'onglet « Charge » : limite écrite).
+45. BAO-2 Q2 : dates d'un parent. Appliqué : calculées et montrées, jamais écrites.
+46. BAO-2 Q3 : avancement d'un parent. Appliqué : part des sous-éléments sans enfants terminés, annulés exclus ; part pondérée par la charge montrée en plus si la méthode suit la charge.
+47. BAO-2 Q4 : supprimer un parent. Appliqué : permis, les sous-éléments remontent à la racine avec « parent supprimé » ; restaurer le parent les remet en place.
+48. BAO-2 Q5 : quels éléments peuvent avoir un parent. Appliqué : tout élément du même projet, quel que soit son type.
+49. BAO-2 Q7 : où voir l'arbre. Appliqué : bascule « Liste » / « Arbre » dans chaque vue Liste, liste par défaut.
+50. BAO-2 Q8 : élément annulé qui a des sous-éléments. Appliqué : chaque élément annulé est hors des cumuls pour lui-même ; ses sous-éléments vivants comptent encore dans les cumuls de ses ancêtres. (La question 6, 10 niveaux au plus, est une décision de la coordination.)
+
+*Temps passés (BAO-4)* — UC-18.
+51. BAO-4 Q1 (reste de la question) : qui saisit et qui voit les temps d'une personne. Appliqué : chacun voit les siens ; le Responsable de projet et l'Administrateur saisissent pour une personne du projet et voient tout ; les autres comptes voient le total cumulé par élément ; l'Observateur ne saisit pas (n° 4).
+52. BAO-4 Q2 : reste à faire calculé ou réestimé. Appliqué : calculé (prévu − réalisé, jamais négatif) tant que personne ne l'a réestimé ; la réestimation passe avant.
+53. BAO-4 Q3 : valider les feuilles de temps. Appliqué : aucune validation ; un temps saisi compte tout de suite.
+54. BAO-4 Q4 : reste à faire d'un élément en retard. Appliqué : compté « non planifié », dit à l'écran.
+55. BAO-4 Q5 : note libre par temps saisi. Appliqué : non (minimisation).
+56. BAO-4 Q6 : qui peut rattacher une personne de la liste à un compte (aujourd'hui tout responsable de projet, sans trace au Journal). Appliqué : rien de changé hors du chantier ; l'écran dit pour quelle personne il saisit et le serveur refuse si le rattachement a changé.
+57. BAO-4 Q7 : le Journal du projet dit-il à tout lecteur qui a saisi des temps et pour qui ? Appliqué : oui, une ligne par enregistrement, sans jour ni quantité.
+58. BAO-4 Q8 : total du tableau, élément annulé. Appliqué : son prévu et son réalisé entrent dans les totaux, il n'a ni reste ni écart.
+59. BAO-4 Q9 : saisie sur un élément terminé ou annulé. Appliqué (le plus strict) : refusée, à l'écran et par appel direct ; il faut rouvrir l'élément.
+
+*Ressources (BAO-5)* — UC-18, UC-21. (La question 5, taux d'une personne retirée, a reçu « Garder (Recommandé) », n° 3.)
+60. BAO-5 Q1 : taux par personne ou par profil. Appliqué : un taux par personne, un seul en vigueur, sans date d'effet.
+61. BAO-5 Q2 et 2 bis : qui voit les taux et tout coût (par personne, par élément, total du projet). Appliqué : l'Administrateur et le Responsable de projet seulement ; les autres voient la charge.
+62. BAO-5 Q3 : compétences dans la fiche ressource. Appliqué : non construites (minimisation).
+63. BAO-5 Q4 : l'export anonymisé garde-t-il les taux ? Appliqué : non, le montant est retiré ; affectations sous pseudonyme.
+64. BAO-5 Q6 : part d'une personne retirée de la liste. Appliqué : reste comptée dans la charge, « sans ressource » et sans coût.
+65. BAO-5 Q7 : l'événement d'une affectation nomme les personnes et leurs parts (historique du poste, lecteurs de l'élément). Appliqué : écrit ; autre voie : « Affectations de A-1 modifiées ».
+
+*Météo et rapport (BAO-7)* — UC-15, UC-21, UC-29.
+66. BAO-7 Q1 : météo, niveaux, mots et qui la pose. Appliqué : trois niveaux (« Bon », « À surveiller », « En difficulté »), symbole et mot, posée par une personne qui peut modifier le projet, jamais calculée.
+67. BAO-7 Q2 : rapport de comité comme texte de plus dans « Communications ». Appliqué : oui, dix-septième texte, brouillon à valider.
+68. BAO-7 Q3 : diaporama de comité neutre ou modèle de l'organisation. Appliqué : présentation neutre générée par le produit.
+
+*Budget complet (BAO-8)* — UC-18.
+69. BAO-8 Q1 : atterrissage sans montant saisi. Appliqué : le plus grand de prévu, engagé et réalisé, champ « Atterrissage » facultatif.
+70. BAO-8 Q2 : plusieurs années. Appliqué : année civile de la date de chaque ligne ; pas d'enveloppe annuelle.
+71. BAO-8 Q3 : nature (investissement, fonctionnement) et forme de l'export ; montants écrits en texte dans le classeur (brique commune). Appliqué : champ liste de la méthode ; une feuille par blocs ; texte.
+72. BAO-8 Q4 : « reste à faire » du budget. Appliqué : reste à engager, reste à payer montré à côté.
+
+*Envoi par courriel (BAO-9)* — UC-25, UC-32, UC-39. (La question 1 est retirée.)
+73. BAO-9 Q2 : envoi quand il reste une valeur « à compléter ». Appliqué : envoi bloqué avec la liste des valeurs manquantes (« Copier » reste permis).
+74. BAO-9 Q3 : liste de destinataires gardée par communication. Appliqué : non.
+
+*Marchés et achats (BAO-10)* — UC-08, UC-15, UC-18.
+75. BAO-10 Q1 : commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi. Appliqué : pièces montrées à côté, valeur saisie jamais remplacée, alerte d'écart.
+76. BAO-10 Q2 : fournisseurs communs à tous les projets. Appliqué : un type « Fournisseur » par projet, aucun annuaire partagé.
+77. BAO-10 Q3 : marché qui sert plusieurs projets. Appliqué : un marché appartient à un projet ; un autre le cite par un lien ordinaire.
+
+*RAID (BAO-11)* — UC-15, UC-16, UC-17, UC-35.
+78. BAO-11 Q1 : « registre des problèmes » d'office dans les méthodes fournies. Appliqué : non, exemple à ajouter dans le Studio ; aucune méthode fournie changée.
+
+*Parties prenantes (BAO-12)* — UC-07, UC-08, UC-09, UC-16.
+79. BAO-12 Q1 : coordonnées dans le registre. Appliqué : non dans l'exemple recommandé (minimisation).
+80. BAO-12 Q2 : règle « un seul A » de la RACI. Appliqué : avertissement, jamais un refus.
+81. BAO-12 Q3 : qui voit influence et intérêt. Appliqué : droits ordinaires du type d'élément.
+82. BAO-12 Q4 : reprise des appréciations d'un autre projet. Appliqué : titre et personne repris ; appréciations reprises seulement sur choix explicite.
+
+*Modèles de livrables (BAO-13)* — UC-22 à UC-25.
+83. BAO-13 Q1 : jusqu'où va le « bilan généré ». Appliqué : étape 1 seulement (fiche projet et listes d'éléments) ; étapes, jalons et chiffres avec l'étape 2, si demandée.
+
+*Recette (BAO-14)* — UC-11, UC-16, UC-20, UC-25.
+84. BAO-14 Q1 : réserves d'une décision de jalon suivies une à une. Appliqué : non, l'onglet les cite en lecture.
+85. BAO-14 Q2 : forme de la réserve (pack SCR-P, point 15 déjà ouvert). Appliqué : l'exemple reprend la forme du type « Réserve » du pack, marquée « exemple, à valider ».
+
+*Changements (BAO-15)* — UC-16, UC-18, UC-19, UC-20.
+86. BAO-15 Q1 : impacts réglés dans la méthode fournie « par phases ». Appliqué : non, réglage au Studio ; aucune méthode fournie changée.
+87. BAO-15 Q2 : report au budget. Appliqué : ligne budgétaire nouvelle, montant prévu = impact, annulable ; enveloppe jamais changée (étape 4, non livrée).
+88. BAO-15 Q3 : report au planning et jalons d'étape. Appliqué : non, jalons en lecture (étape 3, non livrée).
+89. BAO-15 Q4 : « date réelle de fin ». Appliqué : déduite de l'historique, en lecture seule.
+90. BAO-15 Q5 : unité de l'impact sur le délai. Appliqué : jours de travail.
+
+*Portefeuille (BAO-17)* — UC-21, UC-36, UC-42.
+91. BAO-17 Q1 : critères proposés d'office. Appliqué : aucun.
+92. BAO-17 Q2 : les notes d'un projet voyagent-elles avec son fichier. Appliqué : non.
+93. BAO-17 Q3 : garder l'arbitrage retenu. Appliqué : non ; l'arbitrage se consigne comme une décision.
+
+*Duplication et répétition (BAO-18)* — UC-04, UC-05, UC-16, UC-36, UC-42. (La question 1, élargie, a reçu « Oui, elle compte (Recommandé) » en D-259.)
+94. BAO-18 Q2 : dupliquer un projet qu'on n'a pas en propre (prêté, copie partielle, copie rendue). Appliqué : refusé.
+95. BAO-18 Q3 : galerie de modèles de projet. Appliqué : non ; un projet clos ou archivé sert de modèle.
+
+*Agile (BAO-19)* — UC-07, UC-11, UC-16.
+96. BAO-19 Q1 : burndown, périmètre. Appliqué : (a) éléments et points actuels du sprint, phrase sous le graphique.
+97. BAO-19 Q2 : bloc agile d'office dans les méthodes fournies. Appliqué : non, par l'emplacement « Suivi agile » du Studio.
+98. BAO-19 Q3 : nom de l'onglet. Appliqué : « Suivi des sprints ».
+
+*Notifications et visa (BAO-21)* — UC-16, UC-27, UC-36, UC-37, UC-42. (La question 1 a reçu « Oui, « inscrit par » (Recommandé) » en D-259 ; les questions 2 et 3 sont retirées.)
+99. BAO-21 Q4 : « Pour vous » change-t-il le nombre du bouton « Rappels » ou la notification de bureau ? Appliqué : non, compteur distinct « Pour vous N ».
+100. BAO-21 Q5 : mots du visa. Appliqué : « Favorable », « Favorable avec réserves », « Défavorable » ; motif obligatoire pour les deux derniers (étape 3, non livrée).
+101. BAO-21 Q6 : compte qui ne lit qu'une partie d'un projet. Appliqué : « Pour vous » saute ce projet et le dit ; à trancher avant l'étape 3.
+
+*Analyses (BAO-22)* — UC-17, UC-18, UC-19.
+102. BAO-22 Q1 : Ishikawa et matrice en tableau ou en dessin. Appliqué : tableaux.
+103. BAO-22 Q2 : où voir les analyses. Appliqué : onglet « Analyses » dans chaque projet, groupe « Pilotage ».
+104. BAO-22 Q3 : Pareto, plus de 50 catégories. Appliqué : comptage refusé tout de suite avec une phrase, rien n'est regroupé.
+105. BAO-22 Q4 : historique d'une modification, garder le nouveau contenu ou le résumé seul. Appliqué : contenu nouveau gardé dans `changes` (64 Kio au plus) ; proposition à confirmer : résumé seul, à vérifier avec le responsable de SD.
+
+*Compléments (BAO-26)* — UC-09, UC-15, UC-16, UC-18.
+106. BAO-26 Q1 : estimation à trois points et type « Jalon » dans les méthodes fournies. Appliqué : non, aide du Studio.
+107. BAO-26 Q2 : glisser une date dans le calendrier. Appliqué : seule la date change ; bouton « Repousser les suivantes ».
+108. BAO-26 Q3 : lissage de la charge. Appliqué : propose dans les marges ; ce qui repousse la fin est montré à part, décoché.
+
+*Congés (BAO-27)* — UC-03, UC-18, UC-36, UC-37.
+109. BAO-27 Q1 : qui valide une demande d'absence. Appliqué : un Administrateur, ou le responsable (N+1) du compte.
+110. BAO-27 Q2 : la demande est-elle obligatoire. Appliqué : non.
+111. BAO-27 Q3 : qui voit qu'une demande a été faite, retirée ou refusée. Appliqué : la personne et qui valide ; rien au Journal de l'espace.
+112. BAO-27 Q4 : demandes exclues de l'export ordinaire et de l'export anonymisé. Appliqué : oui ; seule la sauvegarde complète les garde (n° 2).
+
+*Barre d'onglets (ONGLETS-PLUS)* — ergonomie de l'écran du projet.
+113. ONGLETS-PLUS : le menu « Plus » ne montre pas le nom des familles (un séparateur entre familles). Proposition du moment A gardée, non contestée.
+114. ONGLETS-PLUS (décision d'ORCH, à confirmer) : l'onglet « Schémas », sans famille, passe dans la famille « Documents » à l'étape 2 (passage sur `projectNavAdapter.ts` et `features/diagrams/index.tsx`) ; il tombe aujourd'hui dans la famille de repli « Suivi ».
