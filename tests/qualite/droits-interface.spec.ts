@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { api, createWorkspace, launch, nav, sandbox } from './aides';
+import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 /**
  * Échap sur un formulaire modifié ouvre la garde de sortie (UI-02, « Quitter sans enregistrer ? ») au lieu de
@@ -33,7 +34,7 @@ test('observateur : actions d’écriture proposées ou non, refus expliqué, ri
 
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Alpha' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator(`.view-list tr[data-item-ref="${item.ref}"]`)).toBeVisible();
   const add = page.getByRole('button', { name: '+ Action' });
   const offered = (await add.count()) > 0 && (await add.isEnabled());
