@@ -17,11 +17,12 @@ import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { dayNumber, isIsoDate } from '../../../../core/domain/dates';
 import { shiftWorkdays } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
-import { workdayGap } from '../../../../core/domain/workday-spans';
+import { planningSpan, workdayGap } from '../../../../core/domain/workday-spans';
 import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
 import { shiftDays } from '../gantt/gantt-dates';
 import { planMove } from '../gantt/gantt-model';
-import { NO_DATE, OUT_OF_RANGE } from './calendar-move-messages';
+import type { SuccessorWrites } from '../gantt/gantt-shift';
+import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, successorsLate, successorsUnplanned } from './calendar-move-messages';
 
 /** Clé du champ dont la date est montrée par le calendrier (rôle `date`, sinon `due`), ou `null`. */
 export function shownDateKey(def: MethodDefinition, item: Item): string | null {
@@ -85,4 +86,20 @@ export function planCalendarMove(def: MethodDefinition, item: Item, target: stri
 export function keyDelta(e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number | null {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
   return e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -7 : e.key === 'ArrowDown' ? 7 : null;
+}
+
+/**
+ * Période de planning de l'élément **après** le geste (`planningSpan`, comme « Repousser les suivantes ») : c'est elle que le contrôle des suivantes
+ * reçoit. Un type à rôles `date` et `due` dont la date est renseignée garde ainsi sa période début → échéance (la date montrée seule ne la change pas).
+ */
+export function spanAfterMove(def: MethodDefinition, item: Item, fields: Record<string, string>): { start: string; end: string } | null {
+  return planningSpan(def, { ...item, fields: { ...item.fields, ...fields } });
+}
+
+/** Phrases des suivantes après un geste écrit, et « Repousser les suivantes » offert ou non. `null` : liens non lus (droit absent ou pas encore lus). */
+export function successorsReport(late: SuccessorWrites | null): { parts: string[]; push: boolean } {
+  if (late === null) return { parts: [DEPS_UNREAD], push: false };
+  if (!late.ok) return { parts: [successorsUnplanned(late.why)], push: false };
+  if (late.writes.length === 0) return { parts: [], push: false };
+  return { parts: [successorsLate(late.writes.map((w) => w.ref)), ONLY_BY_BUTTON], push: true };
 }

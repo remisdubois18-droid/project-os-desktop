@@ -462,3 +462,46 @@ trouvé » (avertissements UC_PARTAGE UC-16 et UC-18 seulement, connus).
 
 **Demandes au coordinateur** : aucune nouvelle. **Questions au propriétaire** : question 2 inchangée (proposition appliquée : bouton
 « Repousser les suivantes », jamais d'eux-mêmes).
+
+## Relance 1 de l'étape 3 (2026-11-20) — réserves mineures de la relecture indépendante (« conforme avec réserves »)
+
+Partie de la tête de `claude/bao-26-complements` (`97b9a26`). Seules les quatre réserves sont traitées.
+
+**Corrections.**
+1. Liens non lus (`links.data` vaut `null` : pas le droit `links.list`, ou liens pas encore lus) : la phrase du geste dit désormais
+   « Dépendances non lues : suivantes non vérifiées. », sans bouton ; « Repousser les suivantes » dit la même phrase si les liens
+   deviennent illisibles entre-temps (au lieu de ne rien faire). `REPORT_DEPS_UNREAD` de BAO-15 n'est **pas** réemployé : il vit dans
+   `src/renderer/features/changes/ReportSection.tsx` de la branche `claude/bao-15-changements`, non intégrée ici, et parle de successeurs
+   « non repoussés » ; phrase propre `DEPS_UNREAD` (`calendar-move-messages.ts`), à rapprocher à l'intégration si le coordinateur le veut.
+2. Contrôle des suivantes : il reçoit la période de planning de l'élément **après** le geste (`spanAfterMove` → `planningSpan`, la même
+   lecture que « Repousser les suivantes »), et non plus `start = end = date` pour un type à rôles `date` et `due` dont la date est
+   renseignée (cas qui pouvait annoncer à tort des suivantes en retard). Phrases et offre du bouton sorties dans une fonction pure
+   `successorsReport` (`calendar-move-plan.ts`) pour être essayées.
+3. Essai « droit refusé » ajouté (`rights.value = false` : phrase `READONLY_RIGHTS`, rien de glissable, aucun raccourci).
+4. `dropShift` du Gantt n'est pas réemployé parce qu'il ramène la date déposée au jour de travail suivant, ce que D-136 (4) interdit
+   ici (la date prend exactement le jour visé, la vue le dit) ; le plan passe par `planMove` avec son propre décalage.
+
+**Écart au passage borné, à accepter par le coordinateur** : `CalendarView.tsx` l. 54-55 porte deux lignes que la fiche ne cite pas
+— le commentaire `// Glisser une date (BAO-26, étape 3) : …` et l'appel `const move = useCalendarMove(ctx);`. Sans cet appel unique, les
+gestionnaires des cases, ceux des pastilles et la zone du message ne partageraient pas un même état. Aucune logique de date n'y est écrite.
+
+**Fichiers modifiés** : `src/renderer/features/projects/calendar-move/calendar-move-plan.ts` (`spanAfterMove`, `successorsReport`),
+`calendar-move-messages.ts` (`DEPS_UNREAD`), `use-calendar-move.tsx` (emploi des deux fonctions ; `pushSuccessors` dit `DEPS_UNREAD`),
+`tests/unit-web/bao26-calendrier.test.ts` (4 essais), cette fiche. `CalendarView.tsx` non touché dans cette relance.
+
+**Commandes exécutées (sorties réelles).**
+- Rouge d'abord : `npx vitest run tests/unit-web/bao26-calendrier.test.ts` → « Tests 3 failed | 15 passed (18) » (`spanAfterMove is not a
+  function`, `successorsReport is not a function`) ; l'essai « droit refusé » passait déjà (couverture manquante, pas un défaut).
+  Avec le code : « Tests 18 passed (18) ».
+- Mutations tuées 5/5 : période = date montrée seule (l'ancien défaut, 2 échecs) ; liens non lus sans phrase (l'ancien défaut, 1) ;
+  bouton non offert quand des suivantes sont en retard (1) ; champs d'avant le geste gagnant sur ceux du geste (1) ; droit refusé sans
+  phrase de refus dans `use-calendar-move.tsx` (1).
+- `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Voisins (un vitest) : `bao26-calendrier`, `bao26-jalons`, `t8-calendrier-ecrans`, `t8-calendrier-textes`, `gantt-liens-ecran`,
+  `gantt-liens-suites-bao3`, `bao3-bascule-gantt`, `tests/unit/onglets-projet-garde` : « Test Files 8 passed (8) / Tests 79 passed (79) ».
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao26-calendrier.spec.ts` :
+  « 1 passed (6.6s) ».
+
+**Limites.** La phrase des liens non lus est couverte par l'essai pur de `successorsReport`, pas par un e2e en équipe sans `links.list`.
+Pour un type à rôles `date` et `due`, une suivante déjà en retard avant le geste sera annoncée après un geste sur la date seule (la période
+de planning n'a pas changé) : c'est l'état réel des liens, non une conséquence du geste. Suites complètes non rejouées.
