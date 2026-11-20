@@ -22,6 +22,11 @@ const WS = { kind: 'workspace' } as const;
 const READ = { kind: 'nature', nature: 'read' } as const;
 /** Écriture des éléments (groupe « items ») : le droit qui porte la saisie de ses temps et la réestimation (D-260). */
 const WRITE_ITEMS = { kind: 'group', group: 'items', nature: 'write' } as const;
+/**
+ * Le **droit nommé** de la saisie (D-261) : les deux capacités « Saisir ses propres temps passés » et « Réestimer le reste à faire d'un
+ * élément dont on a la charge ». Un rôle les porte par leur nom (Valideur, rôle sur mesure) ou par l'écriture des éléments (Contributeur).
+ */
+const OWN_TIMES: readonly AccessPermission[] = ['timesheets.set', 'timesheets.setRemaining'].map((method) => ({ grant: { kind: 'capability', method }, scope: WS }));
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
 
@@ -39,6 +44,13 @@ const refused = async (p: Promise<unknown>) => {
   }
   throw new Error('Un refus était attendu.');
 };
+
+/**
+ * Permissions du compte Valideur des essais : le rôle prédéfini, **avec** le droit nommé de la saisie. Tant que la Demande D14 (deux lignes
+ * dans `src/core/access/presets.ts`, hors de ce chantier) n'est pas versée, le préréglage seul ne le porte pas : il est ajouté ici, pour
+ * essayer la règle du serveur. L'essai « Demande D14 » plus bas dit, lui, si le préréglage le porte.
+ */
+const VALIDEUR = (preset: (key: string) => readonly AccessPermission[]): readonly AccessPermission[] => [...preset('valideur'), ...OWN_TIMES];
 
 async function team() {
   env = testEnv();
@@ -63,6 +75,8 @@ async function team() {
     paul: await account('Paul', preset('responsable-projet')),
     claire: await account('Claire', preset('contributeur')),
     olga: await account('Olga', preset('observateur')),
+    // Véra : le rôle prédéfini « Valideur » (D-261 : il saisit ses propres temps).
+    vera: await account('Véra', VALIDEUR(preset)),
     // Compte limité à un autre projet ; compte limité à un type d'élément ; compte limité à un seul élément ; compte sans personne liée.
     // Sophie : Contributrice du seul projet Beta. Théo et Léa écrivent les éléments d'Alpha, mais n'en lisent qu'une partie.
     sophie: await account('Sophie', preset('contributeur'), { kind: 'project', projectId: beta }),
@@ -72,13 +86,15 @@ async function team() {
   };
   // Liste des personnes : le nom d'un compte actif désigne ce compte (la personne lui est liée). Nina n'y est pas ; Hugo n'a pas de compte.
   let people = (await a.call('people.list')).people;
-  for (const name of ['Marc', 'Paul', 'Claire', 'Olga', 'Sophie', 'Théo', 'Léa', 'Hugo']) people = (await a.call('people.add', { name })).people;
+  for (const name of ['Marc', 'Paul', 'Claire', 'Olga', 'Véra', 'Sophie', 'Théo', 'Léa', 'Hugo']) people = (await a.call('people.add', { name })).people;
   const person = (name: string) => people.find((p) => p.name === name)!.id;
   const as = (accountId: string) => a.call('access.selectAccount', { accountId });
   const denials = () => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'`)!.n;
   const entries = () => a.requireSession().db.all<{ item_id: string; person_id: string; day: string; quantity: number }>('SELECT item_id, person_id, day, quantity FROM timesheets_entries ORDER BY item_id, person_id, day');
-  return { a, alpha, beta, a1, a2, b1, ids, person, as, denials, entries };
+  return { a, alpha, beta, a1, a2, b1, ids, person, as, denials, entries, account, preset };
 }
+
+const presetCovers = (key: string, method: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions.some((p) => p.scope.kind === 'workspace' && !p.rule && selectorCovers(p.grant, RULES.get(method)!));
 
 describe('BAO-4 : catalogue', () => {
   it('lectures toujours permises avec contrôle de l’appelant ; saisir ses temps et réestimer : écriture des éléments du projet (D-260) ; « pour une autre personne » : groupe Budget et charge', () => {
@@ -99,12 +115,21 @@ describe('BAO-4 : catalogue', () => {
     expect([...RULES.values()].filter((r) => r.module === 'timesheets').map((r) => r.status).sort()).toEqual(['always', 'always', 'precise', 'precise', 'precise', 'precise']);
   });
 
-  it('rôles prédéfinis : Contributeur, Responsable de projet et Administrateur saisissent leurs temps ; Observateur et Valideur lisent seulement', () => {
-    const covers = (key: string, method: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions.some((p) => p.scope.kind === 'workspace' && !p.rule && selectorCovers(p.grant, RULES.get(method)!));
+  it('rôles prédéfinis (D-260, D-261) : Contributeur, Responsable de projet et Administrateur saisissent leurs temps ; l’Observateur lit seulement ; seuls le Responsable et l’Administrateur saisissent pour une autre personne', () => {
     for (const m of ['timesheets.set', 'timesheets.setRemaining']) {
-      for (const key of ['administrateur', 'responsable-projet', 'contributeur']) expect(covers(key, m), `${key} ${m}`).toBe(true);
-      for (const key of ['observateur', 'valideur']) expect(covers(key, m), `${key} ${m}`).toBe(false);
+      for (const key of ['administrateur', 'responsable-projet', 'contributeur']) expect(presetCovers(key, m), `${key} ${m}`).toBe(true);
+      expect(presetCovers('observateur', m), `observateur ${m}`).toBe(false);
     }
+    for (const m of ['timesheets.setFor', 'timesheets.erasePerson']) {
+      for (const key of ['administrateur', 'responsable-projet']) expect(presetCovers(key, m), `${key} ${m}`).toBe(true);
+      for (const key of ['contributeur', 'valideur', 'observateur']) expect(presetCovers(key, m), `${key} ${m}`).toBe(false);
+    }
+  });
+
+  it('Demande D14 (D-261) : le rôle prédéfini « Valideur » porte le droit nommé — ses propres temps et son reste à faire, par leur nom, sans l’écriture des éléments', () => {
+    for (const m of ['timesheets.set', 'timesheets.setRemaining']) expect(presetCovers('valideur', m), `valideur ${m}`).toBe(true);
+    // Toujours aucune modification d'élément, et rien pour une autre personne.
+    for (const m of ['items.update', 'items.create', 'timesheets.setFor', 'timesheets.erasePerson']) expect(presetCovers('valideur', m), `valideur ${m}`).toBe(false);
   });
 });
 
@@ -156,7 +181,7 @@ describe('BAO-4 : droits en équipe', () => {
       await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a1.id, day: TUE, quantity: 2 }] });
       const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Claire') });
       expect(week).toMatchObject({ canManage: true, person: { name: 'Claire' } });
-      expect(week.people.map((p) => p.name)).toEqual(['Claire', 'Hugo', 'Léa', 'Marc', 'Olga', 'Paul', 'Sophie', 'Théo']);
+      expect(week.people.map((p) => p.name)).toEqual(['Claire', 'Hugo', 'Léa', 'Marc', 'Olga', 'Paul', 'Sophie', 'Théo', 'Véra']);
       expect(week.rows.find((r) => r.itemId === w.a1.id)!.cells).toEqual([{ day: MON, quantity: 1 }]);
       const row = (await w.a.call('timesheets.summary', { projectId: w.alpha })).rows.find((r) => r.itemId === w.a1.id)!;
       expect(row.byPerson).toEqual([
@@ -202,6 +227,72 @@ describe('BAO-4 : droits en équipe', () => {
     await w.as(w.ids.claire);
     expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: MON, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
     expect(w.entries()).toHaveLength(2);
+  }, 120_000);
+
+  it('Valideur (D-261) : saisit, corrige et retire ses propres temps, réestime le reste de l’élément dont il a la charge ; refusé pour une autre personne et pour modifier un élément', async () => {
+    const w = await team();
+    // Un élément dont Véra a la charge (créé par l'administrateur).
+    const a3 = await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Visa', fields: { responsable: 'Véra', charge: 3 } });
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 3 }] });
+    await w.as(w.ids.vera);
+    // Ses temps : saisie, correction, retrait — sur un élément dont elle n'a pas la charge aussi (elle le lit).
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: a3.id, day: MON, quantity: 1 }, { itemId: w.a1.id, day: TUE, quantity: 0.5 }] })).toEqual({ written: 2, removed: 0 });
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: a3.id, day: MON, quantity: 2 }, { itemId: w.a1.id, day: TUE, quantity: null }] })).toEqual({ written: 1, removed: 1 });
+    const mine = () => w.entries().filter((e) => e.person_id === w.person('Véra')).map((e) => `${e.item_id === a3.id ? 'Visa' : 'autre'} ${e.day} ${e.quantity}`);
+    expect(mine()).toEqual([`Visa ${MON} 2`]);
+    const week = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
+    expect(week).toMatchObject({ self: { name: 'Véra' }, person: { name: 'Véra' }, people: [{ name: 'Véra' }], canManage: false });
+    // Son reste à faire : l'élément dont elle a la charge, lui seul.
+    const s = await w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: a3.id, remaining: 4 });
+    expect(s.rows.find((r) => r.itemId === a3.id)).toMatchObject({ actual: 2, remaining: 4, canReestimate: true });
+    expect(s.rows.filter((r) => r.itemId !== a3.id).map((r) => r.canReestimate)).toEqual([false, false]);
+    expect(s.canManage).toBe(false);
+    expect(s.rows.find((r) => r.itemId === w.a1.id)!.byPerson).toBeUndefined();
+    expect(w.denials()).toBe(0);
+    // Le reste d'un élément dont elle n'a pas la charge : garde du service, rien d'écrit.
+    expect(await refused(w.a.call('timesheets.setRemaining', { projectId: w.alpha, itemId: w.a1.id, remaining: 1 }))).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('personne en charge') });
+    // Pour une autre personne : refus du contrôle d'accès (`timesheets.setFor` inchangé), y compris pour une personne sans compte ;
+    // la feuille d'une autre personne ne lui est pas rendue ; une feuille affichée pour une autre personne n'est pas enregistrée.
+    for (const other of ['Paul', 'Hugo']) {
+      const r = await refused(w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person(other), entries: [{ itemId: a3.id, day: MON, quantity: 1 }] }));
+      expect(r, other).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Opération refusée : le compte « Véra » n’a pas la permission') });
+    }
+    expect(await refused(w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Paul') }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, expectedPersonId: w.person('Paul'), entries: [{ itemId: a3.id, day: TUE, quantity: 1 }] }))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refused(w.a.call('timesheets.erasePerson', { projectId: w.alpha, personId: w.person('Paul') }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Elle ne modifie toujours aucun élément.
+    expect(await refused(w.a.call('items.update', { id: a3.id, rev: a3.rev, title: 'Visa bis' }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Rien d'écrit pour une autre personne ; les temps de Paul sont intacts ; une seule réestimation.
+    expect(mine()).toEqual([`Visa ${MON} 2`]);
+    expect(w.entries().filter((e) => e.person_id !== w.person('Véra')).map((e) => `${e.person_id} ${e.quantity}`)).toEqual([`${w.person('Paul')} 3`]);
+    expect(w.a.requireSession().db.all<{ item_id: string; remaining: number }>('SELECT item_id, remaining FROM timesheets_remaining')).toEqual([{ item_id: a3.id, remaining: 4 }]);
+    // Journal : sa saisie y est dite sans jour ni quantité, comme pour tout compte.
+    const lines = w.a.requireSession().db.all<{ data: string }>(`SELECT data FROM events WHERE action = 'timesheets.entries_set' AND entity_id = ? ORDER BY seq`, `${w.alpha}:${w.person('Véra')}`).map((e) => e.data);
+    expect(lines).toHaveLength(2);
+    for (const l of lines) {
+      expect(l).toContain('ses propres temps');
+      expect(l).not.toContain(MON);
+    }
+  }, 120_000);
+
+  it('rôle sur mesure (D-261) : le droit nommé « Saisir ses propres temps passés » seul suffit à saisir les siens, dans le projet de l’attribution seulement ; sans lui, rien', async () => {
+    const w = await team();
+    const b2 = await w.a.call('items.create', { projectId: w.beta, typeKey: 'action', title: 'Appui', fields: { responsable: 'Ugo', charge: 1 } });
+    // Ugo : lectures de l'espace, et le seul droit de saisir ses temps, attribué sur Beta. Il ne tient pas la réestimation.
+    const reads = await w.a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: READ, scope: WS }] });
+    const ugo = await w.account('Ugo', [OWN_TIMES[0]!], { kind: 'project', projectId: w.beta });
+    await w.a.call('access.assign', { accountId: ugo, roleId: reads.id, scope: WS });
+    await w.a.call('people.add', { name: 'Ugo' });
+    await w.as(ugo);
+    expect(await w.a.call('timesheets.set', { projectId: w.beta, entries: [{ itemId: b2.id, day: MON, quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    // Dans Alpha, qu'il lit : pas de droit de saisie. La réestimation, non accordée : refusée même sur l'élément dont il a la charge.
+    for (const p of [w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: MON, quantity: 1 }] }), w.a.call('timesheets.setRemaining', { projectId: w.beta, itemId: b2.id, remaining: 2 })]) {
+      expect(await refused(p)).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Opération refusée : le compte « Ugo » n’a pas la permission') });
+    }
+    expect((await w.a.call('timesheets.summary', { projectId: w.beta })).rows.map((r) => r.canReestimate)).toEqual([false, false]);
+    expect(await refused(w.a.call('timesheets.setFor', { projectId: w.beta, personId: w.person('Paul'), entries: [{ itemId: b2.id, day: MON, quantity: 1 }] }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.entries().map((e) => `${e.item_id === b2.id} ${e.quantity}`)).toEqual(['true 1']);
   }, 120_000);
 
   it('compte sans personne liée : refusé par le service, personne n’est créée', async () => {

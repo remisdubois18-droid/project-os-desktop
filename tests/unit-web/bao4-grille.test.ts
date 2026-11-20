@@ -60,6 +60,9 @@ describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
       const r = entryAccess({ projectWritable: true, permission });
       expect(r.editable, permission).toBe(false);
       expect(r.reason, permission).toContain('lire les temps de ce projet, pas d’en saisir');
+      // D-261 : la saisie tient à un droit nommé, qu'un Valideur porte sans modifier les éléments ; la raison nomme ce droit.
+      expect(r.reason, permission).toContain('« Saisir ses propres temps passés »');
+      expect(r.reason, permission).not.toContain('modifier les éléments');
     }
     // Projet clôturé, archivé ou prêté : lecture seule pour tous, raison sur le projet (elle passe avant celle du droit).
     for (const permission of ['yes', 'no'] as const) {

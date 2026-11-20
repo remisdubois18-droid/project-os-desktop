@@ -338,9 +338,15 @@ quand : aucune note, aucune heure de début ni de fin.
 **Qui saisit et qui voit quoi** :
 
 - chacun voit **ses propres temps**, sur les éléments qu’il lit ;
-- seul un compte qui peut **modifier les éléments du projet** saisit ses temps et réestime un reste à faire : le Contributeur, le Responsable de projet
-  et l’Administrateur. Un compte en **lecture seule** (Observateur, Valideur) lit sa feuille et le tableau, sans rien saisir : les cases sont
-  désactivées et l’écran en dit la raison. Si un responsable du projet a saisi des temps pour lui, il les voit ;
+- saisir ses temps et réestimer un reste à faire tiennent à deux **droits nommés**, « Saisir ses propres temps passés » et « Réestimer le reste à
+  faire d’un élément dont on a la charge ». Un rôle les porte de deux façons : par l’écriture des éléments du projet (Contributeur, Responsable de
+  projet, Administrateur), ou **par leur nom**, sans pouvoir modifier les éléments : c’est le cas du **Valideur**, qui saisit ses propres temps et
+  réestime le reste des éléments dont il a la charge, jamais les temps d’une autre personne. Un rôle sur mesure suit la même règle : ajoutez-lui ces
+  deux capacités dans « Membres et rôles ». Aucune règle ne tient au nom du rôle ;
+- un compte en **lecture seule** (Observateur) lit sa feuille et le tableau, sans rien saisir : les cases sont désactivées et l’écran en dit la
+  raison. Si un responsable du projet a saisi des temps pour lui, il les voit ;
+- **limite** : un rôle « Valideur » déjà créé dans votre espace est une copie du rôle prédéfini, faite à sa création ; il ne reçoit pas ces deux
+  capacités tout seul. Une personne qui gère les droits les lui ajoute dans « Membres et rôles » ;
 - un responsable du projet (droit « Saisir les temps d’une autre personne », tenu par le Responsable de projet et l’Administrateur) saisit pour toute
   personne de la liste, même sans compte, et voit les temps de toutes ;
 - les autres comptes voient seulement le **total par élément**, cumulé depuis le début, jamais par jour ni par semaine. **Limite** : pour un élément
