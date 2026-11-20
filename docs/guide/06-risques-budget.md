@@ -492,8 +492,22 @@ illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet
 
 ## Analyses du projet
 
-L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, dans chaque projet quelle que soit sa méthode. Une analyse est un
+L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, **selon la méthode** du projet. Une analyse est un
 **instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
+
+**Où l’onglet apparaît.** Il est présent :
+
+- dans les projets d’une **méthode complète** de la bibliothèque (méthodes prêtes à l’emploi : Étapes contrôlées, Management de projet, Cycle en V,
+  Services et changements, Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles, Scrum, Kanban, Hybride), sans réglage ;
+- dans les projets d’une méthode dont le Studio a coché la case **« Onglet « Analyses » dans les projets de cette méthode »** (onglet « Types
+  d’éléments » du brouillon ; la case ajoute le bloc « modules.analyses », qui ne porte aucun réglage) ;
+- dans tout projet qui **a déjà des analyses**, archivées comprises : aucune analyse n’est cachée.
+
+Il est **absent par défaut** des méthodes simples fournies avec le logiciel (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre) et
+des méthodes de l’espace qui n’ont pas la case : un onglet de plus peut alourdir une méthode simple, surtout pour une personne qui débute.
+
+Limite : une **copie** d’une méthode de la bibliothèque faite dans le Studio devient une méthode de l’espace ; elle n’a l’onglet que si la case est
+cochée (cochez-la avant de publier la copie, si ses projets en ont besoin).
 
 - **Nouvelle analyse** : choisissez la sorte, puis « Créer ». Changez le titre et le contenu, puis « Enregistrer ». Si quelqu’un d’autre a modifié
   l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») ; quand la version plus récente est arrivée sur ce poste,

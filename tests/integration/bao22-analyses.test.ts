@@ -337,3 +337,36 @@ describe('rejeu : projet clos sur ce poste, opération faite ailleurs avant la c
     expect((await app.call('analysis.get', { projectId: alpha, id: created })).title).toBe('Faite sur A');
   });
 });
+
+describe('relance D-264, étape R-1 : onglet selon la méthode (données du projet, contrôle du bloc)', () => {
+  beforeEach(open);
+
+  it('`projects.get` rend `moduleData.analyses` faux avant une analyse, vrai après (même archivée)', async () => {
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(false);
+    const a = await app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Diagnostic' });
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(true);
+    expect((await app.call('projects.get', { id: beta })).moduleData.analyses).toBe(false);
+    await app.call('analysis.archive', { projectId: alpha, id: a.id, rev: a.rev });
+    expect((await app.call('projects.get', { id: alpha })).moduleData.analyses).toBe(true);
+  });
+
+  it('bloc `modules.analyses: {}` publié ; `{ x: 1 }` refusé à la publication et à l’import, avec une phrase', async () => {
+    const draftWith = async (key: string, block: unknown) => {
+      const d = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key, name: `Méthode ${key}` });
+      const definition = { ...d.definition, modules: { ...(d.definition.modules ?? {}), analyses: block } };
+      await app.call('methods.updateDraft', { key: d.key, version: d.version, definition });
+      return { key: d.key, version: d.version, definition };
+    };
+    const ok = await draftWith('test.analyses', {});
+    expect(await app.call('methods.validate', { definition: ok.definition })).toEqual({ issues: [] });
+    await app.call('methods.publish', { key: ok.key, version: ok.version });
+    expect((await app.call('projects.create', { name: 'Gamma', methodKey: ok.key })).id).toBeTruthy();
+
+    const bad = await draftWith('test.analyses_faux', { x: 1 });
+    const phrase = 'Le bloc « modules.analyses » ne porte aucun réglage : la clé « x » n’est pas permise.';
+    expect((await app.call('methods.validate', { definition: bad.definition })).issues).toEqual([{ path: 'modules.analyses.x', message: phrase }]);
+    await expect(app.call('methods.publish', { key: bad.key, version: bad.version })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('methods.get', { key: bad.key, version: bad.version })).status).toBe('draft');
+    await expect(app.call('methods.importDefinition', { definition: { ...bad.definition, key: 'test.importee' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
