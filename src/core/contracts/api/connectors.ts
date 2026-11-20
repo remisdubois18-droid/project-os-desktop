@@ -238,6 +238,17 @@ export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
  * pèse environ 1,8 fois la pièce, soit moins de 4 Mo. Borne prudente, à confirmer sur un compte réel.
  */
 export const M365_ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * BAO-9, étape 2 : compte rendu publié joint à un message de la messagerie du projet (SMTP). Champs facultatifs, mêmes
+ * formes que pour Microsoft 365 : `minutes` joint une version **publiée** du compte rendu de la réunion `meetingId`
+ * (obligatoire dans ce cas), au format choisi ; le fichier est celui de `meetings.exportMinutes`. Même valeur à l'aperçu
+ * et à l'envoi. **Pas de `projectId`** : le projet est celui du compte de messagerie ; une réunion d'un autre projet est
+ * refusée avant toute lecture. Sans `minutes`, `meetingId` est seulement contrôlé (réunion du projet du compte).
+ */
+const mailMinutesInput = {
+  meetingId: idSchema.optional(),
+  minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+};
 /** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 const m365MailInput = {
   ...mailSendInput,
@@ -356,9 +367,9 @@ export const connectorsParams = {
   /** Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. */
   'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional() }),
   /** Aperçu exact de l'envoi (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.mailSend`. */
-  'connectors.mailPreviewSend': z.strictObject(mailSendInput),
+  'connectors.mailPreviewSend': z.strictObject({ ...mailSendInput, ...mailMinutesInput }),
   /** Envoi confirmé : accord explicite et empreinte de l'aperçu ; trace sans le texte (empreinte et taille). */
-  'connectors.mailSend': z.strictObject({ ...mailSendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  'connectors.mailSend': z.strictObject({ ...mailSendInput, ...mailMinutesInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
   'connectors.mailSends': z.strictObject({ id: idSchema }),
 
   /*
@@ -791,6 +802,12 @@ export interface MailSendPreview {
   message: string;
   size: number;
   fingerprint: string;
+  /**
+   * BAO-9, étape 2 : compte rendu publié joint (`minutes`), sinon `null`. Avec une pièce, `message` est le message
+   * `multipart/mixed` exact, pièce encodée comprise, et `fingerprint` couvre aussi la dernière version publiée.
+   * Facultatif dans la forme (rendu par la messagerie depuis l'étape 2 ; `M365MailPreview` l'exige).
+   */
+  attachment?: M365MailAttachment | null;
 }
 
 export interface MailSendTrace {

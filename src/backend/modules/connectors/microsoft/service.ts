@@ -29,10 +29,9 @@
  *   travail privé créé puis effacé ici ; il part en pièce jointe d'un message `multipart/mixed`. L'empreinte de
  *   l'accord couvre le message entier, pièce comprise, et la dernière version publiée.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { extname, isAbsolute, join } from 'node:path';
-import { CONNECTOR_MAX_BYTES, M365_ATTACHMENT_MAX_BYTES } from '../../../../core/contracts/api/connectors';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, isAbsolute } from 'node:path';
+import { CONNECTOR_MAX_BYTES } from '../../../../core/contracts/api/connectors';
 import type {
   ConnectorRemoteTest,
   IncomingCalendarConfig,
@@ -65,6 +64,7 @@ import { isWithinDirectory } from '../../../util/paths';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
+import { MINUTES_CONTENT_TYPES, minutesPiece } from '../minutes-piece';
 import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
 import { openAuthorization } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
@@ -103,11 +103,6 @@ export interface MicrosoftPorts {
   exportMinutes(p: { meetingId: string; version: number; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
 }
 
-/** Type de contenu de la pièce jointe, par format du compte rendu exporté. */
-const MINUTES_CONTENT_TYPES = {
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  html: 'text/html; charset=utf-8',
-} as const;
 const MINUTES_FORMAT_LABELS = { docx: 'document Word', html: 'page web' } as const;
 
 interface AccountRow {
@@ -163,12 +158,6 @@ interface MailInput {
   subject: string;
   body: string;
   minutes?: { version: number; format: 'docx' | 'html' } | undefined;
-}
-
-/** Pièce jointe prête : ce que l'aperçu en dit, et ses octets. */
-interface Piece {
-  info: M365MailAttachment;
-  content: Buffer;
 }
 
 interface InviteInput extends Omit<InvitationInput, 'location'> {
@@ -844,7 +833,7 @@ export class MicrosoftService {
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     const subject = p.subject.trim();
     // Pièce jointe : après tous les contrôles sans lecture (compte, usage, projet, réunion du projet, adresses, objet).
-    const piece = p.minutes ? await this.minutesPiece(p.meetingId, p.minutes) : null;
+    const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
     const minute = this.minute();
     const bodySha256 = sha256(new TextEncoder().encode(p.body));
     const stamp = checksumOf({ a: r.id, to, s: subject, b: bodySha256, minute, ...(piece ? { piece: piece.info.sha256 } : {}) }).slice(0, 24);
@@ -867,35 +856,6 @@ export class MicrosoftService {
     });
     const request: GraphRequest = { method: 'POST', target: 'me/sendMail', headers: { 'content-type': 'text/plain' }, body: Buffer.from(message, 'utf8').toString('base64') };
     return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute, attachment: piece?.info } };
-  }
-
-  /**
-   * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe. Lecture de la réunion et fabrication du
-   * fichier par l'API (`meetings.get`, `meetings.exportMinutes`) : droits du compte de l'appel, version non publiée
-   * refusée, aucune seconde fabrication du document. Le fichier passe par un dossier de travail privé du poste, hors
-   * de l'espace, effacé dans tous les cas.
-   */
-  private async minutesPiece(meetingId: string | undefined, want: { version: number; format: 'docx' | 'html' }): Promise<Piece> {
-    if (!meetingId) throw new PosError('VALIDATION', 'Le compte rendu joint est celui d’une réunion : envoyez-le depuis l’écran de cette réunion. Rien n’a été envoyé.');
-    const versions = (await this.ports.meeting(meetingId)).minutesVersions.map((v) => v.version);
-    if (versions.length === 0) throw new PosError('VALIDATION', 'Cette réunion n’a pas de compte rendu publié. Publiez le compte rendu avant de l’envoyer. Rien n’a été envoyé.');
-    if (!versions.includes(want.version)) throw new PosError('VALIDATION', `La version ${want.version} du compte rendu n’est pas publiée. Rien n’a été envoyé.`);
-    const tooBig = (size: number) =>
-      new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 2 Mo, Project OS ne le joint pas (il n’envoie pas en plusieurs morceaux). Rien n’a été envoyé.`);
-    const dir = mkdtempSync(join(tmpdir(), 'pos-m365-cr-'));
-    try {
-      const out = await this.ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
-      // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).
-      if (!out.written || !isWithinDirectory(dir, out.written.path)) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
-      // Taille lue sur le fichier lui-même, avant de le charger.
-      const onDisk = statSync(out.written.path).size;
-      if (onDisk > M365_ATTACHMENT_MAX_BYTES) throw tooBig(onDisk);
-      const content = readFileSync(out.written.path);
-      if (content.length > M365_ATTACHMENT_MAX_BYTES) throw tooBig(content.length);
-      return { content, info: { fileName: out.fileName, format: want.format, version: want.version, latestVersion: Math.max(...versions), size: content.length, sha256: sha256(content) } };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   }
 
   async mailPreview(p: MailInput): Promise<M365MailPreview> {

@@ -6,7 +6,7 @@
  * puis `connectors.mailSend`) et le compte Outlook de la personne (Microsoft 365, `connectors.m365MailPreview` puis
  * `connectors.m365MailSend`). Rien n'est envoyé sans l'aperçu exact rendu par le serveur et l'accord de la personne.
  */
-import type { M365Account, MailAccount } from '../contracts/api/connectors';
+import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
 
 export type SendRouteKind = 'smtp' | 'outlook';
 
@@ -83,6 +83,11 @@ export function sendBlock(draft: MailDraft, recipients: readonly string[]): stri
   return null;
 }
 
+/** Formats du compte rendu joint (ceux du contrat, `M365_MINUTES_FORMATS`) : libellé du choix, nom dans une phrase. */
+export type MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
+export const MINUTES_FORMAT_LABELS: Record<MinutesFormat, string> = { docx: 'Document Word (.docx)', html: 'Page web (.html)' };
+export const MINUTES_FORMAT_NAMES: Record<MinutesFormat, string> = { docx: 'document Word', html: 'page web' };
+
 /** Réunion citée par la communication, avec la dernière version publiée de son compte rendu. */
 export interface CitedMinutes {
   meetingId: string;
@@ -91,7 +96,7 @@ export interface CitedMinutes {
 }
 
 /**
- * Compte rendu joignable par Outlook : seulement si la communication cite une réunion (`meetingId`) qui a une version
+ * Compte rendu joignable (par Outlook et, depuis l'étape 2, par la messagerie du projet) : seulement si la communication cite une réunion (`meetingId`) qui a une version
  * publiée (`published`, lu par l'onglet). Sinon `null` : rien à joindre.
  */
 export function citedMinutes(meetingId: string | null, published: readonly { id: string; title: string; version: number }[]): CitedMinutes | null {
