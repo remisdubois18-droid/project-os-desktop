@@ -34,7 +34,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(16); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36) : les assertions par clé lisent la première entrée, la 1.0.0
+  await expect(list.locator('[data-library]')).toHaveCount(26); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) : les assertions par clé lisent la première entrée, la 1.0.0
   await expect(list.locator('[data-library="pret.services"]').first()).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
   await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Pas encore dans l’espace');
