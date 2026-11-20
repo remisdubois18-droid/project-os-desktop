@@ -7,7 +7,7 @@
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
 import { useContext, useId, useState, type FormEvent } from 'react';
-import type { Survey, SurveyExportContent, SurveyExportFormat, SurveyListEntry } from '../../../core/contracts/api/surveys';
+import { surveyDefinition, type Survey, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
   SURVEY_MIN_THRESHOLD,
@@ -391,7 +391,9 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
     // Bulletins d'une ouverture non retenue encore tenus ici : leur suppression est dite avant d'être demandée.
     const held = survey.uncounted;
     if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: held ? `${message}\n\n${uncountedDraftNote(held)}` : message, confirmLabel: held ? 'Ouvrir le sondage et supprimer ces bulletins' : 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: held !== null }))) return;
-    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, station: survey.station, ...(held ? { discardBallots: true } : {}) }));
+    // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : le point la refuse si ce n'est pas le sondage de l'équipe,
+    // et les autres postes reçoivent ce questionnaire avec elle.
+    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, station: survey.station, definition: surveyDefinition(survey), ...(held ? { discardBallots: true } : {}) }));
   };
   const close = async () => {
     const message = anonymous
@@ -400,7 +402,7 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
     if (!(await askConfirm({ title: 'Clore ce sondage ?', message, confirmLabel: 'Clore le sondage', cancelLabel: 'Le laisser ouvert', danger: anonymous }))) return;
     if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev }))) results.reload();
   };
-  const reopen = () => run(() => call('survey.open', { id: survey.id, rev: survey.rev }));
+  const reopen = () => run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
   const copy = async () => {
     const r = await run(() => call('survey.copy', { id: survey.id }));
     if (r) {
@@ -436,7 +438,7 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
       <ErrorBanner error={error} />
       {survey.closingUndone && (
         <p className="banner banner-warning" role="alert" data-survey="cloture-defaite">
-          {closingUndoneNote(survey.uncounted, survey.state === 'closed')}
+          {closingUndoneNote(survey.uncounted, survey.state)}
         </p>
       )}
       {!survey.closingUndone && survey.uncounted !== null && (
