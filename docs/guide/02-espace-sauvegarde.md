@@ -62,7 +62,7 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 >
 > **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
 > d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export n’en contient pas. L’écran le
-> rappelle sous **Sauvegarder cet espace**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, closez le sondage
+> rappelle sous **Sauvegarder cet espace** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
 > avant de la créer : à la clôture, seuls les résultats figés restent.
 >
 > **Authenticité** : le chiffrement authentifié garantit que le fichier n’est ni tronqué ni altéré ; il ne prouve
@@ -203,12 +203,26 @@ Les deux formes suivent la même règle sur les autres comptes :
   de quatre mots. Un nom déjà connu de l’espace (compte, liste des personnes, champ « personne ») est remplacé dans
   tous les cas.
   Un identifiant de connexion fait d’un nombre n’est gardé hors de sa case que s’il a un à trois chiffres : un matricule
-  ou un numéro de téléphone est remplacé partout. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
+  ou un numéro de téléphone est remplacé partout — sauf là où ce nombre est autre chose : dans une date (« 19/11/2026 »,
+  « 19 novembre 2026 »), dans un montant (« 2026 € », « 2026,50 »), dans le port d’une adresse (« :8080 ») et comme
+  valeur nue d’une donnée technique rangée en JSON (« "size":104233 »), qui reste lisible. Conséquence : un matricule
+  enregistré comme un nombre nu dans une telle donnée y reste ; une année écrite seule (« Budget 2026 ») est remplacée
+  si « 2026 » est le libellé d’un compte — préférez un libellé distinctif. Un nom entre guillemets devant une adresse
+  est reconnu dans une donnée technique jusqu’à deux niveaux d’imbrication ; plus profond, seule l’adresse est
+  remplacée. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
   d’une personne (onglet Ressources) et l’empreinte de son nom ; les paramètres des opérations du journal de ce poste
-  qui n’ont jamais été envoyées (saisies propres au poste : taux, temps passés d’une personne, liste des personnes). Les
+  restées sur ce poste (saisies propres au poste : taux, temps passés d’une personne, liste des personnes ; opérations
+  interrompues ou en attente d’envoi). Les
   temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
-  Le titre d’une « partie prenante » est traité comme un nom : il est remplacé, partout où il est écrit. Dans un
+  Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
+  dans l’historique. Règle : un titre qui a la forme d’un nom de personne — deux à quatre mots commençant par une
+  majuscule (« Octave Lemarchand ») — ou qui est un nom de la liste des personnes est remplacé partout où il est écrit ;
+  tout autre titre (« Presse », « Usagers », « Direction », « Durand ») n’est remplacé que là où il sert de titre
+  (l’élément, son historique, une proposition) : le mot reste ailleurs dans le document. Pour qu’une personne nommée
+  d’un seul mot soit remplacée partout, choisissez-la dans le champ « personne » de la partie prenante ou inscrivez-la
+  dans la liste des personnes. Un titre plus long que la personne choisie (« Inès Rochebrune (riveraine) ») est remplacé
+  en entier, sous le numéro de cette personne. Dans un
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).

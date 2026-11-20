@@ -348,7 +348,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     unit: technique('unité de charge'),
     updated_at: DATE,
   },
-  // Journal local des opérations du poste (BAO-4 D12, BAO-5 D8) : `params` est retiré pour une opération jamais envoyée.
+  // Journal local des opérations du poste (BAO-4 D12, BAO-5 D8) : `params` est retiré pour une opération restée sur ce poste (en attente d'envoi comprise).
   sync_ops: {
     local_seq: technique('rang local de l’opération'),
     id: ID,

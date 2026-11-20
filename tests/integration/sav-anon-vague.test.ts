@@ -6,7 +6,7 @@
  * - BAO-5 D1 : aucun montant de taux, aucune empreinte de nom ; la personne d'un taux ou d'une affectation ne se relie qu'à
  *   un pseudonyme ;
  * - BAO-4 D1 : lignes de temps des autres personnes gardées, sous le pseudonyme de la personne ;
- * - BAO-4 D12, BAO-5 D8 : paramètres des opérations du journal local du poste (`sync_ops`) jamais envoyées ;
+ * - BAO-4 D12, BAO-5 D8 : paramètres des opérations du journal local du poste (`sync_ops`) restées sur ce poste ;
  * - BAO-7 D2, BAO-21 D1 : note de météo d'un rapport, « @Nom » d'un commentaire (texte libre : noms connus remplacés).
  */
 import { readFileSync } from 'node:fs';
@@ -314,7 +314,7 @@ describe('poste relié à un point : journal local des opérations (`sync_ops`)'
     expect(JSON.stringify(ops)).toContain('Gaspard Retiré');
   });
 
-  it('export anonymisé : les paramètres d’une opération jamais envoyée sont retirés ; une opération envoyée garde les siens', () => {
+  it('export anonymisé : les paramètres d’une opération restée sur ce poste sont retirés ; une opération reçue par le point garde les siens', () => {
     const ops = anon.table('sync_ops').rows;
     expect(ops.length).toBe(clear.table('sync_ops').rows.length);
     const kept = ops.filter((r) => !WITHHELD_SYNC_STATES.has(String(r.state)));

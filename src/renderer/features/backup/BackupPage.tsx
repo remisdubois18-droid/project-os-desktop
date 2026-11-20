@@ -113,6 +113,10 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
         Une copie chiffrée de l’espace est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans la synchronisation.
       </p>
+      <p className="muted small" data-testid="backup-schedule-station-data">
+        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans
+        motif) ; un export n’en contient pas.
+      </p>
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
       {data && <ScheduleState data={data} />}
