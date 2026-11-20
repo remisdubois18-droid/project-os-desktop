@@ -2,7 +2,8 @@
  * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonctions pures : le **plan** de l'export
  * (`dashboardExportPlan`, la disposition choisie, D-264) et sa mise en tableaux (`dashboardPrintDocument`) à partir du
  * calcul unique du tableau de bord (`computeCockpit`, `viewCardEntries`, `core/domain/cockpit.ts`) et des lectures
- * facultatives faites par le serveur (jalon de l'étape, budget, risques, propositions, dernières modifications). Le même
+ * facultatives faites par le serveur (jalon de l'étape, budget, risques, propositions, dernières modifications, documents,
+ * météo, marchés et achats). Le même
  * document sert au PDF (`printHtml`) et au classeur (`printWorkbook`).
  *
  * Disposition suivie (relance D-264) : la composition de la méthode (`dashboard.cards`) ou, sans composition, la
@@ -11,13 +12,16 @@
  * absents, listes de vues comprises. Les listes sont **entières** (l'écran n'en montre que les premières), sauf
  * « Dernières modifications », bornée à 8 comme l'écran. Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon
  * de sortie de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative
- * (« aujourd'hui ») : la date de situation est écrite en tête. Un encart affiché que le fichier ne reprend pas est nommé
- * (`omitted`, tableau « Encarts non repris ») ; « Météo » et « Marchés et achats » le sont jusqu'aux étapes E3 et E4
- * (D-265) ; « Documents à examiner » est repris depuis l'étape E2.
+ * (« aujourd'hui ») : la date de situation est écrite en tête. Tous les encarts connus sont repris (« Documents à
+ * examiner » depuis l'étape E2, « Météo du projet » et « Marchés et achats » depuis les étapes E3 et E4, D-265) ; seul un
+ * encart de module inconnu, ajouté plus tard sans lecture pour l'export, est nommé (`omitted`, tableau « Encarts non
+ * repris »). Météo et marchés : texte et chiffres par les règles du noyau de leurs modules (`weatherCardText`,
+ * `procurementCockpitFigures`), les mêmes que les encarts de l'écran (CH-12).
  */
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
+import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
 import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
@@ -25,10 +29,13 @@ import { viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cock
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import { journalActionText } from '../journal/action-labels';
+import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
+import { procurementCockpitFigures } from '../procurement/screen';
+import { weatherCardText, type WeatherCardSource } from '../reports/weather';
 import type { PrintDocument, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -50,7 +57,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { risks: 'risks', finance: 'budget', documents: 'documents' };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { reports: 'weather', risks: 'risks', finance: 'budget', procurement: 'procurement', documents: 'documents' };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -141,6 +148,10 @@ export interface DashboardPrintInput {
   activity?: HistoryEvent[];
   /** Documents du projet (`documents.list`, non archivés) ; absents : non lus. */
   documents?: DocumentSummary[];
+  /** Dernier point d'avancement (`report.latest`) ; `null` : aucun point ; absent : non lu. */
+  weather?: WeatherCardSource | null;
+  /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
+  procurement?: ProcurementSummary;
   footer: string;
 }
 
@@ -180,10 +191,13 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   ];
 }
 
+/** Titre du tableau des risques : celui de l'encart de l'écran et de la boîte (`MODULE_DASHBOARD_CARDS`). */
+const RISKS_HEADING = 'Risques principaux';
+
 function risksTable(r: RiskRegister): PrintTable {
-  if (!r.configured) return note('Risques ouverts', r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.');
+  if (!r.configured) return note(RISKS_HEADING, r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.');
   return {
-    heading: counted('Risques ouverts', r.rows.length),
+    heading: counted(RISKS_HEADING, r.rows.length),
     columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'État'],
     rows: r.rows.map((row) => [row.ref, row.title, row.level?.label ?? 'Non coté', row.score === null ? NO_VALUE : String(row.score), or(row.owner), or(row.stateLabel)]),
   };
@@ -207,8 +221,9 @@ function proposalsTable(list: Proposal[] | undefined): PrintTable {
   if (!list) return note('Propositions à valider', 'Votre compte ne lit pas les propositions de ce projet.');
   return {
     heading: counted('Propositions à valider', list.length),
-    columns: ['Proposition', 'Proposé par', 'Le'],
-    rows: list.map((p) => [`${PROPOSAL_KIND_PREFIX[p.kind] ?? ''}${p.payload.title}`, or(p.createdBy), dateTime(p.createdAt)]),
+    columns: ['Proposition', 'Origine', 'Proposé par', 'Le'],
+    // Origine : table unique du noyau, comme l'écran (une origine inconnue est écrite telle quelle).
+    rows: list.map((p) => [`${PROPOSAL_KIND_PREFIX[p.kind] ?? ''}${p.payload.title}`, PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind, or(p.createdBy), dateTime(p.createdAt)]),
   };
 }
 
@@ -281,10 +296,49 @@ function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
   return { heading: counted('Documents à examiner', rows.length), columns: ['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner'], rows };
 }
 
+/**
+ * « Météo du projet » (étape E3) : les lignes de l'encart, par la règle du noyau de BAO-7 (`weatherCardText`, Demande
+ * BAO-16-R2) : météo en mot et symbole, point (date et auteur), commentaire. Sans point, ou compte qui ne lit pas les points
+ * (non demandé), la phrase de l'écran (l'encart, qui lit par `callIfAllowed`, rend alors aussi « aucun point »).
+ */
+function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
+  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src ?? null).lines.map((l) => [l]) };
+}
+
+/**
+ * « Marchés et achats » (étape E4) : chiffres par la règle du noyau de BAO-10 (`procurementCockpitFigures`, Demande
+ * BAO-16-R3), libellés de l'encart ; alertes « danger » d'abord, **toutes** (l'écran en montre 4). Non lu, non configuré :
+ * la phrase de l'écran.
+ */
+function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
+  const heading = 'Marchés et achats';
+  if (!s) return [note(heading, 'Lecture des marchés et achats non accordée à votre rôle.')];
+  if (!s.configured) return [note(heading, s.explanations[0]?.text ?? NO_VALUE)];
+  const f = procurementCockpitFigures(s);
+  const amount = (v: number) => `${formatAmount(v)} ${f.currency}`;
+  const alerts = 'Alertes des marchés et achats';
+  return [
+    {
+      heading,
+      columns: ['Mesure', 'Valeur'],
+      rows: [
+        ['Marchés ouverts', String(f.openContracts)],
+        ['Consommé (marchés ouverts)', amount(f.consumed)],
+        ['Facturé (marchés ouverts)', amount(f.invoiced)],
+      ],
+    },
+    f.alertCount === 0
+      ? note(alerts, 'Aucune alerte sur les marchés et achats.')
+      : { heading: counted(alerts, f.alertCount), columns: ['Niveau', 'Message'], rows: f.alerts.map((a) => [a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
+  ];
+}
+
 function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
+  if (key === 'reports') return [weatherTable(input.weather)];
+  if (key === 'procurement') return procurementTables(input.procurement);
   if (key === 'documents') return [documentsTable(input.documents)];
   if (key === 'finance') return input.budget ? budgetTables(input.budget) : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
-  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note('Risques ouverts', 'Votre compte ne lit pas les risques de ce projet.')];
+  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, 'Votre compte ne lit pas les risques de ce projet.')];
   return [];
 }
 

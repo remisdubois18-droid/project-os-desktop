@@ -15,6 +15,9 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { withRecommendedFinance } from '../../src/core/finance';
+import { formatAmount } from '../../src/core/finance/format';
+import { procurementCockpitFigures, withRecommendedProcurement } from '../../src/core/procurement';
+import { WEATHER_CARD_EMPTY, weatherCardText } from '../../src/core/reports/weather';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
@@ -62,7 +65,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity' | 'documents')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
+type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity' | 'documents' | 'weather' | 'procurement')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
 const exportTo = (name: string, extra: Extra = {}) =>
   app.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, name), ...extra } as never);
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
@@ -116,10 +119,11 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).not.toContain('Retard du prestataire');
     expect(html).toContain('Votre compte ne lit pas le budget de ce projet.');
     expect(html).not.toContain('Secret ailleurs');
-    // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Risques, Budget, « À vérifier »,
-    // Propositions, Dernières modifications, Documents à examiner (E2), puis « Encarts non repris » (Météo : étape E3).
+    // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Météo (E3), Risques, Budget, Documents à
+    // examiner (E2), « À vérifier », Propositions, Dernières modifications ; plus rien d'omis (méthode sans marchés).
     expect(r.tables).toBe(14);
-    expect(r.omitted.map((o) => o.label)).toEqual(['Météo du projet']);
+    expect(r.omitted).toEqual([]);
+    expect(html).not.toContain('Encarts non repris');
   });
 
   it('classeur : une feuille, valeurs du même calcul, relu par le lecteur du produit', async () => {
@@ -144,7 +148,7 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toContain(phases.milestoneLabel!);
     expect(html).toContain('<h2>Budget</h2>');
     expect(html).toMatch(/<td>Montant prévu<\/td><td>1\s500 €<\/td>/);
-    expect(html).toContain('Risques ouverts (1)');
+    expect(html).toContain('Risques principaux (1)');
     expect(html).toContain('Retard du prestataire');
   });
 });
@@ -481,3 +485,163 @@ describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous
   });
 });
 
+
+describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les droits)', () => {
+  // Lignes du tableau `heading` (après sa ligne de colonnes), jusqu'au tableau suivant de cette méthode (« Risques
+  // principaux », rang 20) : le lecteur du produit saute les lignes vides.
+  const rowsAfter = (rows: string[][], heading: string) => {
+    const at = rows.findIndex((x) => x[0] === heading);
+    expect(at, heading).toBeGreaterThan(0);
+    return rows.slice(at + 2, rows.findIndex((x, i) => i > at && x[0]!.startsWith('Risques principaux')));
+  };
+
+  it('point publié : le texte de l’encart (`weatherCardText`), PDF et classeur ; place de l’encart dans la disposition', async () => {
+    await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'bad', weatherNote: 'Prestataire en retard sur la recette.' });
+    const latest = (await app.call('report.latest', { projectId }))!;
+    const expected = weatherCardText(latest.report).lines;
+    expect(expected[0]).toBe('⛈ En difficulté');
+    const r = await exportTo('meteo.xlsx', { format: 'xlsx', sections: ['weather'] });
+    expect(r.omitted).toEqual([]);
+    const rows = xlsxRows(r.path);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual(expected.map((l) => [l]));
+    await exportTo('meteo.pdf', { sections: ['weather'] });
+    const html = lastHtml();
+    for (const l of expected) expect(html).toContain(`<td>${l}</td>`);
+    // Rang 5 : premier encart de module, juste après « Décisions attendues ».
+    const h = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]!);
+    expect(h[h.findIndex((x) => x.startsWith('Décisions attendues')) + 1]).toBe('Météo du projet');
+  });
+
+  it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, la phrase de l’écran', async () => {
+    const r = await exportTo('sans-point.xlsx', { format: 'xlsx', sections: ['weather'] });
+    expect(rowsAfter(xlsxRows(r.path), 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
+    await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'good', weatherNote: 'Point publié non lu.' });
+    const detail = await app.call('projects.get', { id: projectId });
+    const calls: string[] = [];
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const x = await exportDashboard(ctx, { projectId, today: TODAY, sections: [], format: 'xlsx', targetPath: join(env.root, 'non-lu.xlsx'), overwrite: false });
+    expect(calls).not.toContain('report.latest');
+    const rows = xlsxRows(x.path);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
+    expect(JSON.stringify(rows)).not.toContain('Point publié non lu.');
+  });
+
+  it('encart masqué par la disposition : absent, jamais lu même demandé', async () => {
+    await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'watch', weatherNote: 'Caché' });
+    const detail = await app.call('projects.get', { id: projectId });
+    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: [], hidden: ['module:reports'], known: [] } });
+    const calls: string[] = [];
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), app.call(m as never, a as never)) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const r = await exportDashboard(ctx, { projectId, today: TODAY, sections: ['weather'], format: 'xlsx', targetPath: join(env.root, 'masque.xlsx'), overwrite: false });
+    expect(calls).not.toContain('report.latest');
+    const rows = xlsxRows(r.path);
+    expect(rows.map((x) => x[0])).not.toContain('Météo du projet');
+    expect(JSON.stringify(rows)).not.toContain('Caché');
+  });
+
+  it('compte qui ne lit pas les points : section non demandée, aucun refus inscrit, phrase de l’écran ; demandée quand même : erreur claire, rien d’écrit', async () => {
+    await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'bad', weatherNote: 'Réservé' });
+    // `report.latest` est du groupe `projects` : ce compte lit le projet par la seule capacité `projects.get`.
+    await member('Sans météo', [{ grant: { kind: 'capability', method: 'projects.get' }, scope: WS }, group('items'), canExport]);
+    const before = denials();
+    const r = await exportTo('sans-meteo.xlsx', { format: 'xlsx' });
+    expect(denials()).toBe(before);
+    const rows = xlsxRows(r.path);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
+    expect(JSON.stringify(rows)).not.toContain('Réservé');
+    await expect(exportTo('force-meteo.xlsx', { format: 'xlsx', sections: ['weather'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(join(env.root, 'force-meteo.xlsx'))).toBe(false);
+  });
+});
+
+describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` sous les droits)', () => {
+  let pId: string;
+  let mKey: string;
+  const HOSTILE = '<script>alert(1)</script> & "q" =HYPERLINK("http://x")';
+  beforeEach(async () => {
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao16m', name: 'Méthode marchés BAO-16' });
+    const def: MethodDefinition = withRecommendedProcurement(withRecommendedFinance(draft.definition));
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await app.call('methods.publish', { key: draft.key, version: draft.version });
+    mKey = draft.key;
+    pId = (await app.call('projects.create', { name: 'Achats', code: 'ACH', methodKey: mKey })).id;
+    const fo = await app.call('items.create', { projectId: pId, typeKey: 'fournisseur', title: 'Fournisseur' });
+    const mc = await app.call('items.create', { projectId: pId, typeKey: 'marche', title: HOSTILE, fields: { numero: 'M-1', titulaire: fo.id, montant_initial: 1000, plafond: 1000, date_fin: '2040-12-31', preavis_jours: 60 } });
+    await app.call('items.create', { projectId: pId, typeKey: 'commande', title: 'Commande 1', fields: { marche: mc.id, montant: 1250.5 } });
+    await app.call('items.create', { projectId: pId, typeKey: 'facture', title: 'Facture 1', fields: { marche: mc.id, montant: 400 } });
+  });
+  const exportP = (name: string, extra: Extra = {}) => exportTo(name, { projectId: pId, ...extra });
+
+  it('mêmes chiffres que l’encart (`procurementCockpitFigures` sur `procurement.summary`), PDF et classeur ; alertes', async () => {
+    const s = await app.call('procurement.summary', { projectId: pId });
+    const f = procurementCockpitFigures(s);
+    expect(f.openContracts).toBe(1);
+    expect(f.alertCount).toBeGreaterThan(0);
+    const r = await exportP('marches.xlsx', { format: 'xlsx', sections: ['procurement'] });
+    expect(r.omitted).toEqual([]);
+    const rows = xlsxRows(r.path);
+    expect(rows).toContainEqual(['Marchés ouverts', String(f.openContracts)]);
+    expect(rows).toContainEqual(['Consommé (marchés ouverts)', `${formatAmount(f.consumed)} ${f.currency}`]);
+    expect(rows).toContainEqual(['Facturé (marchés ouverts)', `${formatAmount(f.invoiced)} ${f.currency}`]);
+    expect(rows).toContainEqual([`Alertes des marchés et achats (${f.alertCount})`]);
+    for (const a of f.alerts) expect(rows.some((x) => x[1] === a.message)).toBe(true);
+    await exportP('marches.pdf', { sections: ['procurement'] });
+    expect(lastHtml()).toContain('<h2>Marchés et achats</h2>');
+    expect(lastHtml()).toContain(`<td>Marchés ouverts</td><td>${f.openContracts}</td>`);
+  });
+
+  it('texte hostile (titre d’un marché repris par une alerte) : échappé dans le PDF, texte sans formule dans le classeur', async () => {
+    await app.call('report.create', { projectId: pId, reportDate: '2031-01-28', weather: 'bad', weatherNote: HOSTILE });
+    const s = await app.call('procurement.summary', { projectId: pId });
+    expect(s.alerts.some((a) => a.message.includes('<script>'))).toBe(true);
+    await exportP('hostile.pdf', { sections: ['procurement', 'weather'] });
+    const html = lastHtml();
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    const r = await exportP('hostile.xlsx', { format: 'xlsx', sections: ['procurement', 'weather'] });
+    const sheet = zipEntries(r.path).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
+    expect(sheet).not.toMatch(/<(?:\w+:)?f[\s>/]/);
+    expect(sheet).not.toContain('<script>');
+    expect(sheet).toContain('=HYPERLINK(&quot;http://x&quot;)');
+    for (const c of sheet.match(/<c [^>]*>/g)!) expect(c).toContain('t="inlineStr"');
+  });
+
+  it('encart masqué : absent, jamais lu même demandé ; méthode sans bloc : encart absent', async () => {
+    const detail = await app.call('projects.get', { id: pId });
+    await app.call('ui.setPreferences', { scope: `dashboard:${mKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey: mKey, seenMethodVersion: detail.method.version, order: [], hidden: ['module:procurement'], known: [] } });
+    const calls: string[] = [];
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), app.call(m as never, a as never)) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const r = await exportDashboard(ctx, { projectId: pId, today: TODAY, sections: ['procurement'], format: 'xlsx', targetPath: join(env.root, 'm-masque.xlsx'), overwrite: false });
+    expect(calls).not.toContain('procurement.summary');
+    expect(xlsxRows(r.path).map((x) => x[0])).not.toContain('Marchés et achats');
+    // Projet de la méthode sans bloc (premier projet) : encart absent, même demandé.
+    const other = await exportTo('sans-bloc.xlsx', { format: 'xlsx', sections: ['procurement'] });
+    expect(xlsxRows(other.path).map((x) => x[0])).not.toContain('Marchés et achats');
+    expect(other.omitted).toEqual([]);
+  });
+
+  it('compte qui ne lit pas les marchés : section non demandée, aucun refus inscrit, phrase de l’écran ; demandée quand même : erreur claire', async () => {
+    await member('Sans marchés', [group('projects'), group('items'), canExport]);
+    const before = denials();
+    const r = await exportP('sans-marches.xlsx', { format: 'xlsx' });
+    expect(denials()).toBe(before);
+    const rows = xlsxRows(r.path);
+    const at = rows.findIndex((x) => x[0] === 'Marchés et achats');
+    expect(rows[at + 2]).toEqual(['Lecture des marchés et achats non accordée à votre rôle.']);
+    expect(rows.some((x) => x[0]?.startsWith('Alertes des marchés'))).toBe(false);
+    await expect(exportP('force-marches.xlsx', { format: 'xlsx', sections: ['procurement'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(join(env.root, 'force-marches.xlsx'))).toBe(false);
+  });
+});

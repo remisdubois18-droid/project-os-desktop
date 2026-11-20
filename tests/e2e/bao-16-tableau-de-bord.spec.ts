@@ -9,6 +9,10 @@
  * (un encart masqué, un encart déplacé), puis « Exporter… » en Excel : le classeur suit l'ordre de l'écran et n'a pas
  * l'encart masqué ; méthode composée avec une liste de vue (`pret.hybride` 1.0.0, « Itération en cours ») : tableau présent,
  * liste entière.
+ *
+ * Étapes E3 et E4 : méthode avec le bloc `modules.procurement` et un point d'avancement publié : « Météo du projet » (texte
+ * de l'encart) et « Marchés et achats » (chiffres de l'encart) dans le PDF et le classeur ; Lou, qui lit les points mais pas
+ * les marchés, reçoit la météo et la phrase de l'écran pour les marchés, sans refus inscrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -16,6 +20,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
+import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
@@ -62,7 +67,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Exports'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao16', name: 'Méthode BAO-16' });
-  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedFinance(draft.definition) });
+  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedProcurement(withRecommendedFinance(draft.definition)) });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode BAO-16/ }).check();
@@ -76,6 +81,10 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await mk('decision', 'Choisir l’hébergeur', { date_decision: '2041-02-15' });
   await mk('reunion', 'Comité de pilotage', { date_reunion: '2041-02-10' });
   await mk('ligne_budgetaire', 'Licences', { montant_prevu: 1500 });
+  // Étapes E3 et E4 : un point d'avancement publié, un marché ouvert avec une commande.
+  await api(page, 'report.create', { projectId, reportDate: '2041-01-28', weather: 'watch', weatherNote: 'Recette décalée.' });
+  const mc = await mk('marche', 'Marché de maintenance', { numero: 'M-1', montant_initial: 1000, plafond: 1000, date_fin: '2049-12-31' });
+  await mk('commande', 'Commande 1', { marche: (mc as { id: string }).id, montant: 250 });
 
   await ongletProjet(page, 'Tableau de bord');
   const open = page.locator('[data-export="dashboard"]');
@@ -96,7 +105,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const text = await pdfText(pdf);
   expect(Math.round(text.width)).toBe(595);
   expect(Math.round(text.height)).toBe(842);
-  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Recenser les besoins', '10/01/2001', 'Comité de pilotage', 'Décisions attendues', 'Budget', 'Montant prévu', 'Produit par Project OS']) expect(text.text, w).toContain(w);
+  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Recenser les besoins', '10/01/2001', 'Comité de pilotage', 'Décisions attendues', 'Budget', 'Montant prévu', 'Météo du projet', 'À surveiller', 'Recette décalée.', 'Marchés et achats', 'Marchés ouverts', 'Produit par Project OS']) expect(text.text, w).toContain(w);
+  expect(text.text).not.toContain('Encarts non repris');
   await dialog.locator('[data-export-close="dashboard"]').click();
   await expect(dialog).toBeHidden();
 
@@ -111,6 +121,11 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   expect(rows[0]![0]).toBe('Tableau de bord — Refonte intranet');
   expect(rows.some((r) => r.includes('Recenser les besoins'))).toBe(true);
   expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500 €$/.test(r[1]!))).toBe(true);
+  expect(rows).toContainEqual(['⛅ À surveiller']);
+  expect(rows).toContainEqual(['Recette décalée.']);
+  expect(rows).toContainEqual(['Marchés ouverts', '1']);
+  expect(rows.some((r) => r[0] === 'Consommé (marchés ouverts)' && /^250\s/.test(r[1]!))).toBe(true);
+  expect(rows.map((r) => r[0])).not.toContain('Encarts non repris');
   await dialog.locator('[data-export-close="dashboard"]').click();
 
   // Compte en équipe sans droit sur le budget : l'export ne demande pas le budget et n'inscrit aucun refus.
@@ -147,6 +162,10 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const limitedText = JSON.stringify(xlsxRows(limited));
   expect(limitedText).toContain('Recenser les besoins');
   expect(limitedText).not.toContain('Montant prévu');
+  // Lou lit les points (groupe « projets ») mais pas les marchés (groupe « finance ») : météo écrite, marchés par la phrase de l'écran.
+  expect(limitedText).toContain('Recette décalée.');
+  expect(limitedText).toContain('Lecture des marchés et achats non accordée à votre rôle.');
+  expect(limitedText).not.toContain('Marchés ouverts');
   await app.close();
 });
 

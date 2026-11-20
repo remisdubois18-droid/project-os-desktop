@@ -24,6 +24,8 @@ export const DASHBOARD_SECTION_METHODS: Record<DashboardExportSection, string> =
   proposals: 'proposals.list',
   activity: 'history.list',
   documents: 'documents.list',
+  weather: 'report.latest',
+  procurement: 'procurement.summary',
 };
 
 /** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`) que le compte lit. */
@@ -33,7 +35,10 @@ export async function dashboardExportSections(plan: Pick<DashboardExportPlan, 's
   return out;
 }
 
-/** Texte de la boîte : les encarts repris, dans l'ordre ; les encarts affichés non repris, s'il y en a. */
+/**
+ * Texte de la boîte : les encarts repris, dans l'ordre. « Non repris » n'apparaît que pour un encart de module inconnu,
+ * ajouté plus tard sans lecture pour l'export (`omitted` non vide) ; tout encart connu est repris (D-265, m5).
+ */
 export function dashboardExportText(plan: DashboardExportPlan): { intro: string; notes: string[] } {
   return {
     intro: `Le tableau de bord du projet à la date du jour, tel que vous le voyez : ${plan.cards.map((c) => c.label).join(', ')}.`,
