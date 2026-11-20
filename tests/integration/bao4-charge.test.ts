@@ -1,6 +1,6 @@
 /**
  * BAO-4 étape 2 (UC-18) — le reste à faire dans la charge du projet, par le serveur : `finance.workload` compte le reste d'un élément
- * qui a des temps ou un reste réestimé, réparti du lendemain du jour du serveur à sa fin ; un élément en retard garde son reste « non
+ * qui a des temps ou un reste réestimé, réparti à partir du jour du serveur inclus (R-a) jusqu'à sa fin ; un élément en retard garde son reste « non
  * planifié » ; le reste suit les parts de BAO-5 ; sans aucun temps, les nombres sont ceux d'avant. En lecture partielle, le recalcul
  * du contrôle d'accès applique la même règle **aux seuls éléments lus** : rien d'un élément non lu (ni son reste, ni sa personne, ni la
  * phrase de son retard) n'entre dans la réponse, et aucun refus n'est inscrit. Prévu par personne d'après les affectations.
@@ -21,7 +21,7 @@ const FAR = '2031-03-14';
 const PAST = '2020-01-03';
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
-const RULE = 'compte pour son reste à faire, réparti du lendemain du';
+const RULE = 'compte pour son reste à faire, réparti à partir du';
 const LATE = 'ce reste est compté « non planifié », il n’est reporté sur aucune date.';
 
 let env: TestEnv | undefined;
@@ -191,7 +191,7 @@ describe('BAO-4 étape 2 : même règle en lecture partielle, sur les seuls él�
 });
 
 describe('BAO-4 étape 2 : jour du serveur', () => {
-  it('le reste part du lendemain du jour local du poste, pas du jour UTC', async () => {
+  it('le reste part du jour local du poste (inclus), pas du jour UTC', async () => {
     env = testEnv();
     const app: BackendApp = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });

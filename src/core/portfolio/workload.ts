@@ -148,7 +148,6 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
   let reduced = false;
   const status: SharedWorkload['projects'] = [];
   const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
-  let includeDoneProjects = 0;
 
   const carriedNotes: string[] = [];
   for (const { project, def, items, carried } of projects) {
@@ -164,7 +163,6 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       });
       continue;
     }
-    if (config.includeDone) includeDoneProjects++;
     status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
     // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
     const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people);
@@ -267,7 +265,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
       ...personNotes,
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
-      `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus, sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${plural(includeDoneProjects, 'projet concerné', 'projets concernés')})` : ''}.`,
+      // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
+      'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
       `Surcharge = charge de la période supérieure à la capacité partagée ${days === null ? 'saisie ici pour la ressource' : 'de la période : la capacité saisie ici pour la ressource, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
       'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
