@@ -1,7 +1,7 @@
 /**
  * SM-24 — contrôles avant publication des objets neufs : un essai par contrôle de la liste unique (plan SM-24, TARGET §5.6).
  * Bloquants : `validateMethodDefinition` (method-validation.ts). À vérifier : `methodChecks` et `milestoneProblems` (milestone-editing.ts).
- * TÉMOINS : la v2 juste n'a aucun problème ; les 19 méthodes fournies : 0 bloquant et aucun « à vérifier » (v1 intacte) ;
+ * TÉMOINS : la v2 juste n'a aucun problème ; les méthodes fournies : 0 bloquant et aucun « à vérifier » (v1 intacte) ;
  * « document sans modèle associé » n'est jamais compté. Critères (1) à (5) de la fiche.
  * Fonctions pures, aucun écran.
  */
@@ -35,7 +35,7 @@ describe('SM-24 — témoins', () => {
     expect(milestoneProblems(def(base()))).toEqual([]);
   });
 
-  it('critère (2) : les 19 méthodes fournies : 0 bloquant, et aucun « à vérifier » neuf (une v1 garde son comportement)', () => {
+  it('critère (2) : les méthodes fournies : 0 bloquant, et aucun « à vérifier » neuf (une v1 garde son comportement)', () => {
     const fournies = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
     expect(fournies).toHaveLength(37); // 19 + six 2.0.0 (SM-31, SM-32) + AgilePM et SAFe (SM-36) + dix versions « Registre des documents » (D-265)
     for (const m of fournies) {
