@@ -6,11 +6,33 @@
  * Mutations visées : départ au lendemain, jours non travaillés comptés, alerte sur un élément terminé.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWorkCalendar } from '../../src/core/domain/workdays';
+
+// Relance 7 (n1, R6-D1) : deux enveloppes transparentes (elles appellent la vraie fonction) — `workWeight` compte les jours parcourus par
+// l'épuisement (borne qui ne dépend pas de la machine ; au-delà de `steps.cap`, l'enveloppe s'arrête net au lieu de parcourir des siècles),
+// `rhythmOnly` prouve que P2 emploie la semaine normale de la charge.
+const steps = vi.hoisted(() => ({ n: 0, cap: Number.POSITIVE_INFINITY }));
+vi.mock('../../src/core/domain/workdays', async (orig) => {
+  const m = await orig<typeof import('../../src/core/domain/workdays')>();
+  return {
+    ...m,
+    workWeight: (...args: Parameters<typeof m.workWeight>) => {
+      steps.n += 1;
+      if (steps.n > steps.cap) throw new Error(`plus de ${steps.cap} jours parcourus`);
+      return m.workWeight(...args);
+    },
+  };
+});
+vi.mock('../../src/core/finance/workload', async (orig) => {
+  const m = await orig<typeof import('../../src/core/finance/workload')>();
+  return { ...m, rhythmOnly: vi.fn(m.rhythmOnly) };
+});
+
+import { createWorkCalendar, workWeightBetween } from '../../src/core/domain/workdays';
+import { rhythmOnly } from '../../src/core/finance/workload';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import type { Item } from '../../src/core/contracts/entities';
-import { itemDates, lateItems, lateItemsText, proposeEnd, type ReplanCandidate } from '../../src/core/timesheets/replan';
+import { itemDates, lateItems, lateItemsText, proposeEnd, REPLAN_HORIZON_DAYS, type ReplanCandidate } from '../../src/core/timesheets/replan';
 import { summarize } from '../../src/core/timesheets/summary';
 
 const WEEK = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
@@ -144,6 +166,33 @@ describe('R-d — P2 « selon la capacité »', () => {
     expect(t.text).toContain('sur 4 jours de travail d’une semaine normale');
   });
 
+  it('relance 7 (R6-D1) — même semaine normale des deux côtés : P2 lit le rythme par `rhythmOnly` de la charge (`finance/workload.ts`), jamais par une copie', () => {
+    // Rythme de deux semaines (5 et 3 jours, ancre lundi 5 octobre), changé au 2 novembre (4 jours), lundi 12 férié, fermeture du 13 au 16,
+    // samedi 17 noté travaillé : rien de cela ne compte dans la semaine normale, seul le rythme.
+    const cal = createWorkCalendar({
+      weeks: [[1, 2, 3, 4, 5], [1, 2, 3]],
+      anchor: '2026-10-05',
+      holidays: () => ['2026-10-12'],
+      closed: [{ from: '2026-10-13', to: '2026-10-16' }],
+      worked: ['2026-10-17'],
+      periods: [{ from: '2026-11-02', weeks: [[1, 2, 3, 4]] }],
+    });
+    const spy = vi.mocked(rhythmOnly);
+    spy.mockClear();
+    const r = proposeEnd({ ...base, calendar: cal, capacity: { value: 2, period: 'week' } }).capacity;
+    expect(spy).toHaveBeenCalledWith(cal);
+    // Côté charge : la semaine normale de la fenêtre (lundi 12, deux semaines du rythme) = poids du rythme seul ÷ 2 = (5 + 3) ÷ 2 = 4.
+    const normal = workWeightBetween(rhythmOnly(cal), '2026-10-12', '2026-10-25') / 2;
+    expect(normal).toBe(4);
+    // Côté « À replanifier » : la même semaine, dite dans la phrase et employée pour le rythme.
+    expect(r).toMatchObject({ rhythm: 2 / normal });
+    expect(r.text).toContain(`sur ${normal} jours de travail d’une semaine normale (rythme de la semaine du 12/10/2026, sans fermeture ni jour férié)`);
+    // Après le changement de rythme (4 jours) : même lecture des deux côtés.
+    const later = proposeEnd({ ...base, asOf: '2026-11-02', calendar: cal, capacity: { value: 2, period: 'week' } }).capacity;
+    expect(workWeightBetween(rhythmOnly(cal), '2026-11-02', '2026-11-08')).toBe(4);
+    expect(later).toMatchObject({ rhythm: 0.5 });
+  });
+
   it('relecture m3 — capacité au mois : le premier mois entier (novembre quand on est le 8 octobre)', () => {
     // Novembre 2026 : 21 jours du lundi au vendredi ; 21 j par mois → 1 j par jour ; 6 j : 8, 9, 12, 13, 14, 15 → jeudi 15 octobre.
     const r = proposeEnd({ ...base, capacity: { value: 21, period: 'month' } }).capacity;
@@ -181,11 +230,25 @@ describe('R-d — bornes (relecture m2 et m4)', () => {
     expect(r.capacity.text).toBe('Selon la capacité : pas de proposition, les 6 j restants ne finissent pas dans les 10 ans à partir du 08/10/2026 à 0,4 j par jour de travail (jours de Claire).');
   });
 
-  it('m4 — durée du cas extrême : 50 éléments, début en l’an 1001, reste immense, calendrier fermé jusqu’en 2999, en moins d’une seconde', () => {
+  it('m4 — cas extrême : 50 éléments, début en l’an 1001, reste immense, calendrier fermé jusqu’en 2999 ; jours parcourus bornés par l’horizon de 10 ans', () => {
+    // Relance 7 (n1) : un compte de pas, pas une mesure du temps (l'ancienne borne « moins d'une seconde » rougissait sous charge).
+    // L'épuisement lit un jour par pas (`workWeight`) ; P1 et P2 l'appellent chacun au plus une fois par élément, sur au plus
+    // `REPLAN_HORIZON_DAYS` jours. Sans l'horizon, chaque épuisement parcourrait les jours jusqu'en 2999 (environ 355 000).
     const shut = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: TODAY, to: '2999-12-31' }] });
-    const t0 = performance.now();
-    for (let i = 0; i < 50; i += 1) proposeEnd({ ...base, remaining: 1e12, planned: 1, start: '1001-01-01', calendar: shut, capacity: { value: 0.001, period: 'month' } });
-    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(REPLAN_HORIZON_DAYS).toBe(3653);
+    steps.n = 0;
+    steps.cap = 50 * 2 * REPLAN_HORIZON_DAYS;
+    try {
+      for (let i = 0; i < 50; i += 1) {
+        const r = proposeEnd({ ...base, remaining: 1e12, planned: 1, start: '1001-01-01', calendar: shut, capacity: { value: 0.001, period: 'month' } });
+        expect(r.pace.date).toBeNull();
+        expect(r.capacity.date).toBeNull();
+      }
+      expect(steps.n).toBeGreaterThan(0);
+      expect(steps.n).toBeLessThanOrEqual(steps.cap);
+    } finally {
+      steps.cap = Number.POSITIVE_INFINITY;
+    }
   });
 });
 
