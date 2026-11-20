@@ -274,9 +274,27 @@ autre chantier les modifie.
    repli « Suivi ». **Décidé par la coordination (D-260)** : il est rangé dans la famille **Documents**, à l'étape 2 de ce
    chantier (passage borné ci-dessus, « Étape 2 »).
 
+6. **`bao13-modeles-livrables.spec.ts` l. 91 (étape 2, ouverte le 2026-11-20).** L'essai clique
+   `[role="tab"][data-tab="view:documents"]` (exception écrite de la garde, raison « Étape 2 : vue de travail, toujours
+   visible (priorité 3) »). Constat de l'étape 2 : sur la méthode hybride, la famille Travail compte **9 vues** (Carnet,
+   Tableau des tâches, Itérations, Versions, Actions, Tableau des actions, Planning, Calendrier, Décisions) ; à 1280×813,
+   8 onglets tiennent (Tableau de bord + 7 vues, relevé par une sonde e2e non commitée). La vue « Documents » (famille
+   Documents) est donc dans « Plus » sous **toute** lecture de l'ordre Q3, et l'essai est rouge (`locator.click` : 30 s).
+   Il passe sur la base `a8d14f0`. `ongletProjet` ne peut pas la viser : deux onglets s'appellent exactement « Documents »
+   (la vue et le module). Fichier hors de mes attributions, non touché. Propositions, au choix de la coordination :
+   (a) une option `cle` (valeur `data-tab`) ajoutée à `ongletProjet` pour les onglets homonymes, puis `bao13` l. 91 →
+   `await ongletProjet(page, 'Documents', { cle: 'view:documents' })` et l'exception retirée de la garde ; (b) le libellé
+   de la vue changé dans la méthode hybride (décision métier : question 4). Dans les deux cas, la raison de l'exception
+   `bao13` de la garde est à corriger (elle n'est plus vraie).
+7. **Garde, raison de l'exception `ux-garde-sortie`** (« l'essai est à revoir avec la barre ») : revu à l'étape 2, sans
+   changement du fichier : `.first()`, `.nth(1)` et `.last()` de `[role="tablist"] [data-tab]` désignent les onglets
+   **visibles** (la liste ne contient qu'eux, les copies de mesure n'ont ni rôle ni `data-tab`) ; Fin va au dernier
+   visible, comme l'essai l'attend, et `ux-garde-sortie` passe (journal). Phrase de la raison à mettre à jour par la
+   coordination (fichier de la garde hors de mes attributions à l'étape 2).
+
 ## Questions au propriétaire
 
-Toutes répondues le 2026-11-20 (D-260), mot pour mot :
+Questions 1 à 3 répondues le 2026-11-20 (D-260), mot pour mot ; question 4 ouverte (étape 2) :
 
 1. **Répondue.** « Menu « Plus » de la barre d'onglets : la relecture montre qu'il est plus gros que prévu. Environ 160
    essais automatiques cliquent un onglet qui pourrait passer dans « Plus », et les chantiers en cours devront suivre une
@@ -288,6 +306,14 @@ Toutes répondues le 2026-11-20 (D-260), mot pour mot :
 3. **Répondue.** « Quels onglets restent visibles en priorité dans la barre, le reste allant dans « Plus » ? » → « Ordre
    proposé (Recommandé) » : « Onglet ouvert, puis Tableau de bord, vues de travail (Liste, Kanban…), Réunions, Documents,
    Fiche projet, Étapes et jalons, Historique, puis le reste, tant que ça tient sur la ligne. »
+
+4. **Ouverte (étape 2, 2026-11-20).** « Un projet sur la méthode hybride a deux onglets qui s'appellent tous deux
+   « Documents » (la vue de la méthode qui liste les éléments Document, et le module Documents). Dans le menu « Plus », on
+   voit alors deux entrées « Documents » identiques. Que préférez-vous ? » Propositions : (A, recommandée) renommer la vue
+   de la méthode hybride, par exemple « Registre des documents » (comme « Registre des réunions ») ; (B) garder les deux
+   noms et laisser l'ordre de la barre les distinguer. Dans l'ordre de priorité, « Documents » (rang 5) est appliqué au
+   **module** Documents, par sa clé ; une vue homonyme suit le reste (choix provisoire de la session, écrit dans
+   `tab-bar/regle.ts`).
 
 Le menu « Plus » ne montre pas le nom des familles : un séparateur entre familles (le menu partagé ne sait pas afficher un
 titre de groupe). Proposition du moment A gardée, non contestée.
