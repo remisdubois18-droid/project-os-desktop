@@ -1,0 +1,461 @@
+/**
+ * Valeur acquise d'un projet (chantier BAO-24, étape 1 ; UC-18) — calcul **pur** : aucune base, aucune horloge, aucun droit.
+ *
+ * Règles (fiche `docs/chantiers/BAO-24-VALEUR-ACQUISE.md`, « Règles de calcul », fixées avant le code) :
+ *   - VP (valeur planifiée) à la date d'état = coût budgété des périodes **finies avant** la date d'état, plus la période en cours
+ *     **au prorata de ses jours de travail jusqu'à la date d'état incluse** (jours du calendrier si `calendar` vaut `null`) ;
+ *     une ligne budgétaire compte son prévu si sa date est au plus tard la date d'état ;
+ *   - VA (valeur acquise) = Σ (avancement × coût budgété total de la tâche) + Σ (prévu des lignes terminées) ;
+ *   - CR (coût réel) = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ réalisé des lignes datées jusqu'à cette date ;
+ *   - écart de coût = VA − CR ; écart de délai = VA − VP ; CPI = VA ÷ CR ; SPI = VA ÷ VP ; diviseur nul → `null` (« non calculable »,
+ *     jamais 0 ni l'infini) ;
+ *   - budget à l'achèvement = Σ coûts budgétés des tâches + Σ prévu des lignes ; projection = budget à l'achèvement ÷ CPI, calculée
+ *     sur le CPI non arrondi (budget × CR ÷ VA) puis arrondie ; CPI non calculable → projection non calculable ;
+ *   - arrondis : montants par `roundAmount` **avant** les indices ; indices calculés sur ces montants, arrondis à deux décimales.
+ *
+ * Avancement d'une tâche (proposition de la fiche, question 1 au propriétaire) : 100 % si elle est terminée (`done`) ; sinon temps
+ * passé ÷ (temps passé + reste à faire) quand le reste à faire est saisi et que la somme est positive ; sinon 0 %. État inconnu
+ * (`done: null`) sans reste à faire : écartée (« sans avancement »).
+ *
+ * Répartition : l'appelant fournit le coût budgété **déjà réparti par période** (`shares`, clés de `periodOf`), par
+ * `distributeLoad` (`workload.ts`) : aucune seconde répartition ici. Les bornes facultatives `start` / `end` de la tâche limitent le
+ * prorata de la période en cours aux jours que la tâche y couvre (une tâche finie le 10 n'est pas comptée au prorata du mois le 16).
+ *
+ * Éléments écartés (annulés, sans coût, sans date, sans avancement) : hors de **tous** les chiffres (VP, VA, CR, budget), pour que
+ * les indices comparent les mêmes éléments ; leur nombre et leur réalisé sont rendus avec la raison. La sortie n'est faite que
+ * d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
+ */
+import type { WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
+import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
+import { MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
+import { formatAmount, roundAmount } from './format';
+import { periodOf, periodsBetween } from './workload';
+
+/* ------------------------------------------------------------------------------------------------------------------ Entrées */
+
+/** Montant réel daté (réalisé valorisé d'une tâche). `date: null` : écarté du coût réel, et dit. */
+export interface EarnedValueActual {
+  date: string | null;
+  amount: number;
+}
+
+export interface EarnedValueTaskInput {
+  /** Coût budgété total de la tâche, dans la devise du budget ; `null` ou ≤ 0 : « sans coût ». */
+  cost: number | null;
+  /** Coût budgété réparti par période (clé de `periodOf`) ; `null` ou vide : « sans date ». Ramené au total `cost` s'il en diffère. */
+  shares: Readonly<Record<string, number>> | null;
+  /** Bornes de la tâche employées pour la répartition (facultatives) : elles limitent le prorata de la période en cours. */
+  start?: string | null;
+  end?: string | null;
+  /** Calendrier propre à la tâche pour le prorata ; absent : celui du calcul ; `null` : jours du calendrier. */
+  calendar?: WorkCalendar | null;
+  /** État de catégorie « terminé » ; `null` : état inconnu. */
+  done: boolean | null;
+  /** Temps passé et reste à faire (même unité), pour l'avancement ; absents : règle 0/100. */
+  spent?: number | null;
+  remaining?: number | null;
+  /** Réalisé valorisé daté. */
+  actuals: readonly EarnedValueActual[];
+  /** Tâche annulée : hors du calcul. */
+  cancelled?: boolean;
+}
+
+/** Ligne budgétaire (coût direct) : une seule date pour son prévu et son réalisé. */
+export interface EarnedValueLineInput {
+  planned: number | null;
+  actual: number | null;
+  date: string | null;
+  /** Ligne de catégorie « terminé » : son prévu est acquis. */
+  done: boolean;
+  cancelled?: boolean;
+}
+
+export interface EarnedValueInput {
+  /** Date d'état, `AAAA-MM-JJ`. */
+  asOf: string;
+  periodKind: WorkloadPeriodKind;
+  /** Jours de travail du prorata ; `null` : jours du calendrier (jours de travail illisibles), et l'explication le dit. */
+  calendar: WorkCalendar | null;
+  tasks: readonly EarnedValueTaskInput[];
+  lines: readonly EarnedValueLineInput[];
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ Sorties */
+
+export type EarnedValueExclusionReason = 'cancelled' | 'noCost' | 'undated' | 'noProgress';
+
+export interface EarnedValueExclusion {
+  /** `actual` : un réalisé sans date d'une tâche comptée. */
+  kind: 'task' | 'line' | 'actual';
+  reason: EarnedValueExclusionReason;
+  count: number;
+  /** Réalisé de ces éléments, hors du coût réel. */
+  actualAmount: number;
+  text: string;
+}
+
+export interface EarnedValuePeriod extends WorkloadPeriod {
+  /** Période finie avant la date d'état, en cours, ou à venir. */
+  status: 'past' | 'current' | 'future';
+  /** Coût budgété prévu dans la période (période entière), et son cumul à la fin de la période. */
+  planned: number;
+  plannedCumulative: number;
+  /** Coût réel de la période jusqu'à la date d'état, et son cumul ; `null` pour une période à venir. */
+  actual: number | null;
+  actualCumulative: number | null;
+  /** Valeur acquise cumulée : connue à la seule période de la date d'état (l'avancement passé n'est pas gardé) ; sinon `null`. */
+  earnedCumulative: number | null;
+}
+
+export type EarnedValueFigure =
+  | 'plannedValue'
+  | 'earnedValue'
+  | 'actualCost'
+  | 'costVariance'
+  | 'scheduleVariance'
+  | 'cpi'
+  | 'spi'
+  | 'budgetAtCompletion'
+  | 'estimateAtCompletion';
+
+export interface EarnedValueResult {
+  asOf: string;
+  periodKind: WorkloadPeriodKind;
+  /** Prorata compté en jours du calendrier (aucun calendrier de travail fourni). */
+  calendarDays: boolean;
+  plannedValue: number;
+  earnedValue: number;
+  actualCost: number;
+  costVariance: number;
+  scheduleVariance: number;
+  /** `null` : non calculable (diviseur nul). */
+  cpi: number | null;
+  spi: number | null;
+  budgetAtCompletion: number;
+  estimateAtCompletion: number | null;
+  periods: EarnedValuePeriod[];
+  excluded: EarnedValueExclusion[];
+  explanations: { key: EarnedValueFigure; text: string }[];
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ Aides */
+
+const MIN_DAY = dayNumber(MIN_DATE);
+const MAX_DAY = dayNumber(MAX_DATE);
+/** Au-delà, la période de la date d'état n'étend plus les séries (date d'état très loin des données). */
+const MAX_PERIODS = 1000;
+
+/** Indice affiché « 0,81 ». */
+export function formatIndex(n: number): string {
+  return n.toFixed(2).replace('.', ',');
+}
+
+const finite = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/** Période d'une clé de `periodOf` (« 2026-03 » ou le lundi « 2026-03-09 ») ; `null` si la clé n'en est pas une. */
+function periodOfKey(kind: WorkloadPeriodKind, key: string): WorkloadPeriod | null {
+  const iso = kind === 'month' ? `${key}-01` : key;
+  if (!isIsoDate(iso)) return null;
+  const p = periodOf(kind, iso);
+  return p.key === key ? p : null;
+}
+
+/** Poids de [from, to] (jours, bornes comprises) : jours de travail, ou jours du calendrier (`null`, ou dates hors 2000–2999). */
+function weight(cal: WorkCalendar | null, from: number, to: number): number {
+  if (to < from) return 0;
+  if (cal === null || from < MIN_DAY || to > MAX_DAY) return to - from + 1;
+  return workWeightBetween(cal, fromDayNumber(from), fromDayNumber(to));
+}
+
+/** Part de la période en cours prévue au plus tard à la date d'état (bornes de la tâche prises en compte). */
+function elapsedShare(p: WorkloadPeriod, asOf: number, cal: WorkCalendar | null, start: string | null, end: string | null): number {
+  let lo = dayNumber(p.start);
+  let hi = dayNumber(p.end);
+  const s = start && isIsoDate(start) ? dayNumber(start) : null;
+  const e = end && isIsoDate(end) ? dayNumber(end) : null;
+  const clippedLo = s !== null ? Math.max(lo, s) : lo;
+  const clippedHi = e !== null ? Math.min(hi, e) : hi;
+  if (clippedHi >= clippedLo) [lo, hi] = [clippedLo, clippedHi];
+  if (asOf < lo) return 0;
+  if (asOf >= hi) return 1;
+  const total = weight(cal, lo, hi);
+  if (total > 0) return weight(cal, lo, asOf) / total;
+  return (asOf - lo + 1) / (hi - lo + 1); // aucun jour de travail : jours du calendrier
+}
+
+function progressOf(t: EarnedValueTaskInput): number | null {
+  if (t.done === true) return 1;
+  if (finite(t.remaining) && t.remaining >= 0) {
+    const spent = finite(t.spent) && t.spent > 0 ? t.spent : 0;
+    if (spent + t.remaining > 0) return spent / (spent + t.remaining);
+  }
+  return t.done === false ? 0 : null;
+}
+
+const actualSum = (actuals: readonly EarnedValueActual[]) => actuals.reduce((acc, a) => acc + (finite(a.amount) ? a.amount : 0), 0);
+
+const REASON_TEXT: Record<EarnedValueExclusionReason, { task: [string, string]; line: [string, string]; actual: [string, string] }> = {
+  cancelled: {
+    task: ['tâche annulée', 'tâches annulées'],
+    line: ['ligne budgétaire annulée', 'lignes budgétaires annulées'],
+    actual: ['réalisé annulé', 'réalisés annulés'],
+  },
+  noCost: {
+    task: ['tâche sans coût budgété', 'tâches sans coût budgété'],
+    line: ['ligne budgétaire sans montant', 'lignes budgétaires sans montant'],
+    actual: ['réalisé sans montant', 'réalisés sans montant'],
+  },
+  undated: {
+    task: ['tâche sans date', 'tâches sans date'],
+    line: ['ligne budgétaire sans date', 'lignes budgétaires sans date'],
+    actual: ['réalisé valorisé sans date', 'réalisés valorisés sans date'],
+  },
+  noProgress: {
+    task: ['tâche sans avancement connu (état inconnu, aucun reste à faire)', 'tâches sans avancement connu (état inconnu, aucun reste à faire)'],
+    line: ['ligne sans avancement connu', 'lignes sans avancement connu'],
+    actual: ['réalisé sans avancement', 'réalisés sans avancement'],
+  },
+};
+
+/* ------------------------------------------------------------------------------------------------------------------ Calcul */
+
+interface CountedTask {
+  cost: number;
+  shares: { period: WorkloadPeriod; amount: number }[];
+  start: string | null;
+  end: string | null;
+  calendar: WorkCalendar | null;
+  progress: number;
+  actuals: { day: number; amount: number }[];
+}
+
+interface CountedLine {
+  planned: number;
+  actual: number;
+  day: number;
+  done: boolean;
+}
+
+/** Valeur acquise à la date d'état, séries cumulées par période, éléments écartés et explications. */
+export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
+  if (!isIsoDate(input.asOf)) throw new RangeError(`Date d’état invalide : ${String(input.asOf)} (attendu AAAA-MM-JJ).`);
+  const kind = input.periodKind;
+  const asOf = dayNumber(input.asOf);
+  const exclusions = new Map<string, EarnedValueExclusion>();
+  const exclude = (k: EarnedValueExclusion['kind'], reason: EarnedValueExclusionReason, amount: number) => {
+    const id = `${k}:${reason}`;
+    const e = exclusions.get(id) ?? { kind: k, reason, count: 0, actualAmount: 0, text: '' };
+    e.count += 1;
+    e.actualAmount += amount;
+    exclusions.set(id, e);
+  };
+
+  /* Tâches comptées. */
+  const tasks: CountedTask[] = [];
+  for (const t of input.tasks) {
+    const spentAmount = actualSum(t.actuals);
+    if (t.cancelled) {
+      exclude('task', 'cancelled', spentAmount);
+      continue;
+    }
+    if (!finite(t.cost) || t.cost <= 0) {
+      exclude('task', 'noCost', spentAmount);
+      continue;
+    }
+    const raw = Object.entries(t.shares ?? {}).flatMap(([key, amount]) => {
+      const period = periodOfKey(kind, key);
+      return period && finite(amount) && amount > 0 ? [{ period, amount }] : [];
+    });
+    const rawTotal = raw.reduce((acc, s) => acc + s.amount, 0);
+    if (raw.length === 0 || rawTotal <= 0) {
+      exclude('task', 'undated', spentAmount);
+      continue;
+    }
+    const progress = progressOf(t);
+    if (progress === null) {
+      exclude('task', 'noProgress', spentAmount);
+      continue;
+    }
+    const factor = t.cost / rawTotal;
+    const actuals: CountedTask['actuals'] = [];
+    for (const a of t.actuals) {
+      if (!finite(a.amount)) continue;
+      if (a.date && isIsoDate(a.date)) actuals.push({ day: dayNumber(a.date), amount: a.amount });
+      else exclude('actual', 'undated', a.amount);
+    }
+    tasks.push({
+      cost: t.cost,
+      shares: raw.map((s) => ({ period: s.period, amount: s.amount * factor })),
+      start: t.start ?? null,
+      end: t.end ?? null,
+      calendar: t.calendar === undefined ? input.calendar : t.calendar,
+      progress,
+      actuals,
+    });
+  }
+
+  /* Lignes budgétaires comptées. */
+  const lines: CountedLine[] = [];
+  for (const l of input.lines) {
+    const actual = finite(l.actual) ? l.actual : 0;
+    const planned = finite(l.planned) ? l.planned : 0;
+    if (l.cancelled) exclude('line', 'cancelled', actual);
+    else if (planned === 0 && actual === 0) exclude('line', 'noCost', actual);
+    else if (!l.date || !isIsoDate(l.date)) exclude('line', 'undated', actual);
+    else lines.push({ planned, actual, day: dayNumber(l.date), done: l.done });
+  }
+
+  /* Chiffres à la date d'état (montants bruts, arrondis ensuite). */
+  let pv = 0;
+  let ev = 0;
+  let ac = 0;
+  let bac = 0;
+  for (const t of tasks) {
+    bac += t.cost;
+    ev += t.progress * t.cost;
+    for (const s of t.shares) {
+      if (dayNumber(s.period.end) < asOf) pv += s.amount;
+      else if (dayNumber(s.period.start) <= asOf) pv += s.amount * elapsedShare(s.period, asOf, t.calendar, t.start, t.end);
+    }
+    for (const a of t.actuals) if (a.day <= asOf) ac += a.amount;
+  }
+  for (const l of lines) {
+    bac += l.planned;
+    if (l.done) ev += l.planned;
+    if (l.day <= asOf) {
+      pv += l.planned;
+      ac += l.actual;
+    }
+  }
+  const plannedValue = roundAmount(pv);
+  const earnedValue = roundAmount(ev);
+  const actualCost = roundAmount(ac);
+  const budgetAtCompletion = roundAmount(bac);
+  const costVariance = roundAmount(earnedValue - actualCost);
+  const scheduleVariance = roundAmount(earnedValue - plannedValue);
+  const cpi = actualCost !== 0 ? roundAmount(earnedValue / actualCost) : null;
+  const spi = plannedValue !== 0 ? roundAmount(earnedValue / plannedValue) : null;
+  const estimateAtCompletion = actualCost !== 0 && earnedValue !== 0 ? roundAmount((budgetAtCompletion * actualCost) / earnedValue) : null;
+
+  /* Séries par période. */
+  const days: number[] = [];
+  for (const t of tasks) {
+    for (const s of t.shares) days.push(dayNumber(s.period.start), dayNumber(s.period.end));
+    for (const a of t.actuals) if (a.day <= asOf) days.push(a.day);
+  }
+  for (const l of lines) days.push(l.day);
+  let periods: WorkloadPeriod[] = [];
+  if (days.length > 0) {
+    const lo = Math.min(...days);
+    const hi = Math.max(...days);
+    const withAsOf = periodsBetween(kind, fromDayNumber(Math.min(lo, asOf)), fromDayNumber(Math.max(hi, asOf)));
+    periods = withAsOf.length <= MAX_PERIODS ? withAsOf : periodsBetween(kind, fromDayNumber(lo), fromDayNumber(hi));
+  }
+  let plannedRun = 0;
+  let actualRun = 0;
+  const series: EarnedValuePeriod[] = periods.map((p) => {
+    const ps = dayNumber(p.start);
+    const pe = dayNumber(p.end);
+    const status: EarnedValuePeriod['status'] = pe < asOf ? 'past' : ps > asOf ? 'future' : 'current';
+    let planned = 0;
+    let actual = 0;
+    for (const t of tasks) {
+      for (const s of t.shares) if (s.period.key === p.key) planned += s.amount;
+      for (const a of t.actuals) if (a.day >= ps && a.day <= pe && a.day <= asOf) actual += a.amount;
+    }
+    for (const l of lines) {
+      if (l.day >= ps && l.day <= pe) {
+        planned += l.planned;
+        if (l.day <= asOf) actual += l.actual;
+      }
+    }
+    plannedRun += planned;
+    if (status !== 'future') actualRun += actual;
+    return {
+      ...p,
+      status,
+      planned: roundAmount(planned),
+      plannedCumulative: roundAmount(plannedRun),
+      actual: status === 'future' ? null : roundAmount(actual),
+      actualCumulative: status === 'future' ? null : roundAmount(actualRun),
+      earnedCumulative: status === 'current' ? earnedValue : null,
+    };
+  });
+
+  /* Éléments écartés : ordre stable (tâches, lignes, réalisés ; raisons dans l'ordre de contrôle). */
+  const order: EarnedValueExclusion['kind'][] = ['task', 'line', 'actual'];
+  const reasons: EarnedValueExclusionReason[] = ['cancelled', 'noCost', 'undated', 'noProgress'];
+  const excluded = [...exclusions.values()]
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || reasons.indexOf(a.reason) - reasons.indexOf(b.reason))
+    .map((e) => {
+      const [one, many] = REASON_TEXT[e.reason][e.kind];
+      const amount = roundAmount(e.actualAmount);
+      const spentText = amount !== 0 ? ` ; réalisé non compté : ${formatAmount(amount)}` : '';
+      return { ...e, actualAmount: amount, text: `${e.count} ${e.count > 1 ? many : one} : hors de la valeur acquise${spentText}.` };
+    });
+
+  /* Explications écrites. */
+  const date = formatDateFr(input.asOf);
+  const calendarDays = input.calendar === null;
+  const dayWord = calendarDays ? 'jours du calendrier (jours de travail non lus)' : 'jours de travail';
+  const notComputable = (what: string, zero = 'nul') => `non calculable : ${what} est ${zero}`;
+  const explanations: EarnedValueResult['explanations'] = [
+    {
+      key: 'plannedValue',
+      text: `Valeur planifiée : ${formatAmount(plannedValue)} — coût budgété du travail prévu jusqu’au ${date} inclus : périodes finies, plus la période en cours au prorata de ses ${dayWord} jusqu’à cette date, plus le prévu des lignes budgétaires datées jusqu’à cette date.`,
+    },
+    {
+      key: 'earnedValue',
+      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
+    },
+    {
+      key: 'actualCost',
+      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le réalisé des lignes budgétaires datées jusqu’à cette date.`,
+    },
+    { key: 'costVariance', text: `Écart de coût : ${formatAmount(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
+    { key: 'scheduleVariance', text: `Écart de délai : ${formatAmount(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },
+    {
+      key: 'cpi',
+      text:
+        cpi === null
+          ? `Indice de coût (CPI) ${notComputable('le coût réel')}.`
+          : `Indice de coût (CPI) : ${formatIndex(cpi)} — valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu.`,
+    },
+    {
+      key: 'spi',
+      text:
+        spi === null
+          ? `Indice de délai (SPI) ${notComputable('la valeur planifiée', 'nulle')}.`
+          : `Indice de délai (SPI) : ${formatIndex(spi)} — valeur acquise ÷ valeur planifiée ; moins de 1 : en retard sur le prévu.`,
+    },
+    {
+      key: 'budgetAtCompletion',
+      text: `Budget à l’achèvement : ${formatAmount(budgetAtCompletion)} — coûts budgétés des tâches comptées, plus le prévu des lignes budgétaires comptées.`,
+    },
+    {
+      key: 'estimateAtCompletion',
+      text:
+        estimateAtCompletion === null
+          ? `Projection par la valeur acquise ${cpi === null ? notComputable('le coût réel') : notComputable('la valeur acquise', 'nulle')} (le CPI ne permet pas de la calculer).`
+          : `Projection par la valeur acquise : ${formatAmount(estimateAtCompletion)} — budget à l’achèvement ÷ CPI (CPI non arrondi) ; un constat, pas une décision.`,
+    },
+  ];
+
+  return {
+    asOf: input.asOf,
+    periodKind: kind,
+    calendarDays,
+    plannedValue,
+    earnedValue,
+    actualCost,
+    costVariance,
+    scheduleVariance,
+    cpi,
+    spi,
+    budgetAtCompletion,
+    estimateAtCompletion,
+    periods: series,
+    excluded,
+    explanations,
+  };
+}
