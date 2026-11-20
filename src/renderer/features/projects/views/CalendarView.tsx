@@ -19,6 +19,7 @@ import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_CALENDAR } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
 import { MilestoneWord } from '../milestones/MilestoneWord';
+import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
 import {
   DAY_NAMES, MODE_GROUP, MODE_MONTH, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
@@ -50,6 +51,8 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }, [ctx.project.id, view.key]);
   // Retard : règle du noyau (R1).
   const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
+  // Glisser une date (BAO-26, étape 3) : gestionnaires et message rendus par `calendar-move/`.
+  const move = useCalendarMove(ctx);
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
@@ -98,7 +101,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number) => {
     const list = byDate.get(iso) ?? [];
     return (
-      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}`} data-date={iso}>
+      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}`} data-date={iso} {...move.cellProps(iso)}>
         <div className="calendar-day-number">{dayOfMonth}</div>
         <ul className="calendar-items">
           {list.slice(0, cap).map((i) => {
@@ -110,6 +113,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
                   style={{ borderLeftColor: typeColor(def, i.typeKey) }}
                   onClick={() => ctx.openItem(i.id)}
+                  {...move.chipProps(i)}
                   title={`${i.ref} — ${i.title}${late.has(i.id) ? ' (en retard)' : ''}`}
                 >
                   {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
@@ -220,6 +224,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           }}
         />
       )}
+      {move.bar}
     </div>
   );
 }
