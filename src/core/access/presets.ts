@@ -53,7 +53,7 @@ export const ACCESS_PRESETS: readonly AccessPreset[] = [
   {
     key: 'valideur',
     name: 'Valideur',
-    description: 'Lectures (sans l’assistant) ; changement d’état des objets ; décisions de jalon ; acceptation ou rejet des propositions ; publication des comptes rendus ; clôture.',
+    description: 'Lectures (sans l’assistant) ; changement d’état des objets ; décisions de jalon ; acceptation ou rejet des propositions ; publication des comptes rendus ; clôture ; saisie de ses propres temps passés.',
     permissions: [
       ...readsWithoutAssistant,
       cap('items.transition'),
@@ -64,6 +64,9 @@ export const ACCESS_PRESETS: readonly AccessPreset[] = [
       cap('meetings.rejectProposal'),
       cap('meetings.publishMinutes'),
       cap('projects.close'),
+      // D-261 : un Valideur saisit ses propres temps passés et réestime le reste de l'élément dont il a la charge, sans modifier les éléments.
+      cap('timesheets.set'),
+      cap('timesheets.setRemaining'),
     ],
   },
   {
