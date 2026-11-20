@@ -821,8 +821,7 @@ compte sous un numéro distinct du compte (et non le même) ; « - » devant un 
 
 ### 2026-11-20 — Cinquième passage (D-260) : relecture indépendante de `c15f74a3` (« à corriger ») et décisions de l'orchestrateur
 
-Travail laissé dans l'arbre `integ-g54-export` (branche locale du même nom), **non commité, rien de poussé** : l'orchestrateur
-commite.
+Travail fait dans l'arbre `integ-g54-export` (branche locale du même nom), commité par l'orchestrateur (`b15ca8da`).
 
 **UC couverts** : UC-03 (export anonymisé), UC-37 pour la part des autres comptes ; parties prenantes pour leur titre.
 
@@ -941,3 +940,83 @@ de formes nouvelles, sept textes hostiles (blancs sans fin, élisions, apostroph
 quand elle **porte** un nom, pas seulement quand elle l'égale (point 4) ; numéro propre gardé dans la liste des personnes
 et les jours de travail (point 5) ; casse exacte gardée pour les noms d'un seul mot (point 5) ; nom de l'exportateur
 écarté quand il est à cheval sur un nom relevé (point 9).
+
+### 2026-11-20 — Sixième passage (D-260) : relecture indépendante de `b15ca8da` (« à corriger » : coût)
+
+Travail laissé dans l'arbre `integ-g54-export`, **non commité, rien de poussé** : l'orchestrateur commite. La relecture ne
+trouve ni fuite ni régression ; un point important (coût), quatre mineurs.
+
+**UC couverts** : UC-03 (export anonymisé), UC-37 pour la part des autres comptes.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts`
+(`ANONYMIZATION_DOC`) ; `docs/guide/02-espace-sauvegarde.md` ; cette fiche ; essai nouveau
+`tests/integration/sav-anon-relecture5.test.ts` (4 cas).
+
+**Décisions confirmées (orchestrateur, en attendant le propriétaire)** : mot seul en casse exacte dans un texte libre ;
+numéro propre dans `people` et `workcal_*` ; clé remplacée quand elle porte un nom ; exportateur à cheval écarté.
+
+**Point par point** (lignes de `anonymize.ts` sauf mention)
+
+1. Important — coût de la lecture sans la casse : **fait**. L'alternance sans la casse de tous les noms n'est plus lue
+   (elle reste en secours, `slowFolded`, `:1150`). Lecture nouvelle (`foldedPlaces`, `:1180`) : sur une copie du texte en
+   minuscules (`loweredForNames`, `:384`), un motif sensible à la casse cherche les seuls premiers mots des noms
+   (`firstWords`, `:1165`) ; à chaque place, un motif collé à cette place essaie les seuls noms de ce premier mot, et de
+   tout premier mot qui en est le début, dans l'ordre de l'ancienne alternance (`startingWith`, `:1169`).
+   - **Même comportement** : la copie garde la longueur et la nature de chaque signe ; un signe hors des signes sûrs
+     (`CASE_UNSAFE`, `:376`) n'y vaut un signe sûr que dans quatre cas, ramenés à ce signe (s long, kelvin, ångström,
+     eszett majuscule). L'essai `sav-anon-relecture5.test.ts:85` le vérifie pour chaque signe d'Unicode attribué ; l'essai
+     `:51` compare la lecture nouvelle à l'ancienne sur douze textes (toutes les bornes du cinquième passage, signes hors
+     des signes sûrs compris).
+   - **Limite écrite** : si un nom relevé de plusieurs mots porte un signe hors des signes sûrs (grec, cyrillique, latin
+     étendu B comme « Ș »), tous les noms gardent l'ancienne lecture, donc l'ancien coût.
+   - Essai de coût `:31` : 2 000 noms de plusieurs mots, 200 000 caractères, prose seule puis prose avec noms dans
+     d'autres casses et d'autres blancs, chacun sous 1 s.
+2. Fiche, section du cinquième passage : **corrigé** (« commité par l'orchestrateur (`b15ca8da`) »).
+3. Identifiant de compte en majuscules : **fait** pour l'écriture tout en majuscules (`:943`, même pseudonyme) ; essai
+   `:137`. Limite écrite : en casse mêlée, il reste.
+4. Téléphone ou identifiant à blancs différents : **limite écrite** avec l'exemple « 04 70 02 55 55 » (en-tête du code,
+   `ANONYMIZATION_DOC`, guide 02 l. 263-266). Non normalisé : un motif à blancs libres dans l'alternance exacte lui ferait
+   perdre sa lecture rapide, et « 0470025555 » resterait de toute façon.
+5. Guide 02, titre fait de mots courants : **écrit** (l. 266-268, « Le Maire ») ; même avertissement dans
+   `ANONYMIZATION_DOC`.
+
+**Banc de la relecture** (`scratchpad/d260/relecture-p4/bench.ts`, rejoué par `scratchpad/d260/p6/banc/run.sh` ; un appel à
+`text` sur une prose sans nom à remplacer ; « avant » : `b15ca8da` ; sorties `p6/banc-avant.txt`, `p6/banc-apres.txt`)
+
+| Noms de plusieurs mots | Longueur | Quatrième passage | Avant | Après |
+|---|---|---|---|---|
+| 100 | 200 000 | 2 ms | 25 ms | 10 ms |
+| 1 000 | 50 000 | 3 ms | 278 ms | 15 ms |
+| 1 000 | 200 000 | 4 ms | 834 ms | 12 ms |
+| 3 000 | 50 000 | 11 ms | 3 217 ms | 77 ms |
+| 3 000 | 100 000 | 3 ms | 4 736 ms | 117 ms |
+| 3 000 | 200 000 | 4 ms | 9 607 ms | 225 ms |
+| 3 000 noms d'un seul mot | 200 000 | 7 ms | 8 ms | 8 ms |
+| `deep`, 20 000 lignes, 1 000 noms | — | 3 412 ms | 10 130 ms | 242 ms |
+
+Hors banc, même montage : 3 000 noms, 500 000 caractères : 543 ms (la relecture mesurait 24 s) ; 3 000 noms, 50 000
+caractères avec un signe grec dans le texte : 91 ms. Le reste du coût à 3 000 noms vient du banc lui-même : dix premiers
+mots pour 3 000 noms, dont deux écrits dans la prose (300 noms essayés à chaque « Octave » et « Jean »). `deep` passe sous le
+quatrième passage parce que le motif n'est plus recopié à chaque appel (`overlapping`, cinquième passage).
+
+**Vérifications exécutées** (vitest par `scratchpad/d260/vitest-seul.sh` ; sorties dans `scratchpad/d260/p6/`)
+
+- `npm run typecheck` au début et à la fin : sans erreur (code de sortie 0).
+- Rouge d'abord (code de `b15ca8da`), `tests/integration/sav-anon-relecture5.test.ts` : « Test Files  1 failed (1) ;
+  Tests  4 failed (4) » — coût : 3 209 ms pour une borne de 1 000 ms (`p6/rouge.txt`). Après ce rouge, l'essai de
+  comparaison a été réécrit (il échouait par sa propre construction) et l'essai des signes étendu ; ce dernier a fait
+  retirer le cyrillique et le latin étendu B des signes sûrs.
+- Vert, `tests/integration/sav-anon-*.test.ts` et `tests/unit/aud-5-pluriels-serveur.test.ts` : « Test Files  13 passed
+  (13) ; Tests  133 passed (133) » (`p6/vert-sav-anon.txt`).
+- Vert, liste finale de 99 fichiers (`grep -rl anonymiz tests --include=*.test.ts` : 87 fichiers ; `backup*` ;
+  `bao5-relance1` ; garde AUD-5) : « Test Files  99 passed (99) ; Tests  1781 passed | 1 expected fail | 3 skipped
+  (1785) » (`p6/vert-final.txt`).
+- `node scripts/controle/check-overlaps.mjs --statique` (joué après l'écriture de cette section) : « Verdict : aucun
+  chevauchement trouvé ».
+
+**Limites ajoutées à celles du cinquième passage** : coût ancien quand un nom relevé porte un signe hors des signes sûrs ;
+identifiant de compte en casse mêlée ; nombre ou identifiant relevé avec des blancs, remplacé sous ces seuls blancs
+(« 04  70 02 55 55 » et « 0470025555 » restent pour « 04 70 02 55 55 ») ; titre fait de mots courants (« Le Maire »)
+remplacé partout où ces mots se suivent, dans toutes les casses.
+
+**Points ouverts pour le propriétaire** : inchangés (cinquième passage).

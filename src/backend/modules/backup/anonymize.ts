@@ -93,7 +93,7 @@
  *   d'union derrière le nom (« Nom-v2.docx », « Lemarchand-Dupuis » devient « Personne N-Dupuis ») ; l'apostrophe U+02BC vaut
  *   une apostrophe (élision comprise). Un **nombre** relevé collé à un trait d'union, devant ou derrière, reste ;
  * - un nom de **plusieurs mots** (nom, titre ou libellé relevé) est cherché sans égard à la casse et quel que soit le blanc
- *   entre ses mots (`NAME_GAP`, `foldedPatterns`) ; un nom d'un seul mot, un nombre et un identifiant gardent leur écriture
+ *   entre ses mots (`NAME_GAP`, `foldedPlaces`) ; un nom d'un seul mot, un nombre et un identifiant gardent leur écriture
  *   exacte (« Presse » ne remplace pas « presse ») ;
  * - une autre casse que le nom d'un compte, écrite dans une position de personne ou dans un titre, reçoit **le numéro de ce
  *   compte** (`named`, `caseAliases`) — sauf une écriture rangée à part dans la liste des personnes ou les jours de travail,
@@ -111,6 +111,14 @@
  * autre chose qu'un blanc reste ; un nom placé après un échappement dans un JSON rangé dans une chaîne d'un JSON (« \\n »)
  * reste ; dans un JSON rangé en texte, deux clés qui tombent sur le même pseudonyme portent le même texte (pas de suffixe : le
  * texte n'est pas relu comme un objet) ; aaaa_mm seul (« export_2026_11.json ») n'est pas une date reconnue.
+ * Sixième passage (intégration D-260, relecture indépendante : coût) :
+ * - la lecture sans la casse des noms de plusieurs mots ne passe plus par une alternance sans la casse de tous les noms (son
+ *   coût croissait avec le nombre de noms à chaque signe) : premiers mots cherchés sur une copie du texte en minuscules, puis
+ *   les seuls noms de ce premier mot (`foldedPlaces`, `loweredForNames`). Mêmes remplacements ; si un **nom** relevé porte
+ *   un signe hors des signes sûrs (`CASE_UNSAFE` : grec, cyrillique), tous gardent l'ancienne lecture, donc l'ancien coût ;
+ * - un identifiant de compte écrit tout en majuscules est remplacé ; en casse mêlée, il reste (limite) ;
+ * - limite écrite : un nombre ou un identifiant relevé avec des blancs (téléphone « 04 70 02 55 55 ») n'est remplacé que sous
+ *   ces mêmes blancs (« 04  70 02 55 55 » reste) — les blancs libres ne valent que pour les noms de plusieurs mots.
  * Limite : « 104233,12 » dans une liste de matricules est pris pour un montant (le matricule reste).
  * Limite : un nom entre guillemets doublement échappés (JSON rangé dans une chaîne d'un JSON) est relevé de l'intérieur, donc
  * remplacé ; plus profond (trois niveaux), seule l'adresse est remplacée et le nom reste.
@@ -356,6 +364,27 @@ const multiWord = (v: string): boolean => /\S\s+\S/u.test(v) && !NUMERIC.test(v)
 const gapped = (v: string): string => v.trim().split(/\s+/u).map(escapeRegExp).join(NAME_GAP);
 /** Clé d'un nom de plusieurs mots : forme composée, un seul espace entre les mots, sans la casse. */
 const foldKey = (v: string): string => v.trim().replace(GAP_RUN, ' ').normalize('NFC').toLowerCase();
+/**
+ * Signe **hors des signes sûrs** de la lecture rapide sans la casse (sixième passage). Pour un signe sûr, la mise en
+ * minuscules (`toLowerCase`) garde la longueur, la nature du signe (lettre, accent, chiffre) et vaut exactement la casse d'un
+ * motif sans la casse (drapeaux `iu`). Signes sûrs : latin de base, Latin-1 et latin étendu A (U+0000 à U+017E, sauf U+00B5
+ * et U+0130), et les signes sans casse — autres écritures (`Lo`), lettres modificatives (`Lm`), accents combinants (sauf
+ * U+0345), chiffres, ponctuation, espaces, symboles et pictogrammes (sauf les lettres cerclées), commandes.
+ * Un **nom** qui porte un autre signe (grec, cyrillique, latin étendu B) renvoie tous les noms à la lecture d'avant. Vérifié signe par signe
+ * par `sav-anon-relecture5.test.ts`.
+ */
+export const CASE_UNSAFE = /[\u0345\u24B6-\u24E9]|[^\u0000-\u00B4\u00B6-\u012F\u0131-\u017E\p{Lo}\p{Lm}\p{M}\p{Nd}\p{No}\p{P}\p{Z}\p{S}\p{Cc}\p{Cf}]/u;
+/**
+ * Copie d'un texte en minuscules pour y chercher des noms faits de signes sûrs, écrits en minuscules : même longueur, mêmes
+ * places qu'un motif sans la casse sur le texte d'origine. Un signe hors des signes sûrs ne peut valoir un signe sûr que
+ * dans quatre cas, ramenés à ce signe : s long U+017F (« s »), signe kelvin U+212A (« k »), signe ångström U+212B (« å »),
+ * eszett majuscule U+1E9E (« ß ») — les trois derniers par `toLowerCase`. U+0130, dont les minuscules prennent deux signes,
+ * est remplacé par une lettre hors des signes sûrs (il ne vaut que lui-même). Rend `null` si la longueur change malgré tout.
+ */
+export const loweredForNames = (value: string): string | null => {
+  const lowered = CASE_UNSAFE.test(value) ? value.replace(/\u0130/g, '\u03A9').toLowerCase().replace(/\u017F/g, 's') : value.toLowerCase();
+  return lowered.length === value.length ? lowered : null;
+};
 /**
  * Un seul nom entre bornes de mot ; `open` : les bornes du motif général (pour un nom cité dans un titre), et la règle des
  * noms de plusieurs mots (toutes casses, tous blancs).
@@ -911,6 +940,8 @@ export function buildExportAnonymizer(
     const pseudo = pseudoByIdentity.get(id);
     if (!pseudo) continue; // identité du compte exportateur : inchangée
     put(id, pseudo);
+    // Identifiant écrit en majuscules (sixième passage) : même pseudonyme. Une casse mêlée reste (limite écrite).
+    if (id.toUpperCase() !== id) put(id.toUpperCase(), pseudo);
     for (const n of [...identities.get(id)!].sort()) put(n, pseudo);
   }
   for (const [name, pseudo] of [...pseudoByOrphan.entries()].sort(([a], [b]) => a.localeCompare(b))) put(name, pseudo);
@@ -1108,7 +1139,60 @@ export function buildExportAnonymizer(
     if (!folded.has(foldKey(value))) folded.set(foldKey(value), pseudo);
     if (!foldedSources.has(gapped(value))) foldedSources.set(gapped(value), folded.get(foldKey(value))!);
   }
-  const foldedPatterns = both(longestFirst(foldedSources.keys()), 'giu');
+  // Lecture sans la casse (sixième passage : coût). L'alternance sans la casse de tous les noms (`slowFolded`, drapeaux `giu`)
+  // coûte le nombre de noms à chaque signe du texte. Lecture rapide, mêmes places : sur la copie du texte en minuscules, un
+  // motif sensible à la casse cherche les seuls **premiers mots** des noms (`firstWords`) ; à chaque place trouvée, un motif
+  // collé à cette place essaie les seuls noms qui commencent là (`startingWith`), dans l'ordre de l'ancienne alternance.
+  // Condition : tous les noms de plusieurs mots sont faits de signes sûrs (`CASE_UNSAFE`) ; sinon, lecture d'avant. Le texte,
+  // lui, est toujours lu sur sa copie en minuscules (`loweredForNames`).
+  const foldedOrder = longestFirst(foldedSources.keys());
+  let slowFoldedBuilt: [RegExp, RegExp] | null | undefined;
+  const slowFolded = (): [RegExp, RegExp] | null => (slowFoldedBuilt === undefined ? (slowFoldedBuilt = both(foldedOrder, 'giu')) : slowFoldedBuilt);
+  const multiWords = [...replacements.keys()].filter(multiWord);
+  const fastFolded = multiWords.length > 0 && !multiWords.some((v) => CASE_UNSAFE.test(v));
+  // Premier mot en minuscules → noms qui commencent par ce mot (motif en minuscules, rang dans l'ancienne alternance).
+  const byFirstWord = new Map<string, Map<string, number>>();
+  if (fastFolded) {
+    const rank = new Map(foldedOrder.map((source, n) => [source, n]));
+    for (const value of multiWords) {
+      const lower = value.toLowerCase();
+      const first = lower.trim().split(/\s+/u)[0]!;
+      const names = byFirstWord.get(first) ?? new Map<string, number>();
+      byFirstWord.set(first, names);
+      names.set(gapped(lower), Math.min(names.get(gapped(lower)) ?? Infinity, rank.get(gapped(value))!));
+    }
+  }
+  const firstWords = fastFolded ? both(longestFirst(byFirstWord.keys()).map(escapeRegExp), 'gu', NAME_BEFORE, '') : null;
+  // Noms à essayer à une place où `first` est le plus long premier mot écrit : ceux de ce mot et de chaque premier mot qui
+  // en est le début (« jean » pour « jean-pierre »), le premier de l'ancienne alternance d'abord. Motif collé à la place (`y`).
+  const startingWithBuilt = new Map<string, RegExp>();
+  const startingWith = (first: string): RegExp => {
+    let re = startingWithBuilt.get(first);
+    if (!re) {
+      const names: [string, number][] = [];
+      for (let n = 1; n <= first.length; n++) names.push(...(byFirstWord.get(first.slice(0, n)) ?? []));
+      re = new RegExp(`(?:${names.sort((a, b) => a[1] - b[1]).map(([source]) => source).join('|')})${NAME_AFTER}`, 'yu');
+      startingWithBuilt.set(first, re);
+    }
+    return re;
+  };
+  /** Places des noms de plusieurs mots dans un texte, sans la casse : début et fin (exclue) de chacune. */
+  function* foldedPlaces(value: string, escaped: boolean): Generator<[number, number]> {
+    const lowered = firstWords ? loweredForNames(value) : null;
+    if (!firstWords || lowered === null) {
+      const slow = slowFolded();
+      if (slow) for (const p of escaped ? slow : [slow[0]]) for (const m of overlapping(p, value)) yield [m.index, m.index + m[0].length];
+      return;
+    }
+    for (const p of escaped ? firstWords : [firstWords[0]]) {
+      for (const m of overlapping(p, lowered)) {
+        const names = startingWith(m[0]);
+        names.lastIndex = m.index;
+        const found = names.exec(lowered);
+        if (found) yield [m.index, m.index + found[0].length];
+      }
+    }
+  }
   let foldedAnchored: [RegExp, string][] | null = null;
   const foldedOf = (written: string): string | undefined => {
     const known = folded.get(foldKey(written));
@@ -1188,17 +1272,22 @@ export function buildExportAnonymizer(
     const spans: Span[] = addressSpans(value);
     const escaped = value.includes('\\') && isJsonText(value);
     // Le motif exact d'abord : à portée égale, l'écriture exacte d'une valeur l'emporte sur sa lecture sans la casse.
-    for (const [patterns, exact] of [[exactPatterns, true], [foldedPatterns, false]] as const) {
-      if (!patterns) continue;
-      for (const p of escaped ? patterns : [patterns[0]]) {
+    if (exactPatterns) {
+      for (const p of escaped ? exactPatterns : [exactPatterns[0]]) {
         for (const m of overlapping(p, value)) {
-          const to = exact ? replacements.get(m[0]) : foldedOf(m[0]);
+          const to = replacements.get(m[0]);
           if (to === undefined) continue;
           // Un nombre relevé n'est jamais remplacé collé à un trait d'union, devant ou derrière (date à tirets, plage d'années,
           // nombre négatif).
-          if (exact && NUMERIC.test(m[0]) && !UUID_PATTERN.test(m[0]) && (value[m.index - 1] === '-' || value[m.index + m[0].length] === '-' || !numberAt(value, m.index, m.index + m[0].length))) continue;
+          if (NUMERIC.test(m[0]) && !UUID_PATTERN.test(m[0]) && (value[m.index - 1] === '-' || value[m.index + m[0].length] === '-' || !numberAt(value, m.index, m.index + m[0].length))) continue;
           spans.push({ start: m.index, end: m.index + m[0].length, to });
         }
+      }
+    }
+    if (folded.size > 0) {
+      for (const [start, end] of foldedPlaces(value, escaped)) {
+        const to = foldedOf(value.slice(start, end));
+        if (to !== undefined) spans.push({ start, end, to });
       }
     }
     if (spans.length === 0) return raw;
