@@ -1,6 +1,7 @@
 /**
  * BAO-22 (D-259) — onglet « Analyses » dans l'application assemblée. Étape 1a : créer une SWOT, la modifier, l'archiver et la
- * restaurer ; relancer l'application (les données restent) ; projet clos : lecture seule, sans bouton.
+ * restaurer ; relancer l'application (les données restent) ; projet clos : lecture seule, sans bouton. Étape 2 : Pareto et
+ * Ishikawa. Étape 1b : matrice de décision (score de l'aide de BAO-17, phrase « il ne décide pas »), relue après relance.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -179,5 +180,79 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await page.locator('[data-analyses="liste"] button', { hasText: 'Ishikawa du projet' }).click();
   await expect(again.getByLabel('Effet étudié')).toHaveValue('Retards de livraison');
   await expect(again.getByLabel('Méthodes, cause 1')).toHaveValue('Procédure floue');
+  await app.close();
+});
+
+test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et phrase « il ne décide pas », relue après relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Analyses 3');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 3'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill(PROJECT);
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+
+  await openAnalyses(page);
+  await page.getByLabel('Nouvelle analyse').selectOption('decision_matrix');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  const editor = page.locator('[data-analyses="editeur"]');
+  await expect(editor).toHaveAttribute('data-kind', 'decision_matrix');
+  await expect(editor).toContainText('Aucun critère ni option');
+  await editor.getByLabel('Titre').fill('Choix du logiciel');
+
+  // Deux critères : Coût (poids 3, plus haut = moins bien), Qualité (poids 2).
+  await editor.getByRole('button', { name: 'Ajouter un critère' }).click();
+  await editor.getByLabel('Nom du critère 1').fill('Coût');
+  await editor.getByLabel('Poids de Coût').selectOption('3');
+  await editor.getByLabel('Sens de Coût').selectOption('higher_worse');
+  await editor.getByRole('button', { name: 'Ajouter un critère' }).click();
+  await editor.getByLabel('Nom du critère 2').fill('Qualité');
+  await editor.getByLabel('Poids de Qualité').selectOption('2');
+  // Trois options : A (85), B (35), C sans note de qualité (incomplète).
+  for (const [i, name] of ['Logiciel A', 'Logiciel B', 'Logiciel C'].entries()) {
+    await editor.getByRole('button', { name: 'Ajouter une option' }).click();
+    await editor.getByLabel(`Nom de l’option ${i + 1}`).fill(name);
+  }
+  await editor.getByLabel('Note de Logiciel A pour Coût').selectOption('2');
+  await editor.getByLabel('Note de Logiciel A pour Qualité').selectOption('5');
+  await editor.getByLabel('Note de Logiciel B pour Coût').selectOption('4');
+  await editor.getByLabel('Note de Logiciel B pour Qualité').selectOption('3');
+  await editor.getByLabel('Note de Logiciel C pour Coût').selectOption('1');
+
+  const result = editor.locator('[data-matrice="resultat"]');
+  await expect(result.locator('[data-matrice="aide"]')).toContainText('Ce score aide à comparer ; il ne décide pas.');
+  await expect(result.locator('[data-matrice-ligne="o1"]')).toContainText('85 %');
+  await expect(result.locator('[data-matrice-ligne="o2"]')).toContainText('35 %');
+  await expect(result.locator('[data-matrice-ligne="o3"]')).toContainText('Incomplète : 1 note sur 2');
+  await expect(editor.getByRole('button', { name: /Décider|Retenir/ })).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(editor.getByRole('status')).toHaveText('Enregistré.');
+  await expect(editor).toHaveAttribute('data-rev', '2');
+  await shot(page, 'bao22-05-matrice');
+
+  // Rien d’autre que critères et options n’est gardé : ni score, ni option « retenue ».
+  const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
+  const saved = await api<{ data: { criteria: unknown[]; options: unknown[] } }[]>(page, 'analysis.list', { projectId });
+  expect(Object.keys(saved[0]!.data).sort()).toEqual(['criteria', 'options']);
+
+  // Relancer : la matrice et son score se relisent.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: PROJECT }).first().click();
+  await openAnalyses(page);
+  await page.locator('[data-analyses="liste"] button').first().click();
+  const again = page.locator('[data-analyses="editeur"]');
+  await expect(again.getByLabel('Note de Logiciel B pour Coût')).toHaveValue('4');
+  await expect(again.getByLabel('Note de Logiciel C pour Qualité')).toHaveValue('');
+  await expect(again.locator('[data-matrice-ligne="o1"]')).toContainText('85 %');
+  await expect(again.locator('[data-matrice="aide"]')).toContainText('Ce score aide à comparer ; il ne décide pas.');
+
+  // Archiver la matrice : elle se restaure comme les autres.
+  await again.getByRole('button', { name: 'Archiver' }).click();
+  await expect(page.locator('[data-analyses="vide"]')).toBeVisible();
   await app.close();
 });
