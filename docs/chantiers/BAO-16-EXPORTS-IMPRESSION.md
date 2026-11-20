@@ -308,6 +308,10 @@ PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pa
   BAO-10, Demande 4). L'e2e `bao-16-tableau-de-bord.spec.ts` compte les refus du parcours **hors** `finance.budget` pour
   cette seule raison ; l'export lui-même ne demande pas le budget à un tel compte (preuve : classeur écrit, sans « Montant
   prévu »). Demande : passer l'encart par `callIfAllowed` (titulaire de l'encart), puis retirer ce filtre de l'e2e.
+- **BAO-16-D6 (session, 2026-11-20)** — `src/renderer/features/portfolio/PortfolioPage.tsx` : le passage borné dit « aucune
+  ligne existante modifiée », mais le rappel `onShownChange` prévu par la même fiche ne se branche qu'en modifiant la ligne
+  `<IndicatorsPanel data={overview.data} />` (ajout de `onShownChange={setShownIds}`). Ligne modifiée et annoncée ; à
+  accepter ou à refaire par l'orchestrateur à la fusion (recoupement avec BAO-17 sur le même écran).
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -423,3 +427,62 @@ Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8), à insc
 « 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de `documents.exportDashboard` (contrat `documents-exports.ts`, branché dans
 `documents.ts` par import, `...documentsExportsParams` et `DocumentsResults extends DocumentsExportsResults`) ; lecture,
 groupe `documents` ; ajout seul, aucune méthode existante changée. »
+
+### 2026-11-20 — session BAO-16, étape 2 (portefeuille) — livrée sur `claude/bao-16-exports`
+
+UC servi : **UC-21** (indicateurs du portefeuille en PDF et en Excel) ; aucun UC clos. Vérifiée après l'étape 1 (poussée
+en `d3bbbbf`).
+
+Fichiers attribués :
+- `src/core/contracts/api/documents-exports.ts` : `documents.exportPortfolio` (`today`, `includeClosed`, `projectIds` ≤ 5 000,
+  `format`, `targetPath`, `overwrite`) ; résultat `ScreenExportResult & { projects }`. Aucun nouveau branchement dans
+  `documents.ts` (le spread et `extends` de l'étape 1 suffisent).
+- `src/core/documents/portfolio-print.ts` (nouveau) : lignes de `portfolio.overview` → `PrintDocument` A4 paysage (priorités,
+  détails, synthèses du noyau, règles) ; « Sans objet » avec la raison du noyau (sans doublon quand la raison commence déjà
+  par « Sans objet »), « — » pour une valeur absente, montant avec la devise de son projet ; aucune somme faite ici.
+- `src/backend/modules/documents/bao16-portfolio.ts` (nouveau) : lit `portfolio.overview` sous les droits, garde les projets
+  envoyés dans l'ordre du portefeuille, refus « Aucun projet à exporter. ».
+- `src/renderer/components/print/PortfolioExportButton.tsx` (nouveau) ; `print.css` : alignement dans la barre.
+- Essais : `tests/integration/bao-16-portefeuille.test.ts` (9), `tests/unit/bao-16-portefeuille-document.test.ts` (3),
+  `tests/e2e/bao-16-portefeuille.spec.ts` (1).
+
+Passages bornés et partagés (ajouts annoncés) :
+- `src/backend/modules/documents/index.ts` : un import, un gestionnaire, un nom non capté, après ceux de l'étape 1.
+- `src/core/access/catalog.ts` : dans le bloc BAO-16, `documents.exportPortfolio` en lecture, groupe `portfolio`, portée de
+  l'espace (comme `portfolio.overview`).
+- `src/renderer/features/portfolio/IndicatorsPanel.tsx` : prop facultative `onShownChange` et un `useEffect` qui rend les
+  identifiants des projets affichés ; ligne d'import modifiée pour `useEffect` (permis par la fiche).
+- `src/renderer/features/portfolio/PortfolioPage.tsx` : un import, un état `shownIds`, le bouton monté dans
+  `portfolio-toolbar` après la case « Inclure… », seulement sur l'onglet « Indicateurs ». **Une ligne existante modifiée,
+  nécessaire au rappel prévu par la fiche** : `<IndicatorsPanel data={overview.data} />` devient
+  `<IndicatorsPanel data={overview.data} onShownChange={setShownIds} />` (voir Demande BAO-16-D6).
+- `docs/guide/07-portefeuille.md` : paragraphe « Exporter ou imprimer les indicateurs » à la fin de « Indicateurs ».
+
+Constats : `portfolio.overview` (comme l'export) demande le groupe `portfolio` sur l'**espace** ; un compte dont les rôles ne
+portent que sur des projets reçoit `FORBIDDEN` des deux. L'essai « projet non lu » donne donc le portefeuille sur l'espace et
+la lecture des projets sur deux projets seulement : le troisième n'est ni dans `portfolio.overview` ni dans le fichier, même
+envoyé.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/integration/bao-16-portefeuille.test.ts` gestionnaire débranché → « Tests 8 failed |
+  1 passed (9) » ; e2e sur un build sans le bouton → « 1 failed » (attente de `[data-export="portfolio"]`).
+  `bao-16-portefeuille-document.test.ts` a été écrit **après** la survie de la mutation P2 (rouge montré par la mutation).
+- Vert : intégration 9 passed ; unitaire 3 passed ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-portefeuille.spec.ts --trace off` → 1 passed (PDF réel
+  842 × 595 points, A4 paysage ; « Pilote CRM » masqué par la recherche absent du PDF et du classeur ; « 200 USD » ; aucune
+  somme 1 700 ; aucun `access.denied` ; bouton absent sur « Charge partagée »). Le premier vert a révélé deux défauts
+  corrigés : recherche de l'essai mal choisie, et raison « Sans objet » écrite en double.
+- Voisins : `tests/e2e/portfolio.spec.ts` → 1 passed ; `tests/unit-web` du portefeuille (`ux-portefeuille-priorites` et
+  autres) → 27 passed ; inventaires, accès, garde des onglets, couleurs sombres, essais BAO-16 → 19 fichiers, 441 passed
+  après correction de l'e2e (la garde `onglets-projet-garde` a d'abord relevé un clic direct sur « Dépendances », libellé
+  aussi présent dans la barre du projet : remplacé par « Charge partagée », onglet du portefeuille seulement).
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes.
+- Mutations (6, toutes tuées) : P1 projets non affichés gardés (5 rouges) ; P2 montant absent écrit 0 (survie, puis 1 rouge
+  avec l'essai unitaire ajouté) ; P3 sans objet écrit 0 (1 rouge) ; P4 devise du projet perdue (1) ; P5 portrait (1) ;
+  P6 raison doublée (1).
+
+Limites : synthèses écrites telles que le noyau les rend (texte déjà mis en forme) ; graphique d'avancement absent du
+fichier (Demande BAO-16-D4) ; colonne météo de BAO-7 non reprise (BAO-7 après BAO-16, hors mission).
+
+Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8) : « 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de
+`documents.exportPortfolio` dans `documents-exports.ts` ; lecture, groupe `portfolio` ; ajout seul. »

@@ -7,7 +7,7 @@
  * affiché (« N projets affichés sur M ») et le périmètre des synthèses sont explicites. Chaque valeur ouvre le
  * projet source sur l'onglet pertinent ; « Non applicable » n'est jamais présenté comme 0.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
@@ -283,8 +283,11 @@ export function IndicatorsPanel({
   data,
   initialQuery = '',
   initialFilters = [],
+  onShownChange,
 }: {
   data: PortfolioOverview;
+  /** BAO-16 (ajout) : identifiants des projets affichés (recherche et filtres appliqués), pour l'export du portefeuille. */
+  onShownChange?: (projectIds: string[]) => void;
   /** Valeurs initiales des filtres d'affichage (recherche vide, aucun critère par défaut) — pour les tests. */
   initialQuery?: string;
   initialFilters?: readonly PriorityFilter[];
@@ -293,6 +296,11 @@ export function IndicatorsPanel({
   const [query, setQuery] = useState(initialQuery);
   const [filters, setFilters] = useState<ReadonlySet<PriorityFilter>>(() => new Set(initialFilters));
   const shown = filterProjects(data.rows, query, filters);
+  // BAO-16 (ajout) : la page lit les projets affichés par ce rappel ; la clé ne change que si la liste change.
+  const shownKey = shown.map((r) => r.projectId).join(',');
+  useEffect(() => {
+    onShownChange?.(shownKey ? shownKey.split(',') : []);
+  }, [shownKey, onShownChange]);
   const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
   const toggle = (key: PriorityFilter) =>

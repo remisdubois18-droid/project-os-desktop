@@ -3,3 +3,4 @@
 .screen-export-bar:empty { display: none; }
 .screen-export-formats { border: 0; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-1); }
 .screen-export-formats > legend { font-weight: 600; padding: 0; margin-bottom: var(--space-1); }
+.portfolio-toolbar > .screen-export-bar { margin: 0 0 0 auto; }
