@@ -329,3 +329,42 @@ describe('SONDAGES — relance 3', () => {
     expect(messages.uncountedDraftNote(3)).toContain('l’équipe a gardé une autre version du sondage, ou un autre poste l’a ouvert le premier');
   });
 });
+
+describe('SONDAGES — relance 4', () => {
+  it('bulletins anonymes tenus par un poste quand l’équipe a passé le sondage en nominatif : dits dans les trois états, avec leur sort', () => {
+    expect(messages.uncountedNamedNote(4, 'open')).toBe(
+      'Ce poste tient 4 bulletins déposés quand il avait ouvert ce sondage en anonyme, de son côté. L’équipe a gardé une version nominative : ces bulletins ne peuvent pas être comptés. ' +
+        'Ils restent sur ce poste, sans nom ni date, jusqu’à la clôture du sondage ou son retrait, qui les supprime. Faites répondre de nouveau ces personnes, sous leur nom.',
+    );
+    expect(messages.uncountedNamedNote(1, 'draft')).toMatch(/^Ce poste tient 1 bulletin déposé quand il avait ouvert/);
+    expect(messages.uncountedNamedNote(4, 'closed')).toBe(
+      '4 bulletins anonymes déposés sur ce poste n’ont pas été comptés : ce poste avait ouvert ce sondage en anonyme de son côté, et l’équipe a gardé une version nominative. ' +
+        'Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.',
+    );
+    expect(messages.uncountedNamedNote(1, 'closed')).toMatch(/^1 bulletin anonyme déposé sur ce poste n’a pas été compté : /);
+    expect(messages.closingUndoneNamedNote(6)).toBe(
+      'Ce poste avait ouvert puis clos ce sondage en anonyme, de son côté, sur une version que l’équipe n’a pas gardée : l’équipe en a fait un sondage nominatif. ' +
+        'À la synchronisation, cette clôture a été annulée et sa synthèse effacée. ' +
+        'Les 6 bulletins déposés sur ce poste ont été supprimés par cette clôture et ne seront pas comptés : faites répondre de nouveau ces personnes, sous leur nom.',
+    );
+    expect(messages.closingUndoneNamedNote(null)).toContain('Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés par cette clôture et ne seront pas comptés');
+    const tab = stripComments(tabSource);
+    // Les deux avertissements choisissent leur phrase selon le mode du sondage.
+    expect(tab).toMatch(/data-survey="cloture-defaite"[\s\S]{0,120}anonymous \? closingUndoneNote\(survey\.uncounted, survey\.state\) : closingUndoneNamedNote\(survey\.uncounted\)/);
+    expect(tab).toMatch(/data-survey="non-comptes"[\s\S]{0,120}!anonymous \? uncountedNamedNote\(survey\.uncounted, survey\.state\)/);
+    // Ouvrir un brouillon nominatif ne supprime aucun bulletin : la suppression n'est annoncée et demandée qu'en anonyme.
+    expect(tab).toMatch(/const held = anonymous \? survey\.uncounted : null;/);
+    // Clore et retirer disent ce que deviennent les bulletins tenus ici.
+    expect(messages.heldBallotsRemovedNote(3)).toBe('Les 3 bulletins anonymes tenus sur ce poste seront supprimés sans être comptés.');
+    expect(messages.heldBallotsRemovedNote(1)).toBe('Le bulletin anonyme tenu sur ce poste sera supprimé sans être compté.');
+    expect(tab.match(/heldBallotsRemovedNote\(heldRaw\)/g)).toHaveLength(2);
+  });
+
+  it('nominatif en équipe : l’écran dit qu’une réponse refusée par le point reste sur ce poste seulement', () => {
+    expect(messages.TEAM_REFUSED_ANSWER_NOTE).toBe(
+      'En équipe : une réponse saisie sur ce poste et refusée par le point de synchronisation reste sur ce poste seulement. La liste et la synthèse de ce poste peuvent alors différer de celles des autres postes ; le compte rendu de la synchronisation signale l’opération refusée. Saisissez-la de nouveau après la synchronisation.',
+    );
+    const tab = stripComments(tabSource);
+    expect(tab).toMatch(/!anonymous && survey\.station !== null && survey\.state !== 'draft' && \([\s\S]{0,160}data-survey="equipe-refus"[\s\S]{0,80}TEAM_REFUSED_ANSWER_NOTE/);
+  });
+});
