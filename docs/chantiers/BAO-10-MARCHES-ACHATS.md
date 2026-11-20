@@ -8,7 +8,7 @@
 - **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
   UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
   sur le modèle de `finance.budget`)
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 3 (contrat et calcul pur, module en lecture, écran) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 4 (raccord au budget, après BAO-8) et étape 5 (préavis dans le centre « Rappels », après l'étape 4 de BAO-11)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 3 (contrat et calcul pur, module en lecture, écran) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 5 (préavis dans le centre « Rappels ») et demande reçue BAO-16-R3 faites sur la branche le 2026-11-20 (relance D-264/D-265), à relire et à intégrer ; reste : étape 4 (raccord au budget, après BAO-8)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
   corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
   aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans
@@ -326,6 +326,24 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
 5. **À l'orchestrateur (registre, intégration)** : la méthode d'exemple ajoute une vue liste `registre_marches`
    (« Registre des marchés ») : un nouvel onglet de vues n'apparaît que pour une méthode qui applique l'exemple ; aucune
    méthode fournie n'est modifiée.
+6. **À l'orchestrateur (essai de BAO-11, étape 5 de BAO-10, 2026-11-20)** : `tests/unit/raid-rappels.test.ts` l. 144
+   (« droit absent : groupe `modules` vide… ») fige les droits demandés par les aides à `['risks.register']` ; avec la seconde
+   entrée de `MODULE_DEADLINES` il reçoit `['risks.register', 'procurement.summary']` et rougit (1 échec sur 18, sortie au
+   journal). Les autres essais de ce fichier ne figent plus la longueur (M3 de BAO-11). Proposition : attendre
+   `[...new Set(MODULE_DEADLINES.map((e) => e.needs))]`, ou seulement `toContain('risks.register')`. Fichier de BAO-11 : non
+   touché.
+7. **À la coordination (confirmation, étape 5)** : l'emploi du point d'extension demande deux ajouts dans
+   `src/core/reminders/compute.ts`, fichier des rappels : une ligne d'import (`procurementNoticeDeadlines`, depuis
+   `../procurement/reminders`) et l'entrée `{ needs: 'procurement.summary', helper: procurementNoticeDeadlines }` ajoutée **en
+   prolongement de la ligne** `MODULE_DEADLINES` (la liste tient sur une ligne ; « Un module ajoute ici une ligne, rien
+   d'autre », commentaire de BAO-11), comme AP-T15 D8. Aucun autre changement de ce fichier ni de `reminders-model.ts`,
+   `ReminderCenter.tsx`, `data.ts`, `work.ts`, `module-deadlines.ts` : c'est ainsi que j'ai lu « sans passage propre ». Si la
+   coordination l'entend autrement, retirer ces deux ajouts suffit (l'aide reste dans `src/core/procurement/reminders.ts`).
+8. **À BAO-16 (réponse à BAO-16-R3)** : `procurementCockpitFigures(summary)` (`src/core/procurement/screen.ts`, exportée par
+   `src/core/procurement/index.ts`) rend `{ openContracts, consumed, invoiced, currency, alerts, alertCount, tone }`, la règle
+   même de l'encart (qui l'emploie désormais). Entrée : la réponse de `procurement.summary` déjà filtrée sous les droits
+   (`contracts`, `alerts`, `currency`). L'encart n'affiche que les 4 premières alertes (`MAX_ALERTS`, constante de l'écran) :
+   l'export peut toutes les prendre ou couper au même nombre, au choix de BAO-16.
 
 ## Demandes reçues
 
@@ -335,6 +353,7 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   BAO-16** (lecture `procurement.summary` sous les droits). Demande à BAO-10 : rendre lisibles par une aide du noyau
   (`src/core/procurement/**`, par exemple `screen.ts`) les chiffres que l'encart calcule à l'écran, s'il en calcule. Source :
   `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au coordinateur ».
+  - **Faite le 2026-11-20** (BAO-10) : `procurementCockpitFigures` dans `src/core/procurement/screen.ts` ; voir Demande 8.
 
 ## Questions au propriétaire
 
@@ -348,6 +367,12 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
 3. **Un marché qui sert plusieurs projets (accord-cadre partagé) ?** Proposition prudente appliquée en attendant : un
    marché appartient à un projet ; un autre projet le cite par un lien ordinaire, sans cumul des commandes entre projets.
    Une vue des marchés au portefeuille serait un chantier suivant.
+4. **Horizon du préavis dans le centre « Rappels » (étape 5).** Proposition appliquée en attendant : la ligne « Préavis du
+   marché » suit la règle commune du centre (limite passée, ou aujourd'hui et les 3 jours de travail suivants, `SOON_DAYS`),
+   comme les revues de risques. L'horizon `noticeHorizonDays` de la méthode (jours du calendrier) ne règle que l'alerte de
+   l'onglet et de l'encart. Autre choix possible, sur votre accord : faire entrer le préavis dans les rappels dès l'horizon
+   de la méthode (un préavis de trois mois se prépare plus de trois jours avant) ; il demanderait de régler le centre par
+   module, donc l'accord de BAO-11.
 
 ## Journal
 
@@ -485,6 +510,41 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao10-marches.spec.ts`
     → `2 passed`.
   - Non lancés : e2e des autres fichiers ; essais du lecteur OneNote (échecs connus, non touchés).
+
+- 2026-11-20 — **Étape 5 et demande reçue BAO-16-R3** (relance D-264/D-265, vague 2, moment A), poussées sur
+  `claude/bao-10-marches-achats` (base `claude/scr-integration` `a992ee74`). Étape 4 non commencée (attend BAO-8).
+  - UC : UC-15 (préavis dans le centre « Rappels » et la notification du bureau ; chiffres de l'encart), UC-18, UC-08 (sans
+    `procurement.summary` dans le projet : ni ligne ni nombre).
+  - Fichiers attribués : nouveau `src/core/procurement/reminders.ts` (`procurementNoticeDeadlines`, `noticeReminderTitle`) ;
+    `src/core/procurement/screen.ts` (`procurementCockpitFigures`) ; `src/core/procurement/index.ts` (export) ;
+    `src/renderer/features/procurement/ProcurementCockpitCard.tsx` (lit l'aide, rendu inchangé) ; nouveaux
+    `tests/unit/bao10-rappels.test.ts` (7 essais), `tests/unit/bao10-encart.test.ts` (3 essais) ;
+    `tests/e2e/bao10-marches.spec.ts` (préavis dans « Échéances des modules », absent pour le compte sans droit ; nombre de
+    marchés ouverts de l'encart passé à 2 par le marché ajouté). Fichiers partagés, ajouts seuls : `src/core/reminders/compute.ts`
+    (import et entrée de `MODULE_DEADLINES` en prolongement de ligne, Demande 7) ; `docs/guide/06-risques-budget.md`
+    (paragraphe « Préavis dans les rappels » de ma section, phrase « pas encore une ligne des rappels » retirée).
+  - Règle : date limite de préavis lue dans `computeProcurement` (aucun second calcul) ; marché ouvert ; limite passée, ou
+    `work.after` (sinon jours du calendrier) ≤ `SOON_DAYS`, `reminderWork` avec le calendrier des rappels et `assigneeOf`, comme
+    `riskReviewDeadlines` ; import de `work.ts` et `module-deadlines.ts` seulement (aucun cycle). Horizon : question 4.
+  - Rouge d'abord : `npx vitest run tests/unit/bao10-rappels.test.ts tests/unit/bao10-encart.test.ts` avant le code →
+    `Test Files 2 failed (2)`, `Tests 9 failed | 1 passed (10)` (le cas « projet en copie » passait déjà) ; sortie gardée dans
+    le scratchpad de la session. Puis `Tests 10 passed (10)`.
+  - Mutations tuées (7) : entrée retirée de `MODULE_DEADLINES` (unitaires 3 rouges ; **e2e reconstruit rouge** :
+    « Échéances des modules (1) » introuvable, `1 failed`) ; `> SOON_DAYS` → `>=` (4) ; contrôle `c.open` retiré (3) ; horizon
+    ignoré (4) ; ton « danger » jamais rendu (2) ; alertes non triées (1).
+  - Commandes (décomptes recopiés) : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-10` → « aucun chevauchement trouvé » ;
+    vitest de `tests/unit/bao10-`, `tests/integration/bao10-`, essais des rappels (`a4-rappels*`, `bao12-plan-rappels`,
+    `raid-rappels*`, `reminder`, `t7-rappels-cases-calcul`, unit-web `a4-rappels*`, `cal-rappels*`, `raid-rappels*`,
+    `t4-rappels-chargement`, `t7-rappels*`, `raid-rappels-droits`), gardes `onglets-projet-garde`, `t4-sans-effet`,
+    `t5-sans-effet`, `f1a-sans-migration`, `f3-ecrans` → `Test Files 1 failed | 32 passed (33)`, `Tests 1 failed | 280 passed
+    (281)` : l'échec est `raid-rappels.test.ts` l. 144 (liste des droits figée, Demande 6). `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao10-marches.spec.ts tests/e2e/raid-rappels.spec.ts
+    tests/e2e/a4-rappels.spec.ts tests/e2e/finance.spec.ts` → `11 passed` ; puis `tests/e2e/rappels.spec.ts
+    tests/e2e/cal-rappels-jours.spec.ts tests/e2e/t7-rappels-cases.spec.ts tests/e2e/tl1b-rappels-cartes.spec.ts` → `17 passed`.
+  - Limites : un marché dont la fin est déjà proche ou passée n'a pas de ligne de préavis en plus (règle du point d'extension) ;
+    horizon commun de 3 jours de travail (question 4) ; pas d'essai unit-web propre de l'encart (rendu inchangé, couvert par
+    l'e2e) ; `raid-rappels.test.ts` rouge tant que la Demande 6 n'est pas traitée.
 
 ## Bilan de session (2026-11-19)
 
