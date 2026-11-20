@@ -57,10 +57,11 @@ describe('quatrième passage — élision, « _ », « - », titre qui est la pe
     // Suivi de « _ » : remplacé lui aussi (nom de fichier).
     expect(a.text('2026-11-19_CR_Élus_v2')).toBe(`2026-11-19_CR_${elus}_v2`);
     expect(a.text('Octave Lemarchand_CR.docx')).toBe(`${octave}_CR.docx`);
-    // Témoins : une apostrophe qui n'est pas une élision n'ouvre pas le mot ; suivi d'une lettre ou de « - », le nom reste (limite écrite).
+    // Témoins : une apostrophe qui n'est pas une élision n'ouvre pas le mot ; suivi d'une lettre, le nom reste.
     expect(a.text('prud’Élus')).toBe('prud’Élus');
     expect(a.text('l’Élusive')).toBe('l’Élusive');
-    expect(a.text('CR_Élus-locaux')).toBe('CR_Élus-locaux');
+    // Cinquième passage (décision de l'orchestrateur) : suivi de « - », le nom est remplacé lui aussi.
+    expect(a.text('CR_Élus-locaux')).toBe(`CR_${elus}-locaux`);
   });
 
   it('1 — nombre relevé : remplacé après « _ » ; jamais après « - » (date à tirets, plage : limite écrite)', () => {
@@ -81,15 +82,16 @@ describe('quatrième passage — élision, « _ », « - », titre qui est la pe
     const compte = a.text('Jean DUPONT');
     expect(compte).toMatch(PSEUDONYM);
     const out = a.deep(item);
-    expect(out.title).toMatch(PSEUDONYM);
+    // Cinquième passage : l'autre casse reçoit le numéro du compte.
+    expect(out.title).toBe(compte);
     expect(out.fields.personne).toBe(out.title);
     expect(a.deep(event).data.title).toBe(out.title);
     expect(a.text('Voir Jean Dupont demain.')).toBe(`Voir ${out.title} demain.`);
     // Le champ « personne » seul (sans titre), dans une autre casse que le compte : relevé lui aussi.
     const seul = parties([{ title: 'Riverain du lot 4', fields: { personne: 'jean dupont' } }]);
     const b = anonymizerOver(sp.app, [], seul.sections);
-    expect(b.deep(seul.items[0]!).fields.personne).toMatch(PSEUDONYM);
     expect(b.text('Jean DUPONT')).toMatch(PSEUDONYM);
+    expect(b.deep(seul.items[0]!).fields.personne).toBe(b.text('Jean DUPONT'));
   });
 
   it('3 — « 2026/11 » (aaaa/mm) et « 2026–2027 » (tiret demi-cadratin) : la date reste entière ; hors de ces formes, remplacé', () => {
@@ -122,12 +124,12 @@ describe('quatrième passage — élision, « _ », « - », titre qui est la pe
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  it('3 — constat : toute chaîne est traitée quelle que soit sa clé, valeur de structure comprise (clés d’objet inchangées)', () => {
+  it('3 — constat : toute chaîne est traitée quelle que soit sa clé, valeur de structure comprise ; cinquième passage : la clé aussi', () => {
     const { sections } = parties([{ title: 'people' }]);
     const a = anonymizerOver(sp.app, [], sections);
     const p = a.text('people');
     expect(p).toMatch(PSEUDONYM);
-    expect(a.deep({ name: 'people', columns: ['id', 'people'], state: 'people', people: 'x' })).toEqual({ name: p, columns: ['id', p], state: p, people: 'x' });
+    expect(a.deep({ name: 'people', columns: ['id', 'people'], state: 'people', people: 'x' })).toEqual({ name: p, columns: ['id', p], state: p, [p]: 'x' });
   });
 });
 
@@ -152,8 +154,8 @@ describe('quatrième passage — le compte exportateur garde son nom, même si u
     expect(a.text('Rapport de Noémie Durand, relu par Durand.')).toBe(`Rapport de Noémie Durand, relu par ${p}.`);
     expect(a.text('CR_Noémie Durand_v2.docx, avis d’Noémie Durand')).toBe('CR_Noémie Durand_v2.docx, avis d’Noémie Durand');
     expect(a.text(JSON.stringify({ by: 'Noémie Durand', pour: 'Durand' }))).toBe(JSON.stringify({ by: 'Noémie Durand', pour: p }));
-    // Limites écrites : une autre casse du nom, ou un nom plus long qui le contient, ne sont pas protégés.
-    expect(a.text('NOÉMIE Durand')).toBe(`NOÉMIE ${p}`);
+    // Cinquième passage : une autre casse du nom est protégée elle aussi. Limite écrite : collé derrière « - », il ne l'est pas.
+    expect(a.text('NOÉMIE Durand')).toBe('NOÉMIE Durand');
     expect(a.text('Anne-Noémie Durand')).toBe(`Anne-Noémie ${p}`);
   });
 });

@@ -818,3 +818,126 @@ quelle que soit sa forme.
 **Points ouverts pour le propriétaire** : nom suivi de « _ » remplacé (proposition appliquée) ; autre casse d'un nom de
 compte sous un numéro distinct du compte (et non le même) ; « - » devant un nom relevé (un nom composé inconnu, comme
 « Saint-Martin » à côté du titre « Martin », devient « Saint-Personne N »).
+
+### 2026-11-20 — Cinquième passage (D-260) : relecture indépendante de `c15f74a3` (« à corriger ») et décisions de l'orchestrateur
+
+Travail laissé dans l'arbre `integ-g54-export` (branche locale du même nom), **non commité, rien de poussé** : l'orchestrateur
+commite.
+
+**UC couverts** : UC-03 (export anonymisé), UC-37 pour la part des autres comptes ; parties prenantes pour leur titre.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts`
+(`ANONYMIZATION_DOC`, l. 481) ; `docs/guide/02-espace-sauvegarde.md` ; cette fiche ;
+`tests/integration/sav-anon-relecture3.test.ts` (témoins du quatrième passage renversés par les décisions 3, 4, 5 et 8) ; essai nouveau `tests/integration/sav-anon-relecture4.test.ts` (12 cas).
+
+**Décisions confirmées (orchestrateur, le plus strict, en attendant le propriétaire)** : points 3 à 6 ci-dessous.
+
+**Point par point** (lignes de `anonymize.ts` sauf mention)
+
+1. Important — élision après un échappement dans un JSON rangé en texte : **fait**. `AFTER_ESCAPE` (`:345`) admet, entre
+   l'échappement et le nom, une élision (`ELISION`, `:328`) ou une apostrophe ouvrante ; le motif est lu seulement dans un
+   texte qui est un JSON (`text`, `:1189`). L'exemple de la relecture donne
+   `{"t":"Bonjour,\nl’Personne 1\nd’Personne 4\tqu'Personne 4"}`, qui se relit. Essai `sav-anon-relecture4.test.ts:51`.
+2. Important — nom entre apostrophes ou suivi de « ’s » : **fait**. Devant : `AFTER_OPENING_QUOTE` (`:335`), une apostrophe
+   (« ' », « ’ », « ‘ », « ʼ ») elle-même précédée d'un non-mot. Derrière : `APOSTROPHE_AFTER` (`:311`), l'apostrophe ne
+   bloque que suivie d'un mot autre que « s » en fin de mot. Les quatre exemples de la relecture sont remplacés ; témoins
+   gardés : « prud’Élus », « aujourd’Élus », « x'Élus », « Élus’il », « Élus'sa ». Essai `:62`.
+3. Nom suivi de « - » : **fait** (`NAME_AFTER`, `:317`, n'exclut plus le trait d'union). « CR-Octave Lemarchand-v2.docx »
+   devient « CR-Personne N-v2.docx », « Lemarchand-Dupuis » devient « Personne N-Dupuis ». Un **nombre** relevé collé à un
+   trait d'union, devant ou derrière, reste (`:1199` : « 2026-11-19 », « 19-11-2026 », « REF-104233 »,
+   « 104233-fiche.pdf ») ; un identifiant de compte fait seulement de chiffres n'est pas pris pour un nombre. Essai `:74` ;
+   le témoin « CR_Élus-locaux » de `sav-anon-relecture3.test.ts` est renversé.
+4. Clé d'objet : **fait** (`rekeyed`, `:1313`, appelé par `deep`, `:1328`). La clé suit la règle de tout texte (`text`),
+   comme dans un JSON rangé en texte : une clé **qui porte** un nom relevé est remplacée, pas seulement une clé égale à ce
+   nom — **proposition appliquée, à confirmer** (elle rend aussi les clés des lignes cohérentes avec la liste `columns`,
+   déjà remplacée). Deux clés qui tombent sur le même texte : une clé inchangée garde son nom, chaque clé remplacée déjà
+   prise reçoit « (2) », « (3) »… dans l'ordre des clés. Lectures des clés gardées en mémoire (5 000 au plus). Essai `:85`.
+   Limite écrite : dans un JSON rangé en texte, deux telles clés portent le même texte (pas de suffixe).
+5. Écriture d'un nom de plusieurs mots : **fait**. Second motif, sans la casse, pour toute valeur relevée de plusieurs mots
+   — nom, titre ou libellé (`multiWord`, `:354` ; `NAME_GAP`, `:352` ; `foldedPatterns`, `:1111`) : entre les mots, espace,
+   U+00A0, U+202F, tabulation, retour à la ligne réel, ou `\n`, `\r`, `\t` échappés, un à quarante de suite (borne de coût).
+   Apostrophe U+02BC admise dans une élision et derrière un nom. **Même numéro que le compte** : une autre casse du nom
+   d'un compte écrite dans une position de personne ou un titre est relevée sous le numéro de ce compte (`named`, `:726` ;
+   `caseAliases`, `:724`, appliqué `:917`) ; dans un texte libre, la lecture sans la casse rend les comptes d'abord
+   (`folded`, `:1104`). Essais `:97` et `:111`.
+   - **Noms d'un seul mot : règle gardée (casse exacte)** dans un texte libre — « presse » pour le titre « Presse » serait
+     un faux positif évident. Fait en plus, car simple et sans faux positif : l'autre casse d'un nom de compte d'un seul mot
+     **écrite dans une position de personne ou un titre** (« DUPUIS » pour le compte « Dupuis ») reçoit le numéro du compte,
+     sous cette écriture exacte.
+   - **Non changé, à trancher** : une écriture rangée à part dans la liste des personnes ou les jours de travail (tables
+     `people`, `people_aliases`, `people_distinct`, `workcal_people`, `workcal_project_copies`) garde son propre numéro —
+     décisions D-157 et RES-PERS, tenues par des essais d'autres chantiers (`cal-c-integration`, `backup-anonymisation`,
+     `res-pers-relance1`, `res-pers2-suite`, qui exigent deux pseudonymes).
+6. Segments d'identifiants techniques : **comportement gardé, écrit** — commentaire de `deep` (`:139-146`), en-tête
+   (`:108-109`), `ANONYMIZATION_DOC` (« people_aliases » devient « Personne N_aliases »), guide 02 (l. 285-291). Essai de
+   constat `:135`.
+7. Date à « _ » : **fait** (`partOfDateOrAmount`, `:418-419`) : aaaa_mm_jj et jj_mm_aaaa, année 19xx ou 20xx, mois de 1 à
+   12, jour de 1 à 31. Limite écrite : aaaa_mm seul (« export_2026_11.json ») n'est pas reconnu. Essai `:144`.
+8. Protection de l'exportateur : **fait** (`protectedPatterns`, `:1124` ; bornes `PROTECTED_BEFORE` `:339`,
+   `PROTECTED_AFTER` `:319`). Nom de plusieurs mots : toutes casses, tous blancs ; aussi entre apostrophes, devant « ’s »
+   (« Mme Noémie Durand’s » reste entier), après un échappement d'un JSON. Ce qui reste non protégé, écrit : un mot du nom
+   écrit seul ; le nom collé à un trait d'union, devant ou derrière ; ses mots dans un autre ordre ; un nom d'un seul mot
+   dans une autre casse ; le nom à cheval sur un nom relevé qui commence plus à gauche. Essai `:212`.
+9. Espace perdue entre deux portées : **fait** (`text`, `:1209-1223`). Une portée à cheval sur la précédente garde le
+   blanc qui les sépare. **Choix à confirmer** : le nom de l'exportateur à cheval sur un nom relevé est écarté (il n'est
+   protégé qu'écrit à part), ses mots restants suivent la règle générale — « Marie Noémie Durand » avec le titre « Marie
+   Noémie » donne « Personne 4 Durand », ou « Personne 4 Personne 2 » si « Durand » est relevé. Fait en plus : un nom
+   relevé qui commence à l'intérieur d'un autre est trouvé (`overlapping`, `:1178`) — « Octave Lemarchand Vasseur » ne
+   laisse plus « Vasseur ». Essais `:154` et `:229`.
+10. Guide 02, l. 226 : « euro ou euros » ; même correction dans le commentaire de `AMOUNT_AFTER`.
+11. Section « Limites » : ci-dessous.
+
+**Coût** : aucune répétition imbriquée nouvelle ; les regards en arrière ajoutés sont bornés (une élision, une apostrophe),
+`NAME_GAP` est borné à quarante blancs, `overlapping` reprend une fois par place trouvée. Essai `:166` : 200 000 caractères
+de formes nouvelles, sept textes hostiles (blancs sans fin, élisions, apostrophes, échappements en série) et un objet de
+20 000 clés, chacun sous 5 s. Mesure hors essai (300 comptes, textes d'un million de caractères) : 0,25 s à 1,5 s.
+
+**Vérifications exécutées** (vitest par `scratchpad/d260/vitest-seul.sh`, un seul à la fois ; sorties gardées dans
+`scratchpad/d260/p5/`)
+
+- `npm run typecheck` au début et à la fin : sans erreur (code de sortie 0).
+- Rouge d'abord (ancien `anonymize.ts`), `tests/integration/sav-anon-relecture4.test.ts` : « Test Files  1 failed (1) ;
+  Tests  12 failed (12) » (`p5/rouge.txt`). Après ce rouge, trois attentes de l'essai ont été réécrites : le témoin du
+  cas 1, et le cas 9 deux fois (il attendait d'abord une limite, levée ensuite par `overlapping`).
+- Vert, `tests/integration/sav-anon-*.test.ts` et `tests/unit/aud-5-pluriels-serveur.test.ts` : « Test Files  12 passed
+  (12) ; Tests  129 passed (129) » (`p5/vert-sav-anon.txt`). Un passage intermédiaire a échoué une fois (1 sur 129) : le
+  texte embarqué citait « Noémie » en exemple, qu'un essai cherche dans l'export ; l'exemple est retiré du texte embarqué.
+- Vert, liste finale de 98 fichiers (`grep -rl anonymiz tests --include=*.test.ts` : 86 fichiers ; `backup*` ;
+  `bao5-relance1` ; garde AUD-5) : « Test Files  98 passed (98) ; Tests  1777 passed | 1 expected fail | 3 skipped
+  (1781) » (`p5/vert-final.txt`). Les fichiers `tests/e2e/ia-anon-*.spec.ts` ne sont pas des essais vitest : non joués.
+- Motifs de la relecture rejoués par script sur le nouveau code (`p5/rejeu/`) : les formes signalées sont remplacées.
+- `node scripts/controle/check-overlaps.mjs --statique` (joué après l'écriture de cette section) : « Verdict : aucun
+  chevauchement trouvé ».
+
+**Limites** (tout ce qui reste ; écrites au guide 02 et, pour les règles, dans `ANONYMIZATION_DOC`)
+
+- Écriture d'un nom : un nom d'un seul mot dans une autre casse reste, sauf là où cette écriture est elle-même relevée ;
+  des mots dans un autre ordre, abrégés (« O. Lemarchand ») ou séparés par autre chose qu'un blanc (« Octave-Lemarchand »,
+  plus de quarante blancs) restent ; un nom collé à une lettre ou à un chiffre (« Octave Lemarchand2 ») reste ; un nom
+  écrit avec des échappements `\uXXXX`, ou placé après un échappement dans un JSON rangé dans une chaîne d'un JSON
+  (« \\n »), reste.
+- Apostrophes : un nom suivi d'une apostrophe puis d'un autre mot que « s » reste (« Élus’il ») ; une apostrophe précédée
+  d'une lettre hors de la liste des élisions n'ouvre pas le nom (« prud’… », « aujourd’… », « entr’… »).
+- Sur-remplacement assumé (le plus strict) : un nom composé inconnu est coupé (« Saint-Personne N », « Personne N-Dupuis ») ;
+  un titre de groupe est remplacé partout où le mot apparaît, et un titre ou un libellé de plusieurs mots l'est désormais
+  dans toutes les casses (« association des riverains ») ; un segment d'identifiant technique et une clé d'objet égaux à un
+  nom relevé sont remplacés (titre « people » : l'export se relit, mais ses noms de tables, de colonnes et de clés sont
+  abîmés) ; dans un JSON rangé en texte, deux clés peuvent tomber sur le même texte.
+- Nombres : un nombre relevé collé à un trait d'union reste (« REF-104233 ») ; « 104233,12 » dans une liste de matricules
+  est lu comme un montant ; un nombre nu d'un JSON reste ; au-delà de 200 lectures d'objet JSON dans un texte, la suite est
+  un texte libre ; dates non reconnues, donc abîmées par un libellé de quatre chiffres : aaaa_mm seul, tiret cadratin
+  (« 2026—2027 »), tiret demi-cadratin entouré d'espaces, formes à barre oblique dans un chemin.
+- Exportateur : non protégé pour un mot de son nom écrit seul, collé à un trait d'union, dans un autre ordre, à cheval sur
+  un nom relevé plus à gauche, et — nom d'un seul mot — dans une autre casse.
+- Numéros : une autre casse d'un nom de compte rangée à part dans la liste des personnes ou les jours de travail garde son
+  propre numéro, alors qu'une troisième casse du même nom, dans un texte libre, reçoit le numéro du compte.
+- Limites antérieures inchangées : formes « Nom <adresse> » non reconnues (un mot, minuscules, particule, virgule sans
+  guillemets, nom après l'adresse, plus de quatre mots) ; nom entre guillemets au-delà de deux niveaux de JSON ; adresse
+  d'une forme inhabituelle ou à apostrophe citée seulement dans un texte libre ; nom de session d'un chemin local ; nom
+  venu d'un outil relié rangé dans un champ de texte ; nom inconnu de l'espace cité seulement dans un texte libre ; mot
+  gardé (`columnOnlyWord`) remplacé dans sa case seulement ; deux comptes de même nom partagent un pseudonyme.
+
+**Points ouverts pour le propriétaire** : les décisions 3 à 6 (prises au plus strict par l'orchestrateur) ; clé remplacée
+quand elle **porte** un nom, pas seulement quand elle l'égale (point 4) ; numéro propre gardé dans la liste des personnes
+et les jours de travail (point 5) ; casse exacte gardée pour les noms d'un seul mot (point 5) ; nom de l'exportateur
+écarté quand il est à cheval sur un nom relevé (point 9).
