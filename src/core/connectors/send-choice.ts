@@ -6,6 +6,9 @@
  * puis `connectors.mailSend`) et le compte Outlook de la personne (Microsoft 365, `connectors.m365MailPreview` puis
  * `connectors.m365MailSend`). Rien n'est envoyé sans l'aperçu exact rendu par le serveur et l'accord de la personne.
  */
+import { buildCommunicationContext } from '../communications/context';
+import type { CommunicationTemplate } from '../communications/model';
+import { renderCommunication } from '../communications/render';
 import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
 
 export type SendRouteKind = 'smtp' | 'outlook';
@@ -103,6 +106,74 @@ export function citedMinutes(meetingId: string | null, published: readonly { id:
   if (!meetingId) return null;
   const m = published.find((p) => p.id === meetingId);
   return m ? { meetingId: m.id, title: m.title, version: m.version } : null;
+}
+
+/* ------------------------------------------------------------------ Phrase type du message (relance D-264/D-265, R-1) */
+
+/**
+ * Variables permises dans la phrase d'envoi d'un compte rendu (liste fermée, B5 de la relance D-264) : des variables
+ * existantes des communications, rien d'autre.
+ */
+export const MINUTES_MAIL_VARIABLES = ['projet', 'reunion', 'version_compte_rendu', 'date'] as const;
+
+const GREETING = 'Bonjour,';
+const CLOSING = 'Bonne lecture.';
+const sentenceBody = (sentence: string) => `${GREETING}\n\n${sentence}\n\n${CLOSING}`;
+
+/** Morceaux de la phrase ; un morceau dont la valeur manque est laissé de côté (aucune valeur inventée, jamais « à compléter »). */
+const PIECE_PARTS = { lead: 'Vous trouverez ci-joint le compte rendu de la réunion', title: ' « {{reunion}} »', version: ' ({{version_compte_rendu}})', project: ', projet {{projet}}' };
+const NO_PIECE_PARTS = { lead: 'Le compte rendu de la réunion', title: ' « {{reunion}} »', middle: ' est disponible dans le projet', project: ' {{projet}}' };
+
+/**
+ * Phrases type du produit (D-264 : « Phrase type modifiable »), modèle des communications (`subject` non employé) :
+ * avec le compte rendu joint, et sans pièce jointe quand rien n'est joint (Outlook, « Ne rien joindre », m13).
+ * Préremplies dans le champ « Texte », modifiables à chaque envoi ; rien n'est gardé (R-1).
+ */
+export const MINUTES_MAIL_PHRASES: Readonly<Record<'piece' | 'noPiece', CommunicationTemplate>> = {
+  piece: { title: 'Envoi du compte rendu (pièce jointe)', subject: '', body: sentenceBody(`${PIECE_PARTS.lead}${PIECE_PARTS.title}${PIECE_PARTS.version}${PIECE_PARTS.project}.`) },
+  noPiece: { title: 'Envoi du compte rendu (sans pièce jointe)', subject: '', body: sentenceBody(`${NO_PIECE_PARTS.lead}${NO_PIECE_PARTS.title}${NO_PIECE_PARTS.middle}${NO_PIECE_PARTS.project}.`) },
+};
+
+/** Ce que les panneaux d'envoi savent déjà, sans aucune lecture de plus. */
+export interface MinutesMailBodyInput {
+  projectName: string;
+  projectCode?: string | null;
+  meetingTitle: string;
+  /** Version publiée jointe ; `null` : rien n'est joint. */
+  version: number | null;
+  /** Date de publication de la version jointe (AAAA-MM-JJ ou horodatage ISO). */
+  publishedAt: string | null;
+  /** Jour du poste, AAAA-MM-JJ (variable `date`). */
+  today: string;
+}
+
+/**
+ * Texte prérempli du message qui accompagne un compte rendu : la phrase type du produit, rendue par le moteur des
+ * communications (`renderCommunication`, format « Mail ») aux valeurs réelles. Variante sans pièce jointe quand rien
+ * n'est joint ; un morceau dont la valeur manque (réunion sans titre, date de publication inconnue, projet sans nom)
+ * est retiré de la phrase.
+ */
+export function minutesMailBody(input: MinutesMailBodyInput): string {
+  const piece = input.version !== null;
+  const context = buildCommunicationContext({
+    projectName: input.projectName,
+    projectCode: input.projectCode ?? null,
+    today: input.today,
+    cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
+    // Sans pièce, seule la variable `reunion` sert : la version n'est pas citée.
+    minutes: { meetingTitle: input.meetingTitle, version: input.version ?? 0, publishedAt: input.publishedAt ?? '', sections: [] },
+  });
+  const has = (name: (typeof MINUTES_MAIL_VARIABLES)[number]) => {
+    const v = context[name];
+    return v?.kind === 'text' && v.value !== null && v.value.trim() !== '';
+  };
+  const dated = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt ?? '');
+  const title = has('reunion');
+  const project = has('projet');
+  const sentence = piece
+    ? `${PIECE_PARTS.lead}${title ? PIECE_PARTS.title : ''}${dated ? PIECE_PARTS.version : ''}${project ? PIECE_PARTS.project : ''}.`
+    : `${NO_PIECE_PARTS.lead}${title ? NO_PIECE_PARTS.title : ''}${NO_PIECE_PARTS.middle}${project ? NO_PIECE_PARTS.project : ''}.`;
+  return renderCommunication({ title: '', subject: '', body: sentenceBody(sentence) }, context, 'mail').body;
 }
 
 /* ------------------------------------------------------------------ Lecture de l'aperçu exact */
