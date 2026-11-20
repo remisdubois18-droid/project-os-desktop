@@ -26,9 +26,9 @@ import type { WorkloadConfig } from '../contracts/api/finance';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
-import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
+import { MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance/format';
-import { periodOf, usableDate, workloadDateKeys } from '../finance/workload';
+import { periodOf, rhythmOnly, usableDate, workloadDateKeys } from '../finance/workload';
 import type { SummaryStatus } from './summary';
 
 /** Ce que l'alerte lit d'un élément : son état, son reste (tableau « prévu, réalisé, reste à faire ») et ses dates de charge. */
@@ -195,15 +195,16 @@ function byCapacity(input: ProposeInput): DateProposal {
 /**
  * Fenêtre du rythme de P2 (relecture m3, puis relance 6, r1) : la première période entière (semaine ou mois) qui commence le jour du serveur
  * ou après — jamais la période entamée (un jour de la fin de semaine dirait « toute la capacité en un jour ») —, comptée sur le **rythme de
- * travail seul** (`normalCalendar` : ni fermeture, ni jour férié, ni jour travaillé noté), comme la capacité réduite de la charge compare une
- * période à son rythme (`capacityOf`, `averageWeekWeight` de `finance/workload.ts`) : une semaine elle-même réduite ne fausse plus le rythme.
+ * travail seul** (`rhythmOnly`, importée de `finance/workload.ts`, relance 7 R6-D1 : ni fermeture, ni jour férié, ni jour travaillé noté),
+ * comme la capacité réduite de la charge compare une période à son rythme (`capacityOf`, `averageWeekWeight`) : même semaine normale des deux
+ * côtés, et une semaine elle-même réduite ne fausse plus le rythme.
  * Semaine : **moyenne** des semaines du rythme en vigueur ce lundi-là (un rythme de deux semaines : leur moyenne). Mois : le mois selon le
  * rythme. Jours non lus : chaque jour du calendrier compte. `null` : aucun jour travaillé dans le rythme (sans objet pour un rythme valide).
  */
 function rhythmWindow(cal: WorkCalendar | null, kind: 'week' | 'month', asOf: string): { p: ReturnType<typeof periodOf>; worked: number } | null {
   let p = periodOf(kind, asOf);
   if (p.start < asOf) p = periodOf(kind, fromDayNumber(dayNumber(p.end) + 1));
-  const normal = cal === null ? null : normalCalendar(cal);
+  const normal = cal === null ? null : rhythmOnly(cal);
   let worked: number;
   if (kind === 'week' && cal !== null) {
     const weeks = rhythmWeeksAt(cal, p.start);
@@ -219,23 +220,4 @@ function rhythmWeeksAt(cal: WorkCalendar, iso: string): number {
   const day = dayNumber(iso);
   for (let i = cal.periods.length - 1; i >= 0; i -= 1) if (cal.periods[i]!.from <= day) return cal.periods[i]!.weeks.length;
   return cal.weeks.length;
-}
-
-/**
- * Le **rythme seul** d'un calendrier (sans fermetures, jours notés ni fériés), refait par `createWorkCalendar` à partir de ses semaines, de son
- * ancre et de ses périodes : même technique que `rhythmOnly` de `finance/workload.ts` (non exportée ; demande R6-D1 pour l'importer).
- */
-const NORMAL = new WeakMap<WorkCalendar, WorkCalendar>();
-function normalCalendar(cal: WorkCalendar): WorkCalendar {
-  let r = NORMAL.get(cal);
-  if (!r) {
-    const part = (m: number): 'day' | 'am' | 'pm' | null => (m === 3 ? 'day' : m === 1 ? 'am' : m === 2 ? 'pm' : null);
-    const rhythm = (weeks: readonly (readonly number[])[], anchor: number | null) => ({
-      weeks: weeks.map((w) => w.flatMap((m, i) => (part(m) ? [{ day: i + 1, part: part(m)! }] : []))),
-      ...(anchor !== null ? { anchor: fromDayNumber(anchor) } : {}),
-    });
-    r = createWorkCalendar({ ...rhythm(cal.weeks, cal.anchor), periods: cal.periods.map((x) => ({ from: fromDayNumber(x.from), ...rhythm(x.weeks, x.anchor) })) });
-    NORMAL.set(cal, r);
-  }
-  return r;
 }
