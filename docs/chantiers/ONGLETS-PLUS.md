@@ -505,3 +505,11 @@ les trois fichiers des exceptions I1 (`ux-garde-sortie`, `sm29-accessibilite`, `
 par l'orchestrateur à l'intégration ; étape 2 : resserrer `conteneurBarre` et revoir l'essai au clavier de
 `ux-garde-sortie` avec la barre ; Demandes 2 et 3 inchangées (coordination).
 
+**Intégration du commit tardif de la relance 1 (`22a33f30`).** Au push, la branche distante portait un commit de la
+relance 1, poussé pendant la relance 2 (« clics d'onglets du Studio et des modules remis »). Il a été fusionné sans conflit
+(`git merge`) : ses 21 lignes sont les mêmes que celles de B1 ci-dessus. Il remettait aussi au clic direct deux onglets
+**de la barre du projet** : `bao10-marches:142` (« Registre des marchés », vue de l'exemple recommandé,
+`core/procurement/recommended.ts:189`) et `documents-export-vues:95` (« Actions détaillées », vue ajoutée à la méthode
+l. 42). La relance 2 les rétablit à `ongletProjet`. Les deux fichiers ont réussi avec `ongletProjet` dans la série
+« après », et l'aide ne cherche que dans « Rubriques du projet ».
+
