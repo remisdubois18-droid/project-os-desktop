@@ -1,0 +1,586 @@
+# TABLEAU-BLANC — Tableau blanc maison : formes, notes, texte, flèches, crayon et images, rangé comme un schéma
+
+> **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**.
+
+> **Décision du propriétaire (2026-11-19, D-256, réponse par bouton, mot pour mot)** — à la question « Tableau blanc
+> (Excalidraw : licences et failles) » : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne
+> et on améliore ». Glose de la coordination écrite dans D-256 (`docs/DECISIONS.md` l. 264) : « tableau blanc construit par
+> nous, en reprenant des composants libres dont la licence est relue à la version exacte, sans Excalidraw tel quel ».
+> Question et réponse : `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` l. 309-310.
+>
+> **Réponse antérieure (2026-11-18, D-255, mot pour mot)** — schémas : « si possible les 3 laisser le choix a l'utilisateur »
+> (`docs/DECISIONS.md` l. 263 ; question n° 4, `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` l. 203 : « carte mentale,
+> organigramme des tâches, tableau blanc, BPMN »).
+>
+> **Réponse du propriétaire de D-258 (2026-11-19, mot pour mot)** — carte reliée aux tâches : « il faut les deux ou alors j'ai
+> pas compris la question » (`docs/DECISIONS.md` l. 266 ; reprise dans `SCHEMAS-CONSTRUCTION.md` l. 17). Elle vaut pour la
+> carte d'idées ; pour le tableau blanc, la réponse de D-263 (« Au choix : libre ou reliée ») reprend la même règle.
+>
+> **Réponses du propriétaire aux quatre questions de cette fiche (2026-11-20, D-263, par boutons, mot pour mot)** — aspect du
+> trait : « Trait net (Recommandé) » ; images : « Oui, PNG et JPEG bornés » ; note reliée à une tâche : « Au choix : libre ou
+> reliée (Recommandé) » ; note sur plusieurs lignes : « Oui, retours à la ligne (Recommandé) ». Détail et effets : section
+> « Questions au propriétaire ».
+>
+> **Décisions de la coordination (citées)** — D-257 (l. 265), suites à ouvrir : « constructions issues des études (sondages
+> en anonymat total, tableau blanc maison, éditeur Lexical avec souligné et liens) » ; D-258 (l. 266) : « SCHEMAS (carte
+> d'idées et procédure, React Flow et dagre, T0 à T4 ; le tableau blanc maison devient le chantier TABLEAU-BLANC, après
+> l'intégration de SCHEMAS ; CH-131) » ; D-262 (l. 270), décision (3) : « titulaire des ajouts au contrat des documents :
+> BAO-16 pendant la vague, puis, un seul à la fois, BAO-13 étape 2, BAO-14 étape 4, TABLEAU-BLANC (CH-131) » ; et, en
+> attente : « fiches à écrire : TABLEAU-BLANC, SONDAGES tranche 5 ». D-260 (l. 268) range TABLEAU-BLANC parmi les étapes
+> suivantes (« [Ouvert] … étapes suivantes : … SONDAGES tranches 5 et 7 ; TABLEAU-BLANC »), sans rien de plus. D-259 et D-261
+> ne citent pas le tableau blanc.
+
+Légende de la fiche : **[Décision]** réponse du propriétaire ou décision de la coordination, citée ; **[V]** fait vérifié dans
+l'arbre `integ-g54` (tête `a47cfa29`, fusion de BAO-16 en cours d'intégration, base `claude/scr-integration` ; depuis la
+première rédaction, seul `src/core/contracts/api/documents.ts` a changé parmi les fichiers cités : une ligne de plus vers l. 23,
+numéros de la fiche mis à jour), avec fichier et ligne — **lignes à revérifier au lancement de la session** ; **[P]** proposition de la fiche, à
+valider ; **[O]** point ouvert.
+
+- **Préalables** (chacun avec sa preuve) :
+  1. **SCHEMAS T0 à T4 intégré** [V] : registre, ligne `UC16.schemas` (`REGISTRE_RESPONSABILITES.md` l. 880) « intégré
+     (D-260) » ; `git merge-base --is-ancestor origin/claude/schemas HEAD` vrai sur `integ-g54` (tête de `claude/schemas` :
+     `961c5dc1`, relance 2 comprise). Le chantier SCHEMAS reste « actif, sans session » (l. 432 ; CH-131 l. 1423).
+  2. **Contrat de rangement stable** [V] : le contenu d'un schéma est le schéma `zod` du noyau
+     (`src/core/diagrams/model.ts` l. 198-208), importé par le contrat (`src/core/contracts/api/documents.ts` l. 25) ; aucune
+     fiche active ne prévoit de changer `src/core/diagrams/**` (recherche dans `docs/chantiers/*.md` : seules BAO-22
+     l. 221-224, « Ne touche à aucun de ses fichiers », et BAO-2 l. 400, demande 6, renvoi, le citent).
+  3. **Tour du contrat des documents** [Décision D-262 ; V registre CH-131 l. 1423] : l'étape TB-3 (seule à élargir le
+     contenu admis par le contrat) attend que **BAO-16** (étapes 1, 2, 4, en cours), puis **BAO-13 étape 2**, puis **BAO-14
+     étape 4** soient intégrés. Les étapes TB-1 et TB-2 n'en dépendent pas (voir « Rangement ») [P, à confirmer : TB-D2].
+  4. **Aucun tableau blanc déjà écrit ailleurs** [V] : `git log --all -S"whiteboard" -- src` → aucun commit ;
+     `git grep -i "whiteboard\|tableau blanc" HEAD -- src` → une seule ligne, le commentaire de `src/core/diagrams/model.ts`
+     l. 4 (« Le champ `kind` laisse la place à d'autres sortes (tableau blanc), sans les définir ici ») ; aucune branche
+     `*tableau-blanc*` ni `*whiteboard*` (`git branch -a`).
+  5. Pour les e2e de TB-5 et TB-6 : partir d'une base où **ONGLETS-PLUS étape 2** est intégrée, si elle l'est au lancement
+     (la barre peut passer en menu « Plus » ; l'aide `ongletProjet` le gère) [P].
+- **Branche** : `claude/tableau-blanc` (proposée), depuis `claude/scr-integration`.
+- **UC** : **aucun UC du catalogue ne décrit un tableau blanc** [V : `grep -i "tableau blanc\|schéma\|dessin"
+  docs/USE_CASES.md` → 0 ; même constat que la demande D7 de l'étude `docs/conception/SCHEMAS_2026-11-18.md`]. Servi réellement, par réemploi du rangement de
+  SCHEMAS : **UC-27** (« gérer statut, version, recherche et archivage » : chaque enregistrement est une nouvelle version, la
+  précédente reste consultable ; le plan textuel est le texte de recherche du document ; archivage des documents). **UC-16**
+  (« une action modifiée … avec le même identifiant ») : une note peut désigner une tâche, son libellé suit le renommage
+  [Décision D-263 : « Au choix : libre ou reliée (Recommandé) »]. UC-21 et UC-23, rattachés
+  à SCHEMAS par la coordination (l. 880), ne sont **pas** servis par ce chantier. **[O]** rattachement à décider par la
+  coordination au moment A (demande TB-D3), comme pour SCHEMAS en D-258.
+- **État** : prévu — fiche écrite le 2026-11-20 (suite de D-262), questions répondues le 2026-11-20 (D-263) ; **prête à inscrire au registre** ; passe à « actif » au lancement de la session.
+- **Niveau du modèle** [P] :
+  - **TB-1, TB-2, TB-3 : niveau 3, Fable 5.2** — même raison que SCHEMAS (`SCHEMAS-CONSTRUCTION.md` l. 8-9 : « fichiers
+    hostiles, SVG injecté dans l'impression : sécurité, cas d ») : le modèle du tableau blanc est lu depuis un fichier non
+    fiable (autre poste, copie de travail modifiée hors de l'application), et ses **tracés à main levée** sont des listes de
+    points, vecteur nouveau d'épuisement de la mémoire et du temps de calcul ; l'écrivain SVG étendu alimente `printHtml`
+    (figure imprimée sous `PRINT_CSP`) et le PNG.
+  - **TB-4, TB-5, TB-6 : niveau 1, Opus 5.5, effort moyen** — écran et parcours ; aucun droit, aucune donnée personnelle
+    nouvelle, aucune méthode nouvelle ; ils consomment le modèle et l'écrivain déjà durcis.
+  - **TB-7 (images collées ou déposées) : niveau 3, Fable 5.2** [Décision D-263 : « Oui, PNG et JPEG bornés »] — fichier image
+    hostile (décodeur du poste exposé), métadonnées personnelles possibles (position GPS, auteur, appareil), et changement de la
+    politique de l'impression pour y laisser passer l'image.
+  - L'impression d'un SVG ne justifie le niveau 3 **que** pour l'étape qui écrit le SVG (TB-2) et celle qui branche le
+    modèle dans la figure imprimée (TB-3) ; l'e2e d'impression (TB-6) n'écrit aucun code de rendu.
+- **Mission** : construire **notre propre tableau blanc** [Décision D-256], dans l'onglet « Schémas », comme **troisième sorte
+  de schéma** à côté de la carte d'idées et de la procédure [Décision D-255 : « laisser le choix a l'utilisateur »], en
+  **reprenant ce qui fonctionne** : le rangement, les versions, les exports, l'impression, la brique React Flow et les gardes
+  livrés par SCHEMAS (section suivante), **sans aucun paquet Excalidraw ni tldraw** et sans recopier leur code. Ce qui
+  « s'améliore » d'abord [P] : un tableau blanc **rangé et versionné comme document du projet**, **sans aucune requête hors du
+  poste**, sous la politique de contenu **inchangée**, avec un **plan textuel** (lecteur d'écran, recherche, impression)
+  et des gestes au clavier pour tout ce qui n'est pas du dessin à main levée. Rappel de l'étude BAO-0 : « tableau blanc 10
+  jours ou plus (un tableau blanc maison n'est pas réaliste) » (`docs/conception/BRIQUES_LIBRES_2026-11-18.md` l. 136-137) —
+  d'où des étapes petites, chacune livrable seule. **Outils** [Décision D-256, lecture de la coordination appliquée] :
+  formes, notes, texte, flèches et crayon, livrés par étapes (TB-4 puis TB-5). **Réponses de D-263 appliquées** : trait net,
+  sans composant de plus ; **images PNG et JPEG bornées** (TB-7, étape à part, après TB-6) ; note **libre ou reliée** à une
+  tâche, comme la carte d'idées ; note **sur plusieurs lignes** (borne propre aux notes, TB-1).
+
+  **Hors mission** : collaboration en direct à plusieurs (UC-42, sujet « équipe » renvoyé à la fin) ; style « fait main »
+  (écarté, D-263) ; images autres que PNG et JPEG (SVG, GIF, WebP…) et toute image distante (adresse, lien) ; conversion d'un
+  tableau blanc en carte d'idées ou en tâches ; création d'une tâche depuis une note (T2b de SCHEMAS non repris) ; import de
+  fichiers `.excalidraw` ; modification de l'écrivain `.vsdx` ; BPMN ; ouverture de la politique de contenu **de la fenêtre** ;
+  tout ajout au catalogue des droits.
+
+## Ce qui existe déjà et sera réemployé (règle CH-12 : jamais une seconde implémentation d'une aide partagée)
+
+Vérifié dans l'arbre `integ-g54` le 2026-11-20 (`a47cfa29`) [V]. Tout ce qui suit est **réemployé tel quel** ; les seuls changements sont
+les passages bornés listés plus bas.
+
+**Modèle et noyau (`src/core/diagrams/**`, SCHEMAS).**
+- Modèle versionné du produit, `schemaVersion: 1` (`model.ts` l. 20), extension `.posschema` (l. 22), bornes
+  `DIAGRAM_LIMITS` (l. 28-39 : 4 Mio, 2 000 nœuds, 10 000 liens, positions dans ±100 000), couleurs en **liste fermée de
+  jetons** (l. 54), identifiants par motif (l. 58), libellés sans caractère de contrôle (l. 62, l. 73-77), **champ `kind`**
+  (`DIAGRAM_KINDS = ['mindmap', 'procedure']`, l. 47 ; `z.enum`, l. 121).
+- Chaîne de lecture non fiable : nombres contrôlés avant l'analyse des éléments (`countProblem`, l. 185), `zod` strict,
+  structure (`structureProblem`, l. 132), **format plus récent dit et marqué** (`newerFormatIn` / `newerDiagramFormat`,
+  l. 223-233 ; refus `details.newerFormat`, l. 239), octets bornés avant tout décodage (`parseDiagramBytes`, l. 253-263),
+  écriture bornée (`encodeDiagram`, l. 269-274), schéma vide d'une sorte (`emptyDiagram`, l. 282).
+- Écrivain SVG, seul chemin vers une image (`svg-writer.ts` l. 1-12 : `escapeXml`, attributs entre guillemets doubles par
+  l'aide `attrs`, aucun `<script>`, `foreignObject`, `href`, `url(`, palette fixe) ; `diagramSvg` l. 167 ; exportés :
+  `displayLabel` l. 49, `wrapLabel` l. 63 ; **non exportés** : `PALETTE` l. 19, `num` l. 37, `attrs` l. 40, `el` l. 46,
+  `textBlock` l. 94 (passage de TB-2). `escapeXml` vient de `src/core/documents/xml.ts` l. 176 (exporté).
+- Géométrie commune écran-export (`geometry.ts` : `diagramBounds` l. 66, `nodeBox` l. 30) ; plan textuel
+  (`outline.ts` : `outlineEntries` l. 110, `diagramOutline` l. 115 ; ni titre ni identifiant de tâche) ; conversion `.vsdx`
+  (`vsdx.ts` l. 15) ; contrôle d'un PNG et réductions (`png.ts` : `checkPngBytes` l. 40, `pngMatchesDrawing` l. 98,
+  `pngScaleFor` l. 110).
+
+**Rangement et service (`src/backend/modules/documents/diagram-*.ts`, SCHEMAS ; contrat `documents.ts`).**
+- Méthodes du contrat, **toutes réemployées sans ajout** : `documents.createDiagram` (l. 839-845, contenu
+  `diagramModelSchema` l. 844), `documents.saveDiagramVersion` (l. 852-857, `baseVersion` exigée), `documents.readDiagram`
+  (l. 863), `documents.exportDiagram` (l. 871-877 : `svg`, `vsdx`, `pdf`), `documents.exportDiagramPng` (l. 883-893),
+  `documents.listDiagrams` (l. 898) ; résultats l. 1196-1203.
+- Relecture validée commune à tous les exports (`diagram-store.ts` `loadDiagram` l. 34-60 : empreinte, extension, taille avant
+  lecture, `parseDiagramBytes`) ; liste par `documents.list` au travers du répartiteur (l. 80-86).
+- Exports produits par le service depuis la version rangée (`diagram-export.ts` : `exportDiagram` l. 79-102, `exportDiagramPng`
+  l. 104-116 ; destination par l'aide R-41, nom contrôlé l. 49-67 ; libellé de sorte `KIND_LABEL` l. 39).
+- Création et version dans `service.ts` (passages SCHEMAS de T0 ; Journal « Schéma créé », « Version N du schéma
+  enregistrée ») ; réplication entre postes **sans ligne nouvelle** et anonymisation du plan **vérifiées** par SCHEMAS
+  (`tests/integration/schemas-t0-deux-postes.test.ts`, `schemas-t0-anonymise.test.ts`).
+
+**Impression.** `src/core/documents/print-html.ts` : `figures?` (l. 38), modèle revalidé par `checkDiagram` puis dessiné par
+`diagramSvg` (l. 132-147), `PRINT_CSP` (l. 58, `img-src 'none'`) inchangée ; SCHEMAS a éprouvé qu'un SVG en ligne passe cette
+politique (journal T4). **Conséquence [V par lecture du code]** : un tableau blanc devenu `DiagramModel` s'imprime **sans
+toucher `print-html.ts`**.
+
+**Écran (`src/renderer/features/diagrams/**`, `src/renderer/components/diagram/**`, SCHEMAS).**
+- Onglet « Schémas » (`features/diagrams/index.tsx` l. 11-23 ; clé `diagrams`), liste et création (`DiagramsTab.tsx` l. 24,
+  l. 38), fenêtre « Nouveau schéma » et choix de la sorte (`NewDiagramDialog.tsx` l. 35, l. 63-71 ; `kinds.ts` l. 12-17).
+- Éditeur (`DiagramEditor.tsx`) : chargement par `openLatestValid` (l. 106 ; `open-latest-valid.ts` l. 32-58 : dernière version
+  lisible, **lecture seule** pour un format plus récent), droit d'écrire lu par `permissionFor` (l. 106), annulation (50 états),
+  garde de sortie `useDirtyGuard`, refus du collage et du dépôt d'image ou de HTML (l. 33-35), zone `aria-live`, canevas
+  chargé à la demande (l. 29) ; emplacement `EditorExtras` (l. 57-72).
+- Exports à l'écran (`ExportActions.tsx`), PNG dessiné dans la fenêtre depuis le SVG du noyau (`png-export.ts`
+  `drawDiagramPng` l. 32), libellés de tâches sans aucun appel (`task-labels.ts` l. 23-32), opérations pures revalidées
+  (`model-ops.ts`, `cleanLabel` l. 20, `placeNode` l. 169, `moveNode` l. 177).
+- Canevas React Flow (`components/diagram/DiagramCanvas.tsx` l. 1-14 : texte rendu par React, jamais `innerHTML` ;
+  `ariaLabelConfig` en français l. 21-33 ; `colorMode` suivant `data-theme` ; raccourcis de la brique coupés) ; passage modèle →
+  brique à sens unique (`flow.ts` l. 32, l. 73) ; « Ouvrir dans Schémas » depuis l'onglet Documents
+  (`features/documents/DocumentView.tsx` l. 270-273) ; 18 jetons `--diagram-…` écrits deux fois dans `styles.css` (bloc
+  clair à partir de l. 104, bloc sombre à partir de l. 200).
+- React Flow 12.12.1 fournit déjà, dans le paquet installé, `NodeResizer` et `NodeToolbar`
+  (`node_modules/@xyflow/react/dist/esm/additional-components/index.d.ts` l. 4-5), `ViewportPortal` et `useViewport`
+  (`node_modules/@xyflow/react/dist/esm/index.d.ts` l. 13 et l. 18) [V] : redimensionner une forme et poser un
+  calque de dessin dans la vue ne demandent **aucun paquet de plus** [P, à éprouver en TB-4].
+
+**Essais et gardes (SCHEMAS) à garder verts et à imiter.** 21 fichiers vitest `schemas-*` (8 dans `tests/unit/`, 7 dans
+`tests/unit-web/`, 6 dans `tests/integration/`) et 5 e2e
+`tests/e2e/schemas-*.spec.ts` (tous passent déjà par `ongletProjet`) ; garde `tests/unit/schemas-t2-garde-paquets.test.ts`
+(l. 1-10, l. 20-26, l. 30-37) : aucun `tldraw`, `@tldraw/*`, `@excalidraw/*` dans le verrou ni dans les sources, brique importée
+seulement dans `renderer/components/diagram/`, liste fermée des méthodes appelées par l'écran — elle **parcourt tout
+`features/diagrams/` et les `diagram-*.ts`** : les fichiers du tableau blanc rangés dans ces dossiers sont gardés d'office.
+
+## Rangement : par le `kind` existant, sans méthode nouvelle (proposition)
+
+- **[P] Le tableau blanc est une sorte de schéma** : `kind: 'whiteboard'`, même fichier `.posschema`, mêmes six méthodes, même
+  liste, mêmes versions, mêmes exports (SVG, PNG, PDF). **Aucune ligne de `documents.ts` n'est ajoutée** ; aucun droit nouveau
+  (`catalog.ts` non touché) ; aucune table, aucune migration ; `recovery-fields.ts` et `f3b-garde-inventaire.test.ts` non
+  touchés (aucune méthode d'écriture nouvelle). C'est la voie préférée par la coordination (« s'il peut s'en passer »).
+- **[V] Ce n'est pas pour autant « sans contrat »** : `documents.createDiagram` et `documents.saveDiagramVersion` valident
+  leur `content` par `diagramModelSchema` importé du noyau (`documents.ts` l. 25, l. 844, l. 855). Élargir le modèle élargit
+  donc ce que le contrat admet. Précédent : le journal § 8 de `docs/CONTRACTS.md` l. 1050 inscrit une « précision de
+  comportement des schémas » sur « `src/core/contracts/api/documents.ts` (aucune ligne changée), `src/core/diagrams/{model,png}.ts` ».
+  **[P]** l'étape qui branche le tableau blanc dans `diagramModelSchema` (TB-3) est traitée comme un changement du contrat des
+  documents : elle attend le **tour de TABLEAU-BLANC** (après BAO-16, BAO-13 étape 2, BAO-14 étape 4 ; D-262) et écrit sa ligne
+  au journal § 8. TB-1 et TB-2 écrivent des **fichiers nouveaux non exportés** par `src/core/diagrams/index.ts` : le contrat ne
+  les voit pas, elles peuvent partir avant le tour. **[O]** lecture à confirmer par la coordination (TB-D2).
+- **[P] Compatibilité entre postes de versions différentes.** Un poste d'avant ce chantier refuse `kind: 'whiteboard'` par
+  « Sorte de schéma inconnue » (`model.ts` l. 121), refus `VALIDATION` **sans** `newerFormat` : l'écran y chercherait en vain
+  une version ancienne lisible (`open-latest-valid.ts` l. 44-55). Proposé :
+  - `DIAGRAM_SCHEMA_VERSION = 2` (`model.ts` l. 20) devient la **version la plus récente lue** ; une constante nouvelle
+    `DIAGRAM_V1 = 1` est la version écrite et exigée pour la carte d'idées et la procédure ; le tableau blanc s'écrit et
+    s'exige en `schemaVersion: 2`. Carte et procédure restent écrites **à l'octet près** comme avant (un poste plus ancien les
+    lit toujours). `newerDiagramFormat` (l. 230-233) ne change pas.
+  - Un poste d'avant voit alors « écrit par une version plus récente de l'application … Mettez l'application à jour »
+    (`model.ts` l. 239) et n'écrase rien.
+  - Essais : une copie figée du lecteur v1, tirée de `git show 961c5dc1:src/core/diagrams/model.ts` (fixture
+    `tests/fixtures/tableau-blanc/`), refuse un tableau blanc avec `newerFormat: 2` et relit une carte d'idées écrite par le
+    nouveau code ; une carte ou une procédure en `schemaVersion: 2` est refusée « Version de format inconnue » **sans**
+    `newerFormat` ; un tableau blanc en `schemaVersion: 1` est refusé.
+  - Signalé : le titre de `tests/unit/schemas-r2-format-png.test.ts` l. 26 (« schemaVersion 2 : refus qui dit « écrit par une
+    version plus récente » ») deviendra faux, son corps (l. 27-31, `DIAGRAM_SCHEMA_VERSION + 1`) restant vrai : le titre est à
+    corriger dans le passage de TB-3 (titre seul).
+- **[P] Appel repris sur un poste plus ancien.** Une création ou une version de schéma non encore reçue par le point est
+  reprise et rejouée (`src/backend/modules/sync/recovery-fields.ts` l. 180-181 : `documents.createDiagram`,
+  `documents.saveDiagramVersion`). Rejoué sur un poste d'avant ce chantier, un appel portant un tableau blanc est refusé par
+  le contrat (`diagramModelSchema`, forme stricte v1) avec « Version de format inconnue », **sans** `newerFormat` : rien n'est
+  écrit, la reprise échoue de façon nommée. Essai en TB-3 (`tableau-blanc-3-reprise`) : lecteur v1 figé appliqué au paramètre
+  `content` d'un appel repris → refus nommé, aucun document créé. Limite à écrire au guide : en équipe, tous les postes doivent
+  être à jour pour qu'un tableau blanc s'y range.
+- **[V] Piège** : plusieurs branches du code traitent « ce qui n'est pas une carte » comme une procédure (`model.ts` l. 172,
+  `outline.ts` l. 111, `svg-writer.ts` l. 177-179, `geometry.ts` l. 18, `components/diagram/layout.ts` l. 39,
+  `model-ops.ts` l. 81-108). Le tableau blanc ne doit **jamais** tomber dans une branche « procédure » par défaut : chaque
+  point de décision reçoit un renvoi explicite (passages bornés), et un essai le garde.
+- **[V] Piège** : deux essais de SCHEMAS emploient déjà `kind: 'whiteboard'` comme **exemple de sorte inconnue**
+  (`tests/unit/schemas-t1-modele.test.ts` l. 62 ; `tests/unit/schemas-t0-print-figures.test.ts` l. 53). Ils passeront au rouge
+  à TB-3 : passage borné pour y mettre une autre valeur inconnue (`'bpmn'`), sans changer ce qu'ils prouvent.
+
+**Forme proposée du modèle [P, arrêtée en TB-1 et écrite au journal].** Réemployer `nodes` et `edges` (mêmes identifiants,
+mêmes libellés bornés, mêmes couleurs, même `itemId` facultatif) avec des formes propres au tableau blanc — rectangle, ellipse,
+losange, **note**, **texte** — et des liens qui deviennent des **flèches** entre deux éléments ; ajouter une seule liste
+nouvelle, `strokes` (tracés à main levée et flèches libres) : `{ id, color, width, points, arrow? }`, `width` dans une liste
+fermée (fin, moyen, épais), `points` = suite de nombres finis bornés (positions dans ±100 000, arrondies), un nombre de points
+borné **par tracé** et **au total**, contrôlé avant l'analyse des éléments (comme `countProblem`). Bornes proposées, réversibles :
+2 000 tracés, 5 000 points par tracé, 100 000 points en tout, sous les 4 Mio du fichier ; simplification des points (algorithme
+de Ramer-Douglas-Peucker, fonction pure du noyau, écrite ici) avant enregistrement. Le SVG d'un tracé est un `<polyline>` dont
+l'attribut `points` n'est fait **que de nombres** formatés par le code (jamais une chaîne du fichier) ; une note ou un texte est
+écrit par `escapeXml` en texte, comme un libellé.
+
+**Note reliée à une tâche [Décision D-263 : « Au choix : libre ou reliée (Recommandé) »].** Même règle et même code que la
+branche de la carte d'idées (règle CH-12) : champ `itemId` facultatif du nœud (`model.ts` l. 101-102, motif l. 60), **seul**
+l'identifiant est rangé ; libellé de la tâche par `linkableTasks` et `taskLabeler` (`features/diagrams/task-labels.ts`
+l. 23-32), sans aucun appel, « Tâche non accessible » sinon (l. 13) ; opération `setNodeItem` (`model-ops.ts` l. 210) réemployée
+si son type l'admet, sinon appelée par une opération du tableau blanc qui lui délègue ; ni titre ni `itemId` dans le plan, le
+SVG ou le PDF. Seules les **notes** se relient (une forme ou un texte reste libre) [P]. Pas de création de tâche depuis une note.
+
+**Note sur plusieurs lignes [Décision D-263 : « Oui, retours à la ligne (Recommandé) »].** Le libellé des schémas interdit tout
+saut de ligne (`model.ts` l. 62, l. 73-77) : cette règle **ne change pas** pour la carte, la procédure, les formes, les textes et
+les flèches. Le texte d'une **note** a sa borne propre, dans `whiteboard-model.ts` [P, réversible] : **2 000 signes**, **30
+lignes** au plus, séparateur `\n` seul ; refusés : `\r`, `\u2028`, `\u2029`, tabulation et tout autre caractère de contrôle ;
+ligne vide en tête ou en fin retirée par l'écran, jamais en silence par le noyau (refus nommé). SVG : une ligne de note = une
+ou plusieurs lignes `<text>` (coupe par `wrapLabel`, ligne par ligne). Plan textuel : lignes de la note gardées, en retrait.
+Écran : `<textarea>` ; **Entrée fait un retour à la ligne** dans une note, **Ctrl + Entrée** ou Échap (abandon) en sortent
+(l'éditeur des schémas valide par Entrée : la règle est dite à l'écran et au guide).
+
+## Résultats attendus — étapes numérotées, chacune vérifiable et poussée seule
+
+Noms des essais : `tableau-blanc-<étape>-<sujet>`. Dans chaque étape : essais **rouges d'abord** (sortie gardée au journal),
+puis verts ; au moins trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries` et les essais touchés passent.
+
+**TB-0 — contrôle avant tout changement (lecture seule).** Se lance **après l'inscription du chantier au registre** (TB-D1) :
+avant, `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` s'arrête en erreur (code 2). Puis cette
+commande (procédure `docs/chantiers/controle/PROCEDURE.md`) ; relevé des essais `schemas-*` verts sur la base ; recherche
+dans les branches non intégrées (`git log --all -S"whiteboard"`). Fichiers : cette fiche (journal) seulement.
+
+**TB-1 — modèle pur du tableau blanc, non branché (niveau 3).** Fichier nouveau `src/core/diagrams/whiteboard-model.ts` :
+schéma `zod` strict de la forme ci-dessus, bornes, structure (identifiants uniques, flèche vers un élément présent, aucune
+flèche d'un élément vers lui-même), lecture des octets bornée. Formes du tableau blanc dans une liste à part
+`WHITEBOARD_SHAPES`, propre à ce fichier ; `DIAGRAM_SHAPES` (`model.ts` l. 50) **ne change pas**. **Non exporté** par
+`index.ts`. **Relevé pour TB-3** : sur une copie locale non poussée, la session essaie l'union `DiagramModel` (carte et
+procédure v1, tableau blanc v2) et consigne au journal la sortie de `npm run typecheck` (fichiers et lignes cassés), puis
+rétablit la copie. Essais
+`tests/unit/tableau-blanc-1-modele.test.ts` : modèles valides, bornes exactes (tracé de 5 000 points accepté, 5 001 refusé ;
+total de 100 001 refusé **sans** lire chaque point), `NaN`, `Infinity`, nombre en chaîne, point impair, clé inconnue,
+`__proto__`, couleur ou épaisseur hors liste, libellé avec contrôle ou `<script>` (gardé en texte), 2 000 000 de crochets.
+Simplification des points : `tests/unit/tableau-blanc-1-simplifier.test.ts` (valeurs écrites à la main). Note sur plusieurs
+lignes : `tests/unit/tableau-blanc-1-note-lignes.test.ts` — 30 lignes acceptées, 31 refusées ; 2 000 signes acceptés, 2 001
+refusés ; `\r`, `\r\n`, `\u2028`, `\u2029`, tabulation refusés avec un message nommé ; saut de ligne refusé dans une forme, un
+texte, une flèche et un libellé de carte (règle inchangée, `model.ts` l. 62) ; `<script>` sur deux lignes gardé en texte.
+
+**TB-2 — écrivains purs, non branchés (niveau 3).** Fichiers nouveaux `src/core/diagrams/whiteboard-svg.ts` et
+`whiteboard-outline.ts` : SVG (formes, notes, textes, flèches, tracés en `<polyline>`), cadre du dessin, plan textuel (textes
+des formes, notes et textes dans l'ordre de lecture, de haut en bas puis de gauche à droite ; flèches « A → B » ; puis « N
+tracé(s) à main levée, sans équivalent textuel », comme le demande l'étude `docs/conception/SCHEMAS_2026-11-18.md`
+l. 318-319). Réemploi d'`escapeXml` (importé de `src/core/documents/xml.ts`), de `displayLabel`, `wrapLabel` et, par le
+passage de TB-2 sur `svg-writer.ts` (mot `export` seul), de `PALETTE`, `num`, `attrs`, `el` et `textBlock` — **aucune
+recopie**. Ce passage n'est pas un changement de contrat (aucune forme admise ne change). Essais `tests/unit/tableau-blanc-2-ecrivains.test.ts` : balises et attributs relevés un à un contre une
+grammaire stricte (sur le modèle de `schemas-t1-ecrivains`), aucun `<script>`, `foreignObject`, `href`, `style`, `url(` ;
+attribut `points` fait de nombres seulement ; libellés hostiles rendus en texte ; plan sans titre ni identifiant de tâche.
+
+**TB-3 — branchement dans le modèle des schémas (niveau 3 ; au tour du contrat, TB-D2).** **Préalable** : la coordination
+amende la liste des passages de TB-3 d'après le relevé `npm run typecheck` consigné par TB-1, avant le lancement de TB-3.
+**État intermédiaire** : si TB-3 est intégrée avant TB-5, elle ajoute dans `DiagramEditor.tsx` (après l. 340) une garde qui
+ouvre un tableau blanc **en lecture seule** avec une phrase (« ce poste ne modifie pas encore les tableaux blancs ») ; sinon
+TB-3 et TB-5 s'intègrent ensemble. Passages bornés sur
+`src/core/diagrams/{model,index,svg-writer,outline,geometry,vsdx}.ts` (liste plus bas) : `'whiteboard'` dans les sortes,
+`schemaVersion: 2` pour lui seul, renvois explicites vers les écrivains de TB-2 ; `diagram-export.ts` : libellé « Tableau
+blanc » et **refus nommé de `.vsdx`** pour un tableau blanc [décision de la coordination : SVG, PNG et PDF seulement, refus dit
+au guide] ; `kinds.ts` : clé `whiteboard` de `DIAGRAM_KIND_LABELS` (exigée par le type). Ligne au journal § 8 de
+`docs/CONTRACTS.md`. Essais : `tests/unit/tableau-blanc-3-format.test.ts` (carte d'idées et procédure écrites **à l'octet**
+comme avant ; tableau blanc en v2 ; lecteur v1 figé → `newerFormat: 2` ; aucune branche « procédure » atteinte par un tableau
+blanc) ; `tests/integration/tableau-blanc-3-rangement.test.ts` (créer, nouvelle version avec `baseVersion`, relire, refus nommés,
+rien d'écrit après un refus, projet non modifiable refusé ; exports SVG et PDF par le service depuis la version rangée, PDF
+commençant par `%PDF-` ; `.vsdx` refusé avec un message en français) ; `tests/integration/tableau-blanc-3-deux-postes.test.ts`
+et `tableau-blanc-3-anonymise.test.ts` (sur le modèle des essais `schemas-t0-*` : réplication sans ligne nouvelle, note portant
+le nom d'un autre compte remplacée dans l'export anonymisé) ; `tests/integration/tableau-blanc-3-reprise.test.ts` (appel repris,
+section « Rangement »). Essais SCHEMAS : tous verts ; deux valeurs d'exemple et un titre changés (passage).
+
+**TB-4 — canevas du tableau blanc (niveau 1).** Fichiers nouveaux `src/renderer/components/diagram/whiteboard-canvas.tsx`,
+`whiteboard-ink.tsx` (calque des tracés dans la vue, par `ViewportPortal` et événements de pointeur, **notre code**),
+`whiteboard-flow.ts` (modèle → brique à sens unique), `whiteboard.css`. Outils : sélection, rectangle, ellipse, losange,
+note, texte, flèche entre deux éléments, crayon, gomme (retire un tracé entier) ; redimensionner par `NodeResizer` ; déplacer ;
+déplacer la vue et zoomer (brique). Opérations pures nouvelles dans `src/renderer/features/diagrams/whiteboard-ops.ts`,
+chacune revalidée par le noyau. Essais `tests/unit-web/tableau-blanc-4-operations.test.ts` et
+`tableau-blanc-4-trace.test.ts` (suite de pointeurs → tracé simplifié, borné ; tracé au-delà de la borne coupé et dit).
+**Mémoire** : l'annulation (50 états, comme l'éditeur des schémas) **partage** les tracés non modifiés entre états (aucune
+copie des listes de points) ; à défaut, une borne de mémoire écrite au journal et prouvée par un essai
+(`tableau-blanc-4-annulation` : 50 gestes sur un tableau de 100 000 points, mémoire retenue mesurée sous la borne).
+
+**TB-5 — éditeur, création et parcours (niveau 1).** Fichier nouveau `src/renderer/features/diagrams/WhiteboardEditor.tsx`
+(barre d'outils, panneau de l'élément choisi, plan textuel toujours présent, zone `aria-live`, enregistrement en nouvelle
+version, lecture seule, garde de sortie — **réemploi** de `openLatestValid`, `permissionFor`, `useDirtyGuard`, du refus du
+collage, de `ExportActions`) ; « Tableau blanc » proposé dans « Nouveau schéma » ; l'éditeur des schémas renvoie à celui du
+tableau blanc après lecture. **Clavier** : ajouter une forme, une note, un texte (Alt + N, puis choix), renommer (F2), relier
+(Alt + L), déplacer (Alt + flèches), supprimer (Suppr), annuler (Ctrl + Z), enregistrer (Ctrl + S) ; le **crayon n'a pas
+d'équivalent clavier** et l'écran le dit (étude `docs/conception/SCHEMAS_2026-11-18.md` l. 315-316). Thèmes clair et
+sombre : **réemploi des jetons `--diagram-…`** de préférence ; si un jeton propre manque, `--whiteboard-…` dans les deux blocs,
+et essai `tests/unit-web/tableau-blanc-5-jetons.test.ts` (chaque jeton nouveau présent une fois dans chaque bloc, chaque
+`var(--…)` des feuilles du tableau blanc défini). e2e `tests/e2e/tableau-blanc-5-parcours.spec.ts` sur le **produit assemblé** : ouvrir l'onglet par
+`ongletProjet(page, 'Schémas')`, créer un tableau blanc, poser une note au clavier, dessiner un tracé à la souris, enregistrer,
+rouvrir (même contenu), version 2 après une modification ; collage d'image refusé ; zéro requête hors du poste ; aucune
+violation de la politique de contenu ni erreur dans la console. Guide : sous-section « Le tableau blanc » dans « Les schémas ».
+
+**TB-6 — exports sur le produit assemblé (niveau 1).** Aucun code de rendu nouveau : SVG, PNG et PDF par les chemins de
+SCHEMAS. e2e `tests/e2e/tableau-blanc-6-exports.spec.ts` : PDF réel relu (`pdfjs-dist`, textes des notes présents dans la
+figure puis dans le plan) ; PNG relu (signature, dimensions) ; grand tableau blanc → PNG réduit, phrase affichée ; `.vsdx`
+non proposé à l'écran, refus nommé du service, limite dite au guide.
+
+**TB-7 — images PNG et JPEG bornées (niveau 3 ; après TB-6, vérifiable seule)** [Décision D-263 : « Oui, PNG et JPEG
+bornés »]. Étape à part, livrée et vérifiée seule ; **retirable sans reprise** (fichiers à part, comme T2b de SCHEMAS) ; sans
+elle, le tableau blanc complet de TB-1 à TB-6 reste livrable. Elle touche la figure imprimable (`print-html.ts`), contrat de
+CH-131 : elle part **au tour du contrat** (TB-D6).
+
+*Bornes [P, réversibles, écrites au journal] :*
+- **Types** : PNG et JPEG seulement, reconnus par les **octets réels** (signature PNG `89 50 4E 47 0D 0A 1A 0A` puis structure
+  complète ; JPEG `FF D8 FF`, suite de segments bien formée jusqu'à `FF D9`, aucun octet après), **jamais par l'extension ni
+  par le type annoncé** par le presse-papiers ou le fichier ; SVG, GIF, WebP, ICO, BMP, PDF refusés. PNG animé (`acTL`) refusé ;
+  JPEG progressif admis ou refusé selon l'essai de TB-7 (écrit au journal).
+- **Taille et dimensions** : 1 Mio par image, **2 Mio pour toutes les images** d'un tableau blanc (le fichier reste sous ses
+  4 Mio, base64 compris), **20 images** au plus, **4 096 points de côté** et **16 millions de points** par image au plus ;
+  dimensions lues dans l'en-tête (`IHDR`, segment `SOFn`) **avant** tout décodage (garde contre les bombes de décompression).
+- **Ré-encodage à l'entrée** : l'écran décode l'image dans la fenêtre (`createImageBitmap`), la redessine sur un `canvas` et
+  range **ce** PNG ou JPEG redessiné : métadonnées retirées (Exif, position GPS, auteur, profil, commentaires). Le noyau le
+  vérifie quand même : PNG avec les seuls morceaux `IHDR`, `PLTE`, `tRNS`, `IDAT`, `IEND` ; JPEG sans segment `APP1` à `APP15`
+  ni `COM`. Un fichier venu d'un autre poste est revalidé à chaque lecture comme le reste du modèle.
+- **Rangement** : champ `images` du modèle v2 : `{ id, mime: 'image/png' | 'image/jpeg', data (base64, alphabet contrôlé),
+  width, height, x, y, w, h, label? }` ; `label` = description lue par le lecteur d'écran (borne des libellés). Aucune table,
+  aucun fichier à part : l'image voyage dans la version du document, comme le reste.
+- **Aucune image distante** : refus de tout collage ou dépôt qui n'apporte pas d'octets (adresse, `text/uri-list`, HTML avec
+  `<img src>`) ; aucun champ d'adresse dans le modèle ; l'écran ne charge une image qu'en `data:` construite par le code depuis
+  les octets validés (`img-src 'self' data:` de la fenêtre, `src/renderer/index.html` l. 7, **inchangée**).
+- **SVG** : `<image>` dont l'unique attribut de lien porte `data:image/png;base64,` ou `data:image/jpeg;base64,` suivi de
+  base64 validé, écrit par le code ; c'est la **seule** exception à « aucun `href` », gardée par la grammaire stricte de l'essai
+  (toute autre forme de lien refusée).
+- **Impression** : `PRINT_CSP` (`print-html.ts` l. 58, `img-src 'none'`) ne laisse passer aucune image. Proposé : une
+  politique **propre au document qui porte une figure à image**, identique à `PRINT_CSP` sauf `img-src data:` ; tout autre
+  document sort **à l'octet près** comme avant (essai d'empreinte existant `schemas-t0-print-figures`). Les seules images du
+  HTML imprimé sont celles que l'écrivain du noyau écrit depuis un modèle revalidé (aucune balise ni adresse venue du fichier) ;
+  `script-src`, `connect-src`, `font-src`, `default-src` restent à `'none'`.
+- **PNG exporté** : chaîne existante (SVG → `<img>` en `data:` → `canvas`, `png-export.ts` l. 32-55) ; une image `data:`
+  incrustée dans un SVG chargé comme image s'affiche-t-elle sous la politique de la fenêtre ? **[H, à éprouver en TB-7]**.
+- **Plan textuel et recherche** : « Image : <description> » ou « Image sans description » ; jamais les octets.
+- **Export anonymisé** : une image peut montrer des noms (capture d'écran) que le remplacement des textes ne voit pas **[O]** :
+  demande TB-D7 à SAV (retirer les images d'un tableau blanc dans l'export anonymisé, ou le dire) ; limite écrite au guide.
+
+*Fichiers* : nouveaux `src/core/diagrams/whiteboard-image.ts` (contrôle des octets PNG et JPEG, dimensions, morceaux et
+segments admis ; réemploi de `checkPngBytes` de `png.ts` l. 40 pour la structure PNG, sans recopie),
+`src/renderer/features/diagrams/whiteboard-image-input.ts` (collage, dépôt, ré-encodage), essais ci-dessous. Passages : voir
+« Passages bornés », TB-7.
+
+*Essais, rouges d'abord :*
+- `tests/unit/tableau-blanc-7-image-octets.test.ts` : PNG et JPEG valides acceptés ; PNG renommé `.jpg` et JPEG annoncé
+  `image/png` jugés par leurs octets ; SVG, GIF, WebP, HTML commençant comme un PNG, PNG tronqué, somme de contrôle fausse,
+  octets après `IEND` / `FF D9`, PNG animé, morceau `tEXt` ou `eXIf`, JPEG avec `APP1` (Exif) ou `COM` refusés ; 4 096 × 4 096
+  accepté, 4 097 refusé ; en-tête annonçant 100 000 × 100 000 refusé **sans** décodage ; 1 Mio + 1 octet refusé ; 21e image
+  refusée ; total au-delà de 2 Mio refusé ; base64 hors alphabet refusé.
+- `tests/unit/tableau-blanc-7-image-svg.test.ts` : grammaire stricte, `<image>` seul porteur d'un lien, préfixe `data:` exact,
+  aucune adresse `http`, `file:`, `blob:`, `javascript:`.
+- `tests/unit/tableau-blanc-7-impression.test.ts` : document sans image identique à l'octet (empreintes de
+  `schemas-t0-print-figures`) ; document avec image : politique `img-src data:` seule changée ; aucune `<img>` hors de la figure.
+- `tests/unit-web/tableau-blanc-7-entree.test.ts` : collage d'une adresse, d'un HTML `<img src="http…">`, d'un fichier SVG
+  refusés ; image collée ré-encodée (métadonnées absentes du résultat).
+- `tests/integration/tableau-blanc-7-rangement.test.ts` : version avec image rangée, relue sur un second poste, exportée en
+  SVG et PDF ; anonymisation selon la réponse de SAV.
+- e2e `tests/e2e/tableau-blanc-7-images.spec.ts` sur le produit assemblé : coller une image PNG et une JPEG (portant des
+  données Exif), enregistrer, rouvrir ; PDF réel relu (image présente : opération de dessin d'image dans `pdfjs-dist`) ; PNG
+  exporté ; aucune requête hors du poste ; aucune violation de politique dans la console ; Exif absent du fichier rangé.
+
+**Dans toutes les étapes** : `npm run licenses` passe ; `node scripts/build.mjs` passe (contrôle après regroupement) ; e2e
+seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` ; la garde `schemas-t2-garde-paquets` reste
+verte (aucun paquet Excalidraw ni tldraw) ; journal tenu.
+
+## Fichiers attribués (seuls modifiables ; tous nouveaux)
+
+- `src/core/diagrams/whiteboard-*.ts`
+- `src/renderer/components/diagram/whiteboard-*.ts`, `whiteboard-*.tsx`, `whiteboard.css` (ce dossier est le seul où
+  `@xyflow/react` peut être importé : `scripts/dependency-scopes.mjs` l. 39-40)
+- `src/renderer/features/diagrams/whiteboard-*.ts`, `src/renderer/features/diagrams/Whiteboard*.tsx`, `whiteboard.css`
+- `tests/unit/tableau-blanc-*.test.ts`, `tests/unit-web/tableau-blanc-*.test.ts`, `tests/unit-web/tableau-blanc-*.test.tsx`,
+  `tests/integration/tableau-blanc-*.test.ts`, `tests/e2e/tableau-blanc-*.spec.ts`, `tests/fixtures/tableau-blanc/**`
+- `docs/chantiers/TABLEAU-BLANC.md`
+
+Ces fichiers sont **nouveaux dans les dossiers de SCHEMAS** (actif, sans session) : attribution double à inscrire par la
+coordination (demande TB-D1), même schéma que CH-131 pour les `diagram-*.ts` dans la zone SD.
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/renderer/styles.css` : seulement si les jetons `--diagram-…` ne suffisent pas (TB-5) : jetons `--whiteboard-…` ajoutés
+  **dans les deux blocs**, à la suite des jetons `--diagram-…` (l. 104 et suivantes ; l. 200 et suivantes), rien d'autre.
+- `docs/guide/04-projets-vues.md` : une sous-section « Le tableau blanc » dans « ## Les schémas » (l. 1302), avant
+  « ## Rappels et notifications » (l. 1440) : outils, clavier, limite du crayon au clavier, exports, limites.
+- `docs/CONTRACTS.md` : une ligne au journal § 8 (TB-3).
+
+## Passages bornés (fichiers d'autres zones ; ce qui change ; rien d'autre)
+
+Tous en **TB-3**, sauf mention ; zone SCHEMAS (actif, sans session) sauf mention ; accord de la coordination requis (TB-D1).
+La liste de TB-3 est **provisoire** : la coordination l'amende d'après le relevé `npm run typecheck` de TB-1 avant de lancer
+TB-3.
+
+- **TB-2** — `src/core/diagrams/svg-writer.ts` — le mot `export` devant `PALETTE` (l. 19), `num` (l. 37), `attrs` (l. 40),
+  `el` (l. 46) et `textBlock` (l. 94, s'il sert). Rien d'autre ; pas un changement de contrat.
+
+- `src/core/diagrams/model.ts` — l. 4 (commentaire) ; l. 20 (version la plus récente lue : 2, la carte et la procédure
+  restent écrites en 1) ; l. 47 (`'whiteboard'` ajouté à `DIAGRAM_KINDS`) ; `DIAGRAM_SHAPES` (l. 50) **inchangé** (formes du tableau blanc :
+  `WHITEBOARD_SHAPES` de `whiteboard-model.ts`) ; l. 118-127 (le schéma de forme devient une union par `kind` : forme v1
+  inchangée pour la carte et la procédure, forme v2 de `whiteboard-model.ts`) ; l. 121 (message : il **garde l'expression
+  « Sorte de schéma inconnue »** avec l'union par sorte — essais `schemas-t1-modele` l. 62 et `schemas-t0-print-figures` l. 53 —
+  et cite les trois sortes) ; l. 152 et l. 172 (renvoi explicite du tableau blanc vers sa propre structure, jamais la branche
+  procédure) ; l. 185-191 (`countProblem` : tracés et points) ; l. 223-227 (`newerFormatIn` : comparé à la version la plus
+  récente lue) ; l. 282-289 (`emptyDiagram` : tableau blanc vide). Rien d'autre.
+- `src/core/diagrams/index.ts` — une ligne `export * from './whiteboard-…'` par fichier de TB-1 et TB-2. Rien d'autre.
+- `src/core/diagrams/svg-writer.ts` — l. 167 : une ligne de renvoi en tête de `diagramSvg` (`kind === 'whiteboard'` →
+  écrivain de TB-2). Rien d'autre (les `export` sont posés en TB-2).
+- `src/core/diagrams/outline.ts` — l. 110-120 : une ligne de renvoi dans `outlineEntries` et dans `diagramOutline`. Rien d'autre.
+- `src/core/diagrams/geometry.ts` — l. 17-18 et l. 66 : renvoi du tableau blanc vers son cadre (formes et tracés). Rien d'autre.
+- `src/core/diagrams/vsdx.ts` — l. 15 : refus nommé pour un tableau blanc (si le refus n'est pas dans `diagram-export.ts`). Rien
+  d'autre ; `src/core/formats/vsdx-writer.ts` **non touché**.
+- `src/backend/modules/documents/diagram-export.ts` (zone SD, fichier SCHEMAS) — l. 39 : clé `whiteboard: 'Tableau blanc'`
+  dans `KIND_LABEL` ; l. 84 : refus `.vsdx` d'un tableau blanc avant toute écriture (si le refus n'est pas dans `vsdx.ts`).
+  Rien d'autre.
+- `src/renderer/features/diagrams/kinds.ts` — **TB-3** : l. 17, clé `whiteboard: 'Tableau blanc'` dans `DIAGRAM_KIND_LABELS`
+  (le type `Record<DiagramKind, string>` l'exige). **TB-5** : l. 12-15, une entrée « Tableau blanc » dans
+  `DIAGRAM_KIND_CHOICES` (choix dans « Nouveau schéma »). Rien d'autre.
+- `src/renderer/features/diagrams/NewDiagramDialog.tsx` — l. 35 : contenu vide propre au tableau blanc (`emptyDiagram`). Rien
+  d'autre (TB-5).
+- `src/renderer/features/diagrams/DiagramEditor.tsx` — après le traitement de `loadError` (l. 340), avant le rendu de l'éditeur
+  (≈ l. 362-365) : **TB-3**, si elle s'intègre avant TB-5, une garde de lecture seule pour un tableau blanc (état
+  intermédiaire) ; **TB-5**, une ligne de renvoi vers `WhiteboardEditor` quand le contenu lu est un tableau blanc (remplace la
+  garde), et son import. Rien d'autre.
+- `src/renderer/features/diagrams/model-ops.ts`, `components/diagram/layout.ts`, `components/diagram/flow.ts` — seulement si
+  TB-3 montre qu'un tableau blanc peut les atteindre : une garde de tête qui le refuse (« opération réservée à la carte et à la
+  procédure »). Rien d'autre.
+- `tests/unit/schemas-t1-modele.test.ts` l. 62 et `tests/unit/schemas-t0-print-figures.test.ts` l. 53 — `'whiteboard'`
+  remplacé par `'bpmn'` comme exemple de sorte inconnue (le message attendu « Sorte de schéma inconnue » reste). Rien d'autre.
+- `tests/unit/schemas-r2-format-png.test.ts` l. 26 — titre de l'essai seulement (« schemaVersion 2 » devient « version plus
+  récente que celle lue »). Rien d'autre.
+- `src/core/contracts/api/documents.ts` l. 832-836 — **commentaire seul** de `documents.createDiagram` (« carte d'idées ou
+  procédure », « `schemaVersion: 1` » : trois sortes, deux versions). Aucune ligne de code.
+- `tests/unit/schemas-t2-garde-paquets.test.ts` — **non touché** attendu (l'écran du tableau blanc n'appelle que des méthodes
+  déjà dans sa liste fermée) ; s'il faut une méthode de plus : demande.
+- **TB-7** — `src/core/documents/print-html.ts` (zone COORD, contrat de la figure imprimable, CH-131) : **ajout seul** d'une
+  politique `PRINT_CSP_IMAGES` (copie de `PRINT_CSP`, l. 58, avec `img-src data:`), choisie l. 111 **seulement** si une figure
+  porte une image. `PRINT_CSP` inchangée. Rien d'autre. Ligne au journal § 8.
+- **TB-7** — `src/core/diagrams/png.ts` : le mot `export` devant l'aide de lecture des morceaux si `checkPngBytes` (l. 40) ne
+  suffit pas pour lister les morceaux ; sinon non touché. Rien d'autre.
+- **TB-7** — `tests/unit/schemas-t2-garde-paquets.test.ts` : si sa garde « aucun HTML injecté » refuse `createImageBitmap` ou
+  `<image>` dans `features/diagrams/`, une exception nommée pour `whiteboard-image-input.ts` seul. Rien d'autre.
+- **Non touchés** (vérifié par la forme proposée) : le code de `src/core/contracts/api/documents.ts`, `src/core/documents/print-html.ts` (sauf TB-7),
+  `src/backend/modules/documents/service.ts`, `documents/index.ts`, `diagram-store.ts`, `src/core/access/catalog.ts`,
+  `src/backend/modules/sync/recovery-fields.ts`, `src/renderer/features/diagrams/index.tsx` (aucun passage, comme ONGLETS-PLUS,
+  D-262 décision 1), `src/renderer/features/registry.ts`, `src/renderer/index.html`, `package.json`, verrou,
+  `scripts/licences-lib.mjs`, `scripts/dependency-scopes.mjs`.
+
+**Contrats touchés et titulaire.** Contrat des documents (`documents.ts`) : **aucune ligne de code** (commentaire l. 832-836
+seul) ; contenu admis élargi par le modèle
+du noyau (TB-3) → titulaire **TABLEAU-BLANC à son tour**, après BAO-16, BAO-13 étape 2, BAO-14 étape 4 (D-262, CH-131).
+Figure imprimable (`print-html.ts`) : aucune ligne de TB-1 à TB-6 (elle imprime ce que `checkDiagram` admet) ; **TB-7** ajoute
+une politique d'impression propre aux figures à image (ajout seul) → même titulaire, même tour (CH-131). Aucun autre contrat.
+
+## Licences
+
+- **Aucune bibliothèque nouvelle** [Décision D-263 : « Trait net (Recommandé) »] : formes, notes, textes, flèches et vue par
+  React Flow, déjà livré ; tracés à main levée, simplification et gomme par **notre code** (noyau et `components/diagram/`) ;
+  images (TB-7) contrôlées par **notre code** et décodées par le moteur de la fenêtre (Chromium d'Electron, déjà livré), aucun
+  décodeur ajouté.
+- **Réemployé, vérifié dans le paquet installé** [V] : `@xyflow/react` **12.12.1** et `@xyflow/system` 0.0.84, « MIT License »,
+  « Copyright (c) 2019-2025 webkid GmbH », `LICENSE` SHA-256 `023119ac20fb1c8c9930abe0bcd196989a1960388529a96fc43cebf96f07c9ff` ;
+  `@dagrejs/dagre` **3.1.3**, MIT, `LICENSE` `6a349742a6cb219d5a2fc8d0844f6d89a6efc62e20c664450d884fc7ff2d6015` (empreintes
+  identiques à celles de la revue SCHEMAS, `docs/DEPENDENCIES.md` l. 253-286) ; versions exactes en `devDependencies`
+  (`package.json` l. 36, l. 46) ; dans `SHIPPED` (`scripts/licences-lib.mjs` l. 13) ; portée limitée à
+  `renderer/components/diagram/` (`scripts/dependency-scopes.mjs` l. 39-40) ; fermeture (MIT 13, ISC 8, BSD-3-Clause 1) décrite
+  par SCHEMAS. dagre ne sert pas au tableau blanc (disposition libre).
+- **Écartés** : `@excalidraw/excalidraw` (réponse D-256 ; garde l. 30-37 de `schemas-t2-garde-paquets`) — et **aucune recopie de
+  son code** : son paquet 0.18.1 n'a aucun fichier de licence (étude `docs/conception/SCHEMAS_2026-11-18.md` l. 65, A-3), et la réponse demande « son propre »
+  tableau blanc ; seules les idées d'ergonomie se reprennent. `tldraw` 5.6.1 : licence non lue, conditions inconnues (étude l. 66).
+- `roughjs` (style « fait main ») : **écarté, réponse du propriétaire** (D-263, « Trait net (Recommandé) »).
+- **Candidat seulement si un essai de TB-4 le rend nécessaire, non évalué ici** (champs du registre npm lus le 2026-11-20,
+  **pas** le texte de licence dans le paquet) : `perfect-freehand` 1.2.3, champ « MIT », sans dépendance (lissage d'un trait
+  net). Avant toute adoption : version exacte, texte de licence **lu dans le paquet
+  installé** et empreinte, licences de toute la fermeture par `isPermissive` (`scripts/licences-lib.mjs` l. 76), recherche
+  d'`eval`, `new Function`, WebAssembly, `fetch`, `Worker`, polices et adresses ; aucune GPL ni AGPL (R-09, R-25) ; commit de
+  paquets isolé (forme SCHEMAS) ; un champ « MIT » du registre **ne prouve pas** la redistribution.
+
+## Risques de chevauchement (registre, chantiers actifs au 2026-11-20)
+
+- **BAO-16** (actif, D-262) : titulaire actuel des ajouts au contrat des documents et de `documents-exports.ts` (CH-131) ; ne
+  touche pas `print-html.ts` (fiche BAO-16 l. 248-249). Sa demande BAO-16-D4 (figure « graphique » dans `PrintDocument`, l. 319)
+  viendrait sur le même contrat : jamais en même temps que TB-3.
+- **BAO-13 étape 2, BAO-14 étape 4** : titulaires suivants du contrat des documents (D-262) ; TB-3 passe après eux.
+- **ONGLETS-PLUS étape 2** (session en cours) : passage sur `projectNavAdapter.ts` ; **aucun** sur `features/diagrams/index.tsx`
+  (D-262, décision 1 ; fiche ONGLETS-PLUS l. 150-156) — TABLEAU-BLANC n'y touche pas non plus. Ses e2e passent par
+  `ongletProjet` (règle ci-dessous).
+- **SCHEMAS** (actif, sans session) : propriétaire de tous les dossiers où ce chantier ajoute des fichiers et des passages ;
+  questions ouvertes n° 33 à 36 et demandes DS-1 à DS-7. Si le propriétaire répond à la n° 33 (mention « React Flow ») ou que la
+  coordination reprend DS-2 (`task-labels.ts`), un seul chantier à la fois sur `components/diagram/` et `features/diagrams/`.
+- **BAO-22** (Ishikawa) : prévoit peut-être plus tard un dessin « sur le modèle de SCHEMAS » (fiche l. 221-224) : une seconde
+  sorte concurrente sur `DIAGRAM_KINDS` ; jamais deux chantiers à la fois sur `model.ts`.
+- Fichiers partagés à ajouts concurrents : `styles.css` (EDITEUR, SONDAGES, SCHEMAS…), `docs/guide/04-projets-vues.md`, journal
+  § 8 de `docs/CONTRACTS.md` : blocs commentés « TABLEAU-BLANC », fusion par l'orchestrateur.
+- SAV (`anonymize.ts`) : aucune table nouvelle ; la note est couverte par le remplacement générique du plan (à prouver en TB-3) ;
+  les **images** de TB-7 ne le sont pas (demande TB-D7).
+- BAO-16 (fusion en cours sur `integ-g54`, `a47cfa29`) : elle n'a pas touché `print-html.ts` [V : `git diff 6b5ed486 HEAD`] ;
+  TB-7 et la demande BAO-16-D4 (figure « graphique ») touchent toutes deux la politique et les figures de `print-html.ts` :
+  jamais en même temps.
+
+## Demandes au coordinateur
+
+- **TB-D1** — inscrire au registre l'attribution des fichiers nouveaux `whiteboard-*` / `Whiteboard*` dans les dossiers de
+  SCHEMAS (`src/core/diagrams/`, `src/renderer/components/diagram/`, `src/renderer/features/diagrams/`) et accorder les passages
+  bornés ci-dessus (entrée de chevauchement nouvelle, sur le modèle de CH-131).
+- **TB-D2** — confirmer la lecture du tour du contrat : TB-1 et TB-2 (fichiers nouveaux non exportés) avant le tour ; TB-3 au
+  tour de TABLEAU-BLANC (après BAO-14 étape 4), avec sa ligne au journal § 8.
+- **TB-D3** — rattachement aux UC (aucun UC ne décrit un tableau blanc) : proposé UC-27 et UC-16 (note reliée, D-263).
+- **TB-D5** — amender la liste des passages de TB-3 d'après le relevé `npm run typecheck` de TB-1, avant le lancement de TB-3.
+- **TB-D4** — compatibilité entre postes : valider `schemaVersion: 2` pour le seul tableau blanc (section « Rangement »).
+- **TB-D6** — TB-7 : accorder l'ajout d'une politique d'impression propre aux figures à image dans `print-html.ts` (CH-131,
+  au tour du contrat ; ordre avec BAO-16-D4).
+- **TB-D7** — à SAV : export anonymisé d'un tableau blanc qui porte des images (les retirer, ou le dire à l'écran de
+  sauvegarde et au guide) ; en attendant, limite écrite au guide.
+
+## Questions au propriétaire
+
+**Répondues le 2026-11-20 (D-263)** — par boutons, mot pour mot. Aucune question ouverte.
+
+Déjà tranché avant, donc non posé : les **outils** (formes, notes, texte, flèches et crayon, livrés par étapes : lecture de
+D-256 par la coordination) ; l'**export Visio** (choix de la coordination : SVG, PNG et PDF ; `.vsdx` refusé avec un message
+nommé et dit au guide).
+
+1. **Aspect du trait.** « Ce qui fonctionne » ailleurs comprend le trait « fait main » d'Excalidraw. Le veut-on ?
+   → « **Trait net (Recommandé)** ». Effet : aucun composant de plus ; `roughjs` écarté (section « Licences »).
+2. **Images sur le tableau blanc.** Peut-on coller ou déposer une image ?
+   → « **Oui, PNG et JPEG bornés** ». Effet : TB-7 entre dans la mission, étape à part au niveau 3, après TB-6 (bornes, passages
+   et essais en TB-7 ; demandes TB-D6 et TB-D7).
+3. **Note reliée à une tâche.** Une note du tableau blanc peut-elle désigner une tâche du projet, comme une branche de la carte
+   d'idées ? → « **Au choix : libre ou reliée (Recommandé)** ». Effet : réemploi du lien de la carte d'idées (`itemId`,
+   `task-labels.ts`, CH-12) ; UC-16 servi.
+4. **Note sur plusieurs lignes.** Le texte d'une note peut-il contenir des retours à la ligne ?
+   → « **Oui, retours à la ligne (Recommandé)** ». Effet : borne propre aux notes en TB-1 (2 000 signes, 30 lignes, `\n` seul) ;
+   règle des libellés inchangée ailleurs (`model.ts` l. 62) ; essai `tableau-blanc-1-note-lignes`.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+- **Barre du projet dans les e2e** (`docs/DEVELOPMENT.md`, Conventions, l. 68-76 ; ONGLETS-PLUS, D-260, D-261) : un e2e
+  n'ouvre, n'attend ni ne liste un onglet de la barre « Rubriques du projet » que par `ongletProjet(page, nom, { exact })` ou
+  `ongletsProjet(page)` (`tests/e2e/helpers/onglets-projet.ts`, l. 77 et l. 126) ; jamais par `getByRole('tab', …)`,
+  `getByRole('tablist', …)`, `[role="tab"]`, `[data-tab…]` ou `.tab-group-label`. Les autres barres (Studio, portefeuille,
+  sous-onglets d'un module, étapes d'une réunion) gardent leur clic direct, par le nom écrit de l'onglet. La garde
+  `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le vérifie ; une exception s'y écrit avec son fichier,
+  son motif, son nombre exact et sa raison. Pourquoi : quand la place manquera, les onglets du projet passeront dans un menu
+  « Plus » ; seule l'aide saura les y trouver.
+- Propre à ce chantier : `Expression_Besoin` ne revient pas ; aucune règle Montluçon dans le noyau ; aucun paquet Excalidraw
+  ni tldraw ; la garde `schemas-t2-garde-paquets` reste verte.
+
+## Journal
+
+À tenir par la session.
