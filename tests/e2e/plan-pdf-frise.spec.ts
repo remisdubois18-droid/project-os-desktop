@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,6 @@ async function pdfText(file: string): Promise<{ pages: number; text: string; wid
   const [, , width, height] = (await doc.getPage(1)).view as number[];
   return { pages: doc.numPages as number, text: text.replace(/[ \t]+/g, ' '), width: width!, height: height! };
 }
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non planifiés, pages numérotées', async () => {
   test.setTimeout(300_000);
@@ -62,7 +62,7 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
   await mk('Idée sans date', {});
   const history = (await api<unknown[]>(page, 'history.list', { projectId, limit: 1000 })).length;
 
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row')).toHaveCount(3);
   // Les deux boutons PDF cohabitent, libellés distincts.
   await expect(page.getByRole('button', { name: 'Exporter…' })).toBeVisible();

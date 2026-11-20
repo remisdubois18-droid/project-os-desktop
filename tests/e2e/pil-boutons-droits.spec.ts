@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { cycleV_1_0_0 } from '../../src/core/methods/library/cycle-v-1.0.0';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -69,7 +70,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   const open = async (projectName: string, tab: string) => {
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.locator('.project-card', { hasText: projectName }).click();
-    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await ongletProjet(page, tab, { exact: true });
   };
   const notes = page.locator('[data-pilot-note]');
 
@@ -79,12 +80,12 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await expect(page.getByLabel(/^Date prévue du jalon/)).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de saisir les capacités du projet' })).toBeVisible();
   await expect(page.locator('tr[data-resource="Lou"] [data-finance="capacite-lecture"]')).toHaveText('—');
   await expect(page.locator('tr[data-resource="Lou"] input')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ajouter une capacité' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Fiche projet', exact: true }).click();
+  await ongletProjet(page, 'Fiche projet', { exact: true });
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de clôturer le projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Clôturer le projet…' })).toHaveCount(0);
   await open('Voirie', 'Références');
@@ -101,7 +102,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Archives 2025' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet', exact: true }).click();
+  await ongletProjet(page, 'Fiche projet', { exact: true });
   await expect(notes.filter({ hasText: 'Vous n’avez pas le droit de rouvrir ni d’archiver le projet.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Archiver', exact: true })).toHaveCount(0);
@@ -119,7 +120,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await ongletProjet(page, 'Charge partagée');
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de saisir les capacités partagées' })).toBeVisible();
   await expect(page.locator('tr[data-resource="Lou"] [data-portfolio="capacite-lecture"]')).toHaveText('—');
   await expect(page.getByRole('button', { name: 'Ajouter' })).toHaveCount(0);

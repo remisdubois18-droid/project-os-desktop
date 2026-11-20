@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { raidMethod } from '../fixtures/raid/projet';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -42,7 +43,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   ]);
 
   await page.getByRole('button', { name: 'Projet décisions' }).first().click();
-  await page.getByRole('tab', { name: 'RAID', exact: true }).click();
+  await ongletProjet(page, 'RAID', { exact: true });
   const section = page.locator('[data-raid-section="decisions"]');
   const row = section.locator('tr[data-item-ref="D-1"]');
   await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveText('« Pourquoi » manquant');
@@ -72,7 +73,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet décisions' }).first().click();
-  await page.getByRole('tab', { name: 'RAID', exact: true }).click();
+  await ongletProjet(page, 'RAID', { exact: true });
   const again = page.locator('[data-raid-section="decisions"] tr[data-item-ref="D-1"]');
   await expect(again.locator('[data-raid="reunion"]')).toContainText('R-1 Comité de pilotage');
   await again.getByRole('button', { name: 'Délier D-1 de R-1' }).click();

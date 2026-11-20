@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -43,7 +44,7 @@ test('reprise de parties prenantes d’un autre projet : titre et personne par d
 
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Projet courant' }).first().click();
-  await page.getByRole('tab', { name: 'Parties prenantes', exact: true }).click();
+  await ongletProjet(page, 'Parties prenantes', { exact: true });
 
   // 1. Choix du projet : le projet courant n'est pas proposé ; un projet sans configuration le dit.
   await page.getByRole('button', { name: 'Reprendre d’un autre projet…' }).click();
