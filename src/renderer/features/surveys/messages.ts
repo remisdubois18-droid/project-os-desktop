@@ -66,9 +66,12 @@ export const uncountedDraftNote = (n: number) =>
  * `n` : bulletins que la synthèse locale comptait, `null` si elle ne disait aucun nombre (clôture sous le seuil). `state` : état
  * du sondage aujourd'hui — `draft` quand l'équipe avait gardé une autre version, encore en brouillon (relance 3).
  */
-export const closingUndoneNote = (n: number | null, state: 'draft' | 'open' | 'closed') => {
+const lostByClosing = (n: number | null) => {
   const lost = n === null ? 'Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés' : n > 1 ? `Les ${ballots(n)} déposés sur ce poste ont été supprimés` : 'Le bulletin déposé sur ce poste a été supprimé';
-  const notCounted = `par cette clôture et ne ${n === 1 ? 'sera pas compté' : 'seront pas comptés'}`;
+  return { lost, notCounted: `par cette clôture et ne ${n === 1 ? 'sera pas compté' : 'seront pas comptés'}` };
+};
+export const closingUndoneNote = (n: number | null, state: 'draft' | 'open' | 'closed') => {
+  const { lost, notCounted } = lostByClosing(n);
   if (state === 'draft') {
     return (
       'Ce poste avait ouvert puis clos ce sondage de son côté, sur une version que l’équipe n’a pas gardée. ' +
@@ -83,6 +86,30 @@ export const closingUndoneNote = (n: number | null, state: 'draft' | 'open' | 'c
       : 'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' + `${lost} ${notCounted} : faites répondre de nouveau ces personnes sur le poste de l’urne.`)
   );
 };
+/**
+ * Relance 4 — l'équipe a passé le sondage en **nominatif** alors que ce poste avait ouvert l'ancienne version anonyme et tient
+ * des bulletins : dits dans les trois états. Ils restent ici jusqu'à la clôture nominative (ou le retrait), qui les supprime.
+ */
+export const uncountedNamedNote = (n: number, state: 'draft' | 'open' | 'closed') =>
+  state === 'closed'
+    ? `${ballots(n).replace(/(bulletins?)/, n > 1 ? '$1 anonymes' : '$1 anonyme')} déposé${n > 1 ? 's' : ''} sur ce poste n’${n > 1 ? 'ont' : 'a'} pas été compté${n > 1 ? 's' : ''} : ce poste avait ouvert ce sondage en anonyme de son côté, et l’équipe a gardé une version nominative. ` +
+      'Ces bulletins ont été supprimés de ce poste à la clôture ; la synthèse ne les contient pas.'
+    : `Ce poste tient ${ballots(n)} déposé${n > 1 ? 's' : ''} quand il avait ouvert ce sondage en anonyme, de son côté. L’équipe a gardé une version nominative : ces bulletins ne peuvent pas être comptés. ` +
+      'Ils restent sur ce poste, sans nom ni date, jusqu’à la clôture du sondage ou son retrait, qui les supprime. Faites répondre de nouveau ces personnes, sous leur nom.';
+/** Clôture anonyme faite ici puis défaite, sur un sondage que l'équipe a passé en nominatif. */
+export const closingUndoneNamedNote = (n: number | null) => {
+  const { lost, notCounted } = lostByClosing(n);
+  return (
+    'Ce poste avait ouvert puis clos ce sondage en anonyme, de son côté, sur une version que l’équipe n’a pas gardée : l’équipe en a fait un sondage nominatif. ' +
+    'À la synchronisation, cette clôture a été annulée et sa synthèse effacée. ' +
+    `${lost} ${notCounted} : faites répondre de nouveau ces personnes, sous leur nom.`
+  );
+};
+/** Dit avant une clôture nominative ou un retrait faits sur un poste qui tient encore des bulletins anonymes non comptés. */
+export const heldBallotsRemovedNote = (n: number) => (n > 1 ? `Les ${ballots(n)} anonymes tenus sur ce poste seront supprimés sans être comptés.` : 'Le bulletin anonyme tenu sur ce poste sera supprimé sans être compté.');
+/** Sondage nominatif, poste inscrit à un point : une écriture refusée par le point reste sur le poste qui l'a faite. */
+export const TEAM_REFUSED_ANSWER_NOTE =
+  'En équipe : une réponse saisie sur ce poste et refusée par le point de synchronisation reste sur ce poste seulement. La liste et la synthèse de ce poste peuvent alors différer de celles des autres postes ; le compte rendu de la synchronisation signale l’opération refusée. Saisissez-la de nouveau après la synchronisation.';
 /** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
 export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';
