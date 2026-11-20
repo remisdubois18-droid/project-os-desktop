@@ -8,6 +8,8 @@
   d'onglets (suite de la question 4 d'ONGLETS-PLUS) sans UC métier nouveau.
 - **État** : prévu — fiche écrite le 2026-11-20 au moment A de la relance D-264 (procédure CTRL-5), élargie par D-265 ; **inscrit** au
   registre (CH-142, `UC04.bibliotheque-registre-documents`) ; passe à « actif » au lancement de la session. *(Orchestrateur, moment A, D-265, contre-relecture.)*
+  **Actif depuis le 2026-11-20** (session lancée) ; lot livré sur la branche, **non intégré** ; sept essais de la bibliothèque et trois
+  e2e attendent les Demandes 4 et 5 avant intégration (voir Journal). *(Session METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, 2026-11-20.)*
 - **Niveau du modèle** (proposé) : **N1, Opus 5.5, effort moyen**. Raison : dix versions nouvelles de méthodes fournies, chacune
   recopiée de la plus récente avec un seul libellé changé, et leurs essais ; ni sécurité, ni droit, ni donnée personnelle.
 - **Pourquoi une fiche nouvelle** : les méthodes de la bibliothèque (`src/core/methods/library/**`) relèvent de la fonction
@@ -162,6 +164,32 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
    la migration (fichier hors attributions).
 3. BAO-13 (facultatif) : passer `bao13-modeles-livrables.spec.ts` sur `hybride_1_1_0` et retirer `cle` (l. 94), à sa prochaine
    relance.
+4. **Essais qui lisent toute la bibliothèque, rouges pour la seule raison des dix entrées nouvelles** (rejoués comme le prévoient les
+   passages bornés ; aucun n'est attribué à ce chantier, aucun n'a été modifié). Correction proposée, à confier à leur titulaire ou à
+   la coordination ; **à faire avant l'intégration** de cette branche *(session, 2026-11-20)* :
+   - `tests/integration/sm02-reference.test.ts` l. 23-39, 47 : `ATTENDUES` + dix `clé@version`, 27 → 37 ; et **régénérer la référence**
+     `tests/fixtures/studio-reference/` (dix fichiers `pret.*@2.1.0.json` / `@1.1.0.json`) par
+     `scripts/fixtures/regenerer-reference-studio.mjs`, avec la ligne d'`ECARTS.md` que le script exige (ajout de versions, aucun écart
+     sur les 27 existantes). Sortie : « expected … to have a length of 27 but got 37 » (deux cas).
+   - `tests/unit/sm13-contrat-v2.test.ts` l. 359 : 19 → 21 (« got 21 ») ; `tests/unit/sm14-points-domaine.test.ts` : 19 → 21 (« got 21 »)
+     — ces deux-là comptent les méthodes au format 1 : `agile-1.1.0` et `hybride-1.1.0` y entrent.
+   - `tests/unit/sm13-lecteur.test.ts` l. 61 : 25 → 33 ; `tests/unit/sm15-criticite.test.ts` : 25 → 33 (« got 33 »).
+   - `tests/unit/sm24-controles.test.ts` l. 40 : 27 → 37 (« got 37 »).
+   - `tests/unit/sm31-methodes-reference.test.ts` l. 68 : le filtre `key in INTACTS` voit désormais quatre entrées (1.0.0 et 1.1.0
+     d'`agile` et d'`hybride`) ; proposer de filtrer aussi par `version === '1.0.0'`.
+   - `tests/unit/sm36-methodes.test.ts` l. 64 : « une seule entrée chacune » ; `pret.agilepm` et `pret.safe` ont maintenant
+     `['1.0.0', '1.1.0']` ; proposer d'attendre ces deux versions (la 1.0.0 reste la première, l. 65 inchangée).
+   - Titre du premier cas de `tests/unit/stu-bibliotheque.test.ts` (« seize versions … ») : hors du passage borné (seul le nombre
+     l. 53 l'est) ; laissé tel quel, à mettre à « vingt-six versions » si la coordination le veut.
+5. **E2E rouges pour la même raison** (vérifiés sur le produit construit ; aucun n'est attribué à ce chantier) *(session, 2026-11-20)* :
+   - `tests/e2e/stu-bibliotheque.spec.ts` (passage borné : seul le nombre l. 37, fait) : l. 52 `toHaveCount(1)` → `toHaveCount(2)` (la
+     2.0.0 et la 2.1.0 de Scrum restent proposées) ; l. 64 `.click()` → `.first().click()` (deux boutons « Ajouter à l'espace « Hybride
+     : jalons et itérations » »). Les deux changements essayés dans une copie temporaire (supprimée) : **1 passed**.
+   - `tests/e2e/corr-audit-47-kanban.spec.ts` l. 53 et `tests/e2e/klibre-kanban-colonnes.spec.ts` l. 309 : même bouton Hybride, « strict
+     mode violation … resolved to 2 elements » ; `.first()` (la 1.0.0, comportement d'avant).
+   - `tests/e2e/sm09-frise-etapes.spec.ts`, cas « V2-1 » : `ouvrirBrouillon(…, { pret: /^Ajouter à l'espace « Étapes contrôlées/ })`
+     prend `.last()` (l. 24), qui est désormais la 2.1.0 ; le bouton « Copier … v2.0.0 » attendu n'existe donc pas (délai dépassé l. 30).
+     Proposer `.nth(1)` ou un nom qui vise la 2.0.0.
 
 ## Questions au propriétaire
 
@@ -174,3 +202,36 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
 - 2026-11-20 — fiche écrite par la coordination au moment A de la relance D-264 (procédure CTRL-5) ; rien n'est construit.
 - 2026-11-20 — fiche élargie à toute la bibliothèque (D-265, « Partout, en un lot ») ; titre changé ; puis fichier renommé en `METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md` (même jour).
 - 2026-11-20 — chantier inscrit au registre (ligne du tableau des chantiers, fonction `UC04.bibliotheque-registre-documents`, CH-142) et au README des chantiers ; état `prévu`. *(Orchestrateur, moment A, D-265, contre-relecture.)*
+- 2026-11-20 — **session METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS** (branche `claude/methodes-bibliotheque-registre-documents`, partie de
+  `claude/scr-integration` a992ee74). **UC servi** : UC-04 (méthodes fournies, versions figées, version épinglée au projet) ; aucun UC clos.
+  - **Fait** : dix fichiers `src/core/methods/library/{etapes,cinq-temps,iterations-courtes,flux,cycle-v,services}-2.1.0.ts` et
+    `{agile,agilepm,safe,hybride}-1.1.0.ts`, produits par recopie mécanique de la source (script à usage unique, hors dépôt) : seuls
+    changent l'en-tête (commentaire : source et raison, en-tête d'origine cité), le nom de l'export, `version` et le libellé de la vue
+    `documents` (« Registre des documents ») ; format gardé. `index.ts` : dix imports, dix entrées à la fin de `METHOD_LIBRARY` (idée
+    reprise mot pour mot de l'entrée source, commentaire du chantier), dix exports. `tests/unit/stu-bibliotheque.test.ts` : dix
+    empreintes à la fin de `FROZEN` (commentaire), 16 → 26. `tests/e2e/stu-bibliotheque.spec.ts` l. 37 : 16 → 26 et commentaire.
+    Essais nouveaux : `tests/unit/bibliotheque-registre-documents.test.ts` (42 cas), `tests/integration/bibliotheque-registre-documents.test.ts`
+    (10 cas, un par clé), `tests/e2e/bibliotheque-registre-documents.spec.ts` (1 parcours). Les seize versions actuelles : intactes
+    (empreintes inchangées, vérifié par `stu-bibliotheque.test.ts`).
+  - **Rouge d'abord** : unitaire avant les fichiers : `Tests 31 failed | 11 passed (42)` ; intégration avec l'`index.ts` d'avant :
+    `10 failed` (« pret.etapes@2.1.0 absente de la bibliothèque ») ; e2e sur un produit construit avec l'`index.ts` d'avant :
+    `Expected: 26 / Received: 16`, `1 failed`.
+  - **Vert** : `npx vitest run tests/unit/bibliotheque-registre-documents.test.ts tests/unit/stu-bibliotheque.test.ts` → `176 passed` ;
+    `npx vitest run tests/integration/bibliotheque-registre-documents.test.ts` → `10 passed` ; `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bibliotheque-registre-documents.spec.ts` → `1 passed` ;
+    `npm run typecheck` sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes ». Gardes :
+    `t4-sans-effet`, `t5-sans-effet`, `f1a-sans-migration`, `unit-web/f3-ecrans`, `onglets-projet-garde`, `unit-web/ui-sombre-clair-identique`
+    verts. Deux postes : `tests/integration/sm31-export-import.test.ts` rejoué, vert.
+  - **Mutations tuées** (par l'essai unitaire nouveau seul, `1 failed | 41 passed` chaque fois) : libellé oublié (`hybride-1.1.0`),
+    clé de vue changée (`flux-2.1.0`, `documents` → `registre_documents`), autre champ modifié (`agile-1.1.0`, `name`), mauvaise source
+    (`cycle-v-2.1.0` recopiée de la 1.0.0). Toutes restaurées, puis `176 passed`.
+  - **Rejoués (passages bornés) et verts** : `sm12-galerie`, `sm16-diff-reference`, `sm13-controles-croises`, `sm13-edition-garde-v2`,
+    `sm13-fichier-methode`, `sm13-identifiants`, `sm13-un-seul-lecteur`, `integration/stu-bibliotheque`, `g39-methodes-reference-cloture`,
+    `scr-p-pack`, `stu-depart` (unitaire et intégration), `sm36-barre-et-reimport`, `aud-1-dupliquer-etape`, `d1b-*`,
+    `e-methode-tableau-libre`, `unit-web/t8-planning-ecrans` ; e2e `sm12-galerie` (8 passed), `stu-depart` vert.
+  - **Rouges pour la seule raison des entrées nouvelles** : 9 cas vitest dans 8 fichiers et 4 e2e, détaillés en Demandes 4 et 5, non modifiés
+    (hors attributions). **L'intégration de la branche attend ces corrections.**
+  - **Limites** : le parcours e2e importe les versions et crée les projets par l'API (comme BAO-13) et migre par l'API (comme la
+    fiche le décrit) ; il ne passe pas par le panneau de migration. Le texte du panneau « Fournies » de la galerie décrit toujours la
+    première entrée d'une clé (D-145, hors mission). Guide : Demande 2, non faite (fichier hors attributions).
+  - **Questions au propriétaire** : aucune nouvelle.
