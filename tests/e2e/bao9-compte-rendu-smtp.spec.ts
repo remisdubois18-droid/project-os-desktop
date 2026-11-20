@@ -4,8 +4,9 @@
  * réel : ce parcours ne prouve pas un serveur de messagerie réel, seulement l'écran et le circuit du produit.
  *
  * Parcours : sans messagerie reliée, l'écran de la réunion n'a pas le panneau ; avec une messagerie et sans compte rendu
- * publié, le panneau le dit et ne propose aucun envoi ; compte rendu publié : aperçu exact (pièce nommée, contenu de la
- * pièce masqué à l'affichage seulement), rien ne part sans la case cochée, puis un seul message `multipart/mixed` reçu,
+ * publié, le panneau le dit et ne propose aucun envoi ; compte rendu publié : aperçu exact en Word (pièce nommée, contenu
+ * de la pièce masqué à l'affichage seulement), rien ne part sans la case cochée, puis, en page web (l'export Word n'est
+ * pas reproductible d'une seconde à l'autre : demande D8 de la fiche), un seul message `multipart/mixed` reçu,
  * dont la vue affichée était celle de l'aperçu ; champ des destinataires vidé, rien gardé par l'écran. Puis, depuis
  * l'onglet « Communications », la communication qui cite la réunion joint le même compte rendu par la messagerie du projet.
  */
@@ -110,39 +111,38 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('Content-Type: multipart/mixed');
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('[contenu de la pièce jointe, encodé en base64 : non affiché ici]');
     await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('veuillez trouver le compte rendu en pièce jointe.');
-    const shown = await shownMessage(panel);
-    const pieceSha = /empreinte SHA-256 ([0-9a-f]{64})/.exec((await preview.locator('[data-send-mail-piece]').textContent()) ?? '')![1]!;
     // Sans case cochée : bouton désactivé, rien n'atteint le serveur d'envoi.
     await expect(preview.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
     expect(mail.received).toHaveLength(0);
     expect(mail.smtpLog).toEqual([]);
     // Saisie changée après l'accord : ni l'aperçu ni l'accord ne restent.
     await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
+    await shot(page, 'bao9-03-compte-rendu-messagerie-projet', { hideNotifications: true });
     await panel.getByLabel('Format de la pièce jointe').selectOption('html');
     await expect(panel.getByLabel('Message exact')).toHaveCount(0);
-    await panel.getByLabel('Format de la pièce jointe').selectOption('docx');
-    await expect(panel.getByLabel('Message exact')).toHaveCount(0);
     expect(mail.smtpLog).toEqual([]);
+    // L'envoi se fait en page web : l'export Word d'une même version change d'octets avec l'heure (demande D8 de la
+    // fiche), si bien qu'un envoi Word fait plus de deux secondes après son aperçu est refusé (« revoyez l’aperçu »).
     await awayFromMinuteEnd();
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
+    await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.')).not.toBeChecked();
-    await shot(page, 'bao9-03-compte-rendu-messagerie-projet', { hideNotifications: true });
+    const shown = await shownMessage(panel);
+    const pieceSha = /empreinte SHA-256 ([0-9a-f]{64})/.exec((await preview.locator('[data-send-mail-piece]').textContent()) ?? '')![1]!;
     await preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
     await preview.getByRole('button', { name: 'Envoyer', exact: true }).click();
-    await expect(panel.locator('[data-send-mail-sent]')).toContainText('Message « Compte rendu — Comité de suivi » envoyé avec la pièce jointe CR-R-1-v1.docx.');
+    await expect(panel.locator('[data-send-mail-sent]')).toContainText('Message « Compte rendu — Comité de suivi » envoyé avec la pièce jointe CR-R-1-v1.html.');
 
-    // 4. Un seul message reçu, `multipart/mixed` ; sa vue (pièce masquée) est celle que l'aperçu montrait, si l'envoi est
-    //    resté dans la minute du premier aperçu ; la pièce reçue a l'empreinte annoncée par l'aperçu.
+    // 4. Un seul message reçu, `multipart/mixed` ; sa vue (pièce masquée) est celle que l'aperçu montrait ; la pièce
+    //    reçue a l'empreinte annoncée par l'aperçu.
     expect(mail.received).toHaveLength(1);
     const received = mail.received[0]!;
     expect(received.to.sort()).toEqual(['alice@exemple.test', 'bruno@exemple.test']);
     expect(received.data).toContain('Content-Type: multipart/mixed');
-    expect(received.data).toContain('Content-Disposition: attachment; filename="CR-R-1-v1.docx"');
-    const again = mimeForDisplay(received.data).replace(/\r\n$/, '');
-    const sameMinute = /^Date: (.*)\r$/m.exec(again)![1] === /^Date: (.*)\r?$/m.exec(shown)![1];
-    if (sameMinute) expect(again).toBe(shown.replace(/\r\n$/, ''));
+    expect(received.data).toContain('Content-Disposition: attachment; filename="CR-R-1-v1.html"');
+    expect(mimeForDisplay(received.data).replace(/\r\n$/, '')).toBe(shown.replace(/\r\n$/, ''));
     const piece = pieceOf(received.data);
-    expect(piece.subarray(0, 2).toString('latin1')).toBe('PK');
+    expect(piece.toString('utf8')).toContain('Comité de suivi');
     expect(createHash('sha256').update(piece).digest('hex')).toBe(pieceSha);
     // Après l'envoi : plus d'aperçu, destinataires vidés, rien gardé par l'écran.
     await expect(panel.getByLabel('Message exact')).toHaveCount(0);
