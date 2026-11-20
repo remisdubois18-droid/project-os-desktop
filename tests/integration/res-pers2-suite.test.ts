@@ -9,7 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildRules } from '../../src/core/access/catalog';
 import { ACCESS_PRESETS } from '../../src/core/access/presets';
@@ -21,6 +21,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => {
   env?.cleanup();
   env = undefined;
@@ -379,6 +380,9 @@ describe('RES-PERS2 — lecture partielle : la charge est regroupée par personn
   }, 60_000);
 
   it('« J. Martin » fusionnée avec « Jean Martin » : une seule ligne « Jean Martin » (projet et charge partagée), surcharge comprise, sans la ressource cachée', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const s = await partial();
     await s.a.call('access.selectAccount', { accountId: s.admin.id });
     await s.a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
@@ -399,6 +403,9 @@ describe('RES-PERS2 — lecture partielle : la charge est regroupée par personn
   }, 60_000);
 
   it('capacité saisie sous l’autre écriture seulement : mêmes lignes et même capacité qu’un lecteur complet ; LIMITE écrite — la phrase « saisie sous son autre écriture » manque au recalcul', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const s = await partial();
     await s.a.call('access.selectAccount', { accountId: s.admin.id });
     // La capacité du projet n'existe plus que sous « J. Martin » (celle de « Jean Martin » est effacée), puis les deux écritures sont fusionnées.
