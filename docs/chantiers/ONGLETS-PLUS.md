@@ -10,7 +10,7 @@
 - **Registre** : la fonction `ERGO.ecran-projet` est tenue par COORD (état intégré). Ce chantier n'en prend pas la
   responsabilité sans écrit : transfert d'une sous-fonction ou passage borné, à écrire par la coordination avant le
   lancement (Demande 1).
-- **État** : prévu — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
+- **État** : actif (étape 1, livrée sur `claude/onglets-plus-aide-essai` le 2026-11-20, à intégrer) — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
   chaque étape passe à « actif » à son lancement.
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen, **pour chaque étape**. Étape 1 : adaptation large mais mécanique
   des essais, plus une garde statique. Étape 2 : composant partagé d'interface, accessibilité (clavier, lecteur d'écran,
@@ -298,3 +298,78 @@ titre de groupe). Proposition du moment A gardée, non contestée.
   règle gloutonne qui s'arrête au premier onglet qui ne tient pas ; trait à la place des intitulés ; ordre de priorité
   confirmé ; focus après choix et garde UI-02 ; nom lu du bouton ; zoom 125 % et copie partielle ; demandes de registre,
   de document commun, de livraison et sur « Schémas ».
+
+### Étape 1 — 2026-11-20 (session `claude/onglets-plus-aide-essai`, depuis `claude/scr-integration` `63d001d9`)
+
+Décision confirmée : D-260 (« En deux temps »), sous-fonction `ERGO.ecran-projet.barre-plus` au registre. Résultats
+vérifiés ci-dessous ; aucun fichier de `src/` modifié (`git diff --name-only 63d001d -- src` : 0) ; `docs/DEVELOPMENT.md`
+non touché (Demande 2, coordination).
+
+**Fichiers changés.** `tests/e2e/helpers/onglets-projet.ts` (nouveau), `tests/unit/onglets-projet-garde.test.ts`
+(nouveau), cette fiche, et 169 e2e adaptés (passage borné (a) à (d), liste plus bas).
+
+**Aide.** `ongletProjet(page, nom, { exact? })` : attend l'onglet dans la liste « Rubriques du projet » (ou le bouton
+« Plus »), clique l'onglet ou, s'il n'est pas dans la barre, ouvre « Plus » et choisit l'entrée `menuitem` de même nom,
+puis attend `aria-selected="true"`. `ongletsProjet(page)` : `{ famille, onglets }[]` lu dans l'ordre de la barre, sans
+rien activer ni attendre (barre absente → `[]`, comme un `count()` direct) ; l'attente passe par `expect.poll(…)` dans
+l'essai. Limite : la branche « menu Plus » n'est pas éprouvée (le menu n'existe pas encore) ; `ongletsProjet` lève une
+erreur explicite si un bouton « Plus » apparaît, sa lecture revient à l'étape 2.
+
+**Formes adoptées.** Clic → `await ongletProjet(page, nom[, { exact: true }])` ; présence (`toBeVisible`) →
+`expect.poll(() => noms).toContain(nom)` ; absence (`toHaveCount(0)`) → `expect.poll(() => noms).not.toContain(nom)`
+(nom non exact : sur les noms joints, pour garder la recherche partielle d'origine) ; attente de la barre →
+`expect.poll(() => familles.length).toBeGreaterThan(0)` ; listes → `ongletsProjet(page)` ; aides locales supprimées
+(`tab(page, n)` dans 11 fichiers, `documentsTab`, `meetingsTab`, `reunions`, `moduleTab`, variables `tablist`/`tabs`).
+Gardées telles quelles, admises par la garde : les assertions de l'onglet **ouvert** (`aria-selected="true"`,
+`selected: true`), car l'onglet ouvert restera toujours visible (étape 2, priorité 1) et un clic retirerait la preuve
+d'un lien direct.
+
+**`tranche1` et `ux-six-familles`.** Comparent `ongletsProjet(page)` à la liste réelle relevée au lancement (passage de
+l'essai le 2026-11-20 sur ce produit, même ordre aplati que la liste précédente) : vierge = Synthèse [Tableau de bord] ·
+Travail [Liste, Kanban, Calendrier] · Pilotage [Points d’avancement, RAID, Analyses, Dépendances, Sondages] · Documents
+[Documents] · Projet [Fiche projet, Historique, Éléments supprimés, Imports] · Suivi [Schémas, Communications] ; simple
+1.6.0 = la même avec Travail [Actions, Kanban, Planning, Calendrier, Décisions] et Réunions [Réunions, Registre des
+réunions]. À l'étape 2, « Schémas » passe dans Documents (D-260) : ces deux listes changeront avec lui.
+
+**Recherche au lancement.** `grep -rlE "getByRole\(['\"]tab['\"]" tests/e2e --include=*.ts | wc -l` → **254** fichiers ;
+`grep -rlE "Rubriques du projet|tab-group-label" tests/e2e | wc -l` → **29**. La garde, sur l'arbre non adapté, refuse
+**678 lignes dans 220 fichiers** (sortie gardée, rouge d'abord). Les libellés comptés suivent le code : déclarations
+`projectTabs` de `src/renderer/features/*/index.tsx` (constante comprise, ex. `RESOURCES_TAB_LABEL` → « Ressources »,
+attrapée par le contrôle « un libellé par entrée »), onglets de `projectNavAdapter.ts`, vues de `BUILTIN_METHODS` et
+`METHOD_LIBRARY`. Limite : un nom de vue créé dans un essai (Studio, ex. « Kanban bis ») n'est pas dans la liste.
+
+**Garde.** `tests/unit/onglets-projet-garde.test.ts` refuse `getByRole('tablist', { name: 'Rubriques du projet' })`,
+`.tab-group-label`, `getByRole('tab', { name: <libellé du projet> })` (chaîne ou expression régulière) et les listes
+`getByRole('tab')` lues d'un bloc. Rouge d'abord (678 lignes), verte après adoption (4 essais sur 4). Mutations tuées (une
+à la fois sur `phases.spec.ts`, puis remis) : clic direct réintroduit, aide locale `tab(…)` réintroduite,
+`.tab-group-label` réintroduit, absence directe `toHaveCount(0)` réintroduite : chaque fois 1 essai rouge, la ligne
+nommée. Exceptions écrites (fichier, nombre exact, raison) : autres barres (Studio `dashboard`, `sm09`, `sm23`, `sm30`,
+`w3-2` ; réunion `meetings` ×5, `w3-1`, `w3-3` ×2, `ux-mon-travail-liste` ; portefeuille `portfolio`,
+`portfolio-export-vsdx`, `bao17-feuille-de-route`) et `ux-garde-sortie` ×2 (clic « Actions » qui doit ouvrir la garde
+UI-02 sans changer d'onglet : `ongletProjet` ne convient pas). Ces deux derniers cas ont été trouvés par la série e2e
+« après » (premier passage rouge), puis remis au clic d'origine et inscrits.
+
+**e2e laissés aux chantiers actifs (Demande 4)** — liste `EN_ATTENTE_CHANTIERS_ACTIFS` de la garde, tolérée tant que la
+ligne existe (un essai vérifie qu'elle sert encore) ; actifs relevés au registre (état « actif ») et leurs fichiers
+attribués, `check-overlaps --statique` : « aucun chevauchement trouvé ». BAO-7 : `bao-7-meteo.spec.ts`; BAO-10 : `bao10-marches.spec.ts`; BAO-12 : `bao12-plan.spec.ts`, `bao12-raci.spec.ts`, `bao12-registre-carte.spec.ts`, `bao12-reprise.spec.ts`; BAO-14 : `bao14-recette.spec.ts`; BAO-19 : `bao19-burndown.spec.ts`, `bao19-sprints.spec.ts`; BAO-21 : `bao21-mentions.spec.ts`; BAO-22 : `bao22-analyses.spec.ts`; BAO-26 : `bao26-jalons.spec.ts`, `bao26-trois-points.spec.ts`; BAO-4 : `bao4-temps.spec.ts`; BAO-5 : `bao5-ressources.spec.ts`; BAO-8 : `bao8-budget-complet.spec.ts`; BAO-9 : `bao9-envoi-courriel.spec.ts`; BAO-15 : `changements-fins.spec.ts`, `changements.spec.ts`; SD : `documents-dossier-partage.spec.ts`, `documents-exemple.spec.ts`, `documents-export-pdf.spec.ts`, `documents-export-vues.spec.ts`, `documents-macros.spec.ts`, `documents-one.spec.ts`, `documents-pdf.spec.ts`, `documents-pieces.spec.ts`, `documents-xlsb.spec.ts`, `documents.spec.ts`, `sync-capacites.spec.ts`; EDITEUR : `editeur-description.spec.ts`, `editeur-liens.spec.ts`; COORD — aide `tests/e2e/helpers/*.ts`, hors du passage borné de l’étape 1 (seuls les `*.spec.ts`) : `helpers/t6-colonnes.ts`, `helpers/tl2-menus.ts`; IA-REF : `ia-ref-champ-reference.spec.ts`; PIL : `pil-boutons-droits.spec.ts`, `pil-champ-personne.spec.ts`, `pil-voir-tout.spec.ts`; AP : `providers-assistant-projet.spec.ts`, `providers-assistants-accord.spec.ts`, `providers-meeting-source.spec.ts`, `providers.spec.ts`; BAO-11 : `raid-decisions.spec.ts`, `raid-revue.spec.ts`, `raid.spec.ts`; SCHEMAS : `schemas-t2b-tache.spec.ts`, `schemas-t3-procedure.spec.ts`, `schemas-t4-exports.spec.ts`. **À adopter par ces sessions avant
+l'intégration, puis la coordination vide la liste ; sinon la garde est rouge.** Les deux aides `helpers/*.ts` sont hors
+du passage borné (seuls les `*.spec.ts`) : à faire par la coordination ou à accorder.
+
+**Commandes et décomptes réels.**
+- Début : `npm run typecheck` → 0 erreur. Fin : `npm run typecheck` → 0 erreur ; `npm run lint:boundaries` →
+  « Frontières d’architecture : conformes ».
+- Garde : `npx vitest run tests/unit/onglets-projet-garde.test.ts` → avant : 1 échec, 3 réussis (678 lignes) ; après :
+  4 réussis.
+- e2e, `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers> --reporter=line`,
+  par 4 lots. **Avant** (copie de `63d001d9`, 175 fichiers candidats) : lot 1 108 réussis, 2 ignorés ; lot 2 80
+  réussis, 1 échec ; lot 3 114 réussis ; lot 4 113 réussis, 1 ignoré. **Après** (169 fichiers modifiés) : lot 1 108
+  réussis, 2 ignorés ; lot 2 75 réussis, 2 échecs ; lot 3 108 réussis ; lot 4 112 réussis, 1 échec, 1 ignoré. Puis
+  `portfolio-export-vsdx` et `ux-garde-sortie` corrigés (voir Garde) et rejoués : 2 réussis.
+- Échec rouge **avant comme après**, autre cause, non corrigé : `meetings.spec.ts:17` (« strict mode violation » sur
+  `getByLabel('Échéance')` dans la fiche, l. 199 : trois éléments, dont la section de répétition). Le planning
+  `t8-planning-echelle-couloirs` n'est pas dans les fichiers adaptés : non joué. Aucun échec OneNote dans ces lots.
+
+**e2e adaptés (169).** `a2-documents-premier-projet.spec.ts`, `a4-corbeille.spec.ts`, `a5-projet-corbeille.spec.ts`, `a5-restaurer-fiche.spec.ts`, `a5b-fiche-supprimee.spec.ts`, `access-consequences-reach.spec.ts`, `access.spec.ts`, `ap-t15-donnees-ia.spec.ts`, `aud-3-communications.spec.ts`, `audit-audio-interruption.spec.ts`, `audit-formats.spec.ts`, `b1-visionneuse.spec.ts`, `b2-modeles-champs.spec.ts`, `b3-reprise.spec.ts`, `b4-reprise-autre.spec.ts`, `bao-6-graphiques.spec.ts`, `baselines-cost.spec.ts`, `baselines.spec.ts`, `budget-import.spec.ts`, `c1-compte-rendu-choix.spec.ts`, `c2-moteur-reel.spec.ts`, `c2-transcription.spec.ts`, `cal-cadence-jours.spec.ts`, `cal-charge-jours.spec.ts`, `cal-charge-pret.spec.ts`, `cal-echeances-jours.spec.ts`, `cal-gestes-jours.spec.ts`, `cal-planning-comptes.spec.ts`, `cal-planning-references.spec.ts`, `checklist.spec.ts`, `cockpit.spec.ts`, `communications.spec.ts`, `conn-m365-ecrans.spec.ts`, `connectors.spec.ts`, `copie-partielle.spec.ts`, `corr-audit-47-kanban.spec.ts`, `corr-course-compte.spec.ts`, `corr-t12-reprise.spec.ts`, `d1a-kanban-ordre.spec.ts`, `d1b-kanban-colonnes.spec.ts`, `d234-changement-dossier.spec.ts`, `d2a-kanban-etiquettes-filtres.spec.ts`, `d2b-kanban-commentaires-pieces.spec.ts`, `d3-kanban-terminee.spec.ts`, `f3b-fin-de-pret.spec.ts`, `f3b-pret-confirmation.spec.ts`, `f3d-retour-lecture-seule.spec.ts`, `fin-b1-archivage.spec.ts`, `fin-b1-cout-references.spec.ts`, `fin-b1-editeur.spec.ts`, `fin-b1-objets-lies.spec.ts`, `fin-b1-roles.spec.ts`, `fin-b2-fournisseurs.spec.ts`, `fin-d-divergence-formats.spec.ts`, `finance-capacity-unit.spec.ts`, `finance.spec.ts`, `fmt-pptx-ecarts.spec.ts`, `fmt-pptx2-export-pdf.spec.ts`, `formats.spec.ts`, `forms.spec.ts`, `guide-captures.spec.ts`, `history-amont.spec.ts`, `ia-anon-etape1.spec.ts`, `ia-anon-etape2.spec.ts`, `ia-anon-etape3.spec.ts`, `ia-anon-etape4.spec.ts`, `ia-anon-relance2.spec.ts`, `ia-anon-voix.spec.ts`, `imports-profils.spec.ts`, `imports.spec.ts`, `kanban-scroll.spec.ts`, `klibre-kanban-colonnes.spec.ts`, `m1-mots-refus.spec.ts`, `meetings-invite.spec.ts`, `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings.spec.ts`, `migration.spec.ts`, `milestone-suggestion.spec.ts`, `module-data.spec.ts`, `partage-projet.spec.ts`, `phase-roles.spec.ts`, `phases.spec.ts`, `portfolio-export-vsdx.spec.ts`, `portfolio.spec.ts`, `project-form.spec.ts`, `proposals.spec.ts`, `recordings-micro.spec.ts`, `recordings.spec.ts`, `res-pers-personnes.spec.ts`, `res-pers2-suite.spec.ts`, `resilience.spec.ts`, `risks.spec.ts`, `rules.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `sec2b-import-dossier.spec.ts`, `sm14-points.spec.ts`, `sm15-criticite.spec.ts`, `sm17-documents-attendus.spec.ts`, `sm19-modele-document.spec.ts`, `sm20-reunions-attendues.spec.ts`, `sm22-regles.spec.ts`, `sm26-changement-version.spec.ts`, `sm30-recette-principale.spec.ts`, `sm33-durees.spec.ts`, `stu-bibliotheque.spec.ts`, `stu-jalons.spec.ts`, `stu-migration-copie.spec.ts`, `studio-2.spec.ts`, `studio.spec.ts`, `t10-recherche-globale.spec.ts`, `t11-boutons.spec.ts`, `t11-echeance.spec.ts`, `t11-repetition.spec.ts`, `t12-comptes-limites.spec.ts`, `t12-echeances-comptes.spec.ts`, `t12-echeances.spec.ts`, `t4-archiver-cartes.spec.ts`, `t4-archiver-colonnes.spec.ts`, `t4-archiver-toutes.spec.ts`, `t4-colonne-accueil.spec.ts`, `t4-comptes-limites.spec.ts`, `t5-choisir-cartes.spec.ts`, `t5-comptes-limites.spec.ts`, `t5-copier-carte.spec.ts`, `t5-modeles.spec.ts`, `t6-comptes-limites.spec.ts`, `t6-copier-colonne.spec.ts`, `t6-glisser-colonnes.spec.ts`, `t6-repli-colonnes.spec.ts`, `t6-trier-colonne.spec.ts`, `t7-cases.spec.ts`, `t7-description.spec.ts`, `t7-listes.spec.ts`, `t8-comptes-limites.spec.ts`, `t9-copier-tableau.spec.ts`, `t9-exporter-projet.spec.ts`, `t9-favoris-recents.spec.ts`, `t9-imprimer-colonnes.spec.ts`, `t9-marques-comptes-limites.spec.ts`, `t9-modeles-tableau.spec.ts`, `tl1-tableau-libre-dates.spec.ts`, `tl1b-rappels-cartes.spec.ts`, `tl2-menus-droits.spec.ts`, `tl2-menus-tableau-colonne.spec.ts`, `tl3-comptes-limites.spec.ts`, `tl3-filtres-complets.spec.ts`, `tranche1.spec.ts`, `transition-scope.spec.ts`, `uc08-lecture-limitee.spec.ts`, `ux-charte-captures.spec.ts`, `ux-droits-sans-trace.spec.ts`, `ux-gains-rapides.spec.ts`, `ux-garde-sortie.spec.ts`, `ux-mon-travail-liste.spec.ts`, `ux-personnalisation.spec.ts`, `ux-six-familles.spec.ts`, `w3-1-parcours-sans-ia.spec.ts`, `w3-2-methode-personnalisee.spec.ts`, `w3-3-reunion-assistee.spec.ts`, `w3-4-a-sauvegarde-restauration.spec.ts`, `w3-4-b-incidents-espace.spec.ts`, `w3-4-d-fichier-projet.spec.ts`, `w3-5-equipe-deux-postes.spec.ts`, `w3-6-fournisseurs.spec.ts`, `w4-3-fenetres.spec.ts`, `w4-4-confirmations.spec.ts`, `w5-1-gardes-navigation.spec.ts`, `workflow-models.spec.ts`.
+
+**Points ouverts.** Demande 2 (règle dans `docs/DEVELOPMENT.md`) et Demande 3 (livraison aux sessions actives) restent à la
+coordination ; Demande 4 : liste ci-dessus. L'étape 2 n'est pas commencée.
