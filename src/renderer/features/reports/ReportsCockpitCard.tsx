@@ -1,9 +1,10 @@
 /**
  * Encart « Météo du projet » du tableau de bord (BAO-7, UC-15) : météo du dernier point d'avancement (posée par une personne,
  * jamais calculée), date du point, commentaire, lien vers les points. Lecture par `callIfAllowed` : sans droit, rien n'est
- * appelé et l'encart le dit.
+ * appelé et l'encart le dit. Le texte vient de la règle du noyau `weatherCardText` (Demande BAO-16-R2), que l'export du
+ * tableau de bord lit aussi.
  */
-import { formatDateFr } from '../../../core/domain/dates';
+import { weatherCardText } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import { callIfAllowed } from '../../components/permissions';
@@ -19,19 +20,20 @@ export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {
     concernsReports(projectId),
   );
   const latest = q.data?.latest ?? null;
+  const text = weatherCardText(latest?.report ?? null);
   return (
     <DashboardCard title="Météo du projet" testId="meteo">
       {!q.data ? (
         q.error ? <ErrorBanner error={q.error} /> : <Spinner />
-      ) : !latest ? (
-        <p className="muted small">Aucun point d’avancement.</p>
+      ) : text.kind === 'empty' ? (
+        <p className="muted small">{text.lines[0]}</p>
       ) : (
         <div className="weather-card">
           <p className="weather-current">
-            <WeatherTag level={latest.report.weather} />
+            <WeatherTag level={text.level} />
           </p>
-          <p className="small muted">Point du {formatDateFr(latest.report.reportDate)} · {latest.report.updatedBy}</p>
-          {latest.report.weatherNote && <p className="small weather-note">{latest.report.weatherNote}</p>}
+          <p className="small muted">{text.point}</p>
+          {text.note && <p className="small weather-note">{text.note}</p>}
         </div>
       )}
       <Button size="sm" variant="ghost" onClick={() => ctx.showTab('reports')}>
