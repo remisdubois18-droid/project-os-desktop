@@ -266,7 +266,7 @@ describe('BAO-24 — situations du projet', () => {
 });
 
 describe('BAO-24 — éléments écartés, avec leur raison', () => {
-  it('annulée, sans date, sans coût, sans avancement : hors de tous les chiffres, réalisé écarté dit', () => {
+  it('annulée, sans date, sans coût, sans avancement : hors de VP, VA et BAC ; réalisé daté compté au coût réel', () => {
     const tasks: EarnedValueTaskInput[] = [
       T1,
       { cost: 500, shares: { '2026-01': 500 }, done: true, cancelled: true, actuals: [{ date: '2026-01-10', amount: 50 }] },
@@ -284,15 +284,17 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     expect(r.budgetAtCompletion).toBe(3000);
     expect(r.plannedValue).toBe(3000);
     expect(r.earnedValue).toBe(3000);
-    expect(r.actualCost).toBe(3300);
+    // D-264 : 3 300 (T1) + 50 (tâche annulée, datée) + 70 (tâche sans date, réalisé daté) + 300 (ligne annulée datée) = 3 720 ;
+    // les 20 de la ligne sans date restent hors du coût réel (D-265, question 6).
+    expect(r.actualCost).toBe(3720);
     const ex = (kind: string, reason: string) => r.excluded.find((e) => e.kind === kind && e.reason === reason);
-    expect(ex('task', 'cancelled')).toMatchObject({ count: 1, actualAmount: 50 });
-    expect(ex('task', 'undated')).toMatchObject({ count: 1, actualAmount: 70 });
-    expect(ex('task', 'noCost')).toMatchObject({ count: 2, actualAmount: 0 });
-    expect(ex('task', 'noProgress')).toMatchObject({ count: 1, actualAmount: 0 });
-    expect(ex('line', 'undated')).toMatchObject({ count: 1, actualAmount: 20 });
-    expect(ex('line', 'cancelled')).toMatchObject({ count: 1, actualAmount: 300 });
-    expect(ex('line', 'noCost')).toMatchObject({ count: 1, actualAmount: 0 });
+    expect(ex('task', 'cancelled')).toMatchObject({ count: 1, countedActual: 50, uncountedActual: 0 });
+    expect(ex('task', 'undated')).toMatchObject({ count: 1, countedActual: 70, uncountedActual: 0 });
+    expect(ex('task', 'noCost')).toMatchObject({ count: 2, countedActual: 0, uncountedActual: 0 });
+    expect(ex('task', 'noProgress')).toMatchObject({ count: 1, countedActual: 0, uncountedActual: 0 });
+    expect(ex('line', 'undated')).toMatchObject({ count: 1, countedActual: 0, uncountedActual: 20 });
+    expect(ex('line', 'cancelled')).toMatchObject({ count: 1, countedActual: 300, uncountedActual: 0 });
+    expect(ex('line', 'noCost')).toMatchObject({ count: 1, countedActual: 0, uncountedActual: 0 });
     expect(r.excluded).toHaveLength(7);
     for (const e of r.excluded) expect(e.text.length).toBeGreaterThan(0);
   });
@@ -301,7 +303,48 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     const t: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 90 }] };
     const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [t, T2] });
     expect(r.actualCost).toBe(4300);
-    expect(r.excluded).toEqual([expect.objectContaining({ kind: 'actual', reason: 'undated', count: 1, actualAmount: 90 })]);
+    expect(r.excluded).toEqual([
+      expect.objectContaining({ kind: 'actual', reason: 'undated', count: 1, countedActual: 0, uncountedActual: 90 }),
+    ]);
+    expect(r.excluded[0]!.text).toBe('1 réalisé sans date d’une tâche comptée : 90, non compté.');
+  });
+
+  it('m1 : réalisé sans date de 0 € ou de +50 puis −50 : la raison « sans date » reste dite, avec « montant net nul »', () => {
+    const zero: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 0 }] };
+    const a = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [zero, T2] });
+    expect(a.actualCost).toBe(4300);
+    expect(a.excluded[0]!.text).toBe('1 réalisé sans date d’une tâche comptée : montant net nul, non compté.');
+    const net: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 50 }, { date: null, amount: -50 }] };
+    const b = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [net, T2] });
+    expect(b.actualCost).toBe(4300);
+    expect(b.excluded[0]).toMatchObject({ count: 2, countedActual: 0, uncountedActual: 0 });
+    expect(b.excluded[0]!.text).toBe('2 réalisés sans date de tâches comptées : montant net nul, non compté.');
+  });
+
+  it('m2 : réalisés sans date de plusieurs tâches comptées : pluriel accordé', () => {
+    const t1: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 90 }] };
+    const t2: EarnedValueTaskInput = { ...T2, actuals: [...T2.actuals, { date: null, amount: 10 }] };
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [t1, t2] });
+    expect(r.actualCost).toBe(4300);
+    expect(r.excluded[0]!.text).toBe('2 réalisés sans date de tâches comptées : 100, non compté.');
+  });
+
+  it('m3 : une seule formule « sans date » pour la tâche sans date et pour la raison du coût réel', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, { cost: 500, shares: null, done: false, actuals: [{ date: '2026-02-01', amount: 70 }] }] });
+    expect(r.excluded[0]!.text).toContain('tâche sans date');
+    const cr = r.explanations.find((e) => e.key === 'actualCost')!.text;
+    expect(cr).toContain('sans date, sans avancement');
+    expect(cr).not.toContain('planning');
+  });
+
+  it('m5 : montant négatif (correction, avoir) sur un élément écarté : il fait baisser le coût réel, 3 300 → 3 250', () => {
+    const avoir: EarnedValueTaskInput = { cost: 500, shares: { '2026-01': 500 }, done: true, cancelled: true, actuals: [{ date: '2026-01-20', amount: -50 }] };
+    const sans = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1], lines: [] });
+    expect(sans.actualCost).toBe(3300);
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, avoir], lines: [] });
+    expect(r.actualCost).toBe(3250);
+    expect(r.excluded[0]).toMatchObject({ reason: 'cancelled', countedActual: -50, uncountedActual: 0 });
+    expect(r.periods.find((p) => p.status === 'current')!.actualCumulative).toBe(3250);
   });
 
   it('la sortie ne contient que des agrégats : aucune donnée d’entrée recopiée par élément', () => {
@@ -325,6 +368,104 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
         'spi',
       ].sort(),
     );
+  });
+});
+
+describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté compté au coût réel', () => {
+  /** Question du propriétaire : une tâche annulée qui a déjà coûté 500 (D-264, question 5). */
+  const T3 = (date: string | null): EarnedValueTaskInput => ({
+    cost: 1000,
+    shares: { '2026-02': 1000 },
+    done: false,
+    cancelled: true,
+    actuals: [{ date, amount: 500 }],
+  });
+  const plain = (s: string) => s.replace(/\u00a0/g, ' ');
+  const text = (r: ReturnType<typeof computeEarnedValue>, k: string) => plain(r.explanations.find((e) => e.key === k)!.text);
+
+  it('tâche annulée, 500 datés du 10/02 : CR 4 800, CPI 0,73, projection 8 228,57 ; VP, VA, SPI et BAC inchangés', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-02-10')] });
+    expect(r.plannedValue).toBe(5000);
+    expect(r.earnedValue).toBe(3500);
+    expect(r.actualCost).toBe(4800); // 4 300 + 500
+    expect(r.costVariance).toBe(-1300);
+    expect(r.cpi).toBe(0.73); // 3 500 ÷ 4 800 = 0,729…
+    expect(r.spi).toBe(0.7);
+    expect(r.budgetAtCompletion).toBe(6000); // T3 hors du budget
+    expect(r.estimateAtCompletion).toBe(8228.57); // 6 000 × 4 800 ÷ 3 500 = 8 228,571…
+    expect(r.excluded).toEqual([
+      expect.objectContaining({ kind: 'task', reason: 'cancelled', count: 1, countedActual: 500, uncountedActual: 0 }),
+    ]);
+    const t = plain(r.excluded[0]!.text);
+    expect(t).toBe('1 tâche annulée : hors de la valeur acquise ; réalisé compté au coût réel : 500.');
+    expect(t).not.toContain('non compté');
+    expect(text(r, 'actualCost')).toContain('dont 500 de réalisé d’éléments écartés de la valeur acquise');
+    expect(text(r, 'cpi')).toContain('compte aussi l’argent dépensé sur des éléments écartés');
+  });
+
+  it('même tâche, réalisé daté du 05/04 (après la date d’état) : hors du CR, dit « daté après le 31/03/2026 »', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-04-05')] });
+    expect(r.actualCost).toBe(4300);
+    expect(r.excluded[0]).toMatchObject({ countedActual: 0, uncountedActual: 500 });
+    expect(plain(r.excluded[0]!.text)).toContain('réalisé daté après le 31/03/2026, non compté : 500');
+    expect(text(r, 'actualCost')).not.toContain('dont');
+    expect(text(r, 'cpi')).not.toContain('éléments écartés');
+  });
+
+  it('réalisé sans date d’une tâche annulée : hors du CR, dit « réalisé sans date, non compté »', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3(null)] });
+    expect(r.actualCost).toBe(4300);
+    expect(r.excluded[0]).toMatchObject({ countedActual: 0, uncountedActual: 500 });
+    expect(plain(r.excluded[0]!.text)).toContain('réalisé sans date, non compté : 500');
+  });
+
+  it('ligne annulée datée du 10/01 (prévu 300, réalisé 300) : CR + 300 ; VP, VA et BAC inchangées', () => {
+    const cancelledLine: EarnedValueLineInput = { planned: 300, actual: 300, date: '2026-01-10', done: true, cancelled: true };
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), lines: [L, cancelledLine] });
+    expect(r.actualCost).toBe(4600);
+    expect(r.plannedValue).toBe(5000);
+    expect(r.earnedValue).toBe(3500);
+    expect(r.budgetAtCompletion).toBe(6000);
+    expect(r.periods.find((p) => p.key === '2026-01')!.actual).toBe(1400);
+    expect(r.periods.find((p) => p.key === '2026-01')!.planned).toBe(1000);
+    const late = computeEarnedValue({ ...caseOf('2026-03-31'), lines: [L, { ...cancelledLine, date: '2026-04-10' }] });
+    expect(late.actualCost).toBe(4300);
+    expect(late.excluded[0]).toMatchObject({ kind: 'line', reason: 'cancelled', countedActual: 0, uncountedActual: 300 });
+  });
+
+  it('séries : le réalisé de février prend les 500, le cumul de mars égale le CR ; le prévu ne bouge pas', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-02-10')] });
+    expect(r.periods.map((p) => p.planned)).toEqual([1000, 2000, 2000, 1000]);
+    expect(r.periods.map((p) => p.actual)).toEqual([1100, 2000, 1700, null]);
+    expect(r.periods.map((p) => p.actualCumulative)).toEqual([1100, 3100, 4800, null]);
+    expect(r.periods.find((p) => p.status === 'current')!.actualCumulative).toBe(r.actualCost);
+  });
+
+  it('réalisé daté d’un élément écarté hors des périodes des éléments comptés : la série s’étend jusqu’à lui', () => {
+    const early = { ...T3('2025-12-15'), shares: null };
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, early] });
+    expect(r.actualCost).toBe(4800);
+    expect(r.periods[0]).toMatchObject({ key: '2025-12', planned: 0, actual: 500, actualCumulative: 500 });
+    expect(r.periods.find((p) => p.status === 'current')!.actualCumulative).toBe(4800);
+  });
+
+  it('m1 : réalisé d’une tâche annulée daté le jour même de la date d’état (31/03) : compté dans le CR', () => {
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-03-31')] });
+    expect(r.actualCost).toBe(4800);
+    expect(r.excluded[0]).toMatchObject({ countedActual: 500, uncountedActual: 0 });
+    const lendemain = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-04-01')] });
+    expect(lendemain.actualCost).toBe(4300);
+  });
+
+  it('m2 : réalisé daté d’une tâche « sans coût » ou « sans avancement » : compté dans le CR jusqu’à la date d’état', () => {
+    const noCost: EarnedValueTaskInput = { cost: 0, shares: null, done: false, actuals: [{ date: '2026-02-10', amount: 200 }, { date: '2026-04-05', amount: 60 }] };
+    const a = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, noCost] });
+    expect(a.actualCost).toBe(4500);
+    expect(a.excluded[0]).toMatchObject({ reason: 'noCost', countedActual: 200, uncountedActual: 60 });
+    const noProgress: EarnedValueTaskInput = { cost: 800, shares: { '2026-02': 800 }, done: null, actuals: [{ date: '2026-02-12', amount: 150 }] };
+    const b = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, noProgress] });
+    expect(b.actualCost).toBe(4450);
+    expect(b.excluded[0]).toMatchObject({ reason: 'noProgress', countedActual: 150, uncountedActual: 0 });
   });
 });
 
