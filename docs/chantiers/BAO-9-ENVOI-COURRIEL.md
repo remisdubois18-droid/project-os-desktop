@@ -17,7 +17,8 @@
 - **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (pièce jointe par SMTP, niveau 3) **livrée sur la branche le 2026-11-20** (D-262), à intégrer et vérifier par l'orchestrateur sur le produit assemblé ; défaut de l'export Word porté en demande D8 ;
   relance D-264/D-265, étape R-1 (phrase type préremplie, modifiable, dans les deux panneaux) **livrée sur la branche le
   2026-11-20**, à intégrer ; étape R-2 (réglages de l'espace et du projet, niveau 3) **livrée sur la branche le 2026-11-20**,
-  à intégrer et vérifier par l'orchestrateur sur le produit assemblé
+  à intégrer et vérifier par l'orchestrateur sur le produit assemblé; relance 1 de R-2 (constats m1 à m5 de la relecture de niveau 3) **livrée sur
+  la branche le 2026-11-20**, à intégrer
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
@@ -506,9 +507,14 @@ Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
   rien de réglé). Rouge sans elles : « expected [ 'access.updateAccount', …(17) ] to deeply equal [ … (15) ] ». La même preuve
   (clé `body` dans `sync_ops.changes`, valeur versée par `enteredValues`) est faite dans `bao9-phrase-deux-postes`.
 - **D17 (contrat nouveau, journal § 8)** : `src/core/contracts/api/mailsend.ts` (titulaire BAO-9) : `mailsend.phrase`,
-  `mailsend.setProjectPhrase`, `mailsend.setWorkspacePhrase` ; additif. Ligne à écrire au journal des contrats
-  (`docs/CONTRACTS.md` § 8, non attribué à R-2) : « 2026-11-20 | API mailsend (BAO-9 R-2) | Module nouveau : phrase d'envoi du
-  compte rendu de l'espace et du projet (lecture, deux réglages, révision) | Additif ».
+  `mailsend.setProjectPhrase`, `mailsend.setWorkspacePhrase` ; additif. **Texte exact** de la ligne à inscrire au journal des
+  contrats (`docs/CONTRACTS.md` § 8, quatre colonnes « Date | Contrat | Changement | Compatibilité » ; mis à jour à la relance 1,
+  m1) :
+
+  ```
+  | 2026-11-20 | `src/core/contracts/api/mailsend.ts` (neuf, chantier BAO-9, relance D-264/D-265, étape R-2 et sa relance 1 ; UC-25, UC-32 ; D-265 ; BAO-9 seul titulaire) ; branchement dans `src/core/contracts/api/index.ts` | **Module nouveau `mailsend` : phrase d’envoi du compte rendu de l’espace et du projet.** `mailsend.phrase` (`projectId` facultatif) rend `MailPhrases` (`project` : niveau du projet ou `null` ; `workspace` : niveau de l’espace ; chaque niveau `MailPhraseLevel` : `body` ou `null`, `rev`, `updatedAt`, `updatedBy`). `mailsend.setProjectPhrase` (`projectId`, `body` ou `null`, `rev`) et `mailsend.setWorkspacePhrase` (`body` ou `null`, `rev`) règlent ou retirent un niveau et ne rendent **que ce qu’ils ont écrit** (`MailPhraseWrite` : `body`, `rev`), jamais l’autre niveau ni un auteur. Liste fermée des variables et 1 000 caractères au plus (`VALIDATION`) ; règle de révision commune (`CONFLICT`) ; droits : lecture comme `communications.list`, réglage du projet comme `communications.update`, réglage de l’espace en administration du groupe `communications`. | Additif : module et méthodes nouveaux ; aucune méthode existante changée. |
+  ```
+
 - **D18 (intégration — fichiers partagés et passages bornés de R-2)** : `src/core/contracts/api/index.ts` (import, `&
   MailsendApi`, entrée `mailsend`, deux listes d'export : les lignes `ApiSpec` et `export { … }` sont **modifiées** pour y ajouter
   le module, comme l'ont fait les modules précédents) ; `src/backend/modules/registry.ts` (import, `mailsendModule,` en fin de
@@ -525,6 +531,15 @@ Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
   `features/mailsend/**` (la fiche le nommait là) : l'onglet « Communications » et la page « Connecteurs » ne peuvent pas importer
   `features/mailsend/` (isolement des modules d'interface), comme pour la boîte d'envoi (D13). La lecture des réglages par les
   panneaux (`useMinutesPhrases`) y est aussi, pour que l'aide du remplissage (`phrase.tsx`) n'appelle toujours rien (garde de R-1).
+
+Posées par la session de la relance 1 de R-2 (relecture de niveau 3, 2026-11-20) :
+- **D20 (proposition, m5 facultatif — passage à accorder sur `MicrosoftMeetingPanel.tsx`)** : pour que le champ « Texte » des
+  deux panneaux attende la lecture des réglages au lieu de montrer un instant la phrase du produit, il faut distinguer « en
+  lecture » de « sans droit de lire » (`useMinutesPhrases` rend `null` dans les deux cas) et, dans **chaque** panneau, passer cet
+  état à `usePhraseBody` et rendre le champ inactif pendant la lecture. Le panneau Outlook (`MicrosoftMeetingPanel.tsx`, zone
+  CF) n'a qu'un passage borné (« Rien d'autre ») : le changer seul dans le panneau de BAO-9 rendrait les deux panneaux
+  différents (Q6 : « la même »). Non fait ; limite écrite aux guides 12 et ci-dessous. Si la coordination accorde un passage de
+  deux lignes (argument de `usePhraseBody`, `disabled` du champ), la suite est simple.
 
 ## Questions au propriétaire
 
@@ -990,3 +1005,102 @@ Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
     - Les rouges D14 à D16 restent sur la branche jusqu'à l'intégration.
   - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; règle v1 (retrait au rendu) = proposition appliquée, à
     relire ; demandes D14 à D19 ; Q2, Q3 inchangées ; D2 à D13 d'avant.
+- 2026-11-20 — **Relance 1 de l'étape R-2 (relecture de niveau 3 de `5ae2412c...a7b62fdb` : conforme avec réserves, aucun
+  bloquant)**, livrée sur la branche. Base : tête de la branche `a7b62fd` (le poste local avait `5258b8e` : avance rapide
+  faite, aucun conflit). Commits `8c6463d` (m1, m2), `0705cb2` (m4, D14 à D16), plus celui de ce journal. À intégrer et
+  vérifier par l'orchestrateur sur le produit assemblé.
+  - **m1 (fuite par une réponse) — corrigé.** `mailsend.setProjectPhrase` et `mailsend.setWorkspacePhrase` ne rendent plus
+    que ce qu'elles ont écrit : `MailPhraseWrite { body, rev }` (contrat `mailsend.ts`, titulaire BAO-9, non encore intégré :
+    D17 mise à jour), ni l'autre niveau, ni un auteur. Service : `write` rend `{ body, rev }` ; écriture égale : `{ body,
+    rev }` inchangés. L'écran relisait déjà par `mailsend.phrase` (`q.reload()`), il n'emploie pas la réponse. Aucune autre
+    réponse d'écriture du module. Essai `tests/integration/bao9-phrase-reponses.test.ts` : rôle sur mesure avec la **seule**
+    capacité `mailsend.setProjectPhrase` (lecture refusée, `FORBIDDEN`) : réponse sans « Bonjour à tous » (texte de l'espace)
+    ni « Camille » (son auteur) ; de même pour la seule capacité `mailsend.setWorkspacePhrase` et la phrase du projet.
+    `bao9-phrase-droits` adapté (réponse `{ body, rev }`, détail relu par `mailsend.phrase`).
+  - **m2 (écriture sans effet) — corrigé.** La ligne existante est mise à jour par `WHERE id = ? AND rev = ?` avec
+    `before.id` ; l'événement nomme cette ligne ; nombre de lignes changées différent de 1 : `CONFLICT` (« La phrase d’envoi
+    n’a pas pu être enregistrée : rechargez-la… »), transaction annulée, **aucun événement**, et l'écran ne dit pas « Phrase
+    enregistrée » (il ne le dit qu'après une réponse sans erreur). Essais (même fichier) : ligne du projet d'identifiant
+    différent (fichier forgé) : changée, événement sur cet identifiant, changement `body` exact ; même chose pour la ligne de
+    l'espace ; mise à jour ignorée par la base (déclencheur SQLite `RAISE(IGNORE)`, aucune ligne changée) : `CONFLICT`, nombre
+    d'événements inchangé, phrase inchangée.
+  - **m3 (retour en arrière) — écrit.** Voir « Limites » ci-dessous.
+  - **m4 (brouillon effacé) — corrigé.** `PhraseSettings.tsx` : la clé du formulaire n'est plus la révision
+    (`${level}-${projectId}`) ; le brouillon garde la révision sur laquelle il a été commencé ; quand une autre révision
+    arrive et diffère du brouillon (`newerArrived`), le formulaire garde le texte et dit en une phrase : « Une version plus
+    récente de cette phrase est arrivée (réglée le … par …) : votre modification est gardée, et « Régler pour… » la
+    remplacerait. » avec le bouton **Reprendre la version reçue**. Le brouillon n'est remis à la phrase réglée qu'après un
+    enregistrement réussi d'ici (`onSave` rend `true`) ou à la demande. Règle du poste refusé dans un conflit (guide 12)
+    inchangée. Essais : rendu (`tests/unit-web/bao9-phrase-reglee.test.ts`, « m4 : … » : brouillon gardé, phrase et bouton
+    montrés, « Régler » permis ; aucun avis si le brouillon est sur la révision lue, égal à la version reçue, ou absent ;
+    garde de source sur la clé) ; e2e (`bao9-phrase-reglee.spec.ts`, étape 6 : brouillon saisi, phrase du projet réglée
+    hors du formulaire par l'API, avis visible, champ gardé, « Reprendre la version reçue » met la phrase reçue). Guides 12 et
+    15 : une phrase chacun (mes paragraphes).
+  - **m5 (facultatif) — limite écrite, non fait** : voir D20 (le panneau Outlook n'a qu'un passage borné ; le faire dans un
+    seul panneau rendrait les deux différents, Q6). Guide 12 : « à l’ouverture d’un panneau d’envoi, le temps de lire les
+    réglages, le champ « Texte » montre un instant la phrase du produit, puis la phrase réglée (un texte déjà modifié n’est
+    jamais remplacé) ».
+  - **D14 à D16 appliquées (passages accordés par la coordination)** : `src/core/contracts/api/core.ts` (`'mailsend_phrase',`
+    entre `'mail_account',` et `'meeting',`) ; `src/backend/modules/backup/audit.ts` et
+    `src/renderer/features/history/JournalPage.tsx` (`mailsend_phrase: 'Phrase d’envoi du compte rendu',` après `report:`) ;
+    `tests/integration/cal-pret-fichier.test.ts` (titre « 58 au lieu de 57 », `toHaveLength(58)`, `'mailsend_phrases'` dans la
+    liste, commentaire « BAO-9 R-2 ») ; `tests/integration/sync-dossier-recuperation.test.ts` (deux recettes de « (20 bis) »,
+    texte de D16). Les quatre rouges relevés (`tl2-historique-api`, `w4-1-journal-genres`, `cal-pret-fichier`,
+    `sync-dossier-recuperation`) : « Test Files 4 passed (4) ; Tests 47 passed (47) ». D17 : texte exact écrit dans la demande
+    (la coordination l'inscrit). D18, D19 : acceptées, rien à faire.
+  - **Décision de la coordination (remarque `catalog.ts` l. 1222)** : écrite au guide 15, puce « Phrase d’envoi du compte
+    rendu » de « ## Droits », en une phrase : la phrase de l'espace reste dans le groupe « Communications », nature
+    administration ; un rôle sur mesure qui reçoit cette nature dans ce groupe sur tout l'espace peut la régler ; aucun rôle
+    prédéfini ne change. `catalog.ts` non touché.
+  - **Fichiers** : `src/core/contracts/api/mailsend.ts`, `src/backend/modules/mailsend/service.ts`,
+    `src/renderer/components/send-by-mail/PhraseSettings.tsx`, `send-by-mail.css` (une règle), essais
+    `tests/integration/bao9-phrase-reponses.test.ts` (neuf), `bao9-phrase-droits.test.ts`, `tests/unit-web/bao9-phrase-reglee.test.ts`,
+    `tests/e2e/bao9-phrase-reglee.spec.ts` ; passages D14 à D16 (ci-dessus) ; guides 12 et 15 (mes paragraphes) ; cette fiche.
+  - **Rouge d'abord (sorties gardées).** `npx vitest run tests/integration/bao9-phrase-reponses.test.ts` avant correction :
+    « Tests 5 failed (5) » ; m1 projet : « expected '{"project":{"body":"Phrase de Willy :…' not to contain 'Bonjour à tous' » ;
+    m1 espace : « expected { project: null, workspace: { …(4) } } to deeply equal { …(2) } » (rouge par la forme seulement :
+    l'ancienne réponse de l'espace ne portait pas la phrase du projet) ; m2 lignes d'autre identifiant : « expected [ { …(3) } ]
+    to deeply equal [ { …(3) } ] » (deux) ; m2 aucune ligne changée : « Error: Refus attendu ». Rendu m4 contre l'ancien
+    `PhraseSettings.tsx` (fichier de `HEAD` remis le temps de l'essai, puis restauré) : « Tests 1 failed | 9 passed (10) » ;
+    « expected '<section class="card send-mail-phrase…' to contain '>Mon brouillon : {{reunion}}</textare…' ».
+  - **Mutations (6 lancées, 6 tuées ; fichier restauré après chacune, contrôlé par `cmp`).** MA (m1) : la réponse du projet
+    rejoint l'espace → 2 rouges (`bao9-phrase-reponses` m1 projet, `bao9-phrase-droits` premier essai). MB (m2) : mise à jour
+    par l'identifiant calculé → 2 rouges (lignes d'autre identifiant, projet et espace). MC (m2) : nombre de lignes changées non
+    vérifié → 1 rouge (aucune ligne changée). MD (m4) : clé du formulaire remise à la révision → 1 rouge. ME (m4) : avis jamais
+    montré → 1 rouge. MF (m4) : brouillon remplacé par la version reçue → 1 rouge.
+  - **Vert (décomptes recopiés des sorties).**
+    - `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` : « Verdict : aucun chevauchement trouvé ».
+    - `npx vitest run bao9 mailsend communications conn-m365 sync-portees sync-dossier-recuperation anonym sav-anon
+      migrations-frozen recovery-fields f3b-garde f1a-classement onglets-projet-garde tl2-historique w4-1-journal cal-pret-fichier
+      collab-doc-contrats connectors-portees` : « Test Files 73 passed (73) ; Tests 808 passed | 1 expected fail | 1 skipped
+      (810) » (l'attendu en échec est celui de D8).
+    - `npx vitest run sync access acces droits sans-effet f1a-sans-migration f3-ecrans garde` : « Test Files 221 passed (221) ;
+      Tests 1859 passed | 1 expected fail | 55 skipped (1915) ».
+    - `npx vitest run mots ui-sombre-clair aud-8 journal historique audit cal-pret-ecrans statique static styles` : « Test
+      Files 72 passed (72) ; Tests 639 passed | 1 skipped (640) ».
+    - `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». `PROJECT_OS_REQUIRE_ACCESS=1 node
+      scripts/run-e2e.mjs tests/e2e/bao9-phrase-reglee.spec.ts tests/e2e/bao9-phrase-type.spec.ts tests/e2e/bao9-envoi-courriel.spec.ts
+      tests/e2e/bao9-compte-rendu-smtp.spec.ts tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/communications.spec.ts
+      tests/e2e/aud-3-communications.spec.ts tests/e2e/connectors-mail.spec.ts` : « 1 failed | 10 passed (1.4m) » ; l'échec :
+      `conn-m365-ecrans` « Responsable de projet … envoie le compte rendu » (Word) : « Le contenu ou le compte a changé depuis
+      l’aperçu … revoyez l’aperçu. Rien n’a été envoyé. » = D8/D9 (export Word non reproductible d'une tranche de deux secondes
+      à l'autre), fichier d'un autre chantier non touché ; rejoué seul : « 2 passed (13.7s) ». `bao9-phrase-reglee` (étape 6
+      de m4 comprise) vert. Écrans qui ouvrent « Connecteurs » ou « Communications » : `audit-unsaved-forms`, `bao-7-rapport`,
+      `bao12-plan`, `connectors`, `onglets-plus`, `ux-six-familles`, `w3-1-parcours-sans-ia`, `connectors-sources` : « 18 passed
+      (3.0m) ». Suite vitest complète non relancée à cette relance.
+  - **Limites.**
+    - **Retour en arrière (m3).** Un espace où cette version a appliqué la migration `mailsend.0001_init` ne s'ouvre plus avec
+      une version plus ancienne qui ne la connaît pas : celle-ci refuse d'ouvrir l'espace (`WORKSPACE_TOO_NEW`, « Cet espace a
+      été créé ou modifié par une version plus récente du logiciel… », `db/migrations.ts` l. 38-43), avant toute écriture :
+      rien n'est perdu, l'espace se rouvre avec la version récente. Un poste de l'équipe resté à une version plus ancienne
+      reçoit les opérations `mailsend.*` en **échec** (« Opération inconnue : mailsend.… », `api/dispatcher.ts` l. 271 ;
+      réception `failed`, `sync/service.ts` l. 3117) : il n'a pas la phrase réglée, ses panneaux préremplissent la phrase du
+      produit ; rien d'autre n'est touché. Constaté à la lecture du code, sans essai propre à cette relance.
+    - m5 : phrase du produit montrée un instant pendant la lecture des réglages (D20).
+    - m4 : « Régler » après l'avis enregistre le brouillon par-dessus la version reçue (choix fait en le sachant, l'avis le
+      dit) ; à l'écran, la révision d'enregistrement est la dernière lue.
+    - m1 : une écriture égale (même texte) rend la révision inchangée : qui peut régler sans lire peut donc vérifier qu'un
+      texte deviné est celui réglé ; la règle commune de révision (`CONFLICT` avec `currentRev`) donne déjà la révision.
+  - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; D20 (m5) proposée ; D2 à D19 comme avant (D14 à D16
+    appliquées par passage accordé, D17 à inscrire par la coordination).
