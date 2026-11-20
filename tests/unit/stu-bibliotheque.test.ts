@@ -40,6 +40,17 @@ const FROZEN: Record<string, string> = {
   // SM-36 : méthodes de référence neuves (format 2).
   'pret.agilepm@1.0.0': 'f4ecca29127bf1328f19ff41ac62e7a1833e161da6789ded4f07df64bc4bce6b',
   'pret.safe@1.0.0': '9b214e1863a819eb8bf8bc64cd8e9fccd23d5cd1ff4cc61277db1098e6f889d3',
+  // METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-264, D-265) : vue « Registre des documents », gelées à la livraison ; les seize ci-dessus restent intactes.
+  'pret.etapes@2.1.0': '5880b4e37d6a5ae8e07319e667a8096b6660f78477166d5034189e9c46a07c21',
+  'pret.cinq_temps@2.1.0': '24d28f5ff35450a083e4139efeefd84e30dbc0dd120624f08064caeb60fd3717',
+  'pret.iterations_courtes@2.1.0': 'a5b77d79e8ff35cd0cc27b427a56d47fd85f15e806b65650cdadbbb9ffe2d997',
+  'pret.flux@2.1.0': '5290471bc0aa2fa51247d8bdb7c13dd48e5368405e5f035d147e240a2e967719',
+  'pret.cycle_v@2.1.0': '8b416946979b05fb5550d994ea37a59436b27836cf5f01bb1a4fef981e8af258',
+  'pret.services@2.1.0': '82b3c27098ea3789ff9b4cfaf7e599a22ddfdeb6614b8a8709d01249ebbabaf3',
+  'pret.agile@1.1.0': '6f2706b8c2fe88e92f2021fa1785e8ff2da0750efc2338c2643e35f6a557af91',
+  'pret.agilepm@1.1.0': 'c24a4756af6be23fae95bfd7762c56bf2d89a4fd94aebd1b5c51330fcda8e622',
+  'pret.safe@1.1.0': 'fd7d55fe1c9b634b8d73f57e2e2a04896b591d85c2a9552f93f5a87df543b35a',
+  'pret.hybride@1.1.0': '675fb09092dbbe1ea3c3437f374d9027c3dce6f65f249ff94a6b10015e1fee1a',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -50,7 +61,7 @@ const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
   it('seize versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(16);
+    expect(Object.keys(FROZEN)).toHaveLength(26);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);
