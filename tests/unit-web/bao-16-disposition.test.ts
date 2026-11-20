@@ -184,12 +184,14 @@ describe('étapes E3 et E4 : « Météo du projet » et « Marchés et achats »
 describe('m5 : la boîte ne parle d’« encarts non repris » que pour un encart futur inconnu', () => {
   it('encarts connus : aucune mention ; encart inconnu : nommé', () => {
     const def = withProcurement(BUILTIN_METHODS[0]!);
-    const known = dashboardExportText(dashboardExportPlan({ def, moduleData: { documents: true }, overlay: null, methodVersion: def.version }));
+    const knownPlan = dashboardExportPlan({ def, moduleData: { documents: true }, overlay: null, methodVersion: def.version });
+    const known = dashboardExportText(knownPlan, knownPlan.sections);
     expect([known.intro, ...known.notes].join(' ')).not.toMatch(/non repris/i);
     expect(known.intro).toContain('Météo du projet');
     expect(known.intro).toContain('Marchés et achats');
     const future: MethodDefinition = { ...def, dashboard: { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'module', key: 'encart-futur' }] } };
-    const unknown = dashboardExportText(dashboardExportPlan({ def: future, moduleData: {}, overlay: null, methodVersion: def.version }));
+    const futurePlan = dashboardExportPlan({ def: future, moduleData: {}, overlay: null, methodVersion: def.version });
+    const unknown = dashboardExportText(futurePlan, futurePlan.sections);
     expect(unknown.notes).toContain('Non repris dans le fichier : Encart d’un module.');
   });
 });
