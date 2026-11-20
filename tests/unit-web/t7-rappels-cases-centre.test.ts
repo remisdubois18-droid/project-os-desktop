@@ -11,7 +11,7 @@ import type { Reminders } from '../../src/core/reminders/compute';
 import { ReminderPanel } from '../../src/renderer/features/reminders/ReminderCenter';
 import { REMINDERS_EMPTY } from '../../src/renderer/features/reminders/reminders-model';
 
-const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 };
+const none: Reminders = { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 };
 const proj: CaseCardProject = {
   id: 'p1', name: 'Tableau perso',
   cards: [{ id: 'c1', ref: 'C-1', title: 'Préparer la réunion', dues: ['2026-10-20', '2026-10-25', '2026-12-01'] }, { id: 'c2', ref: 'C-2', title: 'Payer', dues: ['2026-11-01'] }],

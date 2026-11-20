@@ -58,7 +58,8 @@ describe('le noyau des rappels du projet ne bouge pas', () => {
 
 /** Valeurs relevées sur le code de départ (étape 0, tête b0c9f9c4) : ne pas les « corriger » pour faire passer un essai. */
 const REFERENCE = {
-  counts: { overdue: 1, milestones: 0, meetings: 1, soon: 1, decisions: 1 },
+  // D-262 (BAO-11 étape 4) : groupe nouveau « modules » (échéances des modules), vide ici ; les valeurs relevées ne changent pas.
+  counts: { overdue: 1, milestones: 0, meetings: 1, soon: 1, decisions: 1, modules: 0 },
   total: 4,
   overdue: 1,
   text: '1 élément en retard, 1 réunion proche, 1 échéance proche, 1 décision attendue',
