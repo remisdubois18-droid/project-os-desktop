@@ -8,3 +8,8 @@
 .changes-studio { margin: 0.5rem 0; }
 .changes-studio-type { margin: 0.5rem 0; }
 .changes-studio-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.changes-report-list { padding-left: 1.25rem; }
+.changes-report-list li { margin: 0.25rem 0; }
+.changes-report-list li .btn { margin-left: 0.5rem; }
+.changes-report-preview { margin-top: 0.75rem; }
+.changes-report-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }

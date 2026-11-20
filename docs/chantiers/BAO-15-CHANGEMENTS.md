@@ -6,7 +6,7 @@
   lecture : les jalons d'étape ne sont jamais déplacés (question 3).
 - **Préalables** : étapes 1 et 2 : aucun. Étape 3 (report au planning) : **GANTT-LIENS intégré** (plan de décalage des
   successeurs et aides du Gantt). Étape 4 (report au budget) : **BAO-8 intégré** (refonte du budget pendant la vague).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (report au planning ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (report au budget, attend BAO-8)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (report au planning ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (report au budget, attend BAO-8) ; **étape 3 poussée le 2026-11-20 (vague D-262), à intégrer** ; reste l'étape 4
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen, confirmé par la coordination** (relecture du moment A).
   Raison : calculs purs et écrans ; aucune méthode d'API nouvelle ; les écritures passent par `items.update`,
   `items.create`, `items.delete`, `links.create` et `links.delete`, déjà contrôlées ; les dates réelles sont tirées à
@@ -310,6 +310,12 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
    dit « Impact sur le délai (jours) » (`phases-1.3.0.ts` l. 109). — **Proposition prudente appliquée en attendant** :
    jours de travail, dit dans l'aide, à l'écran et dans le guide.
 
+6. **Retirer la trace d'un report hors de la session (étape 3).** « Annuler » n'est offert que tant que la page qui a fait
+   le report reste ouverte (comme le Gantt). Après, la trace `changes.reported` reste et refuse un second report de la
+   même demande ; rien à l'écran ne la retire. Options : (a) un geste « Retirer la trace » (par `links.delete`, sans
+   toucher aux dates) ; (b) le laisser ainsi (un nouveau report demande une nouvelle demande). — **Proposition prudente
+   appliquée en attendant** : (b) ; la limite est écrite au guide.
+
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-259).
@@ -463,3 +469,83 @@ le logiciel. Dépendances absentes du conteneur au départ : `npm ci` lancé ava
 Non fait (réservé à l'orchestrateur) : demandes 1 à 3, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Le bloc
 du journal de l'étape 1 qui décrit `budgetTypeKey` est un historique : le bloc en vigueur est `{ types: { typeKey,
 delayField?, costField? }[] }`. Points ouverts : demande 4 (devise) ; questions 1 à 5 au propriétaire inchangées.
+
+### Étape 3 (2026-11-20, vague D-262) — report d'une demande approuvée au planning
+
+Partie de `claude/scr-integration` (`a8d14f0`). GANTT-LIENS intégré : son plan est **réemployé tel quel** (CH-12), aucun
+second calcul de décalage. Étape 4 non commencée (attend BAO-8). UC servis : UC-19 (report d'un changement approuvé),
+UC-16 (dates des éléments repoussées) ; UC-20 en lecture (jalons d'étape jamais déplacés).
+
+- Contrôle des chevauchements avant le premier changement : `node scripts/controle/check-overlaps.mjs --statique
+  --chantier BAO-15` → « **Verdict : aucun chevauchement trouvé** ». Dépendances absentes au départ : `npm ci` lancé.
+- **Noyau** `src/core/changes/report-plan.ts` (export ajouté dans `src/core/changes/index.ts`) : `reportDays` (approuvée,
+  impact entier positif, sinon `not_approved`, `unset`, `unrated`, `zero`, `negative`, `not_integer`) et
+  `planChangeReport`. Chaque élément concerné (lien `changes.affects`), non terminé, non annulé, daté, est repoussé de
+  l'impact en jours de travail **de son calendrier** par `shiftWorkdays` (`link-timing.ts`) ; puis
+  `planSuccessorShift` (`successor-shift.ts`) est **appelé en boucle**, une fois par élément concerné repoussé ; un
+  élément atteint plusieurs fois prend le plus grand repoussement (chaque plan respecte ses liens et l'écart d'un lien
+  croît avec le repoussement du successeur : le plus grand les respecte tous). Borne `SHIFT_MAX` (200) passée à chaque
+  plan **et** contrôlée sur le total ; boucle → refus ; jours de l'équipe non lus → aucun repoussement. Éléments non
+  déplacés et dits : terminé, annulé, sans dates, hors de la liste, autre projet, hors de 2000 à 2999.
+- **Écran, sans React** `src/renderer/features/changes/report.ts` : entrée du plan tirée du modèle du Gantt
+  (`buildGanttModel` : périodes, jalons, catégories, dépendances), jours par `rowDaysOf` (personne en charge, sinon
+  l'équipe avec la mention) ; clés réelles des dates par `planMove` du Gantt ; écriture `writeShift` et annulation
+  `undoChange` (`gantt-write.ts`), importées telles quelles ; trace `changes.reported` (`links.create`, de la demande vers
+  chaque élément écrit), retirée par « Annuler » (`links.delete`). `load.ts` : `REPORTED_LINK`, `loadReportedLinks`,
+  `loadDependencyLinks` (comme le Gantt), `loadReportRights` (bouton seulement si `items.update` **et** `links.create`
+  valent « oui », lus sans trace).
+- **Écran** `src/renderer/features/changes/ReportSection.tsx` (section « Report au planning » de l'onglet,
+  `ChangesTab.tsx` l'insère quand le bloc est réglé) : liste des demandes approuvées, phrase pour un impact nul, négatif,
+  décimal, vide ou non réglé ; **Aperçu du report** (concernés puis successeurs, repoussement, nouvelles dates, éléments
+  non déplacés, mention des jours) ; **Confirmer le report** ; message « N éléments repoussés » ; un seul **Annuler**
+  (phrases du Gantt réemployées : `shiftedSentence`, `keptSentence`, `shiftStopped`, `undoReport`). Second report refusé
+  tant que la trace existe (« Déjà reportée (…) »). `changes.css` : cinq règles ajoutées.
+- **Essais** : `tests/unit/changements-report-planning.test.ts` (8, valeurs à la main),
+  `tests/integration/changements-report-planning.test.ts` (4 : écriture, trace, annulation ; `rev` changé entre aperçu
+  et confirmation → arrêt dit, partie écrite tracée puis remise ; élément changé à la main depuis le report gardé par
+  « Annuler » ; droits en équipe sans refus inscrit), `tests/unit-web/changements-report.test.ts` (6),
+  `tests/e2e/changements-report-planning.spec.ts` (1 : approbation à la main, lien, aperçu, confirmation, « Annuler »,
+  report refait, trace et refus du second report après relance). `tests/unit-web/changements-fins.test.ts` : l'essai de
+  la relance 1 qui interdisait `REPORTED_LINK` avant l'étape 3 vérifie maintenant sa valeur et l'absence de tout nom de
+  l'étape 4.
+- **Fichier partagé** : `docs/guide/05-phases-jalons.md`, deux puces ajoutées en fin de « ### Impacts, report et dates
+  réelles » (« Report au planning », « Limites du report »), aucune phrase existante modifiée. Registres : rien
+  (aucun module nouveau).
+- Aucune méthode d'API, table, migration, permission ni dépendance nouvelle ; aucune méthode fournie modifiée ; aucun
+  fichier de GANTT-LIENS, des références ni du budget modifié.
+
+**Commandes exécutées et décomptes recopiés de la sortie.**
+- Rouges d'abord (fichier de la tranche absent) : `npx vitest run tests/unit/changements-report-planning.test.ts` →
+  « Test Files 1 failed (1) », « Tests no tests » (import introuvable) ; intégration → « Cannot find module
+  '/src/renderer/features/changes/report' », « Tests 4 skipped (4) » ; écran → « Cannot find module
+  '/src/renderer/features/changes/ReportSection' », « Test Files 1 failed (1) ». Puis verts : « Tests 8 passed (8) »,
+  « Tests 4 passed (4) », « Tests 6 passed (6) ». Les trois essais passaient dès leur première exécution verte : leur
+  pouvoir est prouvé par les mutations ci-dessous.
+- Mutations tuées (7), chacune restaurée ensuite : M1 plus grand repoussement ignoré → « 2 failed | 6 passed (8) » ;
+  M2 borne du total retirée → « 1 failed | 7 passed (8) » ; M3 impact négatif accepté → « 1 failed | 7 passed (8) » ;
+  M4 `links.create` non exigé pour le bouton → intégration « 1 failed | 3 passed (4) » ; M5 trace non posée →
+  intégration « 2 failed | 2 passed (4) » ; M6 second report offert malgré la trace → écran « 1 failed | 5 passed (6) » ;
+  M7 calendrier de la personne ignoré → « 1 failed | 7 passed (8) ».
+- Fin : `npm run typecheck` → réussi (0 erreur) ; `npm run lint:boundaries` → « Frontières d’architecture :
+  conformes. » ; un seul vitest sur 41 fichiers (les 12 `changements-*`, `capture-declarations`,
+  `recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `aud-2-references`,
+  `onglets-projet-garde`, `gantt-liens-decalage`, `bao3-ecriture-gantt`, `bao3-adaptateur-gantt` et tous les essais
+  unitaires qui lisent `docs/guide`) → « Test Files 41 passed (41) », « Tests 557 passed | 1 skipped (558) » ;
+  `node scripts/build.mjs` → réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/changements-report-planning.spec.ts tests/e2e/changements.spec.ts tests/e2e/changements-fins.spec.ts
+  tests/e2e/baselines.spec.ts tests/e2e/fin-b1-cout-references.spec.ts tests/e2e/w3-1-parcours-sans-ia.spec.ts` →
+  « 10 passed (2.2m) » ; `… tests/e2e/gantt-liens.spec.ts tests/e2e/bao3-gantt.spec.ts` → « 4 passed (13.4s) » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-15` → « **Verdict : aucun chevauchement
+  trouvé** ».
+
+**Limites.** Pas d'écriture groupée atomique (limite de GANTT-LIENS) : un refus en cours arrête le report, dit ce qui
+n'est pas écrit et garde « Annuler » pour la partie écrite. La trace est posée après les dates : un échec de trace est dit
+(le report est écrit sans elle). « Annuler » n'est offert que tant que la page reste ouverte (question 6). Deux postes
+peuvent reporter la même demande avant synchronisation. Dépendances non lues pour le compte : les successeurs ne sont pas
+repoussés, et la page le dit. Le Journal lit le genre `changes.reported` « lien » (même limite acceptée que
+`changes.affects`). Le plan prend tous les éléments datés du projet (pas seulement ceux d'une vue Planning).
+
+**Demandes et questions.** Aucune demande nouvelle au coordinateur (demandes 1 à 4 inchangées) ; question 6 ajoutée au
+propriétaire ; questions 1 à 5 inchangées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, § 8 de
+`docs/CONTRACTS.md`, intégration sur le produit assemblé.
+
