@@ -498,10 +498,9 @@ Posées par la session de l'étape R-1 (relance D-264/D-265, 2026-11-20) :
   attendant* : texte vide, à écrire à chaque envoi. Proposition : garder ainsi, ou fournir une phrase type modifiable.
 - **Q3 — Garder une liste de destinataires par communication ?** *Appliqué en attendant* : non ; les adresses sont saisies à
   chaque envoi ; seules les traces existantes (destinataires et objet) sont gardées.
-- **Q7 (étape R-1) — Texte exact de la phrase type ?** *Appliqué en attendant* (proposition de la session) : « Bonjour, /
-  Vous trouverez ci-joint le compte rendu de la réunion « … » (version n publiée le …), projet …. / Bonne lecture. » ; sans
-  pièce jointe : « Bonjour, / Le compte rendu de la réunion « … » est disponible dans le projet …. / Bonne lecture. ».
-  Proposition : garder ce texte neutre ; l'affiner par les réglages de l'espace ou du projet à l'étape R-2.
+- Q7 (texte exact de la phrase type) : **retirée** par la coordination le 2026-11-20 (relecture de R-1). Le texte écrit
+  par la session reste comme **proposition appliquée** : la fiche confiait ce texte à la session ; il reste modifiable à
+  chaque envoi, et R-2 apportera les réglages de l'espace et du projet.
 
 ## Journal
 
@@ -780,3 +779,54 @@ Posées par la session de l'étape R-1 (relance D-264/D-265, 2026-11-20) :
   - **Décisions ouvertes** : texte exact de la phrase type (proposition de la session, ci-dessus : à relire par le
     propriétaire) ; R-2 (réglages de l'espace et du projet) non lancée ; Q2, Q3 inchangées ; demandes D12, D13 (R-1),
     et D2 à D11 d'avant.
+- 2026-11-20 — **Relance 1 de R-1** (constats de la relecture indépendante de `8b69dcc6`, « conforme avec réserves, sans
+  bloquant »). Base : tête de la branche, `8b69dcc6`. UC servis inchangés (UC-25, UC-32, UC-39) ; aucun UC clos. À intégrer
+  et vérifier par l'orchestrateur sur le produit assemblé.
+  - **m1 — date locale : corrigé.** Aide pure `publicationDay` (`src/core/connectors/send-choice.ts`) : jour **local**
+    AAAA-MM-JJ d'un horodatage (`toIsoDate(new Date(…))`, aide commune de date), `null` s'il manque ou ne se lit pas. Les
+    deux panneaux la passent à `minutesMailBody` : `MinutesMailPanel.tsx` l. 115 et `MicrosoftMeetingPanel.tsx` l. 149
+    (passage borné CH-145 ; l'import et cette ligne seulement). La phrase cite donc le même jour que la liste des versions
+    (`formatDateTime`, heure locale). L'e2e `bao9-phrase-type.spec.ts` calcule aussi le jour attendu en heure locale.
+  - **m2 — une seule source : corrigé.** `MINUTES_MAIL_PHRASES` porte les deux gabarits (avec et sans pièce jointe) et
+    c'est **eux** que le produit rend : `minutesMailBody` choisit la variante et appelle `renderMinutesPhrase`, seul moteur.
+    `PIECE_PARTS` et `NO_PIECE_PARTS` sont retirés. Un morceau facultatif s'écrit entre crochets dans le gabarit
+    (`[ « {{reunion}} »]`) : il est retiré quand une de ses variables n'a pas de valeur ; un crochet sans variable reste du
+    texte. Le moteur donne à `renderCommunication` (importée, inchangée) un contexte réduit à la **liste fermée** : une
+    autre variable (`{{retards}}`, `{{prochaine_action}}`…) n'y a pas de valeur, son morceau facultatif est retiré, et
+    hors morceau elle est rendue « à compléter », jamais remplacée par sa valeur. *Proposition (pour R-2)* : garder cette
+    écriture à crochets pour les phrases réglées ; R-2 refusera toujours à l'enregistrement une variable hors liste.
+  - **m3 — guide 12 : corrigé.** Ligne vide ajoutée avant le paragraphe « Texte prérempli » (l. 329).
+  - **m4 — valeur avec `{{…}}` : essai ajouté.** Réunion « {{retards}} », projet « {{reunion}} [x] » : rendus tels quels.
+    Les morceaux facultatifs sont choisis sur le gabarit seul, avant le remplacement, fait en un seul passage.
+  - **Q7 : retirée** des questions au propriétaire (voir cette section) : texte de la session gardé comme proposition
+    appliquée, modifiable à chaque envoi ; les réglages viendront avec R-2 (non lancée dans cette session).
+  - **Fichiers** : `src/core/connectors/send-choice.ts` ; `src/renderer/features/mailsend/MinutesMailPanel.tsx` ;
+    `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (passage borné, D12) ;
+    `tests/unit/bao9-phrase-type.test.ts`, `tests/unit-web/bao9-phrase-type.test.ts`, `tests/e2e/bao9-phrase-type.spec.ts` ;
+    `docs/guide/12-connecteurs-assistants.md` (une ligne vide) ; cette fiche. Aucune dépendance nouvelle, aucun contrat,
+    aucune méthode touchés.
+  - **Rouge d'abord (sorties gardées).** Après `npm ci` (conteneur neuf) :
+    - `npx vitest run tests/unit/bao9-phrase-type.test.ts` : « Tests 3 failed | 9 passed (12) » ; « TypeError:
+      publicationDay is not a function », « TypeError: renderMinutesPhrase is not a function » (deux fois). L'essai m4 était
+      vert dès son écriture (le remplacement de `renderCommunication` se fait déjà en un passage) : prouvé par M3.
+    - `npx vitest run tests/unit-web/bao9-phrase-type.test.ts` (panneaux pas encore changés) : « Tests 2 failed | 9 passed
+      (11) » ; « expected 'Bonjour,\n\nVous trouverez ci-joint l…' to contain '(version 2 publiée le 19/11/2026)' » et la
+      garde de source des deux panneaux.
+  - **Vert (décomptes recopiés des sorties).** Les deux fichiers : « 12 passed (12) » et « 11 passed (11) ». `npx vitest
+    run bao9 conn-m365 onglets-projet-garde communications f3-ecrans` : « Test Files 25 passed (25) ; Tests 289 passed |
+    1 expected fail (290) » (l'attendu en échec est celui de D8). Essais qui lisent les guides (21 fichiers) : « Test Files
+    21 passed (21) ; Tests 247 passed (247) ». `npm run typecheck` : premier passage en erreur (« Cannot find name
+    'process' » dans l'essai `unit-web`, sans types de Node : accès par `globalThis` typé localement), puis code 0.
+    `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `node scripts/build.mjs` : « Build terminé :
+    dist/ (78 paquets regroupés…) » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-phrase-type.spec.ts
+    tests/e2e/bao9-envoi-courriel.spec.ts tests/e2e/bao9-compte-rendu-smtp.spec.ts tests/e2e/conn-m365-ecrans.spec.ts` :
+    « 7 passed (1.4m) ». `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` : « Verdict : aucun
+    chevauchement trouvé ».
+  - **Mutations (5 lancées, 5 tuées ; code restauré après chacune, contrôlé par `cmp`).** Sur les deux fichiers
+    `bao9-phrase-type` : M1 jour pris dans l'horodatage universel (`slice(0, 10)`) : 2 rouges ; M2 contexte complet au lieu
+    de la liste fermée : 1 rouge ; M3 second passage du moteur sur le texte rendu : 1 rouge (m4) ; M4 morceaux facultatifs
+    toujours gardés : 6 rouges ; M5 panneau de la messagerie repassé à l'horodatage brut : 2 rouges.
+  - **Limites.** Le conteneur est en temps universel : l'e2e ne montre pas l'écart de fuseau (il le suit, en heure
+    locale) ; l'écart est prouvé par les essais unitaires et d'écran sous `TZ=Europe/Paris`. L'écriture à crochets est une
+    proposition de la session, à confirmer avec R-2. Serveurs simulés seulement.
+  - **Décisions ouvertes** : R-2 (non lancée) ; Q2, Q3 inchangées ; demandes D2 à D13 inchangées.
