@@ -61,13 +61,14 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
       workspace: { body: null, rev: 0, updatedAt: null, updatedBy: null },
     });
     const ws = await w.app.call('mailsend.setWorkspacePhrase', { body: ESPACE, rev: 0 });
-    expect(ws.workspace).toMatchObject({ body: ESPACE, rev: 1, updatedBy: 'Camille' });
-    expect(ws.project).toBeNull();
+    // Une écriture ne renvoie que ce qu'elle a écrit (m1).
+    expect(ws).toEqual({ body: ESPACE, rev: 1 });
+    expect((await w.app.call('mailsend.phrase', {})).workspace).toMatchObject({ body: ESPACE, rev: 1, updatedBy: 'Camille' });
 
     await w.as(w.rp);
     const set = await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: SECRET, rev: 0 });
-    expect(set.project).toMatchObject({ body: SECRET, rev: 1, updatedBy: 'Rémi' });
-    expect(set.workspace).toMatchObject({ body: ESPACE, rev: 1 });
+    expect(set).toEqual({ body: SECRET, rev: 1 });
+    expect(await w.app.call('mailsend.phrase', { projectId: w.alpha.id })).toMatchObject({ project: { body: SECRET, rev: 1, updatedBy: 'Rémi' }, workspace: { body: ESPACE, rev: 1 } });
     // Le Responsable de projet ne règle pas la phrase de l'espace.
     expect(await refused(w.app.call('mailsend.setWorkspacePhrase', { body: 'Autre', rev: 1 }))).toMatchObject({ code: 'FORBIDDEN' });
     await w.as(w.camille);
@@ -75,7 +76,8 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
     // Revenir à la phrase de l'espace : la phrase du projet n'est plus réglée, sa révision continue.
     await w.as(w.rp);
     const back = await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: null, rev: 1 });
-    expect(back.project).toMatchObject({ body: null, rev: 2, updatedBy: 'Rémi' });
+    expect(back).toEqual({ body: null, rev: 2 });
+    expect((await w.app.call('mailsend.phrase', { projectId: w.alpha.id })).project).toMatchObject({ body: null, rev: 2, updatedBy: 'Rémi' });
   });
 
   it('Responsable de projet attribué sur tout l’espace : règle la phrase d’un projet, jamais celle de l’espace (administration)', async () => {
@@ -86,7 +88,7 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
     await w.app.call('mailsend.setWorkspacePhrase', { body: ESPACE, rev: 0 });
     await w.as(acc);
     expect((await w.app.call('mailsend.phrase', {})).workspace.body).toBe(ESPACE);
-    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.beta.id, body: 'Beta : {{reunion}}', rev: 0 })).project?.rev).toBe(1);
+    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.beta.id, body: 'Beta : {{reunion}}', rev: 0 })).rev).toBe(1);
     const e = await refused(w.app.call('mailsend.setWorkspacePhrase', { body: 'Autre', rev: 1 }));
     expect(e.code).toBe('FORBIDDEN');
     expect(JSON.stringify(e)).not.toContain('Bonjour à tous');
@@ -145,7 +147,7 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
     }
     // Son propre projet : il lit la phrase de l'espace (défaut de tout projet) et règle la sienne.
     expect((await w.app.call('mailsend.phrase', { projectId: w.beta.id })).workspace.body).toBe(ESPACE);
-    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.beta.id, body: 'Beta : {{reunion}}', rev: 0 })).project?.body).toBe('Beta : {{reunion}}');
+    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.beta.id, body: 'Beta : {{reunion}}', rev: 0 })).body).toBe('Beta : {{reunion}}');
     await w.as(w.camille);
     expect((await w.app.call('mailsend.phrase', { projectId: w.alpha.id })).project?.body).toBe(SECRET);
   });
@@ -162,7 +164,7 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
     }
     const ok = '{{projet}} {{reunion}} {{version_compte_rendu}} {{date}} ' + 'x'.repeat(940);
     expect(ok.length).toBeLessThanOrEqual(1000);
-    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: ok, rev: 0 })).project?.rev).toBe(1);
+    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: ok, rev: 0 })).rev).toBe(1);
     const rows = w.app.requireSession().db.all<{ project_id: string | null }>('SELECT project_id FROM mailsend_phrases');
     expect(rows).toEqual([{ project_id: w.alpha.id }]);
   });
@@ -177,7 +179,7 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
         `SELECT project_id, entity_kind, entity_id, action, changes FROM events WHERE entity_kind = 'mailsend_phrase' ORDER BY seq`,
       );
     const n = events().length;
-    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: SECRET, rev: 1 })).project?.rev).toBe(1);
+    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: SECRET, rev: 1 })).rev).toBe(1);
     expect(events()).toHaveLength(n);
     await w.app.call('mailsend.setProjectPhrase', { projectId: w.alpha.id, body: 'Nouvelle : {{projet}}', rev: 1 });
     const last = events().at(-1)!;
