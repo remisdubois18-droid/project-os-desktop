@@ -24,7 +24,8 @@
  *
  * Éléments écartés (annulés, sans coût, sans date, sans avancement) : hors de la VP, de la VA et du budget à l'achèvement ; leur
  * réalisé **daté jusqu'à la date d'état incluse** entre dans le CR (D-264, relance de la fiche) — le CPI baisse de l'argent dépensé
- * sans valeur acquise en face. Un réalisé sans date (de tout élément) ou daté après la date d'état reste hors du CR, et dit à part
+ * sans valeur acquise en face. Un réalisé sans date (de tout élément) reste hors du CR, de même qu'un réalisé daté après la date d'état ; seul celui d'un
+ * élément écarté est dit à part (un réalisé daté après la date d'état d'une tâche comptée n'est pas dit)
  * (D-265, question 6 : aucun refus à la saisie). Leur nombre et leurs deux montants (compté, non compté) sont rendus avec la
  * raison. La sortie n'est faite que d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
  */
@@ -211,7 +212,7 @@ const REASON_TEXT: Record<EarnedValueExclusionReason, { task: [string, string]; 
   undated: {
     task: ['tâche sans date', 'tâches sans date'],
     line: ['ligne budgétaire sans date', 'lignes budgétaires sans date'],
-    actual: ['réalisé valorisé sans date', 'réalisés valorisés sans date'],
+    actual: ['réalisé d’une tâche comptée', 'réalisés d’une tâche comptée'],
   },
   noProgress: {
     task: ['tâche sans avancement connu (état inconnu, aucun reste à faire)', 'tâches sans avancement connu (état inconnu, aucun reste à faire)'],
@@ -441,7 +442,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
         count: e.count,
         countedActual: counted,
         uncountedActual: roundAmount(e.undated + e.late),
-        text: `${e.count} ${e.count > 1 ? many : one} : hors de la valeur acquise${parts.map((x) => ` ; ${x}`).join('')}.`,
+        text: `${e.count} ${e.count > 1 ? many : one} : ${e.kind === 'actual' ? parts.join(' ; ') : `hors de la valeur acquise${parts.map((x) => ` ; ${x}`).join('')}`}.`,
       };
     });
 
@@ -463,7 +464,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       key: 'actualCost',
       text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le réalisé des lignes budgétaires datées jusqu’à cette date${
         excludedSpentRounded !== 0
-          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
+          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé d’éléments écartés de la valeur acquise (annulés, sans coût, sans dates de planning, sans avancement)`
           : ''
       } ; un réalisé sans date n’est pas compté.`,
     },
