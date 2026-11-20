@@ -13,6 +13,9 @@
  *   `version_compte_rendu`, `date`), 1 000 caractères au plus (`minutesPhraseProblem`) : sinon refus `VALIDATION` avec la
  *   phrase ;
  * - règle de révision commune : `rev` = révision lue (0 : jamais écrite) ; une autre révision est refusée (`CONFLICT`) ;
+ * - une écriture ne renvoie **que ce qu'elle a écrit** (`MailPhraseWrite` : texte écrit et révision du niveau écrit), jamais
+ *   l'autre niveau ni un auteur : un rôle sur mesure qui peut régler sans pouvoir lire n'apprend rien par la réponse
+ *   (relecture de niveau 3, m1) ; l'écran relit ensuite par `mailsend.phrase`, permise ou non ;
  * - données gardées et **répliquées** (table `mailsend_phrases`) : portée de l'espace pour la phrase de l'espace, portée
  *   du projet pour celle d'un projet.
  *
@@ -32,6 +35,12 @@ export interface MailPhraseLevel {
   rev: number;
   updatedAt: Timestamp | null;
   updatedBy: string | null;
+}
+
+/** Réponse d'une écriture : le texte écrit (`null` : réglage retiré) et la révision du niveau écrit, rien d'autre (m1). */
+export interface MailPhraseWrite {
+  body: string | null;
+  rev: number;
 }
 
 /** Réglages lus : `project` est `null` quand la lecture ne nomme pas de projet (page « Connecteurs »). */
@@ -54,8 +63,8 @@ export const mailsendParams = {
 
 export interface MailsendResults {
   'mailsend.phrase': MailPhrases;
-  'mailsend.setProjectPhrase': MailPhrases;
-  'mailsend.setWorkspacePhrase': MailPhrases;
+  'mailsend.setProjectPhrase': MailPhraseWrite;
+  'mailsend.setWorkspacePhrase': MailPhraseWrite;
 }
 
 export type MailsendApi = ModuleApi<typeof mailsendParams, MailsendResults>;
