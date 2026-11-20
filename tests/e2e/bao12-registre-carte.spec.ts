@@ -52,7 +52,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: /^Modifier « Méthode de test parties prenantes »/ }).click();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   const insert = page.locator('[data-stk="studio"]');
   await insert.locator('summary').click();
   const additions = insert.getByRole('list', { name: 'Ce que l’exemple ajouterait' });

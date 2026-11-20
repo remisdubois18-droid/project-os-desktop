@@ -120,7 +120,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await ongletProjet(page, 'Charge partagée');
+  await page.getByRole('tab', { name: 'Charge partagée' }).click();
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de saisir les capacités partagées' })).toBeVisible();
   await expect(page.locator('tr[data-resource="Lou"] [data-portfolio="capacite-lecture"]')).toHaveText('—');
   await expect(page.getByRole('button', { name: 'Ajouter' })).toHaveCount(0);
