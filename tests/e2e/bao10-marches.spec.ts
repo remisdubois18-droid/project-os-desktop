@@ -195,7 +195,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await dialog.getByLabel('Nom de la méthode').fill('Méthode achats');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode achats v1\.0\.0/ })).toBeVisible();
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
 
   const insert = page.getByTestId('procurement-studio');
   await insert.getByText('Marchés et achats (bloc « modules.procurement »)').click();
