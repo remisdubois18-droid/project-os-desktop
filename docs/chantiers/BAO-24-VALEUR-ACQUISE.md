@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-24-valeur-acquise`
 - **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
   seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
-- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos)
+- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos) ; relance D-264 (réalisé daté des éléments écartés au coût réel) livrée sur la branche le 2026-11-20, à intégrer
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen** ; les calculs du
   **coût des personnes** (taux de BAO-5, réalisé valorisé de BAO-4) relèvent du **niveau 3** si la session y touche. Raison :
   calcul pur et lecture d'un module ; le résultat ne rend que des agrégats, mais un total révèle le taux d'une personne
@@ -432,3 +432,67 @@ est remplacée par la règle de la relance.
   - **Demandes** : aucune. **Questions** : 4 et 5 ajoutées (propositions appliquées, réversibles).
   - Guide : non attribué à l'étape 1 (sous-section « Valeur acquise » à l'étape 2).
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+- 2026-11-20 — **Relance D-264 livrée (calcul pur du noyau)**, session BAO-24 relance D-264/D-265, partie de `claude/scr-integration` (a992ee74).
+  - **UC servis** : UC-18 (calculs visibles et cohérents) ; aucun UC clos. Étape 2 (écran) non commencée : elle attend BAO-8.
+  - **Règle appliquée** (D-264, questions 4 et 5 ; D-265, question 6) : le réalisé **daté jusqu'à la date d'état incluse** d'un
+    élément écarté (tâche annulée, sans coût, sans date, sans avancement ; ligne annulée) entre dans le CR et dans les séries
+    (réalisé de sa période et cumul) ; l'élément reste hors de la VP, de la VA et du BAC. Un réalisé sans date (de tout élément)
+    reste hors du CR, dit à part (« réalisé sans date, non compté : X »), aucun refus à la saisie ; un réalisé d'élément écarté daté
+    après la date d'état : « réalisé daté après le JJ/MM/AAAA, non compté : X ». « 100 % si terminée » : déjà appliqué
+    (`progressOf`), aucun code de plus.
+  - **Fichiers** : `src/core/finance/earned-value.ts` (en-tête ; `EarnedValueExclusion.actualAmount` remplacé par
+    `countedActual` et `uncountedActual` ; `exclude(...)` répartit le réalisé d'un élément écarté en compté / sans date / daté
+    après ; liste `excludedActuals` ajoutée au CR, aux jours et au réalisé par période des séries ; textes des écartés,
+    explication du CR « dont X de réalisé d'éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans
+    avancement) ; un réalisé sans date n'est pas compté », phrase du CPI « Le coût réel compte aussi l'argent dépensé sur des
+    éléments écartés de la valeur acquise. » quand ce réalisé n'est pas nul ; aide `actualSum` retirée, devenue inutile) ;
+    `tests/unit/bao24-valeur-acquise.test.ts` (essai des éléments écartés réécrit et renommé « … : hors de VP, VA et BAC ; réalisé
+    daté compté au coût réel » : CR 3 720 et montants compté / non compté par raison ; essai du réalisé sans date d'une tâche
+    comptée : `uncountedActual: 90` et son texte ; bloc « relance D-264 » : 6 essais) ; cette fiche. VP, VA, BAC, prorata,
+    arrondis, `progressOf` inchangés. Aucun fichier partagé, contrat, guide, catalogue ni écran touché.
+  - **Essais rouges d'abord** : `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` avant le code : `Tests 8 failed | 22 passed (30)`
+    (l'essai réécrit, celui du réalisé sans date d'une tâche comptée et les 6 nouveaux).
+  - **Verts** : même commande : `Tests 30 passed (30)`. Valeurs écrites à la main : cas de la question (T3 annulée, coût 1 000,
+    500 datés du 10/02, date d'état 31/03) : VP 5 000, VA 3 500, CR 4 800, écart de coût −1 300, CPI 0,73, SPI 0,70, BAC 6 000,
+    projection 8 228,57, texte « 1 tâche annulée : hors de la valeur acquise ; réalisé compté au coût réel : 500. » ; même T3 datée
+    du 05/04 : CR 4 300, « daté après le 31/03/2026, non compté » ; T3 sans date : CR 4 300, « réalisé sans date, non compté » ;
+    ligne annulée datée du 10/01 : CR 4 600, VP, VA, BAC inchangées (et datée du 10/04 : CR 4 300, non compté 300) ; séries :
+    février 2 000, cumul de mars 4 800 = CR, prévu inchangé ; réalisé écarté de décembre 2025 hors des périodes comptées : la
+    série s'étend jusqu'à lui.
+  - **Mutations tuées** (fichier restauré ensuite, `cmp` identique) : réalisé écarté non compté au CR (5 rouges) ; réalisé écarté
+    compté après la date d'état (2) ; réalisé écarté compté dans la VP et le BAC (3) ; série sans ce réalisé (3) ; réalisé sans
+    date compté au CR (3) ; série non étendue jusqu'au réalisé écarté (1).
+  - **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    `npx vitest run` sur `bao24-valeur-acquise`, `finance`, `bao8-prevision`, `onglets-projet-garde` et les essais `bao4-*` /
+    `bao5-*` du dossier `tests/unit` : `Test Files 10 passed (10)`, `Tests 147 passed (147)` ;
+    `node scripts/controle/check-overlaps.mjs --statique` : « Verdict : aucun chevauchement trouvé ». Aucun e2e ni essai
+    d'intégration (aucun écran, aucun service : sans objet selon la relance). Gardes statiques `t4`/`t5`/`f1a`/`f3-ecrans` non
+    lancées : aucun fichier nouveau qui lit ou écrit.
+  - **Limites** : les montants des textes suivent `formatAmount` (« 500 », pas « 500,00 » comme l'exemple de la fiche) ; le
+    réalisé d'une tâche **comptée** daté après la date d'état reste hors du CR sans être dit (règle de l'étape 1 inchangée) ; le
+    contrat `src/core/contracts/api/finance.ts` n'est pas ouvert : `countedActual` / `uncountedActual` sont une forme du noyau,
+    reprise à l'étape 2 ; les lignes « réalisé compté » dépendent de la date de la ligne (une seule date par ligne, limite de
+    l'étape 1) ; aucune méthode fournie n'a de date sur ses lignes de budget (constat de D-265) : leur réalisé reste donc
+    « sans date, non compté » tant qu'elles n'en ont pas.
+  - **Demandes** : aucune. **Questions** : aucune nouvelle (4, 5 et 6 répondues).
+  - Guide : non attribué à cette relance (sous-section « Valeur acquise » à l'étape 2).
+- 2026-11-20 — **Relance 2 (constats de la relecture de `c148325a`)**, session BAO-24, depuis `claude/bao-24-valeur-acquise`. Aucune règle nouvelle ; l'étape 2 (écran) n'est pas commencée (attend BAO-8).
+  - **m1** (essai) : réalisé d'une tâche annulée daté le 31/03 avec date d'état 31/03 compté (CR 4 800), et daté le 01/04 non compté (4 300). **m2** (essai) : réalisé daté d'une tâche « sans coût » (CR 4 500, 60 daté après non compté) et « sans avancement » (CR 4 450). Fichier : `tests/unit/bao24-valeur-acquise.test.ts`.
+  - **Mutations tuées** (chacune rouge « 1 failed | 31 passed », source restaurée ensuite) : `>` → `>=` sur la date d'état ; `exclude('task','noCost', [])` ; `exclude('task','noProgress', [])`. Les numéros de ligne cités par la relecture ont bougé ; les sites sont ceux de `earned-value.ts`.
+  - **m3** : texte d'un réalisé sans date d'une tâche comptée : « 1 réalisé d'une tâche comptée : réalisé sans date, non compté : 90. » (une phrase, plus de « hors de la valeur acquise » faux pour une tâche comptée) ; l'essai l'attend en égalité exacte. **m5** : l'explication du CR dit « sans dates de planning » (éléments) et « réalisé sans date ». **m6** : l'en-tête du fichier précise qu'un réalisé daté après la date d'état d'une tâche comptée n'est pas dit.
+  - **Contrôles** : `npm run typecheck` sortie 0 ; `npm run lint:boundaries` conformes ; `npx vitest run` sur `bao24-valeur-acquise`, `finance`, `onglets-projet-garde` : 3 fichiers, 63 essais verts. Les essais m1/m2 n'ont pas été vus rouges avant le correctif : le code était déjà juste, la preuve de leur force est la mutation. `npm ci --ignore-scripts` lancé pour disposer de vitest (lockfile inchangé). Pas d'e2e.
+  - **Demandes / questions** : aucune.
+- 2026-11-20 — **Relance 3 : constats m1 à m6 de la contre-relecture de `2bd7ec32` traités** (calcul pur du noyau ; aucune règle de calcul changée : VP, VA, CR, BAC, indices, séries identiques). Étape 2 (écran) non commencée : elle attend BAO-8.
+  - **Fichiers** : `src/core/finance/earned-value.ts` ; `tests/unit/bao24-valeur-acquise.test.ts` ; cette fiche. Aucun fichier partagé, contrat, guide ni écran touché.
+  - **m1** (texte vide) : le libellé d'un réalisé d'une tâche comptée redit « sans date » (« réalisé sans date d'une tâche comptée »). Forme choisie quand il n'y a pas de montant à dire (0 €, ou +50 puis −50) : **la phrase reste, avec « montant net nul, non compté »** (on voit qu'un réalisé sans date existe, plutôt que de ne rien écrire). Avec un montant : « 1 réalisé sans date d'une tâche comptée : 90, non compté. » (la répétition « réalisé sans date, non compté » est retirée pour cette ligne ; la ligne d'un élément écarté garde « réalisé sans date, non compté : X »). Le décompte est celui des réalisés : +50 puis −50 donne « 2 réalisés … ».
+  - **m2** : pluriel « réalisés sans date de tâches comptées » (le nombre compte des réalisés, pas des tâches). Essai ajouté (2 tâches, 90 + 10 = 100).
+  - **m3** : un seul mot, « sans date », pour la tâche et pour l'explication du CR (« sans dates de planning » retiré). Essai ajouté.
+  - **m4** : `veille` renommée `lendemain` (elle contient le 01/04).
+  - **m5** : essai ajouté qui fige le comportement actuel : un montant négatif (avoir, correction) daté sur un élément écarté (tâche annulée, −50 le 20/01) entre dans le CR et le fait baisser, 3 300 → 3 250, aussi dans le cumul de la période en cours. Comportement figé, non jugé : c'est une règle métier à confirmer si le propriétaire l'entend autrement.
+  - **m6** : commentaire d'en-tête recoupé (plus de ligne de 164 caractères) : « Il est dit à part pour un élément écarté, et pour une tâche comptée s'il est sans date ; un réalisé daté après la date d'état d'une tâche comptée n'est pas dit. »
+  - **Essais rouges d'abord** : `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` avant la correction : `Tests 3 failed | 33 passed (36)` (m1 : reçu « 1 réalisé d'une tâche comptée : . » ; m2 ; m3). m4 est un renommage ; m5 passe déjà (comportement existant) : sa preuve est la mutation A11.
+  - **Verts** : même commande : `Test Files 1 passed`, `Tests 36 passed (36)`.
+  - **Mutations tuées** (fichier restauré ensuite, `cmp` identique) : A11 `a.amount <= 0` au lieu de `=== 0` (2 rouges : m1 et m5) ; « montant net nul » retiré (1) ; « sans date » retiré du libellé (2) ; singulier gardé au pluriel (2) ; « sans dates de planning » remis (1).
+  - **Contrôles** : `npm run typecheck` : aucune erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npx vitest run` sur `bao24-valeur-acquise` et `onglets-projet-garde` : `Test Files 2 passed (2)`, `Tests 45 passed (45)`. Les autres essais `finance`, `bao4-*`, `bao5-*` et `check-overlaps` non relancés (seuls des textes de ce fichier ont changé). Aucun e2e (aucun écran).
+  - **Limites** : le comportement d'un montant négatif est figé tel quel (m5) ; le décompte d'un réalisé sans date d'une tâche comptée reste un nombre de réalisés, non de tâches ; `npm ci --ignore-scripts` lancé dans ce conteneur (aucune dépendance modifiée).
+  - **Demandes** : aucune. **Questions** : aucune nouvelle.
