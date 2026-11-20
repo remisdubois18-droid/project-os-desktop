@@ -14,7 +14,9 @@
 - **Branche** : `claude/bao-9-envoi-courriel`
 - **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (pièce jointe par SMTP, niveau 3) **livrée sur la branche le 2026-11-20** (D-262), à intégrer et vérifier par l'orchestrateur sur le produit assemblé ; défaut de l'export Word porté en demande D8
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (pièce jointe par SMTP, niveau 3) **livrée sur la branche le 2026-11-20** (D-262), à intégrer et vérifier par l'orchestrateur sur le produit assemblé ; défaut de l'export Word porté en demande D8 ;
+  relance D-264/D-265, étape R-1 (phrase type préremplie, modifiable, dans les deux panneaux) **livrée sur la branche le
+  2026-11-20**, à intégrer ; étape R-2 non lancée
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
@@ -469,6 +471,20 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
   migration accordée) : la liste des envois de la page Connecteurs ne la nomme pas, seul le Journal le fait. Pour
   l'afficher : trois colonnes, comme `connector_m365_sends`.
 
+Posées par la session de l'étape R-1 (relance D-264/D-265, 2026-11-20) :
+- **D12 (intégration — passage borné et fichiers partagés de R-1)** : `MicrosoftMeetingPanel.tsx` (passage accordé, D-265,
+  Q6) : deux imports (`minutesMailBody`, `toIsoDate`) et un (`usePhraseBody`, `PhraseRestore`) ; dans `Mail` seulement,
+  `const [body, setBody] = useState('')` remplacé par l'aide de la phrase (`usePhraseBody(minutesMailBody(…))`), le champ
+  « Texte » relié à `text.edit`, et la ligne `<PhraseRestore …/>` sous le champ. `Invite`, l'aperçu, l'accord et l'envoi
+  Outlook inchangés. Guides (ajouts seulement) : 09, deux lignes après la l. 241 ; 12, un paragraphe à la fin de mon
+  paragraphe « Compte rendu en pièce jointe (chantier BAO-9, étape 2) ». `CommunicationsTab.tsx` **non touché** (aucune
+  demande d'ordre avec BAO-7 n'est donc nécessaire pour R-1).
+- **D13 (écart à relire)** : l'aide d'écran de la phrase est un fichier nouveau, `components/send-by-mail/phrase.tsx`
+  (dossier attribué à BAO-9), que la relance ne nommait pas : la règle « texte touché » et « Reprendre la phrase type »
+  devaient être les mêmes dans les deux panneaux (Q6) et `features/connectors/` ne peut pas importer `features/mailsend/`
+  (isolement) ; une seule aide, importée par les deux, au lieu de deux copies.
+
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : Q4 répondue (D-264) ; Q5 et Q6 répondues (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -482,6 +498,10 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
   attendant* : texte vide, à écrire à chaque envoi. Proposition : garder ainsi, ou fournir une phrase type modifiable.
 - **Q3 — Garder une liste de destinataires par communication ?** *Appliqué en attendant* : non ; les adresses sont saisies à
   chaque envoi ; seules les traces existantes (destinataires et objet) sont gardées.
+- **Q7 (étape R-1) — Texte exact de la phrase type ?** *Appliqué en attendant* (proposition de la session) : « Bonjour, /
+  Vous trouverez ci-joint le compte rendu de la réunion « … » (version n publiée le …), projet …. / Bonne lecture. » ; sans
+  pièce jointe : « Bonjour, / Le compte rendu de la réunion « … » est disponible dans le projet …. / Bonne lecture. ».
+  Proposition : garder ce texte neutre ; l'affiner par les réglages de l'espace ou du projet à l'étape R-2.
 
 ## Journal
 
@@ -706,3 +726,57 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
   fusionnés par la stratégie « ours » (arbre inchangé, rien de perdu : contrôlé par `git diff` contre la base), sans
   forcer le push ; le message de ce commit de fusion est celui de git, sans les lignes d'attribution.
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+- 2026-11-20 — **Relance D-264/D-265, étape R-1 livrée sur la branche** (niveau 1). Base : `claude/scr-integration`
+  `a992ee74`.
+  - **UC servis** : UC-25 (texte prérempli aux valeurs réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu
+    publié joint ; la phrase cite la version jointe), UC-39 (envoi confirmé : aperçu exact, accord, empreinte inchangés).
+    Aucun UC clos.
+  - **Fait.** Phrase type du produit, préremplie et modifiable à chaque envoi, dans le panneau « Envoyer le compte rendu
+    (messagerie du projet) » et dans le panneau « Outlook » (même aide, même phrase, Q6). Texte exact (proposition de la
+    session, aucune formule propre à une organisation) : « Bonjour, / Vous trouverez ci-joint le compte rendu de la réunion
+    « {{reunion}} » ({{version_compte_rendu}}), projet {{projet}}. / Bonne lecture. » ; variante sans pièce jointe (m13,
+    Outlook « Ne rien joindre ») : « Bonjour, / Le compte rendu de la réunion « {{reunion}} » est disponible dans le projet
+    {{projet}}. / Bonne lecture. ». Rendue par `renderCommunication` (importée) sur un contexte de `buildCommunicationContext`
+    (lecture seule de COM-1) à cockpit vide, sans aucune lecture de plus. Un morceau dont la valeur manque (titre de
+    réunion, date de publication, nom du projet) est retiré de la phrase : jamais « à compléter ». Variables : liste fermée
+    `MINUTES_MAIL_VARIABLES` (`projet`, `reunion`, `version_compte_rendu`, `date`) ; `date` n'est pas employée par la
+    phrase du produit (prête pour R-2). Tant que le texte n'est pas touché, il suit la version choisie (et la variante sans
+    pièce) ; une fois modifié, il n'est plus remplacé ; « Reprendre la phrase type » le rétablit. Rien n'est gardé ni
+    appelé au remplissage.
+  - **Fichiers** : `src/core/connectors/send-choice.ts` (constantes `MINUTES_MAIL_VARIABLES`, `MINUTES_MAIL_PHRASES`, aide
+    `minutesMailBody`) ; `src/renderer/components/send-by-mail/phrase.tsx` (nouveau : `shownBody`, `usePhraseBody`,
+    `PhraseRestore`) ; `src/renderer/features/mailsend/MinutesMailPanel.tsx` (champ prérempli ; `projectName` et
+    `projectCode` passés par `MinutesMailPanel` et `MinutesMailCard`) ; passage borné
+    `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (D12) ; essais `tests/unit/bao9-phrase-type.test.ts`,
+    `tests/unit-web/bao9-phrase-type.test.ts`, `tests/e2e/bao9-phrase-type.spec.ts` (nouveaux),
+    `tests/unit-web/bao9-panneau-reunion.test.ts` (deux props ajoutées, un commentaire corrigé : le texte n'est plus vide) ;
+    guides 09 et 12 (ajouts, D12) ; cette fiche. Aucune dépendance nouvelle, aucune méthode, aucun contrat touché.
+  - **Rouge d'abord (sorties gardées).** `npx vitest run tests/unit/bao9-phrase-type.test.ts` : « Tests 8 failed (8) »,
+    « TypeError: minutesMailBody is not a function ». `npx vitest run tests/unit-web/bao9-phrase-type.test.ts` (aide de la
+    phrase écrite, panneaux pas encore changés) : « Tests 4 failed | 5 passed (9) » (champ vide, garde des deux panneaux).
+    L'e2e a été écrit après le code : son premier passage a échoué sur la préparation (deuxième publication sans motif,
+    puis brouillon identique), corrigée dans l'essai ; prouvé ensuite par la mutation M4.
+  - **Vert (décomptes recopiés des sorties).** `npx vitest run bao9 conn-m365 onglets-projet-garde f3-ecrans
+    ui-sombre-clair-identique t4-sans-effet t5-sans-effet f1a-sans-migration communications` : « Test Files 29 passed (29) ;
+    Tests 396 passed | 1 expected fail (397) » (l'attendu en échec est celui de D8). Essais qui lisent les guides
+    (21 fichiers trouvés par `grep docs/guide`) : « Test Files 21 passed (21) ; Tests 247 passed (247) ». `npm run
+    typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `node scripts/build.mjs` :
+    « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-phrase-type.spec.ts
+    tests/e2e/bao9-envoi-courriel.spec.ts tests/e2e/bao9-compte-rendu-smtp.spec.ts tests/e2e/conn-m365-ecrans.spec.ts
+    tests/e2e/communications.spec.ts tests/e2e/aud-3-communications.spec.ts tests/e2e/connectors-mail.spec.ts` : « 10 passed
+    (1.5m) ». `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` : « Verdict : aucun chevauchement
+    trouvé ».
+  - **Mutations (5 lancées, 5 tuées ; code restauré après chacune).** M1 titre toujours cité : 3 rouges ; M2 variante sans
+    pièce jamais choisie : 2 rouges ; M3 texte modifié remplacé par la phrase (`shownBody`) : 1 rouge ; M5 version citée
+    sans date connue : 1 rouge ; M4 (produit construit) phrase d'Outlook rendue sur la dernière version au lieu de la
+    version choisie : e2e « 1 failed | 1 passed » (`toHaveValue` après « Ne rien joindre »).
+  - **Limites.** La date de publication citée est le jour de l'horodatage enregistré (`frenchDate`, règle des
+    communications) : une publication faite peu après minuit peut être citée la veille. Outlook : quand les versions
+    publiées arrivent après un aperçu demandé pendant leur lecture, l'aperçu n'est pas vidé à l'écran (comportement
+    d'avant R-1, CONN-M365-2) ; l'envoi est alors refusé par l'empreinte, rien ne part. Intégration SMTP : aucun essai
+    nouveau (le chemin d'envoi n'est pas touché ; le texte prérempli n'est qu'une valeur de `body`) ; l'égalité du texte
+    reçu et du texte modifié est prouvée par l'e2e. Pas d'essai du composant React piloté (aucun DOM dans les unit-web) :
+    les gestes sont prouvés par l'e2e. Serveurs simulés seulement.
+  - **Décisions ouvertes** : texte exact de la phrase type (proposition de la session, ci-dessus : à relire par le
+    propriétaire) ; R-2 (réglages de l'espace et du projet) non lancée ; Q2, Q3 inchangées ; demandes D12, D13 (R-1),
+    et D2 à D11 d'avant.

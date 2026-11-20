@@ -11,9 +11,12 @@ import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M3
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
+import { minutesMailBody } from '../../../../core/connectors/send-choice';
+import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
@@ -132,7 +135,6 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   const minutes = minutesReadState(detail);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(meeting ? `Compte rendu — ${meeting.title}` : '');
-  const [body, setBody] = useState('');
   // `null` : la dernière version publiée (choix par défaut) ; 0 : ne rien joindre.
   const [picked, setPicked] = useState<number | null>(null);
   const [format, setFormat] = useState<M365MinutesFormat>('docx');
@@ -141,6 +143,12 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, error, run] = useRun();
   const version = picked === null ? latest : picked === 0 ? null : picked;
+  // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
+  // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.
+  const text = usePhraseBody(
+    minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: versions.find((v) => v.version === version)?.publishedAt ?? null, today: toIsoDate(new Date()) }),
+  );
+  const body = text.body;
   const input = {
     id: account.id,
     projectId: ctx.project.project.id,
@@ -166,8 +174,9 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
         <input id={`${uid}-subject`} value={subject} onChange={(e) => edit(setSubject)(e.target.value)} />
       </FormField>
       <FormField label="Texte" htmlFor={`${uid}-body`} hint="Texte du message, envoyé tel quel, en texte brut. Le compte rendu publié se joint ci-dessous.">
-        <textarea id={`${uid}-body`} rows={6} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
+        <textarea id={`${uid}-body`} rows={6} value={body} onChange={(e) => edit(text.edit)(e.target.value)} />
       </FormField>
+      <PhraseRestore touched={text.touched} disabled={busy} onRestore={() => edit(text.restore)(undefined)} />
       {versions.length > 0 ? (
         <>
           <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">

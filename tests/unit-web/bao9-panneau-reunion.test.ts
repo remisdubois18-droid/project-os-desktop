@@ -30,7 +30,7 @@ const versions = [
   { version: 1, publishedAt: '2026-11-18T10:00:00.000Z' },
 ];
 type FormProps = Parameters<typeof MinutesMailForm>[0];
-const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', editable: true, routes: [smtp], account: undefined, versions, minutes: 'published', onReload: () => undefined };
+const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', projectName: 'Refonte', projectCode: 'P-12', editable: true, routes: [smtp], account: undefined, versions, minutes: 'published', onReload: () => undefined };
 const form = (over: Partial<FormProps> = {}) => renderToStaticMarkup(createElement(MinutesMailForm, { ...base, ...over }));
 
 describe('panneau « Envoyer le compte rendu (messagerie du projet) » — rendu', () => {
@@ -47,7 +47,7 @@ describe('panneau « Envoyer le compte rendu (messagerie du projet) » — rendu
     expect(html).toMatch(/<option value="docx" selected="">Document Word \(\.docx\)<\/option><option value="html">Page web \(\.html\)<\/option>/);
     // Le panneau envoie le compte rendu : aucun choix « ne rien joindre ».
     expect(html).not.toContain('Ne rien joindre');
-    // Texte vide : l'aperçu est bloqué, avec la raison ; ni message exact, ni case d'accord, ni bouton « Envoyer ».
+    // Sans destinataire (le texte est prérempli depuis la relance D-264, R-1) : l'aperçu est bloqué, avec la raison ; ni message exact, ni case d'accord, ni bouton « Envoyer ».
     expect(html).toContain('data-send-mail-block');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Voir le message exact<\/button>/);
     expect(html).not.toContain('Message exact, tel qu’il sera remis');
