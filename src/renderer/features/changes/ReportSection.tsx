@@ -17,13 +17,14 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, Spinner } from '../../components/ui';
 import * as G from '../projects/gantt/gantt-messages';
+import { dueDaysRefresh } from '../projects/gantt/gantt-shift';
 import { loadDueDays } from '../projects/views/use-automations';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, loadReportRights } from './load';
-import { applyReport, reportedTargets, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportWrite } from './report';
+import { applyReport, reportedTargets, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le délai est positif peut être reportée : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) de ce nombre de jours de travail de sa personne en charge (sinon de l’équipe), puis ses successeurs juste assez, comme dans le Gantt. Rien n’est avancé ; les jalons d’étape ne bougent pas ; l’état de la demande et les références ne changent pas. Un seul « Annuler » remet tout.';
@@ -44,6 +45,14 @@ export const REPORT_REFUSAL: Record<ReportRefusal | 'no_calendar', string> = {
   no_affected: 'Aucun élément concerné : liez d’abord les éléments que la demande concerne.',
   no_calendar: 'Jours de travail de l’équipe non lus : aucun élément n’est repoussé.',
 };
+export const REPORT_TRACES_KEPT_NO_RIGHT = 'Traces gardées : votre compte ne peut pas retirer de lien.';
+/** Phrase sur les traces après « Annuler » : gardées faute du droit `links.delete`, non retirées (refus), ou retirées. */
+export const undoLinksSentence = (r: Pick<ReportUndoResult, 'linksKept' | 'linksNoRight'>): string =>
+  r.linksNoRight > 0
+    ? REPORT_TRACES_KEPT_NO_RIGHT
+    : r.linksKept.length > 0
+      ? `${r.linksKept.length} trace${r.linksKept.length > 1 ? 's' : ''} du report non retirée${r.linksKept.length > 1 ? 's' : ''} (${r.linksKept[0]!.why}).`
+      : 'Traces du report retirées.';
 export const reportDone = (n: number) => `${n} ${n > 1 ? 'éléments repoussés' : 'élément repoussé'}.`;
 
 function planSentence(plan: ReportPlan): string | null {
@@ -159,7 +168,8 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
       };
     },
     [projectId],
-    (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')),
+    // Comme le Gantt (relance 1) : relus sur toute écriture du projet (personne en charge changée), les jours et les droits.
+    dueDaysRefresh(projectId),
   );
   const [preview, setPreview] = useState<Preview | null>(null);
   const [message, setMessage] = useState<{
@@ -225,7 +235,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoReport(rcall, u);
+      const r = await undoReport(rcall, u, { unlink: can.unlink });
       const dates = r.datesWhy
         ? G.undoRefused(r.datesWhy)
         : u.shift.steps.length > 0
@@ -234,10 +244,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
               r.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })),
             )
           : '';
-      const links =
-        r.linksKept.length > 0
-          ? `${r.linksKept.length} trace${r.linksKept.length > 1 ? 's' : ''} du report non retirée${r.linksKept.length > 1 ? 's' : ''} (${r.linksKept[0]!.why}).`
-          : 'Traces du report retirées.';
+      const links = undoLinksSentence(r);
       setMessage({
         text: `Report annulé. ${dates} ${links}`.replace(/\s+/g, ' ').trim(),
         undo: null,

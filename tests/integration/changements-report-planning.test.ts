@@ -119,8 +119,8 @@ describe('report au planning', () => {
     // Le report ne change pas l'état de la demande.
     expect((await app.call('items.get', { id: change.id })).state).toBe('approuvee');
 
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number; kept: unknown[]; datesWhy: string | null; linksKept: unknown[] };
-    expect(u).toEqual({ restored: 2, kept: [], datesWhy: null, linksKept: [] });
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number; kept: unknown[]; datesWhy: string | null; linksKept: unknown[] };
+    expect(u).toEqual({ restored: 2, kept: [], datesWhy: null, linksKept: [], linksNoRight: 0 });
     expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
     expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-21']);
     expect(await reportedOf(project.id, change.id)).toEqual([]);
@@ -142,7 +142,7 @@ describe('report au planning', () => {
     expect(out.failed?.why).not.toBe('');
     expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-22']);
     expect(await reportedOf(project.id, change.id)).toEqual([a.id]);
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number };
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number };
     expect(u.restored).toBe(1);
     expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
     expect(await reportedOf(project.id, change.id)).toEqual([]);
@@ -158,7 +158,7 @@ describe('report au planning', () => {
     const out = (await (R.applyReport as AnyFn)(call as never, { projectId: project.id, changeId: change.id, writes: p.writes } as never)) as { undo: unknown };
     const moved = await app.call('items.get', { id: a.id });
     await app.call('items.update', { id: a.id, rev: moved.rev, fields: { echeance: '2031-10-30' } });
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number; kept: { itemId: string; why: string }[] };
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number; kept: { itemId: string; why: string }[] };
     expect(u.restored).toBe(1);
     expect(u.kept).toEqual([{ itemId: a.id, why: 'changé à la main depuis' }]);
     expect(await datesOf(app, a.id)).toEqual(['2031-10-16', '2031-10-30']);
@@ -184,6 +184,35 @@ describe('report au planning', () => {
     await app.call('access.selectAccount', { accountId: max.id });
     resetExpectedAccount();
     expect(await (L.loadReportRights as (p: string) => Promise<unknown>)(project.id)).toEqual({ report: true, unlink: false });
+    expect(denials()).toBe(before);
+  });
+
+  it('relance 1 : « Planificateur » sans links.delete reporte puis annule ; dates remises, traces gardées et dites, zéro refus au Journal', async () => {
+    const { app, project, a, b, change } = await setup();
+    await app.call('access.enableTeam', { confirm: true });
+    const scope = { kind: 'project' as const, projectId: project.id };
+    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
+    const denials = () => app.requireSession().db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)[0]!.n;
+    const base = [cap('projects.get'), cap('items.get'), cap('items.list'), cap('links.list')];
+    const planner = await app.call('access.createRole', { name: 'Planificateur', permissions: [...base, cap('items.update'), cap('links.create')] });
+    const max = await app.call('access.createAccount', { name: 'Max' });
+    await app.call('access.assign', { accountId: max.id, roleId: planner.id, scope: { kind: 'workspace' } });
+    const p = await preview(app, project.id, change.id);
+    await app.call('access.selectAccount', { accountId: max.id });
+    resetExpectedAccount();
+    const before = denials();
+    const rights = (await (L.loadReportRights as (p: string) => Promise<{ report: boolean; unlink: boolean }>)(project.id))!;
+    expect(rights).toEqual({ report: true, unlink: false });
+    const out = (await (R.applyReport as AnyFn)(call as never, { projectId: project.id, changeId: change.id, writes: p.writes } as never)) as { undo: unknown; failed: unknown; traceFailed: unknown[] };
+    expect(out.failed).toBeNull();
+    expect(out.traceFailed).toEqual([]);
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: rights.unlink } as never)) as { restored: number; linksKept: unknown[]; linksNoRight: number };
+    expect(u.restored).toBe(2);
+    expect(u.linksKept).toEqual([]);
+    expect(u.linksNoRight).toBe(2);
+    expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
+    expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-21']);
+    expect(await reportedOf(project.id, change.id)).toEqual([a.id, b.id]);
     expect(denials()).toBe(before);
   });
 });
