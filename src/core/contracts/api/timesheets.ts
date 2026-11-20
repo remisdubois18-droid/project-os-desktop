@@ -98,7 +98,8 @@ export interface TimesheetSummaryRow {
    * Réalisé par personne : rendu seulement avec `canManage`. `name` nul : personne retirée de la liste (ses temps restent comptés, sans
    * nom). Triées par nom, les personnes retirées à la fin. Aucun mot d'évaluation, aucun classement.
    * Étape 2 : `planned`, le prévu de la personne d'après les affectations (part × charge) ; absent : aucun prévu pour elle. Une personne
-   * qui a un prévu sans aucun temps figure aussi, avec un réalisé nul.
+   * qui a un prévu sans aucun temps figure aussi, avec un réalisé nul. Le prévu des autres vient des affectations : il n'est rendu
+   * qu'à un compte qui lit aussi les affectations du projet (`resources.project`) ; sinon ni `planned`, ni personne citée pour sa seule part.
    */
   byPerson?: { personId: string; name: string | null; actual: number; planned?: number }[];
   otherUnitEntries: number;

@@ -384,7 +384,8 @@ du projet change d’unité de charge, les temps saisis dans l’ancienne unité
 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours prévus pour Marie et 4 pour Paul ; la part non affectée revient à la personne en charge de
 l’élément. Sans affectation, tout le prévu est à la personne en charge. Vous lisez votre propre prévu à côté de vos temps (« 1 sur 6 prévus pour
 moi ») ; un responsable du projet lit, dans « par personne », le réalisé et le prévu de chacun (« 4 j passés, 6 j prévus »). Ce sont deux nombres côte
-à côte, sans classement ni appréciation : l’écart se lit par élément.
+à côte, sans classement ni appréciation : l’écart se lit par élément. Le prévu des autres personnes vient des affectations : avec un rôle sur mesure
+qui saisit pour les autres sans lire les ressources du projet, « par personne » ne donne que le réalisé ; votre propre prévu vous reste affiché.
 
 **Le reste à faire dans l’onglet « Charge ».** Dès qu’un élément non terminé a des temps passés ou un reste à faire réestimé, l’onglet « Charge »
 compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti du
