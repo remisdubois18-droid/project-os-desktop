@@ -21,6 +21,7 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
+import { ReportSection } from './ReportSection';
 import { days, signed } from './format';
 import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
 
@@ -241,6 +242,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
+      {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
       <ActualEndsSection ctx={ctx} />
     </div>
   );
