@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-24-valeur-acquise`
 - **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
   seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
-- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos)
+- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos) ; relance D-264 (réalisé daté des éléments écartés au coût réel) livrée sur la branche le 2026-11-20, à intégrer
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen** ; les calculs du
   **coût des personnes** (taux de BAO-5, réalisé valorisé de BAO-4) relèvent du **niveau 3** si la session y touche. Raison :
   calcul pur et lecture d'un module ; le résultat ne rend que des agrégats, mais un total révèle le taux d'une personne
@@ -432,3 +432,47 @@ est remplacée par la règle de la relance.
   - **Demandes** : aucune. **Questions** : 4 et 5 ajoutées (propositions appliquées, réversibles).
   - Guide : non attribué à l'étape 1 (sous-section « Valeur acquise » à l'étape 2).
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+- 2026-11-20 — **Relance D-264 livrée (calcul pur du noyau)**, session BAO-24 relance D-264/D-265, partie de `claude/scr-integration` (a992ee74).
+  - **UC servis** : UC-18 (calculs visibles et cohérents) ; aucun UC clos. Étape 2 (écran) non commencée : elle attend BAO-8.
+  - **Règle appliquée** (D-264, questions 4 et 5 ; D-265, question 6) : le réalisé **daté jusqu'à la date d'état incluse** d'un
+    élément écarté (tâche annulée, sans coût, sans date, sans avancement ; ligne annulée) entre dans le CR et dans les séries
+    (réalisé de sa période et cumul) ; l'élément reste hors de la VP, de la VA et du BAC. Un réalisé sans date (de tout élément)
+    reste hors du CR, dit à part (« réalisé sans date, non compté : X »), aucun refus à la saisie ; un réalisé d'élément écarté daté
+    après la date d'état : « réalisé daté après le JJ/MM/AAAA, non compté : X ». « 100 % si terminée » : déjà appliqué
+    (`progressOf`), aucun code de plus.
+  - **Fichiers** : `src/core/finance/earned-value.ts` (en-tête ; `EarnedValueExclusion.actualAmount` remplacé par
+    `countedActual` et `uncountedActual` ; `exclude(...)` répartit le réalisé d'un élément écarté en compté / sans date / daté
+    après ; liste `excludedActuals` ajoutée au CR, aux jours et au réalisé par période des séries ; textes des écartés,
+    explication du CR « dont X de réalisé d'éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans
+    avancement) ; un réalisé sans date n'est pas compté », phrase du CPI « Le coût réel compte aussi l'argent dépensé sur des
+    éléments écartés de la valeur acquise. » quand ce réalisé n'est pas nul ; aide `actualSum` retirée, devenue inutile) ;
+    `tests/unit/bao24-valeur-acquise.test.ts` (essai des éléments écartés réécrit et renommé « … : hors de VP, VA et BAC ; réalisé
+    daté compté au coût réel » : CR 3 720 et montants compté / non compté par raison ; essai du réalisé sans date d'une tâche
+    comptée : `uncountedActual: 90` et son texte ; bloc « relance D-264 » : 6 essais) ; cette fiche. VP, VA, BAC, prorata,
+    arrondis, `progressOf` inchangés. Aucun fichier partagé, contrat, guide, catalogue ni écran touché.
+  - **Essais rouges d'abord** : `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` avant le code : `Tests 8 failed | 22 passed (30)`
+    (l'essai réécrit, celui du réalisé sans date d'une tâche comptée et les 6 nouveaux).
+  - **Verts** : même commande : `Tests 30 passed (30)`. Valeurs écrites à la main : cas de la question (T3 annulée, coût 1 000,
+    500 datés du 10/02, date d'état 31/03) : VP 5 000, VA 3 500, CR 4 800, écart de coût −1 300, CPI 0,73, SPI 0,70, BAC 6 000,
+    projection 8 228,57, texte « 1 tâche annulée : hors de la valeur acquise ; réalisé compté au coût réel : 500. » ; même T3 datée
+    du 05/04 : CR 4 300, « daté après le 31/03/2026, non compté » ; T3 sans date : CR 4 300, « réalisé sans date, non compté » ;
+    ligne annulée datée du 10/01 : CR 4 600, VP, VA, BAC inchangées (et datée du 10/04 : CR 4 300, non compté 300) ; séries :
+    février 2 000, cumul de mars 4 800 = CR, prévu inchangé ; réalisé écarté de décembre 2025 hors des périodes comptées : la
+    série s'étend jusqu'à lui.
+  - **Mutations tuées** (fichier restauré ensuite, `cmp` identique) : réalisé écarté non compté au CR (5 rouges) ; réalisé écarté
+    compté après la date d'état (2) ; réalisé écarté compté dans la VP et le BAC (3) ; série sans ce réalisé (3) ; réalisé sans
+    date compté au CR (3) ; série non étendue jusqu'au réalisé écarté (1).
+  - **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    `npx vitest run` sur `bao24-valeur-acquise`, `finance`, `bao8-prevision`, `onglets-projet-garde` et les essais `bao4-*` /
+    `bao5-*` du dossier `tests/unit` : `Test Files 10 passed (10)`, `Tests 147 passed (147)` ;
+    `node scripts/controle/check-overlaps.mjs --statique` : « Verdict : aucun chevauchement trouvé ». Aucun e2e ni essai
+    d'intégration (aucun écran, aucun service : sans objet selon la relance). Gardes statiques `t4`/`t5`/`f1a`/`f3-ecrans` non
+    lancées : aucun fichier nouveau qui lit ou écrit.
+  - **Limites** : les montants des textes suivent `formatAmount` (« 500 », pas « 500,00 » comme l'exemple de la fiche) ; le
+    réalisé d'une tâche **comptée** daté après la date d'état reste hors du CR sans être dit (règle de l'étape 1 inchangée) ; le
+    contrat `src/core/contracts/api/finance.ts` n'est pas ouvert : `countedActual` / `uncountedActual` sont une forme du noyau,
+    reprise à l'étape 2 ; les lignes « réalisé compté » dépendent de la date de la ligne (une seule date par ligne, limite de
+    l'étape 1) ; aucune méthode fournie n'a de date sur ses lignes de budget (constat de D-265) : leur réalisé reste donc
+    « sans date, non compté » tant qu'elles n'en ont pas.
+  - **Demandes** : aucune. **Questions** : aucune nouvelle (4, 5 et 6 répondues).
+  - Guide : non attribué à cette relance (sous-section « Valeur acquise » à l'étape 2).
