@@ -6,7 +6,11 @@
  * puis `connectors.mailSend`) et le compte Outlook de la personne (Microsoft 365, `connectors.m365MailPreview` puis
  * `connectors.m365MailSend`). Rien n'est envoyé sans l'aperçu exact rendu par le serveur et l'accord de la personne.
  */
+import { buildCommunicationContext } from '../communications/context';
+import type { CommunicationContext, CommunicationTemplate } from '../communications/model';
+import { renderCommunication } from '../communications/render';
 import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
+import { toIsoDate } from '../domain/dates';
 
 export type SendRouteKind = 'smtp' | 'outlook';
 
@@ -103,6 +107,100 @@ export function citedMinutes(meetingId: string | null, published: readonly { id:
   if (!meetingId) return null;
   const m = published.find((p) => p.id === meetingId);
   return m ? { meetingId: m.id, title: m.title, version: m.version } : null;
+}
+
+/* ------------------------------------------------------------------ Phrase type du message (relance D-264/D-265, R-1) */
+
+/**
+ * Variables permises dans la phrase d'envoi d'un compte rendu (liste fermée, B5 de la relance D-264) : des variables
+ * existantes des communications, rien d'autre.
+ */
+export const MINUTES_MAIL_VARIABLES = ['projet', 'reunion', 'version_compte_rendu', 'date'] as const;
+
+/**
+ * Phrases type du produit (D-264 : « Phrase type modifiable »), modèle des communications (`subject` non employé) :
+ * avec le compte rendu joint, et sans pièce jointe quand rien n'est joint (Outlook, « Ne rien joindre », m13).
+ * **Seule source du texte** : `minutesMailBody` rend ces gabarits, rien d'autre (relecture de R-1, m2) ; R-2 les rendra
+ * réglables par espace et par projet. Un morceau entre crochets `[…]` qui contient une variable est retiré quand une de
+ * ses variables n'a pas de valeur (aucune valeur inventée, jamais « à compléter »). Préremplies dans le champ « Texte »,
+ * modifiables à chaque envoi ; rien n'est gardé (R-1).
+ */
+export const MINUTES_MAIL_PHRASES: Readonly<Record<'piece' | 'noPiece', CommunicationTemplate>> = {
+  piece: {
+    title: 'Envoi du compte rendu (pièce jointe)',
+    subject: '',
+    body: 'Bonjour,\n\nVous trouverez ci-joint le compte rendu de la réunion[ « {{reunion}} »][ ({{version_compte_rendu}})][, projet {{projet}}].\n\nBonne lecture.',
+  },
+  noPiece: {
+    title: 'Envoi du compte rendu (sans pièce jointe)',
+    subject: '',
+    body: 'Bonjour,\n\nLe compte rendu de la réunion[ « {{reunion}} »] est disponible dans le projet[ {{projet}}].\n\nBonne lecture.',
+  },
+};
+
+/** Ce que les panneaux d'envoi savent déjà, sans aucune lecture de plus. */
+export interface MinutesMailBodyInput {
+  projectName: string;
+  projectCode?: string | null;
+  meetingTitle: string;
+  /** Version publiée jointe ; `null` : rien n'est joint. */
+  version: number | null;
+  /** Jour **local** de publication de la version jointe, AAAA-MM-JJ (`publicationDay`, comme la liste des versions). */
+  publishedAt: string | null;
+  /** Jour du poste, AAAA-MM-JJ (variable `date`). */
+  today: string;
+}
+
+/**
+ * Jour local (AAAA-MM-JJ) d'un horodatage de publication, celui que montre la liste des versions (`formatDateTime`) ;
+ * `null` si l'horodatage manque ou ne se lit pas (relecture de R-1, m1 : jamais le jour du temps universel).
+ */
+export function publicationDay(publishedAt: string | null | undefined): string | null {
+  if (!publishedAt) return null;
+  const d = new Date(publishedAt);
+  return Number.isNaN(d.getTime()) ? null : toIsoDate(d);
+}
+
+const VARIABLE_IN = /\{\{\s*([A-Za-zÀ-ÿ0-9_]+)\s*\}\}/g;
+const OPTIONAL_PIECE = /\[([^[\]]*)\]/g;
+
+/**
+ * Moteur unique de la phrase d'envoi : le gabarit est rendu par `renderCommunication` (format « Mail ») sur les
+ * **seules** variables de la liste fermée (`MINUTES_MAIL_VARIABLES`) ; toute autre variable est inconnue de ce contexte
+ * (rendue « à compléter », jamais remplacée par sa valeur ; R-2 la refusera à l'enregistrement). Les morceaux facultatifs
+ * `[…]` sont choisis sur le gabarit seul, avant le remplacement : une valeur qui contient `{{…}}` ou des crochets n'est
+ * jamais réinterprétée (le remplacement se fait en un seul passage).
+ */
+export function renderMinutesPhrase(template: CommunicationTemplate, input: MinutesMailBodyInput): string {
+  const full = buildCommunicationContext({
+    projectName: input.projectName,
+    projectCode: input.projectCode ?? null,
+    today: input.today,
+    cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
+    minutes: { meetingTitle: input.meetingTitle, version: input.version ?? 0, publishedAt: input.publishedAt ?? '', sections: [] },
+  });
+  const context: CommunicationContext = {};
+  for (const name of MINUTES_MAIL_VARIABLES) context[name] = full[name]!;
+  // Version citée seulement si une version est jointe et que son jour de publication est connu.
+  if (input.version === null || !/^\d{4}-\d{2}-\d{2}/.test(input.publishedAt ?? '')) context.version_compte_rendu = { kind: 'text', value: null };
+  const has = (name: string) => {
+    const v = context[name];
+    return v?.kind === 'text' && v.value !== null && v.value.trim() !== '';
+  };
+  const body = template.body.replace(OPTIONAL_PIECE, (whole, piece: string) => {
+    const names = [...piece.matchAll(VARIABLE_IN)].map((m) => m[1]!);
+    if (names.length === 0) return whole;
+    return names.every(has) ? piece : '';
+  });
+  return renderCommunication({ title: template.title, subject: '', body }, context, 'mail').body;
+}
+
+/**
+ * Texte prérempli du message qui accompagne un compte rendu : la phrase type du produit (`MINUTES_MAIL_PHRASES`),
+ * rendue par `renderMinutesPhrase` aux valeurs réelles ; variante sans pièce jointe quand rien n'est joint.
+ */
+export function minutesMailBody(input: MinutesMailBodyInput): string {
+  return renderMinutesPhrase(MINUTES_MAIL_PHRASES[input.version !== null ? 'piece' : 'noPiece'], input);
 }
 
 /* ------------------------------------------------------------------ Lecture de l'aperçu exact */

@@ -21,7 +21,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsCockpitCard } = await import('../../src/renderer/features/reports/ReportsCockpitCard');
 const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');
 const { reportsFeature } = await import('../../src/renderer/features/reports');
-const { WEATHER_DISPLAY } = await import('../../src/core/reports');
+const { WEATHER_DISPLAY, weatherCardText } = await import('../../src/core/reports');
 
 const ctx = { project: { id: 'p', status: 'active' }, showTab: () => undefined } as never;
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
@@ -66,6 +66,26 @@ describe('BAO-7 — encart « Météo du projet »', () => {
     expect(plain(html)).toContain('19/11/2026');
     expect(plain(html)).toContain('Comité jeudi');
     expect(html).toContain('data-weather="watch"');
+  });
+});
+
+describe('BAO-7 — l’encart montre le texte de la règle du noyau `weatherCardText` (Demande BAO-16-R2)', () => {
+  const lines = (report: unknown) => weatherCardText(report as Parameters<typeof weatherCardText>[0]).lines;
+  const cardLines = (html: string) =>
+    [...html.matchAll(/<p class="(?:weather-current|small muted|small weather-note|muted small)">(.*?)<\/p>/g)].map((m) => plain(m[1] ?? '').trim());
+  it('dernier point : mêmes lignes, dans le même ordre, que l’aide du noyau', () => {
+    const report = summary();
+    state.data = { latest: { report } };
+    expect(cardLines(card())).toEqual(lines(report));
+  });
+  it('commentaire vide : ni ligne de commentaire à l’écran, ni dans l’aide', () => {
+    const report = summary({ weatherNote: '', updatedBy: 'Dominique', weather: 'bad', reportDate: '2026-10-02' });
+    state.data = { latest: { report } };
+    expect(cardLines(card())).toEqual(lines(report));
+  });
+  it('aucun point : la phrase de l’aide', () => {
+    state.data = { latest: null };
+    expect(cardLines(card())).toEqual(weatherCardText(null).lines);
   });
 });
 

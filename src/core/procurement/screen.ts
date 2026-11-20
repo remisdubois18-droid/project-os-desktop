@@ -1,7 +1,7 @@
 /** Aides pures des écrans Marchés et achats (BAO-10, relance 1) : pièces hors marché, somme arrondie, ratio affiché, brouillon du Studio. */
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
-import type { ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
+import type { ProcurementAlert, ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
 import { validateMethodDefinition } from '../domain/method-validation';
 import { roundAmount } from '../finance/format';
 import { PROCUREMENT_MODULE_ID, validateProcurementConfig } from './config';
@@ -31,4 +31,32 @@ export function attemptProcurementDraft(next: MethodDefinition): { definition: M
     if (b.issues.length > 0) return { definition: null, issues: b.issues };
   }
   return { definition: next, issues: [] };
+}
+
+/** Chiffres de l'encart « Marchés et achats » du tableau de bord (demande BAO-16-R3) : une seule règle pour l'encart et l'export. */
+export interface ProcurementCockpitFigures {
+  /** Nombre de marchés ouverts (ni terminés, ni annulés). */
+  openContracts: number;
+  /** Consommé et facturé des marchés ouverts, arrondis au centime (`openContractsTotal`). */
+  consumed: number;
+  invoiced: number;
+  currency: string;
+  /** Alertes, « danger » d'abord, ordre du calcul gardé sinon. */
+  alerts: ProcurementAlert[];
+  alertCount: number;
+  /** Ton de l'encart : `danger` si une alerte l'est, `warning` s'il y a des alertes, sinon `null`. */
+  tone: 'danger' | 'warning' | null;
+}
+
+export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency'>): ProcurementCockpitFigures {
+  const alerts = [...s.alerts.filter((a) => a.level === 'danger'), ...s.alerts.filter((a) => a.level !== 'danger')];
+  return {
+    openContracts: s.contracts.filter((c) => c.open).length,
+    consumed: openContractsTotal(s.contracts, 'consumed'),
+    invoiced: openContractsTotal(s.contracts, 'invoiced'),
+    currency: s.currency,
+    alerts,
+    alertCount: alerts.length,
+    tone: alerts.some((a) => a.level === 'danger') ? 'danger' : alerts.length ? 'warning' : null,
+  };
 }
