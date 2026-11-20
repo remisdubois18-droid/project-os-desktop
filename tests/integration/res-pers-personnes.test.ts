@@ -133,6 +133,9 @@ describe('RES-PERS : la charge regroupe par personne', () => {
   });
 
   it('charge partagée : une personne sur deux projets, capacité partagée appliquée à la somme, signalement d’écritures voisines levé par la fusion', async () => {
+    // R5-D1 (b), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ; depuis que la
+    // charge partagée suit la règle du retard, ses dates passées rendraient l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, beta, action } = await world();
     await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
     await action(beta.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });

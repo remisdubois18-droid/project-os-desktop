@@ -421,13 +421,15 @@ l’assistant —, avec la règle et les nombres employés :
   proposée est le jour de travail où le reste est épuisé à ce rythme, à partir d’aujourd’hui inclus. Par exemple, 10 jours prévus sur 10 jours
   de travail donnent 1 jour par jour : 6 jours restants finissent le 6e jour de travail à partir d’aujourd’hui, week-end sauté ;
 - **selon la capacité** : la capacité saisie pour la personne en charge dans l’onglet « Charge » (même unité, même période), divisée par les
-  jours de travail de la **première semaine (ou du premier mois) entière** qui commence aujourd’hui ou après et qui a des jours de travail
-  ouverts — une semaine déjà entamée ou fermée fausserait le rythme ; même calcul. Cette capacité ne tient pas compte des autres charges de la
-  personne. Si la charge du projet n’est pas lisible par votre compte, la phrase dit « capacité non lue ».
+  jours de travail d’une **semaine normale** (ou d’un mois normal) de son rythme de travail, sans fermeture ni jour férié — une semaine entamée,
+  fermée ou réduite fausserait le rythme ; même calcul, et les jours fermés ne comptent pas pour épuiser le reste. Par exemple, 2 jours par
+  semaine de 5 jours donnent 0,4 jour par jour de travail, même si la semaine suivante est fermée du lundi au jeudi. Un rythme de deux semaines
+  compte pour leur moyenne. Cette capacité ne tient pas compte des autres charges de la personne. Si la charge du projet n’est pas lisible par
+  votre compte, la phrase dit « capacité non lue ».
 
 Une proposition dont le reste ne finit pas dans les **10 ans** à partir d’aujourd’hui n’est pas faite, et la phrase le dit. La personne en
 charge est reconnue sous toutes les écritures de son nom (liste des personnes) ; la mention « affecté à plusieurs personnes » vient des
-affectations de l’onglet « Ressources ».
+affectations de l’onglet « Ressources » (lues à l’ouverture de l’onglet, et de nouveau quand une affectation du projet change).
 
 Les jours de travail sont ceux de la personne en charge, sinon ceux de l’équipe ; s’ils ne sont pas lus, chaque jour du calendrier compte, et la
 phrase le dit. Un élément affecté à plusieurs personnes est calculé avec les jours et la capacité de la personne en charge. Sans prévu, sans date
@@ -439,8 +441,10 @@ rien garder : l’élément revient dans la liste tant que sa fin reste passée.
 ne voit pas cette section.
 
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
-différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** compte encore la charge entière des
-éléments, pas le reste à faire ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
+différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
+(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), mais elle ne reprend pas encore les temps :
+un élément qui a des temps passés ou un reste réestimé y compte pour sa charge saisie entière, pas pour son reste à faire, et la phrase du
+portefeuille le dit ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
 le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet sur la charge, et le coût de
 l’onglet « Ressources » la lit encore ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
