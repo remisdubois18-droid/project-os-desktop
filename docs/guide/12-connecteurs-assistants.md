@@ -348,7 +348,11 @@ sont jamais envoyés ; hors crochets, une variable sans valeur est retirée seul
 phrase employée, en lecture seule. **Revenir à la phrase du produit** retire le réglage de l’espace. La phrase réglée est
 gardée dans l’espace et suit l’équipe par la synchronisation (deux réglages concurrents : le second est refusé par le point
 et son poste garde sa propre phrase jusqu’à un nouveau réglage, règle commune des écritures non retenues) ; l’export
-anonymisé y remplace les noms connus et les adresses.
+anonymisé y remplace les noms connus et les adresses. Si une phrase réglée ailleurs (autre poste, autre fenêtre) arrive
+pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
+arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace** enregistre alors votre texte à sa place.
+Limite : à l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » montre un instant la phrase du
+produit, puis la phrase réglée (un texte déjà modifié n’est jamais remplacé).
 
 ## Outlook et Microsoft 365 — simulé seulement
 
