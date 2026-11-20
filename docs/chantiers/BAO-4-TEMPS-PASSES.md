@@ -13,7 +13,7 @@
 - **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Temps et ressources » parmi les outils
   primordiaux à lancer maintenant. Mission tirée de la ligne BAO-4 du relevé (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`
   l. 33) : « Temps passés : feuille de temps, prévu contre réalisé, reste à faire » ; manque relevé : « aucune saisie ; "pas de reste
-  à faire calculé" (`src/core/finance/workload.ts:495`) » (la phrase est aujourd'hui l. 545). Vérifié au moment A : aucune saisie de
+  à faire calculé" (`src/core/finance/workload.ts:495`) » (la phrase est aujourd'hui l. 572). Vérifié au moment A : aucune saisie de
   temps dans le code ni dans les branches `*budget*`. Ce qui est à construire :
   - **feuille de temps** : une personne saisit, par jour, le temps passé sur un élément d'un projet, dans l'unité de charge du projet ;
   - **prévu contre réalisé** : par élément (et par personne), le prévu (charge saisie de l'élément), le réalisé (somme des temps),
@@ -88,7 +88,7 @@
 Étape 2 (après intégration de BAO-5 étape 1) :
 
 - `finance.workload` compte, pour un élément qui a des temps ou un reste réestimé, le **reste à faire** au lieu de la charge entière,
-  réparti de demain (date du serveur) à la fin de l'élément ; la phrase de `workload.ts` l. 545 dit la nouvelle règle. Sans aucun
+  réparti de demain (date du serveur) à la fin de l'élément ; la phrase de `workload.ts` l. 572 dit la nouvelle règle. Sans aucun
   temps : résultat identique à aujourd'hui (essais existants de la charge relancés). Essai unitaire : 10 j prévus, 4 j passés,
   6 j restants comptés.
 - Élément **en retard** (fin passée) qui garde un reste : appliqué en attendant, le reste est compté « non planifié » et l'écran
@@ -145,13 +145,13 @@
 - Étape 2 seulement, **après l'intégration de BAO-5 étape 1** :
   - `src/core/finance/workload.ts` (fonction `UC18.charge-projet` ; la coordination accorde) : seulement un paramètre facultatif
     de plus (`remaining`), en fin des signatures de `computeWorkload` et `computeWorkloadDetailed`, son usage dans la boucle des
-    éléments (charge = reste à faire quand il est connu), et la phrase l. 545. Sans le paramètre : code inchangé.
+    éléments (charge = reste à faire quand il est connu), et la phrase l. 572. Sans le paramètre : code inchangé.
   - `src/backend/modules/finance/service.ts` : seulement `workload()` (l. 52-59), lecture du reste à faire par une clé de service du
     noyau, comme la liste des personnes.
   - `src/backend/modules/access/service.ts` (zone UC08/SEC, sans session ; **passage accordé par la coordination**) : seulement,
-    dans `workloadOfReadItems` (l. 1890-1920, appel de `computeWorkload` l. 1913-1920), la lecture du reste à faire par la même
+    dans `workloadOfReadItems` (l. 1900-1937, appel de `computeWorkload` l. 1925-1933), la lecture du reste à faire par la même
     clé de service et son passage à `computeWorkload`, **limitée aux éléments lus**. Sans cela, deux comptes verraient deux
-    charges, et la phrase l. 545 dirait une règle non appliquée. Essai en lecture partielle. Séquence sur ce fichier : BAO-5
+    charges, et la phrase l. 572 dirait une règle non appliquée. Essai en lecture partielle. Séquence sur ce fichier : BAO-5
     étape 1, puis toi (étape 2), puis BAO-5 étape 2 (BAO-10 y ajoute ailleurs, dans `MODULE_VIEWS` : la coordination fusionne).
   - La charge partagée (`src/core/portfolio/workload.ts` l. 270, zone SEC pour `portfolio/service.ts`) n'est pas dans cette étape :
     écris une demande si elle doit suivre.
