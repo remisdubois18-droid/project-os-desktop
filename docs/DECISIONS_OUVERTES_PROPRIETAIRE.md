@@ -418,7 +418,7 @@ propriétaire ») en attendant votre réponse ; elles ne bloquent aucun lancemen
 
 ## Ajoutés par l'intégration de D-258 et D-259 (2026-11-20, D-260)
 
-Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g54`. **La vérification complète sur le produit assemblé n'est pas faite** : rien ci-dessous n'est dit vérifié ni clos. Chaque question reste ouverte avec le choix prudent déjà appliqué (rang (b), peut attendre) ; sources : sections « Questions au propriétaire » des fiches et journaux des relances 1 à 3.
+Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g54`. Vérification complète faite sur le produit assemblé (têtes `dc298f39` puis `1d3fc579`, sous Linux ; voir `docs/STATUS.md` et D-260). Les questions ci-dessous restent ouvertes : rien n'y est dit décidé à la place du propriétaire. Chaque question reste ouverte avec le choix prudent déjà appliqué (rang (b), peut attendre) ; sources : sections « Questions au propriétaire » des fiches et journaux des relances 1 à 3.
 
 **Réponses reçues du propriétaire (D-260), recopiées mot pour mot**
 
@@ -436,11 +436,11 @@ Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g5
 9. **Valideur et temps passés (BAO-4).** Depuis la réponse « Observateur » (n° 4), le rôle prédéfini « Valideur » (qui ne tient que le droit de passer un élément d'un état à l'autre) ne saisit plus de temps passés : conséquence de la règle, non demandée telle quelle au propriétaire (relance 2 et relecture de suivi de BAO-4) ; à confirmer. Appliqué en attendant : lecture seule pour ce rôle ; les autres règles (chacun voit les siens, le Responsable saisit pour une autre personne) inchangées. Point voisin : `timesheets.setFor` reste dans le groupe « Budget et charge » ; un rôle sur mesure qui tiendrait ce droit sans celui d'écrire les éléments saisirait encore pour autrui (aucun rôle prédéfini n'est dans ce cas).
 10. **Fichiers `.posprojet` d'avant la mise à jour (information).** Un fichier de projet fait avant une migration nouvelle (`core.0018`, `core.0019`, `workcal.0005`, `surveys.0001`, `analyses.0001`, `portfolio.0002`…) est refusé par un poste à jour : règle générale du fichier du projet, constatée à la relecture, pas une régression ; à dire au propriétaire ; une tolérance des migrations additives serait une décision de coordination (à vérifier).
 
-**Décisions prises en attendant par l'export anonymisé (journal de SAV-ANON-COURRIELS, intégration D-260 ; passage 2 en cours, à vérifier)**
+**Décisions prises en attendant par l'export anonymisé (journal de SAV-ANON-COURRIELS, intégration D-260 ; six passages de l'orchestrateur, le dernier relu « conforme »)**
 
 11. `sync_ops.params` retiré de l'export anonymisé pour toute opération jamais envoyée (pas seulement les taux et les temps) ; la base du poste, la sauvegarde complète et l'export complet gardent ces paramètres (zone SD).
 12. Montant d'un taux et empreinte d'un nom (`resources_rates.amount`, `resources_known_people.name_key`) rendus vides, la ligne est gardée.
-13. Titre d'une partie prenante remplacé là où il est écrit (même effet que la question 1 de SAV-ANON : un titre fait d'un mot courant fait remplacer ce mot) ; la relecture demande de restreindre cette décision aux titres de groupe (à vérifier).
+13. Titre d'une partie prenante remplacé **partout** où il est écrit, quelle que soit sa forme (nom d'une personne ou d'un groupe), sous le même pseudonyme (décision de l'orchestrateur après la relecture du deuxième passage : le plus strict) ; un titre fait d'un seul signe, d'un nombre d'un à trois chiffres ou d'un petit mot courant n'est remplacé que là où il sert de titre ; un titre fait de mots courants (« Le Maire ») fait remplacer ces mots partout où ils se suivent.
 14. Matricule ou téléphone servant d'identifiant remplacé partout (même effet que la question 4 de SAV-ANON) ; le nom du répondant d'un sondage est lié au compte du répondant, sauf si c'est le compte de l'exportateur.
 
 **Questions encore ouvertes des 25 fiches** (chantier, question, proposition prudente appliquée en attendant)
@@ -594,5 +594,23 @@ Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g5
 112. BAO-27 Q4 : demandes exclues de l'export ordinaire et de l'export anonymisé. Appliqué : oui ; seule la sauvegarde complète les garde (n° 2).
 
 *Barre d'onglets (ONGLETS-PLUS)* — ergonomie de l'écran du projet.
-113. ONGLETS-PLUS : le menu « Plus » ne montre pas le nom des familles (un séparateur entre familles). Proposition du moment A gardée, non contestée.
+113. ONGLETS-PLUS : le menu « Plus » ne montre pas le nom des familles (un séparateur entre familles). Proposition du moment A gardée ; voisine de la réponse n° 7 (« Trait à la place (Recommandé) »).
 114. ONGLETS-PLUS (décision d'ORCH, à confirmer) : l'onglet « Schémas », sans famille, passe dans la famille « Documents » à l'étape 2 (passage sur `projectNavAdapter.ts` et `features/diagrams/index.tsx`) ; il tombe aujourd'hui dans la famille de repli « Suivi ».
+
+*Export anonymisé (troisième à sixième passages, décisions de l'orchestrateur en attendant, le plus strict ; à confirmer)*
+115. Nom ou titre relevé collé à « - » ou à « _ », après une élision (« d’ », « qu’ »…), entre apostrophes ou suivi de « ’s » : remplacé aussi ; un nombre collé à « - » est gardé (dates à tirets, références).
+116. Clé d'objet qui porte un nom relevé : remplacée (deux clés sur le même pseudonyme : suffixe « (2) », « (3) ») ; un segment d'identifiant technique égal à un titre relevé est remplacé lui aussi (titre « people » → `Personne N_aliases`). L'export anonymisé n'est pas fait pour être réimporté.
+117. Nom de plusieurs mots reconnu en toute casse et tout blanc (insécable, espaces multiples, tabulation, retour à la ligne) ; une autre casse d'un nom de compte prend le numéro du compte, sauf dans la liste des personnes et les jours de travail (`people`, `people_aliases`, `people_distinct`, `workcal_people`, `workcal_project_copies`), où elle garde son propre numéro.
+118. Nom d'un seul mot : casse exacte dans un texte libre (« presse » n'est pas remplacé pour le titre « Presse ») ; une autre casse n'est remplacée que dans un champ « personne » ou un titre. Proposition voisine, plus stricte : remplacer aussi toute casse pour les noms de comptes.
+119. Nom de l'exportateur qui chevauche un nom relevé : abîmé dans ce seul cas (« Marie Noémie Durand » avec le titre « Marie Noémie » → « Personne 4 Durand »).
+120. Coût : environ 0,2 s pour 3 000 noms sur 200 000 caractères ; plusieurs secondes si des milliers de noms relevés partagent le même premier mot (cas d'école, écrit en limite).
+
+*Sondages (relances 4 et 5, choix de la coordination en attendant ; à confirmer)*
+121. Bulletins bruts supprimés à toute clôture nominative, faite ici ou reçue ; leur nombre est gardé et dit, la confirmation le dit avant.
+122. Phrase « En équipe : une réponse saisie sur ce poste et refusée… » affichée en permanence sur un sondage nominatif d'un poste inscrit, tant que la synchronisation ne dit pas les refus par objet.
+123. Retrait refusé au point : le sondage reste absent du poste qui l'avait retiré jusqu'à son réalignement (limite écrite).
+124. `definition` facultative dans `survey.open`, `survey.close` et `survey.remove` : l'écran l'envoie toujours ; obligatoire, les opérations anciennes du journal ne se rejoueraient plus. `Survey.uncountedRaw` (oui ou non seulement) accepté.
+
+*Synchronisation (orchestrateur, à l'intégration)*
+125. Écritures en attente rejouées **avec leur juge** après un réalignement : `analysis.update`, `analysis.archive`, `analysis.restore`, `survey.update`, `survey.open`, `survey.close`, `survey.remove` (à côté de `automation.saveRepeat` et `automation.setDueRepeat`) ; refusées, elles restent « à appliquer au retour ».
+126. Archivage d'une analyse reçu sur un poste qui l'a déjà archivée (son archivage refusé au point) : la date et l'auteur de l'archivage deviennent ceux du point.
