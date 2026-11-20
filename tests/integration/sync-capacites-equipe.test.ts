@@ -184,13 +184,27 @@ async function chain(opts: { audit?: boolean } = {}) {
 
 const capacityOf = (x: BackendApp, projectId: string, resource: string) => x.requireSession().db.get<{ capacity: number; unit: string | null; period: string | null; updated_by: string }>('SELECT capacity, unit, period, updated_by FROM finance_capacities WHERE project_id = ? AND resource = ?', projectId, resource);
 const sharedOf = (x: BackendApp, resource: string) => x.requireSession().db.get<{ capacity: number; updated_by: string }>(`SELECT capacity, updated_by FROM portfolio_capacities WHERE resource = ? AND unit = 'j' AND period = 'week'`, resource);
+/**
+ * R5-D1 (a), BAO-4 relance 6 : lecture de la charge au jour que l'essai suppose (lundi 5 octobre 2026, 10 h du poste). L'horloge
+ * fixée est celle des postes (`clock`, ci-dessus), et seulement le temps de la lecture, qui n'écrit rien : les opérations et le
+ * point gardent leur heure. Sans elle, les échéances d'octobre 2026, passées, rendent les éléments « non planifiés » (D-264, q. 4).
+ */
+const onTestDay = async <T,>(read: () => Promise<T>): Promise<T> => {
+  const kept = clock.at;
+  clock.at = new Date(2026, 9, 5, 10, 0, 0).getTime();
+  try {
+    return await read();
+  } finally {
+    clock.at = kept;
+  }
+};
 /** Ligne de charge d'une ressource (capacité appliquée, capacités ignorées) et sa cellule de la semaine d'essai. */
 const financeRow = async (x: BackendApp, projectId: string, resource: string) => {
-  const w = await x.call('finance.workload', { projectId });
+  const w = await onTestDay(() => x.call('finance.workload', { projectId }));
   const row = w.resources.find((r) => r.resource === resource);
   return { capacity: row?.capacity ?? null, ignored: w.ignoredCapacities.length, cell: row?.cells.find((c) => c.period === WEEK) };
 };
-const sharedClaire = async (x: BackendApp) => (await x.call('portfolio.workload', { period: 'week' })).groups.find((g) => g.unit === 'j')?.resources.find((r) => r.resource === 'Claire');
+const sharedClaire = async (x: BackendApp) => (await onTestDay(() => x.call('portfolio.workload', { period: 'week' }))).groups.find((g) => g.unit === 'j')?.resources.find((r) => r.resource === 'Claire');
 /** Opérations de capacité gardées « locales » (jamais envoyées) au journal du poste. */
 const localCapacityOps = (x: BackendApp) => x.requireSession().db.all<{ method: string; reason: string }>(`SELECT method, reason FROM sync_ops WHERE state = 'local' AND method LIKE '%.setCapacity'`);
 const fingerprints = (x: BackendApp) => replicatedFingerprints(x.requireSession().db, x.modules);

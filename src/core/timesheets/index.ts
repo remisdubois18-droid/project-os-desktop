@@ -12,6 +12,7 @@ import { MAX_DATE, MIN_DATE, workWeight, type WorkCalendar } from '../domain/wor
 export * from './summary';
 export * from './workload';
 export * from './valued';
+export * from './replan';
 
 /** Bornes de transport seulement (aucun plafond métier) : quantité d'un temps ou d'un reste à faire, nombre de cases d'un enregistrement. */
 export const TIME_QUANTITY_MAX = 100_000;

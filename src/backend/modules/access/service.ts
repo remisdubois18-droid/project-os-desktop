@@ -53,6 +53,7 @@ import type { StationMount, StationMounts } from '../../../core/contracts/api/co
 import type { DependencyOverview, DependencyTarget, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
 import type { MeetingDetail, MeetingProposal, MeetingSummary, Preparation, ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { SearchHit as GlobalSearchHit, SearchRawResult, SearchRawRow, SearchResult as GlobalSearchResult } from '../../../core/contracts/api/search';
+import { toIsoDate } from '../../../core/domain/dates';
 import { cutPage, rankLines, SEARCH_PAGE_DEFAULT, SEARCH_PAGE_MAX, SEARCH_SORTS, type RankInput, type SearchField, type SearchSort } from '../../../core/domain/search-rank';
 import type { Divergence, DivergenceReport, DocumentSummary, SearchHit, TemplatePreview } from '../../../core/contracts/api/documents';
 import type { ConnectorAnalysis, ConnectorPolicyRun, ConnectorSummary, ConnectorSync, ConnectorSyncDetail, ConnectorSyncRow } from '../../../core/contracts/api/connectors';
@@ -1983,7 +1984,8 @@ export class AccessService {
         r.resource !== null && r.capacity !== null ? [{ resource: r.resource, unit: g.unit, period: shared.period, capacity: r.capacity, updatedAt: '', updatedBy: '' }] : [],
       ),
     );
-    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays(), this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
+    // BAO-4 (relance 6, R5-D1 b) : même jour du poste que le module (règle du retard) ; transmission du jour seulement.
+    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays(), this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory(), toIsoDate(new Date(this.s.now())));
   }
 
   /**

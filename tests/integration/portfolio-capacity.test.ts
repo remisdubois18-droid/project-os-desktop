@@ -5,7 +5,7 @@
  * d'écriture) signalées plutôt que cachées derrière une somme.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -26,6 +26,7 @@ beforeEach(async () => {
   alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
   beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'exemple.phases_pilotage' })).id;
 });
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => env.cleanup());
 
 const action = (projectId: string, title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
@@ -35,6 +36,9 @@ const portfolioResource = async (resource: string) => (await app.call('portfolio
 
 describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
   it('un seul projet : chaque cellule du portefeuille égale la cellule de l’onglet « Charge » (arrondis compris)', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     // 1 j réparti sur 3 jours de travail (ven. 02/10 → mar. 06/10, CAL-g) : 1/3 sur la semaine du 28/09, 2/3 sur celle du 05/10.
     await action(alpha, 'Préparer', { responsable: 'Claire', charge: 1, debut: '2026-10-02', echeance: '2026-10-06' });
     await action(alpha, 'Installer', { responsable: 'Claire', charge: 1, debut: '2026-10-02', echeance: '2026-10-06' });
@@ -47,6 +51,9 @@ describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
   });
 
   it('deux projets : cellule du portefeuille = somme des cellules affichées dans chaque projet ; capacités distinctes', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     await action(alpha, 'Serveurs', { responsable: 'Claire', charge: 3, echeance: '2026-10-07' });
     await action(beta, 'Bascule', { responsable: 'Claire', charge: 4, echeance: '2026-10-08' });
     // Capacité saisie dans chaque projet (Finance) : 5 j par semaine. Aucun projet n'est en surcharge.

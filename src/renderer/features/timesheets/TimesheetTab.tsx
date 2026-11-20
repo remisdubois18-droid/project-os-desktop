@@ -29,7 +29,29 @@ import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { CLOSED_CELL_REASON, cellKey, cellText, dayTotal, draftChanges, entryAccess, minePlannedText, nextEnabledRow, parseQuantity, personLine, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
+import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
+import { ReplanView } from './ReplanView';
+import {
+  cancelledVarianceText,
+  cellKey,
+  cellText,
+  closedGroupOpenByDefault,
+  dayTotal,
+  draftChanges,
+  entryAccess,
+  FOOTER_WORDS,
+  minePlannedText,
+  nextEnabledRow,
+  parseQuantity,
+  personLine,
+  plannedText,
+  quantityText,
+  rowTotal,
+  splitRows,
+  varianceText,
+  type Draft,
+  type EntryPermission,
+} from './model';
 
 interface Loaded {
   account: AccountPin;
@@ -67,11 +89,12 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const access = entryAccess({ projectWritable: projectWritable(ctx.project), permission: data.entry });
   const writable = access.editable;
   const reasonId = `timesheets-readonly-${useId()}`;
-  // Ligne terminée ou annulée : seules les cases qui portent déjà un temps se corrigent ; la raison des autres est écrite sous la grille
-  // et rattachée à chacune (`aria-describedby`), l'infobulle (`title`) ne restant qu'un complément.
-  const closedId = `timesheets-closed-${useId()}`;
-  const closedCell = (r: TimesheetWeek['rows'][number], d: string): boolean => r.status !== 'open' && !r.cells.some((c) => c.day === d);
-  const anyClosed = writable && week.rows.some((r) => week.days.some((d) => closedCell(r, d)));
+  // R-a (D-264, question 9 : « Autorisé ») : un temps se saisit aussi sur un élément terminé ou annulé ; ces lignes sont rangées dans un
+  // groupe « Terminés et annulés », replié par défaut (ouvert d'office s'il porte un temps de la semaine, que les totaux du jour comptent).
+  const groups = useMemo(() => splitRows(week.rows), [week.rows]);
+  const ordered = useMemo(() => [...groups.open, ...groups.closed], [groups]);
+  const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
+  const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft), [week, draft]);
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
@@ -90,7 +113,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
    */
   const move = (e: KeyboardEvent<HTMLInputElement>, rowIndex: number, dayIndex: number) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const column = week.rows.map((_, i) => table.current?.querySelector<HTMLInputElement>(`input[data-row="${i}"][data-day="${dayIndex}"]`) ?? null);
+    const column = ordered.map((_, i) => table.current?.querySelector<HTMLInputElement>(`input[data-row="${i}"][data-day="${dayIndex}"]`) ?? null);
     const next = nextEnabledRow(column.map((c) => c !== null && !c.disabled), rowIndex, e.key === 'ArrowUp' ? -1 : 1);
     const target = next === null ? null : column[next];
     if (!target) return;
@@ -116,8 +139,46 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     }
   };
 
+  const renderRow = (r: TimesheetWeek['rows'][number], i: number) => (
+    <tr key={r.itemId} data-item={r.ref} data-status={r.status}>
+      <th scope="row">
+        <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
+          <span className="ref">{r.ref}</span> {r.title}
+        </button>
+        {r.status !== 'open' && <span className="muted small"> ({r.status === 'done' ? 'terminé' : 'annulé'})</span>}
+      </th>
+      {week.days.map((d, k) => {
+        const text = cellText(r, d, draft);
+        const invalid = parseQuantity(text) === 'invalid';
+        return (
+          <td key={d} className="timesheets-num">
+            <input
+              type="text"
+              inputMode="decimal"
+              className="timesheets-cell"
+              value={text}
+              onChange={(e) => type(r.itemId, d, e.target.value)}
+              onKeyDown={(e) => move(e, i, k)}
+              disabled={!writable || busy}
+              aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}`}
+              aria-describedby={access.reason ? reasonId : undefined}
+              aria-invalid={invalid ? true : undefined}
+              data-row={i}
+              data-day={k}
+              maxLength={12}
+              autoComplete="off"
+            />
+          </td>
+        );
+      })}
+      <td className="timesheets-num" data-timesheets="total-element">
+        {formatAmount(rowTotal(r, week.days, draft))}
+      </td>
+    </tr>
+  );
+
   if (week.rows.length === 0) {
-    return <p className="muted small" data-timesheets="aucun-element">Aucun élément ouvert qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>;
+    return <p className="muted small" data-timesheets="aucun-element">Aucun élément qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>;
   }
   return (
     <form onSubmit={save} noValidate>
@@ -141,48 +202,20 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               </th>
             </tr>
           </thead>
-          <tbody>
-            {week.rows.map((r, i) => (
-              <tr key={r.itemId} data-item={r.ref}>
-                <th scope="row">
-                  <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
-                    <span className="ref">{r.ref}</span> {r.title}
+          <tbody>{groups.open.map((r, i) => renderRow(r, i))}</tbody>
+          {groups.closed.length > 0 && (
+            <tbody data-timesheets="groupe-fermes" id={closedGroupId}>
+              <tr>
+                <th scope="rowgroup" colSpan={week.days.length + 2}>
+                  <button type="button" className="link-button" aria-expanded={closedOpen} aria-controls={closedGroupId} onClick={() => setClosedOpen((v) => !v)}>
+                    {closedOpen ? '▾' : '▸'} Terminés et annulés ({groups.closed.length})
                   </button>
-                  {r.status !== 'open' && <span className="muted small"> ({r.status === 'done' ? 'terminé' : 'annulé'})</span>}
+                  <span className="muted small"> — un temps s’y saisit encore (saisie tardive) ; un élément terminé garde un reste nul, un annulé n’a pas de reste.</span>
                 </th>
-                {week.days.map((d, k) => {
-                  const text = cellText(r, d, draft);
-                  const invalid = parseQuantity(text) === 'invalid';
-                  const closed = closedCell(r, d);
-                  const describedBy = [access.reason ? reasonId : null, closed && anyClosed ? closedId : null].filter((x) => x !== null).join(' ');
-                  return (
-                    <td key={d} className="timesheets-num">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        className="timesheets-cell"
-                        value={text}
-                        onChange={(e) => type(r.itemId, d, e.target.value)}
-                        onKeyDown={(e) => move(e, i, k)}
-                        disabled={!writable || busy || closed}
-                        title={closed ? `Élément ${r.status === 'done' ? 'terminé' : 'annulé'} : aucun temps nouveau ne s’y saisit.` : undefined}
-                        aria-label={`${r.ref} ${r.title}, ${dayLongName(d)}, temps en ${unit}`}
-                        aria-describedby={describedBy === '' ? undefined : describedBy}
-                        aria-invalid={invalid ? true : undefined}
-                        data-row={i}
-                        data-day={k}
-                        maxLength={12}
-                        autoComplete="off"
-                      />
-                    </td>
-                  );
-                })}
-                <td className="timesheets-num" data-timesheets="total-element">
-                  {formatAmount(rowTotal(r, week.days, draft))}
-                </td>
               </tr>
-            ))}
-          </tbody>
+              {closedOpen && groups.closed.map((r, k) => renderRow(r, groups.open.length + k))}
+            </tbody>
+          )}
           <tfoot>
             <tr>
               <th scope="row">Total du jour</th>
@@ -210,11 +243,6 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           ))}
         </ul>
       )}
-      {anyClosed && (
-        <p className="muted small" role="note" id={closedId} data-timesheets="cases-fermees">
-          {CLOSED_CELL_REASON}
-        </p>
-      )}
       {otherUnitText(week.otherUnitEntries, unit) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite">
           {otherUnitText(week.otherUnitEntries, unit)} Saisissez de nouveau la case pour l’enregistrer dans l’unité de la méthode.
@@ -238,6 +266,73 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * R-d — section « À replanifier » : éléments ouverts dont la fin est passée et qui gardent un reste à faire (jour du serveur), avec deux
+ * propositions de date calculées par le produit, sans IA. « Appliquer cette date » écrit la fin par `items.update` (droit sans condition
+ * seulement) ; « Ne pas appliquer » ferme la proposition, rien n'est gardé : elle revient tant que la condition tient.
+ */
+function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
+  const projectId = ctx.project.id;
+  const toast = useToast();
+  // Relecture m4 : seuls les candidats (ouverts, reste positif) sont lus ; un enregistrement qui ne change pas cette liste ne relit rien.
+  // Une modification d'un élément, d'une capacité ou d'une affectation du projet (avis du serveur, hors temps saisis) relit la section.
+  const candidates = useMemo(() => replanCandidates(data.summary), [data.summary]);
+  const candidateKey = candidates.join(',');
+  const q = useQuery(
+    () => loadReplan(projectId, candidates),
+    [projectId, candidateKey],
+    (n) => n.some((x) => (x.projectId === projectId && !x.action.startsWith('timesheets.')) || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  usePeopleChanged(q.reload);
+  // Relance 6 (r2) : parts des affectations lues une fois par ouverture de l'onglet (dès qu'il y a un candidat), jamais à chaque changement
+  // de candidats ; relues seulement quand une affectation du projet change.
+  const hasCandidates = candidates.length > 0;
+  const shares = useQuery(
+    () => (hasCandidates ? loadShares(projectId) : Promise.resolve(null)),
+    [projectId, hasCandidates],
+    (n) => hasCandidates && n.some((x) => x.entityKind === 'resource_assignment' && (x.projectId === projectId || x.projectId === null)),
+  );
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<ReadonlyMap<string, ApiError>>(new Map());
+  const ids = useId();
+  const loaded = q.data;
+  const list = useMemo(
+    () =>
+      loaded
+        ? buildReplan({ def: ctx.method.definition, summary: data.summary, items: loaded.items, workload: loaded.workload, calendars: data.calendars, people: loaded.people, assignments: shares.data ?? null })
+        : null,
+    [loaded, ctx.method.definition, data.summary, data.calendars, shares.data],
+  );
+  if (!q.data || list === null || list.text === null) return null;
+  const apply = async (e: ReplanEntry, date: string) => {
+    if (!e.endKey) return;
+    setBusy(true);
+    const err = await applyEnd({ id: e.itemId, rev: e.rev }, e.endKey, date);
+    setBusy(false);
+    const next = new Map(errors);
+    if (err) next.set(e.itemId, err);
+    else next.delete(e.itemId);
+    setErrors(next);
+    if (!err) toast.success(`Fin de ${e.ref} mise au ${formatDateFr(date)}`);
+  };
+  return (
+    <ReplanView
+      ids={ids}
+      text={list.text}
+      entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
+      canApply={q.data.canApply && projectWritable(ctx.project)}
+      unit={data.summary.unit ?? ''}
+      asOf={data.summary.asOf}
+      busy={busy}
+      errors={errors}
+      onApply={apply}
+      onDismiss={(e) => setDismissed(new Set([...dismissed, e.itemId]))}
+      onOpen={(e) => ctx.openItem(e.itemId)}
+    />
   );
 }
 
@@ -309,7 +404,8 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
       <p className="muted small">
         Prévu : la charge saisie sur l’élément. Réalisé : la somme des temps saisis, toutes personnes confondues. Reste à faire : prévu moins réalisé, jamais
         négatif, tant qu’il n’est pas réestimé par la personne en charge de l’élément ou par un responsable du projet. Écart : réalisé plus reste à faire, moins
-        prévu.
+        prévu. Un élément terminé compte dans la charge totale et la charge réalisée, pas dans la charge restante (reste nul). Un élément annulé est retiré
+        du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
       <ErrorBanner error={error} title="Modification non enregistrée." />
       {summary.rows.length === 0 ? (
@@ -350,8 +446,8 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                       <span className="ref">{r.ref}</span> {r.title}
                     </button>
                   </th>
-                  <td className="timesheets-num" data-col="prevu">
-                    {amount(r.planned)}
+                  <td className="timesheets-num" data-col="prevu" data-compte={r.plannedCounted === false && r.planned !== null ? 'non' : undefined}>
+                    {plannedText(r, formatAmount)}
                   </td>
                   <td className="timesheets-num" data-col="realise">
                     {formatAmount(r.actual)}
@@ -389,14 +485,14 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
               <tr>
                 <th scope="row">Total des éléments affichés</th>
                 <td className="timesheets-num" data-col="prevu">
-                  {formatAmount(summary.totals.planned)}
+                  {formatAmount(summary.totals.planned)} <span className="muted small">{FOOTER_WORDS.planned}</span>
                 </td>
                 <td className="timesheets-num" data-col="realise">
-                  {formatAmount(summary.totals.actual)}
+                  {formatAmount(summary.totals.actual)} <span className="muted small">{FOOTER_WORDS.actual}</span>
                 </td>
                 {showMine && <td />}
                 <td className="timesheets-num" data-col="reste">
-                  {formatAmount(summary.totals.remaining)}
+                  {formatAmount(summary.totals.remaining)} <span className="muted small">{FOOTER_WORDS.remaining}</span>
                 </td>
                 <td />
                 <td className="timesheets-num" data-col="ecart">
@@ -407,6 +503,11 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
             </tfoot>
           </table>
         </div>
+      )}
+      {cancelledVarianceText(summary.rows) && (
+        <p className="timesheets-note" role="note" data-timesheets="annule-ecart">
+          {cancelledVarianceText(summary.rows)}
+        </p>
       )}
       {(otherUnitText(summary.otherUnitEntries, unit) || summary.otherUnitEstimates > 0) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite-tableau">
@@ -496,6 +597,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const choose = week.canManage && week.people.length > 0;
   return (
     <div className="timesheets">
+      <ReplanSection data={data} ctx={ctx} />
       <section className="timesheets-block" aria-labelledby={`${ids}-title`} data-timesheets="semaine">
         <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
