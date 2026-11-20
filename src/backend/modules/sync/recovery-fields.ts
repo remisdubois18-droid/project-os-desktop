@@ -554,6 +554,10 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // L'événement porte ses changements par clé (`weather`, `weatherNote`).
   'report.update': update('weatherNote'),
   'report.remove': none(),
+  /* ------------------------------------------------------------ BAO-9 — Phrase d'envoi du compte rendu (`mailsend_phrases`, relance D-264/D-265, R-2) ; ajouts seulement */
+  // L'événement porte le changement de la clé `body` (texte saisi, enregistré tel quel ; `null` : réglage retiré).
+  'mailsend.setProjectPhrase': update('body'),
+  'mailsend.setWorkspacePhrase': update('body'),
   /* ------------------------------------------------------------ RES-PERS — Liste des personnes (tables propres au poste `people`, `people_aliases`) */
   'people.add': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
   'people.rename': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),

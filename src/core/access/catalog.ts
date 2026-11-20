@@ -1213,6 +1213,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'report.latestByProject': r('Lire la météo des projets (portefeuille)', 'projects', WS, { anyScope: true }),
   // --- Fin du bloc BAO-7. ---
 
+  // --- Chantier BAO-9 (relance D-264/D-265, R-2 ; UC-25, UC-32) : phrase d'envoi du compte rendu ; ajouts seulement, groupe existant. ---
+  // Lecture comme `communications.list` (projet ; sans projet : l'espace, page « Connecteurs ») ; réglage du projet comme
+  // `communications.update` (Responsable de projet, pas le Contributeur ni l'Observateur, B4) ; réglage de l'espace :
+  // administration, comme `workspace.rename`. Un refus ne lit rien : ni l'existence ni le texte d'une phrase réglée.
+  'mailsend.phrase': r('Lire la phrase d’envoi du compte rendu', 'communications', optProject()),
+  'mailsend.setProjectPhrase': w('Régler la phrase d’envoi du compte rendu du projet', 'communications', project()),
+  'mailsend.setWorkspacePhrase': a('Régler la phrase d’envoi du compte rendu de l’espace', 'communications'),
+  // --- Fin du bloc BAO-9. ---
+
   /* ---------------------------------------------------------------- Recherche globale (module `search`, T10) */
   // Lecture seule, accordée à tout compte actif (comme `projects.list`) : sans cela, chaque rôle déjà créé devrait être réédité
   // pour que la recherche existe en équipe. Elle n'ouvre rien par elle-même : le résultat est **filtré objet par objet et champ par

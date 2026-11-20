@@ -373,6 +373,8 @@ const INTEGRATED: Record<string, string> = {
   'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
+  // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
+  'mailsend.0001_init': 'c5df79d43d8c017a4f48d47f1b3c9d797d6840c36f9bcf8753845d45699cbc85',
 };
 
 /**
