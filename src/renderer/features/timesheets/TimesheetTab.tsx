@@ -274,7 +274,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
  * propositions de date calculées par le produit, sans IA. « Appliquer cette date » écrit la fin par `items.update` (droit sans condition
  * seulement) ; « Ne pas appliquer » ferme la proposition, rien n'est gardé : elle revient tant que la condition tient.
  */
-function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
+export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'calendars'>; ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
   // Relecture m4 : seuls les candidats (ouverts, reste positif) sont lus ; un enregistrement qui ne change pas cette liste ne relit rien.
