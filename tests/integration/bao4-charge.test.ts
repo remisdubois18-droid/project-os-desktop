@@ -13,7 +13,6 @@ import { ACCESS_PRESETS } from '../../src/core/access';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadSummary } from '../../src/core/contracts/api/finance';
 import type { SharedWorkload } from '../../src/core/contracts/api/portfolio';
-import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
 import { periodOf } from '../../src/core/finance';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -28,6 +27,7 @@ const LATE = 'ce reste est compté « non planifié », il n’est reporté sur 
 
 let env: TestEnv | undefined;
 afterEach(() => {
+  vi.useRealTimers();
   env?.cleanup();
   env = undefined;
 });
@@ -118,6 +118,9 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
   });
 
   it('le lecteur des restes ne rend que les éléments demandés, et rien quand le module ne le fournit pas', async () => {
+    // Relance 7 (n4) : horloge fixée (seule `Date`), jeudi 19 novembre 2026, 23 h 59 du poste — jamais de bascule de minuit entre la lecture du
+    // serveur et l'attente. 23 h 59 locales : le jour UTC peut déjà être le lendemain, le jour attendu reste le jour local.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 19, 23, 59, 0) });
     const w = await solo();
     const a = await w.action('Migration', { responsable: 'Claire', charge: 10, echeance: FAR });
     const b = await w.action('Recette', { responsable: 'Paul', charge: 4, echeance: FAR });
@@ -127,7 +130,7 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     expect([...source.forProject(w.alpha)!.byItem]).toEqual([[a.id, 6], [b.id, 3]]);
     expect([...source.forProject(w.alpha, (id) => id === b.id)!.byItem]).toEqual([[b.id, 3]]);
     // Jour **local** du poste (comme les réunions et les rapports), jamais le jour UTC.
-    expect(source.forProject(w.alpha)!.asOf).toBe(toIsoDate(new Date()));
+    expect(source.forProject(w.alpha)!.asOf).toBe('2026-11-19');
     expect(source.forProject('inconnu')).toBeNull();
     expect(NO_REMAINING_SOURCE.forProject(w.alpha)).toBeNull();
   });
@@ -210,6 +213,8 @@ describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit l
   };
 
   it('élément en retard sans aucun temps : « non planifié » au portefeuille comme dans l’onglet « Charge » ; cellule du portefeuille = cellule de l’onglet', async () => {
+    // Relance 7 (n4) : horloge fixée (seule `Date`), jeudi 19 novembre 2026, 10 h du poste : le jour de la phrase ne bascule jamais à minuit.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 19, 10, 0, 0) });
     const w = await solo();
     const late = await w.action('En retard', { responsable: 'Claire', charge: 10, debut: '2019-12-30', echeance: PAST });
     await w.action('À venir', { responsable: 'Claire', charge: 2, echeance: FAR });
@@ -218,7 +223,7 @@ describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit l
     expect(finCells(fin, 'Claire')).toEqual({ cells: [[periodOfWeek(FAR), 2]], unscheduled: 10 });
     expect(sharedCells(shared, 'Claire')).toEqual(finCells(fin, 'Claire'));
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
-    expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain(`avant le ${formatDateFr(toIsoDate(new Date()))}`);
+    expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain('avant le 19/11/2026');
     // Limite (D15 ouverte) : les temps passés ne sont pas repris au portefeuille — la phrase le dit.
     expect(shared.explanations.some((e) => e.includes('les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici'))).toBe(true);
   });
