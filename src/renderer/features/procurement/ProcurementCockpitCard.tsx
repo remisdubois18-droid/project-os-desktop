@@ -1,9 +1,10 @@
 /**
  * Encart « Marchés et achats » du tableau de bord (UC-15, UC-18, BAO-10) : nombre de marchés ouverts, consommé et alertes,
- * issus du même calcul que l'onglet (`procurement.summary`). Lecture facultative : `callIfAllowed`, jamais un appel « pour
+ * issus du même calcul que l'onglet (`procurement.summary`) ; chiffres par `procurementCockpitFigures` du noyau (même règle que
+ * l'export du tableau de bord, demande BAO-16-R3). Lecture facultative : `callIfAllowed`, jamais un appel « pour
  * voir » qui inscrirait un refus au Journal ; sans le droit, l'encart le dit sans rien appeler.
  */
-import { openContractsTotal } from '../../../core/procurement';
+import { procurementCockpitFigures } from '../../../core/procurement';
 import { formatAmount } from '../../../core/finance/format';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
@@ -30,27 +31,25 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     );
   }
-  const alerts = [...s.alerts].sort((a, b) => (a.level === b.level ? 0 : a.level === 'danger' ? -1 : 1));
-  const danger = alerts.some((a) => a.level === 'danger');
-  const open = s.contracts.filter((c) => c.open);
-  const sum = (k: 'consumed' | 'invoiced') => openContractsTotal(s.contracts, k);
+  const f = procurementCockpitFigures(s);
+  const alerts = f.alerts;
   return (
-    <DashboardCard title={TITLE} count={alerts.length || undefined} tone={danger ? 'danger' : alerts.length ? 'warning' : undefined} testId="marches">
+    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches">
       <dl className="cockpit-figures">
         <div>
           <dt>Marchés ouverts</dt>
-          <dd data-measure="marches-ouverts">{open.length}</dd>
+          <dd data-measure="marches-ouverts">{f.openContracts}</dd>
         </div>
         <div>
           <dt>Consommé (marchés ouverts)</dt>
           <dd data-measure="consomme">
-            {formatAmount(sum('consumed'))} {s.currency}
+            {formatAmount(f.consumed)} {f.currency}
           </dd>
         </div>
         <div>
           <dt>Facturé (marchés ouverts)</dt>
           <dd data-measure="facture">
-            {formatAmount(sum('invoiced'))} {s.currency}
+            {formatAmount(f.invoiced)} {f.currency}
           </dd>
         </div>
       </dl>
