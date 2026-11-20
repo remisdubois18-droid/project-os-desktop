@@ -338,6 +338,17 @@
   lire l'onglet filtré, il faut que le centre laisse passer la lecture (règle du catalogue ou porte de `access/service.ts`, hors
   des fichiers du chantier), de la même façon pour `finance.workload` ; le service filtre déjà élément par élément.
 
+## Demandes reçues
+
+Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- **R-a3 (de BAO-4, relance D-264/D-265)** — pour **BAO-5 étape 2**, réduite au coût : totaux du coût (`src/core/resources/cost.ts`
+  l. 154, 216). **Lecture d'ORCH de D-264 q. 11, à corriger par le propriétaire s'il l'entend autrement** : le coût total et le coût
+  réalisé comptent les tâches terminées, le coût restant ne les compte pas ; `includeDone` n'y a plus d'effet (D-265, question 14 de
+  BAO-4 : « Non, jamais ») ; le coût par élément « terminés compris » (forme exigée par BAO-24) reste. À faire après l'étape R-a de
+  BAO-4 intégrée (la charge partagée du portefeuille, `src/core/portfolio/workload.ts`, est corrigée par R-a elle-même). Source :
+  `docs/chantiers/BAO-4-TEMPS-PASSES.md`, « Contrats partagés et titulaires (toute la relance) ».
+
 ## Questions au propriétaire
 
 1. **Taux par personne ou par profil ?** Un taux par personne (« Marie : 450 € par jour »), ou un taux par profil (« chef de projet
@@ -596,3 +607,4 @@
   non lu en droit partiel (D9) ; montant du taux gardé au journal local du poste (D8).
 
   **Décisions encore ouvertes** : questions 1 à 7 (la 5 réécrite) ; demandes D1 à D9.
+- 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*

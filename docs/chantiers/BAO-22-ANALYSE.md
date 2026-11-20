@@ -266,6 +266,147 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
   les adapte.
 - Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22`.
 
+## Relance D-264 (moment A du 2026-11-20)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `integ-g54` (produit assemblé de la vague D-262,
+non poussé), où les étapes 1a, 1b et 2 et les relances 1 à 3 de BAO-22 sont présentes ; l'onglet est aujourd'hui toujours
+présent (`src/renderer/features/analyses/index.tsx` l. 19 : `isAvailable: () => true`). Rien n'est construit ici.
+
+**Décisions citées (D-264, mot pour mot)** — Analyses (BAO-22) :
+
+- Ishikawa et matrice (question 1) : « les deux laisser le choix a l'utilisateur celons ces préférences » ;
+- onglet « Analyses » (question 2) : première réponse « si c'est activé tout le temps et que ces des choses qui sont pas prisent
+  en compte dans la méthode sa alourdi le tout ? peut être un risque pour un chef de projet débutant du coup », précision :
+  « Selon la méthode (Recommandé) » (option : « Activé dans le Studio ; absent par défaut des méthodes simples, présent dans les
+  méthodes complètes. ») ;
+- Pareto à plus de 50 catégories (question 3) : « Refuser avec une phrase (Recommandé) » — déjà appliqué (relance 1) : **confirmé**,
+  aucun code de plus.
+- Ligne « À faire » de D-264 : « BAO-22 (dessin au choix : chantier à part ; onglet « Analyses » selon la méthode) ».
+
+**UC** : rattachement inchangé (UC-17, UC-18, UC-19, aucun UC clos). **Niveau proposé : N1, Opus 5.5, effort moyen** — règle
+d'affichage d'un onglet, un réglage du Studio et un contrôle de bloc de méthode ; ni sécurité, ni droit, ni donnée personnelle
+nouvelle.
+
+### Étape R-1 — onglet « Analyses » selon la méthode (à lancer)
+
+**Méthodes simples et complètes, d'après `src/core/methods/`** (vérifié) :
+
+- **méthodes simples** = les méthodes **fournies d'office** de `src/core/methods/builtin/` : « Méthode simple » (`builtin.simple`),
+  « Méthode par phases » (`builtin.phases`), « Méthode vierge » (`builtin.blank`), « Tableau libre » (`builtin.board`) ;
+- **méthodes complètes** = les méthodes **prêtes à l'emploi** de la bibliothèque `src/core/methods/library/` (clés `pret.*`, que STU
+  nomme « méthodes complètes », registre `UC04.methodes-pretes`) : Étapes contrôlées (`pret.etapes`), Management de projet
+  (`pret.cinq_temps`), Cycle en V (`pret.cycle_v`), Services et changements (`pret.services`), Agile itératif (`pret.agile`), Agile à
+  échéance fixe (`pret.agilepm`), Équipes d'équipes agiles (`pret.safe`), Scrum (`pret.iterations_courtes`), Kanban
+  (`pret.flux`), Hybride (`pret.hybride`) — toutes leurs versions (16 fichiers).
+
+**Ce qui change dans le produit (comportement attendu, vérifiable)** — **règle tranchée par la coordination (option A de l'ancienne question 5, retirée)** *(Orchestrateur, moment A, D-264, après relecture.)* :
+
+1. L'onglet « Analyses » est présent si : (a) la méthode du projet porte un bloc **`modules.analyses`** (activé dans le Studio) ;
+   **ou** (b) la méthode n'en porte pas et c'est une méthode **complète** de la bibliothèque : clé qui commence par le
+   préfixe réservé `pret.` (`METHOD_LIBRARY_PREFIX`), lu par une constante locale comme `src/core/documents/field-controls.ts`
+   l. 73-74, **pas** par `isLibraryKey` (`src/core/studio/library.ts` l. 12-14), dont l'import chargerait toute la bibliothèque dans
+   l'interface *(Orchestrateur, moment A, D-264, après relecture.)* — sans nouvelle version des méthodes figées ; **ou** (c) le projet **a déjà des analyses**
+   (`ctx.moduleData.analyses`, écart EC-21 : aucune donnée n'est cachée par la règle nouvelle).
+2. Absent par défaut des méthodes simples (`builtin.*`) et des méthodes de l'espace qui n'ont pas le bloc. Un projet d'aujourd'hui
+   sur une méthode simple qui a des analyses garde l'onglet (point 1 c).
+3. **Studio** : un emplacement dans l'onglet « Types d'objets » (comme le bloc « Marchés et achats » de BAO-10,
+   `src/renderer/features/procurement/index.tsx` l. 29, `ProcurementStudioInsert.tsx`) : case « Onglet « Analyses » dans les
+   projets de cette méthode » ; cochée, le brouillon reçoit `modules.analyses: {}` ; décochée, le bloc est retiré. Une phrase dit
+   qu'il est utile pour une méthode complète et peut alourdir une méthode simple (réponse du propriétaire). Le bloc ne porte rien
+   d'autre (forme `{}` stricte ; contrôle de bloc refusant toute clé).
+4. Rien ne change dans les données, les droits, la réplication ni les exports.
+
+**Fichiers attribués et passages bornés** (tous dans les fichiers du chantier ; lignes vérifiées)
+
+- `src/renderer/features/analyses/index.tsx` : en-tête l. 1-5 (« dans chaque projet quelle que soit sa méthode ») et
+  `isAvailable` l. 19 ; `studioInserts` nouveau (cible `'types'`, l'une des deux cibles existantes, `features/types.ts` l. 66).
+- `src/renderer/features/analyses/AnalysesStudioInsert.tsx` (nouveau).
+- `src/core/analyses/config.ts` (nouveau, pur) : forme du bloc et `validateAnalysesBlock`.
+- `src/backend/modules/analyses/index.ts` : `hasProjectData` (une ligne `SELECT 1 FROM analyses WHERE project_id = ? LIMIT 1`,
+  modèle `documents/index.ts` l. 390) et `validateMethodBlock` (crochet existant, `src/backend/modules/types.ts` l. 765, modèle
+  `procurement`). Rien d'autre.
+- `docs/guide/06-risques-budget.md` (section du chantier, l. 493-497) : « dans chaque projet quelle que soit sa méthode » corrigé ;
+  `docs/guide/03-methodes-studio.md` : **non attribué** ; la phrase sur la case du Studio va dans la section du chantier, ou en
+  Demande R-2 si la coordination veut une ligne au chapitre du Studio.
+- `src/core/methods/**` : **non touché** (aucune version nouvelle, règle 1 b).
+- Passages bornés sur trois e2e d'autres responsables (`tranche1.spec.ts` l. 192-196, `onglets-plus.spec.ts` l. 37,
+  `ux-six-familles.spec.ts` l. 87-88) : voir « Essais rouges d'abord ». *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Contrats partagés touchés** : aucun (`modules` est déjà un enregistrement libre du contrat des méthodes ; le contrôle passe par
+le crochet du module).
+
+**Essais rouges d'abord**
+
+- Unitaires (`tests/unit/bao22-*.test.ts`) : `validateAnalysesBlock` — `{}` accepté, `{ x: 1 }` refusé avec une phrase.
+- Unit-web (`tests/unit-web/bao22-*.test.tsx`) : `isAvailable` — `builtin.simple` sans données : absent ; `builtin.simple` avec
+  `moduleData.analyses` : présent ; `pret.hybride@1.0.0` : présent ; méthode d'espace avec le bloc : présente ; sans le bloc :
+  absente ; case du Studio : bloc ajouté puis retiré. Mutations : règle 1 b retirée, règle 1 c retirée, bloc ignoré.
+- Intégration (`tests/integration/bao22-analyses.test.ts`) : `projects.get` rend `moduleData.analyses` vrai après une analyse,
+  faux avant ; méthode avec `modules.analyses: { x: 1 }` refusée à la publication.
+- E2E sur le produit construit (`tests/e2e/bao22-analyses.spec.ts`) : projet sur la méthode simple : pas d'onglet ; projet sur une
+  méthode de la bibliothèque : onglet ; méthode copiée dans le Studio avec la case cochée : onglet.
+- **Essais qui rougiront, nommés dès maintenant, avec passage borné accordé à BAO-22 par la coordination** *(Orchestrateur, moment A, D-264, après relecture.)* (lignes
+  vérifiées dans `integ-g54`) — chaque passage : la seule attente citée, rien d'autre :
+  - `tests/e2e/tranche1.spec.ts` l. 192-196 (projet sur la « Méthode vierge », l. 191) : retirer « Analyses » de la famille
+    « Pilotage » attendue (l. 196) et corriger le commentaire l. 192 (fichier COORD) ;
+  - `tests/e2e/onglets-plus.spec.ts` l. 37 (liste `TOUS` de la méthode simple, l. 33-37) : retirer « Analyses » (fichier
+    d'**ONGLETS-PLUS, actif** : la coordination l'annonce au journal de sa fiche, P-6) ;
+  - `tests/e2e/ux-six-familles.spec.ts` l. 88 (méthode simple) : retirer « Analyses » et corriger le commentaire l. 87 (COORD) ;
+  - `tests/e2e/bao22-analyses.spec.ts` l. 38 (fichier du chantier ; `radio` « Méthode simple ») : le projet est créé sur une méthode
+    `pret.*` importée (`methods.importDefinition`, comme `bao13-modeles-livrables.spec.ts` l. 32-33), pour que l'onglet y soit.
+  Autres essais qui listent les onglets d'une méthode simple (garde `tests/unit/onglets-projet-garde.test.ts` compris) : à rejouer ;
+  un rouge de plus pour cette seule raison va en demande avec sa ligne exacte.
+- Deux postes : **sans objet** (aucune donnée nouvelle ; le bloc voyage avec la méthode, chemin existant).
+
+**Export anonymisé et rejeu** : rien de nouveau (table `analyses` inchangée ; `hasProjectData` est une lecture).
+
+**Limite à écrire** : une **copie** d'une méthode de la bibliothèque faite dans le Studio reçoit une clé `user.*`
+(`src/backend/modules/studio/packs.ts` l. 273) : sans la case cochée, ses nouveaux projets n'ont plus l'onglet. Proposition : le
+Studio coche la case d'office à la copie d'une méthode `pret.*` — fichier de la coordination, **Demande R-1** (sinon limite au
+guide).
+
+### Étape future, non lancée — dessin d'Ishikawa et de la matrice, « au choix de l'utilisateur »
+
+Décision : « les deux laisser le choix a l'utilisateur celons ces préférences ». Ligne « À faire » : « dessin au choix : chantier
+à part ». **Ce chantier n'est pas lancé par cette relance** ; il sera ouvert par une fiche à part (proposé : `ANALYSES-DESSIN`,
+moment A propre), après R-1 intégrée.
+
+- Ce qu'il fera (proposition) : sur une Ishikawa ou une matrice, un choix « Tableau » / « Dessin » **gardé par personne** (une
+  préférence d'affichage, `ui.setPreferences`, jamais une donnée de l'analyse) ; le dessin est **une vue calculée** des mêmes
+  données (aucune seconde source).
+- **Réemploi de SCHEMAS : oui, pour l'Ishikawa.** Le modèle de schéma du produit (`src/core/diagrams/model.ts` : nœuds, liens,
+  arbre sans cycle, positions bornées) suffit pour une arête de poisson (effet, familles, causes), positions calculées par une
+  aide pure ; l'écrivain SVG unique (`src/core/diagrams/svg-writer.ts`, « le seul chemin par lequel un schéma devient une image »)
+  et la figure de l'impression (`figures` de `src/core/documents/print-html.ts`, CH-131) donnent l'image et le PDF. Une sorte
+  nouvelle (`kind`) du modèle, si elle est nécessaire, est un ajout au fichier de SCHEMAS (passage à demander, CH-141).
+- **Réemploi de TABLEAU-BLANC : non.** C'est un dessin libre (formes, notes, crayon) gardé comme un document : y recopier une
+  Ishikawa créerait une seconde source qui diverge des données de l'analyse.
+- **Matrice de décision** : le « dessin » le plus proche des outils existants est un graphique des scores par l'enveloppe de BAO-6
+  (`src/renderer/components/chart/**`, CH-136 : BAO-19 seul titulaire des ajouts), pas un schéma : à préciser au propriétaire
+  (question 6).
+- Niveau prévu : N1. Préalables : R-1 intégrée ; SCHEMAS intégré (fait) ; tour sur CH-131 seulement si l'export PDF du dessin est
+  dans sa mission.
+
+### Chevauchements avec les autres relances de D-264
+
+- **Méthodes de la bibliothèque** (relance 5, fiche `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`) *(Orchestrateur, moment A, D-265, renommage de la fiche.)* : la règle 1 b (bibliothèque = onglet présent, option A tranchée par la coordination) ne demande
+  **aucune** version nouvelle : les dix versions nouvelles de la bibliothèque (D-265, « Partout, en un lot ») ne portent pas
+  `modules.analyses` ; aucun ordre à respecter entre les deux. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* *(Orchestrateur, moment A, D-264, après relecture.)*
+- **BAO-16** : aucun (l'onglet « Analyses » n'a pas d'encart de tableau de bord). **BAO-24, BAO-4, BAO-9** : aucun.
+- Hors de cette liste : **ONGLETS-PLUS** (un onglet de moins sur les méthodes simples : la barre et ses essais de place ne cassent
+  pas, à rejouer) ; **SCHEMAS / TABLEAU-BLANC** pour l'étape future seulement.
+
+### Questions nouvelles au propriétaire
+
+Question 5 (« comment le produit sait-il qu'une méthode est complète ? ») **retirée** : la coordination tranche l'option A (règle
+1 ci-dessus). *(Orchestrateur, moment A, D-264, après relecture.)*
+6. **« Dessin » d'une matrice de décision** — **reportée au moment A du chantier du dessin** (`ANALYSES-DESSIN`, non lancé) ; elle
+   n'est pas posée maintenant. Options gardées pour ce moment-là : (A, recommandée) un graphique des scores (barres), à côté du
+   tableau ; (B) une grille colorée (carte de chaleur). L'option « pas de dessin pour la matrice » est **retirée** : elle contredit
+   « les deux » (D-264, question 1). *(Orchestrateur, moment A, D-265, après relecture.)*
+
+Questions **1, 2, 3 : répondues (D-264)**.
+
 ## Demandes au coordinateur
 
 - **BAO-22-D1 (à accorder avant l'étape 3)** : ajouter `analyses` à `PRINT_MODULES` (`src/backend/app/print-gate.ts` l. 42 ;
@@ -307,6 +448,8 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
   restauration faite sur B est acceptée au point et rend l'analyse identique partout (même essai).
 
 ## Questions au propriétaire
+
+> **D-264 (2026-11-20)** : questions 1, 2 et 3 répondues (D-264) ; question 6 reportée au moment A du chantier du dessin (la 5 est retirée, option A tranchée par la coordination) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
 1. **Ishikawa et matrice : tableau, ou dessin ?** Proposition appliquée en attendant : des tableaux dans ce chantier (rapides,
    accessibles, sans dépendance). Un dessin en arêtes de poisson pourrait venir plus tard, sur la base des schémas (SCHEMAS),
@@ -617,4 +760,4 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
   si BAO-17 change ses bornes. Matrice en tableaux, sans dessin (question 1). Le résumé de l'historique se lit « Analyse Matrice de décision créée ».
 - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` ; D1, D6, D7 inchangées.
 - Décisions ouvertes : questions 1 à 4 au propriétaire ; D7 ; étape 3 (après D1).
-
+- 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).

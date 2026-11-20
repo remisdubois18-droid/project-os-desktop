@@ -327,6 +327,15 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
    (« Registre des marchés ») : un nouvel onglet de vues n'apparaît que pour une méthode qui applique l'exemple ; aucune
    méthode fournie n'est modifiée.
 
+## Demandes reçues
+
+Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- **BAO-16-R3 (de BAO-16, relance D-264/D-265)** — « Marchés et achats » entre dans l'export du tableau de bord à l'**étape E4 de
+  BAO-16** (lecture `procurement.summary` sous les droits). Demande à BAO-10 : rendre lisibles par une aide du noyau
+  (`src/core/procurement/**`, par exemple `screen.ts`) les chiffres que l'encart calcule à l'écran, s'il en calcule. Source :
+  `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au coordinateur ».
+
 ## Questions au propriétaire
 
 1. **Commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi.** Proposition prudente appliquée en
@@ -486,3 +495,4 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
 - **Décisions ouvertes** : questions au propriétaire 1 à 3 (inchangées, propositions prudentes appliquées) ; Demandes 1 à 5.
   Choix de forme à confirmer par la coordination : un type de pièce = une nature ; consommé = max(commandé, facturé) ;
   plafond par défaut = montant actuel ; sans horizon, alerte de préavis seulement une fois passée.
+- 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*

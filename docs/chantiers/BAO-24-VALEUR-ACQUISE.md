@@ -247,11 +247,134 @@
   `tests/unit-web/bao-6-graphiques.test.ts`, e2e `finance.spec.ts`, `bao8-budget-complet.spec.ts`.
 - Fin : `node scripts/controle/check-overlaps.mjs --statique`.
 
+## Relance D-264 (moment A du 2026-11-20)
+
+Préparée par la coordination (procédure CTRL-5, moment A, `docs/chantiers/controle/PROCEDURE.md` ; P-7 : relance = lancement).
+Arbre lu : `integ-g54`, produit assemblé de la vague D-262 (non poussé), où l'étape 1 (`src/core/finance/earned-value.ts`) est
+présente. Rien n'est construit ici : la section dit la mission de la relance, la session l'exécute.
+
+**Décisions citées (D-264, `docs/DECISIONS.md`, réponses du propriétaire du 2026-11-20, mot pour mot)**
+
+- Question 4 (tâche terminée avec un reste saisi) : « 100 % si terminée (Recommandé) ».
+- Question 5 (dépenses d'un élément écarté ; question reformulée avec une tâche annulée ayant coûté 500 €) : « si l'argent est
+  déja depsné il faut le prendre en compte dans le calcul même si la tache est annulé car l'argent a déja été dépensé pour le
+  projet ».
+- Ligne « À faire » de D-264 : « BAO-24 (réalisé daté des éléments écartés compté dans le coût réel) ».
+
+**UC** : UC-18 (calculs visibles et cohérents) ; aucun UC clos. **Niveau proposé : N1, Opus 5.5, effort moyen** — calcul pur
+d'un fichier du noyau, sans base, sans droit ni donnée personnelle nouvelle (le coût des personnes, niveau 3, n'est pas touché :
+l'étape 2 reste à venir).
+
+**Ce qui change dans le produit (comportement attendu, vérifiable)**
+
+1. **Coût réel (CR)** : le réalisé **daté jusqu'à la date d'état incluse** d'un élément écarté de la valeur acquise — tâche ou
+   ligne annulée, tâche sans coût budgété, tâche sans date (aucune part par période), tâche sans avancement connu — **entre dans
+   le CR**, comme celui des éléments comptés. Un réalisé daté après la date d'état reste hors du CR (règle inchangée).
+2. **Ce qui ne change pas** : un élément écarté reste hors de la valeur planifiée (VP), de la valeur acquise (VA) et du budget à
+   l'achèvement (BAC) ; « 100 % si terminée » est **confirmé** (déjà appliqué : `progressOf`, `earned-value.ts` l. 186-193 ; la
+   question 4 est close, aucun code de plus).
+3. **Effet sur les indices (à écrire dans l'explication)** : la VA ne bouge pas, le CR monte du réalisé dépensé sans valeur
+   acquise en face, donc **CPI = VA ÷ CR baisse** (l'argent dépensé pour rien se voit) ; l'écart de coût (VA − CR) baisse
+   d'autant ; la projection (BAC × CR ÷ VA) monte ; le SPI et la VP ne changent pas.
+4. **Affichage « réalisé non compté »** : pour un réalisé **daté**, la mention disparaît et devient « réalisé compté au coût
+   réel : X » dans la ligne de l'élément écarté (« 1 tâche annulée : hors de la valeur acquise ; réalisé compté au coût réel :
+   500,00. ») ; elle **reste** seulement pour un réalisé **sans date** (« réalisé sans date, non compté : X ») et pour un réalisé
+   daté après la date d'état (« réalisé daté après le …, non compté : X »). L'explication du CR dit « dont X de réalisé
+   d'éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement) ».
+5. Les séries par période comptent ce réalisé dans le réalisé de sa période et dans le cumul : le CR cumulé de la période de la
+   date d'état reste égal au CR.
+
+**Proposition appliquée en attendant (détail laissé ouvert par la réponse)** : un réalisé **sans date** (`date: null`) d'un
+élément, écarté ou compté, ne peut être placé avant ou après la date d'état : il reste hors du CR, dit à part avec son montant.
+Question 6 répondue (D-265, seconde réponse « du coup on oublie les dépense non pas de date », voir plus bas) : **règle
+confirmée** — pas de refus à la saisie ; un réalisé sans date reste hors du CR, dit à part (« réalisé sans date, non compté : X »). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Fichiers attribués et passages bornés de la relance** (lignes vérifiées dans `integ-g54`)
+
+- `src/core/finance/earned-value.ts` (fichier du chantier) :
+  - en-tête l. 24-26 (« hors de **tous** les chiffres (VP, VA, CR, budget) ») : phrase corrigée (hors de VP, VA et BAC ; réalisé
+    daté compté au CR) ;
+  - boucle des tâches l. 255-294 : pour une tâche écartée (`exclude(...)` l. 258, 262, 271, 276), garder ses réalisés **datés**
+    dans une liste à part (« réalisés d'éléments écartés ») au lieu de seulement les additionner dans `spentAmount` ; les réalisés
+    sans date d'une tâche comptée (l. 281-285) inchangés ;
+  - boucle des lignes l. 298-305 : ligne annulée (l. 302) : réalisé au CR si datée ≤ date d'état ; annulée sans date ou datée
+    après : non comptée ; une ligne non annulée sans date (l. 304) reste « non compté » ; *(Orchestrateur, moment A, D-264, après relecture.)*
+  - somme du CR l. 309-329 : ajout de cette liste (jours ≤ date d'état) ;
+  - jours des séries l. 340-346 et réalisé par période l. 362-375 : la même liste comptée ;
+  - type `EarnedValueExclusion` l. 87-95 : `actualAmount` est remplacé par deux montants, `countedActual` (au CR) et
+    `uncountedActual` (sans date ou après la date d'état) — forme du noyau seulement, le contrat `finance.ts` attend l'étape 2 ;
+  - textes l. 391-401 (« réalisé non compté ») et explication du CR l. 417-420 ; texte du CPI l. 423-429 (une phrase : « compte
+    aussi l'argent dépensé sur des éléments écartés »).
+  Rien d'autre (VP, VA, BAC, prorata, arrondis, `progressOf` inchangés).
+- `tests/unit/bao24-valeur-acquise.test.ts` (fichier du chantier) : essai l. 268-297 (« annulée, sans date, sans coût, sans
+  avancement ») à **réécrire** d'abord en rouge, et son titre l. 269 (« … : hors de tous les chiffres, réalisé écarté dit ») à
+  **renommer** (par exemple « … : hors de VP, VA et BAC ; réalisé daté compté au coût réel ») *(Orchestrateur, moment A, D-264, après relecture.)* : `actualCost` attendu 3 720 au lieu de 3 300 (3 300 + 50 de la tâche annulée
+  datée + 70 de la tâche sans date datée + 300 de la ligne annulée datée ; les 20 de la ligne sans date restent hors), et les
+  montants `countedActual` / `uncountedActual` par raison. Rien d'autre à changer dans les essais existants.
+- Fichiers partagés, guide, contrat, catalogue, `check-boundaries.mjs`, `BudgetTab.tsx` : **non touchés** par cette relance.
+
+**Contrats partagés touchés** : aucun (le type est dans le fichier du noyau du chantier ; `src/core/contracts/api/finance.ts`
+n'est pas ouvert). Titulaire du futur `EarnedValueSummary` : BAO-24 à l'étape 2, après BAO-8 clos (inchangé).
+
+**Essais rouges d'abord (valeurs écrites à la main)**
+
+- Unitaires, `tests/unit/bao24-valeur-acquise.test.ts` :
+  1. cas de la question du propriétaire : cas chiffré de la fiche au 2026-03-31, plus une tâche T3 **annulée**, coût budgété
+     1 000, réalisé 500 daté du 2026-02-10 : VP = 5 000 (inchangée) ; VA = 3 500 (inchangée) ; CR = 4 300 + 500 = **4 800** ;
+     écart de coût = **−1 300** ; CPI = 3 500 ÷ 4 800 = **0,73** ; SPI = **0,70** ; BAC = **6 000** (T3 hors budget) ; projection =
+     6 000 × 4 800 ÷ 3 500 = **8 228,57** ; texte de T3 : « réalisé compté au coût réel : 500,00 » ;
+  2. même T3 avec un réalisé daté du 2026-04-05 (après la date d'état) : CR = 4 300, texte « daté après le 31/03/2026, non
+     compté » ;
+  3. réalisé sans date d'une tâche annulée : hors du CR, « réalisé sans date, non compté » ;
+  4. ligne annulée datée (planned 300, actual 300, 2026-01-10) : CR + 300, VP et VA inchangées ;
+  5. séries : réalisé de février + 500, cumul de mars = CR.
+  Mutations à tuer (au moins trois) : réalisé écarté non compté ; réalisé écarté compté après la date d'état ; réalisé écarté
+  compté dans la VP ou le BAC ; série sans ce réalisé.
+- Intégration et e2e : **sans objet** pour cette relance (aucun service, aucun écran : l'étape 2 n'est pas livrée). L'étape 2
+  reprendra le cas 1 dans `tests/integration/bao24-valeur-acquise.test.ts` et l'e2e `bao24-valeur-acquise.spec.ts`.
+- Deux postes : sans objet (aucune donnée gardée).
+
+**Export anonymisé et rejeu** : aucune donnée nouvelle, aucune table, aucune écriture : rien dans `anonymize.ts`,
+`sav-anon-inventaire.test.ts`, `sync/service.ts` ni `recovery-fields.ts`.
+
+**Chevauchements avec les autres relances de D-264**
+
+- **BAO-4 (a)** : « tâche annulée retirée du prévu ; ses heures faites restent au réalisé » est la même règle côté temps : un
+  annulé sort du prévu (ici VP et BAC) et son réalisé reste compté (ici au CR). Aucun fichier commun ; BAO-24 étape 2 lira le
+  réalisé valorisé de BAO-4 (`src/core/timesheets/valued.ts`, importé, jamais recopié). BAO-4 autorise (D-264 : « Autorisé ») la saisie sur une
+  tâche terminée ou annulée : ces temps arrivent au CR par la même règle (essai de l'étape 2). *(Orchestrateur, moment A, D-264, après relecture.)*
+- Aucun autre recoupement (BAO-16, BAO-9, méthode hybride, BAO-22).
+
+**Question 6 : répondue (D-265, 2026-11-20)**, en deux temps, mot pour mot :
+
+1. première réponse (par bouton) : « Refuser la saisie sans date » (texte : « Toute dépense doit avoir une date. ») ;
+2. question reposée par l'orchestrateur avec le constat de la coordination (« Vous avez répondu « Toute dépense doit avoir une date ».
+   Mais aujourd'hui, aucune méthode fournie n'a de case « Date » sur ses lignes de budget : toutes les dépenses y sont donc sans
+   date. Comment ajouter cette date ? » ; choix proposés : case dans les méthodes ; date fixe du logiciel ; seulement si la case
+   existe) ; réponse écrite, qui **remplace** la première : « du coup on oublie les dépense non pas de date ».
+
+**Lecture d'ORCH, à corriger par le propriétaire s'il l'entend autrement** : les deux lectures possibles (« on oublie la règle, les
+dépenses n'ont pas de date » et « on laisse de côté les dépenses sans date ») donnent le même effet : **pas de refus à la saisie** ;
+une dépense sans date reste **hors des calculs** de la valeur acquise, dite à part (« réalisé sans date, non compté : X »), comme la
+règle déjà écrite dans cette relance. Rien de plus à coder dans BAO-24 ni ailleurs. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Abandonnés (D-265)** : la règle « saisie d'un réalisé sans date refusée », la **Demande R-2** (BAO-8 : règle pure, passage borné sur
+`src/backend/modules/core/items.ts`, affichage à part avec invitation à dater), la **Demande R-3** (BAO-10 : pièces d'achat), le
+**refus d'import ligne par ligne** et l'**invitation à dater** les données anciennes ; rien à recopier dans les fiches BAO-8 ni
+BAO-10 (vérifié : aucune autre fiche ne cite ces demandes). Le constat reste utile à la coordination : aucune méthode fournie ni de
+la bibliothèque ne règle `dateField` sur ses lignes de budget (`src/core/finance/config.ts` l. 24 et 83 ; recherche dans
+`src/core/methods/` : aucune occurrence).
+
+**Questions 4 et 5 : répondues (D-264)**, voir plus haut ; la proposition de la question 5 (« il sort de tous les chiffres »)
+est remplacée par la règle de la relance.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
 
 ## Questions au propriétaire
+
+> **D-264 (2026-11-20)** : Questions 4 et 5 répondues (D-264) ; question 6 répondue (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
 1. **Comment mesurer l'avancement d'une tâche ?** Proposition appliquée en attendant : temps passé ÷ (temps passé + reste
    à faire) quand le reste à faire est saisi (BAO-4) ; sinon 0 % ou 100 % selon que la tâche est terminée. Autres choix :
@@ -308,3 +431,4 @@
     comptées comme autant d'éléments dans les écartés.
   - **Demandes** : aucune. **Questions** : 4 et 5 ajoutées (propositions appliquées, réversibles).
   - Guide : non attribué à l'étape 1 (sous-section « Valeur acquise » à l'étape 2).
+- 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
