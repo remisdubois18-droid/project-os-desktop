@@ -75,15 +75,16 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 57 au lieu de 56, sur 64 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 58 au lieu de 57, sur 64 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
     const tables = bodyOf(pathIn(kit, lend)).tables;
     expect(tables.map((t) => t.name)).toContain(COPIES);
     // 53 + 4 : `survey_defs` et `survey_responses` (SONDAGES-D8), `progress_reports` (BAO-7-D9), `analyses` (BAO-22-D5).
-    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses']));
-    expect(tables).toHaveLength(57);
+    // + 1 : `mailsend_phrases` (BAO-9 R-2, la ligne du projet seulement).
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases']));
+    expect(tables).toHaveLength(58);
     expect(tables.length).toBeLessThanOrEqual(64);
   });
 });
