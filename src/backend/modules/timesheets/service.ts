@@ -45,7 +45,7 @@ import { readDecider, readRow, type ReadDecider, type ReadRow } from './reads';
 
 /** Capacité du catalogue qui porte « saisir pour une autre personne et lire le détail de toutes ». */
 const MANAGE = 'timesheets.setFor';
-/** Capacité du catalogue de la réestimation : sans elle (compte en lecture seule), aucune ligne du tableau ne l'offre. */
+/** Capacité du catalogue de la réestimation (droit nommé, D-260, D-261) : sans elle, aucune ligne du tableau ne l'offre. */
 const REESTIMATE = 'timesheets.setRemaining';
 
 interface EntryRow {
@@ -272,7 +272,7 @@ export class TimesheetsService {
 
   /**
    * Enregistre des temps (valeurs absolues par case). `personId` absent : la personne du compte de l'appel (« chacun saisit les siens »,
-   * droit d'écrire les éléments du projet déjà contrôlé par le dispatcher : un compte en lecture seule n'arrive pas ici, D-260) ;
+   * droit nommé `timesheets.set` déjà contrôlé par le dispatcher : un compte qui ne le tient pas n'arrive pas ici, D-260 et D-261) ;
    * présent : une personne de la liste, avec le droit `timesheets.setFor` (déjà contrôlé par le dispatcher, redécidé ici sans trace).
    * Tout est refusé si une case l'est ; rien n'est écrit avant la fin des contrôles.
    */

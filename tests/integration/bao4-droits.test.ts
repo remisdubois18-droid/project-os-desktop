@@ -20,7 +20,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const RULES = buildRules(API_MODULE_PARAMS);
 const WS = { kind: 'workspace' } as const;
 const READ = { kind: 'nature', nature: 'read' } as const;
-/** Écriture des éléments (groupe « items ») : le droit qui porte la saisie de ses temps et la réestimation (D-260). */
+/** Écriture des éléments (groupe « items ») : elle porte aussi les deux droits nommés de la saisie et de la réestimation (D-260, D-261). */
 const WRITE_ITEMS = { kind: 'group', group: 'items', nature: 'write' } as const;
 /**
  * Le **droit nommé** de la saisie (D-261) : les deux capacités « Saisir ses propres temps passés » et « Réestimer le reste à faire d'un
@@ -45,12 +45,8 @@ const refused = async (p: Promise<unknown>) => {
   throw new Error('Un refus était attendu.');
 };
 
-/**
- * Permissions du compte Valideur des essais : le rôle prédéfini, **avec** le droit nommé de la saisie. Tant que la Demande D14 (deux lignes
- * dans `src/core/access/presets.ts`, hors de ce chantier) n'est pas versée, le préréglage seul ne le porte pas : il est ajouté ici, pour
- * essayer la règle du serveur. L'essai « Demande D14 » plus bas dit, lui, si le préréglage le porte.
- */
-const VALIDEUR = (preset: (key: string) => readonly AccessPermission[]): readonly AccessPermission[] => [...preset('valideur'), ...OWN_TIMES];
+/** Le rôle prédéfini « Valideur » seul : la demande D14 est versée (D-261), le préréglage porte les deux droits nommés de la saisie. */
+const VALIDEUR = (preset: (key: string) => readonly AccessPermission[]): readonly AccessPermission[] => preset('valideur');
 
 async function team() {
   env = testEnv();
@@ -97,7 +93,7 @@ async function team() {
 const presetCovers = (key: string, method: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions.some((p) => p.scope.kind === 'workspace' && !p.rule && selectorCovers(p.grant, RULES.get(method)!));
 
 describe('BAO-4 : catalogue', () => {
-  it('lectures toujours permises avec contrôle de l’appelant ; saisir ses temps et réestimer : écriture des éléments du projet (D-260) ; « pour une autre personne » : groupe Budget et charge', () => {
+  it('lectures toujours permises avec contrôle de l’appelant ; saisir ses temps et réestimer : droits nommés du groupe « items », portés par l’écriture des éléments ou par leur nom (D-260, D-261) ; « pour une autre personne » : groupe Budget et charge', () => {
     for (const m of ['timesheets.week', 'timesheets.summary']) {
       expect(RULES.get(m), m).toMatchObject({ status: 'always', nature: 'read', group: 'finance', callerChecked: true });
       expect(RULES.get(m)!.always!.length, m).toBeGreaterThan(40);
