@@ -2,78 +2,32 @@
  * Rappels du jour (A4, UC-15, UC-20, UC-29) : calcul pur, sans lecture ni écriture. Les retards et les décisions
  * attendues viennent de `computeCockpit` (aucune seconde règle de retard) ; les échéances proches, les jalons et les
  * réunions s'y ajoutent. Un élément n'apparaît qu'une fois, dans le premier groupe qui le concerne :
- * « En retard », « Jalons », « Réunions », « Échéances proches », « Décisions à prendre ». Les nombres de la
- * notification de bureau sont ceux de ce calcul : une seule fonction pour le centre et la notification.
+ * « En retard », « Jalons », « Réunions », « Échéances proches », « Décisions à prendre », puis « Échéances des
+ * modules » (BAO-11 : aides de la liste fermée `MODULE_DEADLINES`, chacune sous le droit de lecture qu'elle exige). Les
+ * nombres de la notification de bureau sont ceux de ce calcul : une seule fonction pour le centre et la notification
+ * (six nombres, `modules` compris).
  */
 import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
-import { dayNumber, fromDayNumber, isIsoDate } from '../domain/dates';
+import { dayNumber } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor } from '../domain/workcal-resolve';
-import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, workdaysLeft, type WorkCalendar } from '../domain/workdays';
+import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
+import type { ModuleDeadlineEntry } from './module-deadlines';
+import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
 
-/** Horizon d'une échéance proche ou d'un jalon : aujourd'hui et les `SOON_DAYS` jours de travail suivants (CAL-e, D-162 ; à ratifier). */
-export const SOON_DAYS = 3;
+export type { ModuleDeadline, ModuleDeadlineEntry, ModuleDeadlineHelper } from './module-deadlines';
+export { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
+
 /** Réunions rappelées : aujourd'hui et le prochain jour de travail (« demain » compté en jours de travail ; à ratifier). */
 export const MEETING_DAYS = 1;
-
-/**
- * Calendrier de travail de la personne nommée responsable (`null` : l'équipe), tel que l'écran l'a lu (D-136 Q1). Fabrique : `calendarOfDay`
- * (CAL-d) ou `calendarsFor` ci-dessous. Le compte est celui des règles d'échéance (`workdaysLeft`, D-132 (1)) : un seul compte, réutilisé.
- */
-export type CalendarOfPerson = (assignee: string | null) => WorkCalendar;
 
 let departure: WorkCalendar | null = null;
 /** Calendrier de départ (Q3) : lundi à vendredi, fériés de métropole proposés. Sert quand l'appelant ne donne aucun calendrier. */
 export const departureCalendarOf: CalendarOfPerson = () => (departure ??= calendarFor(null, { team: null, people: [], project: null }).calendar);
-
-/** Compte d'une ligne en jours de travail ; absent (`null` donné à l'appelant) : l'écart reste en jours du calendrier. */
-export interface ReminderWork {
-  /** `true` : l'échéance est passée (comparaison de dates, inchangée). */
-  late: boolean;
-  /**
-   * En retard : jours de travail après l'échéance jusqu'à aujourd'hui compris (0 : aucun jour travaillé depuis, donc aucun nombre à dire).
-   * Sinon : jours de travail d'aujourd'hui à l'échéance, les deux compris (D-132 (1) ; 0 si les deux sont non travaillés).
-   */
-  count: number;
-  /** Jours de travail strictement après aujourd'hui jusqu'à l'échéance comprise : sert aux horizons (« proche », « Me prévenir »). */
-  after: number;
-  /** L'échéance tombe un jour non travaillé (la date n'est jamais déplacée). */
-  off: boolean;
-  /** L'échéance est le prochain jour de travail après aujourd'hui. */
-  next: boolean;
-  /** L'échéance est le lendemain civil d'aujourd'hui. */
-  tomorrow: boolean;
-}
-
-/**
- * Compte de `date` vu d'aujourd'hui par `cal`. `undefined` si une des dates est hors de la plage du calendrier (2000 à 2999) : l'appelant garde
- * alors le compte en jours du calendrier plutôt que de s'arrêter.
- */
-export function reminderWork(cal: WorkCalendar, today: string, date: string): ReminderWork | undefined {
-  if (!isIsoDate(today) || !isIsoDate(date) || today < MIN_DATE || today > MAX_DATE || date < MIN_DATE || date > MAX_DATE) return undefined;
-  try {
-    const gap = dayNumber(date) - dayNumber(today);
-    if (gap < 0) {
-      return { late: true, count: countWorkdays(cal, fromDayNumber(dayNumber(date) + 1), today), after: 0, off: !isWorkday(cal, date), next: false, tomorrow: false };
-    }
-    const count = workdaysLeft(cal, today, date);
-    const after = count - (isWorkday(cal, today) ? 1 : 0);
-    return { late: false, count, after, off: !isWorkday(cal, date), next: gap > 0 && isWorkday(cal, date) && after === 1, tomorrow: gap === 1 };
-  } catch {
-    return undefined;
-  }
-}
-
-/** La personne nommée responsable de l'élément (champ du rôle « responsable »), sinon `null` : l'équipe. */
-export function assigneeOf(def: MethodDefinition, item: Item): string | null {
-  const key = findType(def, item.typeKey)?.roles?.assignee;
-  const value = key ? item.fields[key] : null;
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
 
 /** `calendarOf` donné, sinon le départ ; `null` : aucun calendrier (compte en jours du calendrier). */
 export function resolveCalendarOf(calendarOf: CalendarOfPerson | null | undefined): CalendarOfPerson | null {
@@ -102,6 +56,11 @@ export interface ReminderProject {
    * des jours portés par un prêt illisible) : les lignes de ce projet restent en jours du calendrier ; **une fonction**, ce calendrier (projet tenu par un prêt).
    */
   calendarOf?: CalendarOfPerson | null;
+  /**
+   * Droits de lecture du compte dans ce projet, tels que l'écran les a déjà lus (aucun appel de plus) : une aide « échéances des modules »
+   * n'est appelée que si le droit qu'elle exige (`ModuleDeadlineEntry.needs`) est acquis. **Absent** : aucune restriction (calcul pur, hors équipe).
+   */
+  canRead?: (method: string) => boolean;
 }
 
 export interface ReminderLine {
@@ -128,25 +87,11 @@ export interface Reminders {
   total: number;
 }
 
-/** Échéance rendue par l'aide d'un module : l'élément, sa date (`null` : sans date) et le titre de la ligne. */
-export interface ModuleDeadline {
-  item: Item;
-  date: string | null;
-  title: string;
-}
-
 /**
- * Aide pure « échéances des modules » (BAO-11, étape 4) : la définition, les éléments du projet (ni supprimés, ni copiés), la date du jour et le
- * calendrier des rappels du projet (`null` : jours non lus). Le groupe, le projet, l'écart et le compte en jours de travail sont posés par
- * `computeReminders` (une seule règle) ; un élément déjà placé dans un groupe précédent, ou par une aide précédente, n'y revient pas.
+ * Liste fermée des aides « échéances des modules », dans l'ordre d'appel, chacune avec le droit de lecture qu'elle exige
+ * (`ReminderProject.canRead`). Types : `module-deadlines.ts`. Un module ajoute ici une ligne, rien d'autre.
  */
-export type ModuleDeadlineHelper = (definition: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null) => ModuleDeadline[];
-
-/**
- * Liste fermée des aides « échéances des modules », dans l'ordre d'appel. Appel différé (flèche) : `src/core/raid/review.ts` importe ce fichier,
- * l'aide n'est lue qu'au calcul, jamais au chargement.
- */
-export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [(def, items, today, calOf) => riskReviewDeadlines(def, items, today, calOf)];
+export const MODULE_DEADLINES: readonly ModuleDeadlineEntry[] = [{ needs: 'risks.register', helper: riskReviewDeadlines }];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
@@ -243,7 +188,9 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     }
 
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
-    for (const helper of MODULE_DEADLINES) {
+    // Une aide dont le droit manque dans ce projet n'est pas appelée : ni ligne, ni nombre.
+    for (const { needs, helper } of MODULE_DEADLINES) {
+      if (p.canRead && !p.canRead(needs)) continue;
       for (const d of helper(def, items, today, calOf)) {
         if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
         add('modules', d.item, d.date);
