@@ -1177,6 +1177,19 @@ n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la gén
 disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
 ni image, ni lien, ni macro.
 
+### Exporter ou imprimer le tableau de bord
+
+**Exporter…**, en haut à droite du tableau de bord, enregistre le tableau de bord du jour dans un fichier : choisissez
+**PDF** (page A4 en hauteur, à imprimer ou à joindre) ou **Excel (.xlsx)** (une feuille, les tableaux l’un sous l’autre,
+toutes les valeurs écrites comme du texte), puis l’emplacement. Le fichier reprend l’avancement par type, la prochaine
+action, la prochaine réunion, le prochain jalon, les éléments en retard, les blocages et les décisions attendues —
+**listes complètes**, alors que l’écran n’en montre que les premières —, puis le **budget** et les **risques ouverts** si la
+méthode les prévoit et que votre compte les lit. Les nombres sont recalculés au moment de l’export, sur les seuls éléments
+que votre compte lit : un élément que vous ne voyez pas n’est jamais dans le fichier. Limites : les listes de vues ajoutées
+au tableau de bord par la méthode, votre disposition personnelle, la météo, les propositions et l’activité récente ne sont
+pas reprises ; les graphiques ne sont pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
+existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
+
 ## Fiche projet et historique
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et

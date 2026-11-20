@@ -377,6 +377,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.exportBoardPdf': r('Imprimer un tableau en colonnes', 'documents', project()),
   // PLAN-PDF : PDF de la frise du projet, écrit hors de l'espace ; lecture du projet de la vue (aucune écriture dans une table).
   'documents.exportTimelinePdf': r('Imprimer la frise du projet', 'documents', project()),
+  // --- Chantier BAO-16 (UC-15, UC-21, D-259) : exports et impression ; ajouts seulement, groupe existant. ---
+  // Fichier écrit hors de l'espace ; lecture du projet (aucune écriture dans une table). Budget, risques et jalon d'étape ne
+  // sont lus que s'ils sont demandés, sous leurs propres droits.
+  'documents.exportDashboard': r('Exporter le tableau de bord du projet', 'documents', project()),
+  // --- Fin du bloc BAO-16. ---
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
   'documents.addFromLibrary': w('Ajouter un modèle depuis la bibliothèque', 'templates'),
