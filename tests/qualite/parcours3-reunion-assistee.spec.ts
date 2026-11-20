@@ -7,6 +7,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { api, createWorkspace, launch, nav, sandbox, type Sandbox } from './aides';
+import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 const NOTES = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
 
@@ -22,7 +23,7 @@ async function preparer(
   // 1. Préparer et tenir la réunion R-1 : notes générales enregistrées.
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Comité du lundi');
@@ -52,7 +53,7 @@ async function preparer(
   // 3. Assistant : notes de la réunion envoyées, propositions à valider, validation humaine de l'une.
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
-  await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+  await ongletProjet(page, 'Assistants', { exact: true });
   if (opts.reunionSource) {
     // Réunion source choisie à l'écran (correction de QA-04 par M, `cae13ed`) : ses notes remplissent le texte envoyé.
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
@@ -76,11 +77,11 @@ test('parcours 3 : réunion notée, assistant local, validation humaine, même a
     const items = await api<{ ref: string; title: string; origin: { kind: string; validatedBy?: string } }[]>(page, 'items.list', { projectId });
     const action = items.find((i) => i.title === 'Envoyer le compte rendu aux participants')!;
     expect(action.origin).toMatchObject({ kind: 'proposal', validatedBy: 'Camille Test' });
-    await page.getByRole('tab', { name: 'Actions' }).click();
+    await ongletProjet(page, 'Actions');
     await expect(page.locator(`.view-list tr[data-item-ref="${action.ref}"]`)).toContainText('Alice');
-    await page.getByRole('tab', { name: 'Kanban' }).click();
+    await ongletProjet(page, 'Kanban');
     await expect(page.locator(`.kanban-card[data-item-ref="${action.ref}"]`)).toContainText('Envoyer le compte rendu aux participants');
-    await page.getByRole('tab', { name: 'Planning' }).click();
+    await ongletProjet(page, 'Planning');
     await expect(page.locator(`.timeline-row[data-item-ref="${action.ref}"]`)).toBeVisible();
     await app.close();
   } finally {
@@ -96,7 +97,7 @@ test('QA-04 garde parcours 3 : réunion source choisie à l’écran, l’action
   const s = sandbox();
   try {
     const { app, page } = await preparer(s, server, { reunionSource: true });
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: /^Propositions/ }).click();
@@ -120,7 +121,7 @@ test('témoin QA-04 : envoi par l’API avec la réunion comme source → élém
     const preview = await api<{ fingerprint: string }>(page, 'providers.preview', input);
     const run = await api<{ proposals: { id: string; title?: string; payload?: { title?: string } }[] }>(page, 'providers.run', { ...input, fingerprint: preview.fingerprint });
     await api(page, 'proposals.accept', { id: run.proposals[1]!.id });
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: /^Propositions/ }).click();

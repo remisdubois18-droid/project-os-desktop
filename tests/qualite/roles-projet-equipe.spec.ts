@@ -10,6 +10,7 @@ import { basename, join } from 'node:path';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte, donnerLeDroitDInviter } from './aides';
+import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 function methodeARoles(): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -90,7 +91,7 @@ test('rôles de projet : attribution faite sur un poste (administrateur), reçue
     // Affiché sur B dans « Phases et jalons ».
     await nav(pb).getByRole('button', { name: 'Projets', exact: true }).click();
     await pb.getByRole('button', { name: 'Projet à rôles' }).first().click();
-    await pb.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await ongletProjet(pb, 'Étapes et jalons');
     await expect(pb.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
 
   });
@@ -103,7 +104,7 @@ test('QA-06 rôles de projet : un responsable du projet attribue un rôle (écra
   await deuxPostes(async ({ pa, pb, project, lou, obs }) => {
     await nav(pb).getByRole('button', { name: 'Projets', exact: true }).click();
     await pb.getByRole('button', { name: 'Projet à rôles' }).first().click();
-    await pb.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await ongletProjet(pb, 'Étapes et jalons');
     // 2. B (Lou, responsable du projet) attribue « Chef de projet » par l'écran ; A le reçoit, tracé au nom de Lou.
     await pb.getByLabel('Personne du rôle « Chef de projet »').fill('Lou Martin');
     await pb.locator('[data-phases="roles"] tr[data-role="chef"]').getByRole('button', { name: 'Enregistrer' }).click();
