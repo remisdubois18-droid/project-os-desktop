@@ -31,3 +31,6 @@
 .analyses-family { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
 .analyses-table caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
 .analyses-table tr[data-vital="oui"] th, .analyses-table tr[data-vital="oui"] td { font-weight: 650; }
+.analyses-matrix, .analyses-matrix-edit, .analyses-matrix-result { display: grid; gap: 10px; }
+.analyses-matrix-edit select { font: inherit; }
+.analyses-matrix-aid { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
