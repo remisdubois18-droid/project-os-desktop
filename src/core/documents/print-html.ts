@@ -14,6 +14,8 @@ import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type DiagramModel } from '../diagrams';
+// BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
+import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -38,10 +40,21 @@ export interface PrintDocument {
   figures?: PrintFigure[];
 }
 
-/** Figure imprimée : un schéma validé du produit et son titre facultatif. Aucun autre champ n'est admis. */
-export interface PrintFigure {
+/**
+ * Figure imprimée : un schéma validé du produit (`model`) ou, BAO-16 (E5, ajout), un **graphique** (`kind: 'chart'`,
+ * `chart` : modèle de graphique du noyau, `core/documents/chart-svg.ts`), avec son titre facultatif. Aucun autre champ
+ * n'est admis ; jamais du SVG ni une image fournie.
+ */
+export type PrintFigure = PrintDiagramFigure | PrintChartFigure;
+export interface PrintDiagramFigure {
+  kind?: undefined;
   heading?: string;
   model: DiagramModel;
+}
+export interface PrintChartFigure {
+  kind: 'chart';
+  heading?: string;
+  chart: ChartModel;
 }
 
 /** Nombre maximal de figures par impression (choix réversible). */
@@ -139,6 +152,22 @@ export function printHtml(doc: PrintDocument): string {
       throw new PosError('VALIDATION', `Impression impossible : plus de ${PRINT_MAX_FIGURES} figures. Réduisez le contenu, puis recommencez.`, { maxFigures: PRINT_MAX_FIGURES });
     }
     for (const figure of doc.figures) {
+      // BAO-16 (E5, ajout) : figure « graphique » — modèle revalidé ici, SVG du noyau en ligne, puis tableau équivalent.
+      if (typeof figure === 'object' && figure !== null && figure.kind === 'chart') {
+        const extra = Object.keys(figure).filter((k) => k !== 'kind' && k !== 'heading' && k !== 'chart');
+        if (extra.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${extra.join(' », « ')} » (un graphique est un modèle de graphique, jamais une image fournie).`);
+        const chart = checkChartModel(figure.chart);
+        if (figure.heading !== undefined) push(`<h2>${cell(String(figure.heading))}</h2>`);
+        const drawn = chartSvg(chart, { title: figure.heading !== undefined ? String(figure.heading) : chart.title });
+        push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
+        const equivalent = chartTable(chart);
+        push('<table><thead><tr>');
+        for (const c of equivalent.columns) push(`<th>${cell(c)}</th>`);
+        push('</tr></thead><tbody>');
+        for (const r of equivalent.rows) push(`<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`);
+        push('</tbody></table>');
+        continue;
+      }
       const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model') : [''];
       if (unknown.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${unknown.join(' », « ')} » (une figure est un modèle de schéma, jamais une image fournie).`);
       // Le modèle est revalidé ici, quel que soit l'appelant ; le SVG vient du noyau et de lui seul.

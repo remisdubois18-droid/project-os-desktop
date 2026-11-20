@@ -7,7 +7,7 @@
  * - **le serveur ne croit pas l'écran** : l'écran envoie un projet, des choix (encarts) et des identifiants, jamais du
  *   texte à imprimer ; le serveur relit tout sous les droits du compte (`ctx.app.call`) ;
  * - **aucun refus inscrit au Journal pour voir** (piège D-257) : une lecture facultative (jalon d'étape, budget, risques,
- *   propositions, dernières modifications, documents, météo, marchés et achats) n'est faite que si elle est demandée dans `sections` et que son encart est
+ *   propositions, dernières modifications, documents, météo, marchés et achats, graphique du budget) n'est faite que si elle est demandée dans `sections` et que son encart est
  *   affiché ; l'écran ne la demande que si le compte a le droit (`permissionFor`) ;
  * - PDF : document imprimable commun (`printHtml`), port d'impression du processus principal, contrôle `%PDF-` avant
  *   écriture ; classeur : brique commune `core/documents/print-workbook.ts` (une feuille, toute valeur en texte) ;
@@ -28,9 +28,10 @@ export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
  * `phases.overview`), `budget` (`finance.budget`), `risks` (`risks.register`, risques ouverts), `proposals`
  * (`proposals.list`, propositions en attente), `activity` (`history.list`, 8 dernières modifications), `documents`
  * (`documents.list`, documents à examiner, étape E2), `weather` (`report.latest`, météo du dernier point, étape E3),
- * `procurement` (`procurement.summary`, marchés et achats, étape E4). Le graphique du budget suit à l'étape E5 (D-265).
+ * `procurement` (`procurement.summary`, marchés et achats, étape E4), `budgetChart` (`finance.budget`, graphique du budget
+ * dans le PDF et ses valeurs en tableau dans le classeur, étape E5, D-265).
  */
-export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement'] as const;
+export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
 /** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */

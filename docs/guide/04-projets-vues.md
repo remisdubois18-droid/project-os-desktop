@@ -1218,8 +1218,9 @@ que votre compte lit : un élément que vous ne voyez pas n’est jamais dans le
 vous voyez** : les encarts de la méthode (listes de vues comprises, en entier), dans votre ordre, sans ceux que vous avez
 masqués par « Personnaliser le tableau de bord », avec « À vérifier », les propositions à valider (avec leur origine), les
 dernières modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq).
-Limites : les graphiques ne sont pas dans le fichier ; la section « Répartition des cartes du tableau », sous les encarts,
-n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
+Le graphique du budget est dans le PDF, après les tableaux, suivi de son tableau de valeurs ; dans le classeur Excel, ses
+valeurs sont un tableau (sans image ni formule) ; si votre compte ne lit pas le budget, ni le graphique ni ses valeurs ne
+sont dans le fichier. Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
 **Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de

@@ -142,9 +142,11 @@ describe('lectures demandées par l’écran', () => {
     const def = hybride_1_0_0;
     state.allowed = new Set(['finance.budget', 'risks.register', 'proposals.list', 'history.list', 'phases.overview']);
     const shown = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    expect((await dashboardExportSections(shown, 'p')).sort()).toEqual(['budget', 'milestone', 'risks'].sort());
+    // Étape E5 : l'encart « Budget » affiché demande aussi son graphique (`budgetChart`, même droit `finance.budget`).
+    expect((await dashboardExportSections(shown, 'p')).sort()).toEqual(['budget', 'budgetChart', 'milestone', 'risks'].sort());
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:finance'] }), methodVersion: def.version });
     expect(await dashboardExportSections(hidden, 'p')).not.toContain('budget');
+    expect(await dashboardExportSections(hidden, 'p')).not.toContain('budgetChart');
     state.allowed.delete('risks.register');
     expect(await dashboardExportSections(shown, 'p')).not.toContain('risks');
   });
