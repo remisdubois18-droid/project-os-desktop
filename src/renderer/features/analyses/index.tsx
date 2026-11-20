@@ -1,9 +1,12 @@
 /**
  * Module d'interface « analyses » — responsable : chantier BAO-22 (D-259 ; rattaché à UC-17, UC-18, UC-19, aucun UC clos).
- * Onglet de projet « Analyses » (groupe « Pilotage », ordre 38), dans chaque projet quelle que soit sa méthode (question 2 au
- * propriétaire, proposition appliquée en attendant).
+ * Onglet de projet « Analyses » (groupe « Pilotage », ordre 38), selon la méthode (relance D-264, étape R-1 ; réponse du
+ * propriétaire « Selon la méthode ») : présent si la méthode porte le bloc `modules.analyses` (case du Studio), si c'est une
+ * méthode complète de la bibliothèque (`pret.*`), ou si le projet a déjà des analyses (`analysesTabAvailable`).
  */
+import { analysesTabAvailable } from '../../../core/analyses/config';
 import type { FeatureModule } from '../types';
+import { AnalysesStudioInsert } from './AnalysesStudioInsert';
 import { AnalysesTab } from './AnalysesTab';
 import './analyses.css';
 
@@ -16,8 +19,10 @@ export const analysesFeature: FeatureModule = {
       label: 'Analyses',
       order: 38,
       group: 'pilotage',
-      isAvailable: () => true,
+      isAvailable: (ctx) =>
+        analysesTabAvailable({ methodKey: ctx.method.key, modules: ctx.method.definition.modules, hasData: ctx.moduleData.analyses === true }),
       render: (ctx) => <AnalysesTab ctx={ctx} />,
     },
   ],
+  studioInserts: [{ key: 'analyses-block', target: 'types', order: 45, render: (ctx) => <AnalysesStudioInsert {...ctx} /> }],
 };
