@@ -322,7 +322,10 @@ sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi,
 La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
 texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce ; essayé contre un serveur
-simulé seulement.
+simulé seulement. **Défaut connu, en document Word** : le fichier Word d’une même version n’est pas refait à l’identique
+d’une seconde à l’autre ; si plus de deux secondes environ passent entre l’aperçu et l’envoi, l’envoi est refusé
+(« revoyez l’aperçu »), et rien ne part. La **page web** n’a pas ce défaut. Il touche aussi le panneau Outlook ; sa
+correction est demandée.
 
 ## Outlook et Microsoft 365 — simulé seulement
 

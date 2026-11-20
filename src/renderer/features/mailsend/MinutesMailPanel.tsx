@@ -161,7 +161,7 @@ export function MinutesMailForm(props: {
               Envoi par : {route.label}
             </p>
           )}
-          {version === null || props.minutes !== 'published' ? (
+          {version === null ? (
             <div className="send-mail-actions" data-mailsend-no-minutes>
               <span className="small" role="status" data-mailsend-minutes={props.minutes}>
                 {noMinutesMessage(props.minutes === 'published' ? 'none' : props.minutes)}
