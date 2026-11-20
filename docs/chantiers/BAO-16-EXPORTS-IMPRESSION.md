@@ -525,6 +525,22 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
   donner sa zone au bouton « Imprimer » ; aucune autre ligne existante du fichier n'est changée.
   **Acceptée par la coordination (D-262)** : l'enveloppe reste ; passage accordé, écrit au journal (relance 1).
 
+- **BAO-16-D7 (session, relance D-264 E1, 2026-11-20)** — `tests/unit/dashboard.test.ts` (fichier de la coordination, hors
+  BAO-16) devient rouge par l'effet **voulu** du passage sur `src/core/domain/dashboard.ts` (liste `MODULE_DASHBOARD_CARDS`
+  rangée par rang : Météo 5, Risques 20, Budget 30, Marchés et achats 34, Documents 40). Lignes exactes à adapter :
+  l. 57-59 (`'Documents à examiner'` puis `'Météo du projet'`) → `'Météo du projet'` puis `'Documents à examiner'` ;
+  l. 66 → `['decisions', 'module:reports', 'module:risks', 'module:documents', 'alertes']` ; l. 114 → « encarts
+  disponibles : reports, risks, finance, procurement, documents ». Rien d'autre dans ce fichier ne dépend de l'ordre.
+- **BAO-16-D8 (session, relance D-264 E1)** — `src/renderer/features/projects/CockpitView.tsx` : outre le passage accordé (règle
+  par défaut, import), la ligne de montage existante du bouton reçoit un attribut :
+  `<DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />` (la
+  boîte calcule le plan par `dashboardExportPlan`, qui a besoin de `moduleData`). Ligne modifiée et annoncée ; à accepter
+  ou refaire à la fusion.
+- **BAO-16-R5 (session, relance D-264 E1)** — titulaire de `src/renderer/features/projects/history-text.ts` : déplacer
+  `PROPOSAL_SOURCE_LABELS` (l. 57) dans le noyau (par exemple `src/core/journal/`) pour que l'export écrive l'origine d'une
+  proposition (« réunion », « assistant »…) comme l'écran ; jamais recopiée. En attendant, le tableau « Propositions à
+  valider » du fichier n'a pas de colonne « Origine » (limite).
+
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
   décrites aux passages bornés, dont la l. 1100 autorisée nommément) après l'intégration de SCHEMAS T0 (préalable
@@ -860,3 +876,88 @@ la main sous Windows : toujours non faite (point ouvert du propriétaire). **Non
 registre, journal des contrats et `docs/STATUS.md` restent à l'orchestrateur. Question 2 toujours ouverte (proposition
 appliquée en attendant).
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+
+### 2026-11-20 — session BAO-16, relance D-264/D-265, étape E1 (disposition choisie) — sur `claude/bao-16-exports`
+
+Départ : `claude/scr-integration` à `a992ee7` (la branche distante `claude/bao-16-exports` à `26569c2` y est déjà contenue).
+Jeton CH-131 tenu pendant la session (`documents-exports.ts`). Seule l'étape E1 est faite ici ; E2 suit dans un commit à part ;
+E3 à E5 ne sont pas commencées. UC servi : **UC-15** (tableau de bord exporté selon la disposition choisie) ; aucun UC clos.
+CTRL-5 : branches distantes relues par leur nom (`git ls-remote`) : aucune autre ne porte la disposition dans un export.
+
+**Ce qui est livré (vérifié par les essais ci-dessous)**
+- **Règle unique de la composition par défaut** (`src/core/domain/dashboard.ts`, passage accordé) : `MODULE_DASHBOARD_CARDS`
+  reçoit `order` (rangs de l'écran 5, 20, 30, 34, 40 ; liste rangée) et `projectData: 'documents'` sur « Documents à
+  examiner » ; fonction nouvelle `projectDefaultDashboard(def, moduleData)` (Documents seulement avec un type Document ou
+  `moduleData.documents`) ; `defaultDashboard` (Studio) suit le même ordre. Appelée par `CockpitView.tsx` (passage accordé :
+  liste par défaut remplacée, import) et par le plan de l'export.
+- **Plan de l'export** `dashboardExportPlan({ def, moduleData, overlay, methodVersion })` → `{ cards, omitted, sections }`
+  (`src/core/documents/dashboard-print.ts`) : composition de la méthode ou défaut du projet, surcouche par `applyOverlay` ;
+  encart masqué absent, encart retiré ignoré, encart de module que le projet n'a pas écarté (comme l'écran), liste de vue
+  au libellé de l'encart. `sections` : lectures utiles aux seuls encarts affichés. `dashboardPrintDocument` produit les
+  tableaux **dans l'ordre du plan** ; tableaux nouveaux « À vérifier » (avec les contrôles), « Propositions à valider »,
+  « Dernières modifications » (8 au plus ; action par `journalActionText`), liste de vue (liste entière) ; un encart affiché
+  non lu dit « Votre compte ne lit pas … » ; tableau final « Encarts non repris » si `omitted` n'est pas vide.
+- **Serveur** (`bao16-dashboard.ts`) : disposition du compte lue par `ctx.app.call('ui.getPreferences')` (poste compris) ;
+  lecture facultative faite seulement si **demandée et utile à un encart affiché** ; `proposals.list` (en attente) et
+  `history.list` (`limit: 8`) nouvelles ; résultat `omitted`.
+- **Contrat** (`documents-exports.ts`, CH-131) : `DASHBOARD_EXPORT_SECTIONS` reçoit `'proposals'`, `'activity'` (les sections
+  `'documents'` à E2, `'weather'`, `'procurement'`, `'budgetChart'` à E3-E5) ; résultat de `documents.exportDashboard` :
+  `ScreenExportResult & { omitted: { label; reason }[] }`. Ligne pour le journal des contrats (§ 8) : « 2026-11-20 —
+  `documents-exports.ts` (BAO-16, CH-131, relance D-264 E1) : sections `proposals`, `activity` ajoutées ; résultat de
+  `documents.exportDashboard` complété par `omitted` ; ajouts seulement, aucun appelant à changer. »
+- **Écran** (`DashboardExportButton.tsx`) : plan calculé par `dashboardExportPlan` (disposition par `usePrefs`), boîte qui
+  nomme les encarts repris dans l'ordre et, s'il y en a, les encarts non repris ; `sections` = `plan.sections` permises
+  (`permissionFor`), table `DASHBOARD_SECTION_METHODS`.
+- **Guide** (`docs/guide/04-projets-vues.md`, passage sur la phrase « Limites ») : disposition suivie ; limites (météo,
+  marchés et achats, documents à examiner pas encore repris ; graphiques absents ; « Répartition des cartes du tableau »
+  absente).
+- **État d'E1 sur `omitted`** : « Météo du projet » et « Marchés et achats » (E3, E4) et « Documents à examiner » (E2) y
+  sont encore ; l'étape qui les reprend les retire (D-265 : branche intégrée seulement quand E1 à E5 sont vertes).
+
+**Fichiers modifiés** : `src/core/domain/dashboard.ts`, `src/core/documents/dashboard-print.ts`,
+`src/core/contracts/api/documents-exports.ts`, `src/backend/modules/documents/bao16-dashboard.ts`,
+`src/renderer/components/print/DashboardExportButton.tsx`, `src/renderer/features/projects/CockpitView.tsx`,
+`docs/guide/04-projets-vues.md`, cette fiche ; essais : `tests/unit/bao-16-disposition.test.ts` (nouveau),
+`tests/unit-web/bao-16-disposition.test.ts` (nouveau), `tests/integration/bao-16-tableau-de-bord.test.ts`,
+`tests/e2e/bao-16-tableau-de-bord.spec.ts`.
+
+**Commandes exécutées et résultats réels**
+- Rouge d'abord (essais nouveaux sur l'arbre de départ `a992ee7`, copie de travail à part) :
+  `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts tests/unit/bao-16-disposition.test.ts` → « Test Files 2
+  failed (2) ; Tests 9 failed | 9 passed (18) » (`TypeError: dashboardExportPlan is not a function` ; 9 essais d'intégration
+  rouges, dont les six nouveaux de la disposition) ; `npx vitest run tests/unit-web/bao-16-disposition.test.ts` → « Tests 26
+  failed (26) ».
+- Vert : `tests/unit/bao-16-disposition.test.ts` 12 passed ; `tests/unit-web/bao-16-disposition.test.ts` 26 passed (10
+  méthodes fournies d'office et `pret.hybride@1.0.0`, avec et sans `moduleData.documents`, plus la disposition personnelle et
+  les sections) ; `tests/integration/bao-16-tableau-de-bord.test.ts` 18 passed.
+- Voisins et gardes : `tests/unit/bao-16-classeur`, `bao-16-portefeuille-document`, `tests/unit-web/bao-16-imprimer`,
+  `bao-7-meteo-ecrans`, `ui-sombre-couleurs`, `f3-ecrans`, `tests/integration/bao-16-portefeuille`, `t4-sans-effet`,
+  `t5-sans-effet`, `f1a-sans-migration`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+  `tests/unit/onglets-projet-garde` → « Test Files 1 failed | 13 passed (14) ; Tests 2 failed | 428 passed (430) » : les deux
+  rouges sont dans `tests/unit/dashboard.test.ts`, effet voulu de l'ordre (Demande **BAO-16-D7**). Essais du guide (21
+  fichiers qui lisent `docs/guide`) : 247 passed.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- E2E : `node scripts/build.mjs` (build 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao-16-tableau-de-bord.spec.ts tests/e2e/cockpit.spec.ts tests/e2e/dashboard.spec.ts` → « 4 passed » (dont le
+  parcours nouveau : « Personnaliser le tableau de bord », « Prochaine action » masquée, « Décisions attendues » montée,
+  classeur relu dans l'ordre de l'écran ; `pret.hybride`, « Itération en cours (4) », liste entière).
+
+**Mutations** (7 tuées, 1 équivalente) :
+- M1 surcouche ignorée (`applyOverlay(…).shown` → identifiants de la méthode) : 6 rouges (unitaire + intégration).
+- M2 encarts masqués gardés : 6 rouges.
+- M3 `moduleData` ignoré dans `projectDefaultDashboard` : 9 rouges (unitaire + unit-web).
+- M4 serveur : section lue même si l'encart est masqué : 1 rouge (intégration).
+- M5 « Dernières modifications » non bornées à 8 : 1 rouge.
+- M6 rang de « Météo » retiré de la liste du noyau : 3 rouges.
+- M8 écran : toutes les sections demandées, encart masqué compris : 1 rouge (unit-web).
+- M7 (écran forcé à `moduleData.documents = true`) : **survit**, mutation équivalente — l'écran filtre aussi par
+  `isAvailable` de l'encart du module, qui lit `moduleData` ; aucune différence observable.
+
+**Limites** : « Dernières modifications » écrit le résumé (objet), le libellé de l'action, la date et l'auteur, pas la phrase
+détaillée de l'écran (`describeProjectEvent`, interface) ; « Propositions à valider » sans colonne « Origine » (Demande
+BAO-16-R5) ; « Répartition des cartes du tableau » hors de l'export (B6) ; date et heure des dernières modifications à
+l'heure du poste ; vérification à la main sous Windows non faite (point ouvert du propriétaire). **Non intégré** (D-265 :
+moment C unique après E5).
+
+**Demandes** : BAO-16-D7, BAO-16-D8, BAO-16-R5 (section « Demandes au coordinateur »). **Questions** : aucune nouvelle.
+
