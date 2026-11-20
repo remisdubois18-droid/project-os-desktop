@@ -8,12 +8,13 @@
  * plus récente reçue d'ailleurs est reprise si rien n'est en cours de saisie ; sinon la saisie est gardée et l'écran le dit.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
+import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type DecisionMatrixData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { BLANK_LINES_NOTE, cleanIshikawa, cleanPareto, cleanSwot, localDayText } from './analyses-text';
+import { BLANK_LINES_NOTE, cleanIshikawa, cleanMatrix, cleanPareto, cleanSwot, localDayText } from './analyses-text';
+import { DecisionMatrixContent } from './DecisionMatrixContent';
 import { IshikawaContent } from './IshikawaContent';
 import { ParetoContent } from './ParetoContent';
 
@@ -33,6 +34,7 @@ const KIND_EDITORS: Partial<Record<AnalysisRecord['kind'], KindEditor<any>>> = {
   swot: { render: (p) => <SwotContent {...p} />, clean: cleanSwot } satisfies KindEditor<SwotData>,
   pareto: { render: (p) => <ParetoContent {...p} />, clean: cleanPareto } satisfies KindEditor<ParetoData>,
   ishikawa: { render: (p) => <IshikawaContent {...p} />, clean: cleanIshikawa } satisfies KindEditor<IshikawaData>,
+  decision_matrix: { render: (p) => <DecisionMatrixContent {...p} />, clean: cleanMatrix } satisfies KindEditor<DecisionMatrixData>,
 };
 
 export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
