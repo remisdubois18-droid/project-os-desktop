@@ -306,7 +306,7 @@ test('deux tableaux d’un même projet : un menu, un titre à moitié saisi ou 
     const nav = pg.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
     await pg.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-    await pg.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations »' }).click();
+    await pg.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
     await expect(pg.getByRole('dialog')).toBeHidden();
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   });

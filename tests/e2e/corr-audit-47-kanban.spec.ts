@@ -50,7 +50,7 @@ async function addHybrid(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations »' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
 }

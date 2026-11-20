@@ -8,8 +8,8 @@
   d'onglets (suite de la question 4 d'ONGLETS-PLUS) sans UC métier nouveau.
 - **État** : prévu — fiche écrite le 2026-11-20 au moment A de la relance D-264 (procédure CTRL-5), élargie par D-265 ; **inscrit** au
   registre (CH-142, `UC04.bibliotheque-registre-documents`) ; passe à « actif » au lancement de la session. *(Orchestrateur, moment A, D-265, contre-relecture.)*
-  **Actif depuis le 2026-11-20** (session lancée) ; lot livré sur la branche, **non intégré** ; sept essais de la bibliothèque et trois
-  e2e attendent les Demandes 4 et 5 avant intégration (voir Journal). *(Session METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, 2026-11-20.)*
+  **Actif depuis le 2026-11-20** (session lancée) ; lot livré sur la branche, **non intégré** ; onze cas vitest (dix fichiers) et quatre
+  e2e ont été corrigés à la relance 1 (Demandes 4 et 5 faites, voir Journal). *(Session METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, 2026-11-20.)*
 - **Niveau du modèle** (proposé) : **N1, Opus 5.5, effort moyen**. Raison : dix versions nouvelles de méthodes fournies, chacune
   recopiée de la plus récente avec un seul libellé changé, et leurs essais ; ni sécurité, ni droit, ni donnée personnelle.
 - **Pourquoi une fiche nouvelle** : les méthodes de la bibliothèque (`src/core/methods/library/**`) relèvent de la fonction
@@ -160,11 +160,11 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
 
 1. **Faite (2026-11-20)** : chantier **inscrit** (CH-142, `UC04.bibliotheque-registre-documents`, état `prévu`), ligne du README des
    chantiers ajoutée, passages accordés (CH-142). *(Orchestrateur, moment A, D-265, contre-relecture.)*
-2. Guide : une phrase dans `docs/guide/03-methodes-studio.md` (l. 167-179, liste des méthodes prêtes) sur les versions nouvelles et
+2. **Faite (relance 1, 2026-11-20)** : Guide : une phrase dans `docs/guide/03-methodes-studio.md` (l. 167-179, liste des méthodes prêtes) sur les versions nouvelles et
    la migration (fichier hors attributions).
 3. BAO-13 (facultatif) : passer `bao13-modeles-livrables.spec.ts` sur `hybride_1_1_0` et retirer `cle` (l. 94), à sa prochaine
    relance.
-4. **Essais qui lisent toute la bibliothèque, rouges pour la seule raison des dix entrées nouvelles** (rejoués comme le prévoient les
+4. **Faite (relance 1, 2026-11-20, CH-142 étendu)** : essais qui lisent toute la bibliothèque, rouges pour la seule raison des dix entrées nouvelles** (rejoués comme le prévoient les
    passages bornés ; aucun n'est attribué à ce chantier, aucun n'a été modifié). Correction proposée, à confier à leur titulaire ou à
    la coordination ; **à faire avant l'intégration** de cette branche *(session, 2026-11-20)* :
    - `tests/integration/sm02-reference.test.ts` l. 23-39, 47 : `ATTENDUES` + dix `clé@version`, 27 → 37 ; et **régénérer la référence**
@@ -181,7 +181,7 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
      `['1.0.0', '1.1.0']` ; proposer d'attendre ces deux versions (la 1.0.0 reste la première, l. 65 inchangée).
    - Titre du premier cas de `tests/unit/stu-bibliotheque.test.ts` (« seize versions … ») : hors du passage borné (seul le nombre
      l. 53 l'est) ; laissé tel quel, à mettre à « vingt-six versions » si la coordination le veut.
-5. **E2E rouges pour la même raison** (vérifiés sur le produit construit ; aucun n'est attribué à ce chantier) *(session, 2026-11-20)* :
+5. **Faite (relance 1, 2026-11-20, CH-142 étendu)** : e2e rouges pour la même raison (vérifiés sur le produit construit ; aucun n'est attribué à ce chantier) *(session, 2026-11-20)* :
    - `tests/e2e/stu-bibliotheque.spec.ts` (passage borné : seul le nombre l. 37, fait) : l. 52 `toHaveCount(1)` → `toHaveCount(2)` (la
      2.0.0 et la 2.1.0 de Scrum restent proposées) ; l. 64 `.click()` → `.first().click()` (deux boutons « Ajouter à l'espace « Hybride
      : jalons et itérations » »). Les deux changements essayés dans une copie temporaire (supprimée) : **1 passed**.
@@ -229,9 +229,32 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
     `sm13-fichier-methode`, `sm13-identifiants`, `sm13-un-seul-lecteur`, `integration/stu-bibliotheque`, `g39-methodes-reference-cloture`,
     `scr-p-pack`, `stu-depart` (unitaire et intégration), `sm36-barre-et-reimport`, `aud-1-dupliquer-etape`, `d1b-*`,
     `e-methode-tableau-libre`, `unit-web/t8-planning-ecrans` ; e2e `sm12-galerie` (8 passed), `stu-depart` vert.
-  - **Rouges pour la seule raison des entrées nouvelles** : 9 cas vitest dans 8 fichiers et 4 e2e, détaillés en Demandes 4 et 5, non modifiés
+  - **Rouges pour la seule raison des entrées nouvelles** : 11 cas vitest dans 10 fichiers et 4 e2e (corrigés à la relance 1, m2), détaillés en Demandes 4 et 5, non modifiés
     (hors attributions). **L'intégration de la branche attend ces corrections.**
   - **Limites** : le parcours e2e importe les versions et crée les projets par l'API (comme BAO-13) et migre par l'API (comme la
     fiche le décrit) ; il ne passe pas par le panneau de migration. Le texte du panneau « Fournies » de la galerie décrit toujours la
     première entrée d'une clé (D-145, hors mission). Guide : Demande 2, non faite (fichier hors attributions).
   - **Questions au propriétaire** : aucune nouvelle.
+- 2026-11-20 — **relance 1** (relecture indépendante `680ad656`, CH-142 étendu ; Demandes 2, 4 et 5 traitées ; m2).
+  - **Constats traités** : (1) `sm02-reference` : `ATTENDUES` + dix `clé@version`, 27 → 37 (deux cas) ; référence `tests/fixtures/studio-reference/`
+    régénérée par `scripts/fixtures/regenerer-reference-studio.mjs` (dix fichiers ajoutés, aucun des 27 existants modifié) ; dix lignes
+    d'`ECARTS.md` (empreintes données par le script). (2) `sm13-contrat-v2` et `sm14-points-domaine` 19 → 21 ; `sm13-lecteur` et
+    `sm15-criticite` 25 → 33 ; `sm24-controles` 27 → 37 ; `sm06-changement-version` 25 → 33 — nombres exacts avec commentaire D-265 (FOURNIES
+    exclut `pret.agilepm` et `pret.safe`, donc 33 et non 35). (3) `sm31-methodes-reference` : filtre aussi `version === '1.0.0'` (l'intention : les 1.0.0 restent
+    intactes, gardée). (4) `sm36-methodes` : `['1.0.0', '1.1.0']`. (5) `e-methode-mots` : exclusion `library/*-*.1.0.ts` ajoutée au balayage et regex du
+    garde-fou l. 257 élargie à `-N.[01].0.ts` (fichiers de version seulement). (6) e2e : `stu-bibliotheque` (l. 52 : v1.0.0 absente, v2.0.0 et v2.1.0 présentes ;
+    l. 64 : bouton « … v1.0.0 » exact), `corr-audit-47-kanban`, `klibre-kanban-colonnes` (bouton « … v1.0.0 » exact), `sm09-frise-etapes` (V2-1 : `… v2.0.0`).
+    (7) m2 : nombres de la fiche remis d'accord (11 cas / 10 fichiers / 4 e2e). (8) Demande 2 : paragraphe « Versions nouvelles « Registre des documents » »
+    dans `docs/guide/03-methodes-studio.md`.
+  - **Fichiers** : les neuf essais vitest ci-dessus + `tests/unit-web/e-methode-mots.test.ts`, `tests/fixtures/studio-reference/` (dix JSON, `ECARTS.md`),
+    quatre `tests/e2e/*.spec.ts`, `docs/guide/03-methodes-studio.md`, cette fiche.
+  - **Rouge d'abord** : dix fichiers vitest : `Test Files 10 failed`, `Tests 11 failed | 263 passed (274)` ; e2e (copies d'avant, supprimées) : `4 failed | 22 passed`
+    (« strict mode violation … resolved to 2 elements » ; délai dépassé sur V2-1 ; `toHaveCount` de `stu-bibliotheque`).
+  - **Vert** : les dix fichiers + `onglets-projet-garde` : `Test Files 11 passed`, `Tests 283 passed (283)` ; `npm run typecheck` sans erreur ;
+    `npm run lint:boundaries` conforme ; `node scripts/build.mjs` puis les quatre e2e + `bibliotheque-registre-documents` : `27 passed`.
+    Suite entière (`tests/unit tests/unit-web tests/integration`) : `Test Files 6 failed | 1898 passed | 5 skipped`, `Tests 19 failed | 21089 passed`.
+  - **Mutations tuées** : fichier de référence retiré (`pret.flux@2.1.0.json`) → `sm02-reference` `1 failed` ; exclusion du balayage retirée → `e-methode-mots` `2 failed` ;
+    libellé de `hybride-1.1.0` remis à « Documents » → `3 failed` (sm02 et essai unitaire du lot). Toutes restaurées.
+  - **Limites** : les 19 rouges restants sont propres au poste (lecteur OneNote absent) et non corrigés : `one-wasm-component` (10), `documents-one` (4),
+    `one-wasm-parity` (2), `formats-pieces` (unit 1, intégration 1), `formats-matrix` (1). Le premier essai de la suite entière a dépassé le délai de 590 s ; relancé en arrière-plan.
+    `npm ci` a été nécessaire (pas de `node_modules` dans le conteneur). Titre du premier cas de `stu-bibliotheque.test.ts` (« seize versions ») inchangé.

@@ -37,7 +37,7 @@ describe('SM-24 — témoins', () => {
 
   it('critère (2) : les 19 méthodes fournies : 0 bloquant, et aucun « à vérifier » neuf (une v1 garde son comportement)', () => {
     const fournies = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
-    expect(fournies).toHaveLength(27); // 19 + six 2.0.0 (SM-31, SM-32) + AgilePM et SAFe (SM-36)
+    expect(fournies).toHaveLength(37); // 19 + six 2.0.0 (SM-31, SM-32) + AgilePM et SAFe (SM-36) + dix versions « Registre des documents » (D-265)
     for (const m of fournies) {
       expect(validateMethodDefinition(m).issues, m.key).toEqual([]);
       expect(methodChecks(m), m.key).toEqual([]);
