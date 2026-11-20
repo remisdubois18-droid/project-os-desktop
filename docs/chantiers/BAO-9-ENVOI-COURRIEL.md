@@ -90,6 +90,8 @@
 - `tests/integration/bao9-*.test.ts`
 - `tests/e2e/bao9-*.spec.ts`
 - `tests/fixtures/bao9/**`
+- `src/backend/modules/mailsend/**` (relance D-264/D-265, étape R-2 : réglages de la phrase type)
+- `src/core/contracts/api/mailsend.ts` (relance D-264/D-265, étape R-2)
 - `docs/chantiers/BAO-9-ENVOI-COURRIEL.md`
 
 ## Fichiers partagés (tes ajouts seulement, annoncés au journal)
@@ -259,6 +261,138 @@
   ajoute à la fin de « ## Rédiger et publier le compte rendu » (avant la l. 237). BAO-16 passe sur
   `features/meetings/MinutesPanel.tsx` : BAO-9 ne le touche pas.
 
+## Relance D-264 (moment A du 2026-11-20)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `integ-g54` (produit assemblé de la vague D-262,
+non poussé), où les étapes 1 et 2 de BAO-9 sont présentes (`src/renderer/features/mailsend/MinutesMailPanel.tsx`). Rien n'est
+construit ici.
+
+**Décision citée (D-264, mot pour mot)** : Courriel (BAO-9) : texte du message avec un compte rendu : « Phrase type modifiable ».
+Ligne « À faire » de D-264 : « BAO-9 (phrase type modifiable) ». La question Q4 de cette fiche est **répondue**.
+
+**UC** : UC-25 (texte prérempli aux valeurs réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié joint),
+UC-39 (envoi confirmé) ; aucun UC clos. **Niveau proposé : étape R-1 : N1, Opus 5.5, effort moyen** — texte prérempli à l'écran ; le chemin
+d'envoi (aperçu exact, accord, empreinte, pièce jointe), qui avait demandé le niveau 3 à l'étape 2, **n'est pas touché**.
+**Étape R-2 (réglages de l'espace et du projet) : N3, Fable 5.2** — droits de qui règle, donnée gardée et répliquée (D-265). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Ce qui change dans le produit (comportement attendu, vérifiable)**
+
+1. Dans le panneau « Envoyer le compte rendu (messagerie du projet) », le champ « Texte » n'est plus vide : il est **prérempli
+   d'une phrase type**, **modifiable** avant l'aperçu, par exemple : « Bonjour, / Vous trouverez ci-joint le compte rendu de la
+   réunion « {{reunion}} » ({{version_compte_rendu}}), projet {{projet}}. / Bonne lecture. » (texte exact à écrire par la session ;
+   aucune formule propre à une organisation).
+2. **Valeurs réelles du projet (UC-25)** : la phrase est rendue par le moteur des communications (`renderCommunication`,
+   `src/core/communications/render.ts` l. 168) avec les variables existantes `projet`, `reunion`, `version_compte_rendu`
+   (`src/core/communications/model.ts` l. 50-65 ; valeurs de `context.ts` l. 163-164) ; **aucune valeur inventée** : si une valeur
+   manque (réunion sans titre), la phrase type employée est celle **sans** cette valeur (variante écrite), jamais « à compléter »
+   envoyé.
+3. **La phrase suit le choix** : tant que la personne n'a pas touché au texte, changer la version jointe re-rend la phrase (la
+   version citée est celle jointe) ; dès qu'elle l'a modifiée, le texte n'est plus jamais remplacé ; un lien « Reprendre la phrase
+   type » le rétablit.
+4. **Aucune donnée envoyée sans aperçu confirmé** : inchangé — le texte prérempli n'est qu'une valeur du champ ; l'aperçu exact
+   rendu par le serveur, la case d'accord et l'empreinte couvrent le texte tel qu'il est (une modification après l'aperçu vide
+   l'aperçu et l'accord, règle existante l. 104 du panneau) ; rien ne part au remplissage.
+5. **Où elle se règle (Q5 répondue, D-265)** *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* : « avoir le reglage par espace et par projet si on veut affiner ». Effet, en
+   deux étapes vérifiables seules :
+   - **R-1 (N1)** : phrase du produit préremplie et modifiable à chaque envoi, **dans les deux panneaux** (messagerie du projet et
+     Outlook, Q6 répondue : « Oui, la même (Recommandé) ») ; rien n'est gardé ;
+   - **R-2 (N3, Fable 5.2 : droits d'accès et donnée gardée qui se synchronise)** : **réglage de l'espace** (phrase par défaut) et, si
+     on veut affiner, **réglage du projet** qui l'emporte ; ordre : projet, sinon espace, sinon phrase du produit ; la phrase réglée
+     reste **préremplie et modifiable à chaque envoi**. Mêmes réglages pour les deux voies d'envoi.
+   **Où ranger les réglages (proposition prudente, appliquée en attendant)** : un petit module serveur `mailsend` (fichiers nouveaux
+   de BAO-9), une table `mailsend_phrases` (`project_id` nul = espace ; `body` ; `updated_at`, `updated_by`), **répliquée** (portée
+   de l'espace pour la ligne de l'espace, portée du projet pour celle d'un projet) : une phrase d'équipe se partage comme les
+   communications ; pas dans les préférences d'affichage (`ui.*`), qui sont personnelles. Écran : la phrase de l'espace dans la page
+   « Connecteurs » (section de la messagerie et d'Outlook) ; celle du projet dans l'onglet « Communications » du projet (là où vivent
+   les textes aux valeurs du projet), avec « Revenir à la phrase de l'espace ». La phrase emploie une **liste fermée** de variables des
+   communications : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` (B5) ; **toute autre variable** (même une
+   variable connue des communications, comme `{{retards}}`) est **refusée à l'enregistrement** avec une phrase claire (« Variable non
+   permise dans la phrase d'envoi : {{retards}}. Variables permises : projet, réunion, version du compte rendu, date. ») ; 1 000
+   caractères au plus (borne proposée). *(Orchestrateur, moment A, D-265, après relecture.)*
+   **Variante sans pièce jointe (m13)** : le panneau Outlook permet de ne rien joindre (« 0 : ne rien joindre »,
+   `MicrosoftMeetingPanel.tsx` l. 136) ; la phrase a alors une variante **sans** mention de pièce jointe (« … le compte rendu de la
+   réunion … est disponible dans le projet … »), choisie par `minutesMailBody` quand aucune version n'est jointe, réglée ou non. *(Orchestrateur, moment A, D-265, après relecture.)*
+   **Droits (proposition prudente)** : lire la phrase effective : `r(…, 'communications', project())` ; régler celle du projet :
+   `w(…, 'communications', project())` (comme `communications.update`, `catalog.ts` l. 1193) — donc, avec les rôles prédéfinis
+   (`src/core/access/presets.ts` l. 34-52), un **Responsable de projet** la règle, un **Contributeur** (aucune écriture du groupe
+   `communications`) et une **Observatrice** sont **refusés** (B4) *(Orchestrateur, moment A, D-265, après relecture.)* ; régler celle de l'espace : action
+   d'administration `a(…)` (comme `workspace.rename`, l. 155) ; aucun groupe ni rôle nouveau ; lectures de l'écran par
+   `permissionFor` / `callIfAllowed`, aucun refus inscrit.
+
+**Fichiers attribués et passages bornés** (lignes vérifiées dans `integ-g54`)
+
+- `src/core/connectors/send-choice.ts` (chantier, pur) : une constante de phrase type (modèle `CommunicationTemplate` : `subject`
+  non employé, `body`) et une aide `minutesMailBody({ projectName, projectCode, meetingTitle, version, publishedAt, today })` qui choisit la variante et rend le texte par `renderCommunication`
+  (importée, jamais recopiée, CH-12). Rien d'autre.
+- `src/renderer/features/mailsend/MinutesMailPanel.tsx` (chantier) : `body` l. 83 (`useState('')`) prérempli ; un état « texte
+  touché » ; re-rendu au changement de version (l. 85-95) tant que le texte n'est pas touché ; lien « Reprendre la phrase type »
+  près du champ l. 181-182. Contexte : `minutesMailBody` appelle `buildCommunicationContext` (`src/core/communications/context.ts`
+  l. 125, **lecture seule** de la zone COM-1, close) avec un **cockpit vide** (`progress: []`, `overdue: []`, `blocked: []`,
+  `nextAction: null`, `pendingDecisions: []`, `nextMeeting: null`), `minutes: { meetingTitle, version, publishedAt, sections: [] }`
+  (`ContextMinutes`, l. 34-40 ; version et date tirées des versions publiées déjà lues l. 61), `projectName` / `projectCode` et le
+  jour du poste (`today`), **sans aucune lecture de plus**. `MinutesMailForm` (l. 68-77) reçoit `projectName` et `projectCode`,
+  passés par `MinutesMailPanel` (l. 44-50, `ctx.project.project`) et `MinutesMailCard` (l. 53). *(Orchestrateur, moment A, D-264, après relecture.)* Rien d'autre (voies,
+  aperçu, accord, envoi inchangés).
+- `docs/guide/09-reunions-enregistrements.md` (partagé, phrases de BAO-9 après la l. 239) et `docs/guide/12-connecteurs-assistants.md`
+  (paragraphe de BAO-9) : une phrase « texte prérempli d'une phrase type, modifiable ». Rien d'autre.
+- `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (CONN-M365-2, clos ; zone CF) : **passage borné accordé**
+  (D-265, Q6) — `body` l. 135 (`useState('')`) prérempli par la même aide et, à R-2, par la même phrase réglée ; état « texte
+  touché » et « Reprendre la phrase type » comme le panneau de BAO-9 ; et l'import. Rien d'autre (envoi Outlook inchangé). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **Étape R-2** — fichiers du chantier : `src/backend/modules/mailsend/**` (module, migration `mailsend.0001_init`, service, droits
+  vérifiés), `src/core/contracts/api/mailsend.ts` (`mailsend.phrase`, `mailsend.setProjectPhrase`, `mailsend.setWorkspacePhrase`),
+  écran des réglages dans `src/renderer/features/mailsend/**`. Fichiers partagés (ajouts seulement) : `src/backend/modules/registry.ts`,
+  `src/core/contracts/api/index.ts`, `src/core/access/catalog.ts` (un bloc BAO-9), `src/backend/modules/sync/recovery-fields.ts`
+  (entrées `update(...)`), `tests/unit/migrations-frozen.test.ts`, `tests/integration/f3b-garde-inventaire.test.ts`. Passages
+  bornés à accorder : l'onglet « Communications » (`src/renderer/features/communications/CommunicationsTab.tsx`, COM-1 clos : une
+  section « Phrase d'envoi du compte rendu » ; **BAO-7 y attend aussi un passage**, Demande BAO-7-D6, fiche BAO-7 l. 205-206 :
+  ordre proposé, **BAO-7 d'abord** (déjà inscrit), puis BAO-9 R-2, à des endroits distincts (m14) *(Orchestrateur, moment A, D-265, après relecture.)*) et la page « Connecteurs » (zone CF : une section) ;
+  `tests/integration/sav-anon-inventaire.test.ts` (CH-130, aucune session active : passage borné comme pour BAO-4) : la table et ses
+  colonnes (`body` : `libre`, noms et adresses remplacés ; `updated_by` : déjà reconnu).
+
+**Contrats partagés touchés** : R-1 aucun (`connectors.mailPreviewSend` / `connectors.mailSend` inchangés : le texte est déjà un
+paramètre `body`) ; R-2 : `mailsend.ts` nouveau (BAO-9 seul) et son branchement dans `api/index.ts` (ajout).
+
+**Essais rouges d'abord**
+
+- Unitaires (`tests/unit/bao9-*.test.ts`) : `minutesMailBody` — réunion « Comité 3 », version 2 publiée le 18/11/2026, projet
+  « P-12 — Refonte » : texte attendu écrit à la main ; réunion sans titre : variante sans le titre, aucun « à compléter » ; sans version jointe (Outlook, « ne rien joindre ») : variante sans pièce jointe (m13) *(Orchestrateur, moment A, D-265, après relecture.)* ; mutation :
+  variable inconnue, valeur absente écrite « à compléter ».
+- Unit-web (`tests/unit-web/bao9-*.test.tsx`) : champ prérempli ; changement de version → phrase re-rendue ; texte modifié puis
+  changement de version → texte gardé ; « Reprendre la phrase type » ; aucun appel `connectors.mailPreviewSend` au remplissage.
+- Intégration (`tests/integration/bao9-*.test.ts`, serveur SMTP simulé) : le message reçu est égal, octet pour octet, à l'aperçu,
+  avec la phrase type (inchangé, mais avec un texte non vide).
+- E2E sur le produit construit (`tests/e2e/bao9-*.spec.ts`) : ouvrir le panneau, phrase visible aux vraies valeurs, la modifier,
+  aperçu, accord, envoi ; le serveur simulé reçoit le texte modifié. (Rappel : D8, export Word lent, toujours ouvert : employer la
+  page web.)
+- Deux postes : R-1 **sans objet** ; **R-2** : phrase du projet et phrase de l'espace réglées sur A, reçues sur B
+  (`tests/integration/bao9-*-deux-postes.test.ts`) ; réglage concurrent sur A et B : la règle du point (dernier reçu ou conflit
+  ordinaire d'une ligne répliquée, à suivre telle qu'elle est) ; panneau de B prérempli de la phrase reçue.
+- R-2, droits (intégration) : **Responsable de projet** règle la phrase du projet, pas celle de l'espace ; **Contributeur** et
+  **Observatrice** refusés pour la phrase du projet (sans trace par la lecture de l'écran), lisent la phrase effective (B4) *(Orchestrateur, moment A, D-265, après relecture.)* ; compte limité à un autre projet : ni lecture ni réglage, sans trace ; variable hors de la liste fermée (`{{retards}}`, `{{inconnue}}`)
+  refusée avec la phrase (B5) ; `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` acceptées ; 1 001 caractères
+  refusés ; variante sans pièce jointe quand Outlook ne joint rien (m13) ; ordre projet → espace → produit ; Outlook et messagerie préremplis de la même phrase (unit-web). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Export anonymisé et rejeu** : R-1 : rien (le texte n'est pas gardé). **R-2** : la phrase est une donnée gardée en texte libre :
+export anonymisé par le passage général (noms connus et adresses remplacés ; inventaire `sav-anon-inventaire.test.ts`, essai d'un
+espace dont la phrase cite un nom) ; rejeu : méthodes d'écriture classées dans `recovery-fields.ts` (`update('body')`), réplication
+par `replicatedTables` et `tableScopes` du module (aucune ligne de `sync/service.ts`) ; fichier du projet : la ligne du projet est
+reprise (essai `f1a-classement-tables`). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Chevauchements**
+
+- **BAO-16** : aucun (BAO-16 ne touche pas au compte rendu, étape 3 retirée) ; **BAO-4, BAO-24, BAO-22, méthode hybride** : aucun.
+- **Zone COM-1 (close, COORD)** : lecture seule de `src/core/communications/**` ; aucune ligne modifiée.
+- **CONN-M365-2 (clos)** : passage borné accordé sur `MicrosoftMeetingPanel.tsx` (D-265).
+- SAV-ANON-COURRIELS (CH-130) : R-2 seulement, passage sur l'essai d'inventaire.
+- COM-1 (clos) et CF : passages d'écran de R-2 (onglet « Communications », page « Connecteurs »). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+**Questions au propriétaire (relance)**
+
+Q5. **Répondue (D-265, 2026-11-20, réponse écrite, mot pour mot)** : « avoir le reglage par espace et par projet si on veut
+    affiner ». Appliqué : étapes R-1 et R-2. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+Q6. **Répondue (D-265, par bouton, mot pour mot)** : « Oui, la même (Recommandé) » (texte : « Même phrase et mêmes réglages (espace,
+    projet) pour les deux voies d'envoi. »). Appliqué : passage sur `MicrosoftMeetingPanel.tsx`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
 ## Demandes au coordinateur
 
 Posées par la session de l'étape 1 (2026-11-19) :
@@ -331,6 +465,8 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
   l'afficher : trois colonnes, comme `connector_m365_sends`.
 
 ## Questions au propriétaire
+
+> **D-264 (2026-11-20)** : Q4 répondue (D-264) ; Q5 et Q6 répondues (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
 - Q1 (qui envoie par la messagerie du projet) : **retirée** par la coordination le 2026-11-19 : la grille des droits est
   reportée par le propriétaire ; la règle actuelle est gardée (la voie SMTP n'est proposée qu'à qui a le droit).
@@ -564,3 +700,4 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
   l'étape 1 d'avant leur intégration (déjà contenus, sous d'autres commits, dans `claude/scr-integration`) ; ils ont été
   fusionnés par la stratégie « ours » (arbre inchangé, rien de perdu : contrôlé par `git diff` contre la base), sans
   forcer le push ; le message de ce commit de fusion est celui de git, sans les lignes d'attribution.
+- 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).

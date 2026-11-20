@@ -439,6 +439,17 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-7-D6** — paramètre facultatif de `showTab` (`src/renderer/features/types.ts` l. 34, zone COORD) pour ouvrir
   « Communications » sur le texte « Rapport d'avancement ou de comité ».
 
+## Demandes reçues
+
+Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- **BAO-16-R2 (de BAO-16, relance D-264/D-265)** — « Météo du projet » entre dans l'export du tableau de bord à l'**étape E3 de
+  BAO-16** (lecture `report.latest` sous les droits, tableau dans `src/core/documents/dashboard-print.ts`, fichier de BAO-16). Demande
+  à BAO-7 : fournir dans le noyau le texte de la météo que montre l'encart (aujourd'hui `WeatherTag`, écran,
+  `src/renderer/features/reports/ReportsCockpitCard.tsx` l. 12), pour une seule règle (CH-12) ; à défaut, la coordination accorde
+  à BAO-7 un passage borné sur `dashboard-print.ts`. Source : `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au
+  coordinateur ».
+
 ## Questions au propriétaire
 
 1. **Météo : combien de niveaux, quels mots, et qui la pose ?** **Proposition appliquée en attendant** : trois niveaux,
@@ -642,3 +653,4 @@ fichiers partagés ou bornés : `context.ts` (mon type `ContextReport`, ligne `s
 **Limites** : la portée est le **type** d'élément ; une restriction plus fine à l'intérieur d'un type lu n'est pas gardée
 (le lecteur reste filtré élément par élément) ; points de l'ancienne forme : « fait depuis » à compléter. Non fait
 (orchestrateur) : D1 à D13, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
+- 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*

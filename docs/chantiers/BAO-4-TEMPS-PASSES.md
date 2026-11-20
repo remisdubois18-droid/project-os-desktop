@@ -271,6 +271,428 @@
 - BAO-24 (valeur acquise) : viendra après toi et BAO-8 ; elle lit le réalisé daté.
 - BAO-16 (exports et impression) : un export des temps n'est pas dans ta mission ; dis-le en limite.
 
+## Relance D-264 (moment A du 2026-11-20)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7 : relance = lancement). Arbre lu : `integ-g54` (produit
+assemblé de la vague D-262, non poussé), où les étapes 1 et 2 et les relances 1 à 4 de BAO-4 sont présentes. Rien n'est
+construit ici. La relance est découpée en **quatre étapes vérifiables seules**, livrées dans l'ordre **R-a, R-d, R-b, R-c**
+(R-d s'appuie sur la règle des dates de R-a ; R-b et R-c ajoutent chacune une migration et touchent le même contrat : jamais en
+même temps). **R-a puis R-d avant BAO-5 étape 2, ou après son intégration, jamais pendant** (même fichier `workload.ts`). *(Orchestrateur, moment A, D-264, après relecture.)*
+R-b n'est jamais assemblée sans R-b1, ni R-c sans R-c1 (porte d'intégration : leurs essais rouges d'export anonymisé). *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Décisions citées (D-264, `docs/DECISIONS.md`, mot pour mot)** — Temps passés (BAO-4) :
+
+- reste à faire (question 2) : « Calculé puis corrigeable (Recommandé) » ;
+- visa (question 3) : « laisser le choix et avoir les deux possibilité : Pas de validation et visa (laisser le chef de projet
+  paramétré le temps du visa , hebdo, semestriel ...) » ;
+- reste d'une tâche dont la fin est passée (question 4) : « "non planifié" par contre il faudrai avoir une alerte ou quelque
+  chose qui nous l'indique et surtout nosu dit qu'il faut le planifier et le mettre a jour pour avoir le moins d'écart possible
+  et pourquoi pas avoir des prosition par toi qu'on valide ou non » ;
+- note libre (question 5) : « Note facultative » ;
+- ligne au Journal (question 7) : « Une ligne par saisie » ;
+- tâche annulée dans le prévu (question 8, reformulée : 10 h prévues, annulée après 3 h) : « Non, il retire les 10 h » ;
+- saisie sur une tâche terminée ou annulée (question 9) : « Autorisé » ;
+- tâche terminée dans la charge (question 11) : « si c'est le calcul de la charge total du projet sa doit compter, si c'est la
+  charge déja réalisé sa doit compter, si c'est la charge restante du projet sa ne doit pas compter » ;
+- départ du reste à faire (question 12) : « à partir d'aujourd'hui car tout dépend de l'heure a laquel on regarde donc la
+  charge du jour doit etre compter au jour J » ;
+- tâche sans charge avec un reste saisi (question 13) : « Oui, pour ces 5 h (Recommandé) ».
+- **Renvoyées au sujet « équipe et droits »** (D-264) : « BAO-4 : rattachement d'une personne à un compte, mise à jour des rôles
+  « Valideur » existants » (questions 6 et 10). La relance **n'exige rien du partage en équipe au-delà de l'existant** : les tables
+  restent propres au poste, aucun rôle prédéfini ni rôle existant n'est changé, aucune règle de rattachement n'est ajoutée.
+
+Questions 2, 7 et 13 : **confirmées**, aucun code de plus (déjà appliquées). Questions 3, 4, 5, 8, 9, 11, 12 : appliquées par
+les étapes ci-dessous.
+
+**UC** : UC-18 (temps saisis, prévu contre réalisé, reste à faire, charge restante) ; aucun UC clos. Données personnelles :
+étapes R-b et R-c.
+
+### Étape R-a — règles de calcul (niveau proposé : N1, Opus 5.5, effort moyen)
+
+Raison du niveau : calcul pur et une règle d'écriture levée (un refus retiré) ; aucun droit, aucune donnée nouvelle.
+
+**Ce qui change (vérifiable)**
+
+1. **Tâche annulée retirée du prévu** : dans le tableau « prévu, réalisé, reste à faire, écart », un élément annulé garde sa
+   ligne et son prévu affiché « 10 h — retiré du prévu (élément annulé) », mais **son prévu ne compte plus dans le total du prévu**
+   (charge totale) ni dans le prévu par personne ; ses heures faites (3 h) **restent** dans le réalisé (ligne et total) ; il n'a ni
+   reste ni écart. Cas de la question : total prévu −10 h, total réalisé +3 h.
+2. **Saisie permise sur une tâche terminée ou annulée** : `timesheets.set` et `timesheets.setFor` acceptent un temps **nouveau**
+   sur un élément terminé ou annulé ; la grille de la semaine les propose (groupe « Terminés et annulés », replié par défaut, pour ne
+   pas encombrer la grille : proposition). Un élément terminé garde un reste nul ; un annulé n'a pas de reste.
+3. **Tâche terminée dans la charge** : comptée dans la **charge totale** (prévu total) et dans la **charge réalisée** (réalisé) ;
+   **pas** dans la **charge restante** : reste nul dans le tableau (déjà). **Question 14 répondue (D-265, option A)** *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* :
+   dans l'onglet « Charge » (`finance.workload`, et son recalcul en lecture partielle), **une tâche terminée ne compte jamais** ;
+   la case « compter les terminés » de la méthode (`includeDone`) **n'a plus d'effet sur cet onglet** (le guide le dit ; le libellé
+   du Studio, `ModulesEditor.tsx` l. 483, est à changer par son titulaire : Demande R-a2) ; les trois chiffres « charge totale »,
+   « charge réalisée », « charge restante » restent écrits dans le pied du tableau de l'onglet « Temps ». Le **portefeuille**
+   (`src/core/portfolio/workload.ts`) appelle la même fonction (`computeWorkloadDetailed`, l. 170) : **dès R-a**, ses chiffres excluent
+   les terminés ; sa phrase (l. 270) et son compteur `includeDoneProjects` (l. 151 et 167) sont donc corrigés **dans R-a** (passage
+   borné ci-dessous). *(Orchestrateur, moment A, D-265, après relecture.)* Le **coût** de BAO-5 (`src/core/resources/cost.ts` l. 154, 216) lit encore `includeDone` : **Demande R-a3
+   à BAO-5 étape 2**, réduite au coût (ci-dessous).
+4. **Reste compté dès aujourd'hui** : le reste à faire est réparti **à partir du jour même** (jour local du poste, déjà lu par
+   `remainingForWorkload`), aujourd'hui compris, jusqu'à la fin de l'élément ; un élément dont la fin (ou la seule date) est
+   **aujourd'hui** garde son reste planifié aujourd'hui ; il n'est « non planifié » que si cette date est **avant** aujourd'hui.
+   Les phrases de la charge le disent (« réparti à partir du … inclus »).
+
+**Fichiers et passages bornés** (lignes vérifiées dans `integ-g54`)
+
+- `src/core/timesheets/summary.ts` (chantier) : en-tête l. 4-13 (règle de l'annulé) ; `totals.planned` l. 153 : sans les lignes
+  `status === 'cancelled'` ; champ nouveau facultatif de ligne `plannedCounted: boolean` (ou équivalent, au choix de la session).
+  Rien d'autre (reste, réestimation, écart inchangés).
+- `src/core/timesheets/workload.ts` (chantier) : en-tête l. 4-7 (« un élément terminé suit le réglage de la méthode ») corrigé ;
+  `plannedByPerson` : aucun prévu pour un élément annulé (appelant, `service.ts`).
+- `src/backend/modules/timesheets/service.ts` (chantier) : **bloc 4 l. 388-400 retiré** (refus « aucun temps nouveau ne s'y
+  saisit ») ; lignes de la semaine l. 269-271 : un élément terminé ou annulé est rendu même sans temps de la semaine (statut déjà
+  rendu) ; prévu par personne sans les annulés. Rien d'autre (droits, personne, unité, Journal inchangés).
+- `src/renderer/features/timesheets/TimesheetTab.tsx` et `model.ts` (chantier) : cases désactivées l. 70 et l. 166-169 et texte
+  `CLOSED_CELL_REASON` (`model.ts` l. 74-76, emploi `TimesheetTab.tsx` l. 215) retirés ; groupe « Terminés et annulés » ; pied du tableau l. 388-405 (trois mots, prévu de
+  l'annulé barré ou dit « retiré du prévu »).
+- `src/core/finance/workload.ts` (fonction `UC18.charge-projet`, **passage borné de l'étape 2 étendu**, à accorder par la
+  coordination) : commentaire l. 370-375 ; `tomorrow` l. 463-465 remplacé par le jour même (`asOf`) ; l. 470-475 : un élément de
+  catégorie « terminé » est **toujours** sauté (`if (cat === 'done')`, sans `!config.includeDone`), avec ou sans le paramètre
+  `remaining` (question 14, option A) *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* ; l. 487-494 :
+  « fin avant aujourd'hui » au lieu de « avant demain » ; phrases l. 379-384 (`workloadLateRemainingText` : « avant le … »), l. 586
+  (`remainingRule` : « à partir du … inclus ») et l. 607-612 (les deux branches `config.includeDone` remplacées par une seule
+  phrase : « éléments terminés et annulés exclus : l'onglet montre le travail qui reste à faire » ; D-265) ; **export** d'une aide `workloadDateKeys(def, config)` tirée de la résolution des clés de dates l. 453-454
+  (`cfg.startField ?? type.roles?.start`, `cfg.endField ?? type.roles?.due`), employée par `computeWorkloadDetailed` et par R-d
+  (Demande R-a1, complétée) *(Orchestrateur, moment A, D-264, après relecture.)*. Rien d'autre. **Sans le paramètre `remaining`,
+  le résultat change seulement pour une méthode qui coche `includeDone`** (ses terminés ne comptent plus) : essais existants de la
+  charge qui cochent la case à relever et à mettre en demande (D-265).
+- `src/core/portfolio/workload.ts` (RES-PERS2, **clos** : passage par la coordination) : **passage borné** — la phrase l. 270
+  (« … sauf si la méthode d'un projet demande de compter les objets terminés … ») réécrite (« objets terminés et annulés exclus ») et
+  le compteur `includeDoneProjects` (l. 151, 167) retiré avec sa mention. Rien d'autre (le calcul suit déjà `computeWorkloadDetailed`,
+  l. 170). *(Orchestrateur, moment A, D-265, après relecture.)*
+- `docs/guide/06-risques-budget.md` (section du chantier) : phrases rendues fausses — « Sur un élément terminé ou annulé, aucun
+  temps nouveau ne se saisit » (l. 385), départ « du lendemain » et « non planifiée » (l. 399-405), limite « si la méthode compte les éléments terminés dans la charge… »
+  (l. 409-410). Rien d'autre. (R-c corrigera « pas de validation des feuilles », l. 410.)
+
+**Contrats** : `src/core/contracts/api/timesheets.ts` (chantier, seul titulaire) : un champ facultatif de ligne du tableau (point 1)
+et le commentaire de `timesheets.set` ; entrée § 8 écrite au journal (demande, comme D17). `finance.ts` : non touché.
+
+**Essais rouges d'abord**
+
+- Unitaires : `tests/unit/bao4-*.test.ts` — annulé : 10 prévues, 3 faites → total prévu sans les 10, total réalisé avec les 3,
+  pas d'écart ; terminé : prévu au total, réalisé compté, reste 0 ; `computeWorkload` avec un élément terminé et `includeDone: true` :
+  **aucune** charge pour lui, avec et sans `remaining` (rouge aujourd'hui : charge saisie entière) ; phrase unique des terminés *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* ; reste de 6 j d'un élément qui
+  finit dans 3 jours : 2 j aujourd'hui, demain, après-demain (et non plus sur 2 jours) ; fin aujourd'hui : planifié, non
+  « non planifié » ; fin hier : « non planifié ». Mutations : départ au lendemain, terminé compté au restant du tableau, terminé compté par la case `includeDone`, annulé compté au
+  prévu.
+- Intégration : `tests/integration/bao4-temps.test.ts` — temps nouveau sur un élément terminé et sur un annulé accepté (rouge
+  aujourd'hui : `VALIDATION`) ; une ligne au Journal par enregistrement (inchangé) ; `finance.workload` après la saisie.
+- E2E sur le produit construit (`tests/e2e/bao4-temps.spec.ts`) : saisie sur un élément terminé depuis le groupe replié ; pied du
+  tableau avec les trois mots ; onglet « Charge » **sans** l'élément terminé, même sur une méthode qui coche « compter les terminés » *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*.
+- Deux postes : **sans objet** (aucune donnée nouvelle ; les temps restent propres au poste ; `bao4-deux-postes.test.ts` rejoué).
+- Essais d'autres zones qui peuvent rougir, à mettre en demande : essais de la charge (`tests/unit/finance.test.ts`,
+  `tests/unit/bao5-*`, `tests/integration/bao4-charge.test.ts`, `tests/integration/bao5-relance1.test.ts` l. 65-95), essais de la
+  charge partagée du portefeuille (phrase et compteur), `tests/unit/bao24-valeur-acquise.test.ts` (n'emploie pas la charge :
+  vérifier qu'il reste vert). *(Orchestrateur, moment A, D-265, après relecture.)*
+
+**Export anonymisé et rejeu** : aucune donnée nouvelle : rien.
+
+### Étape R-d — alerte « à replanifier » et propositions de date (niveau proposé : N1, Opus 5.5, effort moyen)
+
+Raison du niveau : calcul pur sur des données que l'écran lit déjà ; la date choisie s'écrit par la modification ordinaire d'un
+élément (droits existants) ; aucune donnée personnelle nouvelle, aucune IA.
+
+**Ce qui change (vérifiable)**
+
+1. **Alerte** : un élément **ouvert** dont la fin (ou la seule date) est **avant aujourd'hui** et qui garde un **reste à faire
+   positif** est listé dans une section « À replanifier » en tête de l'onglet « Temps » (« 3 éléments à replanifier : leur fin est
+   passée et il leur reste du travail ; mettez leur date à jour pour réduire l'écart »), et la phrase de l'onglet « Charge »
+   (`workloadLateRemainingText`) y renvoie. L'élément reste compté « non planifié » (réponse du propriétaire). L'alerte porte sur un
+   **élément**, jamais sur une personne (le guide dit déjà : « ni classement, ni alerte de feuille non remplie »).
+2. **Propositions de date calculées par le produit** — **lecture d'ORCH** de « pourquoi pas avoir des prosition par toi » (D-264, à
+   corriger par le propriétaire s'il l'entend autrement) : les propositions sont **calculées par le produit, sans IA** ; limite
+   écrite au guide : aucune proposition ne vient de l'assistant (une proposition par l'assistant serait un ajout facultatif, plus
+   tard) *(Orchestrateur, moment A, D-265, après relecture.)* — (règle écrite à l'écran avec les nombres employés), pour la date de
+   fin de l'élément (le champ de fin de la charge : `cfg.endField ?? type.roles?.due`, lu par l'aide exportée `workloadDateKeys` de R-a) :
+   - **P1 « au rythme prévu »** : rythme = prévu ÷ jours de travail de la période prévue (début → fin, calendrier de la personne en
+     charge, sinon de l'équipe, sinon jours du calendrier, et c'est dit) ; nouvelle fin = le jour de travail où le reste est épuisé
+     à ce rythme, **aujourd'hui compris** (règle de R-a) ;
+   - **P2 « selon la capacité »** : seulement si la personne en charge a une capacité saisie dans l'unité et la période de la
+     méthode (`WorkloadResource.capacity`, lue par `finance.workload` sous `callIfAllowed`) : rythme = capacité ÷ jours de travail
+     de la période ; même calcul ;
+   - aucune proposition calculable (pas de prévu, pas de début, pas de capacité) : la phrase dit pourquoi ; jamais de date inventée ;
+   - P1, **zéro jour de travail** sur la période prévue (calendrier tout fermé) : non calculable, phrase ; P2 : la phrase dit que la
+     capacité **ne tient pas compte des autres charges** de la personne ; élément **à plusieurs affectés** (BAO-5) : P1 et P2 emploient
+     le calendrier et la capacité de la **personne en charge** de l'élément (champ ressource), et la phrase le dit (m9). *(Orchestrateur, moment A, D-264, après relecture.)*
+   - **Source des dates (m7)** : l'onglet « Temps » ne lit aujourd'hui ni éléments ni dates (`TimesheetTab.tsx` l. 455-467 :
+     `timesheets.week`, `timesheets.summary`, jours de travail, droit), et `TimesheetSummaryRow` (`timesheets.ts` l. 75) n'en porte
+     pas : R-d lit les éléments par `callIfAllowed('items.list', …)`, **sur les seuls éléments lus** ; le **jour de référence** est
+     celui du serveur (`asOf`, jour local du poste lu par le service, comme `remainingForWorkload`), rendu par `timesheets.summary`,
+     **jamais l'horloge de l'écran**. *(Orchestrateur, moment A, D-264, après relecture.)*
+3. **Une personne valide ou non** : « Appliquer cette date » écrit la fin par `items.update` (méthode existante, droits du compte,
+   Journal et réplication ordinaires d'un élément) ; le bouton n'est montré que si `permissionFor('items.update', projectId)` rend
+   `'yes'` ; `items.update` a la portée `item()` (`catalog.ts` l. 263) : `permissionFor` peut rendre `'partial'`, qui **ne montre pas
+   le bouton** (prudent) ; sinon la proposition est lue sans bouton, aucun refus inscrit. Un refus du service (projet clos, prêté,
+   version de l'élément périmée) s'affiche tel quel, **rien n'est gardé** (m8). *(Orchestrateur, moment A, D-264, après relecture.)* « Ne pas appliquer » ferme la proposition ; **rien n'est
+   gardé** (proposition appliquée ; ancienne question 15 retirée *(Orchestrateur, moment A, D-264, après relecture.)*) : l'alerte revient tant que la condition tient.
+
+**Fichiers et passages bornés**
+
+- `src/core/timesheets/replan.ts` (nouveau, chantier) : `lateItems(...)` et `proposeEnd(...)`, purs ; réemploie `periodOf`,
+  `workWeightBetween` (`src/core/domain/workdays.ts`) et `workloadDateKeys` (`workload.ts`, exportée par R-a) — importées, jamais
+  recopiées (CH-12). *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/renderer/features/timesheets/**` (chantier) : section « À replanifier » ; lecture des jours de travail par `workcal.get`
+  (déjà lue par l'onglet) et de la capacité par `callIfAllowed('finance.workload', …)`.
+- `src/core/finance/workload.ts` : la seule phrase `workloadLateRemainingText` (l. 379-384, déjà dans le passage de R-a) reçoit
+  « voir l'onglet Temps, « À replanifier » ». Rien d'autre.
+- `docs/guide/06-risques-budget.md` (section du chantier) : un paragraphe « À replanifier ».
+
+**Contrats** : `src/core/contracts/api/timesheets.ts` (BAO-4 seul) : un champ `asOf` (jour du serveur) dans `TimesheetSummary`
+(m7) ; écriture par `items.update` existante. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Essais rouges d'abord**
+
+- Unitaires (`tests/unit/bao4-replanifier.test.ts`) : élément fini hier avec 6 j restants, prévu 10 j sur 10 jours de travail
+  (rythme 1 j par jour) → P1 = 6e jour de travail à partir d'aujourd'hui inclus (valeur écrite à la main avec un week-end au
+  milieu) ; capacité 2 j par semaine de 5 jours → P2 calculée à la main ; reste nul → pas d'alerte ; terminé → pas d'alerte ; fin
+  aujourd'hui → pas d'alerte ; sans début → P1 non calculable, phrase ; zéro jour de travail sur la période prévue → P1 non
+  calculable, phrase ; élément à deux affectés → calendrier de la personne en charge, dit ; jour de référence = `asOf` du serveur
+  (essai qui fixe l'horloge de l'écran à un autre jour). Mutations : départ au lendemain, jours non travaillés
+  comptés, alerte sur un élément terminé.
+- Unit-web (`tests/unit-web/bao4-*.test.tsx`) : sans droit `items.update`, aucun bouton, aucun appel refusé ; `'partial'` : aucun
+  bouton ; refus du service : phrase affichée, rien de gardé ; `items.list` seulement par `callIfAllowed`. *(Orchestrateur, moment A, D-264, après relecture.)*
+- E2E (`tests/e2e/bao4-temps.spec.ts` ou `bao4-replanifier.spec.ts`) : élément en retard avec un reste, alerte visible,
+  « Appliquer cette date » → fin changée, élément sorti de l'alerte et de « non planifié » ; après relance du produit, la date est
+  gardée.
+- **Deux postes** : la date validée est une modification ordinaire d'élément (répliquée par le chemin existant) : un essai
+  d'intégration vérifie qu'elle passe par `items.update` (opération captée), pas par une écriture du module ; aucun essai nouveau à
+  deux postes n'est exigé (chemin déjà couvert).
+
+**Export anonymisé et rejeu** : aucune donnée nouvelle : rien.
+
+### Étape R-b — note facultative à chaque temps (niveau proposé : N3, Fable 5.2)
+
+Raison du niveau : **donnée personnelle** (un texte libre par personne et par jour décrit son travail) ; qui la lit est une règle de
+droits.
+
+**Ce qui change (vérifiable)**
+
+1. Chaque temps saisi (élément, personne, jour) peut porter une **note facultative** (une ligne de texte, 500 caractères au plus :
+   borne de transport, proposition). Vide : aucune note. Retirer le temps retire la note. **Règles de saisie (m10)** : `note`
+   absente = note inchangée ; `null` = note retirée ; texte **rogné** de ses espaces, vide après rognage rendu `null` ; **sauts de
+   ligne refusés** (une ligne) ; une note avec une quantité nulle ou vide est **refusée** avec une phrase (« une note accompagne un
+   temps : saisissez le temps, ou retirez la note »), jamais ignorée en silence. *(Orchestrateur, moment A, D-264, après relecture.)*
+2. **Qui la lit** (question 16 **répondue, D-265** : « La personne et le responsable (Recommandé) ») *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* : la personne elle-même et un compte qui tient `timesheets.setFor` sur le
+   projet (Responsable de projet, Administrateur), comme le détail par personne ; **personne d'autre** : jamais dans les totaux, ni
+   dans `timesheets.summary` sans ce droit, ni dans un export d'écran, ni dans une source de l'assistant (aucun envoi à une IA).
+   **À l'écran (m11)**, sous le champ : « Lue par vous et par qui gère les temps du projet ; personne d'autre. » ; la note d'un temps
+   saisi dans **une autre unité** (non compté) n'est **pas affichée**, et l'écran le dit. *(Orchestrateur, moment A, D-264, après relecture.)*
+3. **Journal** : « Une ligne par saisie » (D-264) reste sans jour, sans quantité **et sans note** ; la note n'entre jamais dans
+   `data` ni `changes` de l'événement.
+4. **Fichier du projet** : la note est dans `timesheets_entries`, table propre au poste : elle ne part pas dans le fichier du projet
+   (classée « station », comptée dans « non emporté »), comme les temps ; dit au guide.
+5. **Export anonymisé** : la note est **retirée** (valeur `null`), comme le montant d'un taux (proposition, plus strict que le
+   remplacement des noms connus : un texte libre peut citer un nom inconnu de l'espace).
+6. **Journal local des opérations d'un poste relié** (`sync_ops`) : la note n'y est **jamais** gardée (constat B1 de la relecture ;
+   la relance 1 avait déjà vu les paramètres `timesheets.*` dans `sync_ops`, demande D12). *(Orchestrateur, moment A, D-264, après relecture.)*
+7. **Fusion de deux personnes** (`personMerged`, `service.ts` l. 531-545) : quand deux temps du même élément et du même jour sont
+   additionnés, leurs notes sont **jointes par « ; »** et tronquées à 500 caractères ; un temps déplacé garde sa note. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Fichiers et passages bornés**
+
+- `src/backend/modules/timesheets/migrations.ts` (chantier) : migration nouvelle `timesheets.0002_note` (`ALTER TABLE
+  timesheets_entries ADD COLUMN note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 500)`, m10) ; l'en-tête de `0001` (« aucune note libre ») n'est pas
+  modifié (migration livrée), la nouvelle le dit.
+- `src/backend/modules/timesheets/service.ts`, `src/core/timesheets/**`, `src/renderer/features/timesheets/**` (chantier).
+- `src/core/contracts/api/timesheets.ts` (chantier) : `cells` l. 138-141 reçoit `note: z.string().max(500).nullable().optional()` ;
+  `TimesheetWeek` rend la note de chaque case **seulement** à la personne et à qui tient `timesheets.setFor`.
+- `tests/unit/migrations-frozen.test.ts` (partagé) : **une ligne d'empreinte par migration nouvelle** (ici `timesheets.0002_note`),
+  commentaire BAO-4 ; la ligne de `timesheets.0001_init` (l. 365) reste **intacte** (m12). *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/backend/modules/backup/anonymize.ts` (CH-130 ; **aucune session de SAV-ANON-COURRIELS n'est active**) : **R-b1, passage borné
+  accordé à R-b** — la seule ligne `timesheets_entries: new Set(['note'])` ajoutée à `WITHHELD_COLUMNS` (l. 270-274), et, dans
+  `tests/integration/sav-anon-inventaire.test.ts`, **aucune entrée** `note` dans `timesheets_entries` (l. 335-343), règle de cet
+  essai pour une colonne retirée, comme `resources_rates.amount` (absente de l'inventaire l. 300-305 ; m12). Rien d'autre ; l'essai rouge d'export anonymisé est la porte d'intégration. *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/backend/modules/sync/service.ts` (zone SD) : **R-b2, passage borné accordé à R-b** (même session, niveau 3) — dans
+  `journalTransaction` (l. 1214-1248), à l'`INSERT INTO sync_ops` (l. 1234-1248, paramètre `params` l. 1239) : ne **jamais** y garder
+  la note ; `params` nul pour une méthode déclarée non captée **`timesheets.*` seulement** (`uncapturedMethods`,
+  `timesheets/index.ts` l. 62) ; aucune autre méthode n'est touchée (m7) *(Orchestrateur, moment A, D-265, après relecture.)*. Rien d'autre. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Contrats** : `timesheets.ts` (BAO-4 seul) ; journal § 8 par demande.
+
+**Essais rouges d'abord**
+
+- Unitaires : borne de longueur (500 accepté, 501 refusé) ; note vide ou d'espaces = `null` ; saut de ligne refusé ; `note` absente =
+  inchangée, `null` = retirée ; note avec quantité nulle refusée ; contrôle `CHECK` de la migration (insertion directe d'une chaîne
+  vide refusée) ; note d'un temps d'une autre unité non affichée (unit-web) ; phrase « qui lit la note » visible sous le champ. *(Orchestrateur, moment A, D-264, après relecture.)*
+- Intégration (`tests/integration/bao4-droits.test.ts`, `bao4-temps.test.ts`) : la note est rendue à la personne et au Responsable,
+  pas à une Contributrice qui lit le projet ni à une Observatrice ; aucune note dans `history.list` ; temps retiré → note retirée ;
+  `access_denial` jamais inscrit par la lecture de l'écran ; export anonymisé d'un espace avec une note citant un nom : `note` nulle
+  (essai `bao4-*`, rouge avant R-b1) ;
+  **poste relié** : saisie avec une note puis retrait : **aucune note** dans `sync_ops` (rouge aujourd'hui, R-b2) ; fusion de deux
+  personnes avec deux notes le même jour : note jointe « a ; b », tronquée à 500. *(Orchestrateur, moment A, D-264, après relecture.)*
+- E2E : saisir une note, la relire après relance du produit ; compte sans droit : note invisible.
+- **Deux postes** : la note **ne se synchronise pas** (table propre au poste) : essai à deux postes qui prouve qu'elle n'est pas
+  envoyée au point (`bao4-deux-postes.test.ts` étendu).
+- `tests/integration/bao4-envois-ia.test.ts` rejoué : aucune note dans un envoi à l'assistant.
+
+**Rejeu** : `src/backend/modules/sync/recovery-fields.ts` (partagé, bloc BAO-4 l. 204-207) : inchangé si les méthodes restent les
+mêmes (`timesheets.set` / `setFor` en `station(...)`) ; `sync/service.ts` : passage R-b2 ci-dessus (journal local), ni réplication
+ni capture. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+### Étape R-c — visa au choix par projet (niveau proposé : N3, Fable 5.2)
+
+Raison du niveau : **droits d'accès** (qui vise, qui règle) et **données personnelles** (état du travail d'une personne nommée).
+
+**Ce qui change (vérifiable)**
+
+1. **Réglage par projet**, dans l'onglet « Temps » (section « Validation des temps », visible à qui tient `timesheets.setFor`) :
+   « **Pas de validation** » (défaut : comportement d'aujourd'hui, aucun projet existant ne change) ou « **Visa du chef de projet** »
+   avec une **période** : hebdomadaire, mensuelle, trimestrielle, semestrielle (proposition appliquée d'après « hebdo,
+   semestriel ... » ; ancienne question 17 retirée). *(Orchestrateur, moment A, D-264, après relecture.)* Semaines du lundi au dimanche et mois civils (`periodOf`, CH-12) ; trimestres et semestres civils.
+2. **Qui vise** (question 18 **renvoyée** au sujet « équipe et droits » ; appliqué en attendant) *(Orchestrateur, moment A, D-264, après relecture.)* : le « chef de projet » est lu comme **le compte qui tient
+   `timesheets.setFor` sur le projet** (Responsable de projet, Administrateur) — aucun champ « chef de projet » d'une méthode n'est
+   une règle, aucun rôle n'est changé. Il vise **une personne et une période** finie. Seul, sur son poste, il vise aussi ses propres
+   temps (**proposition appliquée en attendant** ; la trace du visa, qui et quand, le dit). *(Orchestrateur, moment A, D-265, après relecture.)* Rien de plus en équipe (sujet renvoyé).
+3. **États** d'une (personne, période) : « ouverte » (période en cours ou à venir), « à viser » (période finie, au moins un temps,
+   sans visa : visible au viseur seulement, jamais une alerte sur la personne), « visée » (par qui, quand). « Retirer le visa »
+   (même droit) la rend « à viser ». **Une période sans aucun temps n'est pas visable** (refus avec une phrase ; **proposition appliquée en attendant**). *(Orchestrateur, moment A, D-265, après relecture.)*
+   **État « refusé »** (question 19 **répondue, D-265** : « Oui, refus avec motif ») *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* : le viseur (même droit que viser) peut
+   **refuser** une période « à viser » avec un **motif obligatoire** (une ligne, rogné, 1 à 500 caractères, sauts de ligne refusés) ;
+   la personne **lit le motif et corrige** ; dès qu'un temps de cette période est saisi, corrigé ou retiré (par elle ou par le
+   viseur), la période **repasse « à viser »** (le refus est levé, sans ligne au Journal : point 6) ; une période **refusée n'est pas
+   verrouillée** ; le viseur peut aussi retirer le refus. États complets : ouverte → à viser → visée | refusée → (correction) à viser. *(Orchestrateur, moment A, D-264, après relecture.)*
+4. **Effet d'un temps non visé sur les chiffres** (question 20 **répondue, D-265** : « Compté tout de suite (Recommandé) ») *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* :
+   **compté tout de suite** partout (réalisé, reste calculé, charge, réalisé valorisé de BAO-8 et BAO-24), comme aujourd'hui ; le
+   tableau dit « dont N heures non visées » (N dans l'unité de la méthode : « dont 3 h non visées », « dont 1,5 j non visé ») quand le
+   projet est en mode visa, **au seul responsable** (`canManage`, **proposition appliquée en attendant**) ; un temps d'une période
+   refusée compte comme non visé. *(Orchestrateur, moment A, D-265, après relecture.)*
+5. **Effet du visa** (**proposition appliquée en attendant** *(Orchestrateur, moment A, D-265, après relecture.)*) : les temps d'une période visée sont **verrouillés** (`set` / `setFor` refusés pour ces jours, phrase « période
+   visée le … par … : demandez le retrait du visa ») ; la réestimation du reste n'est pas verrouillée. Repasser en « Pas de
+   validation » garde les visas comme trace et lève le verrou. **Règle du verrou (m13)** : un jour est verrouillé s'il est couvert
+   par un visa **posé** de la personne (`period_start` … `period_end` de la ligne), **quel que soit le réglage de période courant** ;
+   un changement de période ne déverrouille ni n'étend rien. **Saisie tardive (m15)** : un temps sur une tâche terminée ou annulée
+   (permis par R-a) dans une période visée est refusé par le **même verrou**. *(Orchestrateur, moment A, D-264, après relecture.)*
+6. **Journal** (constat B2) : `history.list` est lu par **tout lecteur du projet**, Observateur compris ; une ligne qui nommerait la
+   personne ou l'issue (visé, refusé) le dirait à tous. **Proposition, la plus prudente** : **aucune ligne** au Journal du projet
+   pour un visa, un refus, leur retrait ou leur levée ; la trace (qui, quand) reste dans la ligne du visa (`created_by`,
+   `created_at`), lue seulement par qui tient `timesheets.setFor`. Le changement de réglage (mode, période), que tout lecteur voit
+   déjà, garde une ligne « Validation des temps : réglage changé ». *(Orchestrateur, moment A, D-265, après relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+7. **Qui lit quoi** (constat B4) *(Orchestrateur, moment A, D-264, après relecture.)* : `timesheets.reviewSettings` est une lecture **`always` + `callerChecked`** ; le mode et la
+   période sont rendus à **tout lecteur du projet** (un compte qui ne lit pas le projet est refusé **sans signe d'existence**) ; le
+   **même droit** (`timesheets.setFor`) sert à **lire les états** et à **viser** (m6) *(Orchestrateur, moment A, D-265, après relecture.)* ; les **états par personne** (à viser, visée, refusée, par qui) seulement à qui tient
+   `timesheets.setFor` ; une personne ne voit, dans `TimesheetWeek`, que **le verrou de ses propres jours** et, pour ses propres
+   périodes, l'état « refusée » **avec le motif** ; **le motif n'est lu que par la personne et le viseur** (qui tient
+   `timesheets.setFor`), jamais par un autre lecteur, ni au Journal, ni dans un export d'écran, ni à l'assistant (donnée
+   personnelle) *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* ; « dont N heures non visées »
+   seulement avec `canManage`.
+8. **Personnes et projet** (constat B3) *(Orchestrateur, moment A, D-264, après relecture.)* : à une **fusion** (`personMerged`, `service.ts` l. 531-545), les visas suivent la
+   personne gardée ; une période visée de la personne gardée qui reçoit des temps par la fusion perd son visa ; **règle du Journal
+   après une fusion (m8)** : aucune ligne pour la levée du visa (point 6) ; la fusion elle-même n'inscrit déjà aucun événement
+   (`service.ts` l. 525-530, en-tête de `personMerged`) ; deux visas qui se chevauchent après la fusion : celui de la personne gardée
+   reste, l'autre est retiré *(Orchestrateur, moment A, D-265, après relecture.)* ; `erasePerson` (l. 500-523) supprime aussi les visas de la personne ; `purgeProject` (l. 552-556) supprime aussi les
+   lignes des deux tables nouvelles (`timesheets_review_settings`, `timesheets_visas`).
+
+**Fichiers et passages bornés**
+
+- `src/backend/modules/timesheets/migrations.ts` (chantier) : migration `timesheets.0003_visas` — `timesheets_review_settings`
+  (`project_id` clé, `mode` CHECK `none`/`visa`, `period` CHECK, `updated_at`, `updated_by`) et `timesheets_visas` (`project_id`,
+  `person_id`, `period_start`, `period_end`, `state` CHECK `approved`/`refused`, `reason` (motif ; `CHECK ((state = 'refused' AND
+  length(reason) BETWEEN 1 AND 500) OR (state = 'approved' AND reason IS NULL))`), `created_at`, `created_by` ; clé `project_id,
+  person_id, period_start, period_end` ; **chevauchement** de deux périodes d'une même personne **refusé** à l'écriture (m5) *(Orchestrateur, moment A, D-265, après relecture.)*) — colonnes de nom déjà reconnues par l'export anonymisé (`PERSON_NAME_COLUMNS`, `anonymize.ts`
+  l. 171-196 : `created_by`, `updated_by`). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- `src/backend/modules/timesheets/index.ts` (chantier) : la liste `TABLES` (l. 24), reprise par `stationTables` (l. 62), reçoit les
+  deux tables (m16) ; gestionnaires nouveaux. *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/core/timesheets/review.ts` (nouveau, chantier) : périodes et états, purs.
+- `src/core/contracts/api/timesheets.ts` (chantier) : `timesheets.reviewSettings` (lecture), `timesheets.setReviewSettings`,
+  `timesheets.approve`, `timesheets.unapprove`, `timesheets.refuse` (motif obligatoire) (écritures) ; `TimesheetWeek` dit le
+  verrou par jour et, à la personne, l'état refusé et le motif de ses périodes ; `TimesheetSummary` le « dont N heures non visées »
+  (avec `canManage`). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- `src/core/access/catalog.ts` (partagé, bloc BAO-4 l. 491-514) : `timesheets.reviewSettings` en **`always(…)` + `callerChecked:
+  true`** (modèle `timesheets.week`, l. 502-505) ; **quatre écritures** `w(…, 'finance', project())`, comme `timesheets.setFor` :
+  `setReviewSettings`, `approve`, `unapprove`, `refuse` (D-265) ; aucun groupe ni rôle nouveau ; les préréglages ne changent pas
+  (`tests/unit/presets-sans-assistant.test.ts`) ; le plafond des méthodes `always` de `tests/unit/access.test.ts` (l. 193 : 94) est à
+  relever d'une unité **par demande** (R-c2). *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/backend/modules/sync/recovery-fields.ts` (partagé, zone SD) : une entrée `station(...)` par écriture nouvelle dans le bloc
+  BAO-4 (l. 204-207) : `setReviewSettings`, `approve`, `unapprove` (m16) et `refuse` (D-265). *(Orchestrateur, moment A, D-264, après relecture.)*
+- `tests/unit/migrations-frozen.test.ts`, `tests/integration/f3b-garde-inventaire.test.ts` (partagés) : ajouts du bloc BAO-4.
+- `tests/integration/sav-anon-inventaire.test.ts` (CH-130) : **R-c1** — deux tables à inventorier (liste l. 70-71 et entrées sur le
+  modèle l. 335-350 : `ID`, `PERSONNE`, `DATE`, `ETAT`, sans entrée pour `reason`, colonne retirée) ; et `anonymize.ts`
+  `WITHHELD_COLUMNS` (l. 270-274) : la ligne `timesheets_visas: new Set(['reason'])` (le **motif** d'un refus est retiré de l'export
+  anonymisé, comme la note ; D-265) : passage borné accordé à R-c comme à R-b, essai rouge comme porte d'intégration. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+**Contrats** : `timesheets.ts` (BAO-4 seul) ; `catalog.ts` (zone COORD, bloc du chantier) ; journal § 8 par demande.
+
+**Essais rouges d'abord**
+
+- Unitaires (`tests/unit/bao4-visa.test.ts`) : bornes des périodes (semaine du lundi, mois, trimestre, semestre) ; états ouverte / à
+  viser / visée / refusée / à viser après correction ; changement de période avec des visas déjà posés : jour verrouillé selon
+  `period_start` … `period_end` du visa, quel que soit le réglage courant (m13) ; motif : vide, saut de ligne, 501 caractères
+  refusés.
+- Intégration (`tests/integration/bao4-visa.test.ts`) : mode « Pas de validation » : rien ne change (essais existants verts) ;
+  mode visa : un Responsable vise, un Contributeur est refusé (`FORBIDDEN`, sans trace par une lecture de l'écran) ; temps d'une
+  période visée refusé ; retrait du visa ; chiffres identiques visé ou non, « dont N heures non visées » juste ; **aucune** ligne au Journal pour un visa ou un refus (B2) ;
+  projet clos ou prêté : `assertWritable` ; **Observatrice** : mode et période lus, aucun état par personne, aucun « dont N
+  heures non visées » ; **lecture partielle** (compte limité à un type) : verrou de ses jours seulement, aucun refus inscrit ; période sans temps :
+  visa refusé ; un essai par cas de B3 (fusion : visas suivis, période visée qui reçoit des temps : visa retiré, sans ligne au Journal ;
+  `erasePerson` : visas supprimés ; `purgeProject` : deux tables vidées) ; **saisie tardive** sur une tâche terminée dans une
+  période visée : refusée (m15) ; **refus** : motif obligatoire, posé par le viseur, refusé à un Contributeur ; la personne lit le
+  motif, l'Observatrice et un autre Contributeur non ; période refusée non verrouillée ; une correction la repasse « à viser » ;
+  aucune trace du motif dans `history.list` ni dans `sync_ops` d'un poste relié ; « dont N heures non visées » juste. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* *(Orchestrateur, moment A, D-264, après relecture.)*
+  **Observatrice** qui lit `history.list` après des visas et un refus : **aucun nom de personne visée ni aucun état** (B2) ;
+  `timesheets.reviewSettings` lu par un compte limité à **un autre projet** : refusé **sans signe d'existence** (même refus que pour
+  un projet inconnu, m6) ; deux visas qui se **chevauchent** pour une même personne : le second est refusé (m5). *(Orchestrateur, moment A, D-265, après relecture.)*
+- E2E : régler « Visa du chef de projet », période mensuelle ; saisir, viser, essayer de corriger (refus dit), retirer le visa ;
+  refuser avec un motif, la personne le lit et corrige, la période repasse « à viser » ; après relance du produit, réglage, visa et
+  refus gardés. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **Deux postes** : réglage et visas **ne se synchronisent pas** (tables propres au poste) : essai à deux postes qui le prouve
+  (rien au point) ; limite écrite au guide : réglage et visas sont ceux du poste, et **le viseur ne vise que les temps saisis sur
+  son poste** (les temps sont propres au poste) (m16). *(Orchestrateur, moment A, D-264, après relecture.)*
+- Export anonymisé : essai `bao4-*` sur les deux tables (noms remplacés, `person_id` seulement, `reason` nul), rouge avant R-c1.
+
+**Rejeu** : `recovery-fields.ts` en `station(...)` ; `sync/service.ts` : la règle de R-b2 (paramètres d'une méthode non captée
+`timesheets.*` non gardés) couvre aussi les méthodes de R-c ; ni réplication ni capture. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+### Contrats partagés et titulaires (toute la relance)
+
+- `src/core/contracts/api/timesheets.ts` : BAO-4 seul.
+- `src/core/finance/workload.ts` (`UC18.charge-projet`, COORD) : passage borné étendu à BAO-4 pour R-a et R-d (Demande R-a1, avec l'export de `workloadDateKeys(def, config)`) ;
+  **R-a puis R-d avant BAO-5 étape 2, ou après son intégration, jamais pendant**. *(Orchestrateur, moment A, D-264, après relecture.)*
+- `src/core/access/catalog.ts` (COORD) : bloc BAO-4 seulement (R-c).
+- **Demande R-a2** (Studio, COORD) : la case « compter les terminés » (`src/renderer/features/studio/ModulesEditor.tsx` l. 483) n'a
+  plus d'effet nulle part une fois R-a et R-a3 faites : **proposition** — la **retirer de l'éditeur du Studio** ; la donnée
+  `includeDone` reste **lue sans erreur** dans les méthodes existantes et aucun champ n'est retiré du schéma (`config.ts` l. 52) ;
+  le chapitre du Studio du guide le dit. *(Orchestrateur, moment A, D-265, après relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **Demande R-a3** (recopiée dans la fiche BAO-5, « Demandes reçues », P-9 ; **BAO-5 étape 2**), **réduite au coût** : totaux du coût
+  (`src/core/resources/cost.ts` l. 154, 216). **Lecture d'ORCH de D-264 q. 11, à corriger par le propriétaire s'il l'entend
+  autrement** : le **coût total** et le **coût réalisé** comptent les tâches terminées, le **coût restant** ne les compte pas ;
+  `includeDone` n'y a plus d'effet ; le coût par élément « terminés compris » (forme exigée par BAO-24) reste. À faire après R-a
+  intégrée. *(Orchestrateur, moment A, D-265, après relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- `src/backend/modules/backup/anonymize.ts` (ligne `WITHHELD_COLUMNS`) et `tests/integration/sav-anon-inventaire.test.ts` :
+  zone de SAV-ANON-COURRIELS (CH-130), sans session active : passages bornés R-b1 et R-c1 accordés à BAO-4.
+- `src/backend/modules/sync/service.ts` (zone SD) : passage R-b2 (`journalTransaction`) accordé à R-b. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+### Chevauchements avec les autres relances de D-264
+
+- **BAO-24** : même règle pour l'annulé (prévu retiré, réalisé gardé) ; les temps saisis sur une tâche terminée ou annulée
+  arriveront au coût réel de BAO-24 par le réalisé valorisé (`valued.ts`, importé par BAO-24 étape 2). Question 20 répondue (D-265,
+  « Compté tout de suite ») : `valueActuals` compte tous les temps, visés ou non ; rien à filtrer. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)* Aucun fichier commun.
+- **BAO-16, BAO-9, méthode hybride, BAO-22** : aucun fichier commun. (La méthode hybride a une charge configurée : un essai e2e de
+  BAO-4 qui l'emploierait lit la 1.0.0, import direct.)
+- Hors de cette liste : **BAO-5 étape 2** (même fichier `workload.ts`, même `access/service.ts` dans la séquence connue) et
+  **BAO-8** (consomme le réalisé valorisé).
+
+### Questions nouvelles au propriétaire
+
+14. **Répondue (D-265, 2026-11-20, par bouton, mot pour mot)**, question reformulée (« l'onglet « Charge » montre le travail qui reste
+    à faire. Une tâche terminée doit-elle encore y apparaître ? ») : « Non, jamais (Recommandé) » (texte : « C'est votre règle : une
+    tâche terminée ne compte plus dans le travail restant. »). Appliqué dans R-a (option A). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+16. **Répondue (D-265, 2026-11-20, par bouton, mot pour mot)** : « La personne et le responsable (Recommandé) » (texte : « Celui qui
+    gère les temps du projet la lit aussi ; personne d'autre. »). Appliqué dans R-b : la personne et qui tient `timesheets.setFor`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+19. **Répondue (D-265, mot pour mot)** : « Oui, refus avec motif » (texte : « État « refusé » avec un motif que la personne lit et
+    corrige. »). Appliqué dans R-c : état « refusé », motif obligatoire et borné, lu par la personne et le viseur seulement, retiré de
+    l'export anonymisé ; correction → « à viser » ; période refusée non verrouillée ; Journal sans le motif. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+20. **Répondue (D-265, mot pour mot)** : « Compté tout de suite (Recommandé) » (texte : « Les chiffres disent « dont N heures non
+    visées ». »). Appliqué dans R-c. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+
+Questions **15** (« Ne pas appliquer » : rien n'est gardé) et **17** (périodes : semaine, mois, trimestre, semestre) **retirées** :
+propositions appliquées. Question **18** (qui est le « chef de projet » qui vise) **renvoyée** au sujet « équipe et droits » ;
+appliqué en attendant : le compte qui tient `timesheets.setFor`. *(Orchestrateur, moment A, D-264, après relecture.)*
+
+Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 : renvoyées** au sujet « équipe et droits ».
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
@@ -399,6 +821,8 @@
   tant qu'aucun reste n'est connu (elle dépendrait alors des données lues).
 
 ## Questions au propriétaire
+
+> **D-264 (2026-11-20)** : questions 2, 3, 4, 5, 7, 8, 9, 11, 12, 13 répondues (D-264), 6 et 10 renvoyées au sujet « équipe et droits » ; questions 14, 16, 19 et 20 répondues (D-265) ; 15 et 17 retirées, 18 renvoyée — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
 1. **Répondue (2026-11-19, D-260).** À « Un compte Observateur (lecture seule) peut-il saisir ses propres temps passés ? », le
    propriétaire a répondu, mot pour mot : « Non, lecture seule (Recommandé) ». Appliqué à la relance 2 : seuls les comptes qui peuvent
@@ -895,3 +1319,4 @@
       propre ; l'essai du jour local change le fuseau du processus (`process.env.TZ`) le temps d'une lecture et le rétablit ;
     - les limites de l'étape 2 restent, sauf celle du jour.
   - **Décisions ouvertes** : questions 2 à 13 ; demandes D1 à D13 et D15 à D21.
+- 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
