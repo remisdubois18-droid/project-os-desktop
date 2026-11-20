@@ -5,3 +5,4 @@ export * from './budget-feed';
 export * from './recommended';
 export * from './filter';
 export * from './screen';
+export * from './reminders';
