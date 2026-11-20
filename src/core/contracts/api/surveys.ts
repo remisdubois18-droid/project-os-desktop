@@ -7,6 +7,9 @@
  *   des tables répliquées de portée projet ; le contrat de méthode et les champs des éléments ne changent pas ;
  * - états : brouillon → ouvert → clos ; ouvert, le questionnaire n'est plus modifiable ; mode (nominatif ou anonyme) et seuil
  *   sont figés à l'ouverture ; un sondage anonyme clos ne se rouvre pas (une copie reste possible) ;
+ * - **en équipe, le point fait foi** (relance 3) : une modification (`survey.update`) ou une ouverture (`survey.open`) reçue du
+ *   point s'applique sur un poste quel que soit l'état qu'il s'était donné seul, questions comprises, sans jamais toucher à ses
+ *   bulletins ; le point n'accepte une ouverture que pour le sondage tel que l'appelant le voyait (révision et `definition`) ;
  * - une réponse nominative est **posée en entier** (`survey.answer`), jamais fusionnée ;
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
@@ -75,6 +78,11 @@ export interface Survey {
    * avant de se synchroniser) : sa clôture et sa synthèse locale ont été défaites à la synchronisation, et seule la synthèse du
    * poste de l'urne vaut. `uncounted` dit alors le nombre de bulletins que sa synthèse locale comptait, `null` si elle ne disait
    * aucun nombre (clôture sous le seuil). Toujours `false` ailleurs.
+   *
+   * **Témoin gardé sur le poste, sans colonne nouvelle** : la table du poste `survey_ballot_counts` porte alors pour ce sondage un
+   * compteur **négatif** — `-(n + 1)` pour n bulletins que la synthèse locale disait, `-1` quand elle n'en disait aucun. Un
+   * compteur positif ou nul est un nombre de bulletins déposés ici ; un compteur négatif n'est **jamais** un nombre de bulletins
+   * ni le compteur d'une urne : qui lit cette table (export, sauvegarde, outil) ne doit pas l'additionner. Il ne quitte pas le poste.
    */
   closingUndone: boolean;
   /** Identifiant de ce poste (jamais d'une personne), à renvoyer à `survey.open` ; `null` hors d'une équipe inscrite. */
@@ -105,6 +113,15 @@ const threshold = z.number().int().min(SURVEY_MIN_THRESHOLD, `Le seuil d’anony
 const pathParam = z.string().min(1).max(4096);
 const respondentName = z.string().trim().min(1, 'Le nom du répondant est obligatoire.').max(SURVEY_RESPONDENT_NAME_MAX);
 
+/** Ce qu'une ouverture fige : le questionnaire, le mode et le seuil. */
+const definitionSchema = z.strictObject({ questionnaire: QuestionnaireSchema, mode: z.enum(SURVEY_MODES), threshold });
+export type SurveyDefinition = z.infer<typeof definitionSchema>;
+
+/** Définition d'un sondage tel qu'il est lu (`survey.get`), à joindre à `survey.open` : l'ouverture dit ce qu'elle fige. */
+export function surveyDefinition(s: Pick<Survey, 'title' | 'intro' | 'info' | 'questions' | 'layout' | 'mode' | 'threshold'>): SurveyDefinition {
+  return { questionnaire: { title: s.title, intro: s.intro, info: s.info, questions: s.questions, ...(s.layout ? { layout: s.layout } : {}) }, mode: s.mode, threshold: s.threshold };
+}
+
 export const surveyParams = {
   'survey.list': z.strictObject({ projectId: idSchema }),
   'survey.get': z.strictObject({ id: idSchema }),
@@ -115,7 +132,10 @@ export const surveyParams = {
   'survey.copy': z.strictObject({ id: idSchema }),
   // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée à l'origine, reprise telle quelle au rejeu.
   // `discardBallots` : exigé quand ce poste tient encore des bulletins d'une ouverture non retenue (ils sont alors supprimés, et c'est dit).
-  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional() }),
+  // `definition` (relance 3) : ce que l'ouverture fige, tel que l'appelant le voit (`surveyDefinition`). À l'origine et au point, elle
+  // doit être celle du sondage, sinon l'ouverture est refusée ; reçue du point, elle s'applique sur le poste (questions comprises).
+  // L'écran l'envoie toujours. Sans elle (appel direct ancien), l'ouverture reçue ne peut pas corriger un brouillon modifié ici seulement.
+  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional(), definition: definitionSchema.optional() }),
   'survey.close': z.strictObject({ id: idSchema, rev: revSchema }),
   'survey.remove': z.strictObject({ id: idSchema, rev: revSchema }),
   // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).

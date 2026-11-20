@@ -64,8 +64,9 @@ function Ballot({ survey, onRecorded, onRefused }: { survey: Survey; onRecorded:
       onRecorded();
     } catch (err) {
       const api = toApiError(err);
-      // Sondage retiré ou droit perdu pendant l'urne : ce formulaire est démonté, rien de la réponse ne reste affiché.
-      if (urnRefusalClearsForm(api.code)) {
+      // Refus qui ne dit aucune réponse à corriger (sondage retiré, droit perdu, sondage clos, panne…) : ce formulaire est
+      // démonté, rien de la réponse ne reste affiché.
+      if (urnRefusalClearsForm(api.code, api.details)) {
         onRefused();
         return;
       }

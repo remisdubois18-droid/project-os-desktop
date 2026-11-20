@@ -126,12 +126,13 @@ describe('SONDAGES — essai du repère (résultat attendu 12)', () => {
     // Tous les fichiers du montage (réglages et journal technique des trois applications, point, poste B, archives) : rien,
     // hors du fichier de la base du poste de l'urne.
     expect(filesContaining(w.env.root, REPERE, DB_OF_A)).toEqual([]);
-    // Limite dite au guide (demande SONDAGES-D2) : tant que le sondage est ouvert, l'export de l'espace contient les bulletins,
-    // avec ou sans le masquage des noms — sans nom ni date.
+    // D-260 (demande SONDAGES-D2 versée à l'intégration) : l'export des données de l'espace ne contient pas les bulletins, avec ou
+    // sans le masquage des noms (tables propres au poste exclues par `STATION_ONLY_TABLES`, hors des fichiers du chantier).
+    // ROUGE ATTENDU sur la branche du chantier seule, où `backup/**` n'est pas modifié ; vert sur le produit assemblé.
     for (const anonymize of [false, true]) {
       const path = await exported(w.a, out, `export-${anonymize}.json`, anonymize);
       const text = readFileSync(path, 'utf8');
-      expect(text.includes(REPERE), `export, masquage ${anonymize}`).toBe(true);
+      expect(text.includes(REPERE), `export, masquage ${anonymize}`).toBe(false);
     }
   });
 
