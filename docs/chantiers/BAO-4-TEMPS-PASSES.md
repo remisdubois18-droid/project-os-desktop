@@ -820,6 +820,26 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   dépendre d'aucune donnée — donc d'aucun élément non lu). Demande : confirmer cet écart, ou demander que la phrase d'avant soit gardée
   tant qu'aucun reste n'est connu (elle dépendrait alors des données lues).
 
+- **R-a-D1 — essais d'autres zones rouges après R-a (non modifiés ; annoncés par la fiche, D-265)**, sortie du 2026-11-20 :
+  - `tests/unit/finance.test.ts` l. 230 : la phrase attendue « éléments terminés et annulés exclus (1 élément terminé ignoré) » devient
+    « éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré) » ;
+  - `tests/unit/finance.test.ts` l. 233-237 (« compte les objets terminés si la méthode le demande ») : « expected 9 to be 19 » — la case
+    `includeDone` n'a plus d'effet (D-265, question 14) : l'essai est à réécrire en « case sans effet : 9 ».
+  - `tests/integration/bao5-relance1.test.ts` l. 95 : `finance.workload` rend Marie Durand **1,34** (et non 9,34) : l'élément terminé
+    « Fini » (8 j) n'y compte plus. Les lignes 77-80 (`resources.project`, `loads`) restent à 9,34 : la charge par personne de BAO-5 suit
+    encore `includeDone` — l'onglet « Ressources » et l'onglet « Charge » disent donc deux charges pour une méthode qui coche la case,
+    jusqu'à la demande R-a3 (BAO-5 étape 2 ; à étendre aux `loads`, pas seulement au coût).
+  - `src/core/resources/cost.ts` l. 217 : la phrase « éléments terminés comptés dans les totaux (réglage de la méthode) » reste celle de
+    BAO-5 (R-a3).
+- **R-a-D2 — `docs/CONTRACTS.md` § 8** : ligne à inscrire — « 2026-11-20 | `src/core/contracts/api/timesheets.ts`
+  (`TimesheetSummaryRow.plannedCounted`, facultatif ; commentaires de `timesheets.set` et de `TimesheetWeek.rows`) ; `src/core/timesheets`
+  (`ItemSummary.plannedCounted` ; `totals.planned` sans les annulés) ; `src/core/finance/workload.ts` (`workloadDateKeys(def, config)`, nouvelle ;
+  reste réparti à partir de `asOf` inclus ; terminés toujours exclus, `includeDone` sans effet ; phrases `workloadLateRemainingText` et de la
+  règle) ; `src/core/portfolio/workload.ts` (phrase, compteur `includeDoneProjects` retiré) (chantier BAO-4, R-a, UC-18, D-264/D-265) | Règles
+  de calcul répondues | Additif pour les types ; changement de règle pour `includeDone` ».
+- **R-a-D3 — D15 réduite** : la phrase de la charge partagée du portefeuille dit désormais « objets terminés et annulés exclus » (R-a) ; elle
+  dit toujours « pas de « reste à faire » calculé », ce qui reste vrai tant que D15 (restes passés au portefeuille) n'est pas faite.
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : questions 2, 3, 4, 5, 7, 8, 9, 11, 12, 13 répondues (D-264), 6 et 10 renvoyées au sujet « équipe et droits » ; questions 14, 16, 19 et 20 répondues (D-265) ; 15 et 17 retirées, 18 renvoyée — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -1320,3 +1340,49 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     - les limites de l'étape 2 restent, sauf celle du jour.
   - **Décisions ouvertes** : questions 2 à 13 ; demandes D1 à D13 et D15 à D21.
 - 2026-11-20 — **Relance D-264 préparée** par la coordination (moment A, procédure CTRL-5) : section « Relance D-264 (moment A du 2026-11-20) » ajoutée ; rien n'est construit ; registre et README à mettre à jour au lancement (P-7).
+- 2026-11-20 — **Relance D-264/D-265, étape R-a (règles de calcul)**, session BAO-4, partie de `claude/scr-integration` (a992ee74).
+  - **UC servi** : UC-18 (prévu contre réalisé, reste à faire, charge restante) ; aucun UC clos.
+  - **Fait** (décisions D-264 q. 8, 9, 11, 12, 13 et D-265 q. 14 appliquées) :
+    1. annulé retiré du prévu : `summarize` rend `plannedCounted` (faux pour un annulé ou sans prévu) et `totals.planned` sans les annulés ;
+       le réalisé garde leurs temps ; ni reste ni écart ; prévu par personne nul pour un annulé (`service.ts`, `plannedOf`) ; à l'écran
+       « 10 — retiré du prévu (élément annulé) » (`plannedText`) ;
+    2. saisie permise sur un terminé ou un annulé : bloc 4 de `set` retiré ; `timesheets.week` rend toujours ces lignes ; la grille les range
+       dans « Terminés et annulés », replié par défaut, **ouvert d'office s'il porte un temps de la semaine** (proposition de la session :
+       sinon les totaux du jour compteraient une ligne cachée) ; cases désactivées et `CLOSED_CELL_REASON` retirés ; le libellé d'une case
+       d'un élément fermé dit « (terminé) » ou « (annulé) » ;
+    3. terminé : charge totale et réalisée, pas restante (déjà) ; pied du tableau en trois mots (`FOOTER_WORDS`) ; onglet « Charge » :
+       un terminé ne compte **jamais**, `includeDone` sans effet, une seule phrase « éléments terminés et annulés exclus : l’onglet montre le
+       travail qui reste à faire » ; portefeuille : phrase réécrite, compteur `includeDoneProjects` retiré ;
+    4. reste réparti à partir de `asOf` **inclus** ; « non planifié » seulement si la fin est **avant** `asOf` ; phrases « avant le … » et
+       « réparti à partir du … inclus jusqu’à sa fin » ; aide exportée `workloadDateKeys(def, config)` (clés de dates, par type) employée par
+       `computeWorkloadDetailed` (et par R-d) ;
+    5. question 13 (reste saisi sans charge) : confirmée, aucun code (essai existant `bao4-charge-reste.test.ts` « reste réestimé sans prévu :
+       il compte », vert).
+  - **Écart avec la fiche, à connaître** : sans le paramètre `remaining`, les **nombres** ne changent que pour une méthode qui coche
+    `includeDone` ; la **phrase** des terminés change pour toutes les méthodes (une seule phrase, D-265).
+  - **Fichiers** — chantier : `src/core/timesheets/summary.ts`, `src/core/timesheets/workload.ts` (en-tête), `src/backend/modules/timesheets/service.ts`,
+    `src/core/contracts/api/timesheets.ts`, `src/renderer/features/timesheets/TimesheetTab.tsx`, `src/renderer/features/timesheets/model.ts`,
+    `tests/unit/bao4-ra-regles.test.ts` (nouveau), `tests/unit-web/bao4-ra-ecran.test.ts` (nouveau), `tests/unit/bao4-charge-reste.test.ts`,
+    `tests/integration/bao4-temps.test.ts` (essai « relance 1 » remplacé par l'essai R-a), `tests/integration/bao4-charge.test.ts` (phrase),
+    `tests/e2e/bao4-temps.spec.ts`, cette fiche ; passages bornés : `src/core/finance/workload.ts`, `src/core/portfolio/workload.ts` ;
+    guide (section du chantier) : `docs/guide/06-risques-budget.md` (phrases rendues fausses seulement).
+  - **Essais rouges d'abord** (sorties gardées) : `tests/unit/bao4-ra-regles.test.ts` avant le code : « Tests 9 failed | 1 passed (10) » (le
+    témoin « début à venir gardé » vert) ; `tests/unit-web/bao4-ra-ecran.test.ts` : « Tests 5 failed (5) » ; essai d'intégration R-a sur le
+    service d'avant (fichier remis à `HEAD` le temps de l'essai, puis rétabli) : « Tests 1 failed | 14 skipped » (« expected [ [ 'Bilan',
+    'open', +0 ] ] to deeply equal [ [ 'Migration', 'done', +0 ], …(2) ] »). L'e2e n'a pas été joué rouge.
+  - **Verts** : `npx vitest run tests/unit/bao4-* tests/integration/bao4-* tests/unit-web/bao4-*` → « Test Files 12 passed (12) ; Tests 91
+    passed (91) » ; `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+    `tests/unit/onglets-projet-garde.test.ts` et `tests/unit/ui-sombre-clair-identique.test.ts` → « 2 passed, 96 tests passed » ;
+    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-temps.spec.ts` → « 3 passed » (dont
+    l'essai nouveau « méthode qui coche « compter les terminés » »).
+  - **Mutations tuées** (fichier muté, essais R-a rejoués, fichier rétabli) : départ au lendemain (1 rouge) ; fin aujourd'hui « non planifiée »
+    (1 rouge) ; terminé compté par la case `includeDone` (2 rouges) ; annulé compté au prévu (2 rouges) ; terminé compté au restant du tableau
+    (3 rouges).
+  - **Autres zones** : 50 fichiers d'essais qui lisent la charge, le portefeuille, les ressources ou la valeur acquise rejoués
+    (`tests/unit/bao24-valeur-acquise.test.ts` compris) → « 3 failed | 615 passed » : les trois rouges annoncés, en demande R-a-D1.
+  - **Gardes statiques** (`t4-sans-effet`, `t5-sans-effet`, `f1a-sans-migration`, `f3-ecrans`) : sans objet, aucun fichier nouveau qui lit ou
+    écrit (seulement des essais). Deux postes : sans objet (aucune donnée nouvelle).
+  - **Limites** : le Studio propose encore la case « compter les terminés » (R-a2) ; la charge par personne et le coût de l'onglet
+    « Ressources » suivent encore `includeDone` (R-a3, à étendre aux `loads`) ; le portefeuille ne compte toujours pas le reste à faire (D15).
+  - **Demandes** : R-a-D1, R-a-D2, R-a-D3 (ci-dessus). **Questions** : aucune nouvelle.
+

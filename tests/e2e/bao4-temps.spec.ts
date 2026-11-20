@@ -100,7 +100,7 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   const values = async (ref: string) => Promise.all(['prevu', 'realise', 'reste', 'origine', 'ecart'].map((c) => row(ref).locator(`[data-col="${c}"]`).first().evaluate((el) => (el.firstChild?.textContent ?? '').trim())));
   expect(await values('A-1')).toEqual(['10', '3,5', '6,5', 'calculé', '0']);
   expect(await values('A-2')).toEqual(['2', '0,5', '1,5', 'calculé', '0']);
-  await expect(table.locator('tfoot [data-col="realise"]')).toHaveText('4');
+  await expect(table.locator('tfoot [data-col="realise"]')).toHaveText('4 charge réalisée');
 
   // Correction : une case changée, une case vidée (le temps est retiré).
   await cell(page, 'A-1 Migration', 'lundi 16 novembre').fill('1');
@@ -149,61 +149,95 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   await shot(page, 'bao4-temps-04-sombre', { hideNotifications: true });
   await setTheme('light');
 
-  // Relance 1 — élément terminé : sa ligne reste affichée parce qu'elle porte un temps ; seule la case qui le porte se corrige, les
-  // autres ne se saisissent pas (même règle que le service). Un élément ouvert garde toutes ses cases.
+  // R-a (D-264, question 9 : « Autorisé ») — élément terminé : sa ligne va dans le groupe « Terminés et annulés » ; ouvert d'office
+  // cette semaine (il porte un temps), replié la semaine suivante (aucun temps) ; ses cases se saisissent.
   let item = await api<{ rev: number }>(page, 'items.get', { id: w.migration.id });
   item = await api<{ rev: number }>(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'en_cours' });
   await api(page, 'items.transition', { id: w.migration.id, rev: item.rev, to: 'terminee' });
   await page.getByRole('button', { name: 'Semaine suivante' }).click();
   await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
-  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  const closedGroup = grid.locator('[data-timesheets="groupe-fermes"]');
+  const toggle = closedGroup.getByRole('button', { name: /Terminés et annulés \(1\)/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(cell(page, 'A-1 Migration (terminé)', 'lundi 23 novembre')).toHaveCount(0);
+  await expect(page.locator('[data-timesheets="cases-fermees"]')).toHaveCount(0);
+  await shot(page, 'bao4-temps-06-groupe-replie', { hideNotifications: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(grid.locator('tr[data-item="A-1"] th[scope="row"]')).toContainText('(terminé)');
-  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('1');
-  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toBeEnabled();
-  await expect(cell(page, 'A-1 Migration', 'dimanche 22 novembre')).toBeDisabled();
-  await expect(cell(page, 'A-2 Recette', 'dimanche 22 novembre')).toBeEnabled();
-
-  // Relance 2 — la raison d'une case désactivée est écrite sous la grille et rattachée à la case (`aria-describedby`), pas seulement
-  // dite par une infobulle ; une case active n'en porte pas.
-  const closedNote = page.locator('[data-timesheets="cases-fermees"]');
-  await expect(closedNote).toContainText('l’élément est terminé ou annulé, aucun temps nouveau ne s’y saisit');
-  expect(await cell(page, 'A-1 Migration', 'dimanche 22 novembre').getAttribute('aria-describedby')).toBe(await closedNote.getAttribute('id'));
-  await expect(cell(page, 'A-1 Migration', 'dimanche 22 novembre')).toHaveAccessibleDescription(/aucun temps nouveau ne s’y saisit/);
-  expect(await cell(page, 'A-1 Migration', 'lundi 16 novembre').getAttribute('aria-describedby')).toBeNull();
-  expect(await cell(page, 'A-2 Recette', 'dimanche 22 novembre').getAttribute('aria-describedby')).toBeNull();
-  // Flèches haut et bas : une case désactivée est sautée. « Recette » terminée à son tour (elle ne porte un temps que le mercredi),
-  // une troisième action ouverte : le lundi, la colonne est active (A-1), désactivée (A-2), active (A-3).
-  await api(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Bilan', fields: { charge: 1 } });
-  let recette = await api<{ rev: number }>(page, 'items.get', { id: w.recette.id });
-  recette = await api<{ rev: number }>(page, 'items.transition', { id: w.recette.id, rev: recette.rev, to: 'en_cours' });
-  await api(page, 'items.transition', { id: w.recette.id, rev: recette.rev, to: 'terminee' });
-  await page.getByRole('button', { name: 'Semaine suivante' }).click();
-  await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 23 au 29 novembre 2026');
+  await cell(page, 'A-1 Migration (terminé)', 'lundi 23 novembre').fill('2');
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  await expect(page.getByText('Temps de la semaine enregistrés (1 case modifiée)')).toBeVisible();
   await page.getByRole('button', { name: 'Semaine précédente' }).click();
-  await expect(grid.locator('tbody th[scope="row"]')).toHaveCount(3);
-  await expect(cell(page, 'A-2 Recette', 'lundi 16 novembre')).toBeDisabled();
-  await cell(page, 'A-1 Migration', 'lundi 16 novembre').focus();
+  await expect(grid.locator('[data-timesheets="groupe-fermes"]').getByRole('button', { name: /Terminés et annulés/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(cell(page, 'A-1 Migration (terminé)', 'lundi 16 novembre')).toHaveValue('1');
+  await expect(cell(page, 'A-1 Migration (terminé)', 'dimanche 22 novembre')).toBeEnabled();
+  // Clavier : la flèche bas passe de la ligne ouverte (A-2) à la ligne du groupe (A-1).
+  await cell(page, 'A-2 Recette', 'lundi 16 novembre').focus();
   await page.keyboard.press('ArrowDown');
-  await expect(cell(page, 'A-3 Bilan', 'lundi 16 novembre')).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toBeFocused();
-  // Le dimanche, seule la case d'A-3 est active : la flèche haut n'a nulle part où aller, le curseur reste.
-  await cell(page, 'A-3 Bilan', 'dimanche 22 novembre').focus();
-  await page.keyboard.press('ArrowUp');
-  await expect(cell(page, 'A-3 Bilan', 'dimanche 22 novembre')).toBeFocused();
-  await shot(page, 'bao4-temps-06-cases-fermees', { hideNotifications: true });
+  await expect(cell(page, 'A-1 Migration (terminé)', 'lundi 16 novembre')).toBeFocused();
 
-  // Étape 2 — l'onglet « Charge » compte le reste à faire d'un élément qui a des temps (8 j prévus, 3 j passés : 5 j), la charge
-  // entière d'un élément sans temps (« Bilan », 1 j), et le dit.
+  // R-a (D-264, questions 8 et 11) — « Recette » annulée (2 j prévus, 0,5 j faits) : prévu retiré du total, réalisé gardé ; pied du
+  // tableau en trois mots : charge totale (10, le terminé compris), charge réalisée (1 + 2 + 0,5), charge restante (0).
+  const recette = await api<{ rev: number }>(page, 'items.get', { id: w.recette.id });
+  await api(page, 'items.transition', { id: w.recette.id, rev: recette.rev, to: 'annulee' });
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await page.getByRole('button', { name: 'Semaine précédente' }).click();
+  await expect(row('A-2').locator('[data-col="prevu"]')).toHaveText('2 — retiré du prévu (élément annulé)');
+  await expect(row('A-2').locator('[data-col="reste"]')).toHaveText('—');
+  await expect(row('A-2').locator('[data-col="ecart"]')).toHaveText('—');
+  await expect.poll(() => values('A-1')).toEqual(['10', '3', '0', 'élément terminé', '− 7 (en deçà du prévu)']);
+  await expect(table.locator('tfoot [data-col="prevu"]')).toHaveText('10 charge totale');
+  await expect(table.locator('tfoot [data-col="realise"]')).toHaveText('3,5 charge réalisée');
+  await expect(table.locator('tfoot [data-col="reste"]')).toHaveText('0 charge restante');
+  await shot(page, 'bao4-temps-06b-pied-trois-mots', { hideNotifications: true });
+
+  // Étape 2 et R-a — l'onglet « Charge » compte le reste à faire d'un élément qui a des temps (8 j prévus, 3 j passés : 5 j), la charge
+  // entière d'un élément sans temps (« Bilan », 1 j), réparti à partir d'aujourd'hui inclus ; ni le terminé ni l'annulé.
+  await api(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Bilan', fields: { charge: 1 } });
   const suite = await api<{ id: string }>(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Suite', fields: { responsable: 'Claire', charge: 8 } });
   await api(page, 'timesheets.setFor', { projectId: w.project.id, personId: w.person('Claire'), entries: [{ itemId: suite.id, day: WED, quantity: 3 }] });
   await ongletProjet(page, 'Charge', { exact: true });
   const unscheduled = page.locator('[data-finance="non-planifiee"] li');
   await expect(unscheduled.filter({ hasText: 'Suite' })).toContainText(': 5 j');
   await expect(unscheduled.filter({ hasText: 'Bilan' })).toContainText(': 1 j');
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('compte pour son reste à faire, réparti du lendemain du');
+  await expect(unscheduled.filter({ hasText: 'Migration' })).toHaveCount(0);
+  await expect(unscheduled.filter({ hasText: 'Recette' })).toHaveCount(0);
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('compte pour son reste à faire, réparti à partir du');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('l’onglet montre le travail qui reste à faire');
   await expect(page.locator('[data-finance="explications-charge"]')).not.toContainText('pas de « reste à faire » calculé');
   await shot(page, 'bao4-temps-07-charge-reste', { hideNotifications: true });
+  await app.close();
+});
+
+test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » — l’onglet « Charge » ne montre jamais un élément terminé', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByLabel('Nom de l’espace').fill('Termines comptes');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'TerminesComptes'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const def = structuredClone(pilotageSimpleMethod()) as ReturnType<typeof pilotageSimpleMethod> & { modules: { finance: { workload: { includeDone?: boolean } } } };
+  def.key = 'exemple.simple_pilotage_termines';
+  def.name = 'Méthode simple — terminés comptés';
+  def.modules.finance.workload.includeDone = true;
+  await api(page, 'methods.importDefinition', { definition: def });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: def.key, fields: {} });
+  const livre = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Livré', fields: { responsable: 'Claire', charge: 4 } });
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Ouvert', fields: { responsable: 'Claire', charge: 1 } });
+  const started = await api<{ rev: number }>(page, 'items.transition', { id: livre.id, rev: livre.rev, to: 'en_cours' });
+  await api(page, 'items.transition', { id: livre.id, rev: started.rev, to: 'terminee' });
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await ongletProjet(page, 'Charge', { exact: true });
+  const unscheduled = page.locator('[data-finance="non-planifiee"] li');
+  await expect(unscheduled.filter({ hasText: 'Ouvert' })).toContainText(': 1 j');
+  await expect(unscheduled.filter({ hasText: 'Livré' })).toHaveCount(0);
+  const explain = page.locator('[data-finance="explications-charge"]');
+  await expect(explain).toContainText('éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré).');
+  await expect(explain).not.toContainText('réglage de la méthode');
+  await shot(page, 'bao4-temps-08-termines-exclus', { hideNotifications: true });
   await app.close();
 });
 

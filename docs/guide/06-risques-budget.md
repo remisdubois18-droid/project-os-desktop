@@ -382,8 +382,13 @@ après une correction ou un effacement : cette trace n’est jamais envoyée aux
   valeur réestimée passe alors avant le calcul, et le tableau dit qui l’a réestimée et quand. « Revenir au calcul » la retire ;
 - **écart** : réalisé plus reste à faire, moins prévu. Il est écrit en toutes lettres (« au-delà du prévu », « en deçà du prévu »).
 
-Un élément terminé a un reste à faire nul ; un élément annulé n’en a pas. Sur un élément terminé ou annulé, aucun temps nouveau ne se saisit : la
-grille ne montre l’élément que s’il porte déjà un temps dans la semaine, et seules ces cases se corrigent ou se vident. Un élément sans charge prévue montre seulement son réalisé. Les temps d’un élément
+Un élément terminé a un reste à faire nul ; un élément annulé n’en a pas. Un temps se saisit encore sur un élément terminé ou annulé (par exemple un
+temps saisi en retard, après la clôture de l’élément) : la grille range ces éléments dans le groupe **Terminés et annulés**, sous les éléments
+ouverts, replié par défaut (il s’ouvre de lui-même quand il porte un temps de la semaine affichée). Un élément **terminé** compte dans la **charge
+totale** (le prévu) et dans la **charge réalisée** (le réalisé), pas dans la **charge restante** : son reste est nul. Un élément **annulé** est retiré
+du prévu : sa ligne garde son prévu, écrit « retiré du prévu (élément annulé) », mais il n’entre pas dans la charge totale ; les temps déjà faits
+restent dans la charge réalisée ; il n’a ni reste ni écart. Par exemple, 10 h prévues et une tâche annulée après 3 h : la charge totale perd les 10 h,
+la charge réalisée garde les 3 h. Le pied du tableau dit les trois chiffres : charge totale, charge réalisée, charge restante. Un élément sans charge prévue montre seulement son réalisé. Les temps d’un élément
 mis à la corbeille ne comptent plus ; ils ne sont pas effacés et reviennent si l’élément est restauré.
 
 Si une personne est **retirée de la liste**, ses temps restent comptés dans le réalisé, sans nom ; un responsable du projet peut les effacer. Si la méthode
@@ -397,18 +402,19 @@ moi ») ; un responsable du projet lit, dans « par personne », le réalisé et
 qui saisit pour les autres sans lire les ressources du projet, « par personne » ne donne que le réalisé ; votre propre prévu vous reste affiché.
 
 **Le reste à faire dans l’onglet « Charge ».** Dès qu’un élément non terminé a des temps passés ou un reste à faire réestimé, l’onglet « Charge »
-compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti du
-lendemain du jour courant à la fin de l’élément (un début à venir est gardé), et selon les parts des personnes affectées : 6 jours restants, à 60 % et
+compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti à
+partir d’aujourd’hui, ce jour compris, jusqu’à la fin de l’élément (un début à venir est gardé) : le travail du jour compte au jour même. Il est réparti selon les parts des personnes affectées : 6 jours restants, à 60 % et
 40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte toujours pour sa charge entière, comme avant. Un élément **en retard** (sa
-fin, ou sa seule date, n’est plus à venir) qui garde un reste est compté dans « Charge non planifiée » : son reste n’est reporté sur aucune date, et une
+fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté dans « Charge non planifiée » : son reste n’est reporté sur aucune date, et une
 phrase de l’onglet le dit. Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
-qu’il lit.
+qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
+méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
 
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** compte encore la charge entière des
 éléments, pas le reste à faire ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
-le reste d’un élément en retard ; si la méthode compte les éléments terminés dans la charge, un élément terminé y garde sa charge saisie entière ;
-il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
+le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet sur la charge, et le coût de
+l’onglet « Ressources » la lit encore ; il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
 d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
 liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 
