@@ -7,9 +7,10 @@
  * `connectors.m365MailSend`). Rien n'est envoyé sans l'aperçu exact rendu par le serveur et l'accord de la personne.
  */
 import { buildCommunicationContext } from '../communications/context';
-import type { CommunicationTemplate } from '../communications/model';
+import type { CommunicationContext, CommunicationTemplate } from '../communications/model';
 import { renderCommunication } from '../communications/render';
 import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
+import { toIsoDate } from '../domain/dates';
 
 export type SendRouteKind = 'smtp' | 'outlook';
 
@@ -116,22 +117,25 @@ export function citedMinutes(meetingId: string | null, published: readonly { id:
  */
 export const MINUTES_MAIL_VARIABLES = ['projet', 'reunion', 'version_compte_rendu', 'date'] as const;
 
-const GREETING = 'Bonjour,';
-const CLOSING = 'Bonne lecture.';
-const sentenceBody = (sentence: string) => `${GREETING}\n\n${sentence}\n\n${CLOSING}`;
-
-/** Morceaux de la phrase ; un morceau dont la valeur manque est laissé de côté (aucune valeur inventée, jamais « à compléter »). */
-const PIECE_PARTS = { lead: 'Vous trouverez ci-joint le compte rendu de la réunion', title: ' « {{reunion}} »', version: ' ({{version_compte_rendu}})', project: ', projet {{projet}}' };
-const NO_PIECE_PARTS = { lead: 'Le compte rendu de la réunion', title: ' « {{reunion}} »', middle: ' est disponible dans le projet', project: ' {{projet}}' };
-
 /**
  * Phrases type du produit (D-264 : « Phrase type modifiable »), modèle des communications (`subject` non employé) :
  * avec le compte rendu joint, et sans pièce jointe quand rien n'est joint (Outlook, « Ne rien joindre », m13).
- * Préremplies dans le champ « Texte », modifiables à chaque envoi ; rien n'est gardé (R-1).
+ * **Seule source du texte** : `minutesMailBody` rend ces gabarits, rien d'autre (relecture de R-1, m2) ; R-2 les rendra
+ * réglables par espace et par projet. Un morceau entre crochets `[…]` qui contient une variable est retiré quand une de
+ * ses variables n'a pas de valeur (aucune valeur inventée, jamais « à compléter »). Préremplies dans le champ « Texte »,
+ * modifiables à chaque envoi ; rien n'est gardé (R-1).
  */
 export const MINUTES_MAIL_PHRASES: Readonly<Record<'piece' | 'noPiece', CommunicationTemplate>> = {
-  piece: { title: 'Envoi du compte rendu (pièce jointe)', subject: '', body: sentenceBody(`${PIECE_PARTS.lead}${PIECE_PARTS.title}${PIECE_PARTS.version}${PIECE_PARTS.project}.`) },
-  noPiece: { title: 'Envoi du compte rendu (sans pièce jointe)', subject: '', body: sentenceBody(`${NO_PIECE_PARTS.lead}${NO_PIECE_PARTS.title}${NO_PIECE_PARTS.middle}${NO_PIECE_PARTS.project}.`) },
+  piece: {
+    title: 'Envoi du compte rendu (pièce jointe)',
+    subject: '',
+    body: 'Bonjour,\n\nVous trouverez ci-joint le compte rendu de la réunion[ « {{reunion}} »][ ({{version_compte_rendu}})][, projet {{projet}}].\n\nBonne lecture.',
+  },
+  noPiece: {
+    title: 'Envoi du compte rendu (sans pièce jointe)',
+    subject: '',
+    body: 'Bonjour,\n\nLe compte rendu de la réunion[ « {{reunion}} »] est disponible dans le projet[ {{projet}}].\n\nBonne lecture.',
+  },
 };
 
 /** Ce que les panneaux d'envoi savent déjà, sans aucune lecture de plus. */
@@ -141,39 +145,62 @@ export interface MinutesMailBodyInput {
   meetingTitle: string;
   /** Version publiée jointe ; `null` : rien n'est joint. */
   version: number | null;
-  /** Date de publication de la version jointe (AAAA-MM-JJ ou horodatage ISO). */
+  /** Jour **local** de publication de la version jointe, AAAA-MM-JJ (`publicationDay`, comme la liste des versions). */
   publishedAt: string | null;
   /** Jour du poste, AAAA-MM-JJ (variable `date`). */
   today: string;
 }
 
 /**
- * Texte prérempli du message qui accompagne un compte rendu : la phrase type du produit, rendue par le moteur des
- * communications (`renderCommunication`, format « Mail ») aux valeurs réelles. Variante sans pièce jointe quand rien
- * n'est joint ; un morceau dont la valeur manque (réunion sans titre, date de publication inconnue, projet sans nom)
- * est retiré de la phrase.
+ * Jour local (AAAA-MM-JJ) d'un horodatage de publication, celui que montre la liste des versions (`formatDateTime`) ;
+ * `null` si l'horodatage manque ou ne se lit pas (relecture de R-1, m1 : jamais le jour du temps universel).
  */
-export function minutesMailBody(input: MinutesMailBodyInput): string {
-  const piece = input.version !== null;
-  const context = buildCommunicationContext({
+export function publicationDay(publishedAt: string | null | undefined): string | null {
+  if (!publishedAt) return null;
+  const d = new Date(publishedAt);
+  return Number.isNaN(d.getTime()) ? null : toIsoDate(d);
+}
+
+const VARIABLE_IN = /\{\{\s*([A-Za-zÀ-ÿ0-9_]+)\s*\}\}/g;
+const OPTIONAL_PIECE = /\[([^[\]]*)\]/g;
+
+/**
+ * Moteur unique de la phrase d'envoi : le gabarit est rendu par `renderCommunication` (format « Mail ») sur les
+ * **seules** variables de la liste fermée (`MINUTES_MAIL_VARIABLES`) ; toute autre variable est inconnue de ce contexte
+ * (rendue « à compléter », jamais remplacée par sa valeur ; R-2 la refusera à l'enregistrement). Les morceaux facultatifs
+ * `[…]` sont choisis sur le gabarit seul, avant le remplacement : une valeur qui contient `{{…}}` ou des crochets n'est
+ * jamais réinterprétée (le remplacement se fait en un seul passage).
+ */
+export function renderMinutesPhrase(template: CommunicationTemplate, input: MinutesMailBodyInput): string {
+  const full = buildCommunicationContext({
     projectName: input.projectName,
     projectCode: input.projectCode ?? null,
     today: input.today,
     cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
-    // Sans pièce, seule la variable `reunion` sert : la version n'est pas citée.
     minutes: { meetingTitle: input.meetingTitle, version: input.version ?? 0, publishedAt: input.publishedAt ?? '', sections: [] },
   });
-  const has = (name: (typeof MINUTES_MAIL_VARIABLES)[number]) => {
+  const context: CommunicationContext = {};
+  for (const name of MINUTES_MAIL_VARIABLES) context[name] = full[name]!;
+  // Version citée seulement si une version est jointe et que son jour de publication est connu.
+  if (input.version === null || !/^\d{4}-\d{2}-\d{2}/.test(input.publishedAt ?? '')) context.version_compte_rendu = { kind: 'text', value: null };
+  const has = (name: string) => {
     const v = context[name];
     return v?.kind === 'text' && v.value !== null && v.value.trim() !== '';
   };
-  const dated = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt ?? '');
-  const title = has('reunion');
-  const project = has('projet');
-  const sentence = piece
-    ? `${PIECE_PARTS.lead}${title ? PIECE_PARTS.title : ''}${dated ? PIECE_PARTS.version : ''}${project ? PIECE_PARTS.project : ''}.`
-    : `${NO_PIECE_PARTS.lead}${title ? NO_PIECE_PARTS.title : ''}${NO_PIECE_PARTS.middle}${project ? NO_PIECE_PARTS.project : ''}.`;
-  return renderCommunication({ title: '', subject: '', body: sentenceBody(sentence) }, context, 'mail').body;
+  const body = template.body.replace(OPTIONAL_PIECE, (whole, piece: string) => {
+    const names = [...piece.matchAll(VARIABLE_IN)].map((m) => m[1]!);
+    if (names.length === 0) return whole;
+    return names.every(has) ? piece : '';
+  });
+  return renderCommunication({ title: template.title, subject: '', body }, context, 'mail').body;
+}
+
+/**
+ * Texte prérempli du message qui accompagne un compte rendu : la phrase type du produit (`MINUTES_MAIL_PHRASES`),
+ * rendue par `renderMinutesPhrase` aux valeurs réelles ; variante sans pièce jointe quand rien n'est joint.
+ */
+export function minutesMailBody(input: MinutesMailBodyInput): string {
+  return renderMinutesPhrase(MINUTES_MAIL_PHRASES[input.version !== null ? 'piece' : 'noPiece'], input);
 }
 
 /* ------------------------------------------------------------------ Lecture de l'aperçu exact */

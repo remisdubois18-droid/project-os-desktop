@@ -11,7 +11,7 @@ import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M3
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
-import { minutesMailBody } from '../../../../core/connectors/send-choice';
+import { minutesMailBody, publicationDay } from '../../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
@@ -146,7 +146,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
   // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.
   const text = usePhraseBody(
-    minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: versions.find((v) => v.version === version)?.publishedAt ?? null, today: toIsoDate(new Date()) }),
+    minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }),
   );
   const body = text.body;
   const input = {

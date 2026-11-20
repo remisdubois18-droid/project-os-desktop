@@ -326,6 +326,7 @@ simulé seulement. **Défaut connu, en document Word** : le fichier Word d’une
 d’une seconde à l’autre ; si plus de deux secondes environ passent entre l’aperçu et l’envoi, l’envoi est refusé
 (« revoyez l’aperçu »), et rien ne part. La **page web** n’a pas ce défaut. Il touche aussi le panneau Outlook ; sa
 correction est demandée.
+
 **Texte prérempli (relance D-264, étape R-1).** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
 est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »
 (version n publiée le …), projet …. Bonne lecture. », aux valeurs réelles du projet et de la version jointe. Tant que vous

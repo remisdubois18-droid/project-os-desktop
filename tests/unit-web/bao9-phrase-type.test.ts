@@ -6,7 +6,7 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { minutesMailBody, type SendRoute } from '../../src/core/connectors/send-choice';
 import { PhraseRestore, shownBody } from '../../src/renderer/components/send-by-mail/phrase';
 import { MinutesMailForm } from '../../src/renderer/features/mailsend/MinutesMailPanel';
@@ -55,6 +55,31 @@ describe('panneau « messagerie du projet » : texte prérempli', () => {
     const body = unescape(textarea(form({ meetingTitle: '' }))!);
     expect(body).toContain('le compte rendu de la réunion (version 2 publiée le 18/11/2026), projet P-12 — Refonte.');
     expect(body).not.toContain('à compléter');
+  });
+});
+
+describe('relecture de R-1, m1 : la date citée est le jour local de publication, comme la liste des versions', () => {
+  // Fuseau du processus d'essai (les essais `unit-web` n'ont pas les types de Node).
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+  const INITIAL_TZ = env.TZ;
+  afterAll(() => {
+    if (INITIAL_TZ === undefined) delete env.TZ;
+    else env.TZ = INITIAL_TZ;
+  });
+
+  it('version publiée le 19/11 à 00:30, heure de Paris : « publiée le 19/11/2026 » dans la phrase et dans la liste', () => {
+    env.TZ = 'Europe/Paris';
+    const html = form({ versions: [{ version: 2, publishedAt: '2026-11-18T23:30:00.000Z' }] });
+    expect(unescape(textarea(html)!)).toContain('(version 2 publiée le 19/11/2026)');
+    expect(html).toContain('publiée le 19/11/2026');
+    expect(html).not.toContain('18/11/2026');
+  });
+
+  it('les deux panneaux passent le jour local (`publicationDay`), jamais l’horodatage brut', () => {
+    for (const src of [panel, outlook]) {
+      expect(src).toMatch(/publishedAt: publicationDay\(versions\.find\(/);
+      expect(src).not.toMatch(/publishedAt: versions\.find\([^)]*\)\?\.publishedAt \?\? null/);
+    }
   });
 });
 
