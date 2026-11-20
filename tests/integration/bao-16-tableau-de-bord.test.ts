@@ -19,6 +19,7 @@ import { readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 import { zipEntries } from '../fixtures/formats/odf-builder';
+import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -61,7 +62,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
+type Extra = Partial<{ sections: ('milestone' | 'budget' | 'risks' | 'proposals' | 'activity' | 'documents')[]; format: 'pdf' | 'xlsx'; overwrite: boolean; projectId: string; today: string }>;
 const exportTo = (name: string, extra: Extra = {}) =>
   app.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, name), ...extra } as never);
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
@@ -116,14 +117,14 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toContain('Votre compte ne lit pas le budget de ce projet.');
     expect(html).not.toContain('Secret ailleurs');
     // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Risques, Budget, « À vérifier »,
-    // Propositions, Dernières modifications, puis « Encarts non repris » (Météo et Documents : étapes E2, E3).
-    expect(r.tables).toBe(13);
-    expect(r.omitted.map((o) => o.label)).toEqual(['Météo du projet', 'Documents à examiner']);
+    // Propositions, Dernières modifications, Documents à examiner (E2), puis « Encarts non repris » (Météo : étape E3).
+    expect(r.tables).toBe(14);
+    expect(r.omitted.map((o) => o.label)).toEqual(['Météo du projet']);
   });
 
   it('classeur : une feuille, valeurs du même calcul, relu par le lecteur du produit', async () => {
     const r = await exportTo('tdb.xlsx', { format: 'xlsx' });
-    expect(r).toMatchObject({ format: 'xlsx', tables: 13 });
+    expect(r).toMatchObject({ format: 'xlsx', tables: 14 });
     expect(printer.calls).toHaveLength(0);
     const rows = xlsxRows(r.path);
     expect(rows[0]).toEqual(['Tableau de bord — PRJ — Refonte intranet']);
@@ -410,3 +411,73 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
     expect(r.tables).toBe(2);
   });
 });
+
+describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous les droits)', () => {
+  /** Deux documents signalés (version plus récente qu'une version validée ; copie de travail modifiée) et un sans signal. */
+  async function documentsFixture() {
+    const pdf = (name: string, pages: number) => {
+      const f = join(env.root, name);
+      writeFileSync(f, makePdf(pages));
+      return f;
+    };
+    // Document validé (état « Terminé », catégorie `done`), puis nouvelle version : à examiner.
+    const validated = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: pdf('plan-v1.pdf', 1), title: 'Plan de recette' });
+    await app.call('items.transition', { id: validated.item.id, rev: validated.item.rev, to: 'termine' } as never);
+    await app.call('documents.importVersion', { documentId: validated.item.id, sourcePath: pdf('plan-v2.pdf', 2) });
+    // Copie de travail modifiée hors application.
+    const edited = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: pdf('note.pdf', 1), title: 'Note de cadrage' });
+    writeFileSync(edited.workingPath!, makePdf(3));
+    await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: pdf('calme.pdf', 1), title: 'Compte rendu calme' });
+    const listed = await app.call('documents.list', { projectId });
+    expect(listed.find((d) => d.item.title === 'Plan de recette')!.awaitingReview).toBe(true);
+    expect(listed.find((d) => d.item.title === 'Note de cadrage')!.workingCopy).toBe('modified');
+  }
+
+  it('document validé avec une version plus récente et copie de travail modifiée : listés, avec le signal du noyau ; document sans signal absent', async () => {
+    await documentsFixture();
+    const r = await exportTo('docs.xlsx', { format: 'xlsx', sections: ['documents'] });
+    expect(r.omitted.map((o) => o.label)).not.toContain('Documents à examiner');
+    const rows = xlsxRows(r.path);
+    const at = rows.findIndex((x) => x[0] === 'Documents à examiner (2)');
+    expect(at).toBeGreaterThan(0);
+    expect(rows[at + 1]).toEqual(['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner']);
+    const body = rows.slice(at + 2, at + 4);
+    const plan = body.find((x) => x[1] === 'Plan de recette')!;
+    expect(plan.slice(2)).toEqual(['Document', 'Terminé', '2', 'Version 2 postérieure à la version au statut « Terminé ».']);
+    expect(body.find((x) => x[1] === 'Note de cadrage')![5]).toBe('Fichier modifié hors application, à enregistrer.');
+    expect(JSON.stringify(rows)).not.toContain('Compte rendu calme');
+    // PDF : même tableau.
+    await exportTo('docs.pdf', { sections: ['documents'] });
+    expect(lastHtml()).toContain('Documents à examiner (2)');
+    expect(lastHtml()).toContain('Plan de recette');
+  });
+
+  it('section non demandée : aucun appel `documents.list`, l’encart le dit', async () => {
+    const detail = await app.call('projects.get', { id: projectId });
+    const calls: string[] = [];
+    const ctx = {
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
+      print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
+    } as unknown as ModuleContext;
+    const r = await exportDashboard(ctx, { projectId, today: TODAY, sections: [], format: 'xlsx', targetPath: join(env.root, 'sans-docs.xlsx'), overwrite: false });
+    expect(calls).not.toContain('documents.list');
+    const rows = xlsxRows(r.path);
+    const at = rows.findIndex((x) => x[0] === 'Documents à examiner');
+    expect(rows[at + 2]).toEqual(['Vous n’avez pas accès aux documents de ce projet.']);
+  });
+
+  it('compte sans droit sur les documents : section non demandée par l’écran, aucun refus inscrit ; demandée quand même : erreur claire, rien d’écrit', async () => {
+    await documentsFixture();
+    await member('Sans documents', [group('projects'), group('items'), canExport]);
+    const before = denials();
+    const r = await exportTo('sans-droit.xlsx', { format: 'xlsx' });
+    expect(denials()).toBe(before);
+    const text = JSON.stringify(xlsxRows(r.path));
+    for (const t of ['Plan de recette', 'Note de cadrage']) expect(text).not.toContain(t);
+    expect(text).toContain('Vous n’avez pas accès aux documents de ce projet.');
+    await expect(exportTo('force.xlsx', { format: 'xlsx', sections: ['documents'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(join(env.root, 'force.xlsx'))).toBe(false);
+  });
+});
+
