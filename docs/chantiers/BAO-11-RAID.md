@@ -8,7 +8,7 @@
   « Rappels ») : **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx`) ; l'orchestrateur le dit par une relance.
   Décision de la coordination (relecture du moment A, D-259) : BAO-11 est le **titulaire unique** des fichiers des rappels
   pendant la vague ; BAO-10 (étape 5) emploie ensuite ce point d'extension, sans passage propre.
-- **État** : actif — session lancée le 2026-11-19 ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 4 (échéances des modules dans le centre « Rappels »), à lancer par une relance de l'orchestrateur, après BAO-21 (étapes 1 et 2 intégrées dans l'assemblage D-260)
+- **État** : actif — session lancée le 2026-11-19 ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 4 (échéances des modules dans le centre « Rappels ») faite sur la branche le 2026-11-20 (vague D-262), à intégrer ; demandes 3 et 4 ouvertes
 - **Niveau du modèle** : **proposé : niveau 1, Opus 5.5, effort moyen.** Raison : calculs purs et écrans ; aucune méthode
   d'écriture nouvelle, aucune table, aucun droit nouveau, aucune donnée personnelle nouvelle (les écritures passent par
   `items.update`, `links.create` et `links.delete`, déjà contrôlées). **Niveau 1 confirmé par la coordination** (relecture du
@@ -262,8 +262,32 @@ BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registre
    `raid-studio.test.tsx`, `raid-revue.test.tsx` ; la configuration des essais (`tests/helpers/config-essais.mts`,
    `INCLUDE`) ne prend que `tests/unit-web/**/*.test.ts`. Les essais ont donc été écrits en `.test.ts` (rendu par
    `createElement`), noms couverts par « Fichiers attribués ». Aucune demande de changement de la configuration.
-2. **Étape 4** : en attente de la relance de l'orchestrateur après l'intégration de BAO-21 (passages bornés de la fiche
-   inchangés).
+2. **Étape 4** : relance reçue (D-262, moment A du 2026-11-20) ; faite (voir le journal, « Étape 4 »).
+3. **Étape 4 — essais d'autres chantiers qui figent les groupes ou l'objet `counts` (non modifiés, à adapter par
+   l'orchestrateur ; ajout attendu : `modules: 0` dans les objets `counts`, `'modules'` à la fin des listes d'ordre).**
+   Liste tirée au début par `git grep -nE "decisions: 0|REMINDER_GROUP_ORDER|'decisions'\]" tests` et par les essais qui
+   appellent `computeReminders`, puis rejouée (29 fichiers, un seul vitest) :
+   - **rouges à l'exécution** (2) : `tests/unit/a4-rappels-calcul.test.ts:153` (ordre des groupes écrit en entier) ;
+     `tests/unit/tl1b-noyau-sans-effet.test.ts:40` (valeur de référence `counts`, l. 61).
+   - **rouges au typecheck** (`tsc -p tsconfig.web.json`, 5 erreurs TS2741 « Property 'modules' is missing ») :
+     `tests/unit-web/bao21-pour-vous-panneau.test.ts:18`, `tests/unit-web/cal-e-integration.test.ts:14` (et l'ordre l. 13),
+     `tests/unit-web/t7-rappels-cases-centre.test.ts:14`, `tests/unit-web/tl1b-centre.test.ts:22` et `:25`. Ces quatre
+     fichiers passent à l'exécution. Conséquence : `npm run typecheck` est rouge tant qu'ils ne sont pas adaptés
+     (`tsconfig.node.json` : 0 erreur ; les seules erreurs sont ces cinq-là).
+   - **verts, non concernés** : `ReminderCounts` (contrat `shell.ts`, cinq nombres) dans `tests/unit/tl1b-notification.test.ts`,
+     `a4-rappels-notification.test.ts`, `reminder.test.ts`, `tests/unit-web/a4-rappels-declencheur.test.ts` ;
+     `tests/e2e/tl1b-rappels-cartes.spec.ts:111,129` (liste des cinq groupes comptés avant et après : aucune ligne de module
+     dans ce parcours, le nombre ne bouge pas) ; les dix `tests/integration/*-sans-effet.test.ts`.
+4. **Étape 4 — notification de bureau : le groupe « Échéances des modules » n'y entre pas (hors des fichiers attribués).**
+   Les nombres envoyés sont le contrat fermé `ReminderCounts` (`src/core/contracts/api/shell.ts:27`, schéma strict l. 88,
+   cinq nombres) ; `boundedCounts` (`src/renderer/shell/launch-reminder.ts:17`) recopie ces cinq-là seulement et le test
+   « rien à signaler » (l. 58) les additionne ; la phrase est composée par `reminderText`
+   (`src/main/desktop-reminders.ts:27`). `counts.modules` est donc **ignoré sans erreur** : un poste où seules des revues
+   sont dues n'affiche aucune notification. Le critère « les nombres de la notification de bureau suivent » n'est donc
+   rempli que pour le centre (badge et groupes : `total` compte `modules`). Demande : un sixième nombre facultatif
+   `modules` au contrat (`.optional()`, pour qu'un processus principal plus ancien reste compatible), sa recopie dans
+   `boundedCounts` et la somme l. 58, et une part « N échéance(s) de module » dans `reminderText` — fichiers de
+   P3a/A4/shell, à confier à leur titulaire.
 
 ## Questions au propriétaire
 
@@ -272,6 +296,13 @@ BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registre
    alors le type « Problème » et le bloc RAID aux méthodes fournies, dans une version nouvelle ; (b) le laisser seulement
    comme exemple à ajouter dans le Studio. — **Proposition prudente appliquée en attendant** : (b) ; aucune méthode
    fournie n'est changée par ce chantier.
+
+2. **Étape 4 — une revue « à planifier » (sans date) n'est pas rappelée** dans le centre « Rappels » : elle n'a pas
+   d'échéance ; elle reste visible dans l'onglet RAID. Option contraire : la rappeler chaque jour comme « à planifier ».
+   **Proposition appliquée** : ne pas la rappeler (`src/core/raid/review.ts`, `riskReviewDeadlines`). À confirmer.
+3. **Étape 4 — un risque déjà rappelé ailleurs** (par exemple dans « Échéances proches » pour son échéance de traitement)
+   n'apparaît pas une seconde fois pour sa revue (règle de la fiche : « un élément n'apparaît qu'une fois »). La ligne
+   montrée est alors celle de l'autre groupe, avec son autre date. À confirmer si la revue doit primer.
 
 (Ancienne question 2, rappel des revues : retirée. Le rappel est dans la ligne du relevé cochée par le propriétaire ; sa
 place est un point de coordination, tranché : étape 4, point d'extension « échéances des modules ».)
@@ -435,3 +466,72 @@ Rouge : 1 échec (« Nouvel élément » encore affiché avec le droit à « non
   2e passage 3 réussis, 0 échec.
 - Non lancée : la suite élargie du bilan d'étape 3 (220 fichiers) ; non rejouée dans cette relance. Échecs du lecteur OneNote (`build/one`) :
   non touchés, non observés dans les essais lancés.
+
+### Étape 4 (2026-11-20, vague D-262) — point d'extension « échéances des modules » du centre « Rappels »
+
+Départ : `claude/scr-integration` à `a8d14f0` (BAO-21 étapes 1 et 2 intégrées, CH-139). Seule l'étape 4 a été faite.
+
+**UC servis** : UC-15 (rappels tirés des données réelles : revues de risques dans le centre « Rappels ») ; UC-17 (rappel
+des revues). Résultat attendu 12 rempli **sauf la notification de bureau** (demande 4).
+
+**Forme retenue (ajustée, comme la fiche le permet)** : l'aide rend des échéances, pas des lignes —
+`ModuleDeadlineHelper = (definition, items, today, calOf) => ModuleDeadline[]` avec `ModuleDeadline = { item, date, title }`
+(`src/core/reminders/compute.ts`). `computeReminders` construit la ligne lui-même (groupe, projet, écart, compte en jours de
+travail par le même `workOf`, donc le même calendrier que les autres groupes, celui du projet tenu par un prêt compris) :
+une seule règle. Il ne passe aux aides que les éléments ni supprimés ni copiés, n'appelle rien pour un projet en copie,
+et écarte un élément déjà placé (dans un groupe précédent ou par une aide précédente). `MODULE_DEADLINES` est une liste
+fermée, exportée, appel différé par une flèche : `src/core/raid/review.ts` importe `compute.ts`, l'aide n'est lue qu'au
+calcul (aucun cycle évalué au chargement). BAO-10 y ajoutera une ligne.
+Première aide : `riskReviewDeadlines` (`src/core/raid/review.ts`) = `computeRiskReviews` (calcul de l'onglet, aucune seconde
+règle) filtré sur « en retard » et « à faire » ; titre « Revue du risque : <titre> » ; bloc `modules.raid` ou
+`modules.risks` absent ou invalide → aucune ligne, jamais d'erreur.
+
+**Fichiers modifiés**
+- Passage borné `src/core/reminders/compute.ts` : `'modules'` à la fin de `REMINDER_GROUP_ORDER` ; `modules: []` dans
+  `lines` ; import de `riskReviewDeadlines` ; types `ModuleDeadline`, `ModuleDeadlineHelper` et liste `MODULE_DEADLINES`
+  (ajouts) ; dans la boucle des projets, bloc « 6. Échéances des modules » après les décisions. Aucune autre ligne
+  existante changée (l'en-tête du fichier, qui énumère cinq groupes, n'a pas été retouché).
+- Passage borné `src/renderer/features/reminders/reminders-model.ts` : `modules: 'Échéances des modules'` dans `GROUP_LABELS`.
+- Passage borné `src/renderer/features/reminders/ReminderCenter.tsx` (relu après BAO-21, l. 207) : `modules: 0` dans
+  `EMPTY_LOAD.reminders.counts`. Rien d'autre.
+- Attribués : `src/core/raid/review.ts` (`riskReviewDeadlines`, `reviewReminderTitle`) ; nouveaux
+  `tests/unit/raid-rappels.test.ts` (12 essais), `tests/unit-web/raid-rappels.test.ts` (4 essais ; `.test.ts`, voir
+  demande 1), `tests/e2e/raid-rappels.spec.ts`.
+- Partagé (ajout seul, dans ma section) : `docs/guide/06-risques-budget.md`, paragraphe « Dans le centre « Rappels » »
+  dans « ## RAID… », avant « Décisions » ; aucune phrase existante modifiée.
+
+**Commandes exécutées (décomptes recopiés de la sortie)**
+- Début : `npm ci --ignore-scripts` (sortie 0) ; `check-overlaps.mjs --statique --chantier BAO-11` → « aucun chevauchement
+  trouvé ».
+- Rouge d'abord : `npx vitest run tests/unit/raid-rappels.test.ts tests/unit-web/raid-rappels.test.ts` → 2 fichiers en
+  échec, 13 échecs, 3 réussis (avant tout code). Puis trois attentes d'essai corrigées, non le code : `D-1` est bien une
+  décision attendue dans la référence ; sans calendrier lu, RQ-2 (5 jours du calendrier) sort de l'horizon, comme
+  « Échéances proches » ; ordre des revues (en retard par date, puis à faire). Vert : 2 fichiers, 16 réussis.
+- e2e rouge d'abord : sources de l'étape mises de côté (`git stash -- src`), `node scripts/build.mjs`, puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/raid-rappels.spec.ts` → 1 échec (`toHaveAccessibleName`) ;
+  sources remises, reconstruction → 1 réussi.
+- Mutations tuées (chacune annulée ensuite) : M1 élément déjà placé non écarté → 5 échecs ; M2 revue « à planifier »
+  rappelée → 5 échecs ; M3 groupe placé avant les décisions → 1 échec ; M4 calendrier commun au lieu de celui du projet →
+  1 échec ; M5 titre de l'aide ignoré → 2 échecs. (Une sixième, calendrier de départ forcé, écartée : elle cassait
+  l'import, non probante.)
+- Fin : `npx vitest run tests/unit/raid-*.test.ts tests/unit-web/raid-*.test.ts tests/integration/raid-*.test.ts
+  tests/unit/onglets-projet-garde.test.ts tests/unit/risks.test.ts tests/integration/risks.test.ts` → 17 fichiers,
+  127 réussis, 0 échec. Essais des rappels d'autres chantiers (29 fichiers) → 2 échecs, 298 réussis (demande 3). Essais
+  qui citent le guide (20 fichiers) → 244 réussis. `npm run lint:boundaries` → « conformes ». Typecheck :
+  `tsc -p tsconfig.node.json` 0 erreur ; `tsc -p tsconfig.web.json` 5 erreurs, toutes dans les quatre essais d'autres
+  chantiers de la demande 3 (aucune dans `src/` ni dans mes essais) — **`npm run typecheck` reste donc rouge** jusqu'à
+  leur adaptation. `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/raid.spec.ts tests/e2e/raid-revue.spec.ts tests/e2e/raid-decisions.spec.ts tests/e2e/raid-rappels.spec.ts
+  tests/e2e/a4-rappels.spec.ts` → 10 réussis, 0 échec. `check-overlaps.mjs --statique --chantier BAO-11` → « aucun
+  chevauchement trouvé ».
+
+**Limites**
+- Notification de bureau : `modules` n'y entre pas (demande 4).
+- `npm run typecheck` rouge par quatre essais d'autres chantiers non modifiés ; deux essais rouges à l'exécution
+  (demande 3).
+- Une revue « à planifier » n'est pas rappelée ; un risque déjà rappelé ailleurs ne l'est pas pour sa revue (questions 2
+  et 3).
+- Le centre compte les revues avec son propre calendrier (celui des rappels) : il peut différer de l'onglet RAID si
+  l'écran de l'onglet lit d'autres jours (même règle, sources lues séparément).
+- La suite complète n'a pas été lancée ; seuls les essais touchés et ceux qui citent les rappels ou le guide.
+

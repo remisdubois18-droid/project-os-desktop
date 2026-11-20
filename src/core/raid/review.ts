@@ -14,9 +14,10 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, dayNumber, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
-import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from '../reminders/compute';
+import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ModuleDeadline, type ReminderWork } from '../reminders/compute';
+import { resolveRisksConfig } from '../risks/config';
 import { cellScore, levelOf, optionOf, scale } from '../risks/register';
-import type { RaidConfig, RaidRiskReviewConfig } from './config';
+import { resolveRaidConfig, type RaidConfig, type RaidRiskReviewConfig } from './config';
 import { isOpenRow } from './overview';
 
 export type ResidualStatus = 'not-configured' | 'rated' | 'unrated' | 'no-formula';
@@ -160,4 +161,25 @@ export function markReviewedFields(
   if (!isIsoDate(next)) return { ok: false, message: 'Choisissez la date de la prochaine revue.' };
   if (next < today) return { ok: false, message: 'La prochaine revue doit être aujourd’hui ou plus tard.' };
   return { ok: true, fields: { ...(cfg.lastReviewField ? { [cfg.lastReviewField]: today } : {}), [cfg.nextReviewField]: next } };
+}
+
+/** Titre d'une revue dans le centre « Rappels ». */
+export const reviewReminderTitle = (title: string): string => `Revue du risque : ${title}`;
+
+/**
+ * Aide « échéances des modules » du centre « Rappels » (étape 4) : les revues **en retard** et **à faire** (même calcul que l'onglet RAID,
+ * `computeRiskReviews`, même calendrier : celui des rappels). Une revue « à planifier » (sans date) n'est pas une échéance : elle reste dans
+ * l'onglet seulement. Bloc absent ou invalide (`modules.raid` ou `modules.risks`) : aucune ligne, jamais d'erreur.
+ */
+export function riskReviewDeadlines(def: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null): ModuleDeadline[] {
+  const raid = resolveRaidConfig(def).config;
+  if (!raid?.riskReviews?.length) return [];
+  const risks = resolveRisksConfig(def).config;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return computeRiskReviews(def, raid, risks, items, today, calOf)
+    .rows.filter((r) => r.status === 'late' || r.status === 'due')
+    .flatMap((r) => {
+      const it = byId.get(r.id);
+      return it ? [{ item: it, date: r.next, title: reviewReminderTitle(r.title) }] : [];
+    });
 }
