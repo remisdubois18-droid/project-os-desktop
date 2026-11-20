@@ -26,16 +26,21 @@ export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
  * affichage). `anyMethod` : encart possible pour toute méthode, affiché selon le projet (Documents à examiner : un
  * projet peut avoir des documents sans type « document », EC-21 ; revue NOUVEAU-C-9). Un test vérifie que chaque
  * encart enregistré par un module figure ici.
+ *
+ * BAO-16 (relance D-264, point 2 bis) : `order` est le rang de l'encart à l'écran (`order` de son `cockpitCards`, même
+ * valeur, vérifiée par essai) ; la liste est rangée dans cet ordre. `projectData` : dans un projet, l'encart possible pour
+ * toute méthode n'est affiché que si un type porte le trait ou si le module dit que le projet a des données
+ * (`moduleData[projectData]`, même condition que l'écran, `features/documents/index.tsx`).
  */
-export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait; anyMethod?: boolean; block?: string }[] = [
-  { key: 'risks', label: 'Risques principaux', trait: 'risk' },
-  { key: 'finance', label: 'Budget', trait: 'cost' },
-  { key: 'documents', label: 'Documents à examiner', trait: 'document', anyMethod: true },
+export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait; order: number; anyMethod?: boolean; block?: string; projectData?: string }[] = [
   // BAO-7 (D-259) : météo posée par une personne sur un point d'avancement ; tout projet peut en avoir (`anyMethod`).
-  { key: 'reports', label: 'Météo du projet', trait: 'milestone', anyMethod: true },
+  { key: 'reports', label: 'Météo du projet', trait: 'milestone', order: 5, anyMethod: true },
+  { key: 'risks', label: 'Risques principaux', trait: 'risk', order: 20 },
+  { key: 'finance', label: 'Budget', trait: 'cost', order: 30 },
   // BAO-10 (D-259, intégration D-260) : marchés et achats ; utile quand la méthode porte le bloc `modules.procurement`
   // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
-  { key: 'procurement', label: 'Marchés et achats', trait: 'cost', block: 'procurement' },
+  { key: 'procurement', label: 'Marchés et achats', trait: 'cost', order: 34, block: 'procurement' },
+  { key: 'documents', label: 'Documents à examiner', trait: 'document', order: 40, anyMethod: true, projectData: 'documents' },
 ];
 
 /**
@@ -68,6 +73,20 @@ export function defaultDashboard(def: MethodDefinition): DashboardCardDef[] {
   const beforeModules = DASHBOARD_BUILTIN_CARDS.slice(0, DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
   const afterModules = DASHBOARD_BUILTIN_CARDS.slice(DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
   return [...beforeModules, ...moduleCardsFor(def).map((c): DashboardCardDef => ({ kind: 'module', key: c.key })), ...afterModules];
+}
+
+/**
+ * Composition par défaut du tableau de bord d'un **projet** (BAO-16, relance D-264, point 2 bis) : **seule règle**, appelée
+ * par l'écran (`CockpitView.tsx`) et par l'export (`dashboardExportPlan`). Encarts fixes, encarts des modules utiles dans
+ * l'ordre de leur rang, puis « À vérifier », « Propositions à valider », « Dernières modifications ». Un encart à
+ * `projectData` (Documents à examiner) n'y est que si un type de la méthode porte son trait ou si `moduleData` le dit.
+ */
+export function projectDefaultDashboard(def: MethodDefinition, moduleData: Readonly<Record<string, boolean>>): DashboardCardDef[] {
+  return defaultDashboard(def).filter((c) => {
+    if (c.kind !== 'module') return true;
+    const known = MODULE_DASHBOARD_CARDS.find((m) => m.key === c.key);
+    return !known?.projectData || hasTrait(def, known.trait) || moduleData[known.projectData] === true;
+  });
 }
 
 /** Libellé d'un encart, pour le Studio et la fiche de la méthode. */

@@ -7,7 +7,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import { computeCockpit, viewCardEntries, type CockpitEntry } from '../../../core/domain/cockpit';
-import { DEFAULT_VIEW_CARD_LIMIT } from '../../../core/domain/dashboard';
+import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -453,15 +453,12 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         const card = composed.cards[i]!;
         return { id, label: cardLabel(card, ctx), render: () => renderComposed(card, i) };
       })
-    : [
-        ...(['avancement', 'prochaine-action', 'prochaine-reunion', 'prochain-jalon', 'retards', 'blocages', 'decisions'] as const).map((k) => ({
-          id: `builtin:${k}`,
-          label: BUILTIN_LABELS[k],
-          render: builtin[k],
-        })),
-        ...moduleCards.map((c) => ({ id: `module:${c.key}`, label: moduleCardLabel(c.key), render: () => c.render(ctx) })),
-        ...(['alertes', 'propositions', 'activite'] as const).map((k) => ({ id: `builtin:${k}`, label: BUILTIN_LABELS[k], render: builtin[k] })),
-      ];
+    : // Règle unique de la composition par défaut d'un projet (BAO-16, relance D-264, point 2 bis), partagée avec l'export.
+      projectDefaultDashboard(ctx.method.definition, ctx.moduleData).flatMap((card) => {
+        if (card.kind === 'builtin') return [{ id: `builtin:${card.key}`, label: BUILTIN_LABELS[card.key], render: builtin[card.key] }];
+        const m = card.kind === 'module' ? moduleCards.find((c) => c.key === card.key) : undefined;
+        return m ? [{ id: `module:${m.key}`, label: moduleCardLabel(m.key), render: () => m.render(ctx) }] : [];
+      });
   const overlay = prefs?.dashboard(ctx.method.key) ?? null;
   const applied = applyOverlay(
     cards.map((c) => c.id),
@@ -548,7 +545,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
       <div className="screen-export-bar" data-print-hide="">
-        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} />
+        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
         <PrintButton root="dashboard" />
       </div>
       <CockpitBody ctx={ctx} />
