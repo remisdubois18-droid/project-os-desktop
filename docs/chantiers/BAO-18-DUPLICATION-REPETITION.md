@@ -6,7 +6,7 @@
 - **UC** : UC-05 (« créer un projet avec aide adaptée », `docs/USE_CASES.md` l. 13) et UC-04 (la méthode et sa version
   restent associées au projet, l. 12) pour la duplication ; UC-16 (« suivre actions et tâches », l. 34) pour la répétition ;
   UC-36 et UC-42 en contrainte (droits, réplication, fichier du projet). Aucun autre UC n'est promis.
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape A intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape B (après BAO-2 et GANTT-LIENS, tous deux intégrés dans l'assemblage D-260)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape A intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; **étape B livrée sur la branche le 2026-11-20 (vague D-262), à intégrer** (voir le journal)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : réemploi de moteurs
   existants (copie de T9, échéance qui se répète de T11b) ; les droits et la réplication sont des contraintes à respecter,
   pas un travail de sécurité neuf. Le niveau 3 n'est pas utile.
@@ -295,6 +295,14 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
   suivante est dans la corbeille… »). Le « 0 carte remise comme avant » est exact mais maladroit ; demande facultative : omettre ce décompte quand il vaut 0
   et qu'une phrase suit (fichier de T11, non touché ici).
 
+- **BAO-18-D6** (étape B) — `src/renderer/features/projects/ProjectsPage.tsx` (passage borné) : deux imports, un état `duplicating`, un bouton
+  « Dupliquer un projet… » **après** « Créer à partir d'un modèle ou d'un tableau… » et une ligne qui rend la fenêtre juste après celle de
+  `NewFromModelDialog`. Rien d'autre. Fichier aussi visé par d'autres chantiers de la vague (zone COORD) : l'orchestrateur fusionne. Aucun e2e T9 n'a
+  rougi (`t9-modeles-tableau`, `t9-copier-tableau` : 7 réussis avec le bouton nouveau).
+- **BAO-18-D7** (étape B) — `docs/guide/04-projets-vues.md` : section « Dupliquer un projet » ajoutée **à la fin** du chapitre 4 (après « Mon travail :
+  « À faire cette semaine » »). D'autres sessions de la vague peuvent aussi ajouter en fin de chapitre : ordre des sections à fixer à la fusion
+  (`tests/unit/bao18-duplication-guide.test.ts` exige seulement que la section vienne après « Mon travail : « À faire cette semaine » »).
+
 ## Questions au propriétaire
 
 - **Q1 (élargie, posée par la coordination ; répondue par le propriétaire le 2026-11-19, D-259, réponse en tête de fiche).** « L'échéance qui se
@@ -309,6 +317,19 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
 - **Q3. Une galerie de modèles de projet ?** **Proposition prudente appliquée** : pas de galerie ; un projet clos ou archivé
   sert de modèle et se duplique. Une galerie (comme les modèles de tableau de T9, propres au poste) serait un chantier à
   part.
+
+- **Q4 (étape B, posée par la session). Les dates de la fiche du projet suivent-elles le choix des dates ?** La fiche (l. 210-212) ne fait suivre le
+  choix (garder, décaler, vider) qu'aux champs `date` des éléments et aux fins prévues des étapes. **Proposition prudente appliquée** : la fiche du projet
+  garde ses dates (par exemple « Date de début », « Date de fin prévue » de la méthode par phases), et la fenêtre comme le guide le disent. Option :
+  appliquer le même choix aux dates de la fiche.
+- **Q5 (étape B, posée par la session). Un compte qui ne lit qu'une partie du projet peut-il en dupliquer la partie qu'il lit ?** La fiche (l. 67-68 et
+  217-218) dit « seuls les éléments que le compte lit sont copiés ; le bilan donne leur nombre ». Vérifié au code : `items.list` rend **tous** les éléments
+  à un compte qui a « Lister les objets » même si sa lecture d'un élément (`items.get`) est limitée par une règle (`tests/integration/connectors-compte-partiel.test.ts`
+  l. 62-63) ; l'aperçu des droits ne dit pas, élément par élément et sans trace, lesquels sont lisibles (`partial`, `permissions.ts` l. 7-10). Copier la
+  liste dupliquerait donc des éléments que le compte ne lit pas. **Proposition prudente appliquée** : sans lecture **entière** du projet (`projects.get`,
+  `items.list`, `items.get`, `phases.overview`, `links.list`, `label.get`, `checklist.counts`, `checklist.list` accordées sans condition), la duplication est
+  refusée avec sa phrase, rien n'est créé et aucun refus n'est inscrit (essai). Option : une lecture filtrée côté noyau (méthode ou filtre nouveau, hors
+  de cette fiche : chantier à part).
 
 ## Journal
 
@@ -411,3 +432,55 @@ STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Environnement : `node_modules` a
 - **Inventaires** : aucune méthode, table, migration ni droit nouveaux ; `catalog.ts`, `recovery-fields.ts` non modifiés.
 - **Limites** : rien vu par une personne, rien sous Windows, thème sombre non vérifié à l'œil. Ce journal ne vaut pas clôture : l'orchestrateur intègre et
   vérifie sur le produit assemblé.
+
+### Étape B (2026-11-20, vague D-262) — dupliquer un projet géré par une méthode
+
+Partie de `claude/scr-integration` (a8d14f0b, BAO-2 et GANTT-LIENS intégrés). Étape A non touchée. Réponse D-259 en vigueur ; Q2 et Q3 : propositions
+prudentes appliquées ; Q4 et Q5 nouvelles (ci-dessus), propositions prudentes appliquées.
+
+- **UC servis** : UC-04 et UC-05 (projet neuf de la même méthode et de la même version, dupliqué depuis un projet actif, clos ou archivé) ; UC-36 et
+  UC-42 en contrainte (droits lus sans trace ; deux postes et un point). Aucun autre UC promis.
+- **Fichiers attribués créés** : `src/core/domain/project-copy.ts` (plan pur : refus de la source, prêt à ce poste, dates, borne de 500, parents
+  d'abord, références, dépendances, ce qui n'est pas copié) ; `src/renderer/features/projects/project-copy/` (`project-copy-run.ts` moteur sans React,
+  `call` injecté : droits, lecture de la source, suite d'opérations existantes ; `use-project-copy.ts` ; `project-copy-messages.ts` ;
+  `ProjectCopyDialog.tsx`) ; essais `tests/unit/bao18-duplication-{plan,guide}.test.ts`, `tests/unit-web/bao18-duplication-ecrans.test.ts`,
+  `tests/integration/bao18-duplication-{api,deux-postes}.test.ts`, `tests/e2e/bao18-duplication.spec.ts`.
+- **Réemploi (CH-12)** : `copyRecipe` (T5) pour chaque élément, aucune seconde recette ; `copyBoardName`, `cutName`, `PROJECT_NAME_MAX` et
+  `isFreeBoardProject` (T9, inchangé) ; `dayNumber` / `fromDayNumber` ; `compareItemsByRank` ; forme du moteur et de la fenêtre de T9 (`board-copy-run.ts`,
+  `NewFromModelDialog.tsx`, classes de `board-models.css`) ; `Modal` (focus rendu).
+- **Ordre d'écriture vérifié au code** : `projects.create` (nom, description, champs de la fiche, sans code, `methodKey` et `methodVersion` de la source) →
+  droits relus sur le projet neuf → `phases.plan` → `label.create` → par élément, parents d'abord : `items.create` (`phase`, `methodElement`, `parentId`
+  **neuf** : le contrat intégré de BAO-2 le prend à la création, `items.setParent` non nécessaire), `label.attach`, `checklist.addList` / `checklist.add`
+  → champs `reference` vers un élément créé plus bas (`items.get` puis `items.update`) → `links.create` (`depends_on`, `dependencyType` et `lagDays` de
+  GANTT-LIENS, omis quand ils valent « fin → début, 0 »). Aucune méthode, table, migration ni droit nouveaux.
+- **Passage borné** : `ProjectsPage.tsx` (demande D6). **Fichier partagé** : `docs/guide/04-projets-vues.md`, section « Dupliquer un projet » ajoutée en
+  fin de chapitre, aucune phrase existante modifiée (demande D7).
+- **Comportement** : bouton « Dupliquer un projet… » sur la page des projets ; liste des projets non supprimés (clos et archivés compris : ils servent de
+  modèle) ; à la sélection, la source est lue sans trace (`callIfAllowed`) et un refus est dit (copie partielle, copie rendue, prêté à ce poste, supprimé,
+  version archivée, tableau libre renvoyé vers « Copier le tableau ») ; types cochés (réunions jamais proposées), nom « Copie de X », dates
+  garder / décaler de N jours du calendrier (−3650 à 3650) / vider (une date obligatoire n'est pas vidée) ; ce qui est copié et ce qui ne l'est jamais
+  dit avant le clic ; avancement, « Arrêter », bilan (créés, non copiés), « Ouvrir le projet ». Au clic : droits, prêt et source relus, plan vérifié en
+  entier avant la première écriture ; appels épinglés au compte lu (`callFor`).
+- **Vérifications exécutées (sorties gardées)** :
+  - contrôle des chevauchements `--statique --chantier BAO-18` au début et à la fin : « Verdict : aucun chevauchement trouvé » (UC-16 et UC-36 partagés,
+    déjà connus) ; aucune branche distante ne contient `project-copy` ni « Dupliquer un projet ».
+  - **rouges d'abord** (contre une version vide du code, le code ayant été esquissé avant les essais — dit tel quel) : `bao18-duplication-plan` 17 échecs
+    sur 17 ; `bao18-duplication-api` 6 échecs sur 6 (`performProjectCopy` rendant un refus) ; `bao18-duplication-ecrans` 8 échecs sur 10 (formulaire, avancement
+    et bilan vides) ; e2e `bao18-duplication.spec.ts` sur un produit construit sans le bouton : 1 échec (« element(s) not found »). Puis verts.
+  - **mutations tuées (6/6)** : parents d'abord retiré (plan : 1 échec) ; parent neuf non réécrit (api : 3 échecs) ; prêt à ce poste ignoré (plan 1, api 1) ;
+    lecture partielle non refusée (api 1) ; type du lien perdu (api 1) ; réunions proposées (plan 1, écrans 1).
+  - `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - BAO-18 seuls (A et B) : Test Files 14 passed (14), Tests 80 passed (80).
+  - BAO-18 + T9 (intégration et écrans) + garde des onglets + `ui-plural-unique` + écrans de la page des projets (`a5-projet-corbeille-ecrans`,
+    `ux-lecture-limitee`) + inventaires (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+    `presets-sans-assistant`) : Test Files 43 passed (43), Tests 515 passed | 1 skipped (516) (avant l'ajout de l'essai du guide, 2 réussis ensuite).
+  - `node scripts/build.mjs` (code 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-duplication.spec.ts
+    tests/e2e/t9-modeles-tableau.spec.ts tests/e2e/t9-copier-tableau.spec.ts tests/e2e/bao18-repetition.spec.ts` : 11 passed.
+  - `catalog.ts`, `recovery-fields.ts`, `src/core/contracts/**`, module des automatisations : non modifiés (`git diff --quiet`).
+- **Limites** : non atomique (dit) ; un arrêt pendant un élément laisse cet élément créé mais incomplet (compté non fait au bilan) ; compte à lecture
+  partielle : refus entier (Q5) ; dates de la fiche du projet non décalées (Q4) ; décalage en jours du calendrier seulement ; liens d'un autre genre que
+  `depends_on` non copiés (comptés) ; un champ `reference` de la fiche du projet est vidé (compté) ; un projet prêté à ce poste n'est reconnu qu'hors
+  équipe (un espace d'équipe n'a pas de prêt) ; le document attendu (`methodElement`) est repris sans essai d'intégration (aucune méthode fournie n'en a :
+  essai unitaire seulement) ; un champ obligatoire vide dans la source fait échouer la création de l'élément (projet partiel, dit) ; thème sombre : classes
+  existantes de T9 seulement, non vérifié à l'œil ; rien vu par une personne, rien sous Windows.
+- **Décisions ouvertes** : Q4, Q5 ; D6, D7 (fusion). Ce journal ne vaut pas clôture : l'orchestrateur intègre et vérifie sur le produit assemblé.

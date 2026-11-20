@@ -1,0 +1,346 @@
+/**
+ * Dupliquer un projet géré par une méthode (BAO-18, étape B ; UC-04, UC-05 ; UC-36 et UC-42 en contrainte) : **règles pures**, sans accès à la base
+ * ni à l'écran, sans jour courant. D'après ce que l'écran a lu du projet source (fiche, étapes, éléments, étiquettes, listes à cocher, liens), le
+ * **plan** de la copie, vérifié en entier **avant toute écriture** : au-delà de la borne, ou si un élément ne peut pas être rangé (parent en
+ * boucle, type inconnu), rien n'est créé.
+ *
+ * Ce que l'on copie d'un élément est la recette de T5 (`copyRecipe`, `card-copy.ts`) : titre, champs saisis (ni calculés ni vides), noms des
+ * étiquettes, listes à cocher décochées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), l'étape de rattachement
+ * et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
+ * type et leur décalage (GANTT-LIENS). Jamais copiés : statuts (chaque élément part au statut de départ), historique, commentaires, pièces
+ * jointes, documents et leurs versions, réunions, décisions de jalon, références (lignes de base), budget, temps passés, automatisations et
+ * répétitions, rôles de projet, colonnes propres du tableau, code du projet.
+ *
+ * Le projet copié reste une suite d'opérations existantes (`project-copy/project-copy-run.ts`) : aucune méthode de copie n'existe côté serveur.
+ */
+import type { FieldValues, Link, PhaseState } from '../contracts/entities';
+import type { FieldDef, ObjectTypeDef } from '../contracts/method';
+import { copyBoardName, isFreeBoardProject } from './board-copy';
+import { copyRecipe, type CopyList } from './card-copy';
+import { dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { compareItemsByRank } from './rank';
+
+/** Borne [H] : éléments copiés d'un projet (la copie d'un tableau libre, T9, en garde 200). */
+export const PROJECT_COPY_ITEMS_MAX = 500;
+/** Borne du décalage des dates : dix ans, dans un sens ou dans l'autre (garde de faute de frappe). */
+export const PROJECT_COPY_SHIFT_MAX = 3650;
+/** Genre de lien copié : la dépendance (« dépend de ») ; les autres genres ne se copient pas (dits au bilan). */
+export const COPIED_LINK_KIND = 'depends_on';
+
+/** Nom proposé pour la copie : « Copie de X », 200 signes au plus (le même que la copie d'un tableau, T9). */
+export const copyProjectName = copyBoardName;
+
+/* ------------------------------------------------------------------------------------------------------ Source refusée */
+
+export const SOURCE_PARTIAL_COPY = 'Ce projet est une copie partielle reçue du point : son contenu est incomplet, il ne se duplique pas.';
+export const SOURCE_HANDED_BACK = 'Vous avez rendu ce projet : il ne vous appartient plus, il ne se duplique pas.';
+export const SOURCE_LENT_HERE = 'Ce projet vous est prêté : son contenu n’est que prêté, il ne se duplique pas. Il pourra l’être par la personne qui l’a prêté.';
+export const SOURCE_DELETED = 'Ce projet est supprimé : restaurez-le pour le dupliquer.';
+export const SOURCE_FREE_BOARD = 'Ce projet est un tableau libre : ouvrez-le et choisissez « Copier le tableau » dans le menu du tableau.';
+export const SOURCE_DEPRECATED = (version: string): string => `La version ${version} de la méthode de ce projet est archivée : un projet neuf ne peut pas l’utiliser, la duplication est impossible.`;
+export const SOURCE_UNREAD = 'Votre compte ne lit pas tout ce projet (éléments, étapes, liens, étiquettes ou listes à cocher) : il ne se duplique pas. Rien n’a été créé.';
+export const SOURCE_NO_CREATE = 'Votre compte ne peut pas créer de projet : la duplication est impossible.';
+
+export interface SourceProjectFacts {
+  copy?: true | undefined;
+  handedBack?: unknown;
+  deletedAt?: string | undefined;
+  methodKey: string;
+  methodStatus: string;
+  methodVersion: string;
+  phases: number;
+  types: readonly Pick<ObjectTypeDef, 'fields'>[];
+  /** Le projet est prêté **à ce poste** (relais ouvert, ce poste le tient par un prêt). */
+  lentHere: boolean;
+}
+
+/** Pourquoi ce projet ne se duplique pas ; `null` : il se duplique. Ordre : ce qui n'est pas à soi d'abord, puis la forme du projet. */
+export function sourceRefusal(p: SourceProjectFacts): string | null {
+  if (p.copy === true) return SOURCE_PARTIAL_COPY;
+  if (p.handedBack !== undefined && p.handedBack !== null) return SOURCE_HANDED_BACK;
+  if (p.lentHere) return SOURCE_LENT_HERE;
+  if (p.deletedAt !== undefined) return SOURCE_DELETED;
+  if (isFreeBoardProject({ methodKey: p.methodKey, phases: p.phases, types: p.types })) return SOURCE_FREE_BOARD;
+  if (p.methodStatus === 'deprecated') return SOURCE_DEPRECATED(p.methodVersion);
+  return null;
+}
+
+/** Le projet est-il prêté **à ce poste** ? (Ligne de relais ouverte : ce poste tient le projet par un prêt.) Un don définitif ou une reprise : à soi. */
+export function isLentToHere(relays: readonly { projectId: string; role: string; kind: string; state: string }[], projectId: string): boolean {
+  return relays.some((r) => r.projectId === projectId && r.role === 'holds' && r.kind === 'lend' && r.state === 'open');
+}
+
+/** Types qu'on peut choisir : tous, sauf les réunions (jamais copiées : une réunion appartient à son projet). */
+export function copyableTypes(types: readonly ObjectTypeDef[]): ObjectTypeDef[] {
+  return types.filter((t) => !t.traits.includes('meeting'));
+}
+
+/* ------------------------------------------------------------------------------------------------------------- Dates */
+
+export type DateChoice = { mode: 'keep' } | { mode: 'shift'; days: number } | { mode: 'clear' };
+
+export const SHIFT_INVALID = `Le décalage est un nombre entier de jours, de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}.`;
+
+/** Le décalage demandé est-il permis ? (Entier, borné ; 0 est permis et vaut « garder ».) */
+export function shiftProblem(choice: DateChoice): string | null {
+  if (choice.mode !== 'shift') return null;
+  return Number.isInteger(choice.days) && Math.abs(choice.days) <= PROJECT_COPY_SHIFT_MAX ? null : SHIFT_INVALID;
+}
+
+/** Une date AAAA-MM-JJ selon le choix : gardée, décalée en jours **du calendrier** (`dayNumber`, jamais l'heure), ou vidée (`null`). */
+export function applyDate(iso: string, choice: DateChoice): string | null {
+  if (choice.mode === 'clear') return null;
+  if (choice.mode === 'keep' || choice.days === 0 || !isIsoDate(iso)) return iso;
+  return fromDayNumber(dayNumber(iso) + choice.days);
+}
+
+/* --------------------------------------------------------------------------------------------------------- Entrée */
+
+export interface SourceItem {
+  id: string;
+  typeKey: string;
+  title: string;
+  fields: FieldValues;
+  phase: string | null;
+  rank?: string | undefined;
+  ref: string;
+  deletedAt: string | null;
+  methodElement?: string | undefined;
+  parentId?: string | undefined;
+}
+
+export interface ProjectCopyInput {
+  description: string;
+  projectFields: readonly FieldDef[];
+  projectValues: FieldValues;
+  types: readonly ObjectTypeDef[];
+  phases: readonly Pick<PhaseState, 'key' | 'plannedEnd'>[];
+  /** Éléments du projet que le compte lit (supprimés compris : écartés ici). */
+  items: readonly SourceItem[];
+  labels: readonly { id: string; name: string; color: string }[];
+  assignments: readonly { itemId: string; labelId: string }[];
+  /** Listes à cocher des éléments qui en ont (clé = identifiant de l'élément). */
+  listsOf: ReadonlyMap<string, readonly CopyList[]>;
+  links: readonly Pick<Link, 'fromId' | 'toId' | 'kind' | 'dependencyType' | 'lagDays'>[];
+  /** Types choisis par la personne. */
+  typeKeys: readonly string[];
+  dates: DateChoice;
+}
+
+/* ------------------------------------------------------------------------------------------------------------- Plan */
+
+export interface PlanItem {
+  /** Identifiant de l'élément source : la table « ancien → neuf » est tenue par le moteur. */
+  sourceId: string;
+  typeKey: string;
+  title: string;
+  /** Champs posés à la création (références comprises quand la cible est déjà créée). */
+  fields: FieldValues;
+  phase: string | null;
+  methodElement?: string | undefined;
+  /** Parent source (déjà créé plus haut dans le plan), ou `null` : à la racine. */
+  parentSourceId: string | null;
+  labelNames: string[];
+  lists: CopyList[];
+  /** Champs `reference` dont la cible est copiée **plus bas** : posés après toutes les créations (`items.update`). */
+  laterRefs: Record<string, string>;
+}
+
+export interface PlanLink {
+  fromSourceId: string;
+  toSourceId: string;
+  dependencyType?: string | undefined;
+  lagDays?: number | undefined;
+}
+
+/** Ce qui n'est pas copié, compté pour le bilan (dit avant et après le clic). */
+export interface PlanSkipped {
+  /** Éléments des types non choisis (réunions comprises). */
+  notChosen: number;
+  /** Éléments rangés à la racine : leur parent n'est pas copié. */
+  parentsAtRoot: number;
+  /** Champs `reference` vidés : la cible n'est pas copiée. */
+  refsCleared: number;
+  /** Dates obligatoires gardées alors que « vider » est choisi (un champ obligatoire ne se vide pas). */
+  requiredDatesKept: number;
+  /** Dépendances vers un autre projet, ou dont un bout n'est pas copié. */
+  linksOutside: number;
+  /** Liens d'un autre genre que la dépendance. */
+  linksOtherKind: number;
+  /** Champs `reference` de la fiche du projet : vidés (ils désignent des éléments du projet source). */
+  projectRefsCleared: number;
+}
+
+export interface ProjectCopyPlan {
+  description: string;
+  projectFields: FieldValues;
+  phases: { phaseKey: string; plannedEnd: string }[];
+  labels: { name: string; color: string }[];
+  items: PlanItem[];
+  links: PlanLink[];
+  skipped: PlanSkipped;
+}
+
+export type ProjectPlanResult = { ok: true; plan: ProjectCopyPlan } | { ok: false; message: string };
+
+export const TOO_MANY_ITEMS = (n: number): string => `Ce projet compte ${n} éléments des types choisis : on en duplique ${PROJECT_COPY_ITEMS_MAX} au plus. Rien n’a été créé ; décochez des types.`;
+export const UNKNOWN_TYPE = 'Un élément a un type que la méthode ne connaît plus : rien n’a été créé.';
+export const PARENT_LOOP = 'Le découpage du projet a une boucle (un élément est son propre parent) : rien n’a été créé.';
+export const MEETING_CHOSEN = 'Les réunions ne se dupliquent pas : rien n’a été créé.';
+
+const isRequired = (def: FieldDef): boolean => def.required === true;
+
+/** Le plan d'écriture, vérifié en entier avant la première écriture. Ordre des éléments : **parents d'abord**, puis l'ordre du projet (rang). */
+export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
+  const problem = shiftProblem(input.dates);
+  if (problem) return { ok: false, message: problem };
+  const typeOf = new Map(input.types.map((t) => [t.key, t]));
+  const chosen = new Set(input.typeKeys);
+  for (const key of chosen) if (typeOf.get(key)?.traits.includes('meeting')) return { ok: false, message: MEETING_CHOSEN };
+
+  // Fiche du projet : champs saisis, gardés tels quels (seules les dates des éléments et les fins prévues des étapes suivent le choix des dates) ;
+  // ni champ calculé, ni champ `reference` (il désigne un élément du projet source : vidé et dit).
+  const projectFields: FieldValues = {};
+  let projectRefsCleared = 0;
+  for (const def of input.projectFields) {
+    if (def.formula) continue;
+    const value = Object.prototype.hasOwnProperty.call(input.projectValues, def.key) ? input.projectValues[def.key] : undefined;
+    if (value === undefined || value === null) continue;
+    if (def.type === 'reference') {
+      projectRefsCleared += 1;
+      continue;
+    }
+    projectFields[def.key] = Array.isArray(value) ? [...value] : value;
+  }
+
+  const phases: { phaseKey: string; plannedEnd: string }[] = [];
+  for (const p of input.phases) {
+    if (p.plannedEnd === null || !isIsoDate(p.plannedEnd)) continue;
+    const end = applyDate(p.plannedEnd, input.dates);
+    if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end });
+  }
+
+  const live = input.items.filter((i) => i.deletedAt === null);
+  const copied = live.filter((i) => chosen.has(i.typeKey));
+  if (copied.length > PROJECT_COPY_ITEMS_MAX) return { ok: false, message: TOO_MANY_ITEMS(copied.length) };
+  for (const i of copied) if (!typeOf.has(i.typeKey)) return { ok: false, message: UNKNOWN_TYPE };
+  const copiedIds = new Set(copied.map((i) => i.id));
+  const byId = new Map(live.map((i) => [i.id, i]));
+
+  // Parent copié seulement si lui-même est copié ; sinon l'élément va à la racine (dit). Boucle : refus.
+  const parentOf = (i: SourceItem): string | null => (i.parentId !== undefined && copiedIds.has(i.parentId) ? i.parentId : null);
+  for (const i of copied) {
+    const seen = new Set<string>([i.id]);
+    let at = parentOf(i);
+    while (at !== null) {
+      if (seen.has(at)) return { ok: false, message: PARENT_LOOP };
+      seen.add(at);
+      at = parentOf(byId.get(at)!);
+    }
+  }
+
+  // Ordre : parents d'abord ; parmi les éléments prêts, l'ordre du projet (rang, puis référence).
+  const ordered = [...copied].sort(compareItemsByRank);
+  const done = new Set<string>();
+  const sequence: SourceItem[] = [];
+  const waiting = [...ordered];
+  while (waiting.length > 0) {
+    const at = waiting.findIndex((i) => {
+      const p = parentOf(i);
+      return p === null || done.has(p);
+    });
+    // Toujours trouvé : les boucles sont refusées plus haut.
+    const next = waiting.splice(at === -1 ? 0 : at, 1)[0]!;
+    done.add(next.id);
+    sequence.push(next);
+  }
+
+  const labelName = new Map(input.labels.map((l) => [l.id, l.name]));
+  const created = new Set<string>();
+  let parentsAtRoot = 0;
+  let refsCleared = 0;
+  let requiredDatesKept = 0;
+  const items: PlanItem[] = sequence.map((item) => {
+    const type = typeOf.get(item.typeKey)!;
+    const names = input.assignments.filter((a) => a.itemId === item.id).map((a) => labelName.get(a.labelId)).filter((n): n is string => n !== undefined);
+    const recipe = copyRecipe(item, type, names, [], input.listsOf.get(item.id));
+    const fields: FieldValues = {};
+    const laterRefs: Record<string, string> = {};
+    for (const def of type.fields) {
+      if (!Object.prototype.hasOwnProperty.call(recipe.fields, def.key)) continue;
+      const value = recipe.fields[def.key]!;
+      if (def.type === 'date' && typeof value === 'string') {
+        const next = applyDate(value, input.dates);
+        if (next === null && isRequired(def)) {
+          requiredDatesKept += 1;
+          fields[def.key] = value;
+        } else if (next !== null) fields[def.key] = next;
+        continue;
+      }
+      if (def.type === 'reference') {
+        const target = typeof value === 'string' ? value : '';
+        if (!copiedIds.has(target)) {
+          refsCleared += 1;
+          continue;
+        }
+        if (created.has(target)) fields[def.key] = target;
+        else laterRefs[def.key] = target;
+        continue;
+      }
+      fields[def.key] = value;
+    }
+    const parentSourceId = parentOf(item);
+    if (item.parentId !== undefined && parentSourceId === null) parentsAtRoot += 1;
+    created.add(item.id);
+    return {
+      sourceId: item.id,
+      typeKey: item.typeKey,
+      title: recipe.title,
+      fields,
+      phase: item.phase,
+      ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
+      parentSourceId,
+      labelNames: recipe.labelNames,
+      lists: recipe.lists,
+      laterRefs,
+    };
+  });
+
+  const links: PlanLink[] = [];
+  let linksOutside = 0;
+  let linksOtherKind = 0;
+  for (const l of input.links) {
+    if (l.kind !== COPIED_LINK_KIND) {
+      if (byId.has(l.fromId) || byId.has(l.toId)) linksOtherKind += 1;
+      continue;
+    }
+    if (!copiedIds.has(l.fromId) || !copiedIds.has(l.toId)) {
+      linksOutside += 1;
+      continue;
+    }
+    links.push({
+      fromSourceId: l.fromId,
+      toSourceId: l.toId,
+      ...(l.dependencyType !== undefined && l.dependencyType !== 'fs' ? { dependencyType: l.dependencyType } : {}),
+      ...(l.lagDays !== undefined && l.lagDays !== 0 ? { lagDays: l.lagDays } : {}),
+    });
+  }
+
+  return {
+    ok: true,
+    plan: {
+      description: input.description,
+      projectFields,
+      phases,
+      labels: input.labels.map((l) => ({ name: l.name, color: l.color })),
+      items,
+      links,
+      skipped: { notChosen: live.length - copied.length, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared },
+    },
+  };
+}
+
+/** Nombre d'écritures prévues par étape (barre d'avancement). */
+export function planCounts(plan: ProjectCopyPlan): { phases: number; labels: number; items: number; refs: number; links: number } {
+  return { phases: plan.phases.length, labels: plan.labels.length, items: plan.items.length, refs: plan.items.filter((i) => Object.keys(i.laterRefs).length > 0).length, links: plan.links.length };
+}
