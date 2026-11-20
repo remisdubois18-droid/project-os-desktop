@@ -754,3 +754,67 @@ aaaa/aaaa dans un chemin ne sont pas protégés ; un nom après un échappement 
 - **`pending` retiré** (inchangé depuis `cca16749`) : paramètres d'une opération en attente d'envoi retirés de l'export
   anonymisé, comme `local`, `interrupted`, `open`.
 - Chaîne JSON exactement égale à un identifiant numérique relevé : remplacée (valeur ou clé).
+
+### 2026-11-20 — Quatrième passage (D-260) : corrections d'une relecture indépendante de `fafb200b` (« à corriger »)
+
+Travail fait dans l'arbre `integ-g54-export` (branche locale du même nom), un seul commit, rien de poussé.
+
+**UC couverts** : UC-03 (export anonymisé), UC-37 pour la part des autres comptes ; parties prenantes pour leur titre.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts`
+(`ANONYMIZATION_DOC`, l. 481) ; `docs/guide/02-espace-sauvegarde.md` ; cette fiche ; essai nouveau
+`tests/integration/sav-anon-relecture3.test.ts` (8 cas).
+
+**Décision confirmée (orchestrateur, en vigueur)** : le titre d'une partie prenante est remplacé partout où il est écrit,
+quelle que soit sa forme.
+
+**Point par point**
+
+1. Important — nom ou titre en clair après une élision ou collé à « _ » ou « - » : **fait**. Bornes du motif général
+   (`anonymize.ts:276-294`, motif `:1003-1012`) : devant le nom, une élision entière (`ELISIONS`, `:285` : l, d, j, m, n,
+   s, t, c, qu, et jusqu, lorsqu, puisqu, quoiqu, presqu, quelqu ; toutes casses ; « ' » ou « ’ »), « _ » ou « - ».
+   L'élision reste écrite (« d’Personne 2 »). Un **nombre** relevé est remplacé derrière « _ », jamais derrière « - »
+   (`:1086` : « 19-11-2026 », « 2025-2026 », « REF-104233 » restent — limite écrite). Essai : les cinq exemples de la
+   relecture (`sav-anon-relecture3.test.ts:40`), nombres (`:66`).
+   **Proposition appliquée en plus, à confirmer** : un nom **suivi** de « _ » est remplacé lui aussi
+   (« Octave Lemarchand_CR.docx », `NAME_AFTER`, `:280`) — même fuite, de l'autre côté du nom. Suivi de « - » ou d'une
+   apostrophe, le nom reste (« Élus-locaux ») : **limite écrite**, non corrigée (un nom composé serait coupé).
+2. Important — titre qui est aussi la personne choisie, dans une autre casse que le nom d'un compte : **fait**. `orphan`
+   ne sort plus que pour la forme exacte du nom d'un compte (`:647`) ; `title` relève le titre quand il n'est pas le nom
+   exact d'un compte (`:722-725`). L'écriture « Jean Dupont » reçoit son propre numéro, distinct de celui du compte
+   « Jean DUPONT ». Les tables `foldedAccountNames` et `canonicalByName`, devenues sans usage, sont retirées. Essai avec
+   le champ « personne » rempli : titre, champ, événement et texte libre (`:75`).
+3. Mineurs :
+   - nom de l'exportateur : **fait** — ses portées exactes sont protégées dans un texte (`protectedPattern`, `:1016-1021`,
+     appliqué `:1092`) ; essai `:145`. Limites écrites : ce mot écrit seul, le nom dans une autre casse ou collé derrière
+     « - » ne sont pas protégés ; un titre plus long qui contient le nom est remplacé entier ;
+   - `deep` remplace toute chaîne quelle que soit sa clé : **comportement gardé**, écrit dans le code (`:114-118`), dans
+     `ANONYMIZATION_DOC` et au guide 02 (l. 260-264) ; essai de constat `:125` ;
+   - guide, « Seule exception » : **complété** (guide 02, l. 248-252 : mot réservé « true », « false », « null » ;
+     « Project OS », UUID, nom de l'exportateur) ; même phrase dans `ANONYMIZATION_DOC` ;
+   - « 2026/11 » et « 2026–2027 » : **fait** (`partOfDateOrAmount`, `:346-350` : aaaa/mm avec année 19xx ou 20xx et mois
+     de 1 à 12 ; aaaa–aaaa au tiret demi-cadratin sans espace ; hors d'un chemin) ; essai `:95` ;
+   - « 104233,12 » dans une liste de matricules : **limite écrite** (code `:333-335`, `ANONYMIZATION_DOC`, guide 02
+     l. 221-222) ; essai de constat `:106` ;
+   - `jsonSegments` : **fait** — une lecture qui n'aboutit pas compte dans la borne des 200 essais (`:389`) ; essai `:112`
+     (150 accolades ouvertes : objet lu ; 300 : texte libre ; 60 000 accolades : lecture bornée).
+
+**Vérifications exécutées** (vitest par `scratchpad/d260/vitest-seul.sh`, un seul à la fois)
+
+- `npm run typecheck` au début et à la fin : sans erreur (code de sortie 0).
+- Rouge d'abord (ancien `anonymize.ts`), `tests/integration/sav-anon-relecture3.test.ts` : « Test Files  1 failed (1) ;
+  Tests  6 failed | 2 passed (8) » — les deux cas verts sont les constats (liste de matricules, valeur de structure).
+- Vert, `tests/integration/sav-anon-*.test.ts` et `tests/unit/aud-5-pluriels-serveur.test.ts` : « Test Files  11 passed
+  (11) ; Tests  117 passed (117) ».
+- Vert, liste finale de 97 fichiers (`grep -l anonymiz tests -r`, fichiers `.test.ts` ; `sav-anon-*` ; `backup*` ;
+  `bao5-relance1` ; garde AUD-5) : « Test Files  97 passed (97) ; Tests  1765 passed | 1 expected fail | 3 skipped
+  (1769) ». Les quatre fichiers `tests/e2e/ia-anon-*.spec.ts` de la même recherche ne sont pas des essais vitest : non joués.
+- `node scripts/controle/check-overlaps.mjs --statique` : « Verdict : aucun chevauchement trouvé ».
+
+**Limites** (écrites au guide 02 et dans `ANONYMIZATION_DOC`) : nom suivi de « - » ou d'une apostrophe ; nombre derrière
+« - » ; élision hors de la liste (« prud’… ») ; « 104233,12 » dans une liste ; valeur de structure égale à un titre
+(« people ») remplacée ; au-delà de 200 lectures d'objet JSON dans un même texte, la suite est un texte libre.
+
+**Points ouverts pour le propriétaire** : nom suivi de « _ » remplacé (proposition appliquée) ; autre casse d'un nom de
+compte sous un numéro distinct du compte (et non le même) ; « - » devant un nom relevé (un nom composé inconnu, comme
+« Saint-Martin » à côté du titre « Martin », devient « Saint-Personne N »).
