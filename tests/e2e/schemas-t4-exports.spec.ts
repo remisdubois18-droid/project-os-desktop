@@ -14,6 +14,7 @@ import { inflateSync } from 'node:zlib';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { diagramSvg, type DiagramModel } from '../../src/core/diagrams';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -97,7 +98,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   const doc = await api<{ item: { id: string; ref: string } }>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Traitement d’un dossier', content: PROCEDURE });
   const windowsBefore = app.windows().length;
 
-  await page.getByRole('tab', { name: 'Schémas', exact: true }).click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
   await expect(page.getByTestId('diagram-canvas').locator('[data-diagram-node]')).toHaveCount(4);
 

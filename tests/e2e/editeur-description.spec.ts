@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +41,7 @@ async function setup(s: Sandbox, name: string) {
   const projectId = projects.find((p) => p.name === name)!.id;
   const items: Item[] = [];
   for (const n of [1, 2]) items.push(await api<Item>(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` }));
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   return { app, page, items };
 }

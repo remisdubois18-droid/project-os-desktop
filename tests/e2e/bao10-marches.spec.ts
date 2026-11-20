@@ -14,6 +14,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -81,7 +82,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   });
 
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Marchés et achats', exact: true }).click();
+  await ongletProjet(page, 'Marchés et achats', { exact: true });
   const card = page.locator(`[data-procurement="marche"][data-item-ref="${mc.ref}"]`);
   await expect(card).toContainText('Marché de maintenance');
   await expect(card).toContainText('N° M-2026-01');
@@ -123,7 +124,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await shot(page, 'bao10-01-onglet');
 
   // Encart du tableau de bord : même calcul, même alerte.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   const cockpit = page.locator('[data-cockpit="marches"]');
   await expect(cockpit).toContainText('Marchés et achats');
   await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('1');
@@ -138,7 +139,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await page.keyboard.press('Escape');
 
   // Registre des marchés : vue liste générique du type (impression et exports des vues).
-  await page.getByRole('tab', { name: 'Registre des marchés' }).click();
+  await ongletProjet(page, 'Registre des marchés');
   const register = page.getByRole('tabpanel', { name: 'Registre des marchés' });
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
@@ -156,9 +157,9 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await page.getByRole('button', { name: 'Projet achats' }).first().click();
-  await page.getByRole('tab', { name: 'Marchés et achats', exact: true }).click();
+  await ongletProjet(page, 'Marchés et achats', { exact: true });
   await expect(page.locator('[data-procurement="sans-droit"]')).toContainText('lecture non accordée');
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="marches"]')).toContainText('non accordée');
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
@@ -173,7 +174,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await api(page, 'projects.close', { id: project.id, rev, kind: 'approved', comment: 'Terminé' });
   // La page du projet reste ouverte (un projet clos n'est plus dans la liste des projets actifs).
   await expect(page.getByRole('heading', { level: 1, name: 'Projet achats' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Marchés et achats', exact: true }).click();
+  await ongletProjet(page, 'Marchés et achats', { exact: true });
   await expect(card.locator('[data-procurement="actuel"]')).toContainText(eur('1 100'));
   await expect(page.getByRole('button', { name: /^Ajouter : / })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Nouvel élément : / })).toHaveCount(0);
@@ -194,7 +195,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await dialog.getByLabel('Nom de la méthode').fill('Méthode achats');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode achats v1\.0\.0/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
 
   const insert = page.getByTestId('procurement-studio');
   await insert.getByText('Marchés et achats (bloc « modules.procurement »)').click();

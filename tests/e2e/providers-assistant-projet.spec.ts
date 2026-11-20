@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -69,7 +70,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     const openTab = async () => {
       await nav.getByRole('button', { name: 'Projets', exact: true }).click();
       await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-      await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+      await ongletProjet(page, 'Assistants', { exact: true });
     };
 
     // 1. Accord à « Réunion — actions » seul : l'onglet n'offre pas l'assistant Projet.
@@ -214,7 +215,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveCount(0);
+    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistants');
     await expect(page.locator('[data-project-assistant]')).toHaveCount(0);
     await shot(page, 'ap-t5-07-portee-partielle');
     const config = (await configs())[0]!;

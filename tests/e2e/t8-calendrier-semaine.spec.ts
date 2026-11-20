@@ -10,6 +10,7 @@ import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from
 import { toIsoDate } from '../../src/core/domain/dates';
 import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthTitle = (iso: string) => `${MONTHS[monthOf(iso).m]} ${monthOf(iso).y}`;
@@ -46,7 +47,6 @@ async function createBoard(page: Page, name: string, items: { title: string; due
   for (const i of items) await api(page, 'items.create', { projectId, typeKey: 'carte', title: i.title, fields: i.due ? { echeance: i.due } : {} });
   return projectId;
 }
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const title = (page: Page) => page.locator('.calendar-title');
 const mode = (page: Page, name: 'Mois' | 'Semaine') => page.getByRole('group', { name: 'Affichage du calendrier' }).getByRole('button', { name, exact: true });
 async function setMode(page: Page, name: 'Mois' | 'Semaine') {
@@ -78,7 +78,7 @@ test('Calendrier : semaine, avancer, reculer, « Aujourd’hui », retour au moi
   const week = weekOf(today);
   const other = week.days.find((d) => d !== today)!;
   await createBoard(page, 'Semaine', [{ title: 'Aujourd’hui un', due: today }, { title: 'Un autre jour', due: other }, { title: 'Sans date' }]);
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(title(page)).toHaveText(monthTitle(today));
   await expect(mode(page, 'Mois')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Mois précédent' })).toBeVisible();
@@ -122,7 +122,7 @@ test('« +N autres » : bouton, fenêtre de tous les éléments du jour, Échap,
   const items = [1, 2, 3, 4, 5].map((n) => ({ title: `Rapport ${n}`, due: today })).concat([{ title: 'Autre sixième', due: today }]);
   const projectId = await createBoard(page, 'Autres', items);
   const eventsBefore = (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   const cell = page.locator(`.calendar-grid td[data-date="${today}"]`);
   await expect(cell.locator('.calendar-chip')).toHaveCount(4);
   const more = cell.getByRole('button', { name: `+2 autres, ${dayLongName(today)}` });
@@ -186,7 +186,7 @@ test('mode et jour de repère : gardés en changeant de vue, remis à zéro en c
   const { app, page } = await start('Memoire');
   const today = toIsoDate(new Date());
   await createBoard(page, 'Projet A', [{ title: 'A un', due: today }]);
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await setMode(page, 'Semaine');
   await page.getByRole('button', { name: 'Semaine suivante' }).click();
   await expect(title(page)).toHaveText(weekTitle(shiftWeeks(today, 1)));
@@ -194,19 +194,19 @@ test('mode et jour de repère : gardés en changeant de vue, remis à zéro en c
   const tops = await page.locator('.calendar .view-toolbar').locator('button, h2').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(12);
   // Changer de vue puis revenir dans le même projet retrouve mode et jour de repère.
-  await tab(page, 'Liste').click();
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Liste', { exact: true });
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(mode(page, 'Semaine')).toHaveAttribute('aria-pressed', 'true');
   await expect(title(page)).toHaveText(weekTitle(shiftWeeks(today, 1)));
   // Autre projet : réglages de départ ; revenir au premier : réglages de départ aussi (règle du choix 1).
   const b = await api<{ id: string }>(page, 'projects.create', { name: 'Projet B', methodKey: 'builtin.simple' });
   await api(page, 'items.create', { projectId: b.id, typeKey: 'action', title: 'B un', fields: { echeance: today } });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet B' }).click();
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(mode(page, 'Mois')).toHaveAttribute('aria-pressed', 'true');
   await expect(title(page)).toHaveText(monthTitle(today));
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet A' }).click();
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(mode(page, 'Mois')).toHaveAttribute('aria-pressed', 'true');
   await expect(title(page)).toHaveText(monthTitle(today));
   await app.close();

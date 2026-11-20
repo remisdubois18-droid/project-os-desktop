@@ -48,14 +48,13 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Cadrage');
 
   // 3. Éléments : un livrable, deux actions ; cartes du Kanban ; vues.
-  const onglet = (nom: string) => page.getByRole('tab', { name: nom, exact: true });
-  await onglet('Livrables').click();
+  await ongletProjet(page, 'Livrables', { exact: true });
   await page.getByRole('button', { name: '+ Livrable' }).click();
   await dialog().getByLabel('Titre').fill('Note d’objectifs');
   await dialog().getByRole('button', { name: 'Créer' }).click();
   await expect(dialog()).toBeHidden();
   await controlerEcran(page, 'Liste des livrables');
-  await onglet('Actions').click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog().getByLabel('Titre').fill('Recenser les boîtes aux lettres');
   await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
@@ -67,7 +66,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await controlerEcran(page, 'Liste des actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
 
-  await onglet('Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const colonne = page.locator('.kanban-col[aria-label="Colonne À faire"]');
   await colonne.getByRole('button', { name: '+ Ajouter une carte' }).click();
   await page.getByLabel('Titre de la carte').fill('Préparer le calendrier de bascule');
@@ -76,15 +75,15 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.keyboard.press('Escape');
   await controlerEcran(page, 'Kanban');
   await shot(page, 'w3-1-04-kanban');
-  await onglet('Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toBeVisible();
   await controlerEcran(page, 'Planning');
-  await onglet('Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les boîtes aux lettres');
   await controlerEcran(page, 'Calendrier');
   await shot(page, 'w3-1-05-calendrier');
   // Clavier : Entrée ouvre la fenêtre depuis le bouton, Tab reste dans la fenêtre, Échap la ferme et rend le focus.
-  await onglet('Actions').click();
+  await ongletProjet(page, 'Actions', { exact: true });
   const plus = page.getByRole('button', { name: '+ Action' });
   await plus.focus();
   await page.keyboard.press('Enter');
@@ -99,7 +98,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(plus).toBeFocused();
 
   // 4. Étapes et points de validation : jalon refusé (motif), puis validé sans exception.
-  await onglet('Étapes et jalons').click();
+  await ongletProjet(page, 'Étapes et jalons', { exact: true });
   await controlerEcran(page, 'Étapes et jalons');
   await shot(page, 'w3-1-06-etapes-jalons');
   await expect(page.locator('.check-ko').first()).toContainText('Au moins un livrable du cadrage est validé.');
@@ -121,7 +120,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
   await controlerEcran(page, 'Étape Réalisation');
   // 5. Document généré depuis un modèle (modèle d'exemple proposé par l'onglet Documents).
-  await onglet('Documents').click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await controlerEcran(page, 'Documents (vide)');
   await shot(page, 'w3-1-07-documents');
   const offre = page.locator('[data-example-model="offer"]');
@@ -138,7 +137,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await shot(page, 'w3-1-08-document-genere');
 
   // 6. Réunion préparée et tenue (sans enregistrement) : ordre du jour, notes, deux propositions, examen.
-  await onglet('Réunions').click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
   await controlerEcran(page, 'Réunions (vide)');
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
@@ -195,7 +194,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await shot(page, 'w3-1-11-compte-rendu', { hideNotifications: true });
 
   // 7. Décision prise (décideur et date), puis relance de l'application au milieu du parcours.
-  await onglet('Décisions').click();
+  await ongletProjet(page, 'Décisions', { exact: true });
   await page.getByRole('button', { name: 'Basculer le 15 décembre' }).click();
   await dialog().getByLabel('Décideur').fill('Direction des systèmes d’information');
   await dialog().getByLabel('Date de décision').fill(today);
@@ -214,25 +213,26 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await controlerEcran(page, 'Mon travail après la relance');
   await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
-  await onglet('Décisions').click();
+  await ongletProjet(page, 'Décisions', { exact: true });
   await expect(page.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');
-  await onglet('Actions').click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
   await expect(page.locator('tr[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
-  await onglet('Réunions').click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await page.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByRole('tab', { name: 'Compte rendu' }).click();
   await expect(page.locator('details[data-version="1"]')).toContainText('Figée');
-  await onglet('Documents').click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(1);
 
   // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
   for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Registre des réunions', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
-    await onglet(nom).click();
-    await expect(onglet(nom)).toHaveAttribute('aria-selected', 'true');
+    await ongletProjet(page, nom, { exact: true });
+    await expect(page.getByRole('tab', { name: nom, exact: true })).toHaveAttribute('aria-selected', 'true');
     await controlerEcran(page, `Onglet « ${nom} »`);
   }
-  await onglet('Tableau de bord').focus();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
+  await page.getByRole('tab', { name: 'Tableau de bord', exact: true, selected: true }).focus();
   await page.keyboard.press('Tab');
   await focusVisible(page, 'Onglets du projet');
   for (const rubrique of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Formats pris en charge', 'Mes jours de travail', 'Aide']) {
@@ -251,7 +251,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
 
   // 8. Jalon passé par exception justifiée (une action reste ouverte), puis jalon de clôture validé.
-  await onglet('Étapes et jalons').click();
+  await ongletProjet(page, 'Étapes et jalons', { exact: true });
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await controlerEcran(page, 'Jalon de Réalisation');
   await dialog().getByRole('radio', { name: 'Passage par exception justifiée' }).check();
@@ -267,7 +267,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await shot(page, 'w3-1-12-etapes-passees');
 
   // 9. Clôture : les actions ouvertes bloquent, on les termine, puis bilan.
-  await onglet('Fiche projet').click();
+  await ongletProjet(page, 'Fiche projet', { exact: true });
   const cloture = page.locator('.closure-panel');
   await controlerEcran(page, 'Fiche projet avant la clôture');
   await shot(page, 'w3-1-13-cloture-bloquee');
@@ -352,14 +352,14 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // compte) : ces attentes ne prouvent rien du compte en lecture. Ce qui lui est propre est vérifié sur la fiche : la note du refus
   // (qui n'apparaît qu'une fois les droits lus) et l'absence de « Sortir des archives », offert à Camille à l'étape 10.
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
-  await onglet('Actions').click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
   await controlerEcran(page, 'Projet archivé vu par un compte en lecture');
-  await onglet('Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
   await controlerEcran(page, 'Kanban archivé vu par un compte en lecture');
-  await onglet('Fiche projet').click();
+  await ongletProjet(page, 'Fiche projet', { exact: true });
   await expect(page.locator('.closure-panel')).toContainText('Vous n’avez pas le droit de sortir le projet des archives.');
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0); // jamais offert sur un projet archivé, quel que soit le compte
@@ -487,7 +487,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
     expect(sans, `${libelle} : contrôles sans focus visible`).toEqual([]);
   };
   for (const onglet of ['Actions', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
-    await page.getByRole('tab', { name: onglet, exact: true }).click();
+    await ongletProjet(page, onglet, { exact: true });
     await parcourir(`Onglet « ${onglet} »`);
   }
   await app.close();

@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { raidMethod } from '../fixtures/raid/projet';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue', residualProbabilityField: 'probabilite_residuelle', residualImpactField: 'impact_residuel', reviewEveryDays: 30 };
 
@@ -46,7 +47,7 @@ test('revue des risques : en retard, « Marquer revu », historique, relance', a
   ]);
 
   await page.getByRole('button', { name: 'Projet revues' }).first().click();
-  await page.getByRole('tab', { name: 'RAID', exact: true }).click();
+  await ongletProjet(page, 'RAID', { exact: true });
   const reviews = page.locator('[data-raid="revues"]');
   await expect(reviews.locator('[data-raid="revues-nombres"]')).toHaveText('En retard : 1 · À faire : 0 · À planifier : 0');
   const row = reviews.locator('tr[data-review-ref="RQ-1"]');
@@ -76,7 +77,7 @@ test('revue des risques : en retard, « Marquer revu », historique, relance', a
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet revues' }).first().click();
-  await page.getByRole('tab', { name: 'RAID', exact: true }).click();
+  await ongletProjet(page, 'RAID', { exact: true });
   await expect(page.locator('[data-raid="revues"] tr[data-review-ref="RQ-1"]')).toHaveAttribute('data-review-status', 'later');
   await app.close();
 });

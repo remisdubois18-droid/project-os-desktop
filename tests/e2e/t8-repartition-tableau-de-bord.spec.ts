@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -21,7 +22,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const history = (page: Page) => api<{ seq: number; entityKind: string }[]>(page, 'history.list', { limit: 1000 });
 
 async function start(name: string) {
@@ -94,7 +94,7 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   const six = await api<{ id: string; rev: number }>(page, 'items.get', { id: c6 });
   await api(page, 'items.delete', { id: c6, rev: six.rev });
 
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   const block = page.getByTestId('board-spread-block');
   await expect(block).toHaveCount(1);
@@ -144,13 +144,13 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await expect(block).toBeHidden();
   await expect(toggle).toHaveText('Afficher la répartition des cartes du tableau');
   // Replié : gardé en changeant de vue, remis à zéro en changeant de projet.
-  await tab(page, 'Kanban').click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'false');
   const other = await api<{ id: string }>(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.board' });
   await card(page, other.id, 'Seule', {});
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Autre projet' }).click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'false');
   await page.getByTestId('board-spread-toggle').click();
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'true');
@@ -170,12 +170,12 @@ test('méthode sans tableau : aucune section ; méthode à deux tableaux : deux 
   const two = await api<{ id: string }>(page, 'projects.create', { name: 'Deux tableaux', methodKey: 'essai.deuxtableaux' });
   await card(page, two.id, 'Une', {});
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Sans tableau' }).click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await expect(page.locator('.cockpit')).toBeVisible();
   await expect(page.getByTestId('board-spread')).toHaveCount(0);
   await expect(page.getByText('Répartition des cartes du tableau')).toHaveCount(0);
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Deux tableaux' }).click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   await expect(page.getByTestId('board-spread-block')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Répartition des cartes du tableau « Kanban »' })).toBeVisible();
@@ -210,12 +210,12 @@ test('compte qui lit les cartes mais ni les colonnes, ni les étiquettes, ni l�
   const before = await history(page);
 
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   await expect.poll(() => lines(page, 'Par colonne')).toEqual(['Colonne secrète→2']);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   const block = page.getByTestId('board-spread-block');
   await expect(block).toContainText('Votre compte ne lit pas les colonnes du tableau.');

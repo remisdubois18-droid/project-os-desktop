@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   const started = await api<{ id: string; rev: number }>(page, 'items.transition', { id: done.id, rev: done.rev, to: 'en_cours' });
   await api(page, 'items.transition', { id: started.id, rev: started.rev, to: 'terminee' });
 
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tbody tr')).toHaveCount(3);
   // Options de l'écran : éléments terminés masqués.
   await page.getByLabel('Masquer les éléments terminés ou annulés').check();
@@ -91,7 +92,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
 
   // 3. Cellule de plus de 32 767 caractères : raccourcie, et le nombre de cellules raccourcies est affiché (R1-L-8).
   await api(page, 'items.create', { projectId: project!.id, typeKey: 'action', title: 'Longue', fields: { description: 'd'.repeat(40_000) } });
-  await page.getByRole('tab', { name: 'Actions détaillées', exact: true }).click();
+  await ongletProjet(page, 'Actions détaillées', { exact: true });
   const long = join(s.root, 'longue.xlsx');
   await stubSaveDialog(app, long);
   await page.locator('[data-view-export="actions_detail"]').click();
@@ -99,7 +100,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
   await expect(page.getByText(/1 cellule raccourcie à 32 767 caractères/)).toBeVisible();
   expect(existsSync(long)).toBe(true);
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
 
   // 4. Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé par la fenêtre commune
   // (`shell.chooseSaveTarget`, décision R-41, MC17-L-2) : remplacé et signalé.

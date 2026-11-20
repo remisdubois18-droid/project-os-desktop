@@ -12,8 +12,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
-const documentsTab = (page: Page) => page.getByRole('tab', { name: 'Documents', exact: true });
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -124,7 +124,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   // 3. UC-25 : générer pour le projet.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Note de lancement');
@@ -172,11 +172,11 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await dialog.getByRole('button', { name: 'Confirmer le report' }).click();
   await expect(dialog).toBeHidden();
   await expect(doc.locator('tr[data-divergence="objectif"]')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser et simplifier l’intranet');
 
   // 6. UC-27 : statut par le workflow du noyau ; recherche plein texte.
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Soumettre à validation' }).click();
@@ -192,7 +192,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await documentsTab(page).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const again = page.locator('.documents-document[data-document-ref="N-1"]');
   await expect(again.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
@@ -302,7 +302,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   const card = page.locator('[data-cockpit="documents"]');
   await expect(card).toContainText('Documents à examiner');
   await expect(card.locator('li[data-item-ref="N-1"]')).toContainText('version 2 postérieure à la version au statut « Validée »');
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toContainText('Version 2 à examiner');
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');

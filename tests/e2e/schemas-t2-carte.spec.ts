@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -23,7 +24,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 type Model = { schemaVersion: number; kind: string; nodes: { id: string; label: string; x: number; y: number; parent?: string; itemId?: string; color?: string }[]; edges: { from: string; to: string; label?: string }[] };
 type Reading = { version: number; latestVersion: number; content: Model; outline: string };
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 /** Relève toute requête de la fenêtre, toute violation de la politique de contenu et toute erreur de console. */
 async function watch(page: Page): Promise<{ requests: string[]; errors: string[]; violations(): Promise<string[]> }> {
@@ -69,7 +69,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   const projectId = await openProject(page, s, 'Refonte du site');
 
   // Onglet « Schémas » : vide, puis création.
-  await tab(page, 'Schémas').click();
+  await ongletProjet(page, 'Schémas', { exact: true });
   await expect(page.getByTestId('diagrams-tab')).toContainText('Aucun schéma dans ce projet');
   await page.getByTestId('diagram-new').click();
   const dialog = page.getByRole('dialog', { name: 'Nouveau schéma' });
@@ -246,7 +246,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
 
   // Depuis l'onglet « Documents », « Ouvrir dans Schémas » mène au même schéma.
   await page.getByTestId('diagram-close').click();
-  await tab(page, 'Documents').click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row').filter({ hasText: 'Carte du projet' }).click();
   await page.getByTestId('document-open-diagram').click();
   await expect(page.getByTestId('diagram-editor')).toBeVisible();

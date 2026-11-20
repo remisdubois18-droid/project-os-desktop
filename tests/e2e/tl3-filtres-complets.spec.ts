@@ -406,7 +406,7 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
 
   // Un seul filtre : posé ici, il est dans la Liste et le Kanban ; l’export de chaque vue contient toutes les cartes.
   for (const [tab, key] of [['Planning', 'planning'], ['Calendrier', 'calendrier'], ['Liste', 'liste'], ['Kanban', 'kanban']] as const) {
-    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await ongletProjet(page, tab, { exact: true });
     await expect(banner(page)).toContainText('masqué');
     const ex = await exportRefs(page, s, key);
     const csv = await ex.run(app);
@@ -492,9 +492,9 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
 
   // Un parcours par vue : cadre focalisé, f ouvre ; focus hors de la vue, rien ; x efface.
   for (const tab of ['Liste', 'Calendrier', 'Planning']) {
-    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await ongletProjet(page, tab, { exact: true });
     await expect(page.locator('[data-filter-frame]').first()).toBeVisible();
-    await page.getByRole('tab', { name: tab, exact: true }).focus();
+    await page.getByRole('tab', { name: tab, exact: true, selected: true }).focus();
     await page.keyboard.press('f');
     await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
     await focusFrame(page);

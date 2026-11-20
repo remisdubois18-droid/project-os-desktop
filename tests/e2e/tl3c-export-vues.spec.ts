@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { parseCsv } from '../../src/core/imports/csv';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,7 +66,6 @@ const proposedNames = (app: ElectronApplication) => app.evaluate(() => (globalTh
 
 const exportButton = (page: Page, view: string) => page.locator(`[data-view-export="${view}"]`);
 const exportDialog = (page: Page) => page.getByRole('dialog', { name: /Exporter la vue/ });
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const csvTable = (file: string) => parseCsv(readFileSync(file, 'utf8').replace(/^﻿/, ''), ';').records.map((r) => r.cells);
 const eventsOf = async (page: Page, projectId: string) => (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
 
@@ -105,7 +105,7 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   const s = sandbox();
   const { app, page } = await start(s);
   const { projectId } = await createBoard(page, 'Choix export Kanban');
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(5);
   const eventsBefore = await eventsOf(page, projectId);
   const out = (n: string) => join(s.root, n);
@@ -180,7 +180,7 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
   const eventsBefore = await eventsOf(page, projectId);
 
   // ---- Calendrier : sans filtre, aucun choix ; la phrase dit aussi les éléments sans date (ils sont dans le fichier).
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.calendar-chip')).toHaveCount(2);
   await stubSave(app, out('cal-tout-sans-filtre.csv'));
   let dlg = await openExport(page, 'calendrier');
@@ -216,7 +216,7 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
 
   // La mention d'archive existe aussi (rien d'archivé ici) : pas de mention. Le filtre est commun : il vaut pour le Planning.
   // ---- Planning : « affiché » = les lignes de la frise ET « Non planifiés » retenus (C-1 ligne, C-4 non planifié).
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect.poll(() => planningRows(page)).toEqual(['C-1']);
   await expect.poll(() => unplannedRefs(page)).toEqual(['C-4']);
   await stubSave(app, out('plan-tout.csv'));
@@ -250,7 +250,7 @@ test('Kanban : cartes archivées (à la main et colonne archivée) — choix off
   const { app, page } = await start(s);
   const { projectId, ids } = await createBoard(page, 'Choix export archives');
   const out = (n: string) => join(s.root, n);
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await page.getByTestId('kanban-start-columns').click();
   await expect(page.locator('.kanban-col')).toHaveCount(3);
   const cols = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns;
@@ -288,7 +288,7 @@ test('changement de vue et de projet : le choix, le nombre et la phrase ne garde
   const s = sandbox();
   const { app, page } = await start(s);
   const a = await createBoard(page, 'Projet A', TITLES, dated);
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await setFilter(page, 'rapport');
   await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
 
@@ -298,7 +298,7 @@ test('changement de vue et de projet : le choix, le nombre et la phrase ne garde
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
   await expect(exportButton(page, 'kanban')).toBeFocused();
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   dlg = await openExport(page, 'liste');
   await expect(dlg.getByTestId('export-scope-headline')).toContainText('la liste');
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes de la liste/ })).toBeChecked();
@@ -314,7 +314,7 @@ test('changement de vue et de projet : le choix, le nombre et la phrase ne garde
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const bId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet B')!.id;
   for (const title of ['Alpha', 'Beta']) await api(page, 'items.create', { projectId: bId, typeKey: 'carte', title, fields: {} });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
   dlg = await openExport(page, 'kanban');
   await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Le tableau compte 2 lignes : toutes seront exportées.');
@@ -334,10 +334,10 @@ test('clavier seul dans le Kanban, le Calendrier et le Planning : ouverture, fl�
   const { projectId } = await createBoard(page, 'Clavier export', TITLES, dated);
   const out = (n: string) => join(s.root, n);
   const eventsBefore = await eventsOf(page, projectId);
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await setFilter(page, 'rapport');
   for (const [name, view] of [['Kanban', 'kanban'], ['Calendrier', 'calendrier'], ['Planning', 'planning']] as const) {
-    await tab(page, name).click();
+    await ongletProjet(page, name, { exact: true });
     await stubSave(app, out(`${view}-clavier.csv`));
     const button = exportButton(page, view);
     await button.focus();
@@ -392,7 +392,7 @@ test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de 
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Etapes fixes')!.id;
   for (const title of ['Rapport un', 'Rapport deux', 'Autre chose', 'Encore autre']) await api(page, 'items.create', { projectId, typeKey: 'action', title });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(4);
   const out = (n: string) => join(s.root, n);
   const eventsBefore = await eventsOf(page, projectId);

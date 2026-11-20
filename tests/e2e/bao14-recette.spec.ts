@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodeRecette } from '../fixtures/bao14/methode';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   await api(page, 'items.transition', { id: r1.id, rev: r1.rev, to: 'bloquante' });
 
   await page.getByRole('button', { name: 'Portail usagers' }).first().click();
-  await page.getByRole('tab', { name: 'Recette', exact: true }).click();
+  await ongletProjet(page, 'Recette', { exact: true });
   const tabPanel = page.locator('[data-quality="onglet"]');
   await expect(tabPanel).toBeVisible();
   const row = tabPanel.locator(`tr[data-campaign="${c1.ref}"]`);
@@ -135,7 +136,7 @@ test('Matrice de traçabilité : lue à l’écran, tableau accessible, exigence
   await api(page, 'links.create', { projectId, fromId: act.id, toId: e1.id, kind: 'relates' });
 
   await page.getByRole('button', { name: 'Portail agents' }).first().click();
-  await page.getByRole('tab', { name: 'Recette', exact: true }).click();
+  await ongletProjet(page, 'Recette', { exact: true });
   const matrix = page.locator('[data-quality="matrice"]');
   const table = matrix.getByRole('table', { name: /Matrice de traçabilité/ });
   await expect(table).toBeVisible();

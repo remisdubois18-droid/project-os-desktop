@@ -5,7 +5,13 @@
  * Refusés dans `tests/e2e/**` hors de l'aide :
  *  - `getByRole('tablist', { name: 'Rubriques du projet' })` (accès direct à la barre, aide locale `tab(…)` comprise) ;
  *  - `.tab-group-label` (intitulés de famille lus directement) ;
- *  - `getByRole('tab', { name: <libellé d'un onglet du projet> })`, nom écrit en chaîne ou en expression régulière.
+ *  - `getByRole('tab', { name: <libellé d'un onglet du projet> })`, nom écrit en chaîne ou en expression régulière ;
+ *  - `getByRole('tab', { name })` dont le nom est un identifiant, un abrégé ou un gabarit (« nom en variable ») : la garde
+ *    ne peut pas lire le libellé, l'accès est refusé quelle que soit la barre (relance 1, bloquant B1) ;
+ *  - une aide locale qui renvoie `getByRole('tab', …)` (fonction fléchée ou `function` sur la même ligne) ;
+ *  - le sélecteur CSS `[role="tab"]` (ou `[role=tab]`).
+ * Ces trois dernières formes visent toute barre : un usage légitime ailleurs (Studio, clavier, relevé de page) passe par
+ * `EXCEPTIONS`, borné par son nombre exact d'occurrences dans le fichier.
  * Admis : l'assertion de l'onglet **ouvert** (`selected: true` dans le même `getByRole`, ou
  * `toHaveAttribute('aria-selected', 'true')` sur la même ligne) — l'onglet ouvert reste toujours visible dans la barre,
  * menu « Plus » ou non (fiche ONGLETS-PLUS, étape 2, priorité 1), et un clic ôterait la preuve d'un lien direct.
@@ -109,64 +115,26 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/bao17-feuille-de-route.spec.ts', motif: 'liste des onglets', nombre: 1, raison: 'Portefeuille : liste des onglets de l’écran du portefeuille (`PortfolioPage.tsx`), pas la barre du projet.' },
   { fichier: 'tests/e2e/portfolio-export-vsdx.spec.ts', motif: 'Dépendances', nombre: 1, raison: 'Portefeuille : onglet « Dépendances » de l’écran du portefeuille (`PortfolioPage.tsx`), après le bouton « Portefeuille » ; les deux autres « Dépendances » du fichier sont celles du projet, adaptées.' },
   { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: 'Actions', nombre: 2, raison: 'Garde UI-02 : le clic doit ouvrir la fenêtre « saisie non enregistrée » sans changer d’onglet ; `ongletProjet` attend l’onglet ouvert et ne convient pas. Étape 2 : « Actions » reste visible (vue de travail, priorité 3).' },
+  { fichier: 'tests/e2e/sm29-accessibilite.spec.ts', motif: '[role="tab"]', nombre: 1, raison: 'Clavier (aide `onglet`, l. 72-80) : Tab doit arriver sur l’onglet actif (`[role="tab"][tabindex="0"]`) de `getByRole(\'tablist\').first()`, puis les flèches mènent à l’onglet ; c’est la navigation au clavier qui est essayée (UI-04), un clic par `ongletProjet` la retirerait.' },
+  { fichier: 'tests/e2e/sm29-accessibilite.spec.ts', motif: 'nom en variable', nombre: 2, raison: 'Clavier (aide `onglet`, l. 76 : l’onglet visé a-t-il le focus ?) et Studio (l. 252 : onglets « Général »… « Simulation » des réglages détaillés de l’éditeur de méthode, `DraftEditor.tsx`), pas la barre du projet.' },
+  { fichier: 'tests/e2e/sm29-petit-ecran.spec.ts', motif: 'nom en variable', nombre: 1, raison: 'Studio : boucle sur les onglets des réglages détaillés de l’éditeur de méthode (`ONGLETS`, `DraftEditor.tsx`), pas la barre du projet.' },
+  { fichier: 'tests/e2e/sm09-frise-etapes.spec.ts', motif: 'nom en variable', nombre: 1, raison: 'Studio : boucle sur la liste « Parties de la méthode » de l’éditeur (`DraftEditor.tsx`), pas la barre du projet.' },
+  { fichier: 'tests/e2e/helpers/sm29-releves.ts', motif: '[role="tab"]', nombre: 1, raison: 'Relevé d’accessibilité de toute la page (`querySelectorAll` des contrôles, l. 116) : lit les onglets de toutes les barres sans en ouvrir ni en lister un du projet.' },
+  { fichier: 'tests/e2e/bao13-modeles-livrables.spec.ts', motif: '[role="tab"]', nombre: 1, raison: 'Deux onglets du projet portent le nom « Documents » sur cette méthode (vue `view:documents` et module Documents) : seul `data-tab` les distingue, `ongletProjet` cherche par nom. Étape 2 : vue de travail, toujours visible (priorité 3).' },
+  { fichier: 'tests/e2e/providers-meeting-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
 ];
 
 /**
- * Fichiers qu'un chantier actif modifiait au lancement de l'étape 1 (registre, état « actif », et fichiers attribués de sa
- * fiche ; contrôle `node scripts/controle/check-overlaps.mjs --statique`) : non adaptés ici (Demande 4 de la fiche
- * ONGLETS-PLUS). S'y ajoutent les deux aides `tests/e2e/helpers/*.ts` qui cliquent un onglet du projet, hors du passage
- * borné de l'étape 1. Chaque session adapte ses fichiers selon la règle livrée (Demande 3) et retire sa ligne ; la
- * coordination vide cette liste à l'intégration de l'étape 1 (sinon la garde est rouge).
+ * Fichiers qu'un chantier actif modifie : non adaptés ici (Demande 4 de la fiche ONGLETS-PLUS). Relance 1 (décision de
+ * l'orchestrateur, D-261) : les chantiers relevés au lancement n'ont plus de session en cours, leurs fichiers sont adaptés
+ * par le passage borné ; seuls restent les e2e de BAO-4 (`docs/chantiers/BAO-4-TEMPS-PASSES.md`, fichiers attribués
+ * `tests/e2e/bao4-*.spec.ts`), qu'une relance de BAO-4 modifie. La session de BAO-4 adapte son fichier selon la règle
+ * livrée (Demande 3) et retire sa ligne. Si la ligne est retirée sans adapter le fichier, l'essai « aucun e2e n'accède
+ * directement à la barre » échoue en nommant `bao4-temps.spec.ts:<ligne>` ; si le fichier est adapté sans retirer la
+ * ligne, l'essai « chaque exception et chaque fichier en attente… sert encore » échoue (« retirer la ligne »).
  */
 export const EN_ATTENTE_CHANTIERS_ACTIFS: readonly { fichier: string; chantier: string }[] = [
-  { fichier: 'tests/e2e/bao-7-meteo.spec.ts', chantier: 'BAO-7' },
-  { fichier: 'tests/e2e/bao10-marches.spec.ts', chantier: 'BAO-10' },
-  { fichier: 'tests/e2e/bao12-plan.spec.ts', chantier: 'BAO-12' },
-  { fichier: 'tests/e2e/bao12-raci.spec.ts', chantier: 'BAO-12' },
-  { fichier: 'tests/e2e/bao12-registre-carte.spec.ts', chantier: 'BAO-12' },
-  { fichier: 'tests/e2e/bao12-reprise.spec.ts', chantier: 'BAO-12' },
-  { fichier: 'tests/e2e/bao14-recette.spec.ts', chantier: 'BAO-14' },
-  { fichier: 'tests/e2e/bao19-burndown.spec.ts', chantier: 'BAO-19' },
-  { fichier: 'tests/e2e/bao19-sprints.spec.ts', chantier: 'BAO-19' },
-  { fichier: 'tests/e2e/bao21-mentions.spec.ts', chantier: 'BAO-21' },
-  { fichier: 'tests/e2e/bao22-analyses.spec.ts', chantier: 'BAO-22' },
-  { fichier: 'tests/e2e/bao26-jalons.spec.ts', chantier: 'BAO-26' },
-  { fichier: 'tests/e2e/bao26-trois-points.spec.ts', chantier: 'BAO-26' },
-  { fichier: 'tests/e2e/bao4-temps.spec.ts', chantier: 'BAO-4' },
-  { fichier: 'tests/e2e/bao5-ressources.spec.ts', chantier: 'BAO-5' },
-  { fichier: 'tests/e2e/bao8-budget-complet.spec.ts', chantier: 'BAO-8' },
-  { fichier: 'tests/e2e/bao9-envoi-courriel.spec.ts', chantier: 'BAO-9' },
-  { fichier: 'tests/e2e/changements-fins.spec.ts', chantier: 'BAO-15' },
-  { fichier: 'tests/e2e/changements.spec.ts', chantier: 'BAO-15' },
-  { fichier: 'tests/e2e/documents-dossier-partage.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-exemple.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-export-pdf.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-export-vues.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-macros.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-one.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-pdf.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-pieces.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents-xlsb.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/documents.spec.ts', chantier: 'SD' },
-  { fichier: 'tests/e2e/editeur-description.spec.ts', chantier: 'EDITEUR' },
-  { fichier: 'tests/e2e/editeur-liens.spec.ts', chantier: 'EDITEUR' },
-  { fichier: 'tests/e2e/helpers/t6-colonnes.ts', chantier: 'COORD — aide `tests/e2e/helpers/*.ts`, hors du passage borné de l’étape 1 (seuls les `*.spec.ts`)' },
-  { fichier: 'tests/e2e/helpers/tl2-menus.ts', chantier: 'COORD — aide `tests/e2e/helpers/*.ts`, hors du passage borné de l’étape 1 (seuls les `*.spec.ts`)' },
-  { fichier: 'tests/e2e/ia-ref-champ-reference.spec.ts', chantier: 'IA-REF' },
-  { fichier: 'tests/e2e/pil-boutons-droits.spec.ts', chantier: 'PIL' },
-  { fichier: 'tests/e2e/pil-champ-personne.spec.ts', chantier: 'PIL' },
-  { fichier: 'tests/e2e/pil-voir-tout.spec.ts', chantier: 'PIL' },
-  { fichier: 'tests/e2e/providers-assistant-projet.spec.ts', chantier: 'AP' },
-  { fichier: 'tests/e2e/providers-assistants-accord.spec.ts', chantier: 'AP' },
-  { fichier: 'tests/e2e/providers-meeting-source.spec.ts', chantier: 'AP' },
-  { fichier: 'tests/e2e/providers.spec.ts', chantier: 'AP' },
-  { fichier: 'tests/e2e/raid-decisions.spec.ts', chantier: 'BAO-11' },
-  { fichier: 'tests/e2e/raid-revue.spec.ts', chantier: 'BAO-11' },
-  { fichier: 'tests/e2e/raid.spec.ts', chantier: 'BAO-11' },
-  { fichier: 'tests/e2e/schemas-t2b-tache.spec.ts', chantier: 'SCHEMAS' },
-  { fichier: 'tests/e2e/schemas-t3-procedure.spec.ts', chantier: 'SCHEMAS' },
-  { fichier: 'tests/e2e/schemas-t4-exports.spec.ts', chantier: 'SCHEMAS' },
-  { fichier: 'tests/e2e/sync-capacites.spec.ts', chantier: 'SD' },
+  { fichier: 'tests/e2e/bao4-temps.spec.ts', chantier: 'BAO-4 (relance en cours)' },
 ];
 
 /* ------------------------------------------------------------------ relevé */
@@ -191,6 +159,12 @@ function fichiersE2e(dossier = E2E): string[] {
 const ONGLET = /getByRole\(\s*(['"])tab\1\s*,\s*\{([^}]*)\}/g;
 const NOM_CHAINE = /\bname:\s*(?:'([^']*)'|"([^"]*)")/;
 const NOM_REGEXP = /\bname:\s*\/((?:\\.|[^/\\])*)\//;
+/** `name` sans chaîne ni expression régulière : abrégé (`{ name }`, `{ name, exact }`), identifiant ou gabarit. */
+const NOM_VARIABLE = /(?:^|[{,])\s*name\s*(?:[,}]|$|:\s*[A-Za-z_$`])/;
+/** Ligne qui définit une fonction (flèche ou `function`) renvoyant `getByRole('tab', …)`. */
+const AIDE_LOCALE = /(?:=>|\bfunction\b)[^;]*getByRole\(\s*(['"])tab\1/;
+/** Sélecteur CSS du rôle d'onglet. */
+const ROLE_CSS = /\[role=\\?['"]?tab\\?['"]?\]/;
 
 /** Libellé visé par une expression régulière de nom : son début littéral (`/^Propositions/` → « Propositions »). */
 function libelleDeRegexp(source: string): string {
@@ -210,14 +184,25 @@ export function releverTexte(fichier: string, texte: string, libelles: ReadonlyS
     if (ligne.includes('.tab-group-label')) garder('.tab-group-label');
     // Liste de tous les onglets lue d'un bloc (`getByRole('tab')` sans nom, puis `toHaveText` / `allTextContents`).
     if (/getByRole\(\s*(['"])tab\1\s*\)\)?\.(?:toHaveText|allTextContents)\(/.test(ligne)) garder('liste des onglets');
+    // Sélecteur CSS d'onglet (`[role="tab"]`, `[role=tab]`) : contourne le nom lu, refusé partout.
+    if (ROLE_CSS.test(ligne)) garder('[role="tab"]');
+    // Aide locale qui renvoie un onglet (`const tab = (page, n) => page.getByRole('tab', …)`, `function tab(…)`) :
+    // le nom lui arrive en paramètre, la garde ne le lit pas ; refusée quel que soit le nom.
+    const aideLocale = AIDE_LOCALE.test(ligne);
+    if (aideLocale) garder('aide locale');
     for (const m of ligne.matchAll(ONGLET)) {
       const options = m[2]!;
+      const ouvert = /\bselected:\s*true\b/.test(options) || /toHaveAttribute\(\s*'aria-selected'\s*,\s*'true'\s*\)/.test(ligne);
       const chaine = NOM_CHAINE.exec(options);
       const regexp = NOM_REGEXP.exec(options);
-      const libelle = chaine ? (chaine[1] ?? chaine[2]!) : regexp ? libelleDeRegexp(regexp[1]!) : undefined;
-      if (libelle === undefined || !libelles.has(libelle)) continue;
-      const ouvert = /\bselected:\s*true\b/.test(options) || /toHaveAttribute\(\s*'aria-selected'\s*,\s*'true'\s*\)/.test(ligne);
-      if (!ouvert) garder(libelle);
+      if (!chaine && !regexp) {
+        // Nom donné par un identifiant (`{ name }`, `{ name: nom }`) ou un gabarit : la garde ne peut pas lire le libellé.
+        if (NOM_VARIABLE.test(options) && !ouvert && !aideLocale) garder('nom en variable');
+        continue;
+      }
+      const libelle = chaine ? (chaine[1] ?? chaine[2]!) : libelleDeRegexp(regexp![1]!);
+      if (!libelles.has(libelle)) continue;
+      if (!ouvert && !aideLocale) garder(libelle);
     }
   });
   return refus;
@@ -259,6 +244,46 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
     for (const l of ['Réunions', 'Documents', 'Risques', 'Budget', 'Schémas', 'RAID', 'Sondages']) expect(tous.has(l), l).toBe(true);
   });
 
+  it('l’aide commune existe et exporte ses deux fonctions', () => {
+    const source = readFileSync(join(RACINE, AIDE), 'utf8');
+    expect(source).toMatch(/export async function ongletProjet\(page: Page, nom: string, options: \{ exact\?: boolean \} = \{\}\)/);
+    expect(source).toMatch(/export async function ongletsProjet\(page: Page\): Promise<FamilleOnglets\[\]>/);
+  });
+
+  it('le relevé refuse le nom en variable, l’aide locale et `[role="tab"]`, chacun nommé', () => {
+    const libelles = new Set(['Kanban']);
+    const texte = [
+      "await page.getByRole('tab', { name: tab, exact: true }).click();",
+      "for (const t of ['Kanban', 'Liste']) await expect(page.getByRole('tab', { name: t, exact: true })).toBeVisible();",
+      "await page.getByRole('tab', { name, exact: true }).click();",
+      "await page.getByRole('tab', { name }).click();",
+      'await page.getByRole(\'tab\', { name: `Vue ${n}` }).click();',
+      "const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });",
+      "const onglet = (nom: string) => page.getByRole('tab', { name: nom, exact: true });",
+      "function tab(page: Page, n: string) { return page.getByRole('tab', { name: n }); }",
+      "const documentsTab = (page: Page) => page.getByRole('tab', { name: 'Kanban', exact: true });",
+      "await page.locator('[role=\"tab\"][data-tab=\"view:documents\"]').click();",
+      "await page.locator('[role=tab]').first().click();",
+      "await expect(page.getByRole('tab', { name: nom, exact: true })).toHaveAttribute('aria-selected', 'true');",
+      "await expect(page.getByRole('tab', { name: nom, selected: true })).toBeVisible();",
+      "await page.getByRole('tab', { selected: true }).click();",
+      "await ongletProjet(page, nom, { exact: true });",
+    ].join('\n');
+    expect(releverTexte('x.spec.ts', texte, libelles).map((r) => `${r.ligne}:${r.motif}`)).toEqual([
+      '1:nom en variable',
+      '2:nom en variable',
+      '3:nom en variable',
+      '4:nom en variable',
+      '5:nom en variable',
+      '6:aide locale',
+      '7:aide locale',
+      '8:aide locale',
+      '9:aide locale',
+      '10:[role="tab"]',
+      '11:[role="tab"]',
+    ]);
+  });
+
   it('le relevé reconnaît les formes refusées et laisse passer l’onglet ouvert', () => {
     const libelles = new Set(['Kanban', 'Propositions', 'Fiche projet']);
     const texte = [
@@ -271,7 +296,7 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
       "await page.getByRole('tab', { name: 'Comptes' }).click();",
       "await ongletProjet(page, 'Kanban', { exact: true });",
     ].join('\n');
-    expect(releverTexte('x.spec.ts', texte, libelles).map((r) => `${r.ligne}:${r.motif}`)).toEqual(['1:Kanban', '2:Rubriques du projet', '3:.tab-group-label', '4:Propositions']);
+    expect(releverTexte('x.spec.ts', texte, libelles).map((r) => `${r.ligne}:${r.motif}`)).toEqual(['1:Kanban', '2:Rubriques du projet', '2:aide locale', '3:.tab-group-label', '4:Propositions']);
   });
 
   it('aucun e2e n’accède directement à la barre du projet (hors exceptions écrites et fichiers des chantiers actifs)', () => {
