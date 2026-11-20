@@ -14,7 +14,8 @@
  *   - **par personne** : chacun saisit et lit les temps de **sa** personne (personne de la liste liée à son compte) ; avec le droit
  *     `timesheets.setFor` sur le projet (Responsable de projet, Administrateur ; en espace individuel, la seule personne du poste), on
  *     saisit pour toute personne de la liste et on lit le détail de toutes ; sans lui, on ne reçoit des autres que le total **cumulé**
- *     par élément ;
+ *     par élément ; le **prévu** des autres personnes (parts des affectations de BAO-5) exige en plus la lecture des affectations
+ *     (`resources.project`) — chacun reçoit toujours le sien ;
  *   - réestimer le reste à faire : la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
  *     personnes) ou le droit `timesheets.setFor`.
  * Journal : une ligne par enregistrement, qui dit qui a saisi et pour qui — **ni jour ni quantité** ; jamais une ligne par case.
@@ -25,6 +26,7 @@ import type { WorkloadConfig } from '../../../core/contracts/api/finance';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
@@ -51,6 +53,12 @@ import { readDecider, readRow, type ReadDecider, type ReadRow } from './reads';
 const MANAGE = 'timesheets.setFor';
 /** Capacité du catalogue de la réestimation (droit nommé, D-260, D-261) : sans elle, aucune ligne du tableau ne l'offre. */
 const REESTIMATE = 'timesheets.setRemaining';
+/**
+ * Lecture du catalogue qui rend les **affectations** d'un projet (BAO-5, groupe « Budget et charge ») : le prévu **des autres**
+ * personnes en vient, il n'est donc rendu qu'à un compte qui la tient aussi (décision à blanc, sans trace). Le prévu de la personne du
+ * compte lui est toujours rendu.
+ */
+const READ_ASSIGNMENTS = 'resources.project';
 
 interface EntryRow {
   item_id: string;
@@ -184,8 +192,8 @@ export class TimesheetsService {
   /**
    * Étape 2 — restes à faire connus du projet pour la **charge** (clé `TIMESHEETS_REMAINING_SERVICE`, lue par `finance.workload` et par
    * le recalcul du contrôle d'accès en lecture partielle) : par élément ouvert qui a des temps comptés ou un reste réestimé, son reste
-   * (`remainingByItem`, même calcul que le tableau), et le jour du serveur. Des nombres par élément, rien d'autre : ni personne, ni
-   * jour, ni quantité saisie. `reads` : **seules les lignes des éléments pour lesquels il rend vrai sont lues** — le consommateur en
+   * (`remainingByItem`, même calcul que le tableau), et le jour **local** du poste (comme les réunions et les rapports). Des nombres par élément, rien d'autre : ni personne, ni
+   * jour, ni quantité saisie. `reads` : **seules les lignes des éléments pour lesquels il rend vrai sont comptées** — le consommateur en
    * lecture partielle y passe sa décision de lecture, rien d'un élément non lu n'entre dans le calcul. Ce lecteur ne décide aucun
    * droit lui-même : il n'est appelé que par des services du serveur, jamais par une méthode de l'API. Jamais d'erreur : `null`.
    */
@@ -207,7 +215,7 @@ export class TimesheetsService {
       const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
       // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
-      return { asOf: this.s.now().slice(0, 10), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+      return { asOf: toIsoDate(new Date(this.s.now())), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
     } catch {
       return null;
     }
@@ -269,6 +277,8 @@ export class TimesheetsService {
     const sc = this.scope(projectId);
     const canManage = sc.d.may(MANAGE, projectId);
     const mayReestimate = sc.d.may(REESTIMATE, projectId);
+    // Le prévu des autres : le détail par personne **et** la lecture des affectations (même décision qu'un appel direct, sans trace).
+    const plannedOfOthers = canManage && sc.d.may(READ_ASSIGNMENTS, projectId);
     if (!sc.workload) {
       return { projectId, configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
     }
@@ -291,7 +301,8 @@ export class TimesheetsService {
     const itemOf = new Map(sc.items.map((i) => [i.id, i]));
     // Étape 2 — prévu par personne d'après les affectations de BAO-5 (part × charge), lues par la clé de service du module `resources`
     // (des noms et des parts, ni taux ni coût) et **des seuls éléments lus** ; sans module ou sans affectation : tout le prévu à la
-    // personne en charge de l'élément. Une part sans personne de la liste n'est rendue sous aucun nom.
+    // personne en charge de l'élément. Une part sans personne de la liste n'est rendue sous aucun nom. Rendu : à chacun **le sien**
+    // (`minePlanned`) ; celui des autres seulement avec `plannedOfOthers` — sans lui, ni nombre prévu ni personne citée pour sa seule part.
     const idOfName = new Map(dir.people.map((p) => [normalizeName(p.name), p.id]));
     const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
     const plannedOf = (r: { itemId: string; planned: number | null }): Map<string, number> => {
@@ -313,8 +324,9 @@ export class TimesheetsService {
       if (canManage) {
         // Trié par nom, jamais par quantité : aucun classement. Personne retirée de la liste : comptée, sans nom, à la fin.
         const actualOf = new Map(byPerson.map((p) => [p.personId, p.actual]));
-        out.byPerson = [...new Set([...actualOf.keys(), ...planned.keys()])]
-          .map((personId) => ({ personId, name: nameOf.get(personId) ?? null, actual: actualOf.get(personId) ?? 0, ...(planned.has(personId) ? { planned: planned.get(personId)! } : {}) }))
+        const shown = plannedOfOthers ? planned : new Map<string, number>();
+        out.byPerson = [...new Set([...actualOf.keys(), ...shown.keys()])]
+          .map((personId) => ({ personId, name: nameOf.get(personId) ?? null, actual: actualOf.get(personId) ?? 0, ...(shown.has(personId) ? { planned: shown.get(personId)! } : {}) }))
           .sort((a, b) => (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) || (a.name ?? '').localeCompare(b.name ?? '', 'fr') || (a.personId < b.personId ? -1 : 1));
       }
       return out;
