@@ -4,7 +4,7 @@
  * tracées dans l'historique, surcharge, persistance après réouverture, erreurs.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
@@ -26,6 +26,7 @@ beforeEach(async () => {
   await app.call('methods.publish', { key: draft.key, version: draft.version });
   projectId = (await app.call('projects.create', { name: 'Projet', methodKey: draft.key })).id;
 });
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => env.cleanup());
 
 const createLine = (title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title, fields });
@@ -97,6 +98,9 @@ describe('ressources et charge (UC-18)', () => {
   const createAction = (title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
 
   it('capacité saisie, surcharge signalée, historique ; retrait de la capacité', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     await createAction('Analyse', { responsable: 'Alice', charge: 4, debut: '2026-10-05', echeance: '2026-10-06' });
     const a2 = await createAction('Recette', { responsable: 'Alice', charge: 3, echeance: '2026-10-09' });
     let w = await app.call('finance.workload', { projectId });
@@ -163,6 +167,9 @@ describe('ressources et charge (UC-18)', () => {
   });
 
   it('persiste capacités, budget et charge après fermeture et réouverture', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     await createLine('Serveurs', { categorie: 'materiel', montant_prevu: 1000, montant_engage: 1500 });
     await createAction('Analyse', { responsable: 'Bob', charge: 6, echeance: '2026-10-09' });
     await app.call('finance.setCapacity', { projectId, resource: 'Bob', capacity: 4 });

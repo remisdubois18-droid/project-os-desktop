@@ -5,7 +5,7 @@
  * Dates écrites en dur (semaine du lundi 16 au dimanche 22 novembre 2026).
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
@@ -13,7 +13,9 @@ import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
 import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
-import { nonWorkedText, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_ITEM, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
+import { timesheetsParams } from '../../src/core/contracts/api/timesheets';
+import { resolveFinanceConfig } from '../../src/core/finance/config';
+import { itemDates, lateItems, nonWorkedText, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_ITEM, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -40,7 +42,10 @@ beforeEach(async () => {
   claire = people.find((p) => p.name === 'Claire')!.id;
   paul = people.find((p) => p.name === 'Paul')!.id;
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  vi.useRealTimers();
+  env.cleanup();
+});
 
 const db = () => app.requireSession().db;
 const action = (projectId: string, title: string, fields: Record<string, string | number> = {}) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
@@ -110,27 +115,43 @@ describe('BAO-4 : saisie des temps', () => {
     expect(entries()).toEqual([]);
   });
 
-  it('relance 1 : élément terminé ou annulé — aucun temps nouveau par appel direct ; un temps déjà saisi se corrige ou se retire', async () => {
-    const done = await action(alpha, 'Migration', { charge: 10 });
-    const cancelled = await action(alpha, 'Recette', { charge: 4 });
-    const open = await action(alpha, 'Bilan', { charge: 1 });
-    await setFor(claire, [{ itemId: done.id, day: MON, quantity: 2 }, { itemId: cancelled.id, day: MON, quantity: 1 }]);
+  it('R-a (D-264, question 9 « Autorisé ») : temps nouveau accepté sur un élément terminé et sur un annulé ; la grille les rend sans temps ; une ligne au Journal par enregistrement ; charge et tableau suivent la règle', async () => {
+    const done = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
+    const cancelled = await action(alpha, 'Recette', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
+    const open = await action(alpha, 'Bilan', { responsable: 'Claire', charge: 1, echeance: '2026-11-27' });
     let item = await app.call('items.get', { id: done.id });
     item = await app.call('items.transition', { id: done.id, rev: item.rev, to: 'en_cours' });
     await app.call('items.transition', { id: done.id, rev: item.rev, to: 'terminee' });
     item = await app.call('items.get', { id: cancelled.id });
     await app.call('items.transition', { id: cancelled.id, rev: item.rev, to: 'annulee' });
-    const before = entries();
-    // Un temps nouveau (autre jour, ou autre personne) : refusé avec une phrase ; rien n'est écrit, pas même la case permise du même envoi.
-    const r1 = await refused(setFor(claire, [{ itemId: open.id, day: TUE, quantity: 1 }, { itemId: done.id, day: TUE, quantity: 1 }]));
-    expect(r1).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Migration » est terminé') });
-    const r2 = await refused(setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 1 }]));
-    expect(r2).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Recette » est annulé') });
-    expect(entries()).toEqual(before);
-    // Corriger ou retirer un temps déjà saisi reste permis (l'écran montre ces lignes pour cela) ; une case vide sans temps : sans effet.
-    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 1.5 }, { itemId: done.id, day: WED, quantity: null }])).toEqual({ written: 1, removed: 0 });
-    expect(await setFor(claire, [{ itemId: cancelled.id, day: MON, quantity: 0 }])).toEqual({ written: 0, removed: 1 });
-    expect(entries().map((e) => [e.item_id, e.day, e.quantity])).toEqual([[done.id, MON, 1.5]]);
+    // La grille rend les deux éléments fermés même sans aucun temps (l'écran les range dans un groupe replié).
+    expect((await week(claire)).rows.map((r) => [r.title, r.status, r.cells.length])).toEqual([
+      ['Migration', 'done', 0],
+      ['Recette', 'cancelled', 0],
+      ['Bilan', 'open', 0],
+    ]);
+    const lines = () => db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'timesheets.entries_set'")!.n;
+    const before = lines();
+    // Temps nouveaux : sur le terminé (Claire, deux jours), sur l'annulé (Paul) — acceptés ; une ligne au Journal par enregistrement.
+    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 2 }, { itemId: done.id, day: TUE, quantity: 1 }, { itemId: open.id, day: TUE, quantity: 0.5 }])).toEqual({ written: 3, removed: 0 });
+    expect(await setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 3 }])).toEqual({ written: 1, removed: 0 });
+    expect(lines()).toBe(before + 2);
+    expect(entries().map((e) => [e.item_id, e.person_id, e.day, e.quantity])).toEqual(
+      [[done.id, claire, MON, 2], [done.id, claire, TUE, 1], [cancelled.id, paul, MON, 3], [open.id, claire, TUE, 0.5]].sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0)),
+    );
+    // Tableau : le terminé compte au prévu (10) et au réalisé (3), reste nul ; l'annulé garde sa ligne et son prévu, retiré du total,
+    // ses 3 j restent au réalisé ; ni reste ni écart.
+    const s = await summary();
+    expect(s.rows.find((r) => r.itemId === done.id)).toMatchObject({ status: 'done', planned: 10, plannedCounted: true, actual: 3, remaining: 0 });
+    expect(s.rows.find((r) => r.itemId === cancelled.id)).toMatchObject({ status: 'cancelled', planned: 10, plannedCounted: false, actual: 3, remaining: null, variance: null });
+    expect(s.totals).toMatchObject({ planned: 11, actual: 6.5, remaining: 0.5 });
+    // Charge (onglet « Charge ») après la saisie : ni le terminé ni l'annulé ; seul le reste de « Bilan » (1 − 0,5).
+    const w = await app.call('finance.workload', { projectId: alpha });
+    expect(w.resources.map((r) => [r.resource, r.total])).toEqual([['Claire', 0.5]]);
+    expect(w.resources.flatMap((r) => r.cells.flatMap((c) => c.contributions.map((x) => x.itemId)))).toEqual([open.id]);
+    // Corriger ou retirer un temps reste permis.
+    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 1.5 }])).toEqual({ written: 1, removed: 0 });
+    expect(await setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 0 }])).toEqual({ written: 0, removed: 1 });
   });
 
   it('projet à la corbeille : aucune saisie ; méthode sans charge : onglet non configuré, saisie refusée', async () => {
@@ -305,6 +326,33 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     const last = db().all<{ entity_kind: string; entity_id: string; data: string }>('SELECT * FROM events ORDER BY seq').at(-1)!;
     expect(last).toMatchObject({ entity_kind: 'timesheet_remaining', entity_id: a.id });
     expect(last.data).not.toContain('Migration secrète');
+  });
+
+  it('R-d : jour du serveur rendu par le tableau ; élément à replanifier ; la date choisie passe par `items.update` (opération ordinaire, captée), aucune écriture du module', async () => {
+    const late = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, debut: '2020-01-06', echeance: '2020-01-17' });
+    await setFor(claire, [{ itemId: late.id, day: MON, quantity: 4 }]);
+    // Relecture m8 : horloge fixée (seule `Date` est simulée) — jeudi 8 octobre 2026, 10 h, heure du poste : l'essai ne casse pas à minuit.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 8, 10, 0, 0) });
+    const s = await summary();
+    expect(s.asOf).toBe('2026-10-08');
+    const def = (await app.call('projects.get', { id: alpha })).method.definition;
+    const workload = resolveFinanceConfig(def).config!.workload!;
+    const candidates = async () => {
+      const rows = (await summary()).rows;
+      const items = await app.call('items.list', { projectId: alpha });
+      return rows.map((r) => ({ ...r, ...itemDates(def, workload, items.find((i) => i.id === r.itemId)!) }));
+    };
+    expect(lateItems(await candidates(), s.asOf).map((r) => [r.ref, r.remaining])).toEqual([[late.ref, 6]]);
+    // L'onglet « Charge » renvoie à la section « À replanifier ».
+    expect((await app.call('finance.workload', { projectId: alpha })).explanations.join(' ')).toContain('Voir l’onglet « Temps », section « À replanifier ».');
+    // La date validée : une modification ordinaire de l'élément (Journal et réplication d'un élément), pas une écriture du module.
+    const item = await app.call('items.get', { id: late.id });
+    await app.call('items.update', { id: late.id, rev: item.rev, fields: { echeance: '2031-03-14' } });
+    expect(lateItems(await candidates(), s.asOf)).toEqual([]);
+    expect(RECOVERY_FIELDS['items.update']).toBeDefined();
+    expect(RECOVERY_FIELDS['items.update']).not.toMatchObject({ kind: 'no-replicated-effect' });
+    expect(Object.keys(timesheetsParams).sort()).toEqual(['timesheets.erasePerson', 'timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.summary', 'timesheets.week']);
+    expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'item' AND action = 'updated' AND entity_id = ?", late.id)!.n).toBe(1);
   });
 
   it('tables propres au poste : classées « station » dans le fichier d’un projet, aucune table non classée ; rien n’est capté ni rejoué', async () => {

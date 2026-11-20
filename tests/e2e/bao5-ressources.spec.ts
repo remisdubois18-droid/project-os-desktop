@@ -2,7 +2,7 @@
  * BAO-5 sur l'application assemblée (UC-18) — onglet « Ressources » d'un projet et fiche ressource :
  *   1. fiche ouverte, taux saisi, élément affecté à deux personnes (60 % et 40 %), charge et coût prévus vus ; total au-delà de 100 % refusé à l'écran ;
  *   2. en équipe : un Responsable limité à un projet voit les affectations et la charge, ni taux ni aucun coût, et aucun refus n'est inscrit au Journal.
- * Dates et nombres écrits en dur (semaine du lundi 5 octobre 2026).
+ * Nombres écrits en dur ; dates calculées à partir du jour (semaine du prochain lundi, `testWeek`, R5-D1).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -10,6 +10,26 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { holidayDates } from '../../src/core/domain/public-holidays';
+
+/**
+ * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
+ * le prochain lundi (jamais aujourd'hui), ou un lundi suivant si sa semaine compte un jour férié (la capacité en serait réduite).
+ * Une date fixe redevient passée, et un élément ouvert dont la fin est passée est compté « non planifié » (D-264, question 4) ;
+ * l'horloge du produit ne se fixe pas. L'attendu reste écrit à la main : seules les dates suivent le jour.
+ */
+function testWeek() {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const monday = new Date();
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  const week = () => [0, 1, 2, 3, 4].map((n) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n, 12)));
+  while (week().some((d) => holidayDates(Number(d.slice(0, 4))).includes(d))) monday.setDate(monday.getDate() + 7);
+  const [mon, tue, wed, thu, fri] = week() as [string, string, string, string, string];
+  return { mon, tue, wed, thu, fri, monFr: `${mon.slice(8)}/${mon.slice(5, 7)}/${mon.slice(0, 4)}` };
+}
+const W = testWeek();
+
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -34,7 +54,7 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const chantier = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
-  const serveurs = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: chantier.id, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Marie Durand', charge: 10, echeance: '2026-10-07' } });
+  const serveurs = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: chantier.id, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Marie Durand', charge: 10, echeance: W.wed } });
   const person = async (name: string) => (await api<People>(page, 'people.add', { name })).people.find((p) => p.name === name)!.id;
   const marie = await person('Marie Durand');
   const paul = await person('Paul Petit');
@@ -103,8 +123,8 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
 
   // 4. L'onglet « Charge » compte par part.
   await ongletProjet(page, 'Charge', { exact: true });
-  await expect(page.locator('tr[data-resource="Marie Durand"] td[data-period="2026-10-05"]')).toContainText('6 j');
-  await expect(page.locator('tr[data-resource="Paul Petit"] td[data-period="2026-10-05"]')).toContainText('4 j');
+  await expect(page.locator(`tr[data-resource="Marie Durand"] td[data-period="${W.mon}"]`)).toContainText('6 j');
+  await expect(page.locator(`tr[data-resource="Paul Petit"] td[data-period="${W.mon}"]`)).toContainText('4 j');
   await app.close();
 });
 

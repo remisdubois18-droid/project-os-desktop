@@ -10,6 +10,26 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { holidayDates } from '../../src/core/domain/public-holidays';
+
+/**
+ * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
+ * le prochain lundi (jamais aujourd'hui), ou un lundi suivant si sa semaine compte un jour férié (la capacité en serait réduite).
+ * Une date fixe redevient passée, et un élément ouvert dont la fin est passée est compté « non planifié » (D-264, question 4) ;
+ * l'horloge du produit ne se fixe pas. L'attendu reste écrit à la main : seules les dates suivent le jour.
+ */
+function testWeek() {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const monday = new Date();
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  const week = () => [0, 1, 2, 3, 4].map((n) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n, 12)));
+  while (week().some((d) => holidayDates(Number(d.slice(0, 4))).includes(d))) monday.setDate(monday.getDate() + 7);
+  const [mon, tue, wed, thu, fri] = week() as [string, string, string, string, string];
+  return { mon, tue, wed, thu, fri, monFr: `${mon.slice(8)}/${mon.slice(5, 7)}/${mon.slice(0, 4)}` };
+}
+const W = testWeek();
+
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -112,20 +132,20 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
   };
-  await createAction('Analyse des besoins', '2026-10-05', '2026-10-06', '4');
-  await createAction('Recette', null, '2026-10-09', '3');
+  await createAction('Analyse des besoins', W.mon, W.tue, '4');
+  await createAction('Recette', null, W.fri, '3');
   await ongletProjet(page, 'Charge', { exact: true });
   // Capacité appliquée nommée (R-12, EC-36) : celle du projet ; la capacité partagée n'est pas appliquée ici.
   await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
   await expect(page.getByRole('columnheader', { name: 'Capacité du projet, appliquée ici (j / semaine)' })).toBeVisible();
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici.');
   const alice = page.locator('tr[data-resource="Alice"]');
-  await expect(alice.locator('td[data-period="2026-10-05"]')).toContainText('7 j');
+  await expect(alice.locator(`td[data-period="${W.mon}"]`)).toContainText('7 j');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await alice.getByLabel('Capacité de Alice (j par semaine)').fill('5');
   await alice.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Alice — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).');
-  await expect(alice.locator('td[data-period="2026-10-05"]')).toContainText('surcharge');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Alice — Semaine du ${W.monFr} : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).`);
+  await expect(alice.locator(`td[data-period="${W.mon}"]`)).toContainText('surcharge');
   await expect(alice.locator('th')).toContainText('Surcharge');
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('au prorata des jours de travail de la ressource');
   await shot(page, 'e04-charge');
@@ -161,7 +181,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
     await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill(`Travail de ${who}`);
     await dialog.getByLabel('Responsable').fill(who);
-    await dialog.getByLabel('Échéance').fill('2026-10-09');
+    await dialog.getByLabel('Échéance').fill(W.fri);
     await dialog.getByLabel('Charge (j)').fill('3');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
@@ -171,7 +191,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   // saisie pour Chloë était enregistrée pour Chloé.
   await page.getByLabel('Capacité de Chloë (j par semaine)').fill('1');
   await page.locator('tr[data-resource="Chloë"]').getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Chloë — Semaine du 05/10/2026 : 3 j pour une capacité du projet de 1 j');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Chloë — Semaine du ${W.monFr} : 3 j pour une capacité du projet de 1 j`);
   await expect(page.locator('[data-finance="surcharges"]')).not.toContainText('Chloé');
   await expect(page.getByLabel('Capacité de Chloé (j par semaine)')).toHaveValue('');
   await app.close();

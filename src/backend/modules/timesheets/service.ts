@@ -189,6 +189,11 @@ export class TimesheetsService {
     return name === null ? null : dir.people.find((p) => normalizeName(p.name) === name) ?? null;
   }
 
+  /** Jour **local** du poste (comme les réunions et les rapports) : départ du reste à faire (R-a) et jour de référence de « À replanifier » (R-d). */
+  private today(): string {
+    return toIsoDate(new Date(this.s.now()));
+  }
+
   /**
    * Étape 2 — restes à faire connus du projet pour la **charge** (clé `TIMESHEETS_REMAINING_SERVICE`, lue par `finance.workload` et par
    * le recalcul du contrôle d'accès en lecture partielle) : par élément ouvert qui a des temps comptés ou un reste réestimé, son reste
@@ -215,7 +220,7 @@ export class TimesheetsService {
       const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
       // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
-      return { asOf: toIsoDate(new Date(this.s.now())), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+      return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
     } catch {
       return null;
     }
@@ -267,8 +272,9 @@ export class TimesheetsService {
         otherUnitEntries += mine.length - cells.length;
         const category = stateCategory(sc.def, i.typeKey, i.state);
         const status = category === 'cancelled' ? ('cancelled' as const) : category === 'done' ? ('done' as const) : ('open' as const);
-        // Un élément terminé ou annulé ne s'affiche que s'il porte un temps de la semaine (à corriger ou à relire).
-        return status === 'open' || cells.length > 0 ? [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells }] : [];
+        // R-a (D-264, question 9 : « Autorisé ») : un élément terminé ou annulé est rendu même sans temps de la semaine — un temps s'y saisit
+        // (saisie tardive) ; l'écran le range dans un groupe replié.
+        return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells }];
       });
     return { ...base, configured: true, unit, rows, otherUnitEntries };
   }
@@ -280,7 +286,7 @@ export class TimesheetsService {
     // Le prévu des autres : le détail par personne **et** la lecture des affectations (même décision qu'un appel direct, sans trace).
     const plannedOfOthers = canManage && sc.d.may(READ_ASSIGNMENTS, projectId);
     if (!sc.workload) {
-      return { projectId, configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
+      return { projectId, asOf: this.today(), configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
     }
     const dir = this.directory();
     const self = this.selfOf(dir, caller);
@@ -305,10 +311,11 @@ export class TimesheetsService {
     // (`minePlanned`) ; celui des autres seulement avec `plannedOfOthers` — sans lui, ni nombre prévu ni personne citée pour sa seule part.
     const idOfName = new Map(dir.people.map((p) => [normalizeName(p.name), p.id]));
     const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
-    const plannedOf = (r: { itemId: string; planned: number | null }): Map<string, number> => {
+    const plannedOf = (r: { itemId: string; planned: number | null; plannedCounted: boolean }): Map<string, number> => {
       const parts = (assignments.get(r.itemId) ?? []).map((p) => ({ personId: idOfName.get(normalizeName(p.resource)) ?? null, percent: p.percent }));
       const ownerId = this.ownerOf(sc.def, sc.workload!, itemOf.get(r.itemId)!, dir)?.id ?? null;
-      return new Map(plannedByPerson(r.planned, parts, ownerId).flatMap((p) => (p.personId !== null && p.planned > 0 ? [[p.personId, p.planned] as const] : [])));
+      // R-a (D-264, question 8) : un élément annulé est retiré du prévu, aussi par personne (`plannedCounted` faux).
+      return new Map(plannedByPerson(r.plannedCounted ? r.planned : null, parts, ownerId).flatMap((p) => (p.personId !== null && p.planned > 0 ? [[p.personId, p.planned] as const] : [])));
     };
     const rows = core.rows.map((r): TimesheetSummaryRow => {
       const { byPerson, ...row } = r;
@@ -331,7 +338,7 @@ export class TimesheetsService {
       }
       return out;
     });
-    const out: TimesheetSummary = { projectId, configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    const out: TimesheetSummary = { projectId, asOf: this.today(), configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
     // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris) — rendu seulement à qui lit, sans
     // condition, tout élément du projet (jamais un nombre tiré d'éléments que le compte ne lit pas).
     if (canManage && sc.d.allItems(projectId)) {
@@ -356,7 +363,7 @@ export class TimesheetsService {
       const targets = new Map<string, ReadRow>();
       for (const c of cells) if (!targets.has(c.itemId)) targets.set(c.itemId, this.target(d, projectId, c.itemId));
       // 2. Projet modifiable, charge configurée, types qui portent une charge.
-      const { def, workload } = this.writable(projectId);
+      const { workload } = this.writable(projectId);
       const loadTypes = new Set(workload.types.map((t) => t.typeKey));
       const seen = new Set<string>();
       cells.forEach((c, i) => {
@@ -385,20 +392,9 @@ export class TimesheetsService {
         if (!found) throw new PosError('VALIDATION', 'Cette personne n’est pas dans la liste des personnes : choisissez une personne de la liste.', [{ path: 'personId', message: 'Personne hors liste.' }]);
         person = found;
       }
-      // 4. Élément terminé ou annulé : aucun temps nouveau (l'écran ne propose pas ces éléments) ; un temps déjà saisi pour cette
-      //    personne et ce jour se corrige ou se retire, une case vide sans temps reste sans effet.
+      // 4. R-a (D-264, question 9 : « Autorisé ») : un temps nouveau se saisit aussi sur un élément terminé ou annulé (saisie tardive) ;
+      //    un terminé garde un reste nul, un annulé n'a pas de reste (`summarize`).
       const existing = (c: CellInput) => this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
-      cells.forEach((c, i) => {
-        const t = targets.get(c.itemId)!;
-        const category = stateCategory(def, t.typeKey, t.state);
-        if (category !== 'done' && category !== 'cancelled') return;
-        if (c.quantity === null || roundAmount(c.quantity) <= 0 || existing(c)) return;
-        throw new PosError(
-          'VALIDATION',
-          `« ${t.title} » est ${category === 'done' ? 'terminé' : 'annulé'} : aucun temps nouveau ne s’y saisit. Un temps déjà saisi s’y corrige ou s’y retire.`,
-          [{ path: `entries.${i}.itemId`, message: category === 'done' ? 'Élément terminé.' : 'Élément annulé.' }],
-        );
-      });
       // 5. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
       let written = 0;
       let removed = 0;
