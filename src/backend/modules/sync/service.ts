@@ -4302,7 +4302,19 @@ function paramsOf(raw: string | null): unknown {
  * au retour », gardée « à envoyer », jamais appliquée ici — le point la refuse à l'envoi. Valable : réappliquée comme toute autre écriture. Toute autre méthode garde
  * `source: 'received'`.
  */
-const JUDGED_AT_REAPPLY: ReadonlySet<string> = new Set(['automation.saveRepeat', 'automation.setDueRepeat']);
+// Intégration D-260 (relectures de la relance 3 de BAO-22 et de SONDAGES) : les écritures d'une analyse, et la modification ou
+// l'ouverture d'un sondage, rejouées comme « reçues » sautaient le contrôle de révision et prenaient la révision de l'opération + 1 ;
+// après un réalignement, l'écriture suivante pouvait écraser au point une modification jamais vue (ou ouvrir un questionnaire que le
+// point a changé). Rejouées avec leur juge, elles restent « à appliquer au retour » si la révision du point a changé.
+const JUDGED_AT_REAPPLY: ReadonlySet<string> = new Set([
+  'automation.saveRepeat',
+  'automation.setDueRepeat',
+  'analysis.update',
+  'analysis.archive',
+  'analysis.restore',
+  'survey.update',
+  'survey.open',
+]);
 
 /** Longueur maximale d'un identifiant désigné par une opération (même borne que `realign.ts` et le point, L2-d). */
 const ID_MAX_LENGTH = 64;

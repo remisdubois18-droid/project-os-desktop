@@ -43,12 +43,13 @@ const KEPT: Record<string, number> = {};
 /**
  * « (s) » collé à un mot qui finit par une minuscule (« élément(s) », « retard (élément(s)) »). Exclus : un mot précédé
  * d'un point ou d'un caractère de mot (« x.has(s) ») et les appels de code nommés (`Set`, `has`, `add`, `delete`, `get`,
- * `push`, `includes`, `map`, `filter`, `find`) d'une variable `s` (MC71-UB-5, MC72-U-6).
+ * `push`, `includes`, `map`, `filter`, `find`) d'une variable `s` (MC71-UB-5, MC72-U-6), et tout appel d'une fonction
+ * au nom en casse chameau (`markOf(s)`, `outlookColumns(s)` ; intégration D-260) : un mot français n'a pas de majuscule en son milieu.
  */
-const PLURAL_IN_TEXT = /(?<![.\w])(?!(?:Set|has|add|delete|get|push|includes|map|filter|find)\(s\))[\p{L}]*\p{Ll}\(s\)/gu;
+const PLURAL_IN_TEXT = /(?<![.\w])(?!(?:Set|has|add|delete|get|push|includes|map|filter|find)\(s\))(?!\p{L}+\p{Lu}\p{L}*\(s\))[\p{L}]*\p{Ll}\(s\)/gu;
 
 /** Lignes de garde : pluriels « (s) » qui doivent être trouvés, et appels de code qui ne doivent pas l'être. */
-export const PLURAL_SAMPLES = { found: ['0 élément(s)', 'retard (élément(s))', '`${n} risque(s) ouvert(s)`'], ignored: ['const n = new Set(s);', 'x.has(s)', 'list.filter((s) => s)'] };
+export const PLURAL_SAMPLES = { found: ['0 élément(s)', 'retard (élément(s))', '`${n} risque(s) ouvert(s)`'], ignored: ['const n = new Set(s);', 'x.has(s)', 'list.filter((s) => s)', 'out += markOf(s);', 'const cols = outlookColumns(s);'] };
 
 function files(dir: string): string[] {
   if (!existsSync(dir)) return [];
