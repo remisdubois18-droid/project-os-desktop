@@ -54,6 +54,7 @@ valeurs sont recalculées au moment de l’export, sous les droits de votre comp
 jamais dans le fichier. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
 « Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
 dossier de l’espace.
+
 **Imprimer**, à côté, imprime l’onglet « Indicateurs » tel qu’il est affiché (recherche et filtres compris, graphique
 d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
 menu, la barre du portefeuille et les boutons ne sortent pas. Essayé sous Linux ; non vérifié sous Windows.
