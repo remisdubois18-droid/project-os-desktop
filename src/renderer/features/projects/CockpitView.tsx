@@ -22,6 +22,8 @@ import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
+import { DashboardExportButton } from '../../components/print/DashboardExportButton';
+import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -543,9 +545,14 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   return (
-    <>
+    <div data-print-root="dashboard">
+      <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
+      <div className="screen-export-bar" data-print-hide="">
+        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} />
+        <PrintButton root="dashboard" />
+      </div>
       <CockpitBody ctx={ctx} />
       <BoardSpreadSection ctx={ctx} />
-    </>
+    </div>
   );
 }
