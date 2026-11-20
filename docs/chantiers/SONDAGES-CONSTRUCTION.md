@@ -1188,8 +1188,21 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     été ajouté, puis tuée (1) ; le point ne contrôle pas la définition (1) ; définition reçue non appliquée (1) ; clé perdue en
     anonyme (3) ; révision locale plus un (7) ; témoin pris pour des bulletins tenus (1). *Non mutés* : les écrans (les passages
     rouges sur les anciens écrans en tiennent lieu).
-  - Suite complète `npx vitest run` : SUITE_COMPLETE
-  - Fin : FIN_CONTROLES
+  - Suite complète `npx vitest run` (1 485,68 s), sur l'état du commit `d91f893` : « Test Files 13 failed | 1646 passed |
+    5 skipped (1664) ; Tests 27 failed | 18642 passed | 2 expected fail | 202 skipped (18873) ». Les 27 échecs :
+    - 19 du conteneur (lecteur OneNote et moteur absents, connus, non touchés) : `one-wasm-component` (10), `one-wasm-parity` (2),
+      `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1) ;
+    - 7 dus au chantier, déjà en Demande, **rouges sur cette branche seule** (versés à l'intégration selon la coordination) :
+      `migrations-frozen` (1, D3) ; `access.test.ts` (1) et `collab-doc-contrats` (2) (D7) ; `cal-pret-fichier` (1, D8) ;
+      `tl2-historique-api` (1) et `w4-1-journal-genres` (1) (D9) ;
+    - 1 nouveau, **attendu** : `sondages-anonymat` (l'export, D-260, voir plus haut).
+    Aucun autre échec. **Après ce passage**, une retouche d'une ligne de `service.ts` (l'événement « Sondage ouvert » dit le
+    titre figé par l'ouverture reçue). Relancés ensuite : les essais du chantier — « Test Files 1 failed | 11 passed (12) ;
+    Tests 1 failed | 151 passed (152) » (le même rouge attendu) —, `node scripts/build.mjs` et les 7 parcours e2e —
+    « 7 passed (23.4s) » ; **pas la suite complète**.
+  - Fin : `npm run typecheck` — passe (0 erreur) ; `npm run lint:boundaries` — « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` — « Bloquants nouveaux (0) », « Bloquants déjà
+    connus (registre) (0) », « À examiner par la revue (0) », « Verdict : aucun chevauchement trouvé ».
 
   **Limites de la relance 3**
   - Vérifié sous Linux seulement. Toujours aucun parcours e2e **en équipe** : le point 1 est prouvé en intégration (deux postes
