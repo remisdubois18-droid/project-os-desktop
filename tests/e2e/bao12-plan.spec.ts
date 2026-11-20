@@ -49,7 +49,7 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte' }).first().click();
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await ongletProjet(page, 'Plan de communication', { exact: true });
+  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
   const plan = page.locator('[data-stk="plan"]');
   await expect(plan.locator('[data-stk="plan-avis"]')).toContainText('L’application n’envoie rien');
   await expect(plan.locator('tr[data-item-ref="CP-1"]')).toHaveAttribute('data-late', 'true');
@@ -92,7 +92,7 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   // 4. Communication renommée : signalée « introuvable », jamais devinée ; archivée : dite « archivée ».
   const renamed = await api<{ rev: number }>(page, 'communications.update', { projectId: project.id, id: com.id, title: 'Bilan mensuel', subject: com.subject, body: com.body, rev: com.rev });
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await ongletProjet(page, 'Plan de communication', { exact: true });
+  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
   await expect(ligne.locator('[data-communication="missing"]')).toContainText('communication introuvable');
   await expect(ligne.getByRole('button', { name: /Ouvrir les communications/ })).toHaveCount(0);
   await api(page, 'communications.update', { projectId: project.id, id: com.id, title: 'Point d’avancement mensuel', subject: com.subject, body: com.body, rev: renamed.rev });
