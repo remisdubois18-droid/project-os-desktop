@@ -118,3 +118,8 @@ export function personLine(p: { actual: number; planned?: number | undefined }, 
   if (p.planned === undefined) return `${format(p.actual)} ${unit}`;
   return `${format(p.actual)} ${unit} ${p.actual >= 2 ? 'passés' : 'passé'}, ${format(p.planned)} ${unit} ${p.planned >= 2 ? 'prévus' : 'prévu'}`;
 }
+
+/** « sur 6 prévus pour moi », « sur 1 prévu pour moi » : même accord que `personLine` (pluriel à partir de 2). */
+export function minePlannedText(planned: number, format: (n: number) => string): string {
+  return `sur ${format(planned)} ${planned >= 2 ? 'prévus' : 'prévu'} pour moi`;
+}

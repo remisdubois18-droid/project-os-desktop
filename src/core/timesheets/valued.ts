@@ -18,8 +18,8 @@
  *
  * Forme figée à l'intégration de l'étape 2 de BAO-4 (BAO-8 et BAO-24 l'importent) : la changer est une demande au coordinateur.
  */
-import { dayNumber, fromDayNumber } from '../domain/dates';
 import { roundAmount } from '../finance/format';
+import { periodOf } from '../finance/workload';
 import { chooseRate, type RateContext, type StoredRate } from '../resources';
 import type { TimeEntry } from './summary';
 
@@ -84,20 +84,18 @@ export interface ValuedOptions {
 const ZERO: ValuedAmounts = { quantity: 0, cost: 0, unratedQuantity: 0 };
 const rounded = (a: ValuedAmounts): ValuedAmounts => ({ quantity: roundAmount(a.quantity), cost: roundAmount(a.cost), unratedQuantity: roundAmount(a.unratedQuantity) });
 
-/** Période d'un jour : semaine du lundi au dimanche (comme la charge et la grille), mois civil, année civile. */
+/**
+ * Période d'un jour. Semaine (lundi → dimanche) et mois civil : celles de la charge (`periodOf`, une seule règle, CH-12) ; le jour et
+ * l'année civile, que la charge ne connaît pas, sont seuls calculés ici.
+ */
 function periodOfDay(kind: ValuedPeriodKind, day: string): { key: string; start: string; end: string } {
   if (kind === 'day') return { key: day, start: day, end: day };
-  if (kind === 'week') {
-    const n = dayNumber(day);
-    const monday = n - (((n + 3) % 7) + 7) % 7; // 1970-01-05 (jour 4) est un lundi.
-    return { key: fromDayNumber(monday), start: fromDayNumber(monday), end: fromDayNumber(monday + 6) };
+  if (kind === 'year') {
+    const year = day.slice(0, 4);
+    return { key: year, start: `${year}-01-01`, end: `${year}-12-31` };
   }
-  const year = day.slice(0, 4);
-  if (kind === 'year') return { key: year, start: `${year}-01-01`, end: `${year}-12-31` };
-  const month = day.slice(0, 7);
-  const m = Number(day.slice(5, 7));
-  const next = m === 12 ? `${Number(year) + 1}-01-01` : `${year}-${String(m + 1).padStart(2, '0')}-01`;
-  return { key: month, start: `${month}-01`, end: fromDayNumber(dayNumber(next) - 1) };
+  const { key, start, end } = periodOf(kind, day);
+  return { key, start, end };
 }
 
 export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, options: ValuedOptions): ValuedActuals {

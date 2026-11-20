@@ -7,11 +7,12 @@
  * Le jour du serveur est le vrai jour : les fins sont écrites loin (2031) ou loin derrière (2020).
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ACCESS_PRESETS } from '../../src/core/access';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadSummary } from '../../src/core/contracts/api/finance';
+import { toIsoDate } from '../../src/core/domain/dates';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -118,7 +119,8 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     const source = w.app.requireSession().service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
     expect([...source.forProject(w.alpha)!.byItem]).toEqual([[a.id, 6], [b.id, 3]]);
     expect([...source.forProject(w.alpha, (id) => id === b.id)!.byItem]).toEqual([[b.id, 3]]);
-    expect(source.forProject(w.alpha)!.asOf).toBe(new Date().toISOString().slice(0, 10));
+    // Jour **local** du poste (comme les réunions et les rapports), jamais le jour UTC.
+    expect(source.forProject(w.alpha)!.asOf).toBe(toIsoDate(new Date()));
     expect(source.forProject('inconnu')).toBeNull();
     expect(NO_REMAINING_SOURCE.forProject(w.alpha)).toBeNull();
   });
@@ -164,7 +166,8 @@ describe('BAO-4 étape 2 : même règle en lecture partielle, sur les seuls él�
     // Le prévu par personne suit le droit du détail par personne : l'Observatrice ne reçoit aucune ligne par personne.
     const seen = await a.call('timesheets.summary', { projectId: alpha });
     expect(seen.rows.map((r) => [r.title, r.planned, r.actual, r.remaining])).toEqual([['Migration', 10, 4, 6], ['Recette', 4, 1, 3], ['Secret en retard', 8, 3, 5]]);
-    for (const r of seen.rows) expect([r.byPerson, r.minePlanned], r.title).toEqual([undefined, undefined]);
+    // (Son propre prévu : essai « prévu par personne et droits » ci-dessous ; ici elle n'a la charge de rien.)
+    for (const r of seen.rows) expect(r.byPerson, r.title).toBeUndefined();
 
     // Léa ne lit que « Migration » : le reste de cet élément, par la même règle ; rien des deux autres.
     await a.call('access.selectAccount', { accountId: lea });
@@ -185,4 +188,115 @@ describe('BAO-4 étape 2 : même règle en lecture partielle, sur les seuls él�
     expect((await a.call('finance.workload', { projectId: alpha })).explanations).toEqual(partial.explanations);
     expect(denials()).toBe(before);
   });
+});
+
+describe('BAO-4 étape 2 : jour du serveur', () => {
+  it('le reste part du lendemain du jour local du poste, pas du jour UTC', async () => {
+    env = testEnv();
+    const app: BackendApp = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+    const source = app.requireSession().service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
+    // 20 novembre 2026, 23 h 30 UTC : à Auckland (UTC + 13), le poste est déjà au 21.
+    const tz = process.env.TZ;
+    process.env.TZ = 'Pacific/Auckland';
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T23:30:00.000Z') });
+    try {
+      expect(source.forProject(alpha)!.asOf).toBe('2026-11-21');
+    } finally {
+      vi.useRealTimers();
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+});
+
+describe('BAO-4 étape 2 : prévu par personne et droits', () => {
+  it('chacun reçoit son prévu ; le prévu des autres exige le détail par personne ET la lecture des affectations ; aucun refus inscrit', async () => {
+    env = testEnv();
+    const a: BackendApp = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+    await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+    const a1 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire', charge: 10, echeance: FAR } });
+    const a2 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul', charge: 4, echeance: FAR } });
+    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
+    const account = async (name: string, permissions: readonly AccessPermission[]) => {
+      const acc = await a.call('access.createAccount', { name });
+      const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions: [...permissions] });
+      await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
+      return acc.id;
+    };
+    const WS = { kind: 'workspace' } as const;
+    const readGroup = (group: string): AccessPermission => ({ grant: { kind: 'group', group, nature: 'read' }, scope: WS });
+    const capability = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
+    const preset = (key: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
+    const claire = await account('Claire', preset('contributeur'));
+    const olga = await account('Olga', preset('observateur'));
+    // Rôles sur mesure : lire les projets et les éléments, saisir pour une autre personne — sans, puis avec, la lecture des affectations.
+    const SANS = [readGroup('projects'), readGroup('items'), capability('timesheets.setFor')];
+    const remi = await account('Rémi', SANS);
+    const sam = await account('Sam', [...SANS, capability('resources.project')]);
+    let people = (await a.call('people.list')).people;
+    for (const name of ['Marc', 'Claire', 'Paul', 'Olga', 'Rémi', 'Sam']) people = (await a.call('people.add', { name })).people;
+    const person = (name: string) => people.find((p) => p.name === name)!.id;
+    // « Migration » : Claire 60 %, Olga 40 %. « Recette » : Rémi 50 %, le reste (50 %) à Paul, en charge de l'élément.
+    await a.call('resources.assign', { projectId: alpha, itemId: a1.id, parts: [{ personId: person('Claire'), percent: 60 }, { personId: person('Olga'), percent: 40 }] });
+    await a.call('resources.assign', { projectId: alpha, itemId: a2.id, parts: [{ personId: person('Rémi'), percent: 50 }] });
+    await a.call('timesheets.setFor', { projectId: alpha, personId: person('Claire'), entries: [{ itemId: a1.id, day: MON, quantity: 4 }] });
+    const denials = () => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'`)!.n;
+    const before = denials();
+    const summary = async (accountId: string) => {
+      await a.call('access.selectAccount', { accountId });
+      const s = await a.call('timesheets.summary', { projectId: alpha });
+      return { canManage: s.canManage, rows: s.rows.map((r) => ({ title: r.title, minePlanned: r.minePlanned, byPerson: r.byPerson })), text: JSON.stringify(s) };
+    };
+
+    // Une Contributrice et une Observatrice : chacune son prévu, jamais une ligne par personne.
+    expect((await summary(claire)).rows).toEqual([
+      { title: 'Migration', minePlanned: 6, byPerson: undefined },
+      { title: 'Recette', minePlanned: undefined, byPerson: undefined },
+    ]);
+    const forOlga = await summary(olga);
+    expect(forOlga.rows).toEqual([
+      { title: 'Migration', minePlanned: 4, byPerson: undefined },
+      { title: 'Recette', minePlanned: undefined, byPerson: undefined },
+    ]);
+    expect(forOlga.text).not.toContain(person('Claire'));
+
+    // Rémi saisit pour les autres et lit le réalisé par personne, mais ne lit pas les affectations : aucun prévu par personne, aucune
+    // personne citée pour sa seule part ; son propre prévu lui reste.
+    const forRemi = await summary(remi);
+    expect(forRemi.canManage).toBe(true);
+    expect(forRemi.rows).toEqual([
+      { title: 'Migration', minePlanned: undefined, byPerson: [{ personId: person('Claire'), name: 'Claire', actual: 4 }] },
+      { title: 'Recette', minePlanned: 2, byPerson: [] },
+    ]);
+    for (const hidden of [person('Olga'), person('Paul'), 'Olga', 'Paul']) expect(forRemi.text, hidden).not.toContain(hidden);
+
+    // Sam a les deux droits ; l'Administrateur aussi : le prévu par personne.
+    const complete = [
+      {
+        title: 'Migration',
+        minePlanned: undefined,
+        byPerson: [
+          { personId: person('Claire'), name: 'Claire', actual: 4, planned: 6 },
+          { personId: person('Olga'), name: 'Olga', actual: 0, planned: 4 },
+        ],
+      },
+      {
+        title: 'Recette',
+        minePlanned: undefined,
+        byPerson: [
+          { personId: person('Paul'), name: 'Paul', actual: 0, planned: 2 },
+          { personId: person('Rémi'), name: 'Rémi', actual: 0, planned: 2 },
+        ],
+      },
+    ];
+    expect((await summary(sam)).rows).toEqual(complete);
+    expect((await summary(admin.id)).rows).toEqual(complete);
+    // Aucune de ces lectures n'a inscrit de refus.
+    expect(denials()).toBe(before);
+  }, 120_000);
 });

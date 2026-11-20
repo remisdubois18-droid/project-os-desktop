@@ -7,6 +7,7 @@
  * aucun temps compte pour sa charge saisie ; un élément terminé suit le réglage de la méthode (`includeDone`) ; un annulé est exclu.
  */
 import { roundAmount } from '../finance/format';
+import { restOf } from '../resources';
 import type { ItemSummary } from './summary';
 
 /** Restes à faire connus d'un projet pour `computeWorkload` : jour du serveur et, par élément, le reste dans l'unité de la méthode. */
@@ -60,15 +61,12 @@ export interface PlannedPart {
  */
 export function plannedByPerson(planned: number | null, parts: readonly PlannedPart[], ownerId: string | null): { personId: string | null; planned: number }[] {
   if (planned === null || !(planned > 0)) return [];
+  const kept = parts.filter((p) => p.percent > 0);
   const percents = new Map<string | null, number>();
-  let total = 0;
-  for (const p of parts) {
-    if (!(p.percent > 0)) continue;
-    percents.set(p.personId, (percents.get(p.personId) ?? 0) + p.percent);
-    total += p.percent;
-  }
-  const rest = 100 - total;
-  if (rest > 1e-9) percents.set(ownerId, (percents.get(ownerId) ?? 0) + rest);
+  for (const p of kept) percents.set(p.personId, (percents.get(p.personId) ?? 0) + p.percent);
+  // Reste des parts : la règle de BAO-5 (`restOf`, 100 % − total, jamais négatif), pas une copie.
+  const rest = restOf(kept);
+  if (rest > 0) percents.set(ownerId, (percents.get(ownerId) ?? 0) + rest);
   return [...percents.entries()]
     .map(([personId, percent]) => ({ personId, planned: roundAmount((planned * percent) / 100) }))
     .sort((a, b) => (a.personId === null ? 1 : 0) - (b.personId === null ? 1 : 0) || ((a.personId ?? '') < (b.personId ?? '') ? -1 : 1));
