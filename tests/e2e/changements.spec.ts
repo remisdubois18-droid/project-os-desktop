@@ -34,7 +34,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
     await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
-    await ongletProjet(page, 'Types d’éléments');
+    await page.getByRole('tab', { name: 'Types d’éléments' }).click();
     const insert = page.getByTestId('changes-studio');
     await expect(insert).toContainText('non réglés');
     await insert.getByRole('button', { name: 'Impacts des demandes de changement…' }).click();
