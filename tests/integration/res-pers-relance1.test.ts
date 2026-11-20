@@ -11,12 +11,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => {
   env?.cleanup();
   env = undefined;
@@ -247,6 +248,9 @@ describe('I2 : capacité appliquée depuis une autre écriture', () => {
 
 describe('jours de travail notés sous le nom et sous un alias', () => {
   it('ceux du nom valent, ceux de l’alias ne sont ni comptés ni réécrits — charge du projet et charge partagée', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, beta, action } = await world();
     await action(alpha.id, 'Recette', { responsable: 'Jean Martin', charge: 2, echeance: '2026-10-06' });
     await action(beta.id, 'Bascule', { responsable: 'J. Martin', charge: 2, echeance: '2026-10-08' });

@@ -5,7 +5,7 @@
  * l'Administrateur (et, depuis RES-PERS2, les responsables de projet : `res-pers2-suite.test.ts`), et le nom d'un compte fait foi. Dates écrites en dur (semaine du lundi 5 octobre 2026).
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
@@ -13,6 +13,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
+afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
 afterEach(() => {
   env?.cleanup();
   env = undefined;
@@ -113,6 +114,9 @@ describe('RES-PERS : la liste des personnes', () => {
 
 describe('RES-PERS : la charge regroupe par personne', () => {
   it('charge du projet : avant la fusion deux ressources ; après, une seule, capacité appliquée à la somme ; la fusion défaite rend les deux', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, action } = await world();
     await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
     await action(alpha.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
@@ -145,6 +149,9 @@ describe('RES-PERS : la charge regroupe par personne', () => {
   });
 
   it('une fusion suit les jours de travail rattachés au nom : ceux notés sous l’alias réduisent la capacité de la personne', async () => {
+    // R5-D1 (a), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ;
+    // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, action } = await world();
     await action(alpha.id, 'Recette', { responsable: 'Jean Martin', charge: 4, echeance: '2026-10-06' });
     await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: 5 });
