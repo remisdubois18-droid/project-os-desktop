@@ -237,7 +237,16 @@ export class AnalysesService {
         // change cette ligne, ne change rien au point, et les révisions doivent rester égales des deux côtés.
         if (rev === undefined) return toRecord(before);
         this.checkRev(before, rev);
-        this.s.db.run('UPDATE analyses SET updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?', now, who, this.nextRev(before, rev), id, projectId);
+        if (archived && this.acceptedByPoint) {
+          // Archivage reçu du point alors que ce poste l'a déjà archivée (son propre archivage, refusé au point) : la date et
+          // l'auteur de l'archivage deviennent ceux du point, comme la révision (intégration D-260, relecture de la relance 3).
+          this.s.db.run(
+            'UPDATE analyses SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?',
+            now, who, now, who, this.nextRev(before, rev), id, projectId,
+          );
+        } else {
+          this.s.db.run('UPDATE analyses SET updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?', now, who, this.nextRev(before, rev), id, projectId);
+        }
         return toRecord(this.row(projectId, id));
       }
       this.checkRev(before, rev);

@@ -1,7 +1,7 @@
 # ONGLETS-PLUS — Barre d'onglets d'un projet sur une ligne, avec un menu « Plus »
 
-- **Préalables** : la vague D-258 et D-259 intégrée et poussée, avec les correctifs d'intégration D-260 (commit
-  `6e7ed88a`, branche `claude/scr-integration`). Aucun contrat partagé à changer. L'**étape 2** ne démarre qu'après
+- **Préalables** : la vague D-258 et D-259 intégrée et poussée, avec les correctifs d'intégration D-260 (commits
+  `6e7ed88a` et suivants, poussés sur `claude/scr-integration` avec la vague). Aucun contrat partagé à changer. L'**étape 2** ne démarre qu'après
   l'intégration de l'étape 1 sur `claude/scr-integration`.
 - **Branches** : étape 1 `claude/onglets-plus-aide-essai` ; étape 2 `claude/onglets-plus`.
 - **UC** : aucun UC métier nouveau ; ergonomie de l'écran du projet (UI-04 navigation au clavier, UI-06 six familles,
@@ -10,8 +10,8 @@
 - **Registre** : la fonction `ERGO.ecran-projet` est tenue par COORD (état intégré). Ce chantier n'en prend pas la
   responsabilité sans écrit : transfert d'une sous-fonction ou passage borné, à écrire par la coordination avant le
   lancement (Demande 1).
-- **État** : prévu — moment A du 2026-11-19 (D-259), fiche corrigée le 2026-11-20 (D-260) après relecture ; chaque étape
-  passe à « actif » à son lancement.
+- **État** : prévu — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
+  chaque étape passe à « actif » à son lancement.
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen, **pour chaque étape**. Étape 1 : adaptation large mais mécanique
   des essais, plus une garde statique. Étape 2 : composant partagé d'interface, accessibilité (clavier, lecteur d'écran,
   focus), mesure de place. Ni sécurité, ni droits, ni données personnelles : le niveau 3 n'est pas justifié.
@@ -146,6 +146,12 @@
   l'import et importer le composant de `./tab-bar/` ; l. 309 et l. 342, remplacer la balise `TabGroups` par ce composant,
   avec les mêmes propriétés (`label`, `groups`, `active`, `onChange`, `panelClassName`, enfants). Rien d'autre : `groups`,
   `active`, `setTab`, `showTab`, `rememberNavTab` et le calcul de `active` (l. 232-252) restent tels quels.
+- `src/renderer/features/projects/projectNavAdapter.ts` (zone COORD) : dans `moduleTabGroupKey`, une ligne
+  `if (group === 'documents') return 'documents';` (décision D-260 : l'onglet « Schémas » rejoint la famille Documents).
+  Rien d'autre.
+- `src/renderer/features/diagrams/index.tsx` (zone de SCHEMAS, close à l'intégration) : ajouter `group: 'documents'` à la
+  déclaration de l'onglet « Schémas ». Rien d'autre. Les listes d'onglets attendues des e2e (`tranche1`, `ux-six-familles`)
+  suivent ce rangement, par l'aide commune.
 - Numéros de ligne relevés le 2026-11-19 : à vérifier au lancement.
 
 ## Règles de la session (communes aux chantiers de D-259)
@@ -261,9 +267,9 @@ autre chantier les modifie.
 4. **Fichiers des chantiers actifs.** Les e2e qu'un chantier actif modifie au lancement ne sont pas adaptés ici ; leur
    liste sera écrite au journal : à faire adopter par leurs sessions avant l'intégration de l'étape 1, sinon la garde est
    rouge à l'intégration.
-5. **Onglet « Schémas » (constat, hors mission).** `features/diagrams/index.tsx` ne déclare pas de `group` : l'onglet tombe
-   dans la famille de repli « Suivi ». À décider par la coordination (famille voulue, responsable) ; ce chantier ne le
-   corrige pas.
+5. **Onglet « Schémas ».** `features/diagrams/index.tsx` ne déclare pas de `group` : l'onglet tombe dans la famille de
+   repli « Suivi ». **Décidé par la coordination (D-260)** : il est rangé dans la famille **Documents**, à l'étape 2 de ce
+   chantier (passage borné ci-dessus, « Étape 2 »).
 
 ## Questions au propriétaire
 

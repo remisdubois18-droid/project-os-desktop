@@ -50,10 +50,10 @@ function app(name: string): { x: BackendApp; contexts: Map<string, ModuleContext
   return { x, contexts };
 }
 
-/** Ligne comparée d'un poste à l'autre : contenu, **révision** et auteur de la dernière écriture (relance 3). */
+/** Ligne comparée d'un poste à l'autre : contenu, **révision**, auteur de la dernière écriture (relance 3), date et auteur de l'archivage (D-260). */
 const ROW = (x: BackendApp, id: string) =>
-  x.requireSession().db.get<{ title: string; data: string; archived_at: string | null; rev: number; updated_at: string; updated_by: string }>(
-    'SELECT title, data, archived_at, rev, updated_at, updated_by FROM analyses WHERE id = ?',
+  x.requireSession().db.get<{ title: string; data: string; archived_at: string | null; archived_by: string | null; rev: number; updated_at: string; updated_by: string }>(
+    'SELECT title, data, archived_at, archived_by, rev, updated_at, updated_by FROM analyses WHERE id = ?',
     id,
   );
 const failedHere = (x: BackendApp) => x.requireSession().db.all<{ method: string; error: string }>(`SELECT method, error FROM sync_received WHERE outcome = 'failed'`);
@@ -134,8 +134,8 @@ describe('BAO-22 : analyse modifiée en concurrence sur deux postes et un point'
     const onB = ROW(w.b, w.id)!;
     expect({ title: onB.title, data: onB.data }).toEqual({ title: atPoint.title, data: atPoint.data });
     expect(ROW(w.a, w.id)).toEqual(atPoint);
-    // Limite constatée (hors module) : l'archivage de B, refusé au point, reste « refusé » sur B et l'analyse y reste
-    // archivée ; il est présenté sur B (renvoi possible), jamais effacé en silence.
+    // Limite constatée (hors module, guide 06) : l'archivage de B, refusé au point, reste « refusé » sur B et l'analyse y reste
+    // archivée ; il est présenté sur B comme opération refusée, jamais effacé en silence, et n'est pas renvoyé.
     expect(atPoint.archived_at).toBeNull();
     expect(onB.archived_at).not.toBeNull();
     expect(w.b.requireSession().db.all(`SELECT method, state FROM sync_ops WHERE method LIKE 'analysis.%'`)).toEqual([{ method: 'analysis.archive', state: 'refused' }]);
@@ -189,5 +189,23 @@ describe('BAO-22 : analyse modifiée en concurrence sur deux postes et un point'
     expect(ROW(w.b, w.id)).toEqual(ROW(w.p, w.id));
     expect(failedHere(w.a)).toEqual([]);
     expect(failedHere(w.b)).toEqual([]);
+  }, 240_000);
+
+  it('B et A archivent la même analyse, celle de B refusée au point : date et auteur de l’archivage du point partout (intégration D-260)', async () => {
+    const w = await shared();
+    // B archive sans synchroniser : rev 2 sur B seulement.
+    await w.b.call('analysis.archive', { projectId: w.projectId, id: w.id, rev: 1 });
+    // A modifie puis archive, et synchronise le premier : l'ordre du point retient A ; l'archivage de B arrive périmé.
+    const updated = await w.a.call('analysis.update', { projectId: w.projectId, id: w.id, rev: 1, title: 'Titre de A', data: SWOT });
+    await w.a.call('analysis.archive', { projectId: w.projectId, id: w.id, rev: updated.rev });
+    await w.a.call('sync.syncNow');
+    await settle(w);
+    const atPoint = ROW(w.p, w.id)!;
+    expect(atPoint.archived_at).not.toBeNull();
+    expect(failedHere(w.b)).toEqual([]);
+    expect(failedHere(w.a)).toEqual([]);
+    // Avant D-260 : B gardait sa propre date et son propre nom d'archivage (archivage reçu alors que B l'avait déjà archivée).
+    expect(ROW(w.b, w.id)).toEqual(atPoint);
+    expect(ROW(w.a, w.id)).toEqual(atPoint);
   }, 240_000);
 });
