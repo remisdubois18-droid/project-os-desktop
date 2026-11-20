@@ -1,7 +1,7 @@
 /**
  * RES-PERS sur l'application assemblée (UC-18, UC-16) — la liste des personnes (fenêtre ouverte depuis la charge), le choix dans un champ « personne », la fusion proposée
  * et **confirmée**, la charge du projet et la charge partagée regroupées par personne, la fusion défaite. Espace individuel, dates
- * écrites en dur (semaine du lundi 5 octobre 2026) : l'attendu est écrit, jamais recalculé par la fonction essayée.
+ * calculées à partir du jour (semaine du prochain lundi, `testWeek`, R5-D1) : l'attendu est écrit, jamais recalculé par la fonction essayée.
  *   « Jean Martin » : 3 j dans Chantier ; « J. Martin » : 4 j dans Chantier et 2 j dans Autre ; capacité de « Jean Martin » : 5 j par semaine
  *   (projet et portefeuille). Avant la fusion : aucune surcharge. Après : 7 j dans Chantier (surcharge), 9 j au portefeuille (surcharge).
  */
@@ -11,6 +11,26 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { holidayDates } from '../../src/core/domain/public-holidays';
+
+/**
+ * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
+ * le prochain lundi (jamais aujourd'hui), ou un lundi suivant si sa semaine compte un jour férié (la capacité en serait réduite).
+ * Une date fixe redevient passée, et un élément ouvert dont la fin est passée est compté « non planifié » (D-264, question 4) ;
+ * l'horloge du produit ne se fixe pas. L'attendu reste écrit à la main : seules les dates suivent le jour.
+ */
+function testWeek() {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const monday = new Date();
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  const week = () => [0, 1, 2, 3, 4].map((n) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n, 12)));
+  while (week().some((d) => holidayDates(Number(d.slice(0, 4))).includes(d))) monday.setDate(monday.getDate() + 7);
+  const [mon, tue, wed, thu, fri] = week() as [string, string, string, string, string];
+  return { mon, tue, wed, thu, fri, monFr: `${mon.slice(8)}/${mon.slice(5, 7)}/${mon.slice(0, 4)}` };
+}
+const W = testWeek();
+
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,9 +62,9 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   const chantier = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   const autre = await api<{ id: string }>(page, 'projects.create', { name: 'Autre', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (projectId: string, title: string, fields: Record<string, string | number>) => api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title, fields });
-  await action(chantier.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
-  const bascule = await action(chantier.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
-  await action(autre.id, 'Recette', { responsable: 'J. Martin', charge: 2, echeance: '2026-10-06' });
+  await action(chantier.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: W.wed });
+  const bascule = await action(chantier.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: W.thu });
+  await action(autre.id, 'Recette', { responsable: 'J. Martin', charge: 2, echeance: W.tue });
   await api(page, 'finance.setCapacity', { projectId: chantier.id, resource: 'Jean Martin', capacity: 5 });
   await api(page, 'portfolio.setCapacity', { resource: 'Jean Martin', unit: 'j', period: 'week', capacity: 5 });
 
@@ -54,8 +74,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await ongletProjet(page, 'Charge', { exact: true });
   const jean = page.locator('tr[data-resource="Jean Martin"]');
   const jm = page.locator('tr[data-resource="J. Martin"]');
-  await expect(jean.locator('td[data-period="2026-10-05"]')).toContainText('3 j');
-  await expect(jm.locator('td[data-period="2026-10-05"]')).toContainText('4 j');
+  await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('3 j');
+  await expect(jm.locator(`td[data-period="${W.mon}"]`)).toContainText('4 j');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   const proposals = page.locator('[data-people="propositions"]');
   await expect(proposals.locator('[data-people-proposal="J. Martin | Jean Martin"]')).toContainText('« J. Martin » et « Jean Martin » : écritures voisines (une initiale à la place d’un prénom).');
@@ -79,9 +99,9 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await dialog.getByRole('button', { name: 'Fusionner', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(jm).toHaveCount(0);
-  await expect(jean.locator('td[data-period="2026-10-05"]')).toContainText('7 j');
-  await expect(jean.locator('td[data-period="2026-10-05"]')).toContainText('surcharge');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Jean Martin — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j');
+  await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('7 j');
+  await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('surcharge');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 7 j pour une capacité du projet de 5 j`);
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Liste des personnes : « J. Martin » est comptée avec « Jean Martin »');
   await expect(proposals).toHaveCount(0);
   await shot(page, 'res-pers-03-charge-projet-regroupee');
@@ -95,9 +115,9 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const sJean = page.locator('tr[data-resource="Jean Martin"]');
-  await expect(sJean.locator('td[data-period="2026-10-05"]')).toContainText('9 j');
+  await expect(sJean.locator(`td[data-period="${W.mon}"]`)).toContainText('9 j');
   await expect(page.locator('tr[data-resource="J. Martin"]')).toHaveCount(0);
-  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Jean Martin — Semaine du 05/10/2026 : 9 j sur 2 projets pour une capacité partagée de 5 j');
+  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 9 j sur 2 projets pour une capacité partagée de 5 j`);
   await expect(page.locator('[data-people="propositions"]')).toHaveCount(0);
   await shot(page, 'res-pers-04-charge-partagee-regroupee');
 
@@ -166,8 +186,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(people.locator('[data-people="liste"] tr[data-person="Jean Martin"] li[data-alias="J. Martin"]')).toHaveCount(0);
   await people.getByRole('button', { name: 'Fermer' }).click();
   await expect(people).toBeHidden();
-  await expect(page.locator('tr[data-resource="J. Martin"] td[data-period="2026-10-05"]')).toContainText('4 j');
-  await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('3 j');
+  await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('4 j');
+  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await expect(page.locator('[data-people="propositions"] [data-people-proposal="J. Martin | Jean Martin"]')).toBeVisible();
   await app.close();
