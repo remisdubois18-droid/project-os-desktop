@@ -8,7 +8,7 @@
 - **UC** : UC-16 (suivi des tests, anomalies et réserves dans le projet), UC-20 en partie (une réserve enregistrée avec son auteur
   reste suivie jusqu'à sa levée), UC-11 en partie (résultats et matrice calculés, reproductibles), UC-25 (étape 4 : procès-verbal
   prérempli depuis les données réelles, une valeur absente est signalée)
-- **État** : actif (session lancée le 2026-11-19, branche `claude/bao-14-recette`)
+- **État** : actif — session lancée le 2026-11-19 (branche `claude/bao-14-recette`) ; étapes 1 à 3 (bloc `modules.quality`, onglet « Recette », matrice de traçabilité) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 4 (procès-verbal généré ; préalables BAO-13 étape 1 et SCHEMAS T0 intégrés dans l'assemblage D-260 ; rang de BAO-14 sur `documents.generate` à écrire)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : plusieurs calculs purs, un
   écran et un raccord à la génération des documents ; aucune sécurité, aucun droit nouveau, aucune donnée personnelle nouvelle
   (pas de niveau 3) ; trop de choix de forme pour le niveau 2.

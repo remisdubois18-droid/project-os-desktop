@@ -6,7 +6,7 @@
   lecture : les jalons d'étape ne sont jamais déplacés (question 3).
 - **Préalables** : étapes 1 et 2 : aucun. Étape 3 (report au planning) : **GANTT-LIENS intégré** (plan de décalage des
   successeurs et aides du Gantt). Étape 4 (report au budget) : **BAO-8 intégré** (refonte du budget pendant la vague).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 poussées sur la branche (à intégrer et vérifier par l'orchestrateur) ; 3 attend GANTT-LIENS, 4 attend BAO-8
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (report au planning ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (report au budget, attend BAO-8)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen, confirmé par la coordination** (relecture du moment A).
   Raison : calculs purs et écrans ; aucune méthode d'API nouvelle ; les écritures passent par `items.update`,
   `items.create`, `items.delete`, `links.create` et `links.delete`, déjà contrôlées ; les dates réelles sont tirées à

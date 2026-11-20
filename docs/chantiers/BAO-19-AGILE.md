@@ -8,7 +8,7 @@
 - **Branche** : `claude/bao-19-agile`
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : sprints et points), UC-11 (calculs reproductibles : totaux, vélocité,
   burndown), UC-07 en partie (le bloc `modules.agile` rend l'outil utilisable par toute méthode, sans code propre à une méthode)
-- **État** : actif — session lancée le 2026-11-19 (moment A de D-259)
+- **État** : actif — session lancée le 2026-11-19 (moment A de D-259) ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : un calcul nouveau du noyau,
   une lecture de l'historique sous les droits et un graphique ; ni sécurité, ni droit nouveau, ni donnée personnelle nouvelle
   (pas de niveau 3) ; pas assez routinier pour le niveau 2.

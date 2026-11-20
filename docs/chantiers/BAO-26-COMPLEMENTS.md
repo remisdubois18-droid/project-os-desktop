@@ -11,7 +11,7 @@
 - **UC** : UC-18 (charge : estimation, nivellement ; « aucun seuil de charge imposé », R-12) ; UC-16 (calendrier et frise : même
   élément, même identifiant dans toutes les vues) ; UC-09 (jalons composés dans le Studio) ; UC-15 (prochain jalon au tableau de
   bord). D'après `docs/USE_CASES.md` l. 22, 33, 34, 36.
-- **État** : actif (session lancée le 2026-11-19 ; étapes 1 et 2 seulement) — moment A du 2026-11-19 (D-259)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 (estimation à trois points) et 2 (jalons ponctuels) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (glisser une date dans le calendrier ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (nivellement, seconde session, après BAO-5, BAO-4 et GANTT-LIENS)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19)**, pour les deux
   sessions. Raison : passages bornés dans des écrans de la coordination, gestes souris et clavier annulables, et (étape 4) un
   calcul de nivellement sur la charge, les marges et les calendriers. Aucun sujet de sécurité ni de donnée personnelle.

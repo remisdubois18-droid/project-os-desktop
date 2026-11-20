@@ -6,7 +6,7 @@
 - **Branche** : `claude/bao-5-ressources`
 - **UC** : UC-18 (« suivre budget, achats, ressources et charge » : taux, affectations, coût, charge répartie) ; UC-21 à l'étape 2
   seulement (charge partagée qui lit les affectations)
-- **État** : actif — session lancée le 2026-11-19 ; étape 1 livrée sur la branche du chantier, à intégrer et à vérifier sur le produit assemblé par l’orchestrateur (voir le journal)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (charge partagée du portefeuille, après l'étape 2 de BAO-4)
 - **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : le taux journalier d'une personne
   dit sa rémunération ou le prix d'un prestataire ; le coût par personne le révèle aussi (coût ÷ charge) ; la fiche ressource liste
   des affectations sur plusieurs projets, à filtrer selon les droits.

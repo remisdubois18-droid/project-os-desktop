@@ -4,7 +4,7 @@
 - **UC** : UC-16, UC-21 (demande D7 de l'étude : aucun UC ne décrit les schémas ; vérifié le 2026-11-19 dans `docs/USE_CASES.md` :
   aucun des mots « schéma », « carte d'idées », « carte mentale », « tableau blanc » ; « diagrammes » n'y figure qu'au sujet des
   formats Visio d'UC-23, R-20. **Rattachement décidé par la coordination (D-258) : UC-16 et UC-21**)
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-258)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; étapes T0 à T4 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : chantier TABLEAU-BLANC (hors mission de la fiche, à lancer) et passage de l'onglet « Schémas » à ONGLETS-PLUS (étape 2)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (fichiers hostiles, SVG injecté dans l'impression : sécurité, cas d ; décision de
   la coordination à la relecture du moment A)
 - **Mission** : construire les schémas, d'après l'étude `docs/conception/SCHEMAS_2026-11-18.md` (BAO-23, intégrée à D-257).

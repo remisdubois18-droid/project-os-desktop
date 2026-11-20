@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relances 1, 2 et 3 appliquées (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 et relances 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues (la relecture de suivi de la relance 3, « à corriger », est corrigée par l'orchestrateur : voir « Journal ») ; reste : étape 1b (matrice de décision, après l'étape 2 de BAO-17 intégrée dans l'assemblage D-260), étape 3 (après D1) et D7 (réalignement d'un archivage refusé)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -553,3 +553,11 @@ départ : `npm ci --ignore-scripts` (sortie 0).
 - Non fait ici (orchestrateur) : D1 à D7, question 4, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
 - Décisions ouvertes : questions 1 à 4 au propriétaire ; D7 (réalignement d'un archivage refusé) ; étape 1b (après l'étape 2 de BAO-17) ; étape 3
   (après D1).
+
+2026-11-20 — **Intégration D-260 (orchestrateur)**
+- Relecture de suivi de la relance 3 : « à corriger ». Cause : une écriture en attente était rejouée comme reçue après un réalignement.
+- Corrigé par l'orchestrateur : `analysis.update`, `analysis.archive` et `analysis.restore` sont rejouées avec leur juge (`739a4f6f`) ; essais à
+  deux postes avec réalignement dans `tests/integration/d260-rejeu-juge-realignement.test.ts` (`2011aab6`, cas 1 et 2 rouges sans le correctif, verts avec).
+- Un archivage reçu sur un poste qui a déjà archivé l'analyse garde la date et l'auteur du point (`be418111`, essai neuf de `bao22-deux-postes`,
+  rouge puis vert) ; le commentaire de l'essai à la ligne 138 est mis d'accord avec le guide 06.
+- Reste : D7 (réalignement d'un archivage refusé, zone SD), étapes 1b et 3.

@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-8-budget-complet`
 - **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
   seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (export Excel et PDF, après BAO-16 et la demande D1) et étape 3 (coût des ressources et réalisé valorisé, niveau 3, après BAO-5 et BAO-4)
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
   **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
   export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :

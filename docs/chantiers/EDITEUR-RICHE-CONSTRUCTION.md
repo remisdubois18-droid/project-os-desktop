@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/editeur-riche`
 - **UC** : UC-16 (correction de la relecture de l'étude)
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; étapes 1 à 8 livrées sur la branche, **à intégrer et à vérifier par l'orchestrateur** (voir le journal)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; étapes 1 à 8 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche (décisions ouvertes : voir le journal)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (sécurité : liens ouverts depuis l'application et texte collé, cas d), signalé au propriétaire
 - **Mission** : Construire l'éditeur riche étudié par BAO-20 (`docs/conception/EDITEUR_RICHE_2026-11-18.md`, intégrée à D-257),
   dans la **description d'une carte** seulement.

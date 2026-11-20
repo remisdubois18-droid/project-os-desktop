@@ -9,7 +9,7 @@
 - **Branche** : `claude/bao-9-envoi-courriel`
 - **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
-- **État** : actif — étape 1 livrée sur la branche le 2026-11-19, à intégrer et vérifier par l'orchestrateur ; étape 2 en attente (D1)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (pièce jointe par SMTP, niveau 3, en attente de la demande D1)
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de

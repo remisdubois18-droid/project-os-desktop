@@ -8,7 +8,7 @@
 - **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
   UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
   sur le modèle de `finance.budget`)
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 3 (contrat et calcul pur, module en lecture, écran) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 4 (raccord au budget, après BAO-8) et étape 5 (préavis dans le centre « Rappels », après l'étape 4 de BAO-11)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
   corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
   aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans

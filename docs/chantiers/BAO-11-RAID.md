@@ -8,7 +8,7 @@
   « Rappels ») : **après l'intégration de BAO-21** (qui change `ReminderCenter.tsx`) ; l'orchestrateur le dit par une relance.
   Décision de la coordination (relecture du moment A, D-259) : BAO-11 est le **titulaire unique** des fichiers des rappels
   pendant la vague ; BAO-10 (étape 5) emploie ensuite ce point d'extension, sans passage propre.
-- **État** : actif — session lancée le 2026-11-19 (étapes 1 à 3 ; étape 4 en attente de l'intégration de BAO-21)
+- **État** : actif — session lancée le 2026-11-19 ; étapes 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 4 (échéances des modules dans le centre « Rappels »), à lancer par une relance de l'orchestrateur, après BAO-21 (étapes 1 et 2 intégrées dans l'assemblage D-260)
 - **Niveau du modèle** : **proposé : niveau 1, Opus 5.5, effort moyen.** Raison : calculs purs et écrans ; aucune méthode
   d'écriture nouvelle, aucune table, aucun droit nouveau, aucune donnée personnelle nouvelle (les écritures passent par
   `items.update`, `links.create` et `links.delete`, déjà contrôlées). **Niveau 1 confirmé par la coordination** (relecture du

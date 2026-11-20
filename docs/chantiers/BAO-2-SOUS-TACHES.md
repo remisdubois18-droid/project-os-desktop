@@ -11,7 +11,7 @@
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : l'arbre ; même identifiant dans toutes les vues) ; UC-18 (cumul
   de la charge, en lecture) ; UC-06 (import d'un planning déjà commencé : la hiérarchie de MS Project est gardée) ; UC-42
   (migration additive, sans réécrire le modèle). Confirmé d'après `docs/USE_CASES.md` (l. 14, 34, 36, 75).
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape atteinte : voir le journal
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 à 4 (contrat et noyau, arbre et cumuls, écrans, import MS Project) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, moment A de D-259). Raison :
   le cœur du travail est un contrat additif, un calcul pur du noyau, un écran et l'import, comme GANTT-LIENS. Les droits ne
   changent pas de forme (une méthode de plus dans le groupe « Objets »). Le seul point de droits délicat (masquer

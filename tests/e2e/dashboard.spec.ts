@@ -54,7 +54,8 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(added.getByRole('alert')).toContainText('la valeur retenue reste 6');
   await added.getByLabel('Éléments listés (au plus)').fill('6');
   await expect(added.getByRole('alert')).toHaveCount(0);
-  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
+  // Douze encarts : l'encart ajouté, dernier, monte de onze places (intégration D-260 : « Météo du projet » en plus).
+  for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
   await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await shot(page, 'ec13-01-studio');

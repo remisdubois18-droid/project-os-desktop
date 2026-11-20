@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/ia-ref`
 - **UC** : UC-41
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; livré sur `claude/ia-ref`, à intégrer et à vérifier par l’orchestrateur
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; les deux parties (champ « référence » rempli avec une liste masquée, trace d'envoi d'une formule) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles envoyées à une IA, cas d), signalé au propriétaire
 - **Mission** : Réponse du propriétaire (2026-11-19, D-257, question 23 de `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, mot
   pour mot) : « Non, l'ouvrir ». Aujourd'hui, un champ qui désigne un autre élément (« référence ») n'est pas rempli par
@@ -511,7 +511,7 @@ est à revoir.
   - le tableau « Envois » ne montre que les demandes de ce poste (table propre au poste) et seulement à un compte qui a
     le droit d’administration du groupe de l’IA ; un droit « selon l’élément » ne montre rien (abstention de
     `callIfAllowed`) ;
-  - les deux inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur ;
+  - les deux inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur (posée par l’orchestrateur à l’intégration, commit `4f02e9b9`) ;
   - rien n’a été éprouvé contre un vrai service d’IA : serveur simulé seulement.
 
   **Décisions ouvertes** : questions 1 à 3 au propriétaire ; demandes D1 à D4 au coordinateur ; question 24 de
@@ -595,7 +595,7 @@ est à revoir.
     (0 bloquant, 0 à examiner, 10 informations CH-127).
 
   **Non relancé** : la suite entière (`npx vitest run`, environ 33 minutes à la session précédente). Les deux
-  inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur ; les échecs
+  inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur (posée par l’orchestrateur à l’intégration, commit `4f02e9b9`) ; les échecs
   du lecteur OneNote n’ont pas été regardés.
 
   **Limites ajoutées par cette relance** : la phrase d’erreur du tableau « Envois » n’est pas éprouvée par un parcours
