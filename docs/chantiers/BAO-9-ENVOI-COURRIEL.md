@@ -871,3 +871,122 @@ Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
     locale) ; l'écart est prouvé par les essais unitaires et d'écran sous `TZ=Europe/Paris`. L'écriture à crochets est une
     proposition de la session, à confirmer avec R-2. Serveurs simulés seulement.
   - **Décisions ouvertes** : R-2 (non lancée) ; Q2, Q3 inchangées ; demandes D2 à D13 inchangées.
+- 2026-11-20 — **Relance D-264/D-265, étape R-2 livrée sur la branche** (niveau 3 : droits d'accès et donnée répliquée).
+  Session repartie de zéro (une première session arrêtée sans rien pousser). Base : `claude/scr-integration` `5ae2412c` (R-1
+  et sa relance 1 comprises). Commits `83d6f66` à `46d9817`, plus celui de ce journal, un par étape vérifiée, poussés au fil de l'eau. À intégrer et
+  vérifier par l'orchestrateur sur le produit assemblé : rien n'est « terminé » avant cela.
+  - **UC servis** : UC-25 (phrase préremplie aux valeurs réelles du projet, envoyée telle qu'elle est montrée), UC-32 (compte
+    rendu publié joint ; rien de joint : variante du produit), UC-39 (envoi confirmé : aperçu exact, accord, empreinte
+    inchangés). Aucun UC clos.
+  - **Décisions appliquées (D-265, réponses du propriétaire)** : phrase du projet, sinon de l'espace, sinon du produit ;
+    préremplie et modifiable à chaque envoi ; mêmes réglages dans les deux panneaux (Q6). Propositions de la fiche appliquées :
+    table `mailsend_phrases` répliquée, module `mailsend`, contrat `mailsend.ts` (titulaire BAO-9) ; droits B4 ; liste fermée
+    B5 ; m-c (rien de joint : variante du produit sans pièce jointe, même avec une phrase réglée) ; m-d (passage avant BAO-7-D6,
+    annoncé au journal de la fiche BAO-7).
+  - **Construit (résultats vérifiés par les essais cités).**
+    - Noyau pur (`src/core/connectors/send-choice.ts`) : `chosenMinutesPhrase` (ordre, m-c ; une phrase réglée que la règle
+      refuserait n'est pas employée, le niveau suivant sert), `minutesPhraseProblem` (texte non vide, 1 000 caractères, liste
+      fermée, phrase « Variable(s) non permise(s) dans la phrase d’envoi : {{…}}. Variables permises : projet, réunion,
+      version du compte rendu, date. »), `minutesMailBody(input, settings)`.
+    - **v1 — règle choisie et écrite** : une variable écrite **hors crochets** et sans valeur est **retirée au rendu** (rien à
+      sa place, les mots autour restent), jamais « à compléter » ; mise en œuvre par le moteur des communications lui-même
+      (valeur « liste vide » de phrase vide), sans second moteur. Pourquoi pas le refus à l'enregistrement : on ne connaît pas
+      la valeur à l'enregistrement, et refuser toute variable hors crochets interdirait `{{projet}}` seul, toujours connu.
+      L'essai R-1 qui figeait « à compléter » hors crochets (`bao9-phrase-type`, m2) est adapté à cette règle.
+    - **v2** : phrase de la liste fermée et de l'écriture à crochets près du champ (`PHRASE_SYNTAX_HELP`) : « … les crochets qui
+      entourent une variable ne sont jamais envoyés … ».
+    - **v3** : `VARIABLE_IN` retiré ; les variables sont lues par `usedVariables` (render.ts, CH-12) ; garde de source.
+    - Serveur (`src/backend/modules/mailsend/**`) : migration `mailsend.0001_init` (DDL seul) ; une ligne par niveau à
+      identifiant stable (identifiant du projet ; identifiant fixe pour l'espace) : deux postes qui règlent le même niveau
+      écrivent la même ligne ; `body` nul = rien de réglé (la révision continue) ; règle de révision commune (`rev`, 0 = jamais
+      écrite ; `CONFLICT` sinon) ; écriture égale sans effet ; `assertWritable` pour le projet ; événement `updated` du genre
+      `mailsend_phrase`, changement de la clé `body`. Réplication : `replicatedTables` et `tableScopes` (portée projet, ligne de
+      l'espace à `project_id` nul), aucune ligne de `sync/service.ts`.
+    - Droits (bloc BAO-9 du catalogue) : `mailsend.phrase` `r(…, 'communications', optProject())` ; `setProjectPhrase`
+      `w(…, 'communications', project())` ; `setWorkspacePhrase` `a(…, 'communications')`. Aucun groupe ni rôle nouveau.
+    - Écrans : `components/send-by-mail/PhraseSettings.tsx` (écart D19) : section « Phrase d’envoi du compte rendu (espace) »
+      dans la page « Connecteurs », « (projet) » dans l'onglet « Communications » (toute la largeur, sous la communication) ;
+      lectures par `callIfAllowed` / `decisionFor` ; écriture épinglée au compte de la décision (`callFor`) ; sans droit de
+      régler : phrase employée en lecture seule ; « Revenir à la phrase de l’espace / du produit ». Boutons « Régler pour… »
+      (« Enregistrer… » entrait en collision avec `getByRole('button', { name: 'Enregistrer' })` des e2e de COM-1, trouvé au
+      premier passage). Les deux panneaux lisent la phrase par `useMinutesPhrases` (même aide, Q6).
+  - **Fichiers** : attribués — `src/core/connectors/send-choice.ts`, `src/core/contracts/api/mailsend.ts` (neuf),
+    `src/backend/modules/mailsend/{index,migrations,service}.ts` (neufs), `src/renderer/components/send-by-mail/PhraseSettings.tsx`
+    (neuf), `phrase.tsx` (en-tête seulement), `send-by-mail.css` (règles ajoutées), `src/renderer/features/mailsend/MinutesMailPanel.tsx`,
+    essais `tests/unit/bao9-phrase-reglee.test.ts`, `tests/unit-web/bao9-phrase-reglee.test.ts`,
+    `tests/integration/bao9-phrase-droits.test.ts`, `tests/integration/bao9-phrase-deux-postes.test.ts`,
+    `tests/e2e/bao9-phrase-reglee.spec.ts` (neufs), `tests/unit/bao9-phrase-type.test.ts` (essai m2 adapté à v1), cette fiche ;
+    partagés et passages : voir D18 ; fiche BAO-7 : une entrée de journal (P-6).
+  - **Rouge d'abord (sorties gardées).**
+    - `npx vitest run tests/unit/bao9-phrase-reglee.test.ts` : « Tests 11 failed (11) » ; « TypeError: chosenMinutesPhrase is
+      not a function » ; garde v3 rouge (`\{\{` trouvé dans `send-choice.ts`).
+    - `npx vitest run tests/integration/bao9-phrase-droits.test.ts` : « Tests 6 failed (6) » ; « PosError: Opération inconnue :
+      mailsend.phrase. ».
+    - Écrits après le code, prouvés par mutation : `bao9-phrase-deux-postes` (M5, M6), essais d'écran (M9, M10), e2e (M12).
+    - Premier passage de `bao9-phrase-deux-postes` : rouge sur le montage (contrôle « aucune réception en échec » après un refus
+      au point) : comportement réel relevé, voir Limites.
+  - **Vert (décomptes recopiés des sorties).**
+    - `npx vitest run bao9-phrase` : « Test Files 6 passed (6) ; Tests 52 passed (52) » (avant l'essai ajouté après M2) ;
+      `bao9-phrase-droits` : « Tests 7 passed (7) » ; `bao9-phrase-deux-postes` : « Tests 3 passed (3) ».
+    - `npx vitest run bao9 conn-m365 onglets-projet-garde communications f3-ecrans sans-effet f1a-sans-migration aud-8
+      ui-sombre-clair cal-pret-ecrans mots` : « Test Files 73 passed (73) ; Tests 795 passed | 1 expected fail (796) » (l'attendu
+      en échec est celui de D8).
+    - Gardes partagées : `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `sav-anon-inventaire`,
+      `f1a-classement-tables`, `access`, `collab-doc-contrats`, `connectors-portees`, `sync-portees` : vertes ; **rouges hors de
+      mes fichiers, en demandes** : `tl2-historique-api` et `w4-1-journal-genres` (D14), `cal-pret-fichier` (D15),
+      `sync-dossier-recuperation` (20 bis, D16).
+    - `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` (début et fin) : « Verdict : aucun chevauchement
+      trouvé ».
+    - `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) » ; `PROJECT_OS_REQUIRE_ACCESS=1 node
+      scripts/run-e2e.mjs tests/e2e/bao9-phrase-reglee.spec.ts tests/e2e/bao9-phrase-type.spec.ts tests/e2e/bao9-envoi-courriel.spec.ts
+      tests/e2e/bao9-compte-rendu-smtp.spec.ts tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/communications.spec.ts
+      tests/e2e/aud-3-communications.spec.ts tests/e2e/connectors-mail.spec.ts` : premier passage « 2 failed | 9 passed »
+      (collision « Enregistrer », corrigée), puis `communications`, `aud-3-communications`, `bao9-phrase-reglee` : « 3 passed ».
+      E2e qui ouvrent la page « Connecteurs » ou l'onglet « Communications » (`audit-unsaved-forms`, `bao-7-rapport`,
+      `bao12-plan`, `conn-jt-jira`, `conn-jt2-trello`, `connectors-lignes-signalees`, `connectors-rapprochement`,
+      `connectors-sources`, `connectors-webdav`, `connectors`, `onglets-plus`, `ux-six-familles`, `w3-1-parcours-sans-ia`) :
+      « 23 passed (3.3m) ».
+    - Suite complète `npx vitest run` (2 236 s, commit `46d9817`) : « Test Files 10 failed | 1900 passed | 5 skipped (1915) ;
+      Tests 23 failed | 21026 passed | 3 expected fail | 202 skipped (21254) ». Échecs : les 19 connus du lecteur OneNote
+      facultatif absent de ce conteneur (`one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces`
+      unité 1 et intégration 1, `formats-matrix` 1) et les 4 attendus des demandes : `tl2-historique-api` 1 et
+      `w4-1-journal-genres` 1 (D14), `cal-pret-fichier` 1 (D15), `sync-dossier-recuperation` 1 (D16). Aucun autre fichier en
+      échec, gardes `onglets-projet-garde`, `t4`/`t5`/`t6-sans-effet`, `f1a-sans-migration`, `f3-ecrans` comprises.
+  - **Essais réels exigés.**
+    - Deux postes et un point réels (`bao9-phrase-deux-postes`) : phrases du projet et de l'espace réglées sur A, reçues sur N,
+      tables identiques au point, sur A et sur N ; panneau de N prérempli de la phrase reçue (même aide) ; réglage concurrent :
+      voir Limites ; « Revenir à la phrase de l’espace » réglé sur N reçu sur A et au point.
+    - Droits (`bao9-phrase-droits`, rôles prédéfinis) : Responsable de projet (attribué au projet, puis à tout l'espace) règle la
+      phrase d'un projet, jamais celle de l'espace ; Contributeur et Observateur lisent la phrase effective, refusés au réglage
+      (`FORBIDDEN`), **même message que la phrase soit réglée ou non**, rien du texte dans l'erreur ni dans les refus inscrits ;
+      compte limité à un autre projet : ni lecture (du projet comme de l'espace), ni réglage ; liste fermée et 1 001 caractères
+      refusés avec la phrase ; projet clos refusé.
+    - Export anonymisé (`bao9-phrase-deux-postes`) : phrase citant un nom de la liste des personnes et une adresse : remplacés
+      dans les deux lignes ; fichier anonymisé entier sans le nom ni l'adresse (événements compris) ; inventaire CH-130 à jour.
+    - Rejeu `update('body')` : clé `body` dans `sync_ops.changes`, valeur versée par `enteredValues`, pour les deux méthodes.
+    - Fichier du projet (F1A, `collectProject`) : la ligne du projet est reprise, jamais celle de l'espace ni d'un autre projet.
+    - Migration figée et listes figées : `migrations-frozen` mis à jour (fichier partagé) ; `cal-pret-fichier` en demande (D15).
+    - E2e des deux panneaux (`bao9-phrase-reglee.spec.ts`) : refus de `{{retards}}` avant tout appel ; phrase de l'espace
+      enregistrée dans « Connecteurs », montrée comme employée dans l'onglet du projet ; phrase du projet enregistrée ; panneaux
+      « messagerie du projet » et « Outlook » préremplis aux vraies valeurs ; « Ne rien joindre » : variante du produit ; envoi
+      SMTP du texte prérempli reçu tel quel ; retour à la phrase de l'espace repris par les deux panneaux.
+  - **Mutations (12 lancées, 12 tuées ; code restauré après chacune, contrôlé par `git diff --quiet`).** Refus de droit :
+    M1 réglage du projet passé en lecture (1 rouge : Contributeur et Observateur acceptés) ; M2 réglage de l'espace passé en
+    écriture (**a d'abord survécu** : aucun Responsable attribué à tout l'espace dans l'essai ; essai ajouté, puis 1 rouge) ;
+    M3 lecture « toujours permise » (1 rouge : compte d'un autre projet) ; M11 `assertWritable` retiré (1 rouge : projet clos).
+    Autres : M4 règle de la phrase retirée au serveur (1) ; M5 révision ignorée (2, dont deux postes) ; M6 table non répliquée
+    (1) ; M7 m-c ignoré (1) ; M8 v1 retirée (3) ; M9 espace avant projet (5) ; M10 écran éditable sans droit (1) ; M12 (produit
+    construit) panneau Outlook sans la phrase réglée : e2e « 1 failed ».
+  - **Limites.**
+    - **Réglage concurrent (règle commune constatée, comme BAO-2)** : A et N règlent le même niveau depuis la même révision ; le
+      point retient le premier arrivé et refuse l'autre (`CONFLICT`, « 1 refusée par le point ») ; le poste refusé **garde sa
+      propre phrase** et l'opération reçue y reste « non appliquée » tant que la personne n'agit pas ; un nouveau réglage depuis
+      ce poste remet les trois ensemble. Aucun conflit à arbitrer n'est ouvert (`sync.conflicts` vide). Écrit au guide 12.
+    - Hors crochets, une variable sans valeur laisse les mots qui l'entourent (« Réunion  du projet … ») : écrit au guide.
+    - La page « Connecteurs » montre la phrase de l'espace en lecture seule à qui peut lire les communications de l'espace,
+      sans pouvoir la régler.
+    - Pas d'e2e en équipe à plusieurs comptes (preuve des droits par l'API réelle et par les essais d'écran) ; serveurs simulés.
+    - Les rouges D14 à D16 restent sur la branche jusqu'à l'intégration.
+  - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; règle v1 (retrait au rendu) = proposition appliquée, à
+    relire ; demandes D14 à D19 ; Q2, Q3 inchangées ; D2 à D13 d'avant.
