@@ -13,6 +13,7 @@ import { THREE_POINT_RULE_MESSAGES } from '../../src/core/studio-extras/three-po
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -46,7 +47,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: new RegExp(`v${next.replaceAll('.', '\\.')}`) })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
   const insert = page.locator('details[data-three-point]');
   await insert.locator('summary').click();
   await insert.getByLabel('Type qui reçoit l’estimation').selectOption({ label: 'Action' });
@@ -103,7 +104,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await page.keyboard.press('Escape');
 
   // 4. Onglet « Charge » : la charge estimée compte (5 j pour Claire).
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('tr[data-resource="Claire"]')).toContainText('5 j');
   await shot(page, 'bao26-03-trois-points-charge');
   await app.close();

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -71,7 +71,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   const idOf = (ref: string) => items.find((i) => i.ref === ref)!.id;
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(4);
-  for (const t of ['Kanban', 'Liste', 'Calendrier', 'Planning']) await expect(page.getByRole('tab', { name: t, exact: true })).toBeVisible();
+  for (const t of ['Kanban', 'Liste', 'Calendrier', 'Planning']) await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain(t);
 
   // 1. La fiche reçoit les trois champs ; le tableau les écrit.
   await card(page, 'C-1').locator('.kanban-card-open').click();

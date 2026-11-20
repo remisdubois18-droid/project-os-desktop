@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -57,7 +58,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
-    await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toBeVisible();
+    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
 
     // Modèle publié avant le réglage : il sera copié (copie vérifiée) dans le partage.
     const dialog = page.getByRole('dialog');
@@ -104,7 +105,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     const before = docxUnder(join(wsDir, 'files', 'documents')).length;
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
@@ -126,7 +127,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await expect(screen.getByRole('alert')).toContainText('rien n’est écrit dans l’espace à la place');
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('dans le dossier des documents, qui est injoignable');

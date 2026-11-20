@@ -27,26 +27,53 @@ export interface FamilleOnglets {
 
 const barre = (page: Page): Locator => page.getByRole('tablist', { name: LIBELLE_BARRE });
 
+/**
+ * Conteneur immédiat de la liste « Rubriques du projet » : le bouton « Plus » de l'étape 2 est **voisin** de la liste
+ * (hors du `tablist`, fiche ONGLETS-PLUS, « Composant »). Le chercher là, et non dans toute la page, évite de prendre le
+ * bouton d'un autre écran ou d'une autre barre.
+ */
+const conteneurBarre = (page: Page): Locator => barre(page).locator('xpath=..');
+
 /** Bouton « Plus » de la barre (étape 2) : texte visible « Plus (N) ▾ », nom lu « Plus (N) : onglets rangés ». */
-const boutonPlus = (page: Page): Locator => page.getByRole('button', { name: /^Plus \(\d+\)/ });
+const boutonPlus = (page: Page): Locator => conteneurBarre(page).getByRole('button', { name: /^Plus \(\d+\)/ });
+
+/** Menu ouvert par le bouton « Plus » : la liste que nomme son `aria-controls` (`MenuButton`, `Menu.tsx`). */
+async function menuPlus(page: Page, plus: Locator): Promise<Locator> {
+  const id = await plus.getAttribute('aria-controls');
+  if (!id) throw new Error('ongletProjet : le bouton « Plus » ouvert ne nomme pas son menu (aria-controls absent).');
+  return page.locator(`[id="${id}"][role="menu"]`);
+}
 
 /**
  * Ouvre l'onglet `nom` de la barre du projet : clic sur l'onglet s'il est dans la barre, sinon choix de l'entrée du
  * menu « Plus » ; attend ensuite que l'onglet ouvert porte `aria-selected="true"`.
  * `exact` a le sens de Playwright (`getByRole`) : par défaut, le nom est cherché sans tenir compte de la casse, en partie.
+ *
+ * Attente : sans délai fixe ni choix prématuré. Chaque essai relit la barre ; tant que l'onglet n'y est pas, il regarde
+ * le menu « Plus » s'il existe (refermé si l'entrée n'y est pas encore), puis recommence (`toPass`, sans limite propre :
+ * comme le clic direct qu'elle remplace, l'aide attend jusqu'au délai de l'essai). Un onglet qui arrive après le premier
+ * rendu (ex. « Propositions », lu à part) est donc pris dans la barre dès qu'il y paraît, au lieu d'être cherché trop
+ * tôt dans le menu.
  */
 export async function ongletProjet(page: Page, nom: string, options: { exact?: boolean } = {}): Promise<void> {
   const exact = options.exact ?? false;
   const liste = barre(page);
   const onglet = liste.getByRole('tab', { name: nom, exact });
-  // Attente sans délai propre, comme le clic direct qu'elle remplace : l'onglet, ou à défaut le bouton « Plus ».
-  await onglet.or(boutonPlus(page)).first().waitFor();
-  if ((await onglet.count()) === 0) {
-    await boutonPlus(page).click();
-    await page.getByRole('menuitem', { name: nom, exact }).click();
-  } else {
-    await onglet.click();
-  }
+  await expect(async () => {
+    if ((await onglet.count()) > 0) {
+      await onglet.click();
+      return;
+    }
+    const plus = boutonPlus(page);
+    if ((await plus.count()) === 0) throw new Error(`ongletProjet : « ${nom} » n’est pas (encore) dans la barre du projet.`);
+    await plus.click();
+    const entree = (await menuPlus(page, plus)).getByRole('menuitem', { name: nom, exact });
+    if ((await entree.count()) === 0) {
+      await page.keyboard.press('Escape');
+      throw new Error(`ongletProjet : « ${nom} » n’est ni dans la barre ni (encore) dans le menu « Plus ».`);
+    }
+    await entree.click();
+  }).toPass();
   await expect(liste.getByRole('tab', { name: nom, exact })).toHaveAttribute('aria-selected', 'true');
 }
 

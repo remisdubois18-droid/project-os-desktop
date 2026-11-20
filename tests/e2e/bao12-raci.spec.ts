@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -44,8 +45,8 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
 
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte' }).first().click();
-  await page.getByRole('tab', { name: 'Parties prenantes', exact: true }).click();
-  await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+  await ongletProjet(page, 'Parties prenantes', { exact: true });
+  await ongletProjet(page, 'Matrice RACI', { exact: true });
   const raci = page.locator('[data-stk="raci"]');
   await expect(raci.locator('[data-stk="raci-legende"]')).toContainText('R = Réalise ; A = Approuve et rend compte ; C = Consulté ; I = Informé');
   const ligne = (ref: string) => raci.locator(`tr[data-item-ref="${ref}"]`);
@@ -78,9 +79,9 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
   await shot(page, 'bao12-e2-raci');
 
   // 4. Recharger l'écran : même matrice.
-  await page.getByRole('tab', { name: 'Tableau de bord', exact: true }).click();
-  await page.getByRole('tab', { name: 'Parties prenantes', exact: true }).click();
-  await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
+  await ongletProjet(page, 'Parties prenantes', { exact: true });
+  await ongletProjet(page, 'Matrice RACI', { exact: true });
   await expect(caseDe('A-1', 'PP-1')).toHaveAttribute('data-letters', 'A');
   await expect(caseDe('A-1', 'PP-2')).toHaveAttribute('data-letters', 'A');
   await expect(caseDe('A-2', 'PP-1')).toHaveAttribute('data-letters', '');
@@ -155,8 +156,8 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
     await page.reload();
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte' }).first().click();
-    await page.getByRole('tab', { name: 'Parties prenantes', exact: true }).click();
-    await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+    await ongletProjet(page, 'Parties prenantes', { exact: true });
+    await ongletProjet(page, 'Matrice RACI', { exact: true });
     await expect(caseDe('PP-1')).toHaveAttribute('data-letters', 'A');
   };
 
@@ -167,11 +168,11 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   await expect(caseDe('PP-1')).toContainText('A');
   // Relance 1 — boutons de création selon le droit de créer un élément : aucun bouton pour ce compte, et l'écran le dit.
   const stk = page.locator('.stk');
-  await page.getByRole('tab', { name: 'Registre et carte', exact: true }).click();
+  await ongletProjet(page, 'Registre et carte', { exact: true });
   await expect(stk.locator('[data-stk="creation-refusee"]')).toHaveText('Vous n’avez pas le droit de créer un élément dans ce projet : rien ne peut être ajouté ici.');
   await expect(stk.getByRole('button', { name: /Nouvel élément/ })).toHaveCount(0);
   await expect(stk.getByRole('button', { name: /Reprendre d’un autre projet/ })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
+  await ongletProjet(page, 'Plan de communication', { exact: true });
   await expect(stk.locator('[data-stk="creation-refusee"]')).toBeVisible();
   await expect(stk.getByRole('button', { name: /Nouvel élément/ })).toHaveCount(0);
   await expect(stk.getByRole('button', { name: 'Ouvrir les communications' })).toBeVisible();
@@ -186,7 +187,7 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   await expect(raci.locator('[data-stk="raci-echec"]')).toContainText('Le changement n’a pas été fait :');
   await expect(caseDe('PP-2')).toHaveAttribute('data-letters', '');
   // Relance 1 — droit de créer limité à un type : le bouton est offert, avec l'avertissement.
-  await page.getByRole('tab', { name: 'Registre et carte', exact: true }).click();
+  await ongletProjet(page, 'Registre et carte', { exact: true });
   await expect(stk.locator('[data-stk="creation-selon-type"]')).toContainText('Vos droits de création dépendent du type d’élément');
   await expect(stk.getByRole('button', { name: 'Nouvel élément : Partie prenante' })).toBeVisible();
 

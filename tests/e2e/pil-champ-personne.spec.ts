@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,12 +46,12 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Étapes' }).click();
+  await ongletProjet(page, 'Étapes');
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Sponsor');
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
   await page.getByLabel('Rôle décideur du jalon de l’étape 1').selectOption({ label: 'Sponsor' });
   // Champ « personne » du Studio (valeur par défaut du « Responsable » d'une action) : saisie simple, aucune liste.
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
   await page.getByRole('button', { name: /^Action/ }).click();
   const defaut = page.getByRole('group', { name: 'Champ Responsable' }).getByLabel('Valeur par défaut');
   await expect(defaut).toBeVisible();
@@ -87,7 +88,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   await expect(page.getByRole('heading', { name: /Travaux/ })).toBeVisible();
 
   // Action : « carla » proposé comme « Carla » (sur clic) ; « Sophie », prestataire sans compte, reste un nom libre.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   const editor = page.getByRole('dialog');
   await editor.getByLabel('Titre').fill('Relancer le fournisseur');
@@ -123,7 +124,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
 
   // Rôle de projet : un nom de compte relie le rôle au compte ; un nom libre ne relie rien ; un rôle déjà attribué au même
   // nom sans compte se relie au compte (bouton « Enregistrer » actif).
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   const roles = page.locator('[data-phases="roles"]');
   await page.getByLabel('Personne du rôle « Sponsor »').fill('Carla');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
@@ -136,8 +137,8 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   overview = await api(page, 'phases.overview', { projectId: travaux.id });
   expect(overview.roles.find((r) => r.key === 'sponsor')).toMatchObject({ person: 'Sophie', accountId: null });
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: 'Bruno' });
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Tableau de bord');
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('Bruno');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(async () => (await api<typeof overview>(page, 'phases.overview', { projectId: travaux.id })).roles.find((r) => r.key === 'sponsor')?.accountId).toBeTruthy();
