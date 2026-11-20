@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-24-valeur-acquise`
 - **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
   seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos)
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen** ; les calculs du
   **coût des personnes** (taux de BAO-5, réalisé valorisé de BAO-4) relèvent du **niveau 3** si la session y touche. Raison :
   calcul pur et lecture d'un module ; le résultat ne rend que des agrégats, mais un total révèle le taux d'une personne
@@ -262,8 +262,49 @@
 3. **Montrer une projection du coût final (budget ÷ CPI) ?** Proposition appliquée : oui, nommée « projection par la
    valeur acquise », avec sa formule, à côté de l'atterrissage de BAO-8 et sans le remplacer. Autre choix : ne pas la
    montrer, pour éviter deux montants de fin.
+4. **Tâche terminée avec un reste à faire encore saisi : 100 % ou le ratio ?** (précision de la question 1, relevée à l'étape 1)
+   Proposition appliquée : la catégorie « terminé » prime, avancement 100 %. Autre choix : le ratio temps passé ÷ (passé + reste),
+   lu littéralement dans la règle de la fiche.
+5. **Un élément écarté (annulé, sans date, sans coût, sans avancement) garde-t-il son réalisé dans le coût réel ?** Proposition
+   appliquée : non, il sort de tous les chiffres (VP, VA, CR, budget) pour que CPI et SPI comparent les mêmes éléments ; son réalisé
+   est rendu à part (« réalisé non compté : … »). Autre choix : compter tout le réalisé daté dans le CR, au risque d'un CPI faussé.
 
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-20 — **étape 1 livrée (calcul pur)**, session BAO-24 étape 1, vague D-262 (aucun préalable pour cette étape).
+  - **UC servis** : UC-18 (calculs et champs appliqués visibles et cohérents : chaque chiffre a son explication écrite). UC-15 : aucun.
+  - **Vérification préalable** : `git grep -i -E 'valeur acquise|earned|\bCPI\b|\bSPI\b'` sur les 514 branches distantes
+    (`src`, `tests`) : aucune occurrence hors du commentaire de `src/core/resources/cost.ts` (qui annonce BAO-24).
+  - **Fichiers** : `src/core/finance/earned-value.ts` (nouveau) ; `tests/unit/bao24-valeur-acquise.test.ts` (nouveau) ;
+    ajout partagé annoncé : `src/core/finance/index.ts`, une ligne `export * from './earned-value';` ; cette fiche.
+    Aucun passage borné employé (contrat, catalogue, `check-boundaries.mjs`, `BudgetTab.tsx` : étape 2).
+  - **Forme** : `computeEarnedValue(input)` ; entrées neutres : `asOf`, `periodKind` (`week` / `month`), `calendar`
+    (`WorkCalendar` ou `null` = jours du calendrier), tâches (`cost`, `shares` déjà répartis par période — par `distributeLoad`
+    chez l'appelant, aucune seconde répartition —, bornes `start` / `end` et calendrier facultatifs, `done`, `spent`,
+    `remaining`, `actuals` datés, `cancelled`), lignes (`planned`, `actual`, `date`, `done`, `cancelled`). Sorties : VP, VA, CR,
+    écarts, CPI, SPI (`null` = non calculable), budget à l'achèvement, projection, séries par période (prévu et cumul, réalisé et
+    cumul jusqu'à la date d'état, VA cumulée à la période de la date d'état), éléments écartés par raison (nombre et réalisé non
+    compté, aucun identifiant), une explication écrite par chiffre ; aide `formatIndex` (« 0,81 »). Types définis dans le fichier
+    du noyau (le contrat `finance.ts` attend l'étape 2).
+  - **Essais rouges d'abord** : `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` avant le code : `Tests 23 failed (23)`.
+  - **Verts** : même commande : `Tests 24 passed (24)` (cas chiffré de la fiche au 31/03 et au 16/03 écrits à la main : VP 4 032,26,
+    CR 4 000, CPI 0,88, SPI 0,87, projection 6 857,14 ; en avance, en retard, dépassement, terminée, non commencée, avant le début,
+    après la fin, sans coût réel, période vide, ligne datée après la date d'état, éléments écartés, jours de travail, semaines).
+  - **Mutations tuées** (fichier restauré ensuite, `cmp` identique) : prorata de la période en cours retiré (6 rouges) ;
+    projection sur le CPI arrondi (3) ; « terminé » ne prime plus (10) ; SPI à diviseur nul rendu 0 (2) ; réalisé d'une ligne
+    compté après la date d'état, au total (1) et dans la série (1) — cette dernière survivait d'abord, essai ajouté ; bornes de la
+    tâche ignorées (1).
+  - **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    `npx vitest run` sur `bao24-valeur-acquise`, `finance`, `bao8-prevision`, `onglets-projet-garde` et les essais `bao4-*` /
+    `bao5-*` du dossier `tests/unit` : `Test Files 8 passed (8)`, `Tests 125 passed (125)` ;
+    `node scripts/controle/check-overlaps.mjs --statique` : « Verdict : aucun chevauchement trouvé ». Aucun e2e (aucun écran).
+  - **Limites** : la VA cumulée n'est connue qu'à la période de la date d'état (l'avancement passé n'est pas gardé : les périodes
+    passées rendent `null`) ; sans bornes de tâche, la période en cours est comptée au prorata de ses jours (règle de la fiche) ; une
+    ligne n'a qu'une date (paiement à une autre date non vu, BAO-10) ; une date d'état invalide lève une `RangeError` (l'étape 2
+    validera le paramètre avant l'appel) ; si la date d'état est à plus de 1 000 périodes des données, les séries ne s'étendent
+    pas jusqu'à elle ; une tâche à plusieurs personnes aux calendriers différents se passe en plusieurs entrées (une par part),
+    comptées comme autant d'éléments dans les écartés.
+  - **Demandes** : aucune. **Questions** : 4 et 5 ajoutées (propositions appliquées, réversibles).
+  - Guide : non attribué à l'étape 1 (sous-section « Valeur acquise » à l'étape 2).
