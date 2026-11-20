@@ -29,7 +29,7 @@ import type { TimesheetSummary } from '../../src/core/contracts/api/timesheets';
 import type { Item } from '../../src/core/contracts/entities';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
-import { applyEnd, buildReplan, loadReplan, replanCandidates } from '../../src/renderer/features/timesheets/replan';
+import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates } from '../../src/renderer/features/timesheets/replan';
 import type { WorkcalCalendars } from '../../src/core/domain/workcal-resolve';
 import { directoryOf } from '../../src/core/people';
 
@@ -44,7 +44,7 @@ afterEach(() => vi.useRealTimers());
 describe('R-d — lectures et droits de l’écran', () => {
   it('sans le droit de lire les éléments : aucun appel `items.list` ni `finance.workload`, aucune alerte, aucun bouton', async () => {
     net.decisions = { 'items.list': 'denied', 'finance.workload': 'granted', 'items.update': 'granted' };
-    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: null, workload: null, people: null, assignments: null, canApply: false });
+    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: null, workload: null, people: null, canApply: false });
     expect(methods()).toEqual([]);
   });
 
@@ -57,7 +57,7 @@ describe('R-d — lectures et droits de l’écran', () => {
 
   it('`items.update` refusé : aucun bouton ; capacité non lue sans `finance.workload` (aucun appel « pour voir »)', async () => {
     net.decisions = { 'items.list': 'granted', 'finance.workload': 'denied', 'items.update': 'denied' };
-    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: [{ id: 'a-1' }], workload: null, people: null, assignments: null, canApply: false });
+    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: [{ id: 'a-1' }], workload: null, people: null, canApply: false });
     expect(methods()).toEqual(['items.list']);
   });
 
@@ -71,7 +71,7 @@ describe('R-d — lectures et droits de l’écran', () => {
 
   it('relecture m4 — aucun candidat : aucun appel ; sinon `items.list` ne lit que les candidats (`ids`)', async () => {
     net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'items.update': 'granted' };
-    expect(await loadReplan('p1', [])).toEqual({ items: [], workload: null, people: null, assignments: null, canApply: false });
+    expect(await loadReplan('p1', [])).toEqual({ items: [], workload: null, people: null, canApply: false });
     expect(net.calls).toEqual([]);
     await loadReplan('p1', ['a-1', 'a-3']);
     expect(net.calls.find((c) => c.method === 'items.list')!.params).toEqual({ projectId: 'p1', ids: ['a-1', 'a-3'] });
@@ -89,12 +89,24 @@ describe('R-d — lectures et droits de l’écran', () => {
     expect(replanCandidates({ configured: false, rows } as never)).toEqual([]);
   });
 
-  it('relecture m5 — avec les droits : liste des personnes et affectations lues par `callIfAllowed`', async () => {
+  it('relecture m5 — avec les droits : liste des personnes lue par `callIfAllowed` ; relance 6 (r2) : `resources.project` n’est plus lu à chaque relecture des candidats', async () => {
     net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'people.list': 'granted', 'resources.project': 'granted', 'items.update': 'granted' };
     const r = await loadReplan('p1', ['a-1']);
-    expect(methods()).toEqual(['items.list', 'finance.workload', 'people.list', 'resources.project']);
+    expect(methods()).toEqual(['items.list', 'finance.workload', 'people.list']);
     expect(r.people!.people.map((p) => [p.name, p.aliases])).toEqual([['Claire Martin', ['C. Martin']]]);
-    expect(r.assignments!.get('a-1')!.rest).toBe(60);
+    expect(r).not.toHaveProperty('assignments');
+  });
+
+  it('relance 6 (r2) — parts lues à part (`loadShares`, une fois par ouverture) : un seul appel `resources.project`, seules les parts gardées ; sans le droit, aucun appel', async () => {
+    net.decisions = { 'resources.project': 'granted' };
+    const shares = await loadShares('p1');
+    expect(methods()).toEqual(['resources.project']);
+    expect(net.calls.find((c) => c.method === 'resources.project')!.params).toEqual({ projectId: 'p1' });
+    expect([...shares!.entries()]).toEqual([['a-1', [{ name: 'Claire Martin', percent: 40 }]]]);
+    net.calls = [];
+    net.decisions = { 'resources.project': 'denied' };
+    expect(await loadShares('p1')).toBeNull();
+    expect(methods()).toEqual([]);
   });
 
   it('refus du service (version périmée, projet clos ou prêté) : la phrase est rendue telle quelle, rien d’autre n’est appelé', async () => {
@@ -128,7 +140,7 @@ describe('R-d — liste « À replanifier » (pure)', () => {
 
   it('jour du serveur (jeudi 8 octobre) même si l’horloge de l’écran dit un autre jour ; terminé exclu ; P1, P2 et la note des affectés', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-05-03T08:00:00Z') });
-    const assignments = new Map([['a-1', { parts: [{ personId: 'p', name: 'Paul', percent: 40 }], rest: 60 }]]);
+    const assignments = new Map([['a-1', [{ name: 'Paul', percent: 40 }]]]);
     const r = buildReplan({ def, summary: summary('2026-10-08'), items, workload: workload as never, calendars: null, assignments: assignments as never });
     expect(r.text).toBe('1 élément à replanifier : sa fin est passée et il lui reste du travail ; mettez sa date à jour pour réduire l’écart.');
     expect(r.entries.map((e) => [e.ref, e.endKey, e.rev])).toEqual([['A-1', 'echeance', 4]]);
@@ -176,11 +188,11 @@ describe('R-d — liste « À replanifier » (pure)', () => {
     it('« plusieurs affectés » vient de l’affectation réelle : une part à la personne en charge elle-même n’en fait pas deux ; sans affectations lues, rien n’est dit', () => {
       const note = (assignments: unknown) => buildReplan({ def, summary: summary('2026-10-08'), items: alias, workload: { ...wl, unscheduled: [{ itemId: 'a-1' }, { itemId: 'a-1' }] } as never, calendars, people, assignments: assignments as never }).entries[0]!.note;
       expect(note(null)).toBeNull();
-      expect(note(new Map([['a-1', { parts: [{ personId: 'c', name: 'Claire Martin', percent: 40 }], rest: 60 }]]))).toBeNull();
-      expect(note(new Map([['a-1', { parts: [{ personId: 'p', name: 'Paul', percent: 40 }], rest: 60 }]]))).toBe(
+      expect(note(new Map([['a-1', [{ name: 'Claire Martin', percent: 40 }]]]))).toBeNull();
+      expect(note(new Map([['a-1', [{ name: 'Paul', percent: 40 }]]]))).toBe(
         'L’élément est affecté à plusieurs personnes : les propositions emploient les jours et la capacité de la personne en charge (Claire Martin).',
       );
-      expect(note(new Map([['a-1', { parts: [{ personId: 'p', name: 'Paul', percent: 100 }], rest: 0 }]]))).toBeNull();
+      expect(note(new Map([['a-1', [{ name: 'Paul', percent: 100 }]]]))).toBeNull();
     });
   });
 });
