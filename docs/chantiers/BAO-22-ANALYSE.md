@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 et relances 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues (la relecture de suivi de la relance 3, « à corriger », est corrigée par l'orchestrateur : voir « Journal ») ; reste : étape 1b (matrice de décision, après l'étape 2 de BAO-17 intégrée dans l'assemblage D-260), étape 3 (après D1) et D7 (réalignement d'un archivage refusé)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 et relances 1 à 3 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues (la relecture de suivi de la relance 3, « à corriger », est corrigée par l'orchestrateur : voir « Journal ») ; reste : étape 1b (matrice de décision, après l'étape 2 de BAO-17 intégrée dans l'assemblage D-260), étape 3 (après D1) et D7 (réalignement d'un archivage refusé) ; **étape 1b livrée sur la branche le 2026-11-20 (vague D-262), à intégrer** (voir « Journal »)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -561,3 +561,60 @@ départ : `npm ci --ignore-scripts` (sortie 0).
 - Un archivage reçu sur un poste qui a déjà archivé l'analyse garde la date et l'auteur du point (`be418111`, essai neuf de `bao22-deux-postes`,
   rouge puis vert) ; le commentaire de l'essai à la ligne 138 est mis d'accord avec le guide 06.
 - Reste : D7 (réalignement d'un archivage refusé, zone SD), étapes 1b et 3.
+
+2026-11-20 — **étape 1b livrée (matrice de décision)**, vague D-262, moment A. Partie de `claude/scr-integration` (`a8d14f0`), vérifiée et poussée
+seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULES`, D1). Conteneur sans dépendances au départ : `npm ci --ignore-scripts`.
+- UC : rattachement UC-17, UC-18, UC-19 (aucun UC clos).
+- **Fonction importée** : `weightedScores` (et les types `WeightedScoreOptions`, `WeightedStatus`) de `src/core/domain/weighted-score.ts` (BAO-17),
+  appelée par `src/core/analyses/decision-matrix.ts` (`scoreDecisionMatrix`) avec en paramètres : bornes des notes 1 à 5, des poids 1 à 10,
+  `missing: 'incomplete'`, `ties: { mode: 'competition', epsilon: 1e-9 }` (les mêmes que `SCORE_OPTIONS` de BAO-17). Aucun calcul de score écrit
+  par BAO-22 (CH-12) : `decision-matrix.ts` ne fait que passer critères et options et rattacher les libellés. Signature convenable, import accepté
+  par `npm run lint:boundaries` : aucune demande.
+- **Migration** : aucune. `decision_matrix` était déjà dans `ANALYSIS_KINDS` et dans le `CHECK` de `analyses.0001_init` ; contenu dans `data`.
+  Aucune méthode nouvelle (contrat, catalogue, `recovery-fields`, inventaires inchangés).
+- Fichiers attribués : `src/core/analyses/model.ts` (bornes `MATRIX_SCORE_BOUNDS`, `MATRIX_WEIGHT_BOUNDS`, 20 critères et 20 options au plus,
+  schéma strict `decisionMatrixSchema` avec phrases, `decision_matrix` ajoutée à `DELIVERED_KINDS`, contenu vide `{ criteria: [], options: [] }`),
+  `src/core/analyses/decision-matrix.ts` (nouveau), `src/renderer/features/analyses/DecisionMatrixContent.tsx` (nouveau), `editors.tsx` (une entrée
+  dans `KIND_EDITORS`), `analyses-text.ts` (phrases, `nextMatrixId`, `scoreText`, `cleanMatrix`), `analyses.css` ; essais
+  `tests/unit/bao22-score.test.ts`, `tests/integration/bao22-matrice.test.ts`, `tests/unit-web/bao22-matrice-ecran.test.ts` (nouveaux),
+  `tests/unit-web/bao22-droits.test.ts` (sortes offertes ; matrice en lecture), `tests/integration/bao22-analyses.test.ts` (l'attente « matrice pas
+  encore disponible » retirée), `tests/e2e/bao22-analyses.spec.ts` (troisième parcours). Fichier partagé : `docs/guide/06-risques-budget.md`, section
+  « Analyses du projet » seulement (puce « Matrice de décision », bornes, limites). Aucun autre fichier partagé touché.
+- Forme : des critères (`id`, nom, poids, sens « plus haut = mieux » ou « plus haut = moins bien », comme BAO-17), des options (`id`, nom, notes par
+  `id` de critère ; absente = non notée). Score calculé sur le poste à chaque lecture, **jamais stocké** ; aucune option « retenue », aucun bouton
+  « Décider », rien dans le registre des décisions (essai d'intégration : aucune ligne dans une table `%decision%`, seuls `analysis.created` et
+  `analysis.updated` inscrits). La phrase « Ce score aide à comparer ; il ne décide pas. » est dans la section du résultat, à côté du score (essais
+  d'écran et e2e). Résultat classé par score (égalités dans l'ordre de saisie, « (à égalité) »), puis les options incomplètes (« Incomplète : 1 note
+  sur 2 », ni score ni rang). Saisie des notes et des poids par listes bornées (aucune valeur hors bornes possible à l'écran).
+- Vérifications exécutées (sorties gardées) :
+  - rouge d'abord : `npx vitest run tests/unit/bao22-score.test.ts` → « Test Files 1 failed (1), Tests no tests » (module `decision-matrix` absent) ;
+    `npx vitest run tests/integration/bao22-matrice.test.ts` → **Tests 3 failed (3)** (`PosError: L’analyse « Matrice de décision » n’est pas encore
+    disponible dans cette version.`) ; `tests/unit-web/bao22-matrice-ecran.test.ts` → « Cannot find module …/DecisionMatrixContent ».
+  - verts ensuite. Deux attentes corrigées en route, dites : l'événement de création du projet s'appelle `created` (essai d'intégration réécrit pour ne
+    compter que les événements postérieurs à la matrice) ; dans l'essai d'écran, sans option D, Logiciel B est au rang 3 (compétition), pas 4
+    (valeur écrite à la main corrigée).
+  - `npx vitest run` sur `bao22-score`, `bao22-pareto`, `bao22-matrice`, `bao22-analyses`, `bao22-pareto-ishikawa`, `bao22-deux-postes`,
+    `bao22-droits`, `bao22-pareto-ecran`, `bao22-matrice-ecran`, `f3b-garde-inventaire`, `recovery-fields-inventory`, `f1a-classement-tables`,
+    `connectors-portees`, `onglets-projet-garde`, `bao17-score-pondere` : **Test Files 15 passed (15), Tests 139 passed (139)**.
+  - `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts` : **3 passed**
+    (matrice créée, deux critères, trois options, 85 % / 35 % / incomplète, phrase de l'aide, enregistrée, **relance** et relecture, archivage).
+    Onglet ouvert par `ongletProjet(page, 'Analyses', { exact: true })` ; garde `onglets-projet-garde` verte. Pas d'e2e rouge préalable (limite).
+  - `npx vitest run tests/unit tests/unit-web` : **Test Files 4 failed | 983 passed | 2 skipped (989) ; Tests 14 failed | 12034 passed | 72 skipped
+    (12120)**. Les quatre sont connus et sans lien : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-matrix`, `formats-pieces` (« Le
+    lecteur OneNote facultatif est absent », `build/one` absent du conteneur). `migrations-frozen` et `aud-8` sont désormais verts (D2, D4 intégrées).
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` : « Verdict : aucun chevauchement trouvé ».
+  - `node docs/guide/verifier-guide.mjs` : aucun avertissement sur `06-risques-budget.md` (les autres portent sur des captures d'autres chapitres non
+    produites dans ce conteneur et sur une référence de commit absente de l'historique tronqué).
+  - Mutations tuées (7), chacune seule, fichier remis ensuite : M1 `missing: 'ignore'` (bao22-score : 3 échecs) ; M2 égalités `dense` (2) ; M3 note
+    sur un critère absent acceptée (1) ; M4 phrase de l'aide retirée du résultat (bao22-matrice-ecran : 3) ; M5 notes orphelines gardées par
+    `cleanMatrix` (1) ; M6 options incomplètes laissées dans l'ordre de saisie (1) ; M7 `decision_matrix` retirée des sortes livrées
+    (bao22-matrice : 3).
+- Propositions appliquées (réversibles) : 20 critères (comme les critères actifs de BAO-17) et 20 options au plus ; nouveau critère à poids 1 et
+  « plus haut = mieux » ; aucun critère proposé d'office ; un critère ou une option sans nom ni note n'est pas gardé.
+- Limites : les bornes 1 à 5 et 1 à 10 sont recopiées dans le noyau (`MATRIX_*_BOUNDS`) parce que `PRIORITY_BOUNDS` est dans
+  `backend/modules/portfolio/priorities.ts`, que le noyau ne peut pas importer ; leur égalité est **gardée par un essai** (`bao22-score`), qui rougit
+  si BAO-17 change ses bornes. Matrice en tableaux, sans dessin (question 1). Le résumé de l'historique se lit « Analyse Matrice de décision créée ».
+- Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` ; D1, D6, D7 inchangées.
+- Décisions ouvertes : questions 1 à 4 au propriétaire ; D7 ; étape 3 (après D1).
+

@@ -1,7 +1,7 @@
 /**
  * Noyau des analyses d'un projet (BAO-22, D-259) — responsable : chantier BAO-22. Noyau pur : sortes, bornes et schémas
  * stricts du contenu (`data`) **par sorte**, avec un refus dit en français. Aucun calcul de score ici (le score pondéré de la
- * matrice de décision est l'aide unique de BAO-17, `src/core/domain/weighted-score.ts`, importée à l'étape 1b).
+ * matrice de décision est l'aide unique de BAO-17, `src/core/domain/weighted-score.ts`, importée par `decision-matrix.ts`).
  *
  * Une analyse est un **instantané** saisi par une personne : rien n'y est recalculé seul, rien n'y est décidé. Aucune règle
  * propre à une organisation, aucun seuil imposé.
@@ -15,10 +15,10 @@ export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
 
 /**
  * Sortes **livrées** (schéma et écran) : les autres sont connues de la table mais refusées par le service avec une phrase.
- * Étape 1a : SWOT ; étape 2 : Pareto et Ishikawa. La matrice de décision (1b) attend l'aide de score de BAO-17 ; le dossier
- * d'opportunité (3), la demande D1.
+ * Étape 1a : SWOT ; étape 2 : Pareto et Ishikawa ; étape 1b : matrice de décision (score par l'aide de BAO-17). Le dossier
+ * d'opportunité (3) attend la demande D1.
  */
-export const DELIVERED_KINDS: readonly AnalysisKind[] = ['swot', 'pareto', 'ishikawa'];
+export const DELIVERED_KINDS: readonly AnalysisKind[] = ['swot', 'pareto', 'ishikawa', 'decision_matrix'];
 
 export const ANALYSIS_KIND_LABELS: Record<AnalysisKind, string> = {
   swot: 'SWOT',
@@ -211,9 +211,107 @@ export const ishikawaSchema = z
     if (dup !== null) ctx.addIssue({ code: 'custom', path: ['families'], message: `Ishikawa : la famille « ${dup} » est écrite deux fois.` });
   });
 
+/* ------------------------------------------------------------------ Matrice de décision (étape 1b) ---------- */
+
+/**
+ * Bornes des notes et des poids : **alignées sur BAO-17** (priorités du portefeuille, `PRIORITY_BOUNDS` de
+ * `backend/modules/portfolio/priorities.ts`, que le noyau ne peut pas importer ; l'égalité est gardée par
+ * `tests/unit/bao22-score.test.ts`). Passées en paramètres à l'aide de score.
+ */
+export const MATRIX_SCORE_BOUNDS = { min: 1, max: 5 } as const;
+export const MATRIX_WEIGHT_BOUNDS = { min: 1, max: 10 } as const;
+/** Critères d'une matrice : 20 au plus (comme les critères actifs de BAO-17) ; options : 20 au plus. */
+export const MATRIX_CRITERIA_MAX = 20;
+export const MATRIX_OPTIONS_MAX = 20;
+
+export type MatrixDirection = 'higher_better' | 'higher_worse';
+export const MATRIX_DIRECTIONS: readonly MatrixDirection[] = ['higher_better', 'higher_worse'];
+export const MATRIX_DIRECTION_LABELS: Record<MatrixDirection, string> = { higher_better: 'plus haut = mieux', higher_worse: 'plus haut = moins bien' };
+
+export interface DecisionMatrixCriterion {
+  /** Identifiant stable dans la matrice (les notes s'y rattachent ; un critère renommé garde ses notes). */
+  id: string;
+  label: string;
+  weight: number;
+  direction: MatrixDirection;
+}
+
+export interface DecisionMatrixOption {
+  id: string;
+  label: string;
+  /** Note par identifiant de critère ; absente : non notée (jamais comptée comme 0). */
+  scores: Record<string, number>;
+}
+
+/** Contenu d'une matrice : des critères et des options notées. Aucun score stocké, aucune option « retenue ». */
+export interface DecisionMatrixData {
+  criteria: DecisionMatrixCriterion[];
+  options: DecisionMatrixOption[];
+}
+
+const MATRIX_UNREADABLE = 'Contenu de la matrice illisible : des critères et des options attendus.';
+const MATRIX_NOTE = `Matrice : une note est un entier de ${MATRIX_SCORE_BOUNDS.min} à ${MATRIX_SCORE_BOUNDS.max} ; laissez la case vide si l’option n’est pas notée.`;
+const MATRIX_WEIGHT = `Matrice : le poids d’un critère est un entier de ${MATRIX_WEIGHT_BOUNDS.min} à ${MATRIX_WEIGHT_BOUNDS.max}.`;
+const MATRIX_DIRECTION = `Matrice : le sens d’un critère est « ${MATRIX_DIRECTION_LABELS.higher_better} » ou « ${MATRIX_DIRECTION_LABELS.higher_worse} ».`;
+const MATRIX_ID = 'Matrice : contenu illisible (identifiant).';
+const matrixId = z.string({ error: MATRIX_ID }).regex(/^[A-Za-z0-9_-]{1,40}$/, MATRIX_ID);
+
+export const decisionMatrixSchema = z
+  .strictObject(
+    {
+      criteria: z
+        .array(
+          z.strictObject(
+            {
+              id: matrixId,
+              label: line('Matrice, critère'),
+              weight: z.number({ error: MATRIX_WEIGHT }).int(MATRIX_WEIGHT).min(MATRIX_WEIGHT_BOUNDS.min, MATRIX_WEIGHT).max(MATRIX_WEIGHT_BOUNDS.max, MATRIX_WEIGHT),
+              direction: z.enum(MATRIX_DIRECTIONS as [MatrixDirection, ...MatrixDirection[]], { error: MATRIX_DIRECTION }),
+            },
+            { error: 'Matrice : un critère a un nom, un poids et un sens.' },
+          ),
+          { error: 'Matrice : liste de critères attendue.' },
+        )
+        .max(MATRIX_CRITERIA_MAX, `Matrice : ${MATRIX_CRITERIA_MAX} critères au plus.`),
+      options: z
+        .array(
+          z.strictObject(
+            {
+              id: matrixId,
+              label: line('Matrice, option'),
+              scores: z.record(matrixId, z.number({ error: MATRIX_NOTE }).int(MATRIX_NOTE).min(MATRIX_SCORE_BOUNDS.min, MATRIX_NOTE).max(MATRIX_SCORE_BOUNDS.max, MATRIX_NOTE), {
+                error: MATRIX_NOTE,
+              }),
+            },
+            { error: 'Matrice : une option a un nom et des notes.' },
+          ),
+          { error: 'Matrice : liste d’options attendue.' },
+        )
+        .max(MATRIX_OPTIONS_MAX, `Matrice : ${MATRIX_OPTIONS_MAX} options au plus.`),
+    },
+    { error: MATRIX_UNREADABLE },
+  )
+  .superRefine((d, ctx) => {
+    const ids = [...d.criteria.map((c) => c.id), ...d.options.map((o) => o.id)];
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'Matrice : contenu illisible (identifiant en double).' });
+      return;
+    }
+    const dupC = firstDuplicate(d.criteria.map((c) => c.label));
+    if (dupC !== null) ctx.addIssue({ code: 'custom', path: ['criteria'], message: `Matrice : le critère « ${dupC} » est écrit deux fois.` });
+    const dupO = firstDuplicate(d.options.map((o) => o.label));
+    if (dupO !== null) ctx.addIssue({ code: 'custom', path: ['options'], message: `Matrice : l’option « ${dupO} » est écrite deux fois.` });
+    const known = new Set(d.criteria.map((c) => c.id));
+    for (const [i, o] of d.options.entries()) {
+      if (Object.keys(o.scores).some((k) => !known.has(k))) {
+        ctx.addIssue({ code: 'custom', path: ['options', i, 'scores'], message: `Matrice : l’option « ${o.label} » porte une note sur un critère absent ; retirez cette note.` });
+      }
+    }
+  });
+
 /* ------------------------------------------------------------------ Contenu par sorte ---------- */
 
-export type AnalysisData = SwotData | ParetoData | IshikawaData;
+export type AnalysisData = SwotData | ParetoData | IshikawaData | DecisionMatrixData;
 
 /** Schéma strict du contenu d'une sorte livrée ; `null` pour une sorte connue mais pas encore livrée. */
 function schemaOf(kind: AnalysisKind): z.ZodType<AnalysisData> | null {
@@ -224,6 +322,8 @@ function schemaOf(kind: AnalysisKind): z.ZodType<AnalysisData> | null {
       return paretoSchema;
     case 'ishikawa':
       return ishikawaSchema;
+    case 'decision_matrix':
+      return decisionMatrixSchema;
     default:
       return null;
   }
@@ -238,6 +338,8 @@ export function emptyAnalysisData(kind: AnalysisKind): AnalysisData {
       return { source: null, categories: [] };
     case 'ishikawa':
       return { effect: '', families: DEFAULT_ISHIKAWA_FAMILIES.map((label) => ({ label, causes: [] })) };
+    case 'decision_matrix':
+      return { criteria: [], options: [] };
     default:
       throw new Error(`Sorte d’analyse non livrée : ${kind}`);
   }
