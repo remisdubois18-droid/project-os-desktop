@@ -13,6 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -124,7 +125,7 @@ test('après « Rendre », la copie de Marie se lit mais ne se modifie plus ; un
     const message = await refused(m, 'items.update', { id: current.id, rev: current.rev, title: 'Après le rendu' });
     expect(message).toContain(`Rendu à Paul le ${frToday}`);
     expect(await history()).toBe(events); // aucune ligne de refus au Journal
-    await m.getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await ongletProjet(m, 'Kanban', { exact: true });
     await expect(m.getByTestId('kanban-board-menu')).toBeVisible();
     await expect(m.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
     await expect(m.getByRole('button', { name: /^Archiver la carte/ })).toHaveCount(0);
@@ -137,7 +138,7 @@ test('après « Rendre », la copie de Marie se lit mais ne se modifie plus ; un
     await invoke(p, 'projectfile.give', { projectId: project.id, plain: true, to: 'Marie', until: until2 });
     await openAndTake(m, 'Paul');
     await openProject(m, 'Déménagement');
-    await m.getByRole('tab', { name: 'Tableau de bord', exact: true }).click(); // le bandeau est posé sur la fiche
+    await ongletProjet(m, 'Tableau de bord', { exact: true }); // le bandeau est posé sur la fiche
     await expect(m.getByRole('note', { name: 'Partage de ce projet' })).toContainText(`Prêté par Paul jusqu’au ${until2.split('-').reverse().join('/')}`);
     const again = (await invoke(m, 'items.list', { projectId: mine.id }))[0];
     const written = await invoke(m, 'items.update', { id: again.id, rev: again.rev, title: 'Marie écrit de nouveau' });

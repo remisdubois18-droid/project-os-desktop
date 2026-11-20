@@ -9,6 +9,7 @@ import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-se
 import { launch, sandbox, shot } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, aucuneEntorse, creerEspace, focusVisible, nav, petiteFenetre, sansDefilementHorizontal } from './w3-6-aide';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne, retrait, relance', async () => {
   const server = await startSimulatedAssistantServer();
@@ -83,7 +84,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     // Assistant du projet : aperçu des données, envoi ; panne du serveur dite en français.
     await nav(page, 'Projets');
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await aucuneEntorse(page, 'aperçu des données envoyées');
@@ -110,7 +111,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await nav(page, 'Projets');
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     // Le projet a déjà des envois : l'onglet reste (historique), mais n'offre plus d'envoi sans connexion activée.
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await expect(page.getByText('Aucun assistant activé')).toBeVisible();
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveCount(0);
     await aucuneEntorse(page, 'assistants sans connexion activée');

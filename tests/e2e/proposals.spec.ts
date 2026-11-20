@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ test('propositions de modification et de transition validées dans l’onglet «
 
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-    await page.getByRole('tab', { name: 'Propositions', exact: true }).click();
+    await ongletProjet(page, 'Propositions', { exact: true });
     await expect(page.getByRole('heading', { name: 'Propositions à valider (5)' })).toBeVisible();
 
     // Modification d'une réunion, périmée : colonne « Actuel », boutons présents (pas de renvoi), « Accepter » absent.

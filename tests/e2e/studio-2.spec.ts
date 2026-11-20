@@ -15,6 +15,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -165,12 +166,12 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await dialog.getByLabel('Responsable').fill('Claire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(dialog.locator('fieldset.form-section[data-section="planification"] #item-f-duree')).toContainText('5');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await ongletProjet(page, 'Risques', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
@@ -185,7 +186,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet Studio 2' }).first().click();
   await expect(page.getByText('Méthode simple — exemple documentaire (copie) · v1.1.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(page.getByRole('dialog').locator('fieldset.form-section[data-section="planification"] > legend')).toHaveText('Planification');
   await expect(page.getByRole('dialog').locator('#item-f-duree')).toContainText('5');

@@ -9,6 +9,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -50,7 +51,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText(/Méthode : Méthode simple, version 1\.6\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
   // Titre long : la marque « En retard » ne doit jamais être coupée (MC69-U-3).
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur pour la livraison des postes de travail du service informatique');
@@ -65,16 +66,16 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(dialog).toBeHidden();
 
   // R1 : retard visible dans la liste, le Kanban et le planning.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('En retard');
   await expect(page.locator('tr[data-item-ref="A-2"]')).not.toContainText('En retard');
   await expect(page.locator('.view-list .view-toolbar')).toContainText('2 éléments');
   await shot(page, 'u1-r1-liste', { hideNotifications: true });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-overdue="true"]')).toBeVisible();
   await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-overdue="true"]')).toHaveCount(0);
   await shot(page, 'u1-r1-kanban', { hideNotifications: true });
-  await page.getByRole('tab', { name: 'Planning' }).click();
+  await ongletProjet(page, 'Planning');
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('En retard');
   // Planning : marque, référence et début du titre lisibles dans la colonne (MC71-UA-1).
   const label = page.locator('.timeline-row[data-item-ref="A-1"] .timeline-label-col');
@@ -82,7 +83,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expectInside(label.locator('.ref'), label);
   // Le bouton (référence et titre) tient dans la colonne : l'ellipse coupe le titre, jamais le bouton entier (MC72-U-1).
   await expectInside(label.locator('.link-button'), label);
-  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await ongletProjet(page, 'Calendrier');
   if (addDays(today, -3).slice(0, 7) !== today.slice(0, 7)) await page.getByRole('button', { name: 'Mois précédent' }).click();
   // Calendrier : la marque est dans la case du jour, pas seulement dans l'étiquette (MC71-UA-2).
   const day = page.locator(`.calendar-grid td[data-date="${addDays(today, -3)}"]`);
@@ -107,7 +108,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByLabel('Titre').fill('Choisir le prestataire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await dialog.getByLabel('Décideur').fill('Alex Durand');
@@ -123,7 +124,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche.
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByRole('button', { name: 'Planifier' }).click();

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -89,7 +90,7 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     const select = panel.getByLabel('Connexion de l’assistant');
     // Choix par défaut : la connexion de ce poste, bien qu'elle soit seconde dans la liste.

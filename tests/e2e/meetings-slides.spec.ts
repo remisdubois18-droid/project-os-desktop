@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /**
  * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
@@ -53,7 +54,7 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());

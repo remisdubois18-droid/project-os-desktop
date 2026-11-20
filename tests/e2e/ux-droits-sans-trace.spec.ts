@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -70,7 +71,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Alpha' })).toBeVisible();
   await page.locator('.project-card', { hasText: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await ongletProjet(page, 'Registre des réunions');
   await page.getByRole('button', { name: 'Comité de suivi' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: /Comité de suivi/ })).toBeVisible();
@@ -82,7 +83,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await api(page, 'access.selectAccount', { accountId: carole.id });
   await expect(page.getByTestId('current-account')).toContainText('Carole');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await ongletProjet(page, 'Registre des réunions');
   await page.getByRole('button', { name: 'Comité de suivi' }).click();
   await expect(dialog.getByRole('heading', { name: /Comité de suivi/ })).toBeVisible();
   await expect(dialog.getByTestId('held-participants')).toHaveCount(0);
@@ -96,7 +97,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await api(page, 'access.selectAccount', { accountId: dana.id });
   await expect(page.getByTestId('current-account')).toContainText('Dana');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await dialog.getByLabel('Titre').fill('Choisir le prestataire (modifié)');
   await expect(dialog.getByTestId('transition-dirty-hint')).toContainText('Votre compte ne peut pas enregistrer ces modifications');

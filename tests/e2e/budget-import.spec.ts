@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { EXPORT_1, EXPORT_2, writeBudgetCsv } from '../fixtures/budget/exports';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -89,7 +90,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
 
   // 2. Écran Budget : totaux, écart, alerte préventive ; la cellule vide est comptée pour 0 et le dit.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('14 234,56'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('13 100'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText('1 ligne sans valeur comptée pour 0');
@@ -126,7 +127,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
 
   // 4. Budget mis à jour : nouveau total, dépassement de la ligne « Serveurs » signalé.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('15 734,56'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('14 900'));
   await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('8 100'));
@@ -135,13 +136,13 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
   await shot(page, 'p4a-04-budget-second-export');
 
   // 5. Annulation du lot du second export : les totaux d'avant reviennent.
-  await page.getByRole('tab', { name: 'Imports' }).click();
+  await ongletProjet(page, 'Imports');
   await page.locator('.imports-batch[data-batch="suivi-budget-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Motif de l’annulation').fill('Export du mauvais mois');
   await dialog.getByRole('button', { name: 'Annuler le lot' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('14 234,56'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('13 100'));
   await expect(page.locator('[data-finance="lignes"] tr')).toHaveCount(4);

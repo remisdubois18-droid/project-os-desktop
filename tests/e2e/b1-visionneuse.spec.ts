@@ -18,6 +18,7 @@ import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -102,7 +103,7 @@ async function importFiles(page: Page, projectId: string, files: Array<[string, 
 async function openDocumentsTab(page: Page): Promise<void> {
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Archives' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
 }
 
 const row = (page: Page, title: string): Locator => page.locator('.documents-row').filter({ hasText: title }).first();
@@ -205,7 +206,7 @@ test('PDF et PNG entrés par l’assistant « Importer des documents… » : vig
   copyFileSync(f.png, join(only, 'schema.png'));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Archives' }).first().click();
-  await page.getByRole('tab', { name: 'Imports', exact: true }).click();
+  await ongletProjet(page, 'Imports', { exact: true });
   await page.getByRole('button', { name: 'Importer des documents…' }).click();
   await stubOpenDialog(app, only);
   await page.getByRole('button', { name: 'Parcourir…' }).click();

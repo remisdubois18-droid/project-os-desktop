@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   const s = sandbox();
@@ -42,7 +43,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
 
   // 4. Création d'une action.
   await page.getByRole('button', { name: '+ Action' }).click();
@@ -64,14 +65,14 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 
   // 6. Vue Kanban : glisser l'action de « À faire » vers « En cours » (souris réelle, voir helpers/kanban.ts). K-LIBRE : le tableau
   // range la carte, il ne change pas son étape (D-66) ; l'étape se change dans la fiche, volet « Statut ».
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"]')).toContainText('Recenser les besoins');
   await dragCardToColumn(page, 'A-1', { name: 'En cours' });
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(listRow).toContainText('À faire');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'En cours', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
@@ -81,15 +82,15 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await shot(page, '04-kanban');
 
   // 7. Vue Planning et vue Calendrier : même objet, même référence.
-  await page.getByRole('tab', { name: 'Planning' }).click();
+  await ongletProjet(page, 'Planning');
   await expect(page.locator('.timeline-row[data-item-ref="A-1"] .timeline-bar')).toBeVisible();
   await shot(page, '05-planning');
-  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les besoins');
   await shot(page, '06-calendrier');
 
   // 8. Retour à la liste : le changement d'étape fait depuis la fiche y apparaît.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(listRow).toContainText('En cours');
 
   // 8 bis. Modification depuis la liste : visible dans le Kanban, le planning et le calendrier, même référence.
@@ -98,13 +99,13 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
   await expect(listRow).toContainText('Recenser les besoins des services');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
-  await page.getByRole('tab', { name: 'Planning' }).click();
+  await ongletProjet(page, 'Planning');
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
-  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les besoins des services');
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
 
   // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
   await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
@@ -112,7 +113,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir l’hébergement' }).click();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeVisible();
@@ -128,22 +129,22 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
   await expect(rowAfter).toContainText('En cours');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // 12. Historique : auteur, changement de statut, création.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const history = page.locator('.project-history');
   await expect(history).toContainText('Camille Test');
   await expect(history).toContainText('À faire → En cours');
   await shot(page, '08-historique-apres-redemarrage');
 
   // 13. Fiche projet : champ avancé conservé.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser l’intranet municipal');
   await expect(page.getByLabel('Code')).toHaveValue('INTRA');
   await app.close();
@@ -189,28 +190,35 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
   // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Analyses, Sondages, Schémas.
-  await expect(page.getByRole('tab')).toHaveText(['Tableau de bord', 'Liste', 'Kanban', 'Calendrier', 'Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages', 'Documents', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Schémas', 'Communications']);
+  await expect.poll(async () => ongletsProjet(page)).toEqual([
+    { famille: 'Synthèse', onglets: ['Tableau de bord'] },
+    { famille: 'Travail', onglets: ['Liste', 'Kanban', 'Calendrier'] },
+    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages'] },
+    { famille: 'Documents', onglets: ['Documents'] },
+    { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
+    { famille: 'Suivi', onglets: ['Schémas', 'Communications'] },
+  ]);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await dragCardToColumn(page, 'A-1', { name: 'Fait' });
   await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card')).toHaveCount(0);
   // K-LIBRE (D-66) : la carte est rangée dans « Fait », son étape reste « À faire » (la Liste le dit).
-  await page.getByRole('tab', { name: 'Liste' }).click();
+  await ongletProjet(page, 'Liste');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('À faire');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).not.toContainText('Fait');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
 
   // Le rangement est écrit par le noyau, pas seulement affiché : il survit à la fermeture complète ; l'étape reste celle de la Liste.
   await app.close();
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet minimal' }).first().click();
-  await page.getByRole('tab', { name: 'Liste' }).click();
+  await ongletProjet(page, 'Liste');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('À faire');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await app.close();
 });
@@ -239,7 +247,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await dialog.getByLabel('Titre').fill('Action au clavier');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
 
   // 1. La carte s'atteint à Tab (bouton natif de la carte) et s'ouvre à Entrée.
@@ -266,9 +274,9 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet clavier' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Fait »');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('À faire → Fait');
   await app.close();
 });

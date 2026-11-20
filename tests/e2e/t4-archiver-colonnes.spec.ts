@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -54,13 +55,12 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
 
 
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 const col = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"]`);
 const colMenu = (page: Page, columnId: string) => col(page, columnId).getByTestId('kanban-col-menu');
 const colId = async (page: Page, projectId: string, label: string) => (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns.find((c) => c.label === label)!.id;
@@ -120,21 +120,21 @@ test('archiver une colonne au clavier : elle quitte le tableau avec ses cartes, 
   expect(state.placements).toHaveLength(3);
 
   // Les trois autres vues ne montrent pas ses cartes ; la mention les compte ; les nombres du projet ne bougent pas.
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(4);
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"], table.table tbody tr[data-item-ref="C-3"]')).toHaveCount(0);
   await expect(page.getByTestId('view-archive-mention')).toContainText('2 éléments archivés masqués.');
   await expect(page.locator('.project-meta').getByText('6 éléments', { exact: true })).toBeVisible();
   await shot(page, 't4-colonne-archivee-liste');
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.calendar-chip', { hasText: 'Carte 2' })).toHaveCount(0);
   await expect(page.getByTestId('view-archive-mention')).toContainText('2 éléments archivés masqués.');
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.view.timeline').getByText('Carte 2')).toHaveCount(0);
   await expect(page.getByTestId('view-archive-mention')).toContainText('2 éléments archivés masqués.');
 
   // Le panneau « Éléments archivés » liste la colonne (nom, 2 cartes, qui) ; « Restaurer » la remet à sa place avec ses cartes.
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const dialog = await openPanel(page, 1);
   await expect(dialog.getByTestId('archive-columns')).toContainText('En cours');
   await expect(dialog.getByTestId('archive-columns')).toContainText('2 cartes');
@@ -148,7 +148,7 @@ test('archiver une colonne au clavier : elle quitte le tableau avec ses cartes, 
   await expect(col(page, doing).locator('.kanban-card .ref')).toHaveText(['C-2', 'C-3']);
   await expect(page.locator('.kanban-col').nth(1)).toHaveAttribute('data-column-id', doing);
   await expect(col(page, doing).locator('.kanban-col-header .count')).toHaveText(/2 cartes sur 3/);
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"]')).toHaveCount(1);
   await expect(page.getByTestId('view-archive-mention')).toHaveCount(0);
   await app.close();

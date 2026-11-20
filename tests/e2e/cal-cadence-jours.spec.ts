@@ -19,6 +19,7 @@ import { isoToday, launch, sandbox, type Sandbox } from './app';
 import { cadenceCalendars } from './helpers/cal-l-calendriers';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 interface Item {
   id: string;
@@ -55,7 +56,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   const next = await launch(s);
   await next.page.setViewportSize({ width: 1280, height: 813 });
   await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
 

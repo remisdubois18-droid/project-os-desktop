@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { ensureTestVault, isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -97,7 +98,7 @@ async function awayFromMinuteEnd(): Promise<void> {
 
 async function openMeeting(page: Page, projectName: string) {
   await page.locator('.sidebar-sub').getByRole('button', { name: projectName }).click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const outlook = page.locator('[data-m365-meeting]');
   await expect(outlook.getByRole('heading', { name: 'Outlook' })).toBeVisible();
@@ -229,7 +230,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
 
     // Réunion sans compte rendu publié : le panneau le dit, et le courriel partirait sans pièce.
     await api(page, 'meetings.schedule', { projectId: project.id, title: 'Atelier sans compte rendu', date: isoToday() });
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row').filter({ hasText: 'Atelier sans compte rendu' }).click();
     const bare = page.locator('[data-m365-meeting] [data-m365-mail]');
     await expect(bare.locator('[data-m365-no-minutes]')).toContainText('Publiez le compte rendu avant de l’envoyer en pièce jointe');
@@ -244,7 +245,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await expect(page.locator('[data-m365-panel]')).toContainText('Aucun compte Microsoft 365 sur ce poste');
     // Compte retiré : le panneau « Outlook » de la réunion ne rend plus rien.
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Intranet' }).click();
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     await expect(page.locator('[data-m365-meeting]')).toHaveCount(0);

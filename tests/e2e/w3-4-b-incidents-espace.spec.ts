@@ -23,6 +23,7 @@ import { launch, sandbox } from './app';
 import { p as paragraphe, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -43,7 +44,7 @@ async function donneesRetrouvees(page: Page): Promise<void> {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B');
   await nav(page, 'Projets');
   await page.getByRole('button', { name: 'Projet B' }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Appeler le prestataire');
 }
 
@@ -66,7 +67,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet B');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Appeler le prestataire');

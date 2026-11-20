@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   // 1. Charge du projet avant toute fusion : deux ressources, aucune surcharge, et la fusion est proposée (jamais faite).
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Chantier' }).first().click();
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   const jean = page.locator('tr[data-resource="Jean Martin"]');
   const jm = page.locator('tr[data-resource="J. Martin"]');
   await expect(jean.locator('td[data-period="2026-10-05"]')).toContainText('3 j');
@@ -156,7 +157,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   expect(items.find((i) => i.title === 'Câblage')?.fields.responsable).toBe('Ana Prestataire');
 
   // 7. Fusion défaite dans la liste, ouverte depuis la charge du projet : la charge retrouve ses deux ressources, sans surcharge.
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
   await people.getByRole('button', { name: 'Défaire la fusion de « J. Martin » avec « Jean Martin »' }).click();
   const undo = page.getByRole('dialog', { name: 'Défaire cette fusion ?' });

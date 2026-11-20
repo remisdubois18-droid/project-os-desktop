@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function publishFormMethod(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -69,7 +70,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await dialog.getByTestId('rich-editor-input').fill('Ordre du jour et participants.');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Préparer le comité');
   await app.close();
 });

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -56,7 +57,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   const openCharge = async () => {
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Chantier' }).first().click();
-    await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+    await ongletProjet(page, 'Charge', { exact: true });
     await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('3 j');
   };
   const openShared = async () => {
@@ -169,7 +170,7 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste et
   const openList = async () => {
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.locator('.project-card', { hasText: 'Chantier' }).click();
-    await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+    await ongletProjet(page, 'Charge', { exact: true });
     await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
     await expect(people).toBeVisible();
   };
