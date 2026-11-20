@@ -3,7 +3,8 @@
  * restaurer ; relancer l'application (les données restent) ; projet clos : lecture seule, sans bouton. Étape 2 : Pareto et
  * Ishikawa. Étape 1b : matrice de décision (score de l'aide de BAO-17, phrase « il ne décide pas »), relue après relance.
  * Relance D-264, étape R-1 : l'onglet selon la méthode — absent sur la méthode simple, présent sur une méthode de la
- * bibliothèque, présent sur une méthode copiée dans le Studio avec la case cochée, et gardé par un projet qui a des analyses.
+ * bibliothèque, présent sur une méthode copiée dans le Studio avec la case cochée, présent sur une copie d'une méthode de la
+ * bibliothèque (case cochée d'office, relance R-1, demande D1), et gardé par un projet qui a des analyses.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -288,7 +289,7 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   await app.close();
 });
 
-test('analyses selon la méthode : absent sur la méthode simple, présent sur la bibliothèque et sur une copie du Studio à la case cochée', async () => {
+test('analyses selon la méthode : absent sur la méthode simple, présent sur la bibliothèque, sur une copie du Studio à la case cochée et sur une copie de la bibliothèque', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
@@ -348,6 +349,29 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet choisi');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.locator('[data-cockpit="retards"]').waitFor();
+  await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
+
+  // Copie d'une méthode de la bibliothèque dans le Studio (relance R-1, demande D1) : la case arrive cochée, la copie garde l'onglet.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: `Copier « ${hybride_1_0_0.name} » v${hybride_1_0_0.version}` }).click();
+  await page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Hybride copiée');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Hybride copiée/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await expect(page.getByTestId('analyses-studio').getByLabel('Onglet « Analyses » dans les projets de cette méthode')).toBeChecked();
+  const copies = await api<{ key: string; version: string; status: string; name: string }[]>(page, 'methods.list', { includeDrafts: true });
+  const copie = copies.find((d) => d.status === 'draft' && d.name === 'Hybride copiée')!;
+  expect((await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: copie.key, version: copie.version })).definition.modules!.analyses).toEqual({});
+  await api(page, 'methods.publish', { key: copie.key, version: copie.version });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Hybride copiée/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet hybride copié');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: 'Passer cette étape' }).click();
   await page.locator('[data-cockpit="retards"]').waitFor();
   await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
 

@@ -5,9 +5,10 @@
  * (coordination) : une méthode de la bibliothèque (`pret.*`) sans bloc garde l'onglet, sans version nouvelle de méthode.
  */
 import { describe, expect, it } from 'vitest';
-import { analysesTabAvailable, ANALYSES_MODULE_ID, validateAnalysesBlock, withAnalysesTab } from '../../src/core/analyses/config';
+import { analysesTabAvailable, ANALYSES_MODULE_ID, validateAnalysesBlock, withAnalysesTab, withAnalysesTabOnCopy } from '../../src/core/analyses/config';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY_PREFIX } from '../../src/core/methods/library';
+import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 
 describe('bloc « modules.analyses »', () => {
   it('forme {} acceptée', () => {
@@ -69,5 +70,28 @@ describe('règle d’affichage de l’onglet', () => {
   it('une clé qui contient « pret. » sans commencer par lui n’est pas une méthode de la bibliothèque', () => {
     expect(analysesTabAvailable({ methodKey: 'user.pret.copie', modules: none, hasData: false })).toBe(false);
     expect(analysesTabAvailable({ methodKey: 'pretexte.methode', modules: none, hasData: false })).toBe(false);
+  });
+});
+
+describe('copie dans le Studio d’une méthode de la bibliothèque (relance R-1, demande D1)', () => {
+  it('source `pret.*` sans bloc : la copie reçoit `modules.analyses: {}`, les autres blocs restent, la source n’est pas modifiée', () => {
+    const copie = { ...structuredClone(hybride_1_0_0), key: 'user.hybride' };
+    const out = withAnalysesTabOnCopy(copie, hybride_1_0_0.key);
+    expect(out.modules?.analyses).toEqual({});
+    for (const [k, v] of Object.entries(hybride_1_0_0.modules ?? {})) expect(out.modules?.[k]).toEqual(v);
+    expect(copie.modules?.analyses).toBeUndefined();
+    expect(analysesTabAvailable({ methodKey: out.key, modules: out.modules, hasData: false })).toBe(true);
+  });
+  it('source qui n’est pas de la bibliothèque : copiée telle quelle', () => {
+    for (const key of ['builtin.simple', 'user.ma-methode', 'user.pret.copie', 'pretexte.methode']) {
+      const copie = { ...structuredClone(simpleMethod), key: 'user.copie' };
+      expect(withAnalysesTabOnCopy(copie, key)).toBe(copie);
+    }
+  });
+  it('source qui porte déjà le bloc : rien n’est doublé ni remplacé', () => {
+    const copie = { ...structuredClone(hybride_1_0_0), key: 'user.hybride', modules: { ...(hybride_1_0_0.modules ?? {}), analyses: {} } };
+    const out = withAnalysesTabOnCopy(copie, hybride_1_0_0.key);
+    expect(out).toBe(copie);
+    expect(Object.keys(out.modules ?? {}).filter((k) => k === 'analyses')).toHaveLength(1);
   });
 });
