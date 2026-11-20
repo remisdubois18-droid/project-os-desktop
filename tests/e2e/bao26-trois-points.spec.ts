@@ -47,7 +47,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: new RegExp(`v${next.replaceAll('.', '\\.')}`) })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   const insert = page.locator('details[data-three-point]');
   await insert.locator('summary').click();
   await insert.getByLabel('Type qui reçoit l’estimation').selectOption({ label: 'Action' });

@@ -92,7 +92,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
 
   // 3. Cellule de plus de 32 767 caractères : raccourcie, et le nombre de cellules raccourcies est affiché (R1-L-8).
   await api(page, 'items.create', { projectId: project!.id, typeKey: 'action', title: 'Longue', fields: { description: 'd'.repeat(40_000) } });
-  await ongletProjet(page, 'Actions détaillées', { exact: true });
+  await page.getByRole('tab', { name: 'Actions détaillées', exact: true }).click();
   const long = join(s.root, 'longue.xlsx');
   await stubSaveDialog(app, long);
   await page.locator('[data-view-export="actions_detail"]').click();

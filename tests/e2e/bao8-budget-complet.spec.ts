@@ -55,7 +55,7 @@ test('prévision du budget : champs choisis au Studio, atterrissage, restes, ann
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Modifier .*Méthode budget complet/ }).click();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Modules');
+  await page.getByRole('tab', { name: 'Modules' }).click();
   const finance = page.getByRole('region', { name: 'Module Budget et charge' });
   await expect(finance.getByLabel('Nature (liste)')).toHaveValue('');
   await finance.getByLabel('Nature (liste)').selectOption({ label: 'Nature' });
