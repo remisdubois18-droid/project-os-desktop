@@ -148,11 +148,13 @@
   avec les mêmes propriétés (`label`, `groups`, `active`, `onChange`, `panelClassName`, enfants). Rien d'autre : `groups`,
   `active`, `setTab`, `showTab`, `rememberNavTab` et le calcul de `active` (l. 232-252) restent tels quels.
 - `src/renderer/features/projects/projectNavAdapter.ts` (zone COORD) : dans `moduleTabGroupKey`, une ligne
-  `if (group === 'documents') return 'documents';` (décision D-260 : l'onglet « Schémas » rejoint la famille Documents).
-  Rien d'autre.
-- `src/renderer/features/diagrams/index.tsx` (zone de SCHEMAS, close à l'intégration) : ajouter `group: 'documents'` à la
-  déclaration de l'onglet « Schémas ». Rien d'autre. Les listes d'onglets attendues des e2e (`tranche1`, `ux-six-familles`)
-  suivent ce rangement, par l'aide commune.
+  `if (tab.key === 'diagrams') return 'documents';` à côté de celle de `'documents'` (décision D-260 : l'onglet « Schémas »
+  rejoint la famille Documents). Rien d'autre. *(Corrigé par l'orchestrateur au moment A, D-261.)* La forme d'abord écrite
+  (`group: 'documents'` dans `features/diagrams/index.tsx` et `if (group === 'documents')`) ne passe pas le contrôle des
+  types : `ProjectTabGroup` (`src/renderer/features/types.ts` l. 43) n'a pas de valeur `'documents'`, et l'en-tête de
+  `projectNavAdapter.ts` dit que ce type partagé ne change pas, la correspondance étant faite dans l'adaptateur (comme pour
+  `meetings` et `documents`, par la clé). Donc **aucun passage** sur `features/diagrams/index.tsx` ni sur `types.ts`. Les
+  listes d'onglets attendues des e2e (`tranche1`, `ux-six-familles`) suivent ce rangement, par l'aide commune.
 - Numéros de ligne relevés le 2026-11-19 : à vérifier au lancement.
 
 ## Règles de la session (communes aux chantiers de D-259)
@@ -369,6 +371,8 @@ du passage borné (seuls les `*.spec.ts`) : à faire par la coordination ou à a
 - Échec rouge **avant comme après**, autre cause, non corrigé : `meetings.spec.ts:17` (« strict mode violation » sur
   `getByLabel('Échéance')` dans la fiche, l. 199 : trois éléments, dont la section de répétition). Le planning
   `t8-planning-echelle-couloirs` n'est pas dans les fichiers adaptés : non joué. Aucun échec OneNote dans ces lots.
+  *(Ajout de l'orchestrateur à l'intégration, D-261.)* Dans la relance 1 (journal `ecfb78d8`, ci-dessous), `meetings.spec.ts:17`
+  est passé des deux côtés : son échec n'est pas reproduit ; intermittent ou lié au conteneur, cause non établie.
 
 **e2e adaptés (169).** `a2-documents-premier-projet.spec.ts`, `a4-corbeille.spec.ts`, `a5-projet-corbeille.spec.ts`, `a5-restaurer-fiche.spec.ts`, `a5b-fiche-supprimee.spec.ts`, `access-consequences-reach.spec.ts`, `access.spec.ts`, `ap-t15-donnees-ia.spec.ts`, `aud-3-communications.spec.ts`, `audit-audio-interruption.spec.ts`, `audit-formats.spec.ts`, `b1-visionneuse.spec.ts`, `b2-modeles-champs.spec.ts`, `b3-reprise.spec.ts`, `b4-reprise-autre.spec.ts`, `bao-6-graphiques.spec.ts`, `baselines-cost.spec.ts`, `baselines.spec.ts`, `budget-import.spec.ts`, `c1-compte-rendu-choix.spec.ts`, `c2-moteur-reel.spec.ts`, `c2-transcription.spec.ts`, `cal-cadence-jours.spec.ts`, `cal-charge-jours.spec.ts`, `cal-charge-pret.spec.ts`, `cal-echeances-jours.spec.ts`, `cal-gestes-jours.spec.ts`, `cal-planning-comptes.spec.ts`, `cal-planning-references.spec.ts`, `checklist.spec.ts`, `cockpit.spec.ts`, `communications.spec.ts`, `conn-m365-ecrans.spec.ts`, `connectors.spec.ts`, `copie-partielle.spec.ts`, `corr-audit-47-kanban.spec.ts`, `corr-course-compte.spec.ts`, `corr-t12-reprise.spec.ts`, `d1a-kanban-ordre.spec.ts`, `d1b-kanban-colonnes.spec.ts`, `d234-changement-dossier.spec.ts`, `d2a-kanban-etiquettes-filtres.spec.ts`, `d2b-kanban-commentaires-pieces.spec.ts`, `d3-kanban-terminee.spec.ts`, `f3b-fin-de-pret.spec.ts`, `f3b-pret-confirmation.spec.ts`, `f3d-retour-lecture-seule.spec.ts`, `fin-b1-archivage.spec.ts`, `fin-b1-cout-references.spec.ts`, `fin-b1-editeur.spec.ts`, `fin-b1-objets-lies.spec.ts`, `fin-b1-roles.spec.ts`, `fin-b2-fournisseurs.spec.ts`, `fin-d-divergence-formats.spec.ts`, `finance-capacity-unit.spec.ts`, `finance.spec.ts`, `fmt-pptx-ecarts.spec.ts`, `fmt-pptx2-export-pdf.spec.ts`, `formats.spec.ts`, `forms.spec.ts`, `guide-captures.spec.ts`, `history-amont.spec.ts`, `ia-anon-etape1.spec.ts`, `ia-anon-etape2.spec.ts`, `ia-anon-etape3.spec.ts`, `ia-anon-etape4.spec.ts`, `ia-anon-relance2.spec.ts`, `ia-anon-voix.spec.ts`, `imports-profils.spec.ts`, `imports.spec.ts`, `kanban-scroll.spec.ts`, `klibre-kanban-colonnes.spec.ts`, `m1-mots-refus.spec.ts`, `meetings-invite.spec.ts`, `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings.spec.ts`, `migration.spec.ts`, `milestone-suggestion.spec.ts`, `module-data.spec.ts`, `partage-projet.spec.ts`, `phase-roles.spec.ts`, `phases.spec.ts`, `portfolio-export-vsdx.spec.ts`, `portfolio.spec.ts`, `project-form.spec.ts`, `proposals.spec.ts`, `recordings-micro.spec.ts`, `recordings.spec.ts`, `res-pers-personnes.spec.ts`, `res-pers2-suite.spec.ts`, `resilience.spec.ts`, `risks.spec.ts`, `rules.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `sec2b-import-dossier.spec.ts`, `sm14-points.spec.ts`, `sm15-criticite.spec.ts`, `sm17-documents-attendus.spec.ts`, `sm19-modele-document.spec.ts`, `sm20-reunions-attendues.spec.ts`, `sm22-regles.spec.ts`, `sm26-changement-version.spec.ts`, `sm30-recette-principale.spec.ts`, `sm33-durees.spec.ts`, `stu-bibliotheque.spec.ts`, `stu-jalons.spec.ts`, `stu-migration-copie.spec.ts`, `studio-2.spec.ts`, `studio.spec.ts`, `t10-recherche-globale.spec.ts`, `t11-boutons.spec.ts`, `t11-echeance.spec.ts`, `t11-repetition.spec.ts`, `t12-comptes-limites.spec.ts`, `t12-echeances-comptes.spec.ts`, `t12-echeances.spec.ts`, `t4-archiver-cartes.spec.ts`, `t4-archiver-colonnes.spec.ts`, `t4-archiver-toutes.spec.ts`, `t4-colonne-accueil.spec.ts`, `t4-comptes-limites.spec.ts`, `t5-choisir-cartes.spec.ts`, `t5-comptes-limites.spec.ts`, `t5-copier-carte.spec.ts`, `t5-modeles.spec.ts`, `t6-comptes-limites.spec.ts`, `t6-copier-colonne.spec.ts`, `t6-glisser-colonnes.spec.ts`, `t6-repli-colonnes.spec.ts`, `t6-trier-colonne.spec.ts`, `t7-cases.spec.ts`, `t7-description.spec.ts`, `t7-listes.spec.ts`, `t8-comptes-limites.spec.ts`, `t9-copier-tableau.spec.ts`, `t9-exporter-projet.spec.ts`, `t9-favoris-recents.spec.ts`, `t9-imprimer-colonnes.spec.ts`, `t9-marques-comptes-limites.spec.ts`, `t9-modeles-tableau.spec.ts`, `tl1-tableau-libre-dates.spec.ts`, `tl1b-rappels-cartes.spec.ts`, `tl2-menus-droits.spec.ts`, `tl2-menus-tableau-colonne.spec.ts`, `tl3-comptes-limites.spec.ts`, `tl3-filtres-complets.spec.ts`, `tranche1.spec.ts`, `transition-scope.spec.ts`, `uc08-lecture-limitee.spec.ts`, `ux-charte-captures.spec.ts`, `ux-droits-sans-trace.spec.ts`, `ux-gains-rapides.spec.ts`, `ux-garde-sortie.spec.ts`, `ux-mon-travail-liste.spec.ts`, `ux-personnalisation.spec.ts`, `ux-six-familles.spec.ts`, `w3-1-parcours-sans-ia.spec.ts`, `w3-2-methode-personnalisee.spec.ts`, `w3-3-reunion-assistee.spec.ts`, `w3-4-a-sauvegarde-restauration.spec.ts`, `w3-4-b-incidents-espace.spec.ts`, `w3-4-d-fichier-projet.spec.ts`, `w3-5-equipe-deux-postes.spec.ts`, `w3-6-fournisseurs.spec.ts`, `w4-3-fenetres.spec.ts`, `w4-4-confirmations.spec.ts`, `w5-1-gardes-navigation.spec.ts`, `workflow-models.spec.ts`.
 
@@ -377,9 +381,15 @@ coordination ; Demande 4 : liste ci-dessus. L'étape 2 n'est pas commencée.
 
 ### Étape 1 — relance 1 (2026-11-20, commit `21f6313b`, écrite par la relance 2)
 
-La relance 1 a poussé son code sans journal (message du commit : « Série e2e « après » et journal à suivre dans le commit
-suivant ») ; ce commit-là n'existe pas. Ce qui suit est relevé dans `git diff 292d0a3 21f6313` ; **aucune sortie e2e de
-la relance 1 n'est conservée**.
+La relance 1 a d'abord poussé son code sans journal (message du commit : « Série e2e « après » et journal à suivre dans le
+commit suivant »). Ce qui suit est relevé dans `git diff 292d0a3 21f6313`. *(Correction de l'orchestrateur à
+l'intégration, D-261, après relecture indépendante.)* Le journal de la relance 1 existe : elle l'a poussé dans `ecfb78d8`
+pendant la relance 2, et la fusion `7a4156c6` l'a perdu (la fiche de la tête est celle de `7c10f8eb`). Il reste lisible
+par `git show ecfb78d8:docs/chantiers/ONGLETS-PLUS.md`. Ses décomptes : série fixe de 174 fichiers, 426 réussis, 0 échec,
+3 ignorés des deux côtés ; série de 91 fichiers, 217 réussis et 3 échecs des deux côtés (`editeur-description:491`, bouton
+« Souligné », intermittent : rejoué seul, 7 sur 7 avant comme après) ; garde 6 sur 6. Il range à tort « Registre des
+marchés » et « Actions détaillées » parmi les autres barres : ce sont des onglets du projet (voir « Intégration du commit
+tardif » plus bas).
 
 **Ce qu'elle a fait (résultat vérifié dans le diff).**
 - Garde : refus nouveaux du nom en variable (`{ name }`, `{ name: nom }`, gabarit), de l'aide locale qui renvoie
@@ -502,9 +512,14 @@ les trois fichiers des exceptions I1 (`ux-garde-sortie`, `sm29-accessibilite`, `
 
 **Commandes.** `npm run typecheck` au début (0 erreur) et à la fin (0 erreur) ; `npm run lint:boundaries` à la fin.
 
-**Points ouverts.** Relecture indépendante de la relance 2 ; `bao4-temps.spec.ts` (BAO-4) reste en attente, à adapter
-par l'orchestrateur à l'intégration ; étape 2 : resserrer `conteneurBarre` et revoir l'essai au clavier de
-`ux-garde-sortie` avec la barre ; Demandes 2 et 3 inchangées (coordination).
+**Points ouverts.** *(Mis à jour par l'orchestrateur à l'intégration, D-261.)* Relecture indépendante de la relance 2 faite :
+« conforme avec réserves », aucun bloquant (journal corrigé ici). Relance 2 intégrée (`e055668c`) ; `bao4-temps.spec.ts`
+adapté par l'orchestrateur (`b0d0bb4c`), `EN_ATTENTE_CHANTIERS_ACTIFS` vide, garde 9 sur 9. Limite d'attente de l'aide
+(`ATTENTE_ONGLET_MS`, 15 s) : à surveiller sur l'ouvrier Windows, à allonger si un e2e lent échoue. Un libellé d'une autre
+barre absent de `LIBELLES_AUTRES_BARRES` n'est attrapé qu'à l'exécution (message de l'aide). Étape 2 : resserrer `conteneurBarre` et revoir l'essai au clavier de
+`ux-garde-sortie` avec la barre ; Demandes 2 et 3 inchangées (coordination). *(Orchestrateur, D-261 : Demandes 2 et 3
+faites — règle dans `docs/DEVELOPMENT.md`, Conventions ; livraison LIV-20261120-ONGLETS-PLUS-REGLE dans
+`docs/coordination/LIVRAISONS.md`.)*
 
 **Intégration du commit tardif de la relance 1 (`22a33f30`).** Au push, la branche distante portait un commit de la
 relance 1, poussé pendant la relance 2 (« clics d'onglets du Studio et des modules remis »). Il a été fusionné sans conflit

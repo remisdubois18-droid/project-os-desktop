@@ -65,3 +65,11 @@ Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp
 - Chaque chantier travaille sur sa branche, ne modifie que ses fichiers (`docs/chantiers/`) et fusionne régulièrement
   la branche de coordination `claude/cool-curie-c6snmd`.
 - Vérification sur Windows : `docs/VERIFICATION_WINDOWS.md` (pas de GitHub Actions).
+- **Barre du projet dans les e2e** (chantier ONGLETS-PLUS, D-260, D-261) : un e2e n'ouvre, n'attend ni ne liste un
+  onglet de la barre « Rubriques du projet » que par `ongletProjet(page, nom, { exact })` ou `ongletsProjet(page)`
+  (`tests/e2e/helpers/onglets-projet.ts`) ; jamais par `getByRole('tab', …)`, `getByRole('tablist', …)`, `[role="tab"]`,
+  `[data-tab…]` ou `.tab-group-label`. Les autres barres (Studio, portefeuille, sous-onglets d'un module, étapes d'une
+  réunion) gardent leur clic direct, par le nom écrit de l'onglet (un nom en variable, `[role="tab"]`, `[data-tab…]` ou un
+  `tablist` sans nom y passent par une exception). La garde `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le
+  vérifie ; une exception s'y écrit avec son fichier, son motif, son nombre exact et sa raison. Pourquoi : quand la
+  place manquera, les onglets du projet passeront dans un menu « Plus » (étape 2) ; seule l'aide saura les y trouver.
