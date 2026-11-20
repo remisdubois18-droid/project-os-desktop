@@ -1,5 +1,6 @@
 /**
- * Aperçu et accord de la boîte « Envoyer par courriel » (chantier BAO-9, étape 1 ; relance 1) : état et gestes, sans
+ * Aperçu et accord de la boîte « Envoyer par courriel » (chantier BAO-9, étape 1 ; relance 1) et du panneau de réunion
+ * « Envoyer le compte rendu (messagerie du projet) » (étape 2, `features/mailsend/`) : état et gestes, sans
  * écran, pour être essayés seuls (`tests/unit-web/bao9-accord-compte.test.ts`).
  *
  * Règles :
@@ -25,11 +26,12 @@ export interface SmtpInput {
   to: string[];
   subject: string;
   body: string;
+  /** Étape 2 : compte rendu publié joint (`minutes`) de la réunion `meetingId` ; mêmes champs pour les deux voies. */
+  meetingId?: string;
+  minutes?: { version: number; format: 'docx' | 'html' };
 }
 export interface OutlookInput extends SmtpInput {
   projectId: string;
-  meetingId?: string;
-  minutes?: { version: number; format: 'docx' | 'html' };
 }
 /** Ce qui sera envoyé, par la voie choisie. */
 export type SendInput = { kind: 'smtp'; input: SmtpInput } | { kind: 'outlook'; input: OutlookInput };

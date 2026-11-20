@@ -37,6 +37,7 @@ import { changesFeature } from './changes';
 import { agileFeature } from './agile';
 import { analysesFeature } from './analyses';
 import { complementsFeature } from './complements';
+import { mailsendFeature } from './mailsend';
 import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -78,6 +79,7 @@ export const FEATURES: FeatureModule[] = [
   agileFeature,
   analysesFeature,
   complementsFeature,
+  mailsendFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
