@@ -271,6 +271,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   resources_rates: new Set(['amount']),
   resources_known_people: new Set(['name_key']),
   sync_ops: new Set(['params']),
+  // BAO-4, relance D-264 R-b1 (passage borné) : note facultative d'un temps, texte libre qui peut citer un nom inconnu de l'espace.
+  timesheets_entries: new Set(['note']),
 };
 /**
  * États d'une opération du journal local restée sur ce poste (`src/core/sync/journal.ts`) : propre au poste (`local`),

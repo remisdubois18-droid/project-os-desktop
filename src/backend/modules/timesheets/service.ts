@@ -18,7 +18,9 @@
  *     (`resources.project`) — chacun reçoit toujours le sien ;
  *   - réestimer le reste à faire : la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
  *     personnes) ou le droit `timesheets.setFor`.
- * Journal : une ligne par enregistrement, qui dit qui a saisi et pour qui — **ni jour ni quantité** ; jamais une ligne par case.
+ * Journal : une ligne par enregistrement, qui dit qui a saisi et pour qui — **ni jour ni quantité, ni note** ; jamais une ligne par case.
+ * Note facultative (relance D-264, R-b) : rendue par `week` seulement (la personne, ou le droit `timesheets.setFor`) ; jamais par
+ * `summary`, la charge ou le réalisé valorisé.
  * Aucune surveillance : aucun classement, aucune alerte, aucun total comparé entre personnes.
  */
 import type { TimesheetPerson, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek, TimesheetWriteResult } from '../../../core/contracts/api/timesheets';
@@ -34,6 +36,9 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import {
+  cleanNote,
+  joinNotes,
+  NOTE_NEEDS_TIME,
   plannedByPerson,
   remainingByItem,
   summarize,
@@ -68,6 +73,11 @@ interface EntryRow {
   unit: string;
 }
 
+/** Ligne de la grille avec sa note (R-b) : lue **seulement** pour la grille, jamais pour un total, le tableau ou la charge. */
+interface NotedRow extends EntryRow {
+  note: string | null;
+}
+
 interface RemainingRow {
   item_id: string;
   remaining: number;
@@ -82,11 +92,12 @@ export interface Caller {
   team: boolean;
 }
 
-/** Une case à écrire : `null` ou 0 retire le temps. */
+/** Une case à écrire : `null` ou 0 retire le temps (et sa note). `note` (R-b) : absente, inchangée ; `null`, retirée. */
 export interface CellInput {
   itemId: string;
   day: string;
   quantity: number | null;
+  note?: string | null | undefined;
 }
 
 interface Scope {
@@ -253,9 +264,12 @@ export class TimesheetsService {
     if (!sc.workload) return { ...base, configured: false, unit: null, rows: [], otherUnitEntries: 0 };
     const unit = sc.workload.unit;
     const types = new Map(sc.workload.types.map((t, i) => [t.typeKey, i]));
+    // R-b (D-265, question 16) : la note n'est lue que pour la personne elle-même ou avec le droit de détail (la grille d'une autre
+    // personne exige déjà ce droit, plus haut : la garde est redite ici, au seul endroit où la note sort du serveur).
+    const withNotes = person !== null && (person.id === self?.id || canManage);
     const entries = person
-      ? this.s.db.all<EntryRow>(
-          'SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY day',
+      ? this.s.db.all<NotedRow>(
+          'SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY day',
           projectId,
           person.id,
           days[0]!,
@@ -268,7 +282,8 @@ export class TimesheetsService {
       .sort((a, b) => types.get(a.typeKey)! - types.get(b.typeKey)! || a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1))
       .flatMap((i) => {
         const mine = entries.filter((e) => e.item_id === i.id);
-        const cells = mine.filter((e) => e.unit === unit).map((e) => ({ day: e.day, quantity: e.quantity }));
+        // Un temps d'une autre unité n'est ni affiché ni compté : sa note non plus (m11).
+        const cells = mine.filter((e) => e.unit === unit).map((e) => ({ day: e.day, quantity: e.quantity, ...(withNotes && e.note !== null ? { note: e.note } : {}) }));
         otherUnitEntries += mine.length - cells.length;
         const category = stateCategory(sc.def, i.typeKey, i.state);
         const status = category === 'cancelled' ? ('cancelled' as const) : category === 'done' ? ('done' as const) : ('open' as const);
@@ -374,6 +389,10 @@ export class TimesheetsService {
         const key = `${c.itemId}|${c.day}`;
         if (seen.has(key)) throw new PosError('VALIDATION', 'La même case (élément et jour) figure deux fois dans cet enregistrement.', [{ path: `entries.${i}`, message: 'Case en double.' }]);
         seen.add(key);
+        // R-b (m10) : une note accompagne un temps — jamais ignorée en silence sur une case sans temps.
+        if ((c.quantity === null || roundAmount(c.quantity) <= 0) && cleanNote(c.note) !== null) {
+          throw new PosError('VALIDATION', NOTE_NEEDS_TIME, [{ path: `entries.${i}.note`, message: 'Note sans temps.' }]);
+        }
       });
       // 3. La personne.
       const dir = this.directory();
@@ -394,7 +413,8 @@ export class TimesheetsService {
       }
       // 4. R-a (D-264, question 9 : « Autorisé ») : un temps nouveau se saisit aussi sur un élément terminé ou annulé (saisie tardive) ;
       //    un terminé garde un reste nul, un annulé n'a pas de reste (`summarize`).
-      const existing = (c: CellInput) => this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+      const existing = (c: CellInput) =>
+        this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
       // 5. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
       let written = 0;
       let removed = 0;
@@ -403,15 +423,17 @@ export class TimesheetsService {
       for (const c of cells) {
         const quantity = c.quantity === null ? 0 : roundAmount(c.quantity);
         const before = existing(c);
+        // R-b (m10) : note absente = inchangée ; sinon rognée, vide = retirée. Retirer le temps retire sa note (la ligne disparaît).
+        const note = c.note === undefined ? (before?.note ?? null) : cleanNote(c.note);
         if (quantity <= 0) {
           if (!before) continue;
           this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
           removed += 1;
-        } else if (!before || before.quantity !== quantity || before.unit !== workload.unit) {
+        } else if (!before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note) {
           this.s.db.run(
-            `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, quantity = excluded.quantity, unit = excluded.unit,
-               updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+               updated_at = excluded.updated_at, updated_by = excluded.updated_by, note = excluded.note`,
             projectId,
             c.itemId,
             person.id,
@@ -420,12 +442,13 @@ export class TimesheetsService {
             workload.unit,
             now,
             by,
+            note,
           );
           written += 1;
         }
       }
       if (written + removed > 0) {
-        // Une seule ligne par enregistrement : qui (auteur de l'événement) et pour qui — ni jour, ni quantité, ni élément.
+        // Une seule ligne par enregistrement : qui (auteur de l'événement) et pour qui — ni jour, ni quantité, ni élément, ni note (R-b).
         const own = person.id === self?.id;
         this.s.record({
           projectId,
@@ -521,18 +544,26 @@ export class TimesheetsService {
   /**
    * Port de la liste des personnes (`TIMESHEETS_PEOPLE_SERVICE`) : après une fusion confirmée, les temps de la personne absorbée suivent
    * la personne gardée. Deux temps du même élément et du même jour : additionnés s'ils sont de la même unité, sinon celui de la personne
-   * absorbée reste à son identifiant (compté sous « personne retirée », jamais converti). Dans la transaction de l'appelant ; aucun
-   * événement (la liste des personnes n'en inscrit pas).
+   * absorbée reste à son identifiant (compté sous « personne retirée », jamais converti). R-b : un temps déplacé garde sa note ; deux temps
+   * additionnés joignent leurs notes par « ; » (celle de la personne gardée d'abord), tronquées à 500 caractères. Dans la transaction de
+   * l'appelant ; aucun événement (la liste des personnes n'en inscrit pas).
    */
   personMerged(absorbedId: string, keepId: string): number {
     if (absorbedId === keepId) return 0;
     let moved = 0;
-    for (const e of this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
-      const kept = this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, keepId, e.day);
+    for (const e of this.s.db.all<NotedRow>('SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
+      const kept = this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, keepId, e.day);
       if (!kept) {
         this.s.db.run('UPDATE timesheets_entries SET person_id = ? WHERE item_id = ? AND person_id = ? AND day = ?', keepId, e.item_id, absorbedId, e.day);
       } else if (kept.unit === e.unit) {
-        this.s.db.run('UPDATE timesheets_entries SET quantity = ? WHERE item_id = ? AND person_id = ? AND day = ?', roundAmount(kept.quantity + e.quantity), e.item_id, keepId, e.day);
+        this.s.db.run(
+          'UPDATE timesheets_entries SET quantity = ?, note = ? WHERE item_id = ? AND person_id = ? AND day = ?',
+          roundAmount(kept.quantity + e.quantity),
+          joinNotes(kept.note, e.note),
+          e.item_id,
+          keepId,
+          e.day,
+        );
         this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, absorbedId, e.day);
       } else continue;
       moved += 1;

@@ -1,8 +1,8 @@
 /**
  * BAO-4 relance 1 (UC-18) — temps passés sur deux postes : « rien n'est capté ni rejoué ». Une saisie faite sur le poste A n'est jamais
  * mise en attente d'envoi (sa ligne de `sync_ops` reste « locale, déclarée non captée »), n'arrive ni au point ni sur le poste B, et ses
- * lignes du Journal restent sur A. Ce que l'essai ne dit pas : la ligne locale de `sync_ops` existe et garde les paramètres de l'appel
- * (demande D12 de la fiche).
+ * lignes du Journal restent sur A. La ligne locale de `sync_ops` existe, **sans les paramètres de l'appel** depuis R-b2 (D-264 :
+ * ni note, ni jour, ni quantité ; demande D12 de la fiche). La note (R-b) reste sur A : elle n'arrive ni au point ni sur B.
  * Témoin dans le même essai : un élément créé sur A au même moment arrive bien sur B (la copie fonctionne, l'absence n'est pas due à
  * un montage muet). Montage commun `doc-versions-montage.ts` (importé en lecture) : point réel en boucle locale, postes simulés.
  * Statut maximal de la preuve : « intégré (Linux), postes simulés ».
@@ -63,7 +63,7 @@ describe('BAO-4 : temps passés, deux postes', () => {
     expect(rows<{ title: string }>(b, 'SELECT title FROM items WHERE id = ?', item.id)).toEqual([{ title: 'Migration' }]);
 
     // Les quatre écritures du module, sur A.
-    expect(await a.call('timesheets.set', { projectId, entries: [{ itemId: item.id, day: MON, quantity: 3 }], expectedPersonId: camille })).toEqual({ written: 1, removed: 0 });
+    expect(await a.call('timesheets.set', { projectId, entries: [{ itemId: item.id, day: MON, quantity: 3, note: 'Note Zéphyrin' }], expectedPersonId: camille })).toEqual({ written: 1, removed: 0 });
     expect(await a.call('timesheets.setFor', { projectId, personId: hugo, entries: [{ itemId: item.id, day: TUE, quantity: 1.5 }] })).toEqual({ written: 1, removed: 0 });
     await a.call('timesheets.setRemaining', { projectId, itemId: item.id, remaining: 8 });
     await a.call('people.remove', { id: hugo });
@@ -73,23 +73,30 @@ describe('BAO-4 : temps passés, deux postes', () => {
 
     // Rien n'est capté pour l'envoi. Le journal de synchronisation du poste A garde une ligne par appel, classée « locale, déclarée
     // non captée » (`local`, `declared`), sans horodatage d'envoi : jamais « en attente », jamais « appliquée ». Le témoin, lui, attend
-    // son envoi. (Constat de la relance 1, demande D12 de la fiche : cette ligne locale garde les paramètres de l'appel.)
+    // son envoi. (Constat de la relance 1, demande D12 ; depuis R-b2, cette ligne locale ne garde plus les paramètres de l'appel.)
     const ops = () => rows<{ method: string; state: string; reason: string | null; hlc: string | null; point_seq: number | null }>(a, "SELECT method, state, reason, hlc, point_seq FROM sync_ops WHERE method LIKE 'timesheets.%' ORDER BY local_seq");
     const local = ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson'].map((method) => ({ method, state: 'local', reason: 'declared', hlc: null, point_seq: null }));
     expect(ops()).toEqual(local);
     expect(rows<{ state: string }>(a, "SELECT state FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")).toEqual([{ state: 'pending' }]);
+    // R-b2 (D-264) : la ligne locale ne garde plus les paramètres d'une méthode `timesheets.*` déclarée non captée — ni la note, ni le jour,
+    // ni la quantité (constat B1 de la relecture, demande D12) ; le témoin garde les siens.
+    expect(rows<{ params: string | null }>(a, "SELECT params FROM sync_ops WHERE method LIKE 'timesheets.%'").map((r) => r.params)).toEqual([null, null, null, null]);
+    expect(JSON.stringify(rows(a, 'SELECT * FROM sync_ops'))).not.toContain('Zéphyrin');
+    expect(JSON.stringify(rows(a, 'SELECT * FROM sync_ops'))).not.toContain(MON);
+    expect(rows<{ params: string | null }>(a, "SELECT params FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")[0]!.params).toContain('Témoin de copie');
 
     await settle(a, b);
     // Rien n'est rejoué : le témoin est sur B et au point, les temps n'y sont pas.
     for (const x of [b, p]) {
       expect(rows<{ title: string }>(x, 'SELECT title FROM items WHERE id = ?', witness.id)).toEqual([{ title: 'Témoin de copie' }]);
       expect(count(x, 'timesheets_entries')).toBe(0);
+      expect(JSON.stringify(rows(x, 'SELECT * FROM sync_ops'))).not.toContain('Zéphyrin');
       expect(count(x, 'timesheets_remaining')).toBe(0);
       expect(rows(x, "SELECT seq FROM events WHERE entity_kind IN ('timesheet', 'timesheet_remaining')")).toEqual([]);
       expect(rows(x, "SELECT method FROM sync_ops WHERE method LIKE 'timesheets.%'")).toEqual([]);
     }
     // A garde ses temps, sa réestimation et ses lignes du Journal.
-    expect(rows(a, 'SELECT person_id, day, quantity FROM timesheets_entries')).toEqual([{ person_id: camille, day: MON, quantity: 3 }]);
+    expect(rows(a, 'SELECT person_id, day, quantity, note FROM timesheets_entries')).toEqual([{ person_id: camille, day: MON, quantity: 3, note: 'Note Zéphyrin' }]);
     expect(rows(a, 'SELECT remaining FROM timesheets_remaining')).toEqual([{ remaining: 8 }]);
     expect(rows<{ action: string }>(a, "SELECT action FROM events WHERE entity_kind IN ('timesheet', 'timesheet_remaining') ORDER BY seq").map((e) => e.action)).toEqual([
       'timesheets.entries_set',
