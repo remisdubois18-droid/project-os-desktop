@@ -2,7 +2,7 @@
  * ONGLETS-PLUS, étape 1 (D-260) — garde statique : un e2e n'ouvre ni ne liste un onglet de la barre du projet que par
  * l'aide commune `tests/e2e/helpers/onglets-projet.ts` (`ongletProjet`, `ongletsProjet`).
  *
- * Refusés dans `tests/e2e/**` hors de l'aide :
+ * Refusés dans `tests/e2e/**`, `tests/fixtures/**` et `tests/qualite/**` (tâche 79) hors de l'aide :
  *  - `getByRole('tablist', { name: 'Rubriques du projet' })` (accès direct à la barre, aide locale `tab(…)` comprise) ;
  *  - `.tab-group-label` (intitulés de famille lus directement) ;
  *  - `getByRole('tab', { name: <libellé d'un onglet du projet> })`, nom écrit en chaîne ou en expression régulière ;
@@ -33,7 +33,8 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
 const RACINE = join(__dirname, '..', '..');
-const E2E = join(RACINE, 'tests', 'e2e');
+/** Dossiers lus (tâche 79) : les essais e2e, leurs données d'essai (aides de `tests/fixtures`) et la suite qualité. */
+const DOSSIERS = ['e2e', 'fixtures', 'qualite'].map((d) => join(RACINE, 'tests', d));
 const AIDE = 'tests/e2e/helpers/onglets-projet.ts';
 
 /* ------------------------------------------------------------------ libellés des onglets du projet, lus dans le code */
@@ -155,6 +156,7 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/sm29-accessibilite.spec.ts', motif: 'tablist sans nom', nombre: 1, raison: 'Clavier (aide `onglet`, l. 73) : `getByRole(\'tablist\').first()` est la barre que Tab atteint la première ; même essai au clavier (UI-04) que l’exception `[role="tab"]` ci-dessus.' },
   { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[role="tablist"]', nombre: 3, raison: 'Essai au clavier de la barre du projet (UI-04, l. 100-116) : premier, deuxième et dernier onglet par position (`.first()`, `.nth(1)`, `.last()`), flèche droite, Entrée, Fin, `tabindex` et panneau relié (`tabpanel`) ; c’est la navigation au clavier qui est essayée, `ongletProjet` la retirerait. Étape 2 (revu, D-262) : `.first()`, `.nth(1)` et `.last()` désignent les onglets visibles (la liste ne contient qu’eux ; les copies de mesure n’ont ni rôle ni `data-tab`), Fin va au dernier visible, comme l’essai l’attend.' },
   { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[data-tab', nombre: 3, raison: 'Mêmes trois lignes que `[role="tablist"]` ci-dessus (`[role="tablist"] [data-tab]`, l. 102, 103 et 112) : essai au clavier (UI-04), borné à ces lignes.' },
+  { fichier: 'tests/qualite/parcours3-reunion-assistee.spec.ts', motif: 'Propositions', nombre: 2, raison: 'Réunion : étape « Propositions (N en attente) » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
   { fichier: 'tests/e2e/providers-meeting-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
 ];
 
@@ -180,12 +182,14 @@ export interface Refus {
   texte: string;
 }
 
-function fichiersE2e(dossier = E2E): string[] {
+function fichiersE2e(dossiers: readonly string[] = DOSSIERS): string[] {
   const sortie: string[] = [];
-  for (const nom of readdirSync(dossier).sort()) {
-    const chemin = join(dossier, nom);
-    if (statSync(chemin).isDirectory()) sortie.push(...fichiersE2e(chemin));
-    else if (nom.endsWith('.ts')) sortie.push(chemin);
+  for (const dossier of dossiers) {
+    for (const nom of readdirSync(dossier).sort()) {
+      const chemin = join(dossier, nom);
+      if (statSync(chemin).isDirectory()) sortie.push(...fichiersE2e([chemin]));
+      else if (/\.tsx?$/.test(nom)) sortie.push(chemin);
+    }
   }
   return sortie;
 }
@@ -259,7 +263,7 @@ export function releverTexte(fichier: string, texte: string, libelles: ReadonlyS
   return refus;
 }
 
-/** Tous les refus de `tests/e2e/**` hors de l'aide, avant exceptions. */
+/** Tous les refus de `tests/e2e/**`, `tests/fixtures/**` et `tests/qualite/**` hors de l'aide, avant exceptions. */
 export function releverE2e(libelles: ReadonlySet<string> = libellesProjet()): Refus[] {
   return fichiersE2e()
     .map((chemin) => relative(RACINE, chemin).replaceAll('\\', '/'))
@@ -401,7 +405,7 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
     expect(releverTexte('x.spec.ts', texte, libelles).map((r) => `${r.ligne}:${r.motif}`)).toEqual(['1:Kanban', '2:Rubriques du projet', '2:aide locale', '3:.tab-group-label', '4:Propositions']);
   });
 
-  it('aucun e2e n’accède directement à la barre du projet (hors exceptions écrites et fichiers des chantiers actifs)', () => {
+  it('aucun essai (e2e, fixtures, qualité) n’accède directement à la barre du projet (hors exceptions écrites et fichiers des chantiers actifs)', () => {
     const { restants, exceptionsFausses } = refusRestants(releverE2e());
     expect(exceptionsFausses, 'exceptions dont le nombre ne correspond plus au code').toEqual([]);
     expect(restants.length, `accès directs à la barre du projet :\n${afficher(restants)}`).toBe(0);

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
 import { api, apiRaw, createWorkspace, espaceRouvert, launch, nav, sandbox, stubSaveDialog } from './aides';
+import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 function readSheet(path: string): string[][] {
   const t = readTable(decodeBytes(new Uint8Array(readFileSync(path))).text, ';');
@@ -83,7 +84,7 @@ test('parcours 5 : connexion installée, maître explicite par champ respecté, 
   expect(item.title).toBe('Recenser les besoins');
   expect(item.fields.echeance).toBe('2026-10-15');
   await page.getByRole('button', { name: 'Parcours cinq' }).first().click();
-  await page.getByRole('tab', { name: 'Connecteurs' }).click();
+  await ongletProjet(page, 'Connecteurs');
   const tab = page.getByRole('list', { name: 'Connexions du projet' });
   await expect(tab.locator('li[data-connection="Échange"]')).toContainText('retirée');
   await app.close();
