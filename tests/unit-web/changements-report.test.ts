@@ -16,22 +16,27 @@ let reported: unknown = [];
 let deps: unknown = [];
 let rights: unknown = { report: true, unlink: true };
 let team: unknown = null;
+let dueRefresh: ((n: readonly { action: string; entityKind: string; projectId: string | null }[]) => boolean) | null = null;
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}), callFor: async () => ({}) }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
-  useQuery: (fn: () => Promise<unknown>) => {
+  useQuery: (fn: () => Promise<unknown>, _deps: unknown, refresh?: typeof dueRefresh) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (src.includes('loadReportedLinks')) return q(reported);
     if (src.includes('loadDependencyLinks')) return q(deps);
     if (src.includes('loadReportRights')) return q(rights);
     if (src.includes('loadTeamCalendar')) return q(team);
-    if (src.includes('readScreenScope')) return q({ of: () => ({ ok: false }) });
+    if (src.includes('readScreenScope')) {
+      dueRefresh = refresh ?? null;
+      return q({ of: () => ({ ok: false }) });
+    }
     return q(undefined);
   },
 }));
 
 const S = await import('../../src/renderer/features/changes/ReportSection');
+const R = await import('../../src/renderer/features/changes/report');
 
 const CONFIG = { types: [{ typeKey: 'changement', delayField: 'impact_delai' }] };
 const item = (id: string, typeKey: string, state: string, fields: Record<string, unknown> = {}) => ({ id, ref: id.toUpperCase(), title: `T ${id}`, typeKey, state, fields, rev: 1 }) as unknown as Item;
@@ -122,5 +127,40 @@ describe('section « Report au planning »', () => {
   it('message de fin : « N éléments repoussés »', () => {
     expect(S.reportDone(2)).toBe('2 éléments repoussés.');
     expect(S.reportDone(1)).toBe('1 élément repoussé.');
+  });
+
+  it('relance 1 : « Annuler » sans links.delete n’appelle pas links.delete et le dit ; avec le droit, il retire les traces', async () => {
+    const calls: string[] = [];
+    const fake = (async (method: string) => {
+      calls.push(method);
+      return {};
+    }) as never;
+    const undo = { shift: { kind: 'shift' as const, steps: [] }, linkIds: ['t1', 't2'] };
+    const kept = await R.undoReport(fake, undo, { unlink: false });
+    expect(calls).toEqual([]);
+    expect(kept.linksKept).toEqual([]);
+    expect(kept.linksNoRight).toBe(2);
+    expect(S.undoLinksSentence(kept)).toBe(S.REPORT_TRACES_KEPT_NO_RIGHT);
+    expect(S.REPORT_TRACES_KEPT_NO_RIGHT).toBe('Traces gardées : votre compte ne peut pas retirer de lien.');
+    const removed = await R.undoReport(fake, undo, { unlink: true });
+    expect(calls).toEqual(['links.delete', 'links.delete']);
+    expect(removed.linksNoRight).toBe(0);
+    expect(S.undoLinksSentence(removed)).toBe('Traces du report retirées.');
+  });
+
+  it('relance 1 : élément introuvable au moment des écritures → jamais l’identifiant brut', () => {
+    const r = R.reportWrites(phasesMethod, [{ id: 'zz-identifiant-interne', days: 2, start: '2031-10-15', end: '2031-10-17', direct: true, mention: null }] as never, () => undefined, new Map(), TEAM.calendar);
+    expect(r.writes).toEqual([]);
+    expect(r.kept).toHaveLength(1);
+    expect(JSON.stringify(r.kept)).not.toContain('zz-identifiant-interne');
+  });
+
+  it('relance 1 : jours des personnes relus sur toute écriture du projet et sur les droits (comme le Gantt)', () => {
+    dueRefresh = null;
+    render();
+    expect(dueRefresh).not.toBeNull();
+    expect(dueRefresh!([{ action: 'items.update', entityKind: 'item', projectId: 'p1' }])).toBe(true);
+    expect(dueRefresh!([{ action: 'access.assign', entityKind: 'workspace', projectId: null }])).toBe(true);
+    expect(dueRefresh!([{ action: 'items.update', entityKind: 'item', projectId: 'p2' }])).toBe(false);
   });
 });

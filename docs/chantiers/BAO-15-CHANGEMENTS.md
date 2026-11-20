@@ -292,6 +292,18 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
    autoriser cette seule lecture (devise) avant l'étape 4, ou la laisser à l'étape 4. `formatAmount`
    (`src/core/finance/format.ts`, mise en forme seule, importée depuis l'étape 1) est gardé : à confirmer.
 
+5. **CH-12, aides communes du décalage (étape 3, relance 1 ; zone de GANTT-LIENS, intégré, sans session).** Trois copies
+   faites par BAO-15 faute d'export, à remplacer par une aide commune ; BAO-15 n'a touché aucun de ces fichiers :
+   - `src/core/changes/report-plan.ts` l. 76-86 (`pushed`) recopie `shifted` de `src/core/domain/successor-shift.ts`
+     l. 93-101 (non exporté) : exporter `shifted` (ou une aide « dates repoussées de k jours de travail ») ;
+   - `src/renderer/features/changes/report.ts` (`reportWrites`, l. 64-88) recopie la boucle d'écritures de
+     `src/renderer/features/projects/gantt/gantt-shift.ts` l. 103-117 (élément relu, `planMove` + `shiftWorkdays`,
+     élément introuvable dit par `ITEM_GONE`, refus de `planMove` gardé) ;
+   - `src/renderer/features/changes/ReportSection.tsx` (`buildPreview`, l. 83 et 89) recopie la phrase « Jours comptés :
+     … » de `gantt-shift.ts` l. 118.
+   Demande : extraire cette boucle et cette phrase en une aide commune du Gantt (par exemple `shiftWritesOf(steps, ctx)`
+   et `daysNote(mentions)`), exporter `shifted`, puis faire importer ces aides par BAO-15.
+
 ## Questions au propriétaire
 
 1. **Impacts réglés dans la méthode fournie « par phases » ?** Elle a déjà les champs d'impact, mais aucune méthode fournie
@@ -315,6 +327,14 @@ coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élém
    même demande ; rien à l'écran ne la retire. Options : (a) un geste « Retirer la trace » (par `links.delete`, sans
    toucher aux dates) ; (b) le laisser ainsi (un nouveau report demande une nouvelle demande). — **Proposition prudente
    appliquée en attendant** : (b) ; la limite est écrite au guide.
+
+7. **Faut-il aussi exiger `links.delete` pour offrir le report (relance 1 de l'étape 3) ?** Le bouton demande
+   `items.update` **et** `links.create`. Un compte sans `links.delete` (ex. rôle « Planificateur ») peut reporter ; son
+   « Annuler » remet les dates mais **garde les traces** (« Traces gardées : votre compte ne peut pas retirer de lien. »),
+   ce qui refuse ensuite tout nouveau report de la même demande, sauf retrait des traces par un autre compte (et
+   aujourd'hui aucun geste ne les retire : question 6). Options : (a) exiger aussi `links.delete` pour le bouton (le
+   Planificateur ne reporte plus du tout) ; (b) garder la règle, la limite étant dite à l'écran et au guide. —
+   **Proposition prudente appliquée en attendant** : (b), règle du bouton inchangée ; non décidé par la session.
 
 ## Journal
 
@@ -548,4 +568,60 @@ repoussés, et la page le dit. Le Journal lit le genre `changes.reported` « lie
 **Demandes et questions.** Aucune demande nouvelle au coordinateur (demandes 1 à 4 inchangées) ; question 6 ajoutée au
 propriétaire ; questions 1 à 5 inchangées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, § 8 de
 `docs/CONTRACTS.md`, intégration sur le produit assemblé.
+
+### Relance 1 de l'étape 3 (2026-11-20, vague D-262) — corrections de la relecture indépendante
+
+Partie de la tête de `claude/bao-15-changements` (`3f93a4a`). Relecture : « conforme avec réserves », un bloquant, trois
+mineurs ; seuls ceux-ci sont corrigés.
+
+- **B1 (bloquant) — « Annuler » sans le droit `links.delete`.** `undoReport(call, undo, rights, onSaved?)`
+  (`src/renderer/features/changes/report.ts`) prend `rights.unlink` (lu sans trace par `loadReportRights`) : sans lui,
+  `links.delete` n'est **jamais appelé**, les dates sont remises, les traces restent (`linksNoRight` les compte).
+  `ReportSection.tsx` passe `{ unlink: can.unlink }` ; la phrase est `undoLinksSentence` : « Traces gardées : votre compte
+  ne peut pas retirer de lien. » (`REPORT_TRACES_KEPT_NO_RIGHT`), sinon les phrases d'avant. Règle du bouton inchangée :
+  question 7 au propriétaire. Guide (`docs/guide/05-phases-jalons.md`, ma puce « Limites du report » de l'étape 3) :
+  « (**Annuler** la retire si votre compte peut supprimer un lien ; sinon … la page le dit) ».
+- **Mineur — élément introuvable.** `reportWrites` ne montre plus `step.id` : `{ ref: 'Un élément', why: { text:
+  G.ITEM_GONE } }`, la phrase existante du Gantt.
+- **Mineur — relecture des jours des personnes.** La lecture `loadDueDays` de `ReportSection.tsx` se relit par
+  `dueDaysRefresh(projectId)` (importé de `gantt-shift.ts`, comme le Gantt) : toute écriture du projet, les jours de
+  travail, les droits et le compte.
+- **Mineur — CH-12.** Copies dites : `pushed` (`report-plan.ts`) recopie `shifted` (`successor-shift.ts`, non exporté) ;
+  `reportWrites` recopie la boucle de `gantt-shift.ts` l. 103-117 ; « Jours comptés : … » de `buildPreview` recopie
+  `gantt-shift.ts` l. 118. Demande 5 au coordinateur ; aucun de ces fichiers de GANTT-LIENS n'est modifié.
+- **Essais** : `tests/unit-web/changements-report.test.ts` (+3 : « Annuler » sans le droit n'appelle rien et le dit, avec
+  le droit il appelle `links.delete` deux fois ; élément introuvable sans identifiant brut ; filtre de relecture des jours
+  vrai sur une écriture du projet et sur les droits, faux sur un autre projet) ;
+  `tests/integration/changements-report-planning.test.ts` (+1 : « Planificateur » avec `items.update` et `links.create`
+  sans `links.delete` reporte puis annule par l'API réelle : 2 remis, traces gardées (2), **zéro `access.denied`** ; les
+  trois essais existants passent `{ unlink: true }`) ; `tests/e2e/changements-report-planning.spec.ts` (+1 : même compte
+  à l'écran, lectures + `items.update` + `links.create`, message « Traces gardées … », dates remises, deux traces, aucun
+  refus au Journal par `history.list`, capture `bao15-04-traces-gardees-sans-droit`).
+
+**Commandes exécutées et décomptes recopiés de la sortie.**
+- `npm ci --ignore-scripts` et `node scripts/ensure-electron.mjs` (dépendances absentes au départ).
+- Rouges d'abord : `npx vitest run tests/unit-web/changements-report.test.ts
+  tests/integration/changements-report-planning.test.ts` → « Tests 7 failed | 7 passed (14) » (les trois nouveaux de
+  l'écran, le nouveau de l'intégration, et les trois existants qui passent déjà le troisième argument, pris jusque-là
+  pour `onSaved` : « expected +0 to be 1 »). Après correction : « Tests 14 passed (14) ».
+- Mutations, chacune restaurée ensuite (mêmes deux fichiers) : M1 garde `if (!rights.unlink)` retirée → « 2 failed |
+  12 passed (14) » ; M3 `step.id` brut remis → « 1 failed | 13 passed (14) » ; M4 ancien filtre de relecture des jours →
+  « 1 failed | 13 passed (14) » ; M5 phrase « Traces gardées » jamais choisie → « 1 failed | 13 passed (14) ».
+  M2 (l'écran passe `{ unlink: true }` au lieu de `can.unlink`) **survit** aux essais vitest → tuée par l'e2e :
+  « 1 failed », message reçu « … 2 traces du report non retirées (Opération refusée : le compte « Max » n’a pas la
+  permission « Supprimer un lien » (links.delete) … » — c'est le défaut B1 reproduit. 5 mutations tuées.
+- `npm run typecheck` → réussi (0 erreur) ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+  `npx vitest run tests/unit/onglets-projet-garde.test.ts tests/unit/changements-report-planning.test.ts
+  tests/unit-web/changements-report.test.ts tests/unit-web/changements-fins.test.ts
+  tests/integration/changements-report-planning.test.ts tests/unit-web/gantt-liens-ecran.test.ts` → « Test Files 6
+  passed (6) », « Tests 60 passed (60) » ; puis les 20 fichiers d'essai qui lisent `docs/guide` ou la fiche, avec
+  `tests/unit-web/changements-report.test.ts` → « Test Files 21 passed (21) », « Tests 253 passed (253) » ;
+  `node scripts/build.mjs` → réussi ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/changements-report-planning.spec.ts` → « 2 passed ».
+
+**Limites.** Un compte sans `links.delete` qui annule garde les traces : un nouveau report de la même demande reste refusé
+tant qu'un autre compte ne les retire pas, et aucun geste de l'écran ne les retire (questions 6 et 7). Les trois copies
+CH-12 restent jusqu'à la demande 5. Pas d'intégration sur le produit assemblé (réservée à l'orchestrateur).
+
+**Demandes et questions.** Demande 5 ajoutée au coordinateur ; question 7 ajoutée au propriétaire ; rien d'autre changé.
 

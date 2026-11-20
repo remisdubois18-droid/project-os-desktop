@@ -9,7 +9,7 @@
  *   l'aperçu et la confirmation est refusé par le serveur : le report s'arrête et le dit) ; un seul « Annuler », à rebours, chaque élément relu.
  *
  * Trace : après les écritures, un lien `changes.reported` de la demande vers chaque élément repoussé (`links.create`) ; « Annuler » les retire
- * (`links.delete`). Un second report de la même demande est refusé à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter
+ * (`links.delete`) **seulement si ce droit est lu permis** (relance 1) : sans lui, aucun appel, aucun refus au Journal, les traces restent et c'est dit. Un second report de la même demande est refusé à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter
  * la même demande avant synchronisation).
  */
 import { planChangeReport, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
@@ -25,6 +25,7 @@ import { assigneeOf } from '../../../core/reminders/compute';
 import { buildGanttModel, planMove } from '../projects/gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
+import * as G from '../projects/gantt/gantt-messages';
 import { REPORTED_LINK } from './load';
 
 export interface ReportData {
@@ -72,7 +73,8 @@ export function reportWrites(
   for (const step of steps) {
     const item = itemOf(step.id);
     if (!item) {
-      kept.push({ ref: step.id, why: { text: 'élément introuvable' } });
+      // Jamais l'identifiant interne à l'écran : la phrase existante du Gantt (relance 1).
+      kept.push({ ref: 'Un élément', why: { text: G.ITEM_GONE } });
       continue;
     }
     const cal = rowDays.get(step.id)?.calendar ?? team;
@@ -138,11 +140,16 @@ export interface ReportUndoResult {
   datesWhy: string | null;
   /** Traces qui n'ont pas pu être retirées. */
   linksKept: { linkId: string; why: string }[];
+  /** Traces gardées sans appel, faute du droit `links.delete` (relance 1). */
+  linksNoRight: number;
 }
 
-/** Annule un report : les dates à rebours (`undoChange` du Gantt, chaque élément relu), puis les traces. Ne lève jamais. */
-export async function undoReport(call: ReportCall, undo: ReportUndo, onSaved?: (saved: Item) => void): Promise<ReportUndoResult> {
-  const out: ReportUndoResult = { restored: 0, kept: [], datesWhy: null, linksKept: [] };
+/**
+ * Annule un report : les dates à rebours (`undoChange` du Gantt, chaque élément relu), puis les traces si `rights.unlink` (`links.delete` lu sans
+ * trace) ; sans ce droit, `links.delete` n'est jamais appelé. Ne lève jamais.
+ */
+export async function undoReport(call: ReportCall, undo: ReportUndo, rights: { unlink: boolean }, onSaved?: (saved: Item) => void): Promise<ReportUndoResult> {
+  const out: ReportUndoResult = { restored: 0, kept: [], datesWhy: null, linksKept: [], linksNoRight: 0 };
   if (undo.shift.steps.length > 0) {
     const r = await undoChange(call, undo.shift, onSaved);
     if (!r.ok) out.datesWhy = r.why;
@@ -150,6 +157,10 @@ export async function undoReport(call: ReportCall, undo: ReportUndo, onSaved?: (
       out.restored = r.value.restored;
       out.kept = r.value.kept;
     }
+  }
+  if (!rights.unlink) {
+    out.linksNoRight = undo.linkIds.length;
+    return out;
   }
   for (const id of undo.linkIds) {
     try {

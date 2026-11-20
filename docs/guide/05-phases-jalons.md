@@ -265,7 +265,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
 - Limites du report : au plus **200 éléments repoussés** sur le total d’un report (au-delà, rien n’est écrit) ; des
   dépendances en boucle arrêtent l’aperçu ; un élément changé entre l’aperçu et la confirmation, ou refusé par vos
   droits, arrête le report (ce qui est déjà écrit reste annulable). La demande garde la trace des éléments repoussés :
-  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire). Deux postes
+  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire si votre compte peut
+  supprimer un lien ; sinon les dates sont remises, la trace est gardée et la page le dit). Deux postes
   peuvent toutefois reporter la même demande avant de se synchroniser. Le bouton n’apparaît que si vous pouvez modifier
   les éléments et créer des liens dans le projet.
 
