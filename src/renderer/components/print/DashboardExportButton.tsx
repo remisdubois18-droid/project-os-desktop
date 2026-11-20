@@ -23,6 +23,7 @@ export const DASHBOARD_SECTION_METHODS: Record<DashboardExportSection, string> =
   risks: 'risks.register',
   proposals: 'proposals.list',
   activity: 'history.list',
+  documents: 'documents.list',
 };
 
 /** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`) que le compte lit. */

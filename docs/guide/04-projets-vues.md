@@ -1212,10 +1212,10 @@ action, la prochaine réunion, le prochain jalon, les éléments en retard, les 
 méthode les prévoit et que votre compte les lit. Les nombres sont recalculés au moment de l’export, sur les seuls éléments
 que votre compte lit : un élément que vous ne voyez pas n’est jamais dans le fichier. Le fichier suit **la disposition que
 vous voyez** : les encarts de la méthode (listes de vues comprises, en entier), dans votre ordre, sans ceux que vous avez
-masqués par « Personnaliser le tableau de bord », avec « À vérifier », les propositions à valider et les dernières
-modifications (huit au plus, comme l’écran) ; un encart que votre compte ne lit pas le dit dans le fichier. Limites : la
-météo du projet, les marchés et achats et les documents à examiner ne sont pas encore repris (la boîte et le fichier les
-nomment) ; les graphiques ne sont pas dans le fichier ; la section « Répartition des cartes du tableau », sous les encarts,
+masqués par « Personnaliser le tableau de bord », avec « À vérifier », les propositions à valider, les dernières
+modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq) ; un encart
+que votre compte ne lit pas le dit dans le fichier. Limites : la météo du projet et les marchés et achats ne sont pas encore
+repris (la boîte et le fichier les nomment) ; les graphiques ne sont pas dans le fichier ; la section « Répartition des cartes du tableau », sous les encarts,
 n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
