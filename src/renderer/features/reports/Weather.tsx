@@ -1,4 +1,7 @@
-/** Météo affichée : un symbole **et** un mot, jamais la couleur seule (BAO-7, Question 1). */
+/**
+ * Météo affichée : un symbole **et** un mot, jamais la couleur seule (BAO-7, Question 1). Le texte lu est celui de
+ * `weatherText` du noyau (« ⛅ À surveiller »), que l'export du tableau de bord reprend (Demande BAO-16-R2).
+ */
 import type { WeatherLevel } from '../../../core/contracts/api/reports';
 import { WEATHER_DISPLAY } from '../../../core/reports';
 

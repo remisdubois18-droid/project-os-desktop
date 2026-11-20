@@ -2,8 +2,8 @@
  * Météo d'un point d'avancement (BAO-7, UC-15) : niveaux, mots et symboles, validation d'un point. Noyau pur.
  * La météo est **choisie par une personne** : aucune fonction ici ne la calcule (Question 1 de la fiche BAO-7).
  */
-import { REPORT_NOTE_MAX, WEATHER_LEVELS, type WeatherLevel } from '../contracts/api/reports';
-import { isIsoDate } from '../domain/dates';
+import { REPORT_NOTE_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../contracts/api/reports';
+import { formatDateFr, isIsoDate } from '../domain/dates';
 import { WORD_HEADING_MARK } from './word';
 
 /** Mot et symbole de chaque niveau : l'écran montre toujours les deux, jamais la couleur seule. */
@@ -19,6 +19,42 @@ export const isWeatherLevel = (v: unknown): v is WeatherLevel => typeof v === 's
 export function weatherText(level: WeatherLevel): string {
   const d = WEATHER_DISPLAY[level];
   return `${d.symbol} ${d.label}`;
+}
+
+/** Phrase de l'encart « Météo du projet » quand le projet n'a aucun point d'avancement. */
+export const WEATHER_CARD_EMPTY = 'Aucun point d’avancement.';
+
+/** Ce que l'encart lit du dernier point (`report.latest`) : météo, jour, dernier auteur, commentaire. */
+export type WeatherCardSource = Pick<ProgressReportSummary, 'weather' | 'reportDate' | 'updatedBy' | 'weatherNote'>;
+
+/**
+ * Texte de l'encart « Météo du projet », ligne par ligne, dans l'ordre de l'écran. Une seule règle (CH-12) pour l'encart
+ * du tableau de bord (`ReportsCockpitCard.tsx`) et l'export du tableau de bord (BAO-16, étape E3 ; Demande BAO-16-R2) :
+ * `lines` est exactement ce que la personne lit à l'écran.
+ */
+export type WeatherCardText =
+  | { kind: 'empty'; lines: [string] }
+  | {
+      kind: 'point';
+      level: WeatherLevel;
+      symbol: string;
+      label: string;
+      /** « ⛅ À surveiller » (`weatherText`). */
+      weather: string;
+      /** « Point du 19/11/2026 · Camille ». */
+      point: string;
+      /** Commentaire du point, `null` s'il est vide. */
+      note: string | null;
+      lines: string[];
+    };
+
+export function weatherCardText(report: WeatherCardSource | null): WeatherCardText {
+  if (!report) return { kind: 'empty', lines: [WEATHER_CARD_EMPTY] };
+  const d = WEATHER_DISPLAY[report.weather];
+  const weather = weatherText(report.weather);
+  const point = `Point du ${formatDateFr(report.reportDate)} · ${report.updatedBy}`;
+  const note = report.weatherNote ? report.weatherNote : null;
+  return { kind: 'point', level: report.weather, symbol: d.symbol, label: d.label, weather, point, note, lines: note ? [weather, point, note] : [weather, point] };
 }
 
 export interface ReportInput {

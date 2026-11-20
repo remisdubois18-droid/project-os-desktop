@@ -449,6 +449,13 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   `src/renderer/features/reports/ReportsCockpitCard.tsx` l. 12), pour une seule règle (CH-12) ; à défaut, la coordination accorde
   à BAO-7 un passage borné sur `dashboard-print.ts`. Source : `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au
   coordinateur ».
+  - **Réponse de BAO-7 (2026-11-20, session BAO-16-R2)** : faite dans le noyau, **aucun passage sur `dashboard-print.ts`
+    n'est nécessaire**. À lire par BAO-16 (E3) : `weatherCardText(report | null)` et `WEATHER_CARD_EMPTY`,
+    `src/core/reports/weather.ts` (exportés par `src/core/reports`). Entrée : le `report` de `report.latest` (ou `null`
+    sans point). Sortie : `{ kind: 'empty', lines: ['Aucun point d’avancement.'] }`, ou `{ kind: 'point', level, symbol,
+    label, weather: '⛅ À surveiller', point: 'Point du 19/11/2026 · Camille', note: string | null, lines }` ; `lines` est
+    exactement le texte de l'encart, ligne par ligne, dans l'ordre de l'écran (météo, point, commentaire s'il n'est pas vide).
+    L'encart (`ReportsCockpitCard.tsx`) rend désormais ces valeurs ; même rendu (essais de l'écran et e2e verts).
 
 ## Questions au propriétaire
 
@@ -654,3 +661,31 @@ fichiers partagés ou bornés : `context.ts` (mon type `ContextReport`, ligne `s
 (le lecteur reste filtré élément par élément) ; points de l'ancienne forme : « fait depuis » à compléter. Non fait
 (orchestrateur) : D1 à D13, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+
+### Demande reçue BAO-16-R2 (2026-11-20) — texte de la météo de l'encart fourni par le noyau
+
+Partie de `claude/scr-integration` à `a992ee74`. Seule cette demande : étapes 2 b (PDF) et 3 (colonne du portefeuille) non
+lancées.
+
+- **UC servis** : UC-15 (encart « Météo du projet », règle unique pour l'écran et l'export du tableau de bord, CH-12). Aucun UC
+  clos.
+- **Fichiers modifiés (tous attribués)** : `src/core/reports/weather.ts` (ajout de `WEATHER_CARD_EMPTY`, `WeatherCardSource`,
+  `WeatherCardText`, `weatherCardText` ; pur, n'emploie que `weatherText`, `WEATHER_DISPLAY` et `formatDateFr` existants) ;
+  `src/renderer/features/reports/ReportsCockpitCard.tsx` (l'encart rend `weatherCardText`, plus de texte écrit à l'écran) ;
+  `src/renderer/features/reports/Weather.tsx` (commentaire d'en-tête seulement) ; `tests/unit/bao-7-meteo.test.ts`
+  (quatre essais de la règle) ; `tests/unit-web/bao-7-meteo-ecrans.test.ts` (trois essais : les lignes de l'encart rendu
+  sont celles de l'aide, avec point, sans commentaire, sans point) ; cette fiche. Aucun fichier partagé, aucun contrat,
+  aucun passage borné touché ; aucun fichier nouveau qui lit ou écrit (gardes statiques t4/t5/f1a/f3 non concernées).
+- **Rouge d'abord** : `npx vitest run tests/unit/bao-7-meteo.test.ts tests/unit-web/bao-7-meteo-ecrans.test.ts` avant
+  l'aide : `Test Files 2 failed (2)`, `Tests 7 failed | 15 passed (22)` (`WEATHER_CARD_EMPTY` indéfini, `weatherCardText`
+  absent).
+- **Vert** : même commande : `Tests 22 passed (22)`. `npx vitest run` des `bao-7-*` (unité, écrans, intégration) et de
+  `tests/unit/onglets-projet-garde.test.ts` : `Test Files 12 passed (12)`, `Tests 77 passed (77)`. `npm run typecheck` :
+  sans erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-meteo.spec.ts` : `1 passed (7.2s)`.
+- **Mutations tuées (5)** : commentaire retiré de `lines` (2 rouges) ; séparateur « · » changé (2) ; phrase de l'encart vide
+  écrite en dur à l'écran (2) ; écran qui écrit la date brute au lieu de la règle (3) ; commentaire vide rendu non nul (2).
+- **Limites** : la règle porte le texte de l'encart (météo, point, commentaire) ; la mise en page du tableau dans le fichier
+  reste à BAO-16 (E3). `point` contient le nom du dernier auteur (`updatedBy`), comme l'encart. Suite complète non relancée.
+- **Demandes / questions** : aucune nouvelle. Guide non modifié (rien ne change pour la personne).
+
