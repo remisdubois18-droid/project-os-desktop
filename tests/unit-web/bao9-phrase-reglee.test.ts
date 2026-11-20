@@ -70,13 +70,13 @@ describe('panneau « messagerie du projet » : prérempli de la phrase réglée 
 });
 
 describe('réglage de la phrase (projet et espace)', () => {
-  it('projet sans réglage : point de départ = phrase de l’espace ; « Enregistrer » inactif tant que rien n’est changé', () => {
+  it('projet sans réglage : point de départ = phrase de l’espace ; « Régler » inactif tant que rien n’est changé', () => {
     const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(null, ESPACE), canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(html).toContain('Phrase d’envoi du compte rendu (projet)');
     expect(html).toContain(`>${ESPACE}</textarea>`);
     expect(html).toContain('Phrase employée avec une pièce jointe : phrase de l’espace');
     expect(html).toContain('Rien n’est réglé ici : le champ montre la phrase de l’espace');
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Enregistrer pour ce projet<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Régler pour ce projet<\/button>/);
     expect(html).not.toContain('Revenir à la phrase de l’espace');
     // v2 : la liste fermée et la règle des crochets, en une phrase près du champ.
     expect(html).toContain(PHRASE_SYNTAX_HELP);
@@ -95,7 +95,7 @@ describe('réglage de la phrase (projet et espace)', () => {
   it('espace : point de départ = phrase du produit ; « Revenir à la phrase du produit » quand elle est réglée', () => {
     const unset = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(null) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(unset).toContain(`>${MINUTES_MAIL_PHRASES.piece.body}</textarea>`);
-    expect(unset).toContain('Enregistrer pour l’espace');
+    expect(unset).toContain('Régler pour l’espace');
     const set = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(ESPACE) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(set).toContain('Revenir à la phrase du produit');
   });
@@ -103,7 +103,7 @@ describe('réglage de la phrase (projet et espace)', () => {
   it('sans droit de régler : phrase employée en lecture seule, aucun champ, le droit nommé', () => {
     const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(PROJET, ESPACE), canSet: false, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(html).not.toContain('<textarea');
-    expect(html).not.toContain('Enregistrer');
+    expect(html).not.toContain('Régler pour');
     expect(html).toContain(`data-mailsend-phrase-readonly="true">${PROJET}</pre>`);
     expect(html).toContain('Régler la phrase du projet demande le droit de modifier les communications du projet.');
   });
