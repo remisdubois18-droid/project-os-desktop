@@ -1,10 +1,12 @@
 /**
  * Service des temps passés (BAO-4, UC-18). Tables **propres au poste** tant que le partage en équipe est en pause.
  *
- * Droits (fiche BAO-4 ; question 1 répondue par le propriétaire le 2026-11-19, D-260 : un compte en lecture seule ne saisit pas) —
+ * Droits (fiche BAO-4 ; réponses du propriétaire : 2026-11-19, D-260, un Observateur ne saisit pas ; 2026-11-20, D-261, un Valideur
+ * saisit ses propres temps, pas ceux des autres, même sans droit de modifier les éléments) —
  * **saisir ses temps** (`timesheets.set`) et **réestimer** (`timesheets.setRemaining`) sont des écritures ordinaires du catalogue (groupe
- * des éléments, portée : le projet) : le contrôle d'accès refuse, avant ce service, tout compte qui ne modifie pas les éléments du
- * projet (Observateur, Valideur). Les lectures restent toujours permises au catalogue ; le service décide alors lui-même, pour le
+ * des éléments, portée : le projet). Ce sont des **droits nommés**, portés par les rôles : par l'écriture des éléments (Contributeur,
+ * Responsable de projet, Administrateur) ou **par leur nom** (Valideur, rôle sur mesure). Le contrôle d'accès refuse, avant ce service,
+ * tout compte dont aucun rôle ne les porte dans le projet (Observateur). Aucun rôle n'est reconnu ici par son nom. Les lectures restent toujours permises au catalogue ; le service décide alors lui-même, pour le
  * compte de l'appel, **à blanc et sans trace** (`reads.ts`) :
  *   - **par élément** : un temps, un total ou une réestimation d'un élément que le compte ne lit pas (décision de lecture d'`items.get`)
  *     n'est ni rendu, ni compté, ni écrit ; élément inconnu, supprimé, d'un autre projet ou non lu : **le même refus** (`UNKNOWN_ITEM`) ;

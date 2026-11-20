@@ -486,10 +486,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // élément (décision de lecture d'`items.get` : rien d'un élément non lu ; élément ou projet inconnu ou non lu, même refus), et par
   // personne (le détail d'une autre personne exige « Saisir les temps d'une autre personne » sur le projet). Sans cela, un compte limité
   // à un type d'élément ne lirait pas sa propre feuille.
-  // Saisir ses temps et réestimer (réponse du propriétaire, 2026-11-19, D-260 : « Non, lecture seule ») : seul un compte qui peut modifier
-  // les éléments du projet le fait — écriture ordinaire du groupe « items » (celui d'`items.update`), portée : le projet (une saisie vise
-  // plusieurs éléments). L'Observateur et le Valideur lisent seulement ; le Contributeur, le Responsable de projet et l'Administrateur
-  // saisissent. Le service garde ses contrôles par élément (lu ou non) et par personne (la sienne ; personne en charge de l'élément).
+  // Saisir ses temps et réestimer : écritures ordinaires du groupe « items » (celui d'`items.update`), portée : le projet (une saisie vise
+  // plusieurs éléments). Ce sont deux **droits nommés**, portés par les rôles qui saisissent : par l'écriture des éléments (Contributeur,
+  // Responsable de projet, Administrateur) ou par leur nom, sans aucune écriture d'élément (Valideur ; rôle sur mesure). Réponses du
+  // propriétaire : 2026-11-19, D-260, l'Observateur lit seulement (« Non, lecture seule ») ; 2026-11-20, D-261, le Valideur saisit « ses
+  // propres temps », pas ceux des autres. Aucune règle ne cite un rôle : seul le droit compte. « Pour une autre personne » reste
+  // `timesheets.setFor`, inchangé. Le service garde ses contrôles par élément (lu ou non) et par personne (la sienne ; personne en charge).
   'timesheets.week': {
     ...always('Lire sa feuille de temps de la semaine dans un projet', 'finance', 'Le service ne rend que les temps de la personne du compte, sur les seuls éléments que ce compte lit ; ceux d’une autre personne exigent « Saisir les temps d’une autre personne » sur le projet.'),
     callerChecked: true,

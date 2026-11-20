@@ -1,8 +1,9 @@
 /**
  * BAO-4 étape 1 sur l'application assemblée (UC-18) — onglet « Temps » d'un projet : saisie d'une semaine dans la grille, correction,
  * réestimation du reste à faire, tableau « prévu, réalisé, reste à faire, écart » juste ; puis, en espace d'équipe, chacun voit les
- * siens, le Responsable de projet voit le détail, l'Observatrice lit sa feuille sans pouvoir saisir (D-260), et aucune lecture de
- * l'écran n'inscrit de refus au Journal.
+ * siens, le Responsable de projet voit le détail, l'Observatrice lit sa feuille sans pouvoir saisir (D-260), la Valideuse saisit ses
+ * propres temps et le reste de l'élément dont elle a la charge, sans choix d'une autre personne (D-261), et aucune lecture de l'écran
+ * n'inscrit de refus au Journal.
  * Semaine écrite en dur (lundi 16 au dimanche 22 novembre 2026), choisie à l'écran par « Aller à la semaine du ».
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -25,6 +26,11 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
+/**
+ * Le droit nommé de la saisie (D-261), ajouté au rôle prédéfini « Valideur » de l'essai : tant que la Demande D14 de la fiche (deux lignes
+ * dans `src/core/access/presets.ts`, hors de ce chantier) n'est pas versée, le préréglage seul ne le porte pas. Sans effet une fois versée.
+ */
+const VALIDEUR_OWN_TIMES: readonly string[] = ['timesheets.set', 'timesheets.setRemaining'];
 const WED = '2026-11-18';
 const cell = (page: Page, item: string, day: string) => page.getByLabel(`${item}, ${day}, temps en j`);
 
@@ -193,7 +199,7 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   await app.close();
 });
 
-test('espace d’équipe : chacun voit et saisit les siens, le Responsable de projet voit le détail, l’Observatrice lit seulement ; aucun refus inscrit par l’écran', async () => {
+test('espace d’équipe : chacun voit et saisit les siens, le Responsable de projet voit le détail, l’Observatrice lit seulement, la Valideuse saisit les siens ; aucun refus inscrit par l’écran', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -201,9 +207,11 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   const olgaPerson = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Olga' })).people.find((p) => p.name === 'Olga')!.id;
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   await sansCodeSurCePoste(page);
-  const account = async (name: string, preset: string, personId = w.person(name)) => {
+  const veraPerson = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Véra' })).people.find((p) => p.name === 'Véra')!.id;
+  const account = async (name: string, preset: string, personId = w.person(name), more: readonly string[] = []) => {
     const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions: ACCESS_PRESETS.find((p) => p.key === preset)!.permissions });
+    const permissions = [...ACCESS_PRESETS.find((p) => p.key === preset)!.permissions, ...more.map((method) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } }))];
+    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions });
     await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
     // La personne de la liste, inscrite avant le passage en équipe, est liée à son compte.
     await api(page, 'people.setAccount', { id: personId, accountId: acc.id });
@@ -212,6 +220,8 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   const paul = await account('Paul', 'responsable-projet');
   const claire = await account('Claire', 'contributeur');
   const olga = await account('Olga', 'observateur', olgaPerson);
+  // Véra : le rôle prédéfini « Valideur », avec le droit nommé de saisir ses temps (D-261).
+  const vera = await account('Véra', 'valideur', veraPerson, VALIDEUR_OWN_TIMES);
   const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
   const fromSeq = before[0]?.seq ?? 0;
 
@@ -290,6 +300,36 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez vos propres temps, sans pouvoir en saisir');
   await expect(page.locator('[data-timesheets="tableau"] tbody tr[data-item="A-2"] [data-col="mes-temps"]')).toHaveText('0,5');
   await shot(page, 'bao4-temps-05-observatrice', { hideNotifications: true });
+
+  // Véra, Valideuse (réponse du propriétaire, D-261 : « Oui, ses propres temps ») : elle ne modifie aucun élément, mais saisit ses temps
+  // et réestime le reste de l'élément dont elle a la charge ; aucun choix d'une autre personne.
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await api(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Visa', fields: { responsable: 'Véra', charge: 3 } });
+  await api(page, 'access.selectAccount', { accountId: vera });
+  await expect(page.getByTestId('current-account')).toContainText('Véra');
+  await openTab(page);
+  const own = page.locator('[data-timesheets="grille"]');
+  await expect(own.locator('caption')).toContainText('Temps de Véra');
+  await expect(page.getByLabel('Personne', { exact: true })).toHaveCount(0);
+  await expect(own.locator('tbody input')).toHaveCount(21);
+  await expect(own.locator('tbody input:disabled')).toHaveCount(0);
+  await expect(page.locator('[data-timesheets="lecture-seule"]')).toHaveCount(0);
+  await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez et saisissez vos propres temps');
+  await cell(page, 'A-3 Visa', 'lundi 16 novembre').fill('1');
+  await cell(page, 'A-1 Migration', 'mercredi 18 novembre').fill('0,5');
+  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
+  await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeDisabled();
+  await expect(cell(page, 'A-3 Visa', 'lundi 16 novembre')).toHaveValue('1');
+  const veraTable = page.locator('[data-timesheets="tableau"]');
+  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="mes-temps"]')).toHaveText('1');
+  await expect(veraTable.locator('tbody tr[data-item="A-1"] [data-col="mes-temps"]')).toHaveText('0,5');
+  // Réestimation : offerte sur « Visa » seulement ; le détail par personne ne lui est pas rendu.
+  await expect(veraTable.getByRole('button', { name: 'Réestimer' })).toHaveCount(1);
+  await page.getByLabel('Reste à faire réestimé de A-3 Visa, en j').fill('4');
+  await veraTable.locator('tbody tr[data-item="A-3"]').getByRole('button', { name: 'Réestimer' }).click();
+  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="reste"]')).toHaveText('4');
+  await expect(veraTable.locator('details')).toHaveCount(0);
+  await shot(page, 'bao4-temps-06-valideuse', { hideNotifications: true });
 
   // Aucun refus inscrit au Journal par ces écrans.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
