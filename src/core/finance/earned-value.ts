@@ -6,7 +6,8 @@
  *     **au prorata de ses jours de travail jusqu'à la date d'état incluse** (jours du calendrier si `calendar` vaut `null`) ;
  *     une ligne budgétaire compte son prévu si sa date est au plus tard la date d'état ;
  *   - VA (valeur acquise) = Σ (avancement × coût budgété total de la tâche) + Σ (prévu des lignes terminées) ;
- *   - CR (coût réel) = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ réalisé des lignes datées jusqu'à cette date ;
+ *   - CR (coût réel) = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ réalisé des lignes datées jusqu'à cette date,
+ *     éléments écartés compris (D-264 : l'argent déjà dépensé compte, même pour une tâche annulée) ;
  *   - écart de coût = VA − CR ; écart de délai = VA − VP ; CPI = VA ÷ CR ; SPI = VA ÷ VP ; diviseur nul → `null` (« non calculable »,
  *     jamais 0 ni l'infini) ;
  *   - budget à l'achèvement = Σ coûts budgétés des tâches + Σ prévu des lignes ; projection = budget à l'achèvement ÷ CPI, calculée
@@ -21,9 +22,11 @@
  * `distributeLoad` (`workload.ts`) : aucune seconde répartition ici. Les bornes facultatives `start` / `end` de la tâche limitent le
  * prorata de la période en cours aux jours que la tâche y couvre (une tâche finie le 10 n'est pas comptée au prorata du mois le 16).
  *
- * Éléments écartés (annulés, sans coût, sans date, sans avancement) : hors de **tous** les chiffres (VP, VA, CR, budget), pour que
- * les indices comparent les mêmes éléments ; leur nombre et leur réalisé sont rendus avec la raison. La sortie n'est faite que
- * d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
+ * Éléments écartés (annulés, sans coût, sans date, sans avancement) : hors de la VP, de la VA et du budget à l'achèvement ; leur
+ * réalisé **daté jusqu'à la date d'état incluse** entre dans le CR (D-264, relance de la fiche) — le CPI baisse de l'argent dépensé
+ * sans valeur acquise en face. Un réalisé sans date (de tout élément) ou daté après la date d'état reste hors du CR, et dit à part
+ * (D-265, question 6 : aucun refus à la saisie). Leur nombre et leurs deux montants (compté, non compté) sont rendus avec la
+ * raison. La sortie n'est faite que d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
  */
 import type { WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
@@ -33,7 +36,7 @@ import { periodOf, periodsBetween } from './workload';
 
 /* ------------------------------------------------------------------------------------------------------------------ Entrées */
 
-/** Montant réel daté (réalisé valorisé d'une tâche). `date: null` : écarté du coût réel, et dit. */
+/** Montant réel daté (réalisé valorisé d'une tâche). `date: null` : hors du coût réel, et dit. */
 export interface EarnedValueActual {
   date: string | null;
   amount: number;
@@ -56,7 +59,7 @@ export interface EarnedValueTaskInput {
   remaining?: number | null;
   /** Réalisé valorisé daté. */
   actuals: readonly EarnedValueActual[];
-  /** Tâche annulée : hors du calcul. */
+  /** Tâche annulée : hors de la VP, de la VA et du budget ; son réalisé daté jusqu'à la date d'état compte au CR. */
   cancelled?: boolean;
 }
 
@@ -89,8 +92,10 @@ export interface EarnedValueExclusion {
   kind: 'task' | 'line' | 'actual';
   reason: EarnedValueExclusionReason;
   count: number;
-  /** Réalisé de ces éléments, hors du coût réel. */
-  actualAmount: number;
+  /** Réalisé de ces éléments daté jusqu'à la date d'état incluse : compté au coût réel (D-264). */
+  countedActual: number;
+  /** Réalisé de ces éléments sans date ou daté après la date d'état : hors du coût réel. */
+  uncountedActual: number;
   text: string;
 }
 
@@ -192,8 +197,6 @@ function progressOf(t: EarnedValueTaskInput): number | null {
   return t.done === false ? 0 : null;
 }
 
-const actualSum = (actuals: readonly EarnedValueActual[]) => actuals.reduce((acc, a) => acc + (finite(a.amount) ? a.amount : 0), 0);
-
 const REASON_TEXT: Record<EarnedValueExclusionReason, { task: [string, string]; line: [string, string]; actual: [string, string] }> = {
   cancelled: {
     task: ['tâche annulée', 'tâches annulées'],
@@ -241,25 +244,47 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   if (!isIsoDate(input.asOf)) throw new RangeError(`Date d’état invalide : ${String(input.asOf)} (attendu AAAA-MM-JJ).`);
   const kind = input.periodKind;
   const asOf = dayNumber(input.asOf);
-  const exclusions = new Map<string, EarnedValueExclusion>();
-  const exclude = (k: EarnedValueExclusion['kind'], reason: EarnedValueExclusionReason, amount: number) => {
+  /** Réalisé d'un élément écarté : compté (daté ≤ date d'état), sans date, ou daté après la date d'état. */
+  interface Tally {
+    kind: EarnedValueExclusion['kind'];
+    reason: EarnedValueExclusionReason;
+    count: number;
+    counted: number;
+    undated: number;
+    late: number;
+  }
+  const exclusions = new Map<string, Tally>();
+  /** Réalisé daté des éléments écartés, jusqu'à la date d'état incluse : au CR et dans les séries (D-264). */
+  const excludedActuals: { day: number; amount: number }[] = [];
+  const exclude = (
+    k: EarnedValueExclusion['kind'],
+    reason: EarnedValueExclusionReason,
+    actuals: readonly { date: string | null; amount: number | null }[],
+  ) => {
     const id = `${k}:${reason}`;
-    const e = exclusions.get(id) ?? { kind: k, reason, count: 0, actualAmount: 0, text: '' };
+    const e = exclusions.get(id) ?? { kind: k, reason, count: 0, counted: 0, undated: 0, late: 0 };
     e.count += 1;
-    e.actualAmount += amount;
+    for (const a of actuals) {
+      if (!finite(a.amount) || a.amount === 0) continue;
+      if (!a.date || !isIsoDate(a.date)) e.undated += a.amount;
+      else if (dayNumber(a.date) > asOf) e.late += a.amount;
+      else {
+        e.counted += a.amount;
+        excludedActuals.push({ day: dayNumber(a.date), amount: a.amount });
+      }
+    }
     exclusions.set(id, e);
   };
 
   /* Tâches comptées. */
   const tasks: CountedTask[] = [];
   for (const t of input.tasks) {
-    const spentAmount = actualSum(t.actuals);
     if (t.cancelled) {
-      exclude('task', 'cancelled', spentAmount);
+      exclude('task', 'cancelled', t.actuals);
       continue;
     }
     if (!finite(t.cost) || t.cost <= 0) {
-      exclude('task', 'noCost', spentAmount);
+      exclude('task', 'noCost', t.actuals);
       continue;
     }
     const raw = Object.entries(t.shares ?? {}).flatMap(([key, amount]) => {
@@ -268,12 +293,12 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     });
     const rawTotal = raw.reduce((acc, s) => acc + s.amount, 0);
     if (raw.length === 0 || rawTotal <= 0) {
-      exclude('task', 'undated', spentAmount);
+      exclude('task', 'undated', t.actuals);
       continue;
     }
     const progress = progressOf(t);
     if (progress === null) {
-      exclude('task', 'noProgress', spentAmount);
+      exclude('task', 'noProgress', t.actuals);
       continue;
     }
     const factor = t.cost / rawTotal;
@@ -281,7 +306,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     for (const a of t.actuals) {
       if (!finite(a.amount)) continue;
       if (a.date && isIsoDate(a.date)) actuals.push({ day: dayNumber(a.date), amount: a.amount });
-      else exclude('actual', 'undated', a.amount);
+      else exclude('actual', 'undated', [a]);
     }
     tasks.push({
       cost: t.cost,
@@ -299,9 +324,10 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   for (const l of input.lines) {
     const actual = finite(l.actual) ? l.actual : 0;
     const planned = finite(l.planned) ? l.planned : 0;
-    if (l.cancelled) exclude('line', 'cancelled', actual);
-    else if (planned === 0 && actual === 0) exclude('line', 'noCost', actual);
-    else if (!l.date || !isIsoDate(l.date)) exclude('line', 'undated', actual);
+    const own = [{ date: l.date, amount: actual }];
+    if (l.cancelled) exclude('line', 'cancelled', own);
+    else if (planned === 0 && actual === 0) exclude('line', 'noCost', own);
+    else if (!l.date || !isIsoDate(l.date)) exclude('line', 'undated', own);
     else lines.push({ planned, actual, day: dayNumber(l.date), done: l.done });
   }
 
@@ -327,6 +353,9 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       ac += l.actual;
     }
   }
+  let excludedSpent = 0;
+  for (const a of excludedActuals) excludedSpent += a.amount; // déjà bornés à la date d'état
+  ac += excludedSpent;
   const plannedValue = roundAmount(pv);
   const earnedValue = roundAmount(ev);
   const actualCost = roundAmount(ac);
@@ -344,6 +373,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     for (const a of t.actuals) if (a.day <= asOf) days.push(a.day);
   }
   for (const l of lines) days.push(l.day);
+  for (const a of excludedActuals) days.push(a.day);
   let periods: WorkloadPeriod[] = [];
   if (days.length > 0) {
     // Boucle et non `Math.min(...days)` : l'étalement des arguments lève une RangeError au-delà d'environ 100 000 dates
@@ -375,6 +405,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
         if (l.day <= asOf) actual += l.actual;
       }
     }
+    for (const a of excludedActuals) if (a.day >= ps && a.day <= pe) actual += a.amount;
     plannedRun += planned;
     if (status !== 'future') actualRun += actual;
     return {
@@ -391,17 +422,31 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   /* Éléments écartés : ordre stable (tâches, lignes, réalisés ; raisons dans l'ordre de contrôle). */
   const order: EarnedValueExclusion['kind'][] = ['task', 'line', 'actual'];
   const reasons: EarnedValueExclusionReason[] = ['cancelled', 'noCost', 'undated', 'noProgress'];
-  const excluded = [...exclusions.values()]
+  const date = formatDateFr(input.asOf);
+  const excluded: EarnedValueExclusion[] = [...exclusions.values()]
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || reasons.indexOf(a.reason) - reasons.indexOf(b.reason))
     .map((e) => {
       const [one, many] = REASON_TEXT[e.reason][e.kind];
-      const amount = roundAmount(e.actualAmount);
-      const spentText = amount !== 0 ? ` ; réalisé non compté : ${formatAmount(amount)}` : '';
-      return { ...e, actualAmount: amount, text: `${e.count} ${e.count > 1 ? many : one} : hors de la valeur acquise${spentText}.` };
+      const counted = roundAmount(e.counted);
+      const undated = roundAmount(e.undated);
+      const late = roundAmount(e.late);
+      const parts = [
+        counted !== 0 ? `réalisé compté au coût réel : ${formatAmount(counted)}` : null,
+        undated !== 0 ? `réalisé sans date, non compté : ${formatAmount(undated)}` : null,
+        late !== 0 ? `réalisé daté après le ${date}, non compté : ${formatAmount(late)}` : null,
+      ].filter((x): x is string => x !== null);
+      return {
+        kind: e.kind,
+        reason: e.reason,
+        count: e.count,
+        countedActual: counted,
+        uncountedActual: roundAmount(e.undated + e.late),
+        text: `${e.count} ${e.count > 1 ? many : one} : hors de la valeur acquise${parts.map((x) => ` ; ${x}`).join('')}.`,
+      };
     });
 
   /* Explications écrites. */
-  const date = formatDateFr(input.asOf);
+  const excludedSpentRounded = roundAmount(excludedSpent);
   const calendarDays = input.calendar === null;
   const dayWord = calendarDays ? 'jours du calendrier (jours de travail non lus)' : 'jours de travail';
   const notComputable = (what: string, zero = 'nul') => `non calculable : ${what} est ${zero}`;
@@ -416,7 +461,11 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'actualCost',
-      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le réalisé des lignes budgétaires datées jusqu’à cette date.`,
+      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le réalisé des lignes budgétaires datées jusqu’à cette date${
+        excludedSpentRounded !== 0
+          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
+          : ''
+      } ; un réalisé sans date n’est pas compté.`,
     },
     { key: 'costVariance', text: `Écart de coût : ${formatAmount(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
     { key: 'scheduleVariance', text: `Écart de délai : ${formatAmount(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },
@@ -425,7 +474,9 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       text:
         cpi === null
           ? `Indice de coût (CPI) ${notComputable('le coût réel')}.`
-          : `Indice de coût (CPI) : ${formatIndex(cpi)} — valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu.`,
+          : `Indice de coût (CPI) : ${formatIndex(cpi)} — valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu.${
+              excludedSpentRounded !== 0 ? ' Le coût réel compte aussi l’argent dépensé sur des éléments écartés de la valeur acquise.' : ''
+            }`,
     },
     {
       key: 'spi',
