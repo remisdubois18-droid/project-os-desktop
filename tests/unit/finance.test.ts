@@ -227,13 +227,13 @@ describe('charge par ressource', () => {
     expect(w.alerts).toEqual([
       { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité du projet de 5 j (dépassement de 1 j).' },
     ]);
-    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus (1 élément terminé ignoré)');
+    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré)');
   });
 
-  it('compte les objets terminés si la méthode le demande', () => {
+  it('la case `includeDone` est sans effet sur l’onglet « Charge »', () => {
     const cfg = { ...state, config: { ...state.config!, workload: { ...state.config!.workload!, includeDone: true } } };
     const w = computeWorkload(def, cfg, actions, {});
-    expect(w.resources.find((r) => r.resource === 'Alice')!.total).toBe(19);
+    expect(w.resources.find((r) => r.resource === 'Alice')!.total).toBe(9);
   });
 
   it('sans aucune charge : aucune période', () => {
