@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -47,7 +48,7 @@ async function openSpace(page: Page, s: { workspaces: string }, name: string) {
 async function openTab(page: Page) {
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Chantier' }).first().click();
-  await page.getByRole('tab', { name: 'Temps', exact: true }).click();
+  await ongletProjet(page, 'Temps', { exact: true });
   await page.getByLabel('Aller à la semaine du').fill(WED);
   await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 16 au 22 novembre 2026');
 }

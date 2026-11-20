@@ -170,7 +170,7 @@ export const EXCEPTIONS: readonly Exception[] = [
  * ligne, l'essai « chaque exception et chaque fichier en attente… sert encore » échoue (« retirer la ligne »).
  */
 export const EN_ATTENTE_CHANTIERS_ACTIFS: readonly { fichier: string; chantier: string }[] = [
-  { fichier: 'tests/e2e/bao4-temps.spec.ts', chantier: 'BAO-4 (relance en cours)' },
+  // Vide depuis l'intégration (D-261) : `bao4-temps.spec.ts` adapté par l'orchestrateur après la relance 3 de BAO-4.
 ];
 
 /* ------------------------------------------------------------------ relevé */
