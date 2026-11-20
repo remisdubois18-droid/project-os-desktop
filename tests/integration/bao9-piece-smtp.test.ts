@@ -80,6 +80,7 @@ beforeEach(async () => {
   boxId = await mailbox(projectId);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   env.cleanup();
 });
@@ -116,6 +117,8 @@ describe('BAO-9 étape 2 — messagerie du projet (SMTP) : compte rendu publié 
 
   it('version publiée en Word : le serveur reçoit, octet pour octet, le message de l’aperçu ; pièce identique à l’export ; trace et Journal sans contenu', async () => {
     await publish();
+    // Horloge figée : l'export Word porte l'heure de l'export (demande D8) ; l'aperçu et l'envoi ont ici la même.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:20.000Z') });
     const input = withPiece({ version: 1, format: 'docx' });
     const shown = await preview(input);
     expect(shown.attachment).toMatchObject({ fileName: expect.stringMatching(/^CR-.+-v1\.docx$/), format: 'docx', version: 1, latestVersion: 1 });
@@ -308,7 +311,7 @@ describe('BAO-9 étape 2 — messagerie du projet (SMTP) : compte rendu publié 
 
   it('serveur qui refuse le message : échec tracé sans la pièce, dossier de travail effacé, l’accord resservira', async () => {
     await publish();
-    const input = withPiece({ version: 1, format: 'docx' });
+    const input = withPiece({ version: 1, format: 'html' }); // page web : export reproductible (Word : demande D8)
     const shown = await preview(input);
     sim.fail = { data: true };
     await expect(send(input, shown.fingerprint)).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -361,6 +364,60 @@ describe('BAO-9 étape 2 — messagerie du projet (SMTP) : compte rendu publié 
   });
 });
 
+describe('BAO-9 étape 2 — délai entre l’aperçu et l’envoi (demande D8 : export Word non reproductible)', () => {
+  /** Aperçu, puis envoi sept secondes plus tard, dans la même minute (horloge figée puis avancée). */
+  async function sendAfterDelay(format: 'docx' | 'html') {
+    await publish();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:20.000Z') });
+    try {
+      const input = withPiece({ version: 1, format });
+      const shown = await preview(input);
+      vi.setSystemTime(new Date('2026-11-20T10:00:27.000Z'));
+      await send(input, shown.fingerprint);
+      expect(sim.received).toHaveLength(1);
+      expect(sim.received[0]!.data).toBe(shown.message);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('page web : envoi sept secondes après l’aperçu, dans la même minute → part, égal à l’aperçu', async () => {
+    await sendAfterDelay('html');
+  });
+
+  // Défaut constaté hors des fichiers de BAO-9 (`meetings/minutes-export.ts`, `docxBytes` : entrées du paquet datées de
+  // l'instant de l'export, par tranche de deux secondes) : deux exports Word de la même version publiée diffèrent, donc
+  // l'empreinte change et l'envoi est refusé (« revoyez l’aperçu »), par SMTP comme par Microsoft 365. Rien ne part
+  // (refus prudent). Essai attendu en échec tant que la demande D8 n'est pas appliquée ; à ce moment il deviendra
+  // rouge : retirer alors `.fails`.
+  it.fails('document Word : envoi sept secondes après l’aperçu, dans la même minute → devrait partir (D8)', async () => {
+    await sendAfterDelay('docx');
+  });
+
+  it('document Word, aujourd’hui : le refus est net, rien ne part, aucun dossier de travail ne reste', async () => {
+    await publish();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:20.000Z') });
+    try {
+      const input = withPiece({ version: 1, format: 'docx' });
+      const shown = await preview(input);
+      vi.setSystemTime(new Date('2026-11-20T10:00:27.000Z'));
+      const outcome = await send(input, shown.fingerprint).then(
+        () => 'sent',
+        (e: { code?: string; message?: string }) => `${e.code} ${e.message}`,
+      );
+      // Soit l'export est devenu reproductible (D8 appliquée) et le message part, égal à l'aperçu ; soit le refus est net.
+      if (outcome === 'sent') expect(sim.received[0]!.data).toBe(shown.message);
+      else {
+        expect(outcome).toMatch(/^CONFLICT .*revoyez l’aperçu\. Rien n’a été envoyé\./);
+        expect(sim.received).toHaveLength(0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(workFolders()).toEqual([]);
+  });
+});
+
 describe('BAO-9 étape 2 — pièce jointe par SMTP et droits du compte', () => {
   it('en équipe : la réunion et le compte rendu sont lus avec les droits du compte qui envoie', async () => {
     await publish();
@@ -372,7 +429,7 @@ describe('BAO-9 étape 2 — pièce jointe par SMTP et droits du compte', () => 
     await app.call('access.selectAccount', { accountId: sender.id });
     const plain = await preview(mail());
     expect(plain.attachment ?? null).toBeNull();
-    const input = withPiece({ version: 1, format: 'docx' });
+    const input = withPiece({ version: 1, format: 'html' }); // page web : export reproductible (Word : demande D8)
     await expect(preview(input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(send(input, 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(sim.received).toHaveLength(0);
