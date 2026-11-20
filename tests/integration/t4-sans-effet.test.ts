@@ -141,6 +141,9 @@ const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
   'src/renderer/features/projects/views/board-copy-run.ts',
   'src/renderer/features/projects/views/use-board-copy.ts',
+  // BAO-18 étape B, relance 1 (D-262) : la duplication d'un projet lit l'archive (`board.getArchive`, sans trace) pour écarter les cartes archivées, comme T9b.
+  'src/core/domain/project-copy.ts',
+  'src/renderer/features/projects/project-copy/project-copy-run.ts',
   'src/backend/modules/boards/',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-archive.ts',
