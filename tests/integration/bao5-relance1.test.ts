@@ -91,8 +91,9 @@ describe('BAO-5 relance 1 — point 1 : la charge par personne vient du serveur,
     for (const l of r.loads) expect(Object.keys(l).sort()).toEqual(['load', 'name', 'personId']);
     const text = JSON.stringify(r);
     for (const secret of ['457', '311', 'unratedLoad', 'cost":{']) expect(text, secret).not.toContain(secret);
-    // La même charge que l'onglet « Charge ».
-    expect((await s.a.call('finance.workload', { projectId: s.alpha.id })).resources.map((x) => [x.resource, x.total])).toEqual([['Marie Durand', 9.34], ['Paul Petit', 0.66]]);
+    // D-264 q. 11 (lecture d'ORCH) : l'onglet « Ressources » montre la charge totale par personne, terminées comprises ;
+    // l'onglet « Charge » montre le reste à faire, terminées exclues (« Fini » n'y compte pas). Les deux chiffres diffèrent.
+    expect((await s.a.call('finance.workload', { projectId: s.alpha.id })).resources.map((x) => [x.resource, x.total])).toEqual([['Marie Durand', 1.34], ['Paul Petit', 0.66]]);
     expect(denials(s.a)).toBe(before);
   }, 60_000);
 
