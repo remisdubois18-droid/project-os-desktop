@@ -189,6 +189,11 @@ export class TimesheetsService {
     return name === null ? null : dir.people.find((p) => normalizeName(p.name) === name) ?? null;
   }
 
+  /** Jour **local** du poste (comme les réunions et les rapports) : départ du reste à faire (R-a) et jour de référence de « À replanifier » (R-d). */
+  private today(): string {
+    return toIsoDate(new Date(this.s.now()));
+  }
+
   /**
    * Étape 2 — restes à faire connus du projet pour la **charge** (clé `TIMESHEETS_REMAINING_SERVICE`, lue par `finance.workload` et par
    * le recalcul du contrôle d'accès en lecture partielle) : par élément ouvert qui a des temps comptés ou un reste réestimé, son reste
@@ -197,11 +202,6 @@ export class TimesheetsService {
    * lecture partielle y passe sa décision de lecture, rien d'un élément non lu n'entre dans le calcul. Ce lecteur ne décide aucun
    * droit lui-même : il n'est appelé que par des services du serveur, jamais par une méthode de l'API. Jamais d'erreur : `null`.
    */
-  /** Jour **local** du poste (comme les réunions et les rapports) : départ du reste à faire (R-a) et jour de référence de « À replanifier » (R-d). */
-  private today(): string {
-    return toIsoDate(new Date(this.s.now()));
-  }
-
   remainingForWorkload(projectId: string, reads?: (itemId: string) => boolean): WorkloadRemaining | null {
     try {
       const project = this.s.projects.get(projectId);

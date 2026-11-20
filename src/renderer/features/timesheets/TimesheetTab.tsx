@@ -29,8 +29,10 @@ import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { applyEnd, buildReplan, loadReplan, type ReplanEntry } from './replan';
+import { applyEnd, buildReplan, loadReplan, replanCandidates, type ReplanEntry } from './replan';
+import { ReplanView } from './ReplanView';
 import {
+  cancelledVarianceText,
   cellKey,
   cellText,
   closedGroupOpenByDefault,
@@ -275,16 +277,29 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
 function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
-  const q = useQuery(() => loadReplan(projectId), [projectId, data.summary]);
+  // Relecture m4 : seuls les candidats (ouverts, reste positif) sont lus ; un enregistrement qui ne change pas cette liste ne relit rien.
+  // Une modification d'un élément, d'une capacité ou d'une affectation du projet (avis du serveur, hors temps saisis) relit la section.
+  const candidates = useMemo(() => replanCandidates(data.summary), [data.summary]);
+  const candidateKey = candidates.join(',');
+  const q = useQuery(
+    () => loadReplan(projectId, candidates),
+    [projectId, candidateKey],
+    (n) => n.some((x) => (x.projectId === projectId && !x.action.startsWith('timesheets.')) || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  usePeopleChanged(q.reload);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<ReadonlyMap<string, ApiError>>(new Map());
   const ids = useId();
-  if (!q.data) return null;
-  const list = buildReplan({ def: ctx.method.definition, summary: data.summary, items: q.data.items, workload: q.data.workload, calendars: data.calendars });
-  if (list.text === null) return null;
-  const canApply = q.data.canApply && projectWritable(ctx.project);
-  const unit = data.summary.unit ?? '';
+  const loaded = q.data;
+  const list = useMemo(
+    () =>
+      loaded
+        ? buildReplan({ def: ctx.method.definition, summary: data.summary, items: loaded.items, workload: loaded.workload, calendars: data.calendars, people: loaded.people, assignments: loaded.assignments })
+        : null,
+    [loaded, ctx.method.definition, data.summary, data.calendars],
+  );
+  if (!q.data || list === null || list.text === null) return null;
   const apply = async (e: ReplanEntry, date: string) => {
     if (!e.endKey) return;
     setBusy(true);
@@ -296,57 +311,20 @@ function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
     setErrors(next);
     if (!err) toast.success(`Fin de ${e.ref} mise au ${formatDateFr(date)}`);
   };
-  const shown = list.entries.filter((e) => !dismissed.has(e.itemId));
   return (
-    <section className="timesheets-block timesheets-replan" aria-labelledby={`${ids}-replan`} data-timesheets="a-replanifier">
-      <h2 id={`${ids}-replan`}>À replanifier</h2>
-      <p role="note" data-timesheets="a-replanifier-phrase">
-        {list.text}
-      </p>
-      <p className="muted small">
-        Leur reste à faire est compté « non planifié » dans l’onglet « Charge ». Les dates proposées sont calculées par le produit (aucun assistant), à partir
-        d’aujourd’hui ({formatDateFr(data.summary.asOf)}) inclus ; la règle et les nombres employés sont écrits sous chaque proposition. Rien ne change sans votre
-        accord.
-      </p>
-      <ul className="timesheets-replan-list">
-        {shown.map((e) => {
-          const err = errors.get(e.itemId) ?? null;
-          return (
-            <li key={e.itemId} data-item={e.ref}>
-              <p>
-                <button type="button" className="link-button" onClick={() => ctx.openItem(e.itemId)}>
-                  <span className="ref">{e.ref}</span> {e.title}
-                </button>{' '}
-                — reste {formatAmount(e.remaining)} {unit}, fin prévue le {formatDateFr((e.end ?? e.start)!)}
-              </p>
-              <ErrorBanner error={err} title="Date non appliquée." />
-              {[
-                { key: 'rythme', p: e.pace },
-                { key: 'capacite', p: e.capacity },
-              ].map(({ key, p }) => (
-                <div key={key} className="timesheets-replan-proposal" data-proposition={key}>
-                  <p className="small">{p.text}</p>
-                  {p.date !== null && canApply && e.endKey && (
-                    <Button size="sm" disabled={busy} onClick={() => apply(e, p.date!)} aria-label={`Appliquer le ${formatDateFr(p.date)} comme fin de ${e.ref} ${e.title}`}>
-                      Appliquer cette date ({formatDateFr(p.date)})
-                    </Button>
-                  )}
-                </div>
-              ))}
-              {e.note && <p className="muted small">{e.note}</p>}
-              <Button size="sm" disabled={busy} onClick={() => setDismissed(new Set([...dismissed, e.itemId]))} aria-label={`Ne pas appliquer de date à ${e.ref} ${e.title}`}>
-                Ne pas appliquer
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      {!canApply && (
-        <p className="muted small" role="note" data-timesheets="a-replanifier-lecture">
-          Vous lisez ces propositions ; changer la date d’un élément revient à un compte qui peut modifier les éléments de ce projet.
-        </p>
-      )}
-    </section>
+    <ReplanView
+      ids={ids}
+      text={list.text}
+      entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
+      canApply={q.data.canApply && projectWritable(ctx.project)}
+      unit={data.summary.unit ?? ''}
+      asOf={data.summary.asOf}
+      busy={busy}
+      errors={errors}
+      onApply={apply}
+      onDismiss={(e) => setDismissed(new Set([...dismissed, e.itemId]))}
+      onOpen={(e) => ctx.openItem(e.itemId)}
+    />
   );
 }
 
@@ -517,6 +495,11 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
             </tfoot>
           </table>
         </div>
+      )}
+      {cancelledVarianceText(summary.rows) && (
+        <p className="timesheets-note" role="note" data-timesheets="annule-ecart">
+          {cancelledVarianceText(summary.rows)}
+        </p>
       )}
       {(otherUnitText(summary.otherUnitEntries, unit) || summary.otherUnitEstimates > 0) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite-tableau">

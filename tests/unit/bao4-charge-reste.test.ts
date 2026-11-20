@@ -12,7 +12,7 @@ import { findWorkflow } from '../../src/core/domain/method-model';
 import { computeWorkload, computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import type { PeopleDirectory } from '../../src/core/people';
-import { plannedByPerson, remainingByItem, summarize, type TimeEntry } from '../../src/core/timesheets';
+import { itemDates, lateItems, plannedByPerson, remainingByItem, summarize, type TimeEntry } from '../../src/core/timesheets';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao4.charge', version: '1.0.0' });
 const state = resolveFinanceConfig(def);
@@ -66,10 +66,27 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     ]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 8, 8]]);
     expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
-    // Sans reste connu, un élément en retard garde la règle d'avant (charge entière à sa période) : rien n'est changé pour lui.
-    const before = computeWorkload(def, state, [late], {}, undefined, people, null, rest([]));
-    expect(cellsOf(before, 'Marie Durand')).toEqual({ '2026-09-28': 10 });
-    expect(before.explanations.some((e) => e.includes('non planifié », il n’est reporté'))).toBe(false);
+    // Sans le paramètre (aucun jour du serveur), la règle d'avant : charge entière à sa période.
+    expect(cellsOf(computeWorkload(def, state, [late], {}, undefined, people), 'Marie Durand')).toEqual({ '2026-09-28': 10 });
+  });
+
+  it('relecture m1 (D-264 q. 4) — tâche de 10 j finie le 2 octobre, sans aucun temps : « non planifié » dans la charge, et listée « À replanifier »', () => {
+    const late = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-09-28', echeance: '2026-10-02' });
+    const core = summarize(def, workload, [late], [], []);
+    // Aucun temps, aucune réestimation : aucun reste « connu » ; le reste calculé est la charge saisie (10 j).
+    expect(remainingByItem(core.rows).size).toBe(0);
+    expect(core.rows[0]).toMatchObject({ itemId: late.id, status: 'open', actual: 0, remaining: 10 });
+    const w = computeWorkload(def, state, [late], {}, undefined, people, null, { asOf: TODAY, byItem: remainingByItem(core.rows) });
+    expect(w.periods).toEqual([]);
+    expect(w.unscheduled).toEqual([{ itemId: late.id, ref: late.ref, title: late.title, load: 10 }]);
+    expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 10, 10]]);
+    expect(w.explanations).toContain('1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
+    // La section « À replanifier » liste le même élément (mêmes lignes du tableau, mêmes dates de la charge).
+    const rows = core.rows.map((r) => ({ ...r, ...itemDates(def, workload, late) }));
+    expect(lateItems(rows, TODAY).map((r) => r.itemId)).toEqual([late.id]);
+    // Une tâche sans temps qui n'est pas en retard garde sa charge entière, début compris (rien d'autre ne change pour elle).
+    const onTime = action({ responsable: 'Marie Durand', charge: 10, debut: '2026-10-05', echeance: '2026-10-16' });
+    expect(cellsOf(computeWorkload(def, state, [onTime], {}, undefined, people, null, rest([])), 'Marie Durand')).toEqual({ [W1]: 5, [W2]: 5 });
   });
 
   it('élément affecté à plusieurs personnes : le reste est réparti selon les parts — 10 j, 60 % et 40 %, 4 j passés → 3,6 j et 2,4 j', () => {
