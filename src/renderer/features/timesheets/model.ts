@@ -80,11 +80,12 @@ export type EntryPermission = 'yes' | 'partial' | 'no';
 
 export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
 export const READ_ONLY_ACCOUNT =
-  'Votre rôle permet de lire les temps de ce projet, pas d’en saisir : la saisie revient aux comptes qui peuvent modifier les éléments du projet.';
+  'Votre rôle permet de lire les temps de ce projet, pas d’en saisir : la saisie revient aux comptes dont un rôle porte le droit « Saisir ses propres temps passés » dans ce projet.';
 
 /**
  * La grille offre-t-elle la saisie ? Seulement si le projet se modifie **et** si le compte tient, sans condition, le droit de saisir ses
- * temps dans ce projet (réponse du propriétaire, D-260 : un compte en lecture seule lit, il ne saisit pas). Sinon : lecture seule, et la
+ * temps dans ce projet (réponses du propriétaire — D-260 : un Observateur lit, il ne saisit pas ; D-261 : un Valideur saisit les siens,
+ * sans modifier les éléments : le droit est nommé, il ne se déduit pas de l'écriture des éléments). Sinon : lecture seule, et la
  * raison à dire (celle du projet d'abord : elle vaut pour tous les comptes).
  */
 export function entryAccess(input: { projectWritable: boolean; permission: EntryPermission }): { editable: boolean; reason: string | null } {
