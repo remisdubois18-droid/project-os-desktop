@@ -145,6 +145,9 @@ describe('charge du projet et charge partagée : ressources et charges des seuls
   }, 60_000);
 
   it('charge partagée, deux projets : lecteur de tout Alpha et de rien de Beta — rien de Beta ; Alpha entier (quatrième tour, mutation X3)', async () => {
+    // R5-D1 (b), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ; depuis que la
+    // charge partagée suit la règle du retard, ses dates passées rendraient l’élément « non planifié » (D-264, question 4).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const app = await workspace();
     const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: await moduleMethod(app) });
     const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'test.modules' });

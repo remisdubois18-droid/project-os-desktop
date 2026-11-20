@@ -873,6 +873,30 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   (`REPLAN_HORIZON_DAYS`, `ProposeInput.capacity` admet `'unread'`, fenêtre du rythme de P2) (chantier BAO-4, relance 5, UC-18, D-264/D-266) |
   Relecture de R-a et R-d | Additif pour les types ; changement de règle pour la charge des éléments en retard sans temps ».
 
+- **R5-D1 — traitée en relance 6** (décisions A et B de la coordination) : horloge fixée dans les 19 essais d'intégration, dates calculées à partir
+  du jour dans quatre e2e, charge partagée accordée à la règle du retard (journal, relance 6). Restent : R6-D1 à R6-D3 ci-dessous.
+- **R5-D2 — remplacée par R6-D4** (texte exact à inscrire, ci-dessous ; la coordination l'inscrit à l'intégration).
+- **R6-D1 — à la coordination (CH-12), `src/core/finance/workload.ts`** : le rythme normal d'un calendrier (`rhythmOnly`, non exporté) est refait
+  dans `src/core/timesheets/replan.ts` (`normalCalendar`, par `createWorkCalendar`, même technique, huit lignes) faute de passage sur `workload.ts`
+  dans cette relance. Demande : exporter `rhythmOnly` (ou une aide « poids d'une période selon le rythme seul »), puis remplacer `normalCalendar`
+  par un import.
+- **R6-D2 — à la coordination : quatre essais d'intégration de plus, même cause, traités comme ceux de A (à confirmer)**. Après B, la charge
+  partagée applique la règle du retard ; quatre essais qui ne lisaient que le portefeuille, sur des dates passées, ont rougi (sortie gardée :
+  « Test Files 3 failed | 60 passed | 1 skipped (64) ; Tests 4 failed | 1039 passed ») : `tests/integration/portfolio.test.ts` (« somme par
+  ressource et période sur les projets… », « indicateurs, dépendances et capacités identiques après fermeture et réouverture » — fichier **hors
+  de la liste** de A), `tests/integration/acces-fuites-charge-colonnes.test.ts` (« charge partagée, deux projets : lecteur de tout Alpha… »),
+  `tests/integration/res-pers-personnes.test.ts` (« charge partagée : une personne sur deux projets… »). Même correction (horloge fixée, seule
+  `Date`, au jour supposé ; rien d'autre) ; la coordination confirme ou retire le passage sur `portfolio.test.ts`.
+- **R6-D3 — au titulaire du chapitre 7 du guide (`docs/guide/07-portefeuille.md`, « Charge partagée »)** : ajouter qu'un élément ouvert dont la
+  fin est passée y est « non planifié », comme dans l'onglet « Charge », et que les temps passés n'y sont pas repris (D15). Le chapitre ne dit
+  aujourd'hui rien de contraire ; la section du chantier au chapitre 6 le dit.
+- **D15 — ouverte, réduite** : la charge partagée applique désormais la règle du retard (B) ; elle ne reprend toujours pas les **restes à faire**
+  des éléments qui ont des temps (sa phrase le dit : « les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici »,
+  et « Charge d’une cellule = somme des cellules… » porte l'exception). Pour un tel élément, cellule du portefeuille ≠ cellule de l'onglet.
+- **R6-D4 — `docs/CONTRACTS.md` § 8, texte exact à inscrire** (une ligne du tableau, remplace R5-D2) :
+
+  `| 2026-11-20 | `src/core/finance/workload.ts` (`usableDate` exportée ; un élément ouvert **sans temps** dont la fin, ou la seule date, est avant le jour du serveur est « non planifié ») ; `src/core/portfolio/workload.ts` (`computeSharedWorkload` : septième paramètre facultatif `asOf`, jour du serveur ; deux phrases des explications) ; `src/backend/modules/portfolio/service.ts` et `src/backend/modules/access/service.ts` (transmission du jour local du poste à `computeSharedWorkload`, aucun droit changé) ; `src/core/timesheets/replan.ts` (`REPLAN_HORIZON_DAYS` ; `ProposeInput.capacity` admet `'unread'` ; rythme de P2 sur une semaine, ou un mois, normale du rythme de travail) (chantier BAO-4, relances 5 et 6, UC-18, D-264/D-266) | Relecture de R-a et R-d ; charge partagée accordée à la règle du retard de l'onglet « Charge » ; restes à faire toujours absents du portefeuille (D15 ouverte) | Additif pour les types ; changement de règle pour la charge (projet et portefeuille) des éléments en retard sans temps |`
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : questions 2, 3, 4, 5, 7, 8, 9, 11, 12, 13 répondues (D-264), 6 et 10 renvoyées au sujet « équipe et droits » ; questions 14, 16, 19 et 20 répondues (D-265) ; 15 et 17 retirées, 18 renvoyée — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -1542,3 +1566,83 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     relit sur tout avis du projet hors saisie de temps (pas seulement sur une modification d'élément) ; « plusieurs affectés » n'est pas dit à
     un compte qui ne lit pas les ressources du projet ; R-b et R-c non partis (consigne).
   - **Demandes** : R5-D1, R5-D2. **Questions** : aucune nouvelle.
+- 2026-11-20 — **Relance 6 (contre-relecture de la relance 5 : `951c36d3`, `7f9c5597`, `18de58f3`)**, même branche, partie de sa tête (`18de58f`).
+  - **UC servi** : UC-18 (charge restante, charge partagée, « À replanifier ») ; aucun UC clos.
+  - **A — R5-D1 (a), essais d'autres zones** (passage borné de la coordination : horloge ou dates seulement) :
+    - intégration, commit `ad96c8f` : `vi.useFakeTimers({ toFake: ['Date'], now: … })` au début de chacun des 19 essais, au jour supposé
+      (lundi 5 octobre 2026, 10 h ; `cal-charge-serveur` : lundi 3 août 2026, et pour les deux essais « passés » le jour de la fin de l'élément,
+      1er avril et 13 mars 2026, seul jour où l'élément est encore planifié et sa période entamée), `afterEach(() => vi.useRealTimers())`.
+      `sync-capacites-equipe` : l'horloge des postes y est injectée (`clock`) et le point refuse une heure reculée (« Le point refuse de fournir
+      son état (HTTP 500) » avec `vi.useFakeTimers`) : `clock.at` est fixé **le temps de la seule lecture** de la charge (`onTestDay`, dans
+      `financeRow` et `sharedClaire`), puis rendu. **Écart dit** : dans `cal-charge-serveur`, les titres « semaine du 30 mars, déjà passée » et
+      « fermeture notée sur une date passée » restent ; à l'horloge fixée, la semaine est entamée (le vendredi saint du 3 avril est à venir) —
+      sous la règle du retard, une charge sans temps ne s'affiche jamais dans une période entièrement passée.
+      Rouges avant (gardé) : « Test Files 8 failed (8) ; Tests 19 failed | 95 passed | 1 expected fail (115) » ; après : « Test Files 8 passed (8) ;
+      Tests 114 passed | 1 expected fail (115) ».
+    - e2e, commit `a4c3525` : `testWeek()` dans `finance.spec.ts`, `res-pers-personnes.spec.ts`, `res-pers2-suite.spec.ts`, `bao5-ressources.spec.ts`
+      — semaine du prochain lundi (jamais aujourd'hui), et la suivante si elle compte un jour férié (`holidayDates`), lundi à vendredi aux mêmes
+      places ; attendus écrits à la main inchangés (« 7 j », « Semaine du ${W.monFr} »…). Fonction recopiée dans les quatre fichiers (pas de
+      fichier d'aide e2e attribué). Rouges d'abord sur la branche (produit construit) : « 6 failed, 1 passed (1.4m) » — dont
+      `finance.spec.ts:146` (Chloé/Chloë, même cause, hors des lignes citées) ; verts : voir les commandes.
+    - **autres e2e, même cause** : 15 fichiers qui lisent la charge ou le portefeuille avec des dates fixes, joués sans B (`c2-moteur-reel`,
+      `d233-rubrique-disques`, `finance-capacity-unit`, `imports-profils`, `imports`, `opening-progress`, `pil-boutons-droits`,
+      `sm10-problemes-publication`, `sm18-fichier-v2`, `studio-2`, `sync-capacites`, `t11-repetition`, `t7-cases`, `ux-droits-sans-trace`,
+      `w3-6-imports`) : « 42 passed, 1 skipped (4.0m) » ; après B : `connectors`, `pil-boutons-droits`, `sm12-galerie`, `sync-capacites`,
+      `portfolio` verts (série finale). Aucun autre e2e traité.
+  - **B — R5-D1 (b), portefeuille, voie minimale**, commit `d6162c1` : `computeSharedWorkload(…, asOf?)` passe `{ asOf, byItem: new Map() }` à
+    `computeWorkloadDetailed` (table de restes vide : seule la règle du retard) ; deux phrases : « Seule la charge saisie … (les temps passés et
+    les restes à faire de l’onglet « Temps » ne sont pas repris ici) … est compté « non planifié », comme dans l’onglet « Charge » du projet » et
+    « Charge d’une cellule = somme des cellules affichées … sauf pour un objet qui a des temps passés ou un reste à faire réestimé » ; sans `asOf`
+    (absent, `null`, illisible) : résultat et phrases d'avant (essai). `portfolio/service.ts` l. 697 et `access/service.ts` l. 1987 :
+    `toIsoDate(new Date(this.s.now()))` (jour **local** du poste, même règle que `timesheets.today()`) et une ligne d'import chacun — **aucun droit
+    changé** (diff : un import, un commentaire, un argument). Essais : `tests/unit/bao4-charge-reste.test.ts` (2) et
+    `tests/integration/bao4-charge.test.ts` (2 : lecteur complet, cellule et charge non planifiée égales à celles de l'onglet ; lecture partielle,
+    élément en retard seul lu, « non planifié », rien de l'élément non lu). Rouges d'abord : intégration « Tests 2 failed | 8 passed (10) »
+    (« expected { cells: [ …(585) ], unscheduled: +0 } ») ; unitaire, ancien `workload.ts` : « Tests 1 failed | 11 passed (12) ».
+    `portfolio-capacity` : vert à horloge fixée (A). **Effet** : quatre essais de plus rougis (R6-D2), traités de même. **D15 ouverte** pour les
+    éléments à temps : limite au guide et dans les phrases.
+  - **C — mineurs**, commit `28552b5` :
+    - **r1** (`src/core/timesheets/replan.ts`) : la fenêtre de P2 (première période entière qui commence le jour du serveur ou après) se compte sur
+      le **rythme seul** (`normalCalendar` : ni fermeture, ni férié, ni jour noté ; refait par `createWorkCalendar`, R6-D1) ; semaine : moyenne
+      des semaines du rythme en vigueur (`rhythmWeeksAt`, comme `averageWeekWeight`) ; mois : le mois selon le rythme ; phrase « d’une semaine
+      normale (rythme de la semaine du …, sans fermeture ni jour férié) ». Essai demandé (lundi 12 au jeudi 15 fermés, vendredi 9) : **fin le
+      04/11/2026**, à 0,4 j par jour — **écart avec la consigne** (« vers le 29/10 ») : 6 j à 0,4 j font 15 jours de travail, et les quatre jours
+      fermés ne comptent pas à l'épuisement (9, 16, 19-23, 26-30, 2-4 novembre) ; le 29/10 serait la fin si on les comptait (mutation « jours non
+      travaillés comptés »). À confirmer par la coordination. Essai ajouté : fériés et jour noté sans effet, rythme de deux semaines (5 et 3) →
+      4 jours. Essais existants mis à la nouvelle phrase ; « calendrier fermé jusqu'en 2999 » : P2 a maintenant un rythme, c'est l'épuisement
+      qui ne tient pas dans 10 ans (phrase). Rouge d'abord : « Tests 7 failed | 13 passed (20) » (« expected { date: '2026-10-19', rhythm: 2 } to
+      match object { date: '2026-11-04', rhythm: 0.4 } »).
+    - **r2** (`src/renderer/features/timesheets/replan.ts`, `TimesheetTab.tsx`) : aucune lecture plus légère des affectations sous les droits
+      (`resources.project` et `resources.person` seulement). `loadReplan` ne lit plus `resources.project` ; `loadShares(projectId)` le lit par
+      `callIfAllowed`, une fois par ouverture de l'onglet dès qu'il y a un candidat (`useQuery` sur `[projectId, hasCandidates]`), et de nouveau
+      seulement sur un avis `resource_assignment` du projet ; seules les parts (nom, pourcentage) sont gardées, le reste vient de `restOf`
+      (`core/resources`). Rouge d'abord : « Tests 7 failed | 8 passed (15) ».
+    - **r3** (guide, section du chantier) : P2 sur une semaine normale ; affectations lues à l'ouverture ; la limite du portefeuille dit qu'il suit
+      la règle du retard mais pas les temps (D15). Chapitre 7 : demande R6-D3.
+  - **D — R5-D2** : texte exact en R6-D4 (« Demandes au coordinateur »).
+  - **Mutations tuées (6)**, chacune posée par script, essais rejoués, fichier rétabli par `git checkout` (`git status` vide ensuite) : portefeuille
+    sans la règle du retard (3 rouges) ; recalcul en lecture partielle sans le jour (1) ; fenêtre de P2 comptée avec les fermetures (4) ; rythme de
+    deux semaines non moyenné (1) ; `resources.project` relu avec les candidats (1) ; tout `ResourceItem` gardé (1).
+  - **Commandes exécutées et décomptes réels** (2026-11-20, conteneur Linux, après `npm ci --ignore-scripts`) :
+    - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4` : « Verdict : aucun chevauchement trouvé » ;
+    - `npx vitest run` sur les 62 fichiers qui lisent la charge, le portefeuille, les ressources ou les temps (unitaires, intégration, unit-web),
+      plus `cal-charge-serveur` et les gardes `onglets-projet-garde`, `ui-sombre-clair-identique`, `t4-sans-effet`, `t5-sans-effet`,
+      `f1a-sans-migration`, `f3-ecrans` : « Test Files 63 passed | 1 skipped (64) ; Tests 1043 passed | 2 expected fail | 8 skipped (1053) » ;
+    - `node scripts/build.mjs` (« Build terminé ») puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `connectors`, `pil-boutons-droits`,
+      `sm12-galerie`, `sync-capacites`, `portfolio`, `finance`, `res-pers-personnes`, `res-pers2-suite`, `bao5-ressources`, `bao4-temps`,
+      `bao4-replanifier` : « 29 passed (2.7m) » ;
+    - suite complète : **non jouée** ; aucun essai sous Windows ; `docs/guide/verifier-guide.mjs` signale des captures non produites par cette
+      série partielle (sans rapport).
+  - **Fichiers** — chantier : `src/core/timesheets/replan.ts`, `src/renderer/features/timesheets/{replan.ts,TimesheetTab.tsx}`,
+    `tests/unit/{bao4-charge-reste,bao4-replanifier}.test.ts`, `tests/unit-web/bao4-replanifier.test.ts`, `tests/integration/bao4-charge.test.ts`,
+    cette fiche ; passages accordés : `src/core/portfolio/workload.ts`, `src/backend/modules/portfolio/service.ts`, `src/backend/modules/access/service.ts`
+    (jour seulement), essais d'intégration `cal-charge-serveur`, `finance`, `portfolio-capacity`, `res-pers-personnes`, `res-pers2-suite`,
+    `sync-capacites-equipe`, `res-pers-relance1`, `acces-fuites-charge-colonnes` ; e2e `finance`, `res-pers-personnes`, `res-pers2-suite`,
+    `bao5-ressources` ; **à confirmer (R6-D2)** : `tests/integration/portfolio.test.ts` ; guide (section du chantier).
+  - **Limites** : D15 (portefeuille sans les restes des éléments à temps) ; r1 : écart 04/11 contre « vers le 29/10 » à confirmer ; `normalCalendar`
+    recopie la technique de `rhythmOnly` (R6-D1) ; une affectation changée se voit dans « À replanifier » à son avis ou à la réouverture, pas
+    autrement ; `testWeek` recopiée dans quatre e2e ; R-b et R-c non partis (consigne).
+  - **Demandes** : R6-D1 à R6-D4 ; R5-D1 traitée, R5-D2 remplacée. **Questions** : aucune nouvelle.
+  - Avant ce travail, la branche locale portait d'anciens commits d'étape 1 (`0b8464d`, réécrits sur l'origine) : gardés sous la branche locale
+    `backup-local-etape1-0b8464d` (non poussée), puis la branche a été remise à `origin/claude/bao-4-temps-passes`.
