@@ -162,9 +162,12 @@ export function distributeLoad(kind: WorkloadPeriodKind, load: number, start: st
   return distributeLoadDetailed(kind, load, start, end, days).shares;
 }
 
-/** Le seul rythme d'un calendrier (sans fermetures, jours notés ni fériés) : technique de la fiche, par `createWorkCalendar`, aucune primitive neuve. */
+/**
+ * Le seul rythme d'un calendrier (sans fermetures, jours notés ni fériés) : technique de la fiche, par `createWorkCalendar`, aucune primitive neuve.
+ * Exportée pour « À replanifier » (`core/timesheets/replan.ts`, BAO-4 R6-D1) : même semaine normale que la capacité réduite.
+ */
 const RHYTHMS = new WeakMap<WorkCalendar, WorkCalendar>();
-function rhythmOnly(cal: WorkCalendar): WorkCalendar {
+export function rhythmOnly(cal: WorkCalendar): WorkCalendar {
   let r = RHYTHMS.get(cal);
   if (!r) {
     const rhythm = (weeks: readonly (readonly number[])[], anchor: number | null) => ({
