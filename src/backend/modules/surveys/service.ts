@@ -24,7 +24,11 @@
  * - **même état, même questionnaire** (relance 3). Une modification reçue du point s'applique aussi quel que soit l'état local
  *   (le sondage redevient ici le brouillon de l'équipe), et une ouverture porte ce qu'elle fige (`definition`) : reçue, elle
  *   remet le questionnaire, le mode et le seuil de l'équipe ; au point, elle n'est acceptée que pour le sondage tel que l'appelant
- *   le voyait. Ni l'une ni l'autre ne touche jamais aux bulletins d'un poste : leur nombre reste dit (`uncounted`).
+ *   le voyait. Ni l'une ni l'autre ne touche jamais aux bulletins d'un poste : leur nombre reste dit (`uncounted`) ;
+ * - **aucun geste périmé ne vaut pour l'équipe** (relance 4). Clôture nominative et retrait portent la révision vue par
+ *   l'appelant, contrôlée à l'origine **et au point** ; seule une opération reçue du point s'applique sans ce contrôle. Et les
+ *   bulletins qu'un poste tient restent dits **quel que soit le mode** que l'équipe a retenu ensuite ; la clôture nominative
+ *   supprime les bulletins bruts en gardant leur nombre.
  */
 import { randomInt } from 'node:crypto';
 import type { FieldValue, FieldValues, Project } from '../../../core/contracts/entities';
@@ -160,9 +164,12 @@ export class SurveyService {
     return raw < 0 ? -raw - 1 : raw;
   }
 
-  /** Ce poste avait clos ce sondage de son côté sans être le poste de l'urne, et cette clôture a été défaite. */
+  /**
+   * Ce poste avait clos ce sondage de son côté sans être le poste de l'urne, et cette clôture a été défaite. **Sans condition
+   * de mode** (relance 4) : le témoin reste dit quand l'équipe a passé le sondage en nominatif.
+   */
   private closingUndone(row: DefRow): boolean {
-    return row.mode === 'anonymous' && (this.rawCount(row.id) ?? 0) < 0;
+    return (this.rawCount(row.id) ?? 0) < 0;
   }
 
   /**
@@ -182,10 +189,13 @@ export class SurveyService {
    * Bulletins déposés sur ce poste qui ne sont pas (ou n'ont pas été) comptés, `null` s'il n'y en a pas : compteur local d'un
    * sondage ouvert dont ce poste n'est pas le poste de l'urne, d'un brouillon (ouverture non retenue), ou d'un sondage clos
    * depuis un autre poste (les bulletins bruts sont alors déjà supprimés ; leur nombre reste, pour que ce soit dit).
+   *
+   * **Sans condition de mode** (relance 4). Un poste qui a ouvert l'ancienne version anonyme tient des bulletins ; si l'équipe
+   * a passé le sondage en nominatif, ces bulletins existent toujours ici : leur nombre est dit dans les trois états, et la
+   * clôture nominative les supprime (`closeNamed`). Seul le poste de l'urne d'un sondage anonyme ouvert n'a rien à dire.
    */
   private uncounted(row: DefRow, station: string | null): number | null {
-    if (row.mode !== 'anonymous') return null;
-    if (row.state === 'open' && this.urnHere(row, station)) return null;
+    if (row.mode === 'anonymous' && row.state === 'open' && this.urnHere(row, station)) return null;
     const n = this.ballotCount(row.id) ?? 0;
     return n > 0 ? n : null;
   }
@@ -434,7 +444,12 @@ export class SurveyService {
    * rejeu, les bulletins de l'autre en gardant leur nombre. (2) Sondage **nominatif** ouvert puis clos ici avant la
    * synchronisation, pendant qu'un autre poste l'ouvrait : le point accepte cette clôture (le sondage y est ouvert), et
    * l'ouverture de l'autre poste, reçue ensuite, rouvre le sondage ici — ce poste le montre ouvert alors que l'équipe l'a clos,
-   * jusqu'à ce qu'il le close de nouveau. Dit au guide ; essai `sondages-deux-postes.test.ts`.
+   * jusqu'à ce qu'il le close de nouveau. Dit au guide ; essai `sondages-deux-postes.test.ts`. (3) Dans le cas (1), si les deux
+   * postes **closent chacun chez soi** avant de se synchroniser, chacun garde sa synthèse : la seconde clôture arrive au point
+   * sur un sondage déjà clos et n'y change rien (`applyClosing`), et la clôture reçue ne remplace jamais une synthèse — deux
+   * synthèses, sans signal. (4) **Un seul** poste à l'identifiant illisible qui ouvre : le sondage ne désigne aucun poste
+   * (`urn_station` nul) ; `urnHere` ne s'appuie alors que sur le compteur local, sur lui comme sur tout poste qui en tiendrait
+   * encore un pour ce sondage. Limites (3) et (4) lues dans le code, non essayées, dites au guide.
    */
   open(p: ApiParsedParams<'survey.open'>, station: string | null): Survey {
     return this.write(() => {
@@ -493,7 +508,9 @@ export class SurveyService {
         frozen ? frozen.threshold : row.threshold,
         now, undone ? null : row.results, urnStation, formKey, rev, now, this.s.actor.name, row.id,
       );
-      this.record(row, 'opened', `Sondage ouvert : « ${row.title} »`);
+      // L'événement porte le titre que l'ouverture fige (reçue : celui de l'équipe), jamais l'ancien titre local.
+      const title = frozen ? q.title : row.title;
+      this.record({ id: row.id, project_id: row.project_id, title }, 'opened', `Sondage ouvert : « ${title} »`);
       return this.toSurvey(this.row(row.id), station);
     });
   }
@@ -533,17 +550,26 @@ export class SurveyService {
     return this.applyClosing(params, station);
   }
 
+  /**
+   * Clôture d'un sondage nominatif. **La révision est contrôlée à l'origine et au point** (relance 4), comme pour `open` : une
+   * clôture faite sur un poste qui n'avait pas le sondage de l'équipe (ancienne version ouverte puis close chez lui) arrive au
+   * point sur une autre révision et y est refusée — le sondage de l'équipe n'est jamais clos par un poste qui n'a pas vu ce
+   * questionnaire. Reçue du point, elle s'applique sans ce contrôle (le point l'a jugée).
+   *
+   * **Bulletins anonymes tenus ici** (ce poste avait ouvert l'ancienne version anonyme, l'équipe est passée en nominatif) : ils
+   * ne seront jamais comptés ; les bulletins bruts partent à cette clôture, à l'origine comme au rejeu — rien de brut ne survit
+   * à un sondage clos —, et leur nombre reste dans le compteur de ce poste (`uncounted` le dit, l'écran aussi, avant et après).
+   */
   private closeNamed(p: ApiParsedParams<'survey.close'>, station: string | null): Survey {
     return this.write(() => {
       const row = this.row(p.id);
-      if (!this.replayed) {
-        requireRev(Number(row.rev), p.rev);
-        this.writableProject(row.project_id);
-      }
+      if (!this.received) requireRev(Number(row.rev), p.rev);
+      if (!this.replayed) this.writableProject(row.project_id);
       const t = surveyTransition(row.state, row.mode, 'close');
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const now = this.s.now();
       this.s.db.run(`UPDATE survey_defs SET state = 'closed', closed_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`, now, now, this.s.actor.name, row.id);
+      this.dropUncounted(row.id);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM survey_responses WHERE survey_id = ?', row.id)?.n ?? 0);
       this.record(row, 'closed', `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
       return this.toSurvey(this.row(row.id), station);
@@ -598,13 +624,18 @@ export class SurveyService {
     this.s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ? AND count = 0', surveyId);
   }
 
+  /**
+   * Retrait : réponses, bulletins, compteur et sondage. **La révision est contrôlée à l'origine et au point** (relance 4) : un
+   * retrait fait sur une version que l'équipe n'a plus est refusé au point — il supprimerait, au rejeu, les réponses et les
+   * bulletins de tous les postes. Reçu du point, il s'applique sans ce contrôle. *Limite* : le poste dont le retrait est refusé
+   * n'a plus le sondage ; les écritures de l'équipe qu'il reçoit ensuite pour ce sondage n'y trouvent rien (« reçues non
+   * appliquées ») jusqu'à son réalignement.
+   */
   remove(p: ApiParsedParams<'survey.remove'>): { id: string } {
     return this.write(() => {
       const row = this.row(p.id);
-      if (!this.replayed) {
-        requireRev(Number(row.rev), p.rev);
-        this.writableProject(row.project_id);
-      }
+      if (!this.received) requireRev(Number(row.rev), p.rev);
+      if (!this.replayed) this.writableProject(row.project_id);
       this.s.db.run('DELETE FROM survey_responses WHERE survey_id = ?', row.id);
       this.dropBallots(row.id);
       this.s.db.run('DELETE FROM survey_defs WHERE id = ?', row.id);

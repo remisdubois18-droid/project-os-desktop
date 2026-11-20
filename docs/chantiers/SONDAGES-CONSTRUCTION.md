@@ -1188,8 +1188,21 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
     été ajouté, puis tuée (1) ; le point ne contrôle pas la définition (1) ; définition reçue non appliquée (1) ; clé perdue en
     anonyme (3) ; révision locale plus un (7) ; témoin pris pour des bulletins tenus (1). *Non mutés* : les écrans (les passages
     rouges sur les anciens écrans en tiennent lieu).
-  - Suite complète `npx vitest run` : SUITE_COMPLETE
-  - Fin : FIN_CONTROLES
+  - Suite complète `npx vitest run` (1 485,68 s), sur l'état du commit `d91f893` : « Test Files 13 failed | 1646 passed |
+    5 skipped (1664) ; Tests 27 failed | 18642 passed | 2 expected fail | 202 skipped (18873) ». Les 27 échecs :
+    - 19 du conteneur (lecteur OneNote et moteur absents, connus, non touchés) : `one-wasm-component` (10), `one-wasm-parity` (2),
+      `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1) ;
+    - 7 dus au chantier, déjà en Demande, **rouges sur cette branche seule** (versés à l'intégration selon la coordination) :
+      `migrations-frozen` (1, D3) ; `access.test.ts` (1) et `collab-doc-contrats` (2) (D7) ; `cal-pret-fichier` (1, D8) ;
+      `tl2-historique-api` (1) et `w4-1-journal-genres` (1) (D9) ;
+    - 1 nouveau, **attendu** : `sondages-anonymat` (l'export, D-260, voir plus haut).
+    Aucun autre échec. **Après ce passage**, une retouche d'une ligne de `service.ts` (l'événement « Sondage ouvert » dit le
+    titre figé par l'ouverture reçue). Relancés ensuite : les essais du chantier — « Test Files 1 failed | 11 passed (12) ;
+    Tests 1 failed | 151 passed (152) » (le même rouge attendu) —, `node scripts/build.mjs` et les 7 parcours e2e —
+    « 7 passed (23.4s) » ; **pas la suite complète**.
+  - Fin : `npm run typecheck` — passe (0 erreur) ; `npm run lint:boundaries` — « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` — « Bloquants nouveaux (0) », « Bloquants déjà
+    connus (registre) (0) », « À examiner par la revue (0) », « Verdict : aucun chevauchement trouvé ».
 
   **Limites de la relance 3**
   - Vérifié sous Linux seulement. Toujours aucun parcours e2e **en équipe** : le point 1 est prouvé en intégration (deux postes
@@ -1205,3 +1218,152 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   **au point**, que la consigne ne demandait pas mot pour mot (raisons au point 1) ; (2) la clé du formulaire gardée après
   l'ouverture d'un sondage anonyme ; (3) faut-il rendre `definition` **obligatoire** (plus strict ; tous les appels directs
   et essais existants devraient alors la joindre) ? Non fait.
+
+- 2026-11-20 (session SONDAGES, **relance 4**) — corrections après la relecture indépendante de la relance 3 (« à corriger »).
+  Poussé sur `claude/sondages`. **La relance 4 n'est pas intégrée** ; à vérifier sur le produit assemblé par l'orchestrateur.
+  UC : inchangé (UC-22 en partie ; aucun UC clos).
+
+  **État de départ.** La copie locale de la branche était en retard de huit commits (relances 1 à 3) : avancée sans fusion
+  sur `origin/claude/sondages` (`d91f893`) avant tout travail. `npm ci --ignore-scripts` d'abord (`node_modules` absent).
+  **Pendant cette relance, un commit de la relance 3 est arrivé sur la branche** (`eb97581` : décomptes de la suite complète
+  au journal, titre figé de l'événement d'ouverture) : mon premier envoi a été refusé, je l'ai **fusionné** (pas de rebase, pas
+  d'envoi forcé). Un conflit d'une ligne dans `service.ts` (l'événement « Sondage ouvert ») : ma version gardée, même effet.
+
+  **Point 1 (important) — clôture nominative et retrait périmés acceptés au point : corrigé, rouge puis vert.**
+  - *Rouge gardé* (essais écrits avant le code) : `npx vitest run tests/integration/sondages-deux-postes.test.ts -t "relance 4"`
+    — « Tests 6 failed | 1 passed | 23 skipped (30) ». Clôture : « expected { ok: true, … } to match object { ok, sent,
+    refused: 2, … } » (le point acceptait la clôture de N). Retrait : « to match object { ok: true, sent: 0, refused: 1 } »
+    (le point acceptait le retrait). Le seul essai vert d'emblée est un **garde** (retrait à la bonne révision accepté), pas un
+    défaut reproduit.
+  - *Fait*, `src/backend/modules/surveys/service.ts` : `:566` (`closeNamed`) et `:637` (`remove`) —
+    `if (!this.received) requireRev(…)` : la révision est contrôlée à l'origine **et au point**, comme pour `open` ; seule une
+    opération reçue du point s'applique sans ce contrôle. Le contrôle du projet modifiable reste réservé à l'origine
+    (`:567`, `:638`), comme avant.
+  - *Essais* (`tests/integration/sondages-deux-postes.test.ts`, deux postes et un point réels, nominatif) :
+    - `:697` clôture périmée — N ouvre puis clôt l'ancienne version, A modifie, ouvre, reçoit une réponse : « refused: 2,
+      receivedFailed: 0 » ; le sondage est **ouvert à la révision 3 sur les trois postes**, `survey_defs` égales, N le montre
+      ouvert avec le titre de l'équipe, et une réponse saisie ensuite sur N arrive partout ;
+    - `:720` retrait périmé — « refused: 1 » ; le point et A gardent le sondage (ouvert, révision 3) et sa réponse ;
+    - `:744` retrait à la bonne révision : accepté et rejoué partout (0 sondage, 0 réponse sur les trois postes) ;
+    - `:757` retrait **reçu** sur un poste dont la révision locale diffère (brouillon modifié chez lui) : il s'applique
+      (« refused: 1, receivedFailed: 0 », 0 sondage partout). Écrit après le code ; prouvé par la mutation M9.
+  - **Limites du point 1.**
+    - Retrait refusé : sur le poste qui avait retiré, le sondage **reste absent** et les trois écritures de l'équipe reçues
+      ensuite pour ce sondage sont « reçues non appliquées » (**affirmé par l’essai** `:741`, « receivedFailed: 3 »), jusqu'au
+      réalignement du poste. Non corrigé (une modification reçue ne porte pas de quoi recréer la ligne) ; dit au guide `:467`.
+    - Le cas de la relance 3 (nominatif ouvert puis clos ici pendant qu'un autre poste **ouvrait la même version**) reste : la
+      clôture porte la **même** révision que celle du point, le contrôle ne peut pas la distinguer (essai `:642`, inchangé et
+      vert ; guide `:463`).
+    - La clôture d'un sondage **anonyme** (`survey.recordClosing`) ne porte toujours aucun contrôle de révision au rejeu : elle
+      est jugée par le poste de l'urne, l'état et le mode (lu dans le code : une clôture anonyme faite sur une ancienne version
+      est refusée au point parce que le sondage y est en brouillon, nominatif, ou tenu par un autre poste). Non essayé à part.
+    - D-260 (`JUDGED_AT_REAPPLY`, fichier de l'orchestrateur, non touché) : sur cette branche seule, le cas d'une écriture locale
+      jamais retenue après un réalignement reste ouvert, comme annoncé.
+
+  **Point 2 (important) — bulletins tus quand l'équipe change de mode : corrigé, rouge puis vert.**
+  - *Rouge gardé* (même sortie) : « expected { …(22) } to match object { mode: 'named', state: 'open', …(4) } » — `uncounted`
+    rendait `null` ; trois essais rouges sur ce point.
+  - *Fait*, `service.ts` : `:197` `uncounted` **sans condition de mode** (seul le poste de l'urne d'un sondage anonyme ouvert
+    n'a rien à dire) ; `:171` `closingUndone` sans condition de mode (le témoin d'une clôture défaite reste dit) ; `:572`
+    `closeNamed` supprime les bulletins bruts que ce poste tiendrait, **à l'origine, au point et au rejeu** (`dropUncounted` :
+    le compteur est gardé, leur nombre reste dit). *Plus strict que la consigne* (« à la clôture nominative reçue ») : la
+    clôture faite sur le poste qui tient les bulletins les supprime aussi, et l'écran le dit avant.
+  - *Écran* : `src/renderer/features/surveys/messages.ts:93` `uncountedNamedNote` (trois états), `:100`
+    `closingUndoneNamedNote`, `:109` `heldBallotsRemovedNote` ; `SurveysTab.tsx:448` et `:453` (phrase choisie selon le mode),
+    `:408` (dit avant de clore), `:421` (dit avant de retirer ; vaut aussi pour un brouillon anonyme qui tient des bulletins,
+    cas jusque-là muet à la confirmation du retrait), `:399` (ouvrir un sondage nominatif ne supprime aucun bulletin : la
+    suppression n'est annoncée et demandée qu'en anonyme).
+  - *Contrat* (`src/core/contracts/api/surveys.ts:75` et `:84`) : **commentaires seulement**, aucune forme changée.
+    **Migration non touchée : l'empreinte de D3 ne change pas.**
+  - *Essais* (`sondages-deux-postes.test.ts`) : `:772` N tient 4 bulletins (8 lignes), A passe en nominatif et ouvre —
+    « refused: 1, receivedFailed: 0 », lignes de bulletins identiques avant et après, `uncounted: 4` sur N et `null` sur A ;
+    clôture de A reçue sur N : 0 ligne de bulletin, compteur `[{"count":4}]`, `uncounted: 4` sur le sondage clos, aucun
+    commentaire de N dans la synthèse ; rouvrir garde ce nombre ; `:803` clôture faite sur N lui-même : mêmes effets ; `:820`
+    N avait clos chez lui puis l'équipe passe en nominatif : `closingUndone: true`, `uncounted: 6`, en brouillon puis ouvert.
+    Écran : `tests/unit-web/sondages-ecrans.test.ts:334` (textes exacts et branchement). Rouge gardé : « Tests 2 failed |
+    28 passed (30) », « messages.uncountedNamedNote is not a function ».
+  - **Limites du point 2.** Les bulletins restent sur le poste tant que le sondage nominatif n'est ni clos ni retiré (ouvrir
+    de son côté le brouillon nominatif ne les supprime pas) : choix, dit à l'écran. Les phrases de l'écran sont prouvées par
+    leur texte et leur branchement dans la source, **pas cliquées** sur le produit construit (aucun parcours e2e en équipe).
+
+  **Point 3 — traçabilité : déjà fait par le commit `eb97581` de la relance 3, vérifié.** Les deux marqueurs
+  (« SUITE_COMPLETE », « FIN_CONTROLES ») n'existent plus dans la fiche après la fusion : la relance 3 y a recopié ses décomptes
+  (suite complète sur `d91f893` : 27 échoués, 18 642 réussis ; contrôles de fin). Je n'ai rien rejoué de la relance 3 et n'ai
+  rien changé à ces lignes. Cette section ne porte aucun marqueur ; ses décomptes sont ceux de mes propres passages.
+
+  **Point 4 — mineurs.**
+  - *Réponse refusée par le point, gardée sur le poste qui l'a saisie* : **limite écrite**, non corrigée (le module ne sait pas
+    qu'une de ses écritures a été refusée sans lire `sync`). Guide `:458` (liste et synthèse différentes selon le poste) ;
+    écran : `SurveysTab.tsx:542`, texte `TEAM_REFUSED_ANSWER_NOTE` (`messages.ts:111`), montré sur tout sondage nominatif
+    ouvert ou clos d'un poste inscrit à un point — donc **en permanence en équipe**, pas seulement après un refus. Essai
+    d'écran `sondages-ecrans.test.ts:363`. Le fait lui-même reste affirmé par l'essai de la relance 3 (`:474`).
+  - *Réponse saisie sur l'ancienne version, acceptée si les clés existent encore* : **limite écrite** (guide `:460`). Vérifié
+    par l'essai existant `:474` (la réponse « Ana » est acceptée). Non corrigé : il faudrait que `survey.answer` porte la
+    version du questionnaire (contrat), non demandé.
+  - *Identifiants illisibles et deux clôtures locales* : **limite écrite** — guide `:580`, commentaire `service.ts:452`
+    (limite 3). Deux synthèses, sans signal. **Lu dans le code, non essayé.**
+  - *Un seul poste illisible devenu urne* : **limite écrite** — guide `:582`, commentaire `service.ts:452` (limite 4). Le
+    sondage ne désigne aucun poste ; seul le compteur local dit alors qui est l'urne. **Lu dans le code, non essayé.**
+  - *Événement « Sondage ouvert » avec l'ancien titre local* : **corrigé deux fois, en parallèle** — par le commit `eb97581`
+    de la relance 3 et par moi sur `d91f893`, sans le savoir (`service.ts:512` après la fusion, ma ligne gardée). Ce que la
+    relance 4 ajoute : l'**essai** `:837`, rouge sur `d91f893` (même sortie : « expected [ { …(2) } ] to deeply equal
+    [ { …(2) } ] »), vert ensuite, et la mutation qui le prouve.
+
+  **Texte proposé pour le journal des contrats (D6, `docs/CONTRACTS.md` § 8) — à verser par l'orchestrateur ; il complète les
+  trois textes précédents :**
+  `| 2026-11-20 | src/core/contracts/api/surveys.ts (relance 4 du chantier SONDAGES : commentaires de Survey.uncounted et Survey.closingUndone ; aucune forme changée) | **Sondage en équipe : aucun geste périmé ne vaut pour l'équipe.** survey.close (sondage nominatif) et survey.remove ne sont acceptés, à l'origine et au point, que pour la révision que l'appelant voyait (refus CONFLICT sinon) ; reçus du point, ils s'appliquent sans ce contrôle. Survey.uncounted et Survey.closingUndone valent quel que soit le mode : un poste qui avait ouvert l'ancienne version anonyme garde ses bulletins dits si l'équipe passe le sondage en nominatif ; la clôture nominative (faite ici ou reçue) supprime les bulletins bruts de ce poste et garde leur nombre. L'événement « Sondage ouvert » d'une ouverture reçue porte le titre que cette ouverture fige. **Limites** : retrait refusé — le sondage reste absent du poste qui l'avait retiré jusqu'à son réalignement ; clôture nominative faite sur la même révision que celle du point pendant qu'un autre poste ouvrait la même version : acceptée (relance 3) ; une réponse refusée par le point reste sur le poste qui l'a saisie ; une réponse saisie sur une ancienne version est acceptée si ses questions existent encore ; identifiants de poste illisibles : deux clôtures locales donnent deux synthèses, et un seul poste illisible n'est l'urne que par son compteur local. |`
+
+  **Non fait, comme demandé** : `backup/**`, `sync/**` (dont `JUDGED_AT_REAPPLY`), D1, D2, D3 (empreinte inchangée), D6 (texte
+  proposé seulement), D7 à D9, registre, STATUS, DECISIONS, lecteur OneNote, `.github/`. Aucune exécution GitHub Actions.
+  Aucune pull request. Aucun fichier partagé ni passage borné touché, hors ma section du guide.
+
+  **Fichiers modifiés (tous attribués, ou section du guide qui est la mienne)** : `src/backend/modules/surveys/service.ts` ;
+  `src/core/contracts/api/surveys.ts` (commentaires) ; `src/renderer/features/surveys/{SurveysTab.tsx,messages.ts}` ;
+  `tests/integration/sondages-deux-postes.test.ts` ; `tests/unit-web/sondages-ecrans.test.ts` ;
+  `docs/guide/09-reunions-enregistrements.md` (ma section) ; cette fiche.
+
+  **Commandes exécutées (2026-11-20, conteneur Linux, `npm ci --ignore-scripts` d'abord) et décomptes recopiés des sorties**
+  - Début : `npm run typecheck` — passe (0 erreur) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` —
+    « Verdict : aucun chevauchement trouvé ».
+  - Rouges gardés, avant le code :
+    - `npx vitest run tests/integration/sondages-deux-postes.test.ts -t "relance 4"` — « Tests 6 failed | 1 passed |
+      23 skipped (30) » ;
+    - `npx vitest run tests/unit-web/sondages-ecrans.test.ts` — « Tests 2 failed | 28 passed (30) ».
+  - Verts, sur l'état final :
+    - `npx vitest run tests/integration/sondages-deux-postes.test.ts -t "relance 4"` — « Tests 8 passed | 23 skipped (31) » ;
+    - `npx vitest run tests/unit/sondages-*.test.ts tests/unit-web/sondages-*.test.ts tests/unit-web/c2-procedure.test.ts tests/integration/sondages-*.test.ts`
+      — « Test Files 1 failed | 11 passed (12) ; Tests 1 failed | 160 passed (161) », joué avant l'ajout de l'essai `:757`
+      (un essai de plus ensuite, compté dans la suite complète ci-dessous). Le seul échec est l'essai d'anonymat aligné sur
+      D-260 (« export, masquage false: expected true to be false »), **rouge attendu sur cette branche seule** depuis la
+      relance 3 (`backup/**` n'y est pas modifié). 152 essais avant la relance ;
+    - `node scripts/build.mjs` — « Build terminé » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-creer.spec.ts tests/e2e/sondages-urne.spec.ts tests/e2e/sondages-synthese.spec.ts tests/e2e/sondages-fichier.spec.ts tests/e2e/sondages-relance1.spec.ts tests/e2e/sondages-relance3.spec.ts --trace off`
+      — « 7 passed (27.9s) ». Aucun parcours e2e nouveau (les cas de la relance 4 demandent deux postes).
+  - Mutations de `service.ts`, une à la fois, fichier restauré après chacune
+    (`npx vitest run tests/integration/sondages-deux-postes.test.ts tests/integration/sondages-module.test.ts tests/integration/sondages-fichier.test.ts`,
+    49 puis 50 essais) : **8 tuées sur 9, dont une d'abord survivante ; 1 survivante.** Clôture nominative non contrôlée au
+    point (1 échoué) ; retrait non contrôlé au point (1) ; `uncounted` tu hors du mode anonyme (3) ; bulletins gardés à la
+    clôture nominative (2) ; clôture défaite tue hors du mode anonyme (1) ; ancien titre local dans l'événement (1) ; compteur
+    supprimé avec les bulletins à la clôture nominative (2) ; retrait **reçu** contrôlé aussi sur la révision — **d'abord
+    survivante** (« Tests 49 passed (49) »), l'essai `:757` a été ajouté, puis tuée (1). **Survivante** : clôture nominative
+    **reçue** contrôlée aussi sur la révision (« Tests 49 passed (49) ») — je n'ai trouvé aucun parcours où une clôture reçue
+    arrive sur une autre révision locale sans qu'une écriture reçue avant elle ait échoué (les écritures reçues remettent la
+    révision du point) ; l'exemption est gardée par cohérence avec `open` et `remove`, **sans essai qui la prouve**. *Non
+    mutés* : les écrans (le passage rouge sur les anciens écrans en tient lieu).
+  - Suite complète `npx vitest run`, sur l'état final du code : (1 654,22 s ; lancée avant la fusion de `eb97581`, qui n'a changé aucun fichier de code de l'arbre de travail) — « Test Files 13 failed | 1646 passed | 5 skipped (1664) ; Tests 27 failed | 18652 passed | 2 expected fail | 202 skipped (18883) ». Les 27 échecs sont **les mêmes que ceux consignés par la relance 3**, dans les mêmes treize fichiers : 19 du conteneur (lecteur OneNote et moteur absents, connus, non touchés) — `one-wasm-component` (10), `one-wasm-parity` (2), `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1) ; 7 dus au chantier, déjà en Demande et laissés à l'orchestrateur — `migrations-frozen` (1, D3), `access.test.ts` (1) et `collab-doc-contrats` (2) (D7), `cal-pret-fichier` (1, D8), `tl2-historique-api` (1) et `w4-1-journal-genres` (1) (D9) ; 1 attendu — `sondages-anonymat` (export, D-260). Aucun échec nouveau. Après ce passage : la fusion et ce journal seulement ; rien n'a été relancé ensuite hors des contrôles de fin.
+  - Fin : `npm run typecheck` — passe (0 erreur) ; `npm run lint:boundaries` — « Frontières d’architecture : conformes. » ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES` — « Verdict : aucun chevauchement trouvé ».
+
+  **Limites de la relance 4**
+  - Vérifié sous Linux seulement. Toujours aucun parcours e2e **en équipe** : les points 1 et 2 sont prouvés en intégration
+    (deux postes et un point réels), les phrases de l'écran par leur texte et leur branchement.
+  - Les limites écrites aux points 1, 2 et 4 ci-dessus, dont deux **lues dans le code et non essayées** (identifiants de poste
+    illisibles).
+  - Une mutation survivante (ci-dessus).
+  - L'événement « Sondage ouvert », « Sondage clos » ou « Sondage retiré » d'un geste local que le point a refusé reste dans
+    l'historique du poste concerné (inchangé depuis la relance 3).
+
+  **Décisions ouvertes** : les questions 1 à 10 au propriétaire et les points des relances 1 à 3, inchangés. **À valider par
+  la coordination** : (1) la suppression des bulletins bruts à toute clôture nominative, pas seulement à la clôture reçue ;
+  (2) la phrase « En équipe : une réponse saisie sur ce poste et refusée… », affichée en permanence sur un sondage nominatif
+  d'un poste inscrit (faute de savoir, depuis le module, qu'un refus a eu lieu) ; (3) le poste dont le retrait est refusé
+  garde le sondage absent jusqu'à son réalignement : faut-il autre chose ?

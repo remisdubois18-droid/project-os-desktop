@@ -455,10 +455,22 @@ sondage, il revient en brouillon sur ce poste. Deux limites :
 
 - une réponse saisie sur ce poste **avant** sa synchronisation l’a été sur l’ancien questionnaire : le point la juge sur le
   questionnaire de l’équipe ; s’il la refuse, elle reste sur ce poste seulement et la synchronisation le signale. Saisissez-la
-  de nouveau après la synchronisation ;
+  de nouveau après la synchronisation. Tant qu’elle reste sur ce poste, sa liste des réponses et sa synthèse diffèrent de
+  celles des autres postes ; en équipe, l’écran d’un sondage nominatif le rappelle ;
+- une réponse saisie sur l’ancien questionnaire est **acceptée** par le point si toutes les questions auxquelles elle répond
+  existent encore dans le questionnaire de l’équipe, même si leur libellé ou leurs choix ont changé entre-temps : relisez
+  les réponses saisies avant la synchronisation ;
 - si ce poste a **ouvert puis clos** le sondage de son côté avant de se synchroniser, pendant qu’un autre poste l’ouvrait,
   sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : closez-le de
   nouveau sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
+
+**Clôture ou retrait faits sur une ancienne version.** Une clôture ou un retrait ne valent que pour le sondage tel que ce
+poste le voyait. Si l’équipe a modifié le brouillon puis l’a ouvert pendant que ce poste ouvrait, puis closait, l’ancienne
+version de son côté, le point refuse cette clôture (la synchronisation le signale) : le sondage de l’équipe reste ouvert,
+et ce poste le retrouve ouvert, avec les questions de l’équipe. De même, un retrait fait sur une version que l’équipe a
+changée depuis est refusé par le point : le sondage de l’équipe et ses réponses sont gardés. Sur le poste qui l’avait
+retiré, le sondage reste absent, et ce que l’équipe écrit ensuite pour ce sondage y est compté parmi les opérations reçues
+non appliquées, jusqu’au réalignement de ce poste.
 
 ### Sondage anonyme
 
@@ -555,11 +567,21 @@ ouvert et tenu par le poste de l’urne, ou revenu en brouillon si l’équipe n
 ici, sur l’ancien questionnaire, ne sont ni comptés ni supprimés en silence : l’écran en affiche le nombre, et ouvrir de
 nouveau le sondage sur ce poste ne les supprime qu’après vous l’avoir dit.
 
+**L’équipe a passé le sondage en nominatif.** Si un autre poste a changé le mode du brouillon (d’anonyme à nominatif)
+pendant que ce poste ouvrait l’ancienne version anonyme, ce poste reçoit le sondage nominatif de l’équipe. Les bulletins
+déposés ici ne sont pas comptés ; ils restent sur ce poste, sans nom ni date, et l’écran en affiche le nombre tant qu’ils
+existent. La clôture du sondage, faite sur ce poste ou reçue d’un autre, les supprime, comme son retrait : l’écran le dit
+avant ; leur nombre reste affiché sur le sondage clos. Faites répondre de nouveau ces personnes, sous leur nom.
+
 **Identifiant de poste illisible.** Cas rare : si deux postes ouvrent le même sondage anonyme alors que ni l’un ni l’autre
 ne peut lire son identifiant de poste (coffre du poste illisible, poste à réinscrire), rien ne les distingue. Chacun garde
 son urne ; à la synchronisation, l’ouverture de l’un n’est pas appliquée chez l’autre (la synchronisation la compte parmi
 les opérations reçues non appliquées), et la clôture faite par l’un supprime les bulletins de l’autre, dont seul le nombre
-reste affiché.
+reste affiché. Si ces deux postes **closent chacun de son côté** avant de se synchroniser, chacun garde sa propre
+synthèse : la première clôture arrivée au point vaut pour l’équipe, l’autre poste garde la sienne, et rien ne le signale.
+Si **un seul** poste ne peut pas lire son identifiant et ouvre le sondage, le sondage ne désigne aucun poste : ce poste
+n’est le poste de l’urne que par son compteur local, et un autre poste qui tiendrait encore un compteur de ce sondage
+(ouverture précédente non retenue) pourrait lui aussi recevoir des bulletins et clore.
 Réinscrivez un poste dont le coffre est illisible **avant** d’y ouvrir un sondage anonyme.
 Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sur tous les postes, sans les compter : l’écran le
 dit avant le retrait.
