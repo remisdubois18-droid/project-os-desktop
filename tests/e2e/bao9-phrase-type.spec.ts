@@ -57,8 +57,9 @@ async function projectWithTwoVersions(page: Page) {
   const detail = await api<{ minutesVersions: { version: number; publishedAt: string }[] }>(page, 'meetings.get', { meetingId: meeting.id });
   expect(detail.minutesVersions.map((v) => v.version).sort()).toEqual([1, 2]);
   const dayOf = (n: number) => {
-    const iso = detail.minutesVersions.find((v) => v.version === n)!.publishedAt;
-    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    // Jour local de publication, celui de la liste des versions (relecture de R-1, m1), pas celui du temps universel.
+    const d = new Date(detail.minutesVersions.find((v) => v.version === n)!.publishedAt);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   };
   return { project, meeting, dayOf };
 }

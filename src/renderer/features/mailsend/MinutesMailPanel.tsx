@@ -19,7 +19,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { minutesReadState, type MinutesReadState } from '../../../core/connectors/microsoft/minutes-read';
-import { MINUTES_FORMAT_LABELS, minutesMailBody, recipientsOf, sendBlock, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
+import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../core/domain/dates';
 import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -112,7 +112,7 @@ export function MinutesMailForm(props: {
   const version = picked !== null && versions.some((v) => v.version === picked) ? picked : latest;
   // Phrase type : la version citée est celle jointe ; le texte la suit tant que la personne n'y a pas touché.
   const text = usePhraseBody(
-    minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: versions.find((v) => v.version === version)?.publishedAt ?? null, today: toIsoDate(new Date()) }),
+    minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }),
   );
   const body = text.body;
   const to = recipientsOf(toText);
