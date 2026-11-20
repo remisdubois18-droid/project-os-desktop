@@ -22,3 +22,9 @@
 .timesheets-detail { font-size: 0.86rem; color: var(--text-2); white-space: normal; }
 .timesheets-detail ul { margin: 2px 0 0; padding-left: 16px; text-align: left; }
 .timesheets-detail summary { white-space: nowrap; cursor: pointer; }
+/* R-d — section « À replanifier » : bordure d'avertissement, jamais la seule couleur (la phrase dit l'alerte). */
+.timesheets-replan { border-left: 4px solid var(--warning); }
+.timesheets-replan-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
+.timesheets-replan-list > li { border-top: 1px solid var(--border); padding-top: 8px; }
+.timesheets-replan-proposal { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 4px 0; }
+.timesheets-replan-proposal p { margin: 0; flex: 1 1 320px; }

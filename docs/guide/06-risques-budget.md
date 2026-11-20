@@ -410,6 +410,27 @@ phrase de l’onglet le dit. Un reste nul ne compte plus. Un compte qui ne lit q
 qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
 méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
 
+**À replanifier.** En tête de l’onglet « Temps », la section **À replanifier** liste les éléments ouverts dont la fin (ou la seule date) est
+passée et qui gardent un reste à faire : « 3 éléments à replanifier : leur fin est passée et il leur reste du travail ; mettez leur date à jour
+pour réduire l’écart ». Leur reste reste compté « non planifié » dans l’onglet « Charge », qui renvoie à cette section. L’alerte porte sur un
+élément, jamais sur une personne. Pour chaque élément, deux **propositions de date de fin**, calculées par le produit — aucune ne vient de
+l’assistant —, avec la règle et les nombres employés :
+
+- **au rythme prévu** : le prévu divisé par les jours de travail de la période prévue (du début à la fin) donne un rythme par jour ; la date
+  proposée est le jour de travail où le reste est épuisé à ce rythme, à partir d’aujourd’hui inclus. Par exemple, 10 jours prévus sur 10 jours
+  de travail donnent 1 jour par jour : 6 jours restants finissent le 6e jour de travail à partir d’aujourd’hui, week-end sauté ;
+- **selon la capacité** : la capacité saisie pour la personne en charge dans l’onglet « Charge » (même unité, même période), divisée par les
+  jours de travail de la semaine (ou du mois) en cours ; même calcul. Cette capacité ne tient pas compte des autres charges de la personne.
+
+Les jours de travail sont ceux de la personne en charge, sinon ceux de l’équipe ; s’ils ne sont pas lus, chaque jour du calendrier compte, et la
+phrase le dit. Un élément affecté à plusieurs personnes est calculé avec les jours et la capacité de la personne en charge. Sans prévu, sans date
+de début, sans capacité ou sans aucun jour de travail sur la période, la proposition n’est pas faite et la phrase dit pourquoi : aucune date
+n’est inventée. **Appliquer cette date** écrit la nouvelle fin comme une modification ordinaire de l’élément (Journal de l’élément, copie sur
+les autres postes comme tout élément) ; le bouton n’est offert qu’à un compte qui peut modifier les éléments du projet, sans condition. Un refus
+(projet clos ou prêté, élément modifié entre-temps) est affiché tel quel, et rien n’est changé. **Ne pas appliquer** ferme la proposition sans
+rien garder : l’élément revient dans la liste tant que sa fin reste passée. **Limite** : un compte qui ne lit qu’une partie des éléments du projet
+ne voit pas cette section.
+
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** compte encore la charge entière des
 éléments, pas le reste à faire ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte

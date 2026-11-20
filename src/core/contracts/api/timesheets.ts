@@ -113,6 +113,11 @@ export interface TimesheetSummaryRow {
 
 export interface TimesheetSummary {
   projectId: string;
+  /**
+   * R-d : jour de référence du serveur (jour **local** du poste, AAAA-MM-JJ), le même que la charge (`remainingForWorkload`) : l'alerte
+   * « À replanifier » et les propositions de date le prennent, **jamais l'horloge de l'écran**.
+   */
+  asOf: string;
   configured: boolean;
   unit: string | null;
   canManage: boolean;
