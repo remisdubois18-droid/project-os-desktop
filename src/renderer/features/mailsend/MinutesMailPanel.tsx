@@ -15,11 +15,13 @@
  *
  * Relance D-264/D-265, étape R-1 : le champ « Texte » est prérempli d'une phrase type (`minutesMailBody`, aide
  * `components/send-by-mail/phrase.tsx`, la même que le panneau « Outlook »), modifiable ; rien n'est gardé.
+ * Étape R-2 : la phrase réglée par le projet, sinon par l'espace (`useMinutesPhrases`, lue sans trace), passe avant celle du
+ * produit ; la même lecture que le panneau « Outlook ».
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { minutesReadState, type MinutesReadState } from '../../../core/connectors/microsoft/minutes-read';
-import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
+import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type MinutesPhraseSettings, type SendRoute } from '../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../core/domain/dates';
 import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -27,6 +29,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import { PhraseRestore, usePhraseBody } from '../../components/send-by-mail/phrase';
+import { useMinutesPhrases } from '../../components/send-by-mail/PhraseSettings';
 import { loadSendRoutes, routesNotice } from '../../components/send-by-mail/routes';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
@@ -77,7 +80,9 @@ function MinutesMailCard(props: { projectId: string; projectName: string; projec
   const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version).map((v) => ({ version: v.version, publishedAt: v.publishedAt }));
   // Lecture non permise à ce compte (`null`) : dite « illisible », jamais « aucune version publiée ».
   const minutes: MinutesReadState = detail.data === null && !detail.loading ? 'unreadable' : minutesReadState({ loading: detail.loading, error: detail.error, data: detail.data ?? undefined });
-  return <MinutesMailForm {...props} versions={versions} minutes={minutes} onReload={detail.reload} />;
+  // Phrase réglée (R-2) : projet, sinon espace ; `null` (non lue ou sans droit de lecture) : la phrase du produit.
+  const phrases = useMinutesPhrases(props.projectId);
+  return <MinutesMailForm {...props} versions={versions} minutes={minutes} phrases={phrases} onReload={detail.reload} />;
 }
 
 /** Contenu du panneau, une fois les voies et les versions lues. Exporté pour les essais de rendu. */
@@ -91,6 +96,8 @@ export function MinutesMailForm(props: {
   account: AccountPin;
   versions: PublishedVersion[];
   minutes: MinutesReadState;
+  /** Phrases réglées (R-2) ; absentes : la phrase du produit. */
+  phrases?: MinutesPhraseSettings | null;
   onReload: () => void;
 }) {
   const uid = useId();
@@ -112,7 +119,7 @@ export function MinutesMailForm(props: {
   const version = picked !== null && versions.some((v) => v.version === picked) ? picked : latest;
   // Phrase type : la version citée est celle jointe ; le texte la suit tant que la personne n'y a pas touché.
   const text = usePhraseBody(
-    minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }),
+    minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }, props.phrases),
   );
   const body = text.body;
   const to = recipientsOf(toText);

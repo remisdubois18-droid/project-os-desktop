@@ -3,9 +3,12 @@
  * texte prérempli, modifiable à chaque envoi, **le même** dans les deux panneaux d'envoi de la réunion (messagerie du
  * projet et Outlook, Q6 : « Oui, la même »). La phrase est rendue par `minutesMailBody` (`core/connectors/send-choice.ts`).
  *
+ * R-2 (D-265) : la phrase réglée par le projet, sinon par l'espace, passe avant celle du produit (`useMinutesPhrases` de
+ * `PhraseSettings.tsx`, lue sans trace ; sans droit de lecture : la phrase du produit) ; cette aide-ci n'appelle rien ; elle suit la même règle « texte touché ».
+ *
  * Règle : tant que la personne n'a pas touché au texte, il suit la phrase (une autre version jointe re-rend la phrase) ;
- * dès qu'elle l'a modifié, il n'est plus jamais remplacé ; « Reprendre la phrase type » le rétablit. Rien n'est gardé
- * (aucun réglage à cette étape) et rien n'est appelé : le texte n'est qu'une valeur du champ, couverte ensuite par
+ * dès qu'elle l'a modifié, il n'est plus jamais remplacé ; « Reprendre la phrase type » le rétablit. Rien de ce qui
+ * est saisi au champ n'est gardé, et rien n'est appelé : le texte n'est qu'une valeur du champ, couverte ensuite par
  * l'aperçu exact, l'accord et l'empreinte, comme tout texte saisi.
  */
 import { useState } from 'react';
