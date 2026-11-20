@@ -12,16 +12,21 @@
  * Lectures sans trace : les voies viennent de `loadSendRoutes` (droit lu avant tout appel) ; la réunion n'est lue que
  * si une voie existe, par `callIfAllowed`. Le panneau ne rend rien sans messagerie du projet utilisable par ce compte.
  * Les adresses saisies ne sont gardées nulle part par l'écran.
+ *
+ * Relance D-264/D-265, étape R-1 : le champ « Texte » est prérempli d'une phrase type (`minutesMailBody`, aide
+ * `components/send-by-mail/phrase.tsx`, la même que le panneau « Outlook »), modifiable ; rien n'est gardé.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { minutesReadState, type MinutesReadState } from '../../../core/connectors/microsoft/minutes-read';
-import { MINUTES_FORMAT_LABELS, recipientsOf, sendBlock, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
+import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
+import { toIsoDate } from '../../../core/domain/dates';
 import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
+import { PhraseRestore, usePhraseBody } from '../../components/send-by-mail/phrase';
 import { loadSendRoutes, routesNotice } from '../../components/send-by-mail/routes';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
@@ -47,10 +52,21 @@ export function MinutesMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
   // Aucune messagerie du projet utilisable par ce compte (ou lecture en cours ou en échec) : aucun bruit dans l'écran.
   if (smtp.length === 0) return null;
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
-  return <MinutesMailCard projectId={projectId} meetingId={ctx.meetingId} meetingTitle={meeting?.title ?? ''} editable={ctx.editable} routes={smtp} account={routes.data?.account} />;
+  return (
+    <MinutesMailCard
+      projectId={projectId}
+      projectName={ctx.project.project.name}
+      projectCode={ctx.project.project.code}
+      meetingId={ctx.meetingId}
+      meetingTitle={meeting?.title ?? ''}
+      editable={ctx.editable}
+      routes={smtp}
+      account={routes.data?.account}
+    />
+  );
 }
 
-function MinutesMailCard(props: { projectId: string; meetingId: string; meetingTitle: string; editable: boolean; routes: SendRoute[]; account: AccountPin }) {
+function MinutesMailCard(props: { projectId: string; projectName: string; projectCode: string | null; meetingId: string; meetingTitle: string; editable: boolean; routes: SendRoute[]; account: AccountPin }) {
   // Versions publiées de cette réunion : seules elles se joignent. Lecture seulement si elle est permise à ce compte.
   const detail = useQuery(
     () => callIfAllowed('meetings.get', { meetingId: props.meetingId }, props.projectId),
@@ -68,6 +84,8 @@ function MinutesMailCard(props: { projectId: string; meetingId: string; meetingT
 export function MinutesMailForm(props: {
   meetingId: string;
   meetingTitle: string;
+  projectName: string;
+  projectCode: string | null;
   editable: boolean;
   routes: SendRoute[];
   account: AccountPin;
@@ -80,7 +98,6 @@ export function MinutesMailForm(props: {
   const [chosen, setChosen] = useState('');
   const [toText, setToText] = useState('');
   const [subject, setSubject] = useState(props.meetingTitle ? `Compte rendu — ${props.meetingTitle}` : '');
-  const [body, setBody] = useState('');
   // `null` : la dernière version publiée (choix par défaut).
   const [picked, setPicked] = useState<number | null>(null);
   const [format, setFormat] = useState<MinutesFormat>('docx');
@@ -93,6 +110,11 @@ export function MinutesMailForm(props: {
   const route = routes.find((r) => r.accountId === chosen) ?? routes[0]!;
   const latest = versions[0]?.version ?? null;
   const version = picked !== null && versions.some((v) => v.version === picked) ? picked : latest;
+  // Phrase type : la version citée est celle jointe ; le texte la suit tant que la personne n'y a pas touché.
+  const text = usePhraseBody(
+    minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }),
+  );
+  const body = text.body;
   const to = recipientsOf(toText);
   const block = version === null ? null : sendBlock({ subject, body, pending: [] }, to);
   const what: SendInput = { kind: 'smtp', input: { id: route.accountId, to, subject: subject.trim(), body, meetingId: props.meetingId, ...(version !== null ? { minutes: { version, format } } : {}) } };
@@ -179,8 +201,9 @@ export function MinutesMailForm(props: {
                 <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
               </FormField>
               <FormField label="Texte" htmlFor={`${uid}-body`} hint="Texte du message, envoyé tel quel, en texte brut. Le compte rendu publié est joint.">
-                <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+                <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => text.edit(e.target.value)} />
               </FormField>
+              <PhraseRestore touched={text.touched} disabled={busy} onRestore={text.restore} />
               <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">
                 <select id={`${uid}-version`} value={version} onChange={(e) => setPicked(Number(e.target.value))}>
                   {versions.map((v) => (
