@@ -1190,6 +1190,14 @@ au tableau de bord par la méthode, votre disposition personnelle, la météo, l
 pas reprises ; les graphiques ne sont pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
+**Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de
+l’imprimante, ou « Enregistrer au format PDF ») : seule la partie du tableau de bord est imprimée, sous un titre avec le
+nom du projet et la date ; le menu, les onglets du projet et les boutons ne sortent pas. Les graphiques sont imprimés,
+avec leurs tableaux de données ouverts. En thème sombre, le texte est imprimé en foncé sur la page claire. Un tableau de
+bord plus long qu’une page continue sur les pages suivantes. L’impression ne lit et n’écrit rien. Essayé sous Linux par le
+chantier (fenêtre d’impression remplacée par une sonde, rendu imprimé de Chromium relu) ; la fenêtre d’impression réelle
+sous Windows n’est pas encore vérifiée.
+
 ## Fiche projet et historique
 
 L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et

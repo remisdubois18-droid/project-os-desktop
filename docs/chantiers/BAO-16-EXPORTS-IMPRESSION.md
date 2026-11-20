@@ -311,7 +311,9 @@ PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pa
 - **BAO-16-D6 (session, 2026-11-20)** — `src/renderer/features/portfolio/PortfolioPage.tsx` : le passage borné dit « aucune
   ligne existante modifiée », mais le rappel `onShownChange` prévu par la même fiche ne se branche qu'en modifiant la ligne
   `<IndicatorsPanel data={overview.data} />` (ajout de `onShownChange={setShownIds}`). Ligne modifiée et annoncée ; à
-  accepter ou à refaire par l'orchestrateur à la fusion (recoupement avec BAO-17 sur le même écran).
+  accepter ou à refaire par l'orchestrateur à la fusion (recoupement avec BAO-17 sur le même écran). **Étendue à l'étape
+  4** : la même ligne est enveloppée dans `<div data-print-root="portfolio">` (avec le titre imprimé `PrintHeading`) pour
+  donner sa zone au bouton « Imprimer » ; aucune autre ligne existante du fichier n'est changée.
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -486,3 +488,61 @@ fichier (Demande BAO-16-D4) ; colonne météo de BAO-7 non reprise (BAO-7 après
 
 Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8) : « 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de
 `documents.exportPortfolio` dans `documents-exports.ts` ; lecture, groupe `portfolio` ; ajout seul. »
+
+### 2026-11-20 — session BAO-16, étape 4 (bouton « Imprimer ») — livrée sur `claude/bao-16-exports`
+
+UC servis : **UC-15** (tableau de bord imprimé) et **UC-21** (indicateurs imprimés) ; aucun UC clos. Tableau de bord et
+portefeuille seulement (D-262) : `MinutesPanel.tsx` non touché. Vérifiée après l'étape 2 (poussée en `a038d6a`).
+
+Fichiers attribués :
+- `src/renderer/components/print/PrintButton.tsx` (nouveau) : `printZone(root, win)` marque la zone
+  (`data-print-active`), pose `pos-printing` sur `<html>`, appelle `window.print()`, retire la marque à `afterprint` **et**
+  dans un `finally` ; `PrintButton` (`data-print="<zone>"`) ; `PrintHeading` (titre imprimé seulement).
+- `src/renderer/components/print/print.css` : règles sous `@media print` **et** `html.pos-printing` seulement : reste de la
+  fenêtre en `visibility: hidden` et retiré de la mise en page hors du chemin de la zone (`:has`) ; ancêtres de la zone
+  libérés (`overflow`, `height`, `max-height`) ; boutons `.btn`, `[data-print-hide]` et bulles cachés dans la zone ; page
+  claire et texte foncé par les jetons `--paper` / `--paper-text` et `color-scheme: light` (aucune couleur codée en dur :
+  garde `ui-sombre-couleurs` verte). Règles des graphiques de BAO-6 non recopiées.
+- Essais : `tests/unit-web/bao-16-imprimer.test.ts` (4, fausse fenêtre) ; `tests/e2e/bao-16-imprimer.spec.ts` (1).
+
+Passages bornés :
+- `src/renderer/features/projects/CockpitView.tsx` : le fragment qui enveloppe le tableau de bord devient
+  `<div data-print-root="dashboard">` (ligne existante modifiée, autorisée par la fiche) ; ajouts : un import,
+  `PrintHeading`, `PrintButton` dans la barre de l'étape 1.
+- `src/renderer/features/portfolio/PortfolioPage.tsx` : un import, `PrintButton` dans la barre (onglet « Indicateurs »
+  seulement) ; zone `data-print-root="portfolio"` autour de l'onglet (voir Demande BAO-16-D6 étendue).
+- Guides 04 et 07 : une phrase « Imprimer » ajoutée à chaque paragraphe BAO-16.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/unit-web/bao-16-imprimer.test.ts` sans `PrintButton.tsx` → « Cannot find module »,
+  « Test Files 1 failed, no tests » ; e2e sur un build sans les boutons → « 1 failed » (attente de `[data-print="dashboard"]`).
+- Vert : unitaire 4 passed ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-imprimer.spec.ts --trace off` → 1 passed. La sonde,
+  sous `page.emulateMedia({ media: 'print' })`, relève pendant l'appel : `pos-printing` sur `<html>`, seule la zone demandée
+  marquée, menu de l'espace `visibility: hidden`, titre imprimé « Tableau de bord — Refonte intranet » et encart « En retard »
+  visibles, thème sombre : titre, encart et texte secondaire foncés (luminance < 0,1 ; texte secondaire clair à l'écran,
+  > 0,3), fond clair, aucun bouton visible dans la zone, ancêtres `overflow: visible` et `max-height: none` ; après l'appel,
+  marque retirée. Rendu imprimé réel par `printToPDF` sur la page marquée : **2 pages**, « Dernières modifications » (dernier
+  encart) présent, ni menu, ni onglets du projet, ni « Exporter… », ni « Imprimer ». Même parcours pour le portefeuille.
+  Constat d'essai : `page.emulateMedia({ media: 'screen' })` impose l'écran à `printToPDF` ; l'essai rend la main par
+  `media: null`.
+- Voisins e2e : `bao-16-tableau-de-bord`, `bao-16-portefeuille`, `bao-16-imprimer`, `cockpit`, `dashboard`, `portfolio`,
+  `ui-sombre-contrastes`, `bao-6-graphiques` → 8 passed.
+- `npx vitest run tests/unit-web tests/unit/onglets-projet-garde.test.ts tests/unit/bao-16-*.test.ts tests/integration/bao-16-*.test.ts tests/integration/documents-export-vues.test.ts`
+  → 381 fichiers, 3 897 passed. `npm run typecheck` sans erreur (le code de page de l'e2e est écrit en texte : les e2e sont
+  vérifiés sans la bibliothèque DOM) ; `npm run lint:boundaries` conformes.
+- Mutations (6, toutes tuées) : S1 `finally` retiré (unitaire : 1 rouge) ; S2 première zone marquée au lieu de la zone
+  demandée (2) ; S3 écouteur `afterprint` laissé (1) ; S4 reste de la fenêtre non caché (e2e : « hidden » attendu,
+  « visible » reçu) ; S5 couleur du thème sombre gardée (e2e : survie d'abord, l'encart héritait sa couleur ; essai renforcé
+  par le texte secondaire, puis luminance 0,42 reçue, rouge) ; S6 défilement des ancêtres non libéré (e2e : « auto/auto »
+  reçu).
+
+Limites et point ouvert : la **boîte d'impression réelle sous Windows** n'est pas vérifiée (aucun écran ni Windows dans la
+session ; point ouvert pour le propriétaire, à la main) ; aucun défaut connu du port `src/main/**`, donc aucune Demande. Les
+couleurs de ton (rouge des retards, etc.) sont imprimées en texte foncé uniforme. Les graphiques imprimés gardent les règles
+de BAO-6.
+
+État de la mission dans cette session : étapes 1, 2 et 4 livrées sur la branche (étape 3 retirée, D-259). **Non intégrées au
+produit assemblé** : intégration, registre (`UC15.export-tableau-de-bord`, `UC21.export-indicateurs`, fichiers `bao16-*.ts`),
+journal des contrats et `docs/STATUS.md` restent à l'orchestrateur. Questions 2 et 3 : propositions appliquées en attendant,
+toujours ouvertes.
