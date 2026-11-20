@@ -382,8 +382,9 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
   if (detail.error) return <ErrorBanner error={detail.error} />;
   if (!survey) return <p className="small muted">Ce sondage ne vous est pas lisible.</p>;
   const anonymous = survey.mode === 'anonymous';
-  // Bulletins anonymes bruts encore tenus sur ce poste sans pouvoir être comptés (clos ou clôture défaite : déjà supprimés).
-  const heldRaw = survey.uncounted !== null && !survey.closingUndone && survey.state !== 'closed' ? survey.uncounted : null;
+  // Bulletins anonymes bruts encore tenus sur ce poste sans pouvoir être comptés. Le serveur dit s'il en reste (`uncountedRaw`) :
+  // le nombre gardé ne le dit pas (clos, clôture défaite, ou clos puis rouvert : ils sont déjà supprimés).
+  const heldRaw = survey.uncountedRaw && survey.uncounted !== null ? survey.uncounted : null;
 
   const save = async (values: DraftValues): Promise<boolean> => {
     const r = await run(() => call('survey.update', { id: survey.id, rev: survey.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
@@ -407,7 +408,9 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
       ? `La synthèse sera calculée maintenant, puis les bulletins seront supprimés. Sous ${effectiveThreshold(survey.threshold)} réponses, aucune synthèse ne sera montrée. Un sondage anonyme clos ne se rouvre pas.`
       : `Le sondage ne recevra plus de réponse. Vous pourrez le rouvrir.${heldRaw ? ` ${heldBallotsRemovedNote(heldRaw)}` : ''}`;
     if (!(await askConfirm({ title: 'Clore ce sondage ?', message, confirmLabel: 'Clore le sondage', cancelLabel: 'Le laisser ouvert', danger: anonymous }))) return;
-    if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev }))) results.reload();
+    // La clôture dit le sondage que cet écran montre : la révision seule est un compteur, deux postes peuvent en être au même
+    // numéro sur deux questionnaires. Le point refuse si ce n'est pas le sondage de l'équipe.
+    if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) results.reload();
   };
   const reopen = () => run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
   const copy = async () => {
@@ -420,7 +423,8 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
   const remove = async () => {
     const message = `Le sondage, ses réponses et sa synthèse seront retirés du projet.${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : heldRaw ? ` ${heldBallotsRemovedNote(heldRaw)}` : ''}`;
     if (!(await askConfirm({ title: 'Retirer ce sondage ?', message, confirmLabel: 'Retirer le sondage', cancelLabel: 'Garder le sondage' }))) return;
-    if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev }))) onGone();
+    // Le retrait dit aussi le sondage montré : le point ne retire jamais, pour l'équipe, un sondage que ce poste n'a pas vu.
+    if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) onGone();
   };
   const startUrn = async (code: string) => {
     setAskCode(false);
@@ -450,7 +454,7 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
       )}
       {!survey.closingUndone && survey.uncounted !== null && (
         <p className="banner banner-warning" role="alert" data-survey="non-comptes">
-          {!anonymous ? uncountedNamedNote(survey.uncounted, survey.state) : survey.state === 'closed' ? uncountedClosedNote(survey.uncounted) : survey.state === 'open' ? uncountedOpenNote(survey.uncounted) : uncountedDraftNote(survey.uncounted)}
+          {!anonymous ? uncountedNamedNote(survey.uncounted, survey.state, survey.uncountedRaw) : survey.state === 'closed' ? uncountedClosedNote(survey.uncounted) : survey.state === 'open' ? uncountedOpenNote(survey.uncounted) : uncountedDraftNote(survey.uncounted)}
         </p>
       )}
 
