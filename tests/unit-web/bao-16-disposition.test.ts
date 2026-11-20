@@ -71,7 +71,7 @@ beforeEach(() => {
 describe('écran et export : mêmes encarts, même ordre', () => {
   const methods: MethodDefinition[] = [...BUILTIN_METHODS, hybride_1_0_0];
   for (const def of methods) {
-    for (const moduleData of [{}, { documents: true }]) {
+    for (const moduleData of [{}, { documents: true }] as Record<string, boolean>[]) {
       it(`${def.key}@${def.version}, moduleData ${JSON.stringify(moduleData)}`, () => {
         state.overlay = emptyOverlay(def);
         const screen = screenIds(def, moduleData);
@@ -110,5 +110,18 @@ describe('lectures demandées par l’écran', () => {
     expect(await dashboardExportSections(hidden, 'p')).not.toContain('budget');
     state.allowed.delete('risks.register');
     expect(await dashboardExportSections(shown, 'p')).not.toContain('risks');
+  });
+});
+
+describe('étape E2 : « Documents à examiner » demandé par l’écran', () => {
+  it('demandé seulement si l’encart est affiché et que `permissionFor(\'documents.list\')` rend « oui »', async () => {
+    const def = BUILTIN_METHODS[0]!; // type Document : encart affiché
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    state.allowed = new Set(['finance.budget', 'risks.register', 'proposals.list', 'history.list']);
+    expect(await dashboardExportSections(plan, 'p')).not.toContain('documents');
+    state.allowed.add('documents.list');
+    expect(await dashboardExportSections(plan, 'p')).toContain('documents');
+    const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:documents'] }), methodVersion: def.version });
+    expect(await dashboardExportSections(hidden, 'p')).not.toContain('documents');
   });
 });

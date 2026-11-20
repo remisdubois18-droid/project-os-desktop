@@ -202,3 +202,41 @@ describe('encarts repris : « À vérifier », « Propositions à valider », «
     expect(w.rows[0]!.at(-1)).toBe('Une action en cours ou bloquée devrait avoir un responsable.');
   });
 });
+
+describe('étape E2 : « Documents à examiner »', () => {
+  const def = simpleMethod; // type Document : encart affiché
+  const summary = (over: Record<string, unknown>) => ({ item: item('document', 'brouillon', {}, over.item as Partial<Item>), typeLabel: 'Document', stateLabel: 'Validé', category: 'done', templateId: null, templateName: null, currentVersion: 3, archived: false, workingCopy: 'unchanged', awaitingReview: false, updatedAt: '2031-01-01T00:00:00.000Z', ...over });
+
+  it('encart repris (jamais « non repris ») ; sa lecture est demandée par le plan', () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: '1' });
+    expect(plan.cards.map((c) => c.id)).toContain('module:documents');
+    expect(plan.omitted.map((o) => o.label)).not.toContain('Documents à examiner');
+    expect(plan.sections).toContain('documents');
+    const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: overlay({ hidden: ['module:documents'] }), methodVersion: '1' });
+    expect(hidden.sections).not.toContain('documents');
+  });
+
+  it('liste entière des documents signalés par la règle du noyau (`documentReviewSignal`), les autres absents', () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: '1' });
+    const docs = [
+      summary({ item: { title: 'Plan validé, version 3 à examiner', ref: 'DOC-1' }, awaitingReview: true, currentVersion: 3, stateLabel: 'Validé' }),
+      summary({ item: { title: 'Note modifiée hors application', ref: 'DOC-2' }, workingCopy: 'modified', currentVersion: 1, stateLabel: 'En cours' }),
+      summary({ item: { title: 'Document sans signal', ref: 'DOC-3' } }),
+      ...[4, 5, 6, 7, 8, 9].map((n) => summary({ item: { title: `Document ${n}`, ref: `DOC-${n}` }, workingCopy: 'modified' })),
+    ];
+    const d = doc(def, plan, [], { documents: docs as never });
+    const t = d.tables.find((x) => x.heading?.startsWith('Documents à examiner'))!;
+    // L'écran n'en montre que 5 ; le fichier les donne tous.
+    expect(t.heading).toBe('Documents à examiner (8)');
+    expect(t.columns).toEqual(['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner']);
+    expect(t.rows[0]).toEqual(['DOC-1', 'Plan validé, version 3 à examiner', 'Document', 'Validé', '3', 'Version 3 postérieure à la version au statut « Validé ».']);
+    expect(t.rows[1]![5]).toBe('Fichier modifié hors application, à enregistrer.');
+    expect(JSON.stringify(t.rows)).not.toContain('Document sans signal');
+  });
+
+  it('non lus (compte sans droit) : la phrase de l’écran', () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: '1' });
+    const t = doc(def, plan).tables.find((x) => x.heading === 'Documents à examiner')!;
+    expect(t.rows).toEqual([['Vous n’avez pas accès aux documents de ce projet.']]);
+  });
+});

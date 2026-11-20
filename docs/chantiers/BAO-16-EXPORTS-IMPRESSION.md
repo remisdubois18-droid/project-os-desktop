@@ -961,3 +961,49 @@ moment C unique après E5).
 
 **Demandes** : BAO-16-D7, BAO-16-D8, BAO-16-R5 (section « Demandes au coordinateur »). **Questions** : aucune nouvelle.
 
+
+### 2026-11-20 — session BAO-16, relance D-264/D-265, étape E2 (« Documents à examiner ») — sur `claude/bao-16-exports`
+
+Départ : E1 (`728df2c`). UC servi : **UC-15** ; aucun UC clos. Jeton CH-131 toujours tenu (`documents-exports.ts`).
+
+**Ce qui est livré** : l'encart « Documents à examiner » est **repris** (il quitte `omitted`) :
+- serveur (`bao16-dashboard.ts`) : `ctx.app.call('documents.list', { projectId })` sous les droits (même lecture que l'encart de
+  l'écran, documents non archivés), seulement si `documents` est demandé **et** l'encart affiché ;
+- document (`dashboard-print.ts`) : tableau « Documents à examiner (n) », colonnes Réf., Titre, Type, État, Version,
+  À examiner ; documents retenus et texte par la règle du noyau (`documentReviewCell` → `documentReviewSignal`,
+  `core/documents/columns.ts`, lecture seule) ; **liste entière** (l'écran en montre 5) ; non lu : « Vous n’avez pas accès aux
+  documents de ce projet. » (phrase de l'écran) ;
+- contrat (CH-131) : section `documents` ajoutée à `DASHBOARD_EXPORT_SECTIONS` (ligne pour le journal des contrats, § 8 :
+  « 2026-11-20 — `documents-exports.ts` (BAO-16, CH-131, relance D-264 E2) : section `documents` ajoutée ; ajout seulement. ») ;
+- écran (`DashboardExportButton.tsx`) : `documents` demandé seulement si l'encart est affiché et que
+  `permissionFor('documents.list')` rend « oui » ;
+- guide (`04-projets-vues.md`, même phrase que E1) : documents à examiner repris, tous ; limites restantes : météo, marchés et
+  achats (E3, E4), graphiques, « Répartition des cartes du tableau ».
+- Correctif d'E1 : `tests/unit-web/bao-16-disposition.test.ts` ne passait pas `npm run typecheck` (type de `moduleData` dans la
+  boucle des méthodes ; l'essai lui-même était vert) : tableau typé `Record<string, boolean>[]`.
+
+**Fichiers modifiés** : `src/core/contracts/api/documents-exports.ts`, `src/core/documents/dashboard-print.ts`,
+`src/backend/modules/documents/bao16-dashboard.ts`, `src/renderer/components/print/DashboardExportButton.tsx`,
+`docs/guide/04-projets-vues.md`, cette fiche ; essais `tests/unit/bao-16-disposition.test.ts`,
+`tests/unit-web/bao-16-disposition.test.ts`, `tests/integration/bao-16-tableau-de-bord.test.ts`.
+
+**Commandes exécutées et résultats réels**
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-disposition.test.ts` → « Tests 3 failed | 12 passed (15) » ;
+  `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` → 5 rouges (« expected 13 to be 14 », section
+  `documents` refusée par le contrat : « Paramètres invalides. », encart non repris).
+- Vert : unitaire + intégration « Tests 36 passed (36) » (dont : document validé avec une version 2 à examiner, copie de
+  travail modifiée hors application, document sans signal absent, PDF et classeur ; section non demandée : aucun appel
+  `documents.list` ; compte sans droit sur les documents : aucun refus inscrit, section forcée : `FORBIDDEN`, rien d'écrit) ;
+  unit-web « Tests 27 passed (27) ».
+- Voisins, gardes et guide (35 fichiers) : « Tests 2 failed | 675 passed (677) » — les deux mêmes rouges de
+  `tests/unit/dashboard.test.ts` (Demande BAO-16-D7), rien d'autre.
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` : conformes ; `node scripts/build.mjs` (0) puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts tests/e2e/cockpit.spec.ts
+  tests/e2e/dashboard.spec.ts tests/e2e/bao-16-imprimer.spec.ts` → « 5 passed ».
+
+**Mutations** (5 tuées) : N1 signal ignoré (tous les documents) : 2 rouges ; N2 documents lus sans être demandés : 6 rouges ;
+N3 encart de nouveau « non repris » : 8 rouges ; N4 liste bornée à 5 : 1 rouge ; N5 écran qui demande `documents` sur un autre
+droit que `documents.list` : survivait, essai unit-web ajouté, puis 1 rouge.
+
+**Limites** : l'e2e de l'étape ne crée pas de document à examiner (preuve par l'intégration, sur l'API réelle et des fichiers
+réels) ; vérification à la main sous Windows non faite. **Non intégré** (D-265). Demandes et questions : aucune nouvelle.

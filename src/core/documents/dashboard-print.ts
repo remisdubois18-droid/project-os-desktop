@@ -12,9 +12,10 @@
  * « Dernières modifications », bornée à 8 comme l'écran. Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon
  * de sortie de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative
  * (« aujourd'hui ») : la date de situation est écrite en tête. Un encart affiché que le fichier ne reprend pas est nommé
- * (`omitted`, tableau « Encarts non repris ») ; « Météo », « Marchés et achats » et « Documents à examiner » le sont
- * jusqu'aux étapes E2 à E4 (D-265).
+ * (`omitted`, tableau « Encarts non repris ») ; « Météo » et « Marchés et achats » le sont jusqu'aux étapes E3 et E4
+ * (D-265) ; « Documents à examiner » est repris depuis l'étape E2.
  */
+import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
 import type { RiskRegister } from '../contracts/api/risks';
@@ -24,6 +25,7 @@ import { viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cock
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import { journalActionText } from '../journal/action-labels';
+import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
@@ -48,7 +50,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { risks: 'risks', finance: 'budget' };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, DashboardExportSection>> = { risks: 'risks', finance: 'budget', documents: 'documents' };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -137,6 +139,8 @@ export interface DashboardPrintInput {
   proposals?: Proposal[];
   /** Dernières modifications (`history.list`, 8 au plus) ; absentes : non lues. */
   activity?: HistoryEvent[];
+  /** Documents du projet (`documents.list`, non archivés) ; absents : non lus. */
+  documents?: DocumentSummary[];
   footer: string;
 }
 
@@ -264,7 +268,21 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
   }
 }
 
+/**
+ * « Documents à examiner » (étape E2) : documents signalés par la règle unique du noyau (`documentReviewCell`, qui applique
+ * `documentReviewSignal`, comme l'encart de l'écran et la colonne « À examiner ») ; liste entière (l'écran en montre 5).
+ */
+function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
+  if (!list) return note('Documents à examiner', 'Vous n’avez pas accès aux documents de ce projet.');
+  const rows = list.flatMap((d) => {
+    const cell = documentReviewCell(d);
+    return cell ? [[d.item.ref, d.item.title, d.typeLabel, or(d.stateLabel), d.currentVersion === null ? NO_VALUE : String(d.currentVersion), or(cell.detail)]] : [];
+  });
+  return { heading: counted('Documents à examiner', rows.length), columns: ['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner'], rows };
+}
+
 function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
+  if (key === 'documents') return [documentsTable(input.documents)];
   if (key === 'finance') return input.budget ? budgetTables(input.budget) : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
   if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note('Risques ouverts', 'Votre compte ne lit pas les risques de ce projet.')];
   return [];

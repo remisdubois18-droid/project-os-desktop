@@ -7,7 +7,7 @@
  * que le compte ne lit pas n'atteint jamais le fichier. **Disposition choisie** (relance D-264) : celle du compte qui
  * exporte, lue par `ui.getPreferences` (toujours permise, propre au compte, disposition du poste comprise), appliquée par
  * la règle unique `dashboardExportPlan`. **Aucun refus inscrit pour voir** (piège D-257) : une lecture facultative (jalon
- * d'étape, budget, risques, propositions, dernières modifications) n'est faite que si elle est demandée dans `sections`
+ * d'étape, budget, risques, propositions, dernières modifications, documents à examiner) n'est faite que si elle est demandée dans `sections`
  * (l'écran ne la demande que si le compte a le droit) **et** que l'encart qui la montre est affiché ; un refus d'une
  * section demandée est une erreur claire (`FORBIDDEN`), rien n'est écrit.
  */
@@ -49,6 +49,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const risks = sections.has('risks') ? await ctx.app.call('risks.register', { projectId: p.projectId, scope: 'open' }) : undefined;
   const proposals = sections.has('proposals') ? await ctx.app.call('proposals.list', { projectId: p.projectId, status: ['pending'] }) : undefined;
   const activity = sections.has('activity') ? await ctx.app.call('history.list', { projectId: p.projectId, limit: DASHBOARD_ACTIVITY_LIMIT }) : undefined;
+  // Étape E2 : documents du projet lus sous les droits (même lecture que l'encart de l'écran, non archivés).
+  const documents = sections.has('documents') ? await ctx.app.call('documents.list', { projectId: p.projectId }) : undefined;
 
   const doc = dashboardPrintDocument({
     projectName: detail.project.name,
@@ -65,6 +67,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(risks ? { risks } : {}),
     ...(proposals ? { proposals } : {}),
     ...(activity ? { activity } : {}),
+    ...(documents ? { documents } : {}),
     footer: printedBy(new Date()),
   });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
