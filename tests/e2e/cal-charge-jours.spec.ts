@@ -1,7 +1,7 @@
 /**
  * CAL-g sur l'application assemblée (D-132 (2), D-136 Q1, Q6 (a), D-170) — l'onglet « Charge » d'un projet et la charge partagée du portefeuille comptent en jours de
  * travail, avec les jours que lit le serveur : jours de la personne, sinon de l'équipe ; capacité de la période réduite des jours non travaillés, dite à l'écran.
- * L'essai part du **jour réel** et pose lui-même son calendrier autour du lundi de la semaine en cours : l'équipe compte sept jours sur sept et ferme le samedi et le
+ * L'essai part du **jour réel** et pose lui-même son calendrier autour du lundi de la semaine prochaine (D-266 : aucune date passée) : l'équipe compte sept jours sur sept et ferme le samedi et le
  * dimanche de cette semaine, aucun férié retenu ; Claire a un rythme du lundi au vendredi et ne travaille pas le mercredi ni le jeudi. Ni le jour de la semaine, ni un
  * férié n'y changent rien, et l'attendu est écrit d'après ce calendrier (jamais recalculé par la fonction essayée). Compté en jours du calendrier, Dan aurait 3,6 et 2,4.
  */
@@ -38,8 +38,9 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ChargeJours'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // Le calendrier posé par l'essai, ancré sur le lundi de la semaine en cours (jamais sur le jour de la semaine).
-  const monday = periodOf('week', isoToday()).start;
+  // Le calendrier posé par l'essai, ancré sur le lundi de la semaine **prochaine** (jamais sur le jour de la semaine) : depuis D-264/D-266,
+  // un élément ouvert sans temps dont la fin est passée est « non planifié » et le reste part d'aujourd'hui ; toutes les dates sont donc à venir.
+  const monday = addDays(periodOf('week', isoToday()).start, 7);
   const d = (n: number) => addDays(monday, n);
   const year = Number(monday.slice(0, 4));
   await api(page, 'workcal.setTeam', {
