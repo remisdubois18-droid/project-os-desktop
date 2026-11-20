@@ -447,6 +447,19 @@ En équipe, si deux postes ouvrent le même sondage nominatif avant de s’être
 au point de synchronisation vaut pour tous : les deux postes retrouvent le même sondage ouvert, les réponses saisies des
 deux côtés sont gardées, et le fichier de questionnaire (voir « Réponse par fichier ») porte la même clé sur les deux postes.
 
+**Même questionnaire pour toute l’équipe.** Une ouverture emporte le questionnaire, le mode et le seuil qu’elle fige. Si un
+poste a ouvert une **ancienne version** du brouillon pendant qu’un autre le modifiait, ou a modifié le brouillon de son
+côté pendant qu’un autre l’ouvrait, son ouverture ou sa modification est refusée par le point (la synchronisation le
+signale), et il reçoit le sondage de l’équipe : mêmes questions, même état. Si l’équipe n’avait pas encore ouvert le
+sondage, il revient en brouillon sur ce poste. Deux limites :
+
+- une réponse saisie sur ce poste **avant** sa synchronisation l’a été sur l’ancien questionnaire : le point la juge sur le
+  questionnaire de l’équipe ; s’il la refuse, elle reste sur ce poste seulement et la synchronisation le signale. Saisissez-la
+  de nouveau après la synchronisation ;
+- si ce poste a **ouvert puis clos** le sondage de son côté avant de se synchroniser, pendant qu’un autre poste l’ouvrait,
+  sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : closez-le de
+  nouveau sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
+
 ### Sondage anonyme
 
 Le poste qui **ouvre** un sondage anonyme devient le **poste de l’urne** : les bulletins y restent jusqu’à la clôture. Deux
@@ -462,7 +475,8 @@ façons de déposer un bulletin, toutes deux sur ce poste :
   répondant au suivant par le presse-papiers. L’urne reste ouverte quoi qu’il arrive derrière elle : si le sondage est
   retiré ou un droit changé depuis un autre poste, elle ne se ferme pas ; l’envoi suivant est refusé : la page se vide
   (la réponse refusée ne reste pas affichée) et une phrase, qui n’en dit pas la raison, demande de prévenir la personne qui
-  tient l’urne ; vous fermez alors l’urne avec le code.
+  tient l’urne ; vous fermez alors l’urne avec le code. Il en va de même pour tout refus qui ne tient pas à la réponse
+  elle-même (sondage clos entre-temps, panne) : seul un refus qui dit quelle réponse corriger laisse la saisie à l’écran.
   **Réponse abandonnée.** Une personne qui commence à répondre puis s’en va sans envoyer laisse ses réponses **affichées**
   jusqu’à ce que la personne suivante les change ou envoie : l’urne n’a pas de bouton pour vider la page, et ne la vide pas
   seule après un temps. Restez près de l’urne, et demandez à chacun d’envoyer sa réponse avant de partir.
@@ -534,6 +548,19 @@ clôture : ils ne sont pas comptés, et l’écran de ce poste le dit, sondage o
 synthèse le donnait (sous le seuil, aucun nombre n’a jamais été gardé). Les bulletins du poste de l’urne ne sont pas
 touchés. La même règle vaut pour un poste réinscrit au point sous un autre identifiant pendant qu’un
 sondage anonyme est ouvert : le sondage ne le désigne plus, il ne peut plus clore ; copiez le sondage et recommencez.
+
+**Ce poste avait ouvert une ancienne version du sondage.** Si un autre poste a modifié le brouillon (puis, peut-être,
+l’a ouvert) pendant que ce poste ouvrait l’ancienne version, ce poste reçoit le sondage de l’équipe, questions comprises :
+ouvert et tenu par le poste de l’urne, ou revenu en brouillon si l’équipe ne l’a pas encore ouvert. Les bulletins déposés
+ici, sur l’ancien questionnaire, ne sont ni comptés ni supprimés en silence : l’écran en affiche le nombre, et ouvrir de
+nouveau le sondage sur ce poste ne les supprime qu’après vous l’avoir dit.
+
+**Identifiant de poste illisible.** Cas rare : si deux postes ouvrent le même sondage anonyme alors que ni l’un ni l’autre
+ne peut lire son identifiant de poste (coffre du poste illisible, poste à réinscrire), rien ne les distingue. Chacun garde
+son urne ; à la synchronisation, l’ouverture de l’un n’est pas appliquée chez l’autre (la synchronisation la compte parmi
+les opérations reçues non appliquées), et la clôture faite par l’un supprime les bulletins de l’autre, dont seul le nombre
+reste affiché.
+Réinscrivez un poste dont le coffre est illisible **avant** d’y ouvrir un sondage anonyme.
 Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sur tous les postes, sans les compter : l’écran le
 dit avant le retrait.
 
