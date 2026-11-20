@@ -78,6 +78,22 @@ describe('BAO-9 R-2 — droits des réglages de la phrase d’envoi', () => {
     expect(back.project).toMatchObject({ body: null, rev: 2, updatedBy: 'Rémi' });
   });
 
+  it('Responsable de projet attribué sur tout l’espace : règle la phrase d’un projet, jamais celle de l’espace (administration)', async () => {
+    const w = await setup();
+    const acc = await w.app.call('access.createAccount', { name: 'Régis' });
+    const role = await w.app.call('access.createRole', { name: 'Responsable partout', fromPreset: 'responsable-projet' });
+    await w.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await w.app.call('mailsend.setWorkspacePhrase', { body: ESPACE, rev: 0 });
+    await w.as(acc);
+    expect((await w.app.call('mailsend.phrase', {})).workspace.body).toBe(ESPACE);
+    expect((await w.app.call('mailsend.setProjectPhrase', { projectId: w.beta.id, body: 'Beta : {{reunion}}', rev: 0 })).project?.rev).toBe(1);
+    const e = await refused(w.app.call('mailsend.setWorkspacePhrase', { body: 'Autre', rev: 1 }));
+    expect(e.code).toBe('FORBIDDEN');
+    expect(JSON.stringify(e)).not.toContain('Bonjour à tous');
+    await w.as(w.camille);
+    expect((await w.app.call('mailsend.phrase', {})).workspace).toMatchObject({ body: ESPACE, rev: 1 });
+  });
+
   it('Contributeur et Observateur : lisent la phrase effective, refusés au réglage du projet, sans trace de son contenu (B4)', async () => {
     const w = await setup();
     // Refus identiques que la phrase soit réglée ou non : le refus ne révèle pas son existence.
