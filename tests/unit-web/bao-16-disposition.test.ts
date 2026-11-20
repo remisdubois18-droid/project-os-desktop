@@ -26,7 +26,9 @@ vi.mock('../../src/renderer/components/permissions', async (importOriginal) => (
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();
-  return { ...real, cockpitCards: () => real.cockpitCards().map((c) => ({ ...c, render: () => null })), projectTabs: () => [] };
+  // Encarts de modules rendus vides, mais repérables (`data-cockpit`, comme `DashboardCard`) pour le rendu par défaut (m4).
+  const { createElement: h } = await import('react');
+  return { ...real, cockpitCards: () => real.cockpitCards().map((c) => ({ ...c, render: () => h('section', { 'data-cockpit': `module:${c.key}` }) })), projectTabs: () => [] };
 });
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
@@ -36,11 +38,13 @@ const { dashboardExportSections } = await import('../../src/renderer/components/
 const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
 const { hybride_1_0_0 } = await import('../../src/core/methods/library/hybride-1.0.0');
 const { MODULE_DASHBOARD_CARDS } = await import('../../src/core/domain/dashboard');
+const { composedCardIds } = await import('../../src/core/ui/dashboard');
+const { dashboardExportText, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
 
 const emptyOverlay = (def: MethodDefinition, over: Partial<DashboardOverlay> = {}): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden: [], known: [], ...over });
 
 /** Identifiants des encarts affichés par l'écran, dans l'ordre (`data-card-id` du quadrillage personnel). */
-function screenIds(def: MethodDefinition, moduleData: Record<string, boolean>): string[] {
+function screenHtml(def: MethodDefinition, moduleData: Record<string, boolean>): string {
   const ctx = {
     project: { id: 'p', name: 'Projet', code: null, status: 'active', methodKey: def.key, methodVersion: def.version },
     method: { key: def.key, version: def.version, name: def.name, definition: def },
@@ -51,8 +55,25 @@ function screenIds(def: MethodDefinition, moduleData: Record<string, boolean>): 
     showTab: () => undefined,
     createItem: () => undefined,
   } as never;
-  const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(CockpitView, { ctx })));
-  return [...html.matchAll(/<div[^>]*data-card-id="([^"]+)"/g)].map((m) => m[1]!);
+  return renderToStaticMarkup(createElement(ToastProvider, null, createElement(CockpitView, { ctx })));
+}
+function screenIds(def: MethodDefinition, moduleData: Record<string, boolean>): string[] {
+  return [...screenHtml(def, moduleData).matchAll(/<div[^>]*data-card-id="([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/**
+ * Rendu **sans disposition personnelle** (m4 : quadrillages fixes de `CockpitView.tsx`, ou composition de la méthode) :
+ * encarts relus dans l'ordre par leur `data-cockpit` (`DashboardCard` : la clé de l'encart fixe ; `vue-<rang>-<vue>` pour
+ * une liste de vue ; `module:<clé>` pour les encarts de modules rendus par l'essai).
+ */
+function defaultScreenIds(def: MethodDefinition, moduleData: Record<string, boolean>): string[] {
+  const composed = def.dashboard ? composedCardIds(def.dashboard.cards) : [];
+  return [...screenHtml(def, moduleData).matchAll(/data-cockpit="([^"]+)"/g)].map((m) => {
+    const id = m[1]!;
+    if (id.startsWith('module:')) return id;
+    const view = /^vue-(\d+)-/.exec(id);
+    return view ? composed[Number(view[1]) - 1]! : `builtin:${id}`;
+  });
 }
 
 /** Identifiants du plan, avec les encarts affichés non repris remis à leur place (nommés par leur libellé). */
@@ -62,6 +83,8 @@ function planIds(def: MethodDefinition, moduleData: Record<string, boolean>, ove
 }
 
 const labelOf = (id: string) => MODULE_DASHBOARD_CARDS.find((c) => `module:${c.key}` === id)?.label;
+/** Méthode fournie d'office avec le bloc `modules.procurement` : encart « Marchés et achats » affiché (étape E4). */
+const withProcurement = (def: MethodDefinition): MethodDefinition => ({ ...def, key: `${def.key}.marches`, modules: { ...(def.modules ?? {}), procurement: {} } });
 
 beforeEach(() => {
   state.overlay = null;
@@ -69,7 +92,7 @@ beforeEach(() => {
 });
 
 describe('écran et export : mêmes encarts, même ordre', () => {
-  const methods: MethodDefinition[] = [...BUILTIN_METHODS, hybride_1_0_0];
+  const methods: MethodDefinition[] = [...BUILTIN_METHODS, hybride_1_0_0, withProcurement(BUILTIN_METHODS[0]!)];
   for (const def of methods) {
     for (const moduleData of [{}, { documents: true }] as Record<string, boolean>[]) {
       it(`${def.key}@${def.version}, moduleData ${JSON.stringify(moduleData)}`, () => {
@@ -77,14 +100,28 @@ describe('écran et export : mêmes encarts, même ordre', () => {
         const screen = screenIds(def, moduleData);
         expect(screen.length).toBeGreaterThan(0);
         const plan = planIds(def, moduleData, state.overlay);
-        // Encarts repris : ceux de l'écran, dans son ordre ; les autres sont nommés (étapes E2 à E4 de la relance).
-        const notExported = screen.filter((id) => !plan.cards.includes(id));
-        expect(screen.filter((id) => plan.cards.includes(id))).toEqual(plan.cards);
-        expect(plan.cards.every((id) => screen.includes(id))).toBe(true);
-        expect(notExported.map(labelOf)).toEqual(plan.omitted);
+        // Étapes E1 à E4 faites : tous les encarts de l'écran sont repris, dans son ordre ; rien d'omis.
+        expect(plan.cards).toEqual(screen);
+        expect(plan.omitted).toEqual([]);
+        expect(screen.filter((id) => labelOf(id) === undefined && id.startsWith('module:'))).toEqual([]);
+      });
+      it(`${def.key}@${def.version}, moduleData ${JSON.stringify(moduleData)}, sans disposition personnelle (rendu par défaut, m4)`, () => {
+        state.overlay = null;
+        const screen = defaultScreenIds(def, moduleData);
+        expect(screen.length).toBeGreaterThan(0);
+        const plan = dashboardExportPlan({ def, moduleData, overlay: null, methodVersion: def.version });
+        expect(plan.cards.map((c) => c.id)).toEqual(screen);
+        expect(plan.omitted).toEqual([]);
       });
     }
   }
+
+  it('l’encart « Marchés et achats » est à l’écran et dans le plan avec le bloc, absent des deux sans lui', () => {
+    const def = BUILTIN_METHODS[0]!;
+    expect(defaultScreenIds(withProcurement(def), {})).toContain('module:procurement');
+    expect(defaultScreenIds(def, {})).not.toContain('module:procurement');
+    expect(defaultScreenIds(def, {})).toContain('module:reports');
+  });
 
   it('disposition personnelle (ordre changé, encart masqué) : même résultat à l’écran et dans le plan', () => {
     const def = BUILTIN_METHODS[0]!;
@@ -123,5 +160,34 @@ describe('étape E2 : « Documents à examiner » demandé par l’écran', () =
     expect(await dashboardExportSections(plan, 'p')).toContain('documents');
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:documents'] }), methodVersion: def.version });
     expect(await dashboardExportSections(hidden, 'p')).not.toContain('documents');
+  });
+});
+
+describe('étapes E3 et E4 : « Météo du projet » et « Marchés et achats » demandés par l’écran', () => {
+  it('chacun demandé seulement s’il est affiché et que le compte lit `report.latest` / `procurement.summary`', async () => {
+    expect(DASHBOARD_SECTION_METHODS.weather).toBe('report.latest');
+    expect(DASHBOARD_SECTION_METHODS.procurement).toBe('procurement.summary');
+    const def = withProcurement(BUILTIN_METHODS[0]!);
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    state.allowed = new Set(['history.list']);
+    expect(await dashboardExportSections(plan, 'p')).not.toContain('weather');
+    expect(await dashboardExportSections(plan, 'p')).not.toContain('procurement');
+    state.allowed = new Set(['report.latest', 'procurement.summary']);
+    expect((await dashboardExportSections(plan, 'p')).sort()).toEqual(['procurement', 'weather']);
+    const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:reports', 'module:procurement'] }), methodVersion: def.version });
+    expect(await dashboardExportSections(hidden, 'p')).toEqual([]);
+  });
+});
+
+describe('m5 : la boîte ne parle d’« encarts non repris » que pour un encart futur inconnu', () => {
+  it('encarts connus : aucune mention ; encart inconnu : nommé', () => {
+    const def = withProcurement(BUILTIN_METHODS[0]!);
+    const known = dashboardExportText(dashboardExportPlan({ def, moduleData: { documents: true }, overlay: null, methodVersion: def.version }));
+    expect([known.intro, ...known.notes].join(' ')).not.toMatch(/non repris/i);
+    expect(known.intro).toContain('Météo du projet');
+    expect(known.intro).toContain('Marchés et achats');
+    const future: MethodDefinition = { ...def, dashboard: { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'module', key: 'encart-futur' }] } };
+    const unknown = dashboardExportText(dashboardExportPlan({ def: future, moduleData: {}, overlay: null, methodVersion: def.version }));
+    expect(unknown.notes).toContain('Non repris dans le fichier : Encart d’un module.');
   });
 });

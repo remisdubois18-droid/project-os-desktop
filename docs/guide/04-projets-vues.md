@@ -1208,14 +1208,17 @@ ni image, ni lien, ni macro.
 **PDF** (page A4 en hauteur, à imprimer ou à joindre) ou **Excel (.xlsx)** (une feuille, les tableaux l’un sous l’autre,
 toutes les valeurs écrites comme du texte), puis l’emplacement. Le fichier reprend l’avancement par type, la prochaine
 action, la prochaine réunion, le prochain jalon, les éléments en retard, les blocages et les décisions attendues —
-**listes complètes**, alors que l’écran n’en montre que les premières —, puis le **budget** et les **risques ouverts** si la
-méthode les prévoit et que votre compte les lit. Les nombres sont recalculés au moment de l’export, sur les seuls éléments
+**listes complètes**, alors que l’écran n’en montre que les premières —, puis les encarts des modules que l’écran affiche :
+la **météo du projet** (météo, date et auteur du dernier point, commentaire, comme l’encart), les **risques principaux**, le
+**budget**, les **marchés et achats** (marchés ouverts, consommé, facturé et toutes les alertes, mêmes chiffres que l’encart)
+et les **documents à examiner**. Un encart affiché que votre compte ne lit pas est bien dans le fichier, avec la phrase de
+l’écran (par exemple « Votre compte ne lit pas le budget de ce projet. ») ; rien n’est lu à sa place. Les nombres sont
+recalculés au moment de l’export, sur les seuls éléments
 que votre compte lit : un élément que vous ne voyez pas n’est jamais dans le fichier. Le fichier suit **la disposition que
 vous voyez** : les encarts de la méthode (listes de vues comprises, en entier), dans votre ordre, sans ceux que vous avez
-masqués par « Personnaliser le tableau de bord », avec « À vérifier », les propositions à valider, les dernières
-modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq) ; un encart
-que votre compte ne lit pas le dit dans le fichier. Limites : la météo du projet et les marchés et achats ne sont pas encore
-repris (la boîte et le fichier les nomment) ; les graphiques ne sont pas dans le fichier ; la section « Répartition des cartes du tableau », sous les encarts,
+masqués par « Personnaliser le tableau de bord », avec « À vérifier », les propositions à valider (avec leur origine), les
+dernières modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq).
+Limites : les graphiques ne sont pas dans le fichier ; la section « Répartition des cartes du tableau », sous les encarts,
 n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
