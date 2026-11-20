@@ -10,9 +10,10 @@
  * échouerait, et une assertion d'absence deviendrait vraie sans rien prouver. L'aide cherche l'onglet dans la barre,
  * puis dans le menu.
  *
- * Étape 1 : la barre n'a pas encore de menu « Plus ». L'aide marche sur la barre seule ; la branche du menu suit le
- * nom prévu par la fiche (bouton « Plus (N) : onglets rangés », entrées au libellé exact de l'onglet) et sera éprouvée
- * à l'étape 2, qui seule peut lire le menu et le trait (forme des deux fonctions inchangée).
+ * Étape 1 : la barre seule. Étape 2 (`src/renderer/features/projects/tab-bar/ProjectTabBar.tsx`) : la branche du menu est
+ * employée (bouton « Plus (N) : onglets rangés », entrées au libellé exact de l'onglet) ; `ongletsProjet` lit la barre et
+ * le menu, par la famille (`data-famille`) et le rang d'affichage (`data-rang`) que porte chaque onglet et chaque entrée,
+ * que l'en-tête de famille soit un intitulé ou un trait. La forme des deux fonctions est inchangée.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -28,15 +29,12 @@ export interface FamilleOnglets {
 const barre = (page: Page): Locator => page.getByRole('tablist', { name: LIBELLE_BARRE });
 
 /**
- * Conteneur immédiat de la liste « Rubriques du projet » : le bouton « Plus » de l'étape 2 est **voisin** de la liste
- * (hors du `tablist`, fiche ONGLETS-PLUS, « Composant »). Le chercher là, et non dans toute la page, évite de prendre le
- * bouton d'un autre écran.
- * Point à resserrer à l'étape 2 : aujourd'hui (`TabGroups`, `ui.tsx`), le parent de la liste est le conteneur de toute
- * la page du projet (liste et panneau de l'onglet ouvert) : un bouton « Plus (N) » d'une barre placée dans un onglet du
- * projet (ex. réunion ouverte) y serait pris. L'étape 2 pose un conteneur propre à la barre (`.tab-bar`) et l'aide le
- * vise alors directement.
+ * Conteneur propre à la barre (`.tab-bar`, étape 2) : le bouton « Plus » est **voisin** de la liste (hors du `tablist`).
+ * Le chercher là, et non dans la page ni dans le panneau du projet, évite de prendre le bouton d'une autre barre (une
+ * réunion ouverte dans un onglet du projet, par exemple). Resserré à l'étape 2 (le parent de la liste n'est plus toute
+ * la page du projet).
  */
-const conteneurBarre = (page: Page): Locator => barre(page).locator('xpath=..');
+const conteneurBarre = (page: Page): Locator => page.locator(`.tab-bar:has(> [role="tablist"][aria-label="${LIBELLE_BARRE}"])`);
 
 /** Bouton « Plus » de la barre (étape 2) : texte visible « Plus (N) ▾ », nom lu « Plus (N) : onglets rangés ». */
 const boutonPlus = (page: Page): Locator => conteneurBarre(page).getByRole('button', { name: /^Plus \(\d+\)/ });
@@ -96,9 +94,17 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
       }
       const plus = boutonPlus(page);
       if ((await plus.count()) === 0) throw new Error(`${cherche} : l’onglet n’est pas (encore) dans la barre du projet.`);
-      await plus.click();
+      if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click();
+      await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: 2_000 });
       const entree = (await menuPlus(page, plus)).getByRole('menuitem', { name: nom, exact });
-      if ((await entree.count()) === 0) {
+      const entrees = await entree.count();
+      if (entrees > 1) {
+        const noms = (await entree.allTextContents()).map((t) => `« ${t.trim()} »`).join(', ');
+        await page.keyboard.press('Escape');
+        definitive = new ErreurDefinitive(`${cherche} : nom ambigu, ${entrees} onglets du menu « Plus » y répondent (${noms}) ; préciser le nom ou passer { exact: true }.`);
+        return;
+      }
+      if (entrees === 0) {
         await page.keyboard.press('Escape');
         throw new Error(`${cherche} : l’onglet n’est ni dans la barre ni (encore) dans le menu « Plus ».`);
       }
@@ -117,32 +123,63 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
   await expect(liste.getByRole('tab', { name: nom, exact })).toHaveAttribute('aria-selected', 'true');
 }
 
+/** Un onglet lu dans la barre ou dans le menu, avec sa famille et son rang d'affichage. */
+interface OngletLu {
+  famille: string;
+  rang: number;
+  texte: string;
+}
+
+const lireOnglets = (l: Locator): Promise<OngletLu[]> =>
+  l.evaluateAll((els) =>
+    els.map((e) => {
+      const n = e as unknown as { getAttribute(a: string): string | null; textContent: string | null };
+      return { famille: n.getAttribute('data-famille') ?? '', rang: Number(n.getAttribute('data-rang') ?? 'NaN'), texte: (n.textContent ?? '').trim() };
+    }),
+  );
+
 /**
- * Liste complète des onglets de la barre du projet, dans l'ordre des familles : `{ famille, onglets }[]`.
- * Rien n'est activé, rien n'est attendu : sans barre affichée, la liste est vide (comme un `count()` direct). Pour
- * attendre, l'essai enveloppe l'appel dans `expect.poll(…)`. Étape 1 : barre seule (aucun menu « Plus » n'existe
- * encore) ; si un bouton « Plus » est présent, l'aide le dit au lieu de rendre une liste incomplète.
+ * Liste complète des onglets de la barre du projet, barre et menu « Plus », dans l'ordre des familles :
+ * `{ famille, onglets }[]`. Rien n'est activé, rien n'est attendu : sans barre affichée, la liste est vide (comme un
+ * `count()` direct). Pour attendre, l'essai enveloppe l'appel dans `expect.poll(…)`.
+ * Le menu « Plus », s'il existe, est ouvert, lu puis refermé ; le focus est rendu à l'élément qui l'avait. L'aide vérifie
+ * que barre et menu ne perdent aucun onglet : le nombre du bouton « Plus (N) » est celui des entrées, chaque rang
+ * d'affichage paraît une fois, sans trou.
  */
 export async function ongletsProjet(page: Page): Promise<FamilleOnglets[]> {
   const liste = barre(page);
   if ((await liste.count()) === 0) return [];
-  if ((await boutonPlus(page).count()) > 0) {
-    throw new Error('ongletsProjet : un menu « Plus » est présent ; sa lecture appartient à l’étape 2 d’ONGLETS-PLUS (aide à compléter).');
-  }
-  // Enfants directs de la liste, dans l'ordre : intitulés de famille (`aria-hidden`) et onglets.
-  const enfants = await liste.locator(':scope > .tab-group-label, :scope > [role="tab"]').evaluateAll((els) =>
-    els.map((e) => {
-      const n = e as unknown as { className: string; textContent: string | null };
-      return { intitule: n.className.split(' ').includes('tab-group-label'), texte: (n.textContent ?? '').trim() };
-    }),
-  );
-  const familles: FamilleOnglets[] = [];
-  for (const e of enfants) {
-    if (e.intitule) familles.push({ famille: e.texte, onglets: [] });
-    else {
-      if (familles.length === 0) familles.push({ famille: '', onglets: [] });
-      familles[familles.length - 1]!.onglets.push(e.texte);
+  const lus = await lireOnglets(liste.locator(':scope > [role="tab"]'));
+  const plus = boutonPlus(page);
+  if ((await plus.count()) > 0) {
+    const attendu = Number(/^Plus \((\d+)\)/.exec((await plus.getAttribute('aria-label')) ?? '')?.[1] ?? 'NaN');
+    // Focus d'avant, rendu à la fin : la lecture ne doit pas déplacer l'essai.
+    const avant = await page.evaluateHandle(() => (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement);
+    const dejaOuvert = (await plus.getAttribute('aria-expanded')) === 'true';
+    if (!dejaOuvert) await plus.click();
+    await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: 2_000 });
+    const entrees = await lireOnglets((await menuPlus(page, plus)).locator('[role="menuitem"] > [data-famille]'));
+    if (!dejaOuvert) {
+      await page.keyboard.press('Escape');
+      await expect(plus).toHaveAttribute('aria-expanded', 'false');
+      await avant.evaluate((e) => {
+        const el = e as { isConnected?: boolean; focus?: () => void } | null;
+        if (el && el.isConnected && typeof el.focus === 'function') el.focus();
+      });
     }
+    await avant.dispose();
+    if (entrees.length !== attendu) throw new Error(`ongletsProjet : le bouton « Plus » annonce ${attendu} onglets rangés, le menu en montre ${entrees.length}.`);
+    lus.push(...entrees);
+  }
+  lus.sort((a, b) => a.rang - b.rang);
+  if (lus.some((o, i) => o.rang !== i)) {
+    throw new Error(`ongletsProjet : barre et menu « Plus » ne rendent pas chaque onglet une fois (rangs lus : ${lus.map((o) => o.rang).join(', ')}).`);
+  }
+  const familles: FamilleOnglets[] = [];
+  for (const o of lus) {
+    const derniere = familles[familles.length - 1];
+    if (derniere && derniere.famille === o.famille) derniere.onglets.push(o.texte);
+    else familles.push({ famille: o.famille, onglets: [o.texte] });
   }
   return familles;
 }
