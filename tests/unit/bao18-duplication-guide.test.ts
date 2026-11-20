@@ -22,4 +22,8 @@ describe('guide : « Dupliquer un projet »', () => {
     expect(section).toContain('« Copier le tableau »');
     expect(section).toContain('aucun refus n’est inscrit au Journal');
   });
+  it('les cartes archivées ne sont pas dupliquées ; seules les étiquettes posées sur un élément dupliqué sont recréées', () => {
+    expect(section).toContain('**cartes archivées du\ntableau**');
+    expect(section).toContain('**posées sur un élément dupliqué**');
+  });
 });

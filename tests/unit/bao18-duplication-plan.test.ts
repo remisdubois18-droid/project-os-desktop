@@ -41,6 +41,7 @@ function input(over: Partial<ProjectCopyInput> = {}): ProjectCopyInput {
     items: [],
     labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }],
     assignments: [],
+    archivedItemIds: new Set(),
     listsOf: new Map(),
     links: [],
     typeKeys: ['action', 'livrable'],
@@ -186,10 +187,35 @@ describe('plan', () => {
     // Les éléments des types non choisis ne comptent pas dans la borne.
     expect(ok(input({ items: [...many(PROJECT_COPY_ITEMS_MAX), it_({ id: 'd', typeKey: 'decision' })] })).items).toHaveLength(PROJECT_COPY_ITEMS_MAX);
   });
-  it('aucun type choisi : la fiche, les étapes et les étiquettes seulement', () => {
+  it('aucun type choisi : la fiche et les étapes seulement (aucune étiquette n’est posée sur un élément copié)', () => {
     const plan = ok(input({ items: [it_({ id: 'a1' })], typeKeys: [] }));
     expect(plan.items).toEqual([]);
     expect(plan.phases).toHaveLength(2);
-    expect(planCounts(plan)).toEqual({ phases: 2, labels: 1, items: 0, refs: 0, links: 0 });
+    expect(planCounts(plan)).toEqual({ phases: 2, labels: 0, items: 0, refs: 0, links: 0 });
+    expect(plan.skipped.labelsUnused).toBe(1);
+  });
+  it('cartes archivées du tableau : jamais copiées, comptées ; un lien, un parent ou une référence vers elles suit la règle du non-copié', () => {
+    const items = [it_({ id: 'a1' }), it_({ id: 'arch', title: 'Archivée' }), it_({ id: 'enfant', parentId: 'arch', fields: { suite_de: 'arch' } }), it_({ id: 'd1', typeKey: 'decision' }), it_({ id: 'darch', typeKey: 'decision' })];
+    const links = [{ fromId: 'a1', toId: 'arch', kind: 'depends_on' }];
+    const plan = ok(input({ items, links, archivedItemIds: new Set(['arch', 'darch']) }));
+    expect(plan.items.map((i) => i.sourceId)).toEqual(['a1', 'enfant']);
+    // Archivée d'un type coché : comptée « archivée » ; d'un type non coché : comptée « non cochée ».
+    expect(plan.skipped.archived).toBe(1);
+    expect(plan.skipped.notChosen).toBe(2);
+    expect(plan.skipped.parentsAtRoot).toBe(1);
+    expect(plan.skipped.refsCleared).toBe(1);
+    expect(plan.skipped.linksOutside).toBe(1);
+    expect(plan.links).toEqual([]);
+    // Les archivées ne comptent pas dans la borne.
+    const many = Array.from({ length: PROJECT_COPY_ITEMS_MAX }, (_, i) => it_({ id: `m${i}` }));
+    expect(ok(input({ items: [...many, it_({ id: 'x' })], archivedItemIds: new Set(['x']) })).items).toHaveLength(PROJECT_COPY_ITEMS_MAX);
+  });
+  it('étiquettes : seules celles posées sur un élément copié sont recréées, dans l’ordre du projet ; les autres sont comptées', () => {
+    const labels = [{ id: 'l1', name: 'Urgent', color: 'rouge' }, { id: 'l2', name: 'Plus tard', color: 'bleu' }, { id: 'l3', name: 'Décision', color: 'vert' }, { id: 'l4', name: 'Bloqué', color: 'gris' }];
+    const items = [it_({ id: 'a1' }), it_({ id: 'a2' }), it_({ id: 'd1', typeKey: 'decision' }), it_({ id: 'arch' })];
+    const assignments = [{ itemId: 'a2', labelId: 'l4' }, { itemId: 'a1', labelId: 'l1' }, { itemId: 'a2', labelId: 'l1' }, { itemId: 'd1', labelId: 'l3' }, { itemId: 'arch', labelId: 'l2' }];
+    const plan = ok(input({ items, labels, assignments, archivedItemIds: new Set(['arch']) }));
+    expect(plan.labels).toEqual([{ name: 'Urgent', color: 'rouge' }, { name: 'Bloqué', color: 'gris' }]);
+    expect(plan.skipped.labelsUnused).toBe(2);
   });
 });

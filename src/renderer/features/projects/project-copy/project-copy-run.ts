@@ -15,6 +15,7 @@
  * **Non atomique, et dit** : un échec, un refus ou un arrêt laisse un projet partiel que la personne ouvre, complète ou supprime ; rien de plus n'est
  * créé après. Ne lève jamais : tout est dans le résultat.
  */
+import type { BoardArchiveState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item, Link, PhaseOverview, Project, ProjectDetail } from '../../../../core/contracts/entities';
@@ -232,7 +233,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
 /* ------------------------------------------------------------------------------------------------- Droits lus sans trace */
 
 /** Lectures de la source : le compte doit lire **tout** le projet (sinon la duplication n'est pas faite, rien n'est appelé d'autre). */
-export const SOURCE_READS = ['projects.get', 'items.list', 'items.get', 'phases.overview', 'links.list', 'label.get', 'checklist.counts', 'checklist.list'] as const;
+export const SOURCE_READS = ['projects.get', 'items.list', 'items.get', 'phases.overview', 'links.list', 'label.get', 'checklist.counts', 'checklist.list', 'board.getArchive'] as const;
 /** Méthodes appelées sur le projet neuf : leurs droits sont lus sur lui, juste après sa création. */
 export const NEW_PROJECT_METHODS = ['phases.plan', 'label.create', 'items.create', 'label.attach', 'checklist.addList', 'checklist.add', 'items.get', 'items.update', 'links.create'] as const;
 
@@ -300,6 +301,9 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
   const phases = def.phases.length > 0 ? ((await call('phases.overview', { projectId: sourceId })) as PhaseOverview).phases : [];
   const links = (await call('links.list', { projectId: sourceId })) as Link[];
   const labels = (await call('label.get', { projectId: sourceId })) as LabelState;
+  // Cartes archivées (T4a, tout le projet, sans tableau annoncé) : écartées du plan comme en T9. Une copie partielle refuse cette lecture ; elle est
+  // de toute façon refusée comme source (`sourceRefusal`) : on ne la lit pas.
+  const archived = detail.project.copy === true ? [] : ((await call('board.getArchive', { projectId: sourceId })) as BoardArchiveState).cards;
   const listsOf = new Map<string, CopyList[]>();
   const live = items.filter((i) => i.deletedAt === null);
   if (live.length > 0) {
@@ -334,6 +338,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       })),
       labels: labels.labels,
       assignments: labels.assignments,
+      archivedItemIds: new Set(archived.map((c) => c.itemId)),
       listsOf,
       links: links.filter((l) => l.projectId === sourceId),
     },
