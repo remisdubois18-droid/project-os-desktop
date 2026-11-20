@@ -6,6 +6,7 @@
  * compte** (`permissionFor`, aucun appel refusé, piège D-257) : seulement celles des encarts **affichés** (un encart masqué
  * n'est jamais demandé), chacune seulement si le compte la lit.
  */
+import { useEffect, useMemo, useState } from 'react';
 import type { DashboardExportSection } from '../../../core/contracts/api/documents-exports';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -36,19 +37,23 @@ export async function dashboardExportSections(plan: Pick<DashboardExportPlan, 's
   return out;
 }
 
+/** Note du graphique du budget (étape E5), seul graphique du tableau de bord. */
+export const DASHBOARD_CHART_NOTE = 'Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.';
+
 /**
  * Texte de la boîte : les encarts repris, dans l'ordre. « Non repris » n'apparaît que pour un encart de module inconnu,
- * ajouté plus tard sans lecture pour l'export (`omitted` non vide) ; tout encart connu est repris (D-265, m5).
+ * ajouté plus tard sans lecture pour l'export (`omitted` non vide) ; tout encart connu est repris (D-265, m5). Le graphique
+ * du budget n'est annoncé que si sa lecture fait partie des `sections` **envoyées** au serveur (`dashboardExportSections`,
+ * même plan, mêmes droits : relance 3, m3) : un compte qui ne lit pas le budget ne le voit pas promis.
  */
-export function dashboardExportText(plan: DashboardExportPlan): { intro: string; notes: string[] } {
+export function dashboardExportText(plan: DashboardExportPlan, sections: readonly DashboardExportSection[]): { intro: string; notes: string[] } {
   return {
     intro: `Le tableau de bord du projet à la date du jour, tel que vous le voyez : ${plan.cards.map((c) => c.label).join(', ')}.`,
     notes: [
       'Les listes sont complètes (l’écran n’en montre que les premières), sauf les dernières modifications (8 au plus, comme l’écran).',
       'Un encart que votre compte ne lit pas le dit dans le fichier.',
       ...(plan.omitted.length > 0 ? [`Non repris dans le fichier : ${plan.omitted.map((o) => o.label).join(', ')}.`] : []),
-      // Étape E5 : le graphique du budget est dans le fichier (seul graphique du tableau de bord).
-      ...(plan.cards.some((c) => c.kind === 'module' && c.key === 'finance') ? ['Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.'] : []),
+      ...(sections.includes('budgetChart') ? [DASHBOARD_CHART_NOTE] : []),
     ],
   };
 }
@@ -56,7 +61,25 @@ export function dashboardExportText(plan: DashboardExportPlan): { intro: string;
 export function DashboardExportButton({ project, definition, moduleData }: { project: Project; definition: MethodDefinition; moduleData: Readonly<Record<string, boolean>> }) {
   const prefs = usePrefs();
   const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.dashboard(project.methodKey) ?? null, methodVersion: project.methodVersion });
-  const text = dashboardExportText(plan);
+  // Une seule décision des lectures facultatives : la même promesse sert à la note de la boîte et à l'envoi (m3).
+  const sectionsKey = plan.sections.join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `dashboardExportSections` ne lit que `plan.sections` (clé).
+  const pending = useMemo(() => dashboardExportSections(plan, project.id), [sectionsKey, project.id]);
+  const [sections, setSections] = useState<readonly DashboardExportSection[]>([]);
+  useEffect(() => {
+    let live = true;
+    setSections([]);
+    pending.then(
+      (s) => {
+        if (live) setSections(s);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [pending]);
+  const text = dashboardExportText(plan, sections);
   return (
     <ScreenExportButton
       method="documents.exportDashboard"
@@ -70,7 +93,7 @@ export function DashboardExportButton({ project, definition, moduleData }: { pro
         call('documents.exportDashboard', {
           projectId: project.id,
           today: toIsoDate(new Date()),
-          sections: await dashboardExportSections(plan, project.id),
+          sections: await pending,
           format,
           targetPath: target.path,
           overwrite: target.replaceConfirmed,
