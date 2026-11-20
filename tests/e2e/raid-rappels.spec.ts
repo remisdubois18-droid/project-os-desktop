@@ -1,9 +1,11 @@
 /**
  * BAO-11, étape 4 — revues de risques dans le centre « Rappels » sur le produit construit : méthode de test publiée par
  * l'API (bloc de revue), risque dont la revue est en retard ; le groupe « Échéances des modules » le montre après les
- * autres groupes, le nombre du bouton le compte, la ligne ouvre la fiche.
+ * autres groupes, le nombre du bouton le compte, la ligne ouvre la fiche. Relance 1 : la notification de bureau (double de
+ * développement, comme `a4-rappels.spec.ts`) part quand seule une revue est due, avec un nombre et jamais le titre du risque.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
@@ -11,6 +13,10 @@ import { raidMethod } from '../fixtures/raid/projet';
 import { isoToday, launch, sandbox, shot } from './app';
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue' };
+
+// L'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (`app.isPackaged`) : la notification n'est lue que sur l'application construite depuis les sources.
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+const lines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : []);
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -49,7 +55,19 @@ test('rappels : la revue en retard d’un risque est dans « Échéances des mod
 
   // Relance : le centre relit les projets à l'ouverture de l'espace.
   await app.close();
-  ({ app, page } = await launch(s));
+  const file = join(s.root, 'notifications.jsonl');
+  process.env.PROJECT_OS_FAKE_NOTIFICATION = file;
+  try {
+    ({ app, page } = await launch(s));
+  } finally {
+    delete process.env.PROJECT_OS_FAKE_NOTIFICATION;
+  }
+  // Seule une revue est due sur ce poste : la notification part quand même, avec un nombre, jamais le titre du risque.
+  if (!SANS_DOUBLE_NOTIFICATION) {
+    await expect.poll(() => lines(file), { timeout: 20_000 }).toHaveLength(1);
+    expect(lines(file)[0]).toEqual({ title: 'Project OS', body: '1 échéance de module' });
+    expect(JSON.stringify(lines(file))).not.toContain('Retard');
+  }
   const button = page.getByTestId('reminders-button');
   await expect(button).toBeVisible({ timeout: 20_000 });
   await expect(button).toHaveAccessibleName(/Rappels du jour : 1/);

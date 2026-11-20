@@ -8,7 +8,7 @@ import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/enti
 import { toIsoDate } from '../../../core/domain/dates';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
-import { computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import { computeReminders, MODULE_DEADLINES, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
@@ -35,7 +35,7 @@ export interface RemindersLoad {
   caseProjects: CaseCardProject[];
 }
 
-const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive', 'checklist.counts'] as const;
+const RIGHTS = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive', 'checklist.counts', ...MODULE_DEADLINES.map((e) => e.needs)] as const;
 
 /** Jour local du poste (date civile), utilisé pour tout calcul de l'interface. */
 export const localToday = (): string => toIsoDate(new Date());
@@ -113,7 +113,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       // CAL-i : un projet tenu par un prêt se compte avec les jours portés (ou « jours non lus » : les lignes restent en jours du calendrier, avec la note).
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
-      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases, ...(own ?? {}) });
+      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases, canRead: can, ...(own ?? {}) });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);

@@ -16,7 +16,8 @@ const isSuperseded = (e: unknown): boolean => e instanceof Error && e.name === '
 /** Nombres du centre bornés comme le contrat. */
 export function boundedCounts(c: ReminderCounts): ReminderCounts {
   const b = (n: number) => Math.min(REMINDER_COUNT_MAX, Math.max(0, n));
-  return { overdue: b(c.overdue), soon: b(c.soon), milestones: b(c.milestones), meetings: b(c.meetings), decisions: b(c.decisions) };
+  // `modules` (échéances des modules, BAO-11) : sixième nombre facultatif, recopié seulement s'il est donné.
+  return { overdue: b(c.overdue), soon: b(c.soon), milestones: b(c.milestones), meetings: b(c.meetings), decisions: b(c.decisions), ...(c.modules === undefined ? {} : { modules: b(c.modules) }) };
 }
 
 export const UNSUPPORTED_MESSAGE = 'Les rappels de bureau ne sont pas pris en charge par ce poste : aucune notification n’a été affichée.';
@@ -55,7 +56,7 @@ async function round(d: LaunchReminderDeps, alive: () => boolean): Promise<Issue
     }
     if (!alive()) return 'abandoned';
     const c = boundedCounts(counts);
-    if (c.overdue + c.soon + c.milestones + c.meetings + c.decisions === 0) return 'nothing';
+    if (c.overdue + c.soon + c.milestones + c.meetings + c.decisions + (c.modules ?? 0) === 0) return 'nothing';
     try {
       const r = await d.notify(c);
       if (!r.shown && r.reason === 'unsupported') d.say(UNSUPPORTED_MESSAGE);

@@ -23,13 +23,15 @@ export const REMINDER_COUNT_MAX = 100_000;
 export const REMINDER_FREQUENCIES = ['launch', 'daily'] as const;
 export type ReminderFrequency = (typeof REMINDER_FREQUENCIES)[number];
 
-/** Les cinq nombres d'un rappel (ceux du centre de notifications). */
+/** Les cinq nombres d'un rappel (ceux du centre de notifications), et le sixième, facultatif : les échéances des modules (BAO-11). */
 export interface ReminderCounts {
   overdue: number;
   soon: number;
   milestones: number;
   meetings: number;
   decisions: number;
+  /** Échéances des modules (groupe « Échéances des modules » du centre). Facultatif : un envoi à cinq nombres reste valide. */
+  modules?: number;
 }
 
 /** Réglages des rappels de ce poste. */
@@ -91,6 +93,8 @@ export const shellParams = {
     milestones: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     meetings: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     decisions: z.number().int().min(0).max(REMINDER_COUNT_MAX),
+    /** Échéances des modules (BAO-11) : facultatif, absent = aucune. */
+    modules: z.number().int().min(0).max(REMINDER_COUNT_MAX).optional(),
   }),
   /** Réglages des rappels de ce poste (A4) : jamais synchronisés, jamais lus pour un autre compte. */
   'shell.getReminderSettings': noParams,
