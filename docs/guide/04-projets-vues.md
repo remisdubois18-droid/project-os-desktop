@@ -1535,20 +1535,22 @@ Dans la fenêtre, choisissez le projet, puis :
   prévues des étapes ; la fiche du projet garde ses propres dates. Le décalage compte les **jours du calendrier**, pas les jours de
   travail (de −3650 à 3650). Une date obligatoire n’est jamais vidée : le bilan le dit.
 
-**Ce qui est dupliqué** : la fiche du projet et sa description (sans le code) ; les fins prévues des étapes ; les étiquettes ; pour
-chaque élément des types cochés, son titre, ses informations saisies, son étape, ses étiquettes et ses listes à cocher (cases
-**décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
+**Ce qui est dupliqué** : la fiche du projet et sa description (sans le code) ; les fins prévues des étapes ; les étiquettes
+**posées sur un élément dupliqué** (les autres étiquettes du projet ne sont pas recréées) ; pour chaque élément des types cochés,
+son titre, ses informations saisies, son étape, ses étiquettes et ses listes à cocher (cases **décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
 décalage. Une information qui renvoie à un autre élément est réécrite vers l’élément dupliqué.
 
 **Ce qui n’est jamais dupliqué** : les statuts (chaque élément part au **statut de départ** de la méthode, même s’il était terminé),
 l’historique, les commentaires, les pièces jointes, les documents et leurs versions, les réunions, les décisions de jalon, les
 références (lignes de base), le budget, les temps passés, les automatisations et les répétitions, les rôles de projet et les droits
-(le projet neuf est à vous), les colonnes propres du tableau (le projet neuf a les colonnes de départ) et les dépendances vers un
-autre projet.
+(le projet neuf est à vous), les colonnes propres du tableau (le projet neuf a les colonnes de départ), les **cartes archivées du
+tableau** (elles ne reviennent pas sur le tableau du projet neuf, comme dans « Copier le tableau ») et les dépendances vers un autre
+projet.
 
 Pendant la duplication, une barre dit l’avancement ; **Arrêter** l’interrompt. À la fin, un bilan dit ce qui est créé et ce qui ne
-l’a pas été (éléments des types non cochés, éléments rangés à la racine parce que leur parent n’est pas dupliqué, informations
-vidées parce qu’elles renvoyaient à un élément non dupliqué, dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
+l’a pas été (éléments des types non cochés, cartes archivées, étiquettes posées sur aucun élément dupliqué, éléments rangés à la
+racine parce que leur parent n’est pas dupliqué, informations vidées parce qu’elles renvoyaient à un élément non dupliqué,
+dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
 
 ### Limites à connaître
 
@@ -1559,5 +1561,5 @@ vidées parce qu’elles renvoyaient à un élément non dupliqué, dépendances
   projet qui vous est **prêté** (son contenu n’est que prêté), un projet supprimé, un projet dont la version de méthode est
   **archivée**, et un **tableau libre** (utilisez « Copier le tableau » dans le menu du tableau).
 - En équipe, il faut pouvoir créer un projet et **lire tout** le projet d’origine (éléments, étapes, liens, étiquettes, listes à
-  cocher). Un compte qui n’en lit qu’une partie ne le duplique pas : rien n’est créé et aucun refus n’est inscrit au Journal.
+  cocher, cartes archivées). Un compte qui n’en lit qu’une partie ne le duplique pas : rien n’est créé et aucun refus n’est inscrit au Journal.
 - Les liens d’un autre genre qu’une dépendance ne sont pas repris ; le bilan les compte.

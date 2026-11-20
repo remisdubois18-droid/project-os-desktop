@@ -36,6 +36,7 @@ export const PROJECT_COPY_LOADING = 'Lecture du projet…';
 export const PROJECT_COPY_COPIED: readonly string[] = [
   'La même méthode, dans la même version ; la fiche du projet et sa description (sans le code).',
   'Les éléments des types cochés : titre, informations saisies, étape, étiquettes, listes à cocher (cases décochées).',
+  'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
   'Les fins prévues des étapes.',
 ];
@@ -49,6 +50,7 @@ export const PROJECT_COPY_NEVER: readonly string[] = [
   'Les rôles de projet et les droits : le projet neuf est à vous.',
   'Les colonnes propres du tableau : le projet neuf a les colonnes de départ.',
   'Les dépendances vers un autre projet.',
+  'Les cartes archivées du tableau.',
 ];
 
 export const PROJECT_COPY_PARTIAL_PROMISE = 'La duplication n’est pas d’un seul tenant : si elle s’arrête, le projet neuf reste en partie créé, vous l’ouvrez pour le compléter ou le supprimer. Le projet d’origine n’est jamais modifié.';
@@ -69,11 +71,13 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ?
 export function skippedSentences(s: PlanSkipped): string[] {
   const out: string[] = [];
   if (s.notChosen > 0) out.push(`${plural(s.notChosen, 'élément d’un type non coché (ou réunion) n’est', 'éléments de types non cochés (ou réunions) ne sont')} pas dupliqué${s.notChosen > 1 ? 's' : ''}.`);
+  if (s.archived > 0) out.push(`${plural(s.archived, 'carte archivée du tableau n’est', 'cartes archivées du tableau ne sont')} pas dupliquée${s.archived > 1 ? 's' : ''}.`);
   if (s.parentsAtRoot > 0) out.push(`${plural(s.parentsAtRoot, 'élément est rangé', 'éléments sont rangés')} à la racine : leur parent n’est pas dupliqué.`);
   if (s.refsCleared > 0) out.push(`${plural(s.refsCleared, 'information qui renvoyait', 'informations qui renvoyaient')} à un élément non dupliqué ${s.refsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
   if (s.projectRefsCleared > 0) out.push(`${plural(s.projectRefsCleared, 'information de la fiche qui renvoyait', 'informations de la fiche qui renvoyaient')} à un élément du projet d’origine ${s.projectRefsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
   if (s.requiredDatesKept > 0) out.push(`${plural(s.requiredDatesKept, 'date obligatoire est gardée', 'dates obligatoires sont gardées')} : elle${s.requiredDatesKept > 1 ? 's' : ''} ne se vide${s.requiredDatesKept > 1 ? 'nt' : ''} pas.`);
   if (s.linksOutside > 0) out.push(`${plural(s.linksOutside, 'dépendance vers un autre projet ou un élément non dupliqué n’est', 'dépendances vers un autre projet ou un élément non dupliqué ne sont')} pas reprise${s.linksOutside > 1 ? 's' : ''}.`);
+  if (s.labelsUnused > 0) out.push(`${plural(s.labelsUnused, 'étiquette posée sur aucun élément dupliqué n’est', 'étiquettes posées sur aucun élément dupliqué ne sont')} pas recréée${s.labelsUnused > 1 ? 's' : ''}.`);
   if (s.linksOtherKind > 0) out.push(`${plural(s.linksOtherKind, 'lien d’un autre genre qu’une dépendance n’est', 'liens d’un autre genre qu’une dépendance ne sont')} pas repris.`);
   return out;
 }

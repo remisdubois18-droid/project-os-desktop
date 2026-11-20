@@ -475,7 +475,9 @@ prudentes appliquées ; Q4 et Q5 nouvelles (ci-dessus), propositions prudentes a
     `ux-lecture-limitee`) + inventaires (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
     `presets-sans-assistant`) : Test Files 43 passed (43), Tests 515 passed | 1 skipped (516) (avant l'ajout de l'essai du guide, 2 réussis ensuite).
   - `node scripts/build.mjs` (code 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-duplication.spec.ts
-    tests/e2e/t9-modeles-tableau.spec.ts tests/e2e/t9-copier-tableau.spec.ts tests/e2e/bao18-repetition.spec.ts` : 11 passed.
+    tests/e2e/t9-modeles-tableau.spec.ts tests/e2e/t9-copier-tableau.spec.ts tests/e2e/bao18-repetition.spec.ts` : 11 passed, soit **un seul scénario e2e
+    de duplication** (`bao18-duplication.spec.ts`) et 10 scénarios voisins rejoués (`t9-modeles-tableau` 3, `t9-copier-tableau` 5, `bao18-repetition` 2)
+    (décompte corrigé en relance 1).
   - `catalog.ts`, `recovery-fields.ts`, `src/core/contracts/**`, module des automatisations : non modifiés (`git diff --quiet`).
 - **Limites** : non atomique (dit) ; un arrêt pendant un élément laisse cet élément créé mais incomplet (compté non fait au bilan) ; compte à lecture
   partielle : refus entier (Q5) ; dates de la fiche du projet non décalées (Q4) ; décalage en jours du calendrier seulement ; liens d'un autre genre que
@@ -483,4 +485,56 @@ prudentes appliquées ; Q4 et Q5 nouvelles (ci-dessus), propositions prudentes a
   équipe (un espace d'équipe n'a pas de prêt) ; le document attendu (`methodElement`) est repris sans essai d'intégration (aucune méthode fournie n'en a :
   essai unitaire seulement) ; un champ obligatoire vide dans la source fait échouer la création de l'élément (projet partiel, dit) ; thème sombre : classes
   existantes de T9 seulement, non vérifié à l'œil ; rien vu par une personne, rien sous Windows.
+- **Décisions ouvertes** : Q4, Q5 ; D6, D7 (fusion). Ce journal ne vaut pas clôture : l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+### Relance 1 de l'étape B (2026-11-20, vague D-262) — réserves de la relecture indépendante
+
+Partie de la tête `7761d510` de `claude/bao-18-duplication`. Relecture : « conforme avec réserves » ; seuls ses quatre points sont traités.
+
+- **UC** : inchangés (UC-04, UC-05 ; UC-36, UC-42 en contrainte).
+- **Fichiers modifiés** : `src/core/domain/project-copy.ts` ; `src/renderer/features/projects/project-copy/project-copy-run.ts` ;
+  `src/renderer/features/projects/project-copy/project-copy-messages.ts` ; `docs/guide/04-projets-vues.md` (section « Dupliquer un projet » seulement,
+  demande D7) ; essais `tests/unit/bao18-duplication-{plan,guide}.test.ts`, `tests/unit-web/bao18-duplication-ecrans.test.ts`,
+  `tests/integration/bao18-duplication-api.test.ts` ; cette fiche. Aucune méthode, table, migration ni droit nouveaux ; `catalog.ts` et
+  `src/core/contracts/**` non modifiés.
+- **1. Cartes archivées** (résultat vérifié) : la source lit `board.getArchive` (sans tableau annoncé : toutes les cartes archivées du projet, clé =
+  l'élément ; lecture sans trace comme les autres, ajoutée à `SOURCE_READS`, donc exigée du compte en équipe et dite dans `SOURCE_UNREAD` et au guide).
+  Le plan écarte les éléments archivés comme T9 (`board-copy.ts`) et les compte (`skipped.archived`, pour les types cochés ; ceux des types non cochés
+  restent dans « non cochés ») ; un parent, une référence ou une dépendance vers une carte archivée suit la règle du non-copié (racine, vidée, non reprise,
+  comptés). Une copie partielle refuse cette lecture : elle n'est pas lue (la source est refusée de toute façon). Dit dans `PROJECT_COPY_NEVER`
+  (« Les cartes archivées du tableau. »), au bilan et au guide. Limite : les cartes rangées dans une **colonne** archivée (T4b, propre à un tableau)
+  sont copiées — la duplication ne reprend aucun rangement de tableau, le projet neuf a les colonnes de départ.
+- **2. Refus après la création** (résultat vérifié) : essai ajouté à `bao18-duplication-api`. Constat : le créateur d'un projet en devient propriétaire
+  (P1a, `grantCreatorOwnership`) et y a toutes les écritures ; un compte qui a `projects.create` n'est donc refusé sur le projet neuf que si ses droits
+  changent pendant la copie. L'essai le fait par la vraie opération : dès `projects.create`, l'administrateur reprend la propriété du projet neuf
+  (`access.transferProjectOwner`, ancienne propriétaire gardée en lecture) ; il reste au compte son rôle d'espace (lire, créer un projet, `phases.plan`,
+  `label.create`). Résultat : projet partiel, `failure` `{ stage: 'items', code: 'FORBIDDEN' }`, une fin d'étape et une étiquette faites, aucun appel
+  après `label.create` hors lectures de droits, aucun `access.denied` au Journal, aucun élément ni lien dans le projet neuf. Cet essai est passé vert
+  **dès son écriture** (le moteur refusait déjà sans trace) : ce n'est pas une correction, c'est la preuve qui manquait ; la mutation 3 ci-dessous montre
+  qu'il n'est pas vide.
+- **3. Étiquettes** (choix de la session, consigné) : seules les étiquettes posées sur un élément copié sont recréées, dans l'ordre du projet ; les autres
+  sont comptées (`skipped.labelsUnused`) et dites au bilan, dans la fenêtre (`PROJECT_COPY_COPIED`) et au guide. Le réemploi de T9 ne l'impose pas :
+  T9 recopie toutes les étiquettes d'un tableau libre, qui fait partie de sa structure ; ici, une étiquette non posée sur un élément copié n'a rien à
+  étiqueter dans le projet neuf. Conséquence : « aucun type coché » ne recrée plus aucune étiquette (essai mis à jour).
+- **4. Journal** : décompte e2e de l'étape B corrigé ci-dessus (un scénario de duplication, dix voisins nommés). Q4, Q5, D6, D7 restent ouvertes, telles
+  quelles. **Q5, précision** : la fiche promettait « seuls les éléments que le compte lit sont copiés ; le bilan donne leur nombre ». La livraison **ne
+  tient pas** cette promesse : elle refuse toute duplication à un compte qui ne lit pas tout le projet. C'est une **proposition prudente en attente de la
+  réponse du propriétaire**, pas un résultat livré de la promesse.
+- **Vérifications exécutées** :
+  - **rouges d'abord** : `bao18-duplication-plan` 3 échecs sur 19 (archivées copiées ; toutes les étiquettes recréées ; « aucun type coché » recrée
+    l'étiquette) ; `bao18-duplication-api` 2 échecs sur 8 : l'essai des cartes archivées (attendu `itemsDone: 4`, la carte archivée était copiée) et
+    l'essai du refus après la création dans sa première forme (compte sans reprise de propriété : copie complète, ce qui a révélé la propriété du créateur
+    et amené la forme décrite au point 2, verte dès lors). Puis verts.
+  - **mutations tuées (5/5)**, chaque fichier restauré après : archivées non écartées (plan 2, api 1) ; toutes les étiquettes recréées (plan 2, api 1) ;
+    refus non lu avant l'appel dans `runProjectCopy` (api 1 : l'essai du refus après la création) ; archive lue mais non transmise au plan (api 1) ;
+    phrase des archivées retirée du bilan (écrans 1).
+  - `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - BAO-18 (A et B) + T9 + `onglets-projet-garde` + `ui-plural-unique` + `a5-projet-corbeille-ecrans` + `ux-lecture-limitee` + inventaires
+    (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`, `presets-sans-assistant`), un seul vitest :
+    Test Files 48 passed (48), Tests 575 passed | 1 skipped (576).
+  - `node scripts/build.mjs` (code 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-duplication.spec.ts
+    tests/e2e/t9-modeles-tableau.spec.ts tests/e2e/t9-copier-tableau.spec.ts tests/e2e/bao18-repetition.spec.ts` : 11 passed — un scénario de duplication
+    (inchangé : il ne pose ni carte archivée ni étiquette inutilisée ; la nouvelle règle est prouvée en intégration), 3 + 5 + 2 voisins.
+- **Limites** : celles de l'étape B, plus : cartes d'une colonne archivée copiées (ci-dessus) ; le refus après la création n'est obtenu que par un
+  changement de droits pendant la copie (le créateur est propriétaire) ; rien vu par une personne, rien sous Windows.
 - **Décisions ouvertes** : Q4, Q5 ; D6, D7 (fusion). Ce journal ne vaut pas clôture : l'orchestrateur intègre et vérifie sur le produit assemblé.

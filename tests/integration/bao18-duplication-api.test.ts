@@ -4,7 +4,7 @@
  * dates décalées, parent (BAO-2) et références réécrits vers l'élément copié, étiquettes et cases décochées ; dépendances internes avec leur type et leur
  * décalage (GANTT-LIENS), jamais une dépendance vers un autre projet ; fins prévues des étapes ; le projet source n'est pas touché ; bilan exact ; arrêt
  * propre ; refus de la source (tableau libre, version archivée, supprimé, prêté à ce poste) sans rien créer ; compte qui ne lit pas tout : rien créé, aucun
- * refus inscrit au Journal. Dates fixes.
+ * refus inscrit au Journal ; cartes archivées écartées, étiquettes non posées non recréées ; refus après la création (projet partiel, rien après, aucun refus inscrit). Dates fixes.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -152,6 +152,26 @@ describe('BAO-18 B : dupliquer un projet géré par une méthode', () => {
     expect(await footprint(t.app, t.projectId)).toBe(before);
   }, 120_000);
 
+  it('cartes archivées du tableau : jamais copiées, comptées ; seules les étiquettes posées sur un élément copié sont recréées', async () => {
+    const t = await setup();
+    const gone = (await t.app.call('items.create', { projectId: t.projectId, typeKey: 'action', title: 'Abandonnée' })) as Item;
+    const later = (await t.app.call('label.create', { projectId: t.projectId, name: 'Plus tard', color: 'bleu' })).labels.find((l) => l.name === 'Plus tard')!;
+    await t.app.call('label.create', { projectId: t.projectId, name: 'Inutilisée', color: 'vert' });
+    await t.app.call('label.attach', { itemId: gone.id, labelId: later.id });
+    await t.app.call('board.archiveCards', { projectId: t.projectId, viewKey: 'kanban', itemIds: [gone.id] });
+    const before = await footprint(t.app, t.projectId);
+    const out = await performProjectCopy(callOf(t.app), { sourceId: t.projectId, name: 'Sans archives', typeKeys: ['livrable', 'action'], dates: { mode: 'keep' } });
+    const r = out.result!;
+    expect(r.complete).toBe(true);
+    expect(r).toMatchObject({ itemsDone: 4, labelsDone: 1, labelsTotal: 1 });
+    expect(r.skipped).toMatchObject({ archived: 1, notChosen: 2, labelsUnused: 2 });
+    const items = await t.app.call('items.list', { projectId: r.project!.id });
+    expect(items.map((i) => i.title)).not.toContain('Abandonnée');
+    expect((await t.app.call('label.get', { projectId: r.project!.id })).labels.map((l) => l.name)).toEqual(['Urgent']);
+    expect((await t.app.call('board.getArchive', { projectId: r.project!.id })).cards).toEqual([]);
+    expect(await footprint(t.app, t.projectId)).toBe(before);
+  }, 120_000);
+
   it('source refusée : tableau libre, version archivée, supprimé, prêté à ce poste — rien n’est créé', async () => {
     const t = await setup();
     const run = (sourceId: string) => performProjectCopy(callOf(t.app), { sourceId, name: 'X', typeKeys: [], dates: { mode: 'keep' } });
@@ -202,6 +222,46 @@ describe('BAO-18 B : droits lus sans trace (UC-36)', () => {
     expect(denials(t.app)).toBe(before);
     await t.app.call('access.selectAccount', { accountId: t.owner.id });
     expect(await projectCount(t.app)).toBe(count);
+  }, 120_000);
+
+  // Le créateur d'un projet en est le propriétaire (P1a) et y a donc toutes les écritures : le refus après la création vient d'un changement de
+  // droits pendant la copie. Ici, l'administrateur reprend la propriété du projet neuf dès sa création (vraie opération `access.transferProjectOwner`,
+  // ancienne propriétaire gardée en lecture) ; il reste à Coline son rôle d'espace : créer un projet, planifier une étape, créer une étiquette.
+  it('refus après la création (crée des projets, pas des éléments) : la copie s’arrête, le projet est partiel, rien de créé après, aucun refus inscrit', async () => {
+    const t = await team([
+      { grant: { kind: 'nature', nature: 'read' }, scope: WS },
+      { grant: { kind: 'capability', method: 'projects.create' }, scope: WS },
+      { grant: { kind: 'capability', method: 'phases.plan' }, scope: WS },
+      { grant: { kind: 'capability', method: 'label.create' }, scope: WS },
+    ]);
+    const before = denials(t.app);
+    const calls: string[] = [];
+    const counting: CopyCall = async (m, p) => {
+      calls.push(m);
+      const answer = await callOf(t.app)(m, p);
+      if (m === 'projects.create') {
+        await t.app.call('access.selectAccount', { accountId: t.owner.id });
+        await t.app.call('access.transferProjectOwner', { projectId: (answer as { id: string }).id, newOwnerId: t.owner.id, formerAccess: 'read', motif: 'Reprise' });
+        await t.app.call('access.selectAccount', { accountId: t.coline.id });
+      }
+      return answer;
+    };
+    const out = await performProjectCopy(counting, { sourceId: t.projectId, name: 'Copie refusée', typeKeys: ['livrable', 'action'], dates: { mode: 'keep' } });
+    expect(out.refusal).toBeNull();
+    const r = out.result!;
+    expect(r.project).not.toBeNull();
+    expect(r.complete).toBe(false);
+    expect(r.stopped).toBe(false);
+    expect(r.failure).toMatchObject({ stage: 'items', code: 'FORBIDDEN' });
+    expect(r).toMatchObject({ phasesDone: 1, labelsDone: 1, itemsDone: 0, refsDone: 0, linksDone: 0 });
+    // Le refus est lu sans trace : aucun appel `items.create` ni rien après lui.
+    const created = calls.indexOf('projects.create');
+    expect(calls.slice(created + 1).filter((m) => !m.startsWith('access.'))).toEqual(['phases.plan', 'label.create']);
+    expect(denials(t.app)).toBe(before);
+    await t.app.call('access.selectAccount', { accountId: t.owner.id });
+    expect(await t.app.call('items.list', { projectId: r.project!.id })).toEqual([]);
+    expect(await t.app.call('links.list', { projectId: r.project!.id })).toEqual([]);
+    expect((await t.app.call('projects.get', { id: r.project!.id })).project.name).toBe('Copie refusée');
   }, 120_000);
 
   it('compte qui lit tout et crée des projets : la copie est faite, aucun refus inscrit', async () => {
