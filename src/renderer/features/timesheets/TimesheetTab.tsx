@@ -29,7 +29,7 @@ import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { CLOSED_CELL_REASON, cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
+import { CLOSED_CELL_REASON, cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, personLine, quantityText, rowTotal, varianceText, type Draft, type EntryPermission } from './model';
 
 interface Loaded {
   account: AccountPin;
@@ -361,7 +361,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                         <ul>
                           {r.byPerson.map((p) => (
                             <li key={p.personId}>
-                              {p.name ?? 'personne retirée de la liste'} : {formatAmount(p.actual)} {unit}
+                              {p.name ?? 'personne retirée de la liste'} : {personLine(p, unit, formatAmount)}
                             </li>
                           ))}
                         </ul>
@@ -371,6 +371,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                   {showMine && (
                     <td className="timesheets-num" data-col="mes-temps">
                       {formatAmount(r.mine)}
+                      {r.minePlanned !== undefined && <span className="muted small"> sur {formatAmount(r.minePlanned)} prévus pour moi</span>}
                     </td>
                   )}
                   <td className="timesheets-num" data-col="reste">

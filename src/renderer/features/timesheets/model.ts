@@ -109,3 +109,12 @@ export function varianceText(variance: number | null, format: (n: number) => str
   if (variance === 0) return '0';
   return variance > 0 ? `+ ${format(variance)} (au-delà du prévu)` : `− ${format(-variance)} (en deçà du prévu)`;
 }
+
+/**
+ * Étape 2 — ligne « par personne » du tableau : le réalisé et, s'il existe, le prévu de la personne d'après les affectations
+ * (part × charge). Deux nombres côte à côte, aucun mot d'évaluation, aucune couleur : l'écart se lit par élément.
+ */
+export function personLine(p: { actual: number; planned?: number | undefined }, unit: string, format: (n: number) => string): string {
+  if (p.planned === undefined) return `${format(p.actual)} ${unit}`;
+  return `${format(p.actual)} ${unit} ${p.actual >= 2 ? 'passés' : 'passé'}, ${format(p.planned)} ${unit} ${p.planned >= 2 ? 'prévus' : 'prévu'}`;
+}
