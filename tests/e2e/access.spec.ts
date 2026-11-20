@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, shot, creerCompte, reporterLaCleDeRecuperation } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -108,7 +109,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   // Action permise dans Alpha : créer une action.
   await nav(page, 'Projets');
   await page.getByRole('button', { name: /Alpha/ }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: '+ Action' }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Action de Bob');

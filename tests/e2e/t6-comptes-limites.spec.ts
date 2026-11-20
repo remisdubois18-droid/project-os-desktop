@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function raw(page: Page, method: string, params: unknown): Promise<{ ok: boolean; data?: unknown; error?: { code: string; message: string } }> {
   return page.evaluate(
@@ -25,7 +26,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   if (!r.ok) throw new Error(r.error!.message);
   return r.data as T;
 }
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 async function setup(name: string) {
   const s = sandbox();
@@ -69,7 +69,7 @@ test('lecture limitée : repli sans colonne ni entrée ; board.sortColumn refus�
   const before = await sortEvents(page, projectId);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   // Aucune colonne ni entrée de colonne : tri, copie, déplacement, insertion, repli.
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
@@ -133,7 +133,7 @@ test('projet clos : le menu de la colonne ne propose plus que « Replier la colo
   const { app, page, projectId, columnId } = await setup('Projet clos');
   const project = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;
   await api(page, 'projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const menu = page.locator(`.kanban-col[data-column-id="${columnId}"]`).getByTestId('kanban-col-menu');
   await menu.click();
   await expect(page.getByRole('menuitem', { name: 'Trier…' })).toHaveCount(0);

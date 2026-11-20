@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -22,7 +23,7 @@ async function ouvrirProjet(page: Page, filtre: 'Actifs' | 'Clôturés' | 'Archi
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: filtre, exact: true }).click();
   await page.locator('.project-card', { hasText: nom }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
 }
 
 test('archivage du projet : archiver, retrouver, lire, relancer, sortir des archives', async () => {
@@ -43,7 +44,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await dialog.getByLabel('Titre').fill('Basculer les boîtes');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const closure = page.locator('.closure-panel');
   // Archiver n'est pas proposé tant que le projet est actif.
   await expect(closure.getByRole('button', { name: 'Archiver' })).toHaveCount(0);
@@ -59,7 +60,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(closure.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
   // Lecture seule : aucune création, mais l'action reste lisible.
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Basculer les boîtes');
   // Intégration g44 (revue) : la lecture seule tient au serveur, pas seulement à l'écran.
   const projets = await api<{ id: string; name: string }[]>(page, 'projects.list', { status: ['archived'] });
@@ -80,15 +81,15 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await ouvrirProjet(page, 'Archivés', 'Migration messagerie');
   await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée.');
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Basculer les boîtes');
 
   // Désarchiver : retour dans « Clôturés », réouverture à nouveau proposée, historique tracé.
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' }).click();
   await expect(page.locator('.closure-panel').getByRole('heading', { name: /Clôture du projet/ })).toContainText('Clôturé');
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText(/archiv/i);
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();
@@ -122,7 +123,7 @@ test('archivage et droits réduits : le compte en Lecture retrouve et lit le pro
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Archivés', exact: true }).click();
     await page.locator('.project-card', { hasText: 'Ancien projet' }).click();
-    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await ongletProjet(page, 'Fiche projet');
   };
 
   // Lecture : retrouvé dans « Archivés », lisible, sans geste d'écriture ni sortie des archives.
@@ -133,7 +134,7 @@ test('archivage et droits réduits : le compte en Lecture retrouve et lit le pro
   await expect(closure.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
   await expect(closure).toContainText('Vous n’avez pas le droit de sortir le projet des archives.');
   await expect(closure.getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Dernière action');
   await expect(api(page, 'projects.unarchive', { id: projet.id, rev: closed.rev + 1 })).rejects.toThrow();
 

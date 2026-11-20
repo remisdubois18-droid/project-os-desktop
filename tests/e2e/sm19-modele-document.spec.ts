@@ -12,6 +12,7 @@ import { NOTE_BINDINGS } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>;
 async function api<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -50,7 +51,7 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   // 1. Génération : le modèle de la méthode d'origine est proposé et la phrase le dit.
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Modèle')).toContainText('Note de lancement');

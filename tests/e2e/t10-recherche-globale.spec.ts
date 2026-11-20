@@ -9,6 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -183,7 +184,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
 test('Ctrl + K est pris dans le corps de l’écran, pas dans un commentaire en cours ni quand une autre fenêtre est ouverte ', async () => {
   const { app, page, plan } = await monde();
   await projectLink(page, 'Déménagement des bureaux').click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Plan de migration' }).click();
   const fiche = page.getByRole('dialog');
   await expect(fiche).toBeVisible();
@@ -215,7 +216,7 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton t
   expect(after.width).toBe(before.width);
   // Colonnes du Kanban : même hauteur avant et après avoir ouvert puis fermé la recherche.
   await projectLink(page, 'Déménagement des bureaux').click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
   const h1 = (await col.boundingBox())!.height;

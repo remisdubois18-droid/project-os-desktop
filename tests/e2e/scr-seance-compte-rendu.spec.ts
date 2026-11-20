@@ -16,6 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Méthode d'essai : « Simple » + type « Réserve » (3 états) + type de réunion dont une section liste les réserves. */
 async function publishSeanceMethod(page: Page): Promise<void> {
@@ -98,7 +99,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   const dialog = page.getByRole('dialog');
 
   // 1. Réunion avec participants (le type « Séance » est le seul proposé).
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Séance de réception');
   await dialog.getByRole('button', { name: 'Planifier' }).click();

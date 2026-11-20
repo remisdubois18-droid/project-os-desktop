@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('changer d’écran avec une saisie non enregistrée : fenêtre de l’application, aucune boîte du système', async () => {
   const s = sandbox();
@@ -25,7 +26,7 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByLabel('Nom du projet').fill('Projet gardé');
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   const nom = page.getByLabel('Nom du projet');
   await nom.fill('Nom non enregistré');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();

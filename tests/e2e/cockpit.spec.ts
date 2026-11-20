@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('tableau de bord : retards, blocages, prochaine action, décisions attendues, prochaine réunion', async () => {
   const s = sandbox();
@@ -31,7 +32,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
 
   // A-2 passe à « Bloquée » depuis sa fiche.
   await page.locator('[data-cockpit="prochaine-action"]').waitFor();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Valider le budget' }).click();
   await dialog.getByRole('button', { name: 'Bloquée' }).click();
   await expect(dialog.locator('[data-state="bloquee"]')).toBeVisible();
@@ -50,7 +51,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-1');
   await expect(page.locator('[data-cockpit="retards"]')).not.toContainText('A-3');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('A-2');

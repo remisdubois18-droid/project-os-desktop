@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -49,7 +50,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await ongletProjet(page, 'Risques', { exact: true });
   await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
 
   const createRisk = async (title: string, probability?: string, impact?: string) => {
@@ -121,7 +122,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet à risques' }).first().click();
-  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await ongletProjet(page, 'Risques', { exact: true });
   await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
   await expect(page.locator('[data-risks="non-cotes"]')).toContainText('RQ-3');
@@ -142,8 +143,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Budget');
   await expect(page.locator('[data-cockpit="risques"]')).toHaveCount(0);
 
   // Méthode d'exemple importée : configurations recommandées appliquées explicitement.
@@ -162,7 +163,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
-  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await ongletProjet(page, 'Risques', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
@@ -173,7 +174,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('12');
 
   // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('10000');
@@ -181,11 +182,11 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (engagé)');
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.getByRole('tab', { name: 'Charge', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   // Tableau de bord (E-4) : risque le plus critique et dépassement budgétaire, avec accès aux onglets détaillés.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   const risksCard = page.locator('[data-cockpit="risques"]');
   await expect(risksCard.locator('[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(risksCard).toContainText('1 au niveau le plus élevé');
@@ -196,7 +197,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await shot(page, '15-cockpit-risques-budget');
   await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
   await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await budgetCard.getByRole('button', { name: 'Voir le budget détaillé' }).click();
   await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveAttribute('aria-selected', 'true');
   await app.close();

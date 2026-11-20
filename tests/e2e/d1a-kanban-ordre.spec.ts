@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -40,7 +41,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -93,7 +94,7 @@ test('glisser une carte à une position précise, dans sa colonne et dans une au
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet ordre' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2', 'A-3', 'A-1']);
   expect(await column(page, 'a_faire')).toEqual(['A-4', 'A-5']);
   await app.close();
@@ -229,7 +230,7 @@ async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required' |
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet méthode d’essai');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col')).toHaveCount(5);
   return { app, page };
 }
@@ -296,7 +297,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet ajout' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
   expect(await column(page, 'en_cours')).toEqual(['A-4', 'A-5']);
   await app.close();

@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -37,13 +38,12 @@ async function openSpread(page: Page) {
 }
 
 async function settleBeforeSwitch(page: Page) {
-  await tab(page, 'Tableau de bord').click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   await expect(page.getByTestId('board-spread-block')).toBeVisible();
   await page.waitForTimeout(500);
 }
 const history = (page: Page) => api<{ seq: number; entityKind: string }[]>(page, 'history.list', { limit: 1000 });
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; le mode du Calendrier n’est pas repris par un autre compte ; aucun refus ni événement', async () => {
   test.setTimeout(300_000);
@@ -83,10 +83,10 @@ test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; l
 
   // Compte qui lit tout : la colonne et le nom de l'étiquette ; Calendrier en semaine.
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Étiquettes privées' }).click();
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table thead th', { hasText: 'Étiquettes' })).toHaveCount(1);
   await expect(page.locator('table.table .kanban-label')).toHaveText(['Confidentiel']);
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await page.getByRole('group', { name: 'Affichage du calendrier' }).getByRole('button', { name: 'Semaine', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Affichage du calendrier' }).getByRole('button', { name: 'Semaine', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
@@ -94,10 +94,10 @@ test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; l
   await settleBeforeSwitch(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Étiquettes privées' }).click();
-  await tab(page, 'Calendrier').click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.getByRole('group', { name: 'Affichage du calendrier' }).getByRole('button', { name: 'Mois', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator(`.calendar-grid td[data-date="${today}"] .calendar-chip`)).toHaveCount(2);
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(2);
   await expect(page.getByTestId('list-labels-limited')).toHaveText('Les étiquettes de ce projet ne sont pas montrées à votre compte.');
   await expect(page.locator('table.table thead th', { hasText: 'Étiquettes' })).toHaveCount(0);
@@ -151,7 +151,7 @@ test('T8b : le Planning d’un compte qui ne lit ni les étiquettes ni les colon
 
   // Compte qui lit tout : les trois regroupements sont possibles.
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Planning privé' }).click();
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   const group = (name: string) => page.getByRole('radiogroup', { name: 'Regrouper par' }).getByRole('radio', { name });
   await expect(group('Étiquette')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(group('Colonne')).not.toHaveAttribute('aria-disabled', 'true');
@@ -163,7 +163,7 @@ test('T8b : le Planning d’un compte qui ne lit ni les étiquettes ni les colon
   await settleBeforeSwitch(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Planning privé' }).click();
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(group('Aucun regroupement')).toBeChecked();
   await expect(group('Étiquette')).toHaveAttribute('aria-disabled', 'true');
   await expect(group('Colonne')).toHaveAttribute('aria-disabled', 'true');

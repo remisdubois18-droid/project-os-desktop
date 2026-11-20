@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -23,7 +24,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 const history = (page: Page) => api<{ seq: number; entityKind: string; action: string }[]>(page, 'history.list', { limit: 1000 });
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 
 test('compte sans lecture de l’archive : cartes lues comme avant (archivées ou non), ni panneau, ni bouton, ni mention, aucun refus au Journal', async () => {
   test.setTimeout(300_000);
@@ -62,7 +62,7 @@ test('compte sans lecture de l’archive : cartes lues comme avant (archivées o
   const before = await history(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
 
   const rights = await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId });
   const decision = (m: string) => rights.capabilities.find((c) => c.method === m)?.decision;
@@ -70,7 +70,7 @@ test('compte sans lecture de l’archive : cartes lues comme avant (archivées o
   expect(['granted', 'always']).not.toContain(decision('board.archiveCards'));
 
   for (const name of ['Kanban', 'Liste', 'Calendrier', 'Planning']) {
-    await tab(page, name).click();
+    await ongletProjet(page, name, { exact: true });
     await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
     // Aucune mention « archivée », aucun bouton « Archiver », aucun titre ni référence de la carte qu'il ne lit pas.
     await expect(page.getByTestId('view-archive-mention')).toHaveCount(0);
@@ -81,7 +81,7 @@ test('compte sans lecture de l’archive : cartes lues comme avant (archivées o
     expect(text.toLowerCase()).not.toContain('archivé');
     expect(text).not.toMatch(/élément archivé|éléments archivés/);
   }
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   // Menu du tableau : pas d'entrée « Éléments archivés ».
   const menu = page.getByTestId('kanban-board-menu');
   if ((await menu.count()) > 0) {
@@ -122,10 +122,10 @@ test('projet clos : le tableau est en lecture seule, plus d’« Archiver » ni 
   await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [card.id] });
   const project = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;
   await api(page, 'projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
-  await tab(page, 'Kanban').click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByRole('button', { name: /^Archiver/ })).toHaveCount(0);
   // L'archive se lit via la liste : la carte reste masquée et comptée par la mention.
-  await tab(page, 'Liste').click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect(page.getByTestId('view-archive-mention')).toContainText('1 élément archivé masqué.');
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(0);
   await app.close();

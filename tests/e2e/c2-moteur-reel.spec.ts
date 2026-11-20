@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const ENGINE = join(process.cwd(), 'build', 'engine');
 const complete = [
@@ -77,7 +78,7 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
     const rec = await api<{ id: string }>(page, 'recordings.importAudio', { meetingId: m, sourcePath: file });
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Méthode simple' }).first().click();
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
     const card = page.locator(`[data-recording-panel="${m}"]`).locator(`[data-recording="${basename(file)}"]`);
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();

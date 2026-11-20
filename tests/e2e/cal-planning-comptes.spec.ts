@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, passerEnEquipe, sandbox } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -25,7 +26,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
 async function hatched(bar: Locator): Promise<string[]> {
   const spans = await bar.locator('.timeline-bar-off').evaluateAll((els) => els.map((e) => [(e as unknown as { getAttribute(n: string): string }).getAttribute('data-from'), (e as unknown as { getAttribute(n: string): string }).getAttribute('data-to')] as const));
   const out: string[] = [];
@@ -81,10 +81,10 @@ test('hachures des barres : Paul les voit, Sophie ne reçoit rien de Claire, Ré
 
   const open = async (name: string) => {
     await page.locator('.sidebar-sub').getByRole('button', { name }).click();
-    await tab(page, 'Planning').click();
+    await ongletProjet(page, 'Planning', { exact: true });
   };
   const settle = async () => {
-    if ((await tab(page, 'Tableau de bord').count()) > 0) await tab(page, 'Tableau de bord').click();
+    if ((await ongletsProjet(page)).some((f) => f.onglets.includes('Tableau de bord'))) await ongletProjet(page, 'Tableau de bord', { exact: true });
     await page.waitForTimeout(400);
   };
   const bars = (page_: Page) => ({ claire: page_.locator('.timeline-row[data-item-ref="A-1"] .timeline-bar'), team: page_.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar') });
@@ -129,8 +129,8 @@ test('hachures des barres : Paul les voit, Sophie ne reçoit rien de Claire, Ré
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
   await page.waitForTimeout(800);
   // Un lecteur limité à un type ne voit déjà aucun élément au planning (`ProjectPage` s'abstient de lister) : l'onglet peut être absent ; dans tous les cas, aucune hachure.
-  const remiPlanning = (await tab(page, 'Planning').count()) > 0;
-  if (remiPlanning) await tab(page, 'Planning').click();
+  const remiPlanning = (await ongletsProjet(page)).some((f) => f.onglets.includes('Planning'));
+  if (remiPlanning) await ongletProjet(page, 'Planning', { exact: true });
   await page.waitForTimeout(600);
   await expect(page.locator('.timeline-bar-off')).toHaveCount(0);
   test.info().annotations.push({ type: 'remi-planning', description: remiPlanning ? 'onglet Planning présent, sans hachure' : 'onglet Planning absent' });

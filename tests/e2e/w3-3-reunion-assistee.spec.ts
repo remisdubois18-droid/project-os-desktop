@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -103,7 +104,7 @@ async function focusVisible(page: Page, nom: string): Promise<void> {
 async function ouvrirReunion(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
 }
 
@@ -126,7 +127,6 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
   const wav = join(s.root, 'reunion-simulee.wav');
   fakeWav(wav, 8);
   const dialog = (page: Page) => page.getByRole('dialog');
-  const reunions = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true });
   let { app, page } = await lancer(s, wav);
   try {
     // 1. Espace et projet, par l’écran.
@@ -151,7 +151,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
 
     // 2. Préparer : planifier, ordre du jour, participants.
-    await reunions(page).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     await ecran(page, 'planifier une réunion');
     // Sans objet, « Planifier » reste inactif (le champ est marqué obligatoire par une étoile) : rien n’est créé par erreur.
@@ -276,7 +276,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-04-transcription');
 
     // La décision D-1 est prise en réunion : la cheffe de projet la passe à « décidée » dans la liste des décisions.
-    await page.getByRole('tab', { name: 'Décisions', exact: true }).click();
+    await ongletProjet(page, 'Décisions', { exact: true });
     await page.locator('.view-list tr[data-item-ref="D-1"]').getByRole('button', { name: 'Héberger l’intranet en interne' }).click();
     await expect(dialog(page).getByLabel('Titre')).toBeVisible();
     await expect(dialog(page).locator('.transitions')).toContainText('Le champ « Décideur » doit être renseigné.'); // refus lisible, en français
@@ -286,7 +286,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page).locator('.transitions')).not.toContainText('Le champ « Décideur » doit être renseigné.');
     await dialog(page).getByRole('button', { name: 'Fermer', exact: true }).first().click();
     await expect(dialog(page)).toBeHidden();
-    await reunions(page).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
 
     // 7. Propositions depuis les notes : une action, un doublon d’une action existante, une décision qui contredit la décision D-1.
@@ -367,21 +367,21 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ecran(page, 'propositions examinées');
 
     // 9. L’élément validé est visible, sous la même référence, dans toutes les vues du projet.
-    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    await ongletProjet(page, 'Actions', { exact: true });
     const ligne = page.locator('.view-list tr[data-item-ref="A-2"]');
     await expect(ligne).toContainText('Rédiger le cahier des charges');
     await expect(ligne).toContainText('Alex');
     await expect(page.locator('.view-list tr[data-item-ref="A-3"]')).toHaveCount(0); // le doublon rejeté n’a rien créé
-    await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await ongletProjet(page, 'Kanban', { exact: true });
     await expect(page.locator('.kanban-card[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
-    await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+    await ongletProjet(page, 'Planning', { exact: true });
     await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
-    await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+    await ongletProjet(page, 'Calendrier', { exact: true });
     await expect(page.locator(`td[data-date="${aujourdhui}"] [data-item-ref="A-2"]`)).toContainText('Rédiger le cahier des charges');
-    await page.getByRole('tab', { name: 'Décisions', exact: true }).click();
+    await ongletProjet(page, 'Décisions', { exact: true });
     await expect(page.locator('.view-list tr[data-item-ref="D-2"]')).toContainText('Héberger l’intranet chez un prestataire');
     await ecran(page, 'décisions');
-    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    await ongletProjet(page, 'Actions', { exact: true });
     await page.locator('.view-list tr[data-item-ref="A-2"]').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
     await expect(dialog(page)).toContainText('validée par Camille Test');
     await expect(dialog(page)).toContainText('modifiée avant validation');
@@ -390,7 +390,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
 
     // 10. Clore la réunion : un refus en français tant qu’une présence est inconnue, puis « Tenue ».
-    await reunions(page).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
     await r1b.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.txt'));
@@ -462,7 +462,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-10-publie', { hideNotifications: true });
 
     // 13. Partager : communication « Compte rendu de réunion », texte à copier (rien n’est envoyé).
-    await page.getByRole('tab', { name: 'Communications' }).click();
+    await ongletProjet(page, 'Communications');
     await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
     await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
     await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
@@ -514,7 +514,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     await page.getByRole('dialog').getByLabel('Objet').fill('Comité de suivi');
     await page.getByRole('dialog').getByRole('button', { name: 'Planifier' }).click();

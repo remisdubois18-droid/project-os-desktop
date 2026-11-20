@@ -11,6 +11,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod, pilotageSimpleMethod, sansDatesMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
@@ -64,7 +65,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await createAction(page, 'Basculer la messagerie', { start: downStart, due: addDays(today, 30), who: 'Claire', load: '4' });
 
   // Dépendance entre projets depuis l'onglet « Dépendances » du projet aval.
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('0 dépendance de ce projet');
   await page.getByLabel('Élément du projet (aval)').selectOption({ label: 'A-1 — Basculer la messagerie' });
   await page.getByLabel('Rechercher la cible (référence, titre, projet)').fill('serveurs');
@@ -148,7 +149,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByRole('button', { name: 'Infrastructure' }).first().click();
   // Onglet « Charge » du projet (R-12, EC-36) : capacité du projet appliquée, capacité partagée rappelée sans être
   // appliquée ; une capacité du projet plus haute que la charge ne signale aucune surcharge ici.
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
   const claireProjet = page.locator('tr[data-resource="Claire"]');
   await expect(claireProjet.locator('[data-finance="capacite-partagee"]')).toHaveText('Capacité partagée (portefeuille) : 0,5 j — non appliquée ici');
@@ -164,7 +165,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await shot(page, 'f05-capacite-appliquee-portefeuille');
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Infrastructure' }).first().click();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="necessaire-a"]')).toContainText('Basculer la messagerie');
   await expect(page.locator('[data-portfolio="sans-dates"]')).toHaveCount(0);
 
@@ -174,7 +175,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByRole('dialog').getByLabel('Titre').fill('Mettre à jour la veille');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="sans-dates"]')).toContainText('ne déclare pas de dates');
   await page.getByLabel('Élément du projet (aval)').selectOption({ label: 'A-1 — Mettre à jour la veille' });
   await page.getByLabel('Rechercher la cible (référence, titre, projet)').fill('serveurs');

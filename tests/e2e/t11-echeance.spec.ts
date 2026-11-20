@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 interface Item {
   id: string;
@@ -116,7 +117,7 @@ test('« Mois précédents » : après relance, l’occurrence rangée se lit (c
   const relaunched = await launch(s);
   const view = relaunched.page;
   await view.locator('.sidebar-sub').getByRole('button', { name: 'Mois' }).click();
-  await view.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(view, 'Kanban', { exact: true });
   await expect(card(view, 'Carte 1')).toHaveCount(1);
   section = await openFiche(view, 'Carte 1');
   const link = section.getByTestId('due-repeat-previous');
@@ -162,7 +163,7 @@ test('pause du projet : cocher « Terminé » n’avance rien, la case se coche 
   await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Pause' }).click();
-  await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   await expect(page.getByTestId('due-repeat')).toHaveCount(0);
   const refused = await page.evaluate(

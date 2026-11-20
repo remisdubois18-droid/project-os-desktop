@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { addDays } from '../../src/core/domain/dates';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -49,7 +50,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   // Onglet « Dépendances » du projet aval.
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Messagerie' }).first().click();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   const projectFile = join(s.root, 'messagerie.vsdx');
   await answerSaveDialog(app, projectFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
@@ -60,14 +61,14 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   // Projet sans dépendance : bouton désactivé.
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Isolé' }).first().click();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="export-vsdx"]')).toBeDisabled();
 
   // Panneau « Dépendances » du Portefeuille : un fichier existant, remplacement confirmé par la fenêtre.
   const portfolioFile = join(s.root, 'portefeuille.vsdx');
   writeFileSync(portfolioFile, 'ancien');
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await ongletProjet(page, 'Dépendances');
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
   await expect(page.getByText(`Graphe exporté : 2 éléments, 1 dépendance ; fichier existant remplacé — ${portfolioFile}`)).toBeVisible();
