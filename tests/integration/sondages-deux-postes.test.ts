@@ -666,3 +666,186 @@ describe('SONDAGES — relance 3 : même état, même questionnaire sur les troi
     expect(defs(w.n)).not.toBe(defs(w.p));
   });
 });
+
+describe('SONDAGES — relance 4 : gestes périmés refusés au point, bulletins jamais tus quand l’équipe change de mode', () => {
+  const answers = (x: BackendApp) => count(x, 'survey_ballot_answers');
+  const ballots = (x: BackendApp) => JSON.stringify(x.requireSession().db.all('SELECT * FROM survey_ballot_answers ORDER BY id'));
+  const counters = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT count FROM survey_ballot_counts`));
+  const frozen = (s: Survey) => ({ definition: surveyDefinition(s) });
+  const state = (x: BackendApp, id: string) => x.requireSession().db.get<{ state: string; rev: number }>('SELECT state, rev FROM survey_defs WHERE id = ?', id);
+  const Q2: Questionnaire = {
+    ...Q,
+    title: 'Satisfaction — version retenue',
+    questions: [...Q.questions.filter((q) => q.field.key !== 'duree'), { field: { key: 'suite', label: 'Souhaitez-vous une suite ?', type: 'boolean' } }],
+  };
+  const Q3: Questionnaire = { ...Q, title: 'Satisfaction — version d’un seul poste', questions: Q.questions.filter((q) => q.field.key !== 'commentaire') };
+  const sameEverywhere = (world: World) => {
+    expect(defs(world.n)).toBe(defs(world.p));
+    expect(defs(world.a)).toBe(defs(world.p));
+  };
+  /** Brouillon connu des deux postes ; N ouvre l'ancienne version sans se synchroniser. */
+  async function oldVersionOpenedOnN(world: World, mode: 'named' | 'anonymous') {
+    const project = await shared(world);
+    const draft = await world.a.call('survey.create', { projectId: project.id, mode, questionnaire: Q });
+    await sync(world.a);
+    await sync(world.n);
+    const onN = await world.n.call('survey.get', { id: draft.id });
+    const openN = await world.n.call('survey.open', { id: draft.id, rev: onN.rev, station: mode === 'anonymous' ? onN.station : undefined, ...frozen(onN) });
+    return { id: draft.id, draft, openN };
+  }
+
+  it('nominatif : clôture périmée — N a ouvert puis clos l’ancienne version, l’équipe a modifié puis ouvert : le point refuse cette clôture, le sondage de l’équipe reste ouvert, N aussi', async () => {
+    w = await world();
+    const { id, draft, openN } = await oldVersionOpenedOnN(w, 'named');
+    // Clôture faite sur N à la révision 2 de N (ancienne version ouverte chez lui seul).
+    await w.n.call('survey.close', { id, rev: openN.rev });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await w.a.call('survey.open', { id, rev: updated.rev, ...frozen(updated) });
+    await w.a.call('survey.answer', { surveyId: id, respondentName: 'Ana', answers: { note: 4, suite: true } });
+    await sync(w.a);
+    // Au point : sondage ouvert à la révision 3 (modification puis ouverture de A). L'ouverture ET la clôture de N sont périmées.
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 2, receivedFailed: 0 });
+    await sync(w.a);
+    expect([state(w.p, id), state(w.a, id), state(w.n, id)]).toEqual([{ state: 'open', rev: 3 }, { state: 'open', rev: 3 }, { state: 'open', rev: 3 }]);
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'open', title: Q2.title, responses: 1 });
+    // Le sondage de l'équipe reçoit encore des réponses, depuis N aussi.
+    await w.n.call('survey.answer', { surveyId: id, respondentName: 'Bo', answers: { note: 3 } });
+    await sync(w.n);
+    await sync(w.a);
+    expect(responses(w.a)).toBe(responses(w.p));
+    expect(count(w.p, 'survey_responses')).toBe(2);
+  });
+
+  it('nominatif : retrait périmé — N retire l’ancienne version, l’équipe a modifié, ouvert et reçu une réponse : le point refuse ce retrait, rien n’est supprimé pour l’équipe', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    await w.n.call('survey.remove', { id: draft.id, rev: onN.rev });
+    const updated = await w.a.call('survey.update', { id: draft.id, rev: draft.rev, questionnaire: Q2 });
+    await w.a.call('survey.open', { id: draft.id, rev: updated.rev, ...frozen(updated) });
+    await w.a.call('survey.answer', { surveyId: draft.id, respondentName: 'Ana', answers: { note: 4 } });
+    await sync(w.a);
+    const run = await w.n.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0, refused: 1 });
+    await sync(w.a);
+    // L'équipe garde son sondage et sa réponse.
+    expect([count(w.p, 'survey_defs'), count(w.p, 'survey_responses'), count(w.a, 'survey_defs'), count(w.a, 'survey_responses')]).toEqual([1, 1, 1, 1]);
+    expect(defs(w.a)).toBe(defs(w.p));
+    expect(state(w.p, draft.id)).toEqual({ state: 'open', rev: 3 });
+    // Limite dite au guide : sur N, le sondage reste retiré (les écritures reçues n'y trouvent plus le sondage) jusqu'au réalignement.
+    expect(count(w.n, 'survey_defs')).toBe(0);
+    expect(run.receivedFailed).toBe(3);
+  });
+
+  it('retrait à la bonne révision : accepté au point et rejoué partout (le contrôle de révision ne bloque pas un retrait légitime)', async () => {
+    w = await world();
+    const { id, openN } = await oldVersionOpenedOnN(w, 'named');
+    await w.n.call('survey.answer', { surveyId: id, respondentName: 'Ana', answers: { note: 4 } });
+    await sync(w.n);
+    await sync(w.a);
+    expect(count(w.a, 'survey_responses')).toBe(1);
+    await w.a.call('survey.remove', { id, rev: openN.rev });
+    await sync(w.a);
+    await sync(w.n);
+    for (const x of [w.a, w.p, w.n]) expect([count(x, 'survey_defs'), count(x, 'survey_responses')]).toEqual([0, 0]);
+  });
+
+  it('retrait reçu du point : il s’applique sur un poste qui avait modifié le brouillon de son côté (sa révision locale diffère)', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    await w.n.call('survey.update', { id: draft.id, rev: onN.rev, questionnaire: Q3 });
+    await w.a.call('survey.remove', { id: draft.id, rev: draft.rev });
+    await sync(w.a);
+    // La modification de N est refusée (le sondage n'existe plus au point) ; le retrait retenu par le point s'applique sur N.
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 1, receivedFailed: 0 });
+    for (const x of [w.a, w.p, w.n]) expect(count(x, 'survey_defs')).toBe(0);
+  });
+
+  it('l’équipe passe le sondage en nominatif : les bulletins anonymes tenus par le poste non retenu sont dits, puis supprimés à la clôture reçue, leur nombre reste', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 4; i++) await w.n.call('survey.castBallot', { id, answers: { note: 2, commentaire: `Bulletin de N ${i}` } });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2, mode: 'named' });
+    const openA = await w.a.call('survey.open', { id, rev: updated.rev, ...frozen(updated) });
+    await w.a.call('survey.answer', { surveyId: id, respondentName: 'Ana', answers: { note: 4 } });
+    await sync(w.a);
+    const before = ballots(w.n);
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    sameEverywhere(w);
+    // Nominatif et ouvert sur N ; ses bulletins ne sont ni comptés, ni touchés, ni tus.
+    expect(ballots(w.n)).toBe(before);
+    expect(answers(w.n)).toBe(8);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ mode: 'named', state: 'open', urn: 'none', responses: 1, uncounted: 4, closingUndone: false });
+    // Sur le poste retenu, rien à dire.
+    expect(await w.a.call('survey.get', { id })).toMatchObject({ mode: 'named', uncounted: null, closingUndone: false });
+    // Clôture nominative faite par A, reçue sur N : les bulletins bruts partent, leur nombre reste dit.
+    await w.a.call('survey.close', { id, rev: openA.rev });
+    await sync(w.a);
+    await sync(w.n);
+    sameEverywhere(w);
+    expect([answers(w.n), counters(w.n)]).toEqual([0, '[{"count":4}]']);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ mode: 'named', state: 'closed', uncounted: 4 });
+    expect(JSON.stringify(await w.n.call('survey.results', { id }))).not.toContain('Bulletin de N');
+    // Rouvrir puis reclore le sondage nominatif ne demande rien et ne perd pas ce nombre.
+    const closed = await w.n.call('survey.get', { id });
+    const reopened = await w.n.call('survey.open', { id, rev: closed.rev, ...frozen(closed) });
+    expect(reopened).toMatchObject({ state: 'open', uncounted: 4 });
+  });
+
+  it('même cas, clôture nominative faite sur le poste qui tient les bulletins : ils partent par ce geste, leur nombre reste dit', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 3; i++) await w.n.call('survey.castBallot', { id, answers: { note: 2 } });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2, mode: 'named' });
+    await w.a.call('survey.open', { id, rev: updated.rev, ...frozen(updated) });
+    await sync(w.a);
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    const onN = await w.n.call('survey.get', { id });
+    expect(onN).toMatchObject({ mode: 'named', state: 'open', uncounted: 3 });
+    expect(await w.n.call('survey.close', { id, rev: onN.rev })).toMatchObject({ state: 'closed', uncounted: 3 });
+    expect([answers(w.n), counters(w.n)]).toEqual([0, '[{"count":3}]']);
+    await sync(w.n);
+    await sync(w.a);
+    sameEverywhere(w);
+  });
+
+  it('l’équipe passe en nominatif sans ouvrir : brouillon nominatif sur le poste non retenu, bulletins dits ; clos chez lui PUIS passage en nominatif : clôture défaite dite', async () => {
+    w = await world();
+    const { id, draft, openN } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 6; i++) await w.n.call('survey.castBallot', { id, answers: { note: 1 } });
+    await w.n.call('survey.close', { id, rev: openN.rev });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2, mode: 'named' });
+    await sync(w.a);
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 2, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ mode: 'named', state: 'draft', uncounted: 6, closingUndone: true });
+    await w.a.call('survey.open', { id, rev: updated.rev, ...frozen(updated) });
+    await sync(w.a);
+    await sync(w.n);
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ mode: 'named', state: 'open', uncounted: 6, closingUndone: true });
+  });
+
+  it('l’événement « Sondage ouvert » d’une ouverture reçue porte le titre que cette ouverture fige, pas l’ancien titre local', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    await w.n.call('survey.update', { id: draft.id, rev: onN.rev, questionnaire: Q3 });
+    await w.a.call('survey.open', { id: draft.id, rev: draft.rev, ...frozen(draft) });
+    await sync(w.a);
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    const opened = w.n.requireSession().db.all<{ data: string }>(`SELECT data FROM events WHERE entity_id = ? AND action = 'survey.opened'`, draft.id).map((e) => JSON.parse(e.data) as { title: string; summary: string });
+    expect(opened).toEqual([{ title: Q.title, summary: `Sondage ouvert : « ${Q.title} »` }]);
+  });
+});
