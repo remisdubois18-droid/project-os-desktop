@@ -16,6 +16,7 @@
  * Ce n'est pas une protection : le noyau contrôle chaque appel (aperçu et envoi compris).
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import { sendRoutes, usableMailAccounts, usableOutlookAccounts, type SendRoute } from '../../../core/connectors/send-choice';
 import { callFor, type AccountPin } from '../../api/client';
 import { decisionFor } from '../permissions';
@@ -24,6 +25,15 @@ import { decisionFor } from '../permissions';
 export interface SendRoutes {
   account: AccountPin;
   routes: SendRoute[];
+}
+
+/**
+ * Avis après lequel les voies sont à relire (étape 2) : un compte de messagerie ou Microsoft 365 créé, réglé ou retiré
+ * (genres `mail_account`, `m365_account` ; leurs actions ne portent pas le nom de la méthode), un compte ou un droit
+ * modifié (`access.*`).
+ */
+export function routesNotice(notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): boolean {
+  return notices.some((n) => n.entityKind === 'mail_account' || n.entityKind === 'm365_account' || n.action.startsWith('access.') || n.entityKind.startsWith('access_'));
 }
 
 /** Vrai si toutes les méthodes sont permises sans condition **au compte attendu** ; « partielle » vaut « non ». */

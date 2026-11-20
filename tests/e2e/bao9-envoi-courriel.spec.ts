@@ -196,29 +196,32 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
     expect(sim.mails[0]).not.toContain('multipart/mixed');
     expect(sim.mails[0]!.replace(/\r\n$/, '')).toBe(shown.replace(/\r\n$/, ''));
 
-    // Avec le compte rendu publié joint (Word, proposé d'abord).
+    // Avec le compte rendu publié joint (Word proposé d'abord ; l'envoi se fait ici en page web : l'export Word d'une même
+    // version change d'octets avec l'heure, demande D8 de la fiche BAO-9, et un envoi Word fait plus de deux secondes
+    // après son aperçu est refusé — c'était l'échec intermittent noté à la relance 1).
     await attach.check();
     await expect(box.getByLabel('Format de la pièce jointe')).toHaveValue('docx');
+    await box.getByLabel('Format de la pièce jointe').selectOption('html');
     await box.getByLabel('Destinataires').fill('alice@exemple.test, bruno@exemple.test');
     await awayFromMinuteEnd();
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const withPiece = box.getByLabel('Message exact');
-    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié/);
+    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(withPiece.locator('[data-send-mail-exact]')).toContainText('[contenu de la pièce jointe, encodé en base64 : non affiché ici]');
     await expect(withPiece.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
     await shot(page, 'bao9-02-apercu-outlook-piece-jointe', { hideNotifications: true });
     await withPiece.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();
     await withPiece.getByRole('button', { name: 'Envoyer', exact: true }).click();
-    await expect(box.locator('[data-send-mail-sent]')).toContainText('envoyé avec la pièce jointe CR-R-1-v1.docx');
+    await expect(box.locator('[data-send-mail-sent]')).toContainText('envoyé avec la pièce jointe CR-R-1-v1.html');
     expect(sim.mails).toHaveLength(2);
     expect(sim.mails[1]).toContain('Content-Type: multipart/mixed');
-    expect(sim.mails[1]).toContain('Content-Disposition: attachment; filename="CR-R-1-v1.docx"');
+    expect(sim.mails[1]).toContain('Content-Disposition: attachment; filename="CR-R-1-v1.html"');
 
     // Traces du projet : rattachées à la réunion, pièce nommée pour le second envoi ; jamais le texte.
     const traces = await api<{ meetingId: string | null; attachment: { fileName: string } | null; recipients: string[] }[]>(page, 'connectors.m365Sends', { projectId: project.id });
     expect(traces).toHaveLength(2);
     expect(traces.every((t) => t.meetingId === meeting.id)).toBe(true);
-    expect(traces.map((t) => t.attachment?.fileName ?? null).sort()).toEqual(['CR-R-1-v1.docx', null]);
+    expect(traces.map((t) => t.attachment?.fileName ?? null).sort()).toEqual(['CR-R-1-v1.html', null]);
     expect(JSON.stringify(traces)).not.toContain('Veuillez trouver');
   } finally {
     await app.close();

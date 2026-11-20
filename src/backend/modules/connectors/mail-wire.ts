@@ -585,6 +585,9 @@ export interface OutgoingMail {
   body: string;
   date: string;
   messageId: string;
+  /** BAO-9, étape 2 : pièce jointe et frontière du message `multipart/mixed` ; toujours ensemble, ou aucune des deux. */
+  attachment?: OutgoingAttachment | undefined;
+  boundary?: string | undefined;
 }
 
 /** Message complet (RFC 5322) : texte UTF-8 en base64, lignes de 76 caractères. */
@@ -695,7 +698,9 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
     await smtpExpect(w, `MAIL FROM:<${m.from}>`, [250], 'Expéditeur');
     for (const to of m.to) await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
     await smtpExpect(w, 'DATA', [354], 'Début du message');
-    const data = buildMessage(m)
+    // BAO-9, étape 2 : avec une pièce, le message remis est celui de l'aperçu (`multipart/mixed`), jamais le texte seul.
+    // Pièce sans frontière : refus (« Frontière du message invalide »), avant que le texte ne parte.
+    const data = (m.attachment ? buildMessageWithAttachment(m, m.attachment, m.boundary ?? '') : buildMessage(m))
       .split('\r\n')
       .map((l) => (l.startsWith('.') ? `.${l}` : l))
       .join('\r\n');

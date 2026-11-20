@@ -234,6 +234,12 @@ de sa ligne l’ouvre avec le programme de votre poste ; il est inactif si le fi
 pourquoi). Les diapositives se montrent aussi dans la séance et à l’écran public : voir **Diapositives** plus haut
 (étape « Tenue »).
 
+### Envoyer un compte rendu publié par courriel
+
+Sous l’en-tête de la réunion, le panneau **Envoyer le compte rendu (messagerie du projet)** joint une version publiée à un
+message, après aperçu exact et accord ; il ne paraît que si une messagerie est reliée au projet et si votre compte peut
+envoyer par elle. Le panneau **Outlook** fait de même depuis votre compte Microsoft 365. Voir le chapitre des connecteurs.
+
 ## Examiner les propositions
 
 Onglet **Propositions** de la réunion. Chaque carte montre l’extrait source et le point d’origine. Pour chaque
