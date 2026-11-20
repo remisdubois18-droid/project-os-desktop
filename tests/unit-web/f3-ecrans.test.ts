@@ -209,8 +209,9 @@ describe('F3 — balayage statique des écrans du relais', () => {
   });
   it('aucun appel projectfile hors de features/sharing', () => {
     // F3B : le client central (`api/client.ts`) est le seul fichier hors du dossier qui cite `projectfile.` (la garde des méthodes
-    // du relais et l'appel de confirmation) ; aucun écran du projet n'en appelle une.
-    const outside = Object.entries(OUTSIDE).filter(([k, t]) => !k.endsWith('/renderer/api/client.ts') && !k.endsWith('/projects/views/use-open-repeats.ts') && !k.endsWith('/projects/views/use-due-rules.ts') && !k.endsWith('/components/ExportProjectPanel.tsx') && /projectfile\./.test(t)).map(([k]) => k);
+    // du relais et l'appel de confirmation) ; aucun écran du projet n'en appelle une. Exceptions de lecture des relais du poste
+    // (`projectfile.relays`) : T11c, T12c, T9c ; BAO-18 étape B (D-262), la duplication d'un projet ne copie pas un projet prêté.
+    const outside = Object.entries(OUTSIDE).filter(([k, t]) => !k.endsWith('/renderer/api/client.ts') && !k.endsWith('/projects/views/use-open-repeats.ts') && !k.endsWith('/projects/views/use-due-rules.ts') && !k.endsWith('/components/ExportProjectPanel.tsx') && !k.endsWith('/projects/project-copy/project-copy-run.ts') && !k.endsWith('/projects/project-copy/use-project-copy.ts') && /projectfile\./.test(t)).map(([k]) => k);
     expect(outside).toEqual([]);
     const client = Object.entries(OUTSIDE).find(([k]) => k.endsWith('/renderer/api/client.ts'))![1];
     expect([...new Set(client.match(/projectfile\.[A-Za-z]*/g))].sort()).toEqual(['projectfile.', 'projectfile.confirmLentWrite']);

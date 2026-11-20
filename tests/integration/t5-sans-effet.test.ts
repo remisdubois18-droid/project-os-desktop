@@ -239,6 +239,8 @@ const WRITERS = [
   'src/core/contracts/api/labels.ts',
   'src/core/domain/board-selection.ts',
   'src/core/domain/card-copy.ts',
+  // BAO-18 étape B (D-262) : duplication d'un projet ; réemploie la recette de copie de T5 (`copyRecipe`, CH-12), écrit sur le projet neuf.
+  'src/core/domain/project-copy.ts',
   'src/renderer/features/projects/',
 ];
 const PATTERN = /board\.moveCards|label\.setOnCards|board-selection|card-copy/;
