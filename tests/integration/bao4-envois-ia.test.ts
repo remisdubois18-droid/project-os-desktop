@@ -2,6 +2,7 @@
  * BAO-4 étape 1 — aucun temps saisi dans un envoi à l'IA : l'aperçu exact d'une demande à l'assistant « Projet » et le corps réellement
  * reçu par le serveur simulé ne portent ni quantité de temps, ni jour de saisie, ni reste à faire réestimé. Le module `timesheets`
  * n'ajoute rien au contexte de l'assistant, et rien de `src/backend/modules/providers/**` ne lit ses tables.
+ * Relance D-264, R-b : la note facultative d'un temps n'est dans aucun envoi non plus.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +19,9 @@ const KEY = 'sk-cle-factice-BAO4-0007';
 const QUANTITY = 7.31;
 const REMAINING = 4.47;
 const DAY = '2026-11-17';
-const SECRETS = ['7.31', '7,31', '4.47', '4,47', DAY, '17/11/2026', 'timesheet'];
+/** R-b (D-264, note facultative) : le texte d'une note, choisi pour ne figurer nulle part ailleurs. */
+const NOTE = 'Relu le lot Zéphyrin';
+const SECRETS = ['7.31', '7,31', '4.47', '4,47', DAY, '17/11/2026', 'timesheet', NOTE, 'Zéphyrin'];
 
 let env: TestEnv;
 let app: BackendApp;
@@ -41,7 +44,7 @@ beforeEach(async () => {
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'pret.hybride' })).id;
   const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Claire', charge: 10 } });
   const people = (await app.call('people.add', { name: 'Claire' })).people;
-  await app.call('timesheets.setFor', { projectId, personId: people[0]!.id, entries: [{ itemId: action.id, day: DAY, quantity: QUANTITY }] });
+  await app.call('timesheets.setFor', { projectId, personId: people[0]!.id, entries: [{ itemId: action.id, day: DAY, quantity: QUANTITY, note: NOTE }] });
   await app.call('timesheets.setRemaining', { projectId, itemId: action.id, remaining: REMAINING });
   server.set({ mode: 'ok', delayMs: 0, reply: () => JSON.stringify({ answer: `Voir [${action.ref}].`, sources: [action.ref] }) });
 });
@@ -57,6 +60,7 @@ describe('BAO-4 : aucun temps saisi dans un envoi à l’IA', () => {
     const input: AskInput & { assistant: 'project' } = { configId: c.id, assistant: 'project', task: 'project.question', projectId, perimeter: { typeKeys: ['action'] }, question: 'Combien de temps reste-t-il sur la recette ?' };
     // Les temps existent bien (sinon l'essai ne prouverait rien).
     expect((await app.call('timesheets.summary', { projectId })).rows[0]).toMatchObject({ actual: QUANTITY, remaining: REMAINING });
+    expect((await app.call('timesheets.week', { projectId, weekOf: DAY, personId: (await app.call('people.list')).people[0]!.id })).rows.flatMap((r) => r.cells)).toEqual([{ day: DAY, quantity: QUANTITY, note: NOTE }]);
     const preview = await app.call('providers.askPreview', input);
     const shown = JSON.stringify(preview);
     expect(shown).toContain('Préparer la recette');

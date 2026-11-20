@@ -32,9 +32,11 @@ describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
         { itemId: 'b', day: days[1], quantity: null },
       ],
       invalid: [],
+      invalidNotes: [],
+      noteWithoutTime: [],
     });
-    expect(draftChanges(week, new Map())).toEqual({ entries: [], invalid: [] });
-    expect(draftChanges(week, new Map([[cellKey('a', days[2]!), 'x']]))).toEqual({ entries: [], invalid: [cellKey('a', days[2]!)] });
+    expect(draftChanges(week, new Map())).toEqual({ entries: [], invalid: [], invalidNotes: [], noteWithoutTime: [] });
+    expect(draftChanges(week, new Map([[cellKey('a', days[2]!), 'x']]))).toEqual({ entries: [], invalid: [cellKey('a', days[2]!)], invalidNotes: [], noteWithoutTime: [] });
   });
 
   it('totaux par jour et par élément : la saisie en cours compte, une saisie invalide ne compte pas', () => {

@@ -40,4 +40,18 @@ export const timesheetsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'timesheets.0002_note',
+    description: 'Temps passés : note facultative d’un temps (relance D-264, R-b) — une ligne de texte, 500 caractères au plus',
+    up(db) {
+      db.exec(`
+        -- Relance D-264, étape R-b (D-264 question 5 : « Note facultative » ; D-265 question 16 : « La personne et le responsable ») : une
+        -- note facultative par temps saisi (élément, personne, jour). Elle revient sur la minimisation de 0001 (« aucune note libre ») par
+        -- décision du propriétaire ; 0001 n'est pas modifiée (migration livrée). Donnée personnelle : lue par la personne et par qui tient
+        -- timesheets.setFor ; jamais au Journal ni dans sync_ops ; retirée de l'export anonymisé ; propre au poste comme la table.
+        -- NULL : aucune note. Jamais vide (le service rend NULL une note vide après rognage).
+        ALTER TABLE timesheets_entries ADD COLUMN note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 500);
+      `);
+    },
+  },
 ];

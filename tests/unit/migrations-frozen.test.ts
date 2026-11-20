@@ -363,6 +363,8 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
+  // BAO-4 (relance D-264, R-b, 2026-11-20) : note facultative d'un temps, une colonne ajoutée (`ALTER TABLE`, DDL seul).
+  'timesheets.0002_note': '13770bd0285e5bd2a4d1707ee1bec975dbc41666d90e496ab74b077422ec2778',
   // BAO-17 (2026-11-19, D-259) : critères de priorité de l'espace et notes par projet (DDL seul, aucune lecture).
   'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910',
   // BAO-27 (2026-11-19, D-259) : demandes d'absence, table propre au poste (DDL seul, aucune lecture).

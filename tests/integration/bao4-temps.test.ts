@@ -365,9 +365,9 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(module.replication?.replicatedTables).toBeUndefined();
     expect(module.tableScopes).toBeUndefined();
     for (const m of ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson']) expect(RECOVERY_FIELDS[m], m).toMatchObject({ kind: 'no-replicated-effect' });
-    // Minimisation : colonnes des deux tables, aucune note, aucune heure, aucun nom de personne.
+    // Minimisation : colonnes des deux tables, aucune heure, aucun nom de personne ; depuis R-b (D-264, « Note facultative ») une note facultative.
     const columns = (t: string) => db().all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
-    expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by']);
+    expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by', 'note']);
     expect(columns('timesheets_remaining')).toEqual(['item_id', 'project_id', 'remaining', 'unit', 'updated_at', 'updated_by']);
   });
 });

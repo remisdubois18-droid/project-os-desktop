@@ -4,10 +4,12 @@
  */
 import type { TimesheetCell, TimesheetSummaryRow, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
 import { roundAmount } from '../../../core/finance/format';
-import { TIME_QUANTITY_MAX } from '../../../core/timesheets';
+import { cleanNote, isOneLine, otherUnitText, TIME_NOTE_MAX, TIME_QUANTITY_MAX } from '../../../core/timesheets';
 
 /** Ce que la personne a tapé, par case (`élément|jour`) ; une case absente garde la valeur enregistrée. */
 export type Draft = ReadonlyMap<string, string>;
+/** R-b : notes tapées, par case (`élément|jour`) ; une case absente garde la note enregistrée. */
+export type NoteDraft = ReadonlyMap<string, string>;
 
 export const cellKey = (itemId: string, day: string): string => `${itemId}|${day}`;
 
@@ -26,6 +28,15 @@ export function quantityText(q: number | null | undefined): string {
 }
 
 const saved = (row: Pick<TimesheetWeekRow, 'cells'>, day: string): number | null => row.cells.find((c: TimesheetCell) => c.day === day)?.quantity ?? null;
+const savedNote = (row: Pick<TimesheetWeekRow, 'cells'>, day: string): string | null => row.cells.find((c: TimesheetCell) => c.day === day)?.note ?? null;
+
+/** R-b : note affichée d'une case — celle tapée, sinon celle enregistrée ; aucune : vide. */
+export function cellNote(row: Pick<TimesheetWeekRow, 'cells' | 'itemId'>, day: string, notes: NoteDraft): string {
+  return notes.get(cellKey(row.itemId, day)) ?? savedNote(row, day) ?? '';
+}
+
+/** R-b : texte de note admis (une ligne de texte simple, `TIME_NOTE_MAX` caractères au plus) ? */
+export const noteValid = (text: string): boolean => text.length <= TIME_NOTE_MAX && isOneLine(text);
 
 /** Texte affiché d'une case : ce qui a été tapé, sinon la valeur enregistrée. */
 export function cellText(row: TimesheetWeekRow, day: string, draft: Draft): string {
@@ -44,31 +55,65 @@ export const rowTotal = (row: TimesheetWeekRow, days: readonly string[], draft: 
 export const dayTotal = (rows: readonly TimesheetWeekRow[], day: string, draft: Draft): number => roundAmount(rows.reduce((n, r) => n + cellValue(r, day, draft), 0));
 
 export interface DraftChanges {
-  /** Cases à enregistrer : seulement celles dont la valeur change (`null` retire le temps). */
-  entries: { itemId: string; day: string; quantity: number | null }[];
+  /**
+   * Cases à enregistrer : seulement celles dont la valeur ou la note change (`null` retire le temps, et sa note). `note` : présente
+   * seulement si elle change (`null` la retire) ; absente, la note enregistrée reste.
+   */
+  entries: { itemId: string; day: string; quantity: number | null; note?: string | null }[];
   /** Cases dont le texte n'est pas un nombre admis. */
   invalid: string[];
+  /** R-b : cases dont la note tapée n'est pas une ligne de texte simple de 500 caractères au plus. */
+  invalidNotes: string[];
+  /** R-b (m10) : cases sans temps qui porteraient une note tapée (« une note accompagne un temps ») : rien n'est envoyé pour elles. */
+  noteWithoutTime: string[];
 }
 
-/** Compare la saisie à la semaine enregistrée : rien n'est envoyé pour une case inchangée (0 et vide valent « aucun temps »). */
-export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: Draft): DraftChanges {
+/**
+ * Compare la saisie à la semaine enregistrée : rien n'est envoyé pour une case inchangée (0 et vide valent « aucun temps » ; une note
+ * vaut ce qu'elle vaut rognée de ses espaces). Retirer le temps d'une case retire sa note : seule une note **tapée** sur une case sans
+ * temps est signalée.
+ */
+export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: Draft, notes: NoteDraft = new Map()): DraftChanges {
   const entries: DraftChanges['entries'] = [];
   const invalid: string[] = [];
+  const invalidNotes: string[] = [];
+  const noteWithoutTime: string[] = [];
   for (const row of week.rows) {
     for (const day of week.days) {
       const key = cellKey(row.itemId, day);
       const typed = draft.get(key);
-      if (typed === undefined) continue;
-      const q = parseQuantity(typed);
+      const typedNote = notes.get(key);
+      if (typed === undefined && typedNote === undefined) continue;
+      const q = typed === undefined ? saved(row, day) : parseQuantity(typed);
       if (q === 'invalid') {
         invalid.push(key);
         continue;
       }
+      if (typedNote !== undefined && !noteValid(typedNote)) {
+        invalidNotes.push(key);
+        continue;
+      }
       const next = q === null || q === 0 ? null : q;
-      if (next !== saved(row, day)) entries.push({ itemId: row.itemId, day, quantity: next });
+      const note = typedNote === undefined ? undefined : cleanNote(typedNote);
+      if (next === null && note !== undefined && note !== null) {
+        noteWithoutTime.push(key);
+        continue;
+      }
+      const noteChanged = note !== undefined && next !== null && note !== savedNote(row, day);
+      if (next !== saved(row, day) || noteChanged) entries.push({ itemId: row.itemId, day, quantity: next, ...(noteChanged ? { note } : {}) });
     }
   }
-  return { entries, invalid };
+  return { entries, invalid, invalidNotes, noteWithoutTime };
+}
+
+/**
+ * Phrase de la grille pour les temps d'une autre unité (méthode migrée) : ni affichés ni comptés, **leur note non plus** (m11) ; `null`
+ * s'il n'y en a aucun.
+ */
+export function otherUnitGridText(count: number, unit: string): string | null {
+  const base = otherUnitText(count, unit);
+  if (base === null) return null;
+  return `${base} ${count === 1 ? 'Sa note éventuelle n’est pas affichée.' : 'Leurs notes éventuelles ne sont pas affichées.'} Saisissez de nouveau la case pour l’enregistrer dans l’unité de la méthode.`;
 }
 
 /**

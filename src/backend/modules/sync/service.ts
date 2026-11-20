@@ -1231,14 +1231,17 @@ export class SyncService {
     }
     // Seule entité notifiée qui n'est pas un objet (T6), lue une fois : ses changements et son identité.
     const sole = this.soleEntityOf(tx);
+    // BAO-4, relance D-264 R-b2 (passage borné, constat B1 ; demande D12) : une méthode `timesheets.*` déclarée non captée n'est jamais
+    // envoyée ; sa ligne locale ne garde **pas** ses paramètres (note, jour, quantité d'une personne nommée). Aucune autre méthode touchée.
+    const params = tx.uncaptured !== null && tx.method.startsWith('timesheets.') ? null : tx.params;
     this.s.db.run(
       `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, base_seq)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?, ?)`,
       tx.operationId,
       tx.method,
-      tx.params === null || tx.params === undefined ? null : JSON.stringify(tx.params),
+      params === null || params === undefined ? null : JSON.stringify(params),
       JSON.stringify(tx.createdIds),
-      JSON.stringify(baseRevsOf(tx.params)),
+      JSON.stringify(baseRevsOf(params)),
       tx.actor.id,
       tx.actor.name,
       tx.at,

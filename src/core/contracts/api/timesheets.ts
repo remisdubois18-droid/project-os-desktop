@@ -6,7 +6,9 @@
  * - un **temps** : un projet, un élément qui porte une charge (types du bloc `modules.finance.workload` de la méthode du projet), une
  *   **personne de la liste** (`people`), un jour, une quantité dans l'unité de charge de la méthode **au moment de la saisie** (gardée
  *   avec le temps : un temps d'une autre unité n'est ni compté ni converti). Quantité nulle ou absente : le temps est retiré ;
- * - **minimisation** : rien d'autre n'est gardé que qui a saisi et quand — aucune note libre, aucune heure de début ni de fin ;
+ * - **minimisation** : rien d'autre n'est gardé que qui a saisi et quand, et (relance D-264, R-b) une **note facultative** d'une ligne
+ *   — aucune heure de début ni de fin. La note n'est rendue qu'à la personne et à qui tient `timesheets.setFor` sur le projet (D-265,
+ *   question 16) ; jamais dans le tableau, au Journal, dans le journal local des opérations ni dans un envoi à l'assistant ;
  * - **droits** (réponses du propriétaire : D-260, l'Observateur lit seulement ; D-261, le Valideur saisit ses propres temps) : chacun saisit et lit **ses** temps
  *   (`timesheets.set`, sans paramètre de personne : la personne est celle du compte) ; qui tient « Saisir les temps d'une autre personne »
  *   sur le projet (`timesheets.setFor` : Responsable de projet, Administrateur) saisit pour une personne de la liste et lit le détail de
@@ -19,7 +21,7 @@
  */
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
-import { TIME_DAY_MAX, TIME_DAY_MIN, TIME_ENTRIES_MAX, TIME_QUANTITY_MAX, type RemainingSource, type SummaryStatus, type TimesheetTotals } from '../../timesheets';
+import { isOneLine, NOTE_ONE_LINE, NOTE_TOO_LONG, TIME_DAY_MAX, TIME_DAY_MIN, TIME_ENTRIES_MAX, TIME_NOTE_MAX, TIME_QUANTITY_MAX, type RemainingSource, type SummaryStatus, type TimesheetTotals } from '../../timesheets';
 import { idSchema, type ModuleApi } from './common';
 
 /** Une personne de la liste, telle que la feuille de temps la nomme. */
@@ -32,6 +34,11 @@ export interface TimesheetPerson {
 export interface TimesheetCell {
   day: string;
   quantity: number;
+  /**
+   * R-b (D-264) : note facultative de la case ; absente : aucune. Rendue seulement à la personne elle-même et à qui tient
+   * `timesheets.setFor` sur le projet (D-265, question 16) — la grille d'une autre personne ne se lit d'ailleurs qu'avec ce droit.
+   */
+  note?: string;
 }
 
 /** Ligne de la grille : un élément qui porte une charge, et les temps de la personne affichée pour la semaine. */
@@ -146,8 +153,14 @@ const day = z
   .refine((d) => isIsoDate(d) && d >= TIME_DAY_MIN && d <= TIME_DAY_MAX, 'Date impossible, ou hors de 2000 à 2999.');
 /** Bornes de transport seulement : nombre fini, positif ou nul. */
 const quantity = z.number().finite().min(0, 'Le temps saisi est un nombre positif ou nul.').max(TIME_QUANTITY_MAX, 'Nombre trop grand.');
+/**
+ * R-b (m10) : note facultative — absente : inchangée ; `null` : retirée ; texte rogné par le service, vide après rognage : retirée. Une
+ * ligne de texte simple (aucun saut de ligne ni caractère de contrôle), `TIME_NOTE_MAX` caractères au plus. Une note qui n'est pas vide
+ * avec une quantité nulle ou absente est refusée par le service (« une note accompagne un temps »).
+ */
+const note = z.string().max(TIME_NOTE_MAX, NOTE_TOO_LONG).refine(isOneLine, NOTE_ONE_LINE);
 const cells = z
-  .array(z.strictObject({ itemId: idSchema, day, quantity: quantity.nullable() }))
+  .array(z.strictObject({ itemId: idSchema, day, quantity: quantity.nullable(), note: note.nullable().optional() }))
   .min(1, 'Aucun temps à enregistrer.')
   .max(TIME_ENTRIES_MAX, `Un enregistrement porte ${TIME_ENTRIES_MAX} cases au plus.`);
 
