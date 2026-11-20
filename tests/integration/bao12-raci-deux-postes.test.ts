@@ -120,13 +120,11 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     expect(failedHere(w.p)).toEqual([]);
   }, 240_000);
 
-  // LIMITE DU NOYAU constatée (demande D7 de la fiche, au titulaire des liens et de la synchronisation ; aucun fichier de BAO-12 en
-  // cause) : le MÊME lien (mêmes extrémités, même genre) créé sur deux postes avant synchronisation ne se rejoue pas. Le second est
-  // refusé par le point (« 1 refusée par le point »), et l'opération reçue échoue sur l'autre poste : « Rejeu divergent : l'opération
-  // n'a pas créé les mêmes entités que l'original » (`links.create` rend le lien déjà là, d'un autre identifiant). Chaque poste montre
-  // bien la lettre, mais les deux postes ne tiennent pas le même lien. Vaut pour tout genre de lien, `depends_on` compris.
-  // L'essai dit ce qui est attendu ; `it.fails` tant que le noyau ne sait pas rejouer ce cas.
-  it.fails('la même lettre posée sur deux postes avant synchronisation devrait se rejouer sans opération en échec', async () => {
+  // Limite du noyau levée à l'intégration D-260 (demande D7 de la fiche, corrigée par GANTT-LIENS dans le contrat des liens) : le
+  // MÊME lien (mêmes extrémités, même genre) créé sur deux postes avant synchronisation n'était pas rejoué (« Rejeu divergent : l'opération
+  // n'a pas créé les mêmes entités que l'original »). Au rejeu, l'identifiant imposé est pris et une règle fixe départage les deux
+  // créations. L'essai, `it.fails` jusque-là, passe désormais : il garde ce cas.
+  it('la même lettre posée sur deux postes avant synchronisation devrait se rejouer sans opération en échec', async () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
@@ -137,7 +135,7 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     await poser(w.a, project.id, action, claire, 'R');
     await poser(w.n, project.id, action, claire, 'R');
     await sync(w.a);
-    await sync(w.n); // aujourd'hui : receivedFailed = 1 (« Rejeu divergent »)
+    await sync(w.n); // avant D-260 : receivedFailed = 1 (« Rejeu divergent »)
     await sync(w.a);
     expect(liens(w.n)).toEqual(liens(w.p));
   }, 240_000);
@@ -167,7 +165,7 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
 
   it('le même retrait fait sur deux postes (« Garder C seulement » des deux côtés) : la matrice et les liens finissent identiques partout', async () => {
     const w = await retraitConcurrent();
-    // Synchronisations lues sans exiger « aucun échec » : le défaut du noyau (essai suivant) ne doit pas cacher ce constat.
+    // Synchronisations lues sans exiger « aucun échec » : l'essai suivant garde ce point à part.
     for (const x of [w.a, w.n, w.a, w.n]) expect((await x.call('sync.syncNow')).ok).toBe(true);
     for (const x of [w.a, w.n]) {
       const m = await matriceDe(x, w.projectId);
@@ -179,15 +177,13 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     expect(liens(w.n)).toEqual(liens(w.p));
   }, 240_000);
 
-  // LIMITE DU NOYAU constatée (jointe à la demande D7 de la fiche ; correctif confié au titulaire du contrat des liens, GANTT-LIENS ;
-  // aucun fichier de BAO-12 en cause) : le second `links.delete` du même lien est « refusé par le point », et le retrait reçu de
-  // l'autre poste échoue ici : `sync_received` porte `links.delete` → « Lien introuvable. » (`receivedFailed` = 1). L'état final est
-  // juste (essai précédent) ; ce qui manque est un retrait idempotent au rejeu. Vaut pour tout genre de lien.
-  // L'essai dit ce qui est attendu ; `it.fails` tant que le noyau ne sait pas rejouer ce cas.
-  it.fails('le même retrait fait sur deux postes avant synchronisation devrait se rejouer sans opération refusée ni reçue en échec', async () => {
+  // Limite du noyau levée à l'intégration D-260 (jointe à la demande D7 de la fiche, corrigée par GANTT-LIENS) : le retrait reçu du
+  // même lien échouait (`links.delete` → « Lien introuvable. »). Au rejeu, un lien déjà absent n'écrit plus rien. L'essai, `it.fails`
+  // jusque-là, passe désormais : il garde ce cas.
+  it('le même retrait fait sur deux postes avant synchronisation devrait se rejouer sans opération refusée ni reçue en échec', async () => {
     const w = await retraitConcurrent();
     await sync(w.a);
-    await sync(w.n); // aujourd'hui : 1 refusée par le point, receivedFailed = 1 (`links.delete` : « Lien introuvable. »)
+    await sync(w.n); // avant D-260 : 1 refusée par le point, receivedFailed = 1 (`links.delete` : « Lien introuvable. »)
     await sync(w.a);
     expect(failedHere(w.p)).toEqual([]);
   }, 240_000);
