@@ -2265,3 +2265,14 @@ contrôles ciblés STU, SAV, PIL, SEC sans bloquant (vérification incomplète :
 2026-11-16 — **Annonce d’ORCH (P-6) à COORD** (D-233 ; moment A de `D233-DISQUE-SANS-LETTRE`, étape 2, lu sur `integ-g48` `8d3602eb`) : contrat `src/core/contracts/api/sync.ts`, champ facultatif additif `SyncFilesSummary.notPlacedUnlettered` (versions non posées sous un disque monté sans lettre non autorisé, sous-ensemble de `notPlaced`, qui garde le total ; absent quand rien n’est compté), ligne du journal `docs/CONTRACTS.md` par ORCH au moment C de l’étape 2 ; `tests/integration/d231-reception-place.test.ts` (ORCH, tranche close) : passage étroit sur le seul cas « (relance 2) marche des dossiers » (l. 845-875 : titre, commentaire et borne de coût, la mémoire des chemins réels étant retirée au profit de `walkPlaceSync`, CH-12) et le texte de l’en-tête (18) (l. 41-44) ; `src/backend/util/place.ts` appelé sans modification (`walkPlaceSync`) ; aucun autre fichier de COORD touché.
 
 2026-11-16 — **Annonce d’ORCH (P-6) à COORD : passage étroit de `D235-COURSE-DROITS`** (D-236) sur `src/renderer/features/studio/StudioPage.tsx` (une ligne : `methods.archivedDrafts` par `callIfAllowed`) et sur l’expression correspondante de `tests/unit-web/sm11-versions-ecrans.test.ts` ; détail dans `docs/chantiers/CORR-IDENTITE.md`.
+
+2026-11-20 — **LIV-20261120-ONGLETS-PLUS-REGLE — règle d'essai de la barre du projet** (D-260, D-261 ; fiche
+`docs/chantiers/ONGLETS-PLUS.md`, Demandes 2 et 3). Règle écrite dans `docs/DEVELOPMENT.md` (Conventions, « Barre du
+projet dans les e2e ») : un e2e n'ouvre, n'attend ni ne liste un onglet de la barre « Rubriques du projet » que par
+`ongletProjet` / `ongletsProjet` (`tests/e2e/helpers/onglets-projet.ts`) ; Studio, portefeuille, sous-onglets d'un module et
+étapes d'une réunion gardent leur clic direct par le nom écrit ; la garde `tests/unit/onglets-projet-garde.test.ts`
+(comprise dans `npm test`) le vérifie. **Destinataires au moment de l'intégration** : aucune session active
+(`list_sessions`, sessions créées par ORCH, 2026-11-20 vers 11:55Z : toutes au repos ; la seule qui touchait la barre,
+BAO-4 relance 3, est intégrée et son fichier `bao4-temps.spec.ts` adapté par ORCH, `b0d0bb4c`). **Mécanisme pour la
+suite** : ORCH recopie la règle dans chaque message de lancement ou de relance d'un chantier dont les e2e ouvrent un
+projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9 sur 9 sur `b0d0bb4c`.
