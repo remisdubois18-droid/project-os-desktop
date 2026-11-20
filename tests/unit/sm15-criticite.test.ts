@@ -37,7 +37,7 @@ function sansCriticite(): MethodDefinition {
 const champ = (d: MethodDefinition, key: string): FieldDef => d.projectFields.find((f) => f.key === key)!;
 
 describe('SM-15 (1) : sans criticité, rien de criticité', () => {
-  it('les 19 méthodes fournies n’ont aucune criticité', () => {
+  it('les méthodes fournies n’ont aucune criticité', () => {
     expect(FOURNIES).toHaveLength(33); // 25 + huit des dix versions de D-265 (agilepm et safe exclus de FOURNIES) : voir D-265
     for (const d of FOURNIES) {
       expect(criticalityState(d), d.key).toBe('none');

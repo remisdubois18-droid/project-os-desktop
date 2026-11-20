@@ -133,7 +133,7 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
 });
 
 test('V2-1 — retrait d’une étape qui porte des documents et une réunion attendus : la fenêtre les liste', async () => {
-  const { app, page } = await ouvrirBrouillon(/^Copier « Étapes contrôlées[^»]*» v2\.0\.0/, 'Atelier documents attendus', { pret: /^Ajouter à l’espace « Étapes contrôlées[^»]*» v2\.0\.0/ });
+  const { app, page } = await ouvrirBrouillon(/^Copier « Étapes contrôlées[^»]*» v2\.0\.0$/, 'Atelier documents attendus', { pret: /^Ajouter à l’espace « Étapes contrôlées[^»]*» v2\.0\.0/ });
   await tabUntilFocused(page, frise(page).getByRole('button', { name: /^1\. Lancement/ }), 120);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: 'Lancement' })).toBeFocused();

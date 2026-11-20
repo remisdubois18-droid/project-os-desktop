@@ -56,7 +56,7 @@ const problemesV1 = (entree: unknown) => {
 const messages = (r: { ok: boolean; issues?: { message: string }[] }) => (r.ok ? [] : r.issues!.map((i) => i.message));
 
 describe('SM-13 (2) (3) (14) : modèle interprété', () => {
-  it('(2) pour chacune des 19 méthodes fournies, le modèle porte la définition stockée telle quelle, sans la copier ni la modifier', () => {
+  it('(2) pour chacune des méthodes fournies, le modèle porte la définition stockée telle quelle, sans la copier ni la modifier', () => {
     // Témoin des méthodes d'avant le format 2 : les six 2.0.0 (SM-31, SM-32) sont au format 2, lues par les essais sm31-*.
     expect(FOURNIES).toHaveLength(33); // 25 + huit des dix versions de D-265 (agilepm et safe sont exclus de FOURNIES, l. 14) : voir D-265
     for (const def of FOURNIES.filter((d) => d.formatVersion === 1)) {
@@ -247,7 +247,7 @@ describe('SM-13 (5) : juge d’un brouillon — les huit lignes du point 4', () 
     expect(readDraft(mut((d) => (d.formatVersion = 99), fullV2))).toEqual(phrase);
   });
 
-  it('ligne 2 — déclarée 1, acceptée par le schéma v1 : v1, inchangée (les 19 méthodes, égalité profonde)', () => {
+  it('ligne 2 — déclarée 1, acceptée par le schéma v1 : v1, inchangée (toutes les méthodes fournies, égalité profonde)', () => {
     for (const def of FOURNIES) {
       const avant = canonicalJson(def);
       const r = readDraft(def);
@@ -338,7 +338,7 @@ describe('SM-13 (5) : juge d’un brouillon — les huit lignes du point 4', () 
 });
 
 describe('SM-13 (5) : forme minimale', () => {
-  it('v1 inchangée : les 19 méthodes fournies, égalité profonde, entrée jamais modifiée', () => {
+  it('v1 inchangée : toutes les méthodes fournies, égalité profonde, entrée jamais modifiée', () => {
     for (const def of FOURNIES) {
       const avant = canonicalJson(def);
       expect(minimalForm(def), def.key).toEqual(def);

@@ -86,7 +86,7 @@ describe('SM-14 — évaluation des prérequis d’un point', () => {
   });
 });
 
-describe('SM-14 (2) — les 19 méthodes fournies : chaque sortie est un point « obligatoire » avec son réglage d’exception', () => {
+describe('SM-14 (2) — les méthodes fournies : chaque sortie est un point « obligatoire » avec son réglage d’exception', () => {
   // Témoin des méthodes d'avant le format 2 : les 2.0.0 (SM-31, SM-32) et AgilePM, SAFe (SM-36) ont des points d'étape, vérifiés par leurs essais sm31-* et sm36-*.
   const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.formatVersion === 1)];
   it('niveau « obligatoire », exception et décideur d’avant, aucun point d’étape (témoin, vert à l’écriture)', () => {
