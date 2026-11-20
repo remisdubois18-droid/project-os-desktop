@@ -37,9 +37,25 @@ export function withAnalysesTab(def: MethodDefinition, on: boolean): MethodDefin
   return setModuleBlock(def, ANALYSES_MODULE_ID, on ? {} : undefined);
 }
 
+/** Règle 1 b : méthode complète de la bibliothèque (clé qui commence par le préfixe réservé `pret.`). Seul lieu de la règle (CH-12). */
+export function isCompleteLibraryMethod(methodKey: string): boolean {
+  return methodKey.startsWith(LIBRARY_KEY_PREFIX);
+}
+
 /** Onglet « Analyses » présent pour ce projet (règles 1 a, 1 b et 1 c ci-dessus). */
 export function analysesTabAvailable(input: { methodKey: string; modules: Record<string, unknown> | undefined; hasData: boolean }): boolean {
   if (input.modules?.[ANALYSES_MODULE_ID] !== undefined) return true;
-  if (input.methodKey.startsWith(LIBRARY_KEY_PREFIX)) return true;
+  if (isCompleteLibraryMethod(input.methodKey)) return true;
   return input.hasData;
+}
+
+/**
+ * Copie dans le Studio (`methods.createDraft`, relance R-1, demande D1 accordée par la coordination, application de D-264
+ * « Selon la méthode ») : la copie d'une méthode complète de la bibliothèque reçoit `modules.analyses: {}`, pour garder l'onglet
+ * (la case arrive cochée ; l'utilisateur peut la décocher). Une source d'une autre origine, ou qui porte déjà le bloc, est rendue
+ * telle quelle (même objet).
+ */
+export function withAnalysesTabOnCopy(copy: MethodDefinition, sourceKey: string): MethodDefinition {
+  if (!isCompleteLibraryMethod(sourceKey) || copy.modules?.[ANALYSES_MODULE_ID] !== undefined) return copy;
+  return withAnalysesTab(copy, true);
 }

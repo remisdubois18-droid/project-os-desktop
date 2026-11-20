@@ -506,8 +506,8 @@ L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, **
 Il est **absent par défaut** des méthodes simples fournies avec le logiciel (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre) et
 des méthodes de l’espace qui n’ont pas la case : un onglet de plus peut alourdir une méthode simple, surtout pour une personne qui débute.
 
-Limite : une **copie** d’une méthode de la bibliothèque faite dans le Studio devient une méthode de l’espace ; elle n’a l’onglet que si la case est
-cochée (cochez-la avant de publier la copie, si ses projets en ont besoin).
+Une **copie** d’une méthode de la bibliothèque faite dans le Studio garde l’onglet : la case y arrive cochée (décochez-la si les projets de la
+copie n’en ont pas besoin).
 
 - **Nouvelle analyse** : choisissez la sorte, puis « Créer ». Changez le titre et le contenu, puis « Enregistrer ». Si quelqu’un d’autre a modifié
   l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») ; quand la version plus récente est arrivée sur ce poste,
