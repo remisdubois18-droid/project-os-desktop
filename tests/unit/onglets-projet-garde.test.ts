@@ -9,9 +9,14 @@
  *  - `getByRole('tab', { name })` dont le nom est un identifiant, un abrégé ou un gabarit (« nom en variable ») : la garde
  *    ne peut pas lire le libellé, l'accès est refusé quelle que soit la barre (relance 1, bloquant B1) ;
  *  - une aide locale qui renvoie `getByRole('tab', …)` (fonction fléchée ou `function` sur la même ligne) ;
- *  - le sélecteur CSS `[role="tab"]` (ou `[role=tab]`).
- * Ces trois dernières formes visent toute barre : un usage légitime ailleurs (Studio, clavier, relevé de page) passe par
- * `EXCEPTIONS`, borné par son nombre exact d'occurrences dans le fichier.
+ *  - le sélecteur CSS `[role="tab"]` (ou `[role=tab]`) ;
+ *  - les accès par position ou par attribut, qui contournent le nom lu (relance 2, important I1) : `[data-tab`,
+ *    `[role="tablist"]` (ou `[role=tablist]`) et `getByRole('tablist')` sans nom ;
+ *  - `ongletProjet(page, '<libellé>')` avec un libellé connu d'une autre barre (`LIBELLES_AUTRES_BARRES`, liste écrite et
+ *    bornée) : l'aide ne cherche que dans « Rubriques du projet » (relance 2, bloquant B1).
+ * Les formes « nom en variable », aide locale, `[role="tab"]`, `[data-tab`, `[role="tablist"]` et `tablist` sans nom visent
+ * toute barre : un usage légitime ailleurs (Studio, clavier, relevé de page) passe par `EXCEPTIONS`, borné par son nombre
+ * exact d'occurrences dans le fichier.
  * Admis : l'assertion de l'onglet **ouvert** (`selected: true` dans le même `getByRole`, ou
  * `toHaveAttribute('aria-selected', 'true')` sur la même ligne) — l'onglet ouvert reste toujours visible dans la barre,
  * menu « Plus » ou non (fiche ONGLETS-PLUS, étape 2, priorité 1), et un clic ôterait la preuve d'un lien direct.
@@ -89,6 +94,33 @@ export function libellesProjet(): Set<string> {
   return new Set([...libellesModules().flatMap((m) => m.libelles), ...libellesEcran(), ...libellesVues()]);
 }
 
+/* ------------------------------------------------------------------ libellés des autres barres (liste écrite) */
+
+/**
+ * Libellés d'onglets d'**autres** barres que celle du projet, relevés dans le code le 2026-11-20 (relance 2) : liste
+ * écrite et bornée, chaque entrée avec le fichier où le libellé est écrit (un essai vérifie qu'il y est encore et qu'il
+ * n'est pas devenu un onglet du projet). Passé à `ongletProjet`, un de ces libellés est refusé : l'aide ne trouverait
+ * jamais l'onglet. Les libellés partagés avec la barre du projet (« Tableau de bord » du Studio, « Dépendances » du
+ * portefeuille, « Cartes » de l'essai d'une méthode, « Propositions » de la réunion) ne sont pas dans la liste : la garde
+ * ne peut pas les départager ; l'aide échoue alors vite et nommément (15 s, message « L'aide ne sert qu'à la barre du
+ * projet »), et leurs clics directs passent par `EXCEPTIONS`.
+ */
+export const LIBELLES_AUTRES_BARRES: readonly { libelle: string; fichier: string; barre: string }[] = [
+  // Studio, réglages détaillés de l'éditeur de méthode (`ONGLETS`, `DraftEditor.tsx` l. 54-65).
+  ...['Général', 'Champs du projet', 'Vues', 'Étapes', 'Règles de la méthode', 'Modules', 'Simulation'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/studio/DraftEditor.tsx', barre: 'Studio, réglages de l’éditeur de méthode' })),
+  // Mêmes réglages, libellés pris dans `MOTS` (`MOTS.elementTypes`, `MOTS.steps`).
+  ...['Types d’éléments', 'Statuts'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/studio/mots-methodes.ts', barre: 'Studio, réglages de l’éditeur de méthode' })),
+  { libelle: 'Scénarios', fichier: 'src/renderer/features/studio/TrialPanel.tsx', barre: 'Studio, essai d’une méthode' },
+  ...['Indicateurs', 'Charge partagée', 'Feuille de route', 'Priorités'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/portfolio/PortfolioPage.tsx', barre: 'Portefeuille' })),
+  ...['Registre et carte', 'Matrice RACI', 'Plan de communication'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/stakeholders/StakeholdersTab.tsx', barre: 'Sous-onglets de « Parties prenantes »' })),
+  ...['Préparation', 'Tenue', 'Compte rendu'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/meetings/MeetingView.tsx', barre: 'Réunion' })),
+  ...['Mes permissions', 'Comptes', 'Rôles', 'Attributions', 'Aperçu des permissions'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/access/MembersPage.tsx', barre: 'Comptes et droits' })),
+  ...['Pour commencer', 'Les fonctions principales', 'Comprendre les champs', 'État de vérification'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/help/HelpPage.tsx', barre: 'Aide' })),
+  ...['Faire de cet espace un espace d’équipe', 'Rejoindre une équipe'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/team-setup/TeamSetupPage.tsx', barre: 'Espace d’équipe' })),
+];
+
+const AUTRES_BARRES: ReadonlySet<string> = new Set(LIBELLES_AUTRES_BARRES.map((e) => e.libelle));
+
 /* ------------------------------------------------------------------ exceptions écrites */
 
 interface Exception {
@@ -121,6 +153,10 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/sm09-frise-etapes.spec.ts', motif: 'nom en variable', nombre: 1, raison: 'Studio : boucle sur la liste « Parties de la méthode » de l’éditeur (`DraftEditor.tsx`), pas la barre du projet.' },
   { fichier: 'tests/e2e/helpers/sm29-releves.ts', motif: '[role="tab"]', nombre: 1, raison: 'Relevé d’accessibilité de toute la page (`querySelectorAll` des contrôles, l. 116) : lit les onglets de toutes les barres sans en ouvrir ni en lister un du projet.' },
   { fichier: 'tests/e2e/bao13-modeles-livrables.spec.ts', motif: '[role="tab"]', nombre: 1, raison: 'Deux onglets du projet portent le nom « Documents » sur cette méthode (vue `view:documents` et module Documents) : seul `data-tab` les distingue, `ongletProjet` cherche par nom. Étape 2 : vue de travail, toujours visible (priorité 3).' },
+  { fichier: 'tests/e2e/sm29-accessibilite.spec.ts', motif: 'tablist sans nom', nombre: 1, raison: 'Clavier (aide `onglet`, l. 73) : `getByRole(\'tablist\').first()` est la barre que Tab atteint la première ; même essai au clavier (UI-04) que l’exception `[role="tab"]` ci-dessus.' },
+  { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[role="tablist"]', nombre: 3, raison: 'Essai au clavier de la barre du projet (UI-04, l. 100-116) : premier, deuxième et dernier onglet par position (`.first()`, `.nth(1)`, `.last()`), flèche droite, Entrée, Fin, `tabindex` et panneau relié (`tabpanel`) ; c’est la navigation au clavier qui est essayée, `ongletProjet` la retirerait. Étape 2 : avec le menu « Plus », le dernier onglet de la liste est le dernier visible ; l’essai est à revoir avec la barre.' },
+  { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[data-tab', nombre: 3, raison: 'Mêmes trois lignes que `[role="tablist"]` ci-dessus (`[role="tablist"] [data-tab]`, l. 102, 103 et 112) : essai au clavier (UI-04), borné à ces lignes.' },
+  { fichier: 'tests/e2e/bao13-modeles-livrables.spec.ts', motif: '[data-tab', nombre: 1, raison: 'Même ligne que l’exception `[role="tab"]` ci-dessus (l. 91) : deux onglets « Documents », seul `data-tab="view:documents"` les distingue.' },
   { fichier: 'tests/e2e/providers-meeting-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
 ];
 
@@ -165,6 +201,14 @@ const NOM_VARIABLE = /(?:^|[{,])\s*name\s*(?:[,}]|$|:\s*[A-Za-z_$`])/;
 const AIDE_LOCALE = /(?:=>|\bfunction\b)[^;]*getByRole\(\s*(['"])tab\1/;
 /** Sélecteur CSS du rôle d'onglet. */
 const ROLE_CSS = /\[role=\\?['"]?tab\\?['"]?\]/;
+/** Sélecteur CSS de la liste d'onglets (`[role="tablist"]`, `[role=tablist]`). */
+const ROLE_LISTE_CSS = /\[role=\\?['"]?tablist\\?['"]?\]/;
+/** Attribut `data-tab` (clé interne d'un onglet de `TabGroups`) : `[data-tab]`, `[data-tab="…"]`, `[data-tab^=…]`. */
+const DATA_TAB = /\[data-tab(?=[\]=~^$*|])/;
+/** `getByRole('tablist')` sans options, ou avec des options sans `name`. */
+const LISTE_SANS_NOM = /getByRole\(\s*(['"])tablist\1\s*(?:\)|,\s*\{(?![^}]*\bname\b)[^}]*\})/;
+/** Appel de l'aide avec un libellé en chaîne : `ongletProjet(page, 'Kanban'…`. */
+const APPEL_AIDE = /ongletProjet\(\s*[\w.]+\s*,\s*(?:'([^']*)'|"([^"]*)")/g;
 
 /** Libellé visé par une expression régulière de nom : son début littéral (`/^Propositions/` → « Propositions »). */
 function libelleDeRegexp(source: string): string {
@@ -186,6 +230,15 @@ export function releverTexte(fichier: string, texte: string, libelles: ReadonlyS
     if (/getByRole\(\s*(['"])tab\1\s*\)\)?\.(?:toHaveText|allTextContents)\(/.test(ligne)) garder('liste des onglets');
     // Sélecteur CSS d'onglet (`[role="tab"]`, `[role=tab]`) : contourne le nom lu, refusé partout.
     if (ROLE_CSS.test(ligne)) garder('[role="tab"]');
+    // Accès par position ou par attribut à une liste d'onglets : contournent aussi le nom lu (relance 2, I1).
+    if (ROLE_LISTE_CSS.test(ligne)) garder('[role="tablist"]');
+    if (DATA_TAB.test(ligne)) garder('[data-tab');
+    if (LISTE_SANS_NOM.test(ligne)) garder('tablist sans nom');
+    // L'aide appelée avec l'onglet d'une autre barre : elle ne le trouverait jamais (relance 2, B1).
+    for (const m of ligne.matchAll(APPEL_AIDE)) {
+      const libelle = m[1] ?? m[2]!;
+      if (AUTRES_BARRES.has(libelle)) garder(`autre barre : ${libelle}`);
+    }
     // Aide locale qui renvoie un onglet (`const tab = (page, n) => page.getByRole('tab', …)`, `function tab(…)`) :
     // le nom lui arrive en paramètre, la garde ne le lit pas ; refusée quel que soit le nom.
     const aideLocale = AIDE_LOCALE.test(ligne);
@@ -280,8 +333,58 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
       '8:aide locale',
       '9:aide locale',
       '10:[role="tab"]',
+      '10:[data-tab',
       '11:[role="tab"]',
     ]);
+  });
+
+  it('le relevé refuse `[data-tab`, `[role="tablist"]` et `getByRole(\'tablist\')` sans nom, et laisse passer la liste nommée', () => {
+    const texte = [
+      "const firstTab = page.locator('[role=\"tablist\"] [data-tab]').first();",
+      "await page.locator('[data-tab=\"view:kanban\"]').click();",
+      "await page.locator('[role=tablist]').first().focus();",
+      "const liste = page.getByRole('tablist').first();",
+      "const liste2 = page.getByRole('tablist', { includeHidden: true });",
+      "const studio = page.getByRole('tablist', { name: 'Parties de la méthode' });",
+      "await page.locator('[data-tabs-mode]').click();",
+    ].join('\n');
+    expect(releverTexte('x.spec.ts', texte, new Set()).map((r) => `${r.ligne}:${r.motif}`)).toEqual([
+      '1:[role="tablist"]',
+      '1:[data-tab',
+      '2:[data-tab',
+      '3:[role="tablist"]',
+      '4:tablist sans nom',
+      '5:tablist sans nom',
+    ]);
+  });
+
+  it('le relevé refuse `ongletProjet` avec un libellé d’une autre barre (liste écrite), pas un onglet du projet', () => {
+    const texte = [
+      "await ongletProjet(page, 'Types d’éléments');",
+      "await ongletProjet(page, 'Charge partagée', { exact: true });",
+      'await ongletProjet(page, "Matrice RACI", { exact: true });',
+      "await ongletProjet(next.page, 'Étapes');",
+      "await ongletProjet(page, 'Étapes et jalons');",
+      "await ongletProjet(page, 'Kanban', { exact: true });",
+      "await ongletProjet(page, 'Tableau de bord');",
+      "await page.getByRole('tab', { name: 'Types d’éléments' }).click();",
+    ].join('\n');
+    expect(releverTexte('x.spec.ts', texte, new Set(['Kanban', 'Tableau de bord', 'Étapes et jalons'])).map((r) => `${r.ligne}:${r.motif}`)).toEqual([
+      '1:autre barre : Types d’éléments',
+      '2:autre barre : Charge partagée',
+      '3:autre barre : Matrice RACI',
+      '4:autre barre : Étapes',
+    ]);
+  });
+
+  it('la liste des libellés des autres barres suit le code : chaque libellé est écrit dans son fichier et n’est pas un onglet du projet', () => {
+    const projet = libellesProjet();
+    expect(LIBELLES_AUTRES_BARRES.length).toBeLessThanOrEqual(40);
+    for (const e of LIBELLES_AUTRES_BARRES) {
+      const source = readFileSync(join(RACINE, e.fichier), 'utf8');
+      expect(source.includes(`'${e.libelle}`) || source.includes(`\`${e.libelle}`), `${e.libelle} écrit dans ${e.fichier}`).toBe(true);
+      expect(projet.has(e.libelle), `${e.libelle} (${e.barre}) est aussi un onglet du projet : le retirer de la liste`).toBe(false);
+    }
   });
 
   it('le relevé reconnaît les formes refusées et laisse passer l’onglet ouvert', () => {
