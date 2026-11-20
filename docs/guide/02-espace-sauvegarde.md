@@ -260,7 +260,12 @@ Les deux formes suivent la même règle sur les autres comptes :
   (« OCTAVE LEMARCHAND », « octave lemarchand ») et quel que soit le blanc entre ses mots : espace, espace insécable,
   plusieurs espaces, tabulation, retour à la ligne (quarante blancs au plus). Un nom d’**un seul mot** n’est remplacé
   que dans son écriture exacte : le titre « Presse » ne remplace pas « presse » ni « PRESSE », sauf si cette autre
-  écriture est elle-même connue de l’espace. Un nombre et un identifiant gardent aussi leur écriture exacte. La même
+  écriture est elle-même connue de l’espace. Un nombre et un identifiant gardent aussi leur écriture exacte, blancs
+  compris : un numéro de téléphone enregistré « 04 70 02 55 55 » reste en clair s’il est écrit ailleurs avec d’autres
+  espaces (« 04  70 02 55 55 », « 0470025555 ») ; seul l’identifiant technique d’un compte est aussi remplacé quand il
+  est écrit tout en majuscules. Attention : un titre ou un libellé fait de **mots courants** fait remplacer ces mots
+  partout où ils se suivent, dans toutes les casses — avec une partie prenante intitulée « Le Maire », « le maire a
+  dit » devient « Personne 4 a dit » dans tout le fichier ; préférez un titre distinctif. La même
   personne écrite autrement (mots dans un autre ordre, prénom abrégé, sans la parenthèse du titre) n’est remplacée que
   si cette écriture est elle-même connue de l’espace. Une autre casse que le nom d’un compte (« Jean Dupont » à côté du
   compte « Jean DUPONT »), écrite dans un titre ou dans un champ « personne », reçoit le **même numéro** que ce compte ;
