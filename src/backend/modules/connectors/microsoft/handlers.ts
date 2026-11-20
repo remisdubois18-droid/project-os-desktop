@@ -60,7 +60,7 @@ export async function m365Administers(access: M365AccessReads): Promise<boolean>
  * Liens du service avec le reste du produit, toujours par l'API (`ctx.app.call`) : le contrôle d'accès du compte de
  * l'appel s'applique à la lecture de la réunion et à l'export du compte rendu, comme à tout appel imbriqué.
  */
-function ports(ctx: ModuleContext): MicrosoftPorts {
+export function ports(ctx: ModuleContext): MicrosoftPorts {
   return {
     administers: () => m365Administers({ status: () => ctx.app.call('access.status'), permissions: () => ctx.app.call('access.myPermissions') }),
     meeting: (meetingId) => ctx.app.call('meetings.get', { meetingId }),

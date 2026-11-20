@@ -8,6 +8,11 @@
  *   texte ; un message n'est proposé qu'une fois (clé `<uidvalidity>/<uid>`).
  * - **Envoi confirmé** (SMTP) : aperçu exact (message tel qu'il sera remis), puis envoi avec accord explicite et
  *   empreinte de l'aperçu ; trace immuable sans le texte (destinataires, objet, empreinte, taille).
+ * - **Compte rendu joint** (BAO-9, étape 2) : une version **publiée** du compte rendu d'une réunion du projet du compte
+ *   part en pièce jointe (`multipart/mixed`). La pièce est fabriquée par `minutes-piece.ts`, la même aide que pour
+ *   Microsoft 365 (appels imbriqués `meetings.get` et `meetings.exportMinutes`, droits du compte qui envoie compris ;
+ *   dossier de travail privé effacé dans tous les cas). L'empreinte de l'accord couvre le message entier, pièce
+ *   comprise, et la dernière version publiée. La garde « déjà envoyé » ne connaît pas la pièce (limite écrite).
  * - Mot de passe (d'application) commun aux deux serveurs, dans le coffre du poste, lié aux serveurs et à
  *   l'identifiant ; jamais dans l'espace ni dans un message d'erreur.
  */
@@ -22,8 +27,9 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { OUTCOME_UNKNOWN, buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
 import { plural } from '../../../core/domain/text';
+import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
 /**
@@ -76,6 +82,8 @@ export class MailService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
+    /** Lectures de la réunion et du compte rendu, par l'API (droits du compte de l'appel) : `microsoft/handlers.ts`. */
+    private readonly ports: MinutesPiecePorts,
   ) {}
 
   private row(id: string): AccountRow {
@@ -286,41 +294,72 @@ export class MailService {
     return { proposalId, key: p.key };
   }
 
-  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string }, stamp: { date: string; messageId: string }): { smtp: SmtpConfig; mail: OutgoingMail } {
+  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail } {
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
     const to = p.to.map((x) => x.trim());
     const bad = to.filter((x) => !validAddress(x));
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
-    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId } };
+    // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (stable dans la minute).
+    const joined = piece ? { attachment: { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, boundary: stamp.boundary } : {};
+    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined } };
   }
 
-  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string }): { date: string; messageId: string } {
+  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string }, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
     // Horodatage et identifiant stables pour un même contenu dans la minute : l'aperçu et l'envoi remettent le même message.
     const minute = this.s.now().slice(0, 16) + ':00.000Z';
-    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute }).slice(0, 24);
+    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}) }).slice(0, 24);
     const domain = (this.smtpOf(r)?.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
-    return { date: minute, messageId: `<${h}@${domain}>` };
+    return { date: minute, messageId: `<${h}@${domain}>`, boundary: `=_ProjectOS_${h}` };
   }
 
-  previewSend(p: { id: string; to: string[]; subject: string; body: string }): MailSendPreview {
+  /**
+   * Aperçu et pièce d'un envoi (BAO-9, étape 2), dans l'ordre : compte, serveur d'envoi, adresses et objet ; réunion du
+   * **projet du compte** (contrôle sans lecture par l'API, même phrase pour une réunion inconnue) ; puis seulement la
+   * pièce, lue avec les droits du compte de l'appel (`minutes-piece.ts`). Le message montré est celui qui sera remis.
+   */
+  private async prepared(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined }): Promise<{ preview: MailSendPreview; ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null } }> {
     const r = this.active(p.id);
-    const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
-    const message = buildMessage(mail);
-    return {
+    const plain = this.outgoing(r, p, this.stampOf(r, p));
+    if (p.meetingId) {
+      let project: string | null = null;
+      try {
+        project = this.s.items.get(p.meetingId).projectId;
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+      }
+      if (project !== r.project_id) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas au projet de ce compte de messagerie. Rien n’a été envoyé.');
+    }
+    const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
+    const { smtp, mail } = piece ? this.outgoing(r, p, this.stampOf(r, p, piece), piece) : plain;
+    const message = mail.attachment ? buildMessageWithAttachment(mail, mail.attachment, mail.boundary ?? '') : buildMessage(mail);
+    const preview: MailSendPreview = {
       destination: `${smtp.host}:${smtp.port}`,
       from: mail.from,
       to: mail.to,
       subject: mail.subject,
       message,
       size: Buffer.byteLength(message, 'utf8'),
-      fingerprint: checksumOf({ account: [r.id, r.rev], smtp, message }),
+      // L'accord couvre le message entier (pièce encodée comprise) et, avec une pièce, la réunion et la dernière version
+      // publiée : un compte rendu republié depuis l'aperçu change l'empreinte, donc l'envoi est refusé.
+      fingerprint: checksumOf({
+        account: [r.id, r.rev],
+        smtp,
+        message,
+        ...(piece ? { meeting: p.meetingId ?? null, minutes: { version: piece.info.version, latest: piece.info.latestVersion, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
+      }),
+      attachment: piece?.info ?? null,
     };
+    return { preview, ready: { smtp, mail, piece } };
   }
 
-  async send(p: { id: string; to: string[]; subject: string; body: string; fingerprint: string; consent: true }): Promise<MailSendTrace> {
-    const preview = this.previewSend(p);
+  async previewSend(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined }): Promise<MailSendPreview> {
+    return (await this.prepared(p)).preview;
+  }
+
+  async send(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; fingerprint: string; consent: true }): Promise<MailSendTrace> {
+    const { preview, ready } = await this.prepared(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
     const held = RESERVED.get(p.fingerprint);
     if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
@@ -328,7 +367,7 @@ export class MailService {
     RESERVED.set(p.fingerprint, 'sending');
     let release = true;
     try {
-      return await this.sendReserved(p, preview);
+      return await this.sendReserved(p, preview, ready);
     } catch (e) {
       // Issue inconnue (le serveur a pu remettre le message) : l'accord reste consommé (MC13-M-1, MC14-M-2).
       if (PosError.is(e) && e.message.startsWith(OUTCOME_UNKNOWN)) {
@@ -355,10 +394,14 @@ export class MailService {
     return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
   }
 
-  private async sendReserved(p: { id: string; to: string[]; subject: string; body: string }, preview: MailSendPreview): Promise<MailSendTrace> {
+  private async sendReserved(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined }, preview: MailSendPreview, ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null }): Promise<MailSendTrace> {
     const r = this.active(p.id);
-    const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
+    // Le message remis est celui de l'aperçu que l'empreinte vient de vérifier (BAO-9, étape 2) : même cachet, même
+    // pièce — rien n'est recalculé ni refabriqué ici (ni heure relue à la minute suivante, ni second export).
+    const { smtp, mail, piece } = ready;
     // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
+    // Limite (BAO-9, étape 2) : cette garde ne connaît pas la pièce — même texte, mêmes destinataires, même minute et
+    // une autre pièce : refusé aussi.
     const bodySha = sha256(new TextEncoder().encode(p.body));
     const already = this.s.db.get<{ outcome: string }>(
       "SELECT outcome FROM connector_mail_sends WHERE account_id = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
@@ -386,7 +429,11 @@ export class MailService {
     }
     this.s.tx(() => {
       this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'sent', error: null }));
-      this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, { sendId: id });
+      this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
+        sendId: id,
+        // BAO-9, étape 2 : la pièce jointe (nom, version, format, empreinte) et sa réunion ; jamais son contenu.
+        ...(piece ? { meetingId: p.meetingId ?? null, attachment: { fileName: piece.info.fileName, version: piece.info.version, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
+      });
     });
     return this.sends(r.id).find((x) => x.id === id)!;
   }

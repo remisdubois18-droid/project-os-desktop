@@ -67,7 +67,7 @@ La copie est faite par l’application elle-même (pas par la page). Le texte co
    montre l’erreur et ne dit pas qu’aucune messagerie n’est reliée.
 2. **Destinataires** : adresses complètes, séparées par des virgules, saisies à chaque envoi ; **50 au plus** par envoi
    (au-delà : « Trop de destinataires : 50 au plus par envoi »).
-3. **Compte rendu joint** (Outlook seulement) : si la communication cite une réunion dont le compte rendu est publié,
+3. **Compte rendu joint** (par les deux voies) : si la communication cite une réunion dont le compte rendu est publié,
    vous pouvez joindre sa dernière version publiée, en document Word ou en page web. Rien n’est joint d’office.
 4. **Voir le message exact** : le message est préparé par l’application tel qu’il partira. L’objet et le texte sont relus
    dans ce message, puis le message exact est montré (une pièce jointe y est résumée, jamais affichée en entier).
@@ -83,8 +83,12 @@ L’envoi est refusé avant tout aperçu si l’objet est vide ou s’il reste u
 
 Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (boîte refermée puis rouverte : champ vide) ; la
 **trace** d’un envoi (destinataires et objet, jamais le texte) est celle de la voie employée : celle de la messagerie du
-projet suit le projet d’un poste à l’autre, comme aujourd’hui. Avec la messagerie du projet, le compte rendu ne se joint
-pas encore (étape suivante prévue).
+projet suit le projet d’un poste à l’autre, comme aujourd’hui. La liste des envois de la messagerie du projet ne nomme pas
+la pièce jointe ; le Journal du projet garde son nom, sa version, son format et son empreinte, jamais son contenu. Le
+même texte renvoyé dans la minute aux mêmes destinataires par la messagerie du projet est refusé, même avec une autre
+pièce : attendez la minute suivante. **Défaut connu** : en document Word, un envoi fait plus de deux secondes environ
+après l’aperçu est refusé (« revoyez l’aperçu »), par les deux voies, et rien ne part ; la page web n’a pas ce défaut
+(correction demandée ; voir le chapitre des connecteurs).
 
 **Adresses dans le Journal (messagerie du projet).** Chaque envoi réussi par la messagerie du projet inscrit au Journal du
 projet un événement « envoyé » dont le résumé cite l’objet et **les adresses des destinataires en clair** (jamais le
@@ -92,10 +96,12 @@ texte). Cet événement suit le projet : il part avec l’**export** du projet e
 les autres postes. L’export anonymisé ne masque pas encore ces adresses : c’est l’objet du chantier SAV-ANON-COURRIELS,
 pas encore livré. N’employez donc pas cette voie pour des adresses qui ne doivent pas figurer au Journal du projet.
 
-**Pièce jointe par Outlook : ce que l’aperçu montre.** Sans pièce jointe, le message montré est le message remis, octet
+**Pièce jointe : ce que l’aperçu montre.** Sans pièce jointe, le message montré est le message remis, octet
 pour octet (essayé). Avec une pièce jointe, l’écran ne montre pas le contenu encodé de la pièce (« non affiché ici ») :
 il en donne le nom, la version, la taille et l’empreinte SHA-256. L’égalité octet pour octet entre l’écran et le message
-remis n’est donc pas vérifiable à l’œil pour la pièce, et les essais de cet écran ne la prouvent que sans pièce.
+remis n’est donc pas vérifiable à l’œil pour la pièce. Pour la messagerie du projet, un essai compare le message préparé
+par l’application et le message reçu par le serveur simulé, pièce comprise : ils sont égaux octet pour octet ; l’essai à
+l’écran contrôle l’empreinte de la pièce reçue.
 
 Essais faits contre des serveurs de messagerie et un service Microsoft 365 **simulés** seulement, jamais contre un
 serveur réel.
