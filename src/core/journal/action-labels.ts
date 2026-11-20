@@ -282,6 +282,8 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   // BAO-5 (D3) et BAO-22 (D4).
   resources: 'Ressources',
   analysis: 'Analyse',
+  // SONDAGES (D-258, intégration D-260) : actions `survey.*` du module des sondages.
+  survey: 'Sondage',
 };
 
 /**

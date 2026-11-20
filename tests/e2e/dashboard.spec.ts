@@ -45,7 +45,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await page.getByRole('button', { name: 'Retirer l’encart Dernières modifications' }).click();
   await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Actions »' });
   await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
-  await expect(list.locator(':scope > li')).toHaveCount(11);
+  await expect(list.locator(':scope > li')).toHaveCount(12);
   const added = list.locator('li[data-dashboard-card="view:actions"]');
   await added.getByLabel('Titre de l’encart').fill('Actions en cours');
   await page.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();

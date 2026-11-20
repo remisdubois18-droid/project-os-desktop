@@ -88,7 +88,12 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     'Planning',
     'Calendrier',
     'Décisions',
+    // Outils offerts à tout projet depuis D-259 (intégration D-260).
+    'Points d’avancement',
+    'RAID',
+    'Analyses',
     'Dépendances',
+    'Sondages',
     'Réunions',
     'Registre des réunions',
     'Documents',
@@ -96,6 +101,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     'Historique',
     'Éléments supprimés',
     'Imports',
+    'Schémas',
     'Communications',
   ]);
   await page.getByRole('tab', { name: 'Réunions', exact: true }).click();

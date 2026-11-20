@@ -133,8 +133,9 @@ const READERS = [
   // (l'essai suivant le prouve). Passage accordé par ORCH le 2026-10-30.
   'src/renderer/features/reminders/data.ts',
   // BAO-18 (étape A, action suivante d'une action à statuts) : ne lit que le **droit** `board.getDone` (décision sans trace), transmis à
-  // `readButtonContext` d'`automation-run.ts` (déjà déclaré) ; aucun appel de `board.getDone` dans ce fichier, jamais un calcul du projet.
-  'src/renderer/features/projects/status-repeat/status-repeat-screen.ts',
+  // `readButtonContext` d'`automation-run.ts` (déjà déclaré) ; aucun appel de `board.getDone` dans ce fichier (`status-rights.ts`, où la
+  // relance 1 a rangé la lecture des droits), jamais un calcul du projet.
+  'src/renderer/features/projects/status-repeat/status-rights.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

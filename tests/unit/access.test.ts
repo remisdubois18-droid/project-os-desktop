@@ -181,16 +181,16 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // autre compte que la personne elle-même et l'Administrateur (personne sans compte : l'Administrateur seul) ; jamais un contenu de projet.
     // 85 + 1 = 86 (EDITEUR : `shell.openExternal`, EDITEUR-D1, CH-129) — ouvrir le lien d'une description après une confirmation posée par le
     // processus principal, qui rejuge l'adresse ; méthode du poste, aucune donnée de l'espace (EDITEUR-D7).
-    // 86 + 4 = 90 (BAO-4, D3) : `timesheets.week`, `timesheets.summary`, `timesheets.set` et `timesheets.setRemaining` — lectures et
-    // « ses propres temps » : le service décide pour le compte de l'appel (éléments que ce compte lit, temps de la personne du compte ;
-    // ceux d'une autre personne exigent « Saisir les temps d'une autre personne »), motif écrit au catalogue pour chacune.
-    // 90 + 2 = 92 (BAO-21, D3) : `activity.seen` et `activity.markSeen` — marque « vu » de « Pour vous », propre au poste et au compte
+    // 86 + 2 = 88 (BAO-4, D3, relance 2) : `timesheets.week` et `timesheets.summary` — lectures de « ses propres temps » : le service
+    // décide pour le compte de l'appel (éléments que ce compte lit). La saisie (`timesheets.set`, `timesheets.setRemaining`) est une
+    // écriture du groupe `items` depuis la réponse du propriétaire « un Observateur ne saisit pas de temps » (D-260).
+    // 88 + 2 = 90 (BAO-21, D3) : `activity.seen` et `activity.markSeen` — marque « vu » de « Pour vous », propre au poste et au compte
     // (comme `profile.get`).
-    // 92 + 4 = 96 (BAO-27, D5) : `workcal.leaves`, `workcal.leaveRequest`, `workcal.leaveWithdraw` et `workcal.leaveDecide` — demandes
+    // 90 + 4 = 94 (BAO-27, D5) : `workcal.leaves`, `workcal.leaveRequest`, `workcal.leaveWithdraw` et `workcal.leaveDecide` — demandes
     // d'absence propres au poste ; permises à tout compte au catalogue, le **service** ne rend que les demandes de l'appelant et celles
     // qu'il peut valider à cet instant, et refuse toute décision d'un compte qui n'est ni Administrateur ni responsable (N+1) direct ;
     // jamais un contenu de projet.
-    expect(always.length).toBeLessThanOrEqual(96);
+    expect(always.length).toBeLessThanOrEqual(94);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
