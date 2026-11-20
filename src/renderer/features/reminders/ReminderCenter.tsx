@@ -204,7 +204,7 @@ export function ReminderPanel({
 
 const EMPTY_LOAD: RemindersLoad = {
   today: '',
-  reminders: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0 }, total: 0 },
+  reminders: { groups: [], counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 }, total: 0 },
   skipped: NO_SKIPPED,
   boardProjects: [],
   caseProjects: [],
