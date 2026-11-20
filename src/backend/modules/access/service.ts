@@ -67,6 +67,7 @@ import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
+import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
 import type { ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { procurementSummaryIds, reduceProcurementSummary } from '../../../core/procurement';
@@ -1930,6 +1931,8 @@ export class AccessService {
         this.workDays(),
         this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory(),
         assignments,
+        // BAO-4 : mêmes restes à faire que le module (clé du module `timesheets`), **lus pour les seuls éléments lus** — même règle que pour un lecteur complet.
+        this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE).forProject(projectId, (itemId) => reads.item(itemId)),
       ),
       ignoredCapacities: load.ignoredCapacities,
     };

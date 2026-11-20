@@ -30,7 +30,10 @@ import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
+import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import {
+  plannedByPerson,
+  remainingByItem,
   summarize,
   TIMESHEET_EVENT_KIND,
   TIMESHEET_REMAINING_EVENT_KIND,
@@ -39,6 +42,7 @@ import {
   weekDays,
   type RemainingEstimate,
   type TimeEntry,
+  type WorkloadRemaining,
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readDecider, readRow, type ReadDecider, type ReadRow } from './reads';
@@ -156,14 +160,57 @@ export class TimesheetsService {
     return { project, def, workload };
   }
 
-  /** Cette personne est-elle en charge de l'élément ? (champ de ressource du bloc `workload`, résolu par la liste : nom ou alias.) */
-  private inCharge(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, self: PersonEntry | null, dir: PeopleDirectory): boolean {
-    if (!self) return false;
+  /** Nom canonique de la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste : nom ou alias) ; `null` : aucune. */
+  private chargeName(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, dir: PeopleDirectory): string | null {
     const cfg = workload.types.find((t) => t.typeKey === item.typeKey);
     const key = cfg?.resourceField ?? findType(def, item.typeKey)?.roles?.assignee;
     const value = key ? item.fields[key] : null;
-    if (typeof value !== 'string' || normalizeName(value) === '') return false;
-    return personResolver(dir).canonical(value) === normalizeName(self.name);
+    if (typeof value !== 'string' || normalizeName(value) === '') return null;
+    return personResolver(dir).canonical(value);
+  }
+
+  /** Cette personne est-elle en charge de l'élément ? */
+  private inCharge(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, self: PersonEntry | null, dir: PeopleDirectory): boolean {
+    if (!self) return false;
+    return this.chargeName(def, workload, item, dir) === normalizeName(self.name);
+  }
+
+  /** La personne de la liste en charge de l'élément ; `null` : aucune, ou un nom hors liste. */
+  private ownerOf(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, dir: PeopleDirectory): PersonEntry | null {
+    const name = this.chargeName(def, workload, item, dir);
+    return name === null ? null : dir.people.find((p) => normalizeName(p.name) === name) ?? null;
+  }
+
+  /**
+   * Étape 2 — restes à faire connus du projet pour la **charge** (clé `TIMESHEETS_REMAINING_SERVICE`, lue par `finance.workload` et par
+   * le recalcul du contrôle d'accès en lecture partielle) : par élément ouvert qui a des temps comptés ou un reste réestimé, son reste
+   * (`remainingByItem`, même calcul que le tableau), et le jour du serveur. Des nombres par élément, rien d'autre : ni personne, ni
+   * jour, ni quantité saisie. `reads` : **seules les lignes des éléments pour lesquels il rend vrai sont lues** — le consommateur en
+   * lecture partielle y passe sa décision de lecture, rien d'un élément non lu n'entre dans le calcul. Ce lecteur ne décide aucun
+   * droit lui-même : il n'est appelé que par des services du serveur, jamais par une méthode de l'API. Jamais d'erreur : `null`.
+   */
+  remainingForWorkload(projectId: string, reads?: (itemId: string) => boolean): WorkloadRemaining | null {
+    try {
+      const project = this.s.projects.get(projectId);
+      const def = this.s.projects.methodOf(project);
+      const workload = resolveFinanceConfig(def).config?.workload;
+      if (!workload) return null;
+      const keep = (itemId: string): boolean => reads === undefined || reads(itemId);
+      const entries = this.s.db
+        .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId)
+        .filter((e) => keep(e.item_id))
+        .map(toEntry);
+      const estimates = this.s.db
+        .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
+        .filter((e) => keep(e.item_id))
+        .map(toEstimate);
+      const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
+      // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
+      const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
+      return { asOf: this.s.now().slice(0, 10), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+    } catch {
+      return null;
+    }
   }
 
   week(projectId: string, weekOf: string, personId: string | undefined, caller: Caller): TimesheetWeek {
@@ -242,18 +289,32 @@ export class TimesheetsService {
       entries.filter((e) => e.unit !== sc.workload!.unit && (itemId === undefined || e.itemId === itemId) && (canManage || e.personId === self?.id)).length;
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
     const itemOf = new Map(sc.items.map((i) => [i.id, i]));
+    // Étape 2 — prévu par personne d'après les affectations de BAO-5 (part × charge), lues par la clé de service du module `resources`
+    // (des noms et des parts, ni taux ni coût) et **des seuls éléments lus** ; sans module ou sans affectation : tout le prévu à la
+    // personne en charge de l'élément. Une part sans personne de la liste n'est rendue sous aucun nom.
+    const idOfName = new Map(dir.people.map((p) => [normalizeName(p.name), p.id]));
+    const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
+    const plannedOf = (r: { itemId: string; planned: number | null }): Map<string, number> => {
+      const parts = (assignments.get(r.itemId) ?? []).map((p) => ({ personId: idOfName.get(normalizeName(p.resource)) ?? null, percent: p.percent }));
+      const ownerId = this.ownerOf(sc.def, sc.workload!, itemOf.get(r.itemId)!, dir)?.id ?? null;
+      return new Map(plannedByPerson(r.planned, parts, ownerId).flatMap((p) => (p.personId !== null && p.planned > 0 ? [[p.personId, p.planned] as const] : [])));
+    };
     const rows = core.rows.map((r): TimesheetSummaryRow => {
       const { byPerson, ...row } = r;
+      const planned = plannedOf(r);
       const out: TimesheetSummaryRow = {
         ...row,
         otherUnitEntries: otherUnit(r.itemId),
         mine: self ? (byPerson.find((p) => p.personId === self.id)?.actual ?? 0) : 0,
         canReestimate: r.status === 'open' && mayReestimate && (canManage || this.inCharge(sc.def, sc.workload!, itemOf.get(r.itemId)!, self, dir)),
       };
+      const minePlanned = self ? planned.get(self.id) : undefined;
+      if (minePlanned !== undefined) out.minePlanned = minePlanned;
       if (canManage) {
         // Trié par nom, jamais par quantité : aucun classement. Personne retirée de la liste : comptée, sans nom, à la fin.
-        out.byPerson = byPerson
-          .map((p) => ({ personId: p.personId, name: nameOf.get(p.personId) ?? null, actual: p.actual }))
+        const actualOf = new Map(byPerson.map((p) => [p.personId, p.actual]));
+        out.byPerson = [...new Set([...actualOf.keys(), ...planned.keys()])]
+          .map((personId) => ({ personId, name: nameOf.get(personId) ?? null, actual: actualOf.get(personId) ?? 0, ...(planned.has(personId) ? { planned: planned.get(personId)! } : {}) }))
           .sort((a, b) => (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) || (a.name ?? '').localeCompare(b.name ?? '', 'fr') || (a.personId < b.personId ? -1 : 1));
       }
       return out;

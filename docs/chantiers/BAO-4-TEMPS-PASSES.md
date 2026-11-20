@@ -360,6 +360,25 @@
   de l'interface), puis remplacer la copie par un import. À vérifier alors : que `lint:boundaries` admet l'import d'un module
   d'interface par un autre (non vérifié).
 
+- **D15 — charge partagée du portefeuille** (`src/core/portfolio/workload.ts` l. 170 et phrase l. 270 ; `portfolio/service.ts`, zone SEC ;
+  étape 2, 2026-11-20) : elle appelle `computeWorkloadDetailed` **sans** le paramètre `remaining` et dit encore « pas de « reste à faire »
+  calculé ». L'onglet « Charge » d'un projet et la charge partagée disent donc deux règles (écrit en limite au guide). Demande : y passer
+  les restes par la même clé (`TIMESHEETS_REMAINING_SERVICE`, par projet, filtrés aux éléments lus dans `sharedWorkloadOfReadItems`) et
+  mettre la phrase d'accord — par le titulaire du fichier (BAO-5 étape 2 y passe juste après moi).
+- **D16 — `src/renderer/features/finance/WorkloadTab.tsx`** (l. 336, passages de PIL) : le titre « Charge non planifiée (éléments sans
+  date) » porte désormais aussi le reste d'un élément en retard. Demande : « Charge non planifiée (éléments sans date, ou en retard avec
+  un reste à faire) ». En attendant, la phrase des explications de l'onglet le dit, et le guide dit la limite.
+- **D17 — `docs/CONTRACTS.md` § 8** : ligne à inscrire — « 2026-11-20 | `src/core/finance/workload.ts` (`computeWorkload` et
+  `computeWorkloadDetailed` : huitième paramètre facultatif `remaining`, type `WorkloadRemainingParam` ; `workloadLateRemainingText`) ;
+  `src/core/timesheets` (`TIMESHEETS_REMAINING_SERVICE`, `WorkloadRemainingSource`, `remainingByItem`, `plannedByPerson`, `valueActuals`
+  et ses types) ; `src/core/contracts/api/timesheets.ts` (`TimesheetSummaryRow.minePlanned`, `byPerson[].planned`, facultatifs)
+  (chantier BAO-4 étape 2, UC-18, D-262) | Reste à faire dans la charge, prévu par personne, réalisé valorisé | Additif ». L'aide
+  `valueActuals` est **figée** à l'intégration (BAO-8 et BAO-24 l'importent).
+- **D18 — constat hors passage, par lecture du code, non rejoué par un essai** (`access/service.ts`, `workloadOfReadItems`, retour
+  « aucun objet cité », l. 1903) : la réponse du module est alors rendue telle quelle, phrase des « éléments terminés ignorés » comprise
+  (un nombre tiré d'éléments que le compte ne lit peut-être pas). Antérieur à ce chantier ; mon passage n'y ajoute rien (la phrase de la
+  règle du reste ne dépend d'aucune donnée, et un élément en retard qui garde un reste est toujours cité). À regarder par la zone des droits.
+
 ## Questions au propriétaire
 
 1. **Répondue (2026-11-19, D-260).** À « Un compte Observateur (lecture seule) peut-il saisir ses propres temps passés ? », le
@@ -398,6 +417,14 @@
    rôle « Valideur » d'un espace existant ne reçoit pas tout seul le droit de saisir ses temps. *Appliqué en attendant* : rien n'est
    changé dans les espaces existants ; une personne qui gère les droits ajoute les deux capacités au rôle (le guide le dit). Faut-il
    une mise à jour automatique de ces rôles (hors de ce chantier, zone des droits) ?
+
+11. **Élément terminé, quand la méthode compte les terminés dans la charge** (`includeDone`) (étape 2). *Appliqué en attendant* : un
+   élément terminé y garde sa charge saisie entière, comme avant ; seul un élément **non terminé** est compté pour son reste. L'autre
+   choix (reste nul, donc plus rien de compté dès qu'il a des temps) viderait la charge des éléments terminés que la méthode demande de
+   montrer.
+12. **Reste à faire et dates** (étape 2 ; complète la question 4). *Appliqué en attendant* : le reste part du **lendemain** du jour du
+   serveur ; un élément dont la fin tombe aujourd'hui ou avant, ou dont la seule date (début seul compris) n'est plus à venir, a son
+   reste « non planifié ». Autre choix possible : compter aujourd'hui, ou garder la période d'une date de début passée.
 
 ## Journal
 
@@ -699,3 +726,85 @@
     - les limites de la relance 2 sur la portée (droit attendu sur le projet, pas sur un type ou un élément) et sur `setFor`
       restent ; celle qui disait « un Valideur ne saisit pas ses temps » est levée par D-261, sous réserve de D14.
   - **Décisions ouvertes** : questions 2 à 10 ; demandes D1 à D13 (D14 versée par l'orchestrateur, D-261).
+- 2026-11-20 — **Étape 2 (vague D-262)** : reste à faire dans la charge, prévu par affectation, aide du réalisé valorisé. Livrée sur la
+  branche ; rien n'est intégré : **à intégrer et à vérifier par l'orchestrateur sur le produit assemblé**. Étape 3 non commencée.
+  - **UC couverts** : UC-18, en partie (charge restante, prévu par personne ; réalisé valorisé : aide pure seulement, aucun écran).
+  - **Décisions confirmées appliquées** : D-260 (Observateur en lecture seule) et D-261 (Valideur : ses propres temps) inchangées — aucune
+    règle de droit n'a bougé, aucune méthode d'API nouvelle, aucune ligne du catalogue touchée.
+  - **Fait** :
+    - `src/core/finance/workload.ts` (passage borné) : huitième paramètre facultatif `remaining` (`{ asOf, byItem }`) de
+      `computeWorkload` et `computeWorkloadDetailed` ; dans la boucle, charge = reste connu, réparti du lendemain d'`asOf` à la fin (début
+      à venir gardé) ; fin ou seule date qui n'est plus à venir : « non planifié », phrase `workloadLateRemainingText` ; la phrase de
+      l'ancienne l. 572 dit la règle quand le paramètre est fourni. Sans le paramètre, `null`, ou jour illisible : résultat identique,
+      phrase comprise (essai). **Écart au passage, dit** : un type exporté (`WorkloadRemainingParam`) et la fonction de la phrase du retard
+      ont été ajoutés à côté, dans le même fichier.
+    - `src/core/timesheets/workload.ts` (neuf) : `remainingByItem` (éléments **ouverts** qui ont des temps comptés ou un reste réestimé),
+      `plannedByPerson` (part × charge, reste des parts à la personne en charge), clé `TIMESHEETS_REMAINING_SERVICE`.
+    - `src/core/timesheets/valued.ts` (neuf) : `valueActuals` — temps × taux appliqué (`chooseRate` de BAO-5), au jour du temps, par
+      jour, semaine, mois ou année, bornes `from` et `until` ; totaux par période seulement ; `byPerson` seulement si l'appelant le
+      demande (`people: true`, droit du taux) ; temps sans taux appliqué : « sans taux », aucun coût ; autre unité : ni compté ni converti.
+      **Aucun service ni écran ne l'appelle** : BAO-8 et BAO-24 la brancheront, avec le droit du taux (`resources.setRate`).
+    - `src/backend/modules/timesheets/service.ts` : `remainingForWorkload(projectId, reads?)` (des nombres par élément, ni personne ni
+      jour ; avec `reads`, seules les lignes des éléments lus sont lues ; jamais d'erreur) ; `summary` rend `minePlanned` (à chacun, le
+      sien) et `byPerson[].planned` (avec `canManage` seulement, comme le détail par personne). `index.ts` : inscription du lecteur.
+    - `src/backend/modules/finance/service.ts` (passage borné, `workload()` + une ligne d'import) : lecture par la clé, passage au calcul.
+    - `src/backend/modules/access/service.ts` (passage borné, `workloadOfReadItems` + une ligne d'import) : même clé, lecture **limitée
+      aux éléments lus**, passage à `computeWorkload`.
+    - écran : `TimesheetTab.tsx`, `model.ts` (`personLine` : « 4 j passés, 6 j prévus », aucun mot d'évaluation ; « sur 6 prévus pour moi »).
+    - contrat `src/core/contracts/api/timesheets.ts` (fichier du chantier) : deux champs **facultatifs** (`minePlanned`,
+      `byPerson[].planned`) ; demande D17 pour le § 8. Aucun contrat d'un autre, aucune liste figée, aucun inventaire touché.
+    - guide `docs/guide/06-risques-budget.md`, section « Temps passés » : prévu par personne, reste dans la charge, limites.
+  - **Choix dits (propositions de la session)** : la phrase de la règle est dite dès que le module fournit les restes, **même sans aucun
+    temps** — elle ne dépend d'aucune donnée, donc elle ne dit rien d'un élément non lu ; sans aucun temps, les **nombres** sont
+    identiques à ceux d'avant, la phrase de la règle change (essai). Questions 11 et 12 pour les deux choix métier.
+  - **Essais rouges d'abord** (sorties gardées pendant la session, lignes recopiées) :
+    - `npx vitest run tests/unit/bao4-charge-reste.test.ts tests/unit/bao4-valorise.test.ts`, avant le code : 16 échecs sur 16 — dont
+      « TypeError: remainingByItem is not a function », « expected { '2026-10-05': 5, '2026-10-12': 5 } to deeply equal { '2026-10-05': 3,
+      '2026-10-12': 5 } », « expected [ [ 'Marie Durand', 4 ] ] to deeply equal [ [ 'Paul Petit', 3 ] ] », « TypeError: valueActuals is
+      not a function » ;
+    - `npx vitest run tests/integration/bao4-charge.test.ts`, avant le serveur : « Tests  6 failed (6) » — dont « expected [ [ 'Claire',
+      10, +0 ] ] to deeply equal [ [ 'Claire', 6, 6 ] ] » ;
+    - `tests/unit-web/bao4-prevu-personne.test.ts` : « TypeError: personLine is not a function » ;
+    - e2e, premier passage : « 2 failed » (« unexpected value "1 sur 10 prévus pour moi" » : attente de l'étape 1 mise à jour ; et un
+      premier jet de mon ajout qui visait un élément terminé, réécrit).
+    - **Écart** : dans l'essai en lecture partielle, le rouge d'avant le code s'arrêtait sur le lecteur complet ; la preuve du passage
+      d'`access/service.ts` est la mutation M4.
+  - **Mutations tuées (11)**, chacune remise en état : M1 charge entière malgré le reste (« 6 failed | 3 passed (9) ») ; M2 début passé
+    gardé (« 1 failed | 8 passed (9) ») ; M3 reste d'un élément en retard reporté (« 1 failed | 8 passed (9) ») ; M4 recalcul en lecture
+    partielle sans les restes (« 1 failed | 5 passed (6) ») ; M5 lecteur des restes qui ignore le filtre des éléments lus (« 1 failed |
+    5 passed (6) ») ; M6 `finance.workload` sans les restes (« 5 failed | 1 passed (6) ») ; M7 réalisé valorisé avec un taux non appliqué
+    (« 1 failed | 6 passed (7) ») ; M8 ligne par personne rendue sans la demande (« 1 failed | 6 passed (7) ») ; M9 temps d'une autre
+    unité compté (« 1 failed | 6 passed (7) ») ; M10 date d'état ignorée (« 1 failed | 6 passed (7) ») ; M11 reste d'un élément sans
+    temps (« 1 failed | 8 passed (9) »).
+  - **À deux postes** : sans objet, vérifié par lecture — aucune donnée nouvelle, aucune écriture nouvelle ; `finance.workload` est une
+    lecture, les temps restent propres au poste (`bao4-deux-postes.test.ts` rejoué dans le lot, vert). Conséquence dite au guide : la
+    charge d'un projet peut différer d'un poste à l'autre tant que les temps n'y sont pas les mêmes.
+  - **Commandes exécutées et décomptes réels** (2026-11-20, conteneur Linux, après `npm ci --ignore-scripts`) :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement trouvé » ;
+    - `npm run typecheck`, à la fin : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    - `npx vitest run` sur les 58 fichiers de `grep -rlE "finance\.workload|computeWorkload|timesheets|portfolio\.workload" tests` (hors
+      e2e) et sur `bao4-prevu-personne`, `presets-sans-assistant`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+      `connectors-portees`, `onglets-projet-garde`, `tl2-historique-api`, `w4-1-journal-genres`, `aud-8-journal-actions`,
+      `tests/integration/access.test.ts` : « Test Files  66 passed | 1 skipped (67) », « Tests  909 passed | 2 expected fail | 8 skipped
+      (919) » ;
+    - `node scripts/build.mjs` (« Build terminé ») puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao4-temps.spec.ts` : « 2 passed (10.4s) » (ensuite, seuls le guide et cette fiche ont changé) ;
+    - suite complète : **non jouée** ; aucun essai sous Windows.
+  - **Fichiers** : créés — `src/core/timesheets/{workload,valued}.ts`, `tests/unit/bao4-{charge-reste,valorise}.test.ts`,
+    `tests/integration/bao4-charge.test.ts`, `tests/unit-web/bao4-prevu-personne.test.ts` ; modifiés — `src/core/finance/workload.ts`,
+    `src/backend/modules/finance/service.ts`, `src/backend/modules/access/service.ts` (trois passages bornés), `src/core/timesheets/index.ts`,
+    `src/core/contracts/api/timesheets.ts`, `src/backend/modules/timesheets/{index,service}.ts`,
+    `src/renderer/features/timesheets/{TimesheetTab.tsx,model.ts}`, `tests/integration/bao4-{droits,temps}.test.ts` (détail par personne :
+    `planned` en plus), `tests/e2e/bao4-temps.spec.ts`, `docs/guide/06-risques-budget.md` (section du chantier), cette fiche.
+  - **Limites** :
+    - la charge partagée du portefeuille garde l'ancienne règle et l'ancienne phrase (D15) ; le titre du bloc « non planifiée » (D16) ;
+    - le jour du serveur est celui de `session.now()` (comme les jours de travail de la charge) : autour de minuit, il peut différer du
+      jour local du poste ;
+    - un élément affecté **sans date** paraît une fois par part dans « non planifiée » (limite de BAO-5, inchangée) ;
+    - prévu par personne : une part d'une personne retirée de la liste, ou d'un nom hors liste, n'est rendue sous aucun nom ; un
+      compte sans le droit du détail ne lit que le sien ;
+    - réalisé valorisé : aucun appelant ; les temps d'une personne absorbée par une fusion ne suivent la personne gardée que si
+      l'appelant passe `resolvePerson` (demande D4 toujours ouverte) ; le taux n'a pas de date d'effet (BAO-5) ;
+    - l'onglet « Charge » ne se recharge pas tout seul après une saisie dans « Temps » : il relit à son ouverture (non essayé autrement) ;
+    - un parent et ses sous-tâches : prévu et reste comptés deux fois (BAO-2), inchangé.
+  - **Décisions ouvertes** : questions 2 à 12 ; demandes D1 à D13 et D15 à D18.

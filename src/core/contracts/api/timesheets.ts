@@ -87,13 +87,20 @@ export interface TimesheetSummaryRow {
   variance: number | null;
   /** Part du réalisé saisie pour la personne du compte de l'appel. */
   mine: number;
+  /**
+   * Étape 2 : prévu de la personne du compte de l'appel sur cet élément, d'après les affectations (part × charge ; sans affectation,
+   * tout le prévu à la personne en charge). Absent : aucun prévu pour elle.
+   */
+  minePlanned?: number;
   /** Ce compte peut réestimer le reste à faire de l'élément (personne en charge, ou droit `timesheets.setFor`). */
   canReestimate: boolean;
   /**
    * Réalisé par personne : rendu seulement avec `canManage`. `name` nul : personne retirée de la liste (ses temps restent comptés, sans
    * nom). Triées par nom, les personnes retirées à la fin. Aucun mot d'évaluation, aucun classement.
+   * Étape 2 : `planned`, le prévu de la personne d'après les affectations (part × charge) ; absent : aucun prévu pour elle. Une personne
+   * qui a un prévu sans aucun temps figure aussi, avec un réalisé nul.
    */
-  byPerson?: { personId: string; name: string | null; actual: number }[];
+  byPerson?: { personId: string; name: string | null; actual: number; planned?: number }[];
   otherUnitEntries: number;
 }
 

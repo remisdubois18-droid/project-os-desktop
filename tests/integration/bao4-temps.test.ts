@@ -177,7 +177,7 @@ describe('BAO-4 : prévu, réalisé, reste à faire', () => {
     expect(s.totals).toEqual({ planned: 12, actual: 7.5, remaining: 6, variance: 1 });
     // Par personne : trié par nom, jamais par quantité (Paul a plus de temps que Claire sur « Migration »).
     expect(s.rows[0]!.byPerson).toEqual([
-      { personId: claire, name: 'Claire', actual: 1 },
+      { personId: claire, name: 'Claire', actual: 1, planned: 10 },
       { personId: paul, name: 'Paul', actual: 3 },
     ]);
   });
