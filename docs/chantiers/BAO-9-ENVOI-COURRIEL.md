@@ -6,6 +6,11 @@
   coordination (fichiers nouveaux dans la zone CF et passages sur `mail-service.ts`, `mail-wire.ts`,
   `microsoft/service.ts`, `microsoft/handlers.ts`, `index.ts`) doit être inscrite au registre ; l'étape 2 se règle aussi
   avec SAV-ANON-COURRIELS (résumé `sent` de la messagerie, voir « Précisions »).
+  *(Orchestrateur, moment A, D-262.)* **Préalables de l'étape 2 remplis** : D1 acceptée (champs facultatifs `meetingId` et
+  `minutes` de `connectors.mailPreviewSend` / `connectors.mailSend`, `attachment` dans `MailSendPreview` ; tu en es le
+  seul titulaire pendant l'étape et tu écris l'entrée au journal § 8 de `docs/CONTRACTS.md`) ; passages de CH-138 accordés
+  tels que cette fiche les nomme ; aucune session de SAV-ANON-COURRIELS n'est active : D3 (nom du fichier joint dans `data`
+  de l'événement `sent`) reste une demande, l'orchestrateur l'applique à l'intégration.
 - **Branche** : `claude/bao-9-envoi-courriel`
 - **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
