@@ -31,6 +31,7 @@ export function reminderText(c: ReminderCounts): string | null {
     ...(c.meetings > 0 ? [plural(c.meetings, 'réunion proche', 'réunions proches')] : []),
     ...(c.soon > 0 ? [plural(c.soon, 'échéance proche', 'échéances proches')] : []),
     ...(c.decisions > 0 ? [plural(c.decisions, 'décision attendue', 'décisions attendues')] : []),
+    ...((c.modules ?? 0) > 0 ? [plural(c.modules ?? 0, 'échéance de module', 'échéances de modules')] : []),
   ];
   return parts.length > 0 ? parts.join(', ') : null;
 }
