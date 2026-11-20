@@ -120,23 +120,23 @@
 
 - `src/core/finance/workload.ts` (fonction `UC18.charge-projet` ; dernier responsable RES-PERS2, clos ; la coordination accorde) :
   seulement un paramètre **facultatif** de plus, `assignments`, à la fin des signatures de `computeWorkload` (l. 357-366) et de
-  `computeWorkloadDetailed` (l. 396-403), et, dans la boucle des éléments (l. 449-454), une entrée par part quand l'élément a des
-  affectations (chaque part avec `daysOf(personne)`). Sans le paramètre : code inchangé. Le texte l. 545 (« pas de reste à faire »)
+  `computeWorkloadDetailed` (l. 397-410), et, dans la boucle des éléments (début l. 444), une entrée par part quand l'élément a des
+  affectations (chaque part avec `daysOf(personne)`). Sans le paramètre : code inchangé. Le texte l. 572 (« pas de reste à faire »)
   n'est **pas** touché : il est à BAO-4, étape 2, après toi. Aucun type du contrat `finance.ts` modifié (une part reste une
   `WorkloadContribution` de charge partielle).
 - `src/backend/modules/finance/service.ts` (module finance repris par la coordination ; passage déjà accordé de même à RES-PERS) :
   seulement `workload()` (l. 52-59) : lire les affectations par une clé de service du noyau (même façon que
   `PEOPLE_DIRECTORY_SERVICE`, `core/people/index.ts` l. 73-77) et les passer à `computeWorkload`. Rien d'autre.
 - `src/backend/modules/access/service.ts` (zone UC08/SEC, sans session ; **passage accordé par la coordination**) : seulement, dans
-  `workloadOfReadItems` (l. 1890-1920, appel de `computeWorkload` l. 1913-1920), la lecture des affectations par la même clé de
+  `workloadOfReadItems` (l. 1900-1937, appel de `computeWorkload` l. 1925-1933), la lecture des affectations par la même clé de
   service et leur passage à `computeWorkload`, **filtrées aux éléments lus**. Sans cela, un compte à lecture partielle verrait une
   charge non répartie, différente de celle des autres comptes. Essai : compte à lecture partielle, même répartition que le lecteur
   complet sur les éléments qu'il lit. Séquence sur ce fichier : BAO-5 étape 1, puis BAO-4 étape 2, puis BAO-5 étape 2 (BAO-10 y
   ajoute ailleurs, dans `MODULE_VIEWS` : la coordination fusionne).
 - Étape 2 seulement : `src/core/portfolio/workload.ts` (RES-PERS2, clos) et `src/backend/modules/portfolio/service.ts` (zone SEC,
   active) : le même paramètre facultatif et sa lecture dans `workload()`, rien d'autre ; et, dans `access/service.ts`, le même
-  ajout dans `sharedWorkloadOfReadItems` (l. 1938 et suivantes), rien d'autre. Passage à confirmer par la coordination avec SEC
-  avant l'étape 2.
+  ajout dans `sharedWorkloadOfReadItems` (l. 1959 et suivantes), rien d'autre. Passage à confirmer par la coordination avec SEC
+  avant l'étape 2. *(Orchestrateur, moment A, D-262.)* Accord de SEC à écrire avant le lancement de l'étape 2 ; l'étape 2 ne part pas dans la vague D-262.
 - `src/backend/modules/backup/anonymize.ts` : **aucun passage** (seul titulaire : SAV-ANON-COURRIELS, CH-130). Tu n'y touches pas :
   voir la demande D1.
 

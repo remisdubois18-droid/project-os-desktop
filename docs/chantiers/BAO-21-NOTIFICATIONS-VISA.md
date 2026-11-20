@@ -3,9 +3,12 @@
 > **Réponse du propriétaire (2026-11-19, D-259, par bouton, mot pour mot) à Q1 : « Oui, « inscrit par » (Recommandé) »** — option : « Visa marqué « inscrit par Y », avec la source obligatoire (courriel, papier…) ; un relecteur qui a un compte vise toujours lui-même. » Effet : l'étape 3 n'attend plus de réponse ; elle se fera dans une session à part, au niveau 3, après les étapes 1 et 2 (lancées maintenant au niveau 1), avec la garde par identifiant (B2 de la relecture).
 
 - **Préalables** : étapes 1 et 2, aucun : **lancées maintenant** (la demande D1 à SAV-ANON-COURRIELS est posée dès
-  l'étape 2 : la table de la marque « vu » y naît). Étape 3 (visa) : **plus tard, dans une session à part**, après la
-  réponse du propriétaire à Q1 (la coordination la pose) ; étape 2 livrée (la demande de visa arrive dans « Pour
-  vous ») ; l'entrée `document_review` de `HISTORY_KINDS` ajoutée par l'orchestrateur (demande D2).
+  l'étape 2 : la table de la marque « vu » y naît). Étape 3 (visa) : **plus tard, dans une session à part**, après
+  l'étape 2 livrée (la demande de visa arrive dans « Pour vous »). La réponse à Q1 est **remplie** (D-259, citée plus haut).
+  Préalables réels de l'étape 3 : (1) **réponse du propriétaire à la Q6** (décision ouverte n° 101 de
+  `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, « à trancher avant l'étape 3 ») ; (2) **D2** : l'entrée `document_review` de
+  `HISTORY_KINDS` (`src/core/contracts/api/core.ts`, l. 66 ; absente aujourd'hui) ajoutée par l'orchestrateur ; (3) **D1(c)**
+  inchangé (tables du circuit de visa et données des événements `document_review` à traiter par SAV-ANON-COURRIELS). *(Orchestrateur, moment A, D-262.)*
 - **Branche** : `claude/bao-21-notifications`
 - **UC** : UC-16 (assignation d'une action à une personne, vue par elle), UC-37 (activité lue dans l'historique : auteur,
   date, avant et après), UC-42 (même fonctionnement sur un poste seul et en équipe), UC-27 (le visa porte sur une version du

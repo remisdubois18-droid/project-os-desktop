@@ -2,14 +2,15 @@
 
 > **Réponse du propriétaire (2026-11-19, D-259, par bouton, mot pour mot) à la Question 1 : « Non, garder « avec modèle » (Recommandé) »** — option : « Votre choix d'octobre reste ; le PDF du compte rendu viendra avec les modèles de compte rendu (pilotage). Le tableau de bord et le portefeuille sortent en PDF et Excel. » Effet : **l'étape 3 (PDF simple du compte rendu) est retirée de la mission** (REV-RE-4 inchangé) ; `MinutesPanel.tsx` n'est plus touché ; les étapes 1, 2 et 4 restent, après SCHEMAS T0 intégré.
 
-- **Préalables** : **SCHEMAS T0 intégré** (préalable ferme de la coordination : un seul titulaire du contrat des documents
-  à la fois, CH-131) ; la session ne part pas avant. **Étape 3 (PDF du compte rendu) suspendue** jusqu'à la réponse du
-  propriétaire à la Question 1 (elle revient sur REV-RE-4 ; la coordination la pose) et à l'accord de PIL (Demande
-  BAO-16-D3) ; les étapes 1, 2 et 4 partent.
+> **Décision de l'orchestrateur** : le bouton « Imprimer » de l'étape 4 ne vaut que pour le tableau de bord et le portefeuille : imprimer le compte rendu reviendrait à en sortir un PDF par la boîte d'impression, ce que la réponse du propriétaire renvoie aux modèles de compte rendu (pilotage). `MinutesPanel.tsx` n'est pas touché. *(Orchestrateur, moment A, D-262.)*
+
+- **Préalables** : **SCHEMAS T0 intégré** (D-260) : le préalable ferme de la coordination (un seul titulaire du contrat des
+  documents à la fois, CH-131) est **rempli**. **Étape 3 (PDF du compte rendu) retirée** par la réponse du propriétaire
+  (D-259, citée plus haut) : plus de Demande BAO-16-D3 ni d'accord de PIL à attendre ; les étapes 1, 2 et 4 partent. *(Orchestrateur, moment A, D-262.)*
 - **Branche** : `claude/bao-16-exports`
 - **UC** : UC-15 (tableau de bord du projet, en PDF, en Excel et imprimé), UC-21 (indicateurs du portefeuille, en PDF, en
-  Excel et imprimés), UC-32 en partie (compte rendu **publié** en PDF et imprimé ; la rédaction et la publication ne
-  changent pas). Aucun UC n'est clos par ce chantier.
+  Excel et imprimés). UC-32 : **non servi par cette mission** (étape 3 retirée, D-259 ; Imprimer hors compte rendu,
+  D-262). *(Orchestrateur, moment A, D-262.)* Aucun UC n'est clos par ce chantier.
 - **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
 - **Niveau du modèle** : proposé **niveau 1, Opus 5.5, effort moyen**. Raison : trois zones touchées par passages
   (SD, COORD, meetings), lecture des données **par le serveur sous les droits du compte**, et une brique commune que BAO-8
@@ -32,21 +33,20 @@
   - les graphiques de BAO-6 (`src/renderer/components/chart/**`), avec leurs règles `@media print` (`chart.css` l. 14-22).
 
   Ce qui manque : un export du **tableau de bord**, un export des **indicateurs du portefeuille**, le **PDF** du compte
-  rendu, et un bouton « Imprimer » (aucun `window.print` ni `webContents.print` dans `src/`, vérifié).
+  rendu (retiré, D-259), et un bouton « Imprimer » (aucun `window.print` ni `webContents.print` dans `src/`, vérifié).
 
   Le chantier livre, **dans cet ordre**, chaque étape vérifiée seule avant la suivante :
   1. **Brique commune et tableau de bord** : fonction unique « document imprimable → classeur Excel » ; méthode
      `documents.exportDashboard` (PDF ou `.xlsx`) ; bouton « Exporter… » du tableau de bord.
   2. **Portefeuille** : méthode `documents.exportPortfolio` (PDF ou `.xlsx`) ; bouton « Exporter… » du portefeuille.
-  3. **Compte rendu en PDF** (**suspendue**, voir les préalables) : méthode `documents.exportMinutesPdf` (version publiée
-     seulement) ; choix « PDF » dans l'export du compte rendu.
-  4. **Bouton « Imprimer »** : impression de l'écran par la boîte d'impression du système, sur le tableau de bord, le
-     portefeuille et le compte rendu publié.
+  3. **Compte rendu en PDF : retirée (D-259)** ; `documents.exportMinutesPdf` n'est pas livrée.
+  4. **Bouton « Imprimer »** : impression de l'écran par la boîte d'impression du système, sur le tableau de bord et le
+     portefeuille seulement (pas le compte rendu, D-262).
 
   **Hors mission** : graphiques **dans le PDF** produit par le serveur (le document imprimable n'accepte que des tableaux ;
   une figure de graphique attend la figure de SCHEMAS, Demande BAO-16-D4) ; export du budget et des risques (BAO-8) ;
   rapport d'avancement et météo (BAO-7) ; envoi par courriel (BAO-9) ; feuille de route du portefeuille (BAO-17) ; format
-  A3 (le port n'accepte que l'A4) ; compte rendu fidèle au modèle de l'organisation (PIL-CR, zone PIL).
+  A3 (le port n'accepte que l'A4) ; PDF du compte rendu (retiré, D-259 : il viendra avec les modèles de compte rendu, pilotage) ; compte rendu fidèle au modèle de l'organisation (PIL-CR, zone PIL).
 
 ## Résultats attendus
 
@@ -85,15 +85,10 @@ Chaque résultat est prouvé par l'essai nommé (rouge d'abord, puis vert ; sort
    « sans objet » écrit tel quel).
 5. Bouton « Exporter… » dans la barre du portefeuille. — `tests/e2e/bao-16-portefeuille.spec.ts`.
 
-**Étape 3 — compte rendu en PDF (suspendue : Question 1 et accord de PIL, Demande BAO-16-D3)**
+**Étape 3 — compte rendu en PDF : retirée (D-259)**
 
-6. `documents.exportMinutesPdf({ meetingId, version, targetPath, overwrite })` : lit la version publiée par
-   `meetings.get` sous les droits du compte, imprime `minutesPrintDocument` (aucun second générateur), A4 portrait. Un
-   brouillon n'est jamais imprimé. — `tests/integration/bao-16-compte-rendu.test.ts` (version publiée imprimée ; version
-   inconnue refusée ; réunion illisible refusée sans titre dans le message).
-7. Choix « PDF » à côté de « Page web (HTML) » et « Document Word (DOCX) » dans l'export du compte rendu
-   (`MinutesPanel.tsx` l. 194, 208) ; avec PDF, « Ranger dans la réunion » est désactivé. —
-   `tests/e2e/bao-16-compte-rendu.spec.ts`.
+6. Retiré (D-259) : `documents.exportMinutesPdf` n'est pas livrée ; pas d'essai `bao-16-compte-rendu`.
+7. Retiré (D-259, D-262) : pas de choix « PDF » dans l'export du compte rendu ; `MinutesPanel.tsx` n'est pas touché.
 
 **Étape 4 — bouton « Imprimer »**
 
@@ -113,12 +108,12 @@ mutations tuées par étape ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/core/contracts/api/documents-exports.ts` (nouveau : paramètres et résultats des trois méthodes)
+- `src/core/contracts/api/documents-exports.ts` (nouveau : paramètres et résultats des deux méthodes)
 - `src/core/documents/dashboard-print.ts` (nouveau : tableau de bord → `PrintDocument`, fonction pure)
 - `src/core/documents/portfolio-print.ts` (nouveau : indicateurs du portefeuille → `PrintDocument`, fonction pure)
 - `src/core/documents/print-workbook.ts` (nouveau : brique commune « `PrintDocument` → classeur », aide pure ; reçoit
   `sheetNameOf` et `cutAt` déplacés d'`export-view.ts`)
-- `src/backend/modules/documents/bao16-*.ts` (nouveaux : trois gestionnaires)
+- `src/backend/modules/documents/bao16-*.ts` (nouveaux : deux gestionnaires)
 - `src/renderer/components/print/**` (nouveaux : `PrintButton.tsx`, `print.css`, boîte « Exporter… » commune)
 - `tests/unit/bao-16-*.test.ts`
 - `tests/unit-web/bao-16-*.test.ts`
@@ -129,31 +124,29 @@ mutations tuées par étape ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/
 
 ## Fichiers partagés (tes ajouts seulement, annoncés au journal)
 
-- `src/core/access/catalog.ts` : un bloc `// --- Chantier BAO-16 (UC-15, UC-21, UC-32, D-259) : exports et impression ;
+- `src/core/access/catalog.ts` : un bloc `// --- Chantier BAO-16 (UC-15, UC-21, D-259) : exports et impression ;
   ajouts seulement, groupe existant. ---` / `// --- Fin du bloc BAO-16. ---` **juste après** `'documents.exportTimelinePdf'`
-  (l. 372). Trois entrées en lecture : `documents.exportDashboard` (groupe `documents`, `project()`),
-  `documents.exportPortfolio` (groupe `portfolio`, comme `portfolio.overview` l. 450), `documents.exportMinutesPdf`
-  (groupe `meetings`, `item('meetingId')`, comme `meetings.exportMinutes` l. 353). **Aucun groupe nouveau** dans
-  `ACCESS_GROUPS` (l. 68-99).
+  (l. 379). Deux entrées en lecture : `documents.exportDashboard` (groupe `documents`, `project()`),
+  `documents.exportPortfolio` (groupe `portfolio`, comme `portfolio.overview` l. 473). `documents.exportMinutesPdf` : retirée
+  (D-259). **Aucun groupe nouveau** dans `ACCESS_GROUPS` (l. 68-99).
 - `docs/guide/04-projets-vues.md` : un paragraphe « Exporter ou imprimer le tableau de bord » à la fin de la section
   « Le tableau de bord » (l. 998-1019). Ordre fixé : BAO-7 puis BAO-16.
 - `docs/guide/07-portefeuille.md` : un paragraphe « Exporter ou imprimer les indicateurs » à la fin de la section
   « Indicateurs » (l. 14-45). Ordre fixé : BAO-7 puis BAO-16.
-- `docs/guide/09-reunions-enregistrements.md` : une phrase « PDF » et une phrase « Imprimer » à la fin de la section
-  « Exporter un compte rendu publié » (l. 219).
+- `docs/guide/09-reunions-enregistrements.md` : non touché (étape 3 retirée, D-259 ; Imprimer hors compte rendu, D-262).
 
 ## Passages bornés
 
 - `src/core/contracts/api/documents.ts` (zone COORD ; titulaire unique des ajouts pendant la vague : **SCHEMAS**, CH-131)
   → **après l'intégration de SCHEMAS T0** (préalable ferme ; Demande BAO-16-D1) : (1) un import de
   `documents-exports.ts` ; (2) une ligne `...documentsExportsParams,` juste avant la fin de `documentsParams`
-  (`} as const;`, l. 1092) ; (3) la seule ligne `export interface DocumentsResults {` (l. 1100) devient
+  (`} as const;`, l. 1162) ; (3) la seule ligne `export interface DocumentsResults {` (l. 1170) devient
   `export interface DocumentsResults extends DocumentsExportsResults {` (modèle `meetingsR48Params`,
   `src/core/contracts/api/meetings.ts` l. 492-495) : **ligne existante modifiée, autorisée nommément par la
-  coordination**. Rien d'autre. Tes lignes ne touchent pas celles de SCHEMAS (l. 802-827 et après l. 1122).
-- `src/backend/modules/documents/index.ts` (zone SD, active sans session) → trois imports, trois gestionnaires après
-  `'documents.exportTimelinePdf'` (l. 188), trois noms après `'documents.exportTimelinePdf',` dans la liste des méthodes
-  non captées (l. 441). SCHEMAS ajoute aux mêmes endroits (l. 187-188 et 429-455) : **tes lignes viennent après celles de
+  coordination**. Rien d'autre. Tes lignes ne touchent pas celles de SCHEMAS (paramètres l. 830-897, résultats l. 1193-1201).
+- `src/backend/modules/documents/index.ts` (zone SD, active sans session) → deux imports, deux gestionnaires après
+  `'documents.exportTimelinePdf'` (l. 191), deux noms après `'documents.exportTimelinePdf',` dans la liste des méthodes
+  non captées (l. 451). SCHEMAS ajoute aux mêmes endroits (l. 192-198 et 452-458) : **tes lignes viennent après celles de
   SCHEMAS**. Rien d'autre (modèle PLAN-PDF).
 - `src/backend/modules/documents/export-view.ts` (zone SD) → `sheetNameOf` et `cutAt` (l. 45-56) déplacés dans
   `src/core/documents/print-workbook.ts` ; `export-view.ts` les importe et les réexporte (`export { sheetNameOf, cutAt }
@@ -170,13 +163,9 @@ mutations tuées par étape ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/
   interne (l. 293-294) : `shown` (l. 295) n'est jamais lisible depuis `PortfolioPage`. Rappel `onShownChange(ids)` ajouté
   (prop facultative, import `useEffect` permis) ; seul ajout. BAO-7 y ajoutera sa colonne **après toi** ; BAO-17 n'y
   touche pas.
-- `src/renderer/features/meetings/MinutesPanel.tsx` (zone C close ; `meetings/**` à COORD et U ; PIL-CR-2 y viendra
-  plus tard) → **étape 3, suspendue** : une option `pdf` dans la liste des formats (l. 208), son filtre de fichier
-  (l. 194), l'appel de `documents.exportMinutesPdf` dans la même branche que l'export à un chemin (l. 197) ; les lignes
-  existantes 185 (type de l'état), 194, 197 et 206 (`onChange`) sont modifiables ; avec PDF, « Ranger dans la réunion »
-  est désactivé. Étape 4 : le bouton « Imprimer ». Rien d'autre. La copie rangée dans la réunion (`store`, l. 187) reste en HTML ou Word : pas de PDF rangé dans cette mission.
+- `src/renderer/features/meetings/MinutesPanel.tsx` : non touché (étape 3 retirée, D-259 ; Imprimer hors compte rendu, D-262).
 - `src/backend/modules/sync/recovery-fields.ts` (zone SD) → **seulement si** l'essai d'inventaire réclame les méthodes en
-  lecture : un bloc commenté BAO-16 après `'communications.archive': none(),` (l. 492), **après le bloc de BAO-7**. Ce sont des lectures sans
+  lecture : un bloc commenté BAO-16 après `'communications.archive': none(),` (l. 549), **après le bloc de BAO-7**. Ce sont des lectures sans
   écriture dans l'espace : en principe rien à y ajouter (comme `documents.exportTimelinePdf`, absent de ce fichier).
 
 ## Règles de la session (communes aux chantiers de D-259)
@@ -234,7 +223,7 @@ Lignes lues sur `claude/scr-integration` à `4963815d`. Relis-les au lancement :
 - Portefeuille : les lignes de `portfolio.overview` (`src/core/contracts/api/portfolio.ts`) ; la règle « valeur absente
   jamais dessinée comme 0 » (`IndicatorsPanel.tsx` l. 1-8, essai `tests/unit-web/ux-portefeuille-priorites.test.ts`
   l. 122-136).
-- Compte rendu : `minutesPrintDocument` (`src/core/meetings/minutes-print.ts` l. 22). Ne copie pas la lecture de la
+- Compte rendu (étape 3 retirée, D-259 ; sans objet pour cette mission) : `minutesPrintDocument` (`src/core/meetings/minutes-print.ts` l. 22). Ne copie pas la lecture de la
   version publiée de `minutes-export.ts` : lis par `ctx.app.call('meetings.get', …)`.
 
 **Le serveur ne croit pas l'écran.** Comme PLAN-PDF : l'écran envoie des identifiants et des choix (sections, projets
@@ -277,7 +266,7 @@ ajoute `figures?`, CH-131) ; une figure « graphique » est la Demande BAO-16-D4
 - Catalogue `src/core/access/catalog.ts` : bloc décrit plus haut ; lectures seulement (`r(...)`).
 - `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
   `tests/integration/f3b-garde-inventaire.test.ts` : tes méthodes n'écrivent rien dans l'espace ; elles vont dans la liste
-  des méthodes non captées du module (`documents/index.ts` l. 439-441). Lance les deux essais pour le confirmer.
+  des méthodes non captées du module (`documents/index.ts` l. 439-451). Lance les deux essais pour le confirmer.
 - `tests/unit/migrations-frozen.test.ts` : aucune migration. `tests/integration/connectors-portees.test.ts` : non
   concerné (connecteurs et fournisseurs seulement) ; lance-le une fois. `tests/unit/presets-sans-assistant.test.ts` :
   compte les lectures accordées aux préréglages ; lance-le.
@@ -289,9 +278,9 @@ ajoute `figures?`, CH-131) ; une figure « graphique » est la Demande BAO-16-D4
   exacte ; l'orchestrateur les adapte.
 
 **Pièges.**
-- Le port d'impression est réservé au module `documents` (`print-gate.ts` l. 42) : les trois méthodes vivent dans ce
-  module, même celle du compte rendu. N'ouvre pas le port à `meetings`.
-- Port A4 seulement, orientation `portrait` ou `landscape` : tableau de bord et compte rendu en portrait, portefeuille en
+- Le port d'impression est réservé au module `documents` (`print-gate.ts` l. 42) : les deux méthodes vivent dans ce
+  module. N'ouvre pas le port à `meetings`.
+- Port A4 seulement, orientation `portrait` ou `landscape` : tableau de bord en portrait, portefeuille en
   paysage.
 - Bornes de `printHtml` (20 000 lignes, 20 Mio) : refus expliqué avant l'impression ; garde le message tel quel.
 - Mode strict de Playwright : tes boutons répètent des libellés (« Exporter… ») ; donne-leur des attributs propres
@@ -309,7 +298,7 @@ compte rendu par courriel par un panneau de réunion `mailsendFeature` (BAO-9 l.
 PIL (actif) : PIL-CR prévoit un compte rendu
 **fidèle au modèle** de l'organisation (Word, ODT, PDF par LibreOffice) et a écarté un « PDF à mise en page fixe » ; ton
 PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pas retenue (REV-RE-4, option 2 de
-`docs/revue/domaine-E-2026-10-20.md` l. 262) : étape 3 suspendue, Demande BAO-16-D3 et Question 1.
+`docs/revue/domaine-E-2026-10-20.md` l. 262) : étape 3 retirée (D-259, réponse à la Question 1).
 
 ## Demandes au coordinateur
 
@@ -323,9 +312,9 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D2** — brique « document imprimable → classeur » : tenue par BAO-16 seul, aide pure dans
   `src/core/documents/print-workbook.ts` (décision de la coordination), importée par BAO-8 ; passage sur
   `export-view.ts` pour le déplacement de `sheetNameOf` et `cutAt`.
-- **BAO-16-D3** — accord de PIL (actif) : un PDF du compte rendu **publié**, sans modèle, par l'impression intégrée, à
-  côté du futur PDF fidèle au modèle de PIL-CR ; registre : nouvelles lignes `UC15.export-tableau-de-bord`,
-  `UC21.export-indicateurs`, `UC32.compte-rendu-pdf` ; fichiers `bao16-*.ts` dans la zone `documents` de SD (même schéma
+- **BAO-16-D3** — **retirée (D-259)** : l'accord de PIL pour un PDF du compte rendu **publié** n'a plus d'objet (étape 3
+  retirée). Reste, pour le registre : nouvelles lignes `UC15.export-tableau-de-bord`,
+  `UC21.export-indicateurs` ; fichiers `bao16-*.ts` dans la zone `documents` de SD (même schéma
   que CH-125 et CH-131).
 - **BAO-16-D4** — plus tard : une figure « graphique » dans `PrintDocument` (après la figure de SCHEMAS), pour mettre les
   graphiques de BAO-6 dans les PDF produits par le serveur.
@@ -335,14 +324,14 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 1. **Compte rendu en PDF : mise en page simple, sans le modèle de l'organisation ?** Le compte rendu fidèle au modèle de
    l'organisation (Word ou PDF) est prévu par un autre chantier (PIL-CR) et demande LibreOffice pour le PDF. Cette question
    revient sur REV-RE-4 (le « simple export en PDF, sans modèle » n'avait pas été retenu) ; la coordination la pose.
-   **Rien n'est appliqué en attendant** : l'étape 3 est suspendue jusqu'à la réponse et à l'accord de PIL. Proposition :
+   **Réponse du propriétaire (D-259) : étape 3 retirée.** Texte historique de la question : l'étape 3 était suspendue jusqu'à la réponse et à l'accord de PIL. Proposition :
    un PDF simple de la version publiée, même contenu que la page web exportée aujourd'hui, sans LibreOffice, à côté du
    futur PDF fidèle au modèle de PIL-CR.
 2. **Tableau de bord exporté : encarts de base ou disposition choisie ?** **Proposition appliquée en attendant** : les
    encarts de base, plus Budget et Risques s'ils sont configurés et permis ; les listes de vues ajoutées au tableau de
    bord ne sont pas reprises (limite écrite au guide).
 3. **Compte rendu en Excel : utile ?** Le relevé cite « compte rendu en PDF et Excel » ; un compte rendu est un texte par
-   sections. **Proposition appliquée en attendant** : pas de compte rendu en Excel (PDF, page web et Word seulement) ;
+   sections. **Proposition appliquée en attendant** : pas de compte rendu en Excel (page web et Word seulement) ;
    Excel pour le tableau de bord et le portefeuille.
 
 ## Journal
@@ -350,3 +339,4 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.
+2026-11-20 — étape 3 marquée retirée (D-259), préalable SCHEMAS T0 rempli (D-260), Imprimer limité au tableau de bord et au portefeuille, `documents.exportMinutesPdf` retirée, numéros de ligne remis à jour *(Orchestrateur, moment A, D-262.)*

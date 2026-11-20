@@ -4,7 +4,7 @@
   - étapes 1 et 2 : aucun (l'étape 2 attend la réponse à la question 1 seulement pour les méthodes fournies) ;
   - étape 3 : **GANTT-LIENS intégré** (D-258 : il tient `critical-path.ts`, `successor-shift.ts` et `projects/gantt/**` pendant la vague) ;
   - étape 4 (nivellement) : **toutes les étapes de BAO-5 et de BAO-4, et GANTT-LIENS, intégrés** (ordre réel sur `workload.ts` :
-    BAO-5 étape 1, BAO-4 étape 2, BAO-5 étape 2 — `docs/chantiers/BAO-5-RESSOURCES.md` l. 146-151) ; BAO-2 intégré d'abord si
+    BAO-5 étape 1, BAO-4 étape 2, BAO-5 étape 2 — `docs/chantiers/BAO-5-RESSOURCES.md` l. 166-178) ; BAO-2 intégré d'abord si
     possible (feuilles seules) ; à lancer comme une **seconde session** (voir « Mission »).
   - **Ordre de lancement (coordination, 2026-11-19)** : les étapes 1 et 2 partent d'abord.
 - **Branche** : `claude/bao-26-complements` (étape 4 : branche propre à la seconde session, nommée par la coordination)
@@ -174,7 +174,7 @@
 
 - `src/core/finance/workload.ts` (charge) est visé par **BAO-5** (ressources : plusieurs personnes ou un pourcentage par tâche,
   taux) et **BAO-4** (temps passés, reste à faire). Ordre réel, écrit dans leurs fiches : **BAO-5 étape 1, BAO-4 étape 2, BAO-5
-  étape 2** (`docs/chantiers/BAO-5-RESSOURCES.md` l. 146-151), jamais deux en même temps. **BAO-26 vient en dernier et ne
+  étape 2** (`docs/chantiers/BAO-5-RESSOURCES.md` l. 166-178), jamais deux en même temps. **BAO-26 vient en dernier et ne
   modifie jamais ce fichier** : l'étape 4 part après **toutes** les étapes de BAO-5 et de BAO-4 et après GANTT-LIENS, et
   importe ses fonctions exportées (`computeWorkloadDetailed`, `distributeLoadDetailed`, `periodOf`, `workloadDaysResolver`)
   telles qu'elles sont alors. Si elles ne suffisent pas, demande.
