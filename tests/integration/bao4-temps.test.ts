@@ -5,7 +5,7 @@
  * Dates écrites en dur (semaine du lundi 16 au dimanche 22 novembre 2026).
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
@@ -14,7 +14,6 @@ import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields'
 import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { timesheetsParams } from '../../src/core/contracts/api/timesheets';
-import { toIsoDate } from '../../src/core/domain/dates';
 import { resolveFinanceConfig } from '../../src/core/finance/config';
 import { itemDates, lateItems, nonWorkedText, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_ITEM, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -43,7 +42,10 @@ beforeEach(async () => {
   claire = people.find((p) => p.name === 'Claire')!.id;
   paul = people.find((p) => p.name === 'Paul')!.id;
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  vi.useRealTimers();
+  env.cleanup();
+});
 
 const db = () => app.requireSession().db;
 const action = (projectId: string, title: string, fields: Record<string, string | number> = {}) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
@@ -329,8 +331,10 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
   it('R-d : jour du serveur rendu par le tableau ; élément à replanifier ; la date choisie passe par `items.update` (opération ordinaire, captée), aucune écriture du module', async () => {
     const late = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, debut: '2020-01-06', echeance: '2020-01-17' });
     await setFor(claire, [{ itemId: late.id, day: MON, quantity: 4 }]);
+    // Relecture m8 : horloge fixée (seule `Date` est simulée) — jeudi 8 octobre 2026, 10 h, heure du poste : l'essai ne casse pas à minuit.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 8, 10, 0, 0) });
     const s = await summary();
-    expect(s.asOf).toBe(toIsoDate(new Date()));
+    expect(s.asOf).toBe('2026-10-08');
     const def = (await app.call('projects.get', { id: alpha })).method.definition;
     const workload = resolveFinanceConfig(def).config!.workload!;
     const candidates = async () => {
