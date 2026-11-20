@@ -11,7 +11,9 @@ import {
   buildReportSnapshot,
   readableSnapshot,
   validateReportInput,
+  WEATHER_CARD_EMPTY,
   WEATHER_DISPLAY,
+  weatherCardText,
   weatherText,
 } from '../../src/core/reports';
 
@@ -47,6 +49,38 @@ describe('BAO-7 — météo', () => {
     expect(new Set(symbols).size).toBe(3);
     for (const s of symbols) expect(s.trim()).not.toBe('');
     expect(weatherText('watch')).toBe(`${WEATHER_DISPLAY.watch.symbol} À surveiller`);
+  });
+});
+
+describe('BAO-7 — texte de l’encart « Météo du projet » (Demande BAO-16-R2, une seule règle pour l’écran et l’export)', () => {
+  const point = { weather: 'watch' as const, reportDate: '2026-11-19', updatedBy: 'Camille', weatherNote: 'Comité jeudi' };
+  it('dernier point : météo en symbole et mot, date et auteur du point, commentaire, dans l’ordre de l’encart', () => {
+    expect(weatherCardText(point)).toEqual({
+      kind: 'point',
+      level: 'watch',
+      symbol: WEATHER_DISPLAY.watch.symbol,
+      label: 'À surveiller',
+      weather: `${WEATHER_DISPLAY.watch.symbol} À surveiller`,
+      point: 'Point du 19/11/2026 · Camille',
+      note: 'Comité jeudi',
+      lines: [`${WEATHER_DISPLAY.watch.symbol} À surveiller`, 'Point du 19/11/2026 · Camille', 'Comité jeudi'],
+    });
+  });
+  it('chaque niveau : la ligne de météo est celle de `weatherText` (jamais la couleur seule)', () => {
+    for (const level of WEATHER_LEVELS) {
+      const t = weatherCardText({ ...point, weather: level });
+      expect(t.kind === 'point' && t.weather).toBe(weatherText(level));
+      expect(t.kind === 'point' && t.label).toBe(WEATHER_DISPLAY[level].label);
+    }
+  });
+  it('commentaire vide : aucune ligne de commentaire', () => {
+    const t = weatherCardText({ ...point, weatherNote: '' });
+    expect(t.kind === 'point' && t.note).toBeNull();
+    expect(t.lines).toEqual([`${WEATHER_DISPLAY.watch.symbol} À surveiller`, 'Point du 19/11/2026 · Camille']);
+  });
+  it('aucun point : la phrase de l’encart vide, jamais un niveau inventé', () => {
+    expect(WEATHER_CARD_EMPTY).toBe('Aucun point d’avancement.');
+    expect(weatherCardText(null)).toEqual({ kind: 'empty', lines: ['Aucun point d’avancement.'] });
   });
 });
 
