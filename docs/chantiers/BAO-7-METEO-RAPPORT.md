@@ -9,7 +9,7 @@
 - **UC** : UC-15 (tableau de bord : encart « Météo » et points d'avancement datés, valeurs réelles du projet), UC-21
   (étape 3 : météo de chaque projet au portefeuille, qui remonte au projet source), UC-29 en partie (dossier de comité qui
   reprend des éléments réels du projet). Aucun UC n'est clos par ce chantier.
-- **État** : actif — session lancée le 2026-11-19 ; étapes 1, 2, 3 (partie serveur) et 4 livrées sur la branche, à intégrer (voir le journal)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1, 2 (texte et Word), 3 (partie serveur) et 4 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 2 b (PDF du rapport, après la brique d'export de BAO-16) et étape 3, colonne « Météo » du portefeuille (accord de la coordination sur `IndicatorsPanel.tsx`)
 - **Niveau du modèle** : proposé **niveau 1, Opus 5.5, effort moyen**. Raison : module nouveau avec table répliquée,
   contrat, droits, inventaires de réplication et de récupération, plus des passages sur les communications ; rien ne
   touche la sécurité, les comptes ni des données personnelles nouvelles (aucun nom hors des colonnes `*_by` connues).

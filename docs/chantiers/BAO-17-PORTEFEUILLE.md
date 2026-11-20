@@ -4,7 +4,7 @@
 - **UC** : UC-21 (« Responsable : suivre le portefeuille », `docs/USE_CASES.md` l. 39 : indicateurs qui remontent aux projets
   sources, dépendances visibles) ; UC-36 en contrainte (droits du groupe « portfolio », règle « projet vu ») ; UC-42 en
   contrainte (réplication des tables nouvelles). Aucun autre UC n'est promis.
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 (feuille de route) et 2 (priorités et score) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination au moment A). Raison : écrans et calculs
   purs, mais lectures du portefeuille sous la règle « projet vu » (SEC-2a) et deux tables répliquées ; aucun travail de
   sécurité neuf : la règle existante est réutilisée telle quelle, pas réécrite. Le niveau 3 n'est pas utile.

@@ -9,7 +9,7 @@
   activités et les livrables) ; UC-16 (les lignes du plan de communication sont des éléments suivis, présents dans les rappels).
   Rattachement confirmé par la coordination (2026-11-19) ; les trois UC des modèles et documents (23 à 25) sont retirés : le chantier ne livre ni modèle ni
   document (la coordination corrige le registre).
-- **État** : actif — session lancée le 2026-11-19 (moment A du 2026-11-19, D-259)
+- **État** : actif — session lancée le 2026-11-19 (moment A du 2026-11-19, D-259) ; étapes 1 à 4 (registre et carte, matrice RACI, plan de communication, reprise depuis un autre projet) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; aucune étape suivante n'est inscrite à la fiche ; D2 versée par l'orchestrateur, D7 corrigée par GANTT-LIENS
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles), confirmé par la coordination (2026-11-19) : le
   chantier range des noms de personnes et des **appréciations sur ces personnes** (influence, intérêt, attentes), répliquées
   en équipe, présentes dans l'export anonymisé et dans les envois à l'IA.
@@ -353,7 +353,7 @@ atteint par `studioInserts`), ni `src/core/methods/**` (méthodes fournies et bi
 2026-11-19 — session lancée. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-12` avant le premier
 changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examiner, voir D6).
 
-2026-11-19 — **étape 1 livrée sur la branche (registre et carte)** ; non close : D2 ouverte (`it.fails`).
+2026-11-19 — **étape 1 livrée sur la branche (registre et carte)** ; non close à l'époque : D2 ouverte (`it.fails`) ; depuis, D2 est versée par l'orchestrateur à l'intégration D-260 (export anonymisé, titres des parties prenantes relevés).
 
 - **UC** : UC-07 et UC-08 (type déclaré par la méthode, aucun code propre à une méthode).
 - **Forme du bloc fixée** (`src/core/stakeholders/config.ts`) : `types[]` (`typeKey`, `influenceField`, `interestField`,
@@ -516,7 +516,7 @@ comme permettant d'essayer ; aucun lecteur d'écran réel ni poste Windows ou ma
 2026-11-19 — **bilan de la session** (l'orchestrateur intègre et vérifie sur le produit assemblé).
 
 - **UC couverts** : UC-07, UC-08 (registre, carte, reprise), UC-09 (RACI), UC-16 (plan dans les rappels).
-- **Étapes livrées sur la branche** : 1 (registre et carte — **non close**, D2 ouverte), 2 (RACI), 3 (plan), 4 (reprise) ;
+- **Étapes livrées sur la branche** : 1 (registre et carte — **non close**, D2 ouverte), 2 (RACI), 3 (plan), 4 (reprise) ; depuis, à l'intégration D-260 : D2 versée par l'orchestrateur (export anonymisé, titres des parties prenantes relevés) et D7 corrigée par GANTT-LIENS dans le contrat des liens, les deux essais `it.fails` de `bao12-raci-deux-postes.test.ts` étant devenus `it` (commit `739a4f6f`) ;
   six commits poussés sur `claude/bao-12-parties-prenantes` (un par étape, les corrections de relecture, puis ce journal et
   le guide ; corrigé à la relance 1 : la ligne disait « cinq »).
 - **Fichiers** : `src/core/stakeholders/**` (7), `src/backend/modules/stakeholders/index.ts`,

@@ -10,7 +10,7 @@
 - **UC** : UC-16 (assignation d'une action à une personne, vue par elle), UC-37 (activité lue dans l'historique : auteur,
   date, avant et après), UC-42 (même fonctionnement sur un poste seul et en équipe), UC-27 (le visa porte sur une version du
   document ; aucun cycle documentaire imposé), UC-36 (qui peut poser un visa)
-- **État** : actif — étapes 1 et 2 livrées sur la branche le 2026-11-19 (à intégrer et vérifier par l'orchestrateur) ; étape 3 à venir (session à part, niveau 3)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (circuit de visa, niveau 3, session à part ; question 6 à trancher avant)
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étapes 1 et 2, niveau 1** (Opus 5.5, effort
   moyen) : lecture de données existantes, aucun droit nouveau ; **étape 3, niveau 3** (Fable 5.2), plus tard : droits d'accès (seul le
   relecteur désigné pose son visa, garde rejouée sur chaque poste), noms des relecteurs = données personnelles.
