@@ -13,6 +13,7 @@ import { dayNumber, fromDayNumber, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor } from '../domain/workcal-resolve';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, workdaysLeft, type WorkCalendar } from '../domain/workdays';
+import { riskReviewDeadlines } from '../raid/review';
 
 /** Horizon d'une échéance proche ou d'un jalon : aujourd'hui et les `SOON_DAYS` jours de travail suivants (CAL-e, D-162 ; à ratifier). */
 export const SOON_DAYS = 3;
@@ -79,7 +80,7 @@ export function resolveCalendarOf(calendarOf: CalendarOfPerson | null | undefine
   return calendarOf === undefined ? departureCalendarOf : calendarOf;
 }
 
-export const REMINDER_GROUP_ORDER = ['overdue', 'milestones', 'meetings', 'soon', 'decisions'] as const;
+export const REMINDER_GROUP_ORDER = ['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules'] as const;
 export type ReminderGroupKey = (typeof REMINDER_GROUP_ORDER)[number];
 
 /** Vue d'ensemble des phases d'un projet, réduite à ce que le calcul lit (`phases.overview`). */
@@ -127,6 +128,26 @@ export interface Reminders {
   total: number;
 }
 
+/** Échéance rendue par l'aide d'un module : l'élément, sa date (`null` : sans date) et le titre de la ligne. */
+export interface ModuleDeadline {
+  item: Item;
+  date: string | null;
+  title: string;
+}
+
+/**
+ * Aide pure « échéances des modules » (BAO-11, étape 4) : la définition, les éléments du projet (ni supprimés, ni copiés), la date du jour et le
+ * calendrier des rappels du projet (`null` : jours non lus). Le groupe, le projet, l'écart et le compte en jours de travail sont posés par
+ * `computeReminders` (une seule règle) ; un élément déjà placé dans un groupe précédent, ou par une aide précédente, n'y revient pas.
+ */
+export type ModuleDeadlineHelper = (definition: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null) => ModuleDeadline[];
+
+/**
+ * Liste fermée des aides « échéances des modules », dans l'ordre d'appel. Appel différé (flèche) : `src/core/raid/review.ts` importe ce fichier,
+ * l'aide n'est lue qu'au calcul, jamais au chargement.
+ */
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [(def, items, today, calOf) => riskReviewDeadlines(def, items, today, calOf)];
+
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
 function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
@@ -141,7 +162,7 @@ function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
 export function computeReminders(projects: readonly ReminderProject[], today: string, calendarOf?: CalendarOfPerson | null): Reminders {
   const base = dayNumber(today);
   const commonCalOf = resolveCalendarOf(calendarOf);
-  const lines: Record<ReminderGroupKey, ReminderLine[]> = { overdue: [], milestones: [], meetings: [], soon: [], decisions: [] };
+  const lines: Record<ReminderGroupKey, ReminderLine[]> = { overdue: [], milestones: [], meetings: [], soon: [], decisions: [], modules: [] };
 
   for (const p of projects) {
     if (p.copy) continue;
@@ -219,6 +240,15 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     for (const e of cockpit.pendingDecisions) {
       const item = byId.get(e.id);
       if (item && !placed.has(item.id)) add('decisions', item, e.date);
+    }
+
+    // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
+    for (const helper of MODULE_DEADLINES) {
+      for (const d of helper(def, items, today, calOf)) {
+        if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
+        add('modules', d.item, d.date);
+        lines.modules[lines.modules.length - 1]!.title = d.title;
+      }
     }
   }
 
