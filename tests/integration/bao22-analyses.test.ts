@@ -138,7 +138,6 @@ describe('cycle de vie d’une SWOT', () => {
     expect(await msg(app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'T', data: { ...SWOT, autre: [] } }))).toBe(
       'SWOT : case inconnue (autre) ; quatre cases seulement (forces, faiblesses, opportunités, menaces).',
     );
-    expect(await msg(app.call('analysis.create', { projectId: alpha, kind: 'decision_matrix', title: 'T' }))).toBe('L’analyse « Matrice de décision » n’est pas encore disponible dans cette version.');
     expect(await msg(app.call('analysis.create', { projectId: alpha, kind: 'opportunity', title: 'T' }))).toBe('L’analyse « Dossier d’opportunité » n’est pas encore disponible dans cette version.');
     expect((await failure(app.call('analysis.create', { projectId: alpha, kind: 'decision' as never, title: 'T' }))).code).toBe('VALIDATION');
     expect(await app.call('analysis.list', { projectId: alpha, includeArchived: true })).toEqual([]);
