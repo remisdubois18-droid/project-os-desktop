@@ -140,8 +140,10 @@ describe('droit exigé par une aide (relance 1 de l’étape 4) : sans `risks.re
     expect(denied).toEqual(without);
     expect(denied.total).toBe(2); // RQ-5 (échéance proche) et D-1 (décision attendue), écrits à la main
     for (const k of others) expect([k, refs(denied, k)]).toEqual([k, refs(without, k)]);
-    // Seul le droit de l'aide est demandé : aucune autre question posée au lecteur des droits.
-    expect([...new Set(asked)]).toEqual(['risks.register']);
+    // Seuls les droits des aides de la liste fermée sont demandés (un par aide : `risks.register`, puis ceux qu'un module
+    // y ajoute, comme `procurement.summary` de BAO-10 étape 5) : aucune autre question posée au lecteur des droits.
+    expect([...new Set(asked)]).toEqual([...new Set(MODULE_DEADLINES.map((e) => e.needs))]);
+    expect(asked).toContain('risks.register');
   });
 
   it('droit présent : les revues sortent ; `canRead` absent (calcul pur, hors équipe) : aucune restriction', () => {
