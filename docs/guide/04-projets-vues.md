@@ -1059,6 +1059,21 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
+### Glisser une date dans le calendrier
+
+Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou **au clavier** ; la phrase sous la grille le rappelle.
+
+- **À la souris** : glissez la pastille sur un autre jour (en mois comme en semaine). Un clic sur la pastille ouvre toujours sa fiche.
+- **Au clavier** : placez-vous sur la pastille, puis **Alt + flèche gauche / droite** la déplace d'un jour, **Alt + flèche haut / bas** d'une semaine (le même geste que pour déplacer une carte du Kanban). Le curseur reste sur la pastille à sa nouvelle place ; si la nouvelle date sort du mois ou de la semaine affichés, il va sur « Annuler » et la phrase le dit.
+
+**Quelle date change.** Celle que le calendrier montre : la date de l'élément (une réunion, une décision, un jalon), sinon son échéance. Elle prend **exactement** le jour choisi, même un jour qui n'est pas travaillé : la date n'est jamais déplacée par le logiciel, et la phrase le dit (« Le 13/03/2027 n’est pas un jour de travail (…) : la date est gardée telle quelle. »). Si l'élément a aussi une **date de début**, elle suit : sa **durée en jours de travail est gardée**, comptée sur les jours de la personne responsable de l'élément, sinon sur ceux de l'équipe (la phrase dit lesquels, comme dans le Gantt) ; si les jours de l'équipe ne se lisent pas depuis ce poste, la durée est gardée en jours du calendrier, et la phrase le dit.
+
+**Chaque changement** est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet la date d'avant, sauf si quelqu'un l'a changée entre-temps : il le dit et ne touche à rien. La Liste, le Planning et la fiche montrent la nouvelle date sous la même référence.
+
+**Les éléments qui suivent.** **Dans le calendrier, les suivantes ne bougent que par le bouton** (dans le Gantt, elles sont repoussées dans le même geste). Si l'élément déplacé a des éléments qui en dépendent et que leurs liens ne sont plus respectés, la phrase le dit (« 1 suivante ne respecte plus son lien : A-2. ») et un bouton **« Repousser les suivantes »** les repousse, avec les règles du Gantt (repoussées juste assez, jamais avancées, durée gardée, terminées et annulées jamais déplacées). Le geste et les suivantes repoussées forment alors **une seule action** : un seul « Annuler » remet tout. Sans ce bouton, aucune autre date ne change. Règle appliquée en attendant la réponse du propriétaire (question 2 de la fiche du chantier BAO-26).
+
+**Lecture seule.** Dans une copie partielle, un projet qui n'est pas modifiable (clos, par exemple), ou pour un compte qui ne peut pas modifier les éléments du projet, les pastilles ne se glissent pas et Alt + flèches ne change rien : une phrase le dit sous la grille. Un élément masqué par le filtre commun n'est pas sur la grille et ne se glisse donc pas ; glisser ne change pas le filtre.
+
 ### Le Gantt
 
 Chaque vue **Planning** propose deux affichages, au choix par les boutons « Frise » et « Gantt » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.

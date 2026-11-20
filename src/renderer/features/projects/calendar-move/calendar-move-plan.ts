@@ -1,0 +1,88 @@
+/**
+ * Glisser une date dans le calendrier (BAO-26, étape 3 ; UC-16), sans React : plan d'écriture d'une pastille déposée sur un autre jour (souris) ou
+ * déplacée au clavier (Alt + flèches). Aucune écriture ici : `use-calendar-move.tsx` écrit par `writeDates` (`gantt/gantt-write.ts`).
+ *
+ * Règles (fiche BAO-26, étape 3) :
+ * - la date écrite est **celle que la vue montre** : la clé du rôle `date` si elle est renseignée, sinon celle du rôle `due` — la même lecture que
+ *   `dateOf(def, i, 'date', 'due')` de `CalendarView.tsx` (`roleDate` du noyau), jamais une clé devinée ;
+ * - elle prend **exactement** le jour visé, même un jour non travaillé (D-136 (4) : une date n'est jamais déplacée par le produit ; la vue le dit) ;
+ * - si l'élément a aussi un début (rôle `start`) et que la date montrée est sa fin (`dueKeyOf`), sa durée en jours de travail est gardée : le début est
+ *   décalé d'autant de jours de travail que la fin (`workdayGap`, `shiftWorkdays`, `planMove` du Gantt), sur les jours de la personne responsable, sinon
+ *   de l'équipe ; jours de l'équipe non lus : jours du calendrier (la vue le dit) ;
+ * - aucune autre date ne bouge ici (successeurs : seulement par le bouton « Repousser les suivantes », question 2).
+ */
+import type { Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
+import { dayNumber, isIsoDate } from '../../../../core/domain/dates';
+import { shiftWorkdays } from '../../../../core/domain/link-timing';
+import { findType } from '../../../../core/domain/method-model';
+import { workdayGap } from '../../../../core/domain/workday-spans';
+import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
+import { shiftDays } from '../gantt/gantt-dates';
+import { planMove } from '../gantt/gantt-model';
+import { NO_DATE, OUT_OF_RANGE } from './calendar-move-messages';
+
+/** Clé du champ dont la date est montrée par le calendrier (rôle `date`, sinon `due`), ou `null`. */
+export function shownDateKey(def: MethodDefinition, item: Item): string | null {
+  const roles = findType(def, item.typeKey)?.roles;
+  for (const key of [roles?.date, roles?.due]) if (key && isIsoDate(item.fields[key])) return key;
+  return null;
+}
+
+const inRange = (iso: string): boolean => isIsoDate(iso) && iso >= MIN_DATE && iso <= MAX_DATE;
+
+export type CalendarMovePlan =
+  | {
+      ok: true;
+      fields: Record<string, string>;
+      before: Record<string, string | null>;
+      /** Période après le geste (fin comprise), pour le plan des successeurs. */
+      start: string;
+      end: string;
+      /** Le début a été décalé avec la date montrée (durée gardée). */
+      startMoved: boolean;
+      /** Le jour visé n'est pas un jour de travail du calendrier compté. */
+      offDay: boolean;
+      /** `calendar` : jours de l'équipe non lus, durée comptée en jours du calendrier. */
+      counted: 'workdays' | 'calendar';
+    }
+  | { ok: false; why: string }
+  /** Déposé sur son propre jour : rien à faire, rien à dire. */
+  | { ok: false; why: null };
+
+/**
+ * Plan d'un geste : `target` est le jour visé ; `cal` les jours de la personne responsable (sinon de l'équipe), `null` s'ils ne sont pas lus.
+ */
+export function planCalendarMove(def: MethodDefinition, item: Item, target: string, cal: WorkCalendar | null): CalendarMovePlan {
+  const key = shownDateKey(def, item);
+  if (!key) return { ok: false, why: NO_DATE };
+  const shown = item.fields[key] as string;
+  if (!inRange(target)) return { ok: false, why: OUT_OF_RANGE };
+  if (target === shown) return { ok: false, why: null };
+  const type = findType(def, item.typeKey);
+  const offDay = cal ? !isWorkday(cal, target) : false;
+  const counted = cal ? 'workdays' : 'calendar';
+  // Date montrée qui n'est pas la fin de la période (un type à rôles `date` et `due`, date renseignée) : elle seule change.
+  if (key !== dueKeyOf(type)) return { ok: true, fields: { [key]: target }, before: { [key]: shown }, start: target, end: target, startMoved: false, offDay, counted };
+  const diff = dayNumber(target) - dayNumber(shown);
+  const n = cal ? workdayGap(cal, shown, target) : diff;
+  if (n === undefined) return { ok: false, why: OUT_OF_RANGE };
+  // La date montrée prend le jour visé tel quel ; le début (s'il est écrit) est décalé du même nombre de jours de travail.
+  const shift = (iso: string): string | null => {
+    if (iso === shown) return target;
+    const next = cal ? shiftWorkdays(cal, iso, n) : shiftDays(iso, diff);
+    return next !== null && inRange(next) ? next : null;
+  };
+  const p = planMove(def, item, shift);
+  if (!p.ok) return { ok: false, why: p.why };
+  const startKey = startKeyOf(type);
+  const startMoved = !!startKey && startKey !== key && p.fields[startKey] !== undefined;
+  return { ok: true, fields: p.fields, before: p.before, start: p.start, end: p.end, startMoved, offDay, counted };
+}
+
+/** Geste du clavier (Alt + flèche, sans autre touche) : écart en jours du calendrier, ou `null` (touche non prise). */
+export function keyDelta(e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  return e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -7 : e.key === 'ArrowDown' ? 7 : null;
+}
