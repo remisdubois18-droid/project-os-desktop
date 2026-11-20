@@ -172,7 +172,7 @@ describe('SM-06 (6) — méthodes fournies : le plan ne change pas', () => {
   it('pour chacune des 19, un projet neuf migré vers une version identique n’a ni ligne bloquante ni ligne « à vérifier » (plan égal à celui sans état d’étapes)', () => {
     // AgilePM et SAFe (SM-36, format 2) ont leurs propres essais (sm36-*).
     const fournies = methodesFournies().filter((m) => !['pret.agilepm', 'pret.safe'].includes(m.definition.key));
-    expect(fournies).toHaveLength(25);
+    expect(fournies).toHaveLength(33); // 25 + huit des dix versions de D-265 (agilepm et safe exclus ci-dessus) : voir D-265
     for (const m of fournies) {
       const from = m.definition as MethodDefinition;
       const to = { ...structuredClone(from), version: `${from.version}-x` } as MethodDefinition;
