@@ -23,6 +23,7 @@ import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLU
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
 // SCHEMAS (ajout) : le contenu d'un schéma est le schéma `zod` du noyau ; le contrat l'importe, il ne le recopie pas.
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type DiagramExportFormat, type DiagramModel } from '../../diagrams';
+import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -1159,6 +1160,7 @@ export const documentsParams = {
   'documents.setFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).nullable(), acceptRefused: z.boolean().optional() }),
   /** Contrôle un dossier candidat (`folderPath`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
   'documents.checkFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).optional() }),
+  ...documentsExportsParams,
 } as const;
 
 /**
@@ -1167,7 +1169,7 @@ export const documentsParams = {
  */
 export const PREVIEW_TRUNCATED_PREFIX = 'Aperçu tronqué';
 
-export interface DocumentsResults {
+export interface DocumentsResults extends DocumentsExportsResults {
   'documents.sources': SourceCatalog;
   'documents.listTemplates': TemplateSummary[];
   'documents.getTemplate': TemplateDetail;

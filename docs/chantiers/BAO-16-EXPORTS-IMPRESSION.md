@@ -302,7 +302,18 @@ PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pa
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **BAO-16-D5 (session, 2026-11-20)** — encart « Budget » de l'écran (`src/renderer/features/finance/BudgetCockpitCard.tsx`,
+  zone finance, hors BAO-16) : il appelle `finance.budget` par `call` et non par `callIfAllowed` ; un compte sans droit sur
+  le budget inscrit donc un refus `access.denied` en ouvrant le tableau de bord, export ou non (constat déjà relevé par
+  BAO-10, Demande 4). L'e2e `bao-16-tableau-de-bord.spec.ts` compte les refus du parcours **hors** `finance.budget` pour
+  cette seule raison ; l'export lui-même ne demande pas le budget à un tel compte (preuve : classeur écrit, sans « Montant
+  prévu »). Demande : passer l'encart par `callIfAllowed` (titulaire de l'encart), puis retirer ce filtre de l'e2e.
+- **BAO-16-D6 (session, 2026-11-20)** — `src/renderer/features/portfolio/PortfolioPage.tsx` : le passage borné dit « aucune
+  ligne existante modifiée », mais le rappel `onShownChange` prévu par la même fiche ne se branche qu'en modifiant la ligne
+  `<IndicatorsPanel data={overview.data} />` (ajout de `onShownChange={setShownIds}`). Ligne modifiée et annoncée ; à
+  accepter ou à refaire par l'orchestrateur à la fusion (recoupement avec BAO-17 sur le même écran). **Étendue à l'étape
+  4** : la même ligne est enveloppée dans `<div data-print-root="portfolio">` (avec le titre imprimé `PrintHeading`) pour
+  donner sa zone au bouton « Imprimer » ; aucune autre ligne existante du fichier n'est changée.
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -340,3 +351,198 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.
 2026-11-20 — étape 3 marquée retirée (D-259), préalable SCHEMAS T0 rempli (D-260), Imprimer limité au tableau de bord et au portefeuille, `documents.exportMinutesPdf` retirée, numéros de ligne remis à jour *(Orchestrateur, moment A, D-262.)*
+
+### 2026-11-20 — session BAO-16, étape 1 (brique commune et tableau de bord) — livrée sur `claude/bao-16-exports`
+
+Départ : `claude/scr-integration` à `a8d14f0b`. UC servi : **UC-15** (tableau de bord en PDF et en Excel) ; aucun UC clos.
+
+**Décision confirmée appliquée** : brique commune tenue par BAO-16 (D2) ; étape 3 retirée (D-259) ; `MinutesPanel.tsx` non
+touché. **Proposition appliquée en attendant** (Question 2) : encarts de base, puis Budget et Risques s'ils sont configurés et
+lus par le compte ; jalon d'étape s'il est lu.
+
+Fichiers attribués (nouveaux) :
+- `src/core/documents/print-workbook.ts` — brique « `PrintDocument` → classeur » (`printWorkbook`, `printWorkbookRows`) ;
+  reçoit `sheetNameOf` et `cutAt` **déplacés** d'`export-view.ts` ; rend les parties, l'appelant met en archive ; figures
+  ignorées et comptées (`ignoredFigures`).
+- `src/core/contracts/api/documents-exports.ts` — `documents.exportDashboard` (`projectId`, `today`, `sections` ⊂
+  `milestone | budget | risks`, `format` `pdf | xlsx`, `targetPath`, `overwrite`) ; résultat `ScreenExportResult`.
+- `src/core/documents/dashboard-print.ts` — tableau de bord → `PrintDocument` (A4 portrait), fonction pure sur `computeCockpit`.
+- `src/backend/modules/documents/bao16-common.ts` (destination, rendu PDF ou classeur, écriture) et `bao16-dashboard.ts`
+  (gestionnaire, modèle PLAN-PDF).
+- `src/renderer/components/print/ScreenExportDialog.tsx` (boîte « Exporter… » commune, bouton montré seulement si
+  `permissionFor` dit oui), `DashboardExportButton.tsx` (sections décidées par `permissionFor`), `print.css`.
+- Essais : `tests/unit/bao-16-classeur.test.ts` (7), `tests/integration/bao-16-tableau-de-bord.test.ts` (12),
+  `tests/e2e/bao-16-tableau-de-bord.spec.ts` (1).
+
+Passages bornés et fichiers partagés (ajouts annoncés) :
+- `src/core/contracts/api/documents.ts` : exactement les trois lignes de la fiche (import ; `...documentsExportsParams,`
+  avant `} as const;` de `documentsParams` ; `export interface DocumentsResults extends DocumentsExportsResults {`).
+- `src/backend/modules/documents/index.ts` : un import, un gestionnaire, un nom dans la liste des méthodes non captées,
+  chacun **après** les lignes de SCHEMAS.
+- `src/backend/modules/documents/export-view.ts` : définitions de `sheetNameOf` et `cutAt` retirées, importées et
+  réexportées depuis la brique (comportement identique : `documents-export-vues.test.ts` et
+  `formats-mission3-relance2.test.ts` verts) ; import de `xmlSafeText` devenu inutile retiré.
+- `src/core/access/catalog.ts` : bloc BAO-16 après `'documents.exportTimelinePdf'` : `documents.exportDashboard` en lecture,
+  groupe `documents`, `project()`. Aucun groupe nouveau.
+- `src/renderer/features/projects/CockpitView.tsx` : un import et une barre `screen-export-bar` (bouton « Exporter… ») ajoutée
+  dans le fragment existant, avant le corps du tableau de bord. Aucune ligne existante modifiée à cette étape.
+- `docs/guide/04-projets-vues.md` : sous-section « Exporter ou imprimer le tableau de bord » après celle de BAO-7 (« Météo et
+  points d'avancement »), avant « Fiche projet et historique ».
+- `recovery-fields.ts` : non touché (l'inventaire reste vert sans ajout).
+
+Constat vérifié (piège D-257) : `ctx.app.call` **inscrit** un refus comme un appel de l'écran. Essai : un compte sans droit
+sur le budget qui demande `sections: ['budget']` reçoit `FORBIDDEN`, rien n'est écrit, et un événement `access.denied` est
+inscrit ; sans section demandée, aucun refus (`denials()` inchangé) et seules `projects.get` et `items.list` partent.
+Autre constat : un compte qui ne lit qu'une partie des types reçoit `FORBIDDEN` de `items.list` sans liste de types (refus
+entier, aucun titre dans l'erreur) ; c'est le cas de l'écran aussi (`ProjectPage.baseRead`, `callIfAllowed`) : un tel compte
+n'a pas de tableau de bord à exporter. La lecture partielle servie par `items.list` (copie partielle) est prouvée par un
+contexte d'essai, comme pour la frise.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-classeur.test.ts` brique retirée → « Test Files 1 failed, no tests »
+  (module `print-workbook` introuvable) ; `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` gestionnaire
+  débranché → « Tests 10 failed | 1 passed (11) » ; e2e sur un build sans le bouton → « 1 failed » (attente de
+  `[data-export="dashboard"]`).
+- Vert : `npx vitest run tests/unit/bao-16-classeur.test.ts tests/unit/formats-mission3-relance2.test.ts` → 16 passed ;
+  `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` → 12 passed ;
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts --trace off`
+  → 1 passed (PDF réel relu par `pdfjs-dist` : 595 × 842 points, A4 portrait ; classeur relu ; compte « Lou » sans budget :
+  aucun refus hors `finance.budget`, classeur écrit sans budget).
+- `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+- Inventaires et voisins : `recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+  `presets-sans-assistant`, `access-exports-l18`, `acces-fuites-balayage-complet`, `onglets-projet-garde`,
+  `ui-sombre-couleurs`, `tests/unit/access*.test.ts`, `documents-export-vues`, `formats-mission3-relance2` → 18 fichiers,
+  597 passed, 1 skipped. e2e `cockpit.spec.ts` et `dashboard.spec.ts` → 2 passed.
+- `npx vitest run tests/unit tests/unit-web` → 982 fichiers verts, 4 rouges (14 essais) : `one-wasm-component`,
+  `one-wasm-parity`, `formats-pieces` (ONE) et `formats-matrix` (qui cite les précédents). **Déjà rouges sans mes
+  changements** (`git stash -u` puis les trois fichiers ONE : 13 failed | 38 passed) : composant ONE absent de ce
+  conteneur ; hors BAO-16.
+- Mutations (6, toutes tuées) : ligne vide entre tableaux retirée (classeur : 2 rouges) ; cellule non raccourcie (1
+  rouge) ; budget lu sans être demandé (intégration : 4 rouges) ; orientation paysage (1 rouge) ; contrôle `%PDF-` retiré
+  (1 rouge) ; liste « En retard » remplacée par les blocages (1 rouge, essai renforcé après une première survie).
+
+Limites : graphiques absents du PDF (Demande BAO-16-D4) ; listes de vues, disposition personnelle, météo, propositions et
+activité non reprises (guide) ; les montants du budget et les messages d'alerte sont ceux de `finance.budget` lu sous les
+droits du compte (même limite que l'encart). Vérification à la main sous Windows : non faite (point ouvert du propriétaire).
+
+Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8), à inscrire par l'orchestrateur :
+« 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de `documents.exportDashboard` (contrat `documents-exports.ts`, branché dans
+`documents.ts` par import, `...documentsExportsParams` et `DocumentsResults extends DocumentsExportsResults`) ; lecture,
+groupe `documents` ; ajout seul, aucune méthode existante changée. »
+
+### 2026-11-20 — session BAO-16, étape 2 (portefeuille) — livrée sur `claude/bao-16-exports`
+
+UC servi : **UC-21** (indicateurs du portefeuille en PDF et en Excel) ; aucun UC clos. Vérifiée après l'étape 1 (poussée
+en `d3bbbbf`).
+
+Fichiers attribués :
+- `src/core/contracts/api/documents-exports.ts` : `documents.exportPortfolio` (`today`, `includeClosed`, `projectIds` ≤ 5 000,
+  `format`, `targetPath`, `overwrite`) ; résultat `ScreenExportResult & { projects }`. Aucun nouveau branchement dans
+  `documents.ts` (le spread et `extends` de l'étape 1 suffisent).
+- `src/core/documents/portfolio-print.ts` (nouveau) : lignes de `portfolio.overview` → `PrintDocument` A4 paysage (priorités,
+  détails, synthèses du noyau, règles) ; « Sans objet » avec la raison du noyau (sans doublon quand la raison commence déjà
+  par « Sans objet »), « — » pour une valeur absente, montant avec la devise de son projet ; aucune somme faite ici.
+- `src/backend/modules/documents/bao16-portfolio.ts` (nouveau) : lit `portfolio.overview` sous les droits, garde les projets
+  envoyés dans l'ordre du portefeuille, refus « Aucun projet à exporter. ».
+- `src/renderer/components/print/PortfolioExportButton.tsx` (nouveau) ; `print.css` : alignement dans la barre.
+- Essais : `tests/integration/bao-16-portefeuille.test.ts` (9), `tests/unit/bao-16-portefeuille-document.test.ts` (3),
+  `tests/e2e/bao-16-portefeuille.spec.ts` (1).
+
+Passages bornés et partagés (ajouts annoncés) :
+- `src/backend/modules/documents/index.ts` : un import, un gestionnaire, un nom non capté, après ceux de l'étape 1.
+- `src/core/access/catalog.ts` : dans le bloc BAO-16, `documents.exportPortfolio` en lecture, groupe `portfolio`, portée de
+  l'espace (comme `portfolio.overview`).
+- `src/renderer/features/portfolio/IndicatorsPanel.tsx` : prop facultative `onShownChange` et un `useEffect` qui rend les
+  identifiants des projets affichés ; ligne d'import modifiée pour `useEffect` (permis par la fiche).
+- `src/renderer/features/portfolio/PortfolioPage.tsx` : un import, un état `shownIds`, le bouton monté dans
+  `portfolio-toolbar` après la case « Inclure… », seulement sur l'onglet « Indicateurs ». **Une ligne existante modifiée,
+  nécessaire au rappel prévu par la fiche** : `<IndicatorsPanel data={overview.data} />` devient
+  `<IndicatorsPanel data={overview.data} onShownChange={setShownIds} />` (voir Demande BAO-16-D6).
+- `docs/guide/07-portefeuille.md` : paragraphe « Exporter ou imprimer les indicateurs » à la fin de « Indicateurs ».
+
+Constats : `portfolio.overview` (comme l'export) demande le groupe `portfolio` sur l'**espace** ; un compte dont les rôles ne
+portent que sur des projets reçoit `FORBIDDEN` des deux. L'essai « projet non lu » donne donc le portefeuille sur l'espace et
+la lecture des projets sur deux projets seulement : le troisième n'est ni dans `portfolio.overview` ni dans le fichier, même
+envoyé.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/integration/bao-16-portefeuille.test.ts` gestionnaire débranché → « Tests 8 failed |
+  1 passed (9) » ; e2e sur un build sans le bouton → « 1 failed » (attente de `[data-export="portfolio"]`).
+  `bao-16-portefeuille-document.test.ts` a été écrit **après** la survie de la mutation P2 (rouge montré par la mutation).
+- Vert : intégration 9 passed ; unitaire 3 passed ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-portefeuille.spec.ts --trace off` → 1 passed (PDF réel
+  842 × 595 points, A4 paysage ; « Pilote CRM » masqué par la recherche absent du PDF et du classeur ; « 200 USD » ; aucune
+  somme 1 700 ; aucun `access.denied` ; bouton absent sur « Charge partagée »). Le premier vert a révélé deux défauts
+  corrigés : recherche de l'essai mal choisie, et raison « Sans objet » écrite en double.
+- Voisins : `tests/e2e/portfolio.spec.ts` → 1 passed ; `tests/unit-web` du portefeuille (`ux-portefeuille-priorites` et
+  autres) → 27 passed ; inventaires, accès, garde des onglets, couleurs sombres, essais BAO-16 → 19 fichiers, 441 passed
+  après correction de l'e2e (la garde `onglets-projet-garde` a d'abord relevé un clic direct sur « Dépendances », libellé
+  aussi présent dans la barre du projet : remplacé par « Charge partagée », onglet du portefeuille seulement).
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes.
+- Mutations (6, toutes tuées) : P1 projets non affichés gardés (5 rouges) ; P2 montant absent écrit 0 (survie, puis 1 rouge
+  avec l'essai unitaire ajouté) ; P3 sans objet écrit 0 (1 rouge) ; P4 devise du projet perdue (1) ; P5 portrait (1) ;
+  P6 raison doublée (1).
+
+Limites : synthèses écrites telles que le noyau les rend (texte déjà mis en forme) ; graphique d'avancement absent du
+fichier (Demande BAO-16-D4) ; colonne météo de BAO-7 non reprise (BAO-7 après BAO-16, hors mission).
+
+Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8) : « 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de
+`documents.exportPortfolio` dans `documents-exports.ts` ; lecture, groupe `portfolio` ; ajout seul. »
+
+### 2026-11-20 — session BAO-16, étape 4 (bouton « Imprimer ») — livrée sur `claude/bao-16-exports`
+
+UC servis : **UC-15** (tableau de bord imprimé) et **UC-21** (indicateurs imprimés) ; aucun UC clos. Tableau de bord et
+portefeuille seulement (D-262) : `MinutesPanel.tsx` non touché. Vérifiée après l'étape 2 (poussée en `a038d6a`).
+
+Fichiers attribués :
+- `src/renderer/components/print/PrintButton.tsx` (nouveau) : `printZone(root, win)` marque la zone
+  (`data-print-active`), pose `pos-printing` sur `<html>`, appelle `window.print()`, retire la marque à `afterprint` **et**
+  dans un `finally` ; `PrintButton` (`data-print="<zone>"`) ; `PrintHeading` (titre imprimé seulement).
+- `src/renderer/components/print/print.css` : règles sous `@media print` **et** `html.pos-printing` seulement : reste de la
+  fenêtre en `visibility: hidden` et retiré de la mise en page hors du chemin de la zone (`:has`) ; ancêtres de la zone
+  libérés (`overflow`, `height`, `max-height`) ; boutons `.btn`, `[data-print-hide]` et bulles cachés dans la zone ; page
+  claire et texte foncé par les jetons `--paper` / `--paper-text` et `color-scheme: light` (aucune couleur codée en dur :
+  garde `ui-sombre-couleurs` verte). Règles des graphiques de BAO-6 non recopiées.
+- Essais : `tests/unit-web/bao-16-imprimer.test.ts` (4, fausse fenêtre) ; `tests/e2e/bao-16-imprimer.spec.ts` (1).
+
+Passages bornés :
+- `src/renderer/features/projects/CockpitView.tsx` : le fragment qui enveloppe le tableau de bord devient
+  `<div data-print-root="dashboard">` (ligne existante modifiée, autorisée par la fiche) ; ajouts : un import,
+  `PrintHeading`, `PrintButton` dans la barre de l'étape 1.
+- `src/renderer/features/portfolio/PortfolioPage.tsx` : un import, `PrintButton` dans la barre (onglet « Indicateurs »
+  seulement) ; zone `data-print-root="portfolio"` autour de l'onglet (voir Demande BAO-16-D6 étendue).
+- Guides 04 et 07 : une phrase « Imprimer » ajoutée à chaque paragraphe BAO-16.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/unit-web/bao-16-imprimer.test.ts` sans `PrintButton.tsx` → « Cannot find module »,
+  « Test Files 1 failed, no tests » ; e2e sur un build sans les boutons → « 1 failed » (attente de `[data-print="dashboard"]`).
+- Vert : unitaire 4 passed ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-imprimer.spec.ts --trace off` → 1 passed. La sonde,
+  sous `page.emulateMedia({ media: 'print' })`, relève pendant l'appel : `pos-printing` sur `<html>`, seule la zone demandée
+  marquée, menu de l'espace `visibility: hidden`, titre imprimé « Tableau de bord — Refonte intranet » et encart « En retard »
+  visibles, thème sombre : titre, encart et texte secondaire foncés (luminance < 0,1 ; texte secondaire clair à l'écran,
+  > 0,3), fond clair, aucun bouton visible dans la zone, ancêtres `overflow: visible` et `max-height: none` ; après l'appel,
+  marque retirée. Rendu imprimé réel par `printToPDF` sur la page marquée : **2 pages**, « Dernières modifications » (dernier
+  encart) présent, ni menu, ni onglets du projet, ni « Exporter… », ni « Imprimer ». Même parcours pour le portefeuille.
+  Constat d'essai : `page.emulateMedia({ media: 'screen' })` impose l'écran à `printToPDF` ; l'essai rend la main par
+  `media: null`.
+- Voisins e2e : `bao-16-tableau-de-bord`, `bao-16-portefeuille`, `bao-16-imprimer`, `cockpit`, `dashboard`, `portfolio`,
+  `ui-sombre-contrastes`, `bao-6-graphiques` → 8 passed.
+- `npx vitest run tests/unit-web tests/unit/onglets-projet-garde.test.ts tests/unit/bao-16-*.test.ts tests/integration/bao-16-*.test.ts tests/integration/documents-export-vues.test.ts`
+  → 381 fichiers, 3 897 passed. `npm run typecheck` sans erreur (le code de page de l'e2e est écrit en texte : les e2e sont
+  vérifiés sans la bibliothèque DOM) ; `npm run lint:boundaries` conformes.
+- Mutations (6, toutes tuées) : S1 `finally` retiré (unitaire : 1 rouge) ; S2 première zone marquée au lieu de la zone
+  demandée (2) ; S3 écouteur `afterprint` laissé (1) ; S4 reste de la fenêtre non caché (e2e : « hidden » attendu,
+  « visible » reçu) ; S5 couleur du thème sombre gardée (e2e : survie d'abord, l'encart héritait sa couleur ; essai renforcé
+  par le texte secondaire, puis luminance 0,42 reçue, rouge) ; S6 défilement des ancêtres non libéré (e2e : « auto/auto »
+  reçu).
+
+Limites et point ouvert : la **boîte d'impression réelle sous Windows** n'est pas vérifiée (aucun écran ni Windows dans la
+session ; point ouvert pour le propriétaire, à la main) ; aucun défaut connu du port `src/main/**`, donc aucune Demande. Les
+couleurs de ton (rouge des retards, etc.) sont imprimées en texte foncé uniforme. Les graphiques imprimés gardent les règles
+de BAO-6.
+
+État de la mission dans cette session : étapes 1, 2 et 4 livrées sur la branche (étape 3 retirée, D-259). **Non intégrées au
+produit assemblé** : intégration, registre (`UC15.export-tableau-de-bord`, `UC21.export-indicateurs`, fichiers `bao16-*.ts`),
+journal des contrats et `docs/STATUS.md` restent à l'orchestrateur. Questions 2 et 3 : propositions appliquées en attendant,
+toujours ouvertes.
