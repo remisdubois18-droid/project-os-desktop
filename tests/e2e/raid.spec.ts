@@ -24,7 +24,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode RAID/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   const raid = page.locator('[data-raid="studio"]');
   await expect(raid.getByRole('checkbox', { name: 'Décision' })).toHaveCount(0);
   await raid.getByRole('button', { name: 'Ajouter un registre des problèmes (exemple à valider)' }).click();

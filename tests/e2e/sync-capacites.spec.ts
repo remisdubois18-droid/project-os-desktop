@@ -404,7 +404,7 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
 
   // Charge partagée : même règle.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await ongletProjet(page, 'Charge partagée');
+  await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const shared = page.locator('tr[data-resource="Claire"]');
   await expect(shared.getByLabel('Capacité partagée de Claire (j par semaine)')).toHaveValue('7');
   const saveShared = shared.getByRole('button', { name: 'Enregistrer' });
@@ -453,7 +453,7 @@ test('écrans de charge en équipe : « Enregistrer » renvoie au point une vale
   await soloRow.getByLabel('Capacité de Claire (j par semaine)').fill('5');
   await expect(soloRow.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
-  await ongletProjet(page, 'Charge partagée');
+  await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const soloShared = page.locator('tr[data-resource="Claire"]');
   await expect(soloShared.getByLabel('Capacité partagée de Claire (j par semaine)')).toHaveValue('4');
   await expect(soloShared.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();

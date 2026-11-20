@@ -57,7 +57,7 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: `Modifier « Agile d’essai » v${draft.version}` }).click();
   await ouvrirReglagesDetailles(page);
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByText('Suivi agile (sprints et points)').click();
   await page.getByLabel('Type qui représente le sprint').selectOption({ label: 'Sprint' });
   await page.getByLabel('Type qui porte les points').selectOption({ label: 'Élément du carnet' });
