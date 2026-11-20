@@ -4,7 +4,7 @@
  *      charge partagée, après rechargement) ; « Proposer à nouveau » dans la liste la rend ; rien n'est jamais fusionné ;
  *   2. en équipe : un Responsable de projet attribué sur UN projet tient la liste (inscrire, renommer, fusion confirmée, fusion défaite,
  *      refus) et retire une personne, avec confirmation (D-256) ; un Observateur la consulte seulement (ni bouton ni accès) ; l'Administrateur garde tout.
- * Dates écrites en dur (semaine du lundi 5 octobre 2026) : l'attendu est écrit, jamais recalculé par la fonction essayée.
+ * Dates calculées à partir du jour (semaine du prochain lundi, `testWeek`, R5-D1) : l'attendu est écrit, jamais recalculé par la fonction essayée.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -12,6 +12,26 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { holidayDates } from '../../src/core/domain/public-holidays';
+
+/**
+ * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
+ * le prochain lundi (jamais aujourd'hui), ou un lundi suivant si sa semaine compte un jour férié (la capacité en serait réduite).
+ * Une date fixe redevient passée, et un élément ouvert dont la fin est passée est compté « non planifié » (D-264, question 4) ;
+ * l'horloge du produit ne se fixe pas. L'attendu reste écrit à la main : seules les dates suivent le jour.
+ */
+function testWeek() {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const monday = new Date();
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  const week = () => [0, 1, 2, 3, 4].map((n) => iso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n, 12)));
+  while (week().some((d) => holidayDates(Number(d.slice(0, 4))).includes(d))) monday.setDate(monday.getDate() + 7);
+  const [mon, tue, wed, thu, fri] = week() as [string, string, string, string, string];
+  return { mon, tue, wed, thu, fri, monFr: `${mon.slice(8)}/${mon.slice(5, 7)}/${mon.slice(0, 4)}` };
+}
+const W = testWeek();
+
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,9 +62,9 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
   const chantier = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   const autre = await api<{ id: string }>(page, 'projects.create', { name: 'Autre', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (projectId: string, title: string, fields: Record<string, string | number>) => api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title, fields });
-  await action(chantier.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
-  await action(chantier.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
-  await action(autre.id, 'Recette', { responsable: 'J. Martin', charge: 2, echeance: '2026-10-06' });
+  await action(chantier.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: W.wed });
+  await action(chantier.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: W.thu });
+  await action(autre.id, 'Recette', { responsable: 'J. Martin', charge: 2, echeance: W.tue });
   return { chantier, autre };
 }
 
@@ -58,12 +78,12 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Chantier' }).first().click();
     await ongletProjet(page, 'Charge', { exact: true });
-    await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('3 j');
+    await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };
   const openShared = async () => {
     await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
     await page.getByRole('tab', { name: 'Charge partagée' }).click();
-    await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('3 j');
+    await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };
   const proposals = page.locator('[data-people="propositions"]');
   const dialog = page.getByRole('dialog');
@@ -86,8 +106,8 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await dialog.getByRole('button', { name: 'Ce sont deux personnes différentes' }).click();
   await expect(dialog).toBeHidden();
   await expect(proposals).toHaveCount(0);
-  await expect(page.locator('tr[data-resource="J. Martin"] td[data-period="2026-10-05"]')).toContainText('4 j');
-  await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('3 j');
+  await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('4 j');
+  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   const refused = await api<People>(page, 'people.list');
   expect(refused.people).toEqual([]);
   expect(refused.distinct).toMatchObject([{ names: ['J. Martin', 'Jean Martin'], decidedBy: 'Léa Test' }]);
@@ -95,7 +115,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
 
   // 3. Charge partagée : ni proposition, ni signalement « Écritures voisines » ; les deux ressources restent distinctes (6 j et 3 j).
   await openShared();
-  await expect(page.locator('tr[data-resource="J. Martin"] td[data-period="2026-10-05"]')).toContainText('6 j');
+  await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('6 j');
   await expect(proposals).toHaveCount(0);
   await expect(page.getByText('Écritures voisines comptées comme des ressources distinctes')).toHaveCount(0);
 
@@ -141,7 +161,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await expect(confirm).toBeHidden();
   await expect(people.locator('[data-people="liste"] tr[data-person="Jean Martin"] li[data-alias="J. Martin"]')).toBeVisible();
   await people.getByRole('button', { name: 'Fermer' }).click();
-  await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('9 j');
+  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('9 j');
   await expect(page.locator('tr[data-resource="J. Martin"]')).toHaveCount(0);
   await app.close();
 });
@@ -211,7 +231,7 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste et
   await expect(confirm.getByRole('button', { name: 'Ce sont deux personnes différentes' })).toBeVisible();
   await confirm.getByRole('button', { name: 'Fusionner', exact: true }).click();
   await expect(confirm).toBeHidden();
-  await expect(page.locator('tr[data-resource="Jean Martin"] td[data-period="2026-10-05"]')).toContainText('7 j');
+  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('7 j');
   const merged = await api<People>(page, 'people.list');
   expect(merged.people.find((p) => p.name === 'Jean Martin')).toMatchObject({ aliases: [{ name: 'J. Martin', confirmedBy: 'Rita Chef' }] });
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
@@ -220,7 +240,7 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste et
   await undo.getByRole('button', { name: 'Défaire la fusion', exact: true }).click();
   await expect(undo).toBeHidden();
   await people.getByRole('button', { name: 'Fermer' }).click();
-  await expect(page.locator('tr[data-resource="J. Martin"] td[data-period="2026-10-05"]')).toContainText('4 j');
+  await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('4 j');
   // Refus mémorisé par Rita.
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
   await confirm.getByRole('button', { name: 'Ce sont deux personnes différentes' }).click();
