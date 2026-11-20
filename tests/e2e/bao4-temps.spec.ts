@@ -192,6 +192,18 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   await page.keyboard.press('ArrowUp');
   await expect(cell(page, 'A-3 Bilan', 'dimanche 22 novembre')).toBeFocused();
   await shot(page, 'bao4-temps-06-cases-fermees', { hideNotifications: true });
+
+  // Étape 2 — l'onglet « Charge » compte le reste à faire d'un élément qui a des temps (8 j prévus, 3 j passés : 5 j), la charge
+  // entière d'un élément sans temps (« Bilan », 1 j), et le dit.
+  const suite = await api<{ id: string }>(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Suite', fields: { responsable: 'Claire', charge: 8 } });
+  await api(page, 'timesheets.setFor', { projectId: w.project.id, personId: w.person('Claire'), entries: [{ itemId: suite.id, day: WED, quantity: 3 }] });
+  await ongletProjet(page, 'Charge', { exact: true });
+  const unscheduled = page.locator('[data-finance="non-planifiee"] li');
+  await expect(unscheduled.filter({ hasText: 'Suite' })).toContainText(': 5 j');
+  await expect(unscheduled.filter({ hasText: 'Bilan' })).toContainText(': 1 j');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('compte pour son reste à faire, réparti du lendemain du');
+  await expect(page.locator('[data-finance="explications-charge"]')).not.toContainText('pas de « reste à faire » calculé');
+  await shot(page, 'bao4-temps-07-charge-reste', { hideNotifications: true });
   await app.close();
 });
 
@@ -247,7 +259,7 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   const table = page.locator('[data-timesheets="tableau"]');
   const migration = table.locator('tbody tr[data-item="A-1"]');
   await expect(migration.locator('[data-col="realise"]')).toHaveText('4');
-  await expect(migration.locator('[data-col="mes-temps"]')).toHaveText('1');
+  await expect(migration.locator('[data-col="mes-temps"]')).toHaveText('1 sur 10 prévus pour moi');
   await expect(table.locator('details')).toHaveCount(0);
   await expect(table).not.toContainText('Paul');
   // Claire est en charge de « Migration » : elle peut en réestimer le reste, pas celui de « Recette ».
@@ -261,7 +273,8 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   await openTab(page);
   const detail = page.locator('[data-timesheets="tableau"] tbody tr[data-item="A-1"] details');
   await detail.locator('summary').click();
-  await expect(detail.locator('li')).toHaveText(['Claire : 1 j', 'Paul : 3 j']);
+  // Étape 2 : le prévu de la personne en charge (part × charge ; sans affectation, tout le prévu) à côté de son réalisé.
+  await expect(detail.locator('li')).toHaveText(['Claire : 1 j passé, 10 j prévus', 'Paul : 3 j']);
   await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Claire' });
   await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Claire');
   await expect(cell(page, 'A-1 Migration', 'mardi 17 novembre')).toHaveValue('1');
@@ -317,7 +330,7 @@ test('espace d’équipe : chacun voit et saisit les siens, le Responsable de pr
   await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeDisabled();
   await expect(cell(page, 'A-3 Visa', 'lundi 16 novembre')).toHaveValue('1');
   const veraTable = page.locator('[data-timesheets="tableau"]');
-  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="mes-temps"]')).toHaveText('1');
+  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="mes-temps"]')).toHaveText('1 sur 3 prévus pour moi');
   await expect(veraTable.locator('tbody tr[data-item="A-1"] [data-col="mes-temps"]')).toHaveText('0,5');
   // Réestimation : offerte sur « Visa » seulement ; le détail par personne ne lui est pas rendu.
   await expect(veraTable.getByRole('button', { name: 'Réestimer' })).toHaveCount(1);
