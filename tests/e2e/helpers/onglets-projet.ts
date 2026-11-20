@@ -78,8 +78,10 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
   const liste = barre(page);
   // `cle` (valeur de `data-tab`, ex. `view:documents`) : seulement pour deux onglets homonymes de la barre du projet
   // (D-262) ; le nom reste écrit pour le message et doit être celui de l'onglet visé.
-  const parCle = (racine: Locator, attribut: string) => racine.locator(`[${attribut}="${cle}"]`);
-  const onglet = cle ? parCle(liste, 'data-tab').and(liste.getByRole('tab', { name: nom, exact })) : liste.getByRole('tab', { name: nom, exact });
+  // Dans la barre, la clé est la valeur de `data-tab` ; dans le menu « Plus », l'entrée porte `data-testid="plus:<clé>"`
+  // (`ProjectTabBar.tsx`).
+  const parCle = (racine: Locator, valeur: string, attribut: string) => racine.locator(`[${attribut}="${valeur}"]`);
+  const onglet = cle ? parCle(liste, cle, 'data-tab').and(liste.getByRole('tab', { name: nom, exact })) : liste.getByRole('tab', { name: nom, exact });
   const cherche = `ongletProjet(« ${nom} »${exact ? ', exact' : ''}${cle ? `, clé ${cle}` : ''})`;
   let definitive: Error | null = null;
   try {
@@ -101,7 +103,7 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
       if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click();
       await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: 2_000 });
       const menu = await menuPlus(page, plus);
-      const entree = cle ? parCle(menu, 'data-testid').and(menu.getByRole('menuitem', { name: nom, exact })) : menu.getByRole('menuitem', { name: nom, exact });
+      const entree = cle ? parCle(menu, `plus:${cle}`, 'data-testid').and(menu.getByRole('menuitem', { name: nom, exact })) : menu.getByRole('menuitem', { name: nom, exact });
       const entrees = await entree.count();
       if (entrees > 1) {
         const noms = (await entree.allTextContents()).map((t) => `« ${t.trim()} »`).join(', ');
