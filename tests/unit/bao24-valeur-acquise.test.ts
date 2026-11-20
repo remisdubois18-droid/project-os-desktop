@@ -1,0 +1,369 @@
+/**
+ * BAO-24 étape 1 — valeur acquise, calcul pur (UC-18). Valeurs écrites À LA MAIN d'après le cas chiffré de la fiche
+ * (`docs/chantiers/BAO-24-VALEUR-ACQUISE.md`, « Règles de calcul »), puis les cas de bord demandés : projet en avance, en
+ * retard, en dépassement, tâche terminée, non commencée, date d'état avant le début et après la fin, sans coût réel,
+ * période vide, éléments écartés.
+ *
+ * Fuseau forcé à UTC−3 le temps de l'essai : une date lue par `new Date(...)` en heure locale décalerait les périodes.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  computeEarnedValue,
+  type EarnedValueInput,
+  type EarnedValueLineInput,
+  type EarnedValueTaskInput,
+} from '../../src/core/finance';
+import { calendarFor } from '../../src/core/domain/workcal-resolve';
+
+let savedTz: string | undefined;
+beforeAll(() => {
+  savedTz = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+});
+afterAll(() => {
+  if (savedTz === undefined) delete process.env.TZ;
+  else process.env.TZ = savedTz;
+});
+
+/** Cas chiffré de la fiche : période mois, jours du calendrier. */
+const T1: EarnedValueTaskInput = {
+  cost: 3000,
+  shares: { '2026-01': 1000, '2026-02': 1000, '2026-03': 1000 },
+  done: true,
+  actuals: [
+    { date: '2026-01-31', amount: 1100 },
+    { date: '2026-02-27', amount: 1100 },
+    { date: '2026-03-10', amount: 1100 },
+  ],
+};
+const T2: EarnedValueTaskInput = {
+  cost: 2000,
+  shares: { '2026-03': 1000, '2026-04': 1000 },
+  done: false,
+  spent: 1,
+  remaining: 3,
+  actuals: [
+    { date: '2026-03-05', amount: 300 },
+    { date: '2026-03-25', amount: 300 },
+  ],
+};
+const L: EarnedValueLineInput = { planned: 1000, actual: 400, date: '2026-02-15', done: false };
+
+function caseOf(asOf: string, over: Partial<EarnedValueInput> = {}): EarnedValueInput {
+  return { asOf, periodKind: 'month', calendar: null, tasks: [T1, T2], lines: [L], ...over };
+}
+
+describe('BAO-24 — cas chiffré de la fiche', () => {
+  it('date d’état 2026-03-31 : VP 5 000, VA 3 500, CR 4 300, CPI 0,81, SPI 0,70, projection 7 371,43', () => {
+    const r = computeEarnedValue(caseOf('2026-03-31'));
+    expect(r.plannedValue).toBe(5000);
+    expect(r.earnedValue).toBe(3500);
+    expect(r.actualCost).toBe(4300);
+    expect(r.costVariance).toBe(-800);
+    expect(r.scheduleVariance).toBe(-1500);
+    expect(r.cpi).toBe(0.81);
+    expect(r.spi).toBe(0.7);
+    expect(r.budgetAtCompletion).toBe(6000);
+    // 6 000 ÷ (3 500 ÷ 4 300) = 7 371,428… : calculée sur le CPI non arrondi.
+    expect(r.estimateAtCompletion).toBe(7371.43);
+    expect(r.excluded).toEqual([]);
+  });
+
+  it('séries cumulées par mois : prévu, réalisé jusqu’à la date d’état, acquis à la période de la date d’état', () => {
+    const r = computeEarnedValue(caseOf('2026-03-31'));
+    expect(r.periods.map((p) => p.key)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04']);
+    expect(r.periods.map((p) => p.status)).toEqual(['past', 'past', 'current', 'future']);
+    expect(r.periods.map((p) => p.planned)).toEqual([1000, 2000, 2000, 1000]);
+    expect(r.periods.map((p) => p.plannedCumulative)).toEqual([1000, 3000, 5000, 6000]);
+    expect(r.periods.map((p) => p.actual)).toEqual([1100, 1500, 1700, null]);
+    expect(r.periods.map((p) => p.actualCumulative)).toEqual([1100, 2600, 4300, null]);
+    expect(r.periods.map((p) => p.earnedCumulative)).toEqual([null, null, 3500, null]);
+  });
+
+  it('date d’état 2026-03-16 : mars compté 16/31 (jours du calendrier), réalisé daté jusqu’au 16 inclus', () => {
+    const r = computeEarnedValue(caseOf('2026-03-16'));
+    // VP = 1 000 + 1 000 (T1 jan., fév.) + 1 000 (ligne du 15/02) + 16/31 × 1 000 (T1 mars) + 16/31 × 1 000 (T2 mars)
+    //    = 3 000 + 32 000 / 31 = 4 032,258… → 4 032,26
+    expect(r.plannedValue).toBe(4032.26);
+    expect(r.earnedValue).toBe(3500);
+    // CR = 3 300 (T1) + 300 (T2 du 05/03 ; celui du 25/03 est après) + 400 (ligne) = 4 000
+    expect(r.actualCost).toBe(4000);
+    expect(r.costVariance).toBe(-500);
+    expect(r.scheduleVariance).toBe(-532.26);
+    expect(r.cpi).toBe(0.88); // 3 500 ÷ 4 000 = 0,875
+    expect(r.spi).toBe(0.87); // 3 500 ÷ 4 032,26 = 0,868…
+    expect(r.estimateAtCompletion).toBe(6857.14); // 6 000 × 4 000 ÷ 3 500
+    expect(r.periods.find((p) => p.key === '2026-03')!.actual).toBe(1400);
+    expect(r.periods.find((p) => p.key === '2026-03')!.status).toBe('current');
+  });
+});
+
+describe('BAO-24 — jours de travail et bornes de la tâche', () => {
+  const march: EarnedValueTaskInput = { cost: 1000, shares: { '2026-03': 1000 }, done: false, actuals: [] };
+
+  it('jours de travail (lundi à vendredi) : 11 jours sur 22 au 16 mars → la moitié', () => {
+    const cal = calendarFor(null, { team: null, people: [], project: null }).calendar;
+    const r = computeEarnedValue({ asOf: '2026-03-16', periodKind: 'month', calendar: cal, tasks: [march], lines: [] });
+    expect(r.plannedValue).toBe(500);
+  });
+
+  it('tâche finie avant la date d’état dans la période en cours : comptée entière, pas au prorata du mois', () => {
+    const t = { ...march, start: '2026-03-01', end: '2026-03-10' };
+    const r = computeEarnedValue({ asOf: '2026-03-16', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.plannedValue).toBe(1000);
+    const sansBornes = computeEarnedValue({ asOf: '2026-03-16', periodKind: 'month', calendar: null, tasks: [march], lines: [] });
+    expect(sansBornes.plannedValue).toBe(516.13); // 16/31 × 1 000
+  });
+
+  it('calendrier propre à la tâche : il prime sur celui du calcul', () => {
+    const cal = calendarFor(null, { team: null, people: [], project: null }).calendar;
+    const r = computeEarnedValue({ asOf: '2026-03-16', periodKind: 'month', calendar: null, tasks: [{ ...march, calendar: cal }], lines: [] });
+    expect(r.plannedValue).toBe(500);
+  });
+
+  it('période semaine : clé du lundi, prorata des jours de la semaine', () => {
+    const t: EarnedValueTaskInput = { cost: 700, shares: { '2026-03-09': 700 }, done: false, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2026-03-11', periodKind: 'week', calendar: null, tasks: [t], lines: [] });
+    expect(r.periods.map((p) => p.key)).toEqual(['2026-03-09']);
+    expect(r.plannedValue).toBe(300); // lundi, mardi, mercredi : 3/7 × 700
+  });
+});
+
+describe('BAO-24 — situations du projet', () => {
+  it('projet en avance et sous le coût : SPI et CPI au-dessus de 1', () => {
+    const t: EarnedValueTaskInput = { cost: 1000, shares: { '2026-03': 1000 }, done: true, actuals: [{ date: '2026-03-10', amount: 500 }] };
+    const r = computeEarnedValue({ asOf: '2026-03-16', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.plannedValue).toBe(516.13);
+    expect(r.earnedValue).toBe(1000);
+    expect(r.actualCost).toBe(500);
+    expect(r.spi).toBe(1.94); // 1 000 ÷ 516,13
+    expect(r.cpi).toBe(2);
+    expect(r.estimateAtCompletion).toBe(500);
+  });
+
+  it('tâche non commencée (0 %) et terminée (100 %) : règle 0/100 sans reste à faire', () => {
+    const todo: EarnedValueTaskInput = { cost: 400, shares: { '2026-01': 400 }, done: false, actuals: [] };
+    const done: EarnedValueTaskInput = { cost: 600, shares: { '2026-01': 600 }, done: true, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2026-02-10', periodKind: 'month', calendar: null, tasks: [todo, done], lines: [] });
+    expect(r.earnedValue).toBe(600);
+    expect(r.plannedValue).toBe(1000);
+  });
+
+  it('terminée avec un reste à faire saisi : 100 % (la catégorie « terminé » prime)', () => {
+    const t: EarnedValueTaskInput = { cost: 1000, shares: { '2026-01': 1000 }, done: true, spent: 1, remaining: 3, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2026-02-10', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.earnedValue).toBe(1000);
+  });
+
+  it('reste à faire saisi mais temps passé et reste nuls : règle 0/100', () => {
+    const t: EarnedValueTaskInput = { cost: 1000, shares: { '2026-01': 1000 }, done: false, spent: 0, remaining: 0, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2026-02-10', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.earnedValue).toBe(0);
+  });
+
+  it('ligne budgétaire terminée : son prévu est acquis', () => {
+    const r = computeEarnedValue({
+      asOf: '2026-03-31',
+      periodKind: 'month',
+      calendar: null,
+      tasks: [],
+      lines: [{ planned: 800, actual: 900, date: '2026-03-02', done: true }],
+    });
+    expect(r.earnedValue).toBe(800);
+    expect(r.plannedValue).toBe(800);
+    expect(r.actualCost).toBe(900);
+    expect(r.cpi).toBe(0.89);
+  });
+
+  it('ligne datée après la date d’état : ni son prévu ni son réalisé ne comptent encore', () => {
+    const r = computeEarnedValue({
+      asOf: '2026-03-31',
+      periodKind: 'month',
+      calendar: null,
+      tasks: [],
+      lines: [
+        { planned: 300, actual: 100, date: '2026-03-31', done: false },
+        { planned: 500, actual: 200, date: '2026-04-01', done: false },
+      ],
+    });
+    expect(r.plannedValue).toBe(300);
+    expect(r.actualCost).toBe(100);
+    expect(r.budgetAtCompletion).toBe(800);
+    expect(r.periods.map((p) => [p.key, p.planned, p.actual])).toEqual([
+      ['2026-03', 300, 100],
+      ['2026-04', 500, null],
+    ]);
+    // Dans la période en cours : une ligne datée après la date d'état n'entre pas dans le réalisé de la période.
+    const mid = computeEarnedValue({
+      asOf: '2026-03-16',
+      periodKind: 'month',
+      calendar: null,
+      tasks: [],
+      lines: [{ planned: 300, actual: 100, date: '2026-03-20', done: false }],
+    });
+    expect(mid.periods.map((p) => [p.key, p.status, p.planned, p.actual])).toEqual([['2026-03', 'current', 300, 0]]);
+    expect(mid.plannedValue).toBe(0);
+  });
+
+  it('date d’état avant le début : rien de prévu, rien de dépensé, indices non calculables', () => {
+    const t: EarnedValueTaskInput = { cost: 3000, shares: { '2026-01': 3000 }, done: false, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2025-11-15', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.plannedValue).toBe(0);
+    expect(r.earnedValue).toBe(0);
+    expect(r.actualCost).toBe(0);
+    expect(r.costVariance).toBe(0);
+    expect(r.scheduleVariance).toBe(0);
+    expect(r.cpi).toBeNull();
+    expect(r.spi).toBeNull();
+    expect(r.estimateAtCompletion).toBeNull();
+    expect(r.budgetAtCompletion).toBe(3000);
+    expect(r.periods.map((p) => [p.key, p.status])).toEqual([
+      ['2025-11', 'current'],
+      ['2025-12', 'future'],
+      ['2026-01', 'future'],
+    ]);
+  });
+
+  it('date d’état après la fin : la VP vaut le budget à l’achèvement', () => {
+    const r = computeEarnedValue(caseOf('2026-06-30'));
+    expect(r.plannedValue).toBe(6000);
+    expect(r.budgetAtCompletion).toBe(6000);
+    expect(r.spi).toBe(0.58); // 3 500 ÷ 6 000
+    expect(r.actualCost).toBe(4300); // tout le réalisé daté : 3 300 + 600 + 400
+    expect(r.periods.map((p) => p.key)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']);
+    expect(r.periods.at(-1)!.earnedCumulative).toBe(3500);
+    expect(r.periods.at(-1)!.plannedCumulative).toBe(6000);
+  });
+
+  it('sans coût réel : CPI et projection non calculables (jamais 0 ni l’infini), SPI calculé', () => {
+    const t: EarnedValueTaskInput = { cost: 1000, shares: { '2026-01': 1000 }, done: false, spent: 1, remaining: 1, actuals: [] };
+    const r = computeEarnedValue({ asOf: '2026-02-01', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    expect(r.actualCost).toBe(0);
+    expect(r.cpi).toBeNull();
+    expect(r.estimateAtCompletion).toBeNull();
+    expect(r.spi).toBe(0.5);
+    expect(r.explanations.find((e) => e.key === 'cpi')!.text).toMatch(/non calculable/);
+    expect(r.explanations.find((e) => e.key === 'estimateAtCompletion')!.text).toMatch(/non calculable/);
+  });
+
+  it('période vide : ligne de série à zéro, cumul reporté', () => {
+    const t: EarnedValueTaskInput = { cost: 2000, shares: { '2026-01': 1000, '2026-03': 1000 }, done: false, actuals: [{ date: '2026-01-05', amount: 200 }] };
+    const r = computeEarnedValue({ asOf: '2026-03-31', periodKind: 'month', calendar: null, tasks: [t], lines: [] });
+    const feb = r.periods.find((p) => p.key === '2026-02')!;
+    expect(feb.planned).toBe(0);
+    expect(feb.plannedCumulative).toBe(1000);
+    expect(feb.actual).toBe(0);
+    expect(feb.actualCumulative).toBe(200);
+  });
+
+  it('aucun élément : zéros, indices non calculables, aucune période', () => {
+    const r = computeEarnedValue({ asOf: '2026-03-31', periodKind: 'month', calendar: null, tasks: [], lines: [] });
+    expect(r.budgetAtCompletion).toBe(0);
+    expect(r.cpi).toBeNull();
+    expect(r.spi).toBeNull();
+    expect(r.periods).toEqual([]);
+  });
+});
+
+describe('BAO-24 — éléments écartés, avec leur raison', () => {
+  it('annulée, sans date, sans coût, sans avancement : hors de tous les chiffres, réalisé écarté dit', () => {
+    const tasks: EarnedValueTaskInput[] = [
+      T1,
+      { cost: 500, shares: { '2026-01': 500 }, done: true, cancelled: true, actuals: [{ date: '2026-01-10', amount: 50 }] },
+      { cost: 500, shares: null, done: false, actuals: [{ date: '2026-01-10', amount: 70 }] },
+      { cost: 0, shares: { '2026-01': 0 }, done: false, actuals: [] },
+      { cost: null, shares: null, done: false, actuals: [] },
+      { cost: 500, shares: { '2026-01': 500 }, done: null, actuals: [] },
+    ];
+    const lines: EarnedValueLineInput[] = [
+      { planned: 300, actual: 20, date: null, done: false },
+      { planned: 300, actual: 300, date: '2026-01-10', done: true, cancelled: true },
+      { planned: null, actual: null, date: '2026-01-10', done: false },
+    ];
+    const r = computeEarnedValue({ asOf: '2026-03-31', periodKind: 'month', calendar: null, tasks, lines });
+    expect(r.budgetAtCompletion).toBe(3000);
+    expect(r.plannedValue).toBe(3000);
+    expect(r.earnedValue).toBe(3000);
+    expect(r.actualCost).toBe(3300);
+    const ex = (kind: string, reason: string) => r.excluded.find((e) => e.kind === kind && e.reason === reason);
+    expect(ex('task', 'cancelled')).toMatchObject({ count: 1, actualAmount: 50 });
+    expect(ex('task', 'undated')).toMatchObject({ count: 1, actualAmount: 70 });
+    expect(ex('task', 'noCost')).toMatchObject({ count: 2, actualAmount: 0 });
+    expect(ex('task', 'noProgress')).toMatchObject({ count: 1, actualAmount: 0 });
+    expect(ex('line', 'undated')).toMatchObject({ count: 1, actualAmount: 20 });
+    expect(ex('line', 'cancelled')).toMatchObject({ count: 1, actualAmount: 300 });
+    expect(ex('line', 'noCost')).toMatchObject({ count: 1, actualAmount: 0 });
+    expect(r.excluded).toHaveLength(7);
+    for (const e of r.excluded) expect(e.text.length).toBeGreaterThan(0);
+  });
+
+  it('réalisé sans date d’une tâche comptée : écarté du coût réel, et dit', () => {
+    const t: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 90 }] };
+    const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [t, T2] });
+    expect(r.actualCost).toBe(4300);
+    expect(r.excluded).toEqual([expect.objectContaining({ kind: 'actual', reason: 'undated', count: 1, actualAmount: 90 })]);
+  });
+
+  it('la sortie ne contient que des agrégats : aucune donnée d’entrée recopiée par élément', () => {
+    const r = computeEarnedValue(caseOf('2026-03-31'));
+    expect(Object.keys(r).sort()).toEqual(
+      [
+        'actualCost',
+        'asOf',
+        'budgetAtCompletion',
+        'calendarDays',
+        'costVariance',
+        'cpi',
+        'earnedValue',
+        'estimateAtCompletion',
+        'excluded',
+        'explanations',
+        'periodKind',
+        'periods',
+        'plannedValue',
+        'scheduleVariance',
+        'spi',
+      ].sort(),
+    );
+  });
+});
+
+describe('BAO-24 — explications écrites', () => {
+  it('une explication par chiffre, avec la règle et les montants en français', () => {
+    const r = computeEarnedValue(caseOf('2026-03-31'));
+    expect(r.explanations.map((e) => e.key)).toEqual([
+      'plannedValue',
+      'earnedValue',
+      'actualCost',
+      'costVariance',
+      'scheduleVariance',
+      'cpi',
+      'spi',
+      'budgetAtCompletion',
+      'estimateAtCompletion',
+    ]);
+    // `formatAmount` sépare les milliers par une espace insécable : on la ramène à une espace simple pour comparer.
+    const text = (k: string) => r.explanations.find((e) => e.key === k)!.text.replace(/\u00a0/g, ' ');
+    expect(text('plannedValue')).toContain('5 000');
+    expect(text('plannedValue')).toContain('31/03/2026');
+    expect(text('plannedValue')).toContain('jours du calendrier');
+    expect(text('cpi')).toContain('0,81');
+    expect(text('cpi')).toContain('moins de 1 : plus cher que prévu');
+    expect(text('spi')).toContain('0,70');
+    expect(text('spi')).toContain('moins de 1 : en retard sur le prévu');
+    expect(text('costVariance')).toContain('−800');
+    expect(text('estimateAtCompletion')).toContain('7 371,43');
+    expect(r.calendarDays).toBe(true);
+  });
+
+  it('jours de travail lus : l’explication ne parle pas de jours du calendrier', () => {
+    const cal = calendarFor(null, { team: null, people: [], project: null }).calendar;
+    const r = computeEarnedValue(caseOf('2026-03-16', { calendar: cal }));
+    expect(r.calendarDays).toBe(false);
+    expect(r.explanations.find((e) => e.key === 'plannedValue')!.text).toContain('jours de travail');
+  });
+
+  it('date d’état invalide : erreur explicite', () => {
+    expect(() => computeEarnedValue(caseOf('2026-02-30'))).toThrow(/date d’état/i);
+  });
+});
