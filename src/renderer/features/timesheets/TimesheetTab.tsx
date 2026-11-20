@@ -29,7 +29,7 @@ import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { applyEnd, buildReplan, loadReplan, replanCandidates, type ReplanEntry } from './replan';
+import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
 import { ReplanView } from './ReplanView';
 import {
   cancelledVarianceText,
@@ -287,6 +287,14 @@ function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
     (n) => n.some((x) => (x.projectId === projectId && !x.action.startsWith('timesheets.')) || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
+  // Relance 6 (r2) : parts des affectations lues une fois par ouverture de l'onglet (dès qu'il y a un candidat), jamais à chaque changement
+  // de candidats ; relues seulement quand une affectation du projet change.
+  const hasCandidates = candidates.length > 0;
+  const shares = useQuery(
+    () => (hasCandidates ? loadShares(projectId) : Promise.resolve(null)),
+    [projectId, hasCandidates],
+    (n) => hasCandidates && n.some((x) => x.entityKind === 'resource_assignment' && (x.projectId === projectId || x.projectId === null)),
+  );
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<ReadonlyMap<string, ApiError>>(new Map());
@@ -295,9 +303,9 @@ function ReplanSection({ data, ctx }: { data: Loaded; ctx: ProjectContext }) {
   const list = useMemo(
     () =>
       loaded
-        ? buildReplan({ def: ctx.method.definition, summary: data.summary, items: loaded.items, workload: loaded.workload, calendars: data.calendars, people: loaded.people, assignments: loaded.assignments })
+        ? buildReplan({ def: ctx.method.definition, summary: data.summary, items: loaded.items, workload: loaded.workload, calendars: data.calendars, people: loaded.people, assignments: shares.data ?? null })
         : null,
-    [loaded, ctx.method.definition, data.summary, data.calendars],
+    [loaded, ctx.method.definition, data.summary, data.calendars, shares.data],
   );
   if (!q.data || list === null || list.text === null) return null;
   const apply = async (e: ReplanEntry, date: string) => {

@@ -11,14 +11,14 @@
  *   positif**. L'alerte porte sur un élément, jamais sur une personne ;
  * - **P1 « au rythme prévu »** : rythme = prévu ÷ jours de travail de la période prévue (début → fin) ; nouvelle fin = le jour de travail où
  *   le reste est épuisé à ce rythme, à partir du jour du serveur **inclus** (règle de R-a) ;
- * - **P2 « selon la capacité »** : rythme = capacité saisie (unité et période de la méthode) ÷ jours de travail de la **première période
- *   entière** (semaine ou mois) qui commence le jour du serveur ou après et qui a des jours de travail ouverts (relecture m3 : une période
- *   entamée, ou fermée, fausserait le rythme) ; même calcul. La capacité ne tient pas compte des autres charges de la personne ;
+ * - **P2 « selon la capacité »** : rythme = capacité saisie (unité et période de la méthode) ÷ jours de travail d'une **période normale** :
+ *   la première période entière (semaine ou mois) qui commence le jour du serveur ou après, comptée sur le rythme de travail seul, sans
+ *   fermeture ni jour férié (relecture m3, relance 6 r1 : une période entamée, fermée ou réduite fausserait le rythme) ; même calcul, et les
+ *   jours fermés ne comptent pas à l'épuisement. La capacité ne tient pas compte des autres charges de la personne ;
  * - jours de travail : ceux de la personne en charge, sinon de l'équipe (`workloadDaysResolver`, appelant) ; jours non lus : chaque jour du
  *   calendrier compte. Une demi-journée compte 0,5 (`workWeight`, même poids que la charge). Hors des années 2000 à 2999, un jour compte en
  *   jour du calendrier, comme dans la charge (`capacityOf`) ;
- * - bornes (relecture m4) : le reste s'épuise dans les **10 ans** à partir du jour du serveur, et la période de P2 se cherche sur 10 ans,
- *   sinon aucune proposition, avec une phrase ;
+ * - bornes (relecture m4) : le reste s'épuise dans les **10 ans** à partir du jour du serveur, sinon aucune proposition, avec une phrase ;
  * - aucune proposition calculable : la phrase dit pourquoi ; **jamais de date inventée**.
  * La date retenue s'écrit par la modification ordinaire de l'élément (`items.update`), par une personne qui en a le droit.
  */
@@ -26,7 +26,7 @@ import type { WorkloadConfig } from '../contracts/api/finance';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
-import { MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
+import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance/format';
 import { periodOf, usableDate, workloadDateKeys } from '../finance/workload';
 import type { SummaryStatus } from './summary';
@@ -95,9 +95,8 @@ export interface ProposeInput {
 /** Une proposition : une date et le rythme employé, ou aucune date et la raison. La phrase dit toujours les nombres employés. */
 export type DateProposal = { date: string; rhythm: number; text: string } | { date: null; text: string };
 
-/** Horizon des propositions (relecture m4) : 10 ans de jours à partir du jour du serveur, et 10 ans de périodes pour P2. */
+/** Horizon des propositions (relecture m4) : 10 ans de jours à partir du jour du serveur. */
 export const REPLAN_HORIZON_DAYS = 3653;
-const HORIZON_PERIODS = { week: 522, month: 120 } as const;
 /** Un calendrier ne se lit que de 2000 à 2999 (`workdays.ts`) : hors de ces années, un jour compte en jour du calendrier (règle de la charge). */
 const inCalendar = (iso: string): boolean => iso >= MIN_DATE && iso <= MAX_DATE;
 const weightOf = (cal: WorkCalendar | null, iso: string): number => (cal && inCalendar(iso) ? workWeight(cal, iso) : 1);
@@ -179,10 +178,11 @@ function byCapacity(input: ProposeInput): DateProposal {
   }
   const kind = input.capacity.period;
   const window = rhythmWindow(input.calendar, kind, input.asOf);
-  const none = kind === 'week' ? 'aucune semaine entière' : 'aucun mois entier';
-  if (window === null) return { date: null, text: `${label} : pas de proposition, ${none} avec des jours de travail dans les 10 ans à partir du ${formatDateFr(input.asOf)} (${input.daysLabel}).` };
+  const none = kind === 'week' ? 'aucune semaine' : 'aucun mois';
+  if (window === null) return { date: null, text: `${label} : pas de proposition, ${none} du rythme de travail n’a de jour travaillé (${input.daysLabel}).` };
   const { p, worked } = window;
-  const what = kind === 'week' ? `de la semaine du ${formatDateFr(p.start)}` : `du mois de ${p.label}`;
+  const what =
+    kind === 'week' ? `d’une semaine normale (rythme de la semaine du ${formatDateFr(p.start)}, sans fermeture ni jour férié)` : `du mois de ${p.label} selon le rythme (sans fermeture ni jour férié)`;
   return proposal(
     label,
     `${formatAmount(input.capacity.value)} ${input.unit} par ${input.capacity.period === 'week' ? 'semaine' : 'mois'} pour ${input.owner}, sur ${days(worked)} ${what} (${input.daysLabel})`,
@@ -193,17 +193,49 @@ function byCapacity(input: ProposeInput): DateProposal {
 }
 
 /**
- * Fenêtre du rythme de P2 (relecture m3) : la première période entière (semaine ou mois) qui commence le jour du serveur ou après et qui a
- * des jours de travail ouverts — jamais la période entamée (un jour de la fin de semaine dirait « toute la capacité en un jour »), jamais une
- * période fermée. `null` : aucune dans l'horizon (10 ans).
+ * Fenêtre du rythme de P2 (relecture m3, puis relance 6, r1) : la première période entière (semaine ou mois) qui commence le jour du serveur
+ * ou après — jamais la période entamée (un jour de la fin de semaine dirait « toute la capacité en un jour ») —, comptée sur le **rythme de
+ * travail seul** (`normalCalendar` : ni fermeture, ni jour férié, ni jour travaillé noté), comme la capacité réduite de la charge compare une
+ * période à son rythme (`capacityOf`, `averageWeekWeight` de `finance/workload.ts`) : une semaine elle-même réduite ne fausse plus le rythme.
+ * Semaine : **moyenne** des semaines du rythme en vigueur ce lundi-là (un rythme de deux semaines : leur moyenne). Mois : le mois selon le
+ * rythme. Jours non lus : chaque jour du calendrier compte. `null` : aucun jour travaillé dans le rythme (sans objet pour un rythme valide).
  */
 function rhythmWindow(cal: WorkCalendar | null, kind: 'week' | 'month', asOf: string): { p: ReturnType<typeof periodOf>; worked: number } | null {
   let p = periodOf(kind, asOf);
   if (p.start < asOf) p = periodOf(kind, fromDayNumber(dayNumber(p.end) + 1));
-  for (let i = 0; i < HORIZON_PERIODS[kind] && p.start <= MAX_DATE; i += 1) {
-    const worked = weightBetween(cal, p.start, p.end);
-    if (worked > 0) return { p, worked };
-    p = periodOf(kind, fromDayNumber(dayNumber(p.end) + 1));
+  const normal = cal === null ? null : normalCalendar(cal);
+  let worked: number;
+  if (kind === 'week' && cal !== null) {
+    const weeks = rhythmWeeksAt(cal, p.start);
+    worked = weightBetween(normal, p.start, fromDayNumber(dayNumber(p.start) + 7 * weeks - 1)) / weeks;
+  } else {
+    worked = weightBetween(normal, p.start, p.end);
   }
-  return null;
+  return worked > 0 ? { p, worked: roundAmount(worked) } : null;
+}
+
+/** Nombre de semaines (1 ou 2) du rythme en vigueur le jour `iso` (périodes de rythme, CAL-r) — même lecture que `averageWeekWeight`. */
+function rhythmWeeksAt(cal: WorkCalendar, iso: string): number {
+  const day = dayNumber(iso);
+  for (let i = cal.periods.length - 1; i >= 0; i -= 1) if (cal.periods[i]!.from <= day) return cal.periods[i]!.weeks.length;
+  return cal.weeks.length;
+}
+
+/**
+ * Le **rythme seul** d'un calendrier (sans fermetures, jours notés ni fériés), refait par `createWorkCalendar` à partir de ses semaines, de son
+ * ancre et de ses périodes : même technique que `rhythmOnly` de `finance/workload.ts` (non exportée ; demande R6-D1 pour l'importer).
+ */
+const NORMAL = new WeakMap<WorkCalendar, WorkCalendar>();
+function normalCalendar(cal: WorkCalendar): WorkCalendar {
+  let r = NORMAL.get(cal);
+  if (!r) {
+    const part = (m: number): 'day' | 'am' | 'pm' | null => (m === 3 ? 'day' : m === 1 ? 'am' : m === 2 ? 'pm' : null);
+    const rhythm = (weeks: readonly (readonly number[])[], anchor: number | null) => ({
+      weeks: weeks.map((w) => w.flatMap((m, i) => (part(m) ? [{ day: i + 1, part: part(m)! }] : []))),
+      ...(anchor !== null ? { anchor: fromDayNumber(anchor) } : {}),
+    });
+    r = createWorkCalendar({ ...rhythm(cal.weeks, cal.anchor), periods: cal.periods.map((x) => ({ from: fromDayNumber(x.from), ...rhythm(x.weeks, x.anchor) })) });
+    NORMAL.set(cal, r);
+  }
+  return r;
 }

@@ -90,7 +90,7 @@ describe('R-d — P2 « selon la capacité »', () => {
     const r = proposeEnd({ ...base, capacity: { value: 2, period: 'week' } });
     expect(r.capacity).toMatchObject({ date: '2026-10-28', rhythm: 0.4 });
     expect(r.capacity.text).toBe(
-      'Selon la capacité : 2 j par semaine pour Claire, sur 5 jours de travail de la semaine du 12/10/2026 (jours de Claire), soit 0,4 j par jour de travail ; les 6 j restants, comptés à partir du 08/10/2026 inclus, finissent le 28/10/2026. Cette capacité ne tient pas compte des autres charges de Claire.',
+      'Selon la capacité : 2 j par semaine pour Claire, sur 5 jours de travail d’une semaine normale (rythme de la semaine du 12/10/2026, sans fermeture ni jour férié) (jours de Claire), soit 0,4 j par jour de travail ; les 6 j restants, comptés à partir du 08/10/2026 inclus, finissent le 28/10/2026. Cette capacité ne tient pas compte des autres charges de Claire.',
     );
   });
 
@@ -112,7 +112,7 @@ describe('R-d — P2 « selon la capacité »', () => {
     const cal = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2026-10-05', to: '2026-10-08' }] });
     const r = proposeEnd({ ...base, asOf: '2026-10-09', calendar: cal, capacity: { value: 2, period: 'week' } }).capacity;
     expect(r).toMatchObject({ date: '2026-10-29', rhythm: 0.4 });
-    expect(r.text).toContain('sur 5 jours de travail de la semaine du 12/10/2026');
+    expect(r.text).toContain('sur 5 jours de travail d’une semaine normale (rythme de la semaine du 12/10/2026, sans fermeture ni jour férié)');
   });
 
   it('relecture m3 — semaine en cours entièrement fermée : le rythme vient de la semaine suivante, et les jours fermés ne comptent pas', () => {
@@ -120,14 +120,35 @@ describe('R-d — P2 « selon la capacité »', () => {
     const cal = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2026-10-05', to: '2026-10-09' }] });
     const r = proposeEnd({ ...base, asOf: '2026-10-05', calendar: cal, capacity: { value: 2, period: 'week' } }).capacity;
     expect(r).toMatchObject({ date: '2026-10-30', rhythm: 0.4 });
-    expect(r.text).toContain('sur 5 jours de travail de la semaine du 12/10/2026');
+    // Relance 6 (r1) : la semaine du lundi 5 commence le jour du serveur ; comptée sur le rythme seul, sa fermeture ne la réduit plus.
+    expect(r.text).toContain('sur 5 jours de travail d’une semaine normale (rythme de la semaine du 05/10/2026, sans fermeture ni jour férié)');
+  });
+
+  it('relance 6 (r1) — aujourd’hui vendredi 9, lundi 12 à jeudi 15 fermés : le rythme vient d’une semaine normale (0,4 j par jour), pas de la semaine du 12 réduite à un jour', () => {
+    // Règle de m3 : 2 j sur le seul vendredi 16 = 2 j par jour → 9 (2), 16 (4), 19 (6) : lundi 19 octobre. Règle : 0,4 j par jour,
+    // 15 jours de travail, les jours fermés ne comptent pas : 9 (1) ; 16 (2) ; 19-23 (7) ; 26-30 (12) ; 2, 3, 4 novembre (15) → mercredi 4 novembre.
+    // (La consigne de la coordination dit « fin vers le 29/10 » : c'est la fin sans les quatre jours fermés ; écart dit au journal.)
+    const cal = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2026-10-12', to: '2026-10-15' }] });
+    const r = proposeEnd({ ...base, asOf: '2026-10-09', calendar: cal, capacity: { value: 2, period: 'week' } }).capacity;
+    expect(r).toMatchObject({ date: '2026-11-04', rhythm: 0.4 });
+    expect(r.text).toContain('sur 5 jours de travail d’une semaine normale (rythme de la semaine du 12/10/2026, sans fermeture ni jour férié)');
+  });
+
+  it('relance 6 (r1) — jours fériés et jour travaillé noté ne changent pas la semaine normale ; rythme de deux semaines : leur moyenne', () => {
+    const holidays = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: () => ['2026-10-12', '2026-10-13'], worked: ['2026-10-17'] });
+    expect(proposeEnd({ ...base, calendar: holidays, capacity: { value: 2, period: 'week' } }).capacity).toMatchObject({ rhythm: 0.4 });
+    // Semaines de 5 et de 3 jours (ancre : lundi 5 octobre 2026) : semaine normale = 4 jours → 0,5 j par jour.
+    const two = createWorkCalendar({ weeks: [[1, 2, 3, 4, 5], [1, 2, 3]], anchor: '2026-10-05' });
+    const t = proposeEnd({ ...base, calendar: two, capacity: { value: 2, period: 'week' } }).capacity;
+    expect(t).toMatchObject({ rhythm: 0.5 });
+    expect(t.text).toContain('sur 4 jours de travail d’une semaine normale');
   });
 
   it('relecture m3 — capacité au mois : le premier mois entier (novembre quand on est le 8 octobre)', () => {
     // Novembre 2026 : 21 jours du lundi au vendredi ; 21 j par mois → 1 j par jour ; 6 j : 8, 9, 12, 13, 14, 15 → jeudi 15 octobre.
     const r = proposeEnd({ ...base, capacity: { value: 21, period: 'month' } }).capacity;
     expect(r).toMatchObject({ date: '2026-10-15', rhythm: 1 });
-    expect(r.text).toContain('sur 21 jours de travail du mois de novembre 2026');
+    expect(r.text).toContain('sur 21 jours de travail du mois de novembre 2026 selon le rythme (sans fermeture ni jour férié)');
   });
 });
 
@@ -155,7 +176,9 @@ describe('R-d — bornes (relecture m2 et m4)', () => {
     const r = proposeEnd({ ...base, calendar: shut, capacity: { value: 2, period: 'week' } });
     expect(r.pace.date).toBeNull();
     expect(r.pace.text).toContain('ne finissent pas dans les 10 ans');
-    expect(r.capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, aucune semaine entière avec des jours de travail dans les 10 ans à partir du 08/10/2026 (jours de Claire).' });
+    // Relance 6 (r1) : le rythme vient d'une semaine normale (0,4 j par jour) ; c'est l'épuisement qui ne tient pas dans les 10 ans.
+    expect(r.capacity.date).toBeNull();
+    expect(r.capacity.text).toBe('Selon la capacité : pas de proposition, les 6 j restants ne finissent pas dans les 10 ans à partir du 08/10/2026 à 0,4 j par jour de travail (jours de Claire).');
   });
 
   it('m4 — durée du cas extrême : 50 éléments, début en l’an 1001, reste immense, calendrier fermé jusqu’en 2999, en moins d’une seconde', () => {

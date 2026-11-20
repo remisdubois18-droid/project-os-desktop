@@ -11,10 +11,14 @@
  *
  * Relecture m4/m5 : seuls les éléments candidats (ouverts, reste positif) sont lus (`items.list` avec `ids`), et rien n'est lu sans
  * candidat ; la personne en charge est résolue par la liste des personnes (`people.list`, autres écritures comprises) pour ses jours et
- * sa capacité ; « plusieurs affectés » vient des affectations réelles (`resources.project`) ; la charge non lue dit « capacité non lue ».
+ * sa capacité ; « plusieurs affectés » vient des affectations réelles ; la charge non lue dit « capacité non lue ».
+ *
+ * Relance 6 (r2) : il n'existe aucune lecture des seules affectations sous les droits (`resources.project` et `resources.person` rendent
+ * aussi la charge, et le coût et les taux à qui a ce droit). `resources.project` est donc lu **à part** (`loadShares`), une fois par
+ * ouverture de l'onglet (et de nouveau seulement quand une affectation du projet change), jamais à chaque relecture des candidats ; seules
+ * les **parts** (nom et pourcentage) en sont gardées.
  */
 import type { WorkloadSummary } from '../../../core/contracts/api/finance';
-import type { ResourceItem } from '../../../core/contracts/api/resources';
 import type { TimesheetSummary } from '../../../core/contracts/api/timesheets';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -23,6 +27,7 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDateKeys, workloadDaysLabel, workloadDaysResolver } from '../../../core/finance/workload';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
+import { restOf } from '../../../core/resources';
 import { itemDates, lateItems, lateItemsText, proposeEnd, type DateProposal } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -34,8 +39,6 @@ export interface ReplanData {
   workload: WorkloadSummary | null;
   /** Liste des personnes (autres écritures comprises) ; `null` : non lue, les noms sont pris tels qu'écrits. */
   people: PeopleDirectory | null;
-  /** Affectations réelles des éléments (BAO-5, par identifiant) ; `null` : non lues, aucune note « plusieurs affectés ». */
-  assignments: ReadonlyMap<string, ResourceItem> | null;
   /** « Appliquer cette date » est offert (droit `items.update` sans condition dans ce projet). */
   canApply: boolean;
 }
@@ -54,7 +57,7 @@ export function replanCandidates(summary: Pick<TimesheetSummary, 'configured' | 
 
 /** Lectures de la section, sans aucun appel refusé : rien n'est lu sans le droit des éléments, ni sans candidat. */
 export async function loadReplan(projectId: string, ids: readonly string[]): Promise<ReplanData> {
-  const none: ReplanData = { items: [], workload: null, people: null, assignments: null, canApply: false };
+  const none: ReplanData = { items: [], workload: null, people: null, canApply: false };
   if (ids.length === 0) return none;
   const items: Item[] = [];
   for (let i = 0; i < ids.length; i += IDS_MAX) {
@@ -65,15 +68,26 @@ export async function loadReplan(projectId: string, ids: readonly string[]): Pro
   if (items.length === 0) return none;
   const workload = await callIfAllowed('finance.workload', { projectId }, projectId).catch(() => null);
   const list = await callIfAllowed('people.list', undefined).catch(() => null);
-  const resources = await callIfAllowed('resources.project', { projectId }, projectId).catch(() => null);
   const canApply = (await permissionFor('items.update', projectId)) === 'yes';
   return {
     items,
     workload,
     people: list ? directoryOf(list) : null,
-    assignments: resources ? new Map(resources.items.map((x) => [x.itemId, x])) : null,
     canApply,
   };
+}
+
+/** Parts des affectations d'un élément (BAO-5), seules gardées de `resources.project` : nom de la personne (`null` : retirée) et pourcentage. */
+export type ReplanShares = ReadonlyMap<string, readonly { name: string | null; percent: number }[]>;
+
+/**
+ * Relance 6 (r2) — parts des affectations du projet, lues par `callIfAllowed('resources.project', …)` (aucun appel sans le droit) ; seules
+ * les parts sont gardées (ni charge, ni coût, ni taux, ni titre). `null` : non lues. Appelée une fois par ouverture de l'onglet.
+ */
+export async function loadShares(projectId: string): Promise<ReplanShares | null> {
+  const r = await callIfAllowed('resources.project', { projectId }, projectId).catch(() => null);
+  if (!r) return null;
+  return new Map(r.items.filter((x) => x.parts.length > 0).map((x) => [x.itemId, x.parts.map((p) => ({ name: p.name, percent: p.percent }))]));
 }
 
 /** Écrit la nouvelle fin par la modification ordinaire de l'élément ; rend le refus du service tel quel, sinon `null`. */
@@ -107,14 +121,13 @@ export interface ReplanEntry {
  * sont comparées par leur nom résolu (une part et la personne en charge peuvent être la même personne) ; une part sans nom (personne
  * retirée de la liste) compte pour « sans personne ».
  */
-function sharedOf(assigned: ResourceItem | undefined, owner: string | null, canonical: (name: string) => string): boolean {
-  if (!assigned) return false;
+function sharedOf(parts: readonly { name: string | null; percent: number }[] | undefined, owner: string | null, canonical: (name: string) => string): boolean {
+  if (!parts) return false;
   const who = new Set<string | null>();
-  for (const p of assigned.parts) if (p.percent > 0) who.add(p.name ? canonical(p.name) : null);
-  if (assigned.rest > 0) who.add(owner);
+  for (const p of parts) if (p.percent > 0) who.add(p.name ? canonical(p.name) : null);
+  if (restOf(parts) > 0) who.add(owner);
   return who.size > 1;
 }
-
 /** Liste « À replanifier » : éléments lus, ouverts, fin avant `summary.asOf`, reste positif ; et leurs propositions. Pure. */
 export function buildReplan(input: {
   def: MethodDefinition;
@@ -123,7 +136,8 @@ export function buildReplan(input: {
   workload: WorkloadSummary | null;
   calendars: WorkcalCalendars | null;
   people?: PeopleDirectory | null;
-  assignments?: ReadonlyMap<string, ResourceItem> | null;
+  /** Parts des affectations (`loadShares`) ; `null` ou absent : non lues, aucune note « plusieurs affectés ». */
+  assignments?: ReplanShares | null;
 }): {
   text: string | null;
   entries: ReplanEntry[];
