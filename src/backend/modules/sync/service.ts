@@ -4306,6 +4306,7 @@ function paramsOf(raw: string | null): unknown {
 // l'ouverture d'un sondage, rejouées comme « reçues » sautaient le contrôle de révision et prenaient la révision de l'opération + 1 ;
 // après un réalignement, l'écriture suivante pouvait écraser au point une modification jamais vue (ou ouvrir un questionnaire que le
 // point a changé). Rejouées avec leur juge, elles restent « à appliquer au retour » si la révision du point a changé.
+// Relecture de la relance 4 de SONDAGES (constat I2) : de même la clôture nominative et le retrait d'un sondage, dont la relance 4 contrôle la révision.
 const JUDGED_AT_REAPPLY: ReadonlySet<string> = new Set([
   'automation.saveRepeat',
   'automation.setDueRepeat',
@@ -4314,6 +4315,8 @@ const JUDGED_AT_REAPPLY: ReadonlySet<string> = new Set([
   'analysis.restore',
   'survey.update',
   'survey.open',
+  'survey.close',
+  'survey.remove',
 ]);
 
 /** Longueur maximale d'un identifiant désigné par une opération (même borne que `realign.ts` et le point, L2-d). */
