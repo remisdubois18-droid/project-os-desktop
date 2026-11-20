@@ -4,8 +4,8 @@
  * 1. un identifiant ou un libellé fait d'un nombre de quatre chiffres ou plus est remplacé partout, mais jamais dans un JSON
  *    rangé en texte hors d'une chaîne (le JSON se relit), ni dans une date, un montant ou le port d'une adresse ;
  * 2. titre d'une partie prenante écrit dans une proposition (toute source, en attente ou refusée) et dans ses événements ;
- * 3. un titre de partie prenante n'est remplacé partout que s'il a la forme d'un nom de personne ; sinon dans les seules
- *    positions de titre (élément, historique, proposition) ;
+ * 3. un titre de partie prenante est remplacé partout, quelle que soit sa forme (règle de la seconde relecture, voir
+ *    `sav-anon-relecture2.test.ts` ; la restriction « forme d'un nom de personne » de la première relecture est retirée) ;
  * 4. mineurs : personne citée dans le titre (borne de mot), opérations du journal restées sur le poste (`pending` comprise),
  *    port d'une adresse, nom entre guillemets doublement échappés (limite constatée) ;
  * 5. GANTT-LIENS : auteur (`createdBy`) gardé par l'événement d'un lien remplacé.
@@ -198,7 +198,7 @@ describe('2, 3, 4 — parties prenantes : propositions, titres de groupe, person
     expect(out.expected?.title).toMatch(PSEUDONYM);
   });
 
-  it('3 — titre de groupe (« Presse », « Direction ») : remplacé dans les positions de titre seulement, le mot reste ailleurs', async () => {
+  it('3 — titre de groupe (« Presse », « Direction ») : remplacé partout où il est écrit, sous le même pseudonyme (seconde relecture : le plus strict)', async () => {
     const { app, projectId, exported } = await espace();
     const presse = await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: 'Presse', fields: { attentes: 'La Presse attend un communiqué.' } });
     await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: 'Direction', fields: {} });
@@ -210,17 +210,18 @@ describe('2, 3, 4 — parties prenantes : propositions, titres de groupe, person
     const stakeholders = doc.items.filter((i) => i.typeKey === 'partie_prenante');
     expect(stakeholders.length).toBe(2);
     for (const i of stakeholders) expect(i.title).toMatch(PSEUDONYM);
-    // Ailleurs, le mot reste : titre d'un autre élément, texte d'un champ.
-    expect(doc.items.find((i) => i.id === action.id)!.title).toBe('Préparer le dossier de Presse pour la Direction');
-    expect(doc.items.find((i) => i.id === presse.id)!.fields.attentes).toBe('La Presse attend un communiqué.');
     // Historique de l'élément : titre de la création, titres avant et après le renommage.
     const history = doc.events.filter((e) => e.entityKind === 'item' && e.entityId === presse.id);
     const titles = history.flatMap((e) => [e.data?.title, ...e.changes.filter((c) => c.field === 'title').flatMap((c) => [c.before, c.after])]).filter((t) => t !== undefined && t !== null);
     expect(titles.length).toBeGreaterThanOrEqual(3);
     for (const t of titles) expect(t).toMatch(PSEUDONYM);
-    // Le même titre porte le même pseudonyme dans toutes ses positions (proposition comprise).
-    expect(doc.proposals.find((p) => p.id === proposal.id)!.payload.title).toBe(history.find((e) => e.action === 'created')!.data!.title);
+    // Le même titre porte le même pseudonyme dans toutes ses positions (proposition comprise)…
+    const pseudo = history.find((e) => e.action === 'created')!.data!.title as string;
+    expect(doc.proposals.find((p) => p.id === proposal.id)!.payload.title).toBe(pseudo);
     expect(doc.events.find((e) => e.entityKind === 'proposal' && e.entityId === proposal.id && e.action === 'created')!.data!.title).toMatch(PSEUDONYM);
+    // … et ailleurs aussi (conséquence acceptée, écrite au guide 02) : titre d'un autre élément, texte d'un champ.
+    expect(doc.items.find((i) => i.id === action.id)!.title).toMatch(new RegExp(`^Préparer le dossier de ${pseudo} pour la Personne \\d+$`));
+    expect(doc.items.find((i) => i.id === presse.id)!.fields.attentes).toBe(`La ${pseudo} attend un communiqué.`);
   });
 
   it('3 — titre qui a la forme d’un nom de personne, ou nom connu de la liste des personnes : remplacé partout', async () => {

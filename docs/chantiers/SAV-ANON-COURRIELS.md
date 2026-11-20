@@ -689,3 +689,68 @@ positions de titre ; les copies d'un titre hors de ces positions (autre table) s
 **Décisions prises en attendant, à confirmer par le propriétaire** : forme « nom de personne » = deux à quatre mots à
 majuscule initiale (« Conseil Municipal » est donc remplacé partout) ; date reconnue = jj/mm/aaaa, aaaa/mm/jj (aussi avec
 des points) et mois en toutes lettres devant l'année — pas « 11/2026 » (prudence : chemin d'adresse) ; `pending` retiré.
+
+### 2026-11-20 — Seconde relecture indépendante de `cca16749` (« à corriger ») : corrections
+
+Travail fait dans l'arbre d'intégration (`integ-g54`), **sans commit** ; à relire et à verser par l'orchestrateur.
+
+**UC couverts** : UC-03 (export anonymisé) ; pour leur part dans l'export : parties prenantes, étiquettes, tableau, ressources.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts` (phrase de la
+documentation embarquée) ; `docs/guide/02-espace-sauvegarde.md` ; essai nouveau
+`tests/integration/sav-anon-relecture2.test.ts` (10 cas) ; `tests/integration/sav-anon-relecture.test.ts` (cas « titre de
+groupe » retourné : remplacé partout).
+
+**Décision confirmée par l'orchestrateur (le plus strict, en attendant le propriétaire)** : le titre d'une partie prenante
+est de nouveau remplacé **partout**, quelle que soit sa forme ; la restriction « deux à quatre mots à majuscule » de la
+première relecture est retirée (`NAME_SHAPED` supprimé).
+
+**Résultats vérifiés**
+
+1. Bloquant — titre sans forme de nom (« Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean »,
+   « jean dupont ») : relevé comme un nom, donc remplacé par le remplacement général, sous le même pseudonyme, dans
+   l'élément, son historique, l'événement d'une étiquette (`label.attached`), d'une carte du tableau
+   (`board.cardPlaced`), d'une affectation (`resources.assignment_set`) — API réelle, témoin sur l'export complet —, dans
+   les paramètres d'une opération `applied` ou `refused` (`title`, `overrides.title`) et dans un texte libre. Un titre
+   écrit dans une autre casse que le nom d'un compte est relevé sous sa forme exacte (il sortait en clair hors des
+   positions de titre). Un titre fait d'un mot gardé (« 12 », « de ») : positions de titre, et désormais le titre recopié
+   par un événement d'un autre genre dont l'entité est l'élément.
+2. Important — dates : mois abrégés avec ou sans point, mm/aaaa, aaaa/aaaa, trimestre « T1 » à « T4 », une à trois
+   espaces (insécables comprises). Formes exactes écrites dans `export.ts` et au guide 02.
+3. Mineurs — corrigés : objet JSON écrit dans un texte (préfixe, une ligne par objet) lu comme un JSON ; montants
+   « HT », « TTC », « CHF », « USD », « GBP », « % », monnaie écrite devant ; port sans « :// » (nom à point,
+   « localhost », IPv4 ; nombre d'au plus 65535, jamais devant « @ ») ; cache des chaînes gardé par texte (64 textes).
+   Écrits en limite (essai de constat) : chaîne JSON entière égale à l'identifiant relevé (valeur ou clé) — remplacée,
+   même si elle dit une année ; trois décimales (« 104233,125 ») — pas un montant reconnu, remplacé (ce peut être une
+   liste) ; liste de nombres entre crochets dans une phrase — pas un JSON reconnu, remplacé.
+
+**Vérifications exécutées**
+
+- Rouge d'abord (ancien `anonymize.ts`) : `npx vitest run tests/integration/sav-anon-relecture2.test.ts` → « Test Files
+  1 failed (1) ; Tests 8 failed | 1 passed (9) » (le cas vert est le cache, coût seulement) ; cas « mot gardé » ajouté
+  ensuite, rouge par retrait de la correction : « 1 failed | 9 passed (10) ».
+- Vert : 23 fichiers (`sav-anon-*`, écran, `bao27-export`, `conn-m365-anonymise`, `editeur-anonymisation`,
+  `bao12-anonymise`, `bao4-droits`, `bao5-relance1`, `sondages-anonymat`, six `backup*` qui touchent l'export) →
+  « Test Files 23 passed (23) ; Tests 216 passed | 1 expected fail (217) ». `npm run typecheck` → sans erreur.
+
+**Limites** : le remplacement suit l'écriture exacte du titre (autre casse ou parenthèse absente ailleurs : gardé si cette
+écriture n'est pas connue) ; un mot courant servant de titre (« Presse ») est remplacé dans tout le document, textes de
+la méthode compris ; un titre fait d'un mot gardé reste dans `sync_ops.params` et dans les textes libres ; mm/aaaa et
+aaaa/aaaa dans un chemin ne sont pas protégés ; un nom après un échappement n'est pas cherché dans un JSON à préfixe.
+
+**Décisions prises en attendant, à soumettre au propriétaire**
+
+- **Titre remplacé partout** : tout titre de partie prenante, quelle que soit sa forme ; conséquence acceptée : un titre
+  de groupe (« Presse », « Usagers ») fait remplacer ce mot dans tout le document. Autre choix possible : positions de
+  titre seulement pour les groupes (règle de `cca16749`, retirée).
+- **Titre lié à une personne citée** : un titre qui cite une seule personne choisie, entre bornes de mot, prend le numéro
+  de cette personne (« Inès Rochebrune (riveraine) ») ; une autre casse que le nom d'un compte reçoit son propre numéro.
+- **Dates protégées** : jj/mm/aaaa, aaaa/mm/jj (aussi avec des points), mois en lettres ou abrégé devant l'année,
+  mm/aaaa (mois 1 à 12), aaaa/aaaa (19xx, 20xx), « T1 » à « T4 » devant l'année ; hors d'un chemin pour les deux formes à
+  barre oblique. Une année écrite seule reste remplacée si elle est un libellé.
+- **Montants reconnus** : une ou deux décimales ; €, k€, M€, EUR, euro(s), $, £, CHF, USD, GBP, HT, TTC, % derrière ;
+  €, $, £, CHF, USD, GBP, EUR devant. Trois décimales : non (remplacé).
+- **Port sans « :// »** : reconnu après un nom à point, « localhost » ou une IPv4, jusqu'à 65535.
+- **`pending` retiré** (inchangé depuis `cca16749`) : paramètres d'une opération en attente d'envoi retirés de l'export
+  anonymisé, comme `local`, `interrupted`, `open`.
+- Chaîne JSON exactement égale à un identifiant numérique relevé : remplacée (valeur ou clé).
