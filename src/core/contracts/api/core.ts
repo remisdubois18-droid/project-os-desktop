@@ -88,6 +88,7 @@ export const HISTORY_KINDS = [
   'label',
   'link',
   'mail_account',
+  'mailsend_phrase',
   'meeting',
   'method',
   'portfolio_capacity',
