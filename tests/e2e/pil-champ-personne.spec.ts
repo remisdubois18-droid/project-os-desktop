@@ -46,12 +46,12 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await ongletProjet(page, 'Étapes');
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Sponsor');
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
   await page.getByLabel('Rôle décideur du jalon de l’étape 1').selectOption({ label: 'Sponsor' });
   // Champ « personne » du Studio (valeur par défaut du « Responsable » d'une action) : saisie simple, aucune liste.
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByRole('button', { name: /^Action/ }).click();
   const defaut = page.getByRole('group', { name: 'Champ Responsable' }).getByLabel('Valeur par défaut');
   await expect(defaut).toBeVisible();

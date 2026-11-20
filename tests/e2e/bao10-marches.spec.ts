@@ -139,7 +139,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await page.keyboard.press('Escape');
 
   // Registre des marchés : vue liste générique du type (impression et exports des vues).
-  await ongletProjet(page, 'Registre des marchés');
+  await page.getByRole('tab', { name: 'Registre des marchés' }).click();
   const register = page.getByRole('tabpanel', { name: 'Registre des marchés' });
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
@@ -195,7 +195,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await dialog.getByLabel('Nom de la méthode').fill('Méthode achats');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode achats v1\.0\.0/ })).toBeVisible();
-  await ongletProjet(page, 'Types d’éléments');
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
 
   const insert = page.getByTestId('procurement-studio');
   await insert.getByText('Marchés et achats (bloc « modules.procurement »)').click();
