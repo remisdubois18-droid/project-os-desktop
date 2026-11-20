@@ -71,13 +71,17 @@ export interface Survey {
    * Bulletins anonymes déposés **sur ce poste** qui ne sont pas comptés, `null` s'il n'y en a pas : ce poste a ouvert le sondage
    * en même temps qu'un autre et n'a pas été retenu comme poste de l'urne (ou le sondage désigne un autre poste). Sondage clos :
    * ces bulletins ont été supprimés à la clôture reçue ; leur nombre reste dit. Jamais supprimés en silence.
+   *
+   * **Quel que soit le mode du sondage** (relance 4) : un poste qui avait ouvert l'ancienne version anonyme tient ses
+   * bulletins même si l'équipe a ensuite passé le sondage en nominatif ; leur nombre est dit, et la clôture nominative
+   * (faite ici ou reçue) supprime les bulletins bruts en gardant ce nombre.
    */
   uncounted: number | null;
   /**
    * Ce poste avait **clos ce sondage anonyme de son côté** sans être le poste de l'urne (deux postes l'avaient ouvert, il a clos
    * avant de se synchroniser) : sa clôture et sa synthèse locale ont été défaites à la synchronisation, et seule la synthèse du
    * poste de l'urne vaut. `uncounted` dit alors le nombre de bulletins que sa synthèse locale comptait, `null` si elle ne disait
-   * aucun nombre (clôture sous le seuil). Toujours `false` ailleurs.
+   * aucun nombre (clôture sous le seuil). Toujours `false` ailleurs. Reste dit si l'équipe a passé le sondage en nominatif.
    *
    * **Témoin gardé sur le poste, sans colonne nouvelle** : la table du poste `survey_ballot_counts` porte alors pour ce sondage un
    * compteur **négatif** — `-(n + 1)` pour n bulletins que la synthèse locale disait, `-1` quand elle n'en disait aucun. Un
