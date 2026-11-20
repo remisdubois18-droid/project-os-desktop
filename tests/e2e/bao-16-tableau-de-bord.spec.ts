@@ -1,8 +1,8 @@
 /**
  * BAO-16, étape 1, résultat 3 (UC-15) — application construite : « Exporter… » du tableau de bord, à la souris réelle.
  * PDF réel A4 portrait produit par le port d'impression et relu par `pdfjs-dist` ; classeur `.xlsx` réel relu par le
- * lecteur du produit ; aucun refus (`access.denied`) inscrit par l'export, compte sans droit sur le budget compris (le
- * budget n'est alors ni demandé ni écrit). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
+ * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours, compte sans droit sur le budget compris
+ * (le budget n'est alors ni demandé ni écrit, et l'encart « Budget » de l'écran s'abstient). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
  * jamais Windows.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -119,10 +119,14 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   // Point de départ relevé par le propriétaire (Lou ne lit pas l'historique) : tout le parcours de Lou est compté.
   const seq = await lastSeq(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
+  // Écran rechargé : le tableau de bord (et son encart « Budget ») est monté sous le compte de Lou, pas gardé de l'accès précédent.
+  await page.reload();
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await ongletProjet(page, 'Tableau de bord');
   await expect(open).toBeVisible();
+  // L'encart « Budget » s'abstient (`callIfAllowed`) : il le dit, sans appeler `finance.budget`.
+  await expect(page.locator('[data-cockpit="budget"]')).toContainText('Votre compte ne lit pas le budget de ce projet.');
   const limited = join(out, 'sans-budget.xlsx');
   await stubSave(app, limited);
   await open.click();
@@ -131,8 +135,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await expect(dialog.locator('[data-export-done="dashboard"]')).toBeVisible();
   await dialog.locator('[data-export-close="dashboard"]').click();
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  // Seul l'encart « Budget » de l'écran (hors BAO-16, constat de BAO-10, Demande 4) peut inscrire un refus de `finance.budget`.
-  expect((await deniedSince(page, seq)).filter((m) => m !== 'finance.budget')).toEqual([]);
+  // Aucun refus pendant tout le parcours de Lou, encart « Budget » de l'écran compris (D5 acceptée, D-262).
+  expect(await deniedSince(page, seq)).toEqual([]);
   expect(existsSync(limited)).toBe(true);
   const limitedText = JSON.stringify(xlsxRows(limited));
   expect(limitedText).toContain('Recenser les besoins');
