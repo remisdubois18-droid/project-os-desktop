@@ -14,7 +14,7 @@
 - **Branche** : `claude/bao-9-envoi-courriel`
 - **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (pièce jointe par SMTP, niveau 3, en attente de la demande D1)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (pièce jointe par SMTP, niveau 3) **livrée sur la branche le 2026-11-20** (D-262), à intégrer et vérifier par l'orchestrateur sur le produit assemblé ; défaut de l'export Word porté en demande D8
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
@@ -292,12 +292,53 @@ Posées par la session de l'étape 1 (2026-11-19) :
   commune importable par `components/`.
 - D3 : export anonymisé — nom du fichier joint dans `data` de l'événement `sent` (à remettre à SAV-ANON-COURRIELS).
 
+Posées par la session de l'étape 2 (2026-11-20, D-262) :
+- **D1 (appliquée par la session, comme accordé)** : contrat élargi et entrée écrite au journal § 8 de `docs/CONTRACTS.md`
+  (dernière ligne du fichier). Rien d'autre dans le contrat.
+- **D3 (posée — export anonymisé)** : l'événement `sent` de la messagerie du projet porte maintenant, quand une pièce est
+  jointe, `data.attachment { fileName, version, format, sha256 }` et `data.meetingId`. `fileName` est
+  `CR-<référence de la réunion>-v<n>.<ext>` (`safeFileName`, `meetings/minutes-export.ts` l. 60) : il porte la référence,
+  pas le titre, mais il désigne une réunion ; `meetingId` aussi. À traiter par SAV-ANON-COURRIELS dans
+  `backup/anonymize.ts` (non touché), avec le résumé `sent` de D7.
+- **D8 (posée — défaut constaté hors de mes fichiers, à corriger par le responsable de l'export, SCR-A6)** : l'export
+  Word d'une même version publiée **n'est pas reproductible**. Cause : `src/backend/modules/meetings/minutes-export.ts`,
+  `docxBytes` (l. 21-26) appelle `w.add(nom, octets)` sans date, et `ZipWriter.add` (`src/backend/util/zip.ts` l. 89) prend
+  alors `new Date()` : chaque entrée du paquet porte l'heure de l'export, par tranche de deux secondes. Mesure (quatre
+  exports espacés de 1,3 s, même version) : Word `90c69d48…`, `90c69d48…`, `87401280…`, `d1e6001b…` ; page web
+  `d9e977f1…` quatre fois. Effet : l'accord couvre les octets de la pièce ; un envoi **Word** fait plus de deux secondes
+  environ après son aperçu est donc refusé (« revoyez l’aperçu »), rien ne part — par SMTP **et par Microsoft 365**
+  (CONN-M365-2, comportement d'avant cette étape, non changé). C'est la cause de l'échec intermittent noté à la relance 1.
+  Correction proposée (une ligne, pas dans mes fichiers) : dater les entrées de la date de publication de la version
+  (`w.add(p.name, …, new Date(version.publishedAt))`). Preuve : `tests/integration/bao9-piece-smtp.test.ts`, bloc « délai
+  entre l’aperçu et l’envoi » : page web à 7 s : part ; Word à 7 s : essai `it.fails` (attendu en échec ; il deviendra
+  rouge quand D8 sera appliquée : retirer alors `.fails`). En attendant : limite écrite aux guides 12 et 15 ; mes e2e
+  envoient en page web.
+- **D9 (signalement — essais d'autres chantiers)** : `tests/e2e/conn-m365-ecrans.spec.ts` (envois Word du panneau
+  « Outlook ») et `tests/e2e/bao9-envoi-courriel.spec.ts` d'avant cette étape dépendent de D8 : ils échouent quand
+  l'aperçu et l'envoi tombent dans deux tranches de deux secondes. Vu une fois ici (parcours Outlook de BAO-9, corrigé
+  en passant à la page web) ; `conn-m365-ecrans` est resté vert sur mes deux passages, non touché. Aucun essai
+  d'un autre chantier listé plus haut n'est devenu rouge : `conn-m365-*` (unité, intégration, e2e), `connectors-mail`
+  (intégration et e2e), `communications.spec.ts`, `aud-3-communications.spec.ts` sont verts sans changement.
+- **D10 (intégration — fichiers partagés et passages touchés à l'étape 2)** : `src/renderer/features/registry.ts` (une
+  ligne d'import, `mailsendFeature,` en fin de liste) ; guides 09 (sous-titre ajouté avant « ## Examiner les
+  propositions »), 12 (deux phrases corrigées, un paragraphe ajouté en fin de « Messagerie »), 15 (ma section : point 3,
+  limites) ; `docs/CONTRACTS.md` (une ligne en fin de journal) ; passages CH-138 : `mail-service.ts`, `mail-wire.ts`,
+  `microsoft/service.ts`, `microsoft/handlers.ts`, `connectors/index.ts`. Écart à relire : `mail-service.ts` reçoit une
+  méthode privée nouvelle, `prepared` (aperçu et pièce ensemble), que la fiche ne nommait pas ; `previewSend` et `send`
+  l'appellent, et `sendReserved` reçoit le message déjà vérifié au lieu de rappeler `outgoing` et `stampOf`.
+- **D11 (proposition, à CF)** : `MailSendTrace` et la table `connector_mail_sends` ne connaissent pas la pièce (aucune
+  migration accordée) : la liste des envois de la page Connecteurs ne la nomme pas, seul le Journal le fait. Pour
+  l'afficher : trois colonnes, comme `connector_m365_sends`.
+
 ## Questions au propriétaire
 
 - Q1 (qui envoie par la messagerie du projet) : **retirée** par la coordination le 2026-11-19 : la grille des droits est
   reportée par le propriétaire ; la règle actuelle est gardée (la voie SMTP n'est proposée qu'à qui a le droit).
 - **Q2 — Envoi quand il reste une valeur « à compléter » ?** *Appliqué en attendant* : envoi bloqué, avec la liste des
   valeurs manquantes (« Copier » reste permis).
+- **Q4 (étape 2) — Texte du message proposé d'office avec le compte rendu ?** Le panneau de réunion propose l'objet
+  « Compte rendu — <titre de la réunion> » et laisse le texte vide (comme le panneau « Outlook »). *Appliqué en
+  attendant* : texte vide, à écrire à chaque envoi. Proposition : garder ainsi, ou fournir une phrase type modifiable.
 - **Q3 — Garder une liste de destinataires par communication ?** *Appliqué en attendant* : non ; les adresses sont saisies à
   chaque envoi ; seules les traces existantes (destinataires et objet) sont gardées.
 
@@ -427,3 +468,90 @@ Posées par la session de l'étape 1 (2026-11-19) :
       reproduit. Piste : l'accord ne vaut que dans la minute de l'aperçu et la marge de l'essai est de 15 secondes.
     - `SendRoutes` change la forme rendue par `loadSendRoutes` (seul appelant : la boîte).
     - Décisions ouvertes inchangées : Q2, Q3 ; demandes D2, D4, D5, D6 (orchestrateur) et D7 (nouvelle).
+- 2026-11-20 — **Étape 2 livrée sur la branche** (session BAO-9, niveau 3, D-262). À intégrer et vérifier par
+  l'orchestrateur sur le produit assemblé : rien n'est « terminé » avant cela.
+  - **UC servis** : UC-32 (compte rendu publié envoyé en pièce jointe par la messagerie du projet), UC-39 (envoi confirmé
+    par une voie existante, trace), UC-25 (la communication qui cite une réunion joint son compte rendu par SMTP).
+  - **Décisions confirmées appliquées** : D1 (contrat), passages CH-138, D3 laissée en demande.
+  - **Fichiers attribués** : `src/backend/modules/connectors/minutes-piece.ts` (neuf : `minutesPiece`,
+    `MinutesPiecePorts`, `Piece`, `MINUTES_CONTENT_TYPES`) ; `src/renderer/features/mailsend/index.tsx` et
+    `MinutesMailPanel.tsx` (neufs) ; `src/renderer/components/send-by-mail/ExactPreview.tsx` (neuf : aperçu et accord,
+    un seul rendu pour la boîte et le panneau), `SendByMail.tsx`, `consent.ts`, `routes.ts` ; `src/core/connectors/send-choice.ts`
+    (libellés des formats) ; essais `tests/unit/bao9-piece-commune.test.ts`, `tests/integration/bao9-piece-smtp.test.ts`,
+    `tests/unit-web/bao9-panneau-reunion.test.ts`, `tests/e2e/bao9-compte-rendu-smtp.spec.ts` (neufs),
+    `tests/unit-web/bao9-boite-envoi.test.ts` et `tests/e2e/bao9-envoi-courriel.spec.ts` (adaptés).
+  - **Contrat (D1)** : `src/core/contracts/api/connectors.ts:248` (`mailMinutesInput`), `:370`, `:372`, `:810`
+    (`MailSendPreview.attachment?`). `mailSendInput` lui-même n'est pas changé (il reste étalé dans `m365MailInput`).
+  - **Passages bornés** : `mail-service.ts` (`outgoing` l. 297, `stampOf` l. 309, `prepared` l. 322, `previewSend`
+    l. 357, `send` l. 361, `sendReserved` l. 397-439, constructeur) ; `mail-wire.ts` (`OutgoingMail.attachment?`,
+    `boundary?` ; l. 703) ; `microsoft/service.ts` (`minutesPiece`, `Piece`, `MINUTES_CONTENT_TYPES` sortis ; appel l. 836 ;
+    imports devenus inutiles retirés) ; `microsoft/handlers.ts` (`export` devant `ports`) ; `connectors/index.ts` (fabrique
+    `mail`, dix appels, deux imports).
+  - **Ce qui est construit (résultats vérifiés par les essais cités).**
+    - Une seule fabrication : dossier de travail, limite `M365_ATTACHMENT_MAX_BYTES` et types ne sont écrits que dans
+      `minutes-piece.ts` ; les deux voies l'appellent avec les mêmes ports (garde de source, `bao9-piece-commune`).
+    - Ordre des contrôles (`prepared`) : compte actif, serveur d'envoi, adresses, objet ; puis réunion **du projet du
+      compte** (`mail-service.ts:332`, même phrase pour une réunion inconnue), sans aucun appel `meetings.*` ; puis
+      seulement la pièce, par appels imbriqués (droits du compte qui envoie).
+    - Message reçu par le serveur simulé égal, octet pour octet, au `message` de l'aperçu, pièce comprise (Word, page
+      web, pièce à la limite exacte de 2 Mo).
+    - Le message remis est celui que l'empreinte vient de vérifier : `sendReserved` ne recalcule ni le cachet ni la
+      pièce (`mail-service.ts:401`) ; un seul export par aperçu et un seul par envoi.
+    - Empreinte : sans pièce, identique à avant l'étape (essai) ; avec pièce, elle couvre en plus la réunion, la
+      version, la dernière version publiée, le format et l'empreinte de la pièce.
+    - Journal : `data.attachment` et `data.meetingId` sur `sent` ; résumés `sent` et `send_failed` inchangés (essai).
+    - Écran : panneau de réunion « Envoyer le compte rendu (messagerie du projet) » (rien sans voie SMTP permise ;
+      réunion lue par `callIfAllowed` seulement s'il y a une voie ; jamais d'aperçu sans pièce) ; la boîte de l'onglet
+      Communications joint aussi par SMTP.
+    - Défaut de l'étape 1 corrigé en passant : la boîte ne relisait pas ses voies quand un compte de messagerie était
+      créé ou réglé (le filtre attendait `connectors.*`, les avis portent le genre `mail_account`) : `routes.ts`,
+      `routesNotice`. Trouvé par le premier passage e2e (rouge).
+  - **Rouge d'abord (sorties gardées, extraits).**
+    - Avant le code : `npx vitest run tests/unit/bao9-piece-commune.test.ts tests/integration/bao9-piece-smtp.test.ts` :
+      « Test Files 2 failed (2) ; Tests 13 failed | 1 passed (14) » ; « PosError: Paramètres invalides. » (contrat non
+      élargi) ; « Cannot find module '…/connectors/minutes-piece' ». Le seul essai vert était « sans pièce demandée ».
+    - e2e, premier passage sur le produit construit : « 1 failed » ; `expect(locator).toBeVisible()` sur le titre du
+      panneau : il ne paraissait pas après la création du compte (défaut `routesNotice` ci-dessus).
+    - e2e, troisième passage (six fichiers) : « 2 failed | 6 passed » : mon parcours (message reçu ≠ premier aperçu :
+      `Message-ID` et frontière différents) et le parcours Outlook de l'étape 1 (« envoyé avec la pièce jointe
+      CR-R-1-v1.docx » absent). Cause commune trouvée : D8.
+    - Les essais d'écran (`bao9-panneau-reunion`) ont été écrits après le code : prouvés par mutation (M8).
+  - **Vert (décomptes recopiés des sorties).**
+    - `npx vitest run tests/unit/bao9-piece-commune.test.ts tests/integration/bao9-piece-smtp.test.ts` : « Test Files 2
+      passed (2) ; Tests 23 passed (23) » ; après les essais du délai : `bao9-piece-smtp` seul : « Tests 16 passed | 1
+      expected fail (17) ».
+    - Voisins (`npx vitest run conn-m365 connectors bao9 f3b-garde recovery-fields sav-anon contract access-precisions
+      mail`) : « Test Files 84 passed (84) ; Tests 1085 passed (1085) ».
+    - `npx vitest run bao9` : « Test Files 7 passed (7) ; Tests 81 passed (81) » (avant l'ajout des essais du délai et
+      de `routesNotice`).
+    - `npm run typecheck` : code de sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` (début et fin) : « Verdict : aucun
+      chevauchement trouvé ».
+    - `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) » ; puis
+      `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-envoi-courriel.spec.ts
+      tests/e2e/bao9-compte-rendu-smtp.spec.ts tests/e2e/communications.spec.ts tests/e2e/aud-3-communications.spec.ts
+      tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/connectors-mail.spec.ts` : « 8 passed (1.3m) ».
+  - **Mutations (11 lancées, 10 tuées ; code restauré après chacune).** M1 réunion d'un autre projet acceptée : 1
+    rouge ; M2 empreinte sans la pièce ni la dernière version : 1 rouge (compte rendu republié) ; M3 SMTP remet le texte
+    seul : 7 rouges ; M4 dossier de travail non effacé : 6 rouges ; M5 limite de taille non contrôlée : 1 rouge ; M6
+    version non publiée acceptée : 1 rouge ; M7 fichier hors du dossier de travail lu : 1 rouge ; M8 « Envoyer » actif
+    sans la case : 1 rouge ; M9 contrôle des adresses retiré avant la pièce : 5 rouges ; M11 pièce retirée de
+    l'événement `sent` : 1 rouge. M10 (condition du panneau « sans version publiée ») a survécu : la condition était
+    redondante (`minutesReadState` rend « publié » dès qu'il y a une version) ; elle a été retirée du code.
+  - **Limites.**
+    - **Word : envoi refusé plus de deux secondes environ après l'aperçu** (D8, hors de mes fichiers) ; rien ne part ;
+      la page web marche. Word reste proposé d'abord (consigne de la fiche) : à l'usage réel, tant que D8 n'est pas
+      appliquée, l'envoi Word échoue presque toujours, par les deux voies.
+    - Garde « déjà envoyé » : elle ne connaît pas la pièce (essai « limite écrite ») ; attendre la minute suivante.
+    - La liste des envois de la messagerie (`connectors.mailSends`) ne nomme pas la pièce (D11) ; l'événement
+      `send_failed` non plus.
+    - `meetingId` sans `minutes` : seulement contrôlé (réunion du projet du compte), sans autre effet.
+    - Un refus de lecture de la réunion par les droits du compte (appel imbriqué) est un vrai refus : il est inscrit au
+      Journal en équipe. Le panneau ne lit la réunion que si le droit est acquis ; l'essai en équipe est fait par l'API
+      (rôle d'administration sans lecture), pas à l'écran.
+    - Pas d'essai du composant React piloté à deux comptes (comme à l'étape 1) ; pas d'e2e en équipe.
+    - Serveur SMTP simulé seulement ; aucune mesure de délai ni de taille acceptée par un vrai serveur pour un message
+      de 2,8 Mo (pièce de 2 Mo encodée).
+    - Aucune dépendance nouvelle.
+  - **Décisions ouvertes** : Q2, Q3 (inchangées), Q4 ; demandes D2, D4, D5, D7 (étape 1), D3, D8, D9, D10, D11.
+  - Suite vitest complète : résultat inscrit à l'entrée suivante.
