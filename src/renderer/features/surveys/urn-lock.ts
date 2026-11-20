@@ -7,13 +7,15 @@ export const URN_LOCK_FIRST_MS = 1000;
 export const URN_LOCK_MAX_MS = 30_000;
 
 /**
- * Refus d'un bulletin qui ne dépend pas de la saisie (relance 2) : le sondage a été retiré (`NOT_FOUND`) ou le droit d'y déposer
- * un bulletin n'existe plus (`FORBIDDEN`) pendant que l'urne était ouverte. Le répondant n'y peut rien : l'urne vide alors le
- * formulaire (la réponse refusée ne reste pas affichée) et dit une phrase neutre. Tout autre refus (réponse à corriger) garde
- * la saisie à l'écran, avec sa phrase.
+ * Refus d'un bulletin dans l'urne : faut-il vider le formulaire ? **Oui, sauf quand le serveur dit quelles réponses corriger**
+ * (relance 3). Un refus qui tient à la saisie porte la liste des réponses à corriger (`details` : liste non vide) : la saisie
+ * reste alors à l'écran, avec ces phrases. Tout autre refus — sondage retiré (`NOT_FOUND`), droit perdu (`FORBIDDEN`), sondage
+ * clos entre-temps, plafond atteint, panne — ne dépend pas du répondant : le formulaire est démonté (la réponse refusée ne reste
+ * pas affichée pour la personne suivante) et l'urne dit une phrase neutre. `NOT_FOUND` et `FORBIDDEN` vident toujours.
  */
-export function urnRefusalClearsForm(code: string): boolean {
-  return code === 'NOT_FOUND' || code === 'FORBIDDEN';
+export function urnRefusalClearsForm(code: string, details: unknown): boolean {
+  if (code === 'NOT_FOUND' || code === 'FORBIDDEN') return true;
+  return !(Array.isArray(details) && details.length > 0);
 }
 
 export function urnLockDelayMs(failures: number): number {

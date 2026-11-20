@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
-import { anonymousSummary, fromTemplate, INSUFFICIENT_MESSAGE } from '../../src/core/surveys';
+import { surveyDefinition, type Survey } from '../../src/core/contracts/api/surveys';
+import { anonymousSummary, fromTemplate, INSUFFICIENT_MESSAGE, type Questionnaire } from '../../src/core/surveys';
 import { sync, world, type World } from '../fixtures/sondages/monde';
 
 let w: World | undefined;
@@ -436,5 +437,232 @@ describe('SONDAGES — relance 2 : un seul résultat pour un même vote', () => 
     expect(responses(w.a)).toBe(responses(w.p));
     expect(responses(w.n)).toBe(responses(w.p));
     expect((await w.a.call('survey.responses', { surveyId: draft.id })).map((r) => r.respondentName).sort()).toEqual(['Ana', 'Bo']);
+  });
+});
+
+describe('SONDAGES — relance 3 : même état, même questionnaire sur les trois postes', () => {
+  const answers = (x: BackendApp) => count(x, 'survey_ballot_answers');
+  const ballots = (x: BackendApp) => JSON.stringify(x.requireSession().db.all('SELECT * FROM survey_ballot_answers ORDER BY id'));
+  const counters = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT count FROM survey_ballot_counts`));
+  const keysOn = async (x: BackendApp, id: string) => (await x.call('survey.get', { id })).questions.map((q) => q.field.key);
+  /** Ce que l'écran envoie avec une ouverture : le questionnaire, le mode et le seuil qu'elle fige. */
+  const frozen = (s: Survey) => ({ definition: surveyDefinition(s) });
+  /** Version retenue par l'équipe : une question retirée, une question ajoutée, un autre titre. */
+  const Q2: Questionnaire = {
+    ...Q,
+    title: 'Satisfaction — version retenue',
+    questions: [...Q.questions.filter((q) => q.field.key !== 'duree'), { field: { key: 'suite', label: 'Souhaitez-vous une suite ?', type: 'boolean' } }],
+  };
+  /** Version qu'un poste s'est donnée seul, jamais retenue. */
+  const Q3: Questionnaire = { ...Q, title: 'Satisfaction — version d’un seul poste', questions: Q.questions.filter((q) => q.field.key !== 'commentaire') };
+
+  /** Brouillon connu des deux postes ; N ouvre l'ancienne version sans se synchroniser. */
+  async function oldVersionOpenedOnN(world: World, mode: 'named' | 'anonymous') {
+    const project = await shared(world);
+    const draft = await world.a.call('survey.create', { projectId: project.id, mode, questionnaire: Q });
+    await sync(world.a);
+    await sync(world.n);
+    const onN = await world.n.call('survey.get', { id: draft.id });
+    const openN = await world.n.call('survey.open', { id: draft.id, rev: onN.rev, station: mode === 'anonymous' ? onN.station : undefined, ...frozen(onN) });
+    return { id: draft.id, draft, openN };
+  }
+  const sameEverywhere = (world: World) => {
+    expect(defs(world.n)).toBe(defs(world.p));
+    expect(defs(world.a)).toBe(defs(world.p));
+  };
+
+  it('nominatif : le poste retenu modifie le brouillon puis l’ouvre, un autre poste avait ouvert l’ancienne version — la modification reçue s’applique, mêmes questions partout', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'named');
+    // Avant de se synchroniser, N saisit deux réponses sur l'ancien questionnaire : l'une ne répond qu'à des questions gardées,
+    // l'autre répond aussi à la question que l'équipe a retirée.
+    await w.n.call('survey.answer', { surveyId: id, respondentName: 'Ana', answers: { note: 4 } });
+    await w.n.call('survey.answer', { surveyId: id, respondentName: 'Cy', answers: { note: 2, duree: true } });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await w.a.call('survey.open', { id, rev: updated.rev, ...frozen(updated) });
+    await sync(w.a);
+    const run = await w.n.call('sync.syncNow');
+    // L'ouverture de N (ancienne version) est refusée par le point ; la modification puis l'ouverture de A s'appliquent sur N.
+    // Le point juge les deux réponses sur le questionnaire de l'équipe : la première est gardée, la seconde (question retirée) refusée.
+    expect(run).toMatchObject({ ok: true, sent: 1, refused: 2, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(await keysOn(w.n, id)).toEqual(['note', 'commentaire', 'suite']);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'open', title: Q2.title });
+    // Une réponse saisie ensuite sur N l'est sur le questionnaire de l'équipe, et arrive partout.
+    await w.n.call('survey.answer', { surveyId: id, respondentName: 'Bo', answers: { note: 3, suite: true } });
+    await sync(w.n);
+    await sync(w.a);
+    expect(responses(w.a)).toBe(responses(w.p));
+    const names = async (x: BackendApp) => (await x.call('survey.responses', { surveyId: id })).map((r) => r.respondentName).sort();
+    expect(await names(w.a)).toEqual(['Ana', 'Bo']);
+    // Limite dite au guide : la réponse refusée par le point reste sur le poste qui l'a saisie, et sur lui seul.
+    expect(await names(w.n)).toEqual(['Ana', 'Bo', 'Cy']);
+  });
+
+  it('anonyme : même cas avec des bulletins sur le poste non retenu — mêmes questions partout, aucun bulletin touché, leur nombre est dit', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 7; i++) await w.n.call('survey.castBallot', { id, answers: { note: 1, duree: true, commentaire: `Poste N ${i}` } });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    const openA = await w.a.call('survey.open', { id, rev: updated.rev, station: updated.station, ...frozen(updated) });
+    for (let i = 0; i < 6; i++) await w.a.call('survey.castBallot', { id, answers: { note: 5, suite: true } });
+    await sync(w.a);
+    const before = ballots(w.n);
+    const run = await w.n.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(await keysOn(w.n, id)).toEqual(['note', 'commentaire', 'suite']);
+    // Les bulletins de N (déposés sur l'ancien questionnaire) ne sont ni comptés, ni touchés, ni tus.
+    expect(ballots(w.n)).toBe(before);
+    expect(answers(w.n)).toBe(21);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'open', urn: 'elsewhere', responses: null, uncounted: 7 });
+    expect(await w.a.call('survey.get', { id })).toMatchObject({ state: 'open', urn: 'here', responses: 6, uncounted: null });
+    // Clôture de l'urne : une seule synthèse, sur le questionnaire retenu ; rien de N n'y entre.
+    expect(await w.a.call('survey.close', { id, rev: openA.rev })).toMatchObject({ state: 'closed', responses: 6 });
+    await sync(w.a);
+    await sync(w.n);
+    sameEverywhere(w);
+    expect([answers(w.n), counters(w.n)]).toEqual([0, '[{"count":7}]']);
+    expect(JSON.stringify(await w.n.call('survey.results', { id }))).not.toContain('Poste N');
+  });
+
+  it('anonyme : l’autre poste modifie seulement le brouillon — le poste qui avait ouvert l’ancienne version revient au brouillon de l’équipe, bulletins gardés et dits', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 3; i++) await w.n.call('survey.castBallot', { id, answers: { note: 2 } });
+    await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await sync(w.a);
+    const before = ballots(w.n);
+    const run = await w.n.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(ballots(w.n)).toBe(before);
+    const onN = await w.n.call('survey.get', { id });
+    expect(onN).toMatchObject({ state: 'draft', title: Q2.title, urn: 'none', uncounted: 3, closingUndone: false });
+    // Ouvrir de nouveau : les bulletins de l'ancienne ouverture ne partent que si c'est dit ; l'ouverture est alors retenue.
+    expect((await rejected(w.n.call('survey.open', { id, rev: onN.rev, station: onN.station, ...frozen(onN) }), 'CONFLICT')).details).toMatchObject({ reason: 'uncounted_ballots', count: 3 });
+    await w.n.call('survey.open', { id, rev: onN.rev, station: onN.station, discardBallots: true, ...frozen(onN) });
+    await sync(w.n);
+    await sync(w.a);
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'open', urn: 'here', responses: 0, uncounted: null });
+  });
+
+  it('anonyme : le poste non retenu avait ouvert l’ancienne version PUIS clos chez lui — clôture défaite, mêmes questions partout', async () => {
+    w = await world();
+    const { id, draft, openN } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 6; i++) await w.n.call('survey.castBallot', { id, answers: { note: 1 } });
+    expect(await w.n.call('survey.close', { id, rev: openN.rev })).toMatchObject({ state: 'closed', responses: 6 });
+    const updated = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await w.a.call('survey.open', { id, rev: updated.rev, station: updated.station, ...frozen(updated) });
+    await sync(w.a);
+    const run = await w.n.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, refused: 2, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'open', urn: 'elsewhere', responses: null, uncounted: 6, closingUndone: true });
+    expect(await w.n.call('survey.results', { id })).toMatchObject({ status: 'not-closed', questions: [] });
+  });
+
+  it('anonyme : ancienne version ouverte PUIS close ici, l’équipe n’a que modifié le brouillon — retour au brouillon de l’équipe, clôture défaite dite, rien à supprimer pour rouvrir', async () => {
+    w = await world();
+    const { id, draft, openN } = await oldVersionOpenedOnN(w, 'anonymous');
+    for (let i = 0; i < 6; i++) await w.n.call('survey.castBallot', { id, answers: { note: 1 } });
+    await w.n.call('survey.close', { id, rev: openN.rev });
+    await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await sync(w.a);
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 2, receivedFailed: 0 });
+    sameEverywhere(w);
+    const onN = await w.n.call('survey.get', { id });
+    expect(onN).toMatchObject({ state: 'draft', title: Q2.title, uncounted: 6, closingUndone: true });
+    expect(await w.n.call('survey.results', { id })).toMatchObject({ status: 'not-closed', questions: [] });
+    expect([answers(w.n), counters(w.n)]).toEqual([0, '[{"count":-7}]']);
+    // Le témoin n'est pas un nombre de bulletins tenus : ouvrir de nouveau ne demande aucune suppression, et l'ouverture est retenue.
+    expect(await w.n.call('survey.open', { id, rev: onN.rev, station: onN.station, ...frozen(onN) })).toMatchObject({ state: 'open', urn: 'here', responses: 0, uncounted: null, closingUndone: false });
+    await sync(w.n);
+    await sync(w.a);
+    sameEverywhere(w);
+  });
+
+  it('cas miroir : un poste modifie le brouillon de son côté pendant que l’autre l’ouvre — l’ouverture reçue porte le questionnaire qu’elle fige', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    await w.n.call('survey.update', { id: draft.id, rev: onN.rev, questionnaire: Q3, mode: 'anonymous' });
+    await w.a.call('survey.open', { id: draft.id, rev: draft.rev, ...frozen(draft) });
+    await sync(w.a);
+    const run = await w.n.call('sync.syncNow');
+    // La modification de N arrive après l'ouverture : refusée par le point ; l'ouverture reçue remet N sur le sondage de l'équipe.
+    expect(run).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    sameEverywhere(w);
+    expect(await keysOn(w.n, draft.id)).toEqual(['note', 'duree', 'commentaire']);
+    expect(await w.n.call('survey.get', { id: draft.id })).toMatchObject({ state: 'open', mode: 'named', title: Q.title });
+  });
+
+  it('au point : une ouverture ne vaut que pour le sondage tel que l’appelant le voyait (révision et questionnaire), sinon elle est refusée', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    // Les deux postes modifient le brouillon chacun de son côté : même numéro de révision ensuite, questionnaires différents.
+    await w.a.call('survey.update', { id: draft.id, rev: draft.rev, questionnaire: Q2 });
+    const mine = await w.n.call('survey.update', { id: draft.id, rev: onN.rev, questionnaire: Q3 });
+    await sync(w.a);
+    await w.n.call('survey.open', { id: draft.id, rev: mine.rev, station: mine.station, ...frozen(mine) });
+    for (let i = 0; i < 2; i++) await w.n.call('survey.castBallot', { id: draft.id, answers: { note: 4 } });
+    const run = await w.n.call('sync.syncNow');
+    // Sa modification et son ouverture sont refusées : le point n'ouvre pas, sous le nom de N, un questionnaire que N n'a pas montré.
+    expect(run).toMatchObject({ ok: true, refused: 2, receivedFailed: 0 });
+    await sync(w.a);
+    sameEverywhere(w);
+    expect(w.p.requireSession().db.get<{ state: string; urn_station: string | null }>('SELECT state, urn_station FROM survey_defs WHERE id = ?', draft.id)).toEqual({ state: 'draft', urn_station: null });
+    expect(await w.n.call('survey.get', { id: draft.id })).toMatchObject({ state: 'draft', title: Q2.title, uncounted: 2 });
+    expect(answers(w.n)).toBe(2);
+  });
+
+  it('au point : même questionnaire mais révision dépassée (brouillon modifié puis remis à l’identique) — l’ouverture faite sur l’ancienne révision est refusée', async () => {
+    w = await world();
+    const { id, draft } = await oldVersionOpenedOnN(w, 'anonymous');
+    await w.n.call('survey.castBallot', { id, answers: { note: 3 } });
+    const changed = await w.a.call('survey.update', { id, rev: draft.rev, questionnaire: Q2 });
+    await w.a.call('survey.update', { id, rev: changed.rev, questionnaire: Q });
+    await sync(w.a);
+    // Sans le contrôle de la révision, le point ouvrirait le sondage sous le nom de N, et N — qui reçoit ensuite les deux
+    // modifications — reviendrait seul au brouillon.
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1, receivedFailed: 0 });
+    await sync(w.a);
+    sameEverywhere(w);
+    expect(await w.n.call('survey.get', { id })).toMatchObject({ state: 'draft', rev: 3, title: Q.title, uncounted: 1 });
+  });
+
+  it('limite dite au guide — nominatif ouvert puis clos ici avant la synchronisation, pendant qu’un autre poste l’ouvrait : ce poste le montre ouvert, l’équipe l’a clos', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const onN = await w.n.call('survey.get', { id: draft.id });
+    await w.a.call('survey.open', { id: draft.id, rev: draft.rev, ...frozen(draft) });
+    const openN = await w.n.call('survey.open', { id: draft.id, rev: onN.rev, ...frozen(onN) });
+    await w.n.call('survey.close', { id: draft.id, rev: openN.rev });
+    await sync(w.a);
+    const state = (x: BackendApp) => x.requireSession().db.get<{ state: string; rev: number }>('SELECT state, rev FROM survey_defs WHERE id = ?', draft.id);
+    // Son ouverture est refusée par le point (déjà ouvert), sa clôture y est acceptée (le sondage y est ouvert) ; l'ouverture de
+    // l'autre poste, reçue ensuite, rouvre le sondage ici : aucun échec, mais ce poste n'est plus dans l'état de l'équipe.
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 1, receivedFailed: 0 });
+    await sync(w.a);
+    expect([state(w.a), state(w.p), state(w.n)]).toEqual([{ state: 'closed', rev: 3 }, { state: 'closed', rev: 3 }, { state: 'open', rev: 2 }]);
+    // Issue dite au guide : clore de nouveau sur ce poste. Le point refuse cette clôture (déjà clos) ; l'état et la révision
+    // concordent alors partout, mais la ligne de ce poste garde sa propre heure de clôture.
+    const now = await w.n.call('survey.get', { id: draft.id });
+    await w.n.call('survey.close', { id: draft.id, rev: now.rev });
+    expect(await w.n.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 1, receivedFailed: 0 });
+    expect([state(w.a), state(w.p), state(w.n)]).toEqual([{ state: 'closed', rev: 3 }, { state: 'closed', rev: 3 }, { state: 'closed', rev: 3 }]);
+    expect(defs(w.a)).toBe(defs(w.p));
+    expect(defs(w.n)).not.toBe(defs(w.p));
   });
 });
