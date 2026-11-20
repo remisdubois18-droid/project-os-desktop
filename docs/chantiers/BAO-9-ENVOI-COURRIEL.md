@@ -555,3 +555,12 @@ Posées par la session de l'étape 2 (2026-11-20, D-262) :
     - Aucune dépendance nouvelle.
   - **Décisions ouvertes** : Q2, Q3 (inchangées), Q4 ; demandes D2, D4, D5, D7 (étape 1), D3, D8, D9, D10, D11.
   - Suite vitest complète : résultat inscrit à l'entrée suivante.
+- 2026-11-20 — Suite vitest complète de l'étape 2 (`npx vitest run`, 2 522 s, lancée sur le commit `1f59bd6`, avant le
+  journal) : « Test Files 6 failed | 1867 passed | 5 skipped (1878) ; Tests 19 failed | 20710 passed | 3 expected fail |
+  202 skipped (20934) ». Les 19 échecs sont ceux, connus, du lecteur OneNote facultatif absent de ce conteneur
+  (`one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces` unité 1 et intégration 1,
+  `formats-matrix` 1) ; aucun autre fichier en échec, garde `onglets-projet-garde` comprise. Les « 3 expected fail » sont
+  les deux d'avant et l'essai `it.fails` de la demande D8. Push : la branche distante portait encore les commits de
+  l'étape 1 d'avant leur intégration (déjà contenus, sous d'autres commits, dans `claude/scr-integration`) ; ils ont été
+  fusionnés par la stratégie « ours » (arbre inchangé, rien de perdu : contrôlé par `git diff` contre la base), sans
+  forcer le push ; le message de ce commit de fusion est celui de git, sans les lignes d'attribution.
