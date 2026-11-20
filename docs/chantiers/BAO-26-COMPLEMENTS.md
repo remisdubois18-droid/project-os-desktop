@@ -392,3 +392,73 @@ ouvertes : questions 1 à 3 ci-dessus (inchangées).
 - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `bao26-trois-points` + `bao26-jalons` +
   `studio.spec` : « 5 passed (26.2s) ».
 - Non rejoué cette fois : les suites complètes `tests/unit` et `tests/unit-web` ; seuls les fichiers touchés l'ont été.
+
+## Étape 3 (2026-11-20, vague D-262) — glisser une date dans le calendrier
+
+Session lancée sur `claude/bao-26-complements`, partie de `claude/scr-integration` (`a8d14f0`, qui contient déjà les étapes 1 et 2 et la
+relance 1). GANTT-LIENS intégré : `successor-shift.ts`, `link-timing.ts`, `gantt-shift.ts` présents et seulement importés. Étape 4 non
+commencée (attend BAO-4 étape 2 et BAO-5 étape 2). `check-overlaps --statique --chantier BAO-26` au début et à la fin : « aucun chevauchement
+trouvé » (avertissements UC_PARTAGE UC-16 et UC-18 seulement, connus).
+
+**UC servis** : UC-16 (calendrier : même élément, même référence dans le Calendrier, la Liste et le Planning ; date changée dans la vue).
+
+**Fichiers.**
+- Nouveaux (attribués) : `src/renderer/features/projects/calendar-move/calendar-move-plan.ts` (plan pur : `shownDateKey` lit la clé du rôle
+  `date`, sinon `due`, comme `dateOf(def, i, 'date', 'due')` ; `planCalendarMove` : la date montrée prend exactement le jour visé ; si elle
+  est la fin (`dueKeyOf`) et que le début est écrit, le début est décalé de `workdayGap` jours de travail par `shiftWorkdays`, à travers
+  `planMove` du Gantt ; jours non lus : jours du calendrier, dit ; `keyDelta` : Alt + ← / → ±1 jour, Alt + ↑ / ↓ ±7) ;
+  `calendar-move-messages.ts` (phrases) ; `use-calendar-move.tsx` (gestionnaires de glisser, de dépose et de clavier, droit `items.update`
+  lu sans trace par `decisionFor` seulement pour un projet modifiable et non copié, écriture `writeDates` avec `rev`, annulation
+  `undoChange`, successeurs par `successorWrites` → `planSuccessorShift`, écrits par `writeShift` seulement au bouton « Repousser les
+  suivantes », annulation unique `{ kind: 'shift', steps: [geste, ...suivantes] }`, zone `aria-live`, focus rendu à la pastille dans sa
+  nouvelle case, sinon à « Annuler ») ; `calendar-move.css` ; essais `tests/unit-web/bao26-calendrier.test.ts`,
+  `tests/e2e/bao26-calendrier.spec.ts`.
+- Passage borné `src/renderer/features/projects/views/CalendarView.tsx` (+6 lignes, 1 modifiée) : une ligne d'import ; **une ligne d'appel
+  du crochet** `const move = useCalendarMove(ctx);` (avec une ligne de commentaire) juste après `late` — non citée mot pour mot par la
+  fiche, mais nécessaire pour que les gestionnaires et le message partagent un état ; sur le `<td>` de `dayCell`,
+  `{...move.cellProps(iso)}` ; sur le bouton de la pastille, `{...move.chipProps(i)}` (`draggable`, glisser, clavier,
+  `aria-keyshortcuts`) ; `{move.bar}` à la fin du rendu. Le clic `ctx.openItem(i.id)` est inchangé ; aucune logique de date dans la vue
+  (essai de source).
+- Partagé (ajout seul) : `docs/guide/04-projets-vues.md`, section nouvelle « Glisser une date dans le calendrier » insérée après le
+  dernier paragraphe de la section du Calendrier (« Ce qui est gardé »), avant « Le Gantt » ; aucune phrase existante modifiée.
+
+**Commandes exécutées (sorties réelles).**
+- `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Essai rouge d'abord (module `calendar-move/` retiré et `CalendarView.tsx` remis à la base) : `npx vitest run
+  tests/unit-web/bao26-calendrier.test.ts` → « Test Files 1 failed (1) / Tests no tests » (import introuvable). Premier passage avec le
+  code : « Tests 1 failed | 13 passed (14) » — vrai défaut trouvé : une copie gardait le glisser si un droit lu plus tôt restait en
+  mémoire ; corrigé (`can = !copy && writable && droit`), puis « 14 passed (14) ».
+- Mutations tuées 6/6 (`calendar-move-plan.ts`) : date montrée alignée au lieu d'être gardée telle quelle (2 échecs) ; écart en jours
+  du calendrier au lieu de jours de travail (3) ; Alt + ↑ d'un jour au lieu d'une semaine (1) ; jour non travaillé jamais signalé (2) ;
+  type à rôles date et échéance : échéance écrite à la place de la date montrée (1) ; échéance lue avant la date (1).
+- Voisins unit-web et unit (un vitest à la fois) : `bao26-calendrier`, `bao26-jalons`, `t8-calendrier-ecrans`, `t8-calendrier-textes`,
+  `gantt-liens-ecran`, `gantt-liens-suites-bao3`, `bao3-bascule-gantt`, `onglets-projet-garde` et les 19 essais `tests/unit` qui lisent le
+  guide : « Test Files 28 passed (28) / Tests 319 passed (319) ».
+- `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `bao26-calendrier` + `bao26-jalons` +
+  `t8-calendrier-semaine` (3) + `tl3c-export-vues` (6) + `gantt-liens` + `bao3-gantt` (3) : « 15 passed (45.6s) » ; puis
+  `bao26-calendrier` seul avec la partie « projet clos » ajoutée : « 1 passed ». Parcours e2e : A-1 (8 → 12 mars 2027) glissée au 17 →
+  début au 11 (durée gardée, jours de l'équipe), phrase « 1 suivante ne respecte plus son lien : A-2. Dans le calendrier, les suivantes
+  ne bougent que par le bouton. » ; A-2 inchangée ; « Repousser les suivantes » → A-2 au 18-19 ; un seul « Annuler » remet A-1 et A-2 ;
+  clavier Alt + → (vendredi → samedi : permis, phrase du jour non travaillé, focus sur la pastille), « Annuler » par Entrée, Alt + ↓
+  (une semaine) ; Liste « Actions » et Planning : A-1 au 19/03/2027 ; relance : gardé ; projet clos : `draggable="false"`, aucun
+  `aria-keyshortcuts`, dépose refusée, Alt + → dit la phrase, aucune date écrite.
+- Erreurs de ma part corrigées en route : l'essai était d'abord en `.test.tsx` (non pris par vitest : « No test files found ») ; une
+  attente de l'e2e était fausse (début au 10 calculé avec un jour fermé qui n'existe que dans l'essai unitaire ; le produit donnait 11,
+  juste).
+
+**Limites.**
+- Le glisser de l'e2e envoie les événements HTML du glisser (`dragstart`, `dragover`, `drop`, `dragend`) aux vrais éléments : le glisser
+  natif de Playwright ne passe pas dans Electron (`dragTo` n'a rien déclenché ; aucun autre e2e du dépôt ne l'emploie). Le geste réel
+  à la souris n'a pas été fait par une personne.
+- Compte d'équipe sans droit `items.update` : couvert par le code (même branche que la copie et le projet clos) et l'essai de rendu (droit
+  inconnu ou absent : rien de glissable), **pas** par un e2e en équipe ; l'absence de refus inscrit au Journal repose sur `decisionFor`
+  (aucun appel « pour voir »), non relue dans un Journal réel.
+- Successeurs : le plan prend **tous** les éléments du projet (pas seulement les types du calendrier) ; une suivante sans date de rôle
+  est « non déplacée » avec sa raison. Phases (jalons d'étape) non lues ici.
+- Un type à rôles `date` **et** `due` dont la date est renseignée : seule la date montrée change, sans durée gardée (le début se rapporte
+  à l'échéance).
+- Phrases des dates en `JJ/MM/AAAA` (comme le Gantt). Essais seulement sous Linux. Suites complètes `tests/unit` et `tests/unit-web` non
+  rejouées (fichiers touchés et voisins seulement).
+
+**Demandes au coordinateur** : aucune nouvelle. **Questions au propriétaire** : question 2 inchangée (proposition appliquée : bouton
+« Repousser les suivantes », jamais d'eux-mêmes).
