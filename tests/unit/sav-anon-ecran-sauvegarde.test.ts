@@ -19,6 +19,13 @@ describe('écran de sauvegarde : ce que la sauvegarde complète garde et qu’un
     expect(card).toContain('data-testid="backup-save-station-data"');
   });
 
+  it('la phrase est aussi dans la carte « Sauvegarde programmée » (une sauvegarde programmée est une sauvegarde complète)', () => {
+    const page = read('src/renderer/features/backup/BackupPage.tsx');
+    const card = page.slice(page.indexOf('id="backup-schedule-title"'), page.indexOf('id="backup-schedule-dir"'));
+    expect(card).toContain(PHRASE);
+    expect(card).toContain('data-testid="backup-schedule-station-data"');
+  });
+
   it('le guide 02 dit la même chose', () => {
     expect(read('docs/guide/02-espace-sauvegarde.md')).toContain(PHRASE);
   });

@@ -644,3 +644,48 @@ d'autres chantiers adaptés à leur demande : `conn-m365-anonymise.test.ts` (D1)
   remplacer ce mot dans tout le document).
 - Matricule ou téléphone servant d'identifiant : remplacé partout (même effet que Q4).
 Q1 à Q5 : inchangées.
+
+### 2026-11-20 — Relecture indépendante de l'intégration D-260 (« à corriger ») : corrections
+
+Travail fait dans l'arbre d'intégration (`integ-g54`), **sans commit** ; à relire et à verser par l'orchestrateur.
+
+**UC couverts** : UC-03 (export anonymisé, écran de sauvegarde) ; pour leur part dans l'export : UC-39, parties prenantes.
+
+**Fichiers modifiés** : `src/backend/modules/backup/anonymize.ts` ; `src/backend/modules/backup/export.ts` (une phrase de
+la documentation embarquée) ; `src/renderer/features/backup/BackupPage.tsx` (une phrase, carte « Sauvegarde programmée ») ;
+`docs/guide/02-espace-sauvegarde.md` ; essai nouveau `tests/integration/sav-anon-relecture.test.ts` (14 cas) ;
+`tests/unit/sav-anon-ecran-sauvegarde.test.ts` (un cas de plus) ; formulations de `sav-anon-vague` et `sav-anon-inventaire`.
+
+**Résultats vérifiés**
+
+1. Nombre relevé (matricule, libellé « 2026 », nom entre guillemets « 2024 ») : dans un JSON rangé en texte, remplacé
+   seulement à l'intérieur d'une chaîne (chaîne lue de l'intérieur, JSON imbriqué compris) — `{"size":104233}` se relit ;
+   dans un texte libre, jamais dans une date, un montant ni le port d'une adresse (`numberAt`, `partOfDateOrAmount`).
+   Le matricule seul ou cité dans une phrase reste remplacé.
+2. Titre d'une partie prenante dans une proposition (toute source, tout état ; titre nouveau et titre attendu) et dans les
+   événements de la proposition : relevé.
+3. Titre remplacé **partout** seulement s'il a la forme d'un nom (deux à quatre mots à majuscule initiale) ou s'il est déjà
+   un nom connu ; sinon dans les seules positions de titre (élément, historique, proposition). Règle écrite au guide 02.
+4. Personne citée dans le titre : borne de mot du motif général ; un titre plus long que la personne est relevé entier, sous
+   le numéro de cette personne (« Inès Rochebrune (riveraine) » devient « Personne N » dans la position de titre).
+   `sync_ops.params` : retiré aussi pour `pending` ; formulation « restées sur ce poste ». Port d'une adresse jamais
+   remplacé (`inOtherKeys` et règle générale). Phrase de l'écran aussi sur la carte « Sauvegarde programmée ».
+   Nom entre guillemets doublement échappés : remplacé (constat) ; limite à trois niveaux, écrite au guide.
+5. GANTT-LIENS : `createdBy` de l'événement d'un lien remplacé — remplacé pour un compte connu (constat, API réelle, déjà
+   vert) ; relevé aussi quand l'espace ne connaît plus ce nom (correction).
+
+**Vérifications exécutées**
+
+- Rouge d'abord (ancien `anonymize.ts`, essais finaux) : `npx vitest run tests/integration/sav-anon-relecture.test.ts` →
+  « Test Files 1 failed (1) ; Tests 10 failed | 4 passed (14) » ; écran : « 1 failed » (carte programmée).
+- Vert : 22 fichiers (`sav-anon-*`, écran, `bao27-export`, `conn-m365-anonymise`, `editeur-anonymisation`,
+  `bao12-anonymise`, `bao4-droits`, `bao5-relance1`, `sondages-anonymat`, six `backup*` qui touchent l'export) →
+  « Test Files 22 passed (22) ; Tests 206 passed | 1 expected fail (207) ». `npm run typecheck` → sans erreur.
+
+**Limites** : un matricule enregistré comme nombre nu dans un JSON rangé en texte y reste ; une année écrite seule est
+remplacée si elle est le libellé d'un compte ; un titre de partie prenante d'un seul mot (« Durand ») reste hors des
+positions de titre ; les copies d'un titre hors de ces positions (autre table) suivent la règle générale.
+
+**Décisions prises en attendant, à confirmer par le propriétaire** : forme « nom de personne » = deux à quatre mots à
+majuscule initiale (« Conseil Municipal » est donc remplacé partout) ; date reconnue = jj/mm/aaaa, aaaa/mm/jj (aussi avec
+des points) et mois en toutes lettres devant l'année — pas « 11/2026 » (prudence : chemin d'adresse) ; `pending` retiré.
