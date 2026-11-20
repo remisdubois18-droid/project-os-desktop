@@ -31,7 +31,7 @@ import { undoChange, writeDates, writeShift, type DatesUndo, type GanttCall, typ
 import { loadDueDays } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
-import { keyDelta, planCalendarMove, shownDateKey } from './calendar-move-plan';
+import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
 import * as M from './calendar-move-messages';
 import './calendar-move.css';
 
@@ -156,7 +156,8 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
     const plan = planCalendarMove(def, item, target, days.calendar);
     if (!plan.ok) return plan.why === null ? undefined : say(plan.why);
     const key = shownDateKey(def, item)!;
-    const late = lateSuccessors(id, { start: plan.start, end: plan.end });
+    // Période de planning après le geste (comme « Repousser les suivantes »), jamais la seule date montrée.
+    const late = lateSuccessors(id, spanAfterMove(def, item, plan.fields) ?? { start: plan.start, end: plan.end });
     void run(async () => {
       const r = await writeDates(gcall, item, plan.fields, plan.before, keep);
       if (!r.ok) return G.announceFailed(r.why);
@@ -168,13 +169,9 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
         if (days.mention) parts.push(`${days.mention}.`);
       }
       if (plan.offDay) parts.push(M.offDay(target, days.origin));
-      let push: Message['push'] = null;
-      if (late && !late.ok) parts.push(M.successorsUnplanned(late.why));
-      else if (late && late.writes.length > 0) {
-        parts.push(M.successorsLate(late.writes.map((w) => w.ref)), M.ONLY_BY_BUTTON);
-        push = { itemId: id, step: r.value };
-      }
-      return { text: parts.join(' '), undo: r.value, push };
+      const report = successorsReport(late);
+      parts.push(...report.parts);
+      return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };
     });
   };
 
@@ -186,7 +183,7 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
     const span = item ? planningSpan(def, item) : null;
     if (!item || !span) return say(G.ITEM_GONE);
     const w = lateSuccessors(item.id, span);
-    if (!w) return;
+    if (!w) return say(M.DEPS_UNREAD);
     if (!w.ok) return say(w.why);
     if (w.writes.length === 0) return setMessage({ text: M.pushedNone, undo: message.undo, push: null });
     void run(async () => {

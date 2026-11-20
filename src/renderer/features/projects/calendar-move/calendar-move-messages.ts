@@ -26,4 +26,6 @@ export const ONLY_BY_BUTTON = 'Dans le calendrier, les suivantes ne bougent que 
 export const successorsLate = (refs: readonly string[]): string =>
   refs.length === 1 ? `1 suivante ne respecte plus son lien : ${refs[0]}.` : `${refs.length} suivantes ne respectent plus leur lien : ${refs.join(', ')}.`;
 export const successorsUnplanned = (why: string): string => `Les suivantes ne sont pas calculées : ${why}`;
+/** Liens non lus (droit `links.list` absent, ou pas encore lus) : rien n'est affirmé sur les suivantes (même idée que `REPORT_DEPS_UNREAD` de BAO-15, non intégré). */
+export const DEPS_UNREAD = 'Dépendances non lues : suivantes non vérifiées.';
 export const pushedNone = 'Aucune suivante à repousser : leurs liens sont respectés.';
