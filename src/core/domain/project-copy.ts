@@ -5,11 +5,11 @@
  * boucle, type inconnu), rien n'est créé.
  *
  * Ce que l'on copie d'un élément est la recette de T5 (`copyRecipe`, `card-copy.ts`) : titre, champs saisis (ni calculés ni vides), noms des
- * étiquettes, listes à cocher décochées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), l'étape de rattachement
+ * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), l'étape de rattachement
  * et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
  * type et leur décalage (GANTT-LIENS). Jamais copiés : statuts (chaque élément part au statut de départ), historique, commentaires, pièces
  * jointes, documents et leurs versions, réunions, décisions de jalon, références (lignes de base), budget, temps passés, automatisations et
- * répétitions, rôles de projet, colonnes propres du tableau, code du projet.
+ * répétitions, rôles de projet, colonnes propres du tableau, cartes archivées du tableau (écartées comme en T9), code du projet.
  *
  * Le projet copié reste une suite d'opérations existantes (`project-copy/project-copy-run.ts`) : aucune méthode de copie n'existe côté serveur.
  */
@@ -38,7 +38,7 @@ export const SOURCE_LENT_HERE = 'Ce projet vous est prêté : son contenu n’es
 export const SOURCE_DELETED = 'Ce projet est supprimé : restaurez-le pour le dupliquer.';
 export const SOURCE_FREE_BOARD = 'Ce projet est un tableau libre : ouvrez-le et choisissez « Copier le tableau » dans le menu du tableau.';
 export const SOURCE_DEPRECATED = (version: string): string => `La version ${version} de la méthode de ce projet est archivée : un projet neuf ne peut pas l’utiliser, la duplication est impossible.`;
-export const SOURCE_UNREAD = 'Votre compte ne lit pas tout ce projet (éléments, étapes, liens, étiquettes ou listes à cocher) : il ne se duplique pas. Rien n’a été créé.';
+export const SOURCE_UNREAD = 'Votre compte ne lit pas tout ce projet (éléments, étapes, liens, étiquettes, listes à cocher ou cartes archivées) : il ne se duplique pas. Rien n’a été créé.';
 export const SOURCE_NO_CREATE = 'Votre compte ne peut pas créer de projet : la duplication est impossible.';
 
 export interface SourceProjectFacts {
@@ -117,6 +117,8 @@ export interface ProjectCopyInput {
   phases: readonly Pick<PhaseState, 'key' | 'plannedEnd'>[];
   /** Éléments du projet que le compte lit (supprimés compris : écartés ici). */
   items: readonly SourceItem[];
+  /** Cartes archivées du tableau (`board.getArchive`, T4a, clé = l'élément) : jamais copiées, comme dans la copie d'un tableau (T9). */
+  archivedItemIds: ReadonlySet<string>;
   labels: readonly { id: string; name: string; color: string }[];
   assignments: readonly { itemId: string; labelId: string }[];
   /** Listes à cocher des éléments qui en ont (clé = identifiant de l'élément). */
@@ -155,8 +157,10 @@ export interface PlanLink {
 
 /** Ce qui n'est pas copié, compté pour le bilan (dit avant et après le clic). */
 export interface PlanSkipped {
-  /** Éléments des types non choisis (réunions comprises). */
+  /** Éléments des types non choisis (réunions comprises, archivés compris). */
   notChosen: number;
+  /** Éléments des types choisis archivés comme cartes du tableau : jamais copiés (T9 les écarte aussi). */
+  archived: number;
   /** Éléments rangés à la racine : leur parent n'est pas copié. */
   parentsAtRoot: number;
   /** Champs `reference` vidés : la cible n'est pas copiée. */
@@ -169,6 +173,8 @@ export interface PlanSkipped {
   linksOtherKind: number;
   /** Champs `reference` de la fiche du projet : vidés (ils désignent des éléments du projet source). */
   projectRefsCleared: number;
+  /** Étiquettes du projet posées sur aucun élément copié : non recréées. */
+  labelsUnused: number;
 }
 
 export interface ProjectCopyPlan {
@@ -221,7 +227,8 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
   }
 
   const live = input.items.filter((i) => i.deletedAt === null);
-  const copied = live.filter((i) => chosen.has(i.typeKey));
+  const copied = live.filter((i) => chosen.has(i.typeKey) && !input.archivedItemIds.has(i.id));
+  const archived = live.filter((i) => chosen.has(i.typeKey) && input.archivedItemIds.has(i.id)).length;
   if (copied.length > PROJECT_COPY_ITEMS_MAX) return { ok: false, message: TOO_MANY_ITEMS(copied.length) };
   for (const i of copied) if (!typeOf.has(i.typeKey)) return { ok: false, message: UNKNOWN_TYPE };
   const copiedIds = new Set(copied.map((i) => i.id));
@@ -306,6 +313,10 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     };
   });
 
+  // Étiquettes : seules celles posées sur un élément copié, dans l'ordre du projet (les autres sont comptées, jamais recréées).
+  const used = new Set(items.flatMap((i) => i.labelNames));
+  const labels = input.labels.filter((l) => used.has(l.name));
+
   const links: PlanLink[] = [];
   let linksOutside = 0;
   let linksOtherKind = 0;
@@ -332,10 +343,10 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       description: input.description,
       projectFields,
       phases,
-      labels: input.labels.map((l) => ({ name: l.name, color: l.color })),
+      labels: labels.map((l) => ({ name: l.name, color: l.color })),
       items,
       links,
-      skipped: { notChosen: live.length - copied.length, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared },
+      skipped: { notChosen: live.length - copied.length - archived, archived, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared, labelsUnused: input.labels.length - labels.length },
     },
   };
 }
