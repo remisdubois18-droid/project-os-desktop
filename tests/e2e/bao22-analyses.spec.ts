@@ -251,7 +251,7 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   await expect(again.locator('[data-matrice-ligne="o1"]')).toContainText('85 %');
   await expect(again.locator('[data-matrice="aide"]')).toContainText('Ce score aide à comparer ; il ne décide pas.');
 
-  // Archiver la matrice : elle se restaure comme les autres.
+  // Archiver la matrice : elle quitte la liste comme les autres analyses (la restauration est essayée ailleurs).
   await again.getByRole('button', { name: 'Archiver' }).click();
   await expect(page.locator('[data-analyses="vide"]')).toBeVisible();
   await app.close();
