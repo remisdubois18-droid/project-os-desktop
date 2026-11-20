@@ -65,7 +65,8 @@ describe('SM-31 (1) : les 1.0.0 restent intactes', () => {
   }
   it('« Agile itératif » et « Hybride : jalons et itérations » restent intactes (D-145)', () => {
     for (const [key, sum] of Object.entries(INTACTS)) expect(sha(at(key, '1.0.0')!), key).toBe(sum);
-    expect(METHOD_LIBRARY.filter((e) => e.definition.key in INTACTS)).toHaveLength(2);
+    // Les 1.1.0 de D-265 sont d'autres entrées de ces clés : l'essai ne compte que les 1.0.0.
+    expect(METHOD_LIBRARY.filter((e) => e.definition.key in INTACTS && e.definition.version === '1.0.0')).toHaveLength(2);
   });
   it('une 2.0.0 est un objet à part : modifier l’une ne touche pas l’autre', () => {
     for (const { key } of SIX) {
