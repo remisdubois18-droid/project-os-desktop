@@ -1,6 +1,9 @@
 # BAO-13 — Modèles de livrables fournis : note de cadrage, fiche projet, procès-verbal de recette, bilan de projet généré
 
-- **Préalables** : aucun pour l'étape 1 (elle peut partir tout de suite). L'étape 2 attend **SCHEMAS T0** (titulaire des ajouts
+- **Préalables** : aucun pour l'étape 1 (elle peut partir tout de suite).
+  **Jeton CH-131 (relance D-264/D-265)** : la relance de BAO-16 reprend le jeton du contrat des documents pour ses étapes E1 à E5
+  (`documents-exports.ts`, et `print-html.ts` pour la figure « graphique ») ; l'étape 2 de BAO-13 passe après elle. *(Orchestrateur, moment A, D-265, contre-relecture.)*
+  L'étape 2 attend **SCHEMAS T0** (titulaire des ajouts
   au contrat des documents pendant la vague, CH-131) et la désignation par la coordination d'un **seul** responsable entre
   BAO-13, BAO-14 et BAO-16 (voir « Étapes »). BAO-14 (recette) **dépend** de BAO-13 pour le modèle de procès-verbal (frontière
   ci-dessous), pas l'inverse.

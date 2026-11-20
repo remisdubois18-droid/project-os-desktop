@@ -6,8 +6,8 @@
 - **Branche** : `claude/methodes-bibliotheque-registre-documents` (à créer au lancement)
 - **UC** : UC-04 (méthodes fournies, versions figées, version épinglée au projet) ; aucun UC clos. Ergonomie de la barre
   d'onglets (suite de la question 4 d'ONGLETS-PLUS) sans UC métier nouveau.
-- **État** : prévu — fiche écrite le 2026-11-20 au moment A de la relance D-264 (procédure CTRL-5), élargie par D-265 ; à inscrire
-  au registre (Demande 1) ; passe à « actif » au lancement de la session.
+- **État** : prévu — fiche écrite le 2026-11-20 au moment A de la relance D-264 (procédure CTRL-5), élargie par D-265 ; **inscrit** au
+  registre (CH-142, `UC04.bibliotheque-registre-documents`) ; passe à « actif » au lancement de la session. *(Orchestrateur, moment A, D-265, contre-relecture.)*
 - **Niveau du modèle** (proposé) : **N1, Opus 5.5, effort moyen**. Raison : dix versions nouvelles de méthodes fournies, chacune
   recopiée de la plus récente avec un seul libellé changé, et leurs essais ; ni sécurité, ni droit, ni donnée personnelle.
 - **Pourquoi une fiche nouvelle** : les méthodes de la bibliothèque (`src/core/methods/library/**`) relèvent de la fonction
@@ -156,9 +156,8 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
 
 ## Demandes au coordinateur
 
-1. Inscrire le chantier au registre (`prévu`, puis `actif`) et la fonction nouvelle (par exemple
-   `UC04.bibliotheque-registre-documents`, responsable METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS), avec la ligne du README des chantiers ;
-   accorder les passages ci-dessus.
+1. **Faite (2026-11-20)** : chantier **inscrit** (CH-142, `UC04.bibliotheque-registre-documents`, état `prévu`), ligne du README des
+   chantiers ajoutée, passages accordés (CH-142). *(Orchestrateur, moment A, D-265, contre-relecture.)*
 2. Guide : une phrase dans `docs/guide/03-methodes-studio.md` (l. 167-179, liste des méthodes prêtes) sur les versions nouvelles et
    la migration (fichier hors attributions).
 3. BAO-13 (facultatif) : passer `bao13-modeles-livrables.spec.ts` sur `hybride_1_1_0` et retirer `cle` (l. 94), à sa prochaine
@@ -174,3 +173,4 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
 
 - 2026-11-20 — fiche écrite par la coordination au moment A de la relance D-264 (procédure CTRL-5) ; rien n'est construit.
 - 2026-11-20 — fiche élargie à toute la bibliothèque (D-265, « Partout, en un lot ») ; titre changé ; puis fichier renommé en `METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md` (même jour).
+- 2026-11-20 — chantier inscrit au registre (ligne du tableau des chantiers, fonction `UC04.bibliotheque-registre-documents`, CH-142) et au README des chantiers ; état `prévu`. *(Orchestrateur, moment A, D-265, contre-relecture.)*

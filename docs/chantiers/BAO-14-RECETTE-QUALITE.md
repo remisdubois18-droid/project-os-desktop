@@ -1,6 +1,9 @@
 # BAO-14 — Recette et qualité : campagnes, procès-verbal généré, réserves suivies jusqu'à leur levée, matrice de traçabilité
 
-- **Préalables** : étapes 1 à 3 : aucun, elles peuvent partir tout de suite. Étape 4 (procès-verbal) : **BAO-13 étape 1 intégré**
+- **Préalables** : étapes 1 à 3 : aucun, elles peuvent partir tout de suite.
+  **Jeton CH-131 (relance D-264/D-265)** : la relance de BAO-16 reprend le jeton du contrat des documents pour ses étapes E1 à E5
+  (`documents-exports.ts`, et `print-html.ts` pour la figure « graphique ») ; l'étape 4 de BAO-14 (après BAO-13 étape 2) passe après elle. *(Orchestrateur, moment A, D-265, contre-relecture.)*
+  Étape 4 (procès-verbal) : **BAO-13 étape 1 intégré**
   (liste des emplacements écrite à son journal) **et** SCHEMAS T0 intégré **et** BAO-14 titulaire unique de l'ajout `listItems` à
   `documents.generate` et à `sources.ts`, rang écrit après SCHEMAS et BAO-16 (CH-131, CH-134 ; décision de la coordination).
   BAO-13 étape 2 viendra ensuite, sur ce même ajout. Sans cet ordre écrit, livre les étapes 1 à 3 seules.
