@@ -9,6 +9,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { addWorkdays } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('choisir « jours de travail » au Studio : la date proposée compte les jours de travail, sans rien écrire', async () => {
   const s = sandbox();
@@ -49,7 +50,7 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en jours de travail');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   const today = isoToday();
   const cal = calendarFor(null, { team: null, people: [], project: null }, { asOf: today }).calendar;
   const suggested = addWorkdays(cal, today, 20);

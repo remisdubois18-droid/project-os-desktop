@@ -7,8 +7,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
-const meetingsTab = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true });
 
 /** Espace + projet + réunion R-1 avec deux points, étape « Tenue » ouverte. */
 async function tenue(page: Page, workspaces: string) {
@@ -23,7 +23,7 @@ async function tenue(page: Page, workspaces: string) {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   const dialog = page.getByRole('dialog');
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());

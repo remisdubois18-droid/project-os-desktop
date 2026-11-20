@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -36,7 +37,7 @@ test('dépendance entre projets visible dans l’historique du projet amont, cr�
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Infrastructure/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Infrastructure' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   const rows = page.locator('.project-history tr.row-incoming-link');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Un élément du projet « Messagerie » ne dépend plus de A-1 « Installer les serveurs »');

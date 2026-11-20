@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -70,7 +71,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   const dialog = page.getByRole('dialog');
 
   // Ajouter le fichier existant comme document géré.
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Ajouter un document…' }).first().click();
   await dialog.getByLabel('Fichier').fill(source);
   await dialog.getByLabel('Titre du document').fill('Compte rendu de comité');
@@ -128,7 +129,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet éditeur' }).first().click();
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const apres = page.locator('.documents-document[data-document-ref="N-1"]');
   await expect(apres.locator('tbody tr[data-version]')).toHaveCount(3);

@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>;
 
@@ -71,7 +72,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
 
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByText('Projet A', { exact: true }).first().click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(page.getByText(`Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version ${draft.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.`)).toBeVisible();
 
   // E18 : comparer A (1.0.0) et B (1.1.0).
@@ -122,7 +123,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await sansDefilementHorizontal(page);
 
   // L’obligation née du changement est datée, au prochain point ; le passé est gardé (le Cadrage reste validé).
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByText(/« Charte du projet »[^.]*\(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
   const vue = (await api(page, 'phases.overview', { projectId: a.id })) as Json;
   expect(vue.phases.find((p: Json) => p.key === 'cadrage').status).toBe('passed');

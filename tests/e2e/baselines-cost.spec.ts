@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +36,7 @@ test('référence : coût prévu capturé puis comparé à l’état actuel (éc
 
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Refonte/ }).first().click();
-  await page.getByRole('tab', { name: 'Références' }).click();
+  await ongletProjet(page, 'Références');
   const budget = page.locator('[data-baseline="budget"]');
   await expect(budget).toBeVisible();
   const planned = budget.locator('tr[data-measure="planned"]');

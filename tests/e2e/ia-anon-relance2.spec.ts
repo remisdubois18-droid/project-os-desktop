@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -89,7 +90,7 @@ test('nom de famille seul : masqué à l’aperçu, rendu tel qu’il était éc
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     await panel.getByLabel('Votre question').fill('Qui faut-il rappeler ?');
     await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();

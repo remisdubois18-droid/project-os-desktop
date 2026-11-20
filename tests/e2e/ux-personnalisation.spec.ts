@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
@@ -64,7 +65,7 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await dialog.getByLabel('Titre').fill('Choisir le prestataire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByLabel('Date de la réunion').fill(addDays(today, 2));
@@ -128,7 +129,7 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
 
   // Tableau de bord personnalisé : « Dernières modifications » masqué.
   await nav(page).getByRole('button', { name: 'Projet de démonstration' }).click();
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();

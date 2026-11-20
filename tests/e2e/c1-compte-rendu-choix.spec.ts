@@ -15,6 +15,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -85,7 +86,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
 /** Ouvre l'onglet « Compte rendu » de R-1. */
 async function openMinutes(page: Page, nav: ReturnType<Page['getByRole']>) {
   await page.getByRole('link', { name: /Refonte/ }).first().click().catch(() => nav.getByText('Refonte').first().click());
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();

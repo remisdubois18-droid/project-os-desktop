@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Méthode de test publiée par l'API : le workflow des actions a huit états (colonnes plus larges que l'écran). */
 async function publishWideMethod(page: Page): Promise<void> {
@@ -56,7 +57,7 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   const board = page.locator('.view.kanban');
   const target = page.locator('.kanban-col[aria-label="Colonne Annulée"]');
   await expect(page.locator('.kanban-col')).toHaveCount(8);

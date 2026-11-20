@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { sandbox, shot } from './app';
 import { api, boardOf, col, colId, colMenu, header, live, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const width = async (loc: ReturnType<typeof col>) => (await loc.boundingBox())!.width;
 
@@ -132,7 +133,7 @@ test('Alt + flèches saute la colonne repliée et le dit ; une colonne repliée 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: /Repli clavier/ }).first().click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-col')).toHaveCount(3);
   await expect(page.locator('[data-folded]')).toHaveCount(0);
   await expect(page.locator('.kanban')).not.toHaveAttribute('style', /./);

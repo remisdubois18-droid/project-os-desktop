@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ async function openProject(page: Page, name: string) {
 
 /** Ouvre la fiche de A-1 supprimée, par l'« Historique » du projet. */
 async function openDeletedFromHistory(page: Page) {
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
 }
 
@@ -56,7 +57,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await openProject(page, 'Alpha');
 
   // Supprimer A-1 depuis sa fiche (confirmation dans la fenêtre de l’application, W4-4).
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Première action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
@@ -77,7 +78,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   // Focus sur le titre de la fiche (jamais sur un bouton qui n'existe plus).
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
 
   // Au clavier seul : supprimer de nouveau, rouvrir la fiche, Tab jusqu'à « Restaurer A-1 », Entrée.
@@ -97,7 +98,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   const a1 = items.find((i) => i.ref === 'A-1')!;
   await api(page, 'items.delete', { id: a1.id, rev: a1.rev });
   await api(page, 'projects.close', { id: alpha.id, rev: await rev(page, alpha.id), kind: 'approved', comment: 'Terminé' });
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est clôturé : rouvrez-le pour restaurer cet élément.');
@@ -107,7 +108,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
 
   // Projet supprimé (par le pont) pendant que la fiche est ouverte : la page devient l'avis, la fiche est fermée et le focus
   // est à l'avis ; aucun bouton « Restaurer A-1 » nulle part.
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
   await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
@@ -120,7 +121,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await expect(page.getByTestId('trashed-project-notice')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Alpha/ }).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -167,7 +168,7 @@ test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscri
   await api(page, 'access.selectAccount', { accountId: accounts['observateur'] });
   await expect(page.getByTestId('current-account')).toContainText('Olivia');
   await openProject(page, 'Alpha');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
@@ -178,7 +179,7 @@ test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscri
   await api(page, 'access.selectAccount', { accountId: accounts['contributeur'] });
   await expect(page.getByTestId('current-account')).toContainText('Chloé');
   await openProject(page, 'Alpha');
-  await page.getByRole('tab', { name: 'Historique' }).click();
+  await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect(page.getByText('A-1 « Action supprimée » est revenu dans le projet « Alpha ».')).toBeVisible();

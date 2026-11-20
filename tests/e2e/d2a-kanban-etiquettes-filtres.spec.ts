@@ -14,6 +14,7 @@ import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendre
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -46,7 +47,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey, title: `Carte ${n}`, fields: itemFields });
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   return { app, page, projectId };
 }
@@ -56,7 +57,7 @@ async function reopen(app: ElectronApplication, s: Sandbox, projectName: string)
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: projectName }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
 
@@ -258,7 +259,7 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   // Projet clôturé : aucune commande d'étiquette, pastilles visibles.
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Projet glisser' }).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.getByTestId('kanban-labels-open').first()).toBeVisible();
   const p = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;
   await api(page, 'projects.close', { id: projectId, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
@@ -439,8 +440,8 @@ test('filtres : étiquette, personne, texte, échéance, combinaison, effacer ; 
   const exported = readFileSync(csv, 'utf8');
   for (const title of ['Préparer la réunion', 'Écrire le rapport', 'Relire', 'Archiver', 'Clôturer le budget']) expect(exported).toContain(title);
   // Quitter le tableau pour une autre vue du projet : le filtre est gardé (TL3, D-84).
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => allShown(page)).toEqual(['A-2']);
   await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
   // Un filtre actif puis une relance complète : plus de filtre.
@@ -595,7 +596,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
   await dlg.locator('#kanban-filter-text').fill('Autre');
   await filterClose(page);
   await expect.poll(() => allShown(page)).toEqual(['A-4']);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => allShown(page)).toEqual(['A-4']);
   await expect(banner(page)).toContainText('3 cartes masquées par le filtre');
   await app.close();
@@ -1024,10 +1025,9 @@ test('copie partielle : la vue Kanban n’y est pas proposée ; ni pastille, ni 
     await expect(pageB.locator('.page-project')).toHaveAttribute('data-partial', 'copy');
     // Constat : une copie partielle ne propose pas la vue Kanban (`projectNavAdapter`, vues « honnêtes » seulement) ; les
     // étiquettes, le filtre et la limite n'y sont donc pas atteignables. On le prouve sur la page entière, onglet par onglet.
-    const tablist = pageB.getByRole('tablist', { name: 'Rubriques du projet' });
-    await expect(tablist.getByRole('tab', { name: 'Kanban' })).toHaveCount(0);
+    await expect.poll(async () => (await ongletsProjet(pageB)).flatMap((f) => f.onglets).join('\n')).not.toContain('Kanban');
     for (const name of ['Actions', 'Planning', 'Calendrier', 'Historique']) {
-      await tablist.getByRole('tab', { name, exact: true }).click();
+      await ongletProjet(pageB, name, { exact: true });
       await expect(pageB.locator('.kanban-col, .kanban-card')).toHaveCount(0);
       await expect(pageB.locator('.kanban-label')).toHaveCount(0);
       await expect(pageB.getByTestId('kanban-labels')).toHaveCount(0);

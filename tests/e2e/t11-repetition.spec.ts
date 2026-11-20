@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 interface Item {
   id: string;
@@ -36,7 +37,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   await old.close();
   const next = await launch(s);
   await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
-  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
 

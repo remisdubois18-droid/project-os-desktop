@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('captures du guide : Réunions de tous les projets, Aide « Pour commencer »', async () => {
   const s = sandbox();
@@ -25,7 +26,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Nom du projet').fill('Projet de démonstration');
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   for (const [objet, date] of [
     ['Comité de suivi', addDays(today, 2)],
     ['Point d’avancement', addDays(today, 4)],

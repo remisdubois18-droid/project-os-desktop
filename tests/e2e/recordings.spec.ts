@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -177,7 +178,7 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     // Sans accord : le micro n'est jamais armé, le bouton est inactif.
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');

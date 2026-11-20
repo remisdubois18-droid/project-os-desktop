@@ -19,6 +19,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
 import { chargePretCalendars } from './helpers/cal-l-calendriers';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -104,7 +105,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Migration des postes', fields: { responsable: 'Claire', charge: 10, debut: w1, echeance: end } });
     await p.getByRole('button', { name: 'Projets', exact: true }).click();
     await p.getByRole('button', { name: 'Déménagement' }).first().click();
-    await p.getByRole('tab', { name: 'Charge', exact: true }).click();
+    await ongletProjet(p, 'Charge', { exact: true });
     const paulClaire = p.locator('tr[data-resource="Claire"]');
     expect.soft(await paulClaire.locator('[data-finance="jours-ressource"]').textContent(), 'étiquette du départ chez Paul').toBe('lundi à vendredi hors fériés, jours de départ'); // aucun réglage encore (soft : le montage continue jusqu’à Marie)
 
@@ -145,7 +146,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await expect(m.getByRole('heading', { name: 'Déménagement', level: 1 })).toBeVisible();
 
     // Son onglet « Charge » : jours portés par le prêt → 10 en W1 et 0 en W2.
-    await m.getByRole('tab', { name: 'Charge', exact: true }).click();
+    await ongletProjet(m, 'Charge', { exact: true });
     const marieClaire = m.locator('tr[data-resource="Claire"]');
     await expect(marieClaire.locator(`td[data-period="${w1}"]`)).toContainText('10 j');
     await expect(marieClaire.locator(`td[data-period="${w2}"]`)).not.toContainText('5 j');

@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('liste à cocher d’une action : créée, cochée, conservée après relance ; absente d’une décision', async () => {
   const s = sandbox();
@@ -20,7 +21,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
 
   const block = dialog.getByTestId('checklist-block');
@@ -47,7 +48,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('link', { name: 'Projet à cases' }).or(page.getByRole('button', { name: 'Projet à cases' })).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
   const again = page.getByRole('dialog').getByTestId('checklist-block');
   await expect(page.getByRole('dialog').getByTestId('checklist-counter')).toHaveText('1/2');
@@ -62,7 +63,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await page.getByRole('dialog').getByLabel('Titre').fill('Choisir le prestataire');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByTestId('checklist-block')).toHaveCount(0);

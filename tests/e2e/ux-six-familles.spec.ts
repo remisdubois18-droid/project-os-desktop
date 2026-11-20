@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -78,39 +79,25 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Bêta tâche', fields: {} });
 
   // Familles : sept intitulés, « Documents » comprise (la méthode simple a un type « Document » depuis sa version 1.6.0).
-  const labels = page.locator('.tab-group-label');
-  await expect(labels).toHaveText(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
   // Onglets : mêmes clés et libellés, rangés — le lien « tab:meetings » mène à la famille Réunions.
-  await expect(page.getByRole('tab')).toHaveText([
-    'Tableau de bord',
-    'Actions',
-    'Kanban',
-    'Planning',
-    'Calendrier',
-    'Décisions',
+  await expect.poll(async () => ongletsProjet(page)).toEqual([
+    { famille: 'Synthèse', onglets: ['Tableau de bord'] },
+    { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Décisions'] },
     // Outils offerts à tout projet depuis D-259 (intégration D-260).
-    'Points d’avancement',
-    'RAID',
-    'Analyses',
-    'Dépendances',
-    'Sondages',
-    'Réunions',
-    'Registre des réunions',
-    'Documents',
-    'Fiche projet',
-    'Historique',
-    'Éléments supprimés',
-    'Imports',
-    'Schémas',
-    'Communications',
+    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages'] },
+    { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
+    { famille: 'Documents', onglets: ['Documents'] },
+    { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
+    { famille: 'Suivi', onglets: ['Schémas', 'Communications'] },
   ]);
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await ongletProjet(page, 'Registre des réunions');
   await expect(page.getByRole('tab', { name: 'Registre des réunions' })).toHaveAttribute('aria-selected', 'true');
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const search = page.getByPlaceholder('Rechercher par titre ou référence');
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);

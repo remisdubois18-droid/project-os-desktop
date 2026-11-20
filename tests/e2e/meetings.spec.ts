@@ -10,9 +10,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
-const meetingsTab = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true });
 
 test('réunion manuelle : préparation, tenue, propositions, compte rendu, intégration et redémarrage', async () => {
   const s = sandbox();
@@ -41,7 +41,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(dialog).toBeHidden();
 
   // 1. Planifier R-1.
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
@@ -141,9 +141,9 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByRole('tab', { name: /Propositions \(2 en attente\)/ })).toBeVisible();
 
   // Rien n'est encore entré au registre : la liste des actions ne contient que A-1.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tbody tr')).toHaveCount(1);
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
 
   // 5. Compte rendu : sections attendues du type par défaut.
@@ -182,17 +182,17 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c04-examen');
 
   // 7. A-2 visible sous la même référence dans Actions, Kanban, Planning, Calendrier, avec provenance.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-2"]');
   await expect(row).toContainText('Rédiger le cahier des charges');
   await expect(row).toContainText('Alex');
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
-  await page.getByRole('tab', { name: 'Planning' }).click();
+  await ongletProjet(page, 'Planning');
   await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
-  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-2"]`)).toContainText('Rédiger le cahier des charges');
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await row.getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
   await expect(dialog).toContainText('validée par Camille Test');
   await expect(dialog).toContainText('modifiée avant validation');
@@ -201,7 +201,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(page.locator('.view-list tr[data-item-ref="D-1"]')).toHaveCount(0);
 
   // 8. Publier le compte rendu (régénéré après examen) : version figée.
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
   await r1.getByLabel('Faits et échanges').fill(`Relu en séance.\n\n1. A-1 — Recenser les besoins\n   Alex rédige le cahier des charges.`);
@@ -233,7 +233,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row[data-item-ref="R-2"]')).toBeVisible();
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -256,7 +256,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(again.locator('tr[data-proposal-title="Héberger l’intranet en interne"]')).toContainText('Rejetée');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
   await expect(again.locator('details[data-version="1"]')).toContainText('A-2 [Action] Rédiger le cahier des charges');
-  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-2"]`)).toBeVisible();
   await app.close();
 });
@@ -280,7 +280,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   let dialog = page.getByRole('dialog');
 
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Réunion de lancement');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
@@ -335,7 +335,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   ({ app, page } = await launch(s));
   dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Projet limites' }).first().click();
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
@@ -411,7 +411,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await page.getByLabel('Nom du projet').fill('Projet pièces');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Séance pièces');
@@ -435,7 +435,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   // L'état est relevé à la lecture : recharger puis relire la réunion.
   await page.reload();
   await page.getByRole('button', { name: 'Projet pièces' }).first().click();
-  await meetingsTab(page).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await again.getByRole('tab', { name: 'Tenue' }).click();

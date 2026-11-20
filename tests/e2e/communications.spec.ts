@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
@@ -79,7 +80,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   );
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-2');
 
-  await page.getByRole('tab', { name: 'Communications' }).click();
+  await ongletProjet(page, 'Communications');
   await expect(page.getByText('Aucune communication pour ce projet')).toBeVisible();
 
   // Alerte de retard (standard) : les retards réels, jamais l'action à venir.

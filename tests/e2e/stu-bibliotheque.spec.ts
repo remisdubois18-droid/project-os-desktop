@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();
@@ -73,9 +74,9 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
-  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await ongletProjet(page, 'Risques', { exact: true });
   await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire.');
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Licences');
@@ -84,7 +85,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Licences');
-  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await expect(dialog.getByLabel('Type de réunion')).toContainText('Revue du sprint');
   await dialog.getByLabel('Objet').fill('Rétrospective du sprint 1');
@@ -93,7 +94,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Réunions du projet' })).toContainText('Rétrospective');
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ko').first()).toContainText('La vision du produit est écrite.');
 
   // Projet Cycle en V : première phase Exigences, prérequis de la méthode.
@@ -105,7 +106,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Exigences');
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une exigence est validée.');
 
   // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
@@ -117,7 +118,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
-  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ko').first()).toContainText('Objectifs et périmètre sont écrits.');
 
   // Redémarrage : méthodes et projet conservés.

@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('communications : brouillon gardé en changeant de communication ; message de copie lisible', async () => {
   const s = sandbox();
@@ -20,7 +21,7 @@ test('communications : brouillon gardé en changeant de communication ; message 
   await page.getByLabel('Nom du projet').fill('Projet brouillon');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.locator('[data-cockpit="retards"]').waitFor();
-  await page.getByRole('tab', { name: 'Communications' }).click();
+  await ongletProjet(page, 'Communications');
 
   await page.getByLabel('Modèle standard').selectOption({ label: 'Alerte de retard' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();

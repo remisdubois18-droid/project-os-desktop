@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const SECRET = 'Règle secrète 4242';
 
@@ -37,7 +38,7 @@ test('compte à lecture limitée : ni entrée ni nom de règle ; compte en lectu
   await api(page, 'access.assign', { accountId: zoe.id, roleId: zoeRole.id, scope: { kind: 'project', projectId } });
   const board = async () => {
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Limité' }).click();
-    await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await ongletProjet(page, 'Kanban', { exact: true });
     await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   };
   // 1. Lecture d'une seule carte : ni entrée, ni nom.
@@ -89,7 +90,7 @@ test('la fenêtre rouvre sans l’état de l’ancien compte : changement de com
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Rien', permissions: [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } }] });
   await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
   // L'administrateur ouvre la fenêtre : il voit la règle.
-  await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await page.getByTestId('kanban-board-menu').click();
   await page.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
   await expect(page.getByTestId('rules-row')).toContainText(SECRET);

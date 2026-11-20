@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, passerEnEquipe, sandbox, shot, creerCompte, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -146,7 +147,7 @@ test('2 · poste A : comptes, droits réduits (lecture ; modification sur un seu
   // Dora : aucun rôle sur l’espace ; accès en Modification au seul projet Alpha (onglet « Partage »).
   await nav(pageA, 'Projets');
   await pageA.getByRole('button', { name: /Alpha/ }).first().click();
-  await pageA.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(pageA, 'Partage');
   await pageA.getByLabel('Personne', { exact: true }).selectOption({ label: 'Dora' });
   await pageA.getByLabel('Accès', { exact: true }).selectOption('write');
   await pageA.getByRole('button', { name: 'Donner accès' }).click();
@@ -280,7 +281,7 @@ async function ouvrirProjet(page: Page, nom: string) {
   await nav(page, 'Projets');
   await page.getByRole('button', { name: new RegExp(nom) }).first().click();
   await expect(page.getByRole('heading', { name: new RegExp(nom) })).toBeVisible();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
 }
 
 async function creerAction(page: Page, titre: string) {
@@ -409,7 +410,7 @@ test('5b · les notes de limites disent ce qui est vrai (les pièces jointes pas
 test('6 · réunion et compte rendu : écrits sur le poste A, lus puis complétés sur le poste B, visibles sur A', async () => {
   test.setTimeout(300_000);
   await ouvrirProjet(pageA, 'Alpha');
-  await pageA.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(pageA, 'Réunions', { exact: true });
   await pageA.getByRole('button', { name: 'Planifier une réunion' }).click();
   const dialog = pageA.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Comité de suivi');
@@ -428,7 +429,7 @@ test('6 · réunion et compte rendu : écrits sur le poste A, lus puis complét�
   expect(await synchroniser(pageB)).toMatch(/reçue/);
   await nav(pageB, 'Projets');
   await pageB.getByRole('button', { name: /Alpha/ }).first().click();
-  await pageB.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(pageB, 'Réunions', { exact: true });
   await pageB.locator('.meetings-row', { hasText: 'Comité de suivi' }).click();
   const r1B = pageB.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(r1B).toBeVisible();
@@ -443,7 +444,7 @@ test('6 · réunion et compte rendu : écrits sur le poste A, lus puis complét�
   await synchroniser(pageB);
   await synchroniser(pageA);
   await ouvrirProjet(pageA, 'Alpha');
-  await pageA.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await ongletProjet(pageA, 'Réunions', { exact: true });
   await pageA.locator('.meetings-row', { hasText: 'Comité de suivi' }).click();
   await pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByRole('tab', { name: 'Compte rendu' }).click();
   await expect(pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByLabel('Propositions en attente')).toHaveValue('Attente écrite par B');
@@ -492,7 +493,7 @@ test('7 · compte en lecture (Lou) : il voit tout, ne peut rien écrire, et le d
     await expect(pageA.getByRole('dialog')).toHaveCount(0);
   }
   await expect(pageA.locator('.view-list')).not.toContainText('Action de Lou');
-  await pageA.getByRole('tab', { name: 'Partage' }).click();
+  await ongletProjet(pageA, 'Partage');
   await expect(pageA.getByRole('button', { name: 'Donner accès' })).toHaveCount(0);
   await sansDefilementHorizontal(pageA, 'Projet (compte en lecture)');
   await motsDeLaPersonne(pageA, 'Projet (compte en lecture)');

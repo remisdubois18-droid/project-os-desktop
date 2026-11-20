@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ensureTestVault, launch, sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -163,7 +164,7 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
     await fenetre.getByLabel('Titre').fill('Préparer la recette');
     await fenetre.getByRole('button', { name: 'Créer' }).click();
     await expect(fenetre).toBeHidden();
-    await page.getByRole('tab', { name: 'Actions' }).click();
+    await ongletProjet(page, 'Actions');
     const ouvrir = page.getByRole('button', { name: 'Préparer la recette' });
     await ouvrir.focus();
     await page.keyboard.press('Enter');

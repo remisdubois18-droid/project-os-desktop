@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -49,7 +50,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(count);
   await checkSize(page);
   return { app, page, projectId };
@@ -130,7 +131,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('link', { name: 'Projet commentaires' }).or(page.getByRole('button', { name: 'Projet commentaires' })).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(counter(page, 'A-1')).toContainText('3 commentaires');
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const again = page.getByRole('dialog').getByTestId('comments-block');
@@ -273,7 +274,7 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await page.getByRole('link', { name: 'Projet pièces' }).or(page.getByRole('button', { name: 'Projet pièces' })).first().click();
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(filesCounter(page, 'A-1')).toContainText('1 pièce jointe');
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await expect(page.getByRole('dialog').getByTestId('files-block').locator('[data-file-name="plan.pdf"]')).toBeVisible();

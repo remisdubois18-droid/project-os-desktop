@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -62,15 +63,14 @@ test('compte limité : Liste, Calendrier et Planning filtrent ce qu’il lit ; a
   const before = await history(page);
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
 
-  const tabs = await page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab').allTextContents();
+  const tabs = (await ongletsProjet(page)).flatMap((f) => f.onglets);
   expect(tabs).toEqual(expect.arrayContaining(['Liste', 'Calendrier', 'Planning']));
   const seen: string[] = [];
   for (const name of ['Liste', 'Calendrier', 'Planning']) {
-    const tab = page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name, exact: true });
     seen.push(name);
-    await tab.click();
+    await ongletProjet(page, name, { exact: true });
     await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
     await page.getByTestId('kanban-filter-open').click();
     const dlg = page.getByRole('dialog', { name: 'Filtrer les éléments' });

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sandbox, sansCodeSurCePoste, shot } from './app';
 import { api, colId, setupFree } from './helpers/t6-colonnes';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 
@@ -68,7 +69,7 @@ test('ce que l’écran montre : cartes dans leurs colonnes, échéance lisible,
   for (const [i, label] of ['Quatrième', 'Cinquième', 'Sixième'].entries()) await api(page, 'board.createColumn', { projectId, viewKey: 'kanban', label, rank: `zzzz${i + 1}` });
   await page.reload();
   await page.getByRole('button', { name: /Impression/ }).first().click().catch(() => undefined);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-col')).toHaveCount(6);
   const events = await history(page, projectId);
   const items = JSON.stringify(await api(page, 'items.list', { projectId, includeDeleted: true }));
@@ -197,7 +198,7 @@ test('compte à lecture limitée du tableau (le tableau lui est refusé) : l’�
   const journal = (await api<unknown[]>(page, 'history.list', { projectId, limit: 1000 })).length;
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
   // L'écran en repli ne montre aucune colonne du tableau : « Imprimer en colonnes… » n'est pas offerte (on n'imprime que ce que l'écran montre), ni l'export (espace d'équipe).
   await menu(page).click();

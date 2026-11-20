@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -95,7 +96,7 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
     { title: 'Rapport sans date', fields: { description: 'chiffrage détaillé' } }, // C-4 : sans échéance, description
     { title: 'Livrer le lot', fields: { echeance: addDays(today, 3) } }, // C-5 : dans les 7 jours
   ]);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(5);
   const eventsBefore = await eventsOf(page, projectId);
 
@@ -171,12 +172,12 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
   // 5. Le filtre est gardé : autre vue, fiche ouverte, autre rubrique du projet.
   await withFilter(page, async (dlg) => dlg.locator('#kanban-filter-text').fill('rapport'));
   await expect.poll(() => shown(page)).toEqual(['C-1', 'C-4']);
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => shown(page)).toEqual(['C-1', 'C-4']);
   await expect(banner(page)).toContainText('3 cartes masquées par le filtre');
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Tableau de bord');
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => shown(page)).toEqual(['C-1', 'C-4']);
   await page.locator('.kanban-card[data-item-ref="C-1"] .kanban-card-open').click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -193,13 +194,13 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
   // 7. Un autre projet efface le filtre : le retour dans le premier le trouve vide.
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   const second = await createBoard(page, 'Autre projet', [{ title: 'Seule carte' }]);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   await expect(banner(page)).toHaveCount(0);
   expect(second).not.toBe(projectId);
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Plan d’été' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(5);
   await expect(banner(page)).toHaveCount(0);
 
@@ -210,7 +211,7 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: 'Plan d’été' }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   await expect(next.page.locator('.kanban-card')).toHaveCount(5);
   await expect(banner(next.page)).toHaveCount(0);
   await next.app.close();
@@ -221,7 +222,7 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   const s = sandbox();
   const { app, page } = await start(s);
   const projectId = await createBoard(page, 'Alpha', [{ title: 'Texte confidentiel' }, { title: 'Autre carte' }]);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   await sansCodeSurCePoste(page);
@@ -235,7 +236,7 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   });
   await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId } });
   // Le passage en équipe change la clé du compte : l'écran revient à la première rubrique du projet.
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
 
   await withFilter(page, async (dlg) => dlg.locator('#kanban-filter-text').fill('confidentiel'));
@@ -246,7 +247,7 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await expect(banner(page)).toHaveCount(0);
 
@@ -254,7 +255,7 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await expect(page.getByTestId('current-account')).toContainText('Camille');
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await expect(banner(page)).toHaveCount(0);
   await app.close();
@@ -322,7 +323,7 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
   const all = ['C-1', 'C-2', 'C-3', 'C-4', 'C-5'];
 
   // Liste : tous les critères changent les lignes ; le compteur et le bandeau comptent les éléments ; la recherche propre s'ajoute.
-  await page.getByRole('tab', { name: 'Liste', exact: true }).click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect.poll(() => listRefs(page)).toEqual(all);
   await withFilterIn(page, 'éléments', async (dlg) => {
     await expect(dlg).toContainText('Mots (titre, référence ou description)');
@@ -360,20 +361,20 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
   // Le même « En retard » partout : la carte à échéance passée est C-1 dans les quatre vues.
   await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-overdue', true));
   await expect.poll(() => listRefs(page)).toEqual(['C-1']);
-  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect.poll(() => planningRefs(page)).toEqual(['C-1']);
   await expect(banner(page)).toContainText('4 éléments masqués par le filtre');
   await expect(page.locator('.unplanned')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await showMonthOf(page, addDays(today, -1));
   await expect.poll(() => calendarRefs(page)).toEqual(['C-1']);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => shown(page)).toEqual(['C-1']);
   await expect(banner(page)).toContainText('4 cartes masquées par le filtre');
   await clearAll(page);
 
   // Calendrier : « Sans échéance » seul le laisse vide et il le dit ; « Aujourd’hui » ne place que C-3.
-  await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+  await ongletProjet(page, 'Calendrier', { exact: true });
   await expect.poll(() => calendarRefs(page)).toContain('C-3');
   await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-none', true));
   await expect.poll(() => calendarRefs(page)).toEqual([]);
@@ -388,7 +389,7 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
   await clearAll(page);
 
   // Planning : « Non planifiés » ne liste que les éléments gardés.
-  await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect.poll(() => unplannedRefs(page)).toEqual(['C-4']);
   await withFilterIn(page, 'éléments', async () => setBox(page, 'kanban-filter-none', true));
   await expect.poll(() => planningRefs(page)).toEqual([]);
@@ -411,7 +412,7 @@ test('filtre complet dans la Liste, le Calendrier et le Planning : mêmes critè
     const csv = await ex.run(app);
     for (const title of ['Rapport budget annuel', 'Budget prévisionnel', 'Réunion équipe', 'Rapport sans date', 'Livrer le lot']) expect(csv, `${key} : ${title}`).toContain(title);
   }
-  await page.getByRole('tab', { name: 'Liste', exact: true }).click();
+  await ongletProjet(page, 'Liste', { exact: true });
   await expect.poll(() => listRefs(page)).toEqual(['C-3', 'C-5']);
 
   // Aucune écriture : Journal et marques identiques.
@@ -437,7 +438,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
     { title: 'Sans date' },
   ]);
   const eventsBefore = await eventsOf(page, projectId);
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
 
   // Kanban : f ouvre la fenêtre, le focus y entre ; Échap la ferme et le focus revient à « Filtrer ».
@@ -512,7 +513,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   }
 
   // Interrupteur : coché au départ ; décocher (cliquer puis attendre l'état) coupe f et x ; la relance garde le choix.
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(page, 'Kanban', { exact: true });
   await filterOpen(page);
   const box = page.getByTestId('kanban-filter-keys');
   await expect(box).toBeChecked();
@@ -529,7 +530,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   const next = await launch(s);
   await applyHostedDisplay(next.app);
   await next.page.getByRole('button', { name: 'Touches' }).first().click();
-  await next.page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+  await ongletProjet(next.page, 'Kanban', { exact: true });
   await expect(next.page.locator('.kanban-card')).toHaveCount(3);
   await focusFrame(next.page);
   await next.page.keyboard.press('f');

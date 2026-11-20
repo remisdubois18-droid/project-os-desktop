@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { providedMenu } from '../../src/core/ui/templates';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function screens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -21,9 +22,9 @@ async function screens(page: Page): Promise<void> {
   await expect(page.locator('.project-card').first()).toBeVisible();
   await shot(page, `u2-charte-1-projets`, { hideNotifications: true });
   await nav.getByRole('button', { name: 'Projet de démonstration' }).click();
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await shot(page, `u2-charte-2-tableau-de-bord`, { hideNotifications: true });
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, `u2-charte-3-actions`, { hideNotifications: true });
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
