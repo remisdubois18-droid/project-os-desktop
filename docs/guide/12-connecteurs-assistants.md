@@ -296,7 +296,8 @@ Limites connues :
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
 > simulés** : aucun vrai serveur. Le chiffrement TLS est exigé par l’application, mais n’a jamais été essayé avec un vrai
-> serveur ; pas d’OAuth, pas de pièces jointes. Un mot de passe renvoyé par le serveur est masqué dans les messages
+> serveur ; pas d’OAuth ; une seule pièce jointe possible, le compte rendu publié d’une réunion (voir la fin de cette
+> section). Un mot de passe renvoyé par le serveur est masqué dans les messages
 > d’erreur (MC16-M-1 levé) ; un mot de passe de moins de 4 caractères est refusé au réglage. `STATUS.md` garde le
 > mineur MC17-M-2 : « mot de passe de 3 caractères jamais masqué ; mot de passe coupé par le serveur sur deux lignes ». Ne la considérez pas comme fonctionnelle avec votre messagerie.
 
@@ -307,8 +308,21 @@ l’application refuse de l’enregistrer et le dit, et **Tester** l’indique a
 
 ![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
 
-Lire des messages pour en tirer des propositions, et envoyer un message après accord, sont prouvés seulement par des
-tests d’intégration : ces écrans ne sont pas montrés ici.
+Lire des messages pour en tirer des propositions est prouvé seulement par des tests d’intégration. Envoyer un message
+après accord est prouvé par des tests d’intégration et par des parcours à l’écran dans l’application assemblée, toujours
+contre un serveur simulé : ces écrans ne sont pas montrés ici.
+
+**Compte rendu en pièce jointe (chantier BAO-9, étape 2).** Sur l’écran d’une réunion, le panneau **Envoyer le compte
+rendu (messagerie du projet)** joint une version **publiée** du compte rendu, en document Word ou en page web, à un
+message envoyé par la messagerie du projet. Il ne paraît que si une messagerie avec serveur d’envoi et mot de passe est
+reliée au projet et si votre compte a le droit d’envoyer par elle. Le fichier joint est celui de l’export du compte
+rendu ; la même règle vaut pour Outlook : seule une version publiée, 2 Mo au plus, Word ou page web. Vous voyez d’abord
+le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne part sans la case d’accord. L’accord porte
+sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
+La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
+la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
+texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce ; essayé contre un serveur
+simulé seulement.
 
 ## Outlook et Microsoft 365 — simulé seulement
 
