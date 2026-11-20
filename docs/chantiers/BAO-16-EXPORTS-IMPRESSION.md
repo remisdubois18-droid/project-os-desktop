@@ -302,7 +302,12 @@ PDF du compte rendu est cette mise en page fixe, que le propriétaire n'avait pa
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **BAO-16-D5 (session, 2026-11-20)** — encart « Budget » de l'écran (`src/renderer/features/finance/BudgetCockpitCard.tsx`,
+  zone finance, hors BAO-16) : il appelle `finance.budget` par `call` et non par `callIfAllowed` ; un compte sans droit sur
+  le budget inscrit donc un refus `access.denied` en ouvrant le tableau de bord, export ou non (constat déjà relevé par
+  BAO-10, Demande 4). L'e2e `bao-16-tableau-de-bord.spec.ts` compte les refus du parcours **hors** `finance.budget` pour
+  cette seule raison ; l'export lui-même ne demande pas le budget à un tel compte (preuve : classeur écrit, sans « Montant
+  prévu »). Demande : passer l'encart par `callIfAllowed` (titulaire de l'encart), puis retirer ce filtre de l'e2e.
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -340,3 +345,81 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.
 2026-11-20 — étape 3 marquée retirée (D-259), préalable SCHEMAS T0 rempli (D-260), Imprimer limité au tableau de bord et au portefeuille, `documents.exportMinutesPdf` retirée, numéros de ligne remis à jour *(Orchestrateur, moment A, D-262.)*
+
+### 2026-11-20 — session BAO-16, étape 1 (brique commune et tableau de bord) — livrée sur `claude/bao-16-exports`
+
+Départ : `claude/scr-integration` à `a8d14f0b`. UC servi : **UC-15** (tableau de bord en PDF et en Excel) ; aucun UC clos.
+
+**Décision confirmée appliquée** : brique commune tenue par BAO-16 (D2) ; étape 3 retirée (D-259) ; `MinutesPanel.tsx` non
+touché. **Proposition appliquée en attendant** (Question 2) : encarts de base, puis Budget et Risques s'ils sont configurés et
+lus par le compte ; jalon d'étape s'il est lu.
+
+Fichiers attribués (nouveaux) :
+- `src/core/documents/print-workbook.ts` — brique « `PrintDocument` → classeur » (`printWorkbook`, `printWorkbookRows`) ;
+  reçoit `sheetNameOf` et `cutAt` **déplacés** d'`export-view.ts` ; rend les parties, l'appelant met en archive ; figures
+  ignorées et comptées (`ignoredFigures`).
+- `src/core/contracts/api/documents-exports.ts` — `documents.exportDashboard` (`projectId`, `today`, `sections` ⊂
+  `milestone | budget | risks`, `format` `pdf | xlsx`, `targetPath`, `overwrite`) ; résultat `ScreenExportResult`.
+- `src/core/documents/dashboard-print.ts` — tableau de bord → `PrintDocument` (A4 portrait), fonction pure sur `computeCockpit`.
+- `src/backend/modules/documents/bao16-common.ts` (destination, rendu PDF ou classeur, écriture) et `bao16-dashboard.ts`
+  (gestionnaire, modèle PLAN-PDF).
+- `src/renderer/components/print/ScreenExportDialog.tsx` (boîte « Exporter… » commune, bouton montré seulement si
+  `permissionFor` dit oui), `DashboardExportButton.tsx` (sections décidées par `permissionFor`), `print.css`.
+- Essais : `tests/unit/bao-16-classeur.test.ts` (7), `tests/integration/bao-16-tableau-de-bord.test.ts` (12),
+  `tests/e2e/bao-16-tableau-de-bord.spec.ts` (1).
+
+Passages bornés et fichiers partagés (ajouts annoncés) :
+- `src/core/contracts/api/documents.ts` : exactement les trois lignes de la fiche (import ; `...documentsExportsParams,`
+  avant `} as const;` de `documentsParams` ; `export interface DocumentsResults extends DocumentsExportsResults {`).
+- `src/backend/modules/documents/index.ts` : un import, un gestionnaire, un nom dans la liste des méthodes non captées,
+  chacun **après** les lignes de SCHEMAS.
+- `src/backend/modules/documents/export-view.ts` : définitions de `sheetNameOf` et `cutAt` retirées, importées et
+  réexportées depuis la brique (comportement identique : `documents-export-vues.test.ts` et
+  `formats-mission3-relance2.test.ts` verts) ; import de `xmlSafeText` devenu inutile retiré.
+- `src/core/access/catalog.ts` : bloc BAO-16 après `'documents.exportTimelinePdf'` : `documents.exportDashboard` en lecture,
+  groupe `documents`, `project()`. Aucun groupe nouveau.
+- `src/renderer/features/projects/CockpitView.tsx` : un import et une barre `screen-export-bar` (bouton « Exporter… ») ajoutée
+  dans le fragment existant, avant le corps du tableau de bord. Aucune ligne existante modifiée à cette étape.
+- `docs/guide/04-projets-vues.md` : sous-section « Exporter ou imprimer le tableau de bord » après celle de BAO-7 (« Météo et
+  points d'avancement »), avant « Fiche projet et historique ».
+- `recovery-fields.ts` : non touché (l'inventaire reste vert sans ajout).
+
+Constat vérifié (piège D-257) : `ctx.app.call` **inscrit** un refus comme un appel de l'écran. Essai : un compte sans droit
+sur le budget qui demande `sections: ['budget']` reçoit `FORBIDDEN`, rien n'est écrit, et un événement `access.denied` est
+inscrit ; sans section demandée, aucun refus (`denials()` inchangé) et seules `projects.get` et `items.list` partent.
+Autre constat : un compte qui ne lit qu'une partie des types reçoit `FORBIDDEN` de `items.list` sans liste de types (refus
+entier, aucun titre dans l'erreur) ; c'est le cas de l'écran aussi (`ProjectPage.baseRead`, `callIfAllowed`) : un tel compte
+n'a pas de tableau de bord à exporter. La lecture partielle servie par `items.list` (copie partielle) est prouvée par un
+contexte d'essai, comme pour la frise.
+
+Commandes exécutées et résultats réels :
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-classeur.test.ts` brique retirée → « Test Files 1 failed, no tests »
+  (module `print-workbook` introuvable) ; `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` gestionnaire
+  débranché → « Tests 10 failed | 1 passed (11) » ; e2e sur un build sans le bouton → « 1 failed » (attente de
+  `[data-export="dashboard"]`).
+- Vert : `npx vitest run tests/unit/bao-16-classeur.test.ts tests/unit/formats-mission3-relance2.test.ts` → 16 passed ;
+  `npx vitest run tests/integration/bao-16-tableau-de-bord.test.ts` → 12 passed ;
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts --trace off`
+  → 1 passed (PDF réel relu par `pdfjs-dist` : 595 × 842 points, A4 portrait ; classeur relu ; compte « Lou » sans budget :
+  aucun refus hors `finance.budget`, classeur écrit sans budget).
+- `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+- Inventaires et voisins : `recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+  `presets-sans-assistant`, `access-exports-l18`, `acces-fuites-balayage-complet`, `onglets-projet-garde`,
+  `ui-sombre-couleurs`, `tests/unit/access*.test.ts`, `documents-export-vues`, `formats-mission3-relance2` → 18 fichiers,
+  597 passed, 1 skipped. e2e `cockpit.spec.ts` et `dashboard.spec.ts` → 2 passed.
+- `npx vitest run tests/unit tests/unit-web` → 982 fichiers verts, 4 rouges (14 essais) : `one-wasm-component`,
+  `one-wasm-parity`, `formats-pieces` (ONE) et `formats-matrix` (qui cite les précédents). **Déjà rouges sans mes
+  changements** (`git stash -u` puis les trois fichiers ONE : 13 failed | 38 passed) : composant ONE absent de ce
+  conteneur ; hors BAO-16.
+- Mutations (6, toutes tuées) : ligne vide entre tableaux retirée (classeur : 2 rouges) ; cellule non raccourcie (1
+  rouge) ; budget lu sans être demandé (intégration : 4 rouges) ; orientation paysage (1 rouge) ; contrôle `%PDF-` retiré
+  (1 rouge) ; liste « En retard » remplacée par les blocages (1 rouge, essai renforcé après une première survie).
+
+Limites : graphiques absents du PDF (Demande BAO-16-D4) ; listes de vues, disposition personnelle, météo, propositions et
+activité non reprises (guide) ; les montants du budget et les messages d'alerte sont ceux de `finance.budget` lu sous les
+droits du compte (même limite que l'encart). Vérification à la main sous Windows : non faite (point ouvert du propriétaire).
+
+Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8), à inscrire par l'orchestrateur :
+« 2026-11-20 — BAO-16 (CH-131, D-259) : ajout de `documents.exportDashboard` (contrat `documents-exports.ts`, branché dans
+`documents.ts` par import, `...documentsExportsParams` et `DocumentsResults extends DocumentsExportsResults`) ; lecture,
+groupe `documents` ; ajout seul, aucune méthode existante changée. »

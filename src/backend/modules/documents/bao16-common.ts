@@ -1,0 +1,55 @@
+/**
+ * BAO-16 (UC-15, UC-21) — partie commune des exports d'écran (`documents.exportDashboard`, `documents.exportPortfolio`) :
+ * destination (mêmes refus que la frise, `timeline-pdf.ts` : nom, dossier, aide R-41, extension imposée selon le format),
+ * rendu d'un `PrintDocument` en PDF (port d'impression du module, contrôle `%PDF-`) ou en classeur (brique commune
+ * `core/documents/print-workbook.ts`, archive par `packageBytes`), écriture nommée. Lecture seule.
+ */
+import { existsSync, statSync } from 'node:fs';
+import { PosError } from '../../../core/contracts/errors';
+import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
+import { printHtml, type PrintDocument } from '../../../core/documents/print-html';
+import { printWorkbook } from '../../../core/documents/print-workbook';
+import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
+import { checkFileName } from './export-board';
+import { packageBytes } from './package';
+import type { ModuleContext } from '../types';
+
+/** Destination contrôlée avant toute lecture : rien n'est lu ni imprimé si elle est refusée. */
+export function screenExportTarget(ctx: ModuleContext, p: { targetPath: string; overwrite?: boolean | undefined; format: ScreenExportFormat }, what: string, stem: string): ExportTarget {
+  const session = ctx.requireSession();
+  checkFileName(p.targetPath);
+  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
+  const extension = `.${p.format}`;
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\${stem}${extension}`, extension });
+  checkFileName(target.path);
+  return target;
+}
+
+/** Rend le document au format demandé, puis l'écrit ; `failure` : phrase de l'erreur d'écriture. */
+export async function writeScreenExport(
+  ctx: ModuleContext,
+  target: ExportTarget,
+  doc: PrintDocument,
+  format: ScreenExportFormat,
+  opts: { sheetName: string; failure: string; notPdf: string },
+): Promise<ScreenExportResult> {
+  let content: Buffer;
+  let truncated = 0;
+  if (format === 'pdf') {
+    // Bornes du document imprimable (20 000 lignes, 20 Mio) contrôlées par `printHtml` avant tout appel au port.
+    content = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: doc.orientation === 'portrait' ? 'portrait' : 'landscape', pageSize: 'A4' }));
+    if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', opts.notPdf);
+  } else {
+    const wb = printWorkbook(doc, opts.sheetName);
+    truncated = wb.truncated;
+    content = packageBytes(wb.parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']);
+  }
+  let written;
+  try {
+    written = writeExportFile(target, content, opts.failure);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
+  }
+  return { path: written.path, format, tables: doc.tables.length, truncated, sha256: written.sha256, replaced: written.replaced };
+}
