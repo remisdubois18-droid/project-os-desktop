@@ -493,7 +493,7 @@ export class SurveyService {
         frozen ? frozen.threshold : row.threshold,
         now, undone ? null : row.results, urnStation, formKey, rev, now, this.s.actor.name, row.id,
       );
-      this.record(row, 'opened', `Sondage ouvert : « ${row.title} »`);
+      this.record({ ...row, title: q.title }, 'opened', `Sondage ouvert : « ${q.title} »`);
       return this.toSurvey(this.row(row.id), station);
     });
   }
