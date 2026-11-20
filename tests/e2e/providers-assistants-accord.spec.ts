@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -104,7 +105,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     expect(server.requests.length).toBe(before);
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await expect(page.getByText('Aucune connexion activée n’est accordée à « Réunion — actions »')).toBeVisible();
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveCount(0);
     await shot(page, 'ap-t4-03-onglet-projet-seul');
@@ -127,7 +128,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     // 5. Alerte avant validation (reste de CORR-UC34-ALERTES) : doublon → « J'ai vérifié : accepter » ; sans doublon, un clic.
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     // Deux panneaux (« Projet » et « Réunion — actions ») portent des boutons de même nom : on borne au second.
     const meetingPanel = page.locator('section.card', { has: page.getByRole('heading', { name: 'Assistant « Réunion — actions »' }) });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');

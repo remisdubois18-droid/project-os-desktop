@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet RAID', async () => {
   const s = sandbox();
@@ -23,7 +24,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode RAID/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await ongletProjet(page, 'Types d’éléments');
   const raid = page.locator('[data-raid="studio"]');
   await expect(raid.getByRole('checkbox', { name: 'Décision' })).toHaveCount(0);
   await raid.getByRole('button', { name: 'Ajouter un registre des problèmes (exemple à valider)' }).click();
@@ -47,7 +48,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Chantier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'RAID', exact: true }).click();
+  await ongletProjet(page, 'RAID', { exact: true });
   const problems = page.locator('[data-raid-section="problems"]');
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
   await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { ongletProjet } from './helpers/onglets-projet';
 
 type Reply<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<Reply<T>> {
@@ -51,7 +52,7 @@ async function setup(s: Sandbox) {
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const item = await api<Item>(page, 'items.create', { projectId: projects[0]!.id, typeKey: 'action', title: 'Carte liens', fields: { description: TEXT } });
-  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   return { app, page, item };
 }

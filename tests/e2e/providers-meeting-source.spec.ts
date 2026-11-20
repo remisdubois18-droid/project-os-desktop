@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const NOTES = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
 
@@ -56,7 +57,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     // Assistant : réunion source choisie ; ses notes remplissent le texte ; envoi ; validation humaine.
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
-    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await ongletProjet(page, 'Assistants', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
@@ -67,7 +68,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     await shot(page, 'm08-assistant-reunion-source');
 
     // La réunion montre l'action parmi les éléments qu'elle a produits.
-    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: /^Propositions/ }).click();

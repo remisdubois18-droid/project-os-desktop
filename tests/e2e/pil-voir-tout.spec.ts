@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function call(page: Page, method: string, params?: unknown): Promise<{ ok: boolean; data?: unknown; error?: { code: string; message: string } }> {
   return page.evaluate(
@@ -58,10 +59,10 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   const notes = page.locator('[data-pilot-note]');
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Voirie' }).click();
-  await page.getByRole('tab', { name: 'Étapes et jalons', exact: true }).click();
+  await ongletProjet(page, 'Étapes et jalons', { exact: true });
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Références', exact: true }).click();
+  await ongletProjet(page, 'Références', { exact: true });
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit d’en créer' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Créer une référence…' })).toHaveCount(0);
   const refused = await call(page, 'baselines.capture', { projectId: voirie.id, label: 'Constat' });
@@ -73,9 +74,9 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   await api(page, 'access.selectAccount', { accountId: lou.id });
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   // Le changement de compte ramène le projet sur son tableau de bord.
-  await page.getByRole('tab', { name: 'Références', exact: true }).click();
+  await ongletProjet(page, 'Références', { exact: true });
   await expect(page.getByRole('button', { name: 'Créer une référence…' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Étapes et jalons', exact: true }).click();
+  await ongletProjet(page, 'Étapes et jalons', { exact: true });
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await app.close();
 });

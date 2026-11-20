@@ -6,6 +6,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -36,7 +37,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
-    await page.getByRole('tab', { name: 'Imports', exact: true }).click();
+    await ongletProjet(page, 'Imports', { exact: true });
     await page.getByRole('button', { name: 'Importer des documents…' }).click();
     await page.getByRole('textbox', { name: /^Dossier/ }).fill(directory);
     await page.getByRole('button', { name: 'Lister les fichiers' }).click();
@@ -68,7 +69,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await app.close();
     ({ app, page } = await launch(s));
     await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.getByLabel('Rechercher (titre, statut, texte)').fill('Deuxième page');
     await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toBeVisible();
     const reopened = await api<DocumentDetail>(page, 'documents.get', { documentId: saved.item.id });

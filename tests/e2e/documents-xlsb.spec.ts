@@ -10,6 +10,7 @@ import { sha256 } from '../../src/backend/util/hash';
 import { simpleSheet, xlsbFixture } from '../../scripts/sheetjs/fixtures';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -93,7 +94,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Projet XLSB fictif', exact: true }).first().click();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const exportButton = page.getByRole('button', { name: 'Exporter la version 1 dans un autre format', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Exporter la version 1', exact: true });
@@ -133,7 +134,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     expect(sha256(readFileSync(versionPath))).toBe(originalHash);
 
     // The exact same path/confirmation cannot turn unsupported formulas into a successful value-only export.
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-2"]').click();
     const destinationHash = sha256(readFileSync(destination));
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
@@ -150,7 +151,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     // dossier est retiré avant que le refus ne s'affiche. Les formules ci-dessus sont refusées à l'inspection, avant toute
     // copie : seul ce refus-ci éprouve le retrait sur le chemin d'échec.
     await dialog.getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(dialog).toBeHidden();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-3"]').click();
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
     before = workDirectories(); await consent.check(); await choose.click();
