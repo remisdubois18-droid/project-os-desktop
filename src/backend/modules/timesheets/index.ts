@@ -21,12 +21,13 @@ import { timesheetsMigrations } from './migrations';
 import { TimesheetsService, type Caller } from './service';
 
 const SERVICE = 'timesheets';
-const TABLES = ['timesheets_entries', 'timesheets_remaining'] as const;
+/** R-c (m16) : réglage et visas sont propres au poste comme les temps. */
+const TABLES = ['timesheets_entries', 'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas'] as const;
 
 function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof TimesheetsApi & string> {
   const svc = () => ctx.requireSession().service(SERVICE, (s) => new TimesheetsService(s));
   /**
-   * Quatre méthodes sont toujours permises au catalogue : le dispatcher sort avant de résoudre le compte. En équipe, ce garde refait ce
+   * Les lectures (`week`, `summary`, `reviewSettings`) sont toujours permises au catalogue : le dispatcher sort avant de résoudre le compte. En équipe, ce garde refait ce
    * que toute méthode ordinaire subit (comme `workcal.get`) : sans compte choisi sur ce poste, aucun droit ; le refus d'un compte protégé
    * dont le code a perdu son vérificateur vient du contrôle d'accès lui-même (`callerChecked`). Lu par `access.status`, toujours permise.
    */
@@ -42,6 +43,12 @@ function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof Timesheets
     'timesheets.setFor': async (p) => svc().set(p.projectId, p.personId, p.entries, await caller()),
     'timesheets.setRemaining': async (p) => svc().setRemaining(p.projectId, p.itemId, p.remaining, await caller()),
     'timesheets.erasePerson': async (p) => svc().erasePerson(p.projectId, p.personId, await caller()),
+    // R-c — visa au choix par projet.
+    'timesheets.reviewSettings': async (p) => svc().reviewSettings(p.projectId, await caller()),
+    'timesheets.setReviewSettings': async (p) => svc().setReviewSettings(p.projectId, p.mode, p.period, await caller()),
+    'timesheets.approve': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'approved', null, await caller()),
+    'timesheets.refuse': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'refused', p.reason, await caller()),
+    'timesheets.unapprove': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, null, null, await caller()),
   };
 }
 

@@ -23,12 +23,20 @@
  * `summary`, la charge ou le réalisé valorisé.
  * Aucune surveillance : aucun classement, aucune alerte, aucun total comparé entre personnes.
  */
-import type { TimesheetPerson, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek, TimesheetWriteResult } from '../../../core/contracts/api/timesheets';
+import type {
+  TimesheetPerson,
+  TimesheetReviewPeriodRow,
+  TimesheetReviewSettings,
+  TimesheetSummary,
+  TimesheetSummaryRow,
+  TimesheetWeek,
+  TimesheetWriteResult,
+} from '../../../core/contracts/api/timesheets';
 import type { WorkloadConfig } from '../../../core/contracts/api/finance';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { toIsoDate } from '../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
@@ -37,9 +45,20 @@ import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type People
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import {
   cleanNote,
+  cleanReason,
+  DEFAULT_REVIEW,
   joinNotes,
+  lockingVisa,
+  lockMessage,
   NOTE_NEEDS_TIME,
+  overlaps,
+  periodBounds,
   plannedByPerson,
+  reviewEventSummary,
+  reviewState,
+  type PeriodRange,
+  type ReviewMode,
+  type ReviewPeriod,
   remainingByItem,
   summarize,
   TIMESHEET_EVENT_KIND,
@@ -64,6 +83,25 @@ const REESTIMATE = 'timesheets.setRemaining';
  * compte lui est toujours rendu.
  */
 const READ_ASSIGNMENTS = 'resources.project';
+/**
+ * R-c : capacité du catalogue « Viser les temps ». Le **même droit** lit les états et vise (m6) : `MANAGE` **et** `APPROVE` sur le projet,
+ * décidés à blanc, et la lecture sans condition de tout élément du projet (un visa couvre tous les temps d'une personne dans le projet).
+ */
+const APPROVE = 'timesheets.approve';
+
+/** R-c : une ligne de `timesheets_visas`. */
+interface VisaRow {
+  project_id: string;
+  person_id: string;
+  period_start: string;
+  period_end: string;
+  state: 'approved' | 'refused';
+  reason: string | null;
+  created_at: string;
+  created_by: string;
+}
+const visaLine = (v: VisaRow) => ({ start: v.period_start, end: v.period_end, state: v.state, row: v });
+const VISA_COLUMNS = 'project_id, person_id, period_start, period_end, state, reason, created_at, created_by';
 
 interface EntryRow {
   item_id: string;
@@ -291,7 +329,23 @@ export class TimesheetsService {
         // (saisie tardive) ; l'écran le range dans un groupe replié.
         return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells }];
       });
-    return { ...base, configured: true, unit, rows, otherUnitEntries };
+    const out: TimesheetWeek = { ...base, configured: true, unit, rows, otherUnitEntries };
+    // R-c : verrou des jours de la personne affichée et, à elle-même ou au viseur seulement, ses périodes refusées avec leur motif.
+    const review = this.reviewOf(projectId);
+    if (review.mode === 'visa' && person) {
+      const visas = this.visasOf(projectId, person.id).map(visaLine);
+      const locks = days.flatMap((d) => {
+        const v = lockingVisa(d, visas);
+        return v ? [{ day: d, approvedAt: v.row.created_at, approvedBy: v.row.created_by }] : [];
+      });
+      const mayReadRefusals = person.id === self?.id || this.reviewer(sc.d, projectId);
+      const week = { start: days[0]!, end: days[6]! };
+      const refusals = mayReadRefusals
+        ? visas.filter((v) => v.state === 'refused' && overlaps(v, week)).map((v) => ({ start: v.start, end: v.end, reason: v.row.reason ?? '', refusedAt: v.row.created_at }))
+        : [];
+      out.review = { mode: 'visa', period: review.period, locks, refusals };
+    }
+    return out;
   }
 
   summary(projectId: string, caller: Caller): TimesheetSummary {
@@ -354,6 +408,16 @@ export class TimesheetsService {
       return out;
     });
     const out: TimesheetSummary = { projectId, asOf: this.today(), configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    // R-c (D-265, question 20 : « Compté tout de suite ») : tout est compté ; au seul responsable, en mode visa, la part qu'aucun visa posé
+    // ne couvre (refusée comprise), sur les seuls temps comptés (éléments lus, unité de la méthode).
+    if (canManage && this.reviewOf(projectId).mode === 'visa') {
+      const visas = new Map<string, ReturnType<typeof visaLine>[]>();
+      for (const v of this.visasOf(projectId)) visas.set(v.person_id, [...(visas.get(v.person_id) ?? []), visaLine(v)]);
+      const counted = new Set(core.rows.map((r) => r.itemId));
+      out.notReviewed = roundAmount(
+        entries.filter((e) => e.unit === sc.workload!.unit && counted.has(e.itemId) && lockingVisa(e.day, visas.get(e.personId) ?? []) === null).reduce((n, e) => n + e.quantity, 0),
+      );
+    }
     // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris) — rendu seulement à qui lit, sans
     // condition, tout élément du projet (jamais un nombre tiré d'éléments que le compte ne lit pas).
     if (canManage && sc.d.allItems(projectId)) {
@@ -415,21 +479,36 @@ export class TimesheetsService {
       //    un terminé garde un reste nul, un annulé n'a pas de reste (`summarize`).
       const existing = (c: CellInput) =>
         this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
-      // 5. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
-      let written = 0;
-      let removed = 0;
-      const now = this.s.now();
-      const by = this.s.actor.name;
-      for (const c of cells) {
+      // 5. Ce qui change, case par case (rien n'est écrit avant la fin des contrôles).
+      const plan = cells.map((c) => {
         const quantity = c.quantity === null ? 0 : roundAmount(c.quantity);
         const before = existing(c);
         // R-b (m10) : note absente = inchangée ; sinon rognée, vide = retirée. Retirer le temps retire sa note (la ligne disparaît).
         const note = c.note === undefined ? (before?.note ?? null) : cleanNote(c.note);
-        if (quantity <= 0) {
-          if (!before) continue;
+        const action = quantity <= 0 ? (before ? ('remove' as const) : ('none' as const)) : !before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note ? ('write' as const) : ('none' as const);
+        return { c, quantity, note, action };
+      });
+      // 6. R-c (m13, m15) : en mode visa, un jour couvert par un visa posé de la personne est verrouillé — saisie tardive sur un élément
+      //    terminé ou annulé comprise ; la réestimation du reste ne l'est pas. Repasser en « Pas de validation » lève le verrou.
+      const changedDays = [...new Set(plan.filter((x) => x.action !== 'none').map((x) => x.c.day))];
+      const visas = changedDays.length > 0 ? this.visasOf(projectId, person.id).map(visaLine) : [];
+      if (this.reviewOf(projectId).mode === 'visa') {
+        for (const d of changedDays) {
+          const v = lockingVisa(d, visas);
+          if (v) throw new PosError('CONFLICT', `${lockMessage(v.row.created_at, v.row.created_by)} Rien n’a été enregistré.`);
+        }
+      }
+      // 7. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
+      let written = 0;
+      let removed = 0;
+      const now = this.s.now();
+      const by = this.s.actor.name;
+      for (const { c, quantity, note, action } of plan) {
+        if (action === 'none') continue;
+        if (action === 'remove') {
           this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
           removed += 1;
-        } else if (!before || before.quantity !== quantity || before.unit !== workload.unit || before.note !== note) {
+        } else {
           this.s.db.run(
             `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, quantity = excluded.quantity, unit = excluded.unit,
@@ -445,6 +524,13 @@ export class TimesheetsService {
             note,
           );
           written += 1;
+        }
+      }
+      // R-c (D-265, question 19) : un temps saisi, corrigé ou retiré dans une période refusée lève le refus — elle repasse « à viser ».
+      // Sans ligne au Journal (B2).
+      for (const v of visas) {
+        if (v.state === 'refused' && changedDays.some((d) => v.start <= d && d <= v.end)) {
+          this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', projectId, person.id, v.start, v.end);
         }
       }
       if (written + removed > 0) {
@@ -529,6 +615,8 @@ export class TimesheetsService {
       }
       const n = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ? AND person_id = ?', projectId, personId).changes;
       if (n === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
+      // R-c (B3) : ses visas et refus dans ce projet partent avec ses temps.
+      this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ?', projectId, personId);
       this.s.record({
         projectId,
         entityKind: TIMESHEET_EVENT_KIND,
@@ -550,6 +638,7 @@ export class TimesheetsService {
    */
   personMerged(absorbedId: string, keepId: string): number {
     if (absorbedId === keepId) return 0;
+    this.mergeVisas(absorbedId, keepId);
     let moved = 0;
     for (const e of this.s.db.all<NotedRow>('SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
       const kept = this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, keepId, e.day);
@@ -579,6 +668,193 @@ export class TimesheetsService {
   purgeProject(projectId: string): number {
     const a = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ?', projectId).changes;
     const b = this.s.db.run('DELETE FROM timesheets_remaining WHERE project_id = ?', projectId).changes;
-    return Number(a) + Number(b);
+    // R-c (B3) : réglage et visas du projet.
+    const c = this.s.db.run('DELETE FROM timesheets_review_settings WHERE project_id = ?', projectId).changes;
+    const d = this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ?', projectId).changes;
+    return Number(a) + Number(b) + Number(c) + Number(d);
+  }
+
+  /* ------------------------------------------------------------------ R-c — visa au choix par projet */
+
+  /** Réglage du projet ; sans ligne : « Pas de validation » (défaut, aucun projet existant ne change). */
+  private reviewOf(projectId: string): { mode: ReviewMode; period: ReviewPeriod } {
+    const r = this.s.db.get<{ mode: ReviewMode; period: ReviewPeriod }>('SELECT mode, period FROM timesheets_review_settings WHERE project_id = ?', projectId);
+    return r ?? { ...DEFAULT_REVIEW };
+  }
+
+  /** Visas et refus posés dans le projet (d'une personne, ou de toutes), triés par début. */
+  private visasOf(projectId: string, personId?: string): VisaRow[] {
+    return personId === undefined
+      ? this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? ORDER BY period_start`, projectId)
+      : this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? ORDER BY period_start`, projectId, personId);
+  }
+
+  /** Le viseur (m6) : le même droit lit les états et vise — décision à blanc, sans trace. */
+  private reviewer(d: ReadDecider, projectId: string): boolean {
+    return d.may(MANAGE, projectId) && d.may(APPROVE, projectId) && d.allItems(projectId);
+  }
+
+  /** Temps d'une personne (ou de toutes) sur les éléments vivants et lus du projet, entre deux jours inclus. */
+  private reviewEntries(projectId: string, items: readonly Item[], range?: PeriodRange, personId?: string): EntryRow[] {
+    const live = new Set(items.map((i) => i.id));
+    return this.s.db
+      .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? ORDER BY day', projectId)
+      .filter((e) => live.has(e.item_id) && (personId === undefined || e.person_id === personId) && (range === undefined || (range.start <= e.day && e.day <= range.end)));
+  }
+
+  /**
+   * Réglage et, au viseur en mode visa, les états par (personne, période). Tout lecteur du projet le lit ; un compte qui ne lit pas le
+   * projet reçoit le refus d'un projet inconnu (`scope`, m6).
+   */
+  reviewSettings(projectId: string, _caller: Caller): TimesheetReviewSettings {
+    const sc = this.scope(projectId);
+    const settings = this.reviewOf(projectId);
+    const canReview = this.reviewer(sc.d, projectId);
+    const out: TimesheetReviewSettings = { projectId, asOf: this.today(), mode: settings.mode, period: settings.period, canManage: sc.d.may(MANAGE, projectId), canReview };
+    if (!canReview || settings.mode !== 'visa') return out;
+    const unit = sc.workload?.unit ?? null;
+    const today = this.today();
+    const nameOf = new Map(this.directory().people.map((p) => [p.id, p.name]));
+    const visas = this.visasOf(projectId);
+    const rows = new Map<string, TimesheetReviewPeriodRow & { visa: VisaRow | null }>();
+    const rowFor = (personId: string, range: PeriodRange, visa: VisaRow | null) => {
+      const key = `${personId}|${range.start}|${range.end}`;
+      let r = rows.get(key);
+      if (!r) {
+        r = { personId, name: nameOf.get(personId) ?? null, start: range.start, end: range.end, state: 'open', quantity: 0, entries: 0, visa };
+        rows.set(key, r);
+      }
+      return r;
+    };
+    for (const v of visas) rowFor(v.person_id, { start: v.period_start, end: v.period_end }, v);
+    for (const e of this.reviewEntries(projectId, sc.items)) {
+      // Un jour couvert par un visa ou un refus posé reste dans sa période ; sinon, la période du réglage courant.
+      const v = visas.find((x) => x.person_id === e.person_id && x.period_start <= e.day && e.day <= x.period_end) ?? null;
+      const r = rowFor(e.person_id, v ? { start: v.period_start, end: v.period_end } : periodBounds(settings.period, e.day), v);
+      r.entries += 1;
+      if (e.unit === unit) r.quantity = roundAmount(r.quantity + e.quantity);
+    }
+    out.periods = [...rows.values()]
+      .map(({ visa, ...r }): TimesheetReviewPeriodRow => {
+        const state = reviewState(r, today, r.entries, visa);
+        const row: TimesheetReviewPeriodRow = { ...r, state: state === 'empty' ? 'open' : state };
+        if (visa) {
+          row.decidedAt = visa.created_at;
+          row.decidedBy = visa.created_by;
+          if (visa.reason !== null) row.reason = visa.reason;
+        }
+        return row;
+      })
+      .filter((r) => r.entries > 0 || r.decidedAt !== undefined)
+      .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0) || (a.name ?? '\uffff').localeCompare(b.name ?? '\uffff', 'fr') || (a.personId < b.personId ? -1 : 1));
+    return out;
+  }
+
+  /** Règle la validation des temps du projet (droit `timesheets.setFor`) ; une ligne au Journal si le réglage change, sans nom de personne. */
+  setReviewSettings(projectId: string, mode: ReviewMode, period: ReviewPeriod, caller: Caller): TimesheetReviewSettings {
+    this.s.tx(() => {
+      const sc = this.scope(projectId);
+      if (!sc.d.may(MANAGE, projectId)) throw new PosError('FORBIDDEN', 'La validation des temps se règle par qui gère les temps du projet.');
+      this.s.projects.assertWritable(sc.project);
+      const before = this.reviewOf(projectId);
+      if (before.mode === mode && before.period === period) return;
+      this.s.db.run(
+        `INSERT INTO timesheets_review_settings (project_id, mode, period, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET mode = excluded.mode, period = excluded.period, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        projectId,
+        mode,
+        period,
+        this.s.now(),
+        this.s.actor.name,
+      );
+      // B2 : la seule ligne de la validation des temps au Journal — le réglage, que tout lecteur voit déjà ; ni personne, ni état.
+      this.s.record({
+        projectId,
+        entityKind: TIMESHEET_EVENT_KIND,
+        entityId: `${projectId}:review`,
+        action: 'timesheets.review_set',
+        changes: [
+          { field: 'mode', before: before.mode, after: mode },
+          { field: 'period', before: before.period, after: period },
+        ],
+        data: { summary: reviewEventSummary(mode, period) },
+      });
+    });
+    return this.reviewSettings(projectId, caller);
+  }
+
+  /**
+   * Vise (`approved`), refuse (`refused`, motif obligatoire) ou retire (`null`) la décision posée sur une (personne, période). Le viseur
+   * seul (m6) ; projet modifiable. **Aucune ligne au Journal** (B2) : la trace (qui, quand) est dans la ligne du visa.
+   */
+  decide(projectId: string, personId: string, range: PeriodRange, decision: 'approved' | 'refused' | null, reasonIn: string | null, caller: Caller): TimesheetReviewSettings {
+    this.s.tx(() => {
+      const sc = this.scope(projectId);
+      if (!this.reviewer(sc.d, projectId)) {
+        throw new PosError('FORBIDDEN', 'Viser les temps d’une personne revient à qui gère les temps du projet, tient le droit « Viser les temps » et lit tous ses éléments.');
+      }
+      this.s.projects.assertWritable(sc.project);
+      const key = [projectId, personId, range.start, range.end] as const;
+      const exact = this.s.db.get<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?`, ...key);
+      if (decision === null) {
+        if (!exact) throw new PosError('NOT_FOUND', 'Aucun visa ni refus n’est posé sur cette période.');
+        this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', ...key);
+        return;
+      }
+      const settings = this.reviewOf(projectId);
+      if (settings.mode !== 'visa') throw new PosError('VALIDATION', 'Ce projet est en « Pas de validation » : choisissez d’abord « Visa du chef de projet » dans « Validation des temps ».');
+      const expected = periodBounds(settings.period, range.start);
+      if (expected.start !== range.start || expected.end !== range.end) {
+        throw new PosError('VALIDATION', `Cette période n’est pas une période du réglage (${settings.period === 'week' ? 'semaine' : settings.period === 'month' ? 'mois' : settings.period === 'quarter' ? 'trimestre' : 'semestre'} du ${formatDateFr(expected.start)} au ${formatDateFr(expected.end)}).`);
+      }
+      if (range.end >= this.today()) throw new PosError('VALIDATION', 'Cette période n’est pas finie : elle se vise après sa fin.');
+      // Proposition appliquée en attendant : une période sans aucun temps n'est pas visable.
+      if (this.reviewEntries(projectId, sc.items, range, personId).length === 0) throw new PosError('VALIDATION', 'Cette période ne porte aucun temps de cette personne : rien à viser.');
+      const reason = decision === 'refused' ? cleanReason(reasonIn ?? '') : null;
+      if (decision === 'refused' && reason === null) throw new PosError('VALIDATION', 'Le motif du refus est obligatoire.', [{ path: 'reason', message: 'Motif vide.' }]);
+      if (exact) {
+        if (exact.state === 'approved' && decision === 'refused') throw new PosError('VALIDATION', 'Cette période est visée : retirez d’abord le visa pour la refuser.');
+        if (exact.state === 'approved' && decision === 'approved') return;
+        this.s.db.run(
+          'UPDATE timesheets_visas SET state = ?, reason = ?, created_at = ?, created_by = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?',
+          decision,
+          reason,
+          this.s.now(),
+          this.s.actor.name,
+          ...key,
+        );
+        return;
+      }
+      // m5 : deux périodes d'une même personne ne se chevauchent jamais.
+      const other = this.visasOf(projectId, personId).find((v) => overlaps({ start: v.period_start, end: v.period_end }, range));
+      if (other) {
+        throw new PosError(
+          'VALIDATION',
+          `Cette période chevauche ${other.state === 'approved' ? 'un visa' : 'un refus'} posé du ${formatDateFr(other.period_start)} au ${formatDateFr(other.period_end)} : retirez-le d’abord, ou revenez à la période de ce réglage.`,
+        );
+      }
+      this.s.db.run(`INSERT INTO timesheets_visas (${VISA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ...key, decision, reason, this.s.now(), this.s.actor.name);
+    });
+    return this.reviewSettings(projectId, caller);
+  }
+
+  /**
+   * Fusion (B3, m8) : les visas suivent la personne gardée. Un visa ou un refus dont la période **reçoit** des temps de l'autre personne
+   * (dans le même projet) est retiré ; puis un visa de la personne absorbée qui chevauche un visa restant de la personne gardée est retiré
+   * (celui de la personne gardée reste). Aucun événement (la fusion n'en inscrit pas).
+   */
+  private mergeVisas(absorbedId: string, keepId: string): void {
+    const all = (personId: string) => this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE person_id = ?`, personId);
+    const has = (projectId: string, personId: string, v: VisaRow) =>
+      this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ?', projectId, personId, v.period_start, v.period_end)!.n > 0;
+    const drop = (v: VisaRow) =>
+      this.s.db.run('DELETE FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', v.project_id, v.person_id, v.period_start, v.period_end);
+    for (const v of all(keepId)) if (has(v.project_id, absorbedId, v)) drop(v);
+    for (const v of all(absorbedId)) if (has(v.project_id, keepId, v)) drop(v);
+    const kept = all(keepId);
+    for (const v of all(absorbedId)) {
+      if (kept.some((k) => k.project_id === v.project_id && overlaps({ start: k.period_start, end: k.period_end }, { start: v.period_start, end: v.period_end }))) drop(v);
+      else this.s.db.run('UPDATE timesheets_visas SET person_id = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?', keepId, v.project_id, absorbedId, v.period_start, v.period_end);
+    }
   }
 }

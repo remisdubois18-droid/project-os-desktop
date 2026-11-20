@@ -273,6 +273,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   sync_ops: new Set(['params']),
   // BAO-4, relance D-264 R-b1 (passage borné) : note facultative d'un temps, texte libre qui peut citer un nom inconnu de l'espace.
   timesheets_entries: new Set(['note']),
+  // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
+  timesheets_visas: new Set(['reason']),
 };
 /**
  * États d'une opération du journal local restée sur ce poste (`src/core/sync/journal.ts`) : propre au poste (`local`),

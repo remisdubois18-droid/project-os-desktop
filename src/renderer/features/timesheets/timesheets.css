@@ -35,3 +35,9 @@
 .timesheets-note-field label { font-weight: 560; }
 .timesheets-note-input { width: 100%; }
 .timesheets-note-field p { margin: 0; }
+/* R-c — validation des temps : réglage, tableau des états, refus avec motif. */
+.timesheets-review-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.timesheets-review-settings legend { font-weight: 560; padding: 0 4px; }
+.timesheets-review caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
+.timesheets-refuse { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.timesheets-refuse input { min-width: 260px; flex: 1 1 260px; }

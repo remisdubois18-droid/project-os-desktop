@@ -351,7 +351,20 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(lateItems(await candidates(), s.asOf)).toEqual([]);
     expect(RECOVERY_FIELDS['items.update']).toBeDefined();
     expect(RECOVERY_FIELDS['items.update']).not.toMatchObject({ kind: 'no-replicated-effect' });
-    expect(Object.keys(timesheetsParams).sort()).toEqual(['timesheets.erasePerson', 'timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.summary', 'timesheets.week']);
+    // Relance D-264, R-c : cinq méthodes du visa, aucune écriture hors du module.
+    expect(Object.keys(timesheetsParams).sort()).toEqual([
+      'timesheets.approve',
+      'timesheets.erasePerson',
+      'timesheets.refuse',
+      'timesheets.reviewSettings',
+      'timesheets.set',
+      'timesheets.setFor',
+      'timesheets.setRemaining',
+      'timesheets.setReviewSettings',
+      'timesheets.summary',
+      'timesheets.unapprove',
+      'timesheets.week',
+    ]);
     expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'item' AND action = 'updated' AND entity_id = ?", late.id)!.n).toBe(1);
   });
 
@@ -359,12 +372,15 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     const { classes, unclassified } = classifyTables(BACKEND_MODULES, readSchema(db()));
     expect(classes.get('timesheets_entries')).toEqual({ kind: 'station' });
     expect(classes.get('timesheets_remaining')).toEqual({ kind: 'station' });
+    // Relance D-264, R-c (m16) : réglage et visas, propres au poste comme les temps.
+    expect(classes.get('timesheets_review_settings')).toEqual({ kind: 'station' });
+    expect(classes.get('timesheets_visas')).toEqual({ kind: 'station' });
     expect(unclassified).toEqual([]);
     const module = BACKEND_MODULES.find((m) => m.id === 'timesheets')!;
-    expect(module.replication).toMatchObject({ stationTables: ['timesheets_entries', 'timesheets_remaining'], uncapturedMethods: ['timesheets.*'], stationEventKinds: ['timesheet', 'timesheet_remaining'] });
+    expect(module.replication).toMatchObject({ stationTables: ['timesheets_entries', 'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas'], uncapturedMethods: ['timesheets.*'], stationEventKinds: ['timesheet', 'timesheet_remaining'] });
     expect(module.replication?.replicatedTables).toBeUndefined();
     expect(module.tableScopes).toBeUndefined();
-    for (const m of ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson']) expect(RECOVERY_FIELDS[m], m).toMatchObject({ kind: 'no-replicated-effect' });
+    for (const m of ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson', 'timesheets.setReviewSettings', 'timesheets.approve', 'timesheets.unapprove', 'timesheets.refuse']) expect(RECOVERY_FIELDS[m], m).toMatchObject({ kind: 'no-replicated-effect' });
     // Minimisation : colonnes des deux tables, aucune heure, aucun nom de personne ; depuis R-b (D-264, « Note facultative ») une note facultative.
     const columns = (t: string) => db().all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
     expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by', 'note']);
