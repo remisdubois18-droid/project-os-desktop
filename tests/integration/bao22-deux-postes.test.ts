@@ -1,5 +1,5 @@
 /**
- * BAO-22, relance 2 : modification concurrente d'une analyse sur deux postes et un point réels, en processus (forme de
+ * BAO-22, relances 2 et 3 : modification concurrente d'une analyse sur deux postes et un point réels, en processus (forme de
  * `checklists-deux-postes`). Scénario de la relecture : B modifie l'analyse localement (rev 2) sans synchroniser ; A la
  * modifie sur la rev 1 et synchronise (acceptée au point) ; B synchronise : sa propre écriture est refusée au point
  * (l'ordre du point fait foi), et la modification de A, reçue, **doit s'appliquer sur B** malgré la révision locale décalée
@@ -50,10 +50,12 @@ function app(name: string): { x: BackendApp; contexts: Map<string, ModuleContext
   return { x, contexts };
 }
 
-
-
+/** Ligne comparée d'un poste à l'autre : contenu, **révision** et auteur de la dernière écriture (relance 3). */
 const ROW = (x: BackendApp, id: string) =>
-  x.requireSession().db.get<{ title: string; data: string; archived_at: string | null }>('SELECT title, data, archived_at FROM analyses WHERE id = ?', id);
+  x.requireSession().db.get<{ title: string; data: string; archived_at: string | null; rev: number; updated_at: string; updated_by: string }>(
+    'SELECT title, data, archived_at, rev, updated_at, updated_by FROM analyses WHERE id = ?',
+    id,
+  );
 const failedHere = (x: BackendApp) => x.requireSession().db.all<{ method: string; error: string }>(`SELECT method, error FROM sync_received WHERE outcome = 'failed'`);
 
 async function world() {
@@ -137,5 +139,55 @@ describe('BAO-22 : analyse modifiée en concurrence sur deux postes et un point'
     expect(atPoint.archived_at).toBeNull();
     expect(onB.archived_at).not.toBeNull();
     expect(w.b.requireSession().db.all(`SELECT method, state FROM sync_ops WHERE method LIKE 'analysis.%'`)).toEqual([{ method: 'analysis.archive', state: 'refused' }]);
+    // Révision de B réalignée sur celle du point (relance 3) : la restauration faite sur B, la seule voie offerte à la
+    // personne (onglet « Analyses », « Archivées »), est acceptée au point ; ensuite les trois lignes concordent.
+    expect(onB.rev).toBe(atPoint.rev);
+    const restored = await w.b.call('analysis.restore', { projectId: w.projectId, id: w.id, rev: onB.rev });
+    expect(restored.archived).toBe(false);
+    await settle(w);
+    const finalAtPoint = ROW(w.p, w.id)!;
+    expect(finalAtPoint.archived_at).toBeNull();
+    expect(ROW(w.b, w.id)).toEqual(finalAtPoint);
+    expect(ROW(w.a, w.id)).toEqual(finalAtPoint);
+    expect(failedHere(w.b)).toEqual([]);
+    expect(failedHere(w.a)).toEqual([]);
+    expect(w.b.requireSession().db.all(`SELECT method, state FROM sync_ops WHERE method LIKE 'analysis.%' AND state = 'refused'`)).toEqual([{ method: 'analysis.archive', state: 'refused' }]);
+    // Archivée de nouveau sur B (geste dit au guide) : acceptée, archivée partout.
+    await w.b.call('analysis.archive', { projectId: w.projectId, id: w.id, rev: ROW(w.b, w.id)!.rev });
+    await settle(w);
+    expect(ROW(w.p, w.id)!.archived_at).not.toBeNull();
+    expect(ROW(w.b, w.id)).toEqual(ROW(w.p, w.id));
+    expect(ROW(w.a, w.id)).toEqual(ROW(w.p, w.id));
+    expect(w.b.requireSession().db.all(`SELECT method FROM sync_ops WHERE method LIKE 'analysis.%' AND state = 'refused'`)).toEqual([{ method: 'analysis.archive' }]);
+  }, 240_000);
+
+  it('B modifie de nouveau après le règlement : acceptée au point et appliquée partout, rien de perdu', async () => {
+    const w = await shared();
+    await w.b.call('analysis.update', { projectId: w.projectId, id: w.id, rev: 1, title: 'Titre de B', data: { ...SWOT, weaknesses: ['Faiblesse de B'] } });
+    await w.a.call('analysis.update', { projectId: w.projectId, id: w.id, rev: 1, title: 'Titre de A', data: { ...SWOT, threats: ['Menace de A'] } });
+    await w.a.call('sync.syncNow');
+    await settle(w);
+    // B reprend la version reçue (celle du point) et la modifie de nouveau, avec la révision que son écran lit.
+    const seen = await w.b.call('analysis.get', { projectId: w.projectId, id: w.id });
+    expect(seen.rev).toBe(ROW(w.p, w.id)!.rev);
+    const again = { ...SWOT, threats: ['Menace de A'], opportunities: ['Idée de B après le règlement'] };
+    await w.b.call('analysis.update', { projectId: w.projectId, id: w.id, rev: seen.rev, title: 'Titre de B, repris', data: again });
+    await settle(w);
+    const atPoint = ROW(w.p, w.id)!;
+    expect(atPoint.title).toBe('Titre de B, repris');
+    expect(JSON.parse(atPoint.data)).toEqual(again);
+    expect(ROW(w.b, w.id)).toEqual(atPoint);
+    expect(ROW(w.a, w.id)).toEqual(atPoint);
+    expect(failedHere(w.b)).toEqual([]);
+    expect(failedHere(w.a)).toEqual([]);
+    // Seule la première écriture de B, périmée, est refusée ; la seconde est acceptée.
+    expect(w.b.requireSession().db.all(`SELECT method, state FROM sync_ops WHERE method LIKE 'analysis.%' AND state = 'refused'`)).toEqual([{ method: 'analysis.update', state: 'refused' }]);
+    // A modifie à son tour sur la révision reçue : acceptée, rien n'écrase la reprise de B.
+    await w.a.call('analysis.update', { projectId: w.projectId, id: w.id, rev: ROW(w.a, w.id)!.rev, title: 'Titre de B, repris', data: { ...again, strengths: ['Équipe stable', 'Ajout de A'] } });
+    await settle(w);
+    expect(JSON.parse(ROW(w.p, w.id)!.data).opportunities).toEqual(['Idée de B après le règlement']);
+    expect(ROW(w.b, w.id)).toEqual(ROW(w.p, w.id));
+    expect(failedHere(w.a)).toEqual([]);
+    expect(failedHere(w.b)).toEqual([]);
   }, 240_000);
 });
