@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -21,7 +22,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 type ItemLite = { id: string; ref: string; title: string; fields: Record<string, unknown> };
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème sombre, aucune requête hors du poste', async () => {
   test.setTimeout(300_000);
@@ -61,7 +61,7 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await dep(D, B);
   const dc = await dep(D, C);
 
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   // La frise reste la vue par défaut, inchangée.
   const sw = page.getByRole('radiogroup', { name: 'Affichage du planning' });
   await expect(sw.getByRole('radio', { name: 'Frise' })).toBeChecked();
@@ -222,8 +222,8 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'light'));
 
   // Le choix est gardé pour la session : retour au Planning après un autre onglet.
-  await tab(page, 'Historique').click();
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Historique', { exact: true });
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' })).toBeChecked();
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Frise' }).check();
   await expect(page.locator('.timeline-row')).toHaveCount(4);
@@ -261,7 +261,7 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   const P = await mk('Rédiger', { debut: '2031-10-15', echeance: '2031-10-16', responsable: 'Paule' });
   const U = await mk('Relire', { debut: '2031-10-15', echeance: '2031-10-16', responsable: 'Inconnu' });
 
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Planning', { exact: true });
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
   const view = page.getByTestId('gantt-view');
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
@@ -328,8 +328,8 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   // Projet clos : le Gantt se lit sans rien changer, une phrase le dit ; aucun geste n'écrit.
   const project = (await api<{ id: string; rev: number }[]>(page, 'projects.list', {})).find((p) => p.id === projectId)!;
   await api(page, 'projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
-  await tab(page, 'Historique').click();
-  await tab(page, 'Planning').click();
+  await ongletProjet(page, 'Historique', { exact: true });
+  await ongletProjet(page, 'Planning', { exact: true });
   await expect(view.getByTestId('gantt-readonly')).toHaveText('Ce projet n’est pas modifiable : le Gantt est en lecture seule.');
   await expect(view.getByRole('button', { name: 'Ajouter le lien' })).toHaveCount(0);
   await expect(row(P).getByTestId('gantt-row')).not.toHaveAttribute('aria-keyshortcuts', /.+/);

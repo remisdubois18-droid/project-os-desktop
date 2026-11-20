@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -22,7 +23,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 const PROJECT = 'Projet analysé';
 
 async function openAnalyses(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Analyses', exact: true }).click();
+  await ongletProjet(page, 'Analyses', { exact: true });
   await page.locator('[data-analyses="racine"]').waitFor();
 }
 

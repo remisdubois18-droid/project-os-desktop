@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
@@ -54,7 +55,7 @@ test('prévision du budget : champs choisis au Studio, atterrissage, restes, ann
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Modifier .*Méthode budget complet/ }).click();
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Modules' }).click();
+  await ongletProjet(page, 'Modules');
   const finance = page.getByRole('region', { name: 'Module Budget et charge' });
   await expect(finance.getByLabel('Nature (liste)')).toHaveValue('');
   await finance.getByLabel('Nature (liste)').selectOption({ label: 'Nature' });
@@ -79,10 +80,10 @@ test('prévision du budget : champs choisis au Studio, atterrissage, restes, ann
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet prévision');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('2000');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await ongletProjet(page, 'Budget', { exact: true });
   const dialog = page.getByRole('dialog');
   const createLine = async (title: string, l: { planned?: string; committed?: string; actual?: string; date?: string; nature?: string }) => {
     await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();

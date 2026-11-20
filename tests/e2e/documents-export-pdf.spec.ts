@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -48,7 +49,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await ongletProjet(page, 'Actions', { exact: true });
   const viewPdf = join(s.root, 'actions.pdf');
   await stubSaveDialog(app, viewPdf);
   await page.locator('[data-view-export="actions"]').click();
@@ -61,7 +62,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
 
   // 2. Planning importé comme pièce : « Exporter le planning en PDF… » de la version.
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'pieces', 'planning.mpx'), title: 'Planning' });
-  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const planningPdf = join(s.root, 'planning.pdf');
   await stubSaveDialog(app, planningPdf);

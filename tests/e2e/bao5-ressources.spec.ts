@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -43,7 +44,7 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
 const openTab = async (page: Page, tab: string) => {
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Chantier' }).click();
-  await page.getByRole('tab', { name: tab, exact: true }).click();
+  await ongletProjet(page, tab, { exact: true });
 };
 
 test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge et coût prévus vus', async () => {
@@ -101,7 +102,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await shot(page, 'bao5-02-onglet-ressources');
 
   // 4. L'onglet « Charge » compte par part.
-  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('tr[data-resource="Marie Durand"] td[data-period="2026-10-05"]')).toContainText('6 j');
   await expect(page.locator('tr[data-resource="Paul Petit"] td[data-period="2026-10-05"]')).toContainText('4 j');
   await app.close();

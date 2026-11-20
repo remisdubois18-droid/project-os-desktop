@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { releveContraste } from './helpers/sm29-releves';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -66,7 +67,7 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   await expect(tab.locator('.report-entry')).toContainText('En difficulté');
 
   // Tableau de bord : symbole et mot, commentaire.
-  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await ongletProjet(page, 'Tableau de bord');
   await expect(card(page)).toContainText('⛈');
   await expect(card(page)).toContainText('En difficulté');
   await expect(card(page)).toContainText('Livraison du lot 2 décalée');
