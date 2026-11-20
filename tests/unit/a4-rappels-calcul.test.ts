@@ -150,7 +150,7 @@ describe('un élément = un groupe, ordre, exclusions', () => {
     const c = action(addDays(today, -1));
     const r = computeReminders([project([a, b, c])], today);
     expect(refs(r, 'overdue')).toEqual([b.ref, a.ref, c.ref]);
-    expect(r.groups.map((g) => g.key)).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions']);
+    expect(r.groups.map((g) => g.key)).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules']);
   });
   it('supprimé exclu puis, restauré, de nouveau compté', () => {
     const late = action(addDays(today, -3));
