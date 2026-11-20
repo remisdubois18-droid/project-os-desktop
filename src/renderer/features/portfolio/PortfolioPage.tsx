@@ -15,6 +15,7 @@ import { plural } from '../../components/text';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
 import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
+import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities';
 
@@ -63,6 +64,7 @@ export function PortfolioPage() {
         {panel === 'indicators' && overview.data && (
           <span className="screen-export-bar" data-print-hide="">
             <PortfolioExportButton today={today} includeClosed={includeClosed} projectIds={shownIds} />
+            <PrintButton root="portfolio" />
           </span>
         )}
       </div>
@@ -79,7 +81,12 @@ export function PortfolioPage() {
           { key: 'priorities', label: 'Priorités' },
         ]}
       >
-        {panel === 'indicators' && (overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} onShownChange={setShownIds} /> : <Spinner />)}
+        {panel === 'indicators' && (
+          <div data-print-root="portfolio">
+            <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
+            {overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} onShownChange={setShownIds} /> : <Spinner />}
+          </div>
+        )}
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}

@@ -4,3 +4,46 @@
 .screen-export-formats { border: 0; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-1); }
 .screen-export-formats > legend { font-weight: 600; padding: 0; margin-bottom: var(--space-1); }
 .portfolio-toolbar > .screen-export-bar { margin: 0 0 0 auto; }
+
+/* Bouton « Imprimer » (BAO-16, étape 4) : titre de zone imprimé seulement. */
+.print-heading { display: none; }
+
+/*
+ * Impression de l'écran, seulement sous `@media print` ET la classe `pos-printing` de <html> (posée par `printZone`) :
+ * hors de la zone marquée `data-print-active`, tout est caché (menu, barre latérale, bulles, notifications) ; les
+ * ancêtres de la zone libèrent leur hauteur et leur défilement pour qu'un contenu plus long qu'une page ne soit pas coupé.
+ * Page toujours claire, même en thème sombre : jetons `--paper` / `--paper-text` (Chromium n'imprime pas les fonds).
+ * Les règles d'impression des graphiques restent celles de BAO-6 (`chart.css`).
+ */
+@media print {
+  html.pos-printing { color-scheme: light; }
+  html.pos-printing body { background: var(--paper) !important; color: var(--paper-text) !important; }
+  html.pos-printing body * { visibility: hidden; }
+  html.pos-printing [data-print-active],
+  html.pos-printing [data-print-active] * { visibility: visible; }
+  /* Hors du chemin qui mène à la zone : retiré de la mise en page (aucune page blanche avant la zone). */
+  html.pos-printing body *:not([data-print-active]):not(:has([data-print-active])):not([data-print-active] *) { display: none !important; }
+  /* Ancêtres de la zone : hauteur et défilement libérés, aucune grille ni marge qui décale la zone. */
+  html.pos-printing body,
+  html.pos-printing *:has([data-print-active]) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    width: auto !important;
+  }
+  html.pos-printing [data-print-active] .table-wrap,
+  html.pos-printing [data-print-active] [class*='scroll'] { max-height: none !important; overflow: visible !important; }
+  /* Dans la zone : boutons d'action, barres marquées et bulles cachés ; texte lisible sur la page claire. */
+  html.pos-printing [data-print-active] .btn,
+  html.pos-printing [data-print-active] [data-print-hide],
+  html.pos-printing [data-print-active] [role='tooltip'] { display: none !important; }
+  html.pos-printing [data-print-active] * { color: var(--paper-text) !important; border-color: var(--paper-text); }
+  html.pos-printing [data-print-active] .print-heading { display: block; margin: 0 0 4mm; }
+  html.pos-printing [data-print-active] .print-heading h1 { font-size: 15pt; margin: 0 0 1mm; }
+}
