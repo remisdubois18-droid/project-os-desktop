@@ -8,7 +8,9 @@
  * les tableaux l'un sous l'autre — une ligne d'intitulé (si le tableau en a un), la ligne des colonnes, les lignes ; une
  * ligne vide entre deux tableaux ; la mention de production en dernier. Toute valeur est écrite comme du **texte**
  * (cellule `inlineStr` de `editSheetXml`, jamais une formule : `=1+1` reste le texte « =1+1 ») ; une cellule de plus de
- * 32 767 caractères (limite d'Excel, `MAX_CELL_CHARS`) est raccourcie et comptée.
+ * 32 767 caractères (limite d'Excel, `MAX_CELL_CHARS`) est raccourcie et comptée. Borne en lignes : la même que le PDF
+ * (`PRINT_HTML_LIMITS.maxRows`, 20 000 lignes de tableaux) ; au-delà, refus expliqué avant que la moindre partie ne soit
+ * écrite (BAO-16, relance 1).
  *
  * Les figures (`PrintDocument.figures`, ajout de SCHEMAS) ne sont pas écrites dans le classeur : elles sont **comptées**
  * (`ignoredFigures`) et le classeur est le même qu'avec le document sans figure.
@@ -17,8 +19,9 @@
  * backend).
  */
 import { editSheetXml, minimalWorkbook } from '../connectors/xlsx-sheet';
+import { PosError } from '../contracts/errors';
 import { MAX_CELL_CHARS } from '../spreadsheets/ods';
-import type { PrintDocument } from './print-html';
+import { PRINT_HTML_LIMITS, type PrintDocument } from './print-html';
 import { xmlSafeText } from './xml';
 
 /**
@@ -36,6 +39,9 @@ export function cutAt(text: string, max: number): string {
   const code = text.charCodeAt(max - 1);
   return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 }
+
+/** Lignes de tableaux au plus par classeur : la borne du document imprimé en PDF (20 000). */
+export const PRINT_WORKBOOK_MAX_ROWS = PRINT_HTML_LIMITS.maxRows;
 
 /** Texte écrit pour un tableau sans ligne (même phrase que le document imprimé). */
 export const PRINT_WORKBOOK_EMPTY = 'Aucune ligne.';
@@ -71,6 +77,14 @@ export function printWorkbookRows(doc: PrintDocument): string[][] {
 
 /** Classeur `.xlsx` d'une feuille pour `doc` ; `sheetName` : nom de la feuille (par défaut le titre du document). */
 export function printWorkbook(doc: PrintDocument, sheetName?: string): PrintWorkbook {
+  const count = doc.tables.reduce((n, t) => n + t.rows.length, 0);
+  if (count > PRINT_WORKBOOK_MAX_ROWS) {
+    throw new PosError(
+      'VALIDATION',
+      `Export Excel impossible : ${count.toLocaleString('fr-FR')} lignes, au-delà de ${PRINT_WORKBOOK_MAX_ROWS.toLocaleString('fr-FR')} lignes par classeur. Réduisez le contenu (recherche, filtre), puis recommencez.`,
+      { rows: count, maxRows: PRINT_WORKBOOK_MAX_ROWS },
+    );
+  }
   let truncated = 0;
   const rows = printWorkbookRows(doc).map((r) =>
     r.map((c) => {
