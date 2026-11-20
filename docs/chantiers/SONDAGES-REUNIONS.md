@@ -1,0 +1,500 @@
+# SONDAGES-REUNIONS — Sondages, tranche 5 : réunions et compte rendu
+
+Repères : **[D]** décision du propriétaire, citée mot pour mot ; **[V]** fait vérifié dans le code ou les documents
+(fichier:ligne, lus sur `integ-g54` à `21b6cb14`, revus à `6b5ed486` ; à revérifier au lancement) ; **[P]** proposition de cette fiche ; **[H]** hypothèse à vérifier par la
+session ; **[O]** point ouvert.
+
+> **Questions répondues (2026-11-20, D-263) ; fiche prête à inscrire au registre.** Les réponses du propriétaire sont versées
+> sous « Questions au propriétaire » et appliquées dans la mission, les étapes, l'anonymat et les essais.
+
+- **Préalables** (à remplir avant le lancement ; preuve entre parenthèses) :
+  1. **Tranches livrées des sondages intégrées.** [V] `git merge-base --is-ancestor origin/claude/sondages HEAD` est vrai sur
+     `integ-g54` (2026-11-20) ; D-260 (`docs/DECISIONS.md` l. 268) : « relances 4 et 5 de SONDAGES intégrés » ; registre,
+     ligne `UC22.sondages` (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` l. 878) : « intégré pour les étapes livrées
+     (D-260) ; étapes suivantes à lancer : tranche 5 (réunions et compte rendu) et tranche 7 ». **Rempli.**
+  2. **Accord écrit du responsable des réunions** pour les passages bornés de l'étape 4 (Demande SR-D1). **Non rempli.**
+     Sans lui, l'étape 4 suit la voie de repli (aucun fichier des réunions touché) ; les étapes 1, 2, 3 et 5 n'en
+     dépendent pas.
+  3. **Titulaire du contrat `surveys.ts` et de la zone `surveys` pour la durée de la tranche** confirmé par la coordination
+     (Demande SR-D2). [V] La zone est au chantier SONDAGES, encore « actif » au registre (l. 430), sans session en cours.
+     **Non rempli.**
+  4. **Lancée seule sur les fichiers des réunions** : l'étude le demande (« Tranche à lancer seule, après accord du
+     responsable des réunions », `docs/conception/SONDAGES_2026-11-18.md` l. 434-435). [V] Aucune étape de la vague D-262 ne
+     touche `features/meetings/**`, `core/meetings/**` ni `modules/meetings/**` (voir « Risques de chevauchement »).
+  5. **Aucun préalable lié au partage en équipe** : voir « Dépendance au partage en équipe » ci-dessous.
+- **Branche** : `claude/sondages-reunions` (proposée), depuis `claude/scr-integration`.
+- **UC servis** (`docs/USE_CASES.md`) — aucun n'est clos par cette tranche :
+  - **UC-32 en partie** (l. 60 : « Le compte rendu distingue faits, propositions et points incertains et peut être corrigé
+    avant publication ») : la synthèse d'un sondage de la réunion entre dans le brouillon par un geste et reste corrigeable
+    avant publication ;
+  - **UC-30 en partie** (l. 58 : « Notes, participants et pièces jointes restent liés à la réunion ») : le sondage est
+    rattaché à la réunion et proposé depuis ses participants présents ;
+  - *Non servis* : UC-33 (l. 61) — plus de bouton « Proposer comme décision » (D-263, « Résultat seul, pas de bouton
+    (Recommandé) ») ; UC-29 (l. 57, préparation : l'ordre du jour et le dossier ne reprennent rien d'un sondage) [P] ; UC-22
+    (déjà servi en partie par SONDAGES, rien de plus ici).
+- **État** : prévu — fiche écrite le 2026-11-20 (suite de D-262 : « fiches à écrire : TABLEAU-BLANC, SONDAGES tranche 5 »),
+  corrigée après relecture, **questions répondues (D-263) ; prête à inscrire au registre** ; passe à « actif » au lancement
+  de la session.
+- **Niveau du modèle** (proposé) : **niveau 3, Fable 5.2, signalé au propriétaire.** Raison : la tranche **touche à
+  l'anonymat et aux données personnelles**, même sans lire un seul bulletin : (a) elle porte la synthèse d'un sondage
+  anonyme **et les textes des commentaires** (anonymes au-dessus du seuil, nominatifs avec le nom de leur auteur, D-263) dans
+  le compte rendu, qui sort plus loin que l'onglet « Sondages » (copie de l'invité « remise telle quelle »,
+  `src/core/contracts/api/meetings.ts` l. 540-552, Q-21 (b) ; export HTML et Word ; compte rendu joint à un courriel, BAO-9 et
+  CONN-M365-2) ; (b) elle rapproche une liste de présents nommés et des réponses nominatives (« a répondu / pas encore ») ;
+  (c) elle ajoute un identifiant de réunion aux sondages, qui ne doit sortir que pour qui lit la réunion (droits d'accès,
+  étape 1).
+  **Après renumérotation (D-263)** : le niveau 3 vaut pour les **étapes 1 à 4**, qui touchent toutes l'anonymat ou les données
+  personnelles (1 : identifiant de réunion et droits ; 2 : textes anonymes et nominatifs du compte rendu ; 3 : présents
+  rapprochés des réponses ; 4 : écriture dans le brouillon et essai du repère). L'**étape 5** (parcours e2e et guide) pourrait
+  passer au **niveau 1** (Opus 5.5, effort moyen) dans une session suivante.
+- **Mission** : construire la tranche 5 de l'étude (`docs/conception/SONDAGES_2026-11-18.md` l. 428-435) — « sondage
+  rattaché à une réunion, destinataires proposés depuis les présents, section de synthèse dans le brouillon du compte rendu,
+  bouton « Proposer comme décision » » — **sans ce dernier bouton** (D-263 : « Résultat seul, pas de bouton (Recommandé) ») ;
+  le compte rendu montre les résultats réels, commentaires compris (D-263) — en réemployant le module des sondages et les méthodes existantes des réunions,
+  **sans jamais lire ni déplacer un bulletin anonyme**, et sans rien exiger du partage en équipe. Tranche hors mission du
+  chantier SONDAGES (`docs/chantiers/SONDAGES-CONSTRUCTION.md` l. 30-34), inscrite au registre comme « étape suivante à
+  lancer » (l. 878).
+
+  **Hors mission** : toute proposition ou décision tirée d'un sondage (D-263) ; tranche 7 (réponse d'un compte depuis un autre poste) ; écran public de séance, graphiques ECharts,
+  invitation par courriel (« plus tard » de l’étude, l. 452-458) ; PDF du compte rendu (D-259, ci-dessous) ; rappel « sondage
+  à clore » dans le centre « Rappels » (titulaire BAO-11 pendant la vague) ; date de réunion tirée d'un sondage « choix
+  d'une date ».
+
+## Décisions du propriétaire qui s'appliquent (mot pour mot)
+
+- **[D] D-255** (l. 263) : sondages : « Construire nous-mêmes » ; compte rendu par courriel : « Joindre le document ».
+- **[D] D-256** (l. 264) : compte rendu joint : « Word ou page web » ; sondage anonyme : « Non, anonymat total » (lecture de la
+  coordination : aucune réponse par fichier dans un sondage anonyme ; l'organisateur ne peut savoir qui a répondu).
+- **[D] D-258** (l. 266) : limites de l'anonymat d'un sondage écrites à l'écran : « Oui, les afficher (Recommandé) » ;
+  bulletins sur le seul poste de l'urne : « Oui (Recommandé) ».
+- **[D] D-259** (l. 267) : partage en équipe et grille des droits : « on verra une fois tout le reste terminé » ; compte rendu
+  en PDF : « Non, garder « avec modèle » (Recommandé) » (REV-RE-4 gardé). Texte de l'option (fiche BAO-16, l. 3) : « Votre
+  choix d'octobre reste ; le PDF du compte rendu viendra avec les modèles de compte rendu (pilotage). Le tableau de bord et le portefeuille sortent en PDF et Excel. »
+- **[D] D-260** (l. 268) : sondage anonyme encore ouvert et sauvegarde complète du poste de l'urne : « Garder et prévenir ».
+- **[V] D-257** (l. 265) : aucune réponse du propriétaire sur les sondages (ses réponses portent sur l'IA et l'export
+  anonymisé). **[V] D-261, D-262** : aucune réponse du propriétaire sur les sondages ; D-262 renvoie la tranche 7 au sujet
+  « équipe » (« on verra une fois tout le reste terminé »).
+- **[V] Choix appliqués en attendant, jamais tranchés par le propriétaire** (`docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`
+  l. 461-468 et 608-611) : seuil de 5 par sondage et par question (n° 23) ; synthèse anonyme après la clôture seulement,
+  sans réouverture (n° 24) ; lecture des réponses nominatives une à une réservée à qui peut modifier le projet (n° 27) ;
+  commentaires libres anonymes montrés seuls et mélangés (n° 28) ; textes d'un sondage nominatif lisibles sans les noms par
+  qui lit le projet (n° 29) ; `definition` facultative et `Survey.uncountedRaw` « accepté » par la coordination (n° 124, D-260 :
+  « `definition` facultative, `Survey.uncountedRaw` accepté »). Cette tranche **s'appuie** sur ces choix sans les changer ;
+  `Survey.uncountedRaw` ne la concerne pas (le panneau ne dit rien des bulletins non comptés : il renvoie à l'onglet
+  « Sondages », qui le dit déjà).
+- **[V] Questions de l'étude restées sans réponse et qui touchent cette tranche** : Q4 « un vote n'est jamais une décision »
+  (l. 484-485) et Q9 « compte rendu d'office ou au choix » (l. 496-497). Elles ont été reposées (questions 1 et 3) et sont répondues (D-263, ci-dessous).
+- **[D] D-263** (2026-11-20, réponses aux quatre questions de cette fiche) : voir « Questions au propriétaire » ; résumé :
+  synthèse ajoutée « Par un bouton (Recommandé) » ; commentaires « Tels quels, nom si nominatif (Recommandé) » ; « Résultat
+  seul, pas de bouton (Recommandé) » ; nominatif de moins de 5 réponses : « le compte rendu montre la réalité ».
+- **[V] Décision de la coordination (ORCH), relecture de la fiche** : un identifiant de réunion n'est rendu qu'à qui lit la
+  réunion, sur le précédent `canRead` / `visibleConverted` (`src/backend/modules/checklists/service.ts` l. 196-224) ; voir
+  l'étape 1.
+
+### Dépendance au partage en équipe
+
+[V] Rien de la tranche n'a besoin d'un second poste : un espace individuel suffit pour rattacher, répondre, clore et ajouter
+au compte rendu. En équipe, la tranche hérite des règles livrées (bulletins sur le seul poste de
+l'urne, synthèse anonyme répliquée par `survey.recordClosing`, brouillon du compte rendu partagé et fusionné) **sans en
+ajouter**. Elle ne s'appuie pas sur la copie de réunion remise à un invité par le point (R-48), qui passe par le partage en
+équipe : elle constate seulement que cette copie emporte le compte rendu tel quel (risque R-3). **Aucun parcours e2e en
+équipe n'est demandé** ; s'il en fallait un, ce serait une dépendance à la reprise du partage en équipe (D-259), donc hors
+de cette tranche.
+
+## Ce qui existe et sera réemployé (règle CH-12 : jamais une seconde implémentation)
+
+**Sondages (zone SONDAGES).**
+- [V] Contrat `src/core/contracts/api/surveys.ts` : `Survey` (l. 53), `SurveyListEntry` (l. 112), `survey.list` (l. 139),
+  `survey.create` (l. 143), `survey.answer` (posée en entier, `respondentName`, `respondentAccountId`), `survey.results`.
+  Principe écrit en tête : « un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision ».
+- [V] Synthèse pure `src/core/surveys/results.ts` : `INSUFFICIENT_MESSAGE` et `NOT_CLOSED_MESSAGE` (l. 17-18), schéma
+  `SurveySummarySchema` (l. 50-56 ; statut `ok`, `insufficient`, `not-closed` ; question `withheld` sans chiffre ni
+  commentaire), `summarize` (nominatif, l. 121), `anonymousSummary` (seuil `max(5, seuil)`, par question, l. 138-149).
+- [V] Lignes de la synthèse déjà formatées : `summaryTable` (`src/core/surveys/export.ts` l. 23-52 : nombres à virgule,
+  parts en « %», dates par `displayValue`, phrase seule sous le seuil). Commentaires : `commentsTable` (l. 55-62, une ligne
+  par texte, rien sous le seuil) ; réponses nominatives avec le nom : `responsesTable` (l. 67-73). **Le texte du compte rendu
+  est tiré de ces trois tables** [P], jamais d'un second formatage.
+- [V] Lecture serveur : `results()` (`src/backend/modules/surveys/service.ts` l. 330-341) rend, pour un sondage anonyme, la
+  synthèse **figée à la clôture** (`survey_defs.results`) et rien avant ; les bulletins ne sont jamais lus par cette méthode.
+- [V] Modèles neutres `SURVEY_TEMPLATES` (`src/core/surveys/templates.ts` l. 13-18), dont « Satisfaction après une
+  réunion » et « Vote ».
+- [V] Écrans réutilisables du même module (import permis, même dossier) : `AnswerForm` (`AnswerForm.tsx` l. 53),
+  `SummaryView` (`SummaryView.tsx` l. 129, phrase `VOTE_NOT_DECISION` l. 146), `AnonymityNotice` (`AnonymityNotice.tsx`
+  l. 4), doublon de nom `sendWithDuplicateChoice` (`duplicate.tsx` l. 56), urne `openUrn` (`Urn.tsx` l. 100), textes
+  `messages.ts` (`VOTE_NOT_DECISION` l. 46).
+- [V] Droits : groupe `projects` pour toutes les méthodes `survey.*` (`src/core/access/catalog.ts` l. 936-958) ; lectures
+  facultatives par `callIfAllowed` et `permissionFor` (`src/renderer/components/permissions.ts` l. 70 et 80), comme
+  `SurveysTab.tsx` l. 361-362 et 587-588.
+- [V] Comparaison de noms : `sameName` (`src/core/domain/workcal-resolve.ts` l. 49), seule règle admise pour un répondant.
+- [V] Table `survey_defs` (`src/backend/modules/surveys/migrations.ts` l. 14-36) : **aucune colonne de réunion** ; la fiche
+  SONDAGES l'avait prévu : « Rien pour la tranche 5 (réunion) : elle aura sa propre migration plus tard » (l. 265-266).
+- [V] CTRL-5 : aucune trace de réunion dans `src/core/surveys`, `src/backend/modules/surveys`, `src/renderer/features/surveys`
+  (seul le titre du modèle « Satisfaction après une réunion ») ; aucune trace de sondage dans les trois dossiers des
+  réunions ; **129 branches distantes non intégrées** lues par `git grep` : aucune ne porte `meetingId` dans les sondages ni
+  `survey`/`sondage` dans les réunions. Aucune branche `claude/sondages-reunions`.
+
+**Réunions (zones COORD et chantiers clos C, K, U).**
+- [V] Point d'extension de l'écran d'une réunion, **sans toucher aux fichiers des réunions** : `meetingPanels` du module
+  d'interface (`src/renderer/features/types.ts` l. 127-132 `MeetingPanelContext` : projet, `meetingId`, catégorie de l'état,
+  `editable` ; l. 156-160 `MeetingPanel` ; l. 218), lu par `meetingPanels()` (`src/renderer/features/registry.ts` l. 111-112)
+  et rendu sous l'en-tête par `MeetingView.tsx` l. 88 et 141-145. Déjà utilisé par `recordings` (`features/recordings/index.tsx`
+  l. 19), `providers` (l. 35) et `connectors` (Outlook, `features/connectors/index.tsx` l. 27).
+- [V] Rafraîchissement : `useQuery` relit après toute écriture validée (`src/renderer/api/hooks.ts` l. 13-17 et 51-56) ;
+  l'éditeur du brouillon est remonté à chaque révision (`MinutesPanel.tsx` l. 239, `key={draft.rev}`) et garde une copie
+  locale des saisies non enregistrées (l. 54-59).
+- [V] Participants et présence : `Participant` (`src/core/contracts/api/meetings.ts` l. 99-113 : `name`, `attendance`,
+  `member`, `accountId`), `ATTENDANCES` (l. 82) ; lus par `meetings.get` (droit « Lire une réunion », `catalog.ts` l. 332),
+  dont `MeetingDetail.participants` et `minutesDraft` (`meetings.ts` l. 232-239).
+- [V] Brouillon du compte rendu : `buildMinutes` (`src/core/meetings/minutes.ts` l. 208), sections réservées sur le modèle
+  du texte parlé et du résumé d'IA (l. 217-224, clés `_texte_parle` et `_resume_ia`, `src/core/meetings/spoken.ts` l. 18-19),
+  `minutesText` (l. 230), `changedSections` (l. 238). Écriture par `meetings.saveMinutesDraft` (`meetings.ts` l. 468-475 ;
+  service `src/backend/modules/meetings/service.ts` l. 1483-1560) qui **refuse une clé absente du brouillon** (« Section
+  inconnue », l. 1497-1498 ; aucun essai ne vérifie ce refus : `grep` sur `tests/`). Modèle d'un module qui remplit une section
+  réservée par cette méthode : `MinutesAiSummary.tsx` l. 79.
+- [V] Régénération : `generateMinutes` reconstruit toutes les sections (`service.ts` l. 1415-1470, `buildMinutes` l. 1425) :
+  un texte inséré à la main dans une section est perdu au « Régénérer ».
+- [V] Empreinte de la source (`src/core/meetings/fingerprint.ts` l. 22 et 64) : participants, ordre du jour, notes,
+  propositions, objets des sections `items` ; **aucun sondage**. Cette tranche ne la change pas [P].
+- [V] Propositions de réunion (`meetings.checkProposal`, `meetings.createProposal`, `meetings.ts` l. 427-440) : **non
+  réemployées** depuis D-263 (« Résultat seul, pas de bouton (Recommandé) ») ; cette tranche n'écrit aucune proposition ni
+  décision.
+- [V] Le compte rendu publié sort par `meetings.exportMinutes` (HTML ou Word, `meetings.ts` l. 477-489) et, plus tard, par
+  les modèles de compte rendu de PIL-CR (`docs/chantiers/PIL-pilotage-comptes-rendus.md` l. 331-333, liste des sections
+  `cr.sections`) : une section de plus y passe **sans travail propre au sondage** [H, PIL-CR non construit].
+- [V] Responsable des réunions : le registre attribue le module (backend, noyau, contrat) à K pour la mission 4 (CH-49,
+  l. 1469) et les écrans à U (CH-48, l. 1470) ; **K et U sont clos** (l. 68 et 77), si bien que la zone revient à la
+  coordination (COORD, l. 78) ; PIL n'y a que des passages conditionnels « au moment A de PIL-CR-1 et PIL-CR-2 » (l. 94).
+  [O] La coordination confirme qui donne l'accord écrit (Demande SR-D1).
+
+## Résultats attendus et étapes
+
+Chaque étape est **livrable seule** et vérifiée avant la suivante : essai rouge d'abord (sortie gardée au journal), puis vert,
+au moins trois mutations tuées par étape, `npm run typecheck` et `npm run lint:boundaries` verts.
+
+**Étape 0 — Départ (aucun code), après inscription au registre par l'orchestrateur.** `git fetch --all --prune` ; CTRL-5 refait (sondages × réunions dans les branches non
+intégrées) ; `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES-REUNIONS` ; numéros de ligne de cette
+fiche relus et corrigés au journal.
+
+**Étape 1 — Rattacher un sondage à une réunion (zone `surveys` seulement).**
+- Migration `surveys.0002_meeting` : `ALTER TABLE survey_defs ADD COLUMN meeting_id TEXT` et
+  `CREATE INDEX survey_defs_meeting ON survey_defs (meeting_id)` ; aucune lecture, aucune boucle. [V] Elle va
+  dans `INTEGRATED` seule (pas `INTEGRATED_READS` ni `INTEGRATED_SOURCES`) : précédents des `ALTER TABLE … ADD COLUMN` sans
+  lecture `connectors.0008_m365_evenement_cree` et `connectors.0009_m365_piece_jointe`
+  (`tests/unit/migrations-frozen.test.ts` l. 245 et 248, dans `INTEGRATED`, l. 129).
+- Contrat : `survey.create { …, meetingId? }`, `survey.list { projectId, meetingId? }` (filtre), `Survey.meetingId` et
+  `SurveyListEntry.meetingId` (`string | null`). **Décision de la coordination (ORCH)** : `meetingId` vaut **`null`** quand
+  l'appelant ne lit pas la réunion (lecture refusée, réunion supprimée ou inconnue), sur le précédent `visibleConverted` /
+  `canRead` (`src/backend/modules/checklists/service.ts` l. 196-224 : `checkServiceWrite` sur `items.get`) ; le filtre
+  `survey.list { meetingId }` ne s'applique qu'à une réunion lisible (sinon liste vide, aucun refus inscrit). **Aucune méthode nouvelle** : ni catalogue, ni `recovery-fields.ts`, ni
+  `f3b-garde-inventaire.test.ts` à toucher [V : `survey.create` y est déjà `none()`, `recovery-fields.ts` l. 409].
+- Service : à l'origine, `meetingId` doit désigner un élément **du même projet**, de trait `meeting`, non supprimé et
+  **lisible par l'appelant** (`s.items.get`, `s.projects.methodOf`, `findType` : mêmes appels que `meetings/service.ts`
+  l. 225-231, sans importer le module des réunions ; lecture contrôlée comme `canRead`). **Un seul refus `VALIDATION`, au même
+  message pour tous les cas** (identifiant inconnu, autre projet, réunion illisible, objet qui n'est pas une réunion, réunion
+  supprimée), qui ne recopie aucune valeur reçue et ne dit rien de la réunion (comme
+  `tests/integration/sondages-droits.test.ts` l. 102). Au rejeu : seulement « même
+  projet » (la réunion peut avoir été supprimée entre-temps : le lien reste, l'écran dit « réunion supprimée »).
+- `survey.copy` ne garde pas le rattachement [P] (une copie sert d'ordinaire à une autre réunion) ; aucun autre geste de
+  rattachement dans cette tranche (limite au guide).
+- Preuve : `tests/integration/sondages-reunion.test.ts` (créer rattaché ; refus au même message : identifiant inconnu,
+  autre projet, objet qui n'est pas une réunion, réunion supprimée, réunion illisible ; **compte qui ne lit qu'une partie du
+  projet** (sans le type de la réunion) : `meetingId` à `null` dans `survey.get` et `survey.list`, filtre sans effet, aucun
+  `access.denied` inscrit ; liste filtrée ; copie sans lien ; rejeu d'une création rattachée sur un second poste du même
+  espace d'essai, montage de `sondages-deux-postes.test.ts`, si le montage le permet sans partage en équipe [H]).
+- Inventaires : empreinte de la migration (Demande SR-D3) ; colonne `meeting_id` classée pour l'export anonymisé (Demande
+  SR-D4) ; essais d'autres chantiers rouges relevés en lançant la suite des essais touchés (un seul vitest), mis en Demande.
+
+**Étape 2 — Texte de la synthèse pour le compte rendu (noyau pur, zone `surveys`).**
+- `src/core/surveys/minutes-text.ts` : `surveyMinutesText(input)` → texte. Entrée : titre, mode, date de clôture, nombre de
+  réponses, la `SurveySummary` et, **pour un sondage nominatif seulement**, les réponses (nom du répondant et valeurs).
+  **Jamais un bulletin** : pour un anonyme, l'entrée est la seule synthèse figée à la clôture ; l'entrée d'un anonyme
+  **n'a pas de champ de réponses** (union discriminée par le mode, refus à la compilation et essai).
+- Chiffres : lignes de `summaryTable` (CH-12), avec le **nombre de réponses** toujours écrit (« Réponses reçues »).
+  Options les plus choisies dites « les plus choisies », à égalité toutes nommées, jamais « retenue ».
+- **Commentaires (D-263 : « Tels quels, nom si nominatif (Recommandé) »)** :
+  - **nominatif** : chaque texte tel qu'écrit, **avec le nom de son auteur** (« Nom : texte »), tiré de `responsesTable`
+    (colonnes des questions de type `text` ou `longtext`) ; aucune autre valeur ne porte de nom (notes et choix restent des
+    effectifs) ;
+  - **anonyme** : chaque texte tel qu'écrit, **sans nom**, tiré de `commentsTable` sur la synthèse figée, dans l'ordre déjà
+    mélangé à la clôture (source de mélange identité : l'ordre n'est pas refait) ; **seulement si le seuil est atteint**, pour
+    le sondage et pour la question ; sinon la phrase du noyau seule (`INSUFFICIENT_MESSAGE` ; question `withheld` : sa
+    phrase).
+  - La garantie « Textes reçus N » (`export.ts` l. 46-48) ne vaut plus pour le compte rendu : elle reste celle de l'export de
+    la synthèse, inchangé.
+- Avant la clôture : `NOT_CLOSED_MESSAGE` seul (et le bouton n'existe pas, point O-5).
+- **Sondage nominatif de moins de 5 réponses** (D-263 : « le compte rendu montre la réalité » ; lecture de l'orchestrateur,
+  annoncée au propriétaire sans objection) : résultats réels montrés, **avec le nombre de réponses** ; un nominatif n'a aucun
+  seuil (`summarize`, `results.ts` l. 121).
+- Aucune mention « un vote n'est pas une décision » dans le texte (D-263 : « Le compte rendu donne le résultat réel ») ;
+  `VOTE_NOT_DECISION` reste où il sert (`SummaryView.tsx` l. 146, `messages.ts` l. 46) et **n'est pas déplacé**.
+- Preuve : `tests/unit/sondages-compte-rendu.test.ts` — anonyme : statuts `insufficient` et `not-closed` → texte **égal** à
+  la phrase attendue ; question sous le seuil → sa seule phrase, **aucun de ses textes** ; au-dessus du seuil → textes repères
+  présents tels quels, **aucun nom à côté** (entrée sans champ de nom) ; nominatif : chaque texte suivi ou précédé du **nom de
+  son auteur**, aucune note ni choix associé à un nom ; nominatif de 2 réponses : chiffres et « Réponses reçues : 2 » ;
+  égalité d'options.
+
+**Étape 3 — Panneau « Sondages de la réunion » (zone `surveys`, par `meetingPanels` ; aucun fichier des réunions).**
+- `src/renderer/features/surveys/MeetingSurveysPanel.tsx`, monté par une entrée `meetingPanels` **`order: 40`** dans
+  `src/renderer/features/surveys/index.tsx` (après `projectTabs`, l. 12-22) ; panneaux existants à 10 (`recordings`), 20
+  (`providers`), 30 (`connectors-m365`, `features/connectors/microsoft/index.tsx` l. 16) ; la coordination range celui de
+  `features/mailsend/` (BAO-9 étape 2). Contenu : sondages de la réunion
+  (`callIfAllowed('survey.list', { projectId, meetingId })`) ; « Nouveau sondage pour cette réunion » (modèles neutres,
+  `permissionFor('survey.create')`, avertissement `AnonymityNotice` pour un anonyme, D-258) ; lien vers l'onglet « Sondages »
+  pour ouvrir, tenir l'urne, saisir, clore (rien n'y est réécrit).
+- **Destinataires proposés depuis les présents** (sondage nominatif seulement) : noms des participants `attendance: 'present'`
+  (lus par `meetings.get`, droit de lecture de la réunion, `callIfAllowed`) proposés dans la saisie (`AnswerForm`, compte relié
+  transmis en `respondentAccountId`, nom libre sinon) ; « a répondu / pas encore » calculé par une aide pure
+  `src/core/surveys/respondents.ts` (compte relié, sinon `sameName`), **montré seulement à qui peut lire les réponses une à
+  une** (`permissionFor('survey.responses')`, choix n° 27) ; doublon de nom par `sendWithDuplicateChoice`.
+- **Sondage anonyme** : aucune liste de présents rapprochée, aucun « X sur Y présents ont répondu », aucun nom dans le panneau ;
+  seul le nombre de bulletins que l'onglet « Sondages » montre déjà sur le poste de l'urne.
+- Preuve : `tests/unit/sondages-presents.test.ts` (aide pure) ; `tests/unit-web/sondages-reunion.test.ts` (sans JSX, comme les
+  essais existants : seul le motif `tests/unit-web/**/*.test.ts` est lancé, `tests/helpers/config-essais.mts` l. 10 ; panneau : lectures
+  par `callIfAllowed` seulement, aucun appel « pour voir » ; anonyme : aucun nom de participant dans le DOM ; nominatif : la
+  liste n'apparaît pas sans le droit de lire les réponses).
+
+**Étape 4 — Section « Sondages » du brouillon du compte rendu (après l'accord SR-D1 ; sinon voie de repli).**
+- Bouton « Ajouter la synthèse au compte rendu » dans le panneau, **par un geste** (D-263 : « Par un bouton (Recommandé) »),
+  pour un sondage **clos** seulement (point ouvert O-5), quand le brouillon existe et que `permissionFor('meetings.saveMinutesDraft')`
+  vaut « oui » ; pour un sondage **nominatif**, le bouton exige aussi `permissionFor('survey.responses')` (les noms et les
+  textes viennent des réponses une à une, réservées à qui peut modifier le projet, choix n° 27) ; aperçu du texte exact avant l'envoi, avec un avertissement qui rappelle que le compte rendu, **dès le brouillon**, va aux
+  invités (brouillon et compte rendu publié remis tels quels, `src/core/contracts/api/meetings.ts` l. 548-551, Q-21 (b)), en
+  Word, en page web et par courriel — **textes des commentaires compris, avec le nom de leur auteur pour un sondage
+  nominatif** ; écriture par la méthode existante `meetings.saveMinutesDraft` ; texte
+  corrigeable ensuite dans l'éditeur du brouillon, comme toute section (UC-32).
+- **Voie proposée (accord du responsable des réunions)** : une section réservée `_sondages`, titre « Sondages », sur le modèle
+  de `_resume_ia` : passages bornés ci-dessous (clé et titre dans `minutes.ts` ; `saveMinutesDraft` l'accepte absente et
+  l'ajoute en fin **seulement si `draft.rev === params.rev`** ; sinon `CONFLICT` « Rechargez-le puis recommencez », et le panneau
+  relit le brouillon et refait le geste ; `generateMinutes` la garde au « Régénérer »).
+- **Voie de repli (sans accord)** : le texte est ajouté, entre deux lignes de repère, à la fin d'une section existante choisie
+  dans le panneau (par défaut la section de nature `facts`) ; aucune ligne des réunions touchée. Limites écrites au guide :
+  pas de section à part, texte perdu au « Régénérer », **lignes de repère visibles dans le compte rendu publié et dans les
+  exports** (HTML, Word, copie de l'invité).
+- Preuve : `tests/integration/sondages-reunion-compte-rendu.test.ts` — section ajoutée, corrigeable, gardée au « Régénérer »
+  (voie proposée), publiée, présente dans l'export HTML et Word (`meetings.exportMinutes`) ; **nominatif** : chaque texte avec le
+  nom de son auteur dans le brouillon, la version et les exports (essai positif), aucun nom à côté d'une note ou d'un choix ;
+  **anonyme, essai du repère** (toute la base — toutes les tables, dont `sync_ops`, `events`, brouillons, versions, bases de
+  fusion, copies d'invité — et les fichiers HTML et Word exportés, comme `tests/integration/sondages-anonymat.test.ts` l. 201) :
+  (a) un commentaire repère d'une question **sous le seuil**, ou d'un sondage clos sous le seuil, est introuvable partout ;
+  (b) au-dessus du seuil, le repère est présent dans la section **sans aucun nom de compte ni de participant à côté** (ni dans
+  la ligne, ni dans la section), et absent de toute table hors de `survey_defs.results`, de l'opération de clôture et des
+  tables du compte rendu ; **voie proposée, deux essais exigés** : fusion à deux éditions (branche de
+  fusion, `service.ts` l. 1520-1543) et rejeu à révision divergente (branche du rejeu, l. 1503-1519) — aucun ne perd la section
+  sans le dire (refus `CONFLICT` visible, section intacte) ; refus d'une clé inconnue autre que `_sondages` (essai qui manque
+  aujourd'hui). Essais des réunions existants verts sans changement (`tests/integration/meetings*.test.ts`,
+  `c1-*.test.ts`, `collaboration-l7-preuve.test.ts`, `conn-m365-piece.test.ts`).
+
+**Étape 5 — Parcours sur le produit assemblé et guide.**
+- `tests/e2e/sondages-reunion.spec.ts`, après `node scripts/build.mjs`, par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-reunion.spec.ts …` : projet avec une réunion
+  (onglet « Réunions » ouvert par `ongletProjet`), panneau, sondage nominatif rattaché, deux présents proposés, réponses,
+  clôture, ajout au compte rendu, correction, publication, export HTML lu (synthèse, nombre de réponses, textes avec le nom de
+  leur auteur) ; sondage anonyme : urne, sous le seuil → la seule phrase dans le compte rendu ; au-dessus → effectifs et textes
+  sans aucun nom ; aucun bouton « Proposer comme décision ».
+- Rejeu des e2e voisins sur le même produit construit : `sondages-*.spec.ts`, `meetings.spec.ts`, `c1-compte-rendu-choix.spec.ts`,
+  `w3-3-reunion-assistee.spec.ts`, `meetings-invite.spec.ts`.
+- Guide : sous-section « Sondage d'une réunion » **à la fin** de la section « Sondages et questionnaires »
+  (`docs/guide/09-reunions-enregistrements.md`, après la l. 648) ; aucune phrase existante modifiée.
+
+## Fichiers attribués (seuls modifiables)
+
+Nouveaux :
+- `src/core/surveys/minutes-text.ts`, `src/core/surveys/respondents.ts`
+- `src/renderer/features/surveys/MeetingSurveysPanel.tsx`
+- `tests/unit/sondages-compte-rendu.test.ts`, `tests/unit/sondages-presents.test.ts`
+- `tests/integration/sondages-reunion.test.ts`, `tests/integration/sondages-reunion-compte-rendu.test.ts`
+- `tests/unit-web/sondages-reunion.test.ts`
+- `tests/e2e/sondages-reunion.spec.ts`
+- `docs/chantiers/SONDAGES-REUNIONS.md`
+
+Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2), **ajouts seulement** sauf mention :
+- `src/core/contracts/api/surveys.ts` : `meetingId` facultatif de `survey.create` (l. 143) et `survey.list` (l. 139) ; champ
+  `meetingId` de `Survey` (l. 53-110) et ajout de `'meetingId'` au `Pick` de `SurveyListEntry` (l. 112, ligne existante
+  prolongée) ; une phrase de principe en tête. Rien d'autre.
+- `src/backend/modules/surveys/migrations.ts` : une migration `surveys.0002_meeting` **en fin de liste** ; `0001` intouchée.
+- `src/backend/modules/surveys/service.ts` : contrôle de `meetingId` à la création, colonne lue dans `toSurvey` et `list`,
+  filtre de `list`, copie sans lien. Rien sur les bulletins, la clôture, l'urne ni la réplication.
+- `src/core/surveys/index.ts` : deux lignes `export *`.
+- `src/renderer/features/surveys/index.tsx` : une entrée `meetingPanels` (`order: 40`).
+- `src/renderer/features/surveys/surveys.css` : styles du panneau (jetons de `styles.css` seulement).
+- `docs/guide/09-reunions-enregistrements.md` : sous-section nouvelle à la fin (voir étape 5). **Fichier partagé** : BAO-9
+  étape 2 et BAO-16 y écrivent aussi, dans d'autres sections ; aucune phrase d'une autre section touchée.
+
+## Passages bornés sur les fichiers des réunions (étape 4, voie proposée ; accord écrit exigé, Demande SR-D1)
+
+- `src/core/meetings/minutes.ts` (zone COORD, ex-K) : **après la l. 26** (`EMPTY_SECTION`), deux constantes exportées
+  `SURVEYS_SECTION_KEY = '_sondages'` et `SURVEYS_SECTION_TITLE = 'Sondages'`, avec une ligne de commentaire. `buildMinutes`
+  n'est pas modifié : la section n'existe que par le geste. Rien d'autre.
+- `src/backend/modules/meetings/service.ts` (zone COORD, ex-K) :
+  - `saveMinutesDraft`, contrôle des sections inconnues (l. 1497-1498) : **la clé absente `_sondages` n'est admise que si
+    `draft.rev === params.rev`** (branche l. 1502) ; elle est alors ajoutée en fin de brouillon (`kind: 'free'`, titre
+    ci-dessus). **Sinon `CONFLICT` « Rechargez-le puis recommencez »** ; le panneau relit et refait le geste. Les branches du
+    rejeu (l. 1503-1519) et de la fusion (l. 1520-1543) ne l'ajoutent donc jamais. Essais exigés : fusion à deux éditions et
+    rejeu à révision divergente ; aucun ne perd la section sans le dire (étape 4).
+  - `generateMinutes` (l. 1425) : si le brouillon existant (déjà lu l. 1438) porte la section `_sondages`, elle est remise
+    telle quelle en fin des sections régénérées. Rien d'autre.
+- `src/core/contracts/api/meetings.ts` (contrat, zone COORD) : **une ligne de commentaire** sous celui de
+  `meetings.saveMinutesDraft` (l. 462-467) qui dit la section réservée ; aucun schéma changé. Ligne du journal des contrats
+  (`docs/CONTRACTS.md` § 8) écrite au journal de cette fiche, versée par l'orchestrateur.
+- **Non touchés** : tous les écrans `src/renderer/features/meetings/**` (le panneau passe par `meetingPanels`),
+  `fingerprint.ts`, `merge.ts`, `minutes-print.ts`, `minutes-docx.ts`, `guest.ts`, `minutes-export.ts`, le catalogue des droits,
+  `recovery-fields.ts` (`meetings.saveMinutesDraft` y est `none()`, l. 157).
+
+## Contrats touchés et titulaires
+
+| Contrat | Changement | Titulaire pendant la tranche |
+|---|---|---|
+| `src/core/contracts/api/surveys.ts` | `meetingId` facultatif (création, liste) ; champ de lecture `meetingId` | SONDAGES-REUNIONS, par transfert de SONDAGES (SR-D2) |
+| `src/core/contracts/api/meetings.ts` | une ligne de commentaire (section réservée) ; **aucune forme** | COORD (responsable des réunions), accord SR-D1 |
+| Migrations `surveys.*` | `surveys.0002_meeting` ajoutée | SONDAGES-REUNIONS ; empreinte par l'orchestrateur (SR-D3) |
+
+## Anonymat : garanties livrées gardées
+
+- **Le compte rendu ne lit que la synthèse.** Le texte vient de `survey.results` (`service.ts` l. 330-341), qui rend pour un
+  anonyme la synthèse figée à la clôture et rien avant ; aucune méthode nouvelle ne lit `survey_ballot_answers` ni
+  `survey_ballot_counts`. Garanties déjà prouvées, à garder vertes **sans modification** :
+  - seuil de 5, par sondage et par question : `tests/unit/sondages-synthese.test.ts` l. 94, 100, 107, 114, 124, 130 ;
+  - urne anonyme sur un poste : schéma des bulletins `tests/integration/sondages-anonymat.test.ts` l. 54 ; rien hors des
+    tables du poste avant la clôture l. 91, 109, 237 ; après la clôture, repère seulement dans le résultat figé et
+    l'opération de clôture l. 140, mélangé l. 185 ; sous le seuil, introuvable partout l. 201, 219 ; fichier du projet
+    l. 283, 316 ; e2e `tests/e2e/sondages-urne.spec.ts` l. 15 et `sondages-synthese.spec.ts` l. 14 ;
+  - export : refus avant la clôture et sous le seuil, jamais une ligne par personne : `tests/integration/sondages-export.test.ts`
+    l. 79, 133, 150 ;
+  - lecture des réponses nominatives réservée : `tests/integration/sondages-droits.test.ts` l. 81, 89, 102.
+- **Nominatif : nom avec le texte, par décision du propriétaire** (D-263 : « Tels quels, nom si nominatif (Recommandé) »).
+  C'est un élargissement voulu : les textes nommés, lisibles une à une seulement par qui peut modifier le projet (choix
+  n° 27), vont dans le compte rendu à tous ses lecteurs. Garde-fous : seul qui peut lire les réponses une à une fait l'ajout ;
+  aperçu exact et avertissement avant ; texte corrigeable avant publication ; les notes et les choix restent des effectifs,
+  sans nom.
+- **Anonyme : aucun nom, rien sous le seuil.** L'entrée d'un anonyme n'est que la synthèse figée (aucun champ de nom ni de
+  réponse) ; textes seulement au-dessus du seuil, pour le sondage et la question (`anonymousSummary`, `results.ts` l. 138-149,
+  et `commentsTable`) ; prouvé par l'essai du repère de l'étape 4 (toute la base, exports HTML et Word).
+- **Rien avant la clôture** : bouton réservé aux sondages clos.
+  Pas de « différence entre deux synthèses » possible : un anonyme clos ne se rouvre pas (choix n° 24).
+- **Aucun rapprochement présents / bulletins** pour un anonyme (étape 3).
+- **Diffusion plus large, à dire** : la section part, **dès le brouillon**, vers l'invité (brouillon et compte rendu publié
+  remis tels quels, `src/core/contracts/api/meetings.ts` l. 548-551, Q-21 (b)), puis avec le compte rendu publié dans les exports
+  HTML et Word, le courriel (D-255 « Joindre le document », D-256 « Word ou page web ») et le fichier du projet.
+  L'avertissement de l'aperçu (étape 4) le dit en une phrase ; le guide aussi. Précédent **non repris ici** : un brouillon qui
+  porte du texte parlé ou un résumé d'IA ne voyage pas (`draftCarriesSpoken`, `src/backend/modules/meetings/service.ts`
+  l. 1662-1665, et `src/backend/modules/projectfile/select.ts` l. 292-303) ; la section `_sondages` n'y est pas ajoutée : la synthèse
+  et les textes anonymes y sont déjà lisibles par qui lit le projet (`survey_defs.results`), et les réponses nominatives
+  voyagent déjà avec le projet (choix n° 25) ; [O] la relecture de niveau 3 juge si les textes nommés du compte rendu doivent
+  suivre la règle de `draftCarriesSpoken`. Les limites déjà écrites (réponse unanime,
+  commentaire reconnaissable, D-258 « Oui, les afficher ») valent aussi ici.
+- Essai nouveau du repère (étape 4) : il complète `sondages-anonymat.test.ts` sans le modifier.
+
+## Risques de chevauchement
+
+- **Vague D-262 en cours** (lancée à 12:23Z, `docs/DECISIONS.md` l. 270) : ONGLETS-PLUS étape 2, BAO-16 étapes 1-2-4,
+  BAO-4 étape 2, BAO-11 étape 4, BAO-15 étape 3, BAO-18 étape B, BAO-26 étape 3, BAO-22 étape 1b, BAO-24 étape 1, et
+  **BAO-9 étape 2**, ajoutée à la vague (`6b5ed486`, « D-262 : BAO-9 étape 2 ajoutée à la vague, demande D1 acceptée »).
+  - **BAO-9 étape 2** : ajoute un panneau `meetingPanels` (`src/renderer/features/mailsend/**`, fiche BAO-9 l. 84 et 191-192)
+    et des phrases au guide 09 (fiche BAO-9 l. 107, fin de « ## Rédiger et publier le compte rendu ») ; elle emportera la
+    section `_sondages` telle quelle dans la pièce jointe. Ordre des panneaux : sondages `order: 40`, mailsend rangé par la
+    coordination ; guide 09 partagé, sections distinctes. Aucun fichier de code commun.
+  - **ONGLETS-PLUS étape 2** : barre d'onglets du projet et aide d'essai `tests/e2e/helpers/onglets-projet.ts` ; cette tranche
+    n'ajoute aucun onglet et passe par `ongletProjet` (règle de `docs/DEVELOPMENT.md`). Risque faible : intégrer après elle et
+    rejouer l'e2e.
+  - **BAO-16** : `MinutesPanel.tsx` « non touché » (D-262) ; contrat des documents, pas des réunions. Écrit aussi au guide 09
+    (fin de « ### Exporter un compte rendu publié ») : sections distinctes. Aucun fichier de code commun.
+  - **BAO-11 étape 4** : titulaire unique des rappels (`compute.ts`, `reminders-model.ts`, `ReminderCenter.tsx`, fiche BAO-11
+    l. 251) ; cette tranche n'ajoute aucun rappel. Aucun fichier commun.
+  - **BAO-18 étape B** : ne copie ni réunions ni sondages (fiche BAO-18 l. 205-206) ; aucun fichier commun.
+  - BAO-4, BAO-15, BAO-22, BAO-24, BAO-26 : aucun fichier des réunions ni des sondages [V par lecture des fiches citées au
+    registre ; `grep` des chemins `meetings` dans les fiches BAO actives : seules BAO-9, BAO-11, BAO-16, BAO-20, BAO-27 les
+    citent, en lecture ou « non touché »].
+- **Attente ou à venir** : PIL-CR-1 et PIL-CR-2 (modèles du compte rendu, passages « au moment A » sur `meetings/**`, registre
+  l. 94) : **ne jamais lancer en même temps** que l'étape 4 ; EDITEUR (actif) : compte rendu hors de sa mission (fiche
+  `EDITEUR-RICHE-CONSTRUCTION.md` l. 34). TABLEAU-BLANC : fiche à écrire ; si elle prévoit un panneau de réunion, ordre des
+  entrées `meetingPanels` à fixer par la coordination.
+- **Inventaires partagés** qui deviendront rouges : `tests/unit/migrations-frozen.test.ts` (essai de complétude, l. 471-483,
+  tant que l'empreinte n'est pas inscrite, SR-D3) ; `tests/integration/sav-anon-inventaire.test.ts` (colonne
+  `survey_defs.meeting_id` non classée, bloc `survey_defs` l. 306-325, SR-D4 ; BAO-4 étape 2 touche aussi ce fichier :
+  l'orchestrateur fusionne) ; [H] essais qui figent la forme d'un `Survey` ou d'un `SurveyListEntry` ; essais d'écran qui
+  maquettent `meetingPanels` (`tests/unit-web/ux-reunion-avant-pendant-apres.test.ts` l. 22 le met à vide : non concerné).
+  Liste exacte à relever en lançant les essais touchés, puis Demande.
+
+## Demandes au coordinateur
+
+1. **SR-D1 — accord écrit du responsable des réunions** (COORD, K et U étant clos) pour les trois passages bornés de l'étape 4
+   (`minutes.ts`, `service.ts`, une ligne de commentaire dans `meetings.ts`). Sans accord : voie de repli, limites au guide.
+2. **SR-D2 — zone et contrat `surveys` pour la tranche** : transfert de SONDAGES (actif, sans session) à SONDAGES-REUNIONS
+   pour `surveys.ts`, `modules/surveys/{migrations,service}.ts`, `features/surveys/{index.tsx,surveys.css}`,
+   `core/surveys/index.ts` ; nouvelles lignes du registre proposées : `UC32.sondage-compte-rendu` et
+   `UC30.sondage-reunion` (responsable SONDAGES-REUNIONS).
+3. **SR-D3 — empreinte de `surveys.0002_meeting`** dans `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`, après
+   `'surveys.0001_init'` (l. 371) ; ligne exacte relevée par `MIGRATIONS_FINGERPRINTS_OUT` et écrite au journal.
+4. **SR-D4 — export anonymisé** : classer `survey_defs.meeting_id` (identifiant) dans `tests/integration/sav-anon-inventaire.test.ts`
+   (bloc `survey_defs`, l. 306-325 ; BAO-4 étape 2 touche aussi ce fichier, l'orchestrateur fusionne) ; titulaire `anonymize.ts` : SAV-ANON-COURRIELS (CH-130).
+5. **SR-D5 — journal des contrats** (`docs/CONTRACTS.md` § 8) : texte écrit par la session au journal, versé par l'orchestrateur.
+
+## Questions au propriétaire
+
+### Répondues le 2026-11-20 (D-263)
+
+Réponses du propriétaire, par boutons, mot pour mot.
+
+1. **Synthèse d'un sondage dans le compte rendu : comment l'ajouter ?** — « Par un bouton (Recommandé) ».
+   Effet : bouton « Ajouter la synthèse au compte rendu » (étape 4) ; rien n'est ajouté sans geste ; texte modifiable avant
+   publication.
+2. **Commentaires libres d'un sondage dans le compte rendu ?** — première réponse écrite : « le compte rendu montre la
+   réalité » ; précision demandée, réponse : « Tels quels, nom si nominatif (Recommandé) » (texte de l'option : « Sondage
+   nominatif : texte avec le nom de son auteur. Sondage anonyme : texte sans nom, et seulement à partir de 5 réponses, comme la
+   règle d'anonymat déjà en place. »).
+   Effet : textes tels qu'écrits ; nominatif avec le nom de l'auteur ; anonyme sans nom, seulement si le seuil de 5 est
+   atteint, sinon la phrase du noyau seule (étapes 2 et 4, section Anonymat).
+3. **Bouton « Proposer comme décision » après un vote : que fait-il ?** — première réponse : « le compte rendu montre la
+   réalité » ; précision, réponse : « Résultat seul, pas de bouton (Recommandé) » (texte : « Le compte rendu donne le résultat
+   réel ; une décision reste un acte à part, saisi par une personne. »).
+   Effet : l'étape « Proposer comme décision » est retirée, ainsi que tout réemploi de `meetings.checkProposal` et
+   `meetings.createProposal` ; étapes renumérotées ; UC-33 n'est plus servi.
+4. **Sondage nominatif de moins de 5 réponses dans le compte rendu ?** — « le compte rendu montre la réalité ».
+   Lecture de l'orchestrateur, annoncée au propriétaire sans objection : les résultats réels sont montrés, avec le nombre de
+   réponses. Effet : la règle provisoire « phrase seule, sans chiffres » et son essai sont remplacés (étape 2).
+
+Aucune question ouverte.
+
+## Points ouverts (hors questions au propriétaire)
+
+- **O-1** Voie de l'étape 4 (section réservée ou repli) : suit SR-D1.
+- **O-2** « Destinataires » = participants **présents** (proposition de l'étude, l. 124-125, [P] non décidée) ; autre voie :
+  tous les participants. Appliqué : présents.
+- **O-3** *Tranché par la coordination (ORCH)* : `meetingId` à `null` pour qui ne lit pas la réunion, refus unique à la
+  création (étape 1).
+- **O-4** Le texte inséré est une photo à la date de l'ajout : l'empreinte du brouillon ne suit pas le sondage (choix de ne pas
+  toucher `fingerprint.ts`) ; dit dans le texte (« état au … ») et au guide.
+- **O-5** Sondage nominatif encore ouvert : ajout au compte rendu ? **Appliqué : clos seulement** (les chiffres du compte rendu
+  ne bougent plus) ; autre voie : chiffres du moment, datés.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+- **Barre du projet dans les e2e** (règle de `docs/DEVELOPMENT.md`, Conventions, chantier ONGLETS-PLUS, D-260, D-261) : un e2e
+  n'ouvre, n'attend ni ne liste un onglet de la barre « Rubriques du projet » que par `ongletProjet(page, nom, { exact })` ou
+  `ongletsProjet(page)` (`tests/e2e/helpers/onglets-projet.ts`) ; jamais par `getByRole('tab', …)`, `getByRole('tablist', …)`,
+  `[role="tab"]`, `[data-tab…]` ou `.tab-group-label`. Les autres barres (Studio, portefeuille, sous-onglets d'un module,
+  **étapes d'une réunion**) gardent leur clic direct, par le nom écrit de l'onglet. La garde
+  `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le vérifie ; une exception s'y écrit avec son fichier,
+  son motif, son nombre exact et sa raison.
+
+## Journal
+
+*(à tenir par la session)*
