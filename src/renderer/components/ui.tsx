@@ -365,7 +365,7 @@ export function nextTabKey<K extends string>(keys: readonly K[], current: K | nu
  * sinon l'actif (roving tabindex ; un onglet disparu ou un actif changé dehors replie sur l'actif, puis le premier).
  * Flèches G/D pour déplacer le focus, Début/Fin aux bornes ; Entrée/Espace activent (comportement du bouton).
  */
-function useTabNav<K extends string>(keys: readonly K[], active: K, base: string) {
+export function useTabNav<K extends string>(keys: readonly K[], active: K, base: string) {
   const listRef = useRef<HTMLDivElement>(null);
   // L'onglet déplaçable est mémorisé avec l'actif du moment : tout changement d'actif rebase la séquence sur lui.
   const [focusKey, setFocusKey] = useState<{ for: K; key: K } | null>(null);
@@ -396,7 +396,7 @@ function useTabNav<K extends string>(keys: readonly K[], active: K, base: string
 }
 
 /** Panneau associé à la liste d'onglets : un seul (`id` unique référencé par tous les onglets), nommé par l'onglet actif. */
-function TabPanel({ base, labelledBy, className, children }: { base: string; labelledBy: string; className?: string | undefined; children: ReactNode }) {
+export function TabPanel({ base, labelledBy, className, children }: { base: string; labelledBy: string; className?: string | undefined; children: ReactNode }) {
   return (
     <div role="tabpanel" id={`${base}-panel`} aria-labelledby={labelledBy} tabIndex={0} className={className}>
       {children}
