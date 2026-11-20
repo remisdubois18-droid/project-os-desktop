@@ -342,7 +342,7 @@ quand : aucune note, aucune heure de début ni de fin.
   faire d’un élément dont on a la charge ». Un rôle les porte de deux façons : par l’écriture des éléments du projet (Contributeur, Responsable de
   projet, Administrateur), ou **par leur nom**, sans pouvoir modifier les éléments : c’est le cas du **Valideur**, qui saisit ses propres temps et
   réestime le reste des éléments dont il a la charge, jamais les temps d’une autre personne. Un rôle sur mesure suit la même règle : ajoutez-lui ces
-  deux capacités dans « Membres et rôles ». Aucune règle ne tient au nom du rôle ;
+  deux capacités dans « Membres et rôles » (groupe « Objets »). Aucune règle ne tient au nom du rôle ;
 - un compte en **lecture seule** (Observateur) lit sa feuille et le tableau, sans rien saisir : les cases sont désactivées et l’écran en dit la
   raison. Si un responsable du projet a saisi des temps pour lui, il les voit ;
 - **limite** : un rôle « Valideur » déjà créé dans votre espace est une copie du rôle prédéfini, faite à sa création ; il ne reçoit pas ces deux

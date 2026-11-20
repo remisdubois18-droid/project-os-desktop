@@ -7,7 +7,7 @@
  *   **personne de la liste** (`people`), un jour, une quantité dans l'unité de charge de la méthode **au moment de la saisie** (gardée
  *   avec le temps : un temps d'une autre unité n'est ni compté ni converti). Quantité nulle ou absente : le temps est retiré ;
  * - **minimisation** : rien d'autre n'est gardé que qui a saisi et quand — aucune note libre, aucune heure de début ni de fin ;
- * - **droits** (appliqués en attendant la réponse du propriétaire, question 1 de la fiche) : chacun saisit et lit **ses** temps
+ * - **droits** (réponses du propriétaire : D-260, l'Observateur lit seulement ; D-261, le Valideur saisit ses propres temps) : chacun saisit et lit **ses** temps
  *   (`timesheets.set`, sans paramètre de personne : la personne est celle du compte) ; qui tient « Saisir les temps d'une autre personne »
  *   sur le projet (`timesheets.setFor` : Responsable de projet, Administrateur) saisit pour une personne de la liste et lit le détail de
  *   toutes ; tout autre compte ne reçoit des autres que le **total cumulé par élément**, jamais par jour ni par semaine ;
