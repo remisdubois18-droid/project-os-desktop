@@ -59,14 +59,14 @@ export function phraseSaveBlock(draft: string, own: string | null): string | nul
 const LEVEL_WORDS: Record<PhraseLevel, { title: string; save: string; back: string; right: string; scope: string }> = {
   workspace: {
     title: 'Phrase d’envoi du compte rendu (espace)',
-    save: 'Enregistrer pour l’espace',
+    save: 'Régler pour l’espace',
     back: 'Revenir à la phrase du produit',
     right: 'Régler la phrase de l’espace demande l’administration de l’espace.',
     scope: 'Phrase par défaut de tous les projets ; un projet peut régler la sienne dans son onglet « Communications ».',
   },
   project: {
     title: 'Phrase d’envoi du compte rendu (projet)',
-    save: 'Enregistrer pour ce projet',
+    save: 'Régler pour ce projet',
     back: 'Revenir à la phrase de l’espace',
     right: 'Régler la phrase du projet demande le droit de modifier les communications du projet.',
     scope: 'Elle l’emporte sur la phrase de l’espace pour ce projet seulement.',
@@ -127,7 +127,7 @@ export function PhraseSettingsForm(props: {
             )}
             {draft !== null && (
               <Button disabled={props.busy} onClick={() => setDraft(null)}>
-                Annuler la modification
+                Défaire la modification
               </Button>
             )}
           </div>
