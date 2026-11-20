@@ -253,6 +253,21 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   le statut a été changé (une modification venue d’un autre poste garde son heure d’origine). Si les horloges de deux
   postes diffèrent, l’ordre suit ces heures.
 - Les montants du cumul sont affichés **sans devise** pour l’instant (la devise vient du réglage du budget, lu plus tard).
+- **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
+  sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
+  (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de
+  l’équipe, et la page le dit), début et échéance ensemble, puis ses successeurs repoussés juste assez, avec la règle du
+  Gantt (un successeur atteint depuis plusieurs éléments concernés prend le plus grand repoussement). **Confirmer le
+  report** écrit les dates, un élément à la fois, et dit « N éléments repoussés » ; **Annuler** remet tout en un geste
+  (un élément changé à la main depuis est gardé, et la page le dit). Rien n’est jamais avancé ; un impact nul, négatif,
+  décimal ou vide ne bouge rien, et la page le dit. Les jalons d’étape ne bougent pas. L’état de la demande et les
+  références ne changent pas (une nouvelle référence reste **Prendre une référence**).
+- Limites du report : au plus **200 éléments repoussés** sur le total d’un report (au-delà, rien n’est écrit) ; des
+  dépendances en boucle arrêtent l’aperçu ; un élément changé entre l’aperçu et la confirmation, ou refusé par vos
+  droits, arrête le report (ce qui est déjà écrit reste annulable). La demande garde la trace des éléments repoussés :
+  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire). Deux postes
+  peuvent toutefois reporter la même demande avant de se synchroniser. Le bouton n’apparaît que si vous pouvez modifier
+  les éléments et créer des liens dans le projet.
 
 ## Clôturer, archiver, rouvrir
 
