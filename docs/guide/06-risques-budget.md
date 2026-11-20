@@ -75,6 +75,13 @@ main. **Marquer revu** demande la date de la prochaine revue (proposée d’apr�
 modification de l’élément visible dans son historique, la date du jour comme dernière revue. Le bouton n’apparaît que si
 votre compte peut modifier les éléments du projet.
 
+**Dans le centre « Rappels ».** Les revues **en retard** et **à faire** figurent aussi dans le centre « Rappels », dans
+le groupe **Échéances des modules**, placé après les autres groupes (« Revue du risque : » suivi du titre du risque).
+Elles sont comptées avec les mêmes jours de travail que les autres rappels. Un risque déjà rappelé dans un autre groupe
+(par exemple « Échéances proches » pour son échéance de traitement) n’y est pas répété ; une revue à planifier (sans
+date) reste seulement dans l’onglet RAID. La notification de bureau ne compte pas encore ce groupe : elle donne les
+nombres des autres groupes.
+
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
 le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
 (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le nombre

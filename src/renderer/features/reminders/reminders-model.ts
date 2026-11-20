@@ -23,6 +23,7 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   meetings: 'Réunions',
   soon: 'Échéances proches',
   decisions: 'Décisions à prendre',
+  modules: 'Échéances des modules',
 };
 
 /** Échéance en toutes lettres, en jours du calendrier : « en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ». */
