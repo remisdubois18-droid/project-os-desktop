@@ -53,6 +53,10 @@
   semaine (lignes : éléments, colonnes : jours), personne choisie (soi par défaut), totaux par jour et par élément ; tableau
   « prévu, réalisé, reste à faire, écart » par élément. Clavier, lecteur d'écran (en-têtes de lignes et de colonnes), français, thème
   clair et sombre (jetons de `styles.css` seulement). e2e : saisie d'une semaine, correction, réestimation, tableau juste.
+- **Droits — mise à jour de la relance 3 (réponse du propriétaire, 2026-11-20, D-261)** : un **Valideur saisit ses propres temps** (pas
+  ceux des autres), même sans droit de modifier les éléments ; l'Observateur reste en lecture seule. La saisie tient à un **droit
+  nommé** porté par les rôles, jamais au nom d'un rôle : voir la section « Relance 3 (D-261) » du journal et la demande D14. La phrase
+  de la relance 2 ci-dessous (« seul un compte qui peut modifier les éléments du projet saisit ») **ne vaut plus telle quelle**.
 - **Droits — mise à jour de la relance 2 (réponse du propriétaire à la question 1, 2026-11-19, D-260)** : seul un compte qui peut
   modifier les éléments du projet saisit ses temps et réestime ; un Observateur lit seulement. `timesheets.set` et
   `timesheets.setRemaining` ne sont plus « toujours permises » : écritures ordinaires du groupe `items`, portée du projet. Les deux
@@ -319,6 +323,19 @@
   Responsable d'un seul projet peut délier la personne d'un autre compte et la lier au sien : les temps de cette personne
   deviennent « les siens » dans tous les projets qu'il lit. Constat par lecture du code, **non rejoué par un essai**. Voir la
   question 6. Demande : réserver ou tracer le changement du lien personne-compte.
+- **D14 — `src/core/access/presets.ts`, rôle prédéfini « Valideur » (relance 3, D-261 ; fichier des rôles, non modifié par la session)**.
+  Demande exacte, essayée à blanc puis retirée (voir le journal) :
+  - après la ligne 66 (`      cap('projects.close'),`), ajouter trois lignes :
+    `      // D-261 : un Valideur saisit ses propres temps passés et réestime le reste de l'élément dont il a la charge, sans modifier les éléments.`
+    `      cap('timesheets.set'),`
+    `      cap('timesheets.setRemaining'),`
+  - ligne 56, fin de la description : remplacer « publication des comptes rendus ; clôture. » par « publication des comptes rendus ;
+    clôture ; saisie de ses propres temps passés. »
+  Tant qu'elle n'est pas versée, l'essai « Demande D14 (D-261) » de `tests/integration/bao4-droits.test.ts:129` est **rouge** (c'est
+  sa garde : « valideur timesheets.set: expected false to be true ») et le rôle prédéfini « Valideur » ne saisit pas. Une fois versée :
+  les constantes `VALIDEUR` (`bao4-droits.test.ts:53`) et `VALIDEUR_OWN_TIMES` (`tests/e2e/bao4-temps.spec.ts:33`) deviennent sans
+  effet et peuvent être réduites au préréglage seul. À regarder par la zone des droits : les rôles « Valideur » **déjà copiés** dans un
+  espace existant ne changent pas (un préréglage est copié à la création du rôle) ; voir la question 10.
 - **D11 — étape 3** (feuille de la semaine tous projets dans « Mon travail ») : non construite, comme prévu ; elle demande des
   fichiers d'une autre zone.
 
@@ -374,6 +391,11 @@
 9. **Peut-on encore saisir un temps sur un élément terminé ou annulé** (par exemple, un temps saisi en retard, après la clôture de
    l'élément) ? *Appliqué en attendant* (relance 1, le plus strict) : non, ni à l'écran ni par appel direct ; un temps déjà saisi
    s'y corrige ou s'y retire. Pour ajouter un temps, il faut rouvrir l'élément.
+
+10. **Rôles « Valideur » déjà créés dans un espace** (relance 3, D-261). Un rôle prédéfini est copié dans l'espace à sa création : le
+   rôle « Valideur » d'un espace existant ne reçoit pas tout seul le droit de saisir ses temps. *Appliqué en attendant* : rien n'est
+   changé dans les espaces existants ; une personne qui gère les droits ajoute les deux capacités au rôle (le guide le dit). Faut-il
+   une mise à jour automatique de ces rôles (hors de ce chantier, zone des droits) ?
 
 ## Journal
 
@@ -595,3 +617,83 @@
     - non faits, laissés à l'orchestrateur comme demandé : D1, D3 (plafond ; posé depuis par l'orchestrateur à 94 dans `access.test.ts`, commits `4f02e9b9` puis `6e7ed88a`), D6 à D8, D12, lien personne-compte, registre, STATUS,
       DECISIONS, § 8 de `docs/CONTRACTS.md` ; échecs du lecteur OneNote non touchés.
   - **Décisions ouvertes** : questions 2 à 9 (la 1 est répondue pour la saisie par un compte en lecture seule) ; demandes D1 à D13.
+- 2026-11-20 — **Relance 3 (D-261)** — réponse du propriétaire (par boutons, mot pour mot) à « Un Valideur doit-il pouvoir saisir ses
+  propres temps passés ? » : « Oui, ses propres temps » (option : « Un Valideur saisit ses temps à lui (pas ceux des autres), même sans
+  droit de modifier les éléments. »). Réponse précédente pour l'Observateur, « Non, lecture seule (Recommandé) », toujours appliquée.
+  Étape 2 non commencée. Rien n'est intégré : à intégrer et à vérifier par l'orchestrateur sur le produit assemblé.
+  - **UC couverts** : UC-18, en partie (droits de la saisie des temps).
+  - **Règle choisie** (proposition de la session, la plus simple trouvée) : la saisie tient à deux **droits nommés**, les capacités
+    « Saisir ses propres temps passés » (`timesheets.set`) et « Réestimer le reste à faire d'un élément dont on a la charge »
+    (`timesheets.setRemaining`). Un rôle les porte par l'écriture des éléments (groupe `items` : Contributeur, Responsable de projet,
+    Administrateur) ou **par leur nom**, sans aucune écriture d'élément (Valideur, rôle sur mesure). Aucun code ne cite un rôle.
+    Le contrôle est celui du contrôle d'accès du serveur (catalogue), avant le service ; le service garde ses contrôles par élément
+    et par personne (ses temps : `timesheets.set` n'a aucun paramètre de personne ; son reste : la personne en charge de l'élément).
+    `timesheets.setFor` et `timesheets.erasePerson` : inchangés (groupe `finance`).
+  - **Résultat vérifié, à savoir** : le serveur appliquait déjà cette règle (une capacité s'accorde par son nom) ; **aucune ligne de
+    code du serveur n'a changé**, seulement des commentaires. Ce qui manque pour que le rôle prédéfini « Valideur » saisisse est
+    dans `src/core/access/presets.ts`, fichier des rôles, que la session ne modifie pas : **demande D14** (texte exact plus haut).
+    **Tant que D14 n'est pas versée, le rôle prédéfini « Valideur » ne saisit pas ses temps.**
+  - **Écartés** : faire suivre `timesheets.set` du droit de changer l'état (`equivalentTo: 'items.transition'`) — réservé par le
+    catalogue aux méthodes de rejeu, et droit caché plutôt que nommé ; une méthode « toujours permise » avec exception dans le
+    service — c'était la règle retirée à la relance 2, et elle rouvrirait la saisie à l'Observateur.
+  - **Fait** :
+    - `src/core/access/catalog.ts:489-494` : commentaire du bloc BAO-4 (règle D-260 et D-261) ; les lignes des méthodes (`:503-506`)
+      sont inchangées ;
+    - `src/backend/modules/timesheets/service.ts:4-9` : en-tête (droits nommés, aucun rôle reconnu par son nom) ;
+    - écran : `src/renderer/features/timesheets/model.ts:82-83` (la raison de la lecture seule nomme le droit, elle ne dit plus
+      « modifier les éléments ») et `:85-89` ; `TimesheetTab.tsx:506` (texte d'usage) et en-tête `:6-7`. Le bouton et les cases
+      suivent toujours `permissionFor('timesheets.set')` (`TimesheetTab.tsx:464`) et `canReestimate` rendu par le serveur ;
+    - essais : `tests/integration/bao4-droits.test.ts:118` (rôles prédéfinis, dont « pour une autre personne »), `:129` (garde de
+      D14), `:232` (Valideur : saisie, correction, retrait, reste de son élément ; refus pour une autre personne par `setFor`,
+      feuille d'une autre personne, `expectedPersonId`, `erasePerson`, `items.update` ; rien d'écrit ; Journal sans jour), `:279`
+      (rôle sur mesure : le seul droit nommé, sur un seul projet) ; Observateur `:195` et Responsable `:175`, inchangés (la liste
+      des personnes y compte Véra) ; `tests/unit-web/bao4-grille.test.ts:63-65` ; e2e `tests/e2e/bao4-temps.spec.ts:304-332`
+      (Valideuse : 21 cases actives, aucun choix de personne, enregistrement, « Réestimer » offert sur son seul élément, aucun
+      refus inscrit) ;
+    - guide : `docs/guide/06-risques-budget.md:341-349` (droits nommés, Valideur, rôle sur mesure, limite des rôles déjà créés).
+      **Le guide dit que le Valideur saisit : vrai seulement une fois D14 versée.**
+  - **Dans les essais, le compte Valideur** porte le préréglage **plus** les deux capacités (`VALIDEUR`, `bao4-droits.test.ts:53` ;
+    `VALIDEUR_OWN_TIMES`, `bao4-temps.spec.ts:33`), pour essayer la règle sans toucher `presets.ts`.
+  - **À deux postes et un point** : sans objet. La saisie ne se synchronise pas (tables propres au poste, méthodes non captées) :
+    rien du Valideur ni d'un Observateur n'arrive au point. `tests/integration/bao4-deux-postes.test.ts` rejoué, vert, non modifié.
+  - **Essais rouges d'abord** (sorties gardées pendant la session, lignes recopiées) :
+    - `npx vitest run tests/integration/bao4-droits.test.ts`, compte Valideur = préréglage seul : « Tests  3 failed | 12 passed
+      (15) » — « AssertionError: valideur timesheets.set: expected false to be true » ; « PosError: Opération refusée : le compte
+      « Véra » n'a pas la permission « Saisir ses propres temps passés » (timesheets.set) sur le projet « Alpha » — aucun rôle attribué
+      à ce compte ne l'accorde. » ; et la liste des personnes de l'essai du Responsable (Véra en plus, essai mis à jour) ;
+    - `npx vitest run tests/unit-web/bao4-grille.test.ts`, avant le texte : « Tests  1 failed | 5 passed (6) » — « expected 'Votre
+      rôle permet de lire les temps d…' to contain '« Saisir ses propres temps passés »' » ;
+    - e2e, compte Valideur = préréglage seul : « 1 failed, 1 passed (22.0s) » — `tbody input:disabled` : « Expected: 0, Received: 21 ».
+  - **Demande D14 essayée à blanc** : les trois lignes et la description posées dans `presets.ts`, puis retirées (`git checkout`) —
+    `npx vitest run` sur `bao4-droits`, `tests/unit/access.test.ts`, `presets-sans-assistant`, `tests/integration/access.test.ts`,
+    `access-service-writes` : « Test Files  5 passed (5) », « Tests  62 passed (62) ». **Non vérifié** : les autres essais du dépôt
+    qui emploient le préréglage « Valideur » (une vingtaine de fichiers), ni la suite complète avec D14.
+  - **Mutations tuées (2)** : garde « personne en charge » retirée de `setRemaining` : « Tests  3 failed | 12 passed (15) » (dont
+    l'essai du Valideur, « Un refus était attendu. ») ; `timesheets.setFor` porté par le groupe `items` : « Tests  7 failed | 8 passed
+    (15) ». Les deux remises en état (diff relu : commentaires seuls).
+  - **Commandes exécutées et décomptes réels** (2026-11-20, conteneur Linux, après `npm ci --ignore-scripts`) :
+    - `npm run typecheck`, au début et à la fin : sans erreur, code 0 ;
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé » ;
+    - `npm run lint:boundaries`, à la fin : « Frontières d'architecture : conformes. » ;
+    - `npx vitest run` sur les fichiers de `grep -rl timesheets tests` (hors e2e : `bao4-droits`, `bao4-temps`, `bao4-envois-ia`,
+      `bao4-deux-postes`, `bao4-summary`, `bao4-grille`, `sav-anon-vague`, `sav-anon-inventaire`, `tests/unit/access.test.ts`,
+      `migrations-frozen`) et sur les gardes `presets-sans-assistant`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+      `connectors-portees`, `tl2-historique-api`, `w4-1-journal-genres`, `aud-8-journal-actions`, `tests/integration/access.test.ts` :
+      « Test Files  1 failed | 17 passed (18) », « Tests  1 failed | 326 passed | 1 skipped (328) ». Le seul échec : la garde de D14
+      (`bao4-droits.test.ts:129`), attendu tant que la demande n'est pas versée ;
+    - `node scripts/build.mjs` (« Build terminé ») puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao4-temps.spec.ts` : « 2 passed (10.5s) » (après ce passage, seuls des commentaires et le guide ont changé) ;
+    - suite complète : **non jouée** (consigne) ; aucun essai sous Windows.
+  - **Fichiers modifiés** : `src/core/access/catalog.ts` (commentaire du bloc BAO-4), `src/backend/modules/timesheets/service.ts`
+    (commentaire), `src/renderer/features/timesheets/{model.ts,TimesheetTab.tsx}`, `tests/integration/bao4-droits.test.ts`,
+    `tests/unit-web/bao4-grille.test.ts`, `tests/e2e/bao4-temps.spec.ts`, `docs/guide/06-risques-budget.md` (section du chantier),
+    cette fiche. Aucun contrat, aucune liste figée, aucun inventaire touché.
+  - **Limites et points ouverts** :
+    - un essai rouge est laissé sur la branche, exprès : la garde de D14 ;
+    - rôles « Valideur » déjà créés dans un espace : inchangés par D14 (question 10) ;
+    - l'écran n'offre « Réestimer » que si la saisie est offerte (`TimesheetTab.tsx:305`) : un rôle sur mesure qui tiendrait la
+      réestimation sans la saisie pourrait réestimer par le serveur, sans bouton à l'écran. Non corrigé (cas hors des rôles prédéfinis) ;
+    - les limites de la relance 2 sur la portée (droit attendu sur le projet, pas sur un type ou un élément) et sur `setFor`
+      restent ; celle qui disait « un Valideur ne saisit pas ses temps » est levée par D-261, sous réserve de D14.
+  - **Décisions ouvertes** : questions 2 à 10 ; demandes D1 à D14.
