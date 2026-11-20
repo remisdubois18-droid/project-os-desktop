@@ -1007,3 +1007,107 @@ droit que `documents.list` : survivait, essai unit-web ajouté, puis 1 rouge.
 
 **Limites** : l'e2e de l'étape ne crée pas de document à examiner (preuve par l'intégration, sur l'API réelle et des fichiers
 réels) ; vérification à la main sous Windows non faite. **Non intégré** (D-265). Demandes et questions : aucune nouvelle.
+
+
+### 2026-11-20 — session BAO-16, relance D-264/D-265, étapes E3 (« Météo du projet ») et E4 (« Marchés et achats ») et suites de la relecture de E1 et E2 — sur `claude/bao-16-exports`
+
+Départ : tête distante de la branche (`a805dd6`, E2), puis **fusion par un commit de fusion** de `origin/claude/scr-integration`
+à `5ae2412c` (`2c1399a`, sans conflit, sans rebase ni force-push) : aides du noyau de BAO-7 (`weatherCardText`,
+`WEATHER_CARD_EMPTY`, `src/core/reports/weather.ts`, `d4541e33`) et de BAO-10 (`procurementCockpitFigures`,
+`src/core/procurement/screen.ts`, `fcff7aac`). UC servi : **UC-15** ; aucun UC clos. Jeton CH-131 tenu (`documents-exports.ts`).
+E5 (graphique du budget, niveau 3) **non commencée**.
+
+**Ce qui est livré (vérifié par les essais ci-dessous)**
+- **E3 « Météo du projet »** : serveur (`bao16-dashboard.ts`) : `ctx.app.call('report.latest', { projectId })` sous les droits,
+  seulement si `weather` est demandé **et** l'encart affiché (sans section de rapport : aucune lecture de plus) ; document
+  (`dashboard-print.ts`) : tableau « Météo du projet », une ligne par ligne de l'encart, **exactement** `weatherCardText(…).lines`
+  (météo en mot et symbole, « Point du … · auteur », commentaire) ; sans point ou compte qui ne lit pas : la phrase de l'écran
+  (`WEATHER_CARD_EMPTY`, « Aucun point d’avancement. »). Aucune recopie du texte (CH-12).
+- **E4 « Marchés et achats »** : serveur : `ctx.app.call('procurement.summary', { projectId })` sous les droits, mêmes conditions ;
+  document : tableau « Marchés et achats » (marchés ouverts, consommé et facturé des marchés ouverts, chiffres de
+  `procurementCockpitFigures`, libellés de l'encart, montants par `formatAmount`) et tableau « Alertes des marchés et achats (n) »
+  (« danger » d'abord par la règle du noyau, **toutes** ; l'écran en montre 4) ; aucune alerte, non lu, non configuré : phrase de
+  l'écran. Méthode sans bloc `modules.procurement` : encart absent (règle du plan, comme l'écran).
+- **Contrat** (CH-131) : `DASHBOARD_EXPORT_SECTIONS` reçoit `weather` et `procurement`. Ligne pour le journal des contrats
+  (§ 8) : « 2026-11-20 — `documents-exports.ts` (BAO-16, CH-131, relance D-264 E3-E4) : sections `weather`, `procurement`
+  ajoutées ; ajouts seulement, aucun appelant à changer. »
+- **Écran** (`DashboardExportButton.tsx`) : `weather` → `report.latest`, `procurement` → `procurement.summary` dans
+  `DASHBOARD_SECTION_METHODS` (demandées seulement si l'encart est affiché et `permissionFor` rend « oui »).
+- **`omitted`** : vide pour tous les encarts connus (« Météo » et « Marchés et achats » le quittent) ; seul un encart futur inconnu y
+  va. Seul le graphique du budget attend E5.
+- **D7** (passage borné, `tests/unit/dashboard.test.ts`) : l. 56-59 « Météo du projet » puis « Documents à examiner », avec leurs
+  commentaires ; l. 66 `['decisions', 'module:reports', 'module:risks', 'module:documents', 'alertes']` ; l. 114 « reports,
+  risks, finance, procurement, documents ». Rien d'autre (diff : 4 lignes changées). L'essai est **vert** (10 passed).
+- **D8** : acceptée ; rien à changer.
+- **R5** : `PROPOSAL_SOURCE_LABELS` **déplacé tel quel** dans `src/core/journal/proposal-sources.ts` (nouveau) ;
+  `history-text.ts` le **réexporte** (passage borné : la définition remplacée par `export { … } from …`, rien d'autre) ;
+  `CockpitView.tsx`, `ItemEditor.tsx`, `ProposalsTab.tsx` inchangés. Colonne « Origine » ajoutée au tableau « Propositions à
+  valider » du fichier (origine inconnue écrite telle quelle, règle de l'écran). La limite d'E1 « sans colonne Origine » est levée.
+- **m2** (guide, `04-projets-vues.md`) : la phrase « puis le budget et les risques ouverts si … votre compte les lit » est réécrite :
+  encarts des modules affichés (météo, risques principaux, budget, marchés et achats, documents à examiner) ; un encart affiché
+  que le compte ne lit pas est dans le fichier avec la phrase de l'écran ; plus de mention d'encarts « pas encore repris ». Limites
+  restantes : graphiques ; « Répartition des cartes du tableau ».
+- **m3** : tableau des risques intitulé « Risques principaux » (lu, non lu, non configuré), comme l'écran et la boîte.
+- **m4** : essai unit-web nouveau, écran **sans disposition personnelle** (quadrillages fixes de `CockpitView.tsx` et composition
+  de la méthode, encarts relus par leur `data-cockpit`) comparé au plan : mêmes identifiants, même ordre, `omitted` vide, pour les
+  10 méthodes fournies d'office, `pret.hybride@1.0.0` et une méthode avec le bloc des marchés, avec et sans `moduleData.documents`.
+- **m5** : la note « Non repris dans le fichier : … » ne paraît que si `omitted` n'est pas vide (encart futur inconnu) ; essai :
+  aucune mention pour les encarts connus, mention pour un encart inconnu. Le guide n'en parle plus.
+- `print-html.ts` et `PRINT_CSP` **inchangés** ; tout texte passe par l'échappement existant ; classeur sans formule.
+
+**Fichiers modifiés** : `src/core/contracts/api/documents-exports.ts`, `src/core/documents/dashboard-print.ts`,
+`src/backend/modules/documents/bao16-dashboard.ts`, `src/renderer/components/print/DashboardExportButton.tsx`,
+`src/core/journal/proposal-sources.ts` (nouveau, R5), `src/renderer/features/projects/history-text.ts` (réexport, R5),
+`docs/guide/04-projets-vues.md`, cette fiche ; essais : `tests/unit/bao-16-meteo-marches.test.ts` (nouveau),
+`tests/unit/bao-16-disposition.test.ts`, `tests/unit-web/bao-16-disposition.test.ts`,
+`tests/integration/bao-16-tableau-de-bord.test.ts`, `tests/e2e/bao-16-tableau-de-bord.spec.ts`, `tests/unit/dashboard.test.ts` (D7).
+
+**Commandes exécutées et résultats réels**
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-meteo-marches.test.ts` → « Tests 11 failed (11) » (encart absent du plan,
+  `Cannot read properties of undefined (reading 'heading')`, « expected 'Risques ouverts (0)' to be 'Risques principaux (0)' »,
+  texte hostile absent) ; `tests/unit/bao-16-disposition.test.ts` → « 1 failed | 14 passed » puis, pour R5, « 3 failed | 14
+  passed » (`Cannot find module …/proposal-sources`, colonnes sans « Origine ») ; `tests/unit-web/bao-16-disposition.test.ts` →
+  « Tests 42 failed | 16 passed (58) » ; `tests/integration/bao-16-tableau-de-bord.test.ts` → « Tests 9 failed | 20 passed (29) »
+  (« Paramètres invalides. » pour les sections `weather` et `procurement`, `omitted` non vide, « Risques ouverts (1) »).
+- Vert : unitaires « Tests 28 passed (28) » (deux fichiers) ; unit-web « Tests 58 passed (58) » ; intégration « Tests 29 passed
+  (29) » (dont : point publié relu par `weatherCardText`, PDF et classeur, rang juste après « Décisions attendues » ; sans point ;
+  section non demandée : aucun appel `report.latest` ; encart masqué : jamais lu ; compte sans `report.latest` : aucun refus
+  inscrit, section forcée : `FORBIDDEN`, rien d'écrit ; marchés : mêmes chiffres que `procurementCockpitFigures` sur
+  `procurement.summary`, toutes les alertes ; masqué, méthode sans bloc ; compte sans `procurement.summary` : aucun refus,
+  phrase de l'écran, forcé : `FORBIDDEN`) ; `tests/unit/dashboard.test.ts` « Tests 10 passed (10) ».
+- **Échappement rejoué** (texte hostile `<script>…</script>`, `<img … onerror>`, `&`, `"`, `'`, `]]>`, `=HYPERLINK(…)` dans le
+  commentaire de la météo, l'auteur, la devise et une alerte des marchés ; intégration : titre hostile d'un marché repris par
+  l'alerte et commentaire hostile d'un point réel) : HTML imprimé sans `<script>` ni `<img`, texte relu `&lt;script&gt;…` ; feuille
+  sans élément `<f>`, toutes les cellules `t="inlineStr"`, `=HYPERLINK(&quot;http://x&quot;)` en texte.
+- Voisins, gardes et guide (55 fichiers : essais BAO-16, `bao-7-meteo*`, `bao10-encart`, `dashboard`, `onglets-projet-garde`,
+  `ui-sombre-couleurs`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `t4/t5-sans-effet`, `f1a-sans-migration`,
+  `presets-sans-assistant`, `access-exports-l18`, les 21 fichiers qui lisent `docs/guide`, ceux qui lisent `history-text`) :
+  « Test Files 55 passed (55) ; Tests 1022 passed (1022) ».
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- E2E : `node scripts/build.mjs` (0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao-16-tableau-de-bord.spec.ts tests/e2e/cockpit.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/bao-16-imprimer.spec.ts
+  tests/e2e/bao10-marches.spec.ts tests/e2e/bao-7-meteo.spec.ts` → « 8 passed (28.3s) » ; le parcours de l'export a désormais un
+  point publié et un marché : PDF réel avec « Météo du projet », « À surveiller », le commentaire, « Marchés et achats »,
+  « Marchés ouverts », sans « Encarts non repris » ; classeur avec `⛅ À surveiller`, `Marchés ouverts | 1`, consommé 250 ; Lou
+  (lit les points, pas les marchés) : météo écrite, phrase de l'écran pour les marchés, **aucun refus** sur tout son parcours.
+- Contrôle des chevauchements : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` (sans
+  `NODE_OPTIONS`, pas de manque de mémoire cette fois) → « **Verdict : aucun chevauchement trouvé** » ; bloquants 0 ; à examiner :
+  `UC_PARTAGE` UC-21 (huit fiches, sans découpage au registre) ; information : `ATTRIBUTION_DOUBLE · CH-134` (SD et
+  `bao16-*.ts`, connu).
+
+**Mutations** (8 tuées) : M1 météo réécrite ici au lieu de `weatherCardText` : 2 rouges ; M2 consommé recalculé sur tous les
+marchés : 1 rouge ; M3 alertes bornées à 4 : 1 rouge ; M4 serveur qui lit la météo sans section demandée : 5 rouges ; M5
+marchés de nouveau « non repris » : 7 rouges ; M6 titre « Risques ouverts » : 6 rouges ; M7 écran qui demande `procurement` sur
+un autre droit : 1 rouge (unit-web) ; M8 origine écrite brute au lieu de `PROPOSAL_SOURCE_LABELS` : 1 rouge.
+
+**Limites** :
+- Météo, compte qui ne lit pas les points : l'encart de l'écran (`callIfAllowed`, résultat `null`) affiche « Aucun point
+  d’avancement. », comme s'il n'y avait aucun point ; le fichier écrit **la même phrase** (consigne : phrase de l'écran). Le
+  commentaire d'en-tête de `ReportsCockpitCard.tsx` dit « l'encart le dit » : à l'appréciation de BAO-7 (titulaire), pas de
+  demande de BAO-16.
+- Libellés des chiffres des marchés (« Marchés ouverts », « Consommé (marchés ouverts) », …) et phrases de l'encart écrits dans
+  `dashboard-print.ts` (texte de l'écran) ; les **chiffres** et l'ordre des alertes viennent seuls du noyau.
+- Graphique du budget : étape E5 (niveau 3), non commencée ; « Répartition des cartes du tableau » hors de l'export (B6) ;
+  vérification à la main sous Windows non faite. **Non intégré** (D-265 : moment C unique après E5).
+
+**Demandes** : aucune nouvelle (D7, D8, R5 accordées et faites). **Questions** : aucune nouvelle.

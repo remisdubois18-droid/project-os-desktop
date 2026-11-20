@@ -100,11 +100,13 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
 describe('plan de l’export : la disposition choisie', () => {
   it('sans disposition : la disposition de la méthode, dans son ordre ; rien d’omis pour les encarts repris', () => {
     const plan = dashboardExportPlan({ def: withoutDocuments(full), moduleData: {}, overlay: null, methodVersion: '1.0.0' });
-    expect(plan.cards.map((c) => c.id)).toEqual(ids(projectDefaultDashboard(withoutDocuments(full), {})).filter((x) => x !== 'module:reports' && x !== 'module:procurement'));
-    expect(plan.omitted.map((o) => o.label)).toEqual(['Météo du projet', 'Marchés et achats']);
+    // Étapes E3 et E4 : « Météo du projet » et « Marchés et achats » repris ; plus rien d'omis pour un encart connu.
+    expect(plan.cards.map((c) => c.id)).toEqual(ids(projectDefaultDashboard(withoutDocuments(full), {})));
+    expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
     expect(headings(d).slice(0, 7)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion', 'Prochain jalon', 'En retard (0)', 'Blocages (0)', 'Décisions attendues (0)']);
-    expect(headings(d).slice(-4)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications', 'Encarts non repris']);
+    expect(headings(d).slice(-3)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications']);
+    expect(headings(d)).not.toContain('Encarts non repris');
   });
 
   it('disposition qui masque « Blocages » et met « Retards » en tête : « Blocages » absent, « En retard » premier', () => {
@@ -184,6 +186,9 @@ describe('encarts repris : « À vérifier », « Propositions à valider », «
     expect(p.heading).toBe('Propositions à valider (2)');
     expect(p.rows.map((r) => r[0])).toEqual(['Nouvelle action', 'Changement d’état de Recette']);
     expect(p.rows[0]).toContain('Camille');
+    // Demande BAO-16-R5 : colonne « Origine », libellés de la table unique du noyau (`PROPOSAL_SOURCE_LABELS`), comme l'écran.
+    expect(p.columns).toEqual(['Proposition', 'Origine', 'Proposé par', 'Le']);
+    expect(p.rows.map((r) => r[1])).toEqual(['réunion', 'assistant']);
     const a = d.tables.find((t) => t.heading === 'Dernières modifications')!;
     expect(a.rows).toHaveLength(8);
     expect(a.rows[0]![2]).toBe('Changement d’état');
@@ -238,5 +243,23 @@ describe('étape E2 : « Documents à examiner »', () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: '1' });
     const t = doc(def, plan).tables.find((x) => x.heading === 'Documents à examiner')!;
     expect(t.rows).toEqual([['Vous n’avez pas accès aux documents de ce projet.']]);
+  });
+});
+
+describe('Demande BAO-16-R5 : origine d’une proposition, table unique du noyau', () => {
+  it('`PROPOSAL_SOURCE_LABELS` vit dans `src/core/journal/` ; l’écran le lit par le réexport de `history-text.ts` (même objet)', async () => {
+    const core = await import('../../src/core/journal/proposal-sources');
+    const screen = await import('../../src/renderer/features/projects/history-text');
+    expect(screen.PROPOSAL_SOURCE_LABELS).toBe(core.PROPOSAL_SOURCE_LABELS);
+    expect(core.PROPOSAL_SOURCE_LABELS).toEqual({ meeting: 'réunion', import: 'import', ai: 'assistant', connector: 'connecteur', extension: 'extension' });
+    const text = readFileSync(join(__dirname, '../../src/renderer/features/projects/history-text.ts'), 'utf8');
+    expect(text).not.toMatch(/PROPOSAL_SOURCE_LABELS: Record/);
+  });
+
+  it('origine inconnue : écrite telle quelle, comme l’écran', () => {
+    const plan = dashboardExportPlan({ def: simpleMethod, moduleData: {}, overlay: null, methodVersion: '1' });
+    const proposals = [{ id: 'p1', kind: 'create', payload: { title: 'X', fields: {} }, createdBy: 'C', createdAt: '2031-01-20T10:00:00.000Z', sourceKind: 'nouvelle-source' }] as unknown as Proposal[];
+    const t = doc(simpleMethod, plan, [], { proposals }).tables.find((x) => x.heading?.startsWith('Propositions à valider'))!;
+    expect(t.rows[0]![1]).toBe('nouvelle-source');
   });
 });

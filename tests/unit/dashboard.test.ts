@@ -53,17 +53,17 @@ describe('composition du tableau de bord', () => {
       'En retard',
       'Blocages',
       'Décisions attendues',
-      // Encart possible pour toute méthode, affiché selon le projet (documents sans type « document », NOUVEAU-C-9).
-      'Documents à examiner',
       // BAO-7 (D12) : météo du projet, encart possible pour toute méthode (`anyMethod`).
       'Météo du projet',
+      // Encart possible pour toute méthode, affiché selon le projet (documents sans type « document », NOUVEAU-C-9).
+      'Documents à examiner',
       'À vérifier',
       'Propositions à valider',
       'Dernières modifications',
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['decisions', 'module:risks', 'module:documents', 'module:reports', 'alertes']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['decisions', 'module:reports', 'module:risks', 'module:documents', 'alertes']);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });
@@ -111,7 +111,7 @@ describe('composition du tableau de bord', () => {
     };
     expect(issuesOf(bad)).toEqual([
       'Encart en double dans le tableau de bord : « En retard ».',
-      'Encart de module inconnu : meteo (encarts disponibles : risks, finance, documents, reports, procurement).',
+      'Encart de module inconnu : meteo (encarts disponibles : reports, risks, finance, procurement, documents).',
       'L’encart « Risques principaux » exige un type d’élément qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
       'L’encart de liste cite une vue inconnue : inconnue.',
     ]);
