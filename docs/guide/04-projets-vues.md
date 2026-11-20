@@ -1535,3 +1535,44 @@ Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont at
 projets actifs lisibles. Chaque ligne donne la référence, le titre, le projet, la personne et l’échéance ; un clic ouvre la fiche.
 Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
+
+## Dupliquer un projet
+
+Sur la page **Projets**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
+et de la même version**. Un projet **clos** ou **archivé** sert de **modèle** : choisissez-le dans la liste, il se duplique comme
+les autres (il n’y a pas de galerie de modèles de projet).
+
+Dans la fenêtre, choisissez le projet, puis :
+
+- le **nom** du projet neuf (proposé : « Copie de … », 200 signes au plus) ;
+- les **types d’éléments** à dupliquer (tous cochés au départ ; les réunions ne sont jamais proposées) ;
+- les **dates** : les garder, les **décaler de N jours** ou les **vider**. Le choix vaut pour les dates des éléments et pour les fins
+  prévues des étapes ; la fiche du projet garde ses propres dates. Le décalage compte les **jours du calendrier**, pas les jours de
+  travail (de −3650 à 3650). Une date obligatoire n’est jamais vidée : le bilan le dit.
+
+**Ce qui est dupliqué** : la fiche du projet et sa description (sans le code) ; les fins prévues des étapes ; les étiquettes ; pour
+chaque élément des types cochés, son titre, ses informations saisies, son étape, ses étiquettes et ses listes à cocher (cases
+**décochées**) ; le rangement des éléments sous leur parent ; les dépendances entre éléments dupliqués, avec leur type et leur
+décalage. Une information qui renvoie à un autre élément est réécrite vers l’élément dupliqué.
+
+**Ce qui n’est jamais dupliqué** : les statuts (chaque élément part au **statut de départ** de la méthode, même s’il était terminé),
+l’historique, les commentaires, les pièces jointes, les documents et leurs versions, les réunions, les décisions de jalon, les
+références (lignes de base), le budget, les temps passés, les automatisations et les répétitions, les rôles de projet et les droits
+(le projet neuf est à vous), les colonnes propres du tableau (le projet neuf a les colonnes de départ) et les dépendances vers un
+autre projet.
+
+Pendant la duplication, une barre dit l’avancement ; **Arrêter** l’interrompt. À la fin, un bilan dit ce qui est créé et ce qui ne
+l’a pas été (éléments des types non cochés, éléments rangés à la racine parce que leur parent n’est pas dupliqué, informations
+vidées parce qu’elles renvoyaient à un élément non dupliqué, dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
+
+### Limites à connaître
+
+- La duplication n’est pas d’un seul tenant : si elle s’arrête (vous l’arrêtez, un droit manque, une erreur survient), le projet
+  neuf reste **en partie créé** ; ouvrez-le pour le compléter ou le supprimer. Le projet d’origine n’est **jamais** modifié.
+- **500 éléments** au plus des types cochés (la copie d’un tableau libre en garde 200). Au-delà, rien n’est créé : décochez des types.
+- Ne se dupliquent pas, et la fenêtre dit pourquoi : une **copie partielle** reçue du point, un projet que vous avez **rendu**, un
+  projet qui vous est **prêté** (son contenu n’est que prêté), un projet supprimé, un projet dont la version de méthode est
+  **archivée**, et un **tableau libre** (utilisez « Copier le tableau » dans le menu du tableau).
+- En équipe, il faut pouvoir créer un projet et **lire tout** le projet d’origine (éléments, étapes, liens, étiquettes, listes à
+  cocher). Un compte qui n’en lit qu’une partie ne le duplique pas : rien n’est créé et aucun refus n’est inscrit au Journal.
+- Les liens d’un autre genre qu’une dépendance ne sont pas repris ; le bilan les compte.
