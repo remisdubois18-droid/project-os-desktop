@@ -103,8 +103,9 @@ describe('dates réelles de fin', () => {
     expect(r([{ entityKind: 'item', entityId: 'x', projectId: 'p2', action: 'transitioned' }])).toBe(false);
   });
 
-  it('aucun genre de lien des étapes 3 et 4 exporté d’avance', () => {
-    expect(Object.keys(loadModule)).not.toContain('REPORTED_LINK');
+  it('genre de lien de l’étape 3 (report au planning) exporté depuis l’étape 3 seulement ; rien de l’étape 4', () => {
+    expect((loadModule as Record<string, unknown>).REPORTED_LINK).toBe('changes.reported');
+    expect(Object.keys(loadModule).some((k) => /budget/i.test(k))).toBe(false);
   });
 
   it('sans jours de travail lus : aucun écart ; sans référence : colonne vide', () => {
