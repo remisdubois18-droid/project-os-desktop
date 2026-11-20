@@ -22,6 +22,7 @@ import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
+import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -544,6 +545,9 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   return (
     <>
+      <div className="screen-export-bar" data-print-hide="">
+        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} />
+      </div>
       <CockpitBody ctx={ctx} />
       <BoardSpreadSection ctx={ctx} />
     </>
