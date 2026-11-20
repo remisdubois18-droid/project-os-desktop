@@ -79,8 +79,10 @@ votre compte peut modifier les éléments du projet.
 le groupe **Échéances des modules**, placé après les autres groupes (« Revue du risque : » suivi du titre du risque).
 Elles sont comptées avec les mêmes jours de travail que les autres rappels. Un risque déjà rappelé dans un autre groupe
 (par exemple « Échéances proches » pour son échéance de traitement) n’y est pas répété ; une revue à planifier (sans
-date) reste seulement dans l’onglet RAID. La notification de bureau ne compte pas encore ce groupe : elle donne les
-nombres des autres groupes.
+date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un nombre seulement
+(par exemple « 2 échéances de modules »), jamais par le titre d’un risque. Sans le droit de lire le registre des risques
+dans un projet, les revues de ce projet ne figurent ni dans le centre « Rappels » ni dans la notification, comme dans
+l’onglet RAID.
 
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
 le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »

@@ -40,11 +40,13 @@ describe('groupe « Échéances des modules »', () => {
     expect(computeReminders([project()], TODAY).groups.map((g) => g.key)).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules']);
   });
 
-  it('liste fermée : une seule aide, celle des revues de risques', () => {
-    expect(MODULE_DEADLINES).toHaveLength(1);
+  it('liste fermée : l’aide des revues de risques y est, avec le droit qu’elle exige', () => {
+    // Pas de longueur figée : un autre module (BAO-10) y ajoutera son aide.
+    const entry = MODULE_DEADLINES.find((e) => e.helper === riskReviewDeadlines);
+    expect(entry).toEqual({ needs: 'risks.register', helper: riskReviewDeadlines });
+    for (const e of MODULE_DEADLINES) expect([typeof e.needs, e.needs !== '', typeof e.helper]).toEqual(['string', true, 'function']);
     const def = raidMethod({ riskReviews: [REVIEW] });
     const list = items();
-    expect(MODULE_DEADLINES[0]!(def, list, TODAY, departureCalendarOf)).toEqual(riskReviewDeadlines(def, list, TODAY, departureCalendarOf));
     expect(riskReviewDeadlines(def, list, TODAY, departureCalendarOf).map((d) => d.item.ref)).toEqual(['RQ-5', 'RQ-1', 'RQ-2']); // en retard (10/11, 18/11), puis à faire
   });
 
@@ -122,5 +124,63 @@ describe('sans aide de module ou sans bloc : résultat identique à aujourd’hu
       counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 },
       total: 0,
     });
+  });
+});
+
+describe('droit exigé par une aide (relance 1 de l’étape 4) : sans `risks.register`, aucune revue', () => {
+  const others = ['overdue', 'milestones', 'meetings', 'soon', 'decisions'];
+
+  it('droit absent : groupe `modules` vide, les autres groupes et leur total inchangés', () => {
+    const asked: string[] = [];
+    const denied = computeReminders([project({ canRead: (m) => (asked.push(m), m !== 'risks.register') })], TODAY);
+    const without = computeReminders([project({ definition: raidMethod(false) })], TODAY);
+    expect(refs(denied, 'modules')).toEqual([]);
+    expect(denied.counts.modules).toBe(0);
+    // Même résultat qu'un projet sans bloc : ni ligne, ni nombre, ni total ne trahit une revue.
+    expect(denied).toEqual(without);
+    expect(denied.total).toBe(2); // RQ-5 (échéance proche) et D-1 (décision attendue), écrits à la main
+    for (const k of others) expect([k, refs(denied, k)]).toEqual([k, refs(without, k)]);
+    // Seul le droit de l'aide est demandé : aucune autre question posée au lecteur des droits.
+    expect([...new Set(asked)]).toEqual(['risks.register']);
+  });
+
+  it('droit présent : les revues sortent ; `canRead` absent (calcul pur, hors équipe) : aucune restriction', () => {
+    expect(refs(computeReminders([project({ canRead: () => true })], TODAY), 'modules')).toEqual(['RQ-1', 'RQ-2']);
+    expect(refs(computeReminders([project()], TODAY), 'modules')).toEqual(['RQ-1', 'RQ-2']);
+  });
+
+  it('le droit se lit projet par projet', () => {
+    const r = computeReminders([project({ id: 'p1', canRead: () => false }), project({ id: 'p2', name: 'Autre', canRead: () => true })], TODAY);
+    expect(r.groups.find((g) => g.key === 'modules')!.lines.map((l) => [l.projectId, l.ref])).toEqual([
+      ['p2', 'RQ-1'],
+      ['p2', 'RQ-2'],
+    ]);
+  });
+
+  it('un risque dont la revue est cachée ne devient pas « déjà placé » : son échéance proche reste dans son groupe', () => {
+    const r = computeReminders([project({ canRead: () => false })], TODAY);
+    expect(refs(r, 'soon')).toContain('RQ-5');
+    expect(r.groups.flatMap((g) => g.lines).some((l) => l.title.startsWith('Revue du risque'))).toBe(false);
+  });
+});
+
+describe('cycle d’import rompu (relance 1, M2)', () => {
+  it('`src/core/raid/review.ts` n’importe plus `reminders/compute` ; les types des aides sont dans un fichier sans dépendance sur le calcul', async () => {
+    const { readFileSync } = await import('node:fs');
+    const imports = (f: string) => [...readFileSync(f, 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+    expect(imports('src/core/raid/review.ts').filter((i) => i!.includes('reminders/compute'))).toEqual([]);
+    for (const f of ['src/core/reminders/module-deadlines.ts', 'src/core/reminders/work.ts']) {
+      expect([f, imports(f).filter((i) => i!.includes('compute') || i!.includes('raid'))]).toEqual([f, []]);
+    }
+    // La liste reste fermée dans `compute.ts`.
+    expect(readFileSync('src/core/reminders/compute.ts', 'utf8')).toMatch(/export const MODULE_DEADLINES\b/);
+  });
+
+  it('les aides du compte restent une seule règle : `compute.ts` rend celles de `work.ts`', async () => {
+    const compute = await import('../../src/core/reminders/compute');
+    const work = await import('../../src/core/reminders/work');
+    expect(compute.reminderWork).toBe(work.reminderWork);
+    expect(compute.assigneeOf).toBe(work.assigneeOf);
+    expect(compute.SOON_DAYS).toBe(work.SOON_DAYS);
   });
 });
