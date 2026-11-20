@@ -326,6 +326,13 @@ simulé seulement. **Défaut connu, en document Word** : le fichier Word d’une
 d’une seconde à l’autre ; si plus de deux secondes environ passent entre l’aperçu et l’envoi, l’envoi est refusé
 (« revoyez l’aperçu »), et rien ne part. La **page web** n’a pas ce défaut. Il touche aussi le panneau Outlook ; sa
 correction est demandée.
+**Texte prérempli (relance D-264, étape R-1).** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
+est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »
+(version n publiée le …), projet …. Bonne lecture. », aux valeurs réelles du projet et de la version jointe. Tant que vous
+n’y touchez pas, la phrase suit la version choisie ; une fois modifié, votre texte n’est plus remplacé, et **Reprendre la
+phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne parle pas de pièce jointe. Une valeur absente
+(réunion sans titre) est retirée de la phrase, jamais écrite « à compléter ». Rien n’est envoyé au remplissage : le texte
+passe, comme tout texte, par l’aperçu exact et l’accord. La phrase n’est pas encore réglable par l’espace ni par le projet.
 
 ## Outlook et Microsoft 365 — simulé seulement
 

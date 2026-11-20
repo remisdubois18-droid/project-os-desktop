@@ -239,6 +239,8 @@ pourquoi). Les diapositives se montrent aussi dans la séance et à l’écran p
 Sous l’en-tête de la réunion, le panneau **Envoyer le compte rendu (messagerie du projet)** joint une version publiée à un
 message, après aperçu exact et accord ; il ne paraît que si une messagerie est reliée au projet et si votre compte peut
 envoyer par elle. Le panneau **Outlook** fait de même depuis votre compte Microsoft 365. Voir le chapitre des connecteurs.
+Dans les deux panneaux, le texte du message est prérempli d’une phrase type, modifiable avant l’aperçu (« Reprendre la
+phrase type » la rétablit).
 
 ## Examiner les propositions
 
