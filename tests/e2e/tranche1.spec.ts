@@ -189,11 +189,12 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
-  // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Analyses, Sondages, Schémas.
+  // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Sondages, Schémas ; « Analyses »
+  // selon la méthode depuis D-264 (absent d'une méthode fournie sans le bloc, passage borné BAO-22 R-1).
   await expect.poll(async () => ongletsProjet(page)).toEqual([
     { famille: 'Synthèse', onglets: ['Tableau de bord'] },
     { famille: 'Travail', onglets: ['Liste', 'Kanban', 'Calendrier'] },
-    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Analyses', 'Dépendances', 'Sondages'] },
+    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Dépendances', 'Sondages'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
     { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
     { famille: 'Suivi', onglets: ['Communications'] },
