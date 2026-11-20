@@ -464,13 +464,26 @@ sondage, il revient en brouillon sur ce poste. Deux limites :
   sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : closez-le de
   nouveau sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
 
-**Clôture ou retrait faits sur une ancienne version.** Une clôture ou un retrait ne valent que pour le sondage tel que ce
-poste le voyait. Si l’équipe a modifié le brouillon puis l’a ouvert pendant que ce poste ouvrait, puis closait, l’ancienne
-version de son côté, le point refuse cette clôture (la synchronisation le signale) : le sondage de l’équipe reste ouvert,
-et ce poste le retrouve ouvert, avec les questions de l’équipe. De même, un retrait fait sur une version que l’équipe a
-changée depuis est refusé par le point : le sondage de l’équipe et ses réponses sont gardés. Sur le poste qui l’avait
-retiré, le sondage reste absent, et ce que l’équipe écrit ensuite pour ce sondage y est compté parmi les opérations reçues
-non appliquées, jusqu’au réalignement de ce poste.
+**Clôture ou retrait faits sur une autre version.** Une clôture ou un retrait ne valent que pour le sondage tel que ce
+poste le montrait : l’écran envoie, avec le geste, le questionnaire, le mode et le seuil affichés, et le point les compare
+aux siens. Le numéro de révision ne suffit pas : c’est un compteur. Deux postes qui modifient chacun le brouillon puis
+l’ouvrent arrivent au même numéro avec deux questionnaires différents. Le point refuse donc la clôture ou le retrait d’un
+poste qui n’avait pas le sondage de l’équipe, même à numéro égal (la synchronisation le signale) :
+
+- clôture refusée : le sondage de l’équipe reste ouvert, et ce poste le retrouve ouvert, avec les questions de l’équipe ;
+- retrait refusé : le sondage de l’équipe et ses réponses sont gardés partout ailleurs. **Limite** : sur le poste qui
+  l’avait retiré, le sondage reste absent, et ce que l’équipe écrit ensuite pour ce sondage y est compté parmi les
+  opérations reçues non appliquées, jusqu’au réalignement de ce poste ;
+- un poste qui n’a rien modifié de son côté clôt ou retire normalement : son geste vaut pour l’équipe.
+
+Sur le poste lui-même, un écran resté ouvert sur une version dépassée reçoit le même refus : le message dit que le sondage
+n’est plus celui que vous aviez à l’écran (questionnaire, mode ou seuil changé entre-temps) et demande de le recharger.
+
+**Réponse refusée par le point : rappel permanent.** En équipe, l’écran d’un sondage nominatif ouvert ou clos affiche en
+permanence, sur un poste inscrit à un point, la phrase « En équipe : une réponse saisie sur ce poste et refusée par le
+point de synchronisation reste sur ce poste seulement. » et sa suite. **Limite** : cette phrase ne dit pas qu’un refus a eu
+lieu ; elle est affichée qu’il y en ait eu un ou non, en attendant que la synchronisation dise les refus sondage par
+sondage. Le compte rendu de la synchronisation reste le seul endroit qui signale une opération refusée.
 
 ### Sondage anonyme
 
@@ -570,8 +583,11 @@ nouveau le sondage sur ce poste ne les supprime qu’après vous l’avoir dit.
 **L’équipe a passé le sondage en nominatif.** Si un autre poste a changé le mode du brouillon (d’anonyme à nominatif)
 pendant que ce poste ouvrait l’ancienne version anonyme, ce poste reçoit le sondage nominatif de l’équipe. Les bulletins
 déposés ici ne sont pas comptés ; ils restent sur ce poste, sans nom ni date, et l’écran en affiche le nombre tant qu’ils
-existent. La clôture du sondage, faite sur ce poste ou reçue d’un autre, les supprime, comme son retrait : l’écran le dit
-avant ; leur nombre reste affiché sur le sondage clos. Faites répondre de nouveau ces personnes, sous leur nom.
+existent. **Toute** clôture du sondage nominatif, faite sur ce poste ou reçue d’un autre, supprime ces bulletins bruts,
+comme son retrait ; la confirmation le dit avant quand le geste est fait ici. Seul leur nombre est gardé : il reste affiché
+sur le sondage clos, et encore si le sondage est rouvert — l’écran dit alors que ces bulletins ont déjà été supprimés à une
+clôture précédente, et la clôture suivante n’annonce plus aucune suppression. Faites répondre de nouveau ces personnes,
+sous leur nom.
 
 **Identifiant de poste illisible.** Cas rare : si deux postes ouvrent le même sondage anonyme alors que ni l’un ni l’autre
 ne peut lire son identifiant de poste (coffre du poste illisible, poste à réinscrire), rien ne les distingue. Chacun garde
