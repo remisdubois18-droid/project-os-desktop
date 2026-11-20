@@ -13,7 +13,8 @@ import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/fi
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText, plural } from '../domain/text';
 import { chooseCapacity, closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
-import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam } from '../finance';
+import { formatDateFr } from '../domain/dates';
+import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 export interface WorkloadProjectInput {
   project: Project;
@@ -112,7 +113,23 @@ const carriedUnreadableText = (name: string): string =>
  * `days` (CAL-g, D-170) : calendriers lus par le serveur — absent = jours de départ ; `null` = jours du calendrier. La charge de chaque projet et la capacité
  * partagée de la période se comptent avec les jours de la ressource (la personne, sinon l'équipe) : le même nom donne les mêmes jours dans tous les projets.
  */
-export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false, days?: WorkloadDaysParam, people?: PeopleDirectory | null): SharedWorkload {
+export function computeSharedWorkload(
+  projects: WorkloadProjectInput[],
+  period: WorkloadPeriodKind,
+  capacities: SharedCapacity[],
+  includeClosed = false,
+  days?: WorkloadDaysParam,
+  people?: PeopleDirectory | null,
+  /**
+   * BAO-4 (relance 6, R5-D1 b ; facultatif) : jour du serveur (AAAA-MM-JJ). La règle du retard de l'onglet « Charge » s'applique alors à chaque
+   * projet (`computeWorkloadDetailed`, paramètre `remaining` avec une table de restes **vide**) : un objet ouvert dont la fin (ou la seule date) est
+   * avant ce jour est « non planifié ». Les temps passés et restes à faire (onglet « Temps ») ne sont pas repris ici (D15 ouverte). Absent, `null`
+   * ou illisible : inchangé.
+   */
+  asOf?: string | null,
+): SharedWorkload {
+  const day = asOf ? usableDate(asOf) : null;
+  const lateRule: WorkloadRemainingParam = day !== null ? { asOf: day, byItem: new Map() } : undefined;
   // RES-PERS (`people`, facultatif) : avec la liste des personnes, un alias est compté avec sa personne dans chaque projet (même règle que l'onglet « Charge »),
   // donc entre projets ; la capacité partagée saisie sous un alias vaut pour la personne (`chooseCapacity`, par unité et par période, jamais additionnée).
   const resolver = personResolver(people);
@@ -165,7 +182,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     }
     status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
     // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
-    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people);
+    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people, undefined, lateRule);
     for (const [alias, name] of detailed.grouped) grouped.set(alias, name);
     if (carried !== undefined) carriedNotes.push(carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
     const w = detailed.summary;
@@ -266,10 +283,15 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       ...personNotes,
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
-      'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
+      // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; les temps passés ne sont pas repris (D15 ouverte).
+      day !== null
+        ? `Seule la charge saisie des objets non terminés compte, en entier (les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici) : objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans l’onglet « Charge » du projet.`
+        : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
       `Surcharge = charge de la période supérieure à la capacité partagée ${days === null ? 'saisie ici pour la ressource' : 'de la période : la capacité saisie ici pour la ressource, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
-      'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
+      day !== null
+        ? 'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième), sauf pour un objet qui a des temps passés ou un reste à faire réestimé : l’onglet « Charge » compte son reste à faire, le portefeuille sa charge saisie.'
+        : 'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
       'Ressource = valeur libre du champ, comparée à l’écriture exacte après suppression des espaces de bord, faute de comptes utilisateurs : un même nom dans plusieurs projets est additionné (homonymie possible) et des écritures voisines ne le sont pas ; les deux cas sont signalés.',
     ],
   };
