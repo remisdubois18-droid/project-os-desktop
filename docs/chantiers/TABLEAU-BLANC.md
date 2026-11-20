@@ -37,6 +37,8 @@ numéros de la fiche mis à jour), avec fichier et ligne — **lignes à revéri
 valider ; **[O]** point ouvert.
 
 - **Préalables** (chacun avec sa preuve) :
+  **Jeton CH-131 (relance D-264/D-265)** : la relance de BAO-16 reprend le jeton du contrat des documents pour ses étapes E1 à E5
+  (`documents-exports.ts`, et `print-html.ts` pour la figure « graphique ») ; TABLEAU-BLANC (après BAO-13 étape 2 et BAO-14 étape 4) passe après elle. *(Orchestrateur, moment A, D-265, contre-relecture.)*
   1. **SCHEMAS T0 à T4 intégré** [V] : registre, ligne `UC16.schemas` (`REGISTRE_RESPONSABILITES.md` l. 880) « intégré
      (D-260) » ; `git merge-base --is-ancestor origin/claude/schemas HEAD` vrai sur `integ-g54` (tête de `claude/schemas` :
      `961c5dc1`, relance 2 comprise). Le chantier SCHEMAS reste « actif, sans session » (l. 432 ; CH-131 l. 1423).

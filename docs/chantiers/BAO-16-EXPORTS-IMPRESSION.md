@@ -365,27 +365,36 @@ choisie » n'est intégré qu'à la fin, toutes ensemble** ; d'ici là, l'export
   BAO-16-R2** (BAO-7) : fournir dans le noyau le texte de la météo que l'encart montre (aujourd'hui `WeatherTag`, écran,
   `ReportsCockpitCard.tsx` l. 12) pour que le fichier et l'écran disent la même chose (CH-12), ou accorder un passage sur
   `dashboard-print.ts` (voir « Demandes »).
-- **E6 — « Répartition des cartes du tableau »** (N1, m12) : la section montée après le corps du tableau de bord
-  (`CockpitView.tsx` l. 555, `BoardSpreadSection.tsx`), calculée par `groupCards` (`src/core/domain/card-groups.ts`) sur les éléments
-  lus ; un tableau par vue Kanban concernée. *(Orchestrateur, moment A, D-265, après relecture.)*
+- **Section « Répartition des cartes du tableau » : hors de la relance** (option b, B6). **Lecture d'ORCH, à corriger par le
+  propriétaire s'il l'entend autrement** : cette section (`BoardSpreadSection`, montée **sous** les encarts par `CockpitView.tsx`
+  l. 555, hors de la disposition) **n'est pas un encart** ; la question D-265 nommait quatre encarts (Documents à examiner, Météo,
+  Marchés et achats, graphique du budget). Elle reste hors de l'export ; le guide le dit en limite ; la boîte de l'export n'en parle
+  pas (`omitted` ne porte que des encarts et reste vide). *(Orchestrateur, moment A, D-265, contre-relecture.)*
 - **E4 — « Marchés et achats »** (N1) : lecture `procurement.summary` sous les droits, chiffres par les aides du noyau de BAO-10
   (`src/core/procurement/screen.ts`, par exemple `openContractsTotal` l. 15) ; **Demande BAO-16-R3** à BAO-10 si l'encart calcule
   quelque chose à l'écran qui n'est pas dans le noyau.
 - **E5 — graphique du budget dans le PDF** (**N3, Fable 5.2**, exécutée par une session de niveau 3 : une image entre dans le PDF
   par le chemin d'impression ; m9). *(Orchestrateur, moment A, D-265, après relecture.)* Forme
-  proposée : une **figure « graphique »** dans `PrintDocument` (Demande BAO-16-D4 ouverte), à côté de la figure « schéma » de SCHEMAS :
+  proposée : une **figure « graphique »** dans `PrintDocument` (ancienne Demande BAO-16-D4, **devenue l'étape E5**), à côté de la figure « schéma » de SCHEMAS :
   l'appelant passe un **modèle de graphique validé** (séries bornées, nombres finis, libellés courts, tons d'une liste fermée), jamais
   du SVG ; `printHtml` le revalide et appelle **un écrivain SVG du noyau** (nouveau, sur le modèle de `src/core/diagrams/svg-writer.ts` :
   `escapeXml`, attributs entre guillemets doubles, aucun `<script>`, `foreignObject`, `href`, `url(…)`, palette fixe), suivi du
   **tableau de valeurs équivalent**. La politique `PRINT_CSP` (`print-html.ts` l. 58 : `img-src 'none'`, `script-src 'none'`,
   `default-src 'none'`) **le permet sans faille connue** : le SVG est écrit en ligne dans le document, comme les schémas
   (`print-html.ts` l. 146-148), sans ressource chargée. Le modèle du graphique du budget est aujourd'hui calculé à l'écran
-  (`budgetCockpitChartModel`, `src/renderer/features/finance/BudgetCockpitChart.tsx` l. 9) : à déplacer dans le noyau par son
-  titulaire (**Demande BAO-16-R4**, finance), jamais recopié. `print-html.ts` est sous le jeton CH-131 : l'étape E5 prend son tour.
+  (`budgetCockpitChartModel`, `src/renderer/features/finance/BudgetCockpitChart.tsx` l. 9). **BAO-16 définit le type du modèle et sa
+  validation** dans `src/core/documents/chart-svg.ts` (m-a) ; la **Demande BAO-16-R4**, tenue par **la coordination** (titulaire de
+  `UC18.graphiques`, BAO-6 clos), ne fait que déplacer `budgetCockpitChartModel` dans le noyau pour qu'il remplisse ce type ; jamais
+  recopié. *(Orchestrateur, moment A, D-265, contre-relecture.)* `print-html.ts` est sous le jeton CH-131 : l'étape E5 prend son tour.
   Essais : modèle invalide refusé (nombre infini, libellé avec balise, ton inconnu), SVG sans `<script>` ni `href`, PDF produit qui
   commence par `%PDF-`, tableau équivalent présent, borne du nombre de figures.
 - **Intégration ensemble** : E1 à E5 sur la même branche ; moment C une seule fois, quand les cinq sont vertes ; e2e final sur un
-  projet qui montre tous les encarts (méthode avec budget, risques, documents, météo, marchés). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+  projet qui montre tous les encarts (méthode avec budget, risques, documents, météo, marchés) ; la section « Répartition des cartes
+  du tableau » n'en fait pas partie. *(Orchestrateur, moment A, D-265, contre-relecture.)*
+- **Étape future, non lancée — « Répartition des cartes du tableau » dans l'export** : il faudrait d'abord déplacer dans le noyau
+  l'assemblage des colonnes du tableau (`src/renderer/features/projects/views/board-columns-view.ts`, filtre commun des vues, choix
+  d'affichage propres à chaque personne), pour que le serveur rende la même répartition que l'écran ; à ouvrir par une fiche à part,
+  avec son propre moment A. *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 
 **Fichiers attribués et passages bornés de la relance** (lignes vérifiées dans `integ-g54`)
 
@@ -395,8 +404,8 @@ choisie » n'est intégré qu'à la fin, toutes ensemble** ; d'ici là, l'export
   pure nouvelle dans ce fichier, `dashboardExportPlan(def, overlay, methodVersion, sections)` → `{ cards, omitted }`, **seule règle**
   appelée par le serveur et par l'écran (CH-12) ; tableaux nouveaux « À vérifier », « Propositions à valider », « Dernières
   modifications », une liste de vue (colonnes de `ENTRY_COLUMNS`) ; après D-265 : « Documents à examiner » (E2), « Météo du projet »
-  (E3), « Marchés et achats » (E4), la figure du graphique du budget (E5) et la section « Répartition des cartes du tableau » (E6).
-  Rien d'autre. *(Orchestrateur, moment A, D-265, après relecture.)*
+  (E3), « Marchés et achats » (E4), la figure du graphique du budget (E5) ; **pas** la section « Répartition des cartes du tableau »
+  (hors relance, B6). *(Orchestrateur, moment A, D-265, contre-relecture.)* Rien d'autre. *(Orchestrateur, moment A, D-265, après relecture.)*
 - `src/backend/modules/documents/bao16-dashboard.ts` (fichier du chantier) : l. 20-40 : lecture de la disposition par
   `ctx.app.call('ui.getPreferences')`, plan par `dashboardExportPlan`, lectures facultatives nouvelles (`proposals.list`,
   `history.list`, `documents.list`, `report.latest`, `procurement.summary`) seulement si demandées dans `sections`. *(Orchestrateur, moment A, D-265, après relecture.)* Rien d'autre (cible, écriture, PDF inchangés).
@@ -413,7 +422,7 @@ choisie » n'est intégré qu'à la fin, toutes ensemble** ; d'ici là, l'export
 - `docs/guide/04-projets-vues.md` (partagé, sous-section du chantier) : **passage** sur la seule phrase « Limites : les listes de
   vues ajoutées … ne sont pas reprises ; les graphiques ne sont pas dans le fichier. » (l. 1213-1215), réécrite (disposition suivie, tous les
   encarts repris, graphique du budget dans le PDF, valeurs en tableau dans le classeur ; **aucune** mention d'« encarts non
-  repris »). Rien d'autre. *(Orchestrateur, moment A, D-265, après relecture.)*
+  repris » ; **limite** : la section « Répartition des cartes du tableau » n'est pas dans le fichier *(Orchestrateur, moment A, D-265, contre-relecture.)*). Rien d'autre. *(Orchestrateur, moment A, D-265, après relecture.)*
 - `src/core/domain/dashboard.ts` (fonction `UC15.cockpit`, COORD ; **passage borné accordé à BAO-16**) *(Orchestrateur, moment A, D-264, après relecture.)* : rang de chaque
   encart de module dans `MODULE_DASHBOARD_CARDS` (l. 30-39 : un champ `order` repris des rangs de l'écran, 5, 20, 30, 34, 40, et
   liste rangée dans cet ordre) ; une fonction nouvelle de composition par défaut d'un **projet** (méthode et `moduleData`) :
@@ -426,10 +435,10 @@ choisie » n'est intégré qu'à la fin, toutes ensemble** ; d'ici là, l'export
   noyau, rendue avec les encarts de `cockpitCards()` par leur clé ; et l'import. Rien d'autre (rendu, personnalisation, encarts
   inchangés). Un essai vérifie que les rangs du noyau et ceux des modules d'écran (`order` de leurs `cockpitCards`) sont les mêmes.
 - `src/core/ui/dashboard.ts`, `src/core/domain/cockpit.ts`, `src/core/documents/columns.ts` (`documentReviewSignal`),
-  `src/core/procurement/screen.ts`, `src/core/domain/card-groups.ts` (`groupCards`, règle de la section « Répartition des cartes du
-  tableau », `BoardSpreadSection.tsx`, montée par `CockpitView.tsx` l. 555) : **lecture seule** (importés). *(Orchestrateur, moment A, D-265, après relecture.)*
+  `src/core/procurement/screen.ts` : **lecture seule** (importés) ; `groupCards` et `BoardSpreadSection.tsx` retirés (section hors
+  relance, B6) *(Orchestrateur, moment A, D-265, contre-relecture.)*. *(Orchestrateur, moment A, D-265, après relecture.)*
 - **E5** — `src/core/documents/chart-svg.ts` (**nouveau, fichier de BAO-16**, hors de `src/core/diagrams/**` tenu par SCHEMAS et
-  TABLEAU-BLANC, CH-141) : modèle neutre du graphique (validation stricte) et écrivain SVG unique (`escapeXml`, attributs entre
+  TABLEAU-BLANC, CH-141) : **type** du modèle neutre du graphique et sa **validation** stricte (BAO-16 en est le titulaire, m-a *(Orchestrateur, moment A, D-265, contre-relecture.)*) et écrivain SVG unique (`escapeXml`, attributs entre
   guillemets doubles, aucun `<script>`, `foreignObject`, `href`, `url(…)`, palette fixe). `src/core/documents/print-html.ts`
   (**passage borné sous le jeton CH-131**, chemin prévu pour la figure imprimable) : `PrintDocument` reçoit une figure nouvelle
   (`PrintFigure` l. 42-45 devient une union « schéma » | « graphique », le champ `figures` l. 38 inchangé) ; dans la boucle des
@@ -459,8 +468,8 @@ qui le tient). Journal des contrats (§ 8) : une ligne écrite par la session au
   un encart masqué n'est pas mis dans `sections` ; « Dernières modifications » : 8 lignes au plus. *(Orchestrateur, moment A, D-264, après relecture.)*
 - **E3 et E4** (intégration) : météo lue par `report.latest` (point publié : texte et date ; sans point : phrase ; compte sans droit :
   section non demandée, aucun refus) ; marchés lus par `procurement.summary` (mêmes chiffres que l'encart ; méthode sans bloc
-  `modules.procurement` : section absente) ; **E2** : document à examiner listé, compte sans droit sans refus ; **E6** :
-  répartition des cartes égale à `groupCards` sur les éléments lus.
+  `modules.procurement` : section absente) ; **E2** : document à examiner listé, compte sans droit sans refus. *(Essais d'E6 retirés :
+  Orchestrateur, moment A, D-265, contre-relecture.)*
 - **E5** (unitaires, `tests/unit/bao-16-*.test.ts`) : modèle invalide refusé (nombre infini, série vide, ton inconnu, libellé trop
   long) ; **échappement** des libellés contenant `&`, `<`, `"`, `'` et `]]>` (relus échappés, jamais en balise) ; SVG sans
   `<script>`, `foreignObject`, `href`, `url(` ; tableau équivalent présent ; borne du nombre de figures ; intégration : PDF qui
@@ -471,7 +480,8 @@ qui le tient). Journal des contrats (§ 8) : une ligne écrite par la session au
   `proposals.list` ; aucun `access.denied` au Journal.
 - E2E sur le produit construit (`tests/e2e/bao-16-tableau-de-bord.spec.ts`) : « Personnaliser le tableau de bord », masquer un
   encart et en déplacer un, puis « Exporter… » en Excel : le classeur relu suit l'ordre et n'a pas l'encart masqué ; sur un
-  projet qui montre **tous** les encarts (budget, risques, documents, météo, marchés, répartition des cartes) : **tous présents**
+  projet qui montre **tous** les encarts (budget, risques, documents, météo, marchés) : **tous présents** (la section « Répartition
+  des cartes du tableau » n'est pas attendue *(Orchestrateur, moment A, D-265, contre-relecture.)*)
   dans le fichier, `omitted` **vide**, PDF avec la figure du graphique *(Orchestrateur, moment A, D-265, après relecture.)* ; méthode avec liste de vue (ex. `pret.hybride`, encart « Itération en cours ») :
   tableau présent ; compte sans droit sur le budget : aucun refus pendant le parcours.
 - Deux postes : **sans objet** (aucune donnée nouvelle ; la disposition est une donnée existante de `ui_preferences`, déjà
@@ -486,7 +496,7 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
 - **BAO-7** : « Météo du projet » entre à l'étape E3 (lecture par BAO-16) ; Demande BAO-16-R2 pour le texte de la météo dans le
   noyau. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **BAO-10** (« Marchés et achats ») : étape E4 (Demande BAO-16-R3 si besoin).
-- **Finance** (modèle du graphique du budget) : étape E5, Demande BAO-16-R4 ; **CH-131** : E5 prend le tour sur `print-html.ts`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **Coordination** (modèle du graphique du budget, `UC18.graphiques`) : étape E5, Demande BAO-16-R4 tenue par la coordination *(Orchestrateur, moment A, D-265, contre-relecture.)* ; **CH-131** : E5 prend le tour sur `print-html.ts`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **Méthodes de la bibliothèque** (relance 5, fiche `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`) *(Orchestrateur, moment A, D-265, renommage de la fiche.)* : la vue renommée « Registre des documents » n'est pas un encart du tableau de bord d'hybride
   1.0.0 ; aucun recoupement de fichier. Les essais e2e qui emploient `pret.hybride` lisent la 1.0.0 (import direct).
 - BAO-24, BAO-4, BAO-9, BAO-22 : aucun fichier commun.
@@ -494,7 +504,9 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
 **Questions nouvelles au propriétaire**
 
 4. **Répondue (D-265, 2026-11-20, par bouton, mot pour mot)** : « Attendre que tout y soit » (texte : « On ne livre l'export qu'une
-   fois tous les encarts repris. »). Appliqué : étapes E1 à E5, intégrées ensemble. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+   fois tous les encarts repris. »). Appliqué : étapes E1 à E5 (les **quatre encarts** nommés compris), intégrées ensemble ; la section « Répartition des cartes du
+   tableau », qui n'est pas un encart, reste hors de l'export (lecture d'ORCH, à corriger par le propriétaire s'il l'entend
+   autrement). *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 
 ## Demandes au coordinateur
 
@@ -525,18 +537,18 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   retirée). Reste, pour le registre : nouvelles lignes `UC15.export-tableau-de-bord`,
   `UC21.export-indicateurs` ; fichiers `bao16-*.ts` dans la zone `documents` de SD (même schéma
   que CH-125 et CH-131).
-- **BAO-16-R2 (relance D-264, revue D-265)** — à recopier dans la fiche BAO-7 (P-9) : « Météo du projet » entre dans l'export du
+- **BAO-16-R2 (relance D-264, revue D-265)** — **recopiée** dans la fiche BAO-7, « Demandes reçues » (P-9) *(Orchestrateur, moment A, D-265, contre-relecture.)* : « Météo du projet » entre dans l'export du
   tableau de bord à l'**étape E3 de BAO-16** (lecture `report.latest` sous les droits, tableau dans `dashboard-print.ts`, fichier de
   BAO-16) ; BAO-7 fournit dans le noyau le texte de la météo que montre l'encart (aujourd'hui `WeatherTag`, écran), pour une seule
   règle ; à défaut, la coordination accorde à BAO-7 le passage borné sur `dashboard-print.ts` décrit au premier tour. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
-- **BAO-16-R3 (relance D-265)** — à recopier dans la fiche BAO-10 (P-9) : chiffres de l'encart « Marchés et achats » lisibles par une
+- **BAO-16-R3 (relance D-265)** — **recopiée** dans la fiche BAO-10, « Demandes reçues » (P-9) *(Orchestrateur, moment A, D-265, contre-relecture.)* : chiffres de l'encart « Marchés et achats » lisibles par une
   aide du noyau (`src/core/procurement/**`) pour l'export (étape E4), si l'encart en calcule à l'écran. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **BAO-16-R4 (relance D-265)** — titulaire : la fonction **`UC18.graphiques`** (BAO-6, **clos**), donc **la coordination** ; si le
   modèle neutre touche `src/renderer/components/chart/**`, **CH-136** s'applique ; **E5 en dépend** (m11). *(Orchestrateur, moment A, D-265, après relecture.)* Objet : déplacer `budgetCockpitChartModel`
-  (`BudgetCockpitChart.tsx` l. 9) dans le noyau, sous une forme neutre (séries et tons), pour l'écran et pour la figure « graphique »
-  du PDF (étape E5). *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
-- **BAO-16-D4** — plus tard : une figure « graphique » dans `PrintDocument` (après la figure de SCHEMAS), pour mettre les
-  graphiques de BAO-6 dans les PDF produits par le serveur.
+  (`BudgetCockpitChart.tsx` l. 9) dans le noyau pour qu'il **remplisse le type défini par BAO-16** dans `chart-svg.ts`, pour l'écran
+  et pour la figure « graphique » du PDF (étape E5). *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **BAO-16-D4** — **devenue l'étape E5** de la relance D-264/D-265 (figure « graphique » dans `PrintDocument`, graphique du budget
+  dans le PDF du tableau de bord). *(Orchestrateur, moment A, D-265, contre-relecture.)*
 
 ## Questions au propriétaire
 

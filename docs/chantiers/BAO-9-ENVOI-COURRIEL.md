@@ -312,6 +312,8 @@ d'envoi (aperçu exact, accord, empreinte, pièce jointe), qui avait demandé le
    **Variante sans pièce jointe (m13)** : le panneau Outlook permet de ne rien joindre (« 0 : ne rien joindre »,
    `MicrosoftMeetingPanel.tsx` l. 136) ; la phrase a alors une variante **sans** mention de pièce jointe (« … le compte rendu de la
    réunion … est disponible dans le projet … »), choisie par `minutesMailBody` quand aucune version n'est jointe, réglée ou non. *(Orchestrateur, moment A, D-265, après relecture.)*
+   **Règle (proposition prudente, m-c)** : quand rien n'est joint, c'est **la variante du produit sans pièce jointe** qui sert, **même si**
+   une phrase est réglée par l'espace ou par le projet (une phrase réglée parle d'une pièce jointe qui n'est pas là). *(Orchestrateur, moment A, D-265, contre-relecture.)*
    **Droits (proposition prudente)** : lire la phrase effective : `r(…, 'communications', project())` ; régler celle du projet :
    `w(…, 'communications', project())` (comme `communications.update`, `catalog.ts` l. 1193) — donc, avec les rôles prédéfinis
    (`src/core/access/presets.ts` l. 34-52), un **Responsable de projet** la règle, un **Contributeur** (aucune écriture du groupe
@@ -345,7 +347,9 @@ d'envoi (aperçu exact, accord, empreinte, pièce jointe), qui avait demandé le
   (entrées `update(...)`), `tests/unit/migrations-frozen.test.ts`, `tests/integration/f3b-garde-inventaire.test.ts`. Passages
   bornés à accorder : l'onglet « Communications » (`src/renderer/features/communications/CommunicationsTab.tsx`, COM-1 clos : une
   section « Phrase d'envoi du compte rendu » ; **BAO-7 y attend aussi un passage**, Demande BAO-7-D6, fiche BAO-7 l. 205-206 :
-  ordre proposé, **BAO-7 d'abord** (déjà inscrit), puis BAO-9 R-2, à des endroits distincts (m14) *(Orchestrateur, moment A, D-265, après relecture.)*) et la page « Connecteurs » (zone CF : une section) ;
+  ordre proposé, **BAO-7 d'abord** (déjà inscrit), puis BAO-9 R-2, à des endroits distincts (m14) *(Orchestrateur, moment A, D-265, après relecture.)* ;
+  **si R-2 est prête avant que BAO-7-D6 soit livrée, BAO-9 passe d'abord**, à des endroits distincts, et l'annonce au journal de la
+  fiche BAO-7 (P-6) (m-d) *(Orchestrateur, moment A, D-265, contre-relecture.)*) et la page « Connecteurs » (zone CF : une section) ;
   `tests/integration/sav-anon-inventaire.test.ts` (CH-130, aucune session active : passage borné comme pour BAO-4) : la table et ses
   colonnes (`body` : `libre`, noms et adresses remplacés ; `updated_by` : déjà reconnu).
 
@@ -355,7 +359,8 @@ paramètre `body`) ; R-2 : `mailsend.ts` nouveau (BAO-9 seul) et son branchement
 **Essais rouges d'abord**
 
 - Unitaires (`tests/unit/bao9-*.test.ts`) : `minutesMailBody` — réunion « Comité 3 », version 2 publiée le 18/11/2026, projet
-  « P-12 — Refonte » : texte attendu écrit à la main ; réunion sans titre : variante sans le titre, aucun « à compléter » ; sans version jointe (Outlook, « ne rien joindre ») : variante sans pièce jointe (m13) *(Orchestrateur, moment A, D-265, après relecture.)* ; mutation :
+  « P-12 — Refonte » : texte attendu écrit à la main ; réunion sans titre : variante sans le titre, aucun « à compléter » ; sans version jointe (Outlook, « ne rien joindre ») : variante sans pièce jointe (m13), **même avec une phrase réglée par l'espace
+  et par le projet** (m-c) *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, après relecture.)* ; mutation :
   variable inconnue, valeur absente écrite « à compléter ».
 - Unit-web (`tests/unit-web/bao9-*.test.tsx`) : champ prérempli ; changement de version → phrase re-rendue ; texte modifié puis
   changement de version → texte gardé ; « Reprendre la phrase type » ; aucun appel `connectors.mailPreviewSend` au remplissage.
