@@ -16,6 +16,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte, donnerLeDroitDInviter } from './aides';
+import { ongletProjet } from '../e2e/helpers/onglets-projet';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
@@ -32,7 +33,7 @@ async function syncUi(page: Page): Promise<string> {
 async function openActions(page: Page, project: string): Promise<void> {
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: project }).first().click();
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await ongletProjet(page, 'Actions');
 }
 
 test('deux instances et un point réel : inscription, envoi, réception, concurrence, droits, révocation', async () => {
