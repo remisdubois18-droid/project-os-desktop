@@ -8,7 +8,14 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { TimesheetsApi } from '../../../core/contracts/api';
-import { TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
+import {
+  TIMESHEET_EVENT_KIND,
+  TIMESHEET_REMAINING_EVENT_KIND,
+  TIMESHEETS_PEOPLE_SERVICE,
+  TIMESHEETS_REMAINING_SERVICE,
+  type TimesheetsPeoplePort,
+  type WorkloadRemainingSource,
+} from '../../../core/timesheets';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { timesheetsMigrations } from './migrations';
 import { TimesheetsService, type Caller } from './service';
@@ -46,6 +53,10 @@ export const timesheetsModule: BackendModule = {
   onSessionOpen(session) {
     session.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, (s) => ({
       personMerged: (absorbedId, keepId) => s.service(SERVICE, (x) => new TimesheetsService(x)).personMerged(absorbedId, keepId),
+    }));
+    // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.
+    session.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, (s) => ({
+      forProject: (projectId, reads) => s.service(SERVICE, (x) => new TimesheetsService(x)).remainingForWorkload(projectId, reads),
     }));
   },
   replication: { stationTables: [...TABLES], uncapturedMethods: ['timesheets.*'], stationEventKinds: [TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND] },

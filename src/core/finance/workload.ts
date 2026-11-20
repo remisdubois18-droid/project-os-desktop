@@ -362,8 +362,25 @@ export function computeWorkload(
   days?: WorkloadDaysParam,
   people?: PeopleDirectory | null,
   assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null,
+  remaining?: WorkloadRemainingParam,
 ): WorkloadSummary {
-  return computeWorkloadDetailed(def, state, items, capacities, days, people, assignments).summary;
+  return computeWorkloadDetailed(def, state, items, capacities, days, people, assignments, remaining).summary;
+}
+
+/**
+ * BAO-4 (facultatif) : restes à faire connus des éléments (`core/timesheets`, identifiant d'élément → reste, dans l'unité de la méthode) et jour du
+ * serveur (`asOf`). L'élément cité compte pour **son reste** au lieu de sa charge saisie, réparti du lendemain de `asOf` à sa fin (un début à venir
+ * est gardé) ; si sa fin (ou sa seule date) n'est pas après `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne
+ * compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Absent, `null`, ou `asOf` illisible : inchangé.
+ */
+export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
+
+/** Phrase des éléments dont le reste à faire est « non planifié » parce que leur fin n'est plus à venir (BAO-4) ; `null` si aucun. */
+export function workloadLateRemainingText(count: number, asOf: string): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) n’est pas après le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`
+    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) n’est pas après le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date.`;
 }
 
 /**
@@ -407,6 +424,8 @@ export function computeWorkloadDetailed(
    * ressource du champ ; une part sans nom (personne retirée de la liste) est comptée « sans ressource ». Absent, `null` ou élément sans part : inchangé.
    */
   assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null,
+  /** BAO-4 (facultatif) : restes à faire connus, voir `WorkloadRemainingParam`. Absent ou `null` : inchangé. */
+  remaining?: WorkloadRemainingParam,
 ): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number; grouped: Map<string, string> } {
   const config = state.config?.workload;
   if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0, grouped: new Map() };
@@ -441,6 +460,10 @@ export function computeWorkloadDetailed(
   let skippedDone = 0;
   let calendarFallback = 0;
   let unusableDates = 0;
+  // BAO-4 : jour du serveur et lendemain, d'où part le reste à faire ; `null` : aucun reste appliqué (paramètre absent, jour illisible).
+  const asOf = remaining ? usableDate(remaining.asOf) : null;
+  const tomorrow = asOf !== null ? fromDayNumber(dayNumber(asOf) + 1) : null;
+  let lateRemaining = 0;
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
@@ -450,15 +473,26 @@ export function computeWorkloadDetailed(
       skippedDone++;
       continue;
     }
-    const load = it.fields[r.cfg.loadField];
+    // BAO-4 : charge = reste à faire quand il est connu, sinon la charge saisie.
+    const known = tomorrow !== null ? remaining!.byItem.get(it.id) : undefined;
+    const load = known !== undefined ? known : it.fields[r.cfg.loadField];
     if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) continue;
     const res = r.resourceKey ? it.fields[r.resourceKey] : null;
     const resource = typeof res === 'string' && res.trim() ? personOf(res.trim()) : null;
     const rawStart = r.startKey && isIsoDate(it.fields[r.startKey]) ? (it.fields[r.startKey] as string) : null;
     const rawEnd = r.endKey && isIsoDate(it.fields[r.endKey]) ? (it.fields[r.endKey] as string) : null;
-    const start = usableDate(rawStart);
-    const end = usableDate(rawEnd);
+    let start = usableDate(rawStart);
+    let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
+    if (known !== undefined && tomorrow !== null) {
+      // Le reste part de demain : une fin (ou une seule date) qui n'est plus à venir ne le place nulle part ; un début passé est ramené à demain.
+      const last = end ?? start;
+      if (last !== null && last < tomorrow) {
+        start = null;
+        end = null;
+        lateRemaining++;
+      } else if (start !== null && end !== null && start < tomorrow) start = tomorrow;
+    }
     // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
     const parts = assignments?.get(it.id);
     if (parts && parts.length > 0) {
@@ -547,6 +581,9 @@ export function computeWorkloadDetailed(
   const periodWord = kind === 'week' ? 'semaine' : 'mois';
   const fallbackText = workloadFallbackText(calendarFallback);
   const unusableText = workloadUnusableDatesText(unusableDates);
+  const lateText = asOf !== null ? workloadLateRemainingText(lateRemaining, asOf) : null;
+  const doneText = `éléments terminés et annulés exclus${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
+  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti du lendemain du ${formatDateFr(asOf)} à sa fin` : null;
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],
@@ -568,8 +605,13 @@ export function computeWorkloadDetailed(
       ...byPerson.notes,
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
-        ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
-        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : éléments terminés et annulés exclus${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`,
+        ? remainingRule !== null
+          ? `Éléments annulés exclus ; éléments terminés comptés pour leur charge saisie (réglage de la méthode). ${remainingRule} ; les autres comptent pour leur charge saisie, en entier.`
+          : 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
+        : remainingRule !== null
+          ? `${remainingRule} ; les autres éléments non terminés comptent pour leur charge saisie, en entier : ${doneText}`
+          : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : ${doneText}`,
+      ...(lateText ? [lateText] : []),
       days === null
         ? `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`
         : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,

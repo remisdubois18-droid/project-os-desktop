@@ -387,8 +387,25 @@ mis à la corbeille ne comptent plus ; ils ne sont pas effacés et reviennent si
 Si une personne est **retirée de la liste**, ses temps restent comptés dans le réalisé, sans nom ; un responsable du projet peut les effacer. Si la méthode
 du projet change d’unité de charge, les temps saisis dans l’ancienne unité ne sont ni comptés ni convertis, et l’écran le dit : saisissez-les de nouveau.
 
-Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe ; l’onglet « Charge » compte encore la
-charge entière des éléments, pas le reste à faire ; il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
+**Prévu par personne.** Quand un élément est affecté à plusieurs personnes (onglet « Ressources »), le prévu de chacune est sa part de la charge :
+10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours prévus pour Marie et 4 pour Paul ; la part non affectée revient à la personne en charge de
+l’élément. Sans affectation, tout le prévu est à la personne en charge. Vous lisez votre propre prévu à côté de vos temps (« 1 sur 6 prévus pour
+moi ») ; un responsable du projet lit, dans « par personne », le réalisé et le prévu de chacun (« 4 j passés, 6 j prévus »). Ce sont deux nombres côte
+à côte, sans classement ni appréciation : l’écart se lit par élément.
+
+**Le reste à faire dans l’onglet « Charge ».** Dès qu’un élément non terminé a des temps passés ou un reste à faire réestimé, l’onglet « Charge »
+compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti du
+lendemain du jour courant à la fin de l’élément (un début à venir est gardé), et selon les parts des personnes affectées : 6 jours restants, à 60 % et
+40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte toujours pour sa charge entière, comme avant. Un élément **en retard** (sa
+fin, ou sa seule date, n’est plus à venir) qui garde un reste est compté dans « Charge non planifiée » : son reste n’est reporté sur aucune date, et une
+phrase de l’onglet le dit. Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
+qu’il lit.
+
+Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
+différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** compte encore la charge entière des
+éléments, pas le reste à faire ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
+le reste d’un élément en retard ; si la méthode compte les éléments terminés dans la charge, un élément terminé y garde sa charge saisie entière ;
+il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
 d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
 liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 

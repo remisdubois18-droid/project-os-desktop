@@ -181,7 +181,8 @@ describe('BAO-4 : droits en équipe', () => {
       expect(week.rows.find((r) => r.itemId === w.a1.id)!.cells).toEqual([{ day: MON, quantity: 1 }]);
       const row = (await w.a.call('timesheets.summary', { projectId: w.alpha })).rows.find((r) => r.itemId === w.a1.id)!;
       expect(row.byPerson).toEqual([
-        { personId: w.person('Claire'), name: 'Claire', actual: 1 },
+        // Étape 2 : le prévu de la personne en charge (aucune affectation : tout le prévu de l'élément).
+        { personId: w.person('Claire'), name: 'Claire', actual: 1, planned: 10 },
         { personId: w.person('Hugo'), name: 'Hugo', actual: 2 },
       ]);
     }
