@@ -9,9 +9,10 @@
  * bord, `budgetCockpitChartModel`, vit ici, Demande BAO-16-R4 : une seule règle pour l'écran et le fichier, CH-12).
  *
  * Validation (`checkChartModel`) : objet aux seuls champs connus ; séries et catégories bornées en nombre
- * (`CHART_LIMITS`) ; valeurs finies (ou `null`, valeur absente, jamais dessinée comme 0) et bornées ; libellés courts, non
- * vides, sans caractère de contrôle, sans balise (`<` suivi d'une lettre, de `/`, `!` ou `?`) ni `]]>` ; tons pris dans une
- * liste fermée (`CHART_TONES`). Le modèle rendu est une **copie** neuve (rien de l'objet reçu n'est relu ensuite).
+ * (`CHART_LIMITS`, listes copiées par index) ; valeurs finies (ou `null`, valeur absente, jamais dessinée comme 0) et
+ * bornées ; libellés courts, non vides, sans caractère de contrôle ni caractère invisible ou de sens d'écriture, sans
+ * balise (`<` suivi d'une lettre, de `/`, `!` ou `?`) ni `]]>` ; tons pris dans une liste fermée (`CHART_TONES`). Le
+ * modèle rendu est une **copie** neuve (rien de l'objet reçu n'est relu ensuite).
  *
  * Sûreté de l'écrivain (`chartSvg`, sur le modèle de `core/diagrams/svg-writer.ts`) :
  * - tout texte passe par `escapeXml` (`& < > "`, caractères interdits retirés) ; `escapeXml` n'échappe pas `'` : **tout
@@ -25,6 +26,7 @@
 import type { BudgetSummary } from '../contracts/api/finance';
 import { PosError } from '../contracts/errors';
 import { wrapLabel } from '../diagrams/svg-writer';
+import { CONTROL_CHARS } from '../domain/board-print';
 import { plural } from '../domain/text';
 import { formatAmount } from '../finance/format';
 import { escapeXml } from './xml';
@@ -80,24 +82,39 @@ function record(value: unknown, what: string, allowed: ReadonlySet<string>): Rec
   return o;
 }
 
+/**
+ * Liste bornée, copiée **par index** sur la longueur lue une seule fois (relance 3, m1) : jamais par l'itérateur, qu'un
+ * tableau reçu peut redéfinir (`Symbol.iterator`) pour rendre plus d'éléments que sa longueur contrôlée. Une longueur qui
+ * n'est pas un entier (liste mandataire) est refusée.
+ */
 function list(value: unknown, what: string, min: number, max: number): unknown[] {
   if (!Array.isArray(value)) refuse(`${what} : liste attendue.`);
   const a = value as unknown[];
-  if (a.length < min) refuse(`${what} : liste vide.`);
-  if (a.length > max) refuse(`${what} : plus de ${max} éléments.`);
-  return [...a];
+  const n: unknown = a.length;
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) return refuse(`${what} : liste attendue.`);
+  if (n < min) refuse(`${what} : liste vide.`);
+  if (n > max) refuse(`${what} : plus de ${max} éléments.`);
+  return Array.from({ length: n }, (_, i) => a[i]);
 }
 
 /** Balise ou fin de section CDATA dans un libellé : refusées (le texte serait sinon lu comme du balisage s'il fuyait). */
 const MARKUP = /<[A-Za-z!/?]|]]>/;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+/**
+ * Caractères invisibles ou trompeurs d'un libellé (relance 3, m2), en plus des contrôles C0 et C1 et des séparateurs
+ * U+2028 et U+2029 (`CONTROL_CHARS`, règle du noyau, importée) : marques et isolats de direction (U+061C, U+200E, U+200F,
+ * U+202A à U+202E, U+2066 à U+2069, comme `domain/project-relay.ts`), largeur nulle (U+200B à U+200D, U+2060, U+FEFF, comme
+ * `domain/board-paste.ts`), non-caractères U+FFFE et U+FFFF et moitiés isolées de paire (comme `documents/xml.ts`). Aucune
+ * aide commune du noyau ne réunit encore ces familles : Demande BAO-16-D12 ; cette liste en tient lieu en attendant.
+ */
+const INVISIBLE = /[\u061c\u200b-\u200f\u2060\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
-/** Libellé court : texte non vide, sans contrôle, sans balise ni `]]>`, au plus `max` signes. Le message ne recopie jamais le texte. */
+/** Libellé court : texte non vide, sans contrôle ni caractère invisible, sans balise ni `]]>`, au plus `max` signes. Le message ne recopie jamais le texte. */
 function label(value: unknown, what: string, max: number = CHART_LIMITS.maxLabelSigns): string {
   if (typeof value !== 'string') return refuse(`${what} : texte attendu.`);
   if (value.trim() === '') refuse(`${what} : texte vide.`);
   if (Array.from(value).length > max) refuse(`${what} : plus de ${max} signes.`);
-  if (CONTROL.test(value)) refuse(`${what} : caractère de contrôle.`);
+  if (CONTROL_CHARS.test(value)) refuse(`${what} : caractère de contrôle.`);
+  if (INVISIBLE.test(value)) refuse(`${what} : caractère invisible ou de sens d’écriture.`);
   if (MARKUP.test(value)) refuse(`${what} : balise refusée.`);
   return value;
 }

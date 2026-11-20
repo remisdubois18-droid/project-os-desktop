@@ -206,6 +206,10 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await dialog.getByRole('radio', { name: /^Excel/ }).check();
   await dialog.locator('[data-export-submit="dashboard"]').click();
   await expect(dialog.locator('[data-export-done="dashboard"]')).toBeVisible();
+  // Relance 3 (m3) : la boîte ne promet pas le graphique du budget à Lou (sections envoyées sans `budgetChart` ; relevé
+  // après l'envoi, qui attend la même décision que la note).
+  await expect(dialog).toContainText('Un encart que votre compte ne lit pas le dit dans le fichier.');
+  await expect(dialog).not.toContainText('graphique du budget');
   await dialog.locator('[data-export-close="dashboard"]').click();
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   // Aucun refus pendant tout le parcours de Lou, encart « Budget » de l'écran compris (D5 acceptée, D-262).

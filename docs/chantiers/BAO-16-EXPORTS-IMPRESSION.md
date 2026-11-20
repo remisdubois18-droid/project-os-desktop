@@ -383,7 +383,7 @@ choisie » n'est intégré qu'à la fin, toutes ensemble** ; d'ici là, l'export
   `default-src 'none'`) **le permet sans faille connue** : le SVG est écrit en ligne dans le document, comme les schémas
   (`print-html.ts` l. 146-148), sans ressource chargée. Le modèle du graphique du budget est aujourd'hui calculé à l'écran
   (`budgetCockpitChartModel`, `src/renderer/features/finance/BudgetCockpitChart.tsx` l. 9). **BAO-16 définit le type du modèle et sa
-  validation** dans `src/core/documents/chart-svg.ts` (m-a) ; la **Demande BAO-16-R4**, tenue par **la coordination** (titulaire de
+  validation** dans `src/core/documents/chart-svg.ts` (m-a) ; la **Demande BAO-16-R4**, exécutée par BAO-16 sous le passage CH-146, accordé par la coordination (titulaire de
   `UC18.graphiques`, BAO-6 clos), ne fait que déplacer `budgetCockpitChartModel` dans le noyau pour qu'il remplisse ce type ; jamais
   recopié. *(Orchestrateur, moment A, D-265, contre-relecture.)* `print-html.ts` est sous le jeton CH-131 : l'étape E5 prend son tour.
   Essais : modèle invalide refusé (nombre infini, libellé avec balise, ton inconnu), SVG sans `<script>` ni `href`, PDF produit qui
@@ -496,7 +496,7 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
 - **BAO-7** : « Météo du projet » entre à l'étape E3 (lecture par BAO-16) ; Demande BAO-16-R2 pour le texte de la météo dans le
   noyau. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **BAO-10** (« Marchés et achats ») : étape E4 (Demande BAO-16-R3 si besoin).
-- **Coordination** (modèle du graphique du budget, `UC18.graphiques`) : étape E5, Demande BAO-16-R4 tenue par la coordination *(Orchestrateur, moment A, D-265, contre-relecture.)* ; **CH-131** : E5 prend le tour sur `print-html.ts`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
+- **Coordination** (modèle du graphique du budget, `UC18.graphiques`) : étape E5, Demande BAO-16-R4 exécutée par BAO-16 sous le passage CH-146, accordé par la coordination *(Orchestrateur, moment A, D-265, contre-relecture.)* ; **CH-131** : E5 prend le tour sur `print-html.ts`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **Méthodes de la bibliothèque** (relance 5, fiche `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`) *(Orchestrateur, moment A, D-265, renommage de la fiche.)* : la vue renommée « Registre des documents » n'est pas un encart du tableau de bord d'hybride
   1.0.0 ; aucun recoupement de fichier. Les essais e2e qui emploient `pret.hybride` lisent la 1.0.0 (import direct).
 - BAO-24, BAO-4, BAO-9, BAO-22 : aucun fichier commun.
@@ -556,6 +556,15 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
   l'import et le retrait de la fonction, une ligne `export { budgetCockpitChartModel };` **réexporte** la fonction du noyau, pour
   que `tests/unit-web/bao-6-graphiques.test.ts` (fichier de la coordination, l. 18) qui l'importe depuis l'écran reste inchangé
   et vert. À garder, ou à retirer par la coordination en changeant l'import de cet essai.
+- **BAO-16-D12 (session, relance 3 de niveau 3, m2, 2026-11-20)** — **aide commune du noyau** « caractères invisibles ou
+  trompeurs d'un libellé » : aucune aide n'en réunit les familles aujourd'hui (`CONTROL_CHARS`, `domain/board-print.ts` l. 39 :
+  contrôles C0, C1, U+2028, U+2029 ; `DIRECTION_AND_C1`, `domain/project-relay.ts` l. 24, non exportée : marques de direction ;
+  `INVISIBLE`, `domain/board-paste.ts` l. 22 : largeur nulle ; `XML10_FORBIDDEN`, `documents/xml.ts` l. 150, non exportée :
+  U+FFFE, U+FFFF, moitiés isolées ; `withoutInvisibleChars`, `contracts/capture.ts` l. 180, propre aux noms de fichiers, sans C1
+  ni non-caractères). Demande : une aide unique du noyau (par exemple `hasInvisibleChar(text)` dans `src/core/domain/text.ts`),
+  titulaire désigné par la coordination, puis `chart-svg.ts` l'importe et retire sa liste. **En attendant** : `chart-svg.ts`
+  **importe** `CONTROL_CHARS` et écrit une seule liste locale pour les autres familles (`INVISIBLE`, commentaire qui cite ses
+  sources).
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D1** — ordre sur `src/core/contracts/api/documents.ts` : branchement de `documents-exports.ts` (trois lignes
@@ -575,7 +584,7 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   règle ; à défaut, la coordination accorde à BAO-7 le passage borné sur `dashboard-print.ts` décrit au premier tour. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 - **BAO-16-R3 (relance D-265)** — **recopiée** dans la fiche BAO-10, « Demandes reçues » (P-9) *(Orchestrateur, moment A, D-265, contre-relecture.)* : chiffres de l'encart « Marchés et achats » lisibles par une
   aide du noyau (`src/core/procurement/**`) pour l'export (étape E4), si l'encart en calcule à l'écran. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
-- **BAO-16-R4 (relance D-265)** — titulaire : la fonction **`UC18.graphiques`** (BAO-6, **clos**), donc **la coordination** ; si le
+- **BAO-16-R4 (relance D-265)** — titulaire : la fonction **`UC18.graphiques`** (BAO-6, **clos**), donc **la coordination** ; exécutée par BAO-16 sous le passage CH-146, accordé par la coordination ; si le
   modèle neutre touche `src/renderer/components/chart/**`, **CH-136** s'applique ; **E5 en dépend** (m11). *(Orchestrateur, moment A, D-265, après relecture.)* Objet : déplacer `budgetCockpitChartModel`
   (`BudgetCockpitChart.tsx` l. 9) dans le noyau pour qu'il **remplisse le type défini par BAO-16** dans `chart-svg.ts`, pour l'écran
   et pour la figure « graphique » du PDF (étape E5). *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
@@ -1240,3 +1249,75 @@ couleurs de la palette viennent du code) ; l'échappement des attributs reste en
 
 **Demandes** : D9 (encart des risques par `callIfAllowed`), D10 (une seule règle des cellules de graphique entre l'écran et le
 noyau), D11 (réexport dans `BudgetCockpitChart.tsx`). **Questions** : aucune nouvelle.
+
+### 2026-11-20 — session BAO-16, relance 3 (niveau 3) : validation et échappement dans le chemin d'impression (relecture de niveau 3 d'E5) — sur `claude/bao-16-exports`
+
+Départ : tête distante de la branche (`c805f825`, E5 ; la copie locale était à `1f9eb29`, avancée par `git merge --ff-only`).
+Conteneur neuf : `npm ci` d'abord. Jeton CH-131 tenu ; `print-html.ts` et `PRINT_CSP` **inchangés**. UC servi : **UC-15** ;
+aucun UC clos. Seuls les constats m1 à m5 et les demandes de la relecture sont traités. **Non intégré** (D-265 : moment C unique,
+par la coordination).
+
+**Constats traités, un par un**
+- **m1** (`chart-svg.ts`, `list`) : la longueur est lue **une fois**, contrôlée (entier sûr, ≥ 0, bornes), puis la liste est
+  copiée **par index** (`Array.from({ length: n }, (_, i) => a[i])`), jamais par l'itérateur. Une longueur qui n'est pas un entier
+  (liste mandataire qui répond « beaucoup ») est refusée au lieu d'être lue comme 0 (borne basse contournée). Essai : tableau de
+  2 catégories dont l'itérateur en rend 5 000, avec 5 000 valeurs → refusé (avant : admis) ; valeurs piégées → 2 copiées ; séries
+  piégées (50) → 1 ; liste mandataire → `VALIDATION`.
+- **m2** (`chart-svg.ts`, règle des libellés) : aucune aide commune ne réunit les familles (relevé dans la Demande **BAO-16-D12**).
+  La règle **importe** `CONTROL_CHARS` (`domain/board-print.ts` l. 39 : C0, C1, U+2028, U+2029) et ajoute une seule liste locale
+  `INVISIBLE` (marques et isolats de direction U+061C, U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069 comme `project-relay.ts`
+  l. 24 ; largeur nulle U+200B à U+200D, U+2060, U+FEFF comme `board-paste.ts` ; U+FFFE, U+FFFF et moitiés isolées comme
+  `xml.ts`). Message de refus : « caractère invisible ou de sens d'écriture » (le texte reçu n'est jamais recopié). Essais : un par
+  famille (C0, C1, direction, largeur nulle, U+2028, U+2029, non-caractères, moitiés isolées), sur le titre, une catégorie, une
+  série et la devise ; témoin : accents, `’`, tiret, espaces insécables, emoji en paire complète admis. Conséquence : une jointure
+  U+200D (emoji composé) dans un libellé de mesure remplace la figure par la phrase d'E5 (même choix que `capture.ts`).
+- **m3** (`DashboardExportButton.tsx`) : `dashboardExportText(plan, sections)` n'annonce le graphique du budget que si
+  `budgetChart` est dans les **sections envoyées** ; le bouton calcule ces sections **une seule fois** (`useMemo` sur
+  `dashboardExportSections(plan, project.id)`, même plan que le serveur) et la même promesse sert à la note et à l'appel
+  (`sections: await pending`) : aucun droit relu à part. Essais : unit-web (compte sans `finance.budget` : aucune note ; avec : la
+  note ; sections sans `budgetChart` : aucune note ; une seule décision dans le source) ; e2e : la boîte de Lou (sans budget) ne
+  dit pas « graphique du budget » (relevé après l'envoi, qui attend la même décision).
+- **m4**, trois mutations survivantes, tuées : **V2** (C1 retirés de la règle) par l'essai « contrôles C1 » ; **E2** (cellules du
+  tableau équivalent non échappées, `print-html.ts` l. 163) par un essai `R&D < 5`, `A<1` et la devise `E&<2` (admis par la
+  validation) relus `&amp;` / `&lt;` dans le tableau équivalent ; **D3** (figure sans encart « Budget », `dashboard-print.ts`
+  l. 391) par l'essai « encart masqué, budget lu et graphique demandé : aucune figure » (témoin : encart affiché, une figure).
+- **m5** (cette fiche) : R4 est dite « exécutée par BAO-16 sous le passage CH-146, accordé par la coordination » l. 386 et l. 578 ;
+  même correction l. 499 (même phrase « tenue par la coordination », dans « Chevauchements »).
+- **Demandes de la relecture** : D9, D10, D11 étaient déjà écrites (relance E5) ; inchangées. Nouvelle : **BAO-16-D12** (aide commune).
+
+**Fichiers modifiés** : `src/core/documents/chart-svg.ts`, `src/renderer/components/print/DashboardExportButton.tsx`, cette fiche ;
+essais : `tests/unit/bao-16-graphique.test.ts`, `tests/unit-web/bao-16-graphique.test.ts`, `tests/unit-web/bao-16-disposition.test.ts`
+(appel à deux arguments de `dashboardExportText`), `tests/e2e/bao-16-tableau-de-bord.spec.ts`.
+
+**Commandes exécutées et résultats réels**
+- Rouge d'abord : `npx vitest run tests/unit/bao-16-graphique.test.ts` → « Tests 7 failed | 28 passed (35) » (m2 : six familles
+  « expected 'accepté' to be 'VALIDATION' », C1 et C0 déjà refusés ; m1 : première écriture de l'essai refusée pour une autre
+  raison, « Valeurs : liste vide », essai réécrit sur le scénario de la relecture, puis `-t m1` → « 1 failed | 34 skipped »,
+  « expected 'accepté' to be 'VALIDATION' »). `npx vitest run tests/unit-web/bao-16-graphique.test.ts` → « Tests 1 failed |
+  8 passed (9) » (« expected 'Les listes sont complètes…' not to match /graphique/i »). E2E rouge par la mutation U1 construite
+  (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts
+  --trace off`) → « 1 failed, 1 passed » (« Expected substring: not "graphique du budget" »). Les essais E2 et D3 sont verts dès
+  l'écriture : ils servent à tuer les mutations survivantes.
+- Vert : `tests/unit/bao-16-graphique.test.ts` → « Tests 35 passed (35) » ; unit-web `bao-16-graphique` et `bao-16-disposition` →
+  « Tests 67 passed (67) ».
+- Essais de l'impression : `npx vitest run` sur `tests/*/bao-16-*`, `bao-6-graphiques`, `documents-print-html`,
+  `documents-export-*` (pdf-print, r41, vues), `schemas-*` (unit, unit-web, intégration), `onglets-projet-garde`,
+  `ui-sombre-couleurs` → « Test Files 38 passed (38) ; Tests 829 passed (829) ».
+- `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+- E2E : `node scripts/build.mjs` (0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts
+  tests/e2e/bao-16-imprimer.spec.ts tests/e2e/cockpit.spec.ts --trace off` → « 4 passed (17.1s) » (rejoué après le retour de la
+  mutation et un nouveau build).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` → « Verdict : aucun chevauchement trouvé » (bloquants 0).
+
+**Mutations** (10 jouées, 10 tuées ; 8 sur la validation et l'échappement) : V1 copie par `[...a]` rétablie : 1 rouge (m1) ;
+V1b contrôle de l'entier retiré : 1 rouge (m1) ; V2 C1 retirés de `CONTROL_CHARS` (règle importée) : 1 rouge (C1) ; V3 marques
+U+202A à U+202E et U+2066 à U+2069 retirées : 1 rouge ; V4 moitiés isolées admises : 1 rouge ; V5 largeur nulle réduite à
+U+200E, U+200F : 1 rouge ; V6 U+FFFE, U+FFFF admis : 1 rouge ; E2 cellules du tableau équivalent sans `cell` : 1 rouge ; D3 figure
+sans encart « Budget » : 1 rouge ; U1 note sur la seule présence de l'encart : 1 rouge unit-web, 1 rouge e2e.
+
+**Limites** : la note de la boîte paraît quand la décision des droits est rendue (asynchrone, avant tout envoi) ; elle ne dit
+pas le cas « budget lu mais non configuré ou sans mesure », où le serveur ne dessine rien (comme l'encart de l'écran). La liste
+`INVISIBLE` reste locale jusqu'à la Demande D12. Vérification à la main sous Windows non faite ; « Répartition des cartes du
+tableau » hors de l'export (B6). **Non intégré**.
+
+**Demandes** : D12 (nouvelle) ; D9, D10, D11 inchangées. **Questions** : aucune nouvelle.

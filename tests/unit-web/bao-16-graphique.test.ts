@@ -113,11 +113,36 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
     expect(await dashboardExportSections(hidden, 'p')).not.toContain('budgetChart');
   });
 
-  it('la note « Les graphiques ne sont pas dans le fichier » a disparu ; le graphique du budget est annoncé avec l’encart', () => {
-    const shown = dashboardExportText(dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version }));
+  const NOTE = 'Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.';
+
+  it('la note « Les graphiques ne sont pas dans le fichier » a disparu ; le graphique du budget est annoncé avec l’encart', async () => {
+    state.allowed = new Set(['finance.budget']);
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    const shown = dashboardExportText(plan, await dashboardExportSections(plan, 'p'));
     expect(shown.notes.join(' ')).not.toMatch(/graphiques ne sont pas/i);
-    expect(shown.notes).toContain('Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.');
-    const hidden = dashboardExportText(dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version }));
+    expect(shown.notes).toContain(NOTE);
+    const hiddenPlan = dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version });
+    const hidden = dashboardExportText(hiddenPlan, await dashboardExportSections(hiddenPlan, 'p'));
     expect(hidden.notes.join(' ')).not.toMatch(/graphique/i);
+  });
+
+  // Relance 3 (relecture de niveau 3 d'E5, m3) : la note suit les lectures **envoyées** au serveur (`dashboardExportSections`,
+  // même plan, mêmes droits), jamais la seule présence de l'encart.
+  it('m3 — compte sans lecture du budget : la boîte n’annonce pas le graphique ; avec la lecture, elle l’annonce', async () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    expect(plan.cards.some((c) => c.kind === 'module' && c.key === 'finance')).toBe(true);
+    state.allowed = new Set(['phases.overview', 'risks.register']);
+    const without = dashboardExportText(plan, await dashboardExportSections(plan, 'p'));
+    expect(without.notes.join(' ')).not.toMatch(/graphique/i);
+    state.allowed = new Set(['finance.budget']);
+    expect(dashboardExportText(plan, await dashboardExportSections(plan, 'p')).notes).toContain(NOTE);
+    // Sections reçues sans `budgetChart` (lecture refusée) : pas de note, quel que soit l'encart affiché.
+    expect(dashboardExportText(plan, ['budget']).notes).not.toContain(NOTE);
+  });
+
+  it('m3 — le bouton calcule la note et l’envoi par la même promesse de sections (aucun droit relu à part)', () => {
+    const src = fs.readFileSync('src/renderer/components/print/DashboardExportButton.tsx', 'utf8');
+    expect(src.match(/dashboardExportSections\(plan, project\.id\)/g)).toHaveLength(1);
+    expect(src).not.toMatch(/permissionFor\('finance\.budget'/);
   });
 });

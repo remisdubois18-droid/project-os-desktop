@@ -137,6 +137,58 @@ describe('E5 — modèle de graphique du noyau : validation', () => {
     expect(refused(model({ categoryNoun: ['montant'] }))).toBe('VALIDATION');
   });
 
+  // Relance 3 (relecture de niveau 3 d'E5, m1) : la borne est contrôlée sur la longueur, puis la liste est copiée ; une
+  // copie par l'itérateur passerait la borne (tableau de 2 éléments dont l'itérateur en rend 5 000).
+  it('m1 — itérateur piégé : la borne vaut pour la copie (copie par index, jamais par l’itérateur)', () => {
+    const trapped = <T,>(shown: T[], yielded: T[]): T[] => {
+      const a = [...shown];
+      Object.defineProperty(a, Symbol.iterator, { value: function* () { yield* yielded; } });
+      return a;
+    };
+    const many = Array.from({ length: 5000 }, (_, i) => `C${i}`);
+    // Constat de la relecture : catégories piégées et 5 000 valeurs → 5 000 catégories admises (SVG de 2,3 Mo). Refusé.
+    expect(refused(model({ categories: trapped(['Prévu', 'Engagé'], many), series: series({ values: many.map(() => 1) }) }))).toBe('VALIDATION');
+    // Valeurs piégées : seules les deux valeurs comptées sont copiées.
+    const out = checkChartModel(model({ series: series({ values: trapped([1, 2], many.map(() => 1)) }) }));
+    expect(out.categories).toEqual(['Prévu', 'Engagé']);
+    expect(out.series[0]!.values).toEqual([1, 2]);
+    expect(chartSvg(out).svg.length).toBeLessThan(20_000);
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ key: `s${i}`, label: `S${i}`, tone: 'planned', values: [1, 2] }));
+    expect(checkChartModel(model({ series: trapped(series(), fifty) })).series).toHaveLength(1);
+    // Longueur qui n'est pas un entier (liste mandataire) : refusée, jamais lue comme 0 (borne basse contournée).
+    const liar = new Proxy(['Prévu', 'Engagé'], { get: (t, k, r) => (k === 'length' ? 'beaucoup' : Reflect.get(t, k, r)) });
+    expect(refused(model({ categories: liar, series: series({ values: [] }) }))).toBe('VALIDATION');
+  });
+
+  // Relance 3 (m2) : caractères invisibles ou trompeurs refusés dans tout libellé, famille par famille (même liste que le
+  // noyau : `CONTROL_CHARS` de `domain/board-print.ts`, marques de direction de `domain/project-relay.ts`, largeur nulle de
+  // `domain/board-paste.ts`, non-caractères et moitiés isolées de `documents/xml.ts`).
+  const FAMILIES: [string, string[]][] = [
+    ['contrôles C0', ['\u0000', '\u0001', '\t', '\r', '\u001f']],
+    ['contrôles C1', ['\u007f', '\u0080', '\u0085', '\u009b', '\u009f']],
+    ['marques bidirectionnelles', ['‪', '‫', '‬', '‭', '‮', '⁦', '⁧', '⁨', '⁩', '‎', '‏', '؜']],
+    ['largeur nulle', ['​', '‌', '‍', '⁠', '﻿']],
+    ['séparateur de ligne U+2028', [' ']],
+    ['séparateur de paragraphe U+2029', [' ']],
+    ['non-caractères U+FFFE et U+FFFF', ['￾', '￿']],
+    ['moitiés isolées de paire', ['\ud800', '\udbff', '\udc00', '\udfff', '\udc00\ud800']],
+  ];
+  it.each(FAMILIES)('m2 — %s : refusés (titre, catégorie, série, devise)', (_family, chars) => {
+    for (const c of chars) {
+      const bad = `Pré${c}vu`;
+      const at = `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+      expect(refused(model({ title: bad })), `titre ${at}`).toBe('VALIDATION');
+      expect(refused(model({ categories: [bad, 'Engagé'] })), `catégorie ${at}`).toBe('VALIDATION');
+      expect(refused(model({ series: series({ label: bad }) })), `série ${at}`).toBe('VALIDATION');
+      expect(refused(model({ unit: { kind: 'amount', currency: `E${c}` } })), `devise ${at}`).toBe('VALIDATION');
+    }
+  });
+  it('m2 — texte ordinaire admis : accents, apostrophe typographique, tiret, espace insécable, paire complète (emoji)', () => {
+    for (const ok of ['Réalisé', 'l’été', 'Enveloppe – 2026', '17 000', '17 000', 'Prévu 💶', 'Montant 𝔸']) {
+      expect(refused(model({ categories: [ok, 'Engagé'] })), ok).toBe('accepté');
+    }
+  });
+
   it('le message de refus ne recopie jamais le texte reçu', () => {
     try {
       checkChartModel(model({ title: '<script>alert(1)</script>' }));
@@ -237,6 +289,17 @@ describe('E5 — figure « graphique » de `printHtml`', () => {
     expect(code(baseDoc([chartFigure()]))).toBe('imprimé');
   });
 
+  // Relance 3 (m4, mutation E2) : les cellules du tableau équivalent passent par l'échappement de `printHtml`.
+  it('tableau équivalent : `&` et `<` d’une cellule échappés (libellé admis par la validation)', () => {
+    const html = printHtml(baseDoc([chartFigure(model({ categories: ['R&D < 5', 'A<1'], unit: { kind: 'amount', currency: 'E&<2' } }))]));
+    const svgEnd = html.indexOf('</svg>');
+    const equivalent = html.slice(html.indexOf('<table>', svgEnd), html.indexOf('</table>', svgEnd));
+    expect(equivalent).toContain('<td>R&amp;D &lt; 5</td>');
+    expect(equivalent).toContain('<td>A&lt;1</td>');
+    expect(equivalent).toContain(`<td>${formatAmount(17000)} E&amp;&lt;2</td>`);
+    expect(equivalent).not.toMatch(/R&D|<1|&<2/);
+  });
+
   it('titre de figure hostile : échappé', () => {
     const html = printHtml(baseDoc([chartFigure(model(), '<script>x</script>')]));
     expect(html).not.toContain('<script>');
@@ -300,6 +363,17 @@ describe('E5 — tableau de bord : le graphique du budget', () => {
       expect(html).not.toMatch(/<svg|Graphique|Totaux du budget/);
       expect(JSON.stringify(printWorkbookRows(d))).not.toMatch(/Graphique|Totaux du budget/);
     }
+  });
+
+  // Relance 3 (m4, mutation D3) : la figure suit l'encart « Budget » du plan, jamais le seul budget lu.
+  it('encart « Budget » masqué : pas de figure, même budget lu et graphique demandé', () => {
+    const hidden = overlay({ hidden: ['module:finance'] });
+    const d = dash({ budget: summary(), budgetChart: true }, hidden);
+    expect(d.figures ?? []).toEqual([]);
+    expect(printHtml(d)).not.toMatch(/<svg|Graphique du budget/);
+    expect(JSON.stringify(printWorkbookRows(d))).not.toMatch(/Graphique du budget|Totaux du budget/);
+    // Témoin : même entrée, encart affiché.
+    expect(dash({ budget: summary(), budgetChart: true }).figures).toHaveLength(1);
   });
 
   it('graphique non demandé, budget non configuré, aucune mesure : pas de figure (comme l’écran)', () => {
