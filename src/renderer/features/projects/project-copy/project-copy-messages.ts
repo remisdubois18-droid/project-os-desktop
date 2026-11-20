@@ -1,0 +1,94 @@
+/**
+ * Textes de « Dupliquer un projet… » (BAO-18, étape B ; UC-04, UC-05) : une seule source, en mots simples (« dupliquer », « élément », « statut »,
+ * « étape »). Ce qui est dit avant le clic est vrai (comparé au comportement par `bao18-duplication-api` et `bao18-duplication-ecrans`). Un nom cité
+ * est coupé par une fonction idempotente (`cutName`).
+ */
+import { cutName } from '../../../../core/domain/board-copy';
+import { PROJECT_COPY_ITEMS_MAX, PROJECT_COPY_SHIFT_MAX, type PlanSkipped } from '../../../../core/domain/project-copy';
+import type { ProjectCopyResult, ProjectCopyStage } from './project-copy-run';
+
+export const PROJECT_COPY_ENTRY = 'Dupliquer un projet…';
+export const PROJECT_COPY_TITLE = 'Dupliquer un projet';
+export const PROJECT_COPY_SOURCE = 'Projet à dupliquer';
+export const PROJECT_COPY_SOURCE_NONE = 'Aucun projet ne peut être dupliqué ici.';
+export const PROJECT_COPY_PICK = 'Choisissez le projet à dupliquer.';
+export const PROJECT_COPY_MODEL_HELP = 'Un projet clos ou archivé sert de modèle : choisissez-le dans la liste, il se duplique comme les autres.';
+export const PROJECT_COPY_NAME = 'Nom du projet neuf';
+export const PROJECT_COPY_NAME_REQUIRED = 'Donnez un nom au projet neuf.';
+export const PROJECT_COPY_NAME_TOO_LONG = 'Ce nom est trop long : 200 signes au plus.';
+export const PROJECT_COPY_TYPES = 'Éléments à dupliquer';
+export const PROJECT_COPY_TYPES_HELP = `Chaque élément part au statut de départ de la méthode. ${PROJECT_COPY_ITEMS_MAX} éléments au plus.`;
+export const PROJECT_COPY_NO_TYPE = 'Cette méthode n’a aucun type d’élément à dupliquer : seules la fiche et les étapes le seront.';
+export const PROJECT_COPY_DATES = 'Dates';
+export const PROJECT_COPY_DATES_KEEP = 'Garder les dates';
+export const PROJECT_COPY_DATES_SHIFT = 'Décaler les dates de';
+export const PROJECT_COPY_DATES_DAYS = 'jours du calendrier';
+export const PROJECT_COPY_DATES_CLEAR = 'Vider les dates';
+export const PROJECT_COPY_DATES_HELP = `Le choix s’applique aux dates des éléments et aux fins prévues des étapes ; la fiche du projet garde les siennes. Le décalage compte les jours du calendrier (de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}), pas les jours de travail. Une date obligatoire n’est jamais vidée.`;
+export const PROJECT_COPY_SUBMIT = 'Dupliquer';
+export const PROJECT_COPY_CANCEL = 'Annuler';
+export const PROJECT_COPY_STOP = 'Arrêter';
+export const PROJECT_COPY_CLOSE = 'Fermer';
+export const PROJECT_COPY_OPEN = 'Ouvrir le projet';
+export const PROJECT_COPY_LOADING = 'Lecture du projet…';
+
+/** Ce qui est copié, dit avant le clic. */
+export const PROJECT_COPY_COPIED: readonly string[] = [
+  'La même méthode, dans la même version ; la fiche du projet et sa description (sans le code).',
+  'Les éléments des types cochés : titre, informations saisies, étape, étiquettes, listes à cocher (cases décochées).',
+  'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
+  'Les fins prévues des étapes.',
+];
+
+/** Ce qui n'est jamais copié, dit avant le clic. */
+export const PROJECT_COPY_NEVER: readonly string[] = [
+  'Les statuts : chaque élément part au statut de départ.',
+  'L’historique, les commentaires, les pièces jointes, les documents et leurs versions.',
+  'Les réunions, les décisions de jalon et les références (lignes de base).',
+  'Le budget, les temps passés, les automatisations et les répétitions.',
+  'Les rôles de projet et les droits : le projet neuf est à vous.',
+  'Les colonnes propres du tableau : le projet neuf a les colonnes de départ.',
+  'Les dépendances vers un autre projet.',
+];
+
+export const PROJECT_COPY_PARTIAL_PROMISE = 'La duplication n’est pas d’un seul tenant : si elle s’arrête, le projet neuf reste en partie créé, vous l’ouvrez pour le compléter ou le supprimer. Le projet d’origine n’est jamais modifié.';
+
+export const PROJECT_COPY_STEP: Record<ProjectCopyStage, string> = {
+  project: 'Duplication en cours : création du projet',
+  phases: 'Duplication en cours : fins prévues des étapes',
+  labels: 'Duplication en cours : étiquettes',
+  items: 'Duplication en cours : éléments',
+  refs: 'Duplication en cours : informations qui renvoient à un autre élément',
+  links: 'Duplication en cours : dépendances',
+};
+export const projectCopyProgress = (done: number, total: number): string => `Duplication en cours : ${done} éléments sur ${total}`;
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
+
+/** Ce qui n'a pas été copié par règle ou par choix (une phrase par cas non nul). */
+export function skippedSentences(s: PlanSkipped): string[] {
+  const out: string[] = [];
+  if (s.notChosen > 0) out.push(`${plural(s.notChosen, 'élément d’un type non coché (ou réunion) n’est', 'éléments de types non cochés (ou réunions) ne sont')} pas dupliqué${s.notChosen > 1 ? 's' : ''}.`);
+  if (s.parentsAtRoot > 0) out.push(`${plural(s.parentsAtRoot, 'élément est rangé', 'éléments sont rangés')} à la racine : leur parent n’est pas dupliqué.`);
+  if (s.refsCleared > 0) out.push(`${plural(s.refsCleared, 'information qui renvoyait', 'informations qui renvoyaient')} à un élément non dupliqué ${s.refsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
+  if (s.projectRefsCleared > 0) out.push(`${plural(s.projectRefsCleared, 'information de la fiche qui renvoyait', 'informations de la fiche qui renvoyaient')} à un élément du projet d’origine ${s.projectRefsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
+  if (s.requiredDatesKept > 0) out.push(`${plural(s.requiredDatesKept, 'date obligatoire est gardée', 'dates obligatoires sont gardées')} : elle${s.requiredDatesKept > 1 ? 's' : ''} ne se vide${s.requiredDatesKept > 1 ? 'nt' : ''} pas.`);
+  if (s.linksOutside > 0) out.push(`${plural(s.linksOutside, 'dépendance vers un autre projet ou un élément non dupliqué n’est', 'dépendances vers un autre projet ou un élément non dupliqué ne sont')} pas reprise${s.linksOutside > 1 ? 's' : ''}.`);
+  if (s.linksOtherKind > 0) out.push(`${plural(s.linksOtherKind, 'lien d’un autre genre qu’une dépendance n’est', 'liens d’un autre genre qu’une dépendance ne sont')} pas repris.`);
+  return out;
+}
+
+/** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
+export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
+  const shown = cutName(r.project?.name ?? name, 60);
+  if (r.project === null) return `Le projet n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`;
+  const skipped = skippedSentences(r.skipped);
+  const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';
+  if (r.complete) {
+    const parts = [plural(r.itemsDone, 'élément', 'éléments'), plural(r.linksDone, 'dépendance', 'dépendances'), plural(r.phasesDone, 'fin d’étape prévue', 'fins d’étape prévues')];
+    return `Le projet « ${shown} » est créé : ${parts.join(', ')}.${tail}`;
+  }
+  const why = r.failure ? ` ${r.failure.message}` : '';
+  const stopped = r.stopped ? 'La duplication est arrêtée' : 'La duplication n’est pas finie';
+  return `${stopped} : ${r.itemsDone} éléments sur ${r.itemsTotal} sont faits, ${r.linksDone} dépendances sur ${r.linksTotal}.${why} Le projet « ${shown} » existe en partie : ouvrez-le pour le compléter ou le supprimer. Le projet d’origine n’a pas changé.`;
+}
