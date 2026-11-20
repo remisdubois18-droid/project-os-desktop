@@ -10,7 +10,7 @@
 - **Registre** : la fonction `ERGO.ecran-projet` est tenue par COORD (état intégré). Ce chantier n'en prend pas la
   responsabilité sans écrit : transfert d'une sous-fonction ou passage borné, à écrire par la coordination avant le
   lancement (Demande 1).
-- **État** : actif (étape 1, livrée sur `claude/onglets-plus-aide-essai` le 2026-11-20, à intégrer) — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
+- **État** : actif (étape 1, livrée sur `claude/onglets-plus-aide-essai` le 2026-11-20, relances 1 et 2 du même jour ; à relire et à intégrer) — fiche écrite le 2026-11-19 (question au propriétaire), corrigée le 2026-11-20 (D-260) après relecture ;
   chaque étape passe à « actif » à son lancement.
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen, **pour chaque étape**. Étape 1 : adaptation large mais mécanique
   des essais, plus une garde statique. Étape 2 : composant partagé d'interface, accessibilité (clavier, lecteur d'écran,
@@ -373,3 +373,135 @@ du passage borné (seuls les `*.spec.ts`) : à faire par la coordination ou à a
 
 **Points ouverts.** Demande 2 (règle dans `docs/DEVELOPMENT.md`) et Demande 3 (livraison aux sessions actives) restent à la
 coordination ; Demande 4 : liste ci-dessus. L'étape 2 n'est pas commencée.
+
+### Étape 1 — relance 1 (2026-11-20, commit `21f6313b`, écrite par la relance 2)
+
+La relance 1 a poussé son code sans journal (message du commit : « Série e2e « après » et journal à suivre dans le commit
+suivant ») ; ce commit-là n'existe pas. Ce qui suit est relevé dans `git diff 292d0a3 21f6313` ; **aucune sortie e2e de
+la relance 1 n'est conservée**.
+
+**Ce qu'elle a fait (résultat vérifié dans le diff).**
+- Garde : refus nouveaux du nom en variable (`{ name }`, `{ name: nom }`, gabarit), de l'aide locale qui renvoie
+  `getByRole('tab', …)` et du sélecteur `[role="tab"]` ; exceptions écrites nouvelles : `sm29-accessibilite` (`[role="tab"]`
+  ×1, nom en variable ×2), `sm29-petit-ecran` et `sm09-frise-etapes` (nom en variable, Studio), `helpers/sm29-releves.ts`
+  (relevé de page), `bao13-modeles-livrables` (deux onglets « Documents », `data-tab`), `providers-meeting-source`
+  (« Propositions » de la réunion).
+- `EN_ATTENTE_CHANTIERS_ACTIFS` réduite à `bao4-temps.spec.ts` (décision de l'orchestrateur, D-261 : les autres chantiers
+  relevés n'ont plus de session ouverte) ; leurs e2e adaptés par le passage borné, avec les deux aides accordées
+  `helpers/t6-colonnes.ts` et `helpers/tl2-menus.ts`.
+- Aide : bouton « Plus » cherché dans le conteneur de la barre (`conteneurBarre`), menu lu par son `aria-controls`,
+  attente par `toPass` sans limite propre.
+- **Fichiers** : 64 (60 `*.spec.ts`, les deux aides accordées, l'aide commune, la garde) : `bao-7-meteo`, `bao10-marches`,
+  `bao12-plan`, `bao12-raci`, `bao12-registre-carte`, `bao12-reprise`, `bao14-recette`, `bao19-burndown`, `bao19-sprints`,
+  `bao2-arbre`, `bao21-mentions`, `bao22-analyses`, `bao26-jalons`, `bao26-trois-points`, `bao3-gantt`, `bao5-ressources`,
+  `bao8-budget-complet`, `bao9-envoi-courriel`, `changements-fins`, `changements`, `documents-dossier-partage`,
+  `documents-exemple`, `documents-export-pdf`, `documents-export-vues`, `documents-macros`, `documents-one`,
+  `documents-pdf`, `documents-pieces`, `documents-xlsb`, `documents`, `editeur-description`, `editeur-liens`,
+  `gantt-liens`, `ia-ref-champ-reference`, `pil-boutons-droits`, `pil-champ-personne`, `pil-voir-tout`, `plan-pdf-frise`,
+  `providers-assistant-projet`, `providers-assistants-accord`, `providers-meeting-source`, `providers`, `raid-decisions`,
+  `raid-revue`, `raid`, `schemas-t2-carte-reliee`, `schemas-t2-carte`, `schemas-t2b-tache`, `schemas-t3-procedure`,
+  `schemas-t4-exports`, `sync-capacites`, `t8-calendrier-semaine`, `t8-liste-etiquettes`, `t8-planning-echelle-couloirs`,
+  `t8-repartition-tableau-de-bord`, `tl1-tableau-libre-dates`, `tl3-filtres-complets`, `tl3b-export-choix`,
+  `tl3c-export-vues`, `w3-1-parcours-sans-ia` (`.spec.ts`).
+- **Défaut relevé par la relecture (B1)** : 21 clics sur d'autres barres remplacés par `ongletProjet` (corrigés par la
+  relance 2, ci-dessous).
+
+**I1 de la relecture de l'étape 1 — les 6 fichiers sortis de la série.** La série « avant » de l'étape 1 comptait 175
+fichiers candidats, la série « après » les 169 fichiers modifiés : les deux séries n'étaient pas les mêmes. Cinq des six
+fichiers sortis se retrouvent par le dépôt : les fichiers d'exception d'autres barres, non modifiés et donc absents de la
+série « après » (`dashboard`, `sm09-frise-etapes`, `sm23-essai-scenarios`, `sm30-tests-a-e`, `bao17-feuille-de-route`) ;
+le sixième ne se retrouve pas (la liste des 175 n'a pas été écrite). La relance 1 n'a laissé aucune comparaison sur une
+même série. **La relance 2 la fait (ci-dessous)**, sur une série unique écrite fichier par fichier.
+
+### Étape 1 — relance 2 (2026-11-20, depuis `21f6313b`)
+
+Aucun fichier de `src/` (`git diff --name-only 63d001d -- src` : 0). `tests/e2e/bao4-temps.spec.ts` laissé en attente
+(non touché).
+
+**B1 — clics d'autres barres rétablis (21 lignes, 13 fichiers).** Chaque ligne revient **mot pour mot** à la base
+`63d001d9` (`git diff 63d001d -- tests/e2e` ne montre plus aucune ligne sur ces libellés) : Studio, réglages de l'éditeur
+de méthode (`DraftEditor.tsx` l. 54-65) : « Types d'éléments » ×8 (`raid:27`, `bao26-jalons:68`, `bao26-trois-points:50`,
+`bao10-marches:198`, `bao12-registre-carte:55`, `bao19-sprints:60`, `changements:37`, `pil-champ-personne:54`),
+« Étapes » (`pil-champ-personne:49`), « Modules » (`bao8-budget-complet:58`) ; portefeuille, « Charge partagée » ×3
+(`pil-boutons-droits:123`, `sync-capacites:407`, `sync-capacites:456`) ; sous-onglets de « Parties prenantes »
+(`StakeholdersTab.tsx` l. 205-209) : « Registre et carte » ×2 (`bao12-raci:171,190`), « Matrice RACI » ×3
+(`bao12-raci:49,84,160`), « Plan de communication » ×3 (`bao12-raci:175`, `bao12-plan:52,95`).
+**Recherche complète faite par la relance 2** : tous les appels `ongletProjet(<page>, '<libellé>')` de `tests/e2e`
+(51 libellés distincts) comparés à `libellesProjet()` de la garde (75 libellés, lus dans le code) : hors de cette liste,
+seuls les 21 ci-dessus. Les trois autres libellés absents de la liste sont des vues créées dans l'essai, donc des onglets
+du projet (`Registre des marchés` : vue de l'exemple recommandé, `core/procurement/recommended.ts:189` ; `Idées` :
+`t4-archiver-cartes:37` ; `Actions détaillées` : `documents-export-vues:42`). Les libellés partagés avec d'autres barres
+(« Tableau de bord » ×36, « Dépendances » ×6, « Propositions » ×1) et les 11 noms en variable ont été relus un par un dans
+leur contexte : tous visent la barre du projet.
+
+**Aide (`tests/e2e/helpers/onglets-projet.ts`).** `toPass({ timeout: 15 000 })` (limite propre, au lieu du délai de
+l'essai, 120 s) ; à l'échec, un message qui nomme l'onglet cherché, dit si la barre « Rubriques du projet » est absente ou
+liste les onglets présents, et finit par « L'aide ne sert qu'à la barre du projet… ». Nom partiel qui désigne plusieurs
+onglets : erreur **immédiate** qui les nomme (sans nouvel essai). Commentaire de `conteneurBarre` : aujourd'hui le
+parent de la liste est tout le conteneur de la page du projet, **point à resserrer à l'étape 2** (conteneur propre à la
+barre). Vérifié par un essai temporaire, non commité (`zz-aide-echecs.spec.ts`, joué puis retiré), sur le produit
+construit : 1 réussi (31,8 s) ; sorties réelles :
+- `ABSENTE 14996 ms : ongletProjet(« Kanban ») : après 15 s, la barre « Rubriques du projet » est absente de la page. L'aide
+  ne sert qu'à la barre du projet…`
+- `AUTRE BARRE 14183 ms : ongletProjet(« Types d'éléments ») : après 15 s, l'onglet cherché n'y est pas ; onglets
+  présents : « Tableau de bord », « Actions », « Kanban », … « Communications ». L'aide ne sert qu'à la barre du projet…`
+- `AMBIGU 17 ms : ongletProjet(« Ré ») : nom ambigu, 2 onglets de la barre du projet y répondent (« Réunions », « Registre
+  des réunions ») ; préciser le nom ou passer { exact: true }.`
+- puis `ongletProjet(page, 'Kanban', { exact: true })` réussit sur le même projet.
+
+**Garde (`tests/unit/onglets-projet-garde.test.ts`).**
+- B1 : `ongletProjet(<page>, '<libellé>')` refusé quand le libellé est dans `LIBELLES_AUTRES_BARRES`. C'est une liste
+  écrite et bornée (40 au plus), relevée dans le code : Studio (`DraftEditor.tsx`, `mots-methodes.ts`, `TrialPanel.tsx`),
+  portefeuille, parties prenantes, réunion, comptes, aide, espace d'équipe. Chaque entrée porte son fichier. Un essai
+  vérifie que le libellé y est encore écrit et qu'il n'est pas devenu un onglet du projet. Les libellés partagés avec la
+  barre du projet (« Tableau de bord », « Dépendances », « Cartes », « Propositions ») n'y sont pas : la garde ne peut pas
+  les départager, et c'est l'aide qui échoue alors vite et nommément.
+- I1 : refus de `[data-tab`, `[role="tablist"]` (ou `[role=tablist]`) et `getByRole('tablist')` sans nom (sans options,
+  ou options sans `name`). Exceptions écrites et bornées : `ux-garde-sortie` `[role="tablist"]` ×3 et `[data-tab` ×3 (l.
+  102, 103, 112 : essai au clavier UI-04, flèche, Entrée, Fin, `tabindex`, panneau relié ; à revoir à l'étape 2, car le
+  dernier onglet de la liste sera le dernier visible) ; `sm29-accessibilite` `tablist sans nom` ×1 (l. 73, même essai au
+  clavier que son exception `[role="tab"]`) ; `bao13-modeles-livrables` `[data-tab` ×1 (même ligne que son exception
+  `[role="tab"]`).
+- **Rouge d'abord** (garde nouvelle sur les 13 e2e de `21f6313`, remis de côté par `git stash`) :
+  `npx vitest run tests/unit/onglets-projet-garde.test.ts` → « Tests 2 failed | 7 passed (9) ». L'essai « aucun e2e
+  n'accède directement… » nomme les **21** lignes (`tests/e2e/raid.spec.ts:27 [autre barre : Types d'éléments] await
+  ongletProjet(page, 'Types d'éléments');` … `sync-capacites.spec.ts:456 [autre barre : Charge partagée]`, « expected 21
+  to be +0 »). L'autre échec, « nom en variable… », vient d'un essai existant dont la ligne `[role="tab"][data-tab=…]`
+  donne désormais aussi `[data-tab` : attente complétée (`10:[data-tab`).
+- **Vert ensuite** (e2e rétablis) : « Tests 9 passed (9) ».
+- **Mutations**, une à la fois, remises chaque fois ; chaque fois « Tests 1 failed | 8 passed (9) », ligne nommée :
+  M1, retrait des 4 exceptions I1 → 8 lignes nommées (`bao13:91 [[data-tab]`, `sm29-accessibilite:73 [tablist sans nom]`,
+  `ux-garde-sortie:102,103,112` ×2 motifs) ; M2, `raid.spec.ts:27` remis à `ongletProjet(page, 'Types d'éléments')` →
+  `raid.spec.ts:27 [autre barre : Types d'éléments]` ; M3, `page.locator('[data-tab="view:kanban"]').click()` ajouté à
+  `phases.spec.ts` → `phases.spec.ts:114 [[data-tab]` ; M4, `page.getByRole('tablist').first().focus()` →
+  `phases.spec.ts:114 [tablist sans nom]`. Après remise : 9 sur 9.
+
+**e2e, même série avant et après.** Série unique de **94 fichiers**, écrite ici : les 60 `*.spec.ts` de la relance 1
+(qui comprennent les 13 fichiers des 21 lignes de B1), les 31 e2e qui importent `helpers/t6-colonnes.ts` ou
+`helpers/tl2-menus.ts` (`bao18-repetition`, `cal-cadence-jours`, `cal-echeance-repetee-jours`, `cal-echeances-jours`,
+`cal-gestes-jours`, `corr-audit-47-kanban`, `corr-t12-reprise`, `d1b-kanban-colonnes`, `d2a-kanban-etiquettes-filtres`,
+`klibre-kanban-colonnes`, `t11-boutons`, `t11-echeance`, `t11-repetition`, `t12-comptes-limites`,
+`t12-echeances-comptes`, `t12-echeances`, `t12-plafond`, `t12-regles`, `t5-collage`, `t5-modeles`, `t6-copier-colonne`,
+`t6-glisser-colonnes`, `t6-inserer-colonne`, `t6-repli-colonnes`, `t6-trier-colonne`, `t9-copier-tableau`,
+`t9-exporter-projet`, `t9-imprimer-colonnes`, `t9-modeles-tableau`, `tl2-menus-droits`, `tl2-menus-tableau-colonne`), et
+les trois fichiers des exceptions I1 (`ux-garde-sortie`, `sm29-accessibilite`, `bao13-modeles-livrables`).
+`node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <les 94> --reporter=line`.
+- **Avant** : les 94 fichiers et les deux aides remis à leur état de `63d001d9` (`git checkout 63d001d -- …`, `src/`
+  identique) → **220 réussis, 4 échecs** (19,7 min) : `bao9-envoi-courriel:159` (l. 211, `[data-send-mail-sent]` « envoyé
+  avec la pièce jointe CR-R-1-v1.docx » introuvable), `documents-one:18` (« Le lecteur OneNote facultatif est absent »),
+  `editeur-description:490` (`toBe`, contenu de l'éditeur), `t8-planning-echelle-couloirs:222` (réglages du planning à
+  1280, échec connu).
+- **Après** : état commité de la relance 2 → **221 réussis, 3 échecs** (19,1 min) : `bao9-envoi-courriel:160` (même
+  cause, l. 212), `documents-one:19` (même cause, OneNote absent de ce conteneur), `t8-planning-echelle-couloirs:222`
+  (même échec connu, `toHaveAttribute`, attendu « false », reçu « true »). `editeur-description:490` passe après : il échouait
+  avant sur les fichiers de la base, sans lien avec la barre ; je n'en conclus rien de plus. Aucun échec nouveau.
+  `meetings.spec.ts` n'est pas dans la série (non touché par les relances 1 et 2) : non joué ici.
+- Hypothèse non vérifiée : l'échec de `bao9` (pièce jointe d'Outlook simulé) vient de ce conteneur ; il est le même avant
+  et après.
+
+**Commandes.** `npm run typecheck` au début (0 erreur) et à la fin (0 erreur) ; `npm run lint:boundaries` à la fin.
+
+**Points ouverts.** Relecture indépendante de la relance 2 ; `bao4-temps.spec.ts` (BAO-4) reste en attente, à adapter
+par l'orchestrateur à l'intégration ; étape 2 : resserrer `conteneurBarre` et revoir l'essai au clavier de
+`ux-garde-sortie` avec la barre ; Demandes 2 et 3 inchangées (coordination).
+
