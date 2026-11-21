@@ -10,7 +10,7 @@
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
+import type { TimesheetReviewPeriodRow, TimesheetReviewSettings, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
 import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
@@ -20,7 +20,7 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
-import { nonWorkedText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
@@ -30,10 +30,14 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
+import { NoteField } from './NoteField';
 import { ReplanView } from './ReplanView';
+import { lockedDays, refusalText } from './review';
+import { ReviewView } from './ReviewView';
 import {
   cancelledVarianceText,
   cellKey,
+  cellNote,
   cellText,
   closedGroupOpenByDefault,
   dayTotal,
@@ -42,6 +46,7 @@ import {
   FOOTER_WORDS,
   minePlannedText,
   nextEnabledRow,
+  otherUnitGridText,
   parseQuantity,
   personLine,
   plannedText,
@@ -51,6 +56,7 @@ import {
   varianceText,
   type Draft,
   type EntryPermission,
+  type NoteDraft,
 } from './model';
 
 interface Loaded {
@@ -61,6 +67,8 @@ interface Loaded {
   calendars: WorkcalCalendars | null;
   /** Droit de saisir les temps de la personne affichée dans ce projet (aperçu des droits du compte, jamais un appel « pour voir »). */
   entry: EntryPermission;
+  /** R-c : réglage de la validation des temps (tout lecteur du projet) et, au viseur, les états par personne et période. */
+  review: TimesheetReviewSettings;
 }
 
 const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -78,6 +86,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const { week, account } = data;
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(new Map());
+  // R-b : notes tapées, et la case dont la note s'affiche sous la grille (la dernière case qui a pris le curseur).
+  const [notes, setNotes] = useState<NoteDraft>(new Map());
+  const [active, setActive] = useState<{ itemId: string; day: string } | null>(null);
+  const noteId = `timesheets-note-${useId()}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const table = useRef<HTMLTableElement>(null);
@@ -95,7 +107,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const ordered = useMemo(() => [...groups.open, ...groups.closed], [groups]);
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
-  const changes = useMemo(() => draftChanges(week, draft), [week, draft]);
+  const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
+  // R-c : jours couverts par un visa posé (cases désactivées, phrase rattachée) ; périodes refusées de la personne, avec le motif.
+  const locks = useMemo(() => lockedDays(week.review), [week.review]);
+  const lockId = `timesheets-lock-${useId()}`;
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
   // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
@@ -107,6 +122,17 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       next.set(cellKey(itemId, day), text);
       return next;
     });
+  const typeNote = (itemId: string, day: string, text: string) =>
+    setNotes((prev) => {
+      const next = new Map(prev);
+      next.set(cellKey(itemId, day), text);
+      return next;
+    });
+  const activeRow = active ? week.rows.find((r) => r.itemId === active.itemId) ?? null : null;
+  const activeKey = active ? cellKey(active.itemId, active.day) : null;
+  const noteError = activeKey === null ? null : changes.noteWithoutTime.includes(activeKey) ? NOTE_NEEDS_TIME : changes.invalidNotes.includes(activeKey) ? NOTE_ONE_LINE : null;
+  const savedNotes = ordered.flatMap((row) => row.cells.flatMap((c) => (c.note ? [{ row, day: c.day, note: c.note }] : [])));
+  const blocked = changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
   /**
    * Flèches haut et bas : la même colonne, à la case active la plus proche (une case désactivée est sautée, elle ne prend pas le
    * curseur) ; Tab et Maj+Tab parcourent les cases dans l'ordre de lecture.
@@ -123,13 +149,14 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (changes.invalid.length > 0 || changes.entries.length === 0) return;
+    if (blocked || changes.entries.length === 0) return;
     setBusy(true);
     setError(null);
     try {
       const params = { projectId: week.projectId, entries: changes.entries };
       const r = own ? await callFor(account, 'timesheets.set', { ...params, expectedPersonId: person.id }) : await callFor(account, 'timesheets.setFor', { ...params, personId: person.id });
       setDraft(new Map());
+      setNotes(new Map());
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
       onSaved();
     } catch (err) {
@@ -150,8 +177,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       {week.days.map((d, k) => {
         const text = cellText(r, d, draft);
         const invalid = parseQuantity(text) === 'invalid';
+        const hasNote = cellNote(r, d, notes).trim() !== '';
         return (
-          <td key={d} className="timesheets-num">
+          <td key={d} className="timesheets-num" data-note={hasNote ? 'oui' : undefined}>
             <input
               type="text"
               inputMode="decimal"
@@ -159,15 +187,21 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               value={text}
               onChange={(e) => type(r.itemId, d, e.target.value)}
               onKeyDown={(e) => move(e, i, k)}
-              disabled={!writable || busy}
-              aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}`}
-              aria-describedby={access.reason ? reasonId : undefined}
+              onFocus={() => setActive({ itemId: r.itemId, day: d })}
+              disabled={!writable || busy || locks.has(d)}
+              aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}${hasNote ? ', avec une note' : ''}`}
+              aria-describedby={[access.reason ? reasonId : null, locks.has(d) ? lockId : null, writable ? noteId : null].filter(Boolean).join(' ') || undefined}
               aria-invalid={invalid ? true : undefined}
               data-row={i}
               data-day={k}
               maxLength={12}
               autoComplete="off"
             />
+            {hasNote && (
+              <span className="timesheets-note-mark" aria-hidden="true" title="Cette case porte une note">
+                ✎
+              </span>
+            )}
           </td>
         );
       })}
@@ -231,6 +265,52 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           </tfoot>
         </table>
       </div>
+      {locks.size > 0 && (
+        <p className="timesheets-note" role="note" id={lockId} data-timesheets="verrou">
+          {[...new Set(locks.values())].join(' ')} Jours verrouillés : {[...locks.keys()].map((d) => dayLongName(d)).join(', ')}. La réestimation du reste à faire reste possible.
+        </p>
+      )}
+      {(week.review?.refusals ?? []).map((r) => (
+        <p key={`${r.start}|${r.end}`} className="timesheets-note" role="note" data-timesheets="refus">
+          {refusalText(r)}
+        </p>
+      ))}
+      <div id={noteId} className="timesheets-note-zone">
+        {!writable ? (
+          // Lecture seule (cases désactivées) : les notes de la semaine sont listées, lues par la personne et le responsable seulement.
+          savedNotes.length > 0 && (
+            <div data-timesheets="notes-lues">
+              <p className="muted small">Notes de la semaine — {NOTE_READERS}</p>
+              <ul>
+                {savedNotes.map((n) => (
+                  <li key={`${n.row.itemId}|${n.day}`}>
+                    {n.row.ref} {n.row.title}, {dayLongName(n.day)} : {n.note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        ) : active && activeRow ? (
+          <NoteField
+            key={activeKey!}
+            id={`${noteId}-champ`}
+            label={`Note de la case ${activeRow.ref} ${activeRow.title}, ${dayLongName(active.day)}`}
+            value={cellNote(activeRow, active.day, notes)}
+            disabled={!writable || busy}
+            error={noteError}
+            onChange={(t) => typeNote(active.itemId, active.day, t)}
+          />
+        ) : (
+          <p className="muted small" data-timesheets="note-aide">
+            Note facultative : choisissez une case de la grille pour lire ou écrire sa note.
+          </p>
+        )}
+      </div>
+      {changes.noteWithoutTime.length > 0 && (
+        <p className="field-error" role="alert" data-timesheets="note-sans-temps">
+          {NOTE_NEEDS_TIME}
+        </p>
+      )}
       {changes.invalid.length > 0 && (
         <p className="field-error" role="alert">
           Une case contient autre chose qu’un nombre positif ou nul (exemple : 0,5) : corrigez-la avant d’enregistrer.
@@ -243,17 +323,23 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           ))}
         </ul>
       )}
-      {otherUnitText(week.otherUnitEntries, unit) && (
+      {otherUnitGridText(week.otherUnitEntries, unit) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite">
-          {otherUnitText(week.otherUnitEntries, unit)} Saisissez de nouveau la case pour l’enregistrer dans l’unité de la méthode.
+          {otherUnitGridText(week.otherUnitEntries, unit)}
         </p>
       )}
       {writable ? (
         <div className="timesheets-actions">
-          <Button type="submit" variant="primary" disabled={busy || changes.entries.length === 0 || changes.invalid.length > 0}>
+          <Button type="submit" variant="primary" disabled={busy || changes.entries.length === 0 || blocked}>
             Enregistrer la semaine
           </Button>
-          <Button onClick={() => setDraft(new Map())} disabled={busy || draft.size === 0}>
+          <Button
+            onClick={() => {
+              setDraft(new Map());
+              setNotes(new Map());
+            }}
+            disabled={busy || (draft.size === 0 && notes.size === 0)}
+          >
             Annuler les modifications
           </Button>
           <span className="muted small" aria-live="polite">
@@ -489,6 +575,12 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                 </td>
                 <td className="timesheets-num" data-col="realise">
                   {formatAmount(summary.totals.actual)} <span className="muted small">{FOOTER_WORDS.actual}</span>
+                  {summary.notReviewed !== undefined && (
+                    <span className="muted small" data-timesheets="non-vises">
+                      {' '}
+                      ({notReviewedText(summary.notReviewed, unit, formatAmount)})
+                    </span>
+                  )}
                 </td>
                 {showMine && <td />}
                 <td className="timesheets-num" data-col="reste">
@@ -564,7 +656,9 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
       // autre personne n'est rendue par le serveur qu'avec « Saisir les temps d'une autre personne » : c'est alors ce droit qui compte.
       const own = week.person !== null && week.person.id === week.self?.id;
       const entry = await permissionFor(own || !week.person ? 'timesheets.set' : 'timesheets.setFor', projectId);
-      return { account, week, summary, calendars, entry };
+      // R-c : lecture toujours permise (le service rend le réglage à tout lecteur du projet, les états au seul viseur).
+      const review = await callFor(account, 'timesheets.reviewSettings', { projectId });
+      return { account, week, summary, calendars, entry, review };
     },
     [projectId, weekOf, personId],
     concerns,
@@ -661,6 +755,46 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       <SummaryTable data={data} ctx={ctx} onChanged={reload} />
+      <ReviewSection data={data} ctx={ctx} onChanged={reload} />
     </div>
+  );
+}
+
+/** R-c — section « Validation des temps » : appels du réglage et des décisions, sous le compte lu au chargement ; aucun appel « pour voir ». */
+function ReviewSection({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectContext; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const ids = useId();
+  const projectId = ctx.project.id;
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+      toast.success(done);
+      onChanged();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const target = (r: TimesheetReviewPeriodRow) => ({ projectId, personId: r.personId, start: r.start, end: r.end });
+  return (
+    <>
+      <ErrorBanner error={error} title="Validation non enregistrée." />
+      <ReviewView
+        ids={ids}
+        settings={data.review}
+        unit={data.summary.unit ?? ''}
+        writable={projectWritable(ctx.project)}
+        busy={busy}
+        onSettings={(mode: ReviewMode, period: ReviewPeriod) => run(() => callFor(data.account, 'timesheets.setReviewSettings', { projectId, mode, period }), 'Réglage de la validation des temps enregistré')}
+        onApprove={(r) => run(() => callFor(data.account, 'timesheets.approve', target(r)), 'Période visée')}
+        onUnapprove={(r) => run(() => callFor(data.account, 'timesheets.unapprove', target(r)), r.state === 'approved' ? 'Visa retiré' : 'Refus retiré')}
+        onRefuse={(r, reason) => run(() => callFor(data.account, 'timesheets.refuse', { ...target(r), reason }), 'Période refusée')}
+      />
+    </>
   );
 }

@@ -511,6 +511,19 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'timesheets.setRemaining': w('Réestimer le reste à faire d’un élément dont on a la charge', 'items', project()),
   'timesheets.setFor': w('Saisir les temps d’une autre personne (et lire le détail de toutes)', 'finance', project()),
   'timesheets.erasePerson': w('Effacer les temps d’une personne retirée de la liste', 'finance', project()),
+  // Relance D-264, R-c (D-264 question 3, D-265 questions 19 et 20) — visa au choix par projet. Le réglage (mode, période) se lit par tout
+  // lecteur du projet : lecture toujours permise, le service refuse sans signe d'existence un compte qui ne lit pas le projet. Régler,
+  // viser, retirer et refuser : écritures du groupe « Budget et charge », portée : le projet. Le « chef de projet » qui vise est lu comme
+  // le compte qui tient « Saisir les temps d'une autre personne » (question 18 renvoyée) : le service exige ce droit **et** « Viser les
+  // temps » pour viser comme pour lire les états (m6). Aucun groupe ni rôle nouveau ; aucun préréglage changé.
+  'timesheets.reviewSettings': {
+    ...always('Lire le réglage de la validation des temps d’un projet', 'finance', 'Le service rend le mode et la période à tout lecteur du projet et refuse un projet non lu comme un projet inconnu ; les états par personne exigent « Saisir les temps d’une autre personne » et « Viser les temps » sur le projet.'),
+    callerChecked: true,
+  },
+  'timesheets.setReviewSettings': w('Régler la validation des temps d’un projet (pas de validation, ou visa et sa période)', 'finance', project()),
+  'timesheets.approve': w('Viser les temps d’une personne sur une période', 'finance', project()),
+  'timesheets.unapprove': w('Retirer le visa ou le refus des temps d’une personne', 'finance', project()),
+  'timesheets.refuse': w('Refuser les temps d’une personne sur une période, avec un motif', 'finance', project()),
   /* BAO-4 — fin du bloc du chantier */
   /* ---------------------------------------------------------------- BAO-5 — Ressources (module `resources`), début du bloc du chantier */
   // Taux d'une personne et coûts : données personnelles (un coût divisé par une charge donne un taux). Le droit d'écrire les taux
