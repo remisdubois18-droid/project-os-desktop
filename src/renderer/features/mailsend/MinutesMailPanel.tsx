@@ -96,8 +96,8 @@ export function MinutesMailForm(props: {
   account: AccountPin;
   versions: PublishedVersion[];
   minutes: MinutesReadState;
-  /** Phrases réglées (R-2) ; absentes : la phrase du produit. */
-  phrases?: MinutesPhraseSettings | null;
+  /** Phrases réglées (R-2) ; absentes : la phrase du produit ; `reading` : le champ attend leur lecture (m5). */
+  phrases?: (MinutesPhraseSettings & { reading?: boolean }) | null;
   onReload: () => void;
 }) {
   const uid = useId();
@@ -120,6 +120,7 @@ export function MinutesMailForm(props: {
   // Phrase type : la version citée est celle jointe ; le texte la suit tant que la personne n'y a pas touché.
   const text = usePhraseBody(
     minutesMailBody({ projectName: props.projectName, projectCode: props.projectCode, meetingTitle: props.meetingTitle, version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }, props.phrases),
+    props.phrases?.reading === true,
   );
   const body = text.body;
   const to = recipientsOf(toText);
@@ -208,7 +209,7 @@ export function MinutesMailForm(props: {
                 <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
               </FormField>
               <FormField label="Texte" htmlFor={`${uid}-body`} hint="Texte du message, envoyé tel quel, en texte brut. Le compte rendu publié est joint.">
-                <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => text.edit(e.target.value)} />
+                <textarea id={`${uid}-body`} rows={5} value={body} disabled={props.phrases?.reading === true} onChange={(e) => text.edit(e.target.value)} />
               </FormField>
               <PhraseRestore touched={text.touched} disabled={busy} onRestore={text.restore} />
               <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">
