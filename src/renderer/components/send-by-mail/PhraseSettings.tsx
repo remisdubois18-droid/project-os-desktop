@@ -15,9 +15,12 @@
  * personne modifie le champ **n'efface pas** sa modification : l'écran dit en une phrase qu'une version plus récente est
  * arrivée et propose de la reprendre ; « Régler » enregistre alors le brouillon par-dessus la version reçue, en le sachant.
  * Le brouillon n'est remis à la phrase réglée qu'après un enregistrement réussi d'ici, ou à la demande.
+ *
+ * Après un enregistrement réussi (relance 2 de R-2), le champ garde ce qui vient d'être écrit : la réponse `{ body, rev }`
+ * tient lieu de ce niveau jusqu'au retour d'une relecture aussi récente (`phrasesShown`), sans repasser par l'ancienne phrase.
  */
 import { useId, useState } from 'react';
-import type { MailPhrases } from '../../../core/contracts/api/mailsend';
+import type { MailPhrases, MailPhraseWrite } from '../../../core/contracts/api/mailsend';
 import { chosenMinutesPhrase, MINUTES_MAIL_PHRASES, MINUTES_PHRASE_SOURCE_LABELS, minutesPhraseProblem, type MinutesPhraseSettings, type MinutesPhraseSource } from '../../../core/connectors/send-choice';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
@@ -186,6 +189,18 @@ export function PhraseSettingsForm(props: {
   );
 }
 
+/**
+ * Réglages montrés : ceux lus, sauf le niveau qui vient d'être écrit d'ici, tant que la relecture n'a pas rapporté une révision
+ * au moins aussi récente (l'auteur et la date de la nouvelle phrase arrivent avec la relecture).
+ */
+export function phrasesShown(phrases: MailPhrases, level: PhraseLevel, written: MailPhraseWrite | null): MailPhrases {
+  if (!written) return phrases;
+  const read = level === 'project' ? phrases.project : phrases.workspace;
+  if (read && read.rev >= written.rev) return phrases;
+  const fresh = { body: written.body, rev: written.rev, updatedAt: null, updatedBy: null };
+  return level === 'project' ? { ...phrases, project: fresh } : { ...phrases, workspace: fresh };
+}
+
 interface Loaded {
   phrases: MailPhrases | null;
   canSet: boolean;
@@ -206,6 +221,9 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Dernière écriture réussie d'ici, avec son niveau et son projet (une autre page du même composant ne la reprend pas).
+  const [written, setWritten] = useState<(MailPhraseWrite & { level: PhraseLevel; projectId: string | undefined }) | null>(null);
+  const ownWrite = written && written.level === props.level && written.projectId === projectId ? written : null;
   const data = q.data;
   if (!data?.phrases) return null;
   const save = async (body: string | null, rev: number): Promise<boolean> => {
@@ -213,8 +231,9 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
     setError(null);
     setNotice(null);
     try {
-      if (props.level === 'project') await callFor(data.account, 'mailsend.setProjectPhrase', { projectId: props.projectId, body, rev });
-      else await callFor(data.account, 'mailsend.setWorkspacePhrase', { body, rev });
+      const done =
+        props.level === 'project' ? await callFor(data.account, 'mailsend.setProjectPhrase', { projectId: props.projectId, body, rev }) : await callFor(data.account, 'mailsend.setWorkspacePhrase', { body, rev });
+      setWritten({ level: props.level, projectId, ...done });
       setNotice(body === null ? 'Réglage retiré.' : 'Phrase enregistrée.');
       q.reload();
       return true;
@@ -227,15 +246,30 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
   };
   // Clé : le niveau et le projet seulement, jamais la révision : une phrase reçue d'un autre poste ne remet pas le champ
   // (m4) ; le formulaire le dit et propose de la reprendre.
-  return <PhraseSettingsForm key={`${props.level}-${projectId ?? ''}`} level={props.level} phrases={data.phrases} canSet={data.canSet} busy={busy} error={error} notice={notice} onSave={save} />;
+  return <PhraseSettingsForm key={`${props.level}-${projectId ?? ''}`} level={props.level} phrases={phrasesShown(data.phrases, props.level, ownWrite)} canSet={data.canSet} busy={busy} error={error} notice={notice} onSave={save} />;
+}
+
+/** Phrases réglées lues par un panneau d'envoi, et l'attente de la première lecture (m5). */
+export interface MinutesPhrasesRead extends MinutesPhraseSettings {
+  /** Première lecture pas encore revenue : le champ attend (ni phrase du produit, ni texte provisoire). */
+  reading: boolean;
 }
 
 /**
- * Phrases réglées pour le projet (R-2), lues par `callIfAllowed` : `null` tant qu'elles ne sont pas lues ou sans droit de
- * lecture (la phrase du produit sert alors). Relues quand une phrase est réglée, ici ou reçue d'un autre poste.
+ * « En lecture » (rien lu encore) distinct de « sans droit » (`callIfAllowed` rend `null`) et d'un échec : dans ces deux cas,
+ * rien n'est réglé pour ce compte et la phrase du produit sert, comme avant. Une relecture après un avis garde les réglages lus.
  */
-export function useMinutesPhrases(projectId: string): MinutesPhraseSettings | null {
-  const q = useQuery(() => callIfAllowed('mailsend.phrase', { projectId }, projectId), [projectId], phraseNotice);
+export function minutesPhrasesRead(q: { data: MailPhrases | null | undefined; loading: boolean }): MinutesPhrasesRead {
   const d = q.data;
-  return d ? { project: d.project?.body ?? null, workspace: d.workspace.body } : null;
+  if (d) return { project: d.project?.body ?? null, workspace: d.workspace.body, reading: false };
+  return { project: null, workspace: null, reading: d === undefined && q.loading };
+}
+
+/**
+ * Phrases réglées pour le projet (R-2), lues par `callIfAllowed` ; sans droit de lecture, la phrase du produit sert. Relues
+ * quand une phrase est réglée, ici ou reçue d'un autre poste.
+ */
+export function useMinutesPhrases(projectId: string): MinutesPhrasesRead {
+  const q = useQuery(() => callIfAllowed('mailsend.phrase', { projectId }, projectId), [projectId], phraseNotice);
+  return minutesPhrasesRead(q);
 }
