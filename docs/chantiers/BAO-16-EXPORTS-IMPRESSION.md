@@ -1321,3 +1321,25 @@ pas le cas « budget lu mais non configuré ou sans mesure », où le serveur ne
 tableau » hors de l'export (B6). **Non intégré**.
 
 **Demandes** : D12 (nouvelle) ; D9, D10, D11 inchangées. **Questions** : aucune nouvelle.
+
+### 2026-11-21 — relance 4 (m6 de la contre-relecture de la relance 3) — sur `claude/bao-16-exports`
+
+**Constat traité** : m6 — les droits étaient lus une fois à l'affichage (mémo sans compte ni droits) ; un droit retiré en cours
+d'écran envoyait des sections périmées (refus inscrit pour rien, piège D-257).
+
+**Fichiers** : `src/renderer/components/print/DashboardExportButton.tsx`, `tests/unit-web/bao-16-graphique.test.ts`.
+Rien d'autre (ni chemin d'impression, ni serveur, ni contrat).
+
+**Changement** : nouvelle `sendDashboardExport` : les sections sont relues au clic (`dashboardExportSections`) juste avant
+l'envoi et rendues à la boîte (`setSent`) : la note « graphique du budget » suit les sections réellement envoyées. La lecture
+anticipée (phrase de la boîte seulement) passe par `useQuery`, relue à toute notice `access_*` ou `workspace` (même filtre que
+`useAccountKey` de `module-panels.tsx`, qui n'est pas exporté : aucune seconde aide écrite). Le `useMemo` a disparu.
+
+**Essais** : rouges d'abord (ancien bouton : 2 rouges, `sendDashboardExport` absente) puis verts. `npm run typecheck` : sans
+erreur ; `npm run lint:boundaries` : conformes ; `vitest run bao-16 dashboard onglets-projet-garde` : 12 fichiers, 210 essais
+verts ; e2e après `node scripts/build.mjs` (`PROJECT_OS_REQUIRE_ACCESS=1`) `bao-16-tableau-de-bord`, `bao-16-imprimer`,
+`cockpit` : 4 verts. Mutations : 3 tuées (sections figées, `onSections` retiré, `useMemo` rétabli).
+
+**Limites** : l'essai du clic est au niveau de `sendDashboardExport` (rendu statique, pas de DOM) ; le suivi d'état `sent`
+dans le composant (mutation « note figée sur la lecture anticipée ») n'est pas couvert par un essai : 1 mutation survivante.
+**Non intégré**.
