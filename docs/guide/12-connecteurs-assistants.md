@@ -351,8 +351,8 @@ et son poste garde sa propre phrase jusqu’à un nouveau réglage, règle commu
 anonymisé y remplace les noms connus et les adresses. Si une phrase réglée ailleurs (autre poste, autre fenêtre) arrive
 pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
 arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace** enregistre alors votre texte à sa place.
-Limite : à l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » montre un instant la phrase du
-produit, puis la phrase réglée (un texte déjà modifié n’est jamais remplacé).
+À l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » reste vide et inactif, puis montre la
+phrase réglée ; sans droit de lire les réglages, il montre la phrase du produit (un texte déjà modifié n’est jamais remplacé).
 
 ## Outlook et Microsoft 365 — simulé seulement
 
