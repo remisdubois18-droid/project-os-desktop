@@ -307,10 +307,11 @@ describe('poste relié à un point : journal local des opérations (`sync_ops`)'
     const local = a.requireSession().db.all<{ method: string; params: string | null; state: string }>("SELECT method, params, state FROM sync_ops WHERE method IN ('resources.setRate', 'timesheets.setFor', 'people.add')");
     expect(local.map((r) => r.state)).toEqual(local.map(() => 'local'));
     expect(local.find((r) => r.method === 'resources.setRate')!.params).toContain(String(RATE));
-    expect(local.find((r) => r.method === 'timesheets.setFor')!.params).toContain('6.75');
+    // BAO-4 R-b2 (D-264, accordé par la coordination, D-266) : `timesheets.setFor` ne garde plus ses paramètres (note facultative propre au poste).
+    expect(local.find((r) => r.method === 'timesheets.setFor')!.params).toBeNull();
     const ops = clear.table('sync_ops').rows;
     expect(JSON.stringify(ops.filter((r) => r.method === 'resources.setRate'))).toContain(String(RATE));
-    expect(JSON.stringify(ops.filter((r) => r.method === 'timesheets.setFor'))).toContain('6.75');
+    expect(JSON.stringify(ops.filter((r) => r.method === 'timesheets.setFor'))).not.toContain('6.75');
     expect(JSON.stringify(ops)).toContain('Gaspard Retiré');
   });
 
