@@ -72,6 +72,8 @@ const TABLES_FIGEES = [
   'workcal_leave_requests',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
+  'timesheets_review_settings', 'timesheets_visas',
 ];
 
 /**
@@ -357,6 +359,22 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     remaining: NOMBRE,
     unit: technique('unité de charge'),
     updated_at: DATE,
+  },
+  // BAO-4, relance D-264 R-c1 : `updated_by` et `created_by` sont traités (noms) ; `reason` (motif d'un refus) est retiré de l'export
+  // anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
+  timesheets_review_settings: {
+    project_id: ID,
+    mode: ETAT,
+    period: ETAT,
+    updated_at: DATE,
+  },
+  timesheets_visas: {
+    project_id: ID,
+    person_id: PERSONNE,
+    period_start: DATE,
+    period_end: DATE,
+    state: ETAT,
+    created_at: DATE,
   },
   // Journal local des opérations du poste (BAO-4 D12, BAO-5 D8) : `params` est retiré pour une opération restée sur ce poste (en attente d'envoi comprise).
   sync_ops: {

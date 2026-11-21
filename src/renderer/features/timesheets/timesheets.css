@@ -28,3 +28,16 @@
 .timesheets-replan-list > li { border-top: 1px solid var(--border); padding-top: 8px; }
 .timesheets-replan-proposal { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 4px 0; }
 .timesheets-replan-proposal p { margin: 0; flex: 1 1 320px; }
+/* R-b — note facultative d'une case : une marque visible (jamais la seule couleur) et le champ sous la grille. */
+.timesheets-note-mark { margin-left: 2px; color: var(--text-2); font-size: 0.8rem; }
+.timesheets-note-zone { margin-top: 10px; }
+.timesheets-note-field { display: grid; gap: 4px; max-width: 640px; }
+.timesheets-note-field label { font-weight: 560; }
+.timesheets-note-input { width: 100%; }
+.timesheets-note-field p { margin: 0; }
+/* R-c — validation des temps : réglage, tableau des états, refus avec motif. */
+.timesheets-review-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.timesheets-review-settings legend { font-weight: 560; padding: 0 4px; }
+.timesheets-review caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
+.timesheets-refuse { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.timesheets-refuse input { min-width: 260px; flex: 1 1 260px; }

@@ -901,6 +901,26 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
 
   `| 2026-11-20 | `src/core/finance/workload.ts` (`usableDate` exportée ; un élément ouvert **sans temps** dont la fin, ou la seule date, est avant le jour du serveur est « non planifié ») ; `src/core/portfolio/workload.ts` (`computeSharedWorkload` : septième paramètre facultatif `asOf`, jour du serveur ; deux phrases des explications) ; `src/backend/modules/portfolio/service.ts` et `src/backend/modules/access/service.ts` (transmission du jour local du poste à `computeSharedWorkload`, aucun droit changé) ; `src/core/timesheets/replan.ts` (`REPLAN_HORIZON_DAYS` ; `ProposeInput.capacity` admet `'unread'` ; rythme de P2 sur une semaine, ou un mois, normale du rythme de travail, lue par `rhythmOnly` de `src/core/finance/workload.ts`, exportée en relance 7) (chantier BAO-4, relances 5 et 6, UC-18, D-264/D-266) | Relecture de R-a et R-d ; charge partagée accordée à la règle du retard de l'onglet « Charge » ; restes à faire toujours absents du portefeuille (D15 ouverte) | Additif pour les types ; changement de règle pour la charge (projet et portefeuille) des éléments en retard sans temps |`
 
+- **R-b-D1 — `tests/integration/sav-anon-vague.test.ts` (SAV-ANON-COURRIELS, CH-130), essai « constat » rouge après R-b2** (non modifié ; aucun
+  passage). Sortie du 2026-11-20 : « AssertionError: the given combination of arguments (null and string) is invalid for this assertion » (l. 310 :
+  `expect(local.find((r) => r.method === 'timesheets.setFor')!.params).toContain('6.75')`). C'est l'effet voulu de R-b2 : la ligne locale de `sync_ops`
+  d'une méthode `timesheets.*` non captée ne garde plus ses paramètres. **Proposition** : l. 310 → `toBeNull()` ; l. 313 → `not.toContain('6.75')` ;
+  le reste de l'essai (taux, `people.*`) inchangé. L'essai voisin « export anonymisé » reste vert.
+- **R-b-D2 — `docs/CONTRACTS.md` § 8**, ligne à inscrire : « 2026-11-20 | `src/core/contracts/api/timesheets.ts` (R-b) : `TimesheetCell.note`
+  facultative (rendue à la personne et au détenteur de `timesheets.setFor`) ; `cells[].note` (`string` d'une ligne, 500 au plus, `null` = retirée,
+  absente = inchangée) | BAO-4 | ajout compatible ». Et : « 2026-11-20 | `src/core/contracts/api/timesheets.ts` (R-c) : `timesheets.reviewSettings`
+  (lecture), `timesheets.setReviewSettings`, `timesheets.approve`, `timesheets.unapprove`, `timesheets.refuse` ; `TimesheetWeek.review` ;
+  `TimesheetSummary.notReviewed` ; types `TimesheetReviewSettings`, `TimesheetReviewPeriodRow` | BAO-4 | ajout compatible ».
+- **R-c2 — `tests/unit/access.test.ts`** (l. 193, plafond des méthodes « toujours permises »), annoncée par la fiche : **94 → 95**, motif
+  `timesheets.reviewSettings` (lecture du réglage, le service rend mode et période à tout lecteur du projet et refuse un projet non lu comme un
+  projet inconnu). Sortie du 2026-11-20 : « AssertionError: expected 95 to be less than or equal to 94 ». Essai non modifié.
+- **R-c-D1 — `src/core/journal/action-labels.ts`** (zone du Journal) : libellé de l'action nouvelle `timesheets.review_set` → « Validation des
+  temps : réglage changé ». Sans lui, l'écran « Journal » montre le code de l'action (le résumé de l'événement est déjà en français). Aucun essai
+  rouge constaté.
+- **R-c-D2 — pour information, zone des droits** : un rôle « Responsable de projet » ou « Administrateur » déjà créé porte `timesheets.approve`
+  par sa nature (écriture de l'espace, ou « tout ») : rien à verser. Un rôle sur mesure qui doit viser reçoit « Viser les temps » **et** « Saisir les
+  temps d'une autre personne » (groupe « Budget et charge ») ; le guide le dit.
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : questions 2, 3, 4, 5, 7, 8, 9, 11, 12, 13 répondues (D-264), 6 et 10 renvoyées au sujet « équipe et droits » ; questions 14, 16, 19 et 20 répondues (D-265) ; 15 et 17 retirées, 18 renvoyée — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -953,6 +973,13 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
    sans charge saisie n'entrait pas dans la charge du projet. *Appliqué en attendant* : dès qu'une personne réestime son reste à faire
    (par exemple 3 jours), l'élément **entre** dans la charge pour ce reste (`src/core/finance/workload.ts` l. 477-478 ; essai
    `tests/unit/bao4-charge-reste.test.ts` l. 86). Autre choix possible : ne compter un reste que pour un élément qui a une charge saisie.
+
+21. **Relance D-264, R-c — trois propositions appliquées en attendant** (session R-b/R-c, 2026-11-20 ; aucune ne change un rôle) :
+    (a) le **viseur** est le compte qui tient `timesheets.setFor` **et** `timesheets.approve` sur le projet, **et** lit sans condition tout élément du
+    projet — un visa couvre tous les temps d'une personne dans le projet ; un compte qui ne lit qu'une partie des éléments ne vise pas (le même
+    ensemble de droits lit les états, m6) ; (b) une période du réglage courant qui **chevauche** un visa posé sous un autre réglage ne se vise pas
+    (m5) : le viseur retire d'abord l'ancien visa ; (c) à une fusion, deux notes du même jour sont jointes « note de la personne gardée ; note de
+    l'absorbée ». Autre choix pour (a) : `timesheets.approve` seul ; pour (b) : viser seulement les jours non couverts.
 
 ## Journal
 
@@ -1709,3 +1736,76 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     confirmer par la coordination ; l'essai n2 simule `useQuery` (relance sur changement de clés) : il prouve les clés et la règle de relecture
     données par la section, pas le vrai crochet ; `testWeek` toujours recopiée dans quatre e2e ; R-b et R-c non partis (consigne).
   - **Demandes** : aucune nouvelle (R6-D1 et R6-D3 traitées, R6-D2 confirmée, R6-D4 complétée). **Questions** : aucune nouvelle.
+- 2026-11-20 — **Relance D-264/D-265, étapes R-b (note facultative) puis R-c (visa au choix par projet)**, session BAO-4 de niveau 3, partie de
+  `claude/scr-integration` (`35d92bcb`). R-b livrée seule et poussée (`303e1bd`) avant R-c ; R-c dans le commit suivant, avec ce journal.
+  - **UC servi** : UC-18 (temps saisis, prévu contre réalisé, reste à faire) ; aucun UC clos. Données personnelles : la note et le motif.
+  - **R-b fait** (D-264 q. 5 « Note facultative » ; D-265 q. 16 « La personne et le responsable ») : note d'une ligne, 500 caractères au plus,
+    rognée, sans saut de ligne ni caractère de contrôle (tabulation comprise) ; absente = inchangée, `null` = retirée, vide = retirée ; une note
+    sans temps est refusée (`NOTE_NEEDS_TIME`, chemin `entries.N.note`) ; retirer le temps retire la note ; une note seule changée réécrit la case
+    (une ligne au Journal, sans note). Lue par `timesheets.week` seulement, pour la personne ou avec `timesheets.setFor` (garde redite au seul
+    endroit où elle sort) ; jamais dans `summary`, la charge, le réalisé valorisé, le Journal, `sync_ops`, un envoi à l'assistant. Migration
+    `timesheets.0002_note` (`CHECK` 1 à 500). Fusion : notes jointes « gardée ; absorbée », tronquées à 500 sans couper un caractère. R-b1 :
+    `WITHHELD_COLUMNS.timesheets_entries = {note}`. R-b2 : dans `journalTransaction`, `params` nul (et `base_revs` calculé sur ce nul) pour
+    `tx.uncaptured !== null` et une méthode `timesheets.*` ; aucune autre méthode. Écran : champ « Note de la case … » sous la grille pour la case
+    active, phrase « Lue par vous et par qui gère les temps du projet ; personne d'autre. », marque ✎ et « avec une note » dans le nom de la case ;
+    en lecture seule, notes de la semaine listées ; la phrase d'un temps d'une autre unité dit que sa note n'est pas affichée.
+  - **R-c fait** (D-264 q. 3 ; D-265 q. 19 et 20) : `timesheets.reviewSettings` (toujours permise, `callerChecked`), `setReviewSettings`,
+    `approve`, `unapprove` (retire un visa **ou** un refus), `refuse` (motif obligatoire, mêmes bornes que la note) ; migration
+    `timesheets.0003_visas` (deux tables, `CHECK` du motif avec `reason IS NOT NULL`, deux déclencheurs qui refusent un chevauchement, m5) ;
+    `TABLES` du module (m16) ; périodes pures (`src/core/timesheets/review.ts`). Défaut « Pas de validation ». Une période se vise si elle est
+    du réglage courant, finie (fin avant le jour local du serveur) et porte au moins un temps ; verrou en mode visa seulement, selon les bornes du
+    visa posé (m13), saisie tardive comprise (m15), `CONFLICT` « Période visée le … par … : demandez le retrait du visa. » ; réestimation libre ;
+    un temps saisi, corrigé ou retiré dans une période refusée lève le refus. **Journal** : une seule ligne, `timesheets.review_set`
+    (« Validation des temps : réglage changé (…) »), genre `timesheet` existant (propre au poste) ; **aucune** ligne pour visa, refus, retrait,
+    levée (B2). `TimesheetWeek.review` : verrous de la personne affichée ; refus avec motif à la personne et au viseur seulement.
+    `TimesheetSummary.notReviewed` : en mode visa, avec `canManage`, temps comptés non couverts par un visa posé. Fusion (m8) : visa qui reçoit des
+    temps de l'autre personne retiré, puis visa de l'absorbée qui chevauche un visa de la gardée retiré, le reste suit la gardée, sans
+    événement ; `erasePerson` et `purgeProject` vident aussi les visas (et le réglage). R-c1 : `WITHHELD_COLUMNS.timesheets_visas = {reason}` ;
+    `sav-anon-inventaire` : deux tables à `TABLES_FIGEES` et à l'inventaire, sans entrée pour `reason`. Catalogue (bloc BAO-4) et
+    `recovery-fields.ts` (quatre `station(...)`). Écran : section « Validation des temps » (`ReviewView`, affichage seul) — réglage lu par tous,
+    changé avec `canManage` ; tableau des états et gestes au seul viseur ; cases verrouillées désactivées et phrase rattachée ; phrase du refus ;
+    « dont N … non visé(e)s » au pied du tableau.
+  - **Propositions appliquées en attendant** (question 21) : viseur = `setFor` **et** `approve` **et** lecture de tout élément du projet ; période
+    qui chevauche un visa d'un autre réglage non visable ; ordre des notes jointes. Celles de la fiche (m4) restent telles quelles.
+  - **Fichiers** — chantier : `src/core/timesheets/{note,review,index}.ts`, `src/core/contracts/api/timesheets.ts`,
+    `src/backend/modules/timesheets/{index,migrations,service}.ts`, `src/renderer/features/timesheets/{TimesheetTab.tsx,model.ts,timesheets.css,
+    NoteField.tsx,ReviewView.tsx,review.ts}` (trois nouveaux, affichage ou aides pures, sans lecture ni écriture), essais `tests/unit/bao4-note.test.ts`,
+    `tests/unit/bao4-visa.test.ts`, `tests/unit-web/bao4-note-ecran.test.ts`, `tests/unit-web/bao4-visa-ecran.test.ts`,
+    `tests/integration/bao4-note.test.ts`, `tests/integration/bao4-visa.test.ts`, `tests/e2e/bao4-note-visa.spec.ts` (nouveaux),
+    `tests/integration/{bao4-deux-postes,bao4-envois-ia,bao4-temps,bao4-droits}.test.ts`, `tests/unit-web/bao4-grille.test.ts` (listes figées du
+    chantier mises à jour), cette fiche ; partagés (ajouts seuls) : `src/core/access/catalog.ts` (bloc BAO-4), `src/backend/modules/sync/recovery-fields.ts`
+    (bloc BAO-4), `tests/unit/migrations-frozen.test.ts` (deux empreintes) ; passages bornés : `src/backend/modules/backup/anonymize.ts` (R-b1, R-c1),
+    `tests/integration/sav-anon-inventaire.test.ts` (R-c1), `src/backend/modules/sync/service.ts` (R-b2) ; guide : `docs/guide/06-risques-budget.md`
+    (section du chantier : deux paragraphes nouveaux, trois phrases rendues fausses corrigées).
+  - **Rouges d'abord** (sorties gardées) : R-b, avant le code : « Test Files 5 failed (5) ; Tests 16 failed (16) » ; R-c, avant le code : 28 essais
+    rouges sur quatre fichiers et le fichier d'écran introuvable. E2E non joués rouges.
+  - **Mutations tuées : 23** (fichier muté, essais rejoués, fichier rétabli d'une copie). R-b (8) : la note rendue au seul détenteur de `setFor`
+    (droit de la personne), à la seule personne (droit du responsable), note dans `data` de l'événement (**fuite au Journal**), `params` gardés dans
+    `sync_ops`, ligne R-b1 retirée, note sans temps admise, notes non jointes à la fusion, note absente traitée comme retirée. R-c (15) : `setFor`
+    retiré du viseur, `approve` retiré du viseur, refus lus par tout lecteur de la feuille, « dont N » sans `canManage`, réglage lu sans `scope`
+    (compte d'un autre projet), **ligne au Journal pour chaque décision**, verrou retiré, chevauchement admis, refus jamais levé, fusion sans
+    retrait du visa de la gardée, période vide visable, période en cours visable. **Trois mutations (approve retiré, refus lus par un
+    gestionnaire, période en cours) ont d'abord survécu** : essais renforcés (rôle « Rémi » qui n'a que `setFor`, feuille de Claire lue par lui,
+    temps en décembre), puis tuées.
+  - **Commandes et résultats réels** (2026-11-20, conteneur Linux, `npm ci`) : `npm run typecheck` : code 0 ; `npm run lint:boundaries` :
+    « Frontières d'architecture : conformes. » ; `npm run lint:overlaps` : « Verdict : aucun chevauchement trouvé » ; `npx vitest run` sur tous les
+    `bao4-*`, `migrations-frozen`, `onglets-projet-garde`, `access`, `presets-sans-assistant`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+    `connectors-portees`, `tl2-historique-api`, tous les `sav-anon-*`, `t4-sans-effet`, `t5-sans-effet`, `f1a-sans-migration`, `f3-ecrans`,
+    `ui-sombre-clair-identique`, `ui-sombre-couleurs` (48 fichiers) : « Test Files 2 failed | 46 passed (48) ; Tests 2 failed | 1006 passed |
+    1 skipped (1009) » — les deux rouges sont ceux annoncés (R-c2, R-b-D1) ; `npx vitest run` sur `sync-*`, `capture-precablage`, `d229-capture-*`
+    (passage R-b2) : « Test Files 57 passed (57) ; Tests 640 passed | 1 expected fail | 1 skipped (642) » ; `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-note-visa.spec.ts tests/e2e/bao4-temps.spec.ts tests/e2e/bao4-replanifier.spec.ts` :
+    « 8 passed (35.3s) ». Suite complète **non jouée** ; aucun essai sous Windows.
+  - **Essais réels exigés, où** : droits (personne, responsable, Observatrice, rôle sur mesure « Victor » qui n'a que `timesheets.approve`, et
+    « Rémi » qui n'a que `setFor`) : `bao4-visa.test.ts`, `bao4-note.test.ts` ; compte limité à un autre projet, `reviewSettings` compris, même refus
+    qu'un projet inconnu, aucun refus inscrit : `bao4-visa.test.ts` ; Observatrice qui lit l'historique (ni nom ni état) : idem ; export anonymisé
+    (note et motif retirés, noms remplacés) : `bao4-note.test.ts`, `bao4-visa.test.ts` ; deux postes (note, réglage, visas, refus restent sur A ;
+    `sync_ops` sans paramètres) : `bao4-deux-postes.test.ts` (deux essais ; dates du second calculées à partir du jour) ; migrations figées :
+    `migrations-frozen.test.ts` ; e2e de la note et du visa (relance comprise) : `bao4-note-visa.spec.ts`. Horloge fixée (2 décembre 2026) dans
+    `bao4-visa.test.ts` ; mois calculés à partir du jour dans l'e2e du visa.
+  - **Limites** : réglage et visas propres au poste (le viseur ne vise que les temps saisis sur son poste) ; les lignes de `sync_ops` écrites
+    **avant** R-b2 gardent leurs paramètres (aucune purge) ; un visa couvre les éléments vivants du projet (un temps d'un élément à la corbeille
+    n'entre ni au total d'une période ni à « période vide ») ; l'état « à viser » n'est rendu qu'au viseur et n'est relu par l'écran qu'à son
+    chargement ou après un geste ; le libellé Journal de `timesheets.review_set` manque (R-c-D1) ; le motif tapé est perdu si le refus échoue (le
+    formulaire se ferme à l'envoi) ; fusion de visas : règle de la fiche appliquée, aucune trace de ce qui a été retiré.
+  - **Demandes** : R-b-D1, R-b-D2, R-c2, R-c-D1, R-c-D2 (section « Demandes au coordinateur »). **Questions** : 21 (nouvelle).
