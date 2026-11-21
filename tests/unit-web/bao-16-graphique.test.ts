@@ -9,11 +9,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DashboardExportSection } from '../../src/core/contracts/api/documents-exports';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 
 const state: { allowed: Set<string> } = { allowed: new Set() };
+const calls: { method: string; params: unknown }[] = [];
+vi.mock('../../src/renderer/api/client', () => ({ call: async (method: string, params: unknown) => (calls.push({ method, params }), {}) }));
 vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   permissionFor: async (m: string) => (state.allowed.has(m) ? 'yes' : 'no'),
@@ -24,7 +27,7 @@ const screen = await import('../../src/renderer/features/finance/BudgetCockpitCh
 const { tableRows, valueText } = await import('../../src/renderer/components/chart/model');
 const { dashboardExportPlan, dashboardPrintDocument } = await import('../../src/core/documents/dashboard-print');
 const { computeCockpit } = await import('../../src/core/domain/cockpit');
-const { dashboardExportSections, dashboardExportText, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
+const { dashboardExportSections, dashboardExportText, sendDashboardExport, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
 const { withRecommendedFinance } = await import('../../src/core/finance');
 const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
 
@@ -54,6 +57,7 @@ const summary = (over: Partial<BudgetSummary> = {}): BudgetSummary => ({
 
 beforeEach(() => {
   state.allowed = new Set();
+  calls.length = 0;
 });
 
 describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', () => {
@@ -140,9 +144,26 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
     expect(dashboardExportText(plan, ['budget']).notes).not.toContain(NOTE);
   });
 
-  it('m3 — le bouton calcule la note et l’envoi par la même promesse de sections (aucun droit relu à part)', () => {
+  // Relance 4 (m6) : les sections sont relues au clic ; la boîte suit les sections réellement envoyées.
+  it('m6 — droit du budget perdu après l’affichage : au clic, ni `budgetChart`, ni appel refusé, ni note du graphique', async () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    state.allowed = new Set(['finance.budget', 'phases.overview', 'risks.register']);
+    const shownBefore = await dashboardExportSections(plan, 'p');
+    expect(shownBefore).toContain('budgetChart');
+    state.allowed = new Set(['phases.overview', 'risks.register']); // rôle retiré pendant que l'écran est ouvert
+    const seen: (readonly DashboardExportSection[])[] = [];
+    await sendDashboardExport(plan, { id: 'p' }, { format: 'pdf', targetPath: '/x.pdf', overwrite: false }, (s) => seen.push(s));
+    const sent = calls.find((c) => c.method === 'documents.exportDashboard')!.params as { sections: string[] };
+    expect(sent.sections).not.toContain('budgetChart');
+    expect(sent.sections).not.toContain('budget');
+    expect(calls.filter((c) => c.method === 'documents.exportDashboard')).toHaveLength(1);
+    expect(dashboardExportText(plan, seen[0]!).notes.join(' ')).not.toMatch(/graphique/i);
+  });
+
+  it('m6 — le bouton ne garde plus de mémo des droits : relecture au clic (`sendDashboardExport`)', () => {
     const src = fs.readFileSync('src/renderer/components/print/DashboardExportButton.tsx', 'utf8');
-    expect(src.match(/dashboardExportSections\(plan, project\.id\)/g)).toHaveLength(1);
-    expect(src).not.toMatch(/permissionFor\('finance\.budget'/);
+    expect(src).not.toMatch(/useMemo/);
+    expect(src).not.toMatch(/sections: await pending/);
+    expect(src).toContain('sendDashboardExport(plan, project');
   });
 });
