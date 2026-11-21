@@ -6,8 +6,9 @@
  * Principes communs (modèle PLAN-PDF, `documents.exportTimelinePdf`) :
  * - **le serveur ne croit pas l'écran** : l'écran envoie un projet, des choix (encarts) et des identifiants, jamais du
  *   texte à imprimer ; le serveur relit tout sous les droits du compte (`ctx.app.call`) ;
- * - **aucun refus inscrit au Journal pour voir** (piège D-257) : un encart facultatif (jalon d'étape, budget, risques)
- *   n'est lu que s'il est demandé dans `sections` ; l'écran ne le demande que si le compte a le droit (`permissionFor`) ;
+ * - **aucun refus inscrit au Journal pour voir** (piège D-257) : une lecture facultative (jalon d'étape, budget, risques,
+ *   propositions, dernières modifications, documents, météo, marchés et achats, graphique du budget) n'est faite que si elle est demandée dans `sections` et que son encart est
+ *   affiché ; l'écran ne la demande que si le compte a le droit (`permissionFor`) ;
  * - PDF : document imprimable commun (`printHtml`), port d'impression du processus principal, contrôle `%PDF-` avant
  *   écriture ; classeur : brique commune `core/documents/print-workbook.ts` (une feuille, toute valeur en texte) ;
  * - destination : aide R-41 (jamais dans l'espace ; remplacement seulement avec `overwrite`, venu de
@@ -22,10 +23,15 @@ export const SCREEN_EXPORT_FORMATS = ['pdf', 'xlsx'] as const;
 export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
 
 /**
- * Encarts facultatifs du tableau de bord exporté, lus **seulement** s'ils sont demandés : `milestone` (jalon de l'étape
- * courante, `phases.overview`), `budget` (`finance.budget`), `risks` (`risks.register`, risques ouverts).
+ * Lectures facultatives du tableau de bord exporté, faites **seulement** si elles sont demandées **et** que l'encart qui les
+ * montre est affiché par la disposition du compte (relance D-264) : `milestone` (jalon de l'étape courante,
+ * `phases.overview`), `budget` (`finance.budget`), `risks` (`risks.register`, risques ouverts), `proposals`
+ * (`proposals.list`, propositions en attente), `activity` (`history.list`, 8 dernières modifications), `documents`
+ * (`documents.list`, documents à examiner, étape E2), `weather` (`report.latest`, météo du dernier point, étape E3),
+ * `procurement` (`procurement.summary`, marchés et achats, étape E4), `budgetChart` (`finance.budget`, graphique du budget
+ * dans le PDF et ses valeurs en tableau dans le classeur, étape E5, D-265).
  */
-export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks'] as const;
+export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
 /** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */
@@ -36,10 +42,13 @@ const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boo
 
 export const documentsExportsParams = {
   /**
-   * Tableau de bord du projet (UC-15) en PDF (A4 portrait) ou en `.xlsx` : avancement par type, prochaine action,
-   * prochaine réunion, prochain jalon, retards, blocages, décisions attendues — calculés par le serveur (`computeCockpit`)
-   * sur les éléments que le compte lit (`items.list`) à la date `today` de l'écran — puis Budget et Risques s'ils sont
-   * demandés. Un élément que le compte ne lit pas n'atteint jamais le fichier.
+   * Tableau de bord du projet (UC-15) en PDF (A4 portrait) ou en `.xlsx`, selon **la disposition choisie** (D-264) : le
+   * serveur lit la disposition du compte qui exporte (`ui.getPreferences`, entrée `dashboard:<clé de la méthode>`, poste
+   * compris) et l'applique à la composition de la méthode ou à la composition par défaut du projet (règle unique,
+   * `dashboardExportPlan`) : mêmes encarts, même ordre, encarts masqués absents, listes de vues comprises. L'écran n'envoie
+   * aucune disposition. Les encarts sont calculés par le serveur (`computeCockpit`, `viewCardEntries`) sur les éléments que
+   * le compte lit (`items.list`) à la date `today` de l'écran ; un encart facultatif n'est lu que s'il est dans `sections`.
+   * Un élément que le compte ne lit pas n'atteint jamais le fichier.
    */
   'documents.exportDashboard': z.strictObject({
     projectId: idSchema,
@@ -75,6 +84,11 @@ export interface ScreenExportResult {
 }
 
 export interface DocumentsExportsResults {
-  'documents.exportDashboard': ScreenExportResult;
+  /**
+   * `omitted` : encarts affichés que le fichier ne reprend pas (nommés aussi dans le fichier, tableau « Encarts non
+   * repris ») ; vide pour tout encart connu une fois les étapes E1 à E5 faites (D-265) ; il ne sert ensuite qu'à un encart
+   * de module ajouté plus tard sans lecture pour l'export.
+   */
+  'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
 }
