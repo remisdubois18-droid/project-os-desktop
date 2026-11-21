@@ -118,6 +118,26 @@ export interface TimesheetReviewPeriodRow {
   decidedBy?: string;
   /** Motif d'un refus (lu par la personne et le viseur seulement). */
   reason?: string;
+  /**
+   * Relance 8 (m3) : en équipe, les temps de la personne rattachée au compte de l'appel — aucun geste (ils sont visés par un autre
+   * responsable du projet). Absent sinon, et toujours absent dans un espace individuel (le compte y est seul : il vise ses propres temps).
+   */
+  own?: true;
+}
+
+/**
+ * Relance 8 (m4) : gestes de la validation que ce compte peut faire sur le projet (décisions à blanc, sans trace) ; l'écran n'offre que
+ * ceux-là, et n'inscrit donc aucun refus au Journal.
+ */
+export interface TimesheetReviewGestures {
+  /** Changer le réglage : `timesheets.setFor` **et** `timesheets.setReviewSettings`. */
+  settings: boolean;
+  /** Viser : le viseur (`canReview`, qui comprend `timesheets.approve`). */
+  approve: boolean;
+  /** Refuser avec un motif : le viseur **et** `timesheets.refuse`. */
+  refuse: boolean;
+  /** Retirer un visa ou un refus : le viseur **et** `timesheets.unapprove`. */
+  unapprove: boolean;
 }
 
 /**
@@ -138,6 +158,8 @@ export interface TimesheetReviewSettings {
    * élément du projet (un visa couvre tous les temps d'une personne dans le projet).
    */
   canReview: boolean;
+  /** Relance 8 (m4) : gestes permis à ce compte (ajout compatible). */
+  gestures: TimesheetReviewGestures;
   /**
    * Avec `canReview` et le mode visa seulement : chaque (personne, période) qui porte au moins un temps ou un visa posé, triées par période
    * puis par nom. Périodes du réglage courant, sauf un jour couvert par un visa posé d'une autre période (sa période reste la sienne).
