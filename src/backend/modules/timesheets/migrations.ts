@@ -40,4 +40,62 @@ export const timesheetsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'timesheets.0002_note',
+    description: 'Temps passés : note facultative d’un temps (relance D-264, R-b) — une ligne de texte, 500 caractères au plus',
+    up(db) {
+      db.exec(`
+        -- Relance D-264, étape R-b (D-264 question 5 : « Note facultative » ; D-265 question 16 : « La personne et le responsable ») : une
+        -- note facultative par temps saisi (élément, personne, jour). Elle revient sur la minimisation de 0001 (« aucune note libre ») par
+        -- décision du propriétaire ; 0001 n'est pas modifiée (migration livrée). Donnée personnelle : lue par la personne et par qui tient
+        -- timesheets.setFor ; jamais au Journal ni dans sync_ops ; retirée de l'export anonymisé ; propre au poste comme la table.
+        -- NULL : aucune note. Jamais vide (le service rend NULL une note vide après rognage).
+        ALTER TABLE timesheets_entries ADD COLUMN note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 500);
+      `);
+    },
+  },
+  {
+    id: 'timesheets.0003_visas',
+    description: 'Temps passés : validation des temps au choix par projet (relance D-264, R-c) — réglage du projet et visas ou refus par personne et période',
+    up(db) {
+      db.exec(`
+        -- Relance D-264, étape R-c (D-264 question 3 : « Pas de validation et visa » ; D-265 questions 19 et 20). Propres au poste comme les
+        -- temps (ni répliquées, ni dans le fichier d'un projet). Aucune clé étrangère, comme 0001.
+        -- Réglage d'un projet : sans ligne, « Pas de validation » (aucun projet existant ne change). updated_by : nom déjà reconnu par
+        -- l'export anonymisé.
+        CREATE TABLE timesheets_review_settings (
+          project_id TEXT PRIMARY KEY,
+          mode TEXT NOT NULL CHECK (mode IN ('none', 'visa')),
+          period TEXT NOT NULL CHECK (period IN ('week', 'month', 'quarter', 'semester')),
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+
+        -- Visa (approved) ou refus (refused, avec un motif obligatoire d'une ligne, 1 à 500 caractères) d'une personne de la liste (par
+        -- son identifiant) sur une période finie. La trace (qui, quand) est ici et jamais au Journal du projet (constat B2). Clé : projet,
+        -- personne, bornes ; deux périodes d'une même personne dans un projet ne se chevauchent jamais (m5, déclencheurs ci-dessous).
+        -- reason : donnée personnelle, retirée de l'export anonymisé ; created_by : nom déjà reconnu par l'export anonymisé.
+        CREATE TABLE timesheets_visas (
+          project_id TEXT NOT NULL,
+          person_id TEXT NOT NULL,
+          period_start TEXT NOT NULL,
+          period_end TEXT NOT NULL CHECK (period_end >= period_start),
+          state TEXT NOT NULL CHECK (state IN ('approved', 'refused')),
+          reason TEXT CHECK ((state = 'refused' AND reason IS NOT NULL AND length(reason) BETWEEN 1 AND 500) OR (state = 'approved' AND reason IS NULL)),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          PRIMARY KEY (project_id, person_id, period_start, period_end)
+        );
+        CREATE INDEX timesheets_visas_person ON timesheets_visas (person_id);
+        CREATE TRIGGER timesheets_visas_no_overlap_insert BEFORE INSERT ON timesheets_visas
+        WHEN EXISTS (SELECT 1 FROM timesheets_visas v WHERE v.project_id = NEW.project_id AND v.person_id = NEW.person_id
+          AND v.period_start <= NEW.period_end AND NEW.period_start <= v.period_end)
+        BEGIN SELECT RAISE(ABORT, 'timesheets_visas: chevauchement de deux périodes d''une même personne'); END;
+        CREATE TRIGGER timesheets_visas_no_overlap_update BEFORE UPDATE OF project_id, person_id, period_start, period_end ON timesheets_visas
+        WHEN EXISTS (SELECT 1 FROM timesheets_visas v WHERE v.rowid <> OLD.rowid AND v.project_id = NEW.project_id AND v.person_id = NEW.person_id
+          AND v.period_start <= NEW.period_end AND NEW.period_start <= v.period_end)
+        BEGIN SELECT RAISE(ABORT, 'timesheets_visas: chevauchement de deux périodes d''une même personne'); END;
+      `);
+    },
+  },
 ];

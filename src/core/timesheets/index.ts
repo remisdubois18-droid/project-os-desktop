@@ -2,7 +2,8 @@
  * Temps passés (chantier BAO-4, UC-18) — noyau pur : bornes, semaine de la grille, phrases dites à l'écran. Sans base ni horloge.
  *
  * Données personnelles (fiche BAO-4) : un temps ne garde que l'élément, la personne de la liste (par son identifiant, jamais un nom), le
- * jour, la quantité, l'unité, et qui l'a saisi et quand. **Aucune note libre, aucune heure de début ni de fin, aucune localisation.**
+ * jour, la quantité, l'unité, et qui l'a saisi et quand ; depuis la relance D-264 (R-b), une **note facultative** d'une ligne (`note.ts` :
+ * lue par la personne et par qui gère les temps du projet seulement). Aucune heure de début ni de fin, aucune localisation.
  * Les temps servent à suivre l'avancement et le reste à faire d'un **élément**, jamais à juger une personne : aucun classement, aucune
  * alerte « feuille non remplie », aucun total comparé entre personnes.
  */
@@ -13,6 +14,8 @@ export * from './summary';
 export * from './workload';
 export * from './valued';
 export * from './replan';
+export * from './note';
+export * from './review';
 
 /** Bornes de transport seulement (aucun plafond métier) : quantité d'un temps ou d'un reste à faire, nombre de cases d'un enregistrement. */
 export const TIME_QUANTITY_MAX = 100_000;
