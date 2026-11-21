@@ -49,6 +49,7 @@ import {
   DEFAULT_REVIEW,
   joinNotes,
   lockingVisa,
+  OWN_TIMES_REVIEW,
   lockMessage,
   NOTE_NEEDS_TIME,
   overlaps,
@@ -88,6 +89,10 @@ const READ_ASSIGNMENTS = 'resources.project';
  * décidés à blanc, et la lecture sans condition de tout élément du projet (un visa couvre tous les temps d'une personne dans le projet).
  */
 const APPROVE = 'timesheets.approve';
+/** Relance 8 (m4) : capacités du catalogue des autres gestes de la validation, décidées à blanc pour dire à l'écran ce qu'il offre. */
+const SET_REVIEW = 'timesheets.setReviewSettings';
+const REFUSE = 'timesheets.refuse';
+const UNAPPROVE = 'timesheets.unapprove';
 
 /** R-c : une ligne de `timesheets_visas`. */
 interface VisaRow {
@@ -706,12 +711,22 @@ export class TimesheetsService {
    * Réglage et, au viseur en mode visa, les états par (personne, période). Tout lecteur du projet le lit ; un compte qui ne lit pas le
    * projet reçoit le refus d'un projet inconnu (`scope`, m6).
    */
-  reviewSettings(projectId: string, _caller: Caller): TimesheetReviewSettings {
+  reviewSettings(projectId: string, caller: Caller): TimesheetReviewSettings {
     const sc = this.scope(projectId);
     const settings = this.reviewOf(projectId);
+    const canManage = sc.d.may(MANAGE, projectId);
     const canReview = this.reviewer(sc.d, projectId);
-    const out: TimesheetReviewSettings = { projectId, asOf: this.today(), mode: settings.mode, period: settings.period, canManage: sc.d.may(MANAGE, projectId), canReview };
+    // m4 : un geste par droit du catalogue, décidé à blanc — l'écran n'offre que ceux-là (aucun refus inscrit par l'écran).
+    const gestures = {
+      settings: canManage && sc.d.may(SET_REVIEW, projectId),
+      approve: canReview,
+      refuse: canReview && sc.d.may(REFUSE, projectId),
+      unapprove: canReview && sc.d.may(UNAPPROVE, projectId),
+    };
+    const out: TimesheetReviewSettings = { projectId, asOf: this.today(), mode: settings.mode, period: settings.period, canManage, canReview, gestures };
     if (!canReview || settings.mode !== 'visa') return out;
+    // m3 : en équipe, la personne du compte n'a aucun geste sur ses propres périodes.
+    const ownId = caller.team ? this.selfOf(this.directory(), caller)?.id ?? null : null;
     const unit = sc.workload?.unit ?? null;
     const today = this.today();
     const nameOf = new Map(this.directory().people.map((p) => [p.id, p.name]));
@@ -738,6 +753,7 @@ export class TimesheetsService {
       .map(({ visa, ...r }): TimesheetReviewPeriodRow => {
         const state = reviewState(r, today, r.entries, visa);
         const row: TimesheetReviewPeriodRow = { ...r, state: state === 'empty' ? 'open' : state };
+        if (ownId !== null && r.personId === ownId) row.own = true;
         if (visa) {
           row.decidedAt = visa.created_at;
           row.decidedBy = visa.created_by;
@@ -793,6 +809,9 @@ export class TimesheetsService {
       if (!this.reviewer(sc.d, projectId)) {
         throw new PosError('FORBIDDEN', 'Viser les temps d’une personne revient à qui gère les temps du projet, tient le droit « Viser les temps » et lit tous ses éléments.');
       }
+      // m3 (décision de la coordination, en attendant le sujet « équipe et droits ») : seul (espace individuel, `caller.team` faux), le
+      // compte vise ses propres temps ; en équipe, ni visa, ni refus, ni retrait sur ses propres temps — la période reste où elle est.
+      if (caller.team && personId === this.selfOf(this.directory(), caller)?.id) throw new PosError('FORBIDDEN', OWN_TIMES_REVIEW);
       this.s.projects.assertWritable(sc.project);
       const key = [projectId, personId, range.start, range.end] as const;
       const exact = this.s.db.get<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?`, ...key);
