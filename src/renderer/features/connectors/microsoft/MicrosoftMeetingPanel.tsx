@@ -150,6 +150,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   const phrases = useMinutesPhrases(ctx.project.project.id);
   const text = usePhraseBody(
     minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }, phrases),
+    phrases.reading,
   );
   const body = text.body;
   const input = {
@@ -177,7 +178,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
         <input id={`${uid}-subject`} value={subject} onChange={(e) => edit(setSubject)(e.target.value)} />
       </FormField>
       <FormField label="Texte" htmlFor={`${uid}-body`} hint="Texte du message, envoyé tel quel, en texte brut. Le compte rendu publié se joint ci-dessous.">
-        <textarea id={`${uid}-body`} rows={6} value={body} onChange={(e) => edit(text.edit)(e.target.value)} />
+        <textarea id={`${uid}-body`} rows={6} value={body} disabled={phrases.reading} onChange={(e) => edit(text.edit)(e.target.value)} />
       </FormField>
       <PhraseRestore touched={text.touched} disabled={busy} onRestore={() => edit(text.restore)(undefined)} />
       {versions.length > 0 ? (

@@ -533,7 +533,7 @@ Posées par la session de l'étape R-2 (relance D-264/D-265, 2026-11-20) :
   panneaux (`useMinutesPhrases`) y est aussi, pour que l'aide du remplissage (`phrase.tsx`) n'appelle toujours rien (garde de R-1).
 
 Posées par la session de la relance 1 de R-2 (relecture de niveau 3, 2026-11-20) :
-- **D20 (proposition, m5 facultatif — passage à accorder sur `MicrosoftMeetingPanel.tsx`)** : pour que le champ « Texte » des
+- **D20 (acceptée par la coordination, passage CH-145 ; appliquée à la relance 2 de R-2, voir le journal)** : pour que le champ « Texte » des
   deux panneaux attende la lecture des réglages au lieu de montrer un instant la phrase du produit, il faut distinguer « en
   lecture » de « sans droit de lire » (`useMinutesPhrases` rend `null` dans les deux cas) et, dans **chaque** panneau, passer cet
   état à `usePhraseBody` et rendre le champ inactif pendant la lecture. Le panneau Outlook (`MicrosoftMeetingPanel.tsx`, zone
@@ -1104,3 +1104,44 @@ Posées par la session de la relance 1 de R-2 (relecture de niveau 3, 2026-11-20
       texte deviné est celui réglé ; la règle commune de révision (`CONFLICT` avec `currentRev`) donne déjà la révision.
   - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; D20 (m5) proposée ; D2 à D19 comme avant (D14 à D16
     appliquées par passage accordé, D17 à inscrire par la coordination).
+- 2026-11-21 — **Relance 2 de l'étape R-2 (deux points : m5 par D20 acceptée, détail d'affichage de `PhraseSettings.tsx`)**,
+  livrée sur la branche. Base : tête `ec81ebc` (le poste local avait `5258b8e` : avance rapide, aucun conflit). À intégrer et
+  vérifier par l'orchestrateur sur le produit assemblé.
+  - **m5 (D20) — corrigé, dans les deux panneaux.** `useMinutesPhrases` rend `MinutesPhrasesRead` (`project`, `workspace`,
+    `reading`) par l'aide pure `minutesPhrasesRead` : `reading` seulement quand la première lecture n'est pas revenue ; sans droit
+    (`callIfAllowed` rend `null`) ou lecture en échec : `reading: false`, rien de réglé, phrase du produit comme avant ; relecture
+    après un avis : réglages déjà lus gardés, pas d'attente. `usePhraseBody(phrase, waiting)` : pendant l'attente, champ vide
+    (`shownBody`), jamais la phrase du produit ni un texte provisoire ; un texte modifié reste tel quel. Champ « Texte » inactif
+    pendant la lecture. Le champ vide bloque déjà l'aperçu (`sendBlock`, `previewBlocked` : « texte vide »).
+    `MicrosoftMeetingPanel.tsx` (passage CH-145) : second argument `phrases.reading` de `usePhraseBody` et
+    `disabled={phrases.reading}` sur le champ ; rien d'autre (l'appel `minutesMailBody(…, phrases)` reste tel quel : le type rendu
+    garde `project` et `workspace`). `MinutesMailPanel.tsx` : même chose (`props.phrases?.reading === true`), prop `phrases`
+    élargie d'un `reading?` facultatif. Guide 12 : la phrase de limite remplacée par le comportement.
+  - **Après enregistrement — corrigé.** `PhraseSettings.tsx` : la réponse `MailPhraseWrite { body, rev }` est gardée
+    (`written`, avec son niveau et son projet) ; `phrasesShown` la met à la place du niveau écrit tant que la relecture n'a pas
+    rapporté une révision au moins aussi récente ; le champ ne repasse donc plus par l'ancienne phrase pendant `q.reload`.
+    Contrat `mailsend.ts`, serveur et droits non touchés.
+  - **Fichiers** : `src/renderer/components/send-by-mail/phrase.tsx`, `PhraseSettings.tsx`,
+    `src/renderer/features/mailsend/MinutesMailPanel.tsx`, `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx`
+    (CH-145), `tests/unit-web/bao9-phrase-attente.test.ts` (nouveau), `docs/guide/12-connecteurs-assistants.md` (ma phrase), cette fiche.
+  - **Rouge d'abord** : `npx vitest run tests/unit-web/bao9-phrase-attente.test.ts` avant le code : « Tests 7 failed | 2 passed
+    (9) » (« minutesPhrasesRead is not a function », « expected '<textarea id="_R_0_-body" rows="5" ar…' to match /disabled=""/ »,
+    « expected 'Phrase du produit' to be '' », gardes de source des deux panneaux, « phrasesShown is not a function » ×2, garde de
+    la réponse gardée). Les deux verts dès le départ : compte sans droit et phrase réglée lue (comportement d'avant, à garder).
+  - **Mutations (6 lancées, 6 tuées ; fichier restauré après chacune, contrôlé par `cmp`)**, sur `bao9-phrase-attente`,
+    `bao9-phrase-reglee`, `bao9-phrase-type` : M1 attente ignorée dans `shownBody` → 2 rouges ; M2 « sans droit » pris pour « en
+    lecture » → 1 ; M3 écriture non gardée (`phrasesShown` rend les réglages lus) → 2 ; M4 Outlook sans `disabled` → 1 ; M5
+    messagerie sans `disabled` → 2 ; M6 messagerie sans l'argument d'attente → 2.
+  - **Vert (décomptes recopiés des sorties).** `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières
+    d’architecture : conformes. » ; `npx vitest run bao9 mailsend communications conn-m365 onglets-projet-garde` : « Test Files 30
+    passed (30) ; Tests 309 passed | 1 expected fail (310) » (l'attendu en échec est celui de D8). `node scripts/build.mjs` :
+    « Build terminé : dist/ (78 paquets regroupés…) » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao9-phrase-reglee.spec.ts tests/e2e/bao9-phrase-type.spec.ts tests/e2e/bao9-envoi-courriel.spec.ts
+    tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/communications.spec.ts` : « 8 passed (46.8s) ».
+  - **Limites.**
+    - Preuve de l'attente et de l'écriture gardée par rendu statique, aides pures et gardes de source ; aucun e2e ne saisit
+      l'instant de la lecture ou de la relecture (trop court sur le produit construit) : les e2e prouvent que le parcours reste juste.
+    - Pendant l'attente, l'aide sous le champ dit toujours « Texte prérempli d’une phrase type… » (le passage CH-145 ne couvre pas
+      `PhraseRestore`) ; le champ est vide et inactif.
+    - Après un enregistrement, la date et l'auteur de la nouvelle phrase ne s'affichent qu'au retour de la relecture.
+  - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; aucune demande nouvelle ; D2 à D19 comme avant.
