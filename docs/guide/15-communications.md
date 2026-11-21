@@ -103,6 +103,17 @@ remis n’est donc pas vérifiable à l’œil pour la pièce. Pour la messageri
 par l’application et le message reçu par le serveur simulé, pièce comprise : ils sont égaux octet pour octet ; l’essai à
 l’écran contrôle l’empreinte de la pièce reçue.
 
+**Phrase d’envoi du compte rendu (réglage du projet).** Sous la communication, la section **Phrase d’envoi du compte rendu
+(projet)** règle le texte prérempli des panneaux d’envoi du compte rendu d’une réunion (messagerie du projet et Outlook)
+pour ce projet ; elle l’emporte sur la phrase de l’espace (page Connecteurs), qui l’emporte sur celle du produit. Le champ
+part de la phrase employée aujourd’hui ; **Régler pour ce projet** l’enregistre, **Revenir à la phrase de l’espace** retire
+le réglage du projet. La phrase reste modifiable à chaque envoi ; sans pièce jointe, c’est la phrase du produit sans pièce
+jointe qui sert. Variables permises : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` (toute autre est
+refusée, avec la liste) ; 1 000 caractères au plus ; un morceau entre crochets disparaît quand une de ses variables n’a pas
+de valeur, crochets compris ; hors crochets, une variable sans valeur est retirée seule, jamais écrite « à compléter ». La
+phrase réglée suit le projet d’un poste à l’autre et dans le fichier du projet. Une phrase réglée ailleurs pendant que vous
+modifiez le champ n’efface pas votre modification : l’écran le dit et propose **Reprendre la version reçue**.
+
 Essais faits contre des serveurs de messagerie et un service Microsoft 365 **simulés** seulement, jamais contre un
 serveur réel.
 
@@ -114,6 +125,12 @@ ou archiver demande le droit de **modification** du projet. Sans ce droit, les b
 - Envoi par courriel : la messagerie du projet n’est proposée qu’à qui peut préparer **et** envoyer un message par elle
   (droit de nature administration, en équipe) ; Outlook, qu’à qui peut envoyer un courriel Microsoft 365 pour ce projet,
   depuis son propre compte. Une voie non permise n’est pas proposée, et la boîte ne provoque aucun refus au Journal.
+- Phrase d’envoi du compte rendu : la lire suit la lecture des communications du projet ; la régler pour le projet suit
+  leur modification (un Responsable de projet le peut ; un Contributeur ou un Observateur la lisent seulement) ; la régler
+  pour l’espace demande l’administration. Un refus ne dit ni si une phrase est réglée, ni son texte ; l’écran ne propose
+  pas ce qui n’est pas permis et ne provoque aucun refus au Journal. La phrase de l’espace est rangée dans le groupe
+  « Communications », en nature administration : un rôle sur mesure qui reçoit cette nature dans ce groupe sur tout l’espace
+  peut donc la régler, comme le veut le catalogue des droits, et aucun rôle prédéfini ne change.
 
 ## Parties prenantes et plan de communication
 

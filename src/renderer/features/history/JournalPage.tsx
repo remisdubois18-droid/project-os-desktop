@@ -43,6 +43,7 @@ export const KIND_LABELS: Record<string, string> = {
   communication: 'Communication',
   // BAO-7 (D8) : points d'avancement.
   report: 'Point d’avancement',
+  mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',

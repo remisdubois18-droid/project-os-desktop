@@ -14,6 +14,8 @@ import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
+// BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu de l'espace (messagerie du projet et Outlook).
+import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
@@ -218,6 +220,7 @@ export function ConnectorsPage() {
 
       <MailPanel />
       <MicrosoftPanel />
+      <MinutesPhraseSettings level="workspace" />
       {/* Emplacement de la publication vers un wiki (tranche CF0, vide ; rempli par CF4). */}
       <PagesPanel />
 

@@ -333,7 +333,26 @@ est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez 
 n’y touchez pas, la phrase suit la version choisie ; une fois modifié, votre texte n’est plus remplacé, et **Reprendre la
 phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne parle pas de pièce jointe. Une valeur absente
 (réunion sans titre) est retirée de la phrase, jamais écrite « à compléter ». Rien n’est envoyé au remplissage : le texte
-passe, comme tout texte, par l’aperçu exact et l’accord. La phrase n’est pas encore réglable par l’espace ni par le projet.
+passe, comme tout texte, par l’aperçu exact et l’accord.
+
+**Phrase réglée par l’espace et par le projet (relance D-265, étape R-2).** La section **Phrase d’envoi du compte rendu
+(espace)**, sur cette page, règle la phrase par défaut de tous les projets ; l’onglet **Communications** d’un projet règle
+la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
+préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
+joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.
+Variables permises : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{{date}}` ; toute autre variable est refusée à
+l’enregistrement, avec la liste des variables permises ; 1 000 caractères au plus. Un morceau entre crochets, par exemple
+`[ « {{reunion}} »]`, disparaît quand une de ses variables n’a pas de valeur, et les crochets qui entourent une variable ne
+sont jamais envoyés ; hors crochets, une variable sans valeur est retirée seule (les mots autour restent), jamais écrite
+« à compléter ». Régler la phrase de l’espace demande l’administration de l’espace ; sans ce droit, la section montre la
+phrase employée, en lecture seule. **Revenir à la phrase du produit** retire le réglage de l’espace. La phrase réglée est
+gardée dans l’espace et suit l’équipe par la synchronisation (deux réglages concurrents : le second est refusé par le point
+et son poste garde sa propre phrase jusqu’à un nouveau réglage, règle commune des écritures non retenues) ; l’export
+anonymisé y remplace les noms connus et les adresses. Si une phrase réglée ailleurs (autre poste, autre fenêtre) arrive
+pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
+arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace** enregistre alors votre texte à sa place.
+Limite : à l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » montre un instant la phrase du
+produit, puis la phrase réglée (un texte déjà modifié n’est jamais remplacé).
 
 ## Outlook et Microsoft 365 — simulé seulement
 
