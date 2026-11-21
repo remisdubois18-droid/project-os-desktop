@@ -190,7 +190,10 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // d'absence propres au poste ; permises à tout compte au catalogue, le **service** ne rend que les demandes de l'appelant et celles
     // qu'il peut valider à cet instant, et refuse toute décision d'un compte qui n'est ni Administrateur ni responsable (N+1) direct ;
     // jamais un contenu de projet.
-    expect(always.length).toBeLessThanOrEqual(94);
+    // 94 + 1 = 95 (BAO-4, relance D-264 R-c2, accordé par la coordination, D-266) : `timesheets.reviewSettings` — lecture du réglage de la
+    // validation des temps d'un projet ; le **service** ne rend le réglage qu'à un compte qui lit le projet, sinon le même « introuvable »
+    // qu'un projet inconnu ; aucun état, motif ni temps d'une personne.
+    expect(always.length).toBeLessThanOrEqual(95);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
