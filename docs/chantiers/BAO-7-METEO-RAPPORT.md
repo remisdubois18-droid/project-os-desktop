@@ -688,4 +688,9 @@ lancées.
 - **Limites** : la règle porte le texte de l'encart (météo, point, commentaire) ; la mise en page du tableau dans le fichier
   reste à BAO-16 (E3). `point` contient le nom du dernier auteur (`updatedBy`), comme l'encart. Suite complète non relancée.
 - **Demandes / questions** : aucune nouvelle. Guide non modifié (rien ne change pour la personne).
-
+- 2026-11-20 — **Annonce de BAO-9 (règle P-6, relance D-264/D-265, étape R-2)** : la demande BAO-7-D6 n'étant pas livrée
+  (aucun changement de `CommunicationsTab.tsx` sur `claude/bao-7-meteo-rapport`), BAO-9 passe d'abord sur
+  `src/renderer/features/communications/CommunicationsTab.tsx`, à des endroits distincts : une ligne d'import (après celle de
+  `SendByMail`) et une section « Phrase d'envoi du compte rendu (projet) » placée après `</section>` de `comm-main`, avant la
+  fermeture de `<div className="comm">` (bloc `send-mail-phrase-row`, toute la largeur). Ni l'en-tête, ni la rangée de « Copier »,
+  ni l'ouverture de l'onglet sur un texte (D6) ne sont touchés. Branche `claude/bao-9-envoi-courriel`.

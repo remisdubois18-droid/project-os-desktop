@@ -17,6 +17,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
+import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
@@ -145,8 +146,10 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
   const version = picked === null ? latest : picked === 0 ? null : picked;
   // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
   // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.
+  // R-2 (Q6) : la même phrase réglée (projet, sinon espace) que la messagerie du projet, lue sans trace.
+  const phrases = useMinutesPhrases(ctx.project.project.id);
   const text = usePhraseBody(
-    minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }),
+    minutesMailBody({ projectName: ctx.project.project.name, projectCode: ctx.project.project.code, meetingTitle: meeting?.title ?? '', version, publishedAt: publicationDay(versions.find((v) => v.version === version)?.publishedAt), today: toIsoDate(new Date()) }, phrases),
   );
   const body = text.body;
   const input = {

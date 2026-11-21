@@ -156,6 +156,13 @@ BY_SERVICE.portfolio = ['portfolio.setScore'];
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 
+// BAO-9 (ajout seul, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu — celle du projet passe par `assertWritable` dans
+// le service (`mailsend/service.ts`, balayage statique ; essai réel du projet clos : `bao9-phrase-droits`) ; celle de l'espace
+// est un réglage de l'espace, pas une ligne de projet.
+MODULE_DIR.mailsend = 'src/backend/modules/mailsend';
+BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
+EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
+
 const RULES = buildRules(API_MODULE_PARAMS);
 function writeMethods(): string[] {
   const out: string[] = [];

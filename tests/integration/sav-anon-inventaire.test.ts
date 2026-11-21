@@ -70,6 +70,8 @@ const TABLES_FIGEES = [
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   'workcal_leave_requests',
+  // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
+  'mailsend_phrases',
 ];
 
 /**
@@ -273,6 +275,14 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     criterion_id: ID,
     score: NOMBRE,
     updated_at: DATE,
+  },
+  // BAO-9 (relance D-264/D-265, R-2 ; passage CH-130) : phrase d'envoi du compte rendu de l'espace et des projets ; `updated_by` déjà traité.
+  mailsend_phrases: {
+    id: ID,
+    project_id: ID,
+    body: libre('phrase d’envoi saisie (BAO-9 R-2) : noms connus et adresses remplacés (essai bao9-phrase-deux-postes) ; un nom inconnu de l’espace reste'),
+    updated_at: DATE,
+    rev: REV,
   },
   progress_reports: {
     id: ID,
@@ -498,7 +508,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('sync_ops', 'params')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('sync_ops', 'account_id')).toEqual(['identifiant de compte']);
     expect(treated('sync_ops', 'account_name')).toEqual(['nom de personne']);
-    for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores']) {
+    for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'mailsend_phrases']) {
       expect(treated(t, 'updated_by'), t).toEqual(['nom de personne']);
     }
   });
