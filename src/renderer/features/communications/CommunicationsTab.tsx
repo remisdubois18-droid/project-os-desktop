@@ -22,6 +22,8 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { SendByMail } from '../../components/send-by-mail/SendByMail';
+// BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
+import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
 import { useCanWrite, useCommunicationContext } from './data';
 
@@ -146,6 +148,10 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
       </section>
+      {/* BAO-9 (R-2) : réglage de la phrase d'envoi du compte rendu de ce projet (sur toute la largeur, sous la communication). */}
+      <div className="send-mail-phrase-row">
+        <MinutesPhraseSettings level="project" projectId={projectId} />
+      </div>
     </div>
   );
 }
