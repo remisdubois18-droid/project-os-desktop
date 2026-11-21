@@ -1,13 +1,14 @@
 /**
  * Section « Validation des temps » de l'onglet « Temps » (BAO-4, relance D-264 étape R-c) — affichage seul, sans appel : le réglage du
- * projet, lu par tout lecteur ; son changement, offert à qui gère les temps du projet (`canManage`) ; les états par personne et période et
- * les gestes (viser, refuser avec un motif, retirer), offerts au seul viseur (`canReview`, même droit pour lire et viser : m6). Aucun
- * classement, aucune alerte sur une personne : une période « à viser » est un travail du viseur.
+ * projet, lu par tout lecteur ; les états par personne et période, lus par le seul viseur (`canReview`, même droit pour lire et viser : m6).
+ * Relance 8 (m4) : chaque geste — changer le réglage, viser, refuser avec un motif, retirer — n'est offert que si le serveur le dit permis
+ * (`gestures`) ; l'écran n'inscrit donc aucun refus au Journal. Relance 8 (m3) : en équipe, aucun geste sur ses propres temps (`own`).
+ * Aucun classement, aucune alerte sur une personne : une période « à viser » est un travail du viseur.
  */
 import { useState, type FormEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings } from '../../../core/contracts/api/timesheets';
 import { formatAmount } from '../../../core/finance/format';
-import { decisionText, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
+import { decisionText, OWN_TIMES_REVIEW, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
 import { periodText, reviewStateLabel } from './review';
 
@@ -87,6 +88,8 @@ function RefuseForm({ row, who, busy, onRefuse, onCancel }: { row: TimesheetRevi
 export function ReviewView(props: ReviewViewProps) {
   const { ids, settings, unit, writable, busy, onSettings, onApprove, onUnapprove, onRefuse } = props;
   const [refusing, setRefusing] = useState<string | null>(null);
+  const g = settings.gestures;
+  const anyGesture = writable && (g.approve || g.refuse || g.unapprove);
   const keyOf = (r: TimesheetReviewPeriodRow) => `${r.personId}|${r.start}|${r.end}`;
   return (
     <section className="timesheets-block" aria-labelledby={`${ids}-review-title`} data-timesheets="validation">
@@ -97,7 +100,7 @@ export function ReviewView(props: ReviewViewProps) {
           ? 'Les temps sont comptés tout de suite, visés ou non. Une période visée ne se corrige plus sans retrait du visa ; une période refusée se corrige, puis repasse « à viser ».'
           : 'Les temps saisis comptent tels quels, sans visa.'}
       </p>
-      {settings.canManage && writable && <Settings key={`${settings.mode}|${settings.period}`} ids={ids} settings={settings} busy={busy} onSettings={onSettings} />}
+      {g.settings && writable && <Settings key={`${settings.mode}|${settings.period}`} ids={ids} settings={settings} busy={busy} onSettings={onSettings} />}
       {settings.mode === 'visa' && settings.periods && (
         <div className="table-wrap">
           <table className="table timesheets-review" data-timesheets="validation-etats">
@@ -110,7 +113,7 @@ export function ReviewView(props: ReviewViewProps) {
                   Temps ({unit})
                 </th>
                 <th scope="col">État</th>
-                {writable && <th scope="col">Gestes</th>}
+                {anyGesture && <th scope="col">Gestes</th>}
               </tr>
             </thead>
             <tbody>
@@ -128,14 +131,20 @@ export function ReviewView(props: ReviewViewProps) {
                       {r.decidedAt && r.decidedBy && (r.state === 'approved' || r.state === 'refused') && <span className="muted small"> — {decisionText(r.state, r.decidedAt, r.decidedBy)}</span>}
                       {r.reason && <span className="small"> — motif : « {r.reason} »</span>}
                     </td>
-                    {writable && (
+                    {anyGesture && r.own && (
+                      <td className="muted small" data-timesheets="validation-propres-temps">
+                        {OWN_TIMES_REVIEW}
+                      </td>
+                    )}
+                    {anyGesture && !r.own && (
                       <td>
-                        {(r.state === 'to_review' || r.state === 'refused') && (
+                        {g.approve && (r.state === 'to_review' || r.state === 'refused') && (
                           <Button size="sm" disabled={busy} onClick={() => onApprove(r)} aria-label={`Viser ${of}`}>
                             Viser
                           </Button>
                         )}{' '}
-                        {r.state === 'to_review' &&
+                        {g.refuse &&
+                          r.state === 'to_review' &&
                           (refusing === keyOf(r) ? (
                             <RefuseForm
                               row={r}
@@ -153,12 +162,12 @@ export function ReviewView(props: ReviewViewProps) {
                               Refuser
                             </Button>
                           ))}
-                        {r.state === 'approved' && (
+                        {g.unapprove && r.state === 'approved' && (
                           <Button size="sm" disabled={busy} onClick={() => onUnapprove(r)} aria-label={`Retirer le visa ${ofThe}`}>
                             Retirer le visa
                           </Button>
                         )}
-                        {r.state === 'refused' && (
+                        {g.unapprove && r.state === 'refused' && (
                           <Button size="sm" disabled={busy} onClick={() => onUnapprove(r)} aria-label={`Retirer le refus ${ofThe}`}>
                             Retirer le refus
                           </Button>

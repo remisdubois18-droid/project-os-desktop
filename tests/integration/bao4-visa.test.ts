@@ -30,6 +30,11 @@ const WRITE_ITEMS = { kind: 'group', group: 'items', nature: 'write' } as const;
 const NOV = { start: '2026-11-01', end: '2026-11-30' };
 const OCT = { start: '2026-10-01', end: '2026-10-31' };
 const DEC = { start: '2026-12-01', end: '2026-12-31' };
+const cap = (method: string) => ({ grant: { kind: 'capability', method } as const, scope: WS });
+/** Relance 8 (m3) : phrase du refus d'un visa de ses propres temps en équipe. */
+const OWN = 'Vos propres temps sont visés par un autre responsable du projet.';
+/** Relance 8 (m2) : rien de la validation des temps ni de la note n'entre dans une ligne de saisie (`timesheets.entries_set`). */
+const LEAKS = ['approved', 'refused', 'to_review', 'visé', 'visa', 'Visa', 'refus', 'Refus', 'motif', 'note', 'Note', 'Zéphyr', 'à viser'];
 
 let env: TestEnv | undefined;
 beforeEach(() => {
@@ -80,6 +85,11 @@ async function team() {
     victor: await account('Victor', [{ grant: READ, scope: WS }, { grant: { kind: 'capability', method: 'timesheets.approve' }, scope: WS }]),
     // Rémi : rôle sur mesure — toutes les lectures et « Saisir les temps d'une autre personne » seul, sans « Viser les temps ».
     remi: await account('Rémi', [{ grant: READ, scope: WS }, { grant: { kind: 'capability', method: 'timesheets.setFor' }, scope: WS }]),
+    // Relance 8 (m1) — Zoé : « Saisir les temps d'une autre personne » et « Viser les temps », mais elle ne lit que le type « action ».
+    zoe: await account('Zoé', [{ grant: READ, scope: { kind: 'type', typeKey: 'action' } }, cap('timesheets.setFor'), cap('timesheets.approve')]),
+    // Relance 8 (m4) — Ugo : viseur sans « refuser » ; Yann : viseur sans « retirer ».
+    ugo: await account('Ugo', [{ grant: READ, scope: WS }, cap('timesheets.setFor'), cap('timesheets.approve'), cap('timesheets.unapprove')]),
+    yann: await account('Yann', [{ grant: READ, scope: WS }, cap('timesheets.setFor'), cap('timesheets.approve'), cap('timesheets.refuse')]),
   };
   let people = (await a.call('people.list')).people;
   for (const name of ['Marc', 'Paul', 'Claire', 'Nina', 'Olga', 'Sophie', 'Théo', 'Victor', 'Hugo']) people = (await a.call('people.add', { name })).people;
@@ -90,7 +100,8 @@ async function team() {
   const rowOf = (s: TimesheetReviewSettings, name: string, period: { start: string; end: string }) => s.periods?.find((r) => r.personId === person(name) && r.start === period.start && r.end === period.end);
   const visas = () => a.requireSession().db.all<{ person_id: string; period_start: string; period_end: string; state: string; reason: string | null }>('SELECT person_id, period_start, period_end, state, reason FROM timesheets_visas ORDER BY person_id, period_start');
   const reviewEvents = () => a.requireSession().db.all<{ action: string; data: string | null }>("SELECT action, data FROM events WHERE action LIKE 'timesheets.%' AND action NOT IN ('timesheets.entries_set', 'timesheets.remaining_set', 'timesheets.person_erased')");
-  return { a, alpha, beta, a1, a2, ids, person, as, denials, settings, rowOf, visas, reviewEvents };
+  const entriesSet = () => a.requireSession().db.all<{ data: string | null; changes: string | null }>("SELECT data, changes FROM events WHERE action = 'timesheets.entries_set'");
+  return { a, alpha, beta, a1, a2, ids, person, as, denials, settings, rowOf, visas, reviewEvents, entriesSet };
 }
 type Team = Awaited<ReturnType<typeof team>>;
 
@@ -196,6 +207,117 @@ describe('R-c : réglage, lecture et droits', () => {
     expect(await w.settings()).toMatchObject({ canManage: true, canReview: false });
     expect((await w.settings()).periods).toBeUndefined();
     expect(await refused(w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+  }, 120_000);
+});
+
+describe('Relance 8 : viseur, visa de ses propres temps, gestes par droit', () => {
+  it('m1 : « Saisir les temps d’une autre personne » et « Viser les temps », mais une lecture partielle des éléments — ni visa, ni état, ni motif, aucun geste', async () => {
+    const w = await team();
+    await monthly(w);
+    const claire = w.person('Claire');
+    // Un élément qu'elle ne lit pas : une décision.
+    await w.a.call('items.create', { projectId: w.alpha, typeKey: 'decision', title: 'Choisir', fields: {} });
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'Motif de Zéphyrin' });
+    await w.as(w.ids.zoe);
+    const before = w.denials();
+    const s = await w.settings();
+    expect(s).toMatchObject({ mode: 'visa', canManage: true, canReview: false, gestures: { approve: false, refuse: false, unapprove: false } });
+    expect(s.periods).toBeUndefined();
+    // Elle lit la feuille de Claire (elle gère les temps), sans le motif du refus.
+    const wk = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16', personId: claire });
+    expect(wk.review!.refusals).toEqual([]);
+    expect(JSON.stringify([s, wk])).not.toContain('Zéphyrin');
+    expect(w.denials()).toBe(before);
+    for (const call of [
+      w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV }),
+      w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: claire, ...NOV }),
+    ]) {
+      expect(await refused(call)).toMatchObject({ code: 'FORBIDDEN' });
+    }
+    expect(w.visas()).toEqual([{ person_id: claire, period_start: NOV.start, period_end: NOV.end, state: 'refused', reason: 'Motif de Zéphyrin' }]);
+  }, 120_000);
+
+  it('m3 : en équipe, un responsable ne vise, ne refuse ni ne retire rien sur ses propres temps (phrase dite) ; la période reste « à viser » ; un autre responsable la vise', async () => {
+    const w = await team();
+    await monthly(w);
+    const paul = w.person('Paul');
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 2 }] });
+    const before = w.denials();
+    const s = await w.settings();
+    expect(w.rowOf(s, 'Paul', NOV)).toMatchObject({ state: 'to_review', own: true });
+    expect(w.rowOf(s, 'Claire', NOV)!.own).toBeUndefined();
+    for (const call of [
+      w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV }),
+      w.a.call('timesheets.refuse', { projectId: w.alpha, personId: paul, ...NOV, reason: 'Non' }),
+    ]) {
+      expect(await refused(call)).toEqual(expect.objectContaining({ code: 'FORBIDDEN', message: OWN }));
+    }
+    expect(w.visas()).toEqual([]);
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review' });
+    expect(w.denials()).toBe(before);
+    // Marc (Administrateur) vise les temps de Paul ; Paul ne retire pas ce visa.
+    await w.as(w.ids.marc);
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)!.own).toBeUndefined();
+    expect(w.rowOf(await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV }), 'Paul', NOV)).toMatchObject({ state: 'approved', decidedBy: 'Marc' });
+    await w.as(w.ids.paul);
+    expect(await refused(w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: paul, ...NOV }))).toEqual(expect.objectContaining({ code: 'FORBIDDEN', message: OWN }));
+    expect(w.visas().map((v) => [v.person_id, v.state])).toEqual([[paul, 'approved']]);
+    // Il vise toujours les temps de Claire.
+    expect(w.rowOf(await w.a.call('timesheets.approve', { projectId: w.alpha, personId: w.person('Claire'), ...NOV }), 'Claire', NOV)).toMatchObject({ state: 'approved' });
+  }, 120_000);
+
+  it('m3 : seul (espace individuel), la personne du poste vise, refuse et retire sur ses propres temps', async () => {
+    env = testEnv();
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'solo'), name: 'Solo' });
+    await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
+    const item = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { charge: 10 } });
+    const me = a.requireSession().actor.name;
+    const self = (await a.call('people.add', { name: me })).people.find((p) => p.name === me)!.id;
+    await a.call('timesheets.set', { projectId: alpha, entries: [{ itemId: item.id, day: '2026-11-16', quantity: 2 }] });
+    await a.call('timesheets.setReviewSettings', { projectId: alpha, mode: 'visa', period: 'month' });
+    const s = await a.call('timesheets.reviewSettings', { projectId: alpha });
+    expect(s.gestures).toEqual({ settings: true, approve: true, refuse: true, unapprove: true });
+    const mine = (x: TimesheetReviewSettings) => x.periods!.find((r) => r.personId === self && r.start === NOV.start)!;
+    expect(mine(s)).toMatchObject({ state: 'to_review' });
+    expect(mine(s).own).toBeUndefined();
+    expect(mine(await a.call('timesheets.refuse', { projectId: alpha, personId: self, ...NOV, reason: 'À reprendre' }))).toMatchObject({ state: 'refused' });
+    expect(mine(await a.call('timesheets.approve', { projectId: alpha, personId: self, ...NOV }))).toMatchObject({ state: 'approved', decidedBy: me });
+    expect(mine(await a.call('timesheets.unapprove', { projectId: alpha, personId: self, ...NOV }))).toMatchObject({ state: 'to_review' });
+  }, 120_000);
+
+  it('m4 : l’écran reçoit les gestes permis, un par un — « Saisir pour une autre personne » seul, « Viser » seul, viseur sans « refuser », viseur sans « retirer » ; aucun refus inscrit', async () => {
+    const w = await team();
+    await monthly(w);
+    const claire = w.person('Claire');
+    const expected: [string, string, Record<string, boolean>][] = [
+      ['Paul', w.ids.paul, { settings: true, approve: true, refuse: true, unapprove: true }],
+      ['Rémi', w.ids.remi, { settings: false, approve: false, refuse: false, unapprove: false }],
+      ['Victor', w.ids.victor, { settings: false, approve: false, refuse: false, unapprove: false }],
+      ['Ugo', w.ids.ugo, { settings: false, approve: true, refuse: false, unapprove: true }],
+      ['Yann', w.ids.yann, { settings: false, approve: true, refuse: true, unapprove: false }],
+      ['Olga', w.ids.olga, { settings: false, approve: false, refuse: false, unapprove: false }],
+      ['Claire', w.ids.claire, { settings: false, approve: false, refuse: false, unapprove: false }],
+    ];
+    for (const [name, id, gestures] of expected) {
+      await w.as(id);
+      const before = w.denials();
+      expect((await w.settings()).gestures, name).toEqual(gestures);
+      expect(w.denials(), name).toBe(before);
+    }
+    // Rémi (« Saisir les temps d'une autre personne » seul) : le réglage lui est refusé par le contrôle d'accès s'il l'appelle quand même.
+    await w.as(w.ids.remi);
+    expect(await refused(w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'none', period: 'week' }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Ugo vise et retire, ne refuse pas ; Yann refuse, ne retire pas.
+    await w.as(w.ids.ugo);
+    expect(await refused(w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'Non' }))).toMatchObject({ code: 'FORBIDDEN' });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: claire, ...NOV });
+    await w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: claire, ...NOV });
+    await w.as(w.ids.yann);
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'À revoir' });
+    expect(await refused(w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: claire, ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(w.visas().map((v) => v.state)).toEqual(['refused']);
   }, 120_000);
 });
 
@@ -331,7 +453,7 @@ describe('R-c : refus avec motif (D-265, question 19)', () => {
     const wk = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' });
     expect(wk.review!.refusals).toEqual([{ start: NOV.start, end: NOV.end, reason: 'Il manque le 19, Zéphyrin', refusedAt: expect.any(String) }]);
     expect(wk.review!.locks).toEqual([]);
-    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-19', quantity: 1 }] });
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a1.id, day: '2026-11-19', quantity: 1, note: 'Note de Zéphyrine' }] });
     expect(w.visas()).toEqual([]);
     expect((await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-16' })).review!.refusals).toEqual([]);
     await w.as(w.ids.paul);
@@ -344,6 +466,14 @@ describe('R-c : refus avec motif (D-265, question 19)', () => {
     // B2 : rien au Journal du projet pour le refus, sa levée, son retrait, le visa.
     expect(w.reviewEvents().map((x) => x.action)).toEqual(['timesheets.review_set']);
     expect(JSON.stringify(w.a.requireSession().db.all('SELECT data, changes FROM events'))).not.toContain('Zéphyrin');
+    // Relance 8 (m2) : les lignes de saisie — dont celle de la correction qui a levé le refus — ne disent ni état, ni motif, ni visa, ni note.
+    const lines = w.entriesSet();
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    for (const l of lines) {
+      expect(JSON.parse(l.changes ?? '[]')).toEqual([]);
+      expect(Object.keys(JSON.parse(l.data!))).toEqual(['summary']);
+      for (const word of LEAKS) expect(l.data, word).not.toContain(word);
+    }
   }, 120_000);
 
   it('B2 : une Observatrice qui lit l’historique après des visas et un refus n’y voit ni nom de personne visée ni état', async () => {
@@ -358,6 +488,16 @@ describe('R-c : refus avec motif (D-265, question 19)', () => {
     expect(reviewLines.map((e) => e.action)).toEqual(['timesheets.review_set']);
     const text = JSON.stringify(reviewLines);
     for (const word of ['Claire', 'Hugo', 'visée', 'refus', 'approved', 'refused', 'À revoir']) expect(text, word).not.toContain(word);
+    // Relance 8 (m2) : les lignes de saisie lues par l'Observatrice ne disent ni état, ni motif, ni visa, ni note — y compris celle de la
+    // saisie qui lève un refus, et celle d'un temps saisi avec une note.
+    await w.as(w.ids.paul);
+    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.a2.id, day: '2026-11-04', quantity: 1, note: 'Note de Zéphyrine' }] });
+    expect(w.visas().map((v) => v.state)).toEqual(['approved']);
+    await w.as(w.ids.olga);
+    const saisies = (await w.a.call('history.list', { projectId: w.alpha })).filter((e) => e.action === 'timesheets.entries_set');
+    expect(saisies.length).toBeGreaterThanOrEqual(3);
+    const seen = JSON.stringify(saisies);
+    for (const word of [...LEAKS, 'À revoir']) expect(seen, word).not.toContain(word);
   }, 120_000);
 });
 

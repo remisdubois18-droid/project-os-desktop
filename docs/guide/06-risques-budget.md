@@ -386,8 +386,10 @@ personne, ni jour, ni quantité, ni note, ni motif. Les lignes écrites avant ce
 
 **Validation des temps.** La section **Validation des temps**, en bas de l’onglet, dit le réglage du projet à tout lecteur : « Pas de validation »
 (le défaut : rien ne change) ou « Visa du chef de projet » avec une **période** — hebdomadaire (semaine du lundi au dimanche), mensuelle,
-trimestrielle ou semestrielle (mois, trimestres et semestres du calendrier). Un responsable du projet (droit « Saisir les temps d’une autre
-personne ») change ce réglage ; le Journal du projet en garde une ligne, « Validation des temps : réglage changé », sans nom de personne.
+trimestrielle ou semestrielle (mois, trimestres et semestres du calendrier). Un responsable du projet (droits « Saisir les temps d’une autre
+personne » et « Régler la validation des temps ») change ce réglage ; le Journal du projet en garde une ligne, « Validation des temps : réglage
+changé », sans nom de personne. L’écran ne propose que les gestes que votre compte peut faire : sans le droit de régler, aucun formulaire ; un viseur
+sans le droit de refuser, ou de retirer, ne voit pas ce bouton.
 
 En mode visa, le **viseur** — un compte qui tient à la fois « Saisir les temps d’une autre personne » et « Viser les temps » sur le projet, et lit
 tous ses éléments (le Responsable de projet et l’Administrateur) — lit un tableau par personne et par période : **ouverte** (en cours ou à venir),
@@ -396,7 +398,9 @@ tous ses éléments (le Responsable de projet et l’Administrateur) — lit un 
 
 - **Viser** une période finie qui porte au moins un temps : ses jours sont **verrouillés** pour la personne — ses cases sont désactivées, et une
   saisie est refusée avec la phrase « Période visée le … par … : demandez le retrait du visa », temps tardif sur un élément terminé compris. La
-  réestimation du reste à faire n’est pas verrouillée. Un responsable seul sur son poste vise aussi ses propres temps, et la trace le dit ;
+  réestimation du reste à faire n’est pas verrouillée. Dans un **espace individuel** (pas passé en équipe), vous êtes seul : vous visez aussi vos
+  propres temps, et la trace le dit. Dans un **espace d’équipe**, personne ne vise, ne refuse ni ne retire une décision sur ses propres temps : la
+  ligne le dit (« Vos propres temps sont visés par un autre responsable du projet. »), et la période reste « à viser » pour un autre viseur ;
 - **Retirer le visa** : la période redevient « à viser » et se corrige ;
 - **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
   n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
