@@ -6,13 +6,14 @@
  * compte** (`permissionFor`, aucun appel refusé, piège D-257) : seulement celles des encarts **affichés** (un encart masqué
  * n'est jamais demandé), chacune seulement si le compte la lit.
  */
-import { useEffect, useMemo, useState } from 'react';
-import type { DashboardExportSection } from '../../../core/contracts/api/documents-exports';
+import { useEffect, useState } from 'react';
+import type { DashboardExportSection, ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { dashboardExportPlan, type DashboardExportPlan } from '../../../core/documents/dashboard-print';
 import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { permissionFor } from '../permissions';
 import { ScreenExportButton } from './ScreenExportDialog';
@@ -58,28 +59,36 @@ export function dashboardExportText(plan: DashboardExportPlan, sections: readonl
   };
 }
 
+/**
+ * Envoi de l'export (relance 4, m6) : les lectures facultatives sont **relues au clic**, juste avant l'envoi, avec les droits
+ * du compte à cet instant ; les `sections` envoyées sont celles qu'on rend à la boîte (`onSections`), qui dit donc ce qui part
+ * réellement. Un droit retiré après l'affichage ne fait partir ni la section ni un appel refusé (piège D-257).
+ */
+export async function sendDashboardExport(
+  plan: Pick<DashboardExportPlan, 'sections'>,
+  project: Pick<Project, 'id'>,
+  args: { format: ScreenExportFormat; targetPath: string; overwrite: boolean },
+  onSections: (sections: readonly DashboardExportSection[]) => void = () => undefined,
+) {
+  const sections = await dashboardExportSections(plan, project.id);
+  onSections(sections);
+  return call('documents.exportDashboard', { projectId: project.id, today: toIsoDate(new Date()), sections, ...args });
+}
+
 export function DashboardExportButton({ project, definition, moduleData }: { project: Project; definition: MethodDefinition; moduleData: Readonly<Record<string, boolean>> }) {
   const prefs = usePrefs();
   const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.dashboard(project.methodKey) ?? null, methodVersion: project.methodVersion });
-  // Une seule décision des lectures facultatives : la même promesse sert à la note de la boîte et à l'envoi (m3).
   const sectionsKey = plan.sections.join(',');
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `dashboardExportSections` ne lit que `plan.sections` (clé).
-  const pending = useMemo(() => dashboardExportSections(plan, project.id), [sectionsKey, project.id]);
-  const [sections, setSections] = useState<readonly DashboardExportSection[]>([]);
-  useEffect(() => {
-    let live = true;
-    setSections([]);
-    pending.then(
-      (s) => {
-        if (live) setSections(s);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [pending]);
-  const text = dashboardExportText(plan, sections);
+  // Lecture anticipée, pour la phrase de la boîte seulement : relue quand l'encart, le projet, le compte ou les droits
+  // changent (même filtre que le compte actif des panneaux : `access_*` et espace). L'envoi relit tout au clic.
+  const ahead = useQuery(
+    () => dashboardExportSections(plan, project.id),
+    [sectionsKey, project.id],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  const [sent, setSent] = useState<readonly DashboardExportSection[] | null>(null);
+  useEffect(() => setSent(null), [ahead.data]);
+  const text = dashboardExportText(plan, sent ?? ahead.data ?? []);
   return (
     <ScreenExportButton
       method="documents.exportDashboard"
@@ -89,16 +98,7 @@ export function DashboardExportButton({ project, definition, moduleData }: { pro
       intro={text.intro}
       notes={text.notes}
       fileStem={`Tableau de bord ${project.code ? `${project.code} ` : ''}${project.name}`}
-      onExport={async (format, target) =>
-        call('documents.exportDashboard', {
-          projectId: project.id,
-          today: toIsoDate(new Date()),
-          sections: await pending,
-          format,
-          targetPath: target.path,
-          overwrite: target.replaceConfirmed,
-        })
-      }
+      onExport={(format, target) => sendDashboardExport(plan, project, { format, targetPath: target.path, overwrite: target.replaceConfirmed }, setSent)}
     />
   );
 }
