@@ -1,25 +1,117 @@
 /**
- * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonction pure : elle met en tableaux le calcul
- * unique du tableau de bord (`computeCockpit`, `core/domain/cockpit.ts`) et, s'ils ont été lus, le jalon de l'étape
- * courante, le budget et les risques ouverts. Le même document sert au PDF (`printHtml`) et au classeur
- * (`printWorkbook`).
+ * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonctions pures : le **plan** de l'export
+ * (`dashboardExportPlan`, la disposition choisie, D-264) et sa mise en tableaux (`dashboardPrintDocument`) à partir du
+ * calcul unique du tableau de bord (`computeCockpit`, `viewCardEntries`, `core/domain/cockpit.ts`) et des lectures
+ * facultatives faites par le serveur (jalon de l'étape, budget, risques, propositions, dernières modifications, documents,
+ * météo, marchés et achats). Le même
+ * document sert au PDF (`printHtml`) et au classeur (`printWorkbook`).
  *
- * Encarts repris (première version, Question 2 de la fiche) : les encarts **de base** — avancement, prochaine action,
- * prochaine réunion, prochain jalon, en retard, blocages, décisions attendues — puis Budget et Risques. Les listes de
- * vues d'un tableau de bord composé et la disposition personnelle ne sont pas reprises. Les listes sont **entières**
- * (l'écran n'en montre que les premières). Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon de sortie
- * de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative (« aujourd'hui ») :
- * la date de situation est écrite en tête.
+ * Disposition suivie (relance D-264) : la composition de la méthode (`dashboard.cards`) ou, sans composition, la
+ * composition par défaut du projet (`projectDefaultDashboard`, règle unique partagée avec l'écran), à laquelle s'applique la
+ * surcouche personnelle du compte (`applyOverlay`, `core/ui/dashboard.ts`) : mêmes encarts, même ordre, encarts masqués
+ * absents, listes de vues comprises. Les listes sont **entières** (l'écran n'en montre que les premières), sauf
+ * « Dernières modifications », bornée à 8 comme l'écran. Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon
+ * de sortie de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative
+ * (« aujourd'hui ») : la date de situation est écrite en tête. Tous les encarts connus sont repris (« Documents à
+ * examiner » depuis l'étape E2, « Météo du projet » et « Marchés et achats » depuis les étapes E3 et E4, D-265) ; seul un
+ * encart de module inconnu, ajouté plus tard sans lecture pour l'export, est nommé (`omitted`, tableau « Encarts non
+ * repris »). Météo et marchés : texte et chiffres par les règles du noyau de leurs modules (`weatherCardText`,
+ * `procurementCockpitFigures`), les mêmes que les encarts de l'écran (CH-12). Graphique du budget (étape E5) : une figure
+ * « graphique » du document (`budgetCockpitChartModel`, la règle de l'écran, modèle validé par `checkChartModel`), placée
+ * après les tableaux et suivie de son tableau de valeurs dans le PDF ; dans le classeur, ses valeurs en tableau. Il n'est là
+ * que si le budget a été lu (section `budgetChart` demandée, encart « Budget » affiché) : sinon, aucun signe du graphique.
  */
+import type { DocumentSummary } from '../contracts/api/documents';
+import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
+import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
-import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
+import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
+import { viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cockpit';
+import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
+import { journalActionText } from '../journal/action-labels';
+import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
+import { documentReviewCell } from './columns';
+import { applyOverlay, composedCardIds } from '../ui/dashboard';
+import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
-import type { PrintDocument, PrintTable } from './print-html';
+import { procurementCockpitFigures } from '../procurement/screen';
+import { weatherCardText, type WeatherCardSource } from '../reports/weather';
+import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
+import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const NO_VALUE = '—';
+
+/** Encart du plan de l'export, dans l'ordre de la disposition. */
+export type DashboardPlanCard =
+  | { id: string; kind: 'builtin'; key: DashboardBuiltinCard; label: string }
+  | { id: string; kind: 'module'; key: string; label: string }
+  | { id: string; kind: 'view'; label: string; typeKeys: string[]; categories?: StateCategory[] };
+
+export interface DashboardExportPlan {
+  /** Encarts repris, dans l'ordre affiché. */
+  cards: DashboardPlanCard[];
+  /** Encarts affichés que le fichier ne reprend pas (nommés à l'écran et dans le fichier). */
+  omitted: { label: string; reason: string }[];
+  /** Lectures facultatives utiles aux encarts affichés (l'écran n'en demande que celles que le compte lit). */
+  sections: DashboardExportSection[];
+}
+
+/** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'] };
+/** Lecture facultative d'un encart fixe. */
+const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
+/** Raison écrite pour un encart affiché non repris. */
+export const NOT_EXPORTED = 'Cet encart n’est pas repris dans le fichier.';
+/** Libellé neutre d'un encart de module inconnu : jamais sa clé technique (MC73-UB-8, comme l'écran). */
+const UNKNOWN_MODULE_LABEL = 'Encart d’un module';
+
+/**
+ * Plan de l'export du tableau de bord (BAO-16, relance D-264) : **seule règle**, appelée par le serveur
+ * (`documents.exportDashboard`) et par l'écran (boîte « Exporter… »). Identifiants de la composition de la méthode
+ * (`composedCardIds`) ou de la composition par défaut du projet (`projectDefaultDashboard`), surcouche appliquée par
+ * `applyOverlay` (encart masqué absent ; encart retiré par la méthode ignoré ; encart nouveau à sa place). Un encart de
+ * module que le projet n'a pas (l'écran ne l'affiche pas) et une liste de vue inconnue de la méthode sont écartés sans le
+ * dire, comme à l'écran.
+ */
+export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: Readonly<Record<string, boolean>>; overlay: DashboardOverlay | null; methodVersion: string }): DashboardExportPlan {
+  const { def } = input;
+  const defaults = projectDefaultDashboard(def, input.moduleData);
+  const source = def.dashboard?.cards ?? defaults;
+  const sourceIds = composedCardIds(source);
+  const byId = new Map(sourceIds.map((id, i) => [id, source[i]!]));
+  const available = new Set(defaults.filter((c) => c.kind === 'module').map((c) => (c.kind === 'module' ? c.key : '')));
+  const cards: DashboardPlanCard[] = [];
+  const omitted: DashboardExportPlan['omitted'] = [];
+  const sections = new Set<DashboardExportSection>();
+  for (const id of applyOverlay(sourceIds, input.overlay, input.methodVersion).shown) {
+    const card = byId.get(id)!;
+    if (card.kind === 'builtin') {
+      cards.push({ id, kind: 'builtin', key: card.key, label: BUILTIN_CARD_LABELS[card.key] });
+      const s = BUILTIN_SECTIONS[card.key];
+      if (s && (s !== 'milestone' || def.phases.length > 0)) sections.add(s);
+    } else if (card.kind === 'module') {
+      const known = MODULE_DASHBOARD_CARDS.find((m) => m.key === card.key);
+      if (known && !available.has(card.key)) continue;
+      const label = known?.label ?? UNKNOWN_MODULE_LABEL;
+      const s = EXPORTED_MODULE_CARDS[card.key];
+      if (!s) {
+        omitted.push({ label, reason: NOT_EXPORTED });
+        continue;
+      }
+      cards.push({ id, kind: 'module', key: card.key, label });
+      for (const x of s) sections.add(x);
+    } else {
+      const view = def.views.find((v) => v.key === card.view);
+      if (!view) continue;
+      cards.push({ id, kind: 'view', label: card.label ?? view.label, typeKeys: [...view.typeKeys], ...(card.categories ? { categories: [...card.categories] } : {}) });
+    }
+  }
+  return { cards, omitted, sections: [...sections] };
+}
 
 /** Jalon de l'étape courante (`phases.overview`), réduit à ce qui est imprimé. */
 export interface DashboardPhaseMilestone {
@@ -39,13 +131,33 @@ export interface DashboardPrintInput {
   today: string;
   /** Projet actif : une date de jalon dépassée n'est signalée que pour un projet actif (règle de l'écran). */
   projectActive: boolean;
+  /** Définition de la méthode du projet (listes de vues). */
+  def: MethodDefinition;
   cockpit: Cockpit;
+  /** Éléments lus sous les droits du compte (listes de vues, objet des dernières modifications). */
+  items: Item[];
+  /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
+  cards: DashboardPlanCard[];
+  /** Encarts affichés non repris (`dashboardExportPlan`). */
+  omitted: DashboardExportPlan['omitted'];
   /** Jalon de l'étape courante ; absent : non lu (méthode sans étapes, ou encart non demandé). */
   phase?: DashboardPhaseMilestone;
   /** Budget lu (`finance.budget`) ; absent : non demandé. */
   budget?: BudgetSummary;
   /** Registre des risques ouverts (`risks.register`) ; absent : non demandé. */
   risks?: RiskRegister;
+  /** Propositions en attente (`proposals.list`) ; absentes : non lues. */
+  proposals?: Proposal[];
+  /** Dernières modifications (`history.list`, 8 au plus) ; absentes : non lues. */
+  activity?: HistoryEvent[];
+  /** Documents du projet (`documents.list`, non archivés) ; absents : non lus. */
+  documents?: DocumentSummary[];
+  /** Dernier point d'avancement (`report.latest`) ; `null` : aucun point ; absent : non lu. */
+  weather?: WeatherCardSource | null;
+  /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
+  procurement?: ProcurementSummary;
+  /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
+  budgetChart?: boolean;
   footer: string;
 }
 
@@ -85,33 +197,198 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   ];
 }
 
+/** Titre du tableau des risques : celui de l'encart de l'écran et de la boîte (`MODULE_DASHBOARD_CARDS`). */
+const RISKS_HEADING = 'Risques principaux';
+
 function risksTable(r: RiskRegister): PrintTable {
-  if (!r.configured) return note('Risques ouverts', r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.');
+  if (!r.configured) return note(RISKS_HEADING, r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.');
   return {
-    heading: counted('Risques ouverts', r.rows.length),
+    heading: counted(RISKS_HEADING, r.rows.length),
     columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'État'],
     rows: r.rows.map((row) => [row.ref, row.title, row.level?.label ?? 'Non coté', row.score === null ? NO_VALUE : String(row.score), or(row.owner), or(row.stateLabel)]),
   };
 }
 
-export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
-  const c = input.cockpit;
-  const progress: PrintTable = {
-    heading: 'Avancement',
-    columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
-    rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
+/** Nombre de dernières modifications écrites (comme l'écran, `CockpitView.tsx` : `limit: 8`). */
+export const DASHBOARD_ACTIVITY_LIMIT = 8;
+const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement d’état de ' };
+/** Date et heure d'un horodatage, à l'heure du poste (comme l'écran). */
+const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+function warningsTable(c: Cockpit): PrintTable {
+  return {
+    heading: counted('À vérifier', c.warnings.length),
+    columns: [...ENTRY_COLUMNS('Échéance'), 'Contrôles'],
+    rows: c.warnings.map((w) => [...entryRow(w), w.messages.join(' ; ')]),
   };
-  const tables: PrintTable[] = [
-    progress,
-    entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance'),
-    c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date'),
-    milestoneTable(input),
-    entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance'),
-    entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance'),
-    entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date'),
+}
+
+function proposalsTable(list: Proposal[] | undefined): PrintTable {
+  if (!list) return note('Propositions à valider', 'Votre compte ne lit pas les propositions de ce projet.');
+  return {
+    heading: counted('Propositions à valider', list.length),
+    columns: ['Proposition', 'Origine', 'Proposé par', 'Le'],
+    // Origine : table unique du noyau, comme l'écran (une origine inconnue est écrite telle quelle).
+    rows: list.map((p) => [`${PROPOSAL_KIND_PREFIX[p.kind] ?? ''}${p.payload.title}`, PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind, or(p.createdBy), dateTime(p.createdAt)]),
+  };
+}
+
+/**
+ * « Dernières modifications » : date, auteur, action en clair (`journalActionText`, table unique du Journal) et objet
+ * (référence et titre d'un élément lu, sinon la référence et le titre portés par l'événement servi sous les droits).
+ * Écart avec l'écran (limite) : la phrase détaillée de l'écran (`describeProjectEvent`, interface) n'est pas reprise.
+ */
+function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTable {
+  if (!list) return note('Dernières modifications', 'Votre compte ne lit pas l’historique de ce projet.');
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const subject = (ev: HistoryEvent): string => {
+    if (ev.entityKind === 'project') return 'Projet';
+    const it = byId.get(ev.entityId);
+    if (it) return `${it.ref} « ${it.title} »`;
+    const d = (ev.data ?? {}) as { ref?: unknown; title?: unknown };
+    const ref = typeof d.ref === 'string' ? d.ref : null;
+    const title = typeof d.title === 'string' ? d.title : null;
+    return ref ? `${ref}${title ? ` « ${title} »` : ''}` : NO_VALUE;
+  };
+  return {
+    heading: 'Dernières modifications',
+    columns: ['Date', 'Auteur', 'Action', 'Objet'],
+    rows: list.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((ev) => [dateTime(ev.at), or(ev.actorName), journalActionText(ev.action, ev.entityKind, ev.changes), subject(ev)]),
+  };
+}
+
+function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): PrintTable[] {
+  const c = input.cockpit;
+  switch (key) {
+    case 'avancement':
+      return [
+        {
+          heading: 'Avancement',
+          columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
+          rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
+        },
+      ];
+    case 'prochaine-action':
+      return [entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance')];
+    case 'prochaine-reunion':
+      return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
+    case 'prochain-jalon':
+      return [milestoneTable(input)];
+    case 'retards':
+      return [entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance')];
+    case 'blocages':
+      return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
+    case 'decisions':
+      return [entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
+    case 'alertes':
+      return [warningsTable(c)];
+    case 'propositions':
+      return [proposalsTable(input.proposals)];
+    case 'activite':
+      return [activityTable(input.activity, input.items)];
+  }
+}
+
+/**
+ * « Documents à examiner » (étape E2) : documents signalés par la règle unique du noyau (`documentReviewCell`, qui applique
+ * `documentReviewSignal`, comme l'encart de l'écran et la colonne « À examiner ») ; liste entière (l'écran en montre 5).
+ */
+function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
+  if (!list) return note('Documents à examiner', 'Vous n’avez pas accès aux documents de ce projet.');
+  const rows = list.flatMap((d) => {
+    const cell = documentReviewCell(d);
+    return cell ? [[d.item.ref, d.item.title, d.typeLabel, or(d.stateLabel), d.currentVersion === null ? NO_VALUE : String(d.currentVersion), or(cell.detail)]] : [];
+  });
+  return { heading: counted('Documents à examiner', rows.length), columns: ['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner'], rows };
+}
+
+/**
+ * « Météo du projet » (étape E3) : les lignes de l'encart, par la règle du noyau de BAO-7 (`weatherCardText`, Demande
+ * BAO-16-R2) : météo en mot et symbole, point (date et auteur), commentaire. Sans point, ou compte qui ne lit pas les points
+ * (non demandé), la phrase de l'écran (l'encart, qui lit par `callIfAllowed`, rend alors aussi « aucun point »).
+ */
+function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
+  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src ?? null).lines.map((l) => [l]) };
+}
+
+/**
+ * « Marchés et achats » (étape E4) : chiffres par la règle du noyau de BAO-10 (`procurementCockpitFigures`, Demande
+ * BAO-16-R3), libellés de l'encart ; alertes « danger » d'abord, **toutes** (l'écran en montre 4). Non lu, non configuré :
+ * la phrase de l'écran.
+ */
+function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
+  const heading = 'Marchés et achats';
+  if (!s) return [note(heading, 'Lecture des marchés et achats non accordée à votre rôle.')];
+  if (!s.configured) return [note(heading, s.explanations[0]?.text ?? NO_VALUE)];
+  const f = procurementCockpitFigures(s);
+  const amount = (v: number) => `${formatAmount(v)} ${f.currency}`;
+  const alerts = 'Alertes des marchés et achats';
+  return [
+    {
+      heading,
+      columns: ['Mesure', 'Valeur'],
+      rows: [
+        ['Marchés ouverts', String(f.openContracts)],
+        ['Consommé (marchés ouverts)', amount(f.consumed)],
+        ['Facturé (marchés ouverts)', amount(f.invoiced)],
+      ],
+    },
+    f.alertCount === 0
+      ? note(alerts, 'Aucune alerte sur les marchés et achats.')
+      : // n2 : mots neutres (« Dépassement », « Seuil d'alerte » sont ceux du budget, faux pour un préavis ou une facture sans commande).
+        { heading: counted(alerts, f.alertCount), columns: ['Niveau', 'Message'], rows: f.alerts.map((a) => [a.level === 'danger' ? 'Alerte forte' : 'Alerte', a.message]) },
   ];
-  if (input.budget) tables.push(...budgetTables(input.budget));
-  if (input.risks) tables.push(risksTable(input.risks));
+}
+
+function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
+  if (key === 'reports') return [weatherTable(input.weather)];
+  if (key === 'procurement') return procurementTables(input.procurement);
+  if (key === 'documents') return [documentsTable(input.documents)];
+  if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
+  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, 'Votre compte ne lit pas les risques de ce projet.')];
+  return [];
+}
+
+/** Titre de la figure du graphique du budget (et de son tableau de valeurs dans le classeur). */
+export const BUDGET_CHART_HEADING = 'Graphique du budget';
+/** Phrase écrite à la place du graphique quand son modèle est refusé par la validation (jamais le libellé refusé). */
+export const BUDGET_CHART_REFUSED = 'Le graphique du budget n’a pas pu être dessiné : un libellé du budget n’est pas admis dans un graphique (balise, caractère de contrôle ou plus de 120 signes). Ses valeurs sont dans le tableau « Budget ».';
+
+/**
+ * Modèle du graphique du budget, validé, ou `null` : graphique non demandé, budget non lu ou non configuré, aucune barre
+ * (l'écran n'en dessine pas non plus), ou modèle refusé (`refused`).
+ */
+function budgetChartModel(input: DashboardPrintInput): { chart: ReturnType<typeof checkChartModel> | null; refused: boolean } {
+  const b = input.budget;
+  if (!input.budgetChart || !b || !b.configured) return { chart: null, refused: false };
+  const model = budgetCockpitChartModel(b);
+  if (model.categories.length === 0) return { chart: null, refused: false };
+  try {
+    return { chart: checkChartModel(model), refused: false };
+  } catch {
+    return { chart: null, refused: true };
+  }
+}
+
+function budgetChartRefused(input: DashboardPrintInput): PrintTable[] {
+  return budgetChartModel(input).refused ? [note(BUDGET_CHART_HEADING, BUDGET_CHART_REFUSED)] : [];
+}
+
+export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
+  const tables: PrintTable[] = [];
+  for (const card of input.cards) {
+    if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
+    else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
+    else {
+      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, limit: Number.MAX_SAFE_INTEGER });
+      tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));
+    }
+  }
+  if (input.omitted.length > 0) tables.push({ heading: 'Encarts non repris', columns: ['Encart', 'Raison'], rows: input.omitted.map((o) => [o.label, o.reason]) });
   const name = input.projectCode ? `${input.projectCode} — ${input.projectName}` : input.projectName;
-  return { title: `Tableau de bord — ${name}`, subtitle: `Situation au ${formatDateFr(input.today)}`, tables, footer: input.footer, orientation: 'portrait' };
+  // Étape E5 : la figure du graphique du budget, si l'encart « Budget » est repris et le budget lu.
+  const figures: PrintFigure[] = [];
+  const chart = input.cards.some((c) => c.kind === 'module' && c.key === 'finance') ? budgetChartModel(input).chart : null;
+  if (chart) figures.push({ kind: 'chart', heading: BUDGET_CHART_HEADING, chart });
+  return { title: `Tableau de bord — ${name}`, subtitle: `Situation au ${formatDateFr(input.today)}`, tables, footer: input.footer, orientation: 'portrait', ...(figures.length > 0 ? { figures } : {}) };
 }

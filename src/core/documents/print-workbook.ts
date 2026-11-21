@@ -12,8 +12,11 @@
  * (`PRINT_HTML_LIMITS.maxRows`, 20 000 lignes de tableaux) ; au-delà, refus expliqué avant que la moindre partie ne soit
  * écrite (BAO-16, relance 1).
  *
- * Les figures (`PrintDocument.figures`, ajout de SCHEMAS) ne sont pas écrites dans le classeur : elles sont **comptées**
- * (`ignoredFigures`) et le classeur est le même qu'avec le document sans figure.
+ * Les figures « schéma » (`PrintDocument.figures`, ajout de SCHEMAS) ne sont pas écrites dans le classeur : elles sont
+ * **comptées** (`ignoredFigures`) et le classeur est le même qu'avec le document sans elles. Une figure « graphique »
+ * (BAO-16, étape E5) est écrite par **ses valeurs en tableau** (`chartTable`, le tableau équivalent que suit la figure dans
+ * le PDF), après les tableaux, dans l'ordre des figures : jamais une image (une feuille, `minimalWorkbook`), jamais une
+ * formule ; le modèle est revalidé (`checkChartModel`) comme à l'impression.
  *
  * `sheetNameOf` et `cutAt` vivent ici (déplacés d'`export-view.ts`, qui les réexporte : le noyau ne peut pas importer le
  * backend).
@@ -21,7 +24,8 @@
 import { editSheetXml, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { MAX_CELL_CHARS } from '../spreadsheets/ods';
-import { PRINT_HTML_LIMITS, type PrintDocument } from './print-html';
+import { chartTable, checkChartModel } from './chart-svg';
+import { PRINT_HTML_LIMITS, type PrintDocument, type PrintTable } from './print-html';
 import { xmlSafeText } from './xml';
 
 /**
@@ -57,11 +61,21 @@ export interface PrintWorkbook {
   ignoredFigures: number;
 }
 
+/** Tableaux des figures « graphique » (valeurs du graphique ; modèle revalidé). Les schémas n'en donnent aucun. */
+function chartFigureTables(doc: PrintDocument): PrintTable[] {
+  if (!Array.isArray(doc.figures)) return [];
+  return doc.figures.flatMap((f) => {
+    if (typeof f !== 'object' || f === null || f.kind !== 'chart') return [];
+    const chart = checkChartModel(f.chart);
+    return [{ heading: f.heading !== undefined ? String(f.heading) : chart.title, ...chartTable(chart) }];
+  });
+}
+
 /** Lignes de la feuille pour `doc` (fonction pure ; cellules non raccourcies). */
 export function printWorkbookRows(doc: PrintDocument): string[][] {
   const lines: string[][] = [[doc.title]];
   if (doc.subtitle) lines.push([doc.subtitle]);
-  for (const t of doc.tables) {
+  for (const t of [...doc.tables, ...chartFigureTables(doc)]) {
     lines.push([]);
     if (t.heading) lines.push([t.heading]);
     if (t.rows.length === 0) {
@@ -77,7 +91,8 @@ export function printWorkbookRows(doc: PrintDocument): string[][] {
 
 /** Classeur `.xlsx` d'une feuille pour `doc` ; `sheetName` : nom de la feuille (par défaut le titre du document). */
 export function printWorkbook(doc: PrintDocument, sheetName?: string): PrintWorkbook {
-  const count = doc.tables.reduce((n, t) => n + t.rows.length, 0);
+  const charts = chartFigureTables(doc);
+  const count = [...doc.tables, ...charts].reduce((n, t) => n + t.rows.length, 0);
   if (count > PRINT_WORKBOOK_MAX_ROWS) {
     throw new PosError(
       'VALIDATION',
@@ -98,5 +113,5 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string): PrintWork
   parts['xl/worksheets/sheet1.xml'] = sheet.xml;
   const ordered = Object.entries(parts).map(([name, text]) => ({ name, text }));
   ordered.sort((a, b) => (a.name === '[Content_Types].xml' ? -1 : b.name === '[Content_Types].xml' ? 1 : 0));
-  return { parts: ordered, rows: rows.length, truncated, ignoredFigures: Array.isArray(doc.figures) ? doc.figures.length : 0 };
+  return { parts: ordered, rows: rows.length, truncated, ignoredFigures: Array.isArray(doc.figures) ? doc.figures.length - charts.length : 0 };
 }
