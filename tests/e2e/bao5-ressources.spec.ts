@@ -1,6 +1,7 @@
 /**
  * BAO-5 sur l'application assemblée (UC-18) — onglet « Ressources » d'un projet et fiche ressource :
  *   1. fiche ouverte, taux saisi, élément affecté à deux personnes (60 % et 40 %), charge et coût prévus vus ; total au-delà de 100 % refusé à l'écran ;
+ *   (étape 2) la charge partagée du portefeuille compte les mêmes parts ; le coût restant est dit à part ;
  *   2. en équipe : un Responsable limité à un projet voit les affectations et la charge, ni taux ni aucun coût, et aucun refus n'est inscrit au Journal.
  * Nombres écrits en dur ; dates calculées à partir du jour (semaine du prochain lundi, `testWeek`, R5-D1).
  */
@@ -119,12 +120,21 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200 €/);
   await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900 € pour 10 j de charge/);
   await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('enregistrés sur ce poste seulement');
+  // Étape 2 (R-a3) : le coût restant est dit à part ; aucun élément n'est terminé ici, il égale le coût total.
+  await expect(tab.locator('[data-resources="cout-restant"]')).toContainText(/Coût restant : 3\s900 € pour 10 j de charge des éléments non terminés/);
   await shot(page, 'bao5-02-onglet-ressources');
 
   // 4. L'onglet « Charge » compte par part.
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator(`tr[data-resource="Marie Durand"] td[data-period="${W.mon}"]`)).toContainText('6 j');
   await expect(page.locator(`tr[data-resource="Paul Petit"] td[data-period="${W.mon}"]`)).toContainText('4 j');
+
+  // 5. Étape 2 : la charge partagée du portefeuille compte par part, comme l'onglet « Charge » (et non 10 j à la personne du champ).
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await expect(page.locator('tr[data-resource="Marie Durand"] td').last()).toContainText('6 j');
+  await expect(page.locator('tr[data-resource="Paul Petit"] td').last()).toContainText('4 j');
+  await shot(page, 'bao5-03-charge-partagee');
   await app.close();
 });
 
