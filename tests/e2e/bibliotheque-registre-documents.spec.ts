@@ -47,7 +47,7 @@ const combien = (liste: string[], nom: string) => liste.filter((o) => o === nom)
 
 async function ouvrirProjet(page: Page, nom: string) {
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: nom, exact: true }).first().click();
+  await page.getByRole('button', { name: nom, exact: true }).click();
   await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
 }
 
