@@ -1145,3 +1145,13 @@ Posées par la session de la relance 1 de R-2 (relecture de niveau 3, 2026-11-20
       `PhraseRestore`) ; le champ est vide et inactif.
     - Après un enregistrement, la date et l'auteur de la nouvelle phrase ne s'affichent qu'au retour de la relecture.
   - **Décisions ouvertes** : aucune question nouvelle au propriétaire ; aucune demande nouvelle ; D2 à D19 comme avant.
+
+- **Relance 3 de R-2 (clé technique à l'écran ; essai manquant de la relance 2).**
+  - **Constat** : l'aide du champ « Phrase » (`PhraseSettings.tsx`, l. 36) écrivait `{{version_compte_rendu}}` : clé brute vue par la garde des écrans. Elle ne s'affiche qu'à cet endroit (réglage de l'espace sur « Connecteurs », réglage du projet dans « Communications ») ; les deux panneaux d'envoi n'ont pas cette aide.
+  - **Correction** : les valeurs se choisissent par boutons, nommées par `COMMUNICATION_VARIABLES` (aucune seconde liste ; `phraseVariables()` les lit pour les quatre noms de `MINUTES_MAIL_VARIABLES`). `insertToken` met le jeton exact `{{nom}}` au curseur. L'aide ne montre que le modèle « {{nom}} ». Contrat `mailsend.ts`, noms et garde des écrans inchangés.
+  - **Essai manquant** : `minutesPhrasesRead({ data: null, loading: true })` rend `reading: false` (`bao9-phrase-attente.test.ts`).
+  - **Fichiers** : `src/renderer/components/send-by-mail/PhraseSettings.tsx`, `tests/unit-web/bao9-phrase-reglee.test.ts`, `tests/unit-web/bao9-phrase-attente.test.ts`, cette fiche.
+  - **Rouge d'abord** : `w3-3-reunion-assistee` : « clé technique visible (« version_compte_rendu »… » ; `1 failed`. `w3-1-parcours-sans-ia` : `5 passed` avant correction (non reproduit rouge ici ; l'aide se montre après une lecture asynchrone, sans doute une course).
+  - **Mutations (4 lancées, 4 tuées, fichier restauré)** : libellé brut → 2 rouges ; jeton altéré → 1 ; aide qui remet la clé → 1 ; attente sur `loading` seul → 1.
+  - **Vert** : `typecheck` code 0 ; `lint:boundaries` conforme ; vitest `bao9 mailsend communications conn-m365 onglets-projet-garde` : 30 fichiers, 310 passés + 1 attendu en échec. e2e (`node scripts/build.mjs` puis `run-e2e.mjs`) : w3-1 5 passed ; w3-3 2 passed ; w3-6 21 passed ; bao9-phrase-type 2 ; bao9-envoi-courriel 2 ; conn-m365-ecrans 2 ; communications 1 ; bao9-phrase-reglee 1 passed (16.5s) après remise du mot « variable » dans la phrase des crochets (un premier passage avait échoué sur ce texte).
+  - **Limites** : pas de relance complète de vitest après la dernière retouche de texte (seulement `tests/unit-web/bao9`, 72 passés, et `typecheck`) ; les guides 12 et 15 gardent la liste des clés (docs, pas écran).

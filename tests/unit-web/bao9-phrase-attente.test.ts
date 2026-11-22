@@ -52,6 +52,8 @@ describe('m5 : le champ « Texte » attend la lecture des réglages (deux pannea
     expect(minutesPhrasesRead({ data: null, loading: false })).toEqual({ project: null, workspace: null, reading: false });
     // Lecture en échec : pas en lecture non plus (phrase du produit, comme avant).
     expect(minutesPhrasesRead({ data: undefined, loading: false })).toEqual({ project: null, workspace: null, reading: false });
+    // Compte sans droit pendant une relecture : `null` et lecture en cours, le champ n'attend pas (phrase du produit).
+    expect(minutesPhrasesRead({ data: null, loading: true })).toEqual({ project: null, workspace: null, reading: false });
     // Relecture après un avis : les réglages déjà lus restent, le champ n'attend pas.
     const lus = { project: { body: 'P', rev: 1, updatedAt: null, updatedBy: null }, workspace: { body: 'E', rev: 1, updatedAt: null, updatedBy: null } };
     expect(minutesPhrasesRead({ data: lus, loading: true })).toEqual({ project: 'P', workspace: 'E', reading: false });
