@@ -490,6 +490,13 @@ nommé reste rouge sur la branche (relevé : suite complète après l'étape 2, 
 - **BAO-7-D13** — guide `docs/guide/07-portefeuille.md` : paragraphe « Météo » non écrit (colonne non livrée, D5) ; à écrire
   avec la colonne.
 
+- **BAO-7-D14 (relance D-267, constat n1)** — `tests/integration/bao-16-tableau-de-bord.test.ts` (fichier de BAO-16, non attribué
+  à BAO-7) fige l'ancien défaut : l. 530 et l. 559, `toEqual([[WEATHER_CARD_EMPTY]])` pour un fichier où la section `weather`
+  n'est pas lue, à remplacer par `toEqual([[WEATHER_CARD_UNREAD]])` (import l. 21 : ajouter `WEATHER_CARD_UNREAD`) ; titres des
+  deux essais l. 516 et l. 551 : « la phrase de l’écran » (partie « section non demandée » / « phrase de l’écran ») devient « la phrase « non lu » ». La l. 518 (section lue, aucun
+  point) reste `WEATHER_CARD_EMPTY`. Rouge sans elle : `Tests 2 failed | 32 passed (34)`, reçu « Votre compte ne lit pas la
+  météo de ce projet. » au lieu de « Aucun point d'avancement. » (c'est la correction demandée).
+
 Hors BAO-7 (constaté, non corrigé) : `tests/unit/one-wasm-component.test.ts`, `one-wasm-parity.test.ts`,
 `tests/integration/documents-one.test.ts`, `tests/integration/formats-pieces.test.ts`, `tests/unit/formats-pieces.test.ts`,
 `tests/unit/formats-matrix.test.ts` échouent dans ce conteneur faute du composant OneNote préparé (`build/one/…/manifest.json`
@@ -767,3 +774,44 @@ lancées.
   `SendByMail`) et une section « Phrase d'envoi du compte rendu (projet) » placée après `</section>` de `comm-main`, avant la
   fermeture de `<div className="comm">` (bloc `send-mail-phrase-row`, toute la largeur). Ni l'en-tête, ni la rangée de « Copier »,
   ni l'ouverture de l'onglet sur un texte (D6) ne sont touchés. Branche `claude/bao-9-envoi-courriel`.
+- 2026-11-22 — **Relance D-267 (moment A, ORCH), constat n1** : branche `claude/bao-7-meteo-rapport`, partie de
+  `claude/scr-integration` à `0e4d750`. Seule cette section.
+  - **UC servis** : UC-15 (encart « Météo du projet » et son export). Aucun UC clos.
+  - **Fait, point par point** : (1) `src/core/reports/weather.ts` : `WEATHER_CARD_UNREAD = 'Votre compte ne lit pas la météo de
+    ce projet.'`, variante `{ kind: 'unread', lines: [WEATHER_CARD_UNREAD] }` de `WeatherCardText`, rendue par
+    `weatherCardText('unread')` (valeur à part, choix de la session) ; « vide » et « point » inchangés. (2)
+    `ReportsCockpitCard.tsx` : lecture `loadWeatherCard(projectId)` qui décide « non lu » **avant** l'appel par
+    `permissionFor('report.latest', projectId)` (≠ `'yes'`, `partial` compris → `{ read: false }`, aucun appel) ; sinon
+    `{ read: true, latest }` par `callIfAllowed` (`null` : aucun point). L'encart rend la phrase de la règle du noyau ; le
+    bouton « Points d'avancement » n'est montré qu'une fois la lecture permise. (3) `dashboard-print.ts`, `weatherTable`
+    seulement (passage borné CH-153) : `undefined` (section non lue) → `weatherCardText('unread')` ; `null` → « Aucun point
+    d'avancement. ».
+  - **Fichiers** : `src/core/reports/weather.ts` (l. 25-69, plage attribuée l. 25-58 allongée par les lignes ajoutées), `src/renderer/features/reports/ReportsCockpitCard.tsx`,
+    `src/core/documents/dashboard-print.ts` (`weatherTable` et son commentaire), `tests/unit/bao-7-meteo.test.ts` (1 essai),
+    `tests/unit-web/bao-7-meteo-ecrans.test.ts` (données `{ read: true, … }`, 1 essai « non lu »),
+    `tests/unit-web/bao-7-meteo-non-lu.test.ts` (nouveau : lecture d'après le droit, phrase venue du noyau),
+    `tests/unit/bao-16-meteo-marches.test.ts` (passage CH-153), `tests/e2e/bao-7-meteo.spec.ts` (compte « Bob » en équipe :
+    `projects.get` + groupe `items`, sans le groupe des points), cette fiche.
+  - **Écart à signaler** : dans `bao-16-meteo-marches.test.ts`, l'essai existant « aucun point, ou compte qui ne lit pas les
+    points » affirmait `doc(base)` (section non lue) = « Aucun point d'avancement. », c'est-à-dire le défaut : il est scindé en
+    « aucun point » (inchangé) et « section non lue » (nouveau, « non lu »). Ce n'est donc pas un pur ajout.
+  - **Rouge d'abord** : `npx vitest run tests/unit/bao-7-meteo.test.ts tests/unit/bao-16-meteo-marches.test.ts
+    tests/unit-web/bao-7-meteo-ecrans.test.ts tests/unit-web/bao-7-meteo-non-lu.test.ts` : `Test Files 4 failed (4)`,
+    `Tests 8 failed | 33 passed (41)`. e2e sur l'ancien encart (fichier remis à `0e4d750`, reconstruit) : `1 failed`,
+    « Expected substring: "Votre compte ne lit pas la météo de ce projet." Received string: "Météo du projetAucun point
+    d’avancement.Points d’avancement" » (l. 123).
+  - **Vert** : même commande : `Tests 41 passed (41)`. `npx vitest run tests/unit/bao-7-*.test.ts tests/unit-web/bao-7-*.test.ts
+    tests/unit/bao-16-meteo-marches.test.ts` : `Test Files 7 passed (7)`, `Tests 64 passed (64)`. `npm run typecheck` : sans
+    erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-meteo.spec.ts` : `1 passed (5.6s)`.
+  - **Intégration `bao-16-tableau-de-bord` rejouée** : `Tests 2 failed | 32 passed (34)` — l. 530 et 559 figent l'ancien
+    « Aucun point d'avancement. » pour une section non lue ; reçu « Votre compte ne lit pas la météo de ce projet. ». Fichier
+    de BAO-16 non touché : demande **BAO-7-D14**.
+  - **Mutations tuées (4)** : (1) décision « non lu » retirée (le `null` de l'appel devient « aucun point ») : 3 rouges ; (2)
+    `weatherCardText(src ?? null)` dans l'export : 1 rouge ; (3) phrase « non lu » écrite en dur à l'écran : 1 rouge (la
+    règle du noyau est remplacée dans l'essai) ; (4) bouton « Points d'avancement » toujours montré : 2 rouges.
+  - **Limites** : si le droit change entre `permissionFor` et l'appel, `callIfAllowed` rend `null`, lu « aucun point »
+    (fenêtre très courte, réparée au rechargement suivant). Pendant le chargement, le bouton n'est pas montré. L'export du
+    tableau de bord n'est pas rejoué en e2e (couvert par l'essai unitaire et l'intégration). Suite complète non relancée.
+    `npm ci` lancé (modules absents du conteneur ; lockfile inchangé, aucune dépendance nouvelle).
+  - **Demandes / questions** : BAO-7-D14 ci-dessus. Aucune question au propriétaire.
