@@ -63,8 +63,12 @@ export function isBlankText(value: string): boolean {
  *   plan) ; moitiés isolées de paire UTF-16.
  * Règle des emoji composés (D-267, réponse 1 du propriétaire, lecture 1 d'ORCH) : U+200D (ZWJ) n'est admis qu'entre deux
  * pictogrammes (`\p{Extended_Pictographic}`), avec au plus un sélecteur de variante ou un modificateur de teinte (U+1F3FB à
- * U+1F3FF) entre le premier pictogramme et lui ; U+FE0E et U+FE0F ne sont admis que juste après un pictogramme. U+200C et
- * les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
+ * U+1F3FF) entre le premier pictogramme et lui ; U+FE0E et U+FE0F ne sont admis que juste après un pictogramme.
+ * Suites d'emoji bien formées (UTS #51 ; D-267, réponse 5 : « touches et tous les drapeaux ou autres emoji », lecture 5
+ * d'ORCH) : touche `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3) ; drapeau de subdivision U+1F3F4,
+ * 1 à 6 étiquettes (U+E0061 à U+E007A, U+E0030 à U+E0039), U+E007F ; paires d'indicateurs régionaux et modificateurs de
+ * teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, au-delà de 6, sans U+E007F)
+ * reste refusée. U+200C et les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
  * relance D-267, D12.
  */
 export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBreaks?: boolean } = {}): boolean {
@@ -88,7 +92,15 @@ export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBr
     }
     if (c === '\ufe0e' || c === '\ufe0f') {
       if (PICTOGRAPH.test(at(i - 1))) continue;
+      if (c === '\ufe0f' && KEYCAP_BASE.test(at(i - 1)) && at(i + 1) === '\u20e3') continue;
       return true;
+    }
+    if (c === '\u{1f3f4}') {
+      let end = i + 1;
+      while (FLAG_TAG.test(at(end))) end++;
+      const tags = end - i - 1;
+      if (tags >= 1 && tags <= MAX_FLAG_TAGS && at(end) === '\u{e007f}') i = end;
+      continue;
     }
     if (INVISIBLE_CHAR.test(c)) return true;
   }
@@ -100,3 +112,9 @@ const INVISIBLE_CHAR = /^(?:[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u
 const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
 /** Ce qui peut séparer un pictogramme du ZWJ qui le suit : sélecteur de variante U+FE0E, U+FE0F, modificateur de teinte. */
 const EMOJI_MARK = /^[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]$/u;
+/** Base d'une touche (`1️⃣`) : U+FE0F n'y est admis que suivi de U+20E3. */
+const KEYCAP_BASE = /^[0-9#*]$/;
+/** Étiquettes d'un drapeau de subdivision (UTS #51) : lettres minuscules U+E0061 à U+E007A, chiffres U+E0030 à U+E0039. */
+const FLAG_TAG = /^[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]$/u;
+/** Borne des étiquettes d'un drapeau (`gbsct` en a 5) : limite le texte qu'on peut y cacher. */
+const MAX_FLAG_TAGS = 6;
