@@ -51,3 +51,52 @@ export function plural(n: number, one: string, many: string, zero?: string): str
 export function isBlankText(value: string): boolean {
   return /^[\s\p{Cf}\u034f\u115f\u1160\u2800\u3164\uffa0]*$/u.test(value);
 }
+
+/**
+ * Caractères invisibles ou trompeurs d'un libellé (`TECH.normalisation-texte`, CH-12 ; Demande BAO-16-D12, D-267) : seule
+ * aide du noyau qui réunit ces familles. Vrai si `value` contient l'un de ces caractères :
+ * - contrôles C0 et C1 (et U+007F), sauf la tabulation (`tab`) et les sauts de ligne U+000A et U+000D (`lineBreaks`) quand
+ *   l'appelant les permet ; séparateurs U+2028 et U+2029 ;
+ * - marques et isolats de direction (U+061C, U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069) ;
+ * - points de code ignorables (`\p{Default_Ignorable_Code_Point}` : largeur nulle, BOM, trait d'union conditionnel,
+ *   remplisseurs, étiquettes, sélecteurs de variante…) ; non-caractères (U+FDD0 à U+FDEF, deux derniers points de chaque
+ *   plan) ; moitiés isolées de paire UTF-16.
+ * Règle des emoji composés (D-267, réponse 1 du propriétaire, lecture 1 d'ORCH) : U+200D (ZWJ) n'est admis qu'entre deux
+ * pictogrammes (`\p{Extended_Pictographic}`), avec au plus un sélecteur de variante ou un modificateur de teinte (U+1F3FB à
+ * U+1F3FF) entre le premier pictogramme et lui ; U+FE0E et U+FE0F ne sont admis que juste après un pictogramme. U+200C et
+ * les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
+ * relance D-267, D12.
+ */
+export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBreaks?: boolean } = {}): boolean {
+  const chars = Array.from(value);
+  const at = (k: number): string => chars[k] ?? '';
+  for (let i = 0; i < chars.length; i++) {
+    const c = at(i);
+    if (c === '\t') {
+      if (options.tab === true) continue;
+      return true;
+    }
+    if (c === '\n' || c === '\r') {
+      if (options.lineBreaks === true) continue;
+      return true;
+    }
+    if (c === '\u200d') {
+      let before = i - 1;
+      if (EMOJI_MARK.test(at(before))) before--;
+      if (PICTOGRAPH.test(at(before)) && PICTOGRAPH.test(at(i + 1))) continue;
+      return true;
+    }
+    if (c === '\ufe0e' || c === '\ufe0f') {
+      if (PICTOGRAPH.test(at(i - 1))) continue;
+      return true;
+    }
+    if (INVISIBLE_CHAR.test(c)) return true;
+  }
+  return false;
+}
+
+/** Familles refusées de `hasInvisibleChar`, testées sur un seul point de code (une moitié isolée en est un pour `Array.from`). */
+const INVISIBLE_CHAR = /^(?:[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}]|[\ud800-\udfff])$/u;
+const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
+/** Ce qui peut séparer un pictogramme du ZWJ qui le suit : sélecteur de variante U+FE0E, U+FE0F, modificateur de teinte. */
+const EMOJI_MARK = /^[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]$/u;
