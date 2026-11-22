@@ -2,7 +2,8 @@
  * Onglet « Budget » d'un projet (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement,
  * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
  * BAO-8 : section « Prévision » (atterrissage, restes, écart, alertes de prévision), par année, par nature et colonnes
- * de prévision des lignes (`BudgetOutlookSection.tsx`).
+ * de prévision des lignes (`BudgetOutlookSection.tsx`). BAO-8, étape 2 : « Exporter… » du budget en PDF ou en Excel
+ * (`BudgetExportButton.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -14,6 +15,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
+import { BudgetExportButton } from './BudgetExportButton';
 import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount, hasLineDates, outlookColumns } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -121,6 +123,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
               Nouvel élément : {t.label}
             </Button>
           ))}
+        <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
 
       <div className="finance-kpis">

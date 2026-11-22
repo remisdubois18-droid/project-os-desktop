@@ -5,6 +5,7 @@
 import type { FinanceApi } from '../../../core/contracts/api';
 import { validateFinanceBlock } from '../../../core/finance';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { exportBudget } from './budget-export';
 import { financeMigrations } from './migrations';
 import { FinanceService } from './service';
 
@@ -17,6 +18,7 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
     'finance.workload': (p) => f().workload(p.projectId),
     'finance.capacities': (p) => f().capacities(p.projectId),
     'finance.setCapacity': (p) => f().setCapacity(p.projectId, p.resource, p.capacity, { unit: p.unit, period: p.period }),
+    'finance.exportBudget': (p) => exportBudget(ctx, p),
   };
 }
 

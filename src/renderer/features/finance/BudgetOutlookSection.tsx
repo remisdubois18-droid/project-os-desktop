@@ -8,6 +8,7 @@ import type {
   BudgetOutlookGroup,
   BudgetSummary,
 } from '../../../core/contracts/api/finance';
+import { outlookColumns } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
@@ -47,25 +48,8 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
   };
 }
 
-/**
- * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
- * lignes (`lineKey`) : un reste ou un écart qu'aucun type ne mesure (`null` au projet) est caché.
- */
-export function outlookColumns(summary: BudgetSummary) {
-  const t = summary.outlook?.totals;
-  if (!t) return [];
-  return [
-    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Atterrissage', shown: true },
-    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à engager', shown: t.toCommit !== null },
-    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: t.toPay !== null },
-    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: t.variance !== null },
-  ].filter((c) => c.shown);
-}
-
-/** La colonne « Année » des lignes n'a de sens que si une ligne porte une date. */
-export function hasLineDates(summary: BudgetSummary): boolean {
-  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
-}
+// Règle unique des colonnes de prévision, partagée avec l'export du budget (`core/finance/budget-export.ts`).
+export { hasLineDates, outlookColumns } from '../../../core/finance/budget-export';
 
 function OutlookGroupTable({
   title,
