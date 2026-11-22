@@ -75,6 +75,11 @@ export async function sendDashboardExport(
   return call('documents.exportDashboard', { projectId: project.id, today: toIsoDate(new Date()), sections, ...args });
 }
 
+/** Sections que la boîte décrit : celles réellement envoyées au dernier clic, sinon la lecture anticipée. */
+export function shownSections(sent: readonly DashboardExportSection[] | null, ahead: readonly DashboardExportSection[] | null | undefined): readonly DashboardExportSection[] {
+  return sent ?? ahead ?? [];
+}
+
 export function DashboardExportButton({ project, definition, moduleData }: { project: Project; definition: MethodDefinition; moduleData: Readonly<Record<string, boolean>> }) {
   const prefs = usePrefs();
   const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.dashboard(project.methodKey) ?? null, methodVersion: project.methodVersion });
@@ -88,7 +93,7 @@ export function DashboardExportButton({ project, definition, moduleData }: { pro
   );
   const [sent, setSent] = useState<readonly DashboardExportSection[] | null>(null);
   useEffect(() => setSent(null), [ahead.data]);
-  const text = dashboardExportText(plan, sent ?? ahead.data ?? []);
+  const text = dashboardExportText(plan, shownSections(sent, ahead.data));
   return (
     <ScreenExportButton
       method="documents.exportDashboard"
