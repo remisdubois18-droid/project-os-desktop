@@ -1978,15 +1978,18 @@ export class AccessService {
       if (!row.configured) return { project, def, items: [] };
       const items = this.s.items.list({ projectId: row.projectId });
       // BAO-5 étape 2 : mêmes affectations (clé du module `resources`) et mêmes restes à faire (clé du module `timesheets`, D15 de BAO-4) que le module.
+      // Relance 1 (D-267, question 6) : comme le module, les affectations d'un projet n'entrent que si le compte lit « Budget et charge » de ce projet
+      // (`resources.project`, décision de ce compte) ; sinon aucune — ni nom ni part. Les restes à faire restent lus.
+      const assigned = this.decideFor('resources.project', { projectId: row.projectId }, account).allowed ? assignmentsOf.forProject(row.projectId) : NO_ASSIGNMENTS_SOURCE.forProject(row.projectId);
       // Projet lu en entier : tous, sans filtre (sinon il perdrait ses parts dès qu'un autre projet n'est lu qu'en partie).
-      if (readsWhole(row.projectId)) return { project, def, items, assignments: assignmentsOf.forProject(row.projectId), remaining: remainingOf.forProject(row.projectId)?.byItem ?? null };
+      if (readsWhole(row.projectId)) return { project, def, items, assignments: assigned, remaining: remainingOf.forProject(row.projectId)?.byItem ?? null };
       // Projet lu en partie : **filtrés aux éléments lus** — ni part, ni personne affectée, ni reste d'un élément non lu n'entre dans le calcul.
       const reads = this.itemReader(account, items.map((i) => i.id));
       return {
         project,
         def,
         items: items.filter((i) => reads.item(i.id)),
-        assignments: new Map([...assignmentsOf.forProject(row.projectId)].filter(([itemId]) => reads.item(itemId))),
+        assignments: new Map([...assigned].filter(([itemId]) => reads.item(itemId))),
         remaining: remainingOf.forProject(row.projectId, (itemId) => reads.item(itemId))?.byItem ?? null,
       };
     });
