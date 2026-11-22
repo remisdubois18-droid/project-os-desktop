@@ -27,7 +27,7 @@ const screen = await import('../../src/renderer/features/finance/BudgetCockpitCh
 const { tableRows, valueText } = await import('../../src/renderer/components/chart/model');
 const { dashboardExportPlan, dashboardPrintDocument } = await import('../../src/core/documents/dashboard-print');
 const { computeCockpit } = await import('../../src/core/domain/cockpit');
-const { dashboardExportSections, dashboardExportText, sendDashboardExport, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
+const { dashboardExportSections, dashboardExportText, sendDashboardExport, shownSections, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
 const { withRecommendedFinance } = await import('../../src/core/finance');
 const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
 
@@ -160,10 +160,38 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
     expect(dashboardExportText(plan, seen[0]!).notes.join(' ')).not.toMatch(/graphique/i);
   });
 
+  it('m6 — second clic après une perte de droit : relecture à chaque clic, sans cache entre deux clics', async () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    const args = { format: 'pdf', targetPath: '/x.pdf', overwrite: false } as const;
+    const sentSections = () => calls.filter((c) => c.method === 'documents.exportDashboard').map((c) => (c.params as { sections: string[] }).sections);
+    state.allowed = new Set(['finance.budget', 'phases.overview', 'risks.register']);
+    await sendDashboardExport(plan, { id: 'p' }, args);
+    state.allowed = new Set(['phases.overview', 'risks.register']); // droit perdu entre deux clics
+    const seen: (readonly DashboardExportSection[])[] = [];
+    await sendDashboardExport(plan, { id: 'p' }, args, (s) => seen.push(s));
+    const [first, second] = sentSections();
+    expect(first).toContain('budgetChart');
+    expect(second).not.toContain('budgetChart');
+    expect(second).not.toContain('budget');
+    expect(seen[0]).toEqual(second);
+  });
+
+  it('la note affichée après l’envoi suit les sections envoyées (`sent`), pas la lecture anticipée', () => {
+    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
+    const notes = (sent: readonly DashboardExportSection[] | null, ahead: readonly DashboardExportSection[] | undefined) => dashboardExportText(plan, shownSections(sent, ahead)).notes;
+    expect(shownSections(null, undefined)).toEqual([]);
+    expect(shownSections(null, ['budget'])).toEqual(['budget']);
+    expect(shownSections([], ['budgetChart'])).toEqual([]);
+    expect(notes([], ['budget', 'budgetChart'])).not.toContain(NOTE); // droit perdu : envoi sans graphique
+    expect(notes(['budget', 'budgetChart'], [])).toContain(NOTE);
+    expect(notes(null, ['budgetChart'])).toContain(NOTE);
+  });
+
   it('m6 — le bouton ne garde plus de mémo des droits : relecture au clic (`sendDashboardExport`)', () => {
     const src = fs.readFileSync('src/renderer/components/print/DashboardExportButton.tsx', 'utf8');
     expect(src).not.toMatch(/useMemo/);
     expect(src).not.toMatch(/sections: await pending/);
     expect(src).toContain('sendDashboardExport(plan, project');
+    expect(src).toContain('shownSections(sent, ahead.data)');
   });
 });
