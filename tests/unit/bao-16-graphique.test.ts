@@ -188,6 +188,13 @@ describe('E5 — modèle de graphique du noyau : validation', () => {
       expect(refused(model({ categories: [ok, 'Engagé'] })), ok).toBe('accepté');
     }
   });
+  it('D12 — emoji composés admis (D-267, réponse 1) : famille (ZWJ entre pictogrammes), cœur rouge (sélecteur après un pictogramme)', () => {
+    for (const ok of ['Équipe \u{1f468}\u200d\u{1f469}\u200d\u{1f467}', 'Budget ❤\ufe0f']) {
+      expect(refused(model({ title: ok })), `titre ${ok}`).toBe('accepté');
+      expect(refused(model({ categories: [ok, 'Engagé'] })), `catégorie ${ok}`).toBe('accepté');
+    }
+    for (const bad of ['a\u200db', 'a\ufe0f', '\u200d\u{1f468}']) expect(refused(model({ title: bad })), JSON.stringify(bad)).toBe('VALIDATION');
+  });
 
   it('le message de refus ne recopie jamais le texte reçu', () => {
     try {
