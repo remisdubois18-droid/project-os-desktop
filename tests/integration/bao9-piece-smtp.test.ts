@@ -385,12 +385,7 @@ describe('BAO-9 étape 2 — délai entre l’aperçu et l’envoi (demande D8 :
     await sendAfterDelay('html');
   });
 
-  // Défaut constaté hors des fichiers de BAO-9 (`meetings/minutes-export.ts`, `docxBytes` : entrées du paquet datées de
-  // l'instant de l'export, par tranche de deux secondes) : deux exports Word de la même version publiée diffèrent, donc
-  // l'empreinte change et l'envoi est refusé (« revoyez l’aperçu »), par SMTP comme par Microsoft 365. Rien ne part
-  // (refus prudent). Essai attendu en échec tant que la demande D8 n'est pas appliquée ; à ce moment il deviendra
-  // rouge : retirer alors `.fails`.
-  it.fails('document Word : envoi sept secondes après l’aperçu, dans la même minute → devrait partir (D8)', async () => {
+  it('document Word : envoi sept secondes après l’aperçu, dans la même minute → devrait partir (D8)', async () => {
     await sendAfterDelay('docx');
   });
 
