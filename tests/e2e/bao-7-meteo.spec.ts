@@ -2,7 +2,8 @@
  * BAO-7, étape 1, résultat 5 (UC-15) — application construite : créer un point d'avancement depuis l'onglet « Points
  * d'avancement » (météo choisie par la personne), voir la météo au tableau de bord (symbole et mot), thème sombre lisible
  * (contraste AA de la météo relevé dans la page), et un compte en lecture seule : météo lue, aucun bouton d'écriture, aucun
- * refus (`access.denied`) inscrit au Journal par ces écrans.
+ * refus (`access.denied`) inscrit au Journal par ces écrans. Relance D-267 (constat n1) : un compte sans le groupe des points
+ * lit « Votre compte ne lit pas la météo de ce projet. », sans lien vers les points, sans refus `report.latest` au Journal.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -101,6 +102,32 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   const after = await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 });
   const denied = after.filter((e) => e.seq > seq0 && e.action === 'access.denied').map((e) => e.data?.capability);
   expect(denied).toEqual([]);
+
+  // Relance D-267, constat n1 : compte en équipe sans le groupe des points (`report.latest` est du groupe `projects` ; ce
+  // compte lit le projet par la seule capacité `projects.get`, et les éléments). L'encart dit « non lu », jamais « aucun
+  // point » (le projet en a un), sans lien vers les points, et aucun refus `report.latest` n'est inscrit au Journal.
+  const bob = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bob' });
+  const sansMeteo = await api<{ id: string }>(page, 'access.createRole', {
+    name: 'Sans météo',
+    permissions: [
+      { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  await api(page, 'access.assign', { accountId: bob.id, roleId: sansMeteo.id, scope: { kind: 'project', projectId: project.id } });
+  const seq1 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
+  await api(page, 'access.selectAccount', { accountId: bob.id });
+  await expect(page.getByTestId('current-account')).toContainText('Bob');
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Projet suivi' }).click();
+  await expect(card(page)).toContainText('Votre compte ne lit pas la météo de ce projet.');
+  await expect(card(page)).not.toContainText('Aucun point d’avancement.');
+  await expect(card(page)).not.toContainText('En difficulté');
+  await expect(card(page).getByRole('button', { name: 'Points d’avancement' })).toHaveCount(0);
+  await api(page, 'access.selectAccount', { accountId: owner.id });
+  const after1 = await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 });
+  const denied1 = after1.filter((e) => e.seq > seq1 && e.action === 'access.denied').map((e) => e.data?.capability);
+  expect(denied1).not.toContain('report.latest');
   expect(erreurs).toEqual([]);
   await app.close();
 });
