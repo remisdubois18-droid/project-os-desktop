@@ -12468,3 +12468,10 @@ retard ; chemin OneNote non essayé ; suite complète, build et e2e non relancé
 ## Annonce de la coordination — 2026-11-18 (D-253)
 
 PLAN-PDF (`src/backend/modules/documents/timeline-pdf*.ts`, inscription dans `documents/index.ts` y compris `uncapturedMethods`, contrat `documents.ts`) et FMT-PPTX (`documents/pptx.ts`, `pptx-divergence*.ts`) passent dans `src/backend/modules/documents/**` ; la branche en pause `9dcfad41` repartira après PLAN-PDF.
+
+## Annonce de la coordination — 2026-11-22 (D-267)
+
+passage borné annoncé : COORD-CORRECTIFS-D267, correctif 2, dans `src/renderer/features/sync/ConflictsSection.tsx` (seulement
+`conflictMessage`, l. 191-195) : forme neutre du message de conflit, sans accord de « modifié » (« notes de la réunion modifié ») ;
+les anciens messages restent reconnus ; `src/backend/sync-server/authority.ts` n'est pas modifié ; essais `tests/unit-web/conflits-libelles.test.ts`
+et `tests/qualite/equipe-deux-instances.spec.ts` (attente QA-13) (CH-155).

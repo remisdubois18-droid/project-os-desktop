@@ -1155,3 +1155,13 @@ Posées par la session de la relance 1 de R-2 (relecture de niveau 3, 2026-11-20
   - **Mutations (4 lancées, 4 tuées, fichier restauré)** : libellé brut → 2 rouges ; jeton altéré → 1 ; aide qui remet la clé → 1 ; attente sur `loading` seul → 1.
   - **Vert** : `typecheck` code 0 ; `lint:boundaries` conforme ; vitest `bao9 mailsend communications conn-m365 onglets-projet-garde` : 30 fichiers, 310 passés + 1 attendu en échec. e2e (`node scripts/build.mjs` puis `run-e2e.mjs`) : w3-1 5 passed ; w3-3 2 passed ; w3-6 21 passed ; bao9-phrase-type 2 ; bao9-envoi-courriel 2 ; conn-m365-ecrans 2 ; communications 1 ; bao9-phrase-reglee 1 passed (16.5s) après remise du mot « variable » dans la phrase des crochets (un premier passage avait échoué sur ce texte).
   - **Limites** : pas de relance complète de vitest après la dernière retouche de texte (seulement `tests/unit-web/bao9`, 72 passés, et `typecheck`) ; les guides 12 et 15 gardent la liste des clés (docs, pas écran).
+
+### 2026-11-22 — Annonce de la coordination (P-6, D-267, moment A)
+
+- Demande **D8** traitée par le chantier de la coordination `COORD-CORRECTIFS-D267` (fiche `docs/chantiers/COORD-CORRECTIFS-D267.md`,
+  correctif 1) : `src/backend/modules/meetings/minutes-export.ts` l. 21-26, entrées du paquet Word datées d'une constante (le
+  1980-01-01 00:00, point de départ des dates ZIP ; jamais `publishedAt`, qui dépend du fuseau). Passage borné sur un fichier de
+  BAO-9 : `tests/integration/bao9-piece-smtp.test.ts` l. 387-395, `.fails` retiré (l. 393) et son commentaire, rien d'autre. Les
+  guides 12 et 15 perdent le « défaut connu ». CH-154. *(Orchestrateur, moment A, D-267.)*
+- Demande **D9** (essais d'autres chantiers qui dépendent de D8) : `tests/e2e/conn-m365-ecrans.spec.ts` (l. 258) est vérifié sous
+  charge par le même correctif. *(Orchestrateur, moment A, D-267.)*
