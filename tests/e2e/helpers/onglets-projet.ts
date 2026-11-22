@@ -52,10 +52,32 @@ async function menuPlus(page: Page, plus: Locator): Promise<Locator> {
  */
 const ATTENTE_ONGLET_MS = 15_000;
 
+/**
+ * Délai propre à chaque clic de l'aide dans `toPass` (D-267) : sous charge, un clic bloqué (onglet recouvert, barre en
+ * train de se ranger) attendrait sinon au-delà des `ATTENTE_ONGLET_MS` de `toPass`. Court, il échoue vite : le tour
+ * suivant relit la barre et recommence. Pas une tolérance : le délai total reste `ATTENTE_ONGLET_MS`.
+ */
+const CLIC_MS = 2_000;
+
 /** Fin de message commune : l'aide ne sert qu'à la barre « Rubriques du projet ». */
 const SEULEMENT_BARRE =
   'L’aide ne sert qu’à la barre du projet (« Rubriques du projet ») ; un onglet d’une autre barre (Studio, portefeuille, ' +
   'réunion, parties prenantes…) se clique directement (`getByRole(\'tab\', { name })`).';
+
+/** Entrées du menu « Plus » pour le message d'erreur (ouvre puis referme le menu) ; « aucune » sans bouton « Plus ». */
+async function entreesPlusLues(page: Page): Promise<string> {
+  const plus = boutonPlus(page);
+  if ((await plus.count()) === 0) return 'aucune (pas de bouton « Plus »)';
+  try {
+    if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click({ timeout: CLIC_MS });
+    await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: CLIC_MS });
+    const noms = await (await menuPlus(page, plus)).getByRole('menuitem').allTextContents();
+    await page.keyboard.press('Escape');
+    return noms.length === 0 ? 'aucune (menu vide)' : noms.map((t) => `« ${t.trim()} »`).join(', ');
+  } catch (e) {
+    return `illisibles (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
+}
 
 /** Erreur levée sans nouvel essai (nom ambigu) : `toPass` ne recommence pas sur elle. */
 class ErreurDefinitive extends Error {}
@@ -95,12 +117,12 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
         return;
       }
       if (trouves === 1) {
-        await onglet.click();
+        await onglet.click({ timeout: CLIC_MS });
         return;
       }
       const plus = boutonPlus(page);
       if ((await plus.count()) === 0) throw new Error(`${cherche} : l’onglet n’est pas (encore) dans la barre du projet.`);
-      if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click();
+      if ((await plus.getAttribute('aria-expanded')) !== 'true') await plus.click({ timeout: CLIC_MS });
       await expect(plus).toHaveAttribute('aria-controls', /.+/, { timeout: 2_000 });
       const menu = await menuPlus(page, plus);
       const entree = cle ? parCle(menu, `plus:${cle}`, 'data-testid').and(menu.getByRole('menuitem', { name: nom, exact })) : menu.getByRole('menuitem', { name: nom, exact });
@@ -115,15 +137,16 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
         await page.keyboard.press('Escape');
         throw new Error(`${cherche} : l’onglet n’est ni dans la barre ni (encore) dans le menu « Plus ».`);
       }
-      await entree.click();
+      await entree.click({ timeout: CLIC_MS });
     }).toPass({ timeout: ATTENTE_ONGLET_MS });
   } catch (e) {
     if (e instanceof ErreurDefinitive) throw e;
     const presents = (await liste.count()) === 0 ? [] : await liste.getByRole('tab').allTextContents();
+    const nomme = (noms: string[]) => noms.map((t) => `« ${t.trim()} »`).join(', ');
     const etat =
       presents.length === 0
         ? `la barre « ${LIBELLE_BARRE} » est absente de la page`
-        : `l’onglet cherché n’y est pas ; onglets présents : ${presents.map((t) => `« ${t.trim()} »`).join(', ')}`;
+        : `l’onglet cherché n’y est pas ; onglets de la barre : ${nomme(presents)} ; entrées du menu « Plus » : ${await entreesPlusLues(page)}`;
     throw new Error(`${cherche} : après ${ATTENTE_ONGLET_MS / 1000} s, ${etat}. ${SEULEMENT_BARRE}`, { cause: e });
   }
   if (definitive) throw definitive;
