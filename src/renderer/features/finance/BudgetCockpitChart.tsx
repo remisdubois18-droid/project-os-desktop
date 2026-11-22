@@ -7,8 +7,6 @@ import type { BudgetSummary } from '../../../core/contracts/api/finance';
 import { budgetCockpitChartModel } from '../../../core/documents/chart-svg';
 import { Chart } from '../../components/chart/Chart';
 
-export { budgetCockpitChartModel };
-
 export function BudgetCockpitChart({ summary }: { summary: BudgetSummary }) {
   const model = budgetCockpitChartModel(summary);
   if (model.categories.length === 0) return null;
