@@ -1343,3 +1343,11 @@ verts ; e2e après `node scripts/build.mjs` (`PROJECT_OS_REQUIRE_ACCESS=1`) `bao
 **Limites** : l'essai du clic est au niveau de `sendDashboardExport` (rendu statique, pas de DOM) ; le suivi d'état `sent`
 dans le composant (mutation « note figée sur la lecture anticipée ») n'est pas couvert par un essai : 1 mutation survivante.
 **Non intégré**.
+
+### Relance 5 — deux trous d'essais de la relance 4 (aucun changement de comportement)
+
+- **Constats** : la note de la boîte après l'envoi (`sent ?? ahead.data`) n'était pas couverte ; aucun essai ne faisait de second clic après une perte de droit.
+- **Fichiers** : `src/renderer/components/print/DashboardExportButton.tsx` (fonction pure `shownSections(sent, ahead)`, même résultat qu'avant) ; `tests/unit-web/bao-16-graphique.test.ts` (deux essais : second clic, note suivant `sent`).
+- **Vérifié** : `npm run typecheck` et `npm run lint:boundaries` OK ; `vitest bao-16 dashboard onglets-projet-garde` : 12 fichiers, 212 essais verts ; `node scripts/build.mjs` puis e2e `bao-16-tableau-de-bord`, `bao-16-imprimer`, `cockpit` : 4 verts.
+- **Mutations tuées** (essai rouge, puis fichier restauré) : (1) `sent` ignoré dans `shownSections` ; (2) cache des sections entre deux clics ; (3) note du graphique toujours affichée.
+- **Limites** : pas de jsdom, donc le composant n'est pas rendu ; le branchement `shownSections(sent, ahead.data)` est contrôlé par lecture du source. Essais « rouges d'abord » : sortie des mutations ci-dessus, pas de rouge préalable sur le code d'origine (comportement inchangé).
