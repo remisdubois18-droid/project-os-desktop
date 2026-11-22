@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MINUTES_MAIL_PHRASES, type SendRoute } from '../../src/core/connectors/send-choice';
 import type { MailPhrases } from '../../src/core/contracts/api/mailsend';
-import { PHRASE_SYNTAX_HELP, PhraseSettingsForm, newerArrived, phraseNotice, phraseSaveBlock, phraseView } from '../../src/renderer/components/send-by-mail/PhraseSettings';
+import { COMMUNICATION_VARIABLES } from '../../src/core/communications';
+import { PHRASE_SYNTAX_HELP, PhraseSettingsForm, insertToken, newerArrived, phraseNotice, phraseSaveBlock, phraseVariables, phraseView } from '../../src/renderer/components/send-by-mail/PhraseSettings';
 import { MinutesMailForm } from '../../src/renderer/features/mailsend/MinutesMailPanel';
 
 const SOURCES = import.meta.glob(
@@ -80,7 +81,12 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(html).not.toContain('Revenir à la phrase de l’espace');
     // v2 : la liste fermée et la règle des crochets, en une phrase près du champ.
     expect(html).toContain(PHRASE_SYNTAX_HELP);
-    expect(PHRASE_SYNTAX_HELP).toContain('{{projet}}, {{reunion}}, {{version_compte_rendu}}, {{date}}');
+    // Aucune clé technique à l'écran : les valeurs sont nommées par leur libellé (celui des communications), en boutons ; seul « {{nom}} » est écrit.
+    expect(PHRASE_SYNTAX_HELP).not.toMatch(/[a-z]+_[a-z_]+/);
+    expect(html).not.toContain('version_compte_rendu');
+    expect(html).not.toContain('{{version');
+    for (const l of ['Projet', 'Réunion', 'Version du compte rendu', 'Date']) expect(html).toMatch(new RegExp(`<button[^>]*>${l}</button>`));
+    expect(PHRASE_SYNTAX_HELP).toContain('{{nom}}');
     expect(PHRASE_SYNTAX_HELP).toContain('les crochets qui entourent une variable ne sont jamais envoyés');
   });
 
@@ -154,5 +160,14 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(settings).not.toMatch(/\bcall\(/);
     expect(src('CommunicationsTab.tsx')).toMatch(/<MinutesPhraseSettings level="project" projectId=\{projectId\} \/>/);
     expect(src('ConnectorsPage.tsx')).toMatch(/<MinutesPhraseSettings level="workspace" \/>/);
+  });
+});
+
+describe('valeurs de la phrase : libellés des communications, jeton exact', () => {
+  it('les libellés viennent de COMMUNICATION_VARIABLES (pas de seconde liste) ; le bouton insère le jeton exact', () => {
+    expect(phraseVariables().map((v) => v.name)).toEqual(['projet', 'reunion', 'version_compte_rendu', 'date']);
+    for (const v of phraseVariables()) expect(v.label).toBe(COMMUNICATION_VARIABLES.find((c) => c.name === v.name)!.label);
+    expect(insertToken('Bonjour ', 'version_compte_rendu', null, null)).toEqual({ text: 'Bonjour {{version_compte_rendu}}', caret: 32 });
+    expect(insertToken('A XX B', 'date', 2, 4).text).toBe('A {{date}} B');
   });
 });
