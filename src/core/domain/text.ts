@@ -69,8 +69,9 @@ export function isBlankText(value: string): boolean {
  */
 export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBreaks?: boolean } = {}): boolean {
   const chars = Array.from(value);
+  const at = (k: number): string => chars[k] ?? '';
   for (let i = 0; i < chars.length; i++) {
-    const c = chars[i];
+    const c = at(i);
     if (c === '\t') {
       if (options.tab === true) continue;
       return true;
@@ -81,12 +82,12 @@ export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBr
     }
     if (c === '\u200d') {
       let before = i - 1;
-      if (before >= 0 && EMOJI_MARK.test(chars[before])) before--;
-      if (before >= 0 && PICTOGRAPH.test(chars[before]) && i + 1 < chars.length && PICTOGRAPH.test(chars[i + 1])) continue;
+      if (EMOJI_MARK.test(at(before))) before--;
+      if (PICTOGRAPH.test(at(before)) && PICTOGRAPH.test(at(i + 1))) continue;
       return true;
     }
     if (c === '\ufe0e' || c === '\ufe0f') {
-      if (i > 0 && PICTOGRAPH.test(chars[i - 1])) continue;
+      if (PICTOGRAPH.test(at(i - 1))) continue;
       return true;
     }
     if (INVISIBLE_CHAR.test(c)) return true;
