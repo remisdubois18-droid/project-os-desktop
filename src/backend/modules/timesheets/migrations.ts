@@ -98,4 +98,17 @@ export const timesheetsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'timesheets.0004_visa_author',
+    description: 'Temps passés : compte de l’auteur d’un visa ou d’un refus (relance 9, C1) — en équipe, un visa de ses propres temps ne vaut jamais',
+    up(db) {
+      db.exec(`
+        -- Relance 9 (contre-relecture de niveau 3, C1) : le compte qui a posé le visa ou le refus (created_by ne garde qu'un nom). En
+        -- équipe, une ligne posée par le compte lié à la personne visée ne compte pas, à la lecture comme au verrou. NULL : ligne posée
+        -- avant cette migration (le nom de created_by décide alors). 0003 n'est pas modifiée (migration livrée). Nom de colonne déjà
+        -- reconnu par l'export anonymisé comme un identifiant de compte (suffixe account_id).
+        ALTER TABLE timesheets_visas ADD COLUMN created_by_account_id TEXT;
+      `);
+    },
+  },
 ];

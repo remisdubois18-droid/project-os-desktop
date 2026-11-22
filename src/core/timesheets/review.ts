@@ -92,6 +92,12 @@ const day = (at: string): string => formatDateFr(toIsoDate(new Date(at)));
  */
 export const OWN_TIMES_REVIEW = 'Vos propres temps sont visés par un autre responsable du projet.';
 
+/**
+ * Relance 9 (C1) : en équipe, un visa ou un refus posé par le compte lié à la personne visée ne compte pas, quel que soit l'ordre des
+ * gestes (compte délié, visa, compte relié) : la période reste « à viser », sans verrou. Dite au viseur, sur la ligne de la période.
+ */
+export const OWN_DECISION_VOID = 'Un visa ou un refus posé par le compte de cette personne sur ses propres temps ne compte pas en équipe : la période reste à viser.';
+
 /** Phrase du verrou, dite par le refus d'une saisie et à l'écran. */
 export function lockMessage(approvedAt: string, approvedBy: string): string {
   return `Période visée le ${day(approvedAt)} par ${approvedBy} : demandez le retrait du visa.`;

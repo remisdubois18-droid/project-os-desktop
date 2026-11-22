@@ -19,7 +19,7 @@ import { ACCESS_PRESETS, buildRules } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { TimesheetReviewSettings } from '../../src/core/contracts/api/timesheets';
-import { TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
+import { OWN_DECISION_VOID, TIMESHEETS_PEOPLE_SERVICE, UNKNOWN_PROJECT, type TimesheetsPeoplePort } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -318,6 +318,137 @@ describe('Relance 8 : viseur, visa de ses propres temps, gestes par droit', () =
     await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: claire, ...NOV, reason: 'À revoir' });
     expect(await refused(w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: claire, ...NOV }))).toMatchObject({ code: 'FORBIDDEN' });
     expect(w.visas().map((v) => v.state)).toEqual(['refused']);
+  }, 120_000);
+});
+
+describe('Relance 9 (C1) : en équipe, un visa de ses propres temps ne vaut jamais, quel que soit l’ordre des gestes', () => {
+  const VOID = 'Un visa ou un refus posé par le compte de cette personne sur ses propres temps ne compte pas en équipe : la période reste à viser.';
+  const author = (w: Team) =>
+    w.a.requireSession().db.all<{ person_id: string; period_start: string; state: string; created_by: string; created_by_account_id: string | null }>(
+      'SELECT person_id, period_start, state, created_by, created_by_account_id FROM timesheets_visas ORDER BY period_start',
+    );
+  /** Paul saisit 2 j le 10 novembre sur « Recette » (ses propres temps), projet en visa mensuel. */
+  async function ownTimes(w: Team) {
+    await monthly(w);
+    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 2 }] });
+    return w.person('Paul');
+  }
+  /** La sonde du relecteur : Paul délie son compte de la personne « Paul », décide sur novembre de « Paul », puis relie son compte. */
+  async function probe(w: Team, paul: string, decision: 'approve' | 'refuse' = 'approve') {
+    await w.as(w.ids.paul);
+    await w.a.call('people.setAccount', { id: paul, accountId: null });
+    if (decision === 'approve') await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
+    else await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: paul, ...NOV, reason: 'Motif posé par soi-même' });
+    await w.a.call('people.setAccount', { id: paul, accountId: w.ids.paul });
+  }
+  const paulWeek = (w: Team, paul: string) => w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-09', personId: paul });
+
+  it('la sonde (délier, viser, relier) : la période reste « à viser », sans verrou, comptée « non visée », et l’écran reçoit de quoi le dire ; un autre responsable la vise', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    await probe(w, paul);
+    // La ligne existe : elle garde son auteur (nom et compte).
+    expect(author(w)).toEqual([{ person_id: paul, period_start: NOV.start, state: 'approved', created_by: 'Paul', created_by_account_id: w.ids.paul }]);
+    // Paul : « à viser », `own`, aucune trace d'un visa qui vaudrait ; aucun jour verrouillé ; tout est « non visé ».
+    const mine = w.rowOf(await w.settings(), 'Paul', NOV)!;
+    expect(mine).toMatchObject({ state: 'to_review', own: true, voided: true, quantity: 2 });
+    expect(mine.decidedAt).toBeUndefined();
+    expect(mine.decidedBy).toBeUndefined();
+    expect((await paulWeek(w, paul)).review).toMatchObject({ locks: [], refusals: [] });
+    expect((await w.a.call('timesheets.summary', { projectId: w.alpha })).notReviewed).toBe(5);
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 3 }] })).toEqual({ written: 1, removed: 0 });
+    // Il ne retire pas non plus cette ligne lui-même (m3, inchangé).
+    expect(await refused(w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: paul, ...NOV }))).toEqual(expect.objectContaining({ code: 'FORBIDDEN', message: OWN }));
+    // Marc : même lecture (sans `own`), aucun verrou quand il saisit pour Paul, puis il vise : ce visa-là vaut.
+    await w.as(w.ids.marc);
+    const seen = w.rowOf(await w.settings(), 'Paul', NOV)!;
+    expect(seen).toMatchObject({ state: 'to_review', voided: true });
+    expect(seen.own).toBeUndefined();
+    expect(seen.decidedBy).toBeUndefined();
+    expect((await paulWeek(w, paul)).review!.locks).toEqual([]);
+    expect(await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: paul, entries: [{ itemId: w.a2.id, day: '2026-11-11', quantity: 1 }] })).toEqual({ written: 1, removed: 0 });
+    const approved = w.rowOf(await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV }), 'Paul', NOV)!;
+    expect(approved).toMatchObject({ state: 'approved', decidedBy: 'Marc' });
+    expect(approved.voided).toBeUndefined();
+    expect(author(w)).toEqual([{ person_id: paul, period_start: NOV.start, state: 'approved', created_by: 'Marc', created_by_account_id: w.ids.marc }]);
+    const locks = (await paulWeek(w, paul)).review!.locks;
+    expect(locks.length).toBe(7);
+    expect(new Set(locks.map((l) => l.approvedBy))).toEqual(new Set(['Marc']));
+    await w.as(w.ids.paul);
+    expect(await refused(w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 1 }] }))).toMatchObject({ code: 'CONFLICT' });
+    expect(VOID).toBe(OWN_DECISION_VOID);
+  }, 120_000);
+
+  it('autres ordres : un refus posé par soi-même ne vaut pas non plus ; un visa sans effet ne gêne ni le visa d’une autre période (chevauchement), ni son retrait par un autre responsable ; ancienne ligne sans compte d’auteur : reconnue par le nom', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    await probe(w, paul, 'refuse');
+    // Refus posé par soi-même : ni état « refusée », ni motif rendu, à personne.
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review', own: true, voided: true });
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)!.reason).toBeUndefined();
+    expect((await paulWeek(w, paul)).review!.refusals).toEqual([]);
+    await w.as(w.ids.marc);
+    expect(JSON.stringify(await w.settings())).not.toContain('Motif posé par soi-même');
+    // Marc retire la ligne sans effet (appel direct) : plus rien.
+    await w.a.call('timesheets.unapprove', { projectId: w.alpha, personId: paul, ...NOV });
+    expect(author(w)).toEqual([]);
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)!.voided).toBeUndefined();
+    // Visa de novembre posé par Paul sur lui-même, puis réglage hebdomadaire : Marc vise la semaine du 9 — la ligne sans effet ne bloque pas.
+    await probe(w, paul);
+    await w.as(w.ids.marc);
+    await w.a.call('timesheets.setReviewSettings', { projectId: w.alpha, mode: 'visa', period: 'week' });
+    const week = { start: '2026-11-09', end: '2026-11-15' };
+    expect(w.rowOf(await w.settings(), 'Paul', week)).toMatchObject({ state: 'to_review', voided: true });
+    expect(w.rowOf(await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...week }), 'Paul', week)).toMatchObject({ state: 'approved', decidedBy: 'Marc' });
+    expect(author(w)).toEqual([{ person_id: paul, period_start: week.start, state: 'approved', created_by: 'Marc', created_by_account_id: w.ids.marc }]);
+    // Ancienne ligne (posée avant la colonne du compte d'auteur) : le nom de l'auteur, comparé à la personne liée, décide.
+    const db = w.a.requireSession().db;
+    db.run("UPDATE timesheets_visas SET created_by = 'Paul', created_by_account_id = NULL");
+    expect(w.rowOf(await w.settings(), 'Paul', week)).toMatchObject({ state: 'to_review', voided: true });
+    db.run("UPDATE timesheets_visas SET created_by = 'Marc'");
+    expect(w.rowOf(await w.settings(), 'Paul', week)).toMatchObject({ state: 'approved', decidedBy: 'Marc' });
+  }, 120_000);
+
+  it('retour en espace individuel : le compte y est seul, le visa posé par lui-même vaut de nouveau (visée, verrou) ; rien n’a été retiré', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    await probe(w, paul);
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review', voided: true });
+    await w.as(w.ids.marc);
+    await w.a.call('access.disableTeam', { reason: 'Essai du retour en espace individuel' });
+    const row = w.rowOf(await w.settings(), 'Paul', NOV)!;
+    expect(row).toMatchObject({ state: 'approved', decidedBy: 'Paul' });
+    expect(row.voided).toBeUndefined();
+    expect(row.own).toBeUndefined();
+    expect((await paulWeek(w, paul)).review!.locks.length).toBe(7);
+    expect(await refused(w.a.call('timesheets.setFor', { projectId: w.alpha, personId: paul, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 1 }] }))).toMatchObject({ code: 'CONFLICT' });
+    expect(author(w).length).toBe(1);
+  }, 120_000);
+
+  it('une Observatrice ne voit rien de plus au Journal : la sonde et sa correction n’inscrivent aucun événement, aucun refus', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    // Tous les événements en base, par action — sauf le choix du compte sur le poste, que l'essai lui-même provoque en changeant de compte.
+    const events = () => w.a.requireSession().db.all<{ action: string; n: number }>("SELECT action, COUNT(*) AS n FROM events WHERE action <> 'access.account_selected' GROUP BY action ORDER BY action");
+    const journal = async () => {
+      await w.as(w.ids.olga);
+      const out = JSON.stringify([await w.a.call('history.list', { projectId: w.alpha }), await w.a.call('history.list', {})]);
+      await w.as(w.ids.paul);
+      return out;
+    };
+    const before = { journal: await journal(), events: events(), denials: w.denials() };
+    await probe(w, paul);
+    await w.settings();
+    await paulWeek(w, paul);
+    await w.as(w.ids.marc);
+    await w.settings();
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
+    expect({ journal: await journal(), events: events(), denials: w.denials() }).toEqual(before);
+    // Elle ne lit toujours ni état ni ligne de personne.
+    await w.as(w.ids.olga);
+    const s = await w.settings();
+    expect(s.periods).toBeUndefined();
+    expect(JSON.stringify(s)).not.toContain('voided');
   }, 120_000);
 });
 
