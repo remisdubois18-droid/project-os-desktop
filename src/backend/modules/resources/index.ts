@@ -32,7 +32,10 @@ export const resourcesModule: BackendModule = {
   createHandlers: createResourcesHandlers,
   /** Lecteur des affectations pour la charge du projet et son recalcul en lecture partielle, retrouvé par sa clé (des noms et des parts, jamais un taux). */
   onSessionOpen(session) {
-    session.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, (s) => ({ forProject: (projectId) => service(s).workloadAssignments(projectId) }));
+    session.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, (s) => ({
+      forProject: (projectId) => service(s).workloadAssignments(projectId),
+      forProjectIfReadable: (projectId) => service(s).readableWorkloadAssignments(projectId),
+    }));
   },
   replication: {
     stationTables: ['resources_rates', 'resources_assignments', 'resources_known_people'],
