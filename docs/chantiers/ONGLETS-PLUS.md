@@ -256,6 +256,63 @@ autre chantier les modifie.
 - Un chantier lancé après l'étape 1 qui écrit `getByRole('tab', …)` sur la barre du projet est refusé par la garde : la
   règle doit lui avoir été livrée (Demande 3).
 
+## Relance D-267 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 2.**
+Deux points : M1 (focus en attente, ouvert au registre) et l'essai `fin-b1` instable sous charge (D-266, « `fin-b1` et
+`conn-m365-ecrans` instables sous charge »). *(Orchestrateur, moment A, D-267.)*
+
+**UC** : aucun UC métier ; ergonomie de l'écran du projet (UI-02 garde, UI-04 clavier). *(Orchestrateur, moment A, D-267.)*
+
+### M1 — focus après un choix dans « Plus »
+
+- **Constat (vérifié sur `2b85a2cd`)** : `src/renderer/features/projects/tab-bar/ProjectTabBar.tsx`. Un choix du menu « Plus » remplit
+  `focusApresChoix` (`onSelect`, l. 166-169) ; l'effet l. 149-155 pose le focus quand `active` devient l'onglet voulu. Le menu
+  appelle `onClose` (l. 209-211) **avant** `onSelect` : `onClose` remet `focusApresChoix` à zéro, puis `onSelect` le remplit de
+  nouveau. Si la garde UI-02 s'ouvre et que la personne l'annule, `active` ne change pas, la valeur reste en attente, et le focus
+  **saute plus tard** sur cet onglet, le jour où il devient actif par un autre chemin (clic dans la barre, lien direct).
+  *(Orchestrateur, moment A, D-267.)*
+- **À corriger** : une valeur en attente ne survit pas à un choix non abouti. Par exemple : l'effet efface la valeur dès le rendu
+  qui suit le choix quand `active` n'est pas l'onglet voulu, ou `onChange` dit si le changement a eu lieu. Choix de la session,
+  sans changer le comportement de la fiche (« si la garde UI-02 s'ouvre puis est annulée, le focus reste sur « Plus » »).
+  *(Orchestrateur, moment A, D-267.)*
+
+### Essai `fin-b1` instable sous charge
+
+- **Constat (vérifié)** : l'aide `tests/e2e/helpers/onglets-projet.ts`, dans `toPass` (l. 88-119, délai `ATTENTE_ONGLET_MS`
+  15 s, l. 53), clique l'onglet (l. 98) et l'entrée du menu (l. 118) par `click()` **sans délai propre** ; `playwright.config.ts`
+  n'a pas d'`actionTimeout` : sous charge, un clic peut attendre au-delà de `toPass`. Seule l'attente l. 104 est bornée à 2 s. Le
+  message d'erreur (l. 120-127, et la phrase `SEULEMENT_BARRE` l. 56-58) ne liste que les onglets de la barre, pas les entrées du
+  menu « Plus ». *(Orchestrateur, moment A, D-267.)*
+- **À faire** : `click({ timeout: 2_000 })` aux deux clics dans `toPass`, pour que chaque tour reste court et relise la barre ; le
+  message d'erreur liste aussi les entrées du menu « Plus ». *(Orchestrateur, moment A, D-267.)*
+- Rejouer **une fois** `tests/e2e/fin-b1-cout-references.spec.ts` sous charge (pendant un autre e2e ou une construction), **avec la
+  trace** (`--trace on`), **avant** la correction, pour confirmer la cause ; lire la trace et l'écrire au journal. Si la cause n'est
+  pas l'aide, ne rien corriger à l'aveugle : le dire. **Ni tolérance, ni retentative** (pas de `retries`, pas de délai allongé).
+  *(Orchestrateur, moment A, D-267.)*
+
+### Fichiers attribués et passages bornés
+
+- Fichiers du chantier : `src/renderer/features/projects/tab-bar/ProjectTabBar.tsx` (l. 149-170 et 209-211 seulement),
+  `tests/e2e/helpers/onglets-projet.ts` (l. 53-58 et 86-127 seulement ; les deux fonctions gardent leur forme),
+  `tests/unit-web/onglets-plus-*.test.ts`, `tests/e2e/onglets-plus*.spec.ts`, cette fiche. Aucun passage sur un autre fichier ;
+  `fin-b1-cout-references.spec.ts` est **rejoué**, pas modifié. *(Orchestrateur, moment A, D-267.)*
+- Contrats partagés : aucun. *(Orchestrateur, moment A, D-267.)*
+
+### Essais attendus
+
+- Rouge d'abord : essai d'écran (ou e2e `onglets-plus`) — choix dans « Plus », garde UI-02 annulée, puis l'onglet rendu actif par la
+  barre : le focus ne doit pas sauter ; aujourd'hui il saute. *(Orchestrateur, moment A, D-267.)*
+- Puis verts : `onglets-plus*` (unit-web et e2e), `tests/unit/onglets-projet-garde.test.ts`, `fin-b1-cout-references`, et trois e2e
+  qui emploient le menu « Plus » au choix de la session. *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)** : (1) l'effacement ajouté pour M1 retiré ; (2) `onClose` qui n'efface plus rien ; (3) `click()`
+  sans délai rétabli dans l'aide (l'essai de l'aide qui force un clic bloqué rougit, ou la trace le montre) ; (4) message d'erreur
+  sans les entrées du menu « Plus ». *(Orchestrateur, moment A, D-267.)*
+
+### Chevauchements
+
+- BAO-22 (CH-147) a modifié `tests/e2e/onglets-plus.spec.ts` l. 37 ; rien d'autre de commun. *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 1. **Registre (C1).** `ERGO.ecran-projet` est tenue par COORD. Écrire avant le lancement : soit le transfert d'une

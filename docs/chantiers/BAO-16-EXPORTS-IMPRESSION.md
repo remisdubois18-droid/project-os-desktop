@@ -508,6 +508,129 @@ rien dans `anonymize.ts`, `sav-anon-inventaire.test.ts`, `sync/service.ts`, `rec
    tableau », qui n'est pas un encart, reste hors de l'export (lecture d'ORCH, à corriger par le propriétaire s'il l'entend
    autrement). *(Orchestrateur, moment A, D-265, contre-relecture.)* *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 
+## Relance D-267 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. Relance 6 de
+BAO-16 : demandes D12, D9, D10 et D11 de cette fiche. **Niveau 1, Opus 5.5, effort moyen.** *(Orchestrateur, moment A, D-267.)*
+
+**Décisions citées (D-267, mot pour mot)**
+
+- Réponse 1 du propriétaire, à « Les libellés saisis ou collés (titres de graphiques, noms de colonnes, textes collés dans un
+  tableau) doivent-ils accepter les emoji composés ? » : « Oui, entre deux emoji (Recommandé) ».
+- Lecture d'ORCH (1), à corriger par le propriétaire s'il l'entend autrement : « le caractère de jonction (ZWJ) n'est admis
+  qu'entre deux pictogrammes et un sélecteur de variante juste après un pictogramme ; les autres caractères invisibles et les
+  marques de sens d'écriture restent refusés partout ».
+
+**UC** : UC-15 (tableau de bord et son export), UC-18 (graphiques) ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+### D12 — une seule aide des caractères invisibles (`TECH.normalisation-texte`, CH-12)
+
+Ce qui est demandé (vérifié sur `2b85a2cd`) *(Orchestrateur, moment A, D-267.)* :
+
+- Créer **une seule** aide exportée `hasInvisibleChar(text)` (ou un nom voisin) dans `src/core/domain/text.ts`. C'est la règle
+  commune `TECH.normalisation-texte` : R est clos, la zone est passée à COORD, et la coordination accorde le passage à BAO-16
+  (CH-149). *(Orchestrateur, moment A, D-267.)*
+- Elle refuse : les contrôles C0 et C1, sauf la tabulation et les sauts de ligne là où l'appelant les permet (option) ; U+2028 et
+  U+2029 ; les marques et isolats de direction (U+061C, U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069) ;
+  `\p{Default_Ignorable_Code_Point}` ; les non-caractères (U+FDD0 à U+FDEF et les deux derniers points de chaque plan, dont U+FFFE,
+  U+FFFF) ; les demi-paires isolées. *(Orchestrateur, moment A, D-267.)*
+- **Règle des emoji (D-267, réponse 1 et lecture 1)** : U+200D (ZWJ) n'est admis qu'**entre deux pictogrammes**
+  (`\p{Extended_Pictographic}`) ; **proposition d'ORCH** pour les emoji courants : entre le premier pictogramme et le ZWJ, seuls un sélecteur de variante ou un modificateur de teinte (U+1F3FB à U+1F3FF) sont admis (ex. « cœur rouge » U+2764 U+FE0F au milieu d'une suite) ; un
+  sélecteur de variante (U+FE0E, U+FE0F) n'est admis que **juste après un pictogramme**. Tout autre emploi est refusé (ZWJ au
+  début, à la fin, entre deux lettres ; sélecteur après une lettre). U+200C (ZWNJ) et les autres sélecteurs de variante restent
+  refusés. *(Orchestrateur, moment A, D-267.)*
+- `src/core/documents/chart-svg.ts` importe l'aide et retire sa liste `INVISIBLE` (l. 109, commentaire l. 102-108). Le refus de
+  `label()` (l. 116-117) garde sa phrase (« caractère invisible ou de sens d'écriture »). Effet voulu : un titre de graphique qui
+  contient un emoji composé est désormais admis. *(Orchestrateur, moment A, D-267.)*
+- `src/core/contracts/capture.ts` (`INVISIBLE_IN_NAME` l. 164, `withoutInvisibleChars` l. 180) reste **figé** : on s'en inspire,
+  on n'y touche pas. *(Orchestrateur, moment A, D-267.)*
+
+**Copies listées pour une migration ultérieure, une par une — à ne pas toucher dans cette relance** (lignes vérifiées)
+*(Orchestrateur, moment A, D-267.)* :
+
+| Fichier | Liste locale |
+|---|---|
+| `src/core/domain/board-print.ts` | `CONTROL_CHARS` l. 39 (exportée, importée par `chart-svg.ts` l. 29) |
+| `src/core/domain/project-relay.ts` | `CONTROL_OR_DIRECTION` l. 23, `DIRECTION_AND_C1` l. 24 |
+| `src/core/domain/board-paste.ts` | `CONTROL` l. 20, `INVISIBLE` l. 22 |
+| `src/core/documents/xml.ts` | `XML10_FORBIDDEN` l. 150, contrôle par point de code l. 190 |
+| `src/backend/modules/backup/schedule.ts` | `INVISIBLE` l. 186, `CONTROL_OR_RESERVED` l. 278 |
+| `src/core/domain/automation-rules.ts` | `FORBIDDEN_IN_NAME` l. 21 |
+| `src/core/domain/checklist-cases.ts` | `CONTROL` l. 12 |
+| `src/core/domain/checklist-lists.ts` | `CONTROL` l. 16 |
+| `src/core/domain/rich-text.ts` | `CONTROLS` l. 23 |
+| `src/core/domain/rich-text-links.ts` | `FORBIDDEN_RAW` l. 30 |
+| `src/core/domain/project-file.ts` | `NOT_DISPLAYED` l. 205, `LISTABLE_FORBIDDEN` l. 221 |
+| `src/backend/util/ancestry.ts` | `ESCAPED_IN_MESSAGE` l. 17 |
+| `src/core/extensions/panel.ts` | `forbiddenChar` l. 21-27 (par point de code) |
+| `src/backend/modules/providers/answer.ts` | expression l. 52 |
+
+Trouvée en plus, non citée par la demande, à ajouter à cette liste : `src/backend/workspace/layout.ts` (`IGNORABLE_CODE_POINTS`
+l. 38). Chaque migration est un passage à part, accordé par la coordination ; certaines copies **retirent** au lieu de refuser
+(`board-paste.ts`, `board-print.ts`, `answer.ts`) : l'aide ne les remplace qu'avec une aide « sans » écrite le même jour.
+*(Orchestrateur, moment A, D-267.)*
+
+**Essai nouveau** : `tests/unit/texte-invisibles.test.ts` — chaque famille refusée (un cas par famille), tabulation et saut de
+ligne admis seulement avec l'option, U+1F468 U+200D U+1F469 U+200D U+1F467 (famille) et U+2764 U+FE0F (cœur rouge) admis, « a » U+200D « b » (ZWJ entre lettres), ZWJ au début et à la fin, « a » U+FE0F
+(sélecteur après une lettre), U+200C, U+FFFE, demi-paire seule refusés ; puis `chart-svg.ts` : titre avec emoji composé admis,
+titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
+
+### D9 — encart « Risques principaux » par `callIfAllowed`
+
+- `src/renderer/features/risks/RisksCockpitCard.tsx` (chemin vérifié) l. 6 et 17 appelle `risks.register` par `call` : passer par
+  `callIfAllowed` (`src/renderer/components/permissions.ts` l. 80), comme `BudgetCockpitCard.tsx` l. 18-26, avec une phrase pour
+  `null` : « Votre compte ne lit pas les risques de ce projet. » (même phrase que l'export, `dashboard-print.ts` l. 348).
+  Passage sur la zone `UC15.encarts-risques-budget` (E clos, donc COORD) : CH-150. *(Orchestrateur, moment A, D-267.)*
+- Ensuite retirer `'risks'` donné à Lou dans `tests/e2e/bao-16-tableau-de-bord.spec.ts` (l. 189) et son commentaire (l. 187-188)
+  : le parcours de Lou ne doit plus compter aucun refus `risks.register`. *(Orchestrateur, moment A, D-267.)*
+
+### D10 — l'écran du graphique importe les règles du noyau
+
+- `src/renderer/components/chart/model.ts` importe de `src/core/documents/chart-svg.ts` : `chartValueText` (l. 177), `CHART_MISSING`
+  (l. 189), `ChartTone` (l. 36) et `ChartUnit` (l. 39), au lieu de les recopier (`ChartTone` l. 14, `ChartUnit` l. 17, `valueText`
+  l. 54-63, « — » de `missingText` l. 69). Il garde `tableRows` (l. 79-88) et ses autres aides. `valueText` reste exporté (repris
+  du noyau) : `tests/unit-web/bao-6-graphiques.test.ts` l. 15 l'importe. *(Orchestrateur, moment A, D-267.)*
+- Passage sur `UC18.graphiques` (BAO-6 clos, donc COORD) : CH-151. BAO-19 est titulaire des ajouts au modèle de graphique (CH-136) :
+  **annonce au journal de la fiche BAO-19 avant le premier commit** (P-6). *(Orchestrateur, moment A, D-267.)*
+
+### D11 — retrait du réexport
+
+- `tests/unit-web/bao-6-graphiques.test.ts` l. 18 importe `budgetCockpitChartModel` depuis `src/core/documents/chart-svg`, puis on
+  retire `export { budgetCockpitChartModel };` de `src/renderer/features/finance/BudgetCockpitChart.tsx` l. 10. Rien d'autre dans
+  ces deux fichiers. Passage : CH-152 (essai de la coordination ; `BudgetCockpitChart.tsx`, CH-146). *(Orchestrateur, moment A, D-267.)*
+
+### Fichiers attribués et passages bornés de la relance 6
+
+- Fichiers du chantier : `src/core/documents/chart-svg.ts` (l. 29, 102-117 seulement), `tests/e2e/bao-16-tableau-de-bord.spec.ts`
+  (l. 187-189), `tests/unit/texte-invisibles.test.ts` (nouveau), `tests/unit/bao-16-*.test.ts`, `tests/unit-web/bao-16-*.test.ts`,
+  cette fiche. *(Orchestrateur, moment A, D-267.)*
+- Passages bornés : `src/core/domain/text.ts` (une aide exportée et son commentaire, à la fin du fichier ; rien d'existant
+  modifié ; CH-149) ; `src/renderer/features/risks/RisksCockpitCard.tsx` (l. 6, 17-25 ; CH-150) ;
+  `src/renderer/components/chart/model.ts` (imports, l. 14-17, 54-70 ; CH-151) ; `tests/unit-web/bao-6-graphiques.test.ts` (l. 18)
+  et `src/renderer/features/finance/BudgetCockpitChart.tsx` (l. 10) (CH-152). Rien d'autre. *(Orchestrateur, moment A, D-267.)*
+- Contrats partagés : aucun. Export anonymisé, rejeu, deux postes : sans objet (aucune donnée gardée). *(Orchestrateur, moment A, D-267.)*
+
+### Essais attendus
+
+- Rouges d'abord : `tests/unit/texte-invisibles.test.ts` (aide absente) ; `bao-16` du graphique (titre avec emoji composé refusé
+  aujourd'hui) ; e2e `bao-16-tableau-de-bord` sans `'risks'` pour Lou (un refus `risks.register` compté aujourd'hui).
+  *(Orchestrateur, moment A, D-267.)*
+- Puis verts, avec rejeu de `tests/unit/text-normalisation.test.ts`, `tests/unit/text-plural.test.ts`,
+  `tests/unit-web/bao-6-graphiques.test.ts`, `tests/unit-web/bao-16-graphique.test.ts`, e2e `bao-16-tableau-de-bord`, `risks`,
+  `cockpit`, `bao-6-graphiques`. *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois, une à la fois, remises)** : (1) ZWJ admis partout (le cas « a » U+200D « b » doit rougir) ; (2) sélecteur de
+  variante admis après une lettre ; (3) `Default_Ignorable_Code_Point` retiré de l'aide ; (4) `RisksCockpitCard` revenu à `call`
+  (l'e2e compte un refus) ; (5) `valueText` de l'écran rendu différent du noyau (essai d'égalité de `bao-16-graphique`).
+  *(Orchestrateur, moment A, D-267.)*
+
+### Chevauchements
+
+- BAO-7 relance (D-267) passe sur `src/core/documents/dashboard-print.ts` (l. 306-311 et 344 seulement, CH-153) : fichier de BAO-16,
+  annonce au journal ci-dessous ; la relance 6 n'y touche pas. *(Orchestrateur, moment A, D-267.)*
+- BAO-8 étape 2 passe sur `src/core/documents/print-workbook.ts` (option additive, CH-160) : annonce au journal ci-dessous ; la
+  relance 6 n'y touche pas. *(Orchestrateur, moment A, D-267.)*
+- BAO-19 (CH-136) : annonce P-6 pour D10. *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 - **BAO-16-D5 (session, 2026-11-20)** — encart « Budget » de l'écran (`src/renderer/features/finance/BudgetCockpitCard.tsx`,
@@ -1351,3 +1474,13 @@ dans le composant (mutation « note figée sur la lecture anticipée ») n'est p
 - **Vérifié** : `npm run typecheck` et `npm run lint:boundaries` OK ; `vitest bao-16 dashboard onglets-projet-garde` : 12 fichiers, 212 essais verts ; `node scripts/build.mjs` puis e2e `bao-16-tableau-de-bord`, `bao-16-imprimer`, `cockpit` : 4 verts.
 - **Mutations tuées** (essai rouge, puis fichier restauré) : (1) `sent` ignoré dans `shownSections` ; (2) cache des sections entre deux clics ; (3) note du graphique toujours affichée.
 - **Limites** : pas de jsdom, donc le composant n'est pas rendu ; le branchement `shownSections(sent, ahead.data)` est contrôlé par lecture du source. Essais « rouges d'abord » : sortie des mutations ci-dessus, pas de rouge préalable sur le code d'origine (comportement inchangé).
+
+### 2026-11-22 — Annonces de la coordination (P-6, D-267, moment A)
+
+- **BAO-7 relance (D-267)** passe sur `src/core/documents/dashboard-print.ts`, fichier de BAO-16 : seulement `weatherTable`
+  (l. 306-312) et son appel l. 344, pour écrire « Votre compte ne lit pas la météo de ce projet. » quand la section `weather` n'a
+  pas été lue ; et un cas ajouté à `tests/unit/bao-16-meteo-marches.test.ts`. CH-153. *(Orchestrateur, moment A, D-267.)*
+- **BAO-8 étape 2 (D-267, réponse 2)** passe sur `src/core/documents/print-workbook.ts` : une option **additive** de cellules typées
+  (montant en euro, date, pourcentage, texte) ; le rendu des autres appelants (tableau de bord, portefeuille) ne change pas, essai
+  d'égalité à l'octet à l'appui. CH-160. *(Orchestrateur, moment A, D-267.)*
+- La relance 6 de BAO-16 (D12, D9, D10, D11) ne touche ni l'un ni l'autre de ces passages. *(Orchestrateur, moment A, D-267.)*

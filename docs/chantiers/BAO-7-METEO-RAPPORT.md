@@ -374,6 +374,65 @@ dans les deux `registry.ts`, `contracts/api/index.ts`, `recovery-fields.ts`, `f3
 `migrations-frozen.test.ts` : tes lignes viennent après les siennes. SAV-ANON-COURRIELS : seul titulaire de
 `anonymize.ts` (Demande BAO-7-D2).
 
+## Relance D-267 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 2.**
+Source : point ouvert de D-266 (« BAO-7 : texte de la météo pour un compte sans lecture des points ») et inventaire de D-267
+(« quinze points ouverts vérifiés dans le code »). Aucune décision nouvelle du propriétaire n'est nécessaire. *(Orchestrateur, moment A, D-267.)*
+
+**UC** : UC-15 (encart « Météo du projet » et son export) ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+**Constat n1 (vérifié sur `2b85a2cd`)** : `src/renderer/features/reports/ReportsCockpitCard.tsx` l. 17-23 lit `report.latest` par
+`callIfAllowed`, qui rend `null` quand le compte n'a pas le droit ; l. 22-23, `null` devient `weatherCardText(null)`, qui affiche
+« Aucun point d'avancement. » (`WEATHER_CARD_EMPTY`, `src/core/reports/weather.ts` l. 25 et 52). Le compte sans droit lit donc
+une fausse information : « aucun point », alors qu'il y en a peut-être. *(Orchestrateur, moment A, D-267.)*
+
+**Piège vérifié** : `report.latest` rend lui-même `LatestReport | null` (`src/core/contracts/api/reports.ts` l. 211) : `null` veut
+dire « aucun point » quand l'appel part, et « non lu » quand `callIfAllowed` s'abstient. L'écran doit distinguer les deux **avant**
+l'appel (par exemple `permissionFor('report.latest', projectId)`, puis l'appel ; ou une enveloppe `{ read: false }`), jamais par
+la valeur rendue. *(Orchestrateur, moment A, D-267.)*
+
+**Ce qui est demandé**
+
+1. Un cas « non lu » dans `src/core/reports/weather.ts` : par exemple `WEATHER_CARD_UNREAD = 'Votre compte ne lit pas la météo de
+   ce projet.'` et une variante `{ kind: 'unread', lines: [WEATHER_CARD_UNREAD] }` de `WeatherCardText` (l. 35-49), rendue par
+   `weatherCardText` (l. 51) quand on lui dit « non lu » (paramètre ou valeur à part, au choix de la session). Les cas « vide » et
+   « point » ne changent pas. *(Orchestrateur, moment A, D-267.)*
+2. La carte `ReportsCockpitCard.tsx` distingue ce cas : phrase « Votre compte ne lit pas la météo de ce projet. », comme l'encart
+   du budget (`BudgetCockpitCard.tsx` l. 20-25). Le bouton « Points d'avancement » (l. 39-41) n'est pas montré à un compte qui ne
+   lit pas les points. *(Orchestrateur, moment A, D-267.)*
+3. **L'export peut tomber dans ce cas** (vérifié) : l'écran n'envoie la section `weather` que si `permissionFor('report.latest')`
+   rend `'yes'` (`src/renderer/components/print/DashboardExportButton.tsx` l. 28-38) ; sans elle, le serveur ne lit rien
+   (`src/backend/modules/documents/bao16-dashboard.ts` l. 57 et 77 : `weather` reste `undefined`) ; mais l'encart « Météo du projet »
+   de la disposition reste dans le fichier, et `weatherTable` (`src/core/documents/dashboard-print.ts` l. 310-311) écrit
+   `weatherCardText(src ?? null)`, donc « Aucun point d'avancement. ». Le fichier dit donc la même fausse information. Correction :
+   `undefined` (section non lue) écrit la phrase « non lu » par la règle du noyau ; `null` (aucun point) reste « Aucun point
+   d'avancement. », comme le budget et les risques l. 347-348. **Passage borné accordé sur `dashboard-print.ts`** (fichier de
+   BAO-16, actif) : CH-153, annonce P-6 au journal de la fiche BAO-16. *(Orchestrateur, moment A, D-267.)*
+
+**Fichiers attribués et passages bornés**
+
+- Fichiers du chantier : `src/core/reports/weather.ts` (l. 25-58 seulement), `src/renderer/features/reports/ReportsCockpitCard.tsx`,
+  `tests/unit/bao-7-*.test.ts`, `tests/unit-web/bao-7-*.test.ts`, `tests/e2e/bao-7-*.spec.ts`, cette fiche. *(Orchestrateur, moment A, D-267.)*
+- Passage borné : `src/core/documents/dashboard-print.ts` — seulement `weatherTable` (l. 306-312) et son appel l. 344 ; rien
+  d'autre (CH-153). L'essai de BAO-16 qui couvre l'export, `tests/unit/bao-16-meteo-marches.test.ts`, reçoit un cas « non lu » :
+  passage borné du même CH (ajout d'un cas, rien de changé). *(Orchestrateur, moment A, D-267.)*
+- Contrats partagés : aucun (`reports.ts` n'est pas changé). Export anonymisé, rejeu, deux postes : sans objet. *(Orchestrateur, moment A, D-267.)*
+
+**Essais attendus**
+
+- Rouges d'abord : `weatherCardText` sans cas « non lu » ; carte d'un compte sans droit qui affiche « Aucun point d'avancement. » ;
+  export d'un compte sans droit dont le tableau « Météo du projet » dit « Aucun point d'avancement. ». *(Orchestrateur, moment A, D-267.)*
+- Puis verts : unitaires (`bao-7-meteo`), écran (`bao-7-meteo-ecrans`), `bao-16-meteo-marches` (cas ajouté), intégration
+  `bao-16-tableau-de-bord` rejouée ; e2e `bao-7-meteo` avec un compte en équipe sans le groupe des points (phrase « non lu »,
+  aucun refus `report.latest` au Journal). *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)** : (1) `null` de `callIfAllowed` rendu comme « aucun point » (l'essai de la carte rougit) ; (2)
+  `undefined` de l'export confondu avec `null` ; (3) phrase « non lu » écrite en dur à l'écran au lieu de la règle du noyau ;
+  (4) bouton « Points d'avancement » montré au compte sans droit. *(Orchestrateur, moment A, D-267.)*
+
+**Chevauchements** : BAO-16 relance 6 (D-267) ne touche pas `dashboard-print.ts` ; ordre libre, annonce P-6 faite. Aucune autre
+fiche touchée. *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 Demandes de la session (2026-11-19). Chaque ligne exacte est à poser par la coordination ; tant qu'elle ne l'est pas, l'essai
