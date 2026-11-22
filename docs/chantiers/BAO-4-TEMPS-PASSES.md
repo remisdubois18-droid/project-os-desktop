@@ -1944,5 +1944,26 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     lien (question 6, sujet « équipe et droits ») ; un responsable qui tient deux comptes n'est pas reconnu non plus. (b) Une ligne posée avant
     la colonne est jugée par le nom de son auteur : deux comptes de même nom ou un compte renommé peuvent tromper la règle pour ces seules
     lignes. (c) Visa posé en espace individuel, puis passage en équipe : la ligne est jugée par le compte gardé ; ce cas n'est pas essayé.
+    **Effet (relance 10, m5)** : après le passage en équipe et le lien du compte à la personne, les visas qu'on s'était posés seul **cessent de
+    verrouiller** (rien n'est retiré) ; avec **un seul compte**, personne ne peut les reposer (ni les retirer : on ne vise pas ses propres temps
+    en équipe). **Effet (relance 10, m5)** : la base migrée (colonne `created_by_account_id`) est refusée par un poste à une version plus
+    ancienne (`WORKSPACE_TOO_NEW`, règle générale de `src/backend/db/migrations.ts`).
     (d) `voided` n'est rendu qu'au viseur ; un Contributeur dont la période est dans ce cas voit seulement ses cases libres.
   - **Demandes** : R9-D1 (contrat § 8), R9-D2 (ajout au fichier partagé), R9-D3 (information). **Questions au propriétaire** : aucune nouvelle.
+- 2026-11-22 — **Relance 10 (trois mineurs de la contre-relecture de niveau 3 ; aucun changement de comportement)**, partie de la tête
+  `7c47efd9` (la branche locale était sur une ancienne tête, rewritée à distance : ancienne tête gardée en branche locale
+  `backup-local-0b8464d`, branche alignée sur `origin`).
+  - **m2** : essai ajouté `tests/integration/bao4-visa.test.ts` (« m2 : Marc refuse, Paul (délié) vise… ») : Marc refuse, Paul délié vise, Paul
+    relie son compte ; la ligne remplacée porte Paul (nom et compte), la période reste « à viser », `voided`, `locks: []`, saisie libre.
+  - **m3** : essai ajouté (« m3 : ancienne ligne… ») : ancienne ligne (`created_by_account_id` NULL) posée sous un alias de la personne liée :
+    sans effet ; sous le nom d'un tiers : vaut (7 verrous).
+  - **m5** : deux effets écrits ci-dessus (limites de la relance 9) et dans `docs/guide/06-risques-budget.md`.
+  - **m1 (non demandé, rien changé)** : limite (a) de la relance 9 déjà écrite, avec renvoi à la question 6 (« équipe et droits »).
+  - **Mutations tuées (2 sur 2)**, `service.ts` rétabli d'une copie : M1 l'`UPDATE` du remplacement ne met plus à jour `created_by_account_id`
+    → « m2 » rouge ; M2 `person.aliases` ignorés dans `counts` → « m3 » rouge (« expected { …(9) } to match object { state: 'to_review',
+    voided: true } »). Les deux essais passent sur le code non muté (« Tests 2 passed | 23 skipped (25) »).
+  - **Commandes et résultats réels** (2026-11-22, `npm ci`) : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ;
+    `npx vitest run bao4- migrations-frozen onglets-projet-garde` : « Test Files 24 passed (24) ; Tests 387 passed | 1 skipped (388) » ;
+    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao4-note-visa`, `bao4-temps`, `bao4-visa-equipe` :
+    « 8 passed (31.7s) ». **Limites** : « rouges d'abord » sans objet pour les essais (aucun changement de code) : la preuve est la mutation
+    tuée ; suite complète non jouée. Demandes : aucune.

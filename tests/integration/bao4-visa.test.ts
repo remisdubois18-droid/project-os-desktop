@@ -425,6 +425,38 @@ describe('Relance 9 (C1) : en équipe, un visa de ses propres temps ne vaut jama
     expect(author(w).length).toBe(1);
   }, 120_000);
 
+  it('m2 : Marc refuse, Paul (délié) vise à la place du refus, puis relie son compte : la période reste « à viser », sans verrou — l’auteur de la ligne remplacée est mis à jour', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    await w.as(w.ids.marc);
+    await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: paul, ...NOV, reason: 'À reprendre' });
+    expect(author(w)).toEqual([{ person_id: paul, period_start: NOV.start, state: 'refused', created_by: 'Marc', created_by_account_id: w.ids.marc }]);
+    await w.as(w.ids.paul);
+    await w.a.call('people.setAccount', { id: paul, accountId: null });
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
+    await w.a.call('people.setAccount', { id: paul, accountId: w.ids.paul });
+    // Le visa a remplacé le refus de Marc : la ligne est de Paul (nom et compte), donc sans effet.
+    expect(author(w)).toEqual([{ person_id: paul, period_start: NOV.start, state: 'approved', created_by: 'Paul', created_by_account_id: w.ids.paul }]);
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review', own: true, voided: true });
+    expect((await paulWeek(w, paul)).review).toMatchObject({ locks: [], refusals: [] });
+    expect(await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 3 }] })).toEqual({ written: 1, removed: 0 });
+  }, 120_000);
+
+  it('m3 : ancienne ligne (sans compte d’auteur) posée sous une autre écriture de la personne liée : sans effet ; sous le nom d’un tiers : vaut', async () => {
+    const w = await team();
+    const paul = await ownTimes(w);
+    await w.as(w.ids.marc);
+    await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
+    const db = w.a.requireSession().db;
+    db.run("INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by) VALUES ('P. Dubois', ?, 1, '2026-11-01T00:00:00.000Z', 'Marc')", paul);
+    db.run("UPDATE timesheets_visas SET created_by = 'P. Dubois', created_by_account_id = NULL");
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review', voided: true });
+    expect((await paulWeek(w, paul)).review!.locks).toEqual([]);
+    db.run("UPDATE timesheets_visas SET created_by = 'Marc'");
+    expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'approved', decidedBy: 'Marc' });
+    expect((await paulWeek(w, paul)).review!.locks.length).toBe(7);
+  }, 120_000);
+
   it('une Observatrice ne voit rien de plus au Journal : la sonde et sa correction n’inscrivent aucun événement, aucun refus', async () => {
     const w = await team();
     const paul = await ownTimes(w);
