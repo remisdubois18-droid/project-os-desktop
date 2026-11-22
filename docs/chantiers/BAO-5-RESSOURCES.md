@@ -278,6 +278,84 @@
 - BAO-24 (valeur acquise) : viendra après BAO-4 et BAO-8 ; elle importe le coût par élément de `cost.ts` (éléments terminés
   compris), figé à ton intégration.
 
+## Relance D-267 : étape 2 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`, où BAO-4 R-a, R-d, R-b et R-c sont
+intégrés (D-266, `integ-g57`, `integ-g58`) : le préalable de l'étape 2 (« après l'étape 2 de BAO-4 », puis « après BAO-4 R-a »,
+D-266 « Attente ») est rempli. Rien n'est construit ici. **Niveau 3, Fable 5.2** (droits d'accès et coût d'une personne, signalé
+au propriétaire au lancement). *(Orchestrateur, moment A, D-267.)*
+
+**UC** : UC-21 (charge partagée du portefeuille qui lit les affectations et les restes à faire), UC-18 (coût des ressources) ;
+aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+**Ce qui est demandé**
+
+1. **Affectations dans la charge partagée** (mission de l'étape 2) : le portefeuille répartit la charge d'un élément affecté à
+   plusieurs personnes par part, comme l'onglet « Charge » du projet. *(Orchestrateur, moment A, D-267.)*
+2. **Restes à faire au même appel (demande D15 de BAO-4, ajoutée à cette relance)** : passer aussi les restes à faire
+   (`TIMESHEETS_REMAINING_SERVICE`, `src/core/timesheets/workload.ts` l. 33-35) au même appel, pour ne pas ouvrir deux passages
+   sur le même appel ; la phrase du portefeuille (`src/core/portfolio/workload.ts` l. 289 et 293, « pas de « reste à faire »
+   calculé », « le portefeuille sa charge saisie ») est mise d'accord. Source : `docs/chantiers/BAO-4-TEMPS-PASSES.md`, D15 et
+   R5-D1 (b). *(Orchestrateur, moment A, D-267.)*
+3. **Demande reçue R-a3** (coût, `src/core/resources/cost.ts` l. 154 et 216, `includeDone`) : faite dans cette étape. Lecture
+   d'ORCH de D-264 q. 11, déjà écrite plus haut (« Demandes reçues »), à corriger par le propriétaire s'il l'entend autrement : coût
+   total et coût réalisé comptent les terminées, coût restant non ; `includeDone` n'y a plus d'effet ; le coût par élément
+   « terminés compris » reste. *(Orchestrateur, moment A, D-267.)*
+
+### Passages bornés recalés sur le code actuel (remplacent l'entrée « Étape 2 seulement » ci-dessus)
+
+- `src/core/portfolio/workload.ts` (RES-PERS2 clos ; COORD ; CH-143 pour BAO-4, CH-158 pour cette étape) : `computeSharedWorkload`
+  l. 116 ; son 7ᵉ paramètre `asOf` l. 129 (BAO-4, relance 6) ; l'appel de `computeWorkloadDetailed` l. 185, où le 7ᵉ argument
+  (`assignments`, `src/core/finance/workload.ts` l. 443) vaut `undefined` et le 8ᵉ est `lateRule` (restes **vides**, l. 132).
+  Seulement : recevoir, par projet, les affectations et les restes (proposition : deux champs facultatifs de
+  `WorkloadProjectInput`, l. 19 et suivantes, plutôt que deux paramètres de plus), les passer à l'appel l. 185 (`assignments` en
+  7ᵉ, `{ asOf, byItem }` en 8ᵉ) et mettre d'accord les phrases l. 289 et 293. Rien d'autre. *(Orchestrateur, moment A, D-267.)*
+- `src/backend/modules/portfolio/service.ts` (zone SEC, active) : **seulement `workload()`** l. 689-699 : lire, pour chaque projet vu,
+  les affectations (`RESOURCE_ASSIGNMENTS_SERVICE`, comme `finance/service.ts` l. 63) et les restes
+  (`TIMESHEETS_REMAINING_SERVICE`) et les mettre dans les entrées. Rien d'autre. Annonce de la coordination écrite à la fin de
+  `docs/chantiers/SEC-fuites-modules.md` (2026-11-22, D-267). *(Orchestrateur, moment A, D-267.)*
+- `src/backend/modules/access/service.ts` : **seulement `sharedWorkloadOfReadItems`** l. 1963-1989 : les mêmes lectures, **filtrées
+  aux éléments lus** pour un projet lu en partie, sur le modèle déjà fait dans `workloadOfReadItems` (l. 1902 ; affectations
+  filtrées l. 1924-1925, restes lus pour les seuls éléments lus l. 1936). Un projet lu en entier garde tout (l. 1978). Aucun droit
+  changé. *(Orchestrateur, moment A, D-267.)*
+- `src/core/resources/cost.ts` (fichier du chantier) : R-a3, l. 154 (`counted`) et l. 216-218 (phrase des totaux). *(Orchestrateur, moment A, D-267.)*
+- Fichiers du chantier inchangés (`src/core/resources/**`, essais `bao5-*`, cette fiche). *(Orchestrateur, moment A, D-267.)*
+
+### Guide 06 — paragraphe écrit ici, placé par ORCH
+
+Texte proposé (ORCH le place dans `docs/guide/06-risques-budget.md` : il remplace la limite l. 229 et la partie « mais elle ne reprend pas
+encore les temps … le dit » l. 494-496 ; la session ne modifie pas le guide) *(Orchestrateur, moment A, D-267.)* :
+
+> **Charge partagée du portefeuille.** Elle suit les mêmes règles que l'onglet « Charge » de chaque projet : un élément affecté à
+> plusieurs personnes est compté par part, chacune sous sa personne ; un élément qui a des temps passés ou un reste réestimé compte
+> pour son reste à faire ; un élément ouvert dont la fin est passée est « non planifié ». Un compte qui ne lit qu'une partie d'un
+> projet voit la même répartition, sur les seuls éléments qu'il lit. Le coût des ressources compte les éléments terminés dans le
+> coût total et le coût réalisé, pas dans le coût restant.
+
+### Journal des contrats
+
+Une ligne du journal des contrats (`docs/CONTRACTS.md` § 8) est attendue pour le type d'entrée de `computeSharedWorkload` (champs
+facultatifs nouveaux) ; la session en écrit le texte au journal de cette fiche, **ORCH l'inscrit**. *(Orchestrateur, moment A, D-267.)*
+
+### Essais attendus
+
+- Rouges d'abord : (a) un élément affecté 60/40 : la cellule du portefeuille égale celle de l'onglet « Charge » (aujourd'hui charge
+  entière à la personne du champ) ; (b) un élément avec un reste réestimé : le portefeuille compte le reste ; (c) compte à lecture
+  partielle : même répartition que le lecteur complet sur les éléments lus, rien des éléments non lus (ni part, ni reste) ; (d)
+  R-a3 : coût restant sans les terminées, coût total avec. *(Orchestrateur, moment A, D-267.)*
+- Rejouer : `tests/integration/res-pers*.test.ts`, `sync-capacites-equipe`, `acces-fuites-charge-colonnes`, `portfolio-bench`,
+  essais `bao5-*`, `bao4-*` de la charge, e2e du portefeuille. *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)** : (1) affectations non filtrées dans `sharedWorkloadOfReadItems` (fuite d'une part d'un élément non
+  lu : rouge) ; (2) restes non passés à l'appel l. 185 ; (3) `includeDone` rétabli dans `cost.ts` ; (4) phrase l. 289 non changée.
+  *(Orchestrateur, moment A, D-267.)*
+
+### Chevauchements et ordre
+
+- SEC (`portfolio/service.ts`) et la zone `access/service.ts` : passages annoncés (fin de `SEC-fuites-modules.md`). *(Orchestrateur, moment A, D-267.)*
+- BAO-4 : D15 versée ici ; BAO-4 n'ouvre pas de passage sur l'appel l. 185. *(Orchestrateur, moment A, D-267.)*
+- BAO-8 étape 3 attend cette étape (R-a3 change les totaux de `cost.ts`). BAO-26 étape 4 (nivellement) attend aussi toutes les
+  étapes de BAO-4 et de BAO-5 (CH-143). *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer

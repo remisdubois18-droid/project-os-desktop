@@ -391,3 +391,11 @@ sans nouvelle version — à confirmer ; essai d'écran du bandeau neutre non aj
 ## Annonce de la coordination — 2026-11-18 (D-253)
 
 passages bornés annoncés : IMP-MPP dans `src/backend/modules/imports/service.ts` (branche `.mpp` seulement) ; RES-PERS dans `src/backend/modules/finance/service.ts` et `src/backend/modules/portfolio/service.ts` (regroupement de la charge par personne).
+
+## Annonce de la coordination — 2026-11-22 (D-267)
+
+passages bornés annoncés : BAO-5 étape 2 dans `src/backend/modules/portfolio/service.ts` (seulement `workload()`, l. 689-699 :
+lecture des affectations et des restes à faire de chaque projet vu) et dans `src/backend/modules/access/service.ts` (seulement
+`sharedWorkloadOfReadItems`, l. 1963-1989 : les mêmes, filtrés aux éléments lus), rien d'autre (CH-158). Pour mémoire (P-6,
+annonces manquantes), passages déjà faits dans `portfolio/service.ts` (et `access/service.ts` pour le dernier) : BAO-17 étape 1
+(`798c01ea`), GANTT-LIENS relance 1 (`c4146de5`), BAO-4 relance 6 (`d6162c1c`).

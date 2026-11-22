@@ -404,3 +404,10 @@ et `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` : « 
 - `node scripts/build.mjs` : sortie 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao19-sprints.spec.ts
   tests/e2e/bao19-burndown.spec.ts` : « 2 passed (8.2s) ».
 - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` : « Verdict : aucun chevauchement trouvé ».
+
+### 2026-11-22 — Annonce de la coordination (P-6, D-267, moment A)
+
+- **BAO-16 relance 6, D10** : `src/renderer/components/chart/model.ts` (fonction `UC18.graphiques`, COORD ; BAO-19 titulaire des
+  ajouts, CH-136) importe du noyau (`src/core/documents/chart-svg.ts`) `chartValueText`, `CHART_MISSING`, `ChartTone` et `ChartUnit`
+  au lieu de les recopier ; `tableRows` et les autres aides restent. Aucun ajout au modèle (ni forme, ni ton, ni unité). CH-151.
+  BAO-19 n'a pas d'étape en cours sur ce fichier : si une étape s'y ouvre, elle passe après ce passage. *(Orchestrateur, moment A, D-267.)*
