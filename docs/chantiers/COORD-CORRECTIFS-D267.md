@@ -3,8 +3,8 @@
 - **Branche** : `claude/coord-correctifs-d267`
 - **UC** : UC-32 et UC-25 (export Word du compte rendu reproductible, envoi par courriel), UC-42 (message de conflit lisible),
   qualité de la recette (preuve de l'import `.odb`, UC-06) ; aucun UC clos.
-- **État** : prévu — fiche écrite le 2026-11-22 par la coordination (moment A de la vague D-267, procédure CTRL-5) ; passe à
-  « actif » au lancement.
+- **État** : actif — fiche écrite le 2026-11-22 par la coordination (moment A de la vague D-267, procédure CTRL-5) ; trois
+  correctifs faits le 2026-11-22, un point non vérifié (parcours qualité avec trousseau), voir le journal.
 - **Niveau du modèle** : **niveau 2**. Trois correctifs courts, sans droit nouveau ni donnée nouvelle.
 - **Titulaire** : la coordination (COORD), qui tient ces zones : export du compte rendu (SCR-A5, SCR-A6, clos), message de conflit
   à l'écran (zone SD, active sans session), matrice des formats (coordination). *(Orchestrateur, moment A, D-267.)*
@@ -153,3 +153,32 @@ réversible.)
 
 - 2026-11-22 — fiche écrite par la coordination au moment A de la vague D-267 (procédure CTRL-5) ; chantier inscrit au registre
   (état `prévu`, CH-154 à CH-156) ; annonces P-6 faites dans les fiches BAO-9 et SD. Rien n'est construit. *(Orchestrateur, moment A, D-267.)*
+- 2026-11-22 — chantier mené sur `claude/coord-correctifs-d267` (départ `0e4d750`). `npm ci` lancé d'abord (node_modules absent ; aucune
+  dépendance nouvelle). **Fait / vérifié (sorties réelles)** :
+  1. **Export Word.** `minutes-export.ts` : constante `DOCX_FIXED_DATE = new Date(1980, 0, 1, 0, 0, 0)` (heure locale) passée à
+     `w.add` dans `docxBytes` ; `zip.ts` inchangé. `.fails` et son commentaire retirés de `bao9-piece-smtp.test.ts`. Essai nouveau
+     `tests/integration/coord-d267-docx-date.test.ts` (fichier ajouté, non listé aux fichiers attribués : voir limites) : champs ZIP
+     de chaque entrée = heure 0, date 0x0021, et deux exports à 7 s d'écart égaux à l'octet. Rouge d'abord (`{ time: 20490, date:
+     23924 }` ≠ `{ time: 0, date: 33 }` ; D8 rouge sans `.fails`), puis vert sous `TZ=UTC` et `TZ=Europe/Paris` (2 fichiers, 18 essais).
+     Mutations tuées : (1) `new Date()` rendu → essai d'égalité rouge ; (2) `Date.UTC(1980,0,1)` sous `TZ=Europe/Paris` → rouge.
+     Non faite : comparaison directe des octets d'un export `TZ=UTC` contre un export `TZ=Europe/Paris` (les champs attendus étant
+     identiques et vérifiés sous les deux fuseaux, jugée redondante). e2e : `conn-m365-ecrans` 2 essais verts à 5 passes dont 3 pendant
+     un `bao9-envoi-courriel` lancé en parallèle (vert aussi) ; aucune tolérance ni retentative ajoutée. Guides : phrases « défaut
+     connu » retirées de `12-connecteurs-assistants.md` et `15-communications.md`.
+  2. **Message de conflit.** `conflictMessage` (`ConflictsSection.tsx`) rend « Conflit : changement fait aussi sur un autre poste depuis
+     votre lecture — <libellés> ; rien n'est appliqué au point, arbitrage à faire sur ce poste. » ; « modifié », « modifiés » et
+     « modifié(s) » reconnus ; message non reconnu montré tel quel ; `authority.ts` inchangé. `conflits-libelles.test.ts` : rouge
+     (5 échecs) puis vert (11/11) ; mutations (3) « modifié » gardé → 5 rouges ; (4) « modifié(s) » non reconnu → 4 rouges ; remises.
+     Attente de `equipe-deux-instances.spec.ts` adaptée (forme neutre, pas de « modifié »).
+  3. **`.odb`.** `formats-matrix.test.ts` : `ODB_ABSENT_HERE` (écarté hors Linux x64, ou sans `PROJECT_OS_ODB_TEST_RUNTIME` sauf
+     `PROJECT_OS_REQUIRE_ODB=1`), verdict « non éprouvée sur ce poste », attentes `byVerdict` ajustées, témoin du prédicat ajouté.
+     Rouge d'abord (verdict et témoin) ; avec la variable d'exigence `formats:odb:import` ressort manquante ; mutation (5) variable
+     ignorée → témoin rouge, remise. `git grep` : aucune lecture de ces variables dans `src/`. `docs/formats/ODB.md` mis à jour (décision prise).
+  - Commandes : `npm run typecheck` OK ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` « aucun chevauchement » ;
+    `node scripts/build.mjs` OK.
+  - **Limites / non vérifié** : (a) `tests/qualite/avec-trousseau.sh equipe-deux-instances` non lancé : `gnome-keyring-daemon` et
+    `secret-tool` absents ici ; captures non lues ; la forme neutre n'est prouvée que par l'essai unitaire. (b) `formats-matrix`
+    reste rouge sur ce poste à cause de `formats:one:import` et `formats:one:preview` (ONE, Linux x64 strict, déjà rouge avant ce
+    chantier ; hors fiche) ; la partie ODB est verte. (c) Preuve `.odb` réelle avec lecteur préparé : non vérifiée (aucun lecteur
+    ici). (d) Fichier d'essai ajouté `tests/integration/coord-d267-docx-date.test.ts` : la fiche demande l'essai sans désigner de
+    fichier ; à confirmer par la coordination.

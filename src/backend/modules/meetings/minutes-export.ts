@@ -17,10 +17,17 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service';
 
+/**
+ * Date fixe des entrées du paquet Word (CH-154, demande D8 de BAO-9) : 1980-01-01 00:00, point de départ des dates ZIP.
+ * Construite en heure locale, car `dosDateTime` (util/zip.ts) lit l'heure locale : les champs ZIP valent donc 1980-01-01 00:00
+ * quel que soit le fuseau, et deux exports de la même version publiée sont égaux à l'octet.
+ */
+const DOCX_FIXED_DATE = new Date(1980, 0, 1, 0, 0, 0);
+
 /** Paquet Word complet en mémoire : types de contenu en tête, comme les autres paquets du produit. */
 function docxBytes(parts: { name: string; text: string }[]): Buffer {
   const w = ZipWriter.inMemory();
-  for (const p of parts) w.add(p.name, Buffer.from(p.text, 'utf8'));
+  for (const p of parts) w.add(p.name, Buffer.from(p.text, 'utf8'), DOCX_FIXED_DATE);
   w.finish();
   return w.bytes();
 }

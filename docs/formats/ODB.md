@@ -279,13 +279,19 @@ changerait rien sans décision d’activer ODB sous Windows.
   produit y répondrait donc `PLATFORM_UNSUPPORTED`, puis `SANDBOX_UNAVAILABLE` si ce
   premier contrôle était franchi.
 
-### Exigence de la preuve sur Linux x64 : décision du propriétaire (ouverte)
+### Exigence de la preuve sur Linux x64 : décision prise (D-267, réponse 4)
 
-État vérifié : `OPTIONAL_COMPONENT_PROOFS` (`tests/unit/formats-matrix.test.ts`)
-n’écarte `formats:odb:import` que hors Linux x64 (`LINUX_X64_ONLY`). Le produit, lui,
-répond `PLATFORM_UNSUPPORTED` sur tout hôte autre que Debian 13. Sur un Linux x64 non
-préparé, la matrice échoue donc, comme dans cette session. Aucune des options
-ci-dessous n’est appliquée : l’essai est inchangé.
+**Décision du propriétaire (D-267, réponse 4)** : « Oui, comme pour Access (Recommandé) » : sur un poste où le lecteur des
+bases LibreOffice (.odb) n'est pas préparé, la preuve de l'import .odb peut être écartée, comme pour Access.
+
+État vérifié : `OPTIONAL_COMPONENT_PROOFS` (`tests/unit/formats-matrix.test.ts`) écarte `formats:odb:import`, signalée à part
+« non éprouvée sur ce poste » (jamais comptée comme preuve), quand `PROJECT_OS_ODB_TEST_RUNTIME` n'est pas posée
+(`tests/fixtures/imports/odb/runtime.ts`), sauf si `PROJECT_OS_REQUIRE_ODB=1` (recette qui a préparé le lecteur) ; hors Linux x64
+elle reste écartée. `FORMATS_PROOF_STRICT=1` supprime toujours l'exception. Seuls les essais lisent ces variables, jamais le
+produit. Le commit `5c2e80a5` avait retiré l'ancienne exception (profil Debian 13) en attendant cette décision.
+
+La preuve réelle reste à produire sur une machine Debian 13 amd64 préparée (option C ci-dessous), qui pose
+`PROJECT_OS_REQUIRE_ODB=1` ou `FORMATS_PROOF_STRICT=1`. Historique des options étudiées, pour mémoire :
 
 - **A — strict (état actuel)** : la preuve reste exigée sur tout Linux x64. Avantage :
   aucune case « couverte » sans preuve sur la plate-forme visée, et rien à modifier.
