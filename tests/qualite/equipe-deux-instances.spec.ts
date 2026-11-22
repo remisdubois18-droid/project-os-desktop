@@ -353,8 +353,9 @@ test('QA-13 le message d’un conflit de note de réunion ne cite ni clé brute 
       console.log(`Capture : ${chemin}`);
       const message = (await carte.locator('p.small').filter({ hasText: /^Conflit :/ }).first().innerText()).replace(/\s+/g, ' ');
       console.log('QA-13 message :', message.slice(0, 200));
-      // Forme accordée du message depuis V2-7 (« modifié » ou « modifiés », plus de « (s) ») : même règle que `ConflictsSection.tsx`.
-      expect(message).toMatch(/^Conflit : (notes du point « Budget »|notes de la réunion) modifiés? aussi sur un autre poste/);
+      // Forme neutre depuis D-267, sans accord ni « modifié » : même règle que `ConflictsSection.tsx`.
+      expect(message).toMatch(/^Conflit : changement fait aussi sur un autre poste depuis votre lecture — (notes du point « Budget »|notes de la réunion) ;/);
+      expect(message).not.toMatch(/modifiés?/);
       expect(message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|\bagenda\.|generalNotes|accountId|\broles\./i);
     }
   });
