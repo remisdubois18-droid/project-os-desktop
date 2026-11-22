@@ -156,6 +156,53 @@ d'abord, trois mutations tuées ; `npm run typecheck`, `npm run lint:boundaries`
 - **ONGLETS-PLUS** : aide `ongletProjet` et `tab-bar/regle.ts` lus, non modifiés.
 - **BAO-16, BAO-24, BAO-4, BAO-9** : aucun fichier commun.
 
+## Relance D-267 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 2.**
+Mineurs de la relecture de la relance 1, texte d'ORCH recopié. *(Orchestrateur, moment A, D-267.)*
+
+**UC** : UC-04 ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+**Ce qui est demandé (texte d'ORCH, lignes vérifiées sur `2b85a2cd`)**
+
+- « m3 : `.first()` facultatifs dans `tests/e2e/bibliotheque-registre-documents.spec.ts` (l. 50) et `tests/e2e/stu-bibliotheque.spec.ts`
+  (l. 38-55) : viser l'élément unique attendu » *(Orchestrateur, moment A, D-267.)* — vérifié : l. 50 du premier ; l. 38, 39, 40, 41,
+  50 et 55 du second, et aussi l. 158 (`[data-library="pret.cycle_v"]`, de même nature : **inclus**). Les `.first()` l. 100, 112 et 124
+  (`.check-ko`) sont hors de m3. *(Orchestrateur, moment A, D-267.)*
+- « m4 : journal de la fiche à compléter » *(Orchestrateur, moment A, D-267.)* — la relance 1 et ses mineurs, avec les commandes
+  exécutées et leurs résultats. *(Orchestrateur, moment A, D-267.)*
+- « m5 : `docs/guide/03-methodes-studio.md` l. 171 cite dix méthodes, la liste des l. 165-167 n'en nomme que huit (Agile à
+  échéance fixe et Équipes d'équipes agiles manquent) » *(Orchestrateur, moment A, D-267.)* — vérifié. *(Orchestrateur, moment A, D-267.)*
+
+**Fichiers attribués et passages bornés**
+
+- Fichiers du chantier : `tests/e2e/bibliotheque-registre-documents.spec.ts` (l. 50), cette fiche. *(Orchestrateur, moment A, D-267.)*
+- Passages bornés (CH-157) : `tests/e2e/stu-bibliotheque.spec.ts` l. 38-55 (CH-142 n'accordait que l. 37) ; `docs/guide/03-methodes-studio.md`
+  l. 165-167 (ajout des deux noms dans la liste, rien d'autre). *(Orchestrateur, moment A, D-267.)*
+
+**Essais attendus**
+
+- Rejouer les deux e2e après `node scripts/build.mjs` : verts. *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)** : pour chaque localisateur changé, un double volontaire de l'élément visé (ou un second bouton du
+  même nom) fait **rougir** l'essai (violation du mode strict), alors qu'avec `.first()` il restait vert : (1) l. 50 de
+  `bibliotheque-registre-documents` ; (2) l. 41 de `stu-bibliotheque` ; (3) l. 55 de `stu-bibliotheque`. Mutations faites dans une
+  copie de l'essai, jamais gardées. *(Orchestrateur, moment A, D-267.)*
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
+**Chevauchements** : CH-142 étendu par CH-157 (mêmes fichiers, même titulaire STU clos, COORD). *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 1. **Faite (2026-11-20)** : chantier **inscrit** (CH-142, `UC04.bibliotheque-registre-documents`, état `prévu`), ligne du README des
