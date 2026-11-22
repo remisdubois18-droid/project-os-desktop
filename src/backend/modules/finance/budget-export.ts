@@ -57,6 +57,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     projectCode: detail.project.code ?? null,
     today: toIsoDate(now),
     footer: printedBy(now),
+    method: detail.method.definition,
   });
 
   let content: Buffer;

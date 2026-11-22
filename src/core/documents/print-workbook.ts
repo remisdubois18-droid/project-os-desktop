@@ -24,7 +24,8 @@
  * Cellules typées (BAO-8, CH-160, D-267 réponse 2 ; option **additive**) : l'appelant peut donner, à côté du document, la
  * valeur typée de certaines cellules de ses tableaux (`PrintWorkbookTyped`) : un montant est écrit comme un **nombre** au
  * format de la devise donnée, une date comme une **date** (numéro de série, format `jj/mm/aaaa`), un pourcentage comme un
- * **pourcentage** (fraction, format `0,00 %`) ; toute autre cellule reste le texte du document. Le PDF garde le texte mis
+ * **pourcentage** (fraction, format `0,00 %`), un nombre (nombre de lignes, année, criticité : relance 1 de l'étape 2,
+ * m2) comme un **nombre** au style général ; toute autre cellule reste le texte du document. Le PDF garde le texte mis
  * en forme de la même cellule (un seul `PrintDocument`). Les styles sont écrits ici (`xl/styles.xml` propre à l'option) ;
  * la valeur est écrite par `editSheetXml` (zone CF, inchangée), qui garde le style d'une cellule déjà présente : la feuille
  * de départ porte donc des cellules vides stylées aux places typées. **Sans l'option, le classeur est le même à l'octet**
@@ -71,8 +72,11 @@ export interface PrintWorkbook {
   ignoredFigures: number;
 }
 
-/** Valeur typée d'une cellule (option CH-160) : montant, pourcentage (fraction : 0,25 = 25 %), date `AAAA-MM-JJ`. */
-export type PrintWorkbookCell = { kind: 'amount'; value: number } | { kind: 'percent'; value: number } | { kind: 'date'; value: string };
+/**
+ * Valeur typée d'une cellule (option CH-160) : montant, pourcentage (fraction : 0,25 = 25 %), date `AAAA-MM-JJ`, nombre
+ * (style général, sans format : un nombre de lignes, une année, une criticité).
+ */
+export type PrintWorkbookCell = { kind: 'amount'; value: number } | { kind: 'percent'; value: number } | { kind: 'date'; value: string } | { kind: 'number'; value: number };
 
 /**
  * Option des cellules typées : pour chaque tableau de `doc.tables` (même rang), chaque ligne et chaque colonne, la valeur
@@ -93,8 +97,8 @@ export function amountFormatCode(currency: string): string {
   return unit ? `#,##0.00\\ "${unit}"` : '#,##0.00';
 }
 
-/** Index des styles de l'option (`cellXfs`) : 0 sans format, puis montant, date, pourcentage. */
-const TYPED_STYLE = { amount: 1, date: 2, percent: 3 } as const;
+/** Index des styles de l'option (`cellXfs`) : 0 sans format (style général, celui d'un nombre), puis montant, date, pourcentage. */
+const TYPED_STYLE = { number: 0, amount: 1, date: 2, percent: 3 } as const;
 
 /** `xl/styles.xml` de l'option : les trois formats (montant dans la devise, date, pourcentage) après le style de base. */
 function typedStylesXml(currency: string): string {
@@ -180,7 +184,7 @@ function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkboo
           value = cell.value;
         } else {
           if (typeof cell.value !== 'number' || !Number.isFinite(cell.value)) {
-            throw new PosError('VALIDATION', `Export Excel impossible : un montant ou un pourcentage n’est pas un nombre fini (tableau ${ti + 1}, ligne ${ri + 1}).`);
+            throw new PosError('VALIDATION', `Export Excel impossible : un montant, un pourcentage ou un nombre n’est pas un nombre fini (tableau ${ti + 1}, ligne ${ri + 1}).`);
           }
           value = cell.value;
         }

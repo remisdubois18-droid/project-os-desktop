@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetLine, BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { RiskRegister } from '../../src/core/contracts/api/risks';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { PrintDocument } from '../../src/core/documents/print-html';
 import { printHtml } from '../../src/core/documents/print-html';
 import { amountFormatCode, printWorkbook, type PrintWorkbookTyped } from '../../src/core/documents/print-workbook';
@@ -129,6 +130,25 @@ describe('CH-160 — cellules typées du classeur', () => {
     const b5 = cellsOf(partOf(wb.parts, 'xl/worksheets/sheet1.xml')).get('B5')!;
     expect(b5.t).toBe('inlineStr');
     expect(b5.inline).toBe('12/03/2027');
+  });
+
+  it('nombre (m2, D-267) : nombre au style général, sans format de devise ; non fini refusé', () => {
+    const typed: PrintWorkbookTyped = { currency: '€', tables: [[[null, null, { kind: 'number', value: 9 }, { kind: 'number', value: 2027 }]]] };
+    const wb = printWorkbook(tinyDoc(), 'Budget', typed);
+    const styles = partOf(wb.parts, 'xl/styles.xml');
+    const cells = cellsOf(partOf(wb.parts, 'xl/worksheets/sheet1.xml'));
+    for (const [ref, v] of [['C5', '9'], ['D5', '2027']] as const) {
+      const c = cells.get(ref)!;
+      expect(c.t, ref).toBeNull();
+      expect(c.v, ref).toBe(v);
+      expect(formatOf(styles, c.s), ref).toBe('General');
+    }
+    // Style écrit, jamais déduit : la cellule porte exactement le style général (0).
+    const sheet = partOf(wb.parts, 'xl/worksheets/sheet1.xml');
+    expect(sheet).toContain('<c r="C5" s="0"><v>9</v></c>');
+    expect(sheet).toContain('<c r="D5" s="0"><v>2027</v></c>');
+    const bad: PrintWorkbookTyped = { currency: '€', tables: [[[null, null, { kind: 'number', value: Number.POSITIVE_INFINITY }, null]]] };
+    expect(() => printWorkbook(tinyDoc(), 'Budget', bad)).toThrow(/nombre fini/);
   });
 
   it('montant non fini : refusé (jamais NaN ni Infinity dans le fichier)', () => {
@@ -328,13 +348,13 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     expect(html).toContain('=1+1');
   });
 
-  it('risques fournis : un tableau par registre, après les blocs du budget ; criticité en texte', () => {
+  it('risques fournis : un tableau par registre, après les blocs du budget ; criticité en nombre, le reste en texte', () => {
     const { doc, typed } = budgetExportDocument({ ...input, risks: [register()] });
     const last = doc.tables[doc.tables.length - 1]!;
     expect(last.heading).toBe('Risques — Risque (1)');
     expect(last.columns).toEqual(['Réf.', 'Titre', 'Niveau', 'Criticité', 'Responsable', 'État', 'Plan']);
     expect(last.rows[0]).toEqual(['R-1', 'Retard =1+1', 'Élevé', '9', 'Alex', 'Ouvert', 'Relancer']);
-    expect(typed.tables[doc.tables.length - 1]![0]!.every((c) => c === null)).toBe(true);
+    expect(typed.tables[doc.tables.length - 1]![0]).toEqual([null, null, null, { kind: 'number', value: 9 }, null, null, null]);
   });
 
   it('les colonnes de prévision suivent la règle unique de l’écran (`outlookColumns`, `hasLineDates`)', () => {
@@ -347,6 +367,98 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     const noDates = summary({ lines: summary().lines.map((l) => ({ ...l, date: null, year: null })) });
     expect(hasLineDates(noDates)).toBe(false);
     expect(tableOf(budgetExportDocument({ ...input, summary: noDates }).doc, /^Lignes/).t.columns).not.toContain('Date');
+  });
+
+  it('chaque cellule garde son type (m2, D-267) : nombre de lignes et année en nombres, « Sans année » en texte', () => {
+    const { doc, typed } = budgetExportDocument(input);
+    for (const h of [/^Par année/, /^Par nature/, /^Par catégorie/, /^Par état/]) {
+      const { i, t } = tableOf(doc, h);
+      const c = t.columns.indexOf('Lignes');
+      t.rows.forEach((r, ri) => expect(typed.tables[i]![ri]![c], `${t.heading} ${ri}`).toEqual({ kind: 'number', value: Number(r[c]) }));
+    }
+    const years = tableOf(doc, /^Par année/);
+    expect(typed.tables[years.i]![0]![0]).toEqual({ kind: 'number', value: 2027 });
+    expect(years.t.rows[1]![0]).toBe('Sans année');
+    expect(typed.tables[years.i]![1]![0]).toBeNull();
+    // Nature : libellé, reste du texte.
+    expect(typed.tables[tableOf(doc, /^Par nature/).i]![0]![0]).toBeNull();
+    const lines = tableOf(doc, /^Lignes/);
+    const year = lines.t.columns.indexOf('Année');
+    expect(typed.tables[lines.i]![0]![year]).toEqual({ kind: 'number', value: 2027 });
+    expect(lines.t.rows[1]![year]).toBe('—');
+    expect(typed.tables[lines.i]![1]![year]).toBeNull();
+  });
+
+  it('risques : l’échéance (champ date) en date, un champ nombre en nombre, un texte reste du texte, selon la méthode', () => {
+    const reg = register();
+    reg.treatmentColumns = [{ key: 'plan', label: 'Plan' }, { key: 'echeance', label: 'Échéance du traitement' }, { key: 'cout', label: 'Coût estimé' }, { key: 'note', label: 'Note' }];
+    reg.rows[0]!.treatment = [
+      { key: 'plan', label: 'Plan', value: 'Relancer' },
+      { key: 'echeance', label: 'Échéance du traitement', value: '05/11/2026' },
+      { key: 'cout', label: 'Coût estimé', value: '12.5' },
+      // Champ texte qui ressemble à une date et à un nombre : reste du texte.
+      { key: 'note', label: 'Note', value: '05/11/2026' },
+    ];
+    reg.rows.push({ ...reg.rows[0]!, id: 'r2', ref: 'R-2', score: null, treatment: [] });
+    const method = {
+      objectTypes: [
+        {
+          key: 'risque',
+          label: 'Risque',
+          fields: [
+            { key: 'plan', label: 'Plan', type: 'longtext' },
+            { key: 'echeance', label: 'Échéance du traitement', type: 'date' },
+            { key: 'cout', label: 'Coût estimé', type: 'number' },
+            { key: 'note', label: 'Note', type: 'text' },
+          ],
+        },
+      ],
+    } as unknown as MethodDefinition;
+    const { doc, typed } = budgetExportDocument({ ...input, risks: [reg], method });
+    const ti = doc.tables.length - 1;
+    const t = doc.tables[ti]!;
+    expect(t.rows[0]!.slice(-4)).toEqual(['Relancer', '05/11/2026', '12.5', '05/11/2026']);
+    expect(typed.tables[ti]![0]!.slice(-4)).toEqual([null, { kind: 'date', value: '2026-11-05' }, { kind: 'number', value: 12.5 }, null]);
+    // Sans valeur : « — » et aucune valeur typée ; criticité absente : texte.
+    expect(t.rows[1]!.slice(-4)).toEqual(['—', '—', '—', '—']);
+    expect(typed.tables[ti]![1]!.every((c) => c === null)).toBe(true);
+    // Sans méthode fournie : tout le traitement reste du texte.
+    const bare = budgetExportDocument({ ...input, risks: [reg] });
+    expect(bare.typed.tables[ti]![0]!.slice(-4)).toEqual([null, null, null, null]);
+    // Relu par le lecteur du produit : l'échéance revient en date, la criticité et le coût en nombres.
+    const wb = printWorkbook(doc, 'Budget', typed);
+    const rows = readSheet(partOf(wb.parts, 'xl/worksheets/sheet1.xml'), [], dateStyles(partOf(wb.parts, 'xl/styles.xml')), false).records.map((r) => r.cells);
+    expect(rows.find((r) => r[0] === 'R-1')).toEqual(['R-1', 'Retard =1+1', 'Élevé', '9', 'Alex', 'Ouvert', 'Relancer', '2026-11-05', '12.5', '05/11/2026']);
+  });
+
+  it('injection (m6) : un libellé HTML hostile ne passe pas dans le PDF ; une formule saisie reste du texte dans le classeur', () => {
+    const hostile = ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>'];
+    const formulas = ['+33', '-5', '@SUM(A1)', "=cmd|' /C calc'!A0"];
+    const base = summary();
+    const titles = [...hostile, ...formulas];
+    const s = summary({ lines: titles.map((title, k) => ({ ...base.lines[0]!, id: `x${k}`, ref: `B-${k + 1}`, title, budgetCategoryLabel: title })) });
+    const reg = register();
+    reg.rows = titles.map((title, k) => ({ ...reg.rows[0]!, id: `r${k}`, ref: `R-${k + 1}`, title, owner: title }));
+    const { doc, typed } = budgetExportDocument({ ...input, summary: s, risks: [reg], projectName: hostile[0]! });
+    const html = printHtml(doc);
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<img/i);
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    const wb = printWorkbook(doc, 'Budget', typed);
+    const sheet = partOf(wb.parts, 'xl/worksheets/sheet1.xml');
+    expect(sheet).not.toMatch(/<f[\s>/]/);
+    const cells = [...cellsOf(sheet).values()];
+    for (const f of formulas) {
+      const found = cells.filter((c) => c.inline === f);
+      expect(found.length, f).toBeGreaterThanOrEqual(3);
+      expect(found.every((c) => c.t === 'inlineStr' && !c.formula && c.v === null), f).toBe(true);
+    }
+    const rows = readSheet(sheet, [], dateStyles(partOf(wb.parts, 'xl/styles.xml')), false).records.map((r) => r.cells);
+    for (const f of formulas) {
+      expect(rows.find((r) => r[0]?.startsWith('B-') && r[1] === f), f).toBeDefined();
+      expect(rows.find((r) => r[0]?.startsWith('R-') && r[1] === f && r[4] === f), f).toBeDefined();
+    }
   });
 
   it('budget non configuré : un seul tableau qui le dit', () => {

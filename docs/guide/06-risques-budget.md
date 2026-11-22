@@ -158,8 +158,10 @@ confirmez). Le fichier reprend, par blocs : les chiffres du budget, la prévisio
 par nature, par catégorie et par état, les lignes, et l’explication des calculs. Le classeur n’a qu’une feuille.
 
 Dans le classeur, chaque cellule garde son type : un **montant est un nombre** au format de la devise du budget
-(l’euro pour un budget en euros) — Excel peut donc l’additionner —, une **date est une date**, un libellé reste du
-texte (un libellé qui commence par « = » n’est jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
+(l’euro pour un budget en euros) — Excel peut donc l’additionner —, un **nombre est un nombre** (nombre de lignes,
+criticité d’un risque), une **année est un nombre entier**, une **date est une date** (date de la ligne, échéance du
+traitement d’un risque), un libellé reste du texte (un libellé qui commence par « = », « + », « - » ou « @ » n’est
+jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
 Un montant absent est écrit « — », jamais 0.
 
 La case **Inclure les risques** n’apparaît que si votre compte lit le registre des risques ; cochée, le fichier
