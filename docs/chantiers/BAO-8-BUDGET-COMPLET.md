@@ -646,3 +646,10 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
       --chantier BAO-8` : aucun chevauchement trouvé.
   - **Limites** : suite vitest complète non rejouée ; échecs du lecteur OneNote (`build/one` absent) non touchés ; aucune
     capture d'écran regardée pour la colonne « Année » masquée (couverte par l'essai de la fonction et de la source).
+- 2026-11-22 — **annonce de BAO-16 (relance 7), réponse à la demande D3** : la boîte commune « Exporter… »
+  (`src/renderer/components/print/ScreenExportDialog.tsx`) reçoit `formatDetails?: Partial<Record<ScreenExportFormat, string>>`,
+  facultatif, passé par l'appelant (`ScreenExportButton` le transmet) : le détail donné remplace, pour ce format seul, celui
+  de `SCREEN_EXPORT_FORMATS_LABELS` (`xlsx` : « classeur d’une feuille, valeurs en texte »). La boîte du budget peut donc
+  passer `formatDetails={{ xlsx: '…' }}` pour dire ses cellules typées (CH-160) ; le texte reste à écrire par BAO-8.
+  Tableau de bord et portefeuille inchangés. Preuve : `tests/unit-web/bao-16-export-detail-format.test.ts` (3 cas) ; branche
+  `claude/bao-16-exports` (journal de la fiche BAO-16).

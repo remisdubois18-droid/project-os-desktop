@@ -41,9 +41,14 @@ export interface ScreenExportProps {
   onExport: (format: ScreenExportFormat, target: { path: string; replaceConfirmed: boolean }) => Promise<ScreenExportResult>;
   /** Attribut propre à l'écran (`dashboard`, `portfolio`). */
   testId: string;
+  /**
+   * Détail d'un format, facultatif, qui remplace celui de `SCREEN_EXPORT_FORMATS_LABELS` pour cet écran (demande D3 de
+   * BAO-8 : le budget en `.xlsx` écrit des cellules typées, CH-160, et ne doit pas dire « valeurs en texte »).
+   */
+  formatDetails?: Partial<Record<ScreenExportFormat, string>>;
 }
 
-export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, onClose }: ScreenExportProps & { onClose: () => void }) {
+export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, formatDetails, onClose }: ScreenExportProps & { onClose: () => void }) {
   const [format, setFormat] = useState<ScreenExportFormat>('pdf');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -92,7 +97,7 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
         {(['pdf', 'xlsx'] as const).map((f) => (
           <label key={f} className="checkbox">
             <input type="radio" name={`export-format-${testId}`} value={f} checked={format === f} onChange={() => setFormat(f)} disabled={busy} />
-            {SCREEN_EXPORT_FORMATS_LABELS[f].label} <span className="muted small">— {SCREEN_EXPORT_FORMATS_LABELS[f].detail}</span>
+            {SCREEN_EXPORT_FORMATS_LABELS[f].label} <span className="muted small">— {formatDetails?.[f] ?? SCREEN_EXPORT_FORMATS_LABELS[f].detail}</span>
           </label>
         ))}
       </fieldset>
