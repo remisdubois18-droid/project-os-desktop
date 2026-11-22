@@ -104,7 +104,7 @@ describe('BAO-5 — lignes du tableau des personnes', () => {
       loads: [{ personId: 'm', name: 'Marie Durand', load: 6 }],
       rateAccess: true,
       rates: [{ personId: 'p', conflict: false, entries: [entry] }],
-      cost: { configured: true, unit: 'j', currency: '€', items: [], notApplied: [], explanations: [], total: { load: 6, cost: 0, unratedLoad: 6 }, people: [{ personId: 'm', name: 'Marie Durand', load: 6, cost: 0, unratedLoad: 6, rate: null, notApplied: null }] },
+      cost: { configured: true, unit: 'j', currency: '€', items: [], notApplied: [], explanations: [], total: { load: 6, cost: 0, unratedLoad: 6 }, remaining: { load: 6, cost: 0, unratedLoad: 6 }, people: [{ personId: 'm', name: 'Marie Durand', load: 6, cost: 0, unratedLoad: 6, rate: null, notApplied: null, remaining: { load: 6, cost: 0, unratedLoad: 6 } }] },
     });
     expect(rows.map((r) => [r.label, r.load, r.cost, r.rate?.entries[0]?.amount])).toEqual([['Marie Durand', 6, { cost: 0, unratedLoad: 6 }, undefined], ['Paul Petit', null, null, 300]]);
   });

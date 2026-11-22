@@ -117,7 +117,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   const paulRow = tab.locator('[data-resources="personnes"] tr[data-person="Paul Petit"]');
   await expect(marieRow).toContainText(/6\s*450 € par j\s*2\s700 €/);
   await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200 €/);
-  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Total : 3\s900 € pour 10 j de charge/);
+  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900 € pour 10 j de charge/);
   await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('enregistrés sur ce poste seulement');
   await shot(page, 'bao5-02-onglet-ressources');
 
@@ -153,7 +153,7 @@ test('en équipe : un Responsable limité à un projet voit les affectations et 
   // L'Administrateur voit taux et coûts.
   await openTab(page, 'Ressources');
   const tab = page.locator('[data-resources="onglet"]');
-  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Total : 3\s986 €/);
+  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s986 €/);
 
   // Rita, Responsable du seul projet « Chantier ».
   await as(rita.id, 'Rita Chef');
