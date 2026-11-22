@@ -6,7 +6,7 @@
 - **Branche** : `claude/bao-5-ressources`
 - **UC** : UC-18 (« suivre budget, achats, ressources et charge » : taux, affectations, coût, charge répartie) ; UC-21 à l'étape 2
   seulement (charge partagée qui lit les affectations)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (charge partagée du portefeuille, après l'étape 2 de BAO-4)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 livrée sur la branche le 2026-11-22 (D-267), à intégrer et à relire
 - **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : le taux journalier d'une personne
   dit sa rémunération ou le prix d'un prestataire ; le coût par personne le révèle aussi (coût ÷ charge) ; la fiche ressource liste
   des affectations sur plusieurs projets, à filtrer selon les droits.
@@ -435,6 +435,21 @@ facultatifs nouveaux) ; la session en écrit le texte au journal de cette fiche,
   lire l'onglet filtré, il faut que le centre laisse passer la lecture (règle du catalogue ou porte de `access/service.ts`, hors
   des fichiers du chantier), de la même façon pour `finance.workload` ; le service filtre déjà élément par élément.
 
+- **D10 — deux lignes d'essais de BAO-4 qui figent l'ancienne phrase du portefeuille** (étape 2, D-267 ; fichiers de BAO-4, non
+  modifiés) : `tests/integration/bao4-charge.test.ts` l. 227-228 et `tests/unit/bao4-charge-reste.test.ts` l. 182 attendent « les temps
+  passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici ». La fiche demande de changer cette phrase (D15 faite) :
+  ces **deux essais sont rouges** sur la branche, sur cette seule ligne chacun. Remplacement proposé, dans les deux fichiers :
+  attendre « un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire » (et, à
+  la l. 227, le commentaire « D15 faite : le portefeuille reprend les restes »). Les autres attendus de ces deux essais passent.
+- **D11 — guide 06, lignes en plus de celles citées dans « Guide 06 — paragraphe »** (étape 2 ; la session ne touche pas le guide) :
+  l. 208 (« les éléments terminés seulement si la méthode les compte ») et l. 497-498 (« et le coût de l’onglet « Ressources » la lit
+  encore ») sont devenues fausses avec R-a3. Texte proposé pour la l. 208 : « (éléments terminés compris dans le coût total, exclus du
+  coût restant ; jamais les éléments annulés) » ; l. 497-498 : retirer « et le coût de l’onglet « Ressources » la lit encore ».
+- **D12 — forme de `cost.ts` changée par R-a3** (forme figée à l'intégration de l'étape 1 ; changement demandé par la coordination) :
+  `ResourceCost.remaining` et `PersonCost.remaining` (`CostAmounts`) sont **ajoutés** ; `total` et les montants d'une personne comptent
+  désormais les terminés ; `ItemCost.counted` vaut toujours `true` (champ gardé). À dire à BAO-8 (étape 3) et à BAO-24. Aucun
+  consommateur hors du module `resources` dans l'arbre lu (`grep computeResourceCost`).
+
 ## Demandes reçues
 
 Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
@@ -473,6 +488,12 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
    Petit 40 % »), dans l'historique du projet **de ce poste** (genre propre au poste). La liste des personnes, elle, n'écrit aucun
    événement. *Appliqué en attendant* : l'événement est écrit (toute écriture d'un projet est tracée), rendu aux seuls comptes qui
    lisent l'élément. À confirmer, ou à réduire à « Affectations de A-1 modifiées ».
+8. **(session, étape 2) Dans l'onglet « Ressources », la charge et le coût par personne comptent-ils les éléments terminés ?**
+   Votre réponse (D-264, question 11) : le total compte les terminés, le reste à faire non. *Appliqué en attendant* (lecture de la
+   coordination) : la ligne de chaque personne et la fiche ressource montrent le **total** (terminés compris) ; l'écran ajoute, pour
+   le projet, une ligne « Coût restant » (éléments non terminés). Conséquence : pour une méthode qui ne cochait pas « compter les
+   terminés », la charge et le coût par personne de cet onglet **augmentent** des éléments terminés. *Proposition* : garder ainsi, et
+   ajouter plus tard une colonne « restant » par personne (le calcul la rend déjà).
 
 ## Journal
 
@@ -705,3 +726,91 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
 
   **Décisions encore ouvertes** : questions 1 à 7 (la 5 réécrite) ; demandes D1 à D9.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+- 2026-11-22 — **Étape 2 (relance D-267) livrée sur la branche `claude/bao-5-ressources`** (départ `0e4d750c` ; à intégrer et à
+  vérifier sur le produit assemblé par l'orchestrateur).
+
+  **UC couverts** : UC-21 (charge partagée : affectations et restes à faire), UC-18 (coût total et coût restant). Aucun UC clos.
+
+  **Fait, point par point**
+  1. *Affectations dans la charge partagée* : `WorkloadProjectInput` reçoit deux champs facultatifs, `assignments` et `remaining`
+     (`src/core/portfolio/workload.ts`) ; ils sont passés à la règle de l'onglet « Charge » (`computeWorkloadDetailed`, 7ᵉ et 8ᵉ
+     arguments). Sans eux : résultat d'avant.
+  2. *Restes à faire (D15 de BAO-4)* : comptés avec le jour du serveur déjà reçu (`asOf`) ; les deux phrases sont mises d'accord
+     (l'ancienne « ne sont pas repris ici » et « le portefeuille sa charge saisie » ont disparu ; la fin « avant le … est compté « non
+     planifié », comme dans l’onglet « Charge » du projet » est gardée mot pour mot).
+  3. *Module* (`portfolio/service.ts`, `workload()` seulement, plus deux lignes d'import) : lecture par les clés
+     `RESOURCE_ASSIGNMENTS_SERVICE` et `TIMESHEETS_REMAINING_SERVICE`. Projet vu en entier (`whole`) : sans filtre. Projet vu en partie :
+     seules les affectations et les seuls restes des éléments lus.
+  4. *Recalcul en lecture partielle* (`access/service.ts`, `sharedWorkloadOfReadItems` seulement) : mêmes lectures ; projet lu en
+     partie : filtrées aux éléments lus (`reads.item`) ; projet lu en entier : sans filtre. Aucun droit changé, aucun import ajouté.
+  5. *R-a3* (`src/core/resources/cost.ts`) : `total` et les montants par personne comptent les terminés ; `remaining` (projet et
+     personne) ne compte que les non terminés ; `includeDone` n'est plus lu ; phrase des totaux réécrite. Écran du chantier
+     (`ResourcesTab.tsx`) : « Coût total : … éléments terminés compris » et une ligne « Coût restant » ; un élément terminé est dit
+     « hors du coût restant ».
+
+  **Preuve du niveau 3 (compte à lecture partielle)** — `tests/integration/bao5-etape2.test.ts`
+  - *Rien de plus qu'avant* : sans affectation ni reste, la réponse du compte est la charge saisie des seuls éléments lus — essai
+    **vert avant le code et vert après**. Avec affectations et restes : ni « Secret », ni son identifiant, ni sa référence, ni « Zoé »
+    (personne qui n'apparaît que par une part de l'élément non lu) dans la réponse ; aucun refus inscrit.
+  - *Entrées du calcul observées* (le vrai `computeSharedWorkload`, enveloppé, aucune réponse simulée) : dans l'appel du module comme
+    dans le recalcul, le projet lu en partie ne reçoit que ses éléments lus, leurs seules affectations et leurs seuls restes.
+  - *Même répartition qu'un lecteur complet* : la réponse du compte est **égale en entier** à celle de l'Administrateur une fois
+    l'élément caché supprimé ; et, par projet, ses totaux sont ceux de son onglet « Charge ».
+  - *Projet lu en entier à côté d'un projet lu en partie* : Beta garde ses parts et son reste (0,5 j et 0,5 j).
+
+  **Fichiers modifiés**
+  - Passages bornés : `src/core/portfolio/workload.ts` ; `src/backend/modules/portfolio/service.ts` (`workload()` et deux imports) ;
+    `src/backend/modules/access/service.ts` (`sharedWorkloadOfReadItems`).
+  - Fichiers du chantier : `src/core/resources/cost.ts`, `src/renderer/features/resources/ResourcesTab.tsx`,
+    `tests/unit/bao5-etape2.test.ts` et `tests/integration/bao5-etape2.test.ts` (nouveaux), `tests/unit/bao5-cout.test.ts`,
+    `tests/integration/bao5-ressources.test.ts`, `tests/unit-web/bao5-ecran.test.ts`, `tests/e2e/bao5-ressources.spec.ts` (attendus
+    de R-a3 ; l'e2e va aussi à la charge partagée), cette fiche.
+  - Non touchés : guide 06, `docs/CONTRACTS.md`, DECISIONS, STATUS, registre, `.github/`, essais des autres chantiers.
+
+  **Commandes et résultats** (un seul vitest à la fois ; `npm ci` d'abord, le conteneur n'avait aucune dépendance)
+  - Rouge d'abord, avant tout code : `npx vitest run tests/unit/bao5-etape2.test.ts` → « Test Files 1 failed (1) ; Tests 8 failed
+    (8) » (par exemple « expected 10 to be 6 », « expected 18 to be 6 », `remaining` absent du coût) ;
+    `npx vitest run tests/integration/bao5-etape2.test.ts` → « Tests 3 failed | 1 passed (4) » (« expected [ [ 'Marie Durand', 14, … ] ] » ;
+    le vert est l'essai « rien de plus qu'avant »).
+  - Vert : `npx vitest run tests/unit/bao5-*.test.ts tests/unit-web/bao5-* tests/integration/bao5-*.test.ts` → « Test Files 11 passed
+    (11) ; Tests 105 passed | 1 expected fail (106) » (l'échec attendu est celui de D8).
+  - Mutations, **12 sur 12 tuées**, sources restaurées (`git status` vide) : (1) affectations non filtrées dans
+    `sharedWorkloadOfReadItems` ; (1 b) restes non filtrés au même endroit ; (2) restes non passés à l'appel ; (2 b) affectations non
+    passées ; (3) `includeDone` rétabli dans `cost.ts` ; (3 b) terminés comptés dans le coût restant ; (4) phrase non changée ;
+    (5) projet lu en entier recalculé sans affectations ni restes ; (6) et (6 b) affectations, puis restes, non filtrés dans
+    `portfolio.workload` ; (7) restes non lus par le module ; (8) éléments non filtrés au recalcul (témoin : la fuite est vue).
+    Les mutations (1), (1 b), (6) et (6 b) ne changent pas la réponse (le calcul ne lit une part ou un reste que pour un élément
+    reçu) : elles sont tuées par l'essai des **entrées du calcul**, pas par une fuite visible.
+  - Suites rejouées (67 fichiers : `acces-fuites-charge-colonnes`, `bao4-*`, `bao5-*`, `cal-charge-*`, `cal-l-integration`,
+    `finance*`, `portfolio*` dont `portfolio-bench` et `portfolio-perf`, `res-pers*`, `sec2a-portefeuille-totaux`,
+    `sync-capacites-equipe`, unitaires et écrans associés, `aud-8-journal-actions`) → « Test Files 2 failed | 64 passed | 1 skipped
+    (67) ; Tests 2 failed | 678 passed | 2 expected fail | 7 skipped (689) ». **Les 2 rouges** : les deux lignes de BAO-4 qui
+    attendent l'ancienne phrase (demande D10) ; rien d'autre.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` → « Verdict : aucun chevauchement trouvé ».
+  - Produit assemblé : `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao5-ressources.spec.ts tests/e2e/portfolio.spec.ts tests/e2e/bao-16-portefeuille.spec.ts tests/e2e/bao4-temps.spec.ts
+    tests/e2e/res-pers2-suite.spec.ts tests/e2e/cal-charge-jours.spec.ts` → « 10 passed (46.8s) ». Parcours de l'étape 2 : élément
+    affecté 60 % et 40 %, onglet « Charge » 6 j et 4 j, puis **Portefeuille, « Charge partagée » : 6 j et 4 j** ; ligne « Coût
+    restant » vue. Aucun parcours e2e avec un compte à lecture partielle (preuve par l'essai d'intégration).
+  - Non rejouées : la suite unitaire entière et la suite d'intégration entière.
+
+  **Texte pour `docs/CONTRACTS.md` § 8 (ORCH l'inscrit)**
+  > 2026-11-22 | `src/core/portfolio/workload.ts` (`WorkloadProjectInput.assignments` et `.remaining`, facultatifs : affectations et
+  > restes à faire d'un projet, passés à la règle de l'onglet « Charge » ; absents : inchangé) ; `src/core/resources/cost.ts`
+  > (`ResourceCost.remaining` et `PersonCost.remaining` ajoutés ; `total` et les montants par personne comptent les éléments
+  > terminés ; `ItemCost.counted` toujours vrai ; `includeDone` sans effet) | BAO-5 étape 2 (D-267, CH-158 ; R-a3, D15 de BAO-4).
+
+  **Texte du guide 06** : le paragraphe « Charge partagée du portefeuille » écrit plus haut par la coordination convient tel quel
+  (vérifié contre le code). Deux autres lignes du guide sont à corriger : demande D11.
+
+  **Limites**
+  - Sans le jour du serveur, `computeSharedWorkload` n'applique aucun reste (les deux services le passent toujours).
+  - Restes illisibles (source `null`) : le portefeuille garde la règle du retard sans reste ; l'onglet « Charge » perd alors aussi la
+    règle du retard. Écart d'avant (BAO-4, relance 6), non changé ici.
+  - Le portefeuille lit, par projet vu, une fois les affectations et une fois les restes (et encore au recalcul en lecture
+    partielle) : coût en temps non mesuré sur un grand espace (`portfolio-bench` et `portfolio-perf` passent).
+  - Onglet « Ressources » : la charge et le coût par personne comptent maintenant les terminés pour toute méthode (question 8).
+  - Affectations et temps restent propres au poste : la charge partagée d'un autre poste ne les a pas.
+
+  **Décisions encore ouvertes** : questions 1 à 8 ; demandes D1 à D12 (D3 paraît traitée : `aud-8-journal-actions` passe).
