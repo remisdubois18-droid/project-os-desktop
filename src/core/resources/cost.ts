@@ -4,9 +4,10 @@
  *   coût d'une part = charge de l'élément × part (%) × taux appliqué de la personne
  *
  * Mêmes éléments que la charge du projet (`computeWorkload`) : types de la partie « workload » du bloc `modules.finance`, charge
- * saisie positive, éléments supprimés et **annulés exclus**. Les totaux (par personne, projet) suivent le réglage `includeDone` de la
- * méthode, comme la charge ; le **coût par élément** est rendu pour tout élément non annulé, **terminés compris** (`done`, `counted`),
- * pour la valeur acquise (BAO-24).
+ * saisie positive, éléments supprimés et **annulés exclus**. Étape 2, demande R-a3 (D-264 q. 11, lecture de la coordination) : le
+ * **coût total** (par personne, projet : `total`, et les montants d'une personne) compte les éléments **terminés** ; le **coût restant**
+ * (`remaining`) ne compte que les éléments non terminés ; le réglage `includeDone` de la méthode n'a plus d'effet ici. Le **coût par
+ * élément** est rendu pour tout élément non annulé, **terminés compris** (`done`), pour la valeur acquise (BAO-24).
  *
  * Une part sans taux appliqué (personne sans taux, hors liste, retirée, taux dans une autre unité ou une autre devise, deux taux
  * depuis une fusion) compte sa charge en `unratedLoad` et **aucun coût** : un coût affiché est donc toujours « sur la charge qui a
@@ -60,6 +61,8 @@ export interface PersonCost extends CostAmounts {
   /** Taux appliqué ; `null` : aucun. */
   rate: { amount: number; currency: string; unit: string } | null;
   notApplied: RateNote | null;
+  /** Coût restant de la personne : ses éléments non terminés seulement (R-a3). Les montants ci-dessus, eux, comptent les terminés. */
+  remaining: CostAmounts;
 }
 
 export interface ItemCost extends CostAmounts {
@@ -68,7 +71,7 @@ export interface ItemCost extends CostAmounts {
   title: string;
   /** Élément terminé. */
   done: boolean;
-  /** Compté dans les totaux par personne et du projet (un élément terminé ne l'est que si la méthode compte les terminés). */
+  /** Compté dans le coût total par personne et du projet : toujours vrai depuis R-a3 (tout élément rendu y entre, terminé ou non) ; champ gardé pour la forme figée. */
   counted: boolean;
 }
 
@@ -81,7 +84,10 @@ export interface ResourceCost {
   people: PersonCost[];
   /** Par élément, dans l'ordre reçu ; terminés compris, annulés exclus. */
   items: ItemCost[];
+  /** Coût total : éléments terminés compris (R-a3). */
   total: CostAmounts;
+  /** Coût restant : éléments non terminés seulement (R-a3). */
+  remaining: CostAmounts;
   notApplied: RateNote[];
   explanations: string[];
 }
@@ -111,6 +117,7 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
       people: [],
       items: [],
       total: { ...ZERO },
+      remaining: { ...ZERO },
       notApplied: [],
       explanations: ['La méthode de ce projet ne configure pas la charge : aucun coût des ressources n’est calculé.'],
     };
@@ -127,12 +134,12 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
   for (const r of input.rates) ratesOf.set(r.personId, [...(ratesOf.get(r.personId) ?? []), r]);
   const choiceOf = (personId: string) => chooseRate(ratesOf.get(personId) ?? [], ctx);
 
-  type Bucket = { personId: string | null; name: string | null; amounts: CostAmounts };
+  type Bucket = { personId: string | null; name: string | null; amounts: CostAmounts; remaining: CostAmounts };
   const buckets = new Map<string, Bucket>();
   const bucket = (personId: string | null, name: string | null): Bucket => {
     const key = personId !== null ? `i:${personId}` : name !== null ? `n:${name}` : '-';
     let b = buckets.get(key);
-    if (!b) buckets.set(key, (b = { personId, name, amounts: { ...ZERO } }));
+    if (!b) buckets.set(key, (b = { personId, name, amounts: { ...ZERO }, remaining: { ...ZERO } }));
     return b;
   };
 
@@ -143,6 +150,7 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
 
   const itemCosts: ItemCost[] = [];
   const total: CostAmounts = { ...ZERO };
+  const remaining: CostAmounts = { ...ZERO };
   for (const it of items) {
     const cfg = loadField.get(it.typeKey);
     if (!cfg || it.deletedAt) continue;
@@ -151,7 +159,6 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
     const load = it.fields[cfg.loadField];
     if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) continue;
     const done = cat === 'done';
-    const counted = !done || config.includeDone === true;
 
     /* Parts de l'élément : une par personne ; le reste sur la personne du champ « personne », sinon non attribué. */
     const written = cfg.resourceKey ? it.fields[cfg.resourceKey] : null;
@@ -178,13 +185,15 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
       const part = roundAmount((load * s.percent) / 100);
       const rate = s.personId !== null ? choiceOf(s.personId).applied : null;
       const amounts: CostAmounts = rate ? { load: part, cost: part * rate.amount, unratedLoad: 0 } : { load: part, cost: 0, unratedLoad: part };
-      for (const target of counted ? [line, total, bucket(s.personId, s.name).amounts] : [line]) {
+      // R-a3 : tout élément entre dans le coût total ; seul un élément non terminé entre dans le coût restant (`includeDone` sans effet).
+      const b = bucket(s.personId, s.name);
+      for (const target of done ? [line, total, b.amounts] : [line, total, b.amounts, remaining, b.remaining]) {
         target.load += amounts.load;
         target.cost += amounts.cost;
         target.unratedLoad += amounts.unratedLoad;
       }
     }
-    itemCosts.push({ itemId: it.id, ref: it.ref, title: it.title, done, counted, ...rounded(line) });
+    itemCosts.push({ itemId: it.id, ref: it.ref, title: it.title, done, counted: true, ...rounded(line) });
   }
 
   /* Par personne : chaque personne qui a une charge comptée ; les taux non appliqués sont dits. */
@@ -198,7 +207,7 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
       const note: RateNote | null = choice?.reason && text !== null ? { personId: b.personId!, name: b.name!, reason: choice.reason, text } : null;
       if (note) notApplied.push(note);
       const applied = choice?.applied ?? null;
-      return { personId: b.personId, name: b.name, ...rounded(b.amounts), rate: applied ? { amount: applied.amount, currency: applied.currency, unit: applied.unit } : null, notApplied: note };
+      return { personId: b.personId, name: b.name, ...rounded(b.amounts), rate: applied ? { amount: applied.amount, currency: applied.currency, unit: applied.unit } : null, notApplied: note, remaining: rounded(b.remaining) };
     });
 
   return {
@@ -208,14 +217,13 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
     people,
     items: itemCosts,
     total: rounded(total),
+    remaining: rounded(remaining),
     notApplied,
     explanations: [
       `Coût prévu d’une personne = charge de ses éléments × sa part × son taux (en ${ctx.currency} par ${ctx.unit}). Sans affectation, la charge entière d’un élément est comptée à la personne de son champ « personne ».`,
       `Un taux n’est appliqué que s’il est saisi en ${ctx.currency} par ${ctx.unit} (devise du budget et unité de charge de la méthode du projet) : sinon il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.`,
       'La charge sans taux appliqué (personne sans taux, hors de la liste des personnes, retirée de la liste, ou non attribuée) n’entre dans aucun coût : le coût affiché porte sur la seule charge qui a un taux.',
-      config.includeDone
-        ? 'Éléments annulés exclus ; éléments terminés comptés dans les totaux (réglage de la méthode). Le taux est le taux actuel : il n’a pas de date d’effet.'
-        : 'Totaux : éléments non terminés seulement, comme la charge ; éléments annulés exclus. Le coût de chaque élément terminé reste indiqué sur sa ligne. Le taux est le taux actuel : il n’a pas de date d’effet.',
+      'Coût total : éléments terminés compris ; coût restant : éléments non terminés seulement ; éléments annulés exclus des deux. Le taux est le taux actuel : il n’a pas de date d’effet.',
     ],
   };
 }

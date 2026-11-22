@@ -1970,14 +1970,25 @@ export class AccessService {
       return whole.get(projectId)!;
     };
     if (configured.every((row) => readsWhole(row.projectId))) return shared;
+    const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
+    const remainingOf = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
     const inputs = shared.projects.map((row) => {
       const project = this.s.projects.get(row.projectId);
       const def = this.s.projects.methodOf(project);
       if (!row.configured) return { project, def, items: [] };
       const items = this.s.items.list({ projectId: row.projectId });
-      if (readsWhole(row.projectId)) return { project, def, items };
+      // BAO-5 étape 2 : mêmes affectations (clé du module `resources`) et mêmes restes à faire (clé du module `timesheets`, D15 de BAO-4) que le module.
+      // Projet lu en entier : tous, sans filtre (sinon il perdrait ses parts dès qu'un autre projet n'est lu qu'en partie).
+      if (readsWhole(row.projectId)) return { project, def, items, assignments: assignmentsOf.forProject(row.projectId), remaining: remainingOf.forProject(row.projectId)?.byItem ?? null };
+      // Projet lu en partie : **filtrés aux éléments lus** — ni part, ni personne affectée, ni reste d'un élément non lu n'entre dans le calcul.
       const reads = this.itemReader(account, items.map((i) => i.id));
-      return { project, def, items: items.filter((i) => reads.item(i.id)) };
+      return {
+        project,
+        def,
+        items: items.filter((i) => reads.item(i.id)),
+        assignments: new Map([...assignmentsOf.forProject(row.projectId)].filter(([itemId]) => reads.item(itemId))),
+        remaining: remainingOf.forProject(row.projectId, (itemId) => reads.item(itemId))?.byItem ?? null,
+      };
     });
     const capacities = shared.groups.flatMap((g) =>
       g.resources.flatMap((r): SharedCapacity[] =>
