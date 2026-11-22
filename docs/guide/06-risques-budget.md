@@ -150,6 +150,26 @@ modifiables. Comme les ventilations par catégorie et par état, ces tableaux co
 même celles qu’un compte d’équipe ne lit pas (les lignes et leurs montants détaillés, eux, restent filtrés).
 Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 1).
 
+### Exporter le budget
+
+Le bouton **Exporter…** de l’onglet Budget écrit le budget en **PDF** (A4 paysage) ou en classeur **Excel** (`.xlsx`),
+à l’emplacement choisi (jamais dans le dossier de l’espace ; un fichier existant n’est remplacé que si vous le
+confirmez). Le fichier reprend, par blocs : les chiffres du budget, la prévision, les alertes, les tableaux par année,
+par nature, par catégorie et par état, les lignes, et l’explication des calculs. Le classeur n’a qu’une feuille.
+
+Dans le classeur, chaque cellule garde son type : un **montant est un nombre** au format de la devise du budget
+(l’euro pour un budget en euros) — Excel peut donc l’additionner —, une **date est une date**, un libellé reste du
+texte (un libellé qui commence par « = » n’est jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
+Un montant absent est écrit « — », jamais 0.
+
+La case **Inclure les risques** n’apparaît que si votre compte lit le registre des risques ; cochée, le fichier
+ajoute le registre (tous les risques, un tableau par type de risque). Le fichier ne contient que les lignes et les
+risques que votre compte lit ; les totaux et les ventilations restent ceux du projet entier, comme à l’écran.
+
+En attendant les décisions encore ouvertes, l’export suit les règles de l’écran : l’atterrissage est celui calculé
+(le plus grand des montants renseignés de la ligne), le reste à engager et le reste à payer sont côte à côte, et il
+n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
+
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
