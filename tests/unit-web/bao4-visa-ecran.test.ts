@@ -94,6 +94,20 @@ describe('R-c : section « Validation des temps »', () => {
     expect(html).toContain('aria-label="Retirer le refus des temps de Hugo');
   });
 
+  it('relance 9 (C1) : un visa posé par le compte de la personne sur ses propres temps — « à viser », la phrase, aucune trace « visée par » ; le viseur garde « Viser »', () => {
+    const phrase = 'Un visa ou un refus posé par le compte de cette personne sur ses propres temps ne compte pas en équipe : la période reste à viser.';
+    const html = render({ ...base, canManage: true, canReview: true, gestures: ALL, periods: [{ ...periods[0]!, voided: true as const }, periods[1]!] });
+    expect(html).toContain(phrase);
+    expect(html.split(phrase).length).toBe(2);
+    expect(html).toContain('aria-label="Viser les temps de Claire du 01/11/2026 au 30/11/2026"');
+    // Sans la marque : aucune phrase ; sur ses propres temps : la phrase, et toujours aucun geste.
+    expect(render({ ...base, canManage: true, canReview: true, gestures: ALL, periods })).not.toContain('ne compte pas en équipe');
+    const own = render({ ...base, canManage: true, canReview: true, gestures: ALL, periods: [{ ...periods[0]!, own: true as const, voided: true as const }] });
+    expect(own).toContain(phrase);
+    expect(own).toContain('Vos propres temps sont visés par un autre responsable du projet.');
+    expect(own).not.toContain('aria-label="Viser');
+  });
+
   it('libellés des états', () => {
     expect(['open', 'to_review', 'approved', 'refused'].map((s) => reviewStateLabel(s as never))).toEqual(['ouverte', 'à viser', 'visée', 'refusée']);
   });
