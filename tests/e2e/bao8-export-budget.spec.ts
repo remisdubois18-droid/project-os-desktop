@@ -158,10 +158,9 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   await expect(dialog.locator('[data-export-done="budget"]')).toBeVisible();
   await dialog.locator('[data-export-close="budget"]').click();
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  // Un seul refus, et il ne vient pas de l'export : l'encart « Risques » du tableau de bord, monté à l'ouverture du projet,
-  // appelle `risks.register` sans lire le droit (`RisksCockpitCard.tsx` l. 17, Demande BAO-16-D9, hors de ce chantier).
-  // L'export, lui, n'a demandé ni les risques ni rien de refusé (sinon il aurait échoué : le serveur refuse `risks: true`).
-  expect(await deniedSince(page, seq)).toEqual(['risks.register']);
+  // Aucun refus : l'encart « Risques » passe par `callIfAllowed` depuis BAO-16-D9 (relance 6, D-267), et l'export n'a demandé
+  // ni les risques ni rien de refusé (sinon il aurait échoué : le serveur refuse `risks: true`). Accordé par la coordination (D-267).
+  expect(await deniedSince(page, seq)).toEqual([]);
   expect(existsSync(limited)).toBe(true);
   const limitedText = JSON.stringify(workbook(limited).rows);
   expect(limitedText).toContain('Licences');

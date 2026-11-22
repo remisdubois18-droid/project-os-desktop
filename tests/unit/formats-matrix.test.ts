@@ -68,7 +68,7 @@ const hasRun = (t: ProofTest) => t.state === 'passed' && !t.fails && t.mode === 
  * ignorés : signalée à part (essai ignoré avec motif), ni échec ni preuve. Un essai en échec, absent ou « à faire » reste un
  * échec. `FORMATS_PROOF_STRICT=1` supprime toute exception (poste de référence qui doit tout prouver).
  * - « non éprouvée sur cette plate-forme » : composant actif sur une seule plate-forme à cette révision (ONE : Linux x64).
- *   Le produit répond « plate-forme non prise en charge » ailleurs (`documents/one.ts`, ) et les essais réels
+ *   Le produit répond « plate-forme non prise en charge » ailleurs (`documents/one.ts`) et les essais réels
  *   s'ignorent d'eux-mêmes (`documents-one.test.ts`). Sur Linux x64, la preuve reste exigée.
  * - « non éprouvée sur ce poste » : composant facultatif qui se prépare sur le poste (Access : `npm run prepare:access`, JDK 21 ; ODB : lecteur désigné par
  *   PROJECT_OS_ODB_TEST_RUNTIME, exigé par PROJECT_OS_REQUIRE_ODB=1, Linux x64 seulement, ailleurs écarté).
