@@ -86,9 +86,7 @@ Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (b
 projet suit le projet d’un poste à l’autre, comme aujourd’hui. La liste des envois de la messagerie du projet ne nomme pas
 la pièce jointe ; le Journal du projet garde son nom, sa version, son format et son empreinte, jamais son contenu. Le
 même texte renvoyé dans la minute aux mêmes destinataires par la messagerie du projet est refusé, même avec une autre
-pièce : attendez la minute suivante. **Défaut connu** : en document Word, un envoi fait plus de deux secondes environ
-après l’aperçu est refusé (« revoyez l’aperçu »), par les deux voies, et rien ne part ; la page web n’a pas ce défaut
-(correction demandée ; voir le chapitre des connecteurs).
+pièce : attendez la minute suivante.
 
 **Adresses dans le Journal (messagerie du projet).** Chaque envoi réussi par la messagerie du projet inscrit au Journal du
 projet un événement « envoyé » dont le résumé cite l’objet et **les adresses des destinataires en clair** (jamais le
