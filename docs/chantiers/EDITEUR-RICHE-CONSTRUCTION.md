@@ -444,6 +444,39 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
 - SCHEMAS, SONDAGES : conflit possible seulement sur `package.json`, le verrou, `SHIPPED`, `SCOPED_EXTERNAL` et
   `docs/DEPENDENCIES.md` s'ils ajoutent un paquet. Le recensement des `<textarea>` ne fige rien.
 
+## Relance D-267 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 2,
+essai seul** (aucun changement du produit). Source : D-266, « `editeur-description` (bouton « Souligné ») instable sous charge, à
+rendre robuste ». *(Orchestrateur, moment A, D-267.)*
+
+**UC** : UC-16 (preuve de l'éditeur de description) ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+**Ce qui est demandé (vérifié sur `2b85a2cd`)**
+
+- `tests/e2e/editeur-description.spec.ts` l. 491-522 (essai « relance 1 : ce qui est vu est ce qui est stocké ») : après une
+  sélection faite au clavier (`Shift+ArrowLeft`, l. 502 et 511), le Ctrl+U part (l. 503, 512, 518, 520) sans attendre que
+  l'éditeur ait pris cette sélection ; puis le souligné est lu **une fois** (`expect(await underlined())`, l. 504, 513, 522). Une quatrième lecture unique, l. 543, est hors de la plage citée : la session la traite de même (même essai), et l'écrit au journal.
+  *(Orchestrateur, moment A, D-267.)*
+- Avant chaque Ctrl+U, attendre que la sélection de l'éditeur soit celle voulue (`expect.poll` sur le texte sélectionné, par exemple
+  `window.getSelection()?.toString()`, égal à « union », puis « mot »). *(Orchestrateur, moment A, D-267.)*
+- Remplacer les lectures uniques `expect(await underlined())` par `expect.poll(underlined).toEqual([...])`. *(Orchestrateur, moment A, D-267.)*
+- Pour l. 504 (attendu `[]`), une attente qui réussit tout de suite ne prouve rien : attendre d'abord un état positif (par exemple le bouton « Souligné » à `aria-pressed="false"` après le Ctrl+U, l. 505, déjà lu par `toHaveAttribute`), puis lire le souligné. *(Orchestrateur, moment A, D-267.)*
+- Ce sont des **attentes d'état**, pas des retentatives : ni `retries`, ni délai fixe, ni second Ctrl+U. *(Orchestrateur, moment A, D-267.)*
+
+**Fichiers attribués** : `tests/e2e/editeur-description.spec.ts` (l. 491-543 seulement, essai « relance 1 ») et cette fiche. Aucun fichier du produit,
+aucun passage borné. *(Orchestrateur, moment A, D-267.)*
+
+**Essais attendus**
+
+- Rejouer l'e2e seul (deux passes) puis **sous charge** (pendant un autre e2e ou une construction, trois passes) : vert à chaque fois.
+  *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)**, pour montrer que l'essai garde sa force : (1) Ctrl+U sur « union » qui souligne (essai rouge) ;
+  (2) « mot » souligné avec son espace finale ; (3) frappe soulignée qui perd l'espace entre « deux » et « mots » — chacune faite
+  dans le produit, une à la fois, constatée rouge, puis remise. *(Orchestrateur, moment A, D-267.)*
+
+**Chevauchements** : aucun (fichier du chantier). *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 Écrites par la session du chantier le 2026-11-19 ; aucune n'est exécutée par elle.

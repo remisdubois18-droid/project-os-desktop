@@ -397,6 +397,101 @@ confirmer par la coordination ; aucune n'est une décision métier) :
   pièces, sources) est **ajouté à côté** ; aucun montant saisi, total, alerte, ventilation ni explication ne change.
   Sans `extra` (ou `extra.lines` absent) : résultat identique, aucun champ `linked`.
 
+## Relance D-267 : étape 2 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd` (étape 1 de BAO-8 et étapes E1 à E5 de
+BAO-16 intégrées). Rien n'est construit ici. **Étape 2 : niveau 1, Opus 5.5, effort moyen.** *(Orchestrateur, moment A, D-267.)*
+
+**Décisions citées (D-267, mot pour mot)**
+
+- Réponse 2 du propriétaire, à « Dans l'export Excel du budget (BAO-8), les montants doivent-ils être de vrais nombres, qu'Excel peut
+  additionner, ou du texte déjà mis en forme ? » : « Vrai nombre et sa garde la vrai composition du excel si c'est en euro sa ressort
+  en euro si c'est en texte sa ressort en texte etc... ».
+- Lecture d'ORCH (2), à corriger par le propriétaire s'il l'entend autrement : « chaque cellule de l'export garde son type : un
+  montant est un nombre au format euro (additionnable), un texte reste du texte, une date une date, un pourcentage un pourcentage ».
+- La question 3 de cette fiche est donc **répondue** pour la forme des cellules ; « une seule feuille par blocs » reste la proposition
+  appliquée en attendant. *(Orchestrateur, moment A, D-267.)*
+
+**UC** : UC-18 (export du budget), UC-17 en lecture (registre des risques repris) ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
+
+### Demande D1 accordée par la coordination
+
+- Passage borné **d'une ligne** sur `src/backend/app/print-gate.ts` l. 42 (`PRINT_MODULES = new Set(['documents'])`) pour admettre
+  `finance`. Titulaire vérifié : fonction `TECH.impression-pdf`, **COORD** (registre). CH-159. *(Orchestrateur, moment A, D-267.)*
+- Conséquence vérifiée : `tests/unit/print-gate.test.ts` l. 25-31 (« refuse tout module autre que les documents ») et l. 79-92 ne
+  citent pas `finance` (liste l. 27 : `meetings`, `connectors`, `extensions`, `core`, `ui`) : ils restent verts, mais leurs titres
+  deviennent faux. Passage du même CH : titres des deux essais et un cas « `finance` imprime » ajouté ; rien d'autre.
+  *(Orchestrateur, moment A, D-267.)*
+
+### Réponse 2 de D-267 : cellules typées
+
+- Constat (vérifié) : la brique de BAO-16, `printWorkbook` (`src/core/documents/print-workbook.ts` l. 93), n'écrit que du **texte**
+  (`PrintTable.rows: string[][]`, `print-html.ts` l. 24 ; cellules `inlineStr`, commentaire l. 10). *(Orchestrateur, moment A, D-267.)*
+- BAO-8 reçoit donc un passage borné **additif** sur `print-workbook.ts` : une **option** de cellules typées (montant en euro,
+  date, pourcentage, texte), sans changer le rendu actuel des autres appelants (tableau de bord, portefeuille : octets égaux avant
+  et après, essai à l'appui). CH-160 ; **annonce P-6 au journal de BAO-16** (faite au moment A). *(Orchestrateur, moment A, D-267.)*
+- **Point technique à résoudre par la session, sans second écrivain** : `editSheetXml` (`src/core/connectors/xlsx-sheet.ts` l. 136,
+  zone CF) accepte déjà des nombres (`appended: (string | number)[][]`, l. 34), mais le style d'une cellule ajoutée vient d'une
+  ligne modèle par colonne (`styleFrom`, l. 37-38), et `minimalWorkbook` (l. 342-351) n'a qu'un style sans format. Un format euro,
+  date ou pourcentage par cellule demande donc soit des styles écrits par `print-workbook.ts` lui-même dans `xl/styles.xml` et un
+  attribut de style par cellule, soit une demande à CF. Si `xlsx-sheet.ts` doit changer : **demande au coordinateur**, rien n'est
+  modifié en zone CF dans cette étape. *(Orchestrateur, moment A, D-267.)*
+- La règle « un seul `PrintDocument` pour le classeur et le PDF » tient : le PDF écrit le texte mis en forme (`formatAmount`), le
+  classeur la valeur typée de la même cellule. *(Orchestrateur, moment A, D-267.)*
+
+### Lignes recalées (vérifiées sur `2b85a2cd`)
+
+- `src/core/access/catalog.ts` : `'finance.setCapacity'` est l. 475 ; le bloc BAO-8 (`'finance.exportBudget'`) va **entre 475 et
+  476** (l. 476 : commentaire du bloc BAO-10, qui dit déjà « après les blocs de BAO-8 et BAO-24 »), et BAO-24 après lui. Les
+  l. 449 et 456 citées plus haut sont périmées. *(Orchestrateur, moment A, D-267.)*
+- `src/core/contracts/api/finance.ts` : `financeParams` l. 309-339, `FinanceResults` l. 341-348 ; l'entrée
+  `'finance.exportBudget'` va à la fin de chacun. Les l. 241-271 et 273-280 citées plus haut sont périmées. *(Orchestrateur, moment A, D-267.)*
+
+### `forecastField` absent
+
+- `src/backend/modules/providers/contexts/classes.ts` l. 52 n'a que trois champs (`plannedField`, `committedField`, `actualField`) ;
+  `forecastField` n'existe ni au contrat ni dans `config.ts` (vérifié par recherche). IA-REF est intégré (D-260), mais aucun passage
+  n'est ouvert dans cette étape. *(Orchestrateur, moment A, D-267.)*
+- Ce que BAO-8 fait sans lui : l'export reprend l'**atterrissage calculé** de l'étape 1 (règle appliquée en attendant, question 1 :
+  le plus grand des montants renseignés), colonne « Atterrissage » sans valeur saisie ; aucune colonne « Atterrissage saisi » ;
+  aucune clé nouvelle de configuration ; rien vers l'IA. *(Orchestrateur, moment A, D-267.)*
+
+### Questions encore ouvertes du propriétaire (Q1, Q2, Q4)
+
+Elles restent ouvertes. Ce qui en dépend est exclu de l'étape 2, ou appliqué « en attendant » quand une proposition est déjà écrite :
+*(Orchestrateur, moment A, D-267.)*
+
+- Q1 (atterrissage sans montant) : proposition écrite appliquée en attendant (voir ci-dessus) ; le fichier dit la règle dans ses
+  explications. *(Orchestrateur, moment A, D-267.)*
+- Q2 (plusieurs années, enveloppe par année) : ventilation par année civile, appliquée en attendant ; **aucune enveloppe par année**
+  dans l'export (exclue). *(Orchestrateur, moment A, D-267.)*
+- Q4 (« reste à faire » du budget) : « reste à engager » et « reste à payer » exportés côte à côte, sous ces noms, appliqué en
+  attendant ; aucun bloc « reste à faire » ou « reste à réaliser ». *(Orchestrateur, moment A, D-267.)*
+
+### Fichiers attribués et passages bornés de l'étape 2
+
+- Fichiers du chantier (inchangés) : `src/core/finance/budget-export.ts`, `src/backend/modules/finance/budget-export.ts`,
+  `src/renderer/features/finance/BudgetExport*.tsx`, `BudgetTab.tsx`, essais `bao8-*`, cette fiche. *(Orchestrateur, moment A, D-267.)*
+- Passages bornés : `print-gate.ts` l. 42 et `tests/unit/print-gate.test.ts` (titres, un cas) (CH-159) ; `print-workbook.ts` (option
+  additive ; CH-160) ; `catalog.ts`, `finance.ts`, `finance/index.ts` comme écrit plus haut, aux lignes recalées. *(Orchestrateur, moment A, D-267.)*
+
+### Essais attendus
+
+- Rouges d'abord : (a) classeur du budget relu : la cellule d'un montant est un nombre (`<c t="n">` ou sans `t`) avec un format
+  euro, la somme d'une colonne dans Excel (formule ajoutée dans l'essai, jamais dans le fichier) égale le total ; une date est une
+  date, un pourcentage un pourcentage, un libellé reste du texte (y compris « =1+1 », jamais une formule) ; (b) le PDF du budget
+  sort (`%PDF-`) ; (c) le classeur du tableau de bord et celui du portefeuille sont **égaux à l'octet** à ceux d'avant l'option.
+  *(Orchestrateur, moment A, D-267.)*
+- Droits : compte sans le budget : rien n'est lu ni exporté, aucun refus inscrit à l'ouverture de l'onglet ; risques demandés
+  seulement si `permissionFor('risks.register')` rend `'yes'`. *(Orchestrateur, moment A, D-267.)*
+- **Mutations (au moins trois)** : (1) montant écrit en texte ; (2) option typée appliquée par défaut à tous les appelants (l'essai
+  d'égalité du tableau de bord rougit) ; (3) date écrite en texte ; (4) `finance` retiré de `PRINT_MODULES` (PDF refusé). *(Orchestrateur, moment A, D-267.)*
+
+### Étape 3
+
+L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-5 étape 2** : la demande R-a3 change les totaux de
+`src/core/resources/cost.ts` (l. 154 et 216). *(Orchestrateur, moment A, D-267.)*
+
 ## Demandes au coordinateur
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
