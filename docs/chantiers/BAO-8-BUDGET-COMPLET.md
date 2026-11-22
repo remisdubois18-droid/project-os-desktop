@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-8-budget-complet`
 - **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
   seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (export Excel et PDF, après BAO-16 et la demande D1) et étape 3 (coût des ressources et réalisé valorisé, niveau 3, après BAO-5 et BAO-4)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) livrée sur la branche le 2026-11-22 (relance D-267), non intégrée ; reste : étape 3 (coût des ressources et réalisé valorisé, niveau 3, après BAO-5 et BAO-4)
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
   **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
   export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :
@@ -524,6 +524,19 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
   (`src/backend/modules/access/service.ts`, cas `'finance.budget'`) garde une ligne par son identifiant, mais pas les
   `linked.sources` (pièces liées venues du paramètre `extra`). Avant de brancher `extra`, soit BAO-10 ne passe que des
   pièces lues par le compte, soit le filtre retire les sources illisibles (zone `access`). À trancher par la coordination.
+- **BAO-8-D3** (session du 2026-11-22, étape 2 ; rien de bloquant) : la boîte commune « Exporter… » de BAO-16
+  (`src/renderer/components/print/ScreenExportDialog.tsx`, `SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail`) écrit « classeur
+  d'une feuille, valeurs en texte » pour tous les écrans ; pour le budget, c'est faux depuis CH-160 (montants en nombres,
+  dates en dates). La boîte du budget le corrige par une note, mais les deux phrases se contredisent à l'écran. Proposition :
+  une propriété facultative du détail par format dans `ScreenExportProps` (titulaire BAO-16 / coordination).
+- **BAO-8-D4** (session du 2026-11-22, étape 2) : `checkFileName` (noms réservés de Windows, « : », noms de programmes) est dans
+  le module `documents` (`documents/export-board.ts`), que `finance` ne peut pas importer (frontières). L'export du budget fait
+  comme `portfolio.exportDependenciesVsdx`, `surveys`, `meetings` : `prepareExportTarget` seul (extension imposée). Proposition :
+  déplacer `checkFileName` dans `src/backend/util/` (titulaire coordination) et l'appeler dans tous les exports.
+- **BAO-8-D5** (constat de l'e2e, 2026-11-22 ; défaut connu, Demande BAO-16-D9) : à l'ouverture d'un projet, l'encart
+  « Risques » du tableau de bord (`src/renderer/features/risks/RisksCockpitCard.tsx` l. 17) appelle `risks.register` sans lire
+  le droit : un compte qui ne lit pas les risques reçoit un refus inscrit au Journal. Ce n'est pas l'export du budget (prouvé
+  dans `tests/e2e/bao8-export-budget.spec.ts`), mais la règle « aucun refus pour voir » n'est pas tenue sur ce parcours.
 
 ## Questions au propriétaire
 
@@ -537,6 +550,8 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
    par blocs. Autre choix : une feuille par bloc (demande une aide nouvelle du classeur). Dans le classeur, les montants
    sont écrits en **texte** (brique commune) : Excel ne peut pas les additionner. Est-ce acceptable, ou faut-il des
    nombres (demande à la brique de BAO-16) ?
+   *Répondue pour la forme des cellules (D-267, réponse 2) : montants en nombres au format de la devise, dates en dates,
+   textes en texte — appliqué à l'étape 2 (session du 2026-11-22). « Une seule feuille par blocs » reste appliquée en attendant.*
 4. **« Reste à faire » du budget.** Proposition appliquée : reste à engager (prévu − engagé) ; le reste à payer
    (engagé − réalisé) est montré à côté. Autre choix : reste à réaliser (engagé non payé) comme seul « reste à faire ».
 
@@ -646,3 +661,80 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
       --chantier BAO-8` : aucun chevauchement trouvé.
   - **Limites** : suite vitest complète non rejouée ; échecs du lecteur OneNote (`build/one` absent) non touchés ; aucune
     capture d'écran regardée pour la colonne « Année » masquée (couverte par l'essai de la fonction et de la source).
+- 2026-11-22 — **Relance D-267, étape 2 (export du budget) livrée sur la branche**, partie de `claude/scr-integration`
+  (`0e4d750c`). Pas encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur. Étape 3 non touchée (attend
+  BAO-5 étape 2). Q1, Q2, Q4 toujours ouvertes : seules les règles « en attendant » sont appliquées.
+  - **UC** : UC-18 (export du budget en `.xlsx` et en PDF) ; UC-17 en lecture (registre des risques repris si demandé et
+    lu). Aucun UC clos.
+  - **Fait, point par point** :
+    - `finance.exportBudget` : PDF (A4 paysage) ou `.xlsx` ; destination par `prepareExportTarget` / `writeExportFile`
+      (jamais dans l'espace, remplacement seulement confirmé, dossier absent refusé, extension imposée, dossier refusé) ;
+      lectures par `ctx.app.call` sous les droits : `projects.get`, `finance.budget`, et `risks.register` (tous les
+      risques, un appel par type) **seulement** si `risks: true`. Sans imprimeur : `UNSUPPORTED`, rien d'écrit.
+    - Un seul document (`budgetExportDocument`, noyau) : chiffres, prévision, alertes (du budget, puis de prévision),
+      par année, par nature (si configurée), par catégorie, par état, lignes, explications, puis un tableau par registre
+      de risques. Valeur absente « — ». Atterrissage calculé (Q1), reste à engager et reste à payer côte à côte (Q4),
+      par année civile sans enveloppe par année (Q2) ; aucune colonne « Atterrissage saisi ».
+    - Cellules typées (D-267, réponse 2) : montant → nombre au format de la devise du budget (`BudgetSummary.currency`,
+      `#,##0.00\ "€"` pour « € », `"USD"` pour « USD ») ; date de ligne → date (`dd/mm/yyyy`) ; le reste en texte
+      (« =1+1 » compris, jamais une formule). Le PDF garde le texte mis en forme de la même cellule. Pourcentage : pris en
+      charge par la brique, non employé par le budget (aucun pourcentage dans le `BudgetSummary`).
+    - D1 (CH-159) : `finance` dans `PRINT_MODULES` ; en-tête et message du refus corrigés (« Seuls les modules des
+      documents et du budget peuvent imprimer en PDF. ») ; `tests/unit/print-gate.test.ts` : deux titres et un cas.
+    - CH-160 : option additive `printWorkbook(doc, sheetName?, typed?)`. Styles écrits par `print-workbook.ts` (un
+      `xl/styles.xml` propre à l'option : montant, date, pourcentage) ; valeurs écrites par `editSheetXml` **inchangé**
+      (cellules vides stylées en départ, dont il garde le style ; date convertie par son `dateToSerial`). Sans l'option :
+      classeurs du tableau de bord et du portefeuille égaux à l'octet (empreintes relevées **avant** toute modification,
+      commit `33a92e7`). Rien de changé en zone CF.
+    - Écran : « Exporter… » dans la barre de l'onglet (boîte commune `ScreenExportButton` de BAO-16, montrée par
+      `permissionFor`) ; case « Inclure les risques » seulement si le compte peut exporter et lit le registre ; droit relu
+      au clic avant d'envoyer `risks: true`.
+    - Règle unique des colonnes : `outlookColumns` et `hasLineDates` déplacées dans `src/core/finance/budget-export.ts`
+      (l'écran les réexporte, `BudgetOutlookSection.tsx`) : l'écran et l'export ont les mêmes colonnes.
+    - Guide : section « Exporter le budget » sous « Par année et par nature ».
+  - **Fichiers attribués** : `src/core/finance/budget-export.ts` (nouveau), `src/backend/modules/finance/budget-export.ts`
+    (nouveau), `src/renderer/features/finance/BudgetExportButton.tsx` (nouveau), `BudgetTab.tsx` (import et bouton),
+    `BudgetOutlookSection.tsx` (réexport de la règle), `tests/unit/bao8-export.test.ts`, `tests/unit/bao8-classeur-egalite.test.ts`,
+    `tests/integration/bao8-export.test.ts`, `tests/unit-web/bao8-export-ecran.test.ts`, `tests/e2e/bao8-export-budget.spec.ts`,
+    cette fiche.
+  - **Fichiers partagés (ajouts seulement)** : `src/core/finance/index.ts` (`export * from './budget-export'`) ;
+    `docs/guide/06-risques-budget.md` (section nouvelle).
+  - **Passages bornés** : `print-gate.ts` et `tests/unit/print-gate.test.ts` (CH-159) ; `print-workbook.ts` (CH-160) ;
+    `catalog.ts` (bloc `// --- BAO-8` entre `finance.setCapacity` et le commentaire de BAO-10 :
+    `r('Exporter le budget (exige aussi « Lire le budget »)', 'finance', project())`) ; `contracts/api/finance.ts` (entrée
+    `'finance.exportBudget'` à la fin de `financeParams` et de `FinanceResults`, résultat `ScreenExportResult` et formats
+    `SCREEN_EXPORT_FORMATS` repris du contrat de BAO-16, une ligne d'import) ; `backend/modules/finance/index.ts` (import et
+    une ligne de gestionnaire).
+  - **Commandes exécutées (décomptes recopiés de la sortie)** :
+    - empreintes « avant » : `npx vitest run tests/unit/bao8-classeur-egalite.test.ts` sur l'arbre non modifié → 2 réussis,
+      commit `33a92e7` avant tout code ;
+    - rouge : `npx vitest run tests/unit/bao8-export.test.ts tests/unit/print-gate.test.ts tests/integration/bao8-export.test.ts`
+      → 3 fichiers échoués ; 11 échoués, 4 réussis (`budget-export` introuvable ; « Opération inconnue :
+      finance.exportBudget » ; « Seul le module des documents peut imprimer en PDF ») ;
+    - vert : les mêmes + `bao8-classeur-egalite` → 22 réussis (unitaires), 8 réussis (intégration) ;
+    - mutations (5, toutes tuées) : (1) montant écrit en texte → 5 échecs ; (2) option typée par défaut pour tous les
+      appelants → 2 échecs (égalité à l'octet du tableau de bord et du portefeuille) ; (3) date écrite en texte → 3 échecs ;
+      (4) `finance` retiré de `PRINT_MODULES` → 5 échecs ; (5) risques envoyés sans relire le droit → 2 échecs
+      (`unit-web`). L'essai `unit-web` a été écrit après le composant : sa preuve est la mutation (5), pas une sortie rouge ;
+    - rejeu ciblé : `bao8-*`, `print-gate`, `presets-sans-assistant`, `access`, `access-exports-l18`, `capture-precablage`,
+      `f3b-garde-inventaire`, `sync-capacites-declarations`, `bao-16-*` (unit, intégration, unit-web), `finance` (unit et
+      intégration), `portfolio-bench`, `aud-3-trous`, `acces-fuites-listes`, `acces-fuites-balayage-complet`,
+      `bao-6-graphiques`, `ux-comprendre-les-champs`, `ui-plural-unique` → 32 fichiers, 482 réussis, 3 ignorés ;
+    - `npx vitest run tests/unit tests/unit-web` (entier) → 1 032 fichiers réussis, 4 échoués ; 12 690 tests réussis,
+      14 échoués, 72 ignorés. Les 14 échecs : `one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix`
+      (composant ONE/wasm non construit dans ce conteneur, `build/one` absent), les mêmes qu'à l'étape 1 ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao8-export-budget.spec.ts`,
+      `bao8-budget-complet.spec.ts`, `finance.spec.ts`, `bao-16-tableau-de-bord.spec.ts`, `bao-16-portefeuille.spec.ts`,
+      `print-port.spec.ts` → 8 réussis (Linux ; Windows non vérifié). Capture regardée : boîte « Exporter le budget ».
+      Premiers passages de l'e2e nouveau rouges pour des raisons d'essai (titre du PDF relu par `pdfjs-dist`, droits du
+      compte d'équipe sans le groupe `items`), puis le constat BAO-8-D5 (ci-dessous) ;
+    - fin : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes ; `check-overlaps.mjs --statique
+      --chantier BAO-8` : aucun chevauchement trouvé.
+  - **Limites** : la boîte commune dit « valeurs en texte » pour Excel, que la note du budget contredit (BAO-8-D3) ;
+    `checkFileName` non appelé (BAO-8-D4) ; en e2e, un refus `risks.register` est inscrit à l'ouverture du projet par
+    l'encart « Risques » du tableau de bord, pas par l'export (BAO-8-D5) ; totaux, ventilations et explications restent
+    ceux du projet entier pour un lecteur partiel (limite déjà écrite, D9) ; nombres de lignes, années et criticités
+    restent du texte dans le classeur (seuls montants et dates sont typés) ; une seule feuille (question 3, forme) ;
+    Windows non vérifié.
+  - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D5 à la coordination ; relecture de niveau 3 du
+    passage D1 prévue par la fiche.
