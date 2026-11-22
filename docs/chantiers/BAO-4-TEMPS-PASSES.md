@@ -553,6 +553,12 @@ Raison du niveau : **droits d'accès** (qui vise, qui règle) et **données pers
    propres temps. **En équipe** : `approve`, `refuse` et `unapprove` sur les temps de la personne rattachée au compte de l'appel sont refusés
    (`FORBIDDEN`, « Vos propres temps sont visés par un autre responsable du projet. », sans trace) ; la période reste où elle est (« à viser »
    pour un autre viseur) ; la ligne du tableau porte `own: true` et l'écran n'y offre aucun geste. *(Session BAO-4, relance 8.)*
+   **Quel que soit l'ordre des gestes (relance 9, C1 ; choix de la session entre les deux propositions de la coordination : la première, dans
+   BAO-4 seul)** : en équipe, un visa ou un refus dont l'**auteur est le compte aujourd'hui lié à la personne visée** ne compte pas — règle lue à
+   chaque lecture et au verrou, sans rien écrire ni retirer : période « à viser », aucun verrou, temps comptés « non visés », ni trace ni motif
+   rendus ; la ligne porte `voided: true` et l'écran le dit. Un autre viseur vise (la ligne sans effet est remplacée) ou la retire. L'auteur est
+   son compte (`timesheets_visas.created_by_account_id`, migration `timesheets.0004_visa_author`) ; pour une ligne posée avant, son nom comparé
+   au nom et aux autres écritures de la personne liée. En espace individuel, la ligne vaut (le compte y est seul). *(Session BAO-4, relance 9.)*
 3. **États** d'une (personne, période) : « ouverte » (période en cours ou à venir), « à viser » (période finie, au moins un temps,
    sans visa : visible au viseur seulement, jamais une alerte sur la personne), « visée » (par qui, quand). « Retirer le visa »
    (même droit) la rend « à viser ». **Une période sans aucun temps n'est pas visable** (refus avec une phrase ; **proposition appliquée en attendant**). *(Orchestrateur, moment A, D-265, après relecture.)*
@@ -932,6 +938,15 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   `TimesheetReviewSettings.gestures` (`settings`, `approve`, `refuse`, `unapprove` : gestes permis au compte, décidés à blanc) ;
   `TimesheetReviewPeriodRow.own` (en équipe, période de la personne du compte : aucun geste) ; type `TimesheetReviewGestures` | BAO-4 |
   ajout compatible ». Aucun autre consommateur que l'écran du chantier (`ReviewView.tsx`).
+- **R9-D1 — `docs/CONTRACTS.md` § 8**, ligne à inscrire : « 2026-11-22 | `src/core/contracts/api/timesheets.ts` (relance 9, C1) :
+  `TimesheetReviewPeriodRow.voided` (en équipe, un visa ou un refus posé par le compte lié à la personne ne compte pas : période « à viser ») |
+  BAO-4 | ajout compatible ». Aucun autre consommateur que l'écran du chantier (`ReviewView.tsx`).
+- **R9-D2 — fichier partagé, ajout annoncé** : `tests/unit/migrations-frozen.test.ts`, deux lignes ajoutées dans le bloc BAO-4 (commentaire et
+  empreinte de `timesheets.0004_visa_author`, `310964e7…799d21`). Migration nouvelle : une colonne `created_by_account_id` (texte, nul permis) sur
+  `timesheets_visas`, table propre au poste. **Rien à verser chez CH-130** : le nom de la colonne est déjà reconnu par l'export anonymisé comme un
+  identifiant de compte (`PERSON_ID_COLUMN`, suffixe `account_id`) ; `sav-anon-inventaire` est vert sans changement.
+- **R9-D3 — pour information, module des personnes (aucun passage demandé)** : `people.setAccount` n'inscrit aucun événement (liste propre au
+  poste, D-259). La règle C1 n'en dépend pas ; si un jour le lien d'un compte doit laisser une trace, c'est une décision du titulaire de la liste.
 
 ## Questions au propriétaire
 
@@ -1875,3 +1890,59 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     (intégration et rendu de l'écran seulement) ; la ligne `own` n'est rendue qu'au viseur (sans `canReview`, aucune ligne n'est rendue).
   - **Demandes** : R8-D1 (nouvelle). **Questions** : aucune nouvelle ; la lecture « refus et retrait aussi » de m3 est à confirmer par la
     coordination.
+- 2026-11-22 — **Relance 9 (contre-relecture de niveau 3 : C1 et e2e manquants)**, session BAO-4 de niveau 3, partie de la tête `476f4ca2`.
+  Le libellé du Journal `timesheets.review_set` et la ligne R8-D1 du contrat, faits par la coordination, **ne sont pas refaits**.
+  - **UC servi** : UC-18 (visa des temps) ; aucun UC clos.
+  - **Constat C1, confirmé** : la garde m3 de `decide` compare la personne visée à la personne **liée au compte au moment de l'appel** ; le
+    compte délié, elle ne voit rien. Essai rouge de la séquence avant le code : période « visée » par Paul, verrou posé.
+  - **Décision de la session (entre les deux propositions de la coordination)** : la première, **dans BAO-4 seul**, à la lecture et au verrou.
+    Raison lue dans le code : la ligne du visa ne gardait que le **nom** de l'auteur (`created_by`), pas son compte ; un nom ne suffit pas (deux
+    comptes de même nom, compte renommé). Donc une colonne `created_by_account_id` (migration `timesheets.0004_visa_author`), remplie à chaque
+    visa ou refus posé. Règle (`counts`, `service.ts`) : en équipe, une ligne dont l'auteur est le compte **aujourd'hui lié** à la personne visée
+    ne compte pas. Ligne posée avant la colonne : le nom de l'auteur comparé au nom et aux autres écritures de la personne liée. Appliquée
+    partout où un visa est lu : états du viseur (`reviewSettings`), verrous et refus de la grille (`week`), « dont N non visées » (`summary`),
+    verrou de la saisie (`set`), et `decide` (un autre viseur retire la ligne sans effet, ou vise : elle est remplacée, même sous un autre
+    réglage de période). Rien n'est écrit ni retiré par la règle ; la seconde proposition (retrait au changement du lien) n'est pas retenue :
+    aucune demande de passage sur le module des personnes.
+  - **Écran** : la ligne porte `voided: true` (contrat additif, R9-D1) ; `ReviewView.tsx` dit « Un visa ou un refus posé par le compte de cette
+    personne sur ses propres temps ne compte pas en équipe : la période reste à viser. » (`OWN_DECISION_VOID`, `src/core/timesheets/review.ts`).
+    Guide : une phrase ajoutée (`docs/guide/06-risques-budget.md`, section du chantier).
+  - **Port de fusion `personMerged`** : non branché, gardé à jour — la colonne suit la ligne (aucun changement de `mergeVisas` nécessaire).
+  - **Essais d'intégration** (`tests/integration/bao4-visa.test.ts`, 4 nouveaux) : (1) la séquence de la sonde — « à viser », `own`, `voided`,
+    aucun verrou, 5 j « non visés », saisie acceptée, puis Marc vise et ce visa vaut (verrou) ; (2) autres ordres — refus posé par soi-même sans
+    effet et motif rendu à personne, retrait par un autre viseur, visa d'une semaine malgré une ligne sans effet d'un mois, ancienne ligne sans
+    compte d'auteur ; (3) retour en espace individuel — la ligne vaut de nouveau (visée, 7 jours verrouillés), rien n'a été retiré ; (4)
+    Observatrice — son `history.list` (projet et espace) est identique avant et après la sonde et sa correction, aucun événement nouveau en base
+    (hors `access.account_selected`, provoqué par l'essai qui change de compte), aucun refus, aucun `voided` dans ce qu'elle lit.
+    Écran (`tests/unit-web/bao4-visa-ecran.test.ts`, 1 nouveau) : la phrase, une fois, « Viser » gardé pour un autre viseur.
+  - **E2E nouveau** (`tests/e2e/bao4-visa-equipe.spec.ts`, fichier du chantier) : (1) en équipe, Paul ne voit aucun geste sur ses temps et lit la
+    phrase ; la sonde C1 jouée par l'API, puis l'écran : « à viser », phrase dite, case non verrouillée, saisie enregistrée, « dont 5 j non
+    visés » ; (2) un rôle sur mesure (lecture, `setFor`, `approve`, `unapprove`, sans `refuse`) ne voit pas « Refuser », ni le formulaire du
+    réglage ; il vise et retire. Aucun refus inscrit par ces écrans. Onglet ouvert par `ongletProjet` seulement.
+  - **Fichiers** — chantier : `src/backend/modules/timesheets/service.ts`, `src/backend/modules/timesheets/migrations.ts`,
+    `src/core/contracts/api/timesheets.ts`, `src/core/timesheets/review.ts`, `src/renderer/features/timesheets/ReviewView.tsx`,
+    `tests/integration/bao4-visa.test.ts`, `tests/unit-web/bao4-visa-ecran.test.ts`, `tests/e2e/bao4-visa-equipe.spec.ts` (nouveau), cette fiche,
+    `docs/guide/06-risques-budget.md`. Partagé (ajout annoncé, R9-D2) : `tests/unit/migrations-frozen.test.ts`.
+  - **Rouges d'abord** (sortie gardée, avant le code) : « Test Files 2 failed (2) ; Tests 5 failed | 29 passed (34) » — les quatre essais
+    d'intégration et l'essai de l'écran. Dans le quatrième (Observatrice), l'écart venait aussi de l'essai lui-même, qui comptait les choix de
+    compte : compte corrigé pour les exclure.
+  - **Mutations tuées : 13 sur 13** (fichier muté, `bao4-visa` et `bao4-visa-ecran` rejoués, fichier rétabli d'une copie) : M1 règle C1 retirée
+    (**la séquence de la sonde**, 3 essais rouges) ; M2 verrou de la saisie sur toute ligne ; M3 états du viseur sur toute ligne ; M4 règle
+    étendue à l'espace individuel ; M5 ancienne ligne toujours comptée ; M6 ligne sans effet non retirée avant le visa d'un autre ; M7 ligne sans
+    effet qui bloque par chevauchement ; M8 compte de l'auteur non gardé ; M9 écran sans la phrase ; M10 « non visées » sur toute ligne ; M11
+    verrous de la grille sur toute ligne ; M12 `voided` jamais posé ; M13 retrait d'une ligne sans effet refusé à un autre viseur.
+  - **Commandes et résultats réels** (2026-11-22, conteneur Linux, `npm ci`) : `npm run typecheck` : code 0 ; `npm run lint:boundaries` :
+    « Frontières d’architecture : conformes. » ; `npm run lint:overlaps` : « Verdict : aucun chevauchement trouvé » ;
+    `npx vitest run bao4- access sav-anon- migrations-frozen recovery-fields-inventory aud-8-journal-actions garde` (110 fichiers : tous les `bao4-*`, `access*`,
+    `sav-anon-*`, les gardes et `onglets-projet-garde`) : « Test Files 3 failed | 107 passed (110) ; Tests 3 failed | 987
+    passed | 55 skipped (1045) ». Les trois rouges **existent à l'identique sur la tête `476f4ca2`** (rejoués dans une copie de travail à part) et
+    relèvent de l'intégration : `access.test.ts` (« expected 95 to be less than or equal to 94 »), `sav-anon-vague.test.ts` (« null and string »),
+    `aud-8-journal-actions` (« expected [ 'timesheets.review_set' ] to deeply equal [] » : libellé ajouté par la coordination, non refait ici).
+    `node scripts/build.mjs` : code 0, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-note-visa.spec.ts
+    tests/e2e/bao4-temps.spec.ts tests/e2e/bao4-visa-equipe.spec.ts` : « 8 passed (27.2s) ». Suite complète non jouée ; aucun essai sous Windows.
+  - **Limites** : (a) tant que le compte reste **délié** de la personne, le produit ne sait pas que ce sont ses temps : le visa vaut jusqu'au
+    lien (question 6, sujet « équipe et droits ») ; un responsable qui tient deux comptes n'est pas reconnu non plus. (b) Une ligne posée avant
+    la colonne est jugée par le nom de son auteur : deux comptes de même nom ou un compte renommé peuvent tromper la règle pour ces seules
+    lignes. (c) Visa posé en espace individuel, puis passage en équipe : la ligne est jugée par le compte gardé ; ce cas n'est pas essayé.
+    (d) `voided` n'est rendu qu'au viseur ; un Contributeur dont la période est dans ce cas voit seulement ses cases libres.
+  - **Demandes** : R9-D1 (contrat § 8), R9-D2 (ajout au fichier partagé), R9-D3 (information). **Questions au propriétaire** : aucune nouvelle.

@@ -400,7 +400,9 @@ tous ses éléments (le Responsable de projet et l’Administrateur) — lit un 
   saisie est refusée avec la phrase « Période visée le … par … : demandez le retrait du visa », temps tardif sur un élément terminé compris. La
   réestimation du reste à faire n’est pas verrouillée. Dans un **espace individuel** (pas passé en équipe), vous êtes seul : vous visez aussi vos
   propres temps, et la trace le dit. Dans un **espace d’équipe**, personne ne vise, ne refuse ni ne retire une décision sur ses propres temps : la
-  ligne le dit (« Vos propres temps sont visés par un autre responsable du projet. »), et la période reste « à viser » pour un autre viseur ;
+  ligne le dit (« Vos propres temps sont visés par un autre responsable du projet. »), et la période reste « à viser » pour un autre viseur.
+  Un visa ou un refus que le compte d’une personne aurait posé sur ses propres temps (compte délié de la personne, puis relié) **ne compte
+  pas** en équipe : la période reste « à viser », sans verrou, la ligne le dit, et un autre viseur la vise ;
 - **Retirer le visa** : la période redevient « à viser » et se corrige ;
 - **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
   n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
