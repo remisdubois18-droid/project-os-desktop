@@ -404,7 +404,7 @@ BAO-16 intégrées). Rien n'est construit ici. **Étape 2 : niveau 1, Opus 5.5, 
 Justification (après relecture) : la partie D1 ajoute seulement `finance` à l'ensemble `PRINT_MODULES` ; les droits restent vérifiés
 au serveur à chaque export — le service lit le budget et les risques par `ctx.app.call`, qui passe par le contrôle d'accès
 (`check`, `src/backend/modules/access/service.ts` l. 1007, puis `filterResult` l. 1220, cas `'finance.budget'` l. 1532), et
-`finance.exportBudget` est elle-même une entrée `r(…, 'finance', project())` du catalogue. Le passage D1 sera relu au **niveau 3** à
+`finance.exportBudget` sera elle-même une entrée `r(…, 'finance', project())` du catalogue, ajoutée par cette étape ; un essai vérifie qu'elle est une lecture du groupe `finance` au périmètre du projet. Le passage D1 sera relu au **niveau 3** à
 la relecture de l'étape 2. *(Orchestrateur, moment A, D-267.)*
 
 **Décisions citées (D-267, mot pour mot)**

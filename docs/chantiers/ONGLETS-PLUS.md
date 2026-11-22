@@ -307,8 +307,9 @@ Deux points : M1 (focus en attente, ouvert au registre) et l'essai `fin-b1` inst
   qui emploient le menu « Plus » au choix de la session. *(Orchestrateur, moment A, D-267.)*
 - **Mutations (au moins trois)** : (1) l'effacement ajouté pour M1 retiré ; (2) `onClose` qui n'efface plus rien ; (3) `click()`
   sans délai rétabli dans l'aide : un essai de l'aide (page de l'essai où le premier clic est bloqué, par exemple un calque posé sur
-  l'onglet puis retiré) montre que le tour suivant de `toPass` constate le clic bloqué et réussit ; sans le délai de 2 s, l'essai
-  rougit ; (4) message d'erreur
+  l'onglet, retiré seulement quand l'aide relit la barre au tour suivant, par exemple à l'appel suivant de `count()` ou à l'ouverture du
+  menu) montre que le tour suivant de `toPass` constate le clic bloqué et réussit ; sans le délai de 2 s, le premier clic reste bloqué
+  au-delà des 15 s de `toPass` et l'essai rougit, sans attente minutée ; (4) message d'erreur
   sans les entrées du menu « Plus ». *(Orchestrateur, moment A, D-267.)*
 
 **Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
