@@ -111,6 +111,64 @@ describe('classeur du budget : cellules typées', () => {
     expect(sheet).toContain('<t xml:space="preserve">=1+1</t>');
   });
 
+  it('chaque cellule garde son type (m2, D-267) : nombre de lignes, année, criticité en nombres ; échéance du traitement en date', async () => {
+    await app.call('items.create', { projectId, typeKey: 'risque', title: 'Panne', fields: { probabilite: 'probable', impact: 'fort', echeance_traitement: '2026-11-05' } } as never);
+    const r = await exportTo('types.xlsx', { risks: true });
+    const { sheet, styles, rows } = sheetOf(r.path);
+    const cells = new Map([...sheet.matchAll(/<c r="([A-Z]+\d+)"( s="(\d+)")?( t="([a-zA-Z]+)")?>(.*?)<\/c>/g)].map((m) => [m[1]!, { s: Number(m[3] ?? 0), t: m[5] ?? null, body: m[6]! }]));
+    const ref = (row: number, col: number) => `${String.fromCharCode(65 + col)}${row + 1}`;
+    const rowOf = (pred: (x: string[]) => boolean) => readSheet(sheet, [], dateStyles(styles), false).records.find((x) => pred(x.cells))!.line - 1;
+    const numeric = (at: string) => {
+      const c = cells.get(at)!;
+      expect(c.t, at).toBeNull();
+      expect(c.s, at).toBe(0);
+      return Number(/<v>([^<]*)<\/v>/.exec(c.body)![1]);
+    };
+    // Par année : « 2027 » est un entier, son nombre de lignes un nombre ; « Sans année » reste du texte.
+    const y = rowOf((x) => x[0] === '2027');
+    expect(numeric(ref(y, 0))).toBe(2027);
+    expect(numeric(ref(y, 1))).toBe(1);
+    expect(cells.get(ref(rowOf((x) => x[0] === 'Sans année'), 0))!.t).toBe('inlineStr');
+    // Lignes : l'année de « Licences » est un entier.
+    const head = rows.findIndex((x) => x[0] === 'Réf.' && x.includes('Année'));
+    expect(numeric(ref(rowOf((x) => x[1] === 'Licences'), rows[head]!.indexOf('Année')))).toBe(2027);
+    // Risques : criticité (probable × fort = 9) en nombre ; échéance en date (style de date), relue « 2026-11-05 ».
+    const rh = rows.findIndex((x) => x[0] === 'Réf.' && x.includes('Échéance du traitement'));
+    const panne = rowOf((x) => x[1] === 'Panne');
+    expect(numeric(ref(panne, rows[rh]!.indexOf('Criticité')))).toBe(9);
+    const due = cells.get(ref(panne, rows[rh]!.indexOf('Échéance du traitement')))!;
+    expect(due.t).toBeNull();
+    expect(dateStyles(styles).has(due.s)).toBe(true);
+    expect(rows.find((x) => x[1] === 'Panne')![rows[rh]!.indexOf('Échéance du traitement')]).toBe('2026-11-05');
+    expect(sheet).not.toMatch(/<f[\s>/]/);
+  });
+
+  it('injection (m6) : libellés HTML hostiles échappés dans le PDF ; formules saisies restées du texte dans le classeur', async () => {
+    const hostile = ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>'];
+    const formulas = ['+33', '-5', '@SUM(A1)', "=cmd|' /C calc'!A0"];
+    for (const title of [...hostile, ...formulas]) {
+      await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title, fields: { montant_prevu: 10 } } as never);
+      await app.call('items.create', { projectId, typeKey: 'risque', title, fields: { probabilite: 'probable', impact: 'fort' } } as never);
+    }
+    await exportTo('hostile.pdf', { format: 'pdf', risks: true });
+    const html = printer.calls[0]!.html;
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<img/i);
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    const r = await exportTo('hostile.xlsx', { risks: true });
+    const { sheet, styles, rows } = sheetOf(r.path);
+    expect(sheet).not.toMatch(/<f[\s>/]/);
+    const records = readSheet(sheet, [], dateStyles(styles), false).records;
+    for (const f of formulas) {
+      // Une ligne du budget et un risque, chacun avec ce titre en colonne B, écrit en texte (`inlineStr`), jamais en formule.
+      expect(rows.filter((x) => x[1] === f), f).toHaveLength(2);
+      for (const rec of records.filter((x) => x.cells[1] === f)) {
+        expect(sheet, f).toContain(`<c r="B${rec.line}" t="inlineStr"><is><t xml:space="preserve">${f}</t></is></c>`);
+      }
+    }
+  });
+
   it('PDF : `%PDF-`, A4 paysage, montants mis en forme ; sans imprimeur : UNSUPPORTED, rien d’écrit', async () => {
     const r = await exportTo('budget.pdf', { format: 'pdf' });
     expect(readFileSync(r.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');

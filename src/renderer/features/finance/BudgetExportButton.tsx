@@ -17,7 +17,7 @@ import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 /** Promesses écrites dans la boîte. */
 export const BUDGET_EXPORT_NOTES = [
   'Une seule feuille ou un seul document, par blocs : chiffres, prévision, alertes, par année, par nature, par catégorie, par état, lignes et explications.',
-  'Dans le classeur Excel du budget, un montant est un nombre au format de la devise du budget (Excel peut l’additionner) et une date est une date ; les autres valeurs sont du texte.',
+  'Dans le classeur Excel du budget, chaque cellule garde son type : un montant est un nombre au format de la devise du budget (Excel peut l’additionner), un nombre (lignes, année, criticité) est un nombre, une date est une date ; un libellé reste du texte.',
   'Le fichier ne contient que les lignes et les risques que votre compte lit.',
 ];
 
