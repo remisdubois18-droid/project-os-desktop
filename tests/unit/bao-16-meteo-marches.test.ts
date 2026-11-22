@@ -23,7 +23,7 @@ import { withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount } from '../../src/core/finance/format';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { procurementCockpitFigures } from '../../src/core/procurement/screen';
-import { WEATHER_CARD_EMPTY, weatherCardText, type WeatherCardSource } from '../../src/core/reports/weather';
+import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText, type WeatherCardSource } from '../../src/core/reports/weather';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 
@@ -85,9 +85,16 @@ describe('étape E3 : « Météo du projet »', () => {
     expect(table(doc(base, { weather: { ...point, weather: 'good', weatherNote: '' } }), 'Météo du projet')!.rows).toEqual([['☀ Bon'], ['Point du 28/01/2031 · Camille']]);
   });
 
-  it('aucun point, ou compte qui ne lit pas les points : la phrase de l’écran', () => {
+  it('aucun point : la phrase de l’écran', () => {
     expect(table(doc(base, { weather: null }), 'Météo du projet')!.rows).toEqual([[WEATHER_CARD_EMPTY]]);
-    expect(table(doc(base), 'Météo du projet')!.rows).toEqual([[WEATHER_CARD_EMPTY]]);
+  });
+
+  // BAO-7, relance D-267, constat n1 (passage borné CH-153) : section non lue (`undefined`) ≠ aucun point (`null`).
+  it('compte qui ne lit pas les points (section non lue) : la phrase « non lu » de la règle du noyau, jamais « aucun point »', () => {
+    const rows = table(doc(base), 'Météo du projet')!.rows;
+    expect(rows).toEqual(weatherCardText('unread').lines.map((l) => [l]));
+    expect(rows).toEqual([[WEATHER_CARD_UNREAD]]);
+    expect(JSON.stringify(rows)).not.toContain(WEATHER_CARD_EMPTY);
   });
 
   it('place de l’encart : celle de la disposition (premier encart de module, rang 5)', () => {
