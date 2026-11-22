@@ -376,8 +376,8 @@ dans les deux `registry.ts`, `contracts/api/index.ts`, `recovery-fields.ts`, `f3
 
 ## Relance D-267 (moment A, ORCH)
 
-Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 2.**
-Source : point ouvert de D-266 (« BAO-7 : texte de la météo pour un compte sans lecture des points ») et inventaire de D-267
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd`. Rien n'est construit ici. **Niveau 1, Opus 5.5, effort moyen** (après relecture : piège du `null`,
+trois couches — noyau, écran, export — et lecture des droits). Source : point ouvert de D-266 (« BAO-7 : texte de la météo pour un compte sans lecture des points ») et inventaire de D-267
 (« quinze points ouverts vérifiés dans le code »). Aucune décision nouvelle du propriétaire n'est nécessaire. *(Orchestrateur, moment A, D-267.)*
 
 **UC** : UC-15 (encart « Météo du projet » et son export) ; aucun UC clos. *(Orchestrateur, moment A, D-267.)*
@@ -430,7 +430,21 @@ la valeur rendue. *(Orchestrateur, moment A, D-267.)*
   `undefined` de l'export confondu avec `null` ; (3) phrase « non lu » écrite en dur à l'écran au lieu de la règle du noyau ;
   (4) bouton « Points d'avancement » montré au compte sans droit. *(Orchestrateur, moment A, D-267.)*
 
-**Chevauchements** : BAO-16 relance 6 (D-267) ne touche pas `dashboard-print.ts` ; ordre libre, annonce P-6 faite. Aucune autre
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
+**Chevauchements** : BAO-16 relance 6 (D-267) ne touche pas `dashboard-print.ts` ni `tests/unit/bao-16-meteo-marches.test.ts`, qui
+sont retirés de ses fichiers pendant la vague ; ordre libre, annonce P-6 faite. Aucune autre
 fiche touchée. *(Orchestrateur, moment A, D-267.)*
 
 ## Demandes au coordinateur

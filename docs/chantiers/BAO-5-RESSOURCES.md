@@ -293,7 +293,7 @@ aucun UC clos. *(Orchestrateur, moment A, D-267.)*
 1. **Affectations dans la charge partagée** (mission de l'étape 2) : le portefeuille répartit la charge d'un élément affecté à
    plusieurs personnes par part, comme l'onglet « Charge » du projet. *(Orchestrateur, moment A, D-267.)*
 2. **Restes à faire au même appel (demande D15 de BAO-4, ajoutée à cette relance)** : passer aussi les restes à faire
-   (`TIMESHEETS_REMAINING_SERVICE`, `src/core/timesheets/workload.ts` l. 33-35) au même appel, pour ne pas ouvrir deux passages
+   (`TIMESHEETS_REMAINING_SERVICE`, `src/core/timesheets/workload.ts` l. 27 ; source l. 28-35) au même appel, pour ne pas ouvrir deux passages
    sur le même appel ; la phrase du portefeuille (`src/core/portfolio/workload.ts` l. 289 et 293, « pas de « reste à faire »
    calculé », « le portefeuille sa charge saisie ») est mise d'accord. Source : `docs/chantiers/BAO-4-TEMPS-PASSES.md`, D15 et
    R5-D1 (b). *(Orchestrateur, moment A, D-267.)*
@@ -316,8 +316,9 @@ aucun UC clos. *(Orchestrateur, moment A, D-267.)*
   `docs/chantiers/SEC-fuites-modules.md` (2026-11-22, D-267). *(Orchestrateur, moment A, D-267.)*
 - `src/backend/modules/access/service.ts` : **seulement `sharedWorkloadOfReadItems`** l. 1963-1989 : les mêmes lectures, **filtrées
   aux éléments lus** pour un projet lu en partie, sur le modèle déjà fait dans `workloadOfReadItems` (l. 1902 ; affectations
-  filtrées l. 1924-1925, restes lus pour les seuls éléments lus l. 1936). Un projet lu en entier garde tout (l. 1978). Aucun droit
-  changé. *(Orchestrateur, moment A, D-267.)*
+  filtrées l. 1924-1925, restes lus pour les seuls éléments lus l. 1936). Un projet lu en entier (l. 1978) garde tous ses éléments **et**
+  reçoit lui aussi ses affectations et ses restes, sans filtre : sinon, il perdrait ses parts dès qu'un autre projet n'est lu qu'en
+  partie (le recalcul part dès qu'**un** projet est lu en partie, l. 1972). Aucun droit changé. *(Orchestrateur, moment A, D-267.)*
 - `src/core/resources/cost.ts` (fichier du chantier) : R-a3, l. 154 (`counted`) et l. 216-218 (phrase des totaux). *(Orchestrateur, moment A, D-267.)*
 - Fichiers du chantier inchangés (`src/core/resources/**`, essais `bao5-*`, cette fiche). *(Orchestrateur, moment A, D-267.)*
 
@@ -346,10 +347,28 @@ facultatifs nouveaux) ; la session en écrit le texte au journal de cette fiche,
 - Rejouer : `tests/integration/res-pers*.test.ts`, `sync-capacites-equipe`, `acces-fuites-charge-colonnes`, `portfolio-bench`,
   essais `bao5-*`, `bao4-*` de la charge, e2e du portefeuille. *(Orchestrateur, moment A, D-267.)*
 - **Mutations (au moins trois)** : (1) affectations non filtrées dans `sharedWorkloadOfReadItems` (fuite d'une part d'un élément non
-  lu : rouge) ; (2) restes non passés à l'appel l. 185 ; (3) `includeDone` rétabli dans `cost.ts` ; (4) phrase l. 289 non changée.
+  lu : rouge) ; (2) restes non passés à l'appel l. 185 ; (3) `includeDone` rétabli dans `cost.ts` ; (4) phrase l. 289 non changée ; (5) projet lu en entier recalculé sans ses affectations ni ses restes
+  (un projet A lu en entier, un projet B lu en partie : les parts de A disparaissent ; l'essai rougit).
   *(Orchestrateur, moment A, D-267.)*
 
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ### Chevauchements et ordre
+
+- **Chantier « onglets d'un module non lu »** (D-267, réponse 3, `moduleData`) : il viendra **après l'intégration de BAO-5 étape 2**,
+  parce qu'il touche lui aussi `src/backend/modules/access/service.ts` ; il sera tenu par un chantier de la coordination, au niveau 3.
+  ORCH l'écrit aussi dans D-267. *(Orchestrateur, moment A, D-267.)*
 
 - SEC (`portfolio/service.ts`) et la zone `access/service.ts` : passages annoncés (fin de `SEC-fuites-modules.md`). *(Orchestrateur, moment A, D-267.)*
 - BAO-4 : D15 versée ici ; BAO-4 n'ouvre pas de passage sur l'appel l. 185. *(Orchestrateur, moment A, D-267.)*

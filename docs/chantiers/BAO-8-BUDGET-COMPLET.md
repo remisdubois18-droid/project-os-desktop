@@ -401,6 +401,11 @@ confirmer par la coordination ; aucune n'est une décision métier) :
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2b85a2cd` (étape 1 de BAO-8 et étapes E1 à E5 de
 BAO-16 intégrées). Rien n'est construit ici. **Étape 2 : niveau 1, Opus 5.5, effort moyen.** *(Orchestrateur, moment A, D-267.)*
+Justification (après relecture) : la partie D1 ajoute seulement `finance` à l'ensemble `PRINT_MODULES` ; les droits restent vérifiés
+au serveur à chaque export — le service lit le budget et les risques par `ctx.app.call`, qui passe par le contrôle d'accès
+(`check`, `src/backend/modules/access/service.ts` l. 1007, puis `filterResult` l. 1220, cas `'finance.budget'` l. 1532), et
+`finance.exportBudget` est elle-même une entrée `r(…, 'finance', project())` du catalogue. Le passage D1 sera relu au **niveau 3** à
+la relecture de l'étape 2. *(Orchestrateur, moment A, D-267.)*
 
 **Décisions citées (D-267, mot pour mot)**
 
@@ -420,10 +425,15 @@ BAO-16 intégrées). Rien n'est construit ici. **Étape 2 : niveau 1, Opus 5.5, 
   `finance`. Titulaire vérifié : fonction `TECH.impression-pdf`, **COORD** (registre). CH-159. *(Orchestrateur, moment A, D-267.)*
 - Conséquence vérifiée : `tests/unit/print-gate.test.ts` l. 25-31 (« refuse tout module autre que les documents ») et l. 79-92 ne
   citent pas `finance` (liste l. 27 : `meetings`, `connectors`, `extensions`, `core`, `ui`) : ils restent verts, mais leurs titres
-  deviennent faux. Passage du même CH : titres des deux essais et un cas « `finance` imprime » ajouté ; rien d'autre.
+  deviennent faux. Passage du même CH : titres des deux essais et un cas « `finance` imprime » ajouté ; dans `print-gate.ts`, l'en-tête
+  l. 5 (« Réservé au module `documents` ») et le message du refus l. 65 (« Seul le module des documents peut imprimer en PDF. »), qui
+  deviennent faux eux aussi ; rien d'autre.
   *(Orchestrateur, moment A, D-267.)*
 
 ### Réponse 2 de D-267 : cellules typées
+
+- **Devise (proposition d'ORCH, pas une question au propriétaire)** : un montant est un nombre au format de la **devise du budget**
+  (`BudgetSummary.currency`, `src/core/contracts/api/finance.ts` l. 194) : l'euro si le budget est en euro. *(Orchestrateur, moment A, D-267.)*
 
 - Constat (vérifié) : la brique de BAO-16, `printWorkbook` (`src/core/documents/print-workbook.ts` l. 93), n'écrit que du **texte**
   (`PrintTable.rows: string[][]`, `print-html.ts` l. 24 ; cellules `inlineStr`, commentaire l. 10). *(Orchestrateur, moment A, D-267.)*
@@ -478,8 +488,8 @@ Elles restent ouvertes. Ce qui en dépend est exclu de l'étape 2, ou appliqué 
 
 ### Essais attendus
 
-- Rouges d'abord : (a) classeur du budget relu : la cellule d'un montant est un nombre (`<c t="n">` ou sans `t`) avec un format
-  euro, la somme d'une colonne dans Excel (formule ajoutée dans l'essai, jamais dans le fichier) égale le total ; une date est une
+- Rouges d'abord : (a) classeur du budget relu : la cellule d'un montant est un nombre (`<c t="n">` ou sans `t`) avec le format
+  de la devise du budget (euro pour un budget en euro ; un budget dans une autre devise : son format), la somme d'une colonne dans Excel (formule ajoutée dans l'essai, jamais dans le fichier) égale le total ; une date est une
   date, un pourcentage un pourcentage, un libellé reste du texte (y compris « =1+1 », jamais une formule) ; (b) le PDF du budget
   sort (`%PDF-`) ; (c) le classeur du tableau de bord et celui du portefeuille sont **égaux à l'octet** à ceux d'avant l'option.
   *(Orchestrateur, moment A, D-267.)*
@@ -487,6 +497,19 @@ Elles restent ouvertes. Ce qui en dépend est exclu de l'étape 2, ou appliqué 
   seulement si `permissionFor('risks.register')` rend `'yes'`. *(Orchestrateur, moment A, D-267.)*
 - **Mutations (au moins trois)** : (1) montant écrit en texte ; (2) option typée appliquée par défaut à tous les appelants (l'essai
   d'égalité du tableau de bord rougit) ; (3) date écrite en texte ; (4) `finance` retiré de `PRINT_MODULES` (PDF refusé). *(Orchestrateur, moment A, D-267.)*
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
 ### Étape 3
 

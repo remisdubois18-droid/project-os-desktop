@@ -459,9 +459,14 @@ rendre robuste ». *(Orchestrateur, moment A, D-267.)*
   l'éditeur ait pris cette sélection ; puis le souligné est lu **une fois** (`expect(await underlined())`, l. 504, 513, 522). Une quatrième lecture unique, l. 543, est hors de la plage citée : la session la traite de même (même essai), et l'écrit au journal.
   *(Orchestrateur, moment A, D-267.)*
 - Avant chaque Ctrl+U, attendre que la sélection de l'éditeur soit celle voulue (`expect.poll` sur le texte sélectionné, par exemple
-  `window.getSelection()?.toString()`, égal à « union », puis « mot »). *(Orchestrateur, moment A, D-267.)*
+  `window.getSelection()?.toString()`, égal à « union », puis à `'mot '`, **avec son espace finale** : les l. 510-511 (trois `ArrowLeft` puis quatre `Shift+ArrowLeft`
+  dans « réunion mot fin ») sélectionnent « mot » suivi de l'espace, comme le dit le commentaire l. 507 ; l'essai prouve justement
+  que seul « mot » est souligné). *(Orchestrateur, moment A, D-267.)*
 - Remplacer les lectures uniques `expect(await underlined())` par `expect.poll(underlined).toEqual([...])`. *(Orchestrateur, moment A, D-267.)*
-- Pour l. 504 (attendu `[]`), une attente qui réussit tout de suite ne prouve rien : attendre d'abord un état positif (par exemple le bouton « Souligné » à `aria-pressed="false"` après le Ctrl+U, l. 505, déjà lu par `toHaveAttribute`), puis lire le souligné. *(Orchestrateur, moment A, D-267.)*
+- Pour l. 504 (attendu `[]`), une attente qui réussit tout de suite ne prouve rien, et `aria-pressed="false"` (l. 505) n'est pas une
+  preuve que le Ctrl+U a été traité : la preuve est portée par l'attente de la l. 513 (`['mot']`, qui exclut « union » : un Ctrl+U
+  tardif sur « union » la ferait échouer), ou par une marque réellement produite par le Ctrl+U, si la session en trouve une.
+  *(Orchestrateur, moment A, D-267.)*
 - Ce sont des **attentes d'état**, pas des retentatives : ni `retries`, ni délai fixe, ni second Ctrl+U. *(Orchestrateur, moment A, D-267.)*
 
 **Fichiers attribués** : `tests/e2e/editeur-description.spec.ts` (l. 491-543 seulement, essai « relance 1 ») et cette fiche. Aucun fichier du produit,
@@ -474,6 +479,19 @@ aucun passage borné. *(Orchestrateur, moment A, D-267.)*
 - **Mutations (au moins trois)**, pour montrer que l'essai garde sa force : (1) Ctrl+U sur « union » qui souligne (essai rouge) ;
   (2) « mot » souligné avec son espace finale ; (3) frappe soulignée qui perd l'espace entre « deux » et « mots » — chacune faite
   dans le produit, une à la fois, constatée rouge, puis remise. *(Orchestrateur, moment A, D-267.)*
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
 **Chevauchements** : aucun (fichier du chantier). *(Orchestrateur, moment A, D-267.)*
 
