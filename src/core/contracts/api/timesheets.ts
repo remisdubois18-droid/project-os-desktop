@@ -123,6 +123,12 @@ export interface TimesheetReviewPeriodRow {
    * responsable du projet). Absent sinon, et toujours absent dans un espace individuel (le compte y est seul : il vise ses propres temps).
    */
   own?: true;
+  /**
+   * Relance 9 (C1) : en équipe, un visa ou un refus de cette personne sur cette période a été posé **par le compte lié à elle** (compte
+   * délié, visa, compte relié) : il ne compte pas — la période reste « à viser », sans verrou, sans `decidedAt`, `decidedBy` ni `reason` ;
+   * un autre viseur la vise (la ligne sans effet est alors remplacée). Absent sinon, et toujours absent dans un espace individuel.
+   */
+  voided?: true;
 }
 
 /**

@@ -3,12 +3,13 @@
  * projet, lu par tout lecteur ; les états par personne et période, lus par le seul viseur (`canReview`, même droit pour lire et viser : m6).
  * Relance 8 (m4) : chaque geste — changer le réglage, viser, refuser avec un motif, retirer — n'est offert que si le serveur le dit permis
  * (`gestures`) ; l'écran n'inscrit donc aucun refus au Journal. Relance 8 (m3) : en équipe, aucun geste sur ses propres temps (`own`).
+ * Relance 9 (C1) : un visa posé par le compte de la personne sur ses propres temps ne compte pas (`voided`) : l'écran le dit.
  * Aucun classement, aucune alerte sur une personne : une période « à viser » est un travail du viseur.
  */
 import { useState, type FormEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings } from '../../../core/contracts/api/timesheets';
 import { formatAmount } from '../../../core/finance/format';
-import { decisionText, OWN_TIMES_REVIEW, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
+import { decisionText, OWN_DECISION_VOID, OWN_TIMES_REVIEW, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
 import { periodText, reviewStateLabel } from './review';
 
@@ -130,6 +131,12 @@ export function ReviewView(props: ReviewViewProps) {
                       {reviewStateLabel(r.state)}
                       {r.decidedAt && r.decidedBy && (r.state === 'approved' || r.state === 'refused') && <span className="muted small"> — {decisionText(r.state, r.decidedAt, r.decidedBy)}</span>}
                       {r.reason && <span className="small"> — motif : « {r.reason} »</span>}
+                      {r.voided && (
+                        <span className="small" data-timesheets="validation-visa-sans-effet">
+                          {' '}
+                          — {OWN_DECISION_VOID}
+                        </span>
+                      )}
                     </td>
                     {anyGesture && r.own && (
                       <td className="muted small" data-timesheets="validation-propres-temps">
