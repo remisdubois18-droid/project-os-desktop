@@ -402,7 +402,10 @@ tous ses éléments (le Responsable de projet et l’Administrateur) — lit un 
   propres temps, et la trace le dit. Dans un **espace d’équipe**, personne ne vise, ne refuse ni ne retire une décision sur ses propres temps : la
   ligne le dit (« Vos propres temps sont visés par un autre responsable du projet. »), et la période reste « à viser » pour un autre viseur.
   Un visa ou un refus que le compte d’une personne aurait posé sur ses propres temps (compte délié de la personne, puis relié) **ne compte
-  pas** en équipe : la période reste « à viser », sans verrou, la ligne le dit, et un autre viseur la vise ;
+  pas** en équipe : la période reste « à viser », sans verrou, la ligne le dit, et un autre viseur la vise. De même, quand un espace
+  individuel passe en équipe et que votre compte est relié à votre personne, les visas que vous vous étiez posés seul **cessent de verrouiller**
+  (rien n'est retiré) ; avec un seul compte, personne ne peut les reposer. Un poste dont le logiciel est plus ancien refuse la base ainsi
+  migrée (« Cet espace a été créé ou modifié par une version plus récente du logiciel », `WORKSPACE_TOO_NEW`) : mettez ce poste à jour ;
 - **Retirer le visa** : la période redevient « à viser » et se corrige ;
 - **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
   n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
