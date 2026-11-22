@@ -111,7 +111,7 @@ describe('BAO-5 — coût prévu : charge × part × taux appliqué', () => {
     expect(byId(c, 'paul')).toMatchObject({ load: 5, cost: 1500 });
   });
 
-  it('coût par élément : un élément terminé est rendu avec son coût, hors des totaux quand la méthode ne compte pas les terminés ; un élément annulé ou supprimé n’est jamais rendu', () => {
+  it('coût par élément : un élément terminé est rendu avec son coût et compte dans le coût total, pas dans le coût restant (R-a3) ; un élément annulé ou supprimé n’est jamais rendu', () => {
     const open = action({ responsable: 'Marie Durand', charge: 2 });
     const done = action({ responsable: 'Marie Durand', charge: 4 }, { state: 'terminee' });
     const cancelled = action({ responsable: 'Marie Durand', charge: 8 }, { state: 'annulee' });
@@ -119,19 +119,21 @@ describe('BAO-5 — coût prévu : charge × part × taux appliqué', () => {
     const c = cost([open, done, cancelled, deleted], [rate('marie', 100)]);
     expect(c.items.map((i) => [i.itemId, i.cost, i.done, i.counted])).toEqual([
       [open.id, 200, false, true],
-      [done.id, 400, true, false],
+      [done.id, 400, true, true],
     ]);
-    expect(c.total).toEqual({ load: 2, cost: 200, unratedLoad: 0 });
-    expect(byId(c, 'marie')).toMatchObject({ load: 2, cost: 200 });
+    expect(c.total).toEqual({ load: 6, cost: 600, unratedLoad: 0 });
+    expect(c.remaining).toEqual({ load: 2, cost: 200, unratedLoad: 0 });
+    expect(byId(c, 'marie')).toMatchObject({ load: 6, cost: 600, remaining: { load: 2, cost: 200, unratedLoad: 0 } });
   });
 
-  it('méthode qui compte les terminés (`includeDone`) : l’élément terminé entre dans les totaux', () => {
+  it('méthode qui coche « compter les terminés » (`includeDone`) : la case n’a plus d’effet (R-a3) — coût total avec l’élément terminé, coût restant sans', () => {
     const d2: MethodDefinition = structuredClone(def);
     (d2.modules!.finance as { workload: { includeDone?: boolean } }).workload.includeDone = true;
     const done = action({ responsable: 'Marie Durand', charge: 4 }, { state: 'terminee' });
     const c = computeResourceCost(d2, resolveFinanceConfig(d2), [done], { people, parts: new Map(), rates: [rate('marie', 100)] });
     expect(c.items[0]).toMatchObject({ cost: 400, done: true, counted: true });
     expect(c.total.cost).toBe(400);
+    expect(c.remaining).toEqual({ load: 0, cost: 0, unratedLoad: 0 });
   });
 
   it('méthode sans charge configurée : rien n’est calculé, et c’est dit', () => {
