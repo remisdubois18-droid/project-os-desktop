@@ -15,6 +15,8 @@ import type { Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';
+// BAO-8, étape 2 (ajout) : formats et résultat des exports d'écran (contrat de BAO-16), repris tels quels.
+import { SCREEN_EXPORT_FORMATS, type ScreenExportResult } from './documents-exports';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.finance`) */
 
@@ -336,6 +338,21 @@ export const financeParams = {
     unit: z.string().trim().min(1).max(20).nullable().optional(),
     period: z.enum(WORKLOAD_PERIODS).nullable().optional(),
   }),
+  /**
+   * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) : exporte le budget du projet en PDF (A4 paysage) ou en classeur `.xlsx` à
+   * l'emplacement choisi (aide R-41 : jamais dans l'espace ; remplacement seulement avec `overwrite` ; extension imposée).
+   * Le serveur relit le budget (`finance.budget`) et, si `risks` est vrai, les registres des risques (`risks.register`,
+   * tous les risques) **sous les droits du compte** : le fichier ne contient que ce que le compte lit. Un seul document
+   * pour les deux formats ; dans le classeur, un montant est un nombre au format de la devise du budget, une date une date,
+   * un texte reste du texte (D-267, réponse 2). Lecture seule : rien n'est écrit dans l'espace ; jamais captée.
+   */
+  'finance.exportBudget': z.strictObject({
+    projectId: idSchema,
+    format: z.enum(SCREEN_EXPORT_FORMATS),
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+    risks: z.boolean().optional(),
+  }),
 } as const;
 
 export interface FinanceResults {
@@ -345,6 +362,8 @@ export interface FinanceResults {
   'finance.workload': WorkloadSummary;
   'finance.capacities': ResourceCapacity[];
   'finance.setCapacity': ResourceCapacity[];
+  /** BAO-8 : fichier écrit (même forme que les exports d'écran de BAO-16). */
+  'finance.exportBudget': ScreenExportResult;
 }
 
 export type FinanceApi = ModuleApi<typeof financeParams, FinanceResults>;
