@@ -101,8 +101,9 @@ Trois correctifs, chacun livrable seul, dans cet ordre. *(Orchestrateur, moment 
 
 ## Essais attendus (rouges d'abord, puis verts)
 
-1. Export Word : essai nouveau dans `bao9-piece-smtp.test.ts` déjà écrit (`.fails` aujourd'hui) ; un essai à deux fuseaux
-   (`TZ=Europe/Paris` et `TZ=UTC`) qui compare les octets de deux exports à plusieurs secondes d'écart ; e2e `conn-m365-ecrans` et
+1. Export Word : essai nouveau dans `bao9-piece-smtp.test.ts` déjà écrit (`.fails` aujourd'hui) ; un essai qui relit le paquet
+   Word et vérifie que les champs date et heure de chaque entrée du ZIP valent 1980-01-01 00:00 (date `0x0021`, heure `0`), et que
+   deux exports à plusieurs secondes d'écart sont égaux à l'octet ; e2e `conn-m365-ecrans` et
    `bao9-envoi-courriel` sous charge. *(Orchestrateur, moment A, D-267.)*
 2. Conflit : `conflits-libelles` rouge sur la forme actuelle, puis vert ; parcours qualité `equipe-deux-instances` avec un
    trousseau réel (`tests/qualite/avec-trousseau.sh`), captures lues. *(Orchestrateur, moment A, D-267.)*
@@ -110,11 +111,26 @@ Trois correctifs, chacun livrable seul, dans cet ordre. *(Orchestrateur, moment 
    poste le permet (sinon dit « non vérifié »). *(Orchestrateur, moment A, D-267.)*
 
 **Mutations (au moins trois, une à la fois, remises)** : (1) date de l'heure courante rendue à `docxBytes` (l'essai d'égalité
-rougit) ; (2) constante construite en UTC (`Date.UTC(1980, 0, 1)`) : l'essai à `TZ=Europe/Paris` rougit ; (3) `conflictMessage` qui
+rougit) ; (2) constante construite en UTC (`Date.UTC(1980, 0, 1)`) : les champs du ZIP ne valent plus 1980-01-01 00:00 sous
+`TZ=Europe/Paris` ; mutation constatée aussi en comparant les octets d'un export fait sous `TZ=UTC` et d'un autre sous
+`TZ=Europe/Paris` ; (3) `conflictMessage` qui
 garde « modifié » ; (4) ancien message « modifié(s) » non reconnu ; (5) `odb:import` écarté même avec `PROJECT_OS_REQUIRE_ODB=1`.
 *(Orchestrateur, moment A, D-267.)*
 
 ## Règles de la session
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
 - Ne modifie que les fichiers attribués et les passages bornés ci-dessus ; toute autre ligne : demande dans « Demandes au
   coordinateur » de cette fiche.

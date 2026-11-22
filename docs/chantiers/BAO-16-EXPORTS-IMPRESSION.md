@@ -589,7 +589,9 @@ titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
 - `src/renderer/components/chart/model.ts` importe de `src/core/documents/chart-svg.ts` : `chartValueText` (l. 177), `CHART_MISSING`
   (l. 189), `ChartTone` (l. 36) et `ChartUnit` (l. 39), au lieu de les recopier (`ChartTone` l. 14, `ChartUnit` l. 17, `valueText`
   l. 54-63, « — » de `missingText` l. 69). Il garde `tableRows` (l. 79-88) et ses autres aides. `valueText` reste exporté (repris
-  du noyau) : `tests/unit-web/bao-6-graphiques.test.ts` l. 15 l'importe. *(Orchestrateur, moment A, D-267.)*
+  du noyau) : `tests/unit-web/bao-6-graphiques.test.ts` l. 15 l'importe. De même, `model.ts` **réexporte** `ChartTone` et `ChartUnit`
+  (importés du noyau) : `src/renderer/components/chart/colors.ts` l. 5 et `option.ts` l. 14 les importent depuis `model.ts` ; ces deux
+  fichiers ne sont pas touchés. *(Orchestrateur, moment A, D-267.)*
 - Passage sur `UC18.graphiques` (BAO-6 clos, donc COORD) : CH-151. BAO-19 est titulaire des ajouts au modèle de graphique (CH-136) :
   **annonce au journal de la fiche BAO-19 avant le premier commit** (P-6). *(Orchestrateur, moment A, D-267.)*
 
@@ -598,16 +600,22 @@ titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
 - `tests/unit-web/bao-6-graphiques.test.ts` l. 18 importe `budgetCockpitChartModel` depuis `src/core/documents/chart-svg`, puis on
   retire `export { budgetCockpitChartModel };` de `src/renderer/features/finance/BudgetCockpitChart.tsx` l. 10. Rien d'autre dans
   ces deux fichiers. Passage : CH-152 (essai de la coordination ; `BudgetCockpitChart.tsx`, CH-146). *(Orchestrateur, moment A, D-267.)*
+- Le retrait casse aussi `tests/unit-web/bao-16-graphique.test.ts` : il importe `BudgetCockpitChart.tsx` comme `screen` (l. 26) et lit
+  `screen.budgetCockpitChartModel` l. 65 et 102. Ces deux lignes lisent désormais `core.budgetCockpitChartModel` (`core`, l. 25) ; la
+  preuve que l'écran emploie le noyau reste portée par la lecture de la source, l. 66-68. Ce fichier d'essai entre dans le passage
+  de D11 (l. 65 et 102 seulement). *(Orchestrateur, moment A, D-267.)*
 
 ### Fichiers attribués et passages bornés de la relance 6
 
 - Fichiers du chantier : `src/core/documents/chart-svg.ts` (l. 29, 102-117 seulement), `tests/e2e/bao-16-tableau-de-bord.spec.ts`
-  (l. 187-189), `tests/unit/texte-invisibles.test.ts` (nouveau), `tests/unit/bao-16-*.test.ts`, `tests/unit-web/bao-16-*.test.ts`,
-  cette fiche. *(Orchestrateur, moment A, D-267.)*
+  (l. 187-189), `tests/unit/texte-invisibles.test.ts` (nouveau), `tests/unit/bao-16-graphique.test.ts`,
+  `tests/unit-web/bao-16-graphique.test.ts` (dont l. 65 et 102, D11), cette fiche. `tests/unit/bao-16-meteo-marches.test.ts` n'en fait
+  **pas** partie pendant la vague : BAO-7 y ajoute un cas sous CH-153. *(Orchestrateur, moment A, D-267.)*
 - Passages bornés : `src/core/domain/text.ts` (une aide exportée et son commentaire, à la fin du fichier ; rien d'existant
   modifié ; CH-149) ; `src/renderer/features/risks/RisksCockpitCard.tsx` (l. 6, 17-25 ; CH-150) ;
   `src/renderer/components/chart/model.ts` (imports, l. 14-17, 54-70 ; CH-151) ; `tests/unit-web/bao-6-graphiques.test.ts` (l. 18)
-  et `src/renderer/features/finance/BudgetCockpitChart.tsx` (l. 10) (CH-152). Rien d'autre. *(Orchestrateur, moment A, D-267.)*
+  et `src/renderer/features/finance/BudgetCockpitChart.tsx` (l. 10) et `tests/unit-web/bao-16-graphique.test.ts` (l. 65 et 102)
+  (CH-152). Rien d'autre. *(Orchestrateur, moment A, D-267.)*
 - Contrats partagés : aucun. Export anonymisé, rejeu, deux postes : sans objet (aucune donnée gardée). *(Orchestrateur, moment A, D-267.)*
 
 ### Essais attendus
@@ -622,6 +630,19 @@ titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
   variante admis après une lettre ; (3) `Default_Ignorable_Code_Point` retiré de l'aide ; (4) `RisksCockpitCard` revenu à `call`
   (l'e2e compte un refus) ; (5) `valueText` de l'écran rendu différent du noyau (essai d'égalité de `bao-16-graphique`).
   *(Orchestrateur, moment A, D-267.)*
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
 ### Chevauchements
 
