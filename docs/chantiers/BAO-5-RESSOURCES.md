@@ -819,3 +819,89 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   fusion sans forcer ni réécrire l'historique, en gardant le contenu local (`243e9c6` ; arbre vérifié identique avant et après ;
   les 33 fichiers de ces commits existent ici dans leur version intégrée). À l'intégration : le contenu de l'étape 2 est dans
   `5c3dad4` et `c4b5ae2`.
+- 2026-11-22 — **Étape 2, relance 1 : réserve R1 de la relecture de niveau 3** (départ `c54ff5e6` ; à intégrer et à vérifier sur le
+  produit assemblé par l'orchestrateur).
+
+  **UC couverts** : UC-21 (charge partagée), en partie ; aucun UC clos.
+
+  **Décision appliquée** (D-267, question 6 ; choix prudent de la coordination) : sans « Budget et charge » (`resources.project`) sur
+  un projet, la charge partagée n'utilise pas les affectations de ce projet. Sa charge va en entier à la personne du champ, comme
+  avant l'étape 2 ; ni nom ni part d'une personne affectée n'apparaît. Chaque projet suit sa règle.
+
+  **Constat rejoué avant de corriger** : rôle sur mesure `projects` + `items` + `portfolio` ; `resources.project` et
+  `finance.workload` refusés (`FORBIDDEN`) ; la charge partagée rendait pourtant les parts et « Zoé Cachée ».
+
+  **Fait**
+  - `src/backend/modules/portfolio/service.ts`, `workload()` seulement : les affectations sont lues par
+    `forProjectIfReadable` (au lieu de `forProject`) ; un commentaire.
+  - `src/backend/modules/access/service.ts`, `sharedWorkloadOfReadItems` seulement : la décision `resources.project` du compte
+    (`decideFor`, l'aide du fichier) choisit entre les affectations du projet et aucune, pour un projet lu en entier comme pour un
+    projet lu en partie. Aucun import ajouté, aucun droit changé.
+  - Aide de droits, **sans seconde implémentation** : la décision à blanc est celle du module `resources` (`may`,
+    `src/backend/modules/resources/service.ts`, déjà là depuis l'étape 1 ; même décision que `timesheets/service.ts` l. 86 et 363 :
+    `resources.project` sur le projet, sans trace). Le décideur du portefeuille (`portfolio/reads.ts`, hors de mes passages) ne
+    connaît que trois lectures : je n'y ai pas touché. La source des affectations, qui est à ce chantier, reçoit donc une lecture de
+    plus : `ResourceAssignmentsSource.forProjectIfReadable` (`src/core/resources/index.ts`), servie par
+    `readableWorkloadAssignments` (`resources/service.ts`, inscrite dans `resources/index.ts`). `forProject` est inchangé
+    (`finance.workload`, `timesheets` et le recalcul d'`access` le lisent toujours).
+  - **Reste à faire : gardé tel quel.** Il était déjà lisible par `timesheets.summary` ; il compte toujours, à la personne du champ
+    (essai dédié).
+
+  **Fichiers modifiés** : les deux passages bornés ci-dessus ; fichiers du chantier `src/core/resources/index.ts`,
+  `src/backend/modules/resources/service.ts`, `src/backend/modules/resources/index.ts` ; essai nouveau
+  `tests/integration/bao5-etape2-droit.test.ts` ; cette fiche. Non touchés : `portfolio/reads.ts`, guide, `docs/CONTRACTS.md`,
+  DECISIONS, STATUS, registre, `.github/`, essais de BAO-4.
+
+  **Essais** (`tests/integration/bao5-etape2-droit.test.ts`, 7 essais, vrai serveur, entrées du calcul observées)
+  1. rôle sur mesure sans le droit : Marie 14 (Alpha), Paul 5 (Beta) ; pas de « Zoé » ; aucune affectation dans les entrées du
+     calcul ; aucun refus inscrit ;
+  2. oracle : l'Administrateur change les parts (Alpha et Beta), la réponse du compte reste égale en entier ; elle est aussi égale à
+     celle de l'Administrateur une fois toutes les affectations retirées ;
+  3. compte avec « Budget et charge » : parts gardées (Marie 9, Paul 8, Zoé 2) ;
+  4. deux projets, le droit sur Beta seul : Alpha sans part (Marie 14), Beta par part ; changer Alpha ne change rien, changer Beta
+     change la réponse ;
+  5. recalcul d'`access`, Alpha lu en partie sans le droit et Beta lu en entier avec le droit : Alpha sans part, Beta par part ;
+     mêmes entrées dans le module et dans le recalcul ; oracle sur Alpha ;
+  6. recalcul d'`access`, Alpha lu en entier sans le droit et Beta lu en partie sans le droit : aucune part ; oracle ;
+  7. reste réestimé sans le droit : il compte (Marie 13), sans part.
+
+  **Commandes et résultats** (un seul vitest à la fois ; `npm ci` d'abord, le conteneur n'avait aucune dépendance)
+  - Rouge d'abord : `npx vitest run tests/integration/bao5-etape2-droit.test.ts` avant le code → « Tests 6 failed | 1 passed (7) »
+    (le vert est l'essai 3 ; par exemple, essai 7 : attendu Marie 13, reçu Marie 8,5, Paul 8 et « Zoé Cachée » 1,5).
+  - Vert après : même commande → « Test Files 1 passed (1) ; Tests 7 passed (7) ».
+  - **Même résultat que sur `0e4d750c`** : le même fichier, joué sur un arbre de travail à `0e4d750c` → « Tests 4 failed | 3 passed
+    (7) ». Les 3 verts sont les essais 1, 2 et 6 (compte sans le droit, sans reste) : mêmes nombres qu'avant l'étape 2. Les 4 rouges
+    sont ceux qui attendent une part ou un reste (essais 3, 4, 5 et 7), que `0e4d750c` n'avait pas.
+  - Mutations, **8 sur 8 tuées**, sources restaurées (`git status` vide) : (M1) droit ignoré dans `portfolio/service.ts`
+    (`forProject`) → 6 rouges ; (M2) droit ignoré dans `access/service.ts` (décision remplacée par « oui ») → 2 rouges ; (M3)
+    `access`, projet lu en entier servi sans la décision → 1 rouge ; (M4) `access`, projet lu en partie servi sans la décision → 2
+    rouges ; (M5) module `resources`, décision ignorée → 6 rouges ; (M6) module `resources`, décision sur l'espace au lieu du
+    projet → 2 rouges ; (M7) `access`, décision sur l'espace au lieu du projet → 1 rouge ; (M8) excès inverse, affectations retirées
+    à tous → 3 rouges.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` → « Verdict : aucun chevauchement trouvé ».
+  - Suites rejouées en un passage : `npx vitest run bao5- /portfolio res-pers cal-charge /access /acces- bao4- garde` →
+    « Test Files 2 failed | 141 passed | 1 skipped (144) ; Tests 2 failed | 1333 passed | 1 expected fail | 6 skipped (1342) ».
+    **Les 2 rouges** sont ceux de la demande D10 (`tests/integration/bao4-charge.test.ts` et
+    `tests/unit/bao4-charge-reste.test.ts`, ancienne phrase du portefeuille), non touchés ; l'échec attendu est celui de D8.
+  - Produit assemblé : `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao5-ressources.spec.ts tests/e2e/portfolio.spec.ts tests/e2e/res-pers2-suite.spec.ts` → « 5 passed (24.5s) ».
+  - Non rejouées : la suite unitaire entière et la suite d'intégration entière.
+
+  **Texte pour `docs/CONTRACTS.md` § 8 (ORCH l'inscrit)**
+  > 2026-11-22 | `src/core/resources/index.ts` (`ResourceAssignmentsSource.forProjectIfReadable` ajoutée : les affectations du
+  > projet seulement si le compte de l'appel lit `resources.project` sur ce projet, sinon aucune ; `forProject` inchangé) | BAO-5
+  > étape 2, relance 1 (D-267, question 6 ; réserve R1).
+
+  **Phrase proposée pour le guide 06** (à ajouter au paragraphe « Charge partagée du portefeuille » ; ORCH la place) :
+  > Les parts d'affectation d'un projet n'y sont comptées que pour un compte qui lit « Budget et charge » de ce projet ; sinon la
+  > charge de l'élément va en entier à la personne de son champ.
+
+  **Limites**
+  - Deux comptes peuvent donc lire deux répartitions différentes de la même charge partagée (avec ou sans le droit) ; l'écran ne
+    le dit pas. Le total par projet reste le même, sauf arrondi par part.
+  - Aucun parcours e2e avec le rôle sur mesure : preuve par l'essai d'intégration contre le vrai serveur.
+  - Un essai qui fabrique sa propre source d'affectations doit fournir la lecture nouvelle (aucun dans l'arbre : `typecheck` passe).
+  - Les deux essais de BAO-4 restent rouges jusqu'à l'intégration (D10, à la coordination).
+
+  **Décisions encore ouvertes** : questions 1 à 8 ; demandes D1 à D12, inchangées. Aucune demande nouvelle.
