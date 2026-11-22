@@ -86,6 +86,12 @@ export function cleanReason(reason: string): string | null {
 
 const day = (at: string): string => formatDateFr(toIsoDate(new Date(at)));
 
+/**
+ * Relance 8 (m3, décision de la coordination en attendant le sujet « équipe et droits ») : en équipe, nul ne vise, ne refuse ni ne
+ * retire une décision sur ses propres temps ; seul (espace individuel), il le fait.
+ */
+export const OWN_TIMES_REVIEW = 'Vos propres temps sont visés par un autre responsable du projet.';
+
 /** Phrase du verrou, dite par le refus d'une saisie et à l'écran. */
 export function lockMessage(approvedAt: string, approvedBy: string): string {
   return `Période visée le ${day(approvedAt)} par ${approvedBy} : demandez le retrait du visa.`;
