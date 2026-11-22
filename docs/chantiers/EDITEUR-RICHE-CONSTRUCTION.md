@@ -535,6 +535,14 @@ aucun passage borné. *(Orchestrateur, moment A, D-267.)*
    phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien » ; **aides ajoutées à
    `rich-text.ts` hors des lignes nommées par le passage** (`WORD`, `BLANK`, `signBefore`, `signAt`, `ADDRESS_STOP`,
    `underlineClose` ; en relance 1, le type importé `SafeRichLink` et la variable `addressLink` de `parseSpans`).
+7. **EDITEUR-D8 — essai « relance 1 » : instable malgré les attentes d'état, cause probablement dans le produit (relance D-267).**
+   Constats [V, sorties de cette session] : (a) après Ctrl+U sur « union » (sélection réellement prise), le bouton « Souligné »
+   reste `aria-pressed="true"` alors que rien n'est souligné (échec constant dès que l'on attend la sélection de l'éditeur) ;
+   (b) en rejouant, deux échecs différents, sans charge : Ctrl+U sur `'mot '` souligne « fin » au lieu de « mot » ; la frappe
+   soulignée « deux mots » ne se souligne pas. Lecture [H] : l'éditeur relit la sélection du DOM à `selectionchange`, et le format
+   « en attente » du curseur peut se perdre ou se poser sur une autre sélection si le clavier va plus vite. À examiner côté produit
+   (hors de ma fiche, niveau 2 « essai seul »). Proposé : confier à un chantier produit l'état du format en attente.
+
 6. **EDITEUR-D7 — `tests/unit/access.test.ts`** : plafond des « toujours permises » passé de 85 à 86 (passage accordé) ; la
    valeur est à recaler à l'intégration si un autre chantier de la vague y touche.
 
@@ -957,3 +965,17 @@ dépôt) pour lire le découpage de l'ancien exemple.
   `[` non fermé devant une marque ; un italique collé à un gras. Dit au guide (« Pas d'échappement »), non corrigé ici.
 - Décisions ouvertes inchangées : questions 2 et 3 au propriétaire ; D2 à D7 à la coordination ; preuve sur le produit assemblé
   par l'orchestrateur.
+
+### 2026-11-22 — relance D-267 (moment A) : essai « relance 1 », **non clos**
+
+Partie de `0e4d750c`. Fichier touché : `tests/e2e/editeur-description.spec.ts` (essai « relance 1 » seulement) ; cette fiche.
+
+**Fait** [V] : lectures uniques (l. 504, 513, 522, 543) remplacées par `expect.poll(underlined)` ; avant chaque Ctrl+U sur sélection
+au clavier, attente de la sélection voulue (`'union'`, `'mot '` avec son espace) par `expect.poll` puis deux images
+(`selectionchange` passé). Prise de `npm ci` + `node scripts/build.mjs` : « Build terminé ».
+**Retiré** : l'assertion `aria-pressed="false"` après Ctrl+U sur « union » (elle est constamment « true » quand la sélection est
+prise ; non preuve selon la fiche ; voir EDITEUR-D8).
+**Résultats réels** : avant mes changements d'attente, 2 passes à vide vertes (7/7), mais sous charge 2 échecs sur 3. Avec les
+attentes : échecs intermittents, y compris sans charge (3 échecs distincts, voir D8). **L'essai n'est donc PAS prouvé stable ;
+je ne l'annonce pas vérifié.** Mutations (union / « mot » + espace / espace de « deux mots ») : **non faites**. `typecheck`,
+`lint:boundaries` : non rejoués. Aucun code du produit changé.
