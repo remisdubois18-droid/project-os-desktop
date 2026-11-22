@@ -700,3 +700,32 @@ les emploie, pour mesurer et essayer le clavier.
 **Points ouverts.** Demande 6 (`bao13`, rouge après l'étape 2), Demande 7 (texte d'exception de la garde), question 4
 (deux onglets « Documents »).
 - 2026-11-20 — **Annonce P-6 (coordination)** : BAO-22 (relance D-264) reçoit un **passage borné** sur `tests/e2e/onglets-plus.spec.ts` l. 37 (liste `TOUS` de la méthode simple : « Analyses » retiré, l'onglet « Analyses » n'étant plus présent par défaut sur les méthodes simples) ; rien d'autre dans ce fichier. Question 4 répondue (D-264, D-265) et transférée à `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`. *(Orchestrateur, moment A, D-265, après relecture.)*
+- 2026-11-22 — **Relance D-267 (moment A, ORCH) — M1 et aide d'essai.** Niveau 2, aucun UC, aucun contrat. Base `0e4d750c`.
+  - **M1 (fait, vérifié).** `ProjectTabBar.tsx` : l'effet de focus tourne à chaque rendu, consomme la valeur en attente et ne
+    rend le focus que si `active` est l'onglet voulu ; sinon la valeur est effacée (le focus ne saute plus). `onClose` garde son
+    effacement. Essai e2e ajouté, `onglets-plus.spec.ts` : « M1 (D-267) » (choix dans « Plus », garde annulée, fenêtre élargie,
+    clic sans focus sur l'onglet, « Quitter sans enregistrer » : le focus ne saute pas). **Rouge avant** (ancien effet) :
+    `expect(locator).not.toBeFocused() failed … Received: focused` sur `view:decisions`. **Vert après** ; l'essai « clavier »
+    (garde acceptée : l'onglet prend le focus) reste vert.
+  - **Cause de `fin-b1` (non confirmée).** Rejeu unique, avant correction, `--trace on`, sous charge (12 boucles actives sur
+    4 cœurs, `fin-b1-cout-references.spec.ts` : **passé**, 9,4 s). Trace lue : 83 étapes clic/`expect`, la plus longue 437 ms (un
+    clic), aucun tour de `toPass` au-delà de 384 ms ; l'instabilité n'est **pas reproduite**, donc ni confirmée ni exclue. Les
+    corrections ci-dessous sont celles que la fiche demande ; elles ne sont pas prouvées comme la cause.
+  - **Aide d'essai (fait).** `tests/e2e/helpers/onglets-projet.ts` : `CLIC_MS = 2_000` sur les trois clics de `toPass` (onglet,
+    bouton « Plus », entrée) ; message d'échec : « onglets de la barre : … ; entrées du menu « Plus » : … » (`entreesPlusLues`
+    ouvre le menu, le lit, le referme ; fonction ajoutée à côté de `ErreurDefinitive`, l. ~61, juste hors des passages 53-58 et
+    86-127). Essai de l'aide : `tests/e2e/onglets-plus-aide.spec.ts` (navigateur seul, page minimale) — clic bloqué par un
+    calque retiré au 2ᵉ `count()` de la liste (page enveloppée), et message d'erreur.
+  - **Mutations.** (1) effacement M1 retiré (ancien effet) : tuée, essai M1 rouge. (3) `click()` sans délai : tuée,
+    `Timeout 15000ms exceeded while waiting on the predicate`, essai « clic bloqué » rouge (15,2 s). (4) message sans les entrées
+    du menu : tuée, `Expected substring: "entrées du menu « Plus » : …"`. **(2) `onClose` qui n'efface plus rien : SURVIT** (4 essais
+    `onglets-plus` verts) : avec l'effet consommé à chaque rendu, l'effacement de `onClose` ne change plus rien d'observable
+    (un onglet n'entre dans la barre ou n'est ouvert que par un rendu, qui efface déjà). Point ouvert pour la coordination :
+    soit accepter la survie (équivalente), soit retirer l'effacement de `onClose` (code mort), soit un autre découpage ; non
+    tranché ici.
+  - **Vérifié (sorties réelles).** `npm run typecheck` ; `npm run lint:boundaries` (« conformes ») ; vitest
+    `onglets-plus-composant`, `onglets-plus-regle`, `onglets-projet-garde` : 3 fichiers, 25 essais passés. Après
+    `node scripts/build.mjs`, e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `onglets-plus`, `onglets-plus-aide`,
+    `fin-b1-cout-references`, `ux-garde-sortie`, `tranche1`, `ux-six-familles` : 14 passés.
+  - **Limites.** Cause de `fin-b1` non reproduite (un seul rejeu, comme demandé). La garde `onglets-projet-garde` a refusé
+    deux accès directs dans mes essais (`[data-tab`, `[role=tab]`) : réécrits sans ces sélecteurs, garde non modifiée.
