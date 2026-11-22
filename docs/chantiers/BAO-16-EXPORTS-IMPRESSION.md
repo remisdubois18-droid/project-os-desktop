@@ -753,6 +753,13 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
    sections. **Proposition appliquée en attendant** : pas de compte rendu en Excel (page web et Word seulement) ;
    Excel pour le tableau de bord et le portefeuille.
 
+5. **(Relance 6, D12, 2026-11-22) Emoji sans ZWJ refusés par la règle D-267 : faut-il les admettre ?** La règle admise
+   (ZWJ entre deux pictogrammes, U+FE0E et U+FE0F juste après un pictogramme, tout autre ignorable refusé) refuse encore
+   deux familles d'emoji courants : les touches (« 1 » U+FE0F U+20E3 : sélecteur après un chiffre, pas un pictogramme) et
+   les drapeaux de régions (U+1F3F4 suivi d'étiquettes U+E0000 à U+E007F, ex. drapeau d'Angleterre ; étiquettes
+   ignorables). **Proposition** : les garder refusés (rares dans un libellé de projet ; l'aide reste stricte) ; à
+   rouvrir si un utilisateur en a besoin. Aucune règle appliquée au-delà de D-267.
+
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-259).
@@ -1505,3 +1512,61 @@ dans le composant (mutation « note figée sur la lecture anticipée ») n'est p
   (montant en euro, date, pourcentage, texte) ; le rendu des autres appelants (tableau de bord, portefeuille) ne change pas, essai
   d'égalité à l'octet à l'appui. CH-160. *(Orchestrateur, moment A, D-267.)*
 - La relance 6 de BAO-16 (D12, D9, D10, D11) ne touche ni l'un ni l'autre de ces passages. *(Orchestrateur, moment A, D-267.)*
+
+### 2026-11-22 — session BAO-16, relance 6 (D-267) : D12, D9, D10, D11 — sur `claude/bao-16-exports`
+
+Partie de `0e4d750c` (tête de `claude/scr-integration`). UC-15, UC-18 : aucun UC clos.
+
+- **D12 — fait.** `hasInvisibleChar(value, { tab?, lineBreaks? })` ajoutée à la fin de `src/core/domain/text.ts` (rien
+  d'existant modifié) : contrôles `\p{Cc}` (tabulation et U+000A / U+000D seulement avec l'option), U+2028, U+2029, marques et
+  isolats de direction, `\p{Default_Ignorable_Code_Point}`, `\p{Noncharacter_Code_Point}`, moitiés isolées. Règle des emoji
+  (D-267, réponse 1, lecture 1 et proposition d'ORCH) : ZWJ seulement entre deux pictogrammes, avec au plus un sélecteur
+  U+FE0E / U+FE0F ou un modificateur de teinte entre le premier et lui ; U+FE0E / U+FE0F seulement juste après un pictogramme.
+  `chart-svg.ts` importe l'aide, retire `INVISIBLE` et son commentaire ; phrase du refus inchangée ; le refus « caractère de
+  contrôle » (`CONTROL_CHARS`) reste avant. Copies listées dans la section de la relance : non touchées.
+- **D9 — fait.** `RisksCockpitCard.tsx` lit `risks.register` par `callIfAllowed` ; `null` → « Votre compte ne lit pas les
+  risques de ce projet. ». L'e2e `bao-16-tableau-de-bord` ne donne plus `'risks'` à Lou (commentaire retiré).
+- **D10 — fait.** `chart/model.ts` importe du noyau `chartValueText`, `CHART_MISSING`, `ChartTone`, `ChartUnit` ;
+  `valueText = chartValueText` (toujours exporté) ; `ChartTone` / `ChartUnit` réexportés ; `missingText` emploie
+  `CHART_MISSING` ; `tableRows` inchangé. Annonce P-6 écrite au journal de BAO-19 avant le premier commit.
+- **D11 — fait.** `bao-6-graphiques.test.ts` l. 18 importe du noyau ; réexport retiré de `BudgetCockpitChart.tsx` ;
+  `tests/unit-web/bao-16-graphique.test.ts` l. 102 lit `core.budgetCockpitChartModel`.
+
+**Écarts annoncés (à accepter ou refaire à la fusion)**
+- `chart-svg.ts` : l'import est ajouté à la ligne existante `import { plural } from '../domain/text';` (l. 30, juste hors de
+  la borne « l. 29 ») plutôt qu'en import double du même module.
+- `tests/unit-web/bao-16-graphique.test.ts` l. 65 : au lieu de `expect(core.budgetCockpitChartModel).toBe(core.budgetCockpitChartModel)`
+  (toujours vrai), la ligne vérifie `expect(screen).not.toHaveProperty('budgetCockpitChartModel')` : preuve que le réexport est
+  retiré ; l'emploi du noyau reste prouvé par la lecture de la source (l. 66-68).
+
+**Fichiers** : `src/core/domain/text.ts`, `src/core/documents/chart-svg.ts`, `src/renderer/features/risks/RisksCockpitCard.tsx`,
+`src/renderer/components/chart/model.ts`, `src/renderer/features/finance/BudgetCockpitChart.tsx`,
+`tests/unit/texte-invisibles.test.ts` (nouveau), `tests/unit/bao-16-graphique.test.ts` (cas D12), `tests/unit-web/bao-16-graphique.test.ts`
+(l. 65, 102), `tests/unit-web/bao-6-graphiques.test.ts` (l. 18), `tests/e2e/bao-16-tableau-de-bord.spec.ts` (l. 187-189),
+`docs/chantiers/BAO-19-AGILE.md` (annonce P-6), cette fiche.
+
+**Rouges d'abord (sortie relevée)**
+- `vitest tests/unit/texte-invisibles.test.ts tests/unit/bao-16-graphique.test.ts` : « Failed Tests 22 » (aide absente ; « titre
+  Équipe 👨‍👩‍👧: expected 'VALIDATION' to be 'accepté' »).
+- e2e `bao-16-tableau-de-bord` sans `'risks'` pour Lou : « 1 failed », refus reçu `[ "risks.register" ]`.
+
+**Verts**
+- `npm run typecheck` : sortie sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `vitest texte-invisibles, bao-16-graphique, text-normalisation, text-plural` : « Test Files 4 passed », « Tests 65 passed ».
+- `vitest unit-web/bao-6-graphiques, unit-web/bao-16-graphique` : « 2 passed », « Tests 64 passed ».
+- `vitest unit-web/bao-6-echarts-rendu, bao19-graphique-modele, bao19-textes, bao8-prevision-ecran` : « Tests 24 passed » ;
+  `raid-onglet, bao-16-disposition, ux-gains-rapides, m1-mots-ecrans` : « Tests 155 passed ».
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `bao-16-tableau-de-bord`,
+  `risks`, `cockpit`, `bao-6-graphiques` : « 6 passed (28.3s) » ; après les mutations, rebuild et `bao-16-tableau-de-bord` : « 2 passed ».
+
+**Mutations (une à la fois, fichier remis, chacune tuée)**
+1. ZWJ admis partout : 4 rouges (dont « ZWJ refusé entre deux lettres… »).
+2. Sélecteur admis après une lettre : 2 rouges.
+3. `Default_Ignorable_Code_Point` retiré : 3 rouges.
+4. `RisksCockpitCard` revenu à `call` (rebuild) : e2e « 1 failed », refus `risks.register`.
+5. `valueText` de l'écran différent du noyau : `unit-web/bao-16-graphique` « 2 failed » (« mêmes textes de valeurs que l’écran
+   pour chaque unité », « tableau équivalent… »).
+
+**Limites** : touches (« 1️⃣ ») et drapeaux de régions encore refusés (question 5) ; les autres copies locales restent à
+migrer une par une (liste de la relance, plus `backend/workspace/layout.ts`) ; pas de jsdom : la phrase `null` de l'encart des
+risques n'est pas rendue par un essai unitaire, elle est prouvée par l'e2e (aucun refus) et par lecture de la source.
