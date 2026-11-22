@@ -215,6 +215,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'timesheets.entries_set': 'Temps passés saisis',
   'timesheets.remaining_set': 'Reste à faire réestimé',
   'timesheets.person_erased': 'Temps d’une personne retirée effacés',
+  // Validation des temps (BAO-4, relance D-264 R-c, demande R-c-D1 ; libellé ajouté par la coordination, D-266) : aucun état ni motif.
+  'timesheets.review_set': 'Validation des temps : réglage changé',
   // Fichier du projet repris dans cet espace (F1A) : genre d'élément `project_file`.
   received: 'Fichier du projet reçu',
   // Dépôt du fichier du projet dans le dossier partagé (F2) : genre `project_file_out` ; le libellé du genre (`KIND_ACTION_LABELS`) a priorité.
