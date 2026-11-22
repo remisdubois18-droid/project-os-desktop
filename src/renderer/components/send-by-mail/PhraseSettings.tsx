@@ -19,9 +19,10 @@
  * Après un enregistrement réussi (relance 2 de R-2), le champ garde ce qui vient d'être écrit : la réponse `{ body, rev }`
  * tient lieu de ce niveau jusqu'au retour d'une relecture aussi récente (`phrasesShown`), sans repasser par l'ancienne phrase.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { MailPhrases, MailPhraseWrite } from '../../../core/contracts/api/mailsend';
-import { chosenMinutesPhrase, MINUTES_MAIL_PHRASES, MINUTES_PHRASE_SOURCE_LABELS, minutesPhraseProblem, type MinutesPhraseSettings, type MinutesPhraseSource } from '../../../core/connectors/send-choice';
+import { COMMUNICATION_VARIABLES } from '../../../core/communications';
+import { chosenMinutesPhrase, MINUTES_MAIL_PHRASES, MINUTES_MAIL_VARIABLES, MINUTES_PHRASE_SOURCE_LABELS, minutesPhraseProblem, type MinutesPhraseSettings, type MinutesPhraseSource } from '../../../core/connectors/send-choice';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -31,9 +32,28 @@ import './send-by-mail.css';
 
 export type PhraseLevel = 'workspace' | 'project';
 
-/** Phrase de la règle d'écriture à crochets et de la liste fermée (v2), dite près du champ. */
+/**
+ * Règle d'écriture à crochets et de la liste fermée (v2), dite près du champ. Les variables ne sont pas nommées ici : elles
+ * se choisissent par leur libellé (`PhraseVariables`), comme dans l'onglet « Communications » ; seul le modèle « {{nom}} » est montré.
+ */
 export const PHRASE_SYNTAX_HELP =
-  'Variables permises : {{projet}}, {{reunion}}, {{version_compte_rendu}}, {{date}} ; toute autre variable est refusée. Un morceau entre crochets, par exemple [ « {{reunion}} »], disparaît quand une de ses variables n’a pas de valeur ; les crochets qui entourent une variable ne sont jamais envoyés. Hors crochets, une variable sans valeur est retirée seule, jamais remplacée par « à compléter ».';
+  'Toute autre valeur que celles proposées est refusée. Un morceau entre crochets, par exemple [ « {{nom}} »], disparaît quand une de ses valeurs n’a pas de valeur ; les crochets qui entourent une variable ne sont jamais envoyés. Hors crochets, une valeur sans contenu est retirée seule, jamais remplacée par « à compléter ».';
+
+/** Libellé d'une variable : celui des communications (`COMMUNICATION_VARIABLES`), jamais une seconde liste. */
+export function phraseVariables(): { name: (typeof MINUTES_MAIL_VARIABLES)[number]; label: string; description: string }[] {
+  return MINUTES_MAIL_VARIABLES.map((name) => {
+    const v = COMMUNICATION_VARIABLES.find((c) => c.name === name);
+    return { name, label: v?.label ?? name, description: v?.description ?? '' };
+  });
+}
+
+/** Insère `{{nom}}` à la position du curseur du champ (ou à la fin) ; le jeton est exact, seul le bouton porte le libellé. */
+export function insertToken(text: string, name: string, at: number | null, end: number | null): { text: string; caret: number } {
+  const token = `{{${name}}}`;
+  const from = at ?? text.length;
+  const to = end ?? from;
+  return { text: text.slice(0, from) + token + text.slice(to), caret: from + token.length };
+}
 
 /** Avis après lequel les réglages sont à relire : une phrase réglée (ici ou reçue d'un autre poste), un compte ou un droit changé. */
 export function phraseNotice(notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): boolean {
@@ -106,6 +126,7 @@ export function PhraseSettingsForm(props: {
   initialDraft?: PhraseDraft | null;
 }) {
   const uid = useId();
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const words = LEVEL_WORDS[props.level];
   const view = phraseView(props.level, props.phrases);
   // `null` : texte non touché, il montre la phrase réglée à ce niveau, sinon la phrase de repli (point de départ). Une phrase
@@ -133,8 +154,26 @@ export function PhraseSettingsForm(props: {
       {props.canSet ? (
         <>
           <FormField label="Phrase" htmlFor={`${uid}-body`} hint={PHRASE_SYNTAX_HELP}>
-            <textarea id={`${uid}-body`} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />
+            <textarea id={`${uid}-body`} ref={bodyRef} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />
           </FormField>
+          <div className="send-mail-actions" role="group" aria-label="Insérer une valeur" data-mailsend-phrase-variables>
+            <span className="small">Insérer une valeur :</span>
+            {phraseVariables().map((v) => (
+              <Button
+                key={v.name}
+                size="sm"
+                title={v.description}
+                onClick={() => {
+                  const el = bodyRef.current;
+                  const next = insertToken(shown, v.name, el ? el.selectionStart : null, el ? el.selectionEnd : null);
+                  setDraft(next.text);
+                  el?.focus();
+                }}
+              >
+                {v.label}
+              </Button>
+            ))}
+          </div>
           {view.own === null && draft === null && (
             <p className="small" data-mailsend-phrase-start>
               Rien n’est réglé ici : le champ montre la {MINUTES_PHRASE_SOURCE_LABELS[view.fallback.source]}, point de départ à modifier.
