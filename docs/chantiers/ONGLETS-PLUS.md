@@ -306,8 +306,23 @@ Deux points : M1 (focus en attente, ouvert au registre) et l'essai `fin-b1` inst
 - Puis verts : `onglets-plus*` (unit-web et e2e), `tests/unit/onglets-projet-garde.test.ts`, `fin-b1-cout-references`, et trois e2e
   qui emploient le menu « Plus » au choix de la session. *(Orchestrateur, moment A, D-267.)*
 - **Mutations (au moins trois)** : (1) l'effacement ajouté pour M1 retiré ; (2) `onClose` qui n'efface plus rien ; (3) `click()`
-  sans délai rétabli dans l'aide (l'essai de l'aide qui force un clic bloqué rougit, ou la trace le montre) ; (4) message d'erreur
+  sans délai rétabli dans l'aide : un essai de l'aide (page de l'essai où le premier clic est bloqué, par exemple un calque posé sur
+  l'onglet puis retiré) montre que le tour suivant de `toPass` constate le clic bloqué et réussit ; sans le délai de 2 s, l'essai
+  rougit ; (4) message d'erreur
   sans les entrées du menu « Plus ». *(Orchestrateur, moment A, D-267.)*
+
+**Règles de la session (D-267)** *(Orchestrateur, moment A, D-267.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
 ### Chevauchements
 
