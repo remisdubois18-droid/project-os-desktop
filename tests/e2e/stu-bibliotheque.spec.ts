@@ -5,10 +5,14 @@
  * alimentés par la méthode ; un projet Cycle en V démarre aux Exigences ; tout est conservé après redémarrage ; un compte
  * observateur (Olga) consulte la bibliothèque sans pouvoir ajouter.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+
+/** Carte d'une version précise de la fenêtre « Méthodes prêtes à l'emploi » : un seul élément (mode strict). */
+const carte = (list: Locator, cle: string, version: string) =>
+  list.locator(`[data-library="${cle}"]`).filter({ has: list.page().getByRole('heading', { name: new RegExp(`v${version.replace(/\./g, '\\.')}$`) }) });
 
 test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', async () => {
   const s = sandbox();
@@ -34,11 +38,11 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(26); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) : les assertions par clé lisent la première entrée, la 1.0.0
-  await expect(list.locator('[data-library="pret.services"]').first()).toContainText('Services et changements (inspirée d’ITIL®)');
-  await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
-  await expect(list.locator('[data-library="pret.etapes"]').first()).toContainText('Pas encore dans l’espace');
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).first().click();
+  await expect(list.locator('[data-library]')).toHaveCount(26); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) : les assertions par clé visent la carte de la 1.0.0
+  await expect(carte(list, 'pret.services', '1.0.0')).toContainText('Services et changements (inspirée d’ITIL®)');
+  await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
+  await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Pas encore dans l’espace');
+  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Scrum : itérations courtes');
   await expect(page.locator('[data-origin="pret"]')).toHaveText('Prête à l’emploi');
@@ -47,12 +51,12 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await expect(list.locator('[data-library="pret.iterations_courtes"]').first()).toContainText('Déjà dans l’espace');
+  await expect(carte(list, 'pret.iterations_courtes', '1.0.0')).toContainText('Déjà dans l’espace');
   // Seule la 1.0.0 est ajoutée : la 2.0.0 et la 2.1.0 (D-265) de même nom restent proposées.
   await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v1.0.0', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.0.0', exact: true })).toHaveCount(1);
   await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes » v2.1.0', exact: true })).toHaveCount(1);
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Cycle en V »' }).first().click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Cycle en V » v1.0.0', exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
@@ -155,7 +159,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const olgaList = page.getByRole('dialog').getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(olgaList.locator('[data-library="pret.cycle_v"]').first()).toContainText('Déjà dans l’espace');
+  await expect(carte(olgaList, 'pret.cycle_v', '1.0.0')).toContainText('Déjà dans l’espace');
   await expect(page.getByRole('dialog')).toContainText('il n’a pas le droit de les ajouter');
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Ajouter à l’espace/ })).toHaveCount(0);
   await app.close();

@@ -163,7 +163,7 @@ coordinateur).
 
 **Méthodes prêtes à l’emploi…** (rubrique « Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez » de la galerie) présente des méthodes complètes, inspirées des approches les plus
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
-**Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
+**Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
 d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
