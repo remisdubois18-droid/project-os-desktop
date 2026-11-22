@@ -695,11 +695,14 @@ export class PortfolioService {
     // CAL-l (D-183 (3), D-184 QL-5) : un projet que ce poste tient par un prêt compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
     // BAO-5 étape 2 : affectations (clé du module `resources`) et restes à faire (clé du module `timesheets`, D15 de BAO-4) de chaque projet vu, comme
     // `finance.workload`. Projet vu en partie : les seules affectations et les seuls restes des éléments lus — rien d'un élément non lu n'entre dans le calcul.
+    // Relance 1 (D-267, question 6) : les affectations d'un projet n'entrent que si le compte lit « Budget et charge » de ce projet (`resources.project`,
+    // décidé à blanc par le module `resources`, comme la feuille de temps pour le prévu des autres) ; sinon la charge se répartit sans elles, et ni nom ni
+    // part n'apparaît. Les restes à faire restent lus (ils le sont déjà par `timesheets.summary`).
     const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
     const remainingOf = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
     const projects = seen.map(({ project, items, whole }) => {
       const read = whole ? null : new Set(items.map((i) => i.id));
-      const all = assignmentsOf.forProject(project.id);
+      const all = assignmentsOf.forProjectIfReadable(project.id);
       return {
         project: project as Project,
         def: cache.def(project),
