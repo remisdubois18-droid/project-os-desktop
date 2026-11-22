@@ -434,8 +434,9 @@ BAO-16 intégrées). Rien n'est construit ici. **Étape 2 : niveau 1, Opus 5.5, 
   zone CF) accepte déjà des nombres (`appended: (string | number)[][]`, l. 34), mais le style d'une cellule ajoutée vient d'une
   ligne modèle par colonne (`styleFrom`, l. 37-38), et `minimalWorkbook` (l. 342-351) n'a qu'un style sans format. Un format euro,
   date ou pourcentage par cellule demande donc soit des styles écrits par `print-workbook.ts` lui-même dans `xl/styles.xml` et un
-  attribut de style par cellule, soit une demande à CF. Si `xlsx-sheet.ts` doit changer : **demande au coordinateur**, rien n'est
-  modifié en zone CF dans cette étape. *(Orchestrateur, moment A, D-267.)*
+  attribut de style par cellule, soit une demande à CF. **Choix de la coordination** : les styles (euro, date, pourcentage) sont écrits
+  par `print-workbook.ts` lui-même, dans le passage additif CH-160, sans changer le rendu des autres appelants. Si `xlsx-sheet.ts` doit
+  quand même changer : **demande au coordinateur**, rien n'est modifié en zone CF dans cette étape. *(Orchestrateur, moment A, D-267.)*
 - La règle « un seul `PrintDocument` pour le classeur et le PDF » tient : le PDF écrit le texte mis en forme (`formatAmount`), le
   classeur la valeur typée de la même cellule. *(Orchestrateur, moment A, D-267.)*
 
