@@ -546,6 +546,13 @@ Raison du niveau : **droits d'accès** (qui vise, qui règle) et **données pers
    `timesheets.setFor` sur le projet** (Responsable de projet, Administrateur) — aucun champ « chef de projet » d'une méthode n'est
    une règle, aucun rôle n'est changé. Il vise **une personne et une période** finie. Seul, sur son poste, il vise aussi ses propres
    temps (**proposition appliquée en attendant** ; la trace du visa, qui et quand, le dit). *(Orchestrateur, moment A, D-265, après relecture.)* Rien de plus en équipe (sujet renvoyé).
+   **« Seul » (relance 8, m3, décision de la coordination en attendant le sujet « équipe et droits »)** : l'**espace individuel**, c'est-à-dire
+   un espace **pas passé en équipe** — `access.status().team` faux (réglage `team` de `access_settings`), déjà lu par le module dans
+   `Caller.team` (`timesheets/index.ts`, `caller()`) et par `selfOf` ; aucune autre notion n'est ajoutée (CH-12). Un espace « partagé »
+   n'existe qu'en équipe : la synchronisation l'exige (`sync/service.ts`, `requireTeam`). Seul : le compte vise, refuse et retire sur ses
+   propres temps. **En équipe** : `approve`, `refuse` et `unapprove` sur les temps de la personne rattachée au compte de l'appel sont refusés
+   (`FORBIDDEN`, « Vos propres temps sont visés par un autre responsable du projet. », sans trace) ; la période reste où elle est (« à viser »
+   pour un autre viseur) ; la ligne du tableau porte `own: true` et l'écran n'y offre aucun geste. *(Session BAO-4, relance 8.)*
 3. **États** d'une (personne, période) : « ouverte » (période en cours ou à venir), « à viser » (période finie, au moins un temps,
    sans visa : visible au viseur seulement, jamais une alerte sur la personne), « visée » (par qui, quand). « Retirer le visa »
    (même droit) la rend « à viser ». **Une période sans aucun temps n'est pas visable** (refus avec une phrase ; **proposition appliquée en attendant**). *(Orchestrateur, moment A, D-265, après relecture.)*
@@ -920,6 +927,11 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
 - **R-c-D2 — pour information, zone des droits** : un rôle « Responsable de projet » ou « Administrateur » déjà créé porte `timesheets.approve`
   par sa nature (écriture de l'espace, ou « tout ») : rien à verser. Un rôle sur mesure qui doit viser reçoit « Viser les temps » **et** « Saisir les
   temps d'une autre personne » (groupe « Budget et charge ») ; le guide le dit.
+
+- **R8-D1 — `docs/CONTRACTS.md` § 8**, ligne à inscrire : « 2026-11-21 | `src/core/contracts/api/timesheets.ts` (relance 8) :
+  `TimesheetReviewSettings.gestures` (`settings`, `approve`, `refuse`, `unapprove` : gestes permis au compte, décidés à blanc) ;
+  `TimesheetReviewPeriodRow.own` (en équipe, période de la personne du compte : aucun geste) ; type `TimesheetReviewGestures` | BAO-4 |
+  ajout compatible ». Aucun autre consommateur que l'écran du chantier (`ReviewView.tsx`).
 
 ## Questions au propriétaire
 
@@ -1809,3 +1821,57 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     chargement ou après un geste ; le libellé Journal de `timesheets.review_set` manque (R-c-D1) ; le motif tapé est perdu si le refus échoue (le
     formulaire se ferme à l'envoi) ; fusion de visas : règle de la fiche appliquée, aucune trace de ce qui a été retiré.
   - **Demandes** : R-b-D1, R-b-D2, R-c2, R-c-D1, R-c-D2 (section « Demandes au coordinateur »). **Questions** : 21 (nouvelle).
+- 2026-11-21 — **Relance 8 (contre-relecture de niveau 3 de R-b et R-c : constats m1 à m4)**, session BAO-4 de niveau 3, partie de la tête
+  `9a78db71` de la branche. Les deux essais figés accordés à l'intégration (`tests/unit/access.test.ts`, plafond 95 ;
+  `tests/integration/sav-anon-vague.test.ts` l. 310 et 313) **ne sont pas refaits ici** : ils restent rouges sur la branche, comme attendu.
+  - **UC servi** : UC-18 (visa des temps) ; aucun UC clos. Rien de m5 (« dont N non visées » et verrous rendus à qui tient `setFor`) : inchangé.
+  - **m1 — condition « lit tout élément du projet » du viseur** : essai ajouté (`bao4-visa.test.ts`, « m1 : … lecture partielle des
+    éléments ») — rôle sur mesure « Zoé » : `timesheets.setFor` et `timesheets.approve`, lecture du seul type « action », une décision
+    qu'elle ne lit pas dans le projet. Elle ne lit ni états (`periods` absent) ni motif (feuille de Claire sans refus, aucun texte du motif),
+    reçoit `canReview: false` et aucun geste ; `approve` et `unapprove` refusés (`FORBIDDEN`) ; aucun refus inscrit par ses lectures. Code
+    inchangé.
+  - **m2 — lignes `timesheets.entries_set`** : deux gardes ajoutées. (1) Essai du refus : la correction qui lève le refus porte une note
+    (« Note de Zéphyrine ») ; toutes les lignes `entries_set` en base : `changes` vide, `data` ne porte que `summary`, et ni état
+    (`approved`, `refused`, `to_review`, « à viser »), ni « visa », « visé », « refus », « motif », ni note. (2) Essai de l'Observatrice : après
+    visa et refus, une saisie avec note qui lève le refus d'Hugo ; les lignes `entries_set` de `history.list` lues par elle ne disent rien de tout
+    cela. Code inchangé (aucune fuite trouvée).
+  - **m3 — visa de ses propres temps** : notion de « seul » trouvée et écrite dans la fiche (R-c, point 2) : **espace individuel**
+    (`Caller.team` faux, lu de `access.status`), aucune notion nouvelle. Code : dans `decide` (viser, refuser, retirer), en équipe, une décision
+    sur la personne rattachée au compte de l'appel est refusée (`FORBIDDEN`, `OWN_TIMES_REVIEW` : « Vos propres temps sont visés par un autre
+    responsable du projet. », dans `src/core/timesheets/review.ts`) ; la période reste « à viser ». `reviewSettings` marque ces lignes `own: true`
+    (en équipe seulement) ; l'écran n'y met aucun geste et dit la phrase. **Lecture de la session** (à confirmer par la coordination) : la
+    décision dit « le visa » ; le refus et le retrait sur ses propres temps sont refusés aussi, sans quoi un responsable retirerait le visa posé par
+    un autre sur ses temps pour les corriger. Essais : en équipe (Paul ne vise, ne refuse ni ne retire rien sur ses temps ; Marc les vise ; Paul
+    vise toujours Claire ; aucun refus inscrit) et seul (la personne du poste refuse, vise et retire sur ses temps). Guide accordé (l. 399).
+  - **m4 — gestes par droit** : `timesheets.reviewSettings` rend `gestures` (contrat additif, demande R8-D1) : `settings` = `setFor` **et**
+    `setReviewSettings` ; `approve` = viseur ; `refuse` = viseur **et** `timesheets.refuse` ; `unapprove` = viseur **et** `timesheets.unapprove`,
+    décidés à blanc (sans trace). `ReviewView.tsx` : formulaire du réglage seulement avec `gestures.settings` ; chaque bouton seulement avec son
+    geste ; colonne « Gestes » absente sans aucun geste. `canManage` et `canReview` gardent leur sens. Essais : intégration (gestes de Paul,
+    Rémi = `setFor` seul, Victor = `approve` seul, Ugo = viseur sans `refuse`, Yann = viseur sans `unapprove`, Olga, Claire ; aucun refus inscrit
+    par la lecture ; appels directs refusés par le contrôle d'accès) ; unit-web (aucun formulaire sans `settings`, « Viser » seul, sans « Viser »,
+    sans « Retirer », aucune colonne sans geste, ligne `own`).
+  - **Fichiers** — chantier : `src/backend/modules/timesheets/service.ts`, `src/core/contracts/api/timesheets.ts`, `src/core/timesheets/review.ts`,
+    `src/renderer/features/timesheets/ReviewView.tsx`, `tests/integration/bao4-visa.test.ts`, `tests/unit-web/bao4-visa-ecran.test.ts`, cette fiche
+    (R-c point 2, R8-D1, journal) ; guide (section du chantier) : `docs/guide/06-risques-budget.md` (deux phrases accordées : droits du réglage et
+    gestes offerts ; visa de ses propres temps seul ou en équipe). Aucun fichier partagé ni passage borné touché.
+  - **Rouges d'abord** (sortie gardée, avant le code) : « Test Files 2 failed (2) ; Tests 7 failed | 22 passed (29) » — m1, m3 (deux), m4
+    (intégration) et trois unit-web ; les gardes de m2 étaient vertes (aucune fuite), prouvées par mutation.
+  - **Mutations tuées : 13 sur 13** (fichier muté, `bao4-visa` et `bao4-visa-ecran` rejoués, fichier rétabli d'une copie) : M1 lecture entière
+    retirée du viseur (m1) ; M2 `state` ajouté à `data` d'une ligne `entries_set`, M3 « (refus levé) » dans son résumé (m2) ; M4 visa de ses
+    propres temps admis en équipe, M5 refus étendu à l'espace individuel, M6 `own` jamais posé, M13 écran : gestes sur une ligne `own` (m3) ;
+    M7 réglage sans `setReviewSettings`, M8 refuser sans `timesheets.refuse`, M9 retirer sans `timesheets.unapprove`, M10 écran : formulaire
+    sur `canManage`, M11 écran : « Refuser » sans son geste, M12 écran : « Retirer le visa » sans son geste (m4).
+  - **Commandes et résultats réels** (2026-11-21, conteneur Linux, `npm ci`) : `npm run typecheck` : code 0 ; `npm run lint:boundaries` :
+    « Frontières d’architecture : conformes. » ; `npm run lint:overlaps` : « Verdict : aucun chevauchement trouvé » ; `npx vitest run` sur les 22
+    `bao4-*`, `access`, les 13 `sav-anon-*`, `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `f3b-garde-api`,
+    `onglets-projet-garde`, `presets-sans-assistant`, `connectors-portees`, `tl2-historique-api` (44 fichiers) : « Test Files 2 failed | 42 passed
+    (44) ; Tests 2 failed | 607 passed | 1 skipped (610) » — les deux rouges sont les essais figés accordés à l'intégration (« expected 95 to be
+    less than or equal to 94 » ; `sav-anon-vague` l. 310, « null and string ») ; `npx vitest run` sur les 71 `sync-*` (aucun touché) : « Test
+    Files 71 passed (71) ; Tests 678 passed | 1 expected fail | 1 skipped (680) » ; `node scripts/build.mjs` : code 0, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-note-visa.spec.ts tests/e2e/bao4-temps.spec.ts` : « 6 passed (22.8s) ».
+    Suite complète non jouée ; aucun essai sous Windows.
+  - **Limites** : « ses propres temps » = la personne **rattachée** au compte (`people.accountId`) ; un responsable dont le compte n'est rattaché
+    à aucune personne, ou à une autre, n'est pas reconnu (question 6, renvoyée au sujet « équipe et droits ») ; aucun e2e en équipe pour m3 et m4
+    (intégration et rendu de l'écran seulement) ; la ligne `own` n'est rendue qu'au viseur (sans `canReview`, aucune ligne n'est rendue).
+  - **Demandes** : R8-D1 (nouvelle). **Questions** : aucune nouvelle ; la lecture « refus et retrait aussi » de m3 est à confirmer par la
+    coordination.
