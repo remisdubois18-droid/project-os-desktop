@@ -814,3 +814,8 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   - Affectations et temps restent propres au poste : la charge partagée d'un autre poste ne les a pas.
 
   **Décisions encore ouvertes** : questions 1 à 8 ; demandes D1 à D12 (D3 paraît traitée : `aud-8-journal-actions` passe).
+- 2026-11-22 — **Poussée de l'étape 2** : la branche distante portait encore les trois commits de l'étape 1 et de la relance 1
+  (`ef5f798`, `ff2d9ed`, `5b3d795`), intégrés depuis dans `claude/scr-integration` sous une autre forme. Poussée refusée, puis
+  fusion sans forcer ni réécrire l'historique, en gardant le contenu local (`243e9c6` ; arbre vérifié identique avant et après ;
+  les 33 fichiers de ces commits existent ici dans leur version intégrée). À l'intégration : le contenu de l'étape 2 est dans
+  `5c3dad4` et `c4b5ae2`.
