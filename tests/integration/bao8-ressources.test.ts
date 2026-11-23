@@ -124,12 +124,28 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
   it('compte sans `resources.project` : aucun appel, aucun refus inscrit, « non montré (droit) »', async () => {
     const t = await team();
     await t.member('Budget Seul', { permissions: [group('projects'), group('items'), capability('finance.budget')] });
-    await expect(t.a.call('resources.project', { projectId: t.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Le droit manque : lu dans l'aperçu (sans trace). Aucun appel direct à `resources.project` avant la mesure : un refus
+    // identique déjà inscrit ne serait pas réinscrit (`DENIAL_REPEAT_MS`) et cacherait un appel fait par le budget.
+    const mine = await t.a.call('access.myPermissions', { projectId: t.alpha.id });
+    expect(mine.capabilities.find((c) => c.method === 'resources.project')!.decision).toBe('denied');
+    expect(mine.capabilities.find((c) => c.method === 'finance.budget')!.decision).toBe('granted');
     const before = denials(t.a);
+    const called: string[] = [];
+    const real = t.a.call.bind(t.a);
+    (t.a as { call: unknown }).call = (method: string, params: unknown) => {
+      called.push(method);
+      return (real as (m: string, p: unknown) => Promise<unknown>)(method, params);
+    };
     const s = await budget(t);
+    (t.a as { call: unknown }).call = real;
+    // Le droit est lu, puis rien : `resources.project` n'est jamais appelée.
+    expect(called).toEqual(['finance.budget', 'access.myPermissions']);
     expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
     expectHidden(s);
     expect(denials(t.a)).toBe(before);
+    // Contre-épreuve : l'appel direct, lui, est refusé et inscrit (la mesure ci-dessus voit donc bien un appel refusé).
+    await expect(t.a.call('resources.project', { projectId: t.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(denials(t.a)).toBe(before + 1);
   }, 60_000);
 
   it.each(['observateur', 'contributeur', 'valideur'])('%s : lit `resources.project` sans le droit des taux → non montré, aucun montant, aucun refus', async (preset) => {
@@ -167,6 +183,38 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
     expect(JSON.stringify(s)).not.toContain('Recette');
     expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
     expect(denials(t.a)).toBe(before);
+  }, 60_000);
+});
+
+describe('BAO-8 étape 3 — budget lu au sein d’une autre opération', () => {
+  it('aucun coût des ressources, aucun appel imbriqué à `resources.project` (une écriture captée qui lit le budget reste captée)', async () => {
+    const w = await world();
+    await rates(w);
+    const called: string[] = [];
+    const real = w.a.call.bind(w.a);
+    (w.a as { call: unknown }).call = (method: string, params: unknown) => {
+      called.push(method);
+      return (real as (m: string, p: unknown) => Promise<unknown>)(method, params);
+    };
+    let seen: BudgetSummary | undefined;
+    w.a.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          seen = await w.a.call('finance.budget', { projectId: p.projectId });
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    await w.a.call('links.create', { projectId: w.alpha.id, fromId: w.alpha.id, toId: w.alpha.id, kind: 'depends_on' } as never);
+    expect(seen!.configured).toBe(true);
+    expect(seen!.outlook!.resources).toBeUndefined();
+    expect(seen!.outlook!.totals.forecast).toBe(2000);
+    expect(called).toEqual(['links.create', 'finance.budget']);
+    // Lu directement : le coût y est, par les deux lectures prévues, dans cet ordre.
+    called.length = 0;
+    expectTotals(await budget(w));
+    expect(called).toEqual(['finance.budget', 'access.myPermissions', 'resources.project']);
   }, 60_000);
 });
 
