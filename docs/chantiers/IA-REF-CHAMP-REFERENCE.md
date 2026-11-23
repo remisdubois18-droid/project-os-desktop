@@ -605,3 +605,8 @@ est à revoir.
 
   **Décisions ouvertes** : inchangées (questions 1 à 3 au propriétaire ; demandes D1 à D4 ; question 24).
 
+- 2026-11-23 — **annonce P-6 (D-269, moment A, ORCH)** : passages bornés de BAO-8 (étape 4) sur
+  `src/backend/modules/providers/contexts/classes.ts` : **CH-169** (sous-étape 4a), `'forecastField'` ajouté à `AMOUNT_FIELDS` (l. 52),
+  rien d'autre ; **CH-171** (sous-étape 4c), le montant des parts prévues par année (`yearParts[].amountField`) classé « montants »
+  dans la lecture de `AMOUNT_FIELDS` (l. 52-64). Chaque ajout dans le même commit que sa clé ; rejeu de `ap-t15-*`, `ia-anon-etape1`,
+  `ia-anon-etape5`. *(Orchestrateur, moment A, D-269.)*
