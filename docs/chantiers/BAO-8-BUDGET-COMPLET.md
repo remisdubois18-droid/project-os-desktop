@@ -538,6 +538,21 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
   le droit : un compte qui ne lit pas les risques reçoit un refus inscrit au Journal. Ce n'est pas l'export du budget (prouvé
   dans `tests/e2e/bao8-export-budget.spec.ts`), mais la règle « aucun refus pour voir » n'est pas tenue sur ce parcours.
 
+- **BAO-8-D6** (relance 1 de l'étape 2, m5 ; à appliquer par la coordination à l'intégration) : ma base (`789cbb44`) ne
+  contient pas BAO-16 relance 6 (aucun `callIfAllowed` dans `RisksCockpitCard.tsx`) ; je ne touche donc pas l'e2e. Sur la
+  tête de `claude/scr-integration` qui contient BAO-16 relance 6 (D9), dans `tests/e2e/bao8-export-budget.spec.ts` l. 161-164 :
+  remplacer `expect(await deniedSince(page, seq)).toEqual(['risks.register']);` par
+  `expect(await deniedSince(page, seq)).toEqual([]);`, et le commentaire des l. 161-163 par : « Aucun refus : ni l'export
+  (il n'a demandé ni les risques ni rien de refusé ; sinon le serveur aurait refusé `risks: true`), ni l'encart « Risques »
+  du tableau de bord, qui lit le droit avant d'appeler (`callIfAllowed`, BAO-16 relance 6, D9). » Puis rejouer cet e2e.
+  Cela clôt aussi BAO-8-D5.
+- **BAO-8-D7** (relance 1 de l'étape 2, m3 ; zone COORD, hors de mon passage) : commentaire de `printer` dans
+  `src/backend/app/backend-app.ts` l. 67-69, faux depuis D1 (`PRINT_MODULES` = `documents` et `finance`). Phrase corrigée
+  proposée : « Imprimeur en PDF du processus principal (`src/main/print-host.ts`, demande L-17) ; sans lui (essais, assistant
+  hors ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seuls les modules de
+  `PRINT_MODULES` (`src/backend/app/print-gate.ts` : `documents` et `finance`, BAO-8-D1) l'atteignent, par
+  `ModuleContext.print`. »
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -676,8 +691,9 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
       de risques. Valeur absente « — ». Atterrissage calculé (Q1), reste à engager et reste à payer côte à côte (Q4),
       par année civile sans enveloppe par année (Q2) ; aucune colonne « Atterrissage saisi ».
     - Cellules typées (D-267, réponse 2) : montant → nombre au format de la devise du budget (`BudgetSummary.currency`,
-      `#,##0.00\ "€"` pour « € », `"USD"` pour « USD ») ; date de ligne → date (`dd/mm/yyyy`) ; le reste en texte
-      (« =1+1 » compris, jamais une formule). Le PDF garde le texte mis en forme de la même cellule. Pourcentage : pris en
+      `#,##0.00\ "€"` pour « € », `"USD"` pour « USD ») ; date de ligne → date (`dd/mm/yyyy`) ; *(relance 1, m2 : nombre
+      de lignes, année et criticité → nombre au style général ; échéance du traitement → date ; voir le journal)* ; les
+      libellés en texte (« =1+1 » compris, jamais une formule). Le PDF garde le texte mis en forme de la même cellule. Pourcentage : pris en
       charge par la brique, non employé par le budget (aucun pourcentage dans le `BudgetSummary`).
     - D1 (CH-159) : `finance` dans `PRINT_MODULES` ; en-tête et message du refus corrigés (« Seuls les modules des
       documents et du budget peuvent imprimer en PDF. ») ; `tests/unit/print-gate.test.ts` : deux titres et un cas.
@@ -733,8 +749,52 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
   - **Limites** : la boîte commune dit « valeurs en texte » pour Excel, que la note du budget contredit (BAO-8-D3) ;
     `checkFileName` non appelé (BAO-8-D4) ; en e2e, un refus `risks.register` est inscrit à l'ouverture du projet par
     l'encart « Risques » du tableau de bord, pas par l'export (BAO-8-D5) ; totaux, ventilations et explications restent
-    ceux du projet entier pour un lecteur partiel (limite déjà écrite, D9) ; nombres de lignes, années et criticités
-    restent du texte dans le classeur (seuls montants et dates sont typés) ; une seule feuille (question 3, forme) ;
+    ceux du projet entier pour un lecteur partiel (limite déjà écrite, D9) ; ~~nombres de lignes, années et criticités
+    restent du texte dans le classeur~~ (levée à la relance 1, m2 : chaque cellule garde son type) ; une seule feuille (question 3, forme) ;
     Windows non vérifié.
   - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D5 à la coordination ; relecture de niveau 3 du
     passage D1 prévue par la fiche.
+- 2026-11-22 — **Relance 1 de l'étape 2 (relecture de niveau 3 : m2, m6, m5, m3)**, partie de la tête `789cbb44`. Pas
+  encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur. D3 et D4 restent ouvertes (non traitées).
+  - **UC** : UC-18 (export du budget) ; UC-17 en lecture. Aucun UC clos.
+  - **m2 — chaque cellule garde son type** (D-267, réponse 2) :
+    - `print-workbook.ts` (passage CH-160, additif) : valeur typée nouvelle `{ kind: 'number' }`, écrite en nombre au style
+      général (style 0, sans format) ; nombre non fini refusé comme un montant. Sans l'option, rien ne change (égalité à
+      l'octet rejouée : `bao8-classeur-egalite` vert).
+    - `budget-export.ts` (noyau) : nombre de lignes (tous les tableaux groupés) → nombre ; année (groupe « Par année » et
+      colonne « Année » des lignes) → nombre entier, « Sans année » et « — » restent du texte ; criticité d'un risque →
+      nombre ; colonnes de traitement typées selon le champ de la méthode (champ `date` → date : l'« Échéance du
+      traitement » ; champ `number` → nombre ; tout autre champ → texte, même s'il ressemble à une date). Entrée nouvelle
+      facultative `method` ; le service (`backend/.../budget-export.ts`) passe `detail.method.definition` (déjà lu par
+      `projects.get`, aucune lecture de plus).
+    - Fiche, guide (`06-risques-budget.md`, seulement le paragraphe « chaque cellule garde son type » de la section
+      « Exporter le budget » de BAO-8) et note de la boîte (`BudgetExportButton.tsx`) mis d'accord avec le code.
+  - **m6 — injection** : essais unitaires et d'intégration (API réelle) : libellés `<script>alert(1)</script>` et
+    `<img src=x onerror=alert(1)>` (titre de ligne, catégorie, nom du projet, titre et responsable d'un risque) échappés dans
+    le HTML envoyé à l'imprimeur ; libellés `+33`, `-5`, `@SUM(A1)`, `=cmd|' /C calc'!A0` écrits en `inlineStr`, aucune
+    `<f>` dans la feuille, relus tels quels par le lecteur du produit.
+  - **m5** : BAO-16 relance 6 absente de ma base → demande **BAO-8-D6** (correction écrite), e2e non touché.
+  - **m3** : phrase corrigée de `backend-app.ts` l. 67-69 → demande **BAO-8-D7**.
+  - **Fichiers modifiés** : `src/core/documents/print-workbook.ts` (CH-160), `src/core/finance/budget-export.ts`,
+    `src/backend/modules/finance/budget-export.ts`, `src/renderer/features/finance/BudgetExportButton.tsx`,
+    `tests/unit/bao8-export.test.ts`, `tests/integration/bao8-export.test.ts`, `docs/guide/06-risques-budget.md` (passage
+    BAO-8 seulement), cette fiche.
+  - **Commandes exécutées (décomptes recopiés de la sortie)** :
+    - rouge : `npx vitest run tests/unit/bao8-export.test.ts` → 4 échoués, 13 réussis (nombre au style général ; criticité
+      en nombre ; nombre de lignes et année ; échéance en date) ; `npx vitest run tests/integration/bao8-export.test.ts` →
+      1 échoué, 9 réussis (« A25: expected 'inlineStr' to be null »). Les essais d'injection étaient verts dès l'écriture
+      (l'échappement existait) : leur preuve est les mutations (8) et (9) ;
+    - vert : les mêmes → 17 réussis ; 10 réussis ;
+    - mutations (9, toutes tuées, une par type) : (1) nombre au style du montant ; (2) nombre de lignes en texte ; (3) année
+      d'une ligne en texte ; (4) année d'un groupe en texte ; (5) criticité en texte ; (6) échéance en texte ; (7) champ
+      non `number` typé en nombre ; (8) PDF sans échappement (`print-html.ts`, temporaire) ; (9) libellé « = + - @ » écrit en
+      formule (`xlsx-sheet.ts`, temporaire) → chaque fois au moins 1 échec ; fichiers rétablis (`git diff` vide sur eux) ;
+    - rejeu : `bao8-*` (unit, intégration, unit-web), `bao-16-*` (unit, intégration), `print-gate`, `finance` (unit et
+      intégration) → 16 fichiers, 222 réussis ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-export-budget.spec.ts
+      tests/e2e/bao8-budget-complet.spec.ts` → 2 réussis (Linux) ;
+    - `npm run typecheck` sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+  - **Limites** : l'échéance est relue depuis le texte d'affichage (`JJ/MM/AAAA` de `displayValue`), le contrat du registre
+    ne portant pas la valeur brute ; une date qui ne se relit pas reste du texte. Suite vitest complète non rejouée ;
+    `scripts/check-overlaps.mjs` absent de la branche (non exécuté) ; Windows non vérifié.
+  - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D7 à la coordination.
