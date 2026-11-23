@@ -193,7 +193,9 @@ describe('revue R2 K — historique filtré pour des comptes légitimes', () => 
       `Tia: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
       `Oli: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
       `Rex: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
-      `Lou: items.get=OK history{entityId}=${ownerCount} history{projectId}=${ownerProject}`,
+      // COORD-FUITES-D268, fuites 2 et 4 (R1) : le refus de Rex sur ce projet (absent de sa liste) lui a été rendu neutre ; sa trace,
+      // marquée, n'est rendue qu'à l'administrateur — Lou, lecteur du projet, en voit une de moins que le propriétaire.
+      `Lou: items.get=OK history{entityId}=${ownerCount} history{projectId}=${ownerProject - 1}`,
     ]);
   });
 });

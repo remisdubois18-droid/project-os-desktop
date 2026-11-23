@@ -6,6 +6,8 @@
 - **État** : prévu — fiche écrite le 2026-11-23 par la coordination (moment A de la vague D-268, procédure CTRL-5) ; corrigée le
   même jour après la relecture indépendante de niveau 3 (« non conforme », bloquants B1 à B5, mineurs m1 à m6), puis après la
   contre-relecture (« conforme avec réserves », R1 à R5). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
+  **Depuis (2026-11-23)** : les cinq fuites sont construites et poussées sur `claude/coord-fuites-d268`, un commit par fuite ;
+  **rien n'est intégré** à `claude/scr-integration` (voir la restitution en fin de journal). *(Session COORD-FUITES-D268.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -362,11 +364,38 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
 
 ## Demandes au coordinateur
 
-(aucune)
+- **D1 (fuites 2 et 4, CH-166) — attentes d'essais existants qui dépassent « message et détails »**. Quatre attentes changées ne sont
+  pas un texte de refus ; chacune est la conséquence directe d'une règle écrite de la fiche, et la suite ne pouvait pas rester rouge.
+  À valider par la coordination (détail au journal de la fuite 4) : *(Session COORD-FUITES-D268.)*
+  1. `copies-titulaire.test.ts` : code `NOT_FOUND` devenu `FORBIDDEN` « LIRE » pour une écriture d'espace sur un élément introuvable (B3) ;
+  2. `access-sources.test.ts` : `connectors.update` sur une connexion inexistante, par un compte qui ne lit pas tout l'espace : `FORBIDDEN`
+     « LIRE » au lieu de « introuvable » (B3) ; le contrôle du fichier source reste prouvé par les cinq autres méthodes ;
+  3. `access-review-r2.test.ts` : un événement de moins dans l'historique du projet pour un lecteur qui n'administre pas (R1 : refus
+     marqué neutre retiré) ;
+  4. `sec2c-journal.test.ts` : le refus rendu neutre n'est plus au Journal d'un lecteur du projet (R1, CH-168) ; l'administrateur le garde.
+- **D2 (CH-168)** — le passage conditionnel sur `src/backend/modules/backup/audit.ts` a servi (essai d'observation rouge : le Journal
+  montrait le refus marqué à un lecteur de tout le projet). Une ligne ajoutée dans `AccountJournal.shown`. L'annonce P-6 à la fiche SEC
+  et l'inscription au registre restent à faire par la coordination (fichiers hors de mes attributions). *(Session COORD-FUITES-D268.)*
+- **D3 (limite de la fuite 2, hors passage)** — le noyau vérifie l'existence du projet avant la décision d'une écriture de service : un
+  parcours réel sur un projet inexistant y rend « introuvable », pas le refus fantôme. Corriger demanderait un passage sur
+  `src/backend/modules/core/**`. *(Session COORD-FUITES-D268.)*
+- **D4 (fuite 5, hors du passage CH-167)** — trois endroits gardent l'écart, parce que le passage ne couvre que le cas `default` :
+  (a) le raccourci de `filterHistoryEvents` pour un compte qui lit tout élément et toute fiche de l'espace (il ne passe pas par
+  `elementEvents`) : ce compte voit encore les événements d'un module qu'il ne lit pas ; (b) le Journal (`backup/audit.ts`), qui
+  applique sa propre copie de la règle ; (c) les événements rattachés à une réunion par `meetingId` (voir la question Q1).
+  Un passage sur ces lignes est à décider par la coordination. *(Session COORD-FUITES-D268.)*
 
 ## Questions au propriétaire
 
-(aucune : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
+(aucune au moment A : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
+
+- **Q1 (fuite 5, posée par la session)** — Un compte lit une réunion, mais pas les enregistrements. Aujourd'hui, l'historique du
+  projet lui montre qu'un enregistrement de cette réunion existe (événement rattaché à la réunion). C'est une règle déjà en place
+  (`uc08-HIST` ; l'aperçu des permissions dit aussi qu'une permission limitée à une réunion couvre ses enregistrements) et un essai
+  existant la garde (`acces-historique-lecture`, compte « Sec »). La règle R4 de cette fiche, lue à la lettre, la retirerait.
+  **Proposition de la session** : ne rien changer (l'événement suit la lecture de la réunion), ce que le code livré fait ; l'autre
+  choix (le retirer sans la lecture des enregistrements) demande de changer cet essai et la phrase de l'aperçu.
+  *(Session COORD-FUITES-D268.)*
 
 ## Journal
 
@@ -385,3 +414,196 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   besoin), R2 (conditions du refus « LIRE » anticipé, copie partielle exclue, rejeu des copies), R3 (table des lectures d'entité,
   entité inconnue réputée non lue), R4 (fuite 5 bornée aux six modules, « retiré », témoin du noyau), R5 (lecteur de tout l'espace :
   message actuel). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
+- 2026-11-23 — **fuite 1 faite** (session COORD-FUITES-D268, CH-161). *(Session COORD-FUITES-D268.)*
+  - **Fait** : dans `filterResult`, pour `projects.get`, après `withReadableProjectCounts`, l'aide privée nouvelle
+    `withReadableModuleData` ne laisse `moduleData[m]` vrai que si `decideFor(MODULE_DATA_READS[m], { projectId }, compte)` accorde
+    (à blanc, sans trace). Table `MODULE_DATA_READS` : les six lignes de la fiche ; `access` laissé tel quel ; tout autre module : faux.
+    En mode individuel, `filterResult` sort avant (inchangé).
+  - **Fichiers** : `src/backend/modules/access/service.ts` (cas `projects.get`, table, aide) ;
+    `tests/integration/coord-d268-onglets.test.ts` ; `tests/e2e/coord-d268-onglets.spec.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-onglets.test.ts` avant la correction : 7 échecs, 1 réussite (le cas
+    du mode individuel) ; e2e sur l'application construite sans la correction : 1 échec (« Documents » présent pour le compte sans
+    la lecture).
+  - **Vert** : le même essai : 8 réussis sur 8. e2e (`node scripts/build.mjs`, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `documents` (3), `bao-16-tableau-de-bord` (2), `cockpit` (1),
+    `partage-projet` (2), `coord-d268-onglets` (1) : 9 réussis sur 9. `npm run typecheck`, `npm run lint:boundaries`,
+    `npm run lint:overlaps` : code 0 ; garde `tests/unit/onglets-projet-garde.test.ts` : 9 sur 9.
+  - **Mutations (une à la fois, remises)** : (1a) ligne `analyses` retirée de la table : tuée (6 échecs) ; (1b) `connectors` toujours
+    vrai : tuée (2 échecs) ; (2) décision par `check` au lieu de `decideFor` : tuée (7 échecs, un refus s'inscrit) ; (3) `access` décidé
+    par `access.projectShares` : tuée par l'essai d'intégration (7 échecs) et, sur l'application construite, par les e2e
+    `partage-projet` (2 échecs) et `coord-d268-onglets` (1 échec).
+  - **Choix de la session pour l'e2e** : une méthode d'essai en deux versions (la seconde garde le type « Document » sans son trait),
+    projet migré de l'une à l'autre : l'onglet ne tient alors qu'à `moduleData.documents`. Données préparées par l'interface de
+    programmation du produit ; passage en équipe, comptes et choix du compte à l'écran. Les deux comptes lisent tous les groupes
+    (sans quoi l'écran du projet ne s'ouvre pas) ; un seul lit le groupe « Documents des projets ».
+  - **Limites** : un projet détenu en copie partielle n'est pas essayé ici (ses sondes lisent les tables réelles, vides pour une
+    copie) ; seule la décision ordinaire compte (ni invité, ni copie).
+- 2026-11-23 — **fuite 2 faite** (session COORD-FUITES-D268, CH-162). *(Session COORD-FUITES-D268.)*
+  - **Fait, appel refusé** (`check`) : quand la règle de cible qui s'applique est `project`, `optionalProject` ou `newItem` (pour
+    `firstOf`, la première dont le paramètre est présent : aide `appliedTargetRule`) et que le projet n'est pas dans la liste du
+    compte, ou que son identifiant est introuvable, le message rendu est celui de `decide` sur le **projet fantôme**
+    (`PHANTOM_PROJECT` : un identifiant qu'aucune permission ne couvre, sans type ni objet, nommé « (projet non visible) »). La
+    décision et la trace (`recordDenial` : projet réel, vrai message) ne changent pas. Détails : `capability`, `label`, `account`,
+    `projectId: null` dans les deux cas (déjà le cas avant).
+  - **Fait, aperçu** (`effective`) : en vue du compte lui-même, en équipe, un identifiant de projet introuvable sans copie rend
+    l'aperçu du projet fantôme (décisions sur `PHANTOM_PROJECT_ID`, nom « (projet non visible) », identifiant demandé rendu tel quel
+    dans `target`). Mode individuel, vue d'un gestionnaire et « Compte introuvable. » : inchangés (`NOT_FOUND`).
+  - **Fait, écritures de service** (`authorizeServiceWrite`) : cible de projet (sans objet) dans un projet non listé par le compte
+    de l'opération, ou d'identifiant introuvable : `decideServiceWrite` reçoit le projet fantôme ; même préfixe, mêmes détails.
+  - `src/core/access/**` n'est pas modifié.
+  - **Fichiers** : `src/backend/modules/access/service.ts` ; `tests/integration/coord-d268-refus-projet.test.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-refus-projet.test.ts` avant la correction : 4 échecs, 2 réussites
+    (les deux témoins : trace réelle, mode individuel). **Vert** : 6 sur 6.
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) « élément introuvable » remis pour un identifiant de projet : 2 échecs ;
+    (2) message réel gardé pour un projet non visible : 1 échec (cas du type et de la règle) ; (3) message masqué aussi pour un projet
+    listé : 1 échec ; (4) `typeKey` gardé sur la cible fantôme : 2 échecs ; (5) `NOT_FOUND` remis dans `effective()` : 1 échec ;
+    (6) message réel gardé dans `authorizeServiceWrite` : 1 échec.
+  - **Attentes d'essais existants changées (CH-166 ; liste écrite ici, dans le même commit que leur modification)** — deux, et
+    seulement le message ou la forme de la réponse :
+    1. `tests/integration/access.test.ts` (l. 104-106) : refus de `items.create` dans un projet non visible ; le texte ne dit plus
+       « (type « action ») » (cible fantôme, m1).
+    2. `tests/integration/copies-titulaire.test.ts` (l. 141-143) : `access.myPermissions({ projectId })` d'un compte qui n'est pas le
+       titulaire, sur le projet copié et sur un identifiant inconnu : au lieu de deux `NOT_FOUND`, deux aperçus « (projet non
+       visible) » **égaux** (B1). La propriété essayée (« même réponse qu'un projet que le poste ne détient pas ») est gardée.
+  - **Rejeu** : un seul vitest sur les 93 fichiers `access*`, `acces-*`, `sec*`, `meetings-guests`, `copies-*`, `d229-copies-*`,
+    `bao4-*`, `bao5-*`, `coord-d268-*` : 91 fichiers verts, 2 rouges (les deux attentes ci-dessus, 944 essais réussis, 2 échecs) ;
+    après leur mise à jour, les deux fichiers et les deux essais du chantier : 32 réussis sur 32. `npm run typecheck`,
+    `npm run lint:boundaries`, `npm run lint:overlaps` : code 0.
+  - **Limites** : (a) le noyau vérifie l'existence du projet **avant** d'appeler la décision d'une écriture de service : dans un
+    parcours réel, un projet inexistant y rend donc « introuvable » du noyau, et non ce refus ; l'égalité est prouvée sur la décision
+    (`checkServiceWrite`), seule partie du passage. (b) Un compte qui a une permission d'écriture sur un projet qu'il ne liste pas
+    voit ses appels y réussir : la décision réelle n'est pas changée (règle de la fiche). (c) La marque « refus neutre » de la trace
+    et son retrait à la lecture viennent avec la fuite 4 (même passage CH-166).
+- 2026-11-23 — **fuite 4 faite** (session COORD-FUITES-D268, CH-166 et CH-168). *(Session COORD-FUITES-D268.)*
+  - **Fait, appel refusé** (`check`) : pour une règle de cible qui s'applique `item`, `entity`, `moduleEntity` ou `proposal`, l'aide
+    privée nouvelle `provenRead` dit si le compte lit la cible de façon prouvée. Sinon : lecture refusée → texte neutre de la fiche ;
+    écriture refusée → refus « LIRE » mot pour mot ; détails `capability`, `label`, `account`, `projectId: null` (et `readRequired: true`
+    en écriture), jamais `objectId` ni type. Le texte neutre remplace aussi « données incohérentes ». Le refus « LIRE » d'un élément
+    existant ne rend plus le projet, même listé (m2).
+  - **Fait, B3** : écriture (compte actif, hors rejeu reçu) sur un identifiant introuvable — ni élément, ni entité connue d'un module,
+    ni entité connue de l'historique (`knownEntity`) — que le compte ne lit pas de façon prouvée : refus « LIRE » **avant** la décision.
+    Jamais pour une cible détenue en copie partielle par le compte (R2), jamais si le compte lit tout élément de l'espace (R5).
+  - **`provenRead` (choix de la session, dans la règle de la fiche)** : élément → `readsElement` ; entité portée par un élément (case à
+    cocher, point d'ordre du jour, enregistrement, commentaire, fichier joint) → `readsElement` de l'élément **et** lecture de la table ;
+    entité qui n'est pas un élément → projet listé **et** lecture de la table ; entité qui est le projet lui-même
+    (`history.list({ entityId })`) → « Lire un projet » ; cible introuvable → seulement si `items.get` (et la lecture de la table, s'il y
+    en a une) est accordée sur tout l'espace, ou si la cible est détenue en copie. `items.get` refusée sur l'élément même : non lu, sans
+    seconde décision (l'essai de charge `acces-resume-projet-partiel` reste à zéro décision par élément).
+  - **Table R3 complétée par le catalogue (à relire)** : aux neuf lignes de la fiche s'ajoutent `comment` → `comment.list` et
+    `cardfile` → `cardfile.list` (sur l'élément qui porte l'entité) ; l'entité « projet » → `projects.get`. Restent **hors table, donc
+    réputés non lus** : `access.unassign` (une attribution) et `recordingShares.*` (un partage d'enregistrement), sauf si le module rend
+    un élément porteur lu **et** que le préfixe est dans la table (ce n'est pas le cas de `recordingShares`).
+  - **Fait, trace (R1)** : `recordDenial` reçoit une marque (`data.neutral: true`, ajout seul) pour tout refus rendu neutre (fuite 4,
+    et projet fantôme de la fuite 2) ; projet, `objectId` et vrai message gardés. `filterHistoryEvents` retire ces refus marqués pour
+    un compte qui n'administre pas l'espace. Le retrait est fait au filtre des événements gardés ; `neutralForReader` n'a pas eu à
+    changer.
+  - **Fait, Journal (CH-168)** : essai d'observation **rouge** (le Journal d'un lecteur de tout le projet gagnait une ligne
+    « Refus d'accès » après le refus sur la connexion existante, aucune après l'identifiant inexistant) ; corrigé par une ligne dans
+    `AccountJournal.shown` de `src/backend/modules/backup/audit.ts` (même règle, lecture seulement).
+  - **Fait, écritures de service (B5)** : `serviceReadRequired` rend le même refus « LIRE » (préfixe « Écriture refusée pendant … : »,
+    `readRequired: true`) pour un identifiant d'élément introuvable que pour un élément existant non lu.
+  - **Fait, aperçus** : « (ou, pour une cible qu’il ne lit pas, un message neutre) » ajouté aux trois phrases (notice « Liste des
+    projets et refus » et les deux conséquences).
+  - `src/core/access/**` n'est pas modifié.
+  - **Fichiers** : `src/backend/modules/access/service.ts`, `src/backend/modules/backup/audit.ts`,
+    `tests/integration/coord-d268-refus-element.test.ts`, et les huit essais existants listés ci-dessous.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-refus-element.test.ts` avant la correction : 9 échecs, 1 réussite
+    (le témoin R5). **Vert** : 10 sur 10.
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) « élément introuvable » remis pour l'identifiant inexistant : 6 échecs ;
+    (2) `objectId` rendu dans les détails : 4 ; (3) texte neutre appliqué à un élément lu : 4 ; (4) écriture sur un identifiant
+    inexistant sans `readRequired` : 5 ; (5) refus « LIRE » rendu après la décision (B3 rend `NOT_FOUND`) : 2 ; (6) connexion traitée
+    comme lue sans preuve : 5 ; (7) trace marquée non retirée pour le lecteur du projet : 1 ; (8) refus « LIRE » anticipé sur une cible
+    en copie : 1 ; (9) refus « LIRE » anticipé malgré `items.get` accordée : 1 ; (10) entité hors table réputée lue : 1 ; en plus :
+    (11) écriture de service sur un identifiant introuvable laissée à la décision ordinaire : 1 ; (12) ligne du Journal retirée : 1 ;
+    (13) marque non posée dans la trace : 3. La mutation (2) porte sur les détails ; la trace garde `objectId` par décision (R1).
+  - **Attentes d'essais existants changées (CH-166 ; liste écrite ici, dans le même commit)** — relevées par un rejeu de 134 fichiers
+    (9 essais rouges sur 1470, dans 8 fichiers) :
+    1. `acces-lire-pour-modifier.test.ts` (WilP) : détails du refus « LIRE » : `projectId: null` au lieu du projet listé (m2).
+    2. `acces-resume-projet-partiel.test.ts` (trois endroits : Tib ; Tiw projet non listé ; Tiw projet listé) : `items.get` refusée sur un
+       élément non lu : texte neutre au lieu de « (projet non visible) » ou du nom du projet.
+    3. `access-delegation.test.ts` (`meetings.removeAgendaPoint`, Bêta et identifiant inconnu) : le même refus « LIRE » au lieu de
+       « le projet « (projet non visible) » » et de « élément introuvable ».
+    4. `access-recordings.test.ts` (M2R3-K-2) : texte neutre au lieu de « données incohérentes » (remplacement écrit dans la fiche).
+    5. `access-review-r2.test.ts` (S6) : Lou, lecteur du projet, voit un événement de moins que le propriétaire (le refus de Rex,
+       marqué neutre). **Demande D1.**
+    6. `access-sources.test.ts` : `connectors.update` sur une connexion inexistante avec un fichier hors de l'espace : `FORBIDDEN`
+       « LIRE » (B3). **Demande D1.**
+    7. `copies-titulaire.test.ts` (Wanda) : `items.update` sur l'élément copié d'un autre titulaire et sur un identifiant inconnu :
+       `FORBIDDEN` « LIRE », réponses égales, au lieu de deux `NOT_FOUND` (B3) ; les projets gardent `NOT_FOUND`. **Demande D1.**
+    8. `sec2c-journal.test.ts` (C-1) : réponse neutre rendue à Bob ; son refus n'est plus au Journal de Léa ; l'administrateur le garde
+       avec le vrai motif. Le motif neutre d'un refus ordinaire au Journal est essayé dans l'essai du chantier. **Demande D1.**
+  - **Rejeu après mise à jour** : un seul vitest sur les mêmes 134 fichiers (les 93 du rejeu de la fuite 2, plus tout essai qui cite
+    `readRequired`, « élément introuvable », « données incohérentes », `access.denied` ou « projet non visible ») : 134 fichiers verts,
+    1465 essais réussis, 1 échec attendu (`it.fails` existant), 4 ignorés. `npm run typecheck`, `npm run lint:boundaries`,
+    `npm run lint:overlaps` : code 0.
+  - **Limites** : (a) un compte qui écrit sur tout l'espace sans le lire réussit son écriture sur une entité existante qui n'est pas
+    un élément (droit inchangé) et reçoit « LIRE » sur un identifiant inexistant : la réussite elle-même distingue les deux cas, sans
+    changer un droit on ne peut pas l'éviter. (b) Une entité existante que ni l'historique ni son module ne rattachent à un projet
+    garde la décision ordinaire en écriture (garde `knownEntity`, pour ne retirer aucun droit) ; son refus, lui, est neutre.
+    (c) Un invité d'une réunion qui se voit refuser une autre méthode sur elle reçoit la réponse neutre (seule la décision ordinaire
+    prouve une lecture). (d) L1 de la fiche (délais) inchangée.
+- 2026-11-23 — **fuite 3 faite** (session COORD-FUITES-D268, CH-163). *(Session COORD-FUITES-D268.)*
+  - **Fait** : `FinanceService.workload()` lit les affectations par `forProjectIfReadable(projectId)` (une ligne) ;
+    `workloadOfReadItems` ne lit les affectations que si `decideFor('resources.project', { projectId }, compte)` accorde, sinon aucune
+    (comme `sharedWorkloadOfReadItems`). Sans le droit, la charge se répartit par le champ « personne » ; restes à faire inchangés.
+  - **Fichiers** : `src/backend/modules/finance/service.ts` (ligne des affectations de `workload()`),
+    `src/backend/modules/access/service.ts` (`workloadOfReadItems`, lecture des affectations),
+    `tests/integration/coord-d268-charge.test.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-charge.test.ts` avant la correction : 2 échecs (lecteur complet et
+    lecteur partiel sans `resources.project` : « Marie Durand » 3 et « Paul Petit » 2 rendus), 2 réussites (témoins : avec le droit,
+    mode individuel). **Vert** : 4 sur 4 ; aucun `access.denied` inscrit (compté dans l'essai).
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) `forProject` remis dans `finance/service.ts` : 1 échec (lecteur complet) ;
+    (2) `forProject` sans décision dans `workloadOfReadItems` : 1 échec, **le cas du lecteur partiel seul** ; (3) décision inversée :
+    2 échecs.
+  - **Rejeu** : un seul vitest sur 67 fichiers (tout essai qui cite la charge ou les affectations, `bao4-*`, `bao5-*`,
+    `acces-fuites-charge-colonnes`, `coord-d268-*`) : 66 fichiers verts, 1 fichier ignoré (essai à condition d'exécution, que ce chantier ne modifie pas), 910 essais réussis, 2 échecs
+    attendus (`it.fails` existants), 7 ignorés. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0.
+  - **Pas d'e2e** (fiche : l'écran ne change pas, seules les données).
+  - **Limite** : le nom saisi dans le champ « personne » d'un élément lu reste rendu (c'est une valeur de l'élément, pas une
+    affectation) ; les capacités saisies (`ignoredCapacities`) ne sont pas touchées (limite déjà écrite dans le code).
+- 2026-11-23 — **fuite 5 : confirmée, corrigée dans la borne du passage** (session COORD-FUITES-D268, CH-167). *(Session COORD-FUITES-D268.)*
+  - **Essai d'observation, rouge** : `npx vitest run tests/integration/coord-d268-historique-module.test.ts` avant la correction :
+    un lecteur de tout le projet sans la lecture d'un module voyait 1 événement de ce module dans `history.list({ projectId })`, pour
+    les analyses, les connecteurs et les enregistrements (3 échecs, 2 réussites après correction du relevé de référence de l'essai).
+    L'hypothèse de la fiche est donc **confirmée**.
+  - **Fait** : cas `default` d'`elementEvents` : un événement dont le genre est celui d'un des modules de la table de la fuite 1
+    (`moduleOfEventKind` : `analysis` ; `connector*` ; `recording*` ; `provider*` ; `document*`) n'est rendu que si
+    `decideFor(MODULE_DATA_READS[module], { projectId }, compte)` accorde ; sinon il est retiré. Les autres événements ne changent pas.
+  - **Écart à la lettre de R4, gardé exprès** : un événement rattaché à une réunion par `meetingId` (enregistrement, accord, capture)
+    suit toujours la lecture de la réunion — sans quoi l'essai existant `acces-historique-lecture` (« Sec ») rougit (vu au rejeu
+    final), et aucun passage ne permet de changer cette attente. Question Q1 au propriétaire, demande D4.
+  - **Fichiers** : `src/backend/modules/access/service.ts` (cas `default`, aide `moduleOfEventKind` à côté de la table de la fuite 1),
+    `tests/integration/coord-d268-historique-module.test.ts`.
+  - **Vert** : 5 sur 5 (analyses et connecteurs retirés sans leur lecture ; témoin des enregistrements rattachés à une réunion ;
+    témoin du noyau : `item`, `project`, `meeting` inchangés ; lecteur de toutes les lectures : même historique que l'administrateur).
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) cas `default` remis (contrôle du module retiré) : 2 échecs ; (2) retrait
+    appliqué aussi au lecteur du module : 4 échecs ; (3) retrait étendu aux autres événements du cas `default` (attribution du compte) :
+    1 échec. Les événements `item` et `project` n'atteignent pas ce cas : le témoin du noyau est leur nombre inchangé dans chaque essai.
+  - **Limites** : (a) `stakeholders` n'écrit que des liens du noyau (cas `link`, hors passage) : inchangé ; (b) `documents` : ses
+    événements portent sur des éléments (voie « élément »), jamais sur ce cas ; les événements `provider*` d'un projet ne sont pas
+    essayés ici (ils demandent une demande réelle à un assistant) ; (c) demande D4 : raccourci du lecteur de tout l'espace et Journal
+    non couverts.
+- 2026-11-23 — **restitution de la session** (COORD-FUITES-D268). *(Session COORD-FUITES-D268.)*
+  - **UC couverts** : UC-08 (fuites 1, 2, 4, 5), UC-18 (fuite 3) ; aucun UC clos.
+  - **Commits (dans l'ordre demandé 1, 2, 4, 3, 5)** : `a41b29a` fuite 1 ; `99d5f03` fuite 2 ; `dce4cc6` fuite 4 ; `c12647b` fuite 3 ; la
+    fuite 5 dans le commit qui porte cette ligne.
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts` (CH-161, 162, 163, 166, 167),
+    `src/backend/modules/finance/service.ts` (CH-163, une ligne), `src/backend/modules/backup/audit.ts` (CH-168, une ligne et son
+    commentaire). Ni `src/core/access/**`, ni `src/backend/modules/core/**`, ni les modules sondés, ni `src/renderer/**`. Aucun rôle,
+    aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle.
+  - **Essais du chantier** : `tests/integration/coord-d268-onglets` (8), `-refus-projet` (6), `-refus-element` (10), `-charge` (4),
+    `-historique-module` (5) ; `tests/e2e/coord-d268-onglets.spec.ts` (1). Dix essais existants ont une attente changée (deux pour la
+    fuite 2, huit fichiers pour la fuite 4 ; listes ci-dessus ; demande D1).
+  - **Vérifications finales, sur le code du dernier commit** : un seul vitest sur 351 fichiers d'essai (tous les `access*`, `acces-*`,
+    `sec*`, `meetings-guests`, `copies-*`, `d229-copies-*`, `bao4-*`, `bao5-*`, tout essai qui cite un refus, la charge, l'historique ou
+    le Journal, et les essais du chantier) : **350 fichiers verts, 1 ignoré, 4305 essais réussis**, 2 échecs attendus (`it.fails`
+    existants), 12 ignorés, aucun échec. `node scripts/build.mjs`, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` : `access-consequences` (1), `access-consequences-reach` (2),
+    `partage-projet` (2), `coord-d268-onglets` (1), `documents` (3), `bao-16-tableau-de-bord` (2), `cockpit` (1) : **12 réussis sur 12**.
+    `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0 (« aucun chevauchement trouvé »).
+  - **Non fait** : la suite complète `npm test` (925 fichiers d'intégration et les autres dossiers) et la suite e2e complète n'ont pas
+    été lancées ; seuls les fichiers cités l'ont été. Rien n'a été intégré à `claude/scr-integration` : la preuve sur le produit
+    assemblé est celle des e2e ci-dessus, sur cette branche seulement.
+  - **Limites** : celles écrites à chaque fuite, et L1 (délais de réponse non mesurés).
+  - **Ouvert** : demandes D1 à D4 au coordinateur ; question Q1 au propriétaire (enregistrements d'une réunion lue).
+
