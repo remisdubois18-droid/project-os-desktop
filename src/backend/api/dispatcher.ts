@@ -25,7 +25,7 @@ import { newId } from '../../core/domain/ids';
 import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
-import { logTech } from '../app/tech-log';
+import { logTech, sanitizeTechEvent } from '../app/tech-log';
 import { internalErrorData, toErrorData } from '../util/errors';
 
 /**
@@ -58,7 +58,10 @@ function logInternal(method: string, error: PosErrorData): void {
  * (vu : « [api] resources.project Error: panne Marie Durand 450 »), et cette sortie peut être recopiée hors de l'application.
  */
 function printInternal(label: string, error: PosErrorData): void {
-  const systemCode = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
+  // Relance 4 (m4) : le code système passe par le filtre du journal technique (`sanitizeTechEvent` : forme d'un code, 41 caractères
+  // au plus) — le `code` d'une erreur est une valeur libre, qui peut porter un nom, un chemin ou une phrase ; sinon il n'est pas écrit.
+  const raw = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
+  const systemCode = typeof raw === 'string' ? sanitizeTechEvent({ code: 'INTERNAL', systemCode: raw })?.systemCode : undefined;
   console.error(`[api] ${label} : INTERNAL${typeof systemCode === 'string' ? ` (${systemCode})` : ''}`);
 }
 
