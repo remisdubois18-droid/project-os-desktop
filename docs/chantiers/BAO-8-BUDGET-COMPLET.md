@@ -697,6 +697,34 @@ Sache aussi : les deux essais `tests/integration/acces-fuites-listes.test.ts` et
   cette raison (essai corrigé : aucun appel direct avant la mesure, contre-épreuve après). À vérifier dans les autres essais
   de ce modèle (par exemple `bao5-ressources.test.ts`, `bao8-export.test.ts`).
 
+- **BAO-8-D11** (relance 1 de l'étape 3, m2 ; **ajout de contrat à inscrire par la coordination** dans `docs/CONTRACTS.md`) :
+  `src/core/contracts/api/finance.ts`, type `BudgetResourcesStatus` : valeur nouvelle **`'unavailable'`** (« Coût des ressources
+  non lu : sa lecture a échoué. »). Aucun état existant ne convenait (`hidden` dit un droit manquant ; `no_rate`, `no_load`,
+  `not_configured` disent un état réel du projet). Ajout seul : aucune valeur ni aucun champ existant ne change ; comme pour
+  tout état hors `shown`, `unit`, `total`, `remaining`, `complete` sont `null`. Rendu **seulement** à un compte qui lit
+  `resources.project` sur le projet et dont l'aperçu des permissions sur l'espace accorde `resources.setRate` ; tout autre
+  compte lit `hidden`. Écran et export n'ont pas changé (ils rendent la phrase du serveur pour tout état hors `shown`).
+  Aides pures nouvelles de `src/core/finance/budget-outlook.ts` (fichier du chantier) : `resourceCostForBudget`,
+  `ratesReadable` ; `withResourcesOutlook` et `resourcesOutlook` reçoivent une option facultative `unavailable`.
+- **BAO-8-D12** (relance 1, m3 ; zone `access`, constat) : la consigne m3 dit que, pour un lecteur partiel, « le prévu des
+  lignes et le coût des ressources portent sur ce que le compte lit ». **Vérifié sur le vrai service, ce n'est pas le cas du
+  prévu** : `finance.budget` calcule ses totaux sur toutes les lignes du projet (`finance/service.ts`, `budget`), et le filtre
+  d'accès (`access/service.ts`, cas `'finance.budget'`) retire les lignes et alertes illisibles **sans recalculer les totaux**
+  (essai : compte qui lit « Licences » 2 000 € et pas « Matériel » 1 000 € → `totals.planned` = 3 000). J'ai donc écrit la
+  phrase exacte (« le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les
+  éléments que votre compte lit »), sans toucher ce filtre. À trancher par la coordination : ce total du projet rendu à un
+  lecteur partiel est-il voulu (limite déjà écrite à l'étape 1) ? Si le filtre recalcule un jour les totaux, l'essai
+  « lecteur partiel (relance 1, m3) » rougira et la phrase sera à reprendre.
+- **BAO-8-D13** (relance 1, constat ; essai de BAO-5 instable) : `tests/integration/bao5-relance1.test.ts` l. 93 cherche
+  « 457 » et « 311 » dans le JSON entier de `resources.project`, qui contient des identifiants tirés au hasard : échec vu une
+  fois (« itemId … d260eb911457 »), réussi au rejeu seul. Proposition : chercher ces nombres hors des identifiants (comme
+  `expectHidden` de `bao8-ressources.test.ts`, qui retire les lignes), ou choisir des taux non numériques en hexadécimal.
+- **BAO-8-D14** (relance 1, m2, constat ; zone `src/backend/api/`) : quand `resources.project` échoue, appelée par le budget,
+  le serveur écrit lui-même sur sa sortie d'erreur la ligne « [api] resources.project » suivie de l'erreur (vu dans la sortie
+  des essais : « [api] resources.project Error: panne Marie Durand 450 », texte de ma panne simulée). Le gestionnaire du budget
+  n'écrit rien, mais si le texte d'une vraie erreur de `resources` portait un nom ou un taux, cette ligne commune le porterait.
+  À voir par la coordination (même ligne pour tout appel en échec, budget ou non).
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -1059,3 +1087,80 @@ l'orchestrateur.** Aucun rôle ni droit changé ; `catalog.ts`, `access/service.
   - suite d'intégration complète non rejouée (106 fichiers choisis) ; Windows non vérifié.
 - **Décisions ouvertes** : Q1, Q2, Q4 et la question 5 nouvelle au propriétaire ; BAO-8-D2, D3 (traitée ici côté budget, à
   clore par la coordination), D4, D8, D9, D10 à la coordination.
+
+### 2026-11-23 — session BAO-8, relance 1 de l'étape 3 (D-268) : m1 à m5 traités sur la branche
+
+Partie de `b0ade7d6`. **Pas encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur.** Aucun rôle ni droit
+changé ; `access/service.ts`, `resources/service.ts`, `finance/service.ts`, les deux essais `acces-fuites-*` non touchés.
+Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; aucune dépendance nouvelle.
+
+- **UC** : UC-18 (coût des ressources au budget). Aucun UC clos.
+- **Fait, point par point** :
+  - **m1** : aide pure `resourceCostForBudget` (`budget-outlook.ts`), appelée par le gestionnaire sur la réponse entière de
+    `resources.project`. Elle lit **d'abord** `rateAccess` : sans le droit des taux → `null` → `hidden`, que la charge soit
+    configurée ou non ; avec le droit et `configured: false` → totaux « non configurés » → état `not_configured` ; sinon les
+    deux totaux et l'unité, recopiés champ par champ. Un compte sans `resources.project` : toujours aucun appel, `hidden`.
+    Essai : un compte sans le droit reçoit **le même** `outlook.resources` (`toEqual`) dans quatre mondes (coût calculé,
+    aucun taux, charge non configurée, aucune charge saisie), pour deux comptes (observateur ; sans `resources.project`).
+  - **m2** : état nouveau `unavailable` (aucun état existant ne convenait ; ajout de contrat décrit en **BAO-8-D11**),
+    phrase « Coût des ressources non lu : sa lecture a échoué. », aucun montant. Gestionnaire : deux `try` séparés. Aperçu
+    des permissions illisible → droit non établi → `hidden`. `resources.project` en échec → `unavailable` **seulement** si
+    l'erreur n'est pas un refus (`FORBIDDEN` → `hidden`) et si l'aperçu des permissions, relu sur l'espace
+    (`access.myPermissions` sans projet, aucune trace), accorde `resources.setRate` (`ratesReadable`). **Choix plus prudent
+    que la consigne** : un compte qui lit `resources.project` sans le droit des taux (observateur, responsable limité à un
+    projet) lit `hidden` même pendant la panne, donc toujours la même réponse. Le gestionnaire ne rend ni ne journalise
+    l'erreur (voir BAO-8-D14 pour la ligne commune du serveur).
+  - **m3** : explications réécrites. Coût prévu : « … éléments terminés compris, annulés exclus : X pour N de charge. Ce coût
+    ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. … » (« total du projet
+    seulement » retiré). Budget complet : « … Le total prévu compte toutes les lignes du budget du projet ; le coût des
+    ressources ne compte que les éléments que votre compte lit. … ». **Écart avec la consigne**, vérifié sur le vrai
+    service : le total prévu d'un lecteur partiel compte toutes les lignes du projet, pas seulement celles qu'il lit
+    (**BAO-8-D12**) ; j'ai écrit ce qui est vrai.
+  - **m4** : `tests/unit-web/bao8-ressources-ecran.test.ts` compare `BUDGET_EXPORT_FORMAT_DETAILS.xlsx` à la constante
+    importée `SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail` (`not.toBe`) ; plus aucune copie de son texte.
+  - **m5** : `tests/integration/bao8-ressources.test.ts`, méthode d'essai sans la partie « charge » : `not_configured` en mode
+    individuel (avec et sans taux saisis), pour l'administrateur et un responsable de projet de l'espace ; contre-épreuve
+    `hidden` pour l'observateur, le compte sans `resources.project` et le responsable limité à un projet, aucun refus inscrit.
+  - **Guide** (`docs/guide/06-risques-budget.md`, section « Coût des ressources au budget », ajouts) : phrase du lecteur
+    partiel, phrase « non lu : sa lecture a échoué », et « non montré (droit) » dit dans tous les cas.
+- **Fichiers** : `src/core/finance/budget-outlook.ts` ; passages bornés `src/backend/modules/finance/index.ts` (gestionnaire
+  `'finance.budget'` et import) et `src/core/contracts/api/finance.ts` (`BudgetResourcesStatus` : valeur et commentaire) ;
+  `tests/unit/bao8-ressources.test.ts`, `tests/unit-web/bao8-ressources-ecran.test.ts`,
+  `tests/integration/bao8-ressources.test.ts` ; `docs/guide/06-risques-budget.md` ; cette fiche.
+- **Commandes exécutées (décomptes recopiés de la sortie)** :
+  - rouge : `npx vitest run tests/unit/bao8-ressources.test.ts tests/unit-web/bao8-ressources-ecran.test.ts
+    tests/integration/bao8-ressources.test.ts` → **11 échoués, 32 réussis (43)** : « expected 'hidden' to be
+    'not_configured' » (m1, m5, deux essais), « expected 'hidden' to be 'unavailable' » (m2, trois essais), « resourceCostForBudget
+    is not a function » (trois), « not to match /total du projet seulement/ » et « to contain 'Ce coût ne compte que… » (m3),
+    « to contain 'data-finance-resources="unavailable"' » (écran). Les contre-épreuves `hidden` étaient vertes dès le rouge
+    (comportement à garder) : leur preuve est la mutation A ;
+  - vert : les mêmes trois fichiers → **43 réussis (43)** ;
+  - **mutations (5, toutes tuées, fichiers rétablis par copie)** : (A, m1 et m5) « non configuré » rendu avant de lire le
+    droit des taux → 3 échecs (« expected 'not_configured' to be 'hidden' ») ; (B, m1 et m5) gestionnaire qui reprend `cost`
+    tel quel → 2 échecs ; (C, m2) panne rendue « non montré (droit) » → 2 échecs ; (D, m2) panne dite sans relire le droit
+    des taux → 1 échec (« expected 'unavailable' to be 'hidden' ») ; (E, m2) refus pendant l'appel dit « lecture échouée »
+    → 1 échec ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé » ;
+  - `npx vitest run` sur `bao8-*` (unit, unit-web, intégration : 9 fichiers), `capture-precablage`, `bao5-*`,
+    `texte-invisibles` → 17 fichiers, **220 réussis, 1 échoué**, 1 échec attendu (222) ; l'échec est
+    `bao5-relance1.test.ts` l. 93, instable (**BAO-8-D13**) ; rejoué seul : 9 réussis, 1 échec attendu (10) ;
+  - `npx vitest run tests/unit tests/unit-web` → 1 038 fichiers réussis, 4 échoués, 2 ignorés ; 12 771 essais réussis,
+    14 échoués, 72 ignorés ; les 14 : `one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix` (composant
+    ONE/wasm non construit dans ce conteneur, comme aux étapes précédentes) ;
+  - `acces-fuites-listes` et `acces-fuites-balayage-complet` : toujours **2 échoués** (12 réussis), non touchés (BAO-8-D9) ;
+  - `node scripts/build.mjs` (réussi), puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-export-budget.spec.ts tests/e2e/bao8-budget-complet.spec.ts
+    tests/e2e/finance.spec.ts --trace off` → **5 réussis** (Linux ; Windows non vérifié).
+- **Limites** :
+  - les états `not_configured` et `unavailable` sont prouvés par le vrai service (intégration) et par le rendu de l'écran
+    (unit-web), **pas par un e2e** sur le produit construit (non demandé) ;
+  - la panne est simulée en remplaçant le gestionnaire `resources.project` de l'application d'essai ; aucune panne réelle
+    n'a été observée ;
+  - pendant une panne, la relecture du droit des taux se fait dans l'aperçu des permissions de l'espace, pas par
+    `rateAccess` du module `resources` (inatteignable, puisque c'est lui qui a échoué) : si les deux divergeaient, l'erreur
+    irait vers `hidden` ou `unavailable`, jamais vers un montant ;
+  - lecteur partiel : le budget complet additionne un prévu du projet entier et un coût des seuls éléments lus (dit à l'écran
+    et au guide ; BAO-8-D12) ;
+  - suite d'intégration complète non rejouée ; les limites de l'étape 3 restent (réalisé valorisé, année, alerte, Windows).
+- **Décisions ouvertes** : BAO-8-D11 (contrat), D12, D13, D14 à la coordination ; question 5 inchangée (proposition gardée).
