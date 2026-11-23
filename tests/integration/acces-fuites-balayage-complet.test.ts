@@ -584,6 +584,16 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
     await member(app, owner.id, 'Lou', [ALL]);
     const lou = await run(byKey.actA!.id, 'action');
     for (const m of ['providers.runs', 'risks.register', 'finance.workload', 'finance.budget', 'portfolio.workload', 'portfolio.targets', 'recordings.previewRetention', 'recordings.list', 'connectors.syncs', 'connectors.getSync', 'baselines.compare', 'proposals.list', 'meetings.list', 'meetings.get', 'meetings.preparation', 'documents.list'])
-      expect([m, lou[m]]).toEqual([m, individual[m]]);
+      expect([m, m === 'finance.budget' ? budgetWithoutResourcesCost(lou[m]) : lou[m]]).toEqual([m, m === 'finance.budget' ? budgetWithoutResourcesCost(individual[m]) : individual[m]]);
+    // BAO-8 étape 3 (D-268, demande BAO-8-D9, accordée par la coordination) : sans `resources.setRate`, le coût des ressources
+    // au budget vaut « non montré (droit) », sans aucun montant (le lecteur reçoit moins, jamais plus).
+    expect((lou['finance.budget'] as { outlook: { resources: unknown } }).outlook.resources).toMatchObject({ status: 'hidden', unit: null, total: null, remaining: null, complete: null, valuedActual: { value: null } });
   }, 240_000);
 });
+
+/** Le budget sans `outlook.resources` (BAO-8-D9) : le reste de la réponse est comparé entier. */
+function budgetWithoutResourcesCost(budget: unknown): unknown {
+  const copy = structuredClone(budget) as { outlook?: { resources?: unknown } };
+  if (copy.outlook) delete copy.outlook.resources;
+  return copy;
+}
