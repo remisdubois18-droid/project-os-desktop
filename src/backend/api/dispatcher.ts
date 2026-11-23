@@ -51,6 +51,17 @@ function logInternal(method: string, error: PosErrorData): void {
   logTech({ code: 'INTERNAL', method, ...(typeof systemCode === 'string' ? { systemCode } : {}) });
 }
 
+/**
+ * Ligne de la sortie d'erreur du processus pour une erreur traduite en INTERNAL (COORD-FUITES-D268, relance 2, D14 ; règle des
+ * fuites de D-267) : ce que porte le journal technique (`logInternal`), rien de plus — le contexte, la méthode, `INTERNAL` et le
+ * code système éventuel. **Jamais** l'erreur d'origine : son message et sa pile peuvent citer un nom, un taux ou un chemin
+ * (vu : « [api] resources.project Error: panne Marie Durand 450 »), et cette sortie peut être recopiée hors de l'application.
+ */
+function printInternal(label: string, error: PosErrorData): void {
+  const systemCode = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
+  console.error(`[api] ${label} : INTERNAL${typeof systemCode === 'string' ? ` (${systemCode})` : ''}`);
+}
+
 function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
@@ -216,7 +227,7 @@ export class ApiDispatcher {
         else await check();
       } catch (error) {
         if (PosError.is(error)) throw error;
-        console.error(`[api] revalidation des droits ${method}`, error);
+        printInternal(`revalidation des droits ${method}`, internalErrorData(error, ''));
         throw new PosError('INTERNAL', 'Le contrôle des droits a échoué : l’opération est refusée.');
       }
     }
@@ -358,7 +369,7 @@ export class ApiDispatcher {
       try {
         this.operationEnd(op, result.ok, result.ok ? null : result.error);
       } catch (e) {
-        console.error(`[api] fin d'opération ${method}`, e);
+        printInternal(`fin d'opération ${method}`, internalErrorData(e, ''));
       }
     }
     return result;
@@ -376,7 +387,7 @@ export class ApiDispatcher {
       } catch (e) {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
-        console.error(`[api] contrôle d'accès ${method}`, e);
+        printInternal(`contrôle d'accès ${method}`, internalErrorData(e, ''));
         logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
@@ -387,7 +398,7 @@ export class ApiDispatcher {
     } catch (e) {
       const error = toErrorData(e);
       if (error.code === 'INTERNAL') {
-        console.error(`[api] ${method}`, e);
+        printInternal(method, error);
         logInternal(method, error);
       }
       return { ok: false, error };
@@ -398,7 +409,7 @@ export class ApiDispatcher {
         data = await runInCall(control, () => filter({ method, params }, current));
       } catch (e) {
         if (PosError.is(e)) return { ok: false, error: e.toData() };
-        console.error(`[api] filtrage des droits ${method}`, e);
+        printInternal(`filtrage des droits ${method}`, internalErrorData(e, ''));
         logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
