@@ -17,6 +17,10 @@
   **Relance 3 (2026-11-23)** : les points B1, B2 (essai seul, rien à corriger), D9, m1, m3, m4, m5, m6, « Migration » et D11 (a)
   sont traités et poussés sur la même branche (voir « Relance 3 » et la fin du journal) ; **rien n'est intégré** à
   `claude/scr-integration`. *(Session COORD-FUITES-D268, relance 3.)*
+  **Relance 4 (2026-11-23)** : voir « Relance 4 » et le journal. **Relance 5 (2026-11-23)** : les points Bq1, Bq2, m1, m4 et m5 de la
+  relecture de la relance 4, le retrait de D16 (b) et les restes m2, m3, m4 de la relecture de la relance 3 sont traités et poussés
+  sur la même branche (voir « Relance 5 » et la fin du journal) ; **rien n'est intégré** à `claude/scr-integration`.
+  *(Session COORD-FUITES-D268, relance 5.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -287,18 +291,44 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - **L8 (m1, relance 3)** : `history.list({ entityId })` sur une cible non lue n'inscrit plus de refus : l'administrateur ne voit
   plus ces tentatives au Journal (avant, la trace existait pour une cible refusée, pas pour une cible d'un projet dont le compte
   lisait l'historique). *(Session COORD-FUITES-D268, relance 3.)*
-- **L9 (m2 b, relance 4)** : le coût prévu d'une référence (`baselines.compare`) n'est plus rendu à un compte qui ne lit pas chaque
-  élément vivant du projet, même s'il lit toutes les lignes du budget (côté prudent : les deux clichés sont des totaux du projet
-  entier, gardés sans le détail des lignes ; « lit chaque élément » se décide sur les éléments vivants du jour, pas sur ceux de la
-  référence). *(Session COORD-FUITES-D268, relance 4.)*
-- **L10 (m6, relance 4)** : la mention « lignes que lisait l'auteur du point » suit la portée gardée avec le cliché (non nulle :
-  l'auteur n'avait pas la liste des éléments du projet sans restriction) ; elle est donc écrite aussi quand cet auteur lisait
-  pourtant toutes les lignes du budget par des portées étroites (elle reste vraie). `report.get` rend toujours les totaux gardés
-  sans indication propre (aucun champ ajouté au contrat) ; l'écran ne les lit que par `report.latest`. *(Session COORD-FUITES-D268, relance 4.)*
+- **L9 (m2 b, relance 4 ; corrigée à la relance 5, Bq1)** : le coût prévu d'une référence (`baselines.compare`) n'est rendu qu'à un
+  compte qui lit chaque élément du projet, **supprimés compris** (`readsAllItems(…, true)`), même s'il lit toutes les lignes du
+  budget (côté prudent : les deux clichés sont des totaux du projet entier, gardés sans le détail des lignes). La version de la
+  relance 4 décidait sur les seuls éléments vivants du jour : une ligne jamais lue, une fois supprimée, se lisait par l'écart entre
+  le cliché et le jour (Bq1). **Indice d'existence, accepté et écrit** : `budget: null` avec `budgetCaptured: true` apprend au
+  compte qu'au moins un élément du projet, vivant ou supprimé, lui échappe — même nature que le refus « ne les voit pas tous » ;
+  il n'apprend ni lequel, ni combien, ni aucun montant. Conséquence : un compte qui lit chaque élément vivant mais pas un élément
+  supprimé ne reçoit plus le coût prévu, pour toutes les références du projet, tant que cet élément reste à la corbeille.
+  *(Session COORD-FUITES-D268, relances 4 et 5.)*
+- **L10 (m6, relance 4 ; corrigée à la relance 5, m1 et m5)** : la mention « lignes que lisait l'auteur du point » suit la portée
+  gardée avec le cliché. Depuis la relance 5, cette portée n'est « tout le projet » que si l'auteur avait la liste des éléments
+  **et** lisait chaque élément vivant ; sinon elle vaut les types des éléments qu'il lisait, et la mention est écrite. Restes :
+  (a) la mention est écrite aussi quand l'auteur, sans la liste des éléments, lisait pourtant toutes les lignes du budget par des
+  portées étroites (elle reste vraie) ; (b) un point créé **entre la relance 4 et la relance 5** par un auteur partiel qui avait
+  `items.list` garde la portée « tout le projet » : il reste sans mention (rien ne permet de le recalculer) ; (c) un point
+  d'ancienne forme ou illisible (portée inconnue) ne porte pas la mention, même si son auteur était partiel (m5) ; (d) la portée
+  du **lecteur** (`readerScope`, comparaison « fait depuis ») n'est pas changée : hors de la demande ; (e) `report.get` rend
+  toujours les totaux gardés sans indication propre (aucun champ ajouté au contrat) ; l'écran ne les lit que par `report.latest`.
+  *(Session COORD-FUITES-D268, relances 4 et 5.)*
 - **L11 (m4, relance 4)** : le code système non filtré reste dans les détails de l'erreur rendue à l'appelant (`details.systemCode`,
   `internalErrorData`) ; seule la sortie d'erreur est filtrée, comme le journal technique. *(Session COORD-FUITES-D268, relance 4.)*
 - **L12 (m5, relance 4)** : `src/backend/modules/core/baselines.ts` l. 196 (`currentBudget`) garde une troisième copie de la recette
   d'appel de `computeBudget`, hors du passage CH-200. *(Session COORD-FUITES-D268, relance 4.)*
+
+- **L13 (Bq2, relance 5)** : les totaux gardés d'un point demandent « Lire le budget », la liste des éléments du projet **et** la
+  lecture de chaque élément, supprimés compris. Un compte qui lit chaque élément par des portées étroites sans la liste des
+  éléments ne les reçoit toujours pas (limite de la relance 3, gardée : côté prudent). La lecture de chaque élément est décidée
+  dans le module des points par des décisions à blanc d'`items.get` (permissions dérivées « invité » et « copie partielle »
+  comprises, comme un appel direct), alors que le coût prévu d'une référence (Bq1) la décide dans le filtre d'accès par la
+  décision ordinaire seule : deux chemins, même sens, pas de fonction commune (l'import entre modules est interdit ; un port
+  « lit tout le projet » est annoncé dans le code d'`access` mais n'existe pas). Coût : une décision par élément du projet, à
+  chaque lecture d'un point, pour un compte qui ne lit pas tout le projet sans condition (non mesuré).
+  *(Session COORD-FUITES-D268, relance 5.)*
+- **L14 (m2 de la relecture r3, relance 5)** : le raccourci de la « Dernière activité » ne vaut que pour un compte sans aucune
+  permission de `history.list` dont la portée peut toucher le projet et sans copie du projet ni d'un de ses éléments. Un compte
+  qui a une telle permission mais à qui le filtre ne garde rien (portée « type » sans élément de ce type, règle jamais remplie,
+  module non lu) fait encore relire tout l'historique par lots (L5, L7). La durée n'est pas mesurée par l'essai : il compte les
+  lectures brutes de l'historique (0 au lieu de 4 pour 1 200 événements). *(Session COORD-FUITES-D268, relance 5.)*
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -692,7 +722,8 @@ Règles communes (vague D-268, 2026-11-23) :
     `access` inscrit sur un projet (attributions de portée « projet »…) comptent toujours — non essayé.
 
 - **Suites de la relance 4** *(Session COORD-FUITES-D268, relance 4.)* :
-  - **D13 — fait** (CH-202). **D16 (b) — confirmé et corrigé** (CH-203) ; D16 (a) reste ouvert.
+  - **D13 — fait** (CH-202). **D16 (b) — confirmé et corrigé** (CH-203) ; D16 (a) reste ouvert. *(Relance 5 : la correction de
+    D16 (b) est retirée, l'essai est gardé comme constat, la question est posée au propriétaire — Q2.)*
   - **D17 (trouvé au rejeu, antérieur à la relance 4, non corrigé)** — `tests/integration/connectors-acces-realignement.test.ts`
     a deux essais rouges (« C étendue (Alpha et Beta)… » l. 204 et « cas négatif… » l. 388) : ils attendent l'ancien texte d'un
     refus (« seule une permission sur tout l'espace s'applique », « sur le projet « Beta » ») et reçoivent le refus neutre de la
@@ -719,6 +750,27 @@ Règles communes (vague D-268, 2026-11-23) :
     « …17:08:23.757Z ». Vert au rejeu suivant du fichier seul. Essai fragile de BAO-4 (une fois sur quelques centaines), sans
     rapport avec la relance ; non touché.
 
+- **Suites de la relance 5** *(Session COORD-FUITES-D268, relance 5.)* :
+  - **D16 (b) — correction retirée** (CH-207), essai gardé comme constat, question Q2 posée. **D17** : non touché (consigne).
+  - **D23 (constat fait en écrivant les essais de Bq2 et m1, non corrigé : aucun droit ne change)** — le compte de Bq2 et de m1
+    (groupes `projects` et `finance`, capacité `items.list` sur l'espace, lecture de la seule ligne « Licences » par objet ou par
+    règle) reçoit par `items.list({ projectId })` **les deux lignes du budget avec leurs valeurs** (« Matériel » : prévu 1 000,
+    engagé 7 777, réalisé 333) : la capacité `items.list` accordée sur l'espace rend la liste entière, alors que `items.get`
+    de « Matériel » lui est refusé et que `finance.budget` lui rend 2 000 / 500 / 100. Les totaux gardés d'un point lui sont
+    maintenant refusés (Bq2), mais ce compte lit déjà ces montants par la liste — et le cliché des éléments d'un point
+    (`report.get`, champ `snapshot`) lui rend « Matériel », puisqu'il suit cette liste. C'est un droit accordé (la capacité
+    est donnée par l'administrateur), pas une réponse qui dépasse un droit : à regarder avec le sujet « équipe et droits »
+    (D-259) — la liste des éléments doit-elle suivre la lecture de chaque élément ? Essai qui le constate :
+    `coord-d268-relance5-budget.test.ts` (Bq2, attente sur `items.list`).
+  - **D24 (inscriptions)** — à inscrire par la coordination : passages CH-205 à CH-210 ; annonces P-6 non écrites faute de
+    consigne : noyau (`core/project-migration.ts`, CH-207). Écrite : BAO-7 (CH-206). Aucun contrat nouveau, aucun port nouveau.
+  - **D25 (passages précisés par la session, à valider)** — CH-206 : une aide privée nouvelle `readsEachItem` dans
+    `reports/service.ts` (décisions à blanc d'`items.get`, comme les aides `reads.ts` des modules `portfolio`, `imports`,
+    `extensions`, `timesheets` : une copie de plus de la même recette, faute d'emplacement commun — demande déjà écrite dans
+    `portfolio/reads.ts`). CH-209 : une aide privée nouvelle `keepsNoHistoryOf` dans `access/service.ts`. CH-210 n'a pas servi.
+  - **D26 (m2 de la relecture r3, hors passage)** — `completedHistoryPage` (`history.list` direct) garde la relecture par lots
+    pour un compte à qui rien n'est gardé : le raccourci n'est posé que sur le chemin du portefeuille, comme demandé.
+
 ## Questions au propriétaire
 
 (aucune au moment A : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
@@ -733,6 +785,19 @@ Règles communes (vague D-268, 2026-11-23) :
   **Close à la relance 1 (2026-11-23)** : choix de la coordination (règle D-267, aucune question au propriétaire) — ces événements
   ne sont gardés que si `recordings.meeting` est accordée sur la réunion ; appliqué, la phrase de l'aperçu reste vraie.
   *(Session COORD-FUITES-D268, relance 1.)*
+- **Q2 (relance 5, posée par la session — pour le sujet « équipe et droits », à la fin, D-259)** — Après avoir fait passer un
+  projet à une nouvelle version de sa méthode, vous pouvez annuler cette migration « tant que rien n'a été fait dans le projet ».
+  Aujourd'hui, un geste sur les **droits** du projet compte comme « quelque chose de fait » : partager le projet avec un collègue,
+  lui donner ou lui retirer un rôle sur ce projet, changer le propriétaire. Après l'un de ces gestes, l'annulation n'est plus
+  proposée, alors que rien n'a changé dans le contenu du projet.
+  **Exemple** : lundi, vous migrez le projet « Alpha ». Mardi, vous le partagez en lecture avec Tom ; personne ne modifie rien.
+  Mercredi, vous voulez annuler la migration : c'est refusé.
+  **Proposition de la session** : un geste sur les droits (partage, rôle sur le projet, changement de propriétaire) ne compte pas
+  comme une activité du projet ; seuls les changements du contenu (éléments, fiche, phases, documents…) empêchent d'annuler.
+  **Autre choix** : garder la règle actuelle (tout geste compte), plus simple à expliquer mais plus stricte.
+  État du produit : règle actuelle gardée (la correction de la relance 4 est retirée, CH-207) ; le constat est tenu par l'essai
+  `tests/integration/coord-d268-relance4-migration.test.ts`. La trace d'un **refus** d'accès, elle, ne compte pas (relance 3) :
+  ce n'est pas un geste. *(Session COORD-FUITES-D268, relance 5.)*
 
 ## Journal
 
@@ -1336,7 +1401,10 @@ Règles communes (vague D-268, 2026-11-23) :
   - **D16 (b) — confirmé, corrigé** (CH-203). Essai d'observation rouge (`coord-d268-relance4-migration.test.ts` : après
     `access.assign` d'un rôle de portée « projet », `projects.migrations` rendait `revertible: false`). Le module `access`
     n'inscrit sur un projet que deux sortes d'événements (**lu dans le code** : `access_denial`, `access_assignment` pour
-    `access.assigned` et `access.unassigned`) ; le compte des événements postérieurs ne prend plus ni l'une ni l'autre. Vert :
+    `access.assigned` et `access.unassigned`) — **constat faux, corrigé à la relance 5** : il en inscrit **trois** ; la troisième
+    est le changement de propriétaire (`access.owner_changed`, genre `project`, inscrit sur la fiche du projet par
+    `transferProjectOwner`), qui comptait déjà et compte toujours dans l'activité. **La correction décrite ici est retirée à la
+    relance 5** (choix de la coordination, CH-207) ; le compte des événements postérieurs ne prend plus ni l'une ni l'autre. Vert :
     2 sur 2 (attribution puis retrait : toujours annulable, annulation réussie ; témoin : une vraie modification la rend non
     annulable). **Mutation** (`access_assignment` recompté) : **tuée** (1).
   - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/finance/service.ts`,
