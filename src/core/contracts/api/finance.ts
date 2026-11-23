@@ -171,9 +171,11 @@ export interface BudgetResourceAmounts {
 /**
  * BAO-8, étape 3 : `shown`, totaux rendus ; `hidden`, « non montré (droit) » — même réponse que le compte ne lise pas les
  * ressources du projet ou pas les taux ; `no_rate`, charge sans aucun taux appliqué (jamais 0) ; `no_load`, aucune charge
- * saisie ; `not_configured`, la méthode ne configure pas la charge.
+ * saisie ; `not_configured`, la méthode ne configure pas la charge ; `unavailable` (relance 1, m2), la lecture du coût a
+ * échoué pour un compte qui lit les ressources du projet et les taux (ni droit manquant, ni coût de 0). Un compte sans
+ * l'un des deux droits ne reçoit **que** `hidden`, quel que soit l'état réel.
  */
-export type BudgetResourcesStatus = 'shown' | 'hidden' | 'no_rate' | 'no_load' | 'not_configured';
+export type BudgetResourcesStatus = 'shown' | 'hidden' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
 
 /**
  * BAO-8, étape 3 : coût des ressources au budget, **en totaux seulement** — aucune personne, aucun taux, aucun coût par
