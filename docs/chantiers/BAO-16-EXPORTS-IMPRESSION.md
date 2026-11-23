@@ -652,6 +652,50 @@ titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
   relance 6 n'y touche pas. *(Orchestrateur, moment A, D-267.)*
 - BAO-19 (CH-136) : annonce P-6 pour D10. *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 (moment A, ORCH) : relance 8
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (relance 7 intégrée). Rien n'est construit
+ici. **Niveau 2**. *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-15, UC-18 (libellés des graphiques et des exports) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+### Drapeau de subdivision : au moins 3 étiquettes
+
+- **Constat (vérifié sur `2e4d14ff`)** : `hasInvisibleChar` (`src/core/domain/text.ts`) admet U+1F3F4 suivi de **1** à 6 étiquettes
+  puis U+E007F (`tags >= 1 && tags <= MAX_FLAG_TAGS`, l. 102 ; `MAX_FLAG_TAGS = 6`, l. 120 ; commentaire l. 69-71 « 1 à 6
+  étiquettes »). *(Orchestrateur, moment A, D-268.)*
+- **Règle (UTS #51)** : un drapeau de subdivision valide porte une région de deux lettres et au moins un caractère de subdivision,
+  donc **au moins 3 étiquettes**. Une ou deux étiquettes sont refusées. Correction : `tags >= 3` l. 102 et le commentaire
+  l. 69-71 (« 3 à 6 étiquettes ») ; `MAX_FLAG_TAGS` inchangé. *(Orchestrateur, moment A, D-268.)*
+- **U+20E3 hors d'une touche** (par exemple « a » U+20E3) reste **admis** : c'est une marque visible (catégorie Mn, pas un point de
+  code ignorable). Décision d'ORCH, réversible ; un essai témoin la fige. *(Orchestrateur, moment A, D-268.)*
+- Essai : `tests/unit/texte-invisibles.test.ts`. Le cas l. 112-113 admet aujourd'hui `'a'` (1 étiquette) : il passe aux refusés,
+  avec `'fr'` (2 étiquettes) ; `'fr7'` (3), `'fr75'`, `'usca'`, `'gbsct9'` restent admis ; titre de l'essai corrigé (« de 3 à 6 »).
+  Témoin : « a » U+20E3 et « Étape » U+20E3 admis. *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins deux)** : (1) `tags >= 2` (le cas `'fr'` rougit) ; (2) `tags >= 4` (le cas `'fr7'` rougit) ; (3) U+20E3
+  ajouté aux refusés (le témoin rougit). *(Orchestrateur, moment A, D-268.)*
+- Rejeu : les voisins de l'aide listés à la relance 7 (un seul vitest). *(Orchestrateur, moment A, D-268.)*
+
+### Fichiers attribués et passages bornés de la relance 8
+
+- Fichiers du chantier : `tests/unit/texte-invisibles.test.ts`, cette fiche. *(Orchestrateur, moment A, D-268.)*
+- Passage borné : `src/core/domain/text.ts` (`TECH.normalisation-texte`, COORD) : l. 69-71 et l. 102 seulement (CH-165). Rien
+  d'autre. *(Orchestrateur, moment A, D-268.)*
+- Chevauchements : aucun (aucune autre relance de la vague ne touche `text.ts`). *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ## Demandes au coordinateur
 
 - **BAO-16-D5 (session, 2026-11-20)** — encart « Budget » de l'écran (`src/renderer/features/finance/BudgetCockpitCard.tsx`,
