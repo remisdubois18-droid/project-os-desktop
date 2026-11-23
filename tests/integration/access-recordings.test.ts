@@ -211,10 +211,10 @@ it('M2R3-K-2 (X6) : enregistrement rattaché en base à un autre projet que sa r
     await app.call('access.selectAccount', { accountId: acc.id });
     const e = await failure(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id }));
     codes[acc.name] = e?.code ?? 'OK';
-    // Motif distinct (M2R4-K-4) : l'élément existe, ce sont ses données qui se contredisent.
+    // COORD-FUITES-D268, fuite 4 : le motif « données incohérentes » (M2R4-K-4) disait que l'élément existe ; le refus d'une
+    // lecture sur une cible non lue de façon prouvée rend désormais le texte neutre, le même que pour un identifiant inexistant.
     if (e) {
-      expect(e.message).toContain('données incohérentes : seule une permission sur tout l’espace s’applique');
-      expect(e.message).not.toContain('introuvable');
+      expect(e.message).toBe(`Opération refusée : « Préparer l’envoi d’un enregistrement » (recordings.previewSend) — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`);
       // La cible n'est pas identifiée (la suite du message décrit les propres permissions du compte).
       expect(e.message.split(' — ')[0]).not.toContain(meetingId);
     }

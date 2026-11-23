@@ -905,6 +905,10 @@ class AccountJournal {
     const projectId = r.project_id;
     // SEC-5 : événement sans projet (comptes, rôles, réglages, méthodes, espace) — administrateur seul.
     if (projectId === null) return false;
+    // COORD-FUITES-D268, fuite 4 (CH-168 ; même règle que `filterHistoryEvents` d'`access`) : un refus dont la réponse a été rendue
+    // neutre au compte refusé (marque `neutral` posée par `access`) n'est pas rendu à qui n'administre pas l'espace — sa ligne dans
+    // le Journal du projet dirait que la cible existe (un refus sur un identifiant introuvable n'a pas de projet).
+    if (r.entity_kind === 'access_denial' && dataOf(r.data).neutral === true) return false;
     switch (r.entity_kind) {
       case 'item':
         return this.readsObjectOf(r, r.item_project ?? undefined, projectId);
