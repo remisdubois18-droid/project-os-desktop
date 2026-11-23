@@ -798,3 +798,11 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
     ne portant pas la valeur brute ; une date qui ne se relit pas reste du texte. Suite vitest complète non rejouée ;
     `scripts/check-overlaps.mjs` absent de la branche (non exécuté) ; Windows non vérifié.
   - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D7 à la coordination.
+
+- 2026-11-22 — **annonce de BAO-16 (relance 7), réponse à la demande D3** : la boîte commune « Exporter… »
+  (`src/renderer/components/print/ScreenExportDialog.tsx`) reçoit `formatDetails?: Partial<Record<ScreenExportFormat, string>>`,
+  facultatif, passé par l'appelant (`ScreenExportButton` le transmet) : le détail donné remplace, pour ce format seul, celui
+  de `SCREEN_EXPORT_FORMATS_LABELS` (`xlsx` : « classeur d’une feuille, valeurs en texte »). La boîte du budget peut donc
+  passer `formatDetails={{ xlsx: '…' }}` pour dire ses cellules typées (CH-160) ; le texte reste à écrire par BAO-8.
+  Tableau de bord et portefeuille inchangés. Preuve : `tests/unit-web/bao-16-export-detail-format.test.ts` (3 cas) ; branche
+  `claude/bao-16-exports` (journal de la fiche BAO-16).

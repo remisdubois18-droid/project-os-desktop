@@ -198,6 +198,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await expect(open).toBeVisible();
   // L'encart « Budget » s'abstient (`callIfAllowed`) : il le dit, sans appeler `finance.budget`.
   await expect(page.locator('[data-cockpit="budget"]')).toContainText('Votre compte ne lit pas le budget de ce projet.');
+  // Relance 7 (m3) : de même l'encart « Risques principaux » (D9, `callIfAllowed`), sans appeler `risks.register`.
+  await expect(page.locator('[data-cockpit="risques"]')).toContainText('Votre compte ne lit pas les risques de ce projet.');
   const limited = join(out, 'sans-budget.xlsx');
   await stubSave(app, limited);
   await open.click();

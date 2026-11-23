@@ -90,6 +90,55 @@ describe('hasInvisibleChar — règle des emoji (D-267, réponse 1)', () => {
   });
 });
 
+/** Drapeau de subdivision : U+1F3F4, étiquettes des lettres ou chiffres donnés, U+E007F (fin d’étiquette). */
+const subdivision = (code: string, end = true) =>
+  `\u{1f3f4}${Array.from(code, (ch) => String.fromCodePoint(0xe0000 + ch.codePointAt(0)!)).join('')}${end ? '\u{e007f}' : ''}`;
+
+describe('hasInvisibleChar — suites d’emoji bien formées (D-267, réponse 5 : touches et drapeaux de subdivision)', () => {
+  it('touches 1️⃣ #️⃣ *️⃣ admises, avec et sans U+FE0F', () => {
+    for (const base of ['1', '0', '9', '#', '*']) {
+      expect(hasInvisibleChar(`Étape ${base}\ufe0f\u20e3`), `${base} FE0F 20E3`).toBe(false);
+      expect(hasInvisibleChar(`Étape ${base}\u20e3`), `${base} 20E3`).toBe(false);
+    }
+    expect(hasInvisibleChar('1️⃣ #️⃣ *️⃣')).toBe(false);
+  });
+  it('drapeaux d’Angleterre, d’Écosse, du pays de Galles admis', () => {
+    expect(subdivision('gbeng')).toBe('🏴󠁧󠁢󠁥󠁮󠁧󠁿');
+    for (const flag of ['🏴󠁧󠁢󠁥󠁮󠁧󠁿', '🏴󠁧󠁢󠁳󠁣󠁴󠁿', '🏴󠁧󠁢󠁷󠁬󠁳󠁿']) {
+      expect(hasInvisibleChar(`Équipe ${flag} 2026`), JSON.stringify(flag)).toBe(false);
+      expect(hasInvisibleChar(flag), JSON.stringify(flag)).toBe(false);
+    }
+  });
+  it('drapeau de subdivision de 1 à 6 étiquettes, chiffres compris, admis ; deux drapeaux à la suite admis', () => {
+    for (const code of ['a', 'fr75', 'usca', 'gbsct9']) expect(hasInvisibleChar(subdivision(code)), code).toBe(false);
+    expect(hasInvisibleChar(`${subdivision('gbeng')}${subdivision('gbsct')}`)).toBe(false);
+  });
+  it('paire d’indicateurs régionaux 🇫🇷 et teinte 👍🏽 admises', () => {
+    expect(hasInvisibleChar('France 🇫🇷')).toBe(false);
+    expect(hasInvisibleChar('Bravo \u{1f44d}\u{1f3fd}')).toBe(false);
+  });
+  it('étiquette seule, après une lettre, après un autre pictogramme : refusée', () => {
+    for (const bad of ['\u{e0067}', '\u{e007f}', 'a\u{e0067}\u{e007f}', '\u{1f3f3}\u{e0067}\u{e0062}\u{e007f}', '\u{1f600}\u{e0067}\u{e007f}']) {
+      expect(hasInvisibleChar(bad), JSON.stringify(bad)).toBe(true);
+    }
+  });
+  it('plus de 6 étiquettes, sans U+E007F, sans étiquette, fin doublée, étiquette hors lettres et chiffres : refusé', () => {
+    expect(hasInvisibleChar(subdivision('gbengxy'))).toBe(true);
+    expect(hasInvisibleChar(subdivision('gbeng', false))).toBe(true);
+    expect(hasInvisibleChar(`${subdivision('gbeng', false)} suite`)).toBe(true);
+    expect(hasInvisibleChar('\u{1f3f4}\u{e007f}')).toBe(true);
+    expect(hasInvisibleChar(`${subdivision('gbeng')}\u{e007f}`)).toBe(true);
+    // Majuscule (U+E0041), espace (U+E0020) : hors de l’alphabet des drapeaux.
+    expect(hasInvisibleChar(subdivision('GBENG'))).toBe(true);
+    expect(hasInvisibleChar(subdivision('gb ng'))).toBe(true);
+  });
+  it('U+FE0F après un chiffre ou # sans U+20E3 refusé ; U+20E3 après U+FE0F sans base refusé', () => {
+    for (const bad of ['1\ufe0f', '#\ufe0f', '1\ufe0fa', 'a\ufe0f\u20e3', '\ufe0f\u20e3', '1\ufe0f\ufe0f\u20e3']) {
+      expect(hasInvisibleChar(bad), JSON.stringify(bad)).toBe(true);
+    }
+  });
+});
+
 describe('checkChartModel emploie l’aide commune (D12)', () => {
   const model = (title: string) => ({
     title,
