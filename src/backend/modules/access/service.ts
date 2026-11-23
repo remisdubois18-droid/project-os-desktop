@@ -65,6 +65,7 @@ import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
+import { HISTORY_MODULE_RULE_SERVICE, type HistoryModuleEvent, type HistoryModuleRule } from '../../../core/access/history-module-rule';
 import { computeBudget, computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
@@ -335,24 +336,6 @@ const MODULE_DATA_READS: Record<string, string> = {
   stakeholders: 'links.list',
   providers: 'providers.runs',
 };
-
-/**
- * Port « règle des événements de module » (COORD-FUITES-D268, relance 1, D4 (b) ; CH-12 : une seule implémentation) : le Journal
- * (`backup/audit.ts`) demande à l'historique si le compte lit le module dont parle un événement, au lieu de recopier la règle.
- * L'import entre modules étant interdit, le port est un service de session (précédent : `RESOURCE_ASSIGNMENTS_SERVICE`), inscrit
- * par `AccessService` à sa construction ; la clé et la forme sont redites dans `backup/audit.ts` (emplacement commun demandé à la
- * coordination).
- */
-export const HISTORY_MODULE_RULE_SERVICE = 'access.historyModuleRule';
-export interface HistoryModuleEvent {
-  projectId: string | null;
-  entityKind?: unknown;
-  data?: unknown;
-}
-export interface HistoryModuleRule {
-  /** Lecteur d'un appel (décisions mémorisées) pour ce compte actif ; compte inconnu ou inactif : décision sans compte. */
-  readerFor(accountId: string | null): (event: HistoryModuleEvent) => boolean;
-}
 
 /** Taille des lots relus pour compléter une page de `history.list` après filtrage (relance 1 de COORD-FUITES-D268, B1). */
 const HISTORY_COMPLETION_BATCH = 500;
