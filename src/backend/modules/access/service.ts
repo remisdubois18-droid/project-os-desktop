@@ -267,6 +267,20 @@ const METHOD_COUNT_VIEWS = new Set([
   'extensions.revoke',
 ]);
 
+/**
+ * Lecture de la liste d'un module sur un projet (COORD-FUITES-D268, fuite 1) : `moduleData[module]` du détail d'un projet n'est vrai
+ * que si cette méthode est accordée au compte sur le projet. `stakeholders` n'a pas d'API : la matrice RACI est faite de liens du
+ * noyau. `access` n'y figure pas (sa sonde ne dit que le mode équipe). Un module futur s'y inscrit ; absent, il est rendu faux.
+ */
+const MODULE_DATA_READS: Record<string, string> = {
+  documents: 'documents.list',
+  recordings: 'recordings.list',
+  connectors: 'connectors.list',
+  analyses: 'analysis.list',
+  stakeholders: 'links.list',
+  providers: 'providers.runs',
+};
+
 /** Vues de modules qui désignent des objets du projet ou de l'espace, filtrées par `filterModuleView`. */
 const MODULE_VIEWS = new Set([
   'risks.register',
@@ -1225,7 +1239,12 @@ export class AccessService {
     // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
     if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
     // « Utilisée par » d'une méthode (SM-08, D-60 (14), ARB-I-17) : seuls les projets que le compte lit sont comptés.
-    if (METHOD_COUNT_VIEWS.has(method) && result && typeof result === 'object') return this.withReadableProjectCounts(result, this.callerAccount(profile.id));
+    if (METHOD_COUNT_VIEWS.has(method) && result && typeof result === 'object') {
+      const account = this.callerAccount(profile.id);
+      const counted = this.withReadableProjectCounts(result, account);
+      // Fuite 1 de COORD-FUITES-D268 (D-267, réponse 3) : les modules du détail d'un projet suivent la lecture de leur liste.
+      return method === 'projects.get' ? this.withReadableModuleData(counted, account) : counted;
+    }
     if (result && typeof result === 'object' && !Array.isArray(result)) {
       switch (method) {
         case 'meetings.preparation':
@@ -2357,6 +2376,25 @@ export class AccessService {
       out.projectCount = this.readableProjectCount(o.key, o.version, o.projectCount, account);
     }
     return out;
+  }
+
+  /**
+   * Détail d'un projet (`projects.get` ; COORD-FUITES-D268, fuite 1 ; D-267, réponse 3 « ne rien révéler ») : `moduleData[m]` ne reste
+   * vrai que si le compte lit la liste de ce module sur ce projet (`MODULE_DATA_READS`), décidé à blanc (`decideFor` : aucun refus
+   * inscrit) — sinon la seule présence de données ferait apparaître l'onglet du module. `access` est laissé tel quel : sa sonde ne dit
+   * que le mode équipe, que tout compte de l'équipe connaît. Tout autre module absent de la table : faux (choix prudent).
+   */
+  private withReadableModuleData(detail: unknown, account: AccessAccount | null): unknown {
+    const d = detail as { project?: { id?: unknown }; moduleData?: unknown };
+    const projectId = d.project?.id;
+    if (typeof projectId !== 'string' || !d.moduleData || typeof d.moduleData !== 'object') return detail;
+    const moduleData = Object.fromEntries(
+      Object.entries(d.moduleData as Record<string, unknown>).map(([m, has]) => {
+        if (m === 'access' || has !== true) return [m, has];
+        return [m, Object.hasOwn(MODULE_DATA_READS, m) && this.decideFor(MODULE_DATA_READS[m]!, { projectId }, account).allowed];
+      }),
+    );
+    return { ...d, moduleData };
   }
 
   /**

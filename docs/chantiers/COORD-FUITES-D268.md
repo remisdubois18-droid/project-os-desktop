@@ -385,3 +385,28 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   besoin), R2 (conditions du refus « LIRE » anticipé, copie partielle exclue, rejeu des copies), R3 (table des lectures d'entité,
   entité inconnue réputée non lue), R4 (fuite 5 bornée aux six modules, « retiré », témoin du noyau), R5 (lecteur de tout l'espace :
   message actuel). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
+- 2026-11-23 — **fuite 1 faite** (session COORD-FUITES-D268, CH-161). *(Session COORD-FUITES-D268.)*
+  - **Fait** : dans `filterResult`, pour `projects.get`, après `withReadableProjectCounts`, l'aide privée nouvelle
+    `withReadableModuleData` ne laisse `moduleData[m]` vrai que si `decideFor(MODULE_DATA_READS[m], { projectId }, compte)` accorde
+    (à blanc, sans trace). Table `MODULE_DATA_READS` : les six lignes de la fiche ; `access` laissé tel quel ; tout autre module : faux.
+    En mode individuel, `filterResult` sort avant (inchangé).
+  - **Fichiers** : `src/backend/modules/access/service.ts` (cas `projects.get`, table, aide) ;
+    `tests/integration/coord-d268-onglets.test.ts` ; `tests/e2e/coord-d268-onglets.spec.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-onglets.test.ts` avant la correction : 7 échecs, 1 réussite (le cas
+    du mode individuel) ; e2e sur l'application construite sans la correction : 1 échec (« Documents » présent pour le compte sans
+    la lecture).
+  - **Vert** : le même essai : 8 réussis sur 8. e2e (`node scripts/build.mjs`, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `documents` (3), `bao-16-tableau-de-bord` (2), `cockpit` (1),
+    `partage-projet` (2), `coord-d268-onglets` (1) : 9 réussis sur 9. `npm run typecheck`, `npm run lint:boundaries`,
+    `npm run lint:overlaps` : code 0 ; garde `tests/unit/onglets-projet-garde.test.ts` : 9 sur 9.
+  - **Mutations (une à la fois, remises)** : (1a) ligne `analyses` retirée de la table : tuée (6 échecs) ; (1b) `connectors` toujours
+    vrai : tuée (2 échecs) ; (2) décision par `check` au lieu de `decideFor` : tuée (7 échecs, un refus s'inscrit) ; (3) `access` décidé
+    par `access.projectShares` : tuée par l'essai d'intégration (7 échecs) et, sur l'application construite, par les e2e
+    `partage-projet` (2 échecs) et `coord-d268-onglets` (1 échec).
+  - **Choix de la session pour l'e2e** : une méthode d'essai en deux versions (la seconde garde le type « Document » sans son trait),
+    projet migré de l'une à l'autre : l'onglet ne tient alors qu'à `moduleData.documents`. Données préparées par l'interface de
+    programmation du produit ; passage en équipe, comptes et choix du compte à l'écran. Les deux comptes lisent tous les groupes
+    (sans quoi l'écran du projet ne s'ouvre pas) ; un seul lit le groupe « Documents des projets ».
+  - **Limites** : un projet détenu en copie partielle n'est pas essayé ici (ses sondes lisent les tables réelles, vides pour une
+    copie) ; seule la décision ordinaire compte (ni invité, ni copie).
+
