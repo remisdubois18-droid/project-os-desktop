@@ -614,6 +614,19 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
 - Un seul vitest à la fois.
 - e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
+## Relance 1 de l'étape 3 (D-268, consignes d'ORCH)
+
+Consignes de l'orchestrateur, recopiées mot pour mot (2026-11-23). La relecture indépendante (niveau 3) de l'étape 3 est
+« conforme avec réserves », sans fuite trouvée. À corriger :
+
+- **m1** : quand la méthode ne configure pas la charge, tout compte lit « Coût des ressources non montré (droit). », même en mode individuel et pour l'administrateur. Cause : `resources.project` rend `cost: null` dans ce cas (`src/backend/modules/resources/service.ts` l. 200 environ), que le gestionnaire prend pour un droit manquant (`src/backend/modules/finance/index.ts` l. 31 environ). L'état `not_configured` (`src/core/finance/budget-outlook.ts` l. 311 environ) n'est jamais atteint par le vrai service. Corrige sans rien révéler : un compte qui a le droit et dont la méthode ne configure pas la charge lit l'état `not_configured` ; un compte sans le droit lit toujours `hidden`, quel que soit l'état réel (il ne doit pas pouvoir distinguer « non configuré », « aucun taux » ou « aucune charge »).
+- **m2** : `finance/index.ts` l. 32-34, le `catch` avale toute erreur : une panne de `resources.project` s'affiche « non montré (droit) » à un administrateur. Ce `catch` n'est atteint que par un compte qui a le droit (le droit est lu avant l'appel) : une phrase distincte, sans montant ni nom, est donc sans fuite. Utilise un état existant si l'un convient ; sinon ajoute un état et décris l'ajout de contrat en « Demandes au coordinateur » (la coordination écrit `docs/CONTRACTS.md`). Ne journalise ni montant, ni taux, ni nom.
+- **m3** : `budget-outlook.ts` l. 340 environ, l'explication dit à la fois « sur les éléments que votre compte lit » et « total du projet seulement », contradictoire pour un lecteur partiel. Rends la phrase exacte pour chaque cas (lecteur partiel : le prévu des lignes et le coût des ressources portent sur ce que le compte lit, dis-le simplement).
+- **m4** : `tests/unit-web/bao8-ressources-ecran.test.ts` l. 75 recopie le texte d'une constante de BAO-16 (`SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail`) : importe la constante au lieu du texte.
+- **m5** : ajoute un essai d'intégration de l'état `not_configured` par le vrai service (mode individuel, et administrateur en équipe), et la contre-épreuve : un compte sans le droit lit `hidden` dans le même cas.
+
+Sache aussi : les deux essais `tests/integration/acces-fuites-listes.test.ts` et `tests/integration/acces-fuites-balayage-complet.test.ts` restent rouges sur ta branche (BAO-8-D9) ; la coordination les a déjà alignés dans l'intégration. **Ne les touche pas.** Ne touche pas non plus `src/backend/modules/access/service.ts` (une autre session y travaille). La question 5 (« budget complet ») est posée au propriétaire par la coordination : garde la proposition appliquée telle quelle.
+
 ## Demandes au coordinateur
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
