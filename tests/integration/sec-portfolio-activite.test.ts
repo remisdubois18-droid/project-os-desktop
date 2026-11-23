@@ -80,21 +80,25 @@ describe('SEC E — portfolio.overview : la dernière activité ne cite pas un o
     const w = await crossProject();
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
     await expect(w.app.call('items.get', { id: w.up.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Lou lit tout Alpha et son historique (ligne rendue telle quelle par le filtre d'accès) : seul le résumé change.
-    expect(await summaryOf(w.app, w.alpha.id)).toBe('Création d’un lien');
+    // Lou lit tout Alpha et son historique. COORD-FUITES-D268, relance 3, B1 : l'historique ne lui rend pas l'événement du lien (une
+    // extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde — la création de l'action d'Alpha.
+    const summary = await summaryOf(w.app, w.alpha.id);
+    expect(summary).toBe(`Création : ${w.down.ref} « Action Alpha »`);
+    expect(summary).not.toContain('SECRET-UPSTREAM');
   }, 60_000);
 
   it('variante intra-projet — lecteur de l’historique qui ne lit que les actions : la modification d’une décision est résumée « Modification »', async () => {
     const app = await workspace();
     const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action lue' });
+    const act = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action lue' });
     const dec = await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Décision SECRET-INTRA' });
     await app.call('items.update', { id: dec.id, rev: dec.rev, title: 'Décision SECRET-INTRA modifiée' });
     expect(await summaryOf(app, alpha.id)).toBe(`Modification : ${dec.ref} « Décision SECRET-INTRA modifiée »`);
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     // Fiche d'Alpha lue (« Lire un projet » seul) : depuis SEC-2a, un projet vu sans sa fiche n'a pas de dernière activité.
     await member(app, owner.id, 'Tia', [group('portfolio'), readHistory(alpha.id), readType('action', alpha.id), readCard(alpha.id)]);
-    expect(await summaryOf(app, alpha.id)).toBe('Modification');
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à Tia les événements de la décision ; dernière activité : l'action lue.
+    expect(await summaryOf(app, alpha.id)).toBe(`Création : ${act.ref} « Action lue »`);
     // Contrôle après la lecture sondée : le refus est inscrit à l'historique d'Alpha et en deviendrait la dernière activité.
     await expect(app.call('items.get', { id: dec.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }, 60_000);
@@ -117,9 +121,10 @@ describe('SEC E — portfolio.overview : la dernière activité ne cite pas un o
       return summaryOf(w.app, w.alpha.id);
     };
     expect(await as(p1)).toBe(w.full); // propriétaire : aucun résumé masqué servi
-    expect(await as(p2)).toBe('Création d’un lien'); // Lou : aucun résumé complet servi
+    // Lou : aucun résumé complet servi (COORD-FUITES-D268, relance 3, B1 : dernier événement que l'historique lui garde).
+    expect(await as(p2)).toBe(`Création : ${w.down.ref} « Action Alpha »`);
     expect(await as(p1)).toBe(w.full);
-    expect(await as(p2)).toBe('Création d’un lien');
+    expect(await as(p2)).toBe(`Création : ${w.down.ref} « Action Alpha »`);
     expect(stamp()).toBe(before); // aucune écriture entre les appels : seule la clé de la synthèse gardée les distingue
     useProfile(p1);
   }, 60_000);
@@ -131,7 +136,8 @@ describe('SEC E — décision sur l’objet et charge D8', () => {
     await member(w.app, w.owner.id, 'Lou', [group('projects'), group('portfolio'), readProject(w.alpha.id), readType('decision', w.beta.id)]);
     await w.app.call('projects.get', { id: w.beta.id });
     await expect(w.app.call('items.get', { id: w.up.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(await summaryOf(w.app, w.alpha.id)).toBe('Création d’un lien');
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à ce compte l'événement du lien (une extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde.
+    expect(await summaryOf(w.app, w.alpha.id)).toBe(`Création : ${w.down.ref} « Action Alpha »`);
   }, 60_000);
 
   /** Alpha dépend d'un objet de Beta absent du poste : lien et extrémité de remplacement (charge D8) posés comme par le point. */
@@ -150,7 +156,7 @@ describe('SEC E — décision sur l’objet et charge D8', () => {
     s.tx(() => s.record({ projectId: alpha.id, entityKind: 'link', entityId: 'l-posed', action: 'created', data: { fromId: down.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     expect(await summaryOf(app, alpha.id)).toBe(`Création d’un lien : ${down.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (hors de la copie détenue)`); // propriétaire : lit tout, cité et marqué
-    return { app, alpha, beta, owner };
+    return { app, alpha, beta, down, owner };
   }
 
   it('CHARGE D8 — jamais citée à qui ne lit pas l’objet lui-même : lecteur de la fiche d’Alpha (projet du lien), de Beta, de l’historique d’Alpha → repli neutre', async () => {
@@ -167,7 +173,8 @@ describe('SEC E — décision sur l’objet et charge D8', () => {
       seen.push([name, await summaryOf(w.app, w.alpha.id)]);
     }
     // Sans la fiche d'Alpha : ni résumé ni dernière activité (SEC-2a, résumé projeté de la liste des projets).
-    expect(seen).toEqual(profiles.map(([name]) => [name, name.endsWith('sans la fiche') ? undefined : 'Création d’un lien']));
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à ce compte l'événement du lien (une extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde.
+    expect(seen).toEqual(profiles.map(([name]) => [name, name.endsWith('sans la fiche') ? undefined : `Création : ${w.down.ref} « Action Alpha »`]));
     expect(JSON.stringify(seen)).not.toMatch(/B-12|SECRET-D8|hors de la copie/);
     // `portfolio.dependencies` n'est pas concerné : il sert la charge au lecteur du projet dépendant (inchangé).
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
@@ -226,7 +233,8 @@ describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même obj
     const deps = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
     expect(JSON.stringify(hist)).not.toContain('SECRET-D8'); // l'historique ne joint plus rien (lien retiré)
     expect(JSON.stringify(deps)).not.toContain('SECRET-D8');
-    expect(summary).toBe('Suppression d’un lien');
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à ce compte l'événement du lien (une extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde.
+    expect(summary).toBe(`Création : ${w.downA.ref} « Action Alpha »`);
     await expect(w.app.call('projects.get', { id: w.gamma.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }, 60_000);
 
@@ -234,7 +242,8 @@ describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même obj
     const w = await twoLinks({ gamma: false });
     await w.app.call('links.delete', { id: 'l-alpha' });
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
-    expect(await summaryOf(w.app, w.alpha.id)).toBe('Suppression d’un lien');
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à ce compte l'événement du lien (une extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde.
+    expect(await summaryOf(w.app, w.alpha.id)).toBe(`Création : ${w.downA.ref} « Action Alpha »`);
   }, 60_000);
 
   it('DEUX LIENS VIVANTS — charge de Gamma posée d’abord et différente : le propriétaire reçoit celle du lien d’Alpha, le lecteur d’Alpha aucune', async () => {
@@ -245,7 +254,8 @@ describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même obj
     const hist = await w.app.call('history.list', { projectId: w.alpha.id });
     expect(JSON.stringify(hist)).not.toContain('SECRET-GAMMA');
     expect(summary).not.toContain('SECRET-GAMMA');
-    expect(summary).toBe('Création d’un lien');
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à ce compte l'événement du lien (une extrémité non lue) ; la dernière activité est le dernier événement qu'il lui garde.
+    expect(summary).toBe(`Création : ${w.downA.ref} « Action Alpha »`);
   }, 60_000);
 });
 
