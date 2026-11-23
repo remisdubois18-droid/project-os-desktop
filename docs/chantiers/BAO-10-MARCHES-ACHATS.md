@@ -355,6 +355,16 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au coordinateur ».
   - **Faite le 2026-11-20** (BAO-10) : `procurementCockpitFigures` dans `src/core/procurement/screen.ts` ; voir Demande 8.
 
+- **BAO-8-D11 (de BAO-8, étape 4, D-269)** — **date des pièces dans le raccord au budget**, pour que le réel par année du budget
+  vienne des dates des commandes et des factures (D-269, réponse 11). Dans les fichiers de BAO-10 seulement : `ProcurementFeedSource`
+  (`src/core/contracts/api/procurement.ts` l. 253) reçoit `date: string | null` (champ `dateField` du type de la pièce, déjà lu par
+  `compute.ts` l. 163-174) ; `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 34) la remplit ; `toBudgetExtra`
+  (l. 69-73) transmet `kind`, `amount` et `date` de chaque source ; la copie de `BudgetExtra` (`procurement.ts` l. 284) suit la forme
+  de BAO-8. Totaux et explications du raccord inchangés ; essai `tests/unit/bao10-raccord-budget.test.ts` complété. Si le propriétaire
+  répond à la question 8 de BAO-8 qu'un paiement a sa propre date : `paymentDateField?` facultatif sur le type de facture. Le
+  branchement dans la lecture du budget n'est pas demandé ici (CH-172, après `COORD-FUITES-D268`). Source :
+  `docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4 » et « Demandes au coordinateur ». *(Orchestrateur, moment A, D-269.)*
+
 ## Questions au propriétaire
 
 1. **Commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi.** Proposition prudente appliquée en
@@ -545,6 +555,10 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   - Limites : un marché dont la fin est déjà proche ou passée n'a pas de ligne de préavis en plus (règle du point d'extension) ;
     horizon commun de 3 jours de travail (question 4) ; pas d'essai unit-web propre de l'encart (rendu inchangé, couvert par
     l'e2e) ; `raid-rappels.test.ts` rouge tant que la Demande 6 n'est pas traitée.
+
+- 2026-11-23 — **annonce P-6 (D-269, moment A, ORCH)** : BAO-8 (étape 4, sous-étape 4c) lira la date des pièces dans le
+  paramètre `extra` de `computeBudget` ; demande BAO-8-D11 recopiée dans « Demandes reçues » (P-9). Aucun fichier de BAO-10 n'est
+  modifié par BAO-8 ; la question 1 de cette fiche (pièces à côté de la saisie) reste ouverte et rejoint la question 11 de BAO-8. *(Orchestrateur, moment A, D-269.)*
 
 ## Bilan de session (2026-11-19)
 
