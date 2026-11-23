@@ -495,6 +495,48 @@ aucun passage borné. *(Orchestrateur, moment A, D-267.)*
 
 **Chevauchements** : aucun (fichier du chantier). *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 (moment A, ORCH) : relance 3
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (relance 2 intégrée). Rien n'est construit
+ici. **Niveau 2, essais seuls** (aucun changement du produit). *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-16 (preuve de l'éditeur de description) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+**Ce qui est demandé (vérifié sur `2e4d14ff`)** : deux règles de `$fitSelectionFormat` (`src/renderer/components/rich-editor/guards.ts`
+l. 119-129), ajoutée par la relance 2, n'ont pas d'essai. *(Orchestrateur, moment A, D-268.)*
+
+1. **Bords vides exclus** (l. 124-125) : un nœud dont la sélection ne couvre que la fin (début de la sélection à la fin du nœud)
+   ou que le début (fin de la sélection au rang 0) ne compte pas. Essai : texte « ++ab++cd », sélection qui commence juste après
+   « b » (fin du nœud souligné) et couvre « cd » : « Souligné » **non** enfoncé, et la frappe qui remplace la sélection n'est pas
+   soulignée. Cas miroir pour l. 125 : sélection de « ab » qui finit au rang 0 du nœud suivant : « Souligné » enfoncé.
+   *(Orchestrateur, moment A, D-268.)*
+2. **Intersection des formats** (l. 127) : sur « **gras** normal », sélection de tout le texte : « Gras » **non** enfoncé ; sur
+   « **gras** » seul : enfoncé. *(Orchestrateur, moment A, D-268.)*
+
+- Où : dans les fichiers du chantier, au choix de la session (`tests/e2e/editeur-description.spec.ts`, ou `tests/unit-web/editeur-*.test.ts`
+  si l'éditeur s'y monte réellement) ; attentes d'état seulement (`expect.poll` sur la sélection prise, puis sur `aria-pressed`),
+  comme la relance 1. *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins deux, faites dans le produit, une à la fois, remises)** : (1) condition l. 124 retirée ; (2) condition l. 125
+  retirée ; (3) `&` remplacé par `|` l. 127. Chacune constatée rouge. *(Orchestrateur, moment A, D-268.)*
+
+**Fichiers attribués** : fichiers du chantier seulement (`tests/e2e/editeur-*.spec.ts`, `tests/unit-web/editeur-*.test.ts`, cette
+fiche) ; aucun passage borné ; `guards.ts` n'est touché que le temps d'une mutation. *(Orchestrateur, moment A, D-268.)*
+
+**Chevauchements** : aucun. *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ## Demandes au coordinateur
 
 Écrites par la session du chantier le 2026-11-19 ; aucune n'est exécutée par elle.

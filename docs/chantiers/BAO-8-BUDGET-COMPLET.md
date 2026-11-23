@@ -516,6 +516,104 @@ Elles restent ouvertes. Ce qui en dépend est exclu de l'étape 2, ou appliqué 
 L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-5 étape 2** : la demande R-a3 change les totaux de
 `src/core/resources/cost.ts` (l. 154 et 216). *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 : étape 3
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (intégration locale de D-267 : BAO-5 étape 2
+et sa relance 1, BAO-8 étape 2, BAO-16 relance 7 comprises). Rien n'est construit ici. **Étape 3 : niveau 3** (taux d'une personne,
+donnée personnelle). *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-18 (coût des ressources au budget) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+### Ce que la fiche prévoit (rappel, section « Résultats attendus », étape 3)
+
+- Coût prévu des ressources et réalisé valorisé remontés au budget, **en totaux seulement**, sans nom ni taux ; totaux des lignes,
+  alertes et portefeuille inchangés ; le service lit d'abord `access.myPermissions` (modèle `src/backend/modules/core/handlers.ts`
+  l. 266-275, `baselines.compare`) : sans le droit, « coût des ressources non montré (droit) », aucun appel refusé.
+  *(Orchestrateur, moment A, D-268.)*
+
+### Recalage sur le code actuel (vérifié sur `2e4d14ff`)
+
+- **Sens de `total` changé (R-a3)** : `computeResourceCost` (`src/core/resources/cost.ts` l. 109) compte dans `total` les éléments
+  **terminés** ; `remaining` (l. 90, 220) ne compte que les non terminés ; `includeDone` n'a plus d'effet (journal des contrats,
+  `docs/CONTRACTS.md` § 8, ligne R-a3 du 2026-11-22, l. 449 ; D-267, réponse 7 : « Oui, total avec terminés »). Donc : « coût prévu
+  des ressources » = `total.cost` ; « coût restant des ressources » = `remaining.cost`, montré à côté, sous ce nom (jamais « reste
+  à faire », Q4). *(Orchestrateur, moment A, D-268.)*
+- **D'où vient le coût** : le budget n'appelle pas `computeResourceCost` lui-même (il lui manque les taux, que seul le module
+  `resources` lit). Il prend `cost` de la réponse de `resources.project` (`src/core/contracts/api/resources.ts` l. 100 :
+  `ResourceCost | null`, `null` sans le droit des taux `resources.setRate`, jamais un refus). Ordre : `access.myPermissions` d'abord ;
+  si `resources.project` n'est pas accordée sur le projet, **aucun appel** ; sinon `ctx.app.call('resources.project', …)` ; `cost`
+  `null` : « coût des ressources non montré (droit) ». *(Orchestrateur, moment A, D-268.)*
+- **Affectations** : le budget ne lit jamais les affectations par la clé `resources.assignments`. S'il devait le faire, ce serait par
+  `forProjectIfReadable` (`src/core/resources/index.ts` l. 63), jamais `forProject` (même règle que la fuite 3 de
+  `COORD-FUITES-D268`). *(Orchestrateur, moment A, D-268.)*
+- **Pas de ventilation par année pour les ressources** : `ResourceCost` n'a pas de date. Totaux seulement (Q2 : en attendant, aucune
+  année pour le coût des ressources ; une demande à BAO-5 si une année est voulue). *(Orchestrateur, moment A, D-268.)*
+- **Réalisé valorisé : aucune source aujourd'hui (vérifié)**. L'aide `valueActuals` (`src/core/timesheets/valued.ts` l. 101) n'est
+  appelée par aucun fichier de `src/` ; aucune clé de service ni méthode d'API ne rend les temps datés avec les taux. La session
+  écrit d'abord la forme voulue en demande (**BAO-8-D8**, titulaire BAO-4 : une lecture des totaux valorisés du projet, rendue
+  seulement avec `resources.setRate`). En attendant : « réalisé valorisé non relié dans cette version », aucun montant.
+  *(Orchestrateur, moment A, D-268.)*
+- **Sans taux** : charge non nulle et `cost` 0 avec `unratedLoad` égal à la charge : « coût des ressources non calculé (aucun taux) »,
+  jamais 0. *(Orchestrateur, moment A, D-268.)*
+
+### Ajouts de cette relance
+
+- **m5 / D3** : `src/renderer/features/finance/BudgetExportButton.tsx` passe `formatDetails={{ xlsx: '…' }}` à `ScreenExportButton`
+  (l. 54-63 ; option de BAO-16 relance 7, `ScreenExportDialog.tsx` l. 48 et 100), pour que la boîte dise que les cellules sont typées
+  (montants en nombres au format de la devise, dates en dates). La note l. 20 de `BUDGET_EXPORT_NOTES` peut alors être raccourcie.
+  Essai : `tests/unit-web/bao8-*.test.ts` (le détail du format `xlsx` n'est plus « valeurs en texte »). *(Orchestrateur, moment A, D-268.)*
+- **Essai d'égalité** : `tests/unit/bao8-classeur-egalite.test.ts` compare la brique actuelle (`printWorkbook` sans l'option) à la
+  brique d'avant l'option, figée dans `tests/fixtures/avant-ch160/print-workbook.ts`, **octet par octet**, pour le tableau de bord
+  et le portefeuille, au lieu d'une empreinte fixe (relevée deux fois déjà, cause BAO-7). Le fichier figé est la copie exacte de
+  `c805f825:src/core/documents/print-workbook.ts` (dernier état avant `80330aa4`), imports seuls réécrits vers `src/`, avec un
+  en-tête « figé, ne pas modifier ; référence de CH-160 ». Ce n'est pas une seconde implémentation (CH-12) : il n'est importé que
+  par cet essai. *(Orchestrateur, moment A, D-268.)*
+- **Questions encore ouvertes Q1, Q2, Q4** : rien de l'étape 3 n'en dépend sans écrit « en attendant ». Q1 : l'atterrissage
+  ne reçoit pas le coût des ressources (en attendant). Q2 : aucune année pour le coût des ressources (ci-dessus). Q4 : « coût restant
+  des ressources », jamais « reste à faire ». *(Orchestrateur, moment A, D-268.)*
+
+### Fichiers attribués et passages bornés de l'étape 3
+
+- Fichiers du chantier (inchangés) : `budget-outlook.ts`, `BudgetOutlook*.tsx`, `BudgetExport*.tsx`, essais `bao8-*`, cette fiche.
+  *(Orchestrateur, moment A, D-268.)*
+- Passages bornés : `src/core/contracts/api/finance.ts`, `BudgetOutlook` (l. 162) : champs facultatifs de totaux seulement, comme
+  prévu ; `src/backend/modules/finance/index.ts` (module E clos, COORD) : le gestionnaire `'finance.budget'` (l. 17) et un import ;
+  `tests/fixtures/avant-ch160/print-workbook.ts` (nouveau) (CH-164). Rien d'autre. *(Orchestrateur, moment A, D-268.)*
+
+### Chevauchements
+
+- L'étape 3 **ne touche pas** `src/backend/modules/access/service.ts` (fuites de `COORD-FUITES-D268`) ni
+  `src/backend/modules/finance/service.ts` (fuite 3, l. 63). Aucun ordre imposé. Si la session voit qu'il faut changer le filtre de
+  `finance.budget` : demande, après l'intégration de `COORD-FUITES-D268`. *(Orchestrateur, moment A, D-268.)*
+
+### Essais attendus
+
+- Rouges d'abord : `tests/unit/bao8-ressources.test.ts` (valeurs à la main : total terminés compris, restant, sans taux) ;
+  `tests/integration/bao8-*.test.ts` en équipe : compte sans `resources.project` (aucun appel, aucun `access.denied`), compte avec
+  `resources.project` sans `resources.setRate` (non montré, aucun refus), compte avec les deux (totaux), mode individuel ; e2e
+  `bao8-*` (onglet Budget et export). *(Orchestrateur, moment A, D-268.)*
+- **Lecteur partiel (relecture du moment A, m7)** : `tests/integration/bao8-*.test.ts`, compte qui lit une partie des éléments du
+  projet avec `resources.project` et `resources.setRate` : les totaux viennent de `resources.project`, qui ne compte que les éléments
+  lus (`src/backend/modules/resources/service.ts` l. 89-90) ; le filtre de `finance.budget` (`access/service.ts` l. 1532-1536), qui
+  ne garde que les lignes et alertes lues, ne doit pas les fausser (totaux égaux au calcul à la main sur les seuls éléments lus).
+  *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins trois)** : (1) `total` pris sans les terminés ; (2) appel de `resources.project` sans lire le droit (un refus
+  s'inscrit) ; (3) coût montré 0 sans taux ; (4) option typée appliquée par défaut (l'essai d'égalité rougit contre la brique figée).
+  *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ## Demandes au coordinateur
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
