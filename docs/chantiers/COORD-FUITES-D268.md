@@ -4,8 +4,8 @@
 - **UC** : UC-08 (visibilité selon les droits : onglets d'un projet, refus et aperçu des permissions sur un projet ou une cible
   d'élément, historique du projet), UC-18 (onglet « Charge » d'un projet) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
 - **État** : prévu — fiche écrite le 2026-11-23 par la coordination (moment A de la vague D-268, procédure CTRL-5) ; corrigée le
-  même jour après la relecture indépendante de niveau 3 (« non conforme », bloquants B1 à B5, mineurs m1 à m6). Rien n'est
-  construit. *(Orchestrateur, moment A, D-268.)*
+  même jour après la relecture indépendante de niveau 3 (« non conforme », bloquants B1 à B5, mineurs m1 à m6), puis après la
+  contre-relecture (« conforme avec réserves », R1 à R5). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -107,7 +107,8 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - **Gardé** : un compte qui liste le projet garde le message et l'aperçu actuels, nom réel compris. *(Orchestrateur, moment A, D-268.)*
 - `decision.ts`, `targets.ts` et `service-writes.ts` ne sont pas modifiés ; si un essai rouge prouve que c'est impossible sans eux :
   demande au coordinateur, rien n'y est touché. *(Orchestrateur, moment A, D-268.)*
-- La trace du refus garde le projet réel (le journal du gestionnaire en a besoin) ; voir la limite L2. *(Orchestrateur, moment A, D-268.)*
+- La trace du refus reste entière ; ce qu'en voit un compte qui n'administre pas l'espace suit la règle de la trace de la fuite 4
+  (R1). *(Orchestrateur, moment A, D-268.)*
 
 ### Fuite 4 — existence d'une cible révélée par un refus, pour toute règle d'élément (consigne de la coordination ; relecture, B2, B3, B5)
 
@@ -134,18 +135,46 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - **Règle (choix d'ORCH, B2)** : **une seule réponse par nature (lecture, écriture)** pour tout refus dont la cible vient d'une
   règle `item`, `entity`, `moduleEntity` ou `proposal`. **Seule exception** : le compte lit la cible de façon prouvée — un élément
   par `readsElement` (l. 865) ; une entité qui n'est pas un élément, par projet listé **et** lecture de son module accordée à blanc
-  (`decideFor`, sans trace). Dans l'exception, le message actuel est gardé. *(Orchestrateur, moment A, D-268.)*
+  (`decideFor`, sans trace), selon la table ci-dessous. Dans l'exception, le message actuel est gardé. *(Orchestrateur, moment A, D-268.)*
+
+  Table « lecture de son module accordée à blanc » (choix d'ORCH, R3 ; vérifiée au catalogue `src/core/access/catalog.ts`) :
+
+  | Entité | Lecture décidée à blanc | Catalogue |
+  |---|---|---|
+  | connexion | `connectors.get` (cible : la connexion) | l. 647 |
+  | sondage | `survey.get` (cible : le sondage) | l. 960 |
+  | import | `imports.get` (cible : l'import) | l. 610 |
+  | lien | `links.list` (cible : le projet) | l. 271 |
+  | case à cocher | `checklist.list` (cible : l'action qui la porte, lue elle-même par `readsElement`) | l. 935 |
+  | enregistrement, transcription | `recordings.list` (cible : le projet) | l. 798 |
+  | point d'avancement | `report.get` (cible : le point) | l. 1218 |
+  | réunion, point d'ordre du jour | `meetings.get` (cible : la réunion ; un point sans réunion lue est non lu) | l. 332 |
+  | proposition de création | `proposals.list` (cible : le projet) | l. 276 |
+
+  **Règle** : une entité **sans lecture connue** dans cette table (module futur, entité non listée ici) est **réputée non lue** ; la
+  session complète la table par le catalogue pour toute autre entité qu'elle rencontre, et l'écrit au journal. *(Orchestrateur, moment A, D-268.)*
   - **lecture refusée** : un seul texte neutre : « Opération refusée : « <libellé> » (<méthode>) — élément introuvable, ou que le
     compte « <nom> » ne lit pas. Demandez la lecture à une personne qui gère les droits de l'espace. » Il remplace aussi
     « données incohérentes » (`decision.ts` l. 226) pour ces règles ;
   - **écriture refusée** : le refus « LIRE » actuel, mot pour mot (« Modification refusée : » + `readRequiredMessage`), pour la
     cible existante non lue comme pour l'identifiant inexistant ;
   - **écriture sur une cible non résolue (B3)** : si `decideFor('items.get', cible)` est refusée, le refus « LIRE » est rendu
-    **avant** la décision, même quand une permission d'espace l'accorderait. Aucun droit ne change : il n'y a rien à écrire ;
+    **avant** la décision, même quand une permission d'espace l'accorderait. Aucun droit ne change : il n'y a rien à écrire.
+    Conditions (R2) : les mêmes que le refus « LIRE » de l. 1040 (compte actif, jamais au rejeu reçu) ; **jamais** pour une cible
+    détenue en copie partielle par ce poste (le compte garde le message « copie reçue, en lecture seule » du noyau,
+    `src/backend/modules/core/handlers.ts` l. 134-135). **Non-régression (R5)** : si `items.get` est **accordée** sur la cible
+    introuvable (compte qui lit tout l'espace), le message actuel est gardé (il ne reçoit jamais « ne peut pas lire cet élément »,
+    faux pour lui) ;
   - **détails** identiques (m2) : `capability`, `label`, `account`, `projectId: null`, ni `objectId` ni `typeKey` ; en écriture,
     `readRequired: true` dans les deux cas (le refus « LIRE » ne rend plus le vrai `projectId` d'un projet listé, l. 1046-1051) ;
-  - **trace `access.denied`** (l. 1157-1166) : pour ces refus, `objectId: null` et le message neutre dans `data` ; `projectId` réel
-    gardé (limite L2) ;
+  - **trace `access.denied` (choix d'ORCH, R1)** : la trace (`recordDenial`, l. 1157-1166) reste **entière** (`projectId`,
+    `objectId` et vrai message : le gestionnaire garde la cible), avec une **marque** dans `data` qui dit « refus neutre ». On agit
+    **à la lecture** : pour un compte qui n'administre pas l'espace, `filterHistoryEvents` et `neutralForReader` (l. 2476-2557)
+    **retirent** de l'historique les `access_denial` marqués. Raison : un lecteur de tout le projet voit les événements de ce projet
+    (l. 2492-2495, cas `default` l. 2649-2651), alors qu'un refus sur un identifiant inexistant n'a pas de projet et n'est vu que d'un
+    administrateur (l. 2491) ; une ligne nouvelle dans l'historique du projet trahirait l'objet ;
+  - **Journal** (`src/backend/modules/backup/audit.ts`, même règle) : la session vérifie d'abord par un essai d'observation, rouge
+    s'il fuit ; si c'est confirmé, elle corrige sous la même règle (passage CH-168, lecture du Journal seulement) ;
   - **écritures de service (B5, l. 762-824)** : même règle ; préfixe « Écriture refusée pendant … : » gardé, suivi du même texte,
     mêmes détails (`readRequired: true`). *(Orchestrateur, moment A, D-268.)*
 - La **décision réelle** ne change pas pour une cible lue ou résolue ; seul le cas B3 rend le refus « LIRE » avant elle, sur une
@@ -182,9 +211,12 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
   sans regarder le module. *(Orchestrateur, moment A, D-268.)*
 - **D'abord un essai d'observation, rouge d'abord** : `tests/integration/coord-d268-historique-module.test.ts` (compte qui lit tout
   le projet sans la lecture d'un module, un événement de ce module). *(Orchestrateur, moment A, D-268.)*
-- **Si c'est confirmé** : la session le corrige dans le même chantier, comme fuite 5 : l'événement est masqué comme les autres
-  événements non lus (même résumé neutre). Passage CH-167, cas `default` (l. 2649-2651) seulement. **Sinon** : l'essai reste comme
-  témoin, et le journal dit « non confirmé ». *(Orchestrateur, moment A, D-268.)*
+- **Si c'est confirmé** : la session le corrige dans le même chantier, comme fuite 5, **bornée (R4)** : seuls les événements des
+  **six modules de la table de la fuite 1** sont visés, avec **la même table** pour savoir si le compte lit le module ; un tel
+  événement d'un module que le compte ne lit pas est **retiré** de l'historique (« masqué » veut dire « retiré »). Les autres
+  événements ne changent pas. Passage CH-167, cas `default` (l. 2649-2651) seulement. **Sinon** : l'essai reste comme témoin, et le
+  journal dit « non confirmé ». *(Orchestrateur, moment A, D-268.)*
+- **Témoin** : un événement du noyau (élément, projet) reste visible au lecteur de tout le projet. *(Orchestrateur, moment A, D-268.)*
 
 ## Résultats attendus
 
@@ -194,7 +226,8 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - Un refus, une écriture de service refusée ou l'aperçu de ses propres permissions sur un projet non listé et sur un identifiant de
   projet inexistant rendent la même réponse. *(Orchestrateur, moment A, D-268.)*
 - De même, par nature (lecture, écriture), pour toute cible d'une règle d'élément que le compte ne lit pas de façon prouvée et pour
-  un identifiant inexistant, appel direct comme écriture de service, trace comprise. *(Orchestrateur, moment A, D-268.)*
+  un identifiant inexistant, appel direct comme écriture de service ; l'historique du projet vu par un compte qui n'administre pas
+  l'espace est le même dans les deux cas. *(Orchestrateur, moment A, D-268.)*
 - Sans `resources.project`, la réponse de `finance.workload` ne contient aucun nom ni aucune part venus des affectations, que le
   compte lise tout le projet ou une partie. *(Orchestrateur, moment A, D-268.)*
 - Fuite 5 : confirmée et corrigée, ou écrite « non confirmée » avec son essai. *(Orchestrateur, moment A, D-268.)*
@@ -203,9 +236,6 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 
 - **L1 (m5)** : les délais de réponse ne sont pas mesurés. Un refus sur une cible existante coûte une lecture de base de plus qu'un
   refus sur un identifiant inexistant (ou l'inverse) : un écart de temps peut subsister. Non corrigé ici. *(Orchestrateur, moment A, D-268.)*
-- **L2** : la trace d'un refus garde le projet réel ; un compte qui lit l'historique de ce projet y voit son propre refus, sans
-  `objectId` ni texte qui nomme la cible. Gardé pour le journal du gestionnaire ; à revoir au sujet « équipe et droits ».
-  *(Orchestrateur, moment A, D-268.)*
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -220,11 +250,15 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - `src/backend/modules/access/service.ts` : fuite 2, le message et les détails du refus (l. 1028-1140), les écritures de service
   (l. 762-824) et l'aperçu `effective()` (l. 4925-4975) seulement (CH-162). *(Orchestrateur, moment A, D-268.)*
 - `src/backend/modules/access/service.ts` : fuite 4, le message, les détails et l'ordre du refus d'une cible de règle d'élément
-  (l. 1028-1140), la trace (l. 1157-1166), les écritures de service (l. 762-824) et les trois phrases des aperçus (l. 171, 3211,
+  (l. 1028-1140), la marque de la trace (`data` de `recordDenial`, l. 1157-1166, ajout seul), le retrait à la lecture
+  (`filterHistoryEvents` et `neutralForReader`, l. 2476-2557), les écritures de service (l. 762-824) et les trois phrases des aperçus (l. 171, 3211,
   3213) seulement ; attentes **du message et des détails** dans les essais existants qui citent un tel refus (liste écrite au journal
   **avant** de les modifier ; aucun autre changement d'essai) (CH-166). *(Orchestrateur, moment A, D-268.)*
 - `src/backend/modules/finance/service.ts` (COORD) : l. 63 seulement ; `src/backend/modules/access/service.ts` : l. 1924-1925
   (`workloadOfReadItems`) seulement (CH-163). *(Orchestrateur, moment A, D-268.)*
+- Fuite 4, seulement si l'essai d'observation du Journal est rouge : `src/backend/modules/backup/audit.ts`, la lecture des
+  `access_denial` marqués pour un compte qui n'administre pas l'espace (CH-168 ; zone SAV/SEC, annonce P-6 à la fiche SEC).
+  *(Orchestrateur, moment A, D-268.)*
 - Fuite 5, seulement si confirmée : `src/backend/modules/access/service.ts`, cas `default` du filtrage de l'historique
   (l. 2649-2651) (CH-167). *(Orchestrateur, moment A, D-268.)*
 - Essais d'autres chantiers : des attentes existantes changent pour les fuites 2 et 4 (messages et détails : par exemple
@@ -254,18 +288,27 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
    - cibles qui ne sont pas des éléments (B2) : une connexion, un sondage, une proposition de création, et
      `history.list({ entityId: <id de projet> })` ; une entité lue de façon prouvée garde son message ;
    - cas « écriture d'espace sans lecture d'espace » (B3) : sur un identifiant inexistant, refus « LIRE » et non `NOT_FOUND` ;
-   - trace : la ligne `access.denied` n'a ni `objectId` ni texte qui nomme la cible ;
+   - trace (R1) : après un refus sur une connexion existante non lue et un refus sur un identifiant inexistant, l'historique du
+     projet est **le même** pour le compte (lecteur de tout le projet) ; l'administrateur voit les deux traces, cible comprise ;
+     Journal : essai d'observation, puis même règle si rouge ;
+   - copie partielle (R2) : écriture d'espace sur une cible détenue en copie : message « copie reçue, en lecture seule » gardé ;
+     rejeu reçu : aucun refus « LIRE » anticipé ;
+   - non-régression (R5) : compte qui lit tout l'espace sans écrire, écriture sur un identifiant inexistant : message actuel, jamais
+     « ne peut pas lire cet élément » ;
+   - table de R3 : une entité de chaque ligne, lue et non lue ; une entité hors de la table : non lue ;
    - écriture de service (connecteur, import ou assistant) sur un élément existant non lu contre un identifiant inexistant (B5).
 4. **Fuite 3** — `tests/integration/coord-d268-charge.test.ts` : rôle réglé capacité par capacité avec `finance.workload` sans
    `resources.project` ; projet avec deux personnes affectées à un élément : aucun nom ni part d'affectation, lecteur complet et
    lecteur partiel ; avec `resources.project` : les affectations ; aucun `access.denied`. Pas d'e2e : l'écran ne change pas, seules
    les données. *(Orchestrateur, moment A, D-268.)*
-5. **Fuite 5** — `tests/integration/coord-d268-historique-module.test.ts`, essai d'observation d'abord (voir plus haut).
+5. **Fuite 5** — `tests/integration/coord-d268-historique-module.test.ts`, essai d'observation d'abord (voir plus haut) ; un
+   événement d'un des six modules, lu et non lu ; témoin du noyau (R4).
    *(Orchestrateur, moment A, D-268.)*
 
 **Rejeu complet (m3)** : `access.test.ts`, `access-reach`, `access-mission3`, `access-delegation`, `access-link-ends-mask`,
 `acces-resume-projet-partiel`, `acces-lire-pour-modifier`, `access-review-m2r1`, `access-review-r3`, `sec2e-invite`,
-`sec2f-nom-projet-liste`, `sec-extensions-accords`, `meetings-guests`, `bao5-*`, `bao4-*`, `acces-fuites-charge-colonnes`, puis tous
+`sec2f-nom-projet-liste`, `sec-extensions-accords`, `meetings-guests`, `copies-lecture`, `copies-partielles`, `copies-titulaire`,
+`d229-copies-*`, `access-replay-scope`, `bao5-*`, `bao4-*`, `acces-fuites-charge-colonnes`, puis tous
 les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois) ; e2e `access-consequences`,
 `access-consequences-reach`, `partage-projet`. *(Orchestrateur, moment A, D-268.)*
 
@@ -279,10 +322,13 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   `effective()` ; (6) message réel gardé dans `authorizeServiceWrite`.
 - Fuite 4 : (1) texte « élément introuvable » remis pour l'identifiant inexistant (lecture) ; (2) `objectId` rendu dans les détails
   ou dans la trace ; (3) texte neutre appliqué à un élément lu ; (4) écriture sur un identifiant inexistant sans `readRequired` ;
-  (5) refus « LIRE » rendu après la décision (le cas B3 rend `NOT_FOUND`) ; (6) connexion traitée comme lue sans preuve.
+  (5) refus « LIRE » rendu après la décision (le cas B3 rend `NOT_FOUND`) ; (6) connexion traitée comme lue sans preuve ; (7) trace
+  marquée non retirée pour le lecteur du projet (R1) ; (8) refus « LIRE » anticipé sur une cible en copie (R2) ; (9) refus « LIRE »
+  anticipé malgré `items.get` accordée (R5) ; (10) entité hors table réputée lue (R3).
 - Fuite 3 : (1) `forProject` remis dans `finance/service.ts` ; (2) `forProject` remis dans `workloadOfReadItems` (le cas du lecteur
   partiel doit rougir seul) ; (3) décision inversée.
-- Fuite 5 (si confirmée) : (1) cas `default` remis ; (2) masquage appliqué aussi au lecteur du module.
+- Fuite 5 (si confirmée) : (1) cas `default` remis ; (2) retrait appliqué aussi au lecteur du module ; (3) retrait étendu à un
+  événement du noyau (le témoin rougit).
 
 ## Règles de la session
 
@@ -334,3 +380,8 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   service) ; mineurs m1 à m6 (cible fantôme sans type ni sujet, détails de l'écriture, rejeu complet, fuite 5 à confirmer, limite
   des délais, annonces et registre). CH-161, CH-162 et CH-166 étendus, CH-167 ajouté. Rien n'est construit.
   *(Orchestrateur, moment A, D-268.)*
+- 2026-11-23 — contre-relecture (tête `b5438a9c`) : « conforme avec réserves ». Corrigé : R1 (trace gardée entière et marquée,
+  retrait à la lecture dans `filterHistoryEvents` et `neutralForReader`, Journal par essai d'observation ; L2 supprimée ; CH-168 si
+  besoin), R2 (conditions du refus « LIRE » anticipé, copie partielle exclue, rejeu des copies), R3 (table des lectures d'entité,
+  entité inconnue réputée non lue), R4 (fuite 5 bornée aux six modules, « retiré », témoin du noyau), R5 (lecteur de tout l'espace :
+  message actuel). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*

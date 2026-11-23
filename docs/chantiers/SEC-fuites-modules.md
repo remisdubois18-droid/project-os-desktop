@@ -420,3 +420,8 @@ table (l'onglet « Partage » ne change pas) (CH-161) ; fuite 2, aussi les écri
 `entity`, `moduleEntity` ou `proposal`, la trace `access.denied` (l. 1157-1166), l'ordre du refus « LIRE » sur une cible
 introuvable et les écritures de service (l. 762-824) (CH-166) ; fuite 5, à confirmer par un essai d'observation, cas `default` du
 filtrage de l'historique (l. 2649-2651) (CH-167). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
+
+Contre-relecture du 2026-11-23 (P-6) : fuite 4, la trace `access.denied` reste entière (marque ajoutée dans `data`, l. 1157-1166) ;
+les refus marqués sont retirés à la lecture de l'historique pour un compte qui n'administre pas l'espace (`filterHistoryEvents`,
+`neutralForReader`, l. 2476-2557) (CH-166) ; même règle pour le Journal, `src/backend/modules/backup/audit.ts` (fichier de SEC,
+`SEC-2c`), seulement si un essai d'observation le montre rouge (CH-168). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
