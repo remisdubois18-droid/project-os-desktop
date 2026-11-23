@@ -151,6 +151,14 @@ export class ResourcesService {
     }
   }
 
+  /**
+   * Les mêmes affectations, rendues seulement au compte qui lit « Budget et charge » du projet (`resources.project` : la décision d'un
+   * appel direct, à blanc, sans trace) ; sinon aucune (D-267, question 6 : charge partagée du portefeuille).
+   */
+  readableWorkloadAssignments(projectId: string): WorkloadAssignments {
+    return this.may('resources.project', { projectId }) ? this.workloadAssignments(projectId) : NO_ASSIGNMENTS;
+  }
+
   /* ------------------------------------------------------------------------------------------ Lectures de l'API */
 
   private static resourceItem(def: MethodDefinition, state: FinanceConfigState, it: Item, parts: readonly { personId: string | null; percent: number }[], names: ReadonlyMap<string, string>): ResourceItem {
