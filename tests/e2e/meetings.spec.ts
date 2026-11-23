@@ -36,7 +36,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
-  await dialog.getByLabel('Échéance').fill(today);
+  await dialog.getByLabel('Échéance', { exact: true }).fill(today);
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
@@ -125,7 +125,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await dialog.getByLabel('Intitulé').fill('Rédiger le cahier des charges');
   await expect(dialog.locator('[data-alert]')).toHaveCount(0);
   await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
-  await dialog.getByLabel('Échéance').fill('2099-01-15');
+  await dialog.getByLabel('Échéance', { exact: true }).fill('2099-01-15');
   await expect(dialog.getByLabel('Extrait source (note de réunion)')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
   await shot(page, 'c02-proposition');
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
@@ -165,8 +165,8 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(actionCard).toContainText('Alex rédige le cahier des charges à partir des besoins recensés.');
   await expect(actionCard).toContainText('depuis le point « A-1 — Recenser les besoins »');
   await actionCard.getByRole('button', { name: 'Modifier puis accepter' }).click();
-  await expect(dialog.getByLabel('Échéance')).toHaveValue('2099-01-15');
-  await dialog.getByLabel('Échéance').fill(today);
+  await expect(dialog.getByLabel('Échéance', { exact: true })).toHaveValue('2099-01-15');
+  await dialog.getByLabel('Échéance', { exact: true }).fill(today);
   await dialog.getByRole('button', { name: 'Accepter avec ces modifications' }).click();
   await expect(dialog).toBeHidden();
 
@@ -196,7 +196,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await row.getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
   await expect(dialog).toContainText('validée par Camille Test');
   await expect(dialog).toContainText('modifiée avant validation');
-  await expect(dialog.getByLabel('Échéance')).toHaveValue(today);
+  await expect(dialog.getByLabel('Échéance', { exact: true })).toHaveValue(today);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="D-1"]')).toHaveCount(0);
 
