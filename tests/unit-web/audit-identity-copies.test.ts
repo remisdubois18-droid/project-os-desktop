@@ -75,7 +75,13 @@ for (const identity of ['restricted', 'administrator'] as const) {
     expect(rights.capabilities.find((c) => c.method === 'items.create')?.decision).toBe('denied');
     expect(rights.capabilities.find((c) => c.method === 'items.list')?.decision).toBe('granted');
     await expect(app.call('items.update', { id: 'copie-action', rev: 1, title: 'Écriture interdite' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('access.myPermissions', { projectId: 'jamais-detenu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    if (identity === 'restricted') {
+      // Fuite 2 (D-268, COORD-FUITES-D268, accordé par la coordination) : pour un compte qui ne liste pas tous les projets, un projet
+      // inexistant reçoit le même aperçu qu'un projet qu'il ne voit pas, au lieu d'une erreur « introuvable » qui dirait qu'il n'existe pas.
+      const ghost = await app.call('access.myPermissions', { projectId: 'jamais-detenu' });
+      expect(ghost.target).toMatchObject({ kind: 'project', projectName: '(projet non visible)' });
+      expect(ghost.capabilities.find((c) => c.method === 'items.list')?.decision).not.toBe('granted');
+    } else await expect(app.call('access.myPermissions', { projectId: 'jamais-detenu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 }
 

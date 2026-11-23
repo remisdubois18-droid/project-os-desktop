@@ -58,7 +58,9 @@ function app(name: string): BackendApp {
 }
 const SHEET = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'file' as const }] };
 /** Refus prudent (cible « espace ») : ce que rendait la tête sans crochet sur une connexion réalignée. */
-const PRUDENT = /seule une permission sur tout l’espace s’applique/;
+// Fuites 2 et 4 (D-268, COORD-FUITES-D268, accordé par la coordination) : un refus sur une cible que le compte ne lit pas, ou qui
+// n'existe plus, est neutre ; il ne nomme ni le projet de la cible ni la portée qui manque.
+const NEUTRE = /élément introuvable, ou que le compte « Bob » ne lit pas/;
 const ORPHAN = 'Ligne reliée à un objet qui n’est plus sur ce poste (retiré par un réalignement)';
 
 /**
@@ -201,8 +203,8 @@ describe('CF-E1b : connexion propre au poste après un réalignement, compte lim
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_syncs WHERE connection_id = ?', cB.id)!.n).toBe(0);
     expect(copies(cB.id)).toBe(0);
     expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_id IN (?, ?)", cB.id, syncBeta!.id)!.n).toBe(0);
-    await expect(t.b.call('connectors.analyse', { id: cB.id })).rejects.toThrow(PRUDENT);
-    await expect(t.b.call('connectors.getSync', { id: syncBeta!.id })).rejects.toThrow(PRUDENT);
+    await expect(t.b.call('connectors.analyse', { id: cB.id })).rejects.toThrow(NEUTRE);
+    await expect(t.b.call('connectors.getSync', { id: syncBeta!.id })).rejects.toThrow(NEUTRE);
   }, 60_000);
 
   it('H1 : ligne au lien orphelin et objet de Camille reçu sous la même référence → ni rapproché ni réécrit ; objet de Camille intact', async () => {
@@ -383,11 +385,10 @@ describe('CF-E1b : connexion propre au poste après un réalignement, compte lim
     expect((await t.b.call('connectors.analyse', { id: cA.id })).rows.length).toBeGreaterThan(0);
     expect((await t.b.call('connectors.getSync', { id: syncAlpha!.id })).connectionId).toBe(cA.id);
 
-    // Beta : refusé, et la cible nommée est le projet de la connexion elle-même (ni l'espace, ni Alpha).
-    const BETA = /sur le projet « Beta »/;
-    await expect(t.b.call('connectors.analyse', { id: cB.id })).rejects.toThrow(BETA);
-    await expect(t.b.call('connectors.getSync', { id: syncBeta!.id })).rejects.toThrow(BETA);
-    await expect(t.b.call('connectors.syncs', { connectionId: cB.id })).rejects.toThrow(BETA);
+    // Beta : refusé par le refus neutre (fuites 2 et 4, D-268) : le projet « Beta », que Bob ne voit pas, n'est plus nommé.
+    await expect(t.b.call('connectors.analyse', { id: cB.id })).rejects.toThrow(NEUTRE);
+    await expect(t.b.call('connectors.getSync', { id: syncBeta!.id })).rejects.toThrow(NEUTRE);
+    await expect(t.b.call('connectors.syncs', { connectionId: cB.id })).rejects.toThrow(NEUTRE);
     // Rien n'a été lu ni écrit pour Beta.
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_syncs WHERE connection_id = ?', cB.id)!.n).toBe(1);
   }, 60_000);
