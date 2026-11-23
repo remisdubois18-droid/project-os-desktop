@@ -1704,3 +1704,8 @@ Le témoin U+20E3 passait déjà (comportement conservé, attendu).
 
 **Limites** : e2e non rejoués (aucun parcours de l'écran touché) ; suite vitest complète non rejouée ; `npm ci --ignore-scripts`
 exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne montre aucun changement de verrou).
+
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : passage borné **CH-182** de BAO-8 (étape 4, sous-étape 4a) sur
+  `src/core/documents/dashboard-print.ts` : dans le tableau des alertes du budget (l. 196), le libellé « Dépassement à expliquer »
+  pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil d'alerte » ; rien d'autre. Les essais du tableau de bord sont rejoués
+  par BAO-8. *(Orchestrateur, moment A, D-269 et D-270.)*
