@@ -11,16 +11,21 @@
  * le plus grand des montants renseignés), sans colonne « saisi » ; reste à engager et reste à payer côte à côte sous ces
  * noms (question 4, en attendant) ; ventilation par année civile, sans enveloppe par année (question 2).
  *
- * Cellules typées (D-267, réponse 2) : un montant est une valeur `amount` (nombre, au format de la devise du budget dans
- * le classeur), une date de ligne une valeur `date` ; tout le reste (libellés, années, nombres de lignes, criticité) reste
- * du texte.
+ * Chaque cellule garde son type (D-267, réponse 2 ; relance 1 de l'étape 2, m2) : un montant est une valeur `amount`
+ * (nombre au format de la devise du budget dans le classeur), une date une valeur `date`, un nombre de lignes, une année et
+ * une criticité une valeur `number` (nombre entier ou non, style général). Colonnes de traitement des risques : typées
+ * selon le champ de la méthode (`method`) — champ `date` en date (l'« Échéance du traitement »), champ `number` en nombre ;
+ * tout autre champ, et tout libellé, reste du texte (une formule saisie aussi). Sans `method` : le traitement reste du texte.
+ * Une valeur absente (« — ») n'est jamais typée.
  *
  * `outlookColumns` et `hasLineDates` : règle unique des colonnes de prévision, partagée avec l'écran
  * (`BudgetOutlookSection.tsx` la réexporte).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetOutlookGroup, BudgetSummary } from '../contracts/api/finance';
 import type { RiskRegister } from '../contracts/api/risks';
+import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { formatAmount, roundAmount } from './format';
@@ -58,6 +63,8 @@ export interface BudgetExportInput {
   today: string;
   /** Mention de production (« Produit par Project OS le … »). */
   footer: string;
+  /** Méthode du projet : type des champs de traitement des risques (date, nombre) ; absente, le traitement reste du texte. */
+  method?: MethodDefinition | undefined;
 }
 
 export interface BudgetExportDocument {
@@ -75,6 +82,23 @@ interface Block {
   heading: string;
   columns: string[];
   rows: Cell[][];
+}
+
+/** Nombre (nombre de lignes, année, criticité) : texte du document, nombre dans le classeur ; absent : « — » en texte. */
+const numeric = (v: number | null | undefined): Cell => (v === null || v === undefined || !Number.isFinite(v) ? text(null) : { text: String(v), typed: { kind: 'number', value: v } });
+
+/**
+ * Valeur de traitement d'un risque (texte de `displayValue`) typée selon son champ : date (`JJ/MM/AAAA`, forme écrite par
+ * `displayValue` pour un champ `date`) en date, nombre en nombre ; tout autre champ, ou texte qui ne se relit pas : texte.
+ */
+function treatmentCell(type: string | undefined, value: string | undefined): Cell {
+  if (value === undefined || value === '') return text(null);
+  if (type === 'date') {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+    if (m) return { text: value, typed: { kind: 'date', value: `${m[3]}-${m[2]}-${m[1]}` } };
+  }
+  if (type === 'number' && value.trim() !== '' && Number.isFinite(Number(value))) return { text: value, typed: { kind: 'number', value: Number(value) } };
+  return text(value);
 }
 
 const counted = (heading: string, n: number) => `${heading} (${n})`;
@@ -123,20 +147,21 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     ];
     blocks.push({ heading: counted('Alertes', alerts.length), columns: ['Niveau', 'Message'], rows: alerts });
 
-    const outlookGroup = (heading: string, header: string, groups: BudgetOutlookGroup[]): Block => ({
+    // Année : clé d'un groupe d'année (`String(année)`) écrite en nombre entier ; « Sans année » reste du texte.
+    const outlookGroup = (heading: string, header: string, groups: BudgetOutlookGroup[], years = false): Block => ({
       heading,
       columns: [header, 'Lignes', ...measures.map((m) => m.label), ...cols.map((c) => c.label)],
-      rows: groups.map((g) => [text(g.label), text(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), ...cols.map((c) => money(g[c.key]))]),
+      rows: groups.map((g) => [years && /^\d+$/.test(g.key) ? numeric(Number(g.key)) : text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), ...cols.map((c) => money(g[c.key]))]),
     });
     if (o) {
-      blocks.push(outlookGroup('Par année', 'Année', o.byYear));
+      blocks.push(outlookGroup('Par année', 'Année', o.byYear, true));
       if (o.natureConfigured) blocks.push(outlookGroup('Par nature', 'Nature', o.byNature));
     }
 
     const group = (heading: string, header: string, groups: BudgetGroup[]): Block => ({
       heading,
       columns: [header, 'Lignes', ...measures.map((m) => m.label), 'Alerte'],
-      rows: groups.map((g) => [text(g.label), text(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), text(g.overrun ? 'Dépassement' : null)]),
+      rows: groups.map((g) => [text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), text(g.overrun ? 'Dépassement' : null)]),
     });
     if (s.byCategory.length > 0) blocks.push(group('Par catégorie', 'Catégorie', s.byCategory));
     blocks.push(group('Par état', 'État', s.byState));
@@ -152,7 +177,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(l.typeLabel),
         text(l.stateLabel),
         text(l.budgetCategoryLabel),
-        ...(showDate ? [day(l.date), text(l.year)] : []),
+        ...(showDate ? [day(l.date), numeric(l.year)] : []),
         ...(natures ? [text(l.natureLabel)] : []),
         ...measures.map((m) => money(l[m.key])),
         ...cols.map((c) => money(l[c.lineKey])),
@@ -167,6 +192,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
 
   for (const r of input.risks ?? []) {
     const typeLabel = r.types.find((t) => t.typeKey === r.typeKey)?.label ?? 'Risques';
+    const fields = input.method && r.typeKey ? (findType(input.method, r.typeKey)?.fields ?? []) : [];
+    const fieldType = (key: string) => fields.find((f) => f.key === key)?.type;
     if (!r.configured) {
       blocks.push({ heading: 'Risques', columns: ['Message'], rows: [[text(r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.')]] });
       continue;
@@ -178,10 +205,10 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(row.ref),
         text(row.title),
         text(row.level?.label ?? 'Non coté'),
-        text(row.score),
+        numeric(row.score),
         text(row.owner),
         text(row.stateLabel),
-        ...r.treatmentColumns.map((c) => text(row.treatment.find((t) => t.key === c.key)?.value)),
+        ...r.treatmentColumns.map((c) => treatmentCell(fieldType(c.key), row.treatment.find((t) => t.key === c.key)?.value)),
       ]),
     });
   }
