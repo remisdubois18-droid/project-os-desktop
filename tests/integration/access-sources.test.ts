@@ -62,7 +62,11 @@ describe('fichier source des 6 méthodes restantes (M2-K-4)', () => {
     console.info('[access] sources Bêta', JSON.stringify(fromBeta), '; hors de l’espace', JSON.stringify(fromOutside));
     for (const m of METHODS) {
       expect(fromBeta[m], m).toBe('FORBIDDEN');
-      expect(fromOutside[m], m).not.toBe('FORBIDDEN');
+      // COORD-FUITES-D268, fuite 4 (B3) : `connectors.update` vise ici une connexion inexistante ; Wes ne lit pas tout l'espace, son
+      // écriture y reçoit donc le refus « LIRE » avant toute décision (et non plus « introuvable » du gestionnaire). Ce refus ne vient
+      // pas du contrôle du fichier source ; les cinq autres méthodes prouvent que ce contrôle laisse passer un fichier hors de l'espace.
+      if (m === 'connectors.update') expect(fromOutside[m], m).toBe('FORBIDDEN');
+      else expect(fromOutside[m], m).not.toBe('FORBIDDEN');
     }
     await app.call('access.selectAccount', { accountId: owner.id });
   });
