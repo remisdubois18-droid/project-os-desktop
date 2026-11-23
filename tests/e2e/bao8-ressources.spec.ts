@@ -88,7 +88,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await expect(section.locator('[data-finance="cout-ressources-resources_remaining"] .finance-kpi-value')).toHaveText(/^3\s600\s€$/);
   await expect(section.locator('[data-finance="cout-ressources-budget_complete"] .finance-kpi-value')).toHaveText(/^6\s800\s€$/);
   await expect(section).not.toContainText(/Marie|Paul|450|reste à faire/i);
-  // Les chiffres des lignes et la prévision ne changent pas : atterrissage = prévu des lignes.
+  // Les chiffres des lignes et la prévision ne changent pas : coût final estimé = prévu des lignes (rien de commandé).
   await expect(page.locator('[data-finance="prevision-forecast"] .finance-kpi-value')).toHaveText(/^2\s000\s€$/);
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao8-03-cout-ressources');
