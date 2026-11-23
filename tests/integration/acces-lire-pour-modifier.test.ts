@@ -170,7 +170,8 @@ describe('LIRE : appel direct', () => {
     await w.as('WilP');
     const f = await failure(w.a.call('items.update', { id: w.secret.id, rev: w.secret.rev, title: 'Changé' }));
     expectReadRequired(f, 'WilP');
-    expect(f.details).toMatchObject({ projectId: w.p.id });
+    // COORD-FUITES-D268, fuite 4 (m2) : le refus « LIRE » ne rend plus le projet, même listé (un identifiant inexistant n'en a pas).
+    expect(f.details).toMatchObject({ projectId: null });
     expect((await w.adminGet(w.secret.id)).rev).toBe(w.secret.rev);
   }, 60_000);
 

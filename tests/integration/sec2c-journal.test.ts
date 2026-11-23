@@ -367,15 +367,17 @@ describe('SEC-2c — le Journal de l’espace suit ce que le compte lit (REV-IA-
     insertEvent(app.requireSession(), { id: 'evt-nomme-cache', projectId: ids.travaux, kind: 'project', entityId: ids.travaux, action: 'module.depends', data: { summary: 'Dépend du projet « Projet caché »' } });
     await as(app, bob.id);
     const refused = await app.call('items.get', { id: ids.action }).then(() => 'accordé', (e: { code: string; message: string }) => `${e.code}: ${e.message}`);
-    // Le motif rédigé pour Bob nomme le projet qu'il lit.
-    expect(refused).toContain('Projet caché');
+    // COORD-FUITES-D268, fuite 4 : la réponse rendue à Bob est neutre (il ne lit pas cet élément) ; le motif gardé dans la trace,
+    // lui, nomme le projet que Bob lit (vérifié plus bas par l'administrateur).
+    expect(refused).toBe('FORBIDDEN: Opération refusée : « Lire un objet » (items.get) — élément introuvable, ou que le compte « Bob » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
 
     await as(app, lea.id);
     expect(await app.call('projects.get', { id: ids.cache }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('FORBIDDEN');
     const page = await app.call('backup.auditQuery', { projectId: ids.travaux, limit: 200 });
-    const denial = page.events.find((e) => e.entityKind === 'access_denial')!;
-    expect(denial.subject).toBe('Refus : « Lire un objet » (items.get) pour le compte « Bob »');
-    expect((denial.data as { message: string }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
+    // COORD-FUITES-D268, fuite 4 (R1, CH-168) : ce refus, rendu neutre à Bob, n'est plus rendu qu'à l'administrateur (sa ligne dans
+    // le Journal du projet dirait à un lecteur du projet que l'élément existe). Le motif neutre d'un refus ordinaire reste essayé
+    // par `coord-d268-refus-element.test.ts` (Journal) et par `acces-historique-lecture.test.ts` (historique).
+    expect(page.events.filter((e) => e.entityKind === 'access_denial')).toEqual([]);
     expect(page.events.find((e) => e.id === 'evt-nomme-cache')!.data).toEqual({ summary: 'Événement « module.depends » : détail non présenté (il nomme un projet que ce compte ne lit pas)' });
     expect(JSON.stringify(page).includes('Projet caché')).toBe(false);
     // Filtre de texte : sur le texte rendu seulement (aucun oracle), et il trouve ce qui est rendu.
@@ -384,13 +386,15 @@ describe('SEC-2c — le Journal de l’espace suit ce que le compte lit (REV-IA-
       expect({ text, total: r.total }).toEqual({ text, total: 0 });
       expect((await csvOf(app, `journal-lea-${r.total}-${text.length}.csv`, { projectId: ids.travaux, text })).rows).toBe(0);
     }
-    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'Refus : « Lire', limit: 200 })).events.map((e) => e.id)).toEqual([denial.id]);
+    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'Refus : « Lire', limit: 200 })).events.map((e) => e.id)).toEqual([]);
     expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'nomme un projet', limit: 200 })).events.map((e) => e.id)).toEqual(['evt-nomme-cache']);
 
     // L'administrateur garde le motif et les données d'origine.
     await as(app, marc.id);
     const admin = await app.call('backup.auditQuery', { projectId: ids.travaux, limit: 200 });
-    expect((admin.events.find((e) => e.id === denial.id)!.data as { message: string }).message).toContain('Projet caché');
+    const denial = admin.events.find((e) => e.entityKind === 'access_denial')!;
+    expect(denial.subject).toBe('Refus : « Lire un objet » (items.get) pour le compte « Bob »');
+    expect((denial.data as { message: string }).message).toContain('Projet caché');
     expect(admin.events.find((e) => e.id === 'evt-nomme-cache')!.data).toEqual({ summary: 'Dépend du projet « Projet caché »' });
   }, 120_000);
 
