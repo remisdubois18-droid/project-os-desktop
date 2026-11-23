@@ -104,6 +104,8 @@ async function world() {
   await mk('Carla', [{ grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'type', typeKey: 'action' }, rule: MINE }, HISTORY]);
   await mk('Hob', [{ grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'object', objectId: dec.id } }]);
   await mk('Sec', [{ grant: { kind: 'group', group: 'meetings', nature: 'read' }, scope: WS }, HISTORY]);
+  // Relance 1 de COORD-FUITES-D268 (Q1) : comme Sec, avec en plus « Lire les enregistrements d'une réunion ».
+  await mk('SecEnr', [{ grant: { kind: 'group', group: 'meetings', nature: 'read' }, scope: WS }, { grant: { kind: 'capability', method: 'recordings.meeting' }, scope: WS }, HISTORY]);
   await mk('Gus', [HISTORY]);
   await mk('Xq', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'decision', projectId: hidden.id } }, HISTORY]);
   await mk('Tout', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }]);
@@ -182,8 +184,15 @@ describe('uc08-HIST : l’historique suit la lecture de chaque élément', () =>
     await w.as('Sec');
     const sec = await w.a.call('history.list', { projectId: w.p.id, limit: 1000 });
     expect(sec.filter((e) => e.entityId === w.meetingId).map((e) => e.action)).toEqual(expect.arrayContaining(['meetings.notes_updated', 'meetings.proposal_accepted']));
-    // Réunion lue : ses enregistrements et accords suivent sa lecture (SECRET-REUNION est lisible par Sec).
-    expect(sec.filter((e) => e.entityKind.startsWith('recording')).length).toBeGreaterThan(0);
+    // Attente changée par la relance 1 de COORD-FUITES-D268 (Q1, choix de la coordination, règle D-267) : Sec lit la réunion mais
+    // « Lire les enregistrements d'une réunion » (`recordings.meeting`) et `recordings.list` lui sont refusées ; l'historique ne lui
+    // dit donc plus qu'un enregistrement ou un accord d'enregistrement de cette réunion existe (avant : ces événements suivaient la
+    // seule lecture de la réunion, petite fuite d'existence). Avec `recordings.meeting` (SecEnr), ils restent rendus.
+    expect(sec.filter((e) => e.entityKind.startsWith('recording'))).toEqual([]);
+    await w.as('SecEnr');
+    const withRecordings = await w.a.call('history.list', { projectId: w.p.id, limit: 1000 });
+    expect(withRecordings.filter((e) => e.entityKind.startsWith('recording')).length).toBeGreaterThan(0);
+    expect(withRecordings.filter((e) => !e.entityKind.startsWith('recording')).map((e) => e.seq)).toEqual(sec.map((e) => e.seq));
     const accepted = sec.filter((e) => e.action === 'meetings.proposal_accepted');
     expect(accepted.length).toBe(1);
     expect(JSON.stringify(accepted)).not.toContain(w.dec.id);

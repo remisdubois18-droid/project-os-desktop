@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
+import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { p as para, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -31,6 +32,11 @@ describe('fichier source des 6 méthodes restantes (M2-K-4)', () => {
     const outside = writeDocx(join(env.root, 'externe.docx'), para('Externe {{titre}}'));
     const bDoc = await app.call('documents.importFile', { projectId: beta.id, typeKey: 'document', sourcePath: outside, title: 'Secret B' });
     const betaFile = bDoc.versions[0]!.absolutePath;
+    // Relance 1 de COORD-FUITES-D268 (m8) : une vraie connexion d'Alpha (que Wes lit) — sur une connexion inexistante, son écriture
+    // recevait le refus « LIRE » de la fuite 4 (B3) avant le contrôle du fichier source, qui n'était donc plus prouvé pour cette méthode.
+    const csv = join(env.root, 'suivi.csv');
+    writeFileSync(csv, CSV_BOM + csvLines([['Référence', 'Titre'], ['A-1', 'Visible']], ';'));
+    const connection = await app.call('connectors.create', { projectId: alpha.id, kind: 'spreadsheet', label: 'Suivi', filePath: csv, spreadsheet: { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'file' }] } });
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     const wes = await app.call('access.createAccount', { name: 'Wes' });
     const methods = await app.call('access.createRole', { name: 'Méthodes à fichier', permissions: METHODS.map((method): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS })) });
@@ -45,7 +51,7 @@ describe('fichier source des 6 méthodes restantes (M2-K-4)', () => {
       'documents.importTemplate': app.call('documents.importTemplate', { sourcePath: path, name: 'Modèle' }),
       'documents.importTemplateVersion': app.call('documents.importTemplateVersion', { templateId: unknownId, sourcePath: path }),
       'extensions.inspect': app.call('extensions.inspect', { path }),
-      'connectors.update': app.call('connectors.update', { id: unknownId, rev: 1, filePath: path } as never),
+      'connectors.update': app.call('connectors.update', { id: connection.id, rev: connection.rev, filePath: path }),
     });
     const run = async (path: string) => {
       // Gestionnaire attaché à chaque appel dès sa création (D-232) : les six appels partent ensemble ; attendus un à un,
@@ -62,11 +68,7 @@ describe('fichier source des 6 méthodes restantes (M2-K-4)', () => {
     console.info('[access] sources Bêta', JSON.stringify(fromBeta), '; hors de l’espace', JSON.stringify(fromOutside));
     for (const m of METHODS) {
       expect(fromBeta[m], m).toBe('FORBIDDEN');
-      // COORD-FUITES-D268, fuite 4 (B3) : `connectors.update` vise ici une connexion inexistante ; Wes ne lit pas tout l'espace, son
-      // écriture y reçoit donc le refus « LIRE » avant toute décision (et non plus « introuvable » du gestionnaire). Ce refus ne vient
-      // pas du contrôle du fichier source ; les cinq autres méthodes prouvent que ce contrôle laisse passer un fichier hors de l'espace.
-      if (m === 'connectors.update') expect(fromOutside[m], m).toBe('FORBIDDEN');
-      else expect(fromOutside[m], m).not.toBe('FORBIDDEN');
+      expect(fromOutside[m], m).not.toBe('FORBIDDEN');
     }
     await app.call('access.selectAccount', { accountId: owner.id });
   });

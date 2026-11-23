@@ -2,8 +2,8 @@
  * COORD-FUITES-D268, fuite 5 (UC-08 ; relecture, m4 ; bornée par R4) contre le vrai serveur — essai d'observation, puis de correction :
  * un lecteur de tout le projet qui n'a pas la lecture d'un module (table de la fuite 1) voit-il les événements de ce module dans
  * l'historique du projet ? Attendu : non (l'événement est retiré) ; avec la lecture du module : oui ; un événement du noyau (élément,
- * fiche du projet) reste visible dans les deux cas. Témoin : un événement d'enregistrement rattaché à une réunion suit la lecture de
- * la réunion (règle `uc08-HIST`, gardée). Attendus écrits en dur.
+ * fiche du projet) reste visible dans les deux cas. Relance 1 (Q1) : un événement d'enregistrement rattaché à une réunion n'est rendu
+ * qu'avec « Lire les enregistrements d'une réunion » sur cette réunion. Attendus écrits en dur.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -104,13 +104,18 @@ describe('COORD-FUITES-D268, fuite 5 — événements d’un module non lu dans 
     expect(seen.project).toBeGreaterThan(0);
   }, 60_000);
 
-  it('témoin (règle `uc08-HIST`, inchangée) : un événement d’enregistrement rattaché à une réunion lue suit la lecture de la réunion, même sans la lecture des enregistrements', async () => {
+  it('relance 1 (Q1) : un événement d’enregistrement rattaché à une réunion lue est retiré sans « Lire les enregistrements d’une réunion » — le reste est inchangé', async () => {
+    // Avant la relance 1, cet essai était le témoin de la règle `uc08-HIST` (l'événement suivait la seule lecture de la réunion) ;
+    // choix de la coordination (Q1, règle D-267) : il faut `recordings.meeting` sur la réunion. Détail : `coord-d268-relance1-historique`.
     const w = await world();
     const hugo = await w.member('Hugo', readsWithout('recordings'));
     await w.as(w.admin.id);
     const all = await w.kinds();
     await w.as(hugo.id);
-    expect(await w.kinds()).toEqual(all);
+    const expected = { ...all };
+    for (const k of Object.keys(expected)) if (k.startsWith('recording')) delete expected[k];
+    expect(Object.keys(all).filter((k) => k.startsWith('recording')).sort()).toEqual(['recording', 'recording_consent']);
+    expect(await w.kinds()).toEqual(expected);
   }, 60_000);
 
   it('lecteur de tout le projet avec toutes les lectures : il voit les événements des modules, comme l’administrateur', async () => {

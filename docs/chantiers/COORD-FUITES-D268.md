@@ -8,6 +8,8 @@
   contre-relecture (« conforme avec réserves », R1 à R5). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
   **Depuis (2026-11-23)** : les cinq fuites sont construites et poussées sur `claude/coord-fuites-d268`, un commit par fuite ;
   **rien n'est intégré** à `claude/scr-integration` (voir la restitution en fin de journal). *(Session COORD-FUITES-D268.)*
+  **Relance 1 (2026-11-23)** : les points B1, D4 (a), D4 (b), Q1, m1 à m3 et m5 à m10 de la relecture de niveau 3 sont traités et
+  poussés sur la même branche (voir « Relance 1 » et la fin du journal) ; **rien n'est intégré**. *(Session COORD-FUITES-D268, relance 1.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -239,6 +241,25 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
 - **L1 (m5)** : les délais de réponse ne sont pas mesurés. Un refus sur une cible existante coûte une lecture de base de plus qu'un
   refus sur un identifiant inexistant (ou l'inverse) : un écart de temps peut subsister. Non corrigé ici. *(Orchestrateur, moment A, D-268.)*
 
+- **L2 (D3, relance 1)** : le noyau vérifie l'existence du projet **avant** la décision d'une écriture de service (connecteur, import,
+  assistant). Dans un parcours réel, une écriture de service sur un projet inexistant rend donc « introuvable » du noyau, et non le
+  refus du projet fantôme : les deux cas restent distincts sur ce chemin. Le corriger demande un passage sur
+  `src/backend/modules/core/**`, non accordé. Non corrigé ici. *(Session COORD-FUITES-D268, relance 1.)*
+- **L3 (m3, relance 1 ; constat de la relecture, non rejoué par la session)** : un compte qui **écrit sur tout l'espace sans le lire**
+  distingue un projet existant d'un identifiant inexistant : `baselines.capture` lui répond « demande de voir tous les éléments »
+  sur un projet existant et « Projet introuvable » sur un fantôme ; `items.create` réussit sur l'un et rend `NOT_FOUND` sur l'autre.
+  Ce compte a un droit d'écriture sur tout l'espace : sans lui retirer un droit, la réussite elle-même dit que le projet existe.
+  Le fond relève du sujet « équipe et droits », renvoyé à la fin (D-259). Non corrigé ici. *(Session COORD-FUITES-D268, relance 1.)*
+- **L4 (m4, relance 1)** : la consigne demande d'écrire ici le point m4 de la relecture de niveau 3, mais son texte n'a pas été
+  transmis à la session (la relance cite B1, D4, Q1, m1 à m3 et m5 à m10). **Hypothèse de la session, à confirmer** : il s'agit de la
+  limite (a) déjà écrite au journal de la fuite 4 — un compte qui écrit sur tout l'espace sans le lire réussit son écriture sur une
+  entité existante qui n'est pas un élément (droit inchangé) et reçoit le refus « LIRE » sur un identifiant inexistant ; même fond
+  que L3 (D-259). Voir la demande D8. *(Session COORD-FUITES-D268, relance 1.)*
+- **L5 (B1, relance 1)** : pour compléter une page, le filtre relit l'historique par lots de 500 jusqu'à la borne ou l'épuisement.
+  Un compte à qui presque tout est retiré dans un très long historique fait relire beaucoup de lots : le délai de réponse grandit
+  avec le nombre d'événements retirés (même nature que L1, non mesurée). Les numéros `seq` rendus gardent leurs trous, comme pour
+  tout événement d'un autre projet. *(Session COORD-FUITES-D268, relance 1.)*
+
 ## Fichiers attribués (seuls modifiables)
 
 - `docs/chantiers/COORD-FUITES-D268.md`
@@ -362,6 +383,38 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
 - UC08 (sans activité depuis le 2026-10-25) et SEC (actif, sans session) : aucune tranche en cours sur `access/service.ts` ;
   annonce P-6 à la fiche SEC. *(Orchestrateur, moment A, D-268.)*
 
+## Relance 1 (D-268, consignes d'ORCH)
+
+*(Consignes de l'orchestrateur ORCH, relance 1 de la vague D-268, 2026-11-23, recopiées mot pour mot par la session.)*
+
+La relecture indépendante (niveau 3) est « non conforme » pour un seul bloquant ; aucun droit n'a changé et les dix mutations sont tuées. Règle (ligne D-267 de `docs/DECISIONS.md`) : toute fuite se corrige maintenant, avec le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit ; le mode individuel ne change pas.
+
+- **B1 (bloquant) — la borne `limit` de `history.list` trahit les événements retirés.** Le gestionnaire coupe à `limit` (200 par défaut) avant le filtre d'accès, qui retire ensuite sans compléter (`src/backend/modules/access/service.ts` l. 1494-1496, 2700, 2864 ; `src/backend/modules/core/history.ts` l. 95-106). Constat : compte lecteur de tout Alpha sauf les connecteurs, `history.list({ projectId: alpha, limit: 1 })` rend `[access_assignment]` avant, et après un refus sur un identifiant inexistant, mais `[]` après un refus sur la connexion existante ; `kinds: ['connector','project'], limit: 1` rend `[]` alors que `kinds: ['project'], limit: 1` rend `['project']`. Corrige pour que la page rendue soit la même que si les événements retirés n'avaient jamais existé (par exemple compléter la page après filtrage, comme `src/backend/sync-server/authority.ts` l. 627-641) ; couvre l'écran (`ProjectHistory.tsx`, par pages) et l'encart « Dernières modifications » (limite 8). Passage **CH-173** sur `src/backend/modules/core/history.ts` (seulement ce qu'il faut pour la page complétée). Essais avec `limit` et avec curseur de page.
+- **D4 (a) — fuite réelle** : le raccourci de `filterHistoryEvents` pour un compte qui lit tout élément et toute fiche de l'espace (`access/service.ts` l. 2689-2690) ne passe pas par le contrôle du module : un compte qui lit tout sauf les connecteurs voit l'événement `connector` dans l'historique, alors que `moduleData.connectors` est faux et `connectors.list` refusé. Corrige.
+- **D4 (b) — fuite réelle, qui annule la fuite 5** : le Journal (`src/backend/modules/backup/audit.ts`, cas par défaut de `shown`, vers l. 922) applique sa propre copie de la règle et rend l'événement en entier (libellé, fichier, configuration) au lecteur d'Alpha sans les connecteurs. Corrige en réutilisant la règle de l'historique (une seule implémentation, CH-12), pas une seconde copie. Passage **CH-174** sur `backup/audit.ts` (la coordination fera l'annonce P-6 à la fiche SEC).
+- **Q1 — choix de la coordination (règle D-267, aucune question au propriétaire)** : un compte qui lit une réunion mais à qui `recordings.meeting` et `recordings.list` sont refusés voit aujourd'hui dans l'historique `recording:imported` et `recording_consent:recording_granted`. C'est une petite fuite d'existence, pas un droit donné. Garde ces événements **seulement si `recordings.meeting` est accordée sur cette réunion** ; une permission du groupe « enregistrements » limitée à la réunion garde donc ses événements, et la phrase de l'aperçu reste vraie. Adapte l'essai `acces-historique-lecture` (compte « Sec ») en disant pourquoi. Regarde aussi `meetings.minutesSource` (`meetings/service.ts` l. 1277 environ), qui liste les enregistrements transcrits de la réunion : s'il les révèle à un compte qui n'a pas `recordings.meeting`, applique le même choix, et dis-le.
+- **m1 — numéro `seq` et dédoublonnage des refus (fuite 2)**, `access/service.ts` l. 1324 : la clé de dédoublonnage ne contient pas l'identifiant de projet demandé quand il est introuvable ; un second refus fantôme n'inscrit rien, alors qu'un projet existant non listé inscrit un événement : le `seq` suivant avance de 1 contre 2. Rends les deux cas indiscernables, y compris par `seq`.
+- **m2 — notification à l'écran** (`src/backend/workspace/session.ts` l. 461, `src/main/main.ts` l. 511) : chaque refus inscrit émet `data.changed` avec le `projectId` réel de la cible (projet non listé) contre `null` pour un fantôme. Pour un refus rendu neutre, émets la même chose dans les deux cas. Passage **CH-175** sur `session.ts` (et `main.ts` seulement si indispensable).
+- **m3** : un compte qui écrit sur tout l'espace sans le lire reçoit, pour `baselines.capture`, « demande de voir tous les éléments » sur un projet existant et « Projet introuvable » sur un fantôme ; `items.create` réussit ou rend `NOT_FOUND`. Ce compte a un droit d'écriture sur tout l'espace ; écris-le comme **limite** (le fond relève du sujet « équipe et droits », renvoyé à la fin, D-259), avec D3 et m4, dans « Limites écrites ».
+- **m5 et m6** : l'administrateur et le lecteur de tout l'espace, qui voient tous les projets, reçoivent désormais « (projet non visible) » au lieu de « Projet introuvable » (aperçu `access.effective` sur soi, l. 5150 ; écriture sur un projet inexistant). Pour un compte qui liste tous les projets, garde le message exact, comme R5 pour les éléments.
+- **m7** : `access/service.ts` l. 436-438, `isNeutralDenial` inséré entre le commentaire de `stringsOf` et sa fonction : remets le commentaire à sa place.
+- **m8** : titre de `tests/integration/copies-titulaire.test.ts` l. 150 (« reçoit NOT_FOUND ») à corriger ; `tests/integration/access-sources.test.ts` ne prouve plus le fichier hors espace pour `connectors.update` : crée une vraie connexion pour garder la preuve.
+- **m9** : `access/service.ts` l. 2864 décide une fois par événement, sans mémoire : mets en mémoire la décision par module ou par cible pendant un même appel, si c'est simple.
+- **m10** : `documents.inspectFile`, `shell.openPath` et `shell.showItemInFolder` gardent un texte différent selon que l'élément du chemin existe ou non : essaie-le d'abord (rouge), puis rends le refus neutre comme pour la fuite 4.
+
+Règles communes (vague D-268, 2026-11-23) :
+- Lis `CLAUDE.md`, puis ta fiche en entier. Fais seulement ce que demande cette relance ; un autre besoin va en « Demandes au coordinateur » de ta fiche, et tu continues.
+- Travaille et pousse seulement sur ta branche (`git push -u origin claude/coord-fuites-d268`, jusqu'à 4 essais en cas d'erreur réseau ; vérifie ensuite par `git ls-remote` que la tête distante est bien la tienne). Commits en français, terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt. Pas de `git stash`.
+- Essais rouges d'abord (garde la sortie), puis verts ; au moins une mutation par point B1, D4 (a), D4 (b), Q1, m1, m2 et m10, chacune tuée. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` et les essais touchés passent ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; un seul vitest à la fois ; ni tolérance ni retentative.
+- Ne touche jamais `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre des responsabilités, `docs/CONTRACTS.md`. Ne touche pas `src/backend/modules/finance/**` ni les essais `bao8-*` (une autre session y travaille). Aucune exécution GitHub. Aucune dépendance nouvelle. Le produit ne lit jamais une variable d'environnement d'essai. Aucun rôle ni aucun droit ne change. Aucune décision métier : une question ouverte va en « Questions au propriétaire » avec ta proposition.
+- Fin : journal de la fiche tenu (ce qui est fait point par point, fichiers, commandes et résultats réels, limites), puis push. N'annonce rien comme « vérifié » sans la sortie de la commande.
+
+**Passages bornés nouveaux de la relance 1** *(Orchestrateur, relance 1, D-268.)*
+
+- **CH-173** : `src/backend/modules/core/history.ts` — seulement ce qu'il faut pour la page complétée (B1).
+- **CH-174** : `src/backend/modules/backup/audit.ts` — réutilisation de la règle de l'historique par le Journal (D4 (b)) ; annonce P-6 à la fiche SEC par la coordination.
+- **CH-175** : `src/backend/workspace/session.ts` (et `src/main/main.ts` seulement si indispensable) — notification d'un refus rendu neutre (m2).
+
 ## Demandes au coordinateur
 
 - **D1 (fuites 2 et 4, CH-166) — attentes d'essais existants qui dépassent « message et détails »**. Quatre attentes changées ne sont
@@ -385,6 +438,30 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   applique sa propre copie de la règle ; (c) les événements rattachés à une réunion par `meetingId` (voir la question Q1).
   Un passage sur ces lignes est à décider par la coordination. *(Session COORD-FUITES-D268.)*
 
+- **D4, suite (relance 1)** — (a) et (b) corrigés (CH-174 pour le Journal), (c) tranché par la coordination (Q1) et appliqué ; voir
+  le journal de la relance 1. *(Session COORD-FUITES-D268, relance 1.)*
+- **D5 (relance 1, D4 (b)) — emplacement commun de la clé du port**. Le Journal demande la règle des événements de module à
+  l'historique par un service de session (`access.historyModuleRule`, inscrit par `AccessService` à sa construction ; précédent :
+  `RESOURCE_ASSIGNMENTS_SERVICE`). La règle n'a qu'une implémentation (`moduleEventReader`, `access/service.ts`) ; mais la **clé**
+  et la **forme** du port sont redites dans `backup/audit.ts` (l'import entre modules est interdit, et aucun fichier commun n'est
+  dans mes passages). Demande : un emplacement commun (par exemple sous `src/core/`), ou une exception nominative de
+  `lint:boundaries`. Restent aussi à la coordination : l'annonce P-6 à la fiche SEC (CH-174) et l'inscription de CH-173 à CH-175 au
+  registre. *(Session COORD-FUITES-D268, relance 1.)*
+- **D6 (relance 1) — trois essais existants changés hors de `coord-d268-*`**, à valider : (1) `tests/integration/acces-historique-lecture.test.ts`
+  (compte « Sec », demandé par Q1 ; compte « SecEnr » ajouté pour garder la preuve inverse) ; (2) `tests/integration/copies-titulaire.test.ts`
+  (titre) et `tests/integration/access-sources.test.ts` (vraie connexion), demandés par m8 ; (3) **`tests/e2e/sec2c-journal.spec.ts`,
+  non demandé** : cet e2e était rouge sur l'application construite (il attendait « Projet caché » dans la réponse rendue à Bob, que
+  la fuite 4 rend neutre ; il n'avait pas été rejoué avec la fuite 4 — son pendant d'intégration `sec2c-journal.test.ts` avait été
+  adapté, demande D1 point 4). Je l'ai adapté de la même façon (réponse neutre à Bob, son refus absent du Journal de Léa, motif réel
+  gardé pour l'administrateur) et j'y ai ajouté un refus ordinaire de Rémi pour garder à l'écran la preuve du motif neutre. Hypothèse
+  (non vérifiée par un rejeu sur `14bbdd42`) : il était déjà rouge avant la relance 1. *(Session COORD-FUITES-D268, relance 1.)*
+- **D7 (relance 1, observé en lisant le code, non essayé, hors des points demandés)** — le refus « fichier source » d'une méthode
+  qui copie un fichier (`check`, paramètres `sources`) dit « le projet « … » » quand l'élément du chemin existe et « l'espace
+  (fichier sans élément connu …) » sinon : même sorte d'écart que m10, sur un autre texte. À décider par la coordination.
+  *(Session COORD-FUITES-D268, relance 1.)*
+- **D8 (relance 1)** — texte du point m4 de la relecture à transmettre, pour confirmer ou corriger la limite L4.
+  *(Session COORD-FUITES-D268, relance 1.)*
+
 ## Questions au propriétaire
 
 (aucune au moment A : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
@@ -396,6 +473,9 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   **Proposition de la session** : ne rien changer (l'événement suit la lecture de la réunion), ce que le code livré fait ; l'autre
   choix (le retirer sans la lecture des enregistrements) demande de changer cet essai et la phrase de l'aperçu.
   *(Session COORD-FUITES-D268.)*
+  **Close à la relance 1 (2026-11-23)** : choix de la coordination (règle D-267, aucune question au propriétaire) — ces événements
+  ne sont gardés que si `recordings.meeting` est accordée sur la réunion ; appliqué, la phrase de l'aperçu reste vraie.
+  *(Session COORD-FUITES-D268, relance 1.)*
 
 ## Journal
 
@@ -607,3 +687,96 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
   - **Limites** : celles écrites à chaque fuite, et L1 (délais de réponse non mesurés).
   - **Ouvert** : demandes D1 à D4 au coordinateur ; question Q1 au propriétaire (enregistrements d'une réunion lue).
 
+- 2026-11-23 — **relance 1 traitée** (session COORD-FUITES-D268, relance 1 ; CH-173, CH-174, CH-175). *(Session COORD-FUITES-D268, relance 1.)*
+  - **B1 — fait**. `filterResult('history.list')` passe par l'aide nouvelle `completedHistoryPage` : tant que la page filtrée
+    n'est pas pleine et que la lecture brute n'est pas épuisée, la suite est relue par lots de 500 (`beforeSeq` : dernier numéro brut
+    balayé ; mêmes filtres `projectId`, `entityId`, `kinds`, `includeIncomingLinks`), filtrée par la même règle, puis coupée à
+    `limit`. CH-173 : une seule chose dans `core/history.ts`, la constante exportée `HISTORY_DEFAULT_LIMIT` (200), employée par
+    `list` et par le filtre. Mode individuel inchangé (`filterResult` sort avant).
+    Essais (`coord-d268-relance1-historique.test.ts`) : `limit: 1` avant, après un refus sur un identifiant inexistant et après un
+    refus sur la connexion existante (même page) ; encart, `limit: 8` ; `kinds: ['connector','project']` comme `['project']` ;
+    curseur `beforeSeq` par pages de 1, 2 et 3 (suite des pages = historique lu en une fois) ; appel exact de l'écran (pages de
+    `HISTORY_PAGE` = 300, liens entrants, 305 éléments créés : première page pleine, `endState` « more », seconde page, fusion sans
+    trou ni doublon) ; témoins administrateur et mode individuel.
+  - **D4 (a) — fait**. Le raccourci du lecteur de tout l'espace ne rend plus « tout » : un événement d'un des six modules, hors
+    élément, passe par `moduleEventReader`. Essai : lecteur de tout l'espace sauf les connecteurs — `moduleData.connectors` faux,
+    `connectors.list` refusée, aucun événement `connector*` dans l'historique, le reste égal à celui de l'administrateur.
+  - **D4 (b) — fait** (CH-174). Le Journal n'a pas de copie de la règle : `AccountJournal.shown` (cas par défaut, hors élément)
+    appelle le port `access.historyModuleRule`, service de session inscrit par `AccessService` à sa construction et servi par
+    `moduleEventReader`, la seule implémentation. Seules la clé et la forme du port sont redites dans `backup/audit.ts` (demande D5).
+    Essais : lecteur d'Alpha et lecteur de tout l'espace sans les connecteurs — aucun événement `connector*` au Journal, ni
+    « Suivi-secret » ni `suivi.csv` ; mêmes numéros que `history.list` ; témoin avec la lecture.
+  - **Q1 — fait** (choix de la coordination). Un événement d'enregistrement (`recording*`) rattaché à une réunion par `meetingId`
+    n'est rendu que si `recordings.meeting` est accordée sur cette réunion (et la réunion lue, comme avant), dans l'historique et
+    au Journal. Essais : sans `recordings.meeting` ni `recordings.list` : retirés ; `recordings.meeting` sans `recordings.list` :
+    gardés ; `recordings.list` sans `recordings.meeting` : retirés. `acces-historique-lecture` (« Sec ») adapté, raison écrite dans
+    l'essai ; compte « SecEnr » ajouté (mêmes lectures plus `recordings.meeting` : événements gardés). L'ancien témoin de
+    `coord-d268-historique-module` dit maintenant la règle nouvelle. La phrase de l'aperçu (« une permission limitée à une réunion
+    … couvre ses enregistrements ») reste vraie, non modifiée.
+    **`meetings.minutesSource` : rien à corriger.** En équipe, `spokenState` ne lit aucune table d'enregistrement (`transcripts`
+    vide) : `recordings: []`, `selectedRecordingId: null`, `effect: null`, pour l'administrateur comme pour un compte sans
+    `recordings.meeting` (essai témoin). `meetings/service.ts` n'est pas modifié.
+  - **m1 — fait**. La clé de dédoublonnage de `recordDenial` contient l'identifiant demandé quand il est introuvable
+    (`target.unresolved`). Essai : deux refus sur deux projets non listés, puis sur deux identifiants inexistants : l'événement
+    suivant du compte avance de 3 dans les deux cas (2 avant correction pour les fantômes) ; même identifiant deux fois : 1 et 1.
+  - **m2 — fait** (CH-175). `RecordInput.noticeWithoutProject` (ajout seul dans `session.ts`) : l'événement garde son projet, l'avis
+    de changement n'en porte pas ; `recordDenial` le pose pour tout refus rendu neutre. `main.ts` non touché. Essai sur
+    `BackendApp.onChange` : mêmes avis (`projectId: null`) pour projet non listé et fantôme, pour élément non lu et identifiant
+    inexistant ; un refus ordinaire garde son projet ; la trace lue par l'administrateur garde le projet réel.
+  - **m3 — écrit comme limite L3** ; D3 → L2 ; m4 → L4 (texte non reçu, hypothèse écrite, demande D8).
+  - **m5 et m6 — fait**. Aide `listsEveryProject` (« Lire un projet » accordée sur tout l'espace) : un tel compte garde
+    « Projet introuvable. » (`effective` en vue de soi) et le message exact d'une écriture sur un projet inexistant (« élément
+    introuvable : seule une permission sur tout l'espace s'applique »), appel direct et écriture de service. Essais : administrateur
+    (`access.effective` sur soi, `access.myPermissions`), lecteur de tout l'espace (aperçu, `finance.setCapacity`) ; témoin : un
+    compte qui ne liste pas tout garde la réponse du projet fantôme. Le cas « écriture de service » n'a pas d'essai propre.
+  - **m7 — fait** : commentaire de `stringsOf` remis au-dessus de sa fonction.
+  - **m8 — fait** : titre de `copies-titulaire.test.ts` corrigé ; `access-sources.test.ts` crée une vraie connexion d'Alpha :
+    `connectors.update` y est de nouveau refusée pour un fichier de Bêta et jamais pour un fichier hors de l'espace (les six
+    méthodes prouvent le contrôle du fichier source).
+  - **m9 — fait** : `moduleEventReader` mémorise ses décisions par module et projet, et par réunion, le temps d'un appel (un lot).
+  - **m10 — fait**. Essai rouge d'abord, puis : une règle de cible « chemin » dont la cible n'est pas l'espace suit la règle de la
+    fuite 4 ; lecture prouvée = règle unique des fichiers (`fileReading` : une lecture de l'élément dont le fichier dépend, ou
+    « Ouvrir un fichier de l'espace »). Sinon refus neutre (texte de la fuite 4, `projectId: null`, trace marquée). Essais, pour
+    `shell.openPath`, `shell.showItemInFolder` et `documents.inspectFile` : élément existant non lu (projet non listé, projet
+    listé), identifiant inexistant, dossier d'un projet non listé, dossier sans identifiant → une seule réponse ; témoin : un
+    compte qui lit l'élément garde le message qui nomme le projet.
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/core/history.ts` (CH-173,
+    une constante), `src/backend/modules/backup/audit.ts` (CH-174), `src/backend/workspace/session.ts` (CH-175, un champ et une
+    ligne). Ni `src/core/access/**`, ni `src/main/main.ts`, ni `src/renderer/**`, ni `finance/**`, ni un essai `bao8-*`. Aucun
+    rôle, aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ; aucune variable d'environnement lue.
+  - **Essais** : nouveaux `tests/integration/coord-d268-relance1-historique.test.ts` (17) et `coord-d268-relance1-refus.test.ts`
+    (9) ; changés : `coord-d268-historique-module.test.ts`, `acces-historique-lecture.test.ts`, `copies-titulaire.test.ts`,
+    `access-sources.test.ts`, `tests/e2e/sec2c-journal.spec.ts` (demande D6).
+  - **Rouge d'abord** (sorties gardées pendant la session) : `npx vitest run tests/integration/coord-d268-relance1-historique.test.ts`
+    avant correction : 10 échecs, 6 réussites — dont 2 échecs dus à des paramètres mal écrits dans l'essai (« Paramètres
+    invalides » : essai `kinds` et premier essai de Q1), corrigés ensuite ; leur rouge réel est prouvé par les mutations B1-1 et
+    Q1-1. `coord-d268-relance1-refus.test.ts` avant correction : 6 échecs (m1 : « expected 2 to be 3 » ; m2 ; m5/m6 ; m10 × 3),
+    3 réussites (témoins). Les chemins de l'essai m10 ont été précisés après ce rouge (dossier `files/documents/`) ; rouge
+    reconfirmé par la mutation m10-1.
+  - **Vert** : les deux fichiers nouveaux : 17 sur 17 et 9 sur 9.
+  - **Mutations (une à la fois, remises ; essai du point relancé à chaque fois)** : B1-1 boucle retirée : tuée (5 échecs) ; B1-3
+    genres oubliés à la relecture : tuée (1) ; B1-4 page non coupée : tuée (5) ; B1-5 boucle retirée, essai de l'écran seul : tuée ;
+    **B1-2 curseur repris au dernier événement rendu : survit — mutation équivalente** (elle ne fait que relire des événements déjà
+    retirés) ; D4 (a) raccourci sans règle : tuée (2) ; D4 (b) Journal sans le port : tuée (3) ; Q1-1 la réunion lue suffit : tuée
+    (2) ; Q1-2 liste du module au lieu de `recordings.meeting` : tuée (2) ; m1 clé sans l'identifiant : tuée (1) ; m2-1 avis avec
+    le projet (`session.ts`) : tuée ; m2-2 marque non posée : tuée ; m2-3 avis sans projet pour tout refus : tuée ; m5 : tuée ;
+    m6 : tuée ; « tout compte réputé lister tout » : tuée ; m10-1 chemin hors de la règle : tuée (3) ; m10-2 chemin réputé lu :
+    tuée (3) ; m10-3 chemin jamais lu : tuée (1).
+  - **Rejeux** : (1) après B1, D4 et Q1, un seul vitest sur les 226 fichiers qui lisent `history.list` ou le Journal : 225 verts,
+    1 ignoré, 2767 essais réussis, 8 ignorés. (2) Sur le code final du produit, un seul vitest sur 343 fichiers (tous les
+    `access*`, `acces-*`, `sec*`, `meetings-guests`, `copies-*`, `d229-copies-*`, `bao4-*`, `bao5-*`, `coord-d268-*`, et tout essai
+    qui cite un refus, l'historique, le Journal, les enregistrements d'une réunion ou un chemin de fichier) : **342 fichiers verts,
+    1 ignoré, 4052 essais réussis**, 1 échec attendu (`it.fails` existant), 12 ignorés, aucun échec. (3) Après les derniers
+    changements d'essais : les 12 fichiers touchés ou du chantier : 99 réussis sur 99.
+  - **Vérifications** : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0 (« aucun chevauchement
+    trouvé »). `node scripts/build.mjs` : code 0, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur
+    32 fichiers (les 27 e2e qui citent un refus ou l'historique, dont `sec2c-journal`, `access-consequences`,
+    `access-consequences-reach`, `bao-16-tableau-de-bord`, plus `history-amont`, `cockpit`, `partage-projet`, `coord-d268-onglets`,
+    `documents`) : **84 réussis, 1 ignoré** (ignoré par l'essai lui-même, `w3-5-equipe-deux-postes`), aucun échec. Premier passage :
+    `sec2c-journal.spec.ts` rouge (attente d'avant la fuite 4), adapté (demande D6), puis vert.
+  - **Non fait** : la suite complète `npm test` et la suite e2e complète (395 fichiers) n'ont pas été lancées ; aucun e2e nouveau
+    n'a été écrit pour l'écran de l'historique (il faudrait plus de 300 événements à l'écran) : la page de l'écran est prouvée par
+    l'essai d'intégration qui fait le même appel que `ProjectHistory.tsx`. Rien n'est intégré à `claude/scr-integration`.
+  - **Limites** : L2 à L5 ci-dessus ; `GET /v1/history` du point complétait déjà ses pages (non modifié) ; le port du Journal
+    suppose le module `access` installé à l'ouverture de l'espace (sinon rien n'est décidé, comme en mode individuel).
+  - **Ouvert** : demandes D1, D2, D5 à D8 au coordinateur ; aucune question au propriétaire.
