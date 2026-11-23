@@ -535,7 +535,7 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
 
 - **Sens de `total` changé (R-a3)** : `computeResourceCost` (`src/core/resources/cost.ts` l. 109) compte dans `total` les éléments
   **terminés** ; `remaining` (l. 90, 220) ne compte que les non terminés ; `includeDone` n'a plus d'effet (journal des contrats,
-  `docs/CONTRACTS.md` § 8, lignes du 2026-11-22, l. 449-450 ; D-267, réponse 7 : « Oui, total avec terminés »). Donc : « coût prévu
+  `docs/CONTRACTS.md` § 8, ligne R-a3 du 2026-11-22, l. 449 ; D-267, réponse 7 : « Oui, total avec terminés »). Donc : « coût prévu
   des ressources » = `total.cost` ; « coût restant des ressources » = `remaining.cost`, montré à côté, sous ce nom (jamais « reste
   à faire », Q4). *(Orchestrateur, moment A, D-268.)*
 - **D'où vient le coût** : le budget n'appelle pas `computeResourceCost` lui-même (il lui manque les taux, que seul le module
@@ -592,6 +592,11 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
   `tests/integration/bao8-*.test.ts` en équipe : compte sans `resources.project` (aucun appel, aucun `access.denied`), compte avec
   `resources.project` sans `resources.setRate` (non montré, aucun refus), compte avec les deux (totaux), mode individuel ; e2e
   `bao8-*` (onglet Budget et export). *(Orchestrateur, moment A, D-268.)*
+- **Lecteur partiel (relecture du moment A, m7)** : `tests/integration/bao8-*.test.ts`, compte qui lit une partie des éléments du
+  projet avec `resources.project` et `resources.setRate` : les totaux viennent de `resources.project`, qui ne compte que les éléments
+  lus (`src/backend/modules/resources/service.ts` l. 89-90) ; le filtre de `finance.budget` (`access/service.ts` l. 1532-1536), qui
+  ne garde que les lignes et alertes lues, ne doit pas les fausser (totaux égaux au calcul à la main sur les seuls éléments lus).
+  *(Orchestrateur, moment A, D-268.)*
 - **Mutations (au moins trois)** : (1) `total` pris sans les terminés ; (2) appel de `resources.project` sans lire le droit (un refus
   s'inscrit) ; (3) coût montré 0 sans taux ; (4) option typée appliquée par défaut (l'essai d'égalité rougit contre la brique figée).
   *(Orchestrateur, moment A, D-268.)*

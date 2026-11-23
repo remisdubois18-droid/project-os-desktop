@@ -1,14 +1,17 @@
-# COORD-FUITES-D268 — Quatre fuites corrigées par la coordination, sans changer aucun rôle ni aucun droit (vague D-268)
+# COORD-FUITES-D268 — Quatre fuites (et une cinquième à confirmer) corrigées par la coordination, sans changer aucun rôle ni aucun droit (vague D-268)
 
 - **Branche** : `claude/coord-fuites-d268`
-- **UC** : UC-08 (visibilité selon les droits : onglets d'un projet, messages de refus sur un projet et sur un élément), UC-18 (onglet « Charge » d'un projet) ;
-  aucun UC clos. *(Orchestrateur, moment A, D-268.)*
-- **État** : prévu — fiche écrite le 2026-11-23 par la coordination (moment A de la vague D-268, procédure CTRL-5). Rien n'est
+- **UC** : UC-08 (visibilité selon les droits : onglets d'un projet, refus et aperçu des permissions sur un projet ou une cible
+  d'élément, historique du projet), UC-18 (onglet « Charge » d'un projet) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+- **État** : prévu — fiche écrite le 2026-11-23 par la coordination (moment A de la vague D-268, procédure CTRL-5) ; corrigée le
+  même jour après la relecture indépendante de niveau 3 (« non conforme », bloquants B1 à B5, mineurs m1 à m6). Rien n'est
   construit. *(Orchestrateur, moment A, D-268.)*
-- **Niveau du modèle** : **niveau 3**. Raison : quatre corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et
-  d'une lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
+- **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
+  lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
   `finance` (chantier E clos, repris par la coordination). *(Orchestrateur, moment A, D-268.)*
+
+Sauf mention contraire, les lignes citées sont celles de `src/backend/modules/access/service.ts` sur `2e4d14ff`.
 
 ## Règle appliquée (D-267, mot pour mot)
 
@@ -17,14 +20,16 @@
 - Règle de la coordination qui en découle (ligne D-267 de `docs/DECISIONS.md`) : une fuite se corrige au fil de l'eau, avec le
   choix prudent (ne rien révéler), sans question au propriétaire et sans changer aucun rôle ni aucun droit. Le sujet « équipe et
   droits » (rôles, grille, règles d'équipe) reste à la fin (D-259). *(Orchestrateur, moment A, D-268.)*
-- Les quatre fuites ne changent **aucune** décision d'accès : seul ce que la réponse **montre** change. En mode individuel, rien ne
-  change (`filterResult` sort avant, `access/service.ts` l. 1224). *(Orchestrateur, moment A, D-268.)*
+- Les fuites ne changent **aucun** droit ni aucun rôle. Seul ce que la réponse **montre** change, plus un cas d'ordre : la fuite 4
+  rend le refus « LIRE » **avant** la décision pour une écriture sur une cible introuvable (B3), là où il n'y a rien à écrire.
+  En mode individuel, rien ne change (`filterResult` sort l. 1224 ; `effective()` et les refus ne décident rien sans équipe).
+  *(Orchestrateur, moment A, D-268.)*
 
 ## Mission
 
-Quatre fuites, chacune livrable seule, dans cet ordre : 1, 2, 4, 3 (toutes passent sur `access/service.ts` : un commit par fuite ;
-la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée le 2026-11-23 sur consigne de la coordination.
-*(Orchestrateur, moment A, D-268.)*
+Fuites livrables chacune seule, un commit par fuite, dans cet ordre : 1, 2, 4, 3, puis 5 si l'essai d'observation la confirme.
+Toutes passent sur `access/service.ts`. La fuite 4 a été ajoutée sur consigne de la coordination ; la fuite 5 vient du mineur m4
+de la relecture. *(Orchestrateur, moment A, D-268.)*
 
 ### Fuite 1 — onglets d'un module non lu (D-267, réponse 3)
 
@@ -37,12 +42,12 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
   `documents/index.ts` l. 390, `recordings/index.ts` l. 118, `connectors/index.ts` l. 26, `analyses/index.ts` l. 38,
   `stakeholders/index.ts` l. 18, `providers/index.ts` l. 68, `access/index.ts` l. 156 (toutes sous `src/backend/modules/`).
   *(Orchestrateur, moment A, D-268.)*
-- **Constat (vérifié)** : `projects.get` passe dans `filterResult` par `METHOD_COUNT_VIEWS` (`access/service.ts` l. 249-268, entrée
-  l. 260) et ressort l. 1228 par `withReadableProjectCounts` (l. 2350) : seul le nombre de projets des méthodes est recompté ;
-  `moduleData` sort tel quel. *(Orchestrateur, moment A, D-268.)*
+- **Constat (vérifié)** : `projects.get` passe dans `filterResult` par `METHOD_COUNT_VIEWS` (l. 249-268, entrée l. 260) et ressort
+  l. 1228 par `withReadableProjectCounts` (l. 2350) : seul le nombre de projets des méthodes est recompté ; `moduleData` sort tel
+  quel. *(Orchestrateur, moment A, D-268.)*
 - **Correction (dans `access/service.ts` seulement)** : pour `projects.get`, après `withReadableProjectCounts`, `moduleData[m]` ne
   reste vrai que si le compte lit la liste de ce module, décidé à blanc par `decideFor(méthode, { projectId }, account)` (aucune
-  trace de refus). Table module → méthode de lecture (proposition d'ORCH, vérifiée au catalogue `src/core/access/catalog.ts`) :
+  trace de refus). Table module → méthode de lecture (choix d'ORCH, vérifié au catalogue `src/core/access/catalog.ts`) :
   *(Orchestrateur, moment A, D-268.)*
 
   | Module | Méthode de lecture | Catalogue |
@@ -53,9 +58,14 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
   | `analyses` | `analysis.list` (préfixe `analysis`, pas `analyses`) | l. 986 |
   | `stakeholders` | `links.list` (le module n'a pas d'API : la matrice RACI est faite de liens du noyau) | l. 271 |
   | `providers` | `providers.runs` | l. 713 |
-  | `access` | `access.projectShares` (lue par l'onglet « Partage », `SharingTab.tsx` l. 25 et 43) | l. 1199 |
 
-  Un module absent de la table : `moduleData` faux (choix prudent ; un module futur s'y inscrit). *(Orchestrateur, moment A, D-268.)*
+- **Exception écrite : `access`** (relecture, B4). La sonde `access` vaut « mode équipe » (`access/index.ts` l. 156), que tout
+  compte de l'équipe connaît : **laissée telle quelle, elle ne dit que le mode équipe**. L'onglet « Partage » en dépend
+  (`src/renderer/features/access/index.tsx` l. 20) et dit, comme voulu, à un compte sans droit : « La liste des accès de ce projet
+  est gérée par son propriétaire » (`SharingTab.tsx` l. 27-34) ; essayé par `tests/e2e/partage-projet.spec.ts` l. 89-90 et
+  165-166. Le cacher serait une régression. *(Orchestrateur, moment A, D-268.)*
+- Un module absent de la table, hors `access` : `moduleData` faux (choix prudent d'ORCH ; un module futur s'y inscrit).
+  *(Orchestrateur, moment A, D-268.)*
 - **À l'écran** : rien n'est modifié. L'onglet n'apparaît plus quand il ne tient qu'à `moduleData` (`features/*/index.tsx`,
   `isAvailable`). Il reste montré quand la **méthode** propose le module (par exemple un type portant le trait `document`) : la
   méthode est lisible par le compte, ce n'est pas une fuite. `recordings` n'a pas d'onglet de projet : seul le booléen de la
@@ -63,90 +73,139 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
   l. 84). *(Orchestrateur, moment A, D-268.)*
 - Ni `src/backend/modules/core/**`, ni les modules sondés ne sont modifiés. *(Orchestrateur, moment A, D-268.)*
 
-### Fuite 2 — message de refus qui révèle l'existence d'un projet (relecture de niveau 3 de BAO-8, m1)
+### Fuite 2 — existence d'un projet révélée par un refus ou par l'aperçu de ses permissions (relecture de niveau 3 de BAO-8, m1)
 
-- **Constat (vérifié sur `2e4d14ff`)** : un refus sur un projet **existant mais absent de la liste du compte** dit « … sur le projet
-  « (projet non visible) » — … » (`shownName`, `access/service.ts` l. 1033 ; `MASKED_PROJECT` l. 187) ; sur un **identifiant
+- **Constat 1, appel refusé (vérifié sur `2e4d14ff`)** : un refus sur un projet **existant mais absent de la liste du compte** dit
+  « … sur le projet « (projet non visible) » — … » (`shownName` l. 1033 ; `MASKED_PROJECT` l. 187) ; sur un **identifiant
   inexistant**, la cible devient `{ projectId: null, unresolved }` (`src/core/access/targets.ts` l. 143 et 176) et le texte dit
   « … sur l'espace (élément introuvable : seule une permission sur tout l'espace s'applique) » (`targetText`,
   `src/core/access/decision.ts` l. 224-230). Écart vu sur `finance.exportBudget` et `finance.budget` ; il vaut pour toute règle de
   cible `project`, `optionalProject` ou `newItem`. *(Orchestrateur, moment A, D-268.)*
-- **Correction (dans `access/service.ts` seulement, refus des l. 1028-1140)** : les deux cas deviennent **indiscernables**, avec le
-  texte qui existe déjà pour le projet non visible (les aperçus des conséquences, l. 171, 3211 et 3213, restent vrais). Quand la
-  cible est un projet absent de la liste du compte, ou un identifiant de projet introuvable venu d'une de ces trois règles, le
-  message du refus est celui que `decide` rend pour une **cible de projet fantôme** (aucune permission de projet ne la couvre ;
-  nom « (projet non visible) ») ; la décision elle-même reste la décision réelle. Détails de l'erreur identiques : `projectId: null`,
-  pas d'`objectId`, mêmes clés. Même règle pour le refus « LIRE » d'une écriture (l. 1041-1056) si l'essai montre un écart.
-  `decision.ts` et `targets.ts` ne sont pas modifiés. La trace du refus garde la cible réelle (inchangée). *(Orchestrateur, moment A, D-268.)*
-- **Gardé** : un compte qui liste le projet garde le message actuel, nom réel compris. *(Orchestrateur, moment A, D-268.)*
-- Le cas d'un **élément** (et non d'un projet) est la **fuite 4** ci-dessous. Pour une cible d'élément, la règle de la fuite 4
-  prime sur celle-ci. *(Orchestrateur, moment A, D-268.)*
-- Annonce P-6 faite à la fiche SEC (`docs/chantiers/SEC-fuites-modules.md`) par la coordination au moment A. *(Orchestrateur, moment A, D-268.)*
-
-### Fuite 4 — message de refus qui révèle l'existence d'un élément (écart relevé au moment A de D-268)
-
-- **Consigne de la coordination (2026-11-23)** : règle de D-267 « Corriger tout maintenant » ; même traitement que la fuite 2. *(Orchestrateur, moment A, D-268.)*
-- **Constat (vérifié sur `2e4d14ff`)**. Cible d'élément (règles `item`, `entity`, `moduleEntity`, `proposal`) : un élément existant
-  donne `{ projectId, typeKey, objectId, subject }` (`src/core/access/targets.ts` l. 153) ; un identifiant inexistant donne
-  `{ projectId: null, objectId: id, unresolved: id }` (l. 159). Le texte n'est pas bâti par `targets.ts` (qui ne rend que la
-  cible) mais par `targetText` (`src/core/access/decision.ts` l. 224-230) et par le refus « LIRE » (`readRequiredMessage`,
-  `access/service.ts` l. 183-184). Trois signes distinguent aujourd'hui un élément existant non lu d'un identifiant inexistant :
+- **Constat 2, aperçu des permissions (relecture, B1)** : `access.myPermissions` est toujours permise (`catalog.ts` l. 1179) et
+  passe par `effective()` (l. 4925-4975). Pour un identifiant inexistant sans copie, l. 4930 lève `NOT_FOUND` « Projet
+  introuvable. » ; pour un projet existant non listé, elle rend un aperçu complet nommé « (projet non visible) » (l. 4938 et 4973).
   *(Orchestrateur, moment A, D-268.)*
-  1. **lecture** : « … sur le projet « Alpha » (type « risque ») — … » (ou « (projet non visible) » si le projet n'est pas listé)
-     contre « … sur l'espace (élément introuvable : seule une permission sur tout l'espace s'applique) — … » ;
-  2. **écriture** : refus « LIRE » (« Modification refusée : le compte … ne peut pas lire cet élément … », détail `readRequired: true`,
-     l. 1041-1056) contre refus ordinaire de la décision ;
-  3. **détails** : pour l'identifiant inexistant, `objectId` est rendu (`shown` vrai quand `projectId` est `null`, l. 1132-1139) ;
-     pour l'élément d'un projet listé, `projectId` réel. *(Orchestrateur, moment A, D-268.)*
-- **Correction (dans `access/service.ts` seulement, refus des l. 1028-1140)**. Un élément « non lu » = un élément résolu par
-  `elementOf` (l. 837) que `readsElement` (l. 865) refuse au compte ; un identifiant inexistant = cible `unresolved` venue d'une
-  règle d'élément. Dans ces deux cas seulement : *(Orchestrateur, moment A, D-268.)*
-  - **lecture refusée** : un seul texte neutre, le même pour les deux : « Opération refusée : « <libellé> » (<méthode>) — élément
-    introuvable, ou que le compte « <nom> » ne lit pas. Demandez la lecture à une personne qui gère les droits de l'espace. » ;
-  - **écriture refusée** : l'identifiant inexistant reçoit le refus « LIRE » actuel, mot pour mot, avec `readRequired: true` (le texte
-    existant de l'élément non lu ne change pas : les essais `acces-lire-pour-modifier` et voisins restent vrais) ;
-  - **détails** identiques dans les deux cas : `capability`, `label`, `account`, `projectId: null`, ni `objectId`, ni `typeKey`.
-  La **décision réelle ne change pas** (invité, copie partielle, règles comprises) : seuls le message et les détails d'un refus
-  changent. La trace du refus garde la cible réelle. *(Orchestrateur, moment A, D-268.)*
-- **Gardé** : un élément que le compte lit garde le message actuel (projet et type nommés), par exemple un refus de `comments.add`
-  sur un élément lu. *(Orchestrateur, moment A, D-268.)*
-- **`targets.ts` et `decision.ts` : non modifiés.** La correction se fait entièrement dans `access/service.ts`, qui connaît la cible,
-  l'élément (`elementOf`) et la lecture (`readsElement`) au moment du refus. Aucun passage n'est accordé sur `src/core/access/**`.
-  Si la session prouve (essai rouge à l'appui) que c'est impossible sans eux : demande au coordinateur, rien n'y est touché.
+- **Constat 3, écritures de service (relecture, B5)** : `authorizeServiceWrite` (l. 762-800) et `serviceReadRequired` (l. 809-822)
+  servent les écritures indirectes (connecteur, import, assistant) et rendent leurs propres messages, tirés de
+  `src/core/access/service-writes.ts` l. 49 (« Écriture refusée pendant … : » suivi du texte de `decide`). *(Orchestrateur, moment A, D-268.)*
+- **Correction, appel refusé (l. 1028-1140)** : les deux cas deviennent **indiscernables**, avec le texte qui existe déjà pour le
+  projet non visible (les aperçus des conséquences, l. 171, 3211 et 3213, restent vrais). Quand la cible est un projet absent de la
+  liste du compte, ou un identifiant de projet introuvable venu d'une de ces trois règles, le message du refus est celui que `decide`
+  rend pour une **cible de projet fantôme** : un `projectId` qu'aucune permission de projet ne couvre, nom « (projet non visible) »,
+  **sans `typeKey` ni `subject`** (m1 : sinon « (type « x ») » et « règle … non remplie » restent des signes, `targets.ts`
+  l. 144-145 et 177-189). La décision elle-même reste la décision réelle. Détails de l'erreur identiques : `projectId: null`, pas
+  d'`objectId`, mêmes clés. *(Orchestrateur, moment A, D-268.)*
+- **Correction, aperçu (`effective()`, l. 4925-4975 ; choix d'ORCH, B1)** : en vue du compte lui-même (`ownView`, l. 4915) et en
+  équipe, un identifiant de projet inexistant **sans copie** rend l'aperçu d'un **projet fantôme**, identique à celui d'un projet
+  existant non listé (même nom « (projet non visible) », mêmes décisions qu'un projet qu'aucune permission de projet ne couvre),
+  au lieu de `NOT_FOUND`. Inchangés : le mode individuel, la vue d'un gestionnaire (`access.effective`, `ownView` faux) et
+  « Compte introuvable. » (l. 4927). *(Orchestrateur, moment A, D-268.)*
+- **Correction, écritures de service (l. 762-824, B5)** : même règle ; le texte rendu par `decideServiceWrite` pour un projet non
+  listé et pour un identifiant de projet introuvable est celui de la cible fantôme, avec le même préfixe « Écriture refusée pendant
+  … : » ; mêmes détails. `service-writes.ts` n'est pas modifié (le texte vient de `decide` sur la cible que `access/service.ts` lui
+  passe). *(Orchestrateur, moment A, D-268.)*
+- **Gardé** : un compte qui liste le projet garde le message et l'aperçu actuels, nom réel compris. *(Orchestrateur, moment A, D-268.)*
+- `decision.ts`, `targets.ts` et `service-writes.ts` ne sont pas modifiés ; si un essai rouge prouve que c'est impossible sans eux :
+  demande au coordinateur, rien n'y est touché. *(Orchestrateur, moment A, D-268.)*
+- La trace du refus garde le projet réel (le journal du gestionnaire en a besoin) ; voir la limite L2. *(Orchestrateur, moment A, D-268.)*
+
+### Fuite 4 — existence d'une cible révélée par un refus, pour toute règle d'élément (consigne de la coordination ; relecture, B2, B3, B5)
+
+- **Consigne de la coordination (2026-11-23)** : règle de D-267 « Corriger tout maintenant » ; même traitement que la fuite 2.
   *(Orchestrateur, moment A, D-268.)*
-- **Entités qui ne sont pas des éléments** (réunion, document, connexion : `projectOfEntity`, `targets.ts` l. 156-157) : hors de
-  cette fuite si `elementOf` ne les résout pas ; la session en essaie une (essai d'observation) et l'écrit dans « Demandes au
-  coordinateur ». *(Orchestrateur, moment A, D-268.)*
-- **Aperçus des conséquences** (`access/service.ts` l. 171, 3211 et 3213) : ils disent que les refus d'un projet non listé disent
-  « (projet non visible) ». Toujours vrai pour une cible de projet ; pour un élément, ajouter « (ou, pour un élément qu'il ne lit
-  pas, un message neutre) » dans ces trois phrases seulement. *(Orchestrateur, moment A, D-268.)*
+- **Constat (vérifié sur `2e4d14ff`)**. Toute règle `item`, `entity`, `moduleEntity` ou `proposal` : *(Orchestrateur, moment A, D-268.)*
+  - un élément existant donne `{ projectId, typeKey, objectId, subject }` (`src/core/access/targets.ts` l. 153) ; un projet ou une
+    entité connue de l'historique donne `{ projectId, objectId }` (l. 155-157) ; `fromModule` (l. 247) fait de même pour un sondage
+    ou une capture ; une proposition de création rend une cible de projet (l. 172) ; un identifiant inexistant donne
+    `{ projectId: null, objectId, unresolved }` (l. 159) ; un élément d'un autre projet que celui annoncé, `incoherent` (l. 246) ;
+  - `elementOf` (l. 837) rend `null` pour tout ce qui n'est pas un élément : connexion, import, lien, case à cocher, sondage,
+    enregistrement, point d'ordre du jour sans réunion lue, proposition de création, et `history.list({ entityId: <id de projet> })`
+    (catalogue l. 289) ;
+  - le texte n'est pas bâti par `targets.ts` (qui ne rend que la cible) mais par `targetText` (`decision.ts` l. 224-230, dont
+    « données incohérentes » l. 226) et par le refus « LIRE » (`readRequiredMessage`, l. 183-184) ;
+  - signes qui distinguent une cible existante non lue d'un identifiant inexistant : (1) lecture : projet et type nommés contre
+    « l'espace (élément introuvable …) » ; (2) écriture : refus « LIRE » (l. 1040-1056, `readRequired: true`) contre décision
+    ordinaire ; (3) **écriture accordée** (B3) : un compte qui écrit sur tout l'espace sans tout lire (l. 171) reçoit `FORBIDDEN`
+    « LIRE » sur un élément existant non lu, mais sur un identifiant inexistant l'appel passe par la permission d'espace
+    (`scopeCovers`, `decision.ts` l. 55) puis le gestionnaire répond `NOT_FOUND` ; (4) détails : `objectId` rendu pour l'identifiant
+    inexistant (l. 1132-1139), vrai `projectId` du refus « LIRE » pour un projet listé (l. 1046-1051) ; (5) trace `access.denied` qui
+    garde `objectId` (l. 1157-1166) dans l'historique du projet, lu par un lecteur de tout le projet (l. 2649-2651) ; (6) écritures de
+    service : `serviceReadRequired` et `authorizeServiceWrite` (l. 762-824), mêmes signes. *(Orchestrateur, moment A, D-268.)*
+- **Règle (choix d'ORCH, B2)** : **une seule réponse par nature (lecture, écriture)** pour tout refus dont la cible vient d'une
+  règle `item`, `entity`, `moduleEntity` ou `proposal`. **Seule exception** : le compte lit la cible de façon prouvée — un élément
+  par `readsElement` (l. 865) ; une entité qui n'est pas un élément, par projet listé **et** lecture de son module accordée à blanc
+  (`decideFor`, sans trace). Dans l'exception, le message actuel est gardé. *(Orchestrateur, moment A, D-268.)*
+  - **lecture refusée** : un seul texte neutre : « Opération refusée : « <libellé> » (<méthode>) — élément introuvable, ou que le
+    compte « <nom> » ne lit pas. Demandez la lecture à une personne qui gère les droits de l'espace. » Il remplace aussi
+    « données incohérentes » (`decision.ts` l. 226) pour ces règles ;
+  - **écriture refusée** : le refus « LIRE » actuel, mot pour mot (« Modification refusée : » + `readRequiredMessage`), pour la
+    cible existante non lue comme pour l'identifiant inexistant ;
+  - **écriture sur une cible non résolue (B3)** : si `decideFor('items.get', cible)` est refusée, le refus « LIRE » est rendu
+    **avant** la décision, même quand une permission d'espace l'accorderait. Aucun droit ne change : il n'y a rien à écrire ;
+  - **détails** identiques (m2) : `capability`, `label`, `account`, `projectId: null`, ni `objectId` ni `typeKey` ; en écriture,
+    `readRequired: true` dans les deux cas (le refus « LIRE » ne rend plus le vrai `projectId` d'un projet listé, l. 1046-1051) ;
+  - **trace `access.denied`** (l. 1157-1166) : pour ces refus, `objectId: null` et le message neutre dans `data` ; `projectId` réel
+    gardé (limite L2) ;
+  - **écritures de service (B5, l. 762-824)** : même règle ; préfixe « Écriture refusée pendant … : » gardé, suivi du même texte,
+    mêmes détails (`readRequired: true`). *(Orchestrateur, moment A, D-268.)*
+- La **décision réelle** ne change pas pour une cible lue ou résolue ; seul le cas B3 rend le refus « LIRE » avant elle, sur une
+  cible introuvable. *(Orchestrateur, moment A, D-268.)*
+- Pour une cible d'élément, cette règle prime sur celle de la fuite 2. *(Orchestrateur, moment A, D-268.)*
+- **`targets.ts`, `decision.ts` et `service-writes.ts` : non modifiés.** La correction se fait dans `access/service.ts`, qui connaît
+  la règle, la cible, l'élément (`elementOf`) et la lecture (`readsElement`, `decideFor`) au moment du refus. Aucun passage n'est
+  accordé sur `src/core/access/**`. Si la session prouve (essai rouge à l'appui) que c'est impossible sans eux : demande au
+  coordinateur, rien n'y est touché. *(Orchestrateur, moment A, D-268.)*
+- **Aperçus des conséquences** (l. 171, 3211 et 3213) : ajouter « (ou, pour une cible qu'il ne lit pas, un message neutre) » dans
+  ces trois phrases seulement. *(Orchestrateur, moment A, D-268.)*
 
 ### Fuite 3 — onglet « Charge » d'un projet (relecture de niveau 3 de BAO-5 relance 1, m1)
 
 - **Constat (vérifié sur `2e4d14ff`)** : un rôle réglé capacité par capacité qui a `finance.workload` sans `resources.project` voit
   les affectations (noms et parts) dans l'onglet « Charge ». Cause : `FinanceService.workload()`
   (`src/backend/modules/finance/service.ts` l. 63) lit `forProject(projectId)`, sans décision. *(Orchestrateur, moment A, D-268.)*
-- **Écart trouvé en plus (vérifié)** : le recalcul en lecture partielle de `finance.workload` (`workloadOfReadItems`,
-  `access/service.ts` l. 1925) lit lui aussi `forProject(projectId)` sans décision. Corriger seulement `finance/service.ts`
-  laisserait la fuite pour un compte qui lit une partie du projet. *(Orchestrateur, moment A, D-268.)*
+- **Écart trouvé en plus (vérifié)** : le recalcul en lecture partielle de `finance.workload` (`workloadOfReadItems`, l. 1925) lit
+  lui aussi `forProject(projectId)` sans décision. Corriger seulement `finance/service.ts` laisserait la fuite pour un compte qui lit
+  une partie du projet. *(Orchestrateur, moment A, D-268.)*
 - **Correction (même règle que BAO-5 relance 1, D-267 question 6)** : `finance/service.ts` l. 63 emploie
-  `forProjectIfReadable(projectId)` (`src/core/resources/index.ts` l. 63) au lieu de `forProject`. `access/service.ts` l. 1925 :
-  affectations seulement si `decideFor('resources.project', { projectId }, account).allowed`, sinon aucune, comme
-  `sharedWorkloadOfReadItems` l. 1983. Sans le droit, la charge se répartit sans affectations (champ « personne » de l'élément) ;
-  ni nom ni part d'affectation n'apparaît. Restes à faire inchangés. *(Orchestrateur, moment A, D-268.)*
+  `forProjectIfReadable(projectId)` (`src/core/resources/index.ts` l. 63) au lieu de `forProject`. L. 1925 : affectations seulement
+  si `decideFor('resources.project', { projectId }, account).allowed`, sinon aucune, comme `sharedWorkloadOfReadItems` l. 1983. Sans
+  le droit, la charge se répartit sans affectations (champ « personne » de l'élément) ; ni nom ni part d'affectation n'apparaît.
+  Restes à faire inchangés. *(Orchestrateur, moment A, D-268.)*
 - **Titulaire de `finance/service.ts`** : COORD (module `finance` du chantier E, clos ; `UC18.charge-projet`, voir CH-143 ; fiche
   BAO-5 l. 127 « module finance repris par la coordination »). Aucun passage en cours sur `workload()` : BAO-4 et BAO-5 étape 2 sont
   intégrés à `2e4d14ff`. Passage borné accordé : CH-163. *(Orchestrateur, moment A, D-268.)*
 
+### Fuite 5, à confirmer — événements d'un module non lu dans l'historique du projet (relecture, m4)
+
+- **Hypothèse (non vérifiée)** : un lecteur de tout le projet qui n'a pas la lecture d'un module voit peut-être les événements de ce
+  module dans l'historique du projet : cas `default` du filtrage de `history.list` (l. 2649-2651), qui rend `entire(e.projectId)`
+  sans regarder le module. *(Orchestrateur, moment A, D-268.)*
+- **D'abord un essai d'observation, rouge d'abord** : `tests/integration/coord-d268-historique-module.test.ts` (compte qui lit tout
+  le projet sans la lecture d'un module, un événement de ce module). *(Orchestrateur, moment A, D-268.)*
+- **Si c'est confirmé** : la session le corrige dans le même chantier, comme fuite 5 : l'événement est masqué comme les autres
+  événements non lus (même résumé neutre). Passage CH-167, cas `default` (l. 2649-2651) seulement. **Sinon** : l'essai reste comme
+  témoin, et le journal dit « non confirmé ». *(Orchestrateur, moment A, D-268.)*
+
 ## Résultats attendus
 
-- En équipe, un compte qui ne lit pas la liste d'un module ne reçoit pas `moduleData[module] = true` et ne voit pas l'onglet qui
-  n'en dépend que ; aucun refus inscrit à l'ouverture du projet. *(Orchestrateur, moment A, D-268.)*
-- Un refus sur un projet non visible et sur un identifiant inexistant rend le même code, le même message et les mêmes détails.
+- En équipe, un compte qui ne lit pas la liste d'un module (hors `access`) ne reçoit pas `moduleData[module] = true` et ne voit pas
+  l'onglet qui n'en dépend que ; aucun refus inscrit à l'ouverture du projet ; l'onglet « Partage » est inchangé.
   *(Orchestrateur, moment A, D-268.)*
-- De même pour un élément existant que le compte ne lit pas et un identifiant d'élément inexistant. *(Orchestrateur, moment A, D-268.)*
+- Un refus, une écriture de service refusée ou l'aperçu de ses propres permissions sur un projet non listé et sur un identifiant de
+  projet inexistant rendent la même réponse. *(Orchestrateur, moment A, D-268.)*
+- De même, par nature (lecture, écriture), pour toute cible d'une règle d'élément que le compte ne lit pas de façon prouvée et pour
+  un identifiant inexistant, appel direct comme écriture de service, trace comprise. *(Orchestrateur, moment A, D-268.)*
 - Sans `resources.project`, la réponse de `finance.workload` ne contient aucun nom ni aucune part venus des affectations, que le
   compte lise tout le projet ou une partie. *(Orchestrateur, moment A, D-268.)*
+- Fuite 5 : confirmée et corrigée, ou écrite « non confirmée » avec son essai. *(Orchestrateur, moment A, D-268.)*
+
+## Limites écrites
+
+- **L1 (m5)** : les délais de réponse ne sont pas mesurés. Un refus sur une cible existante coûte une lecture de base de plus qu'un
+  refus sur un identifiant inexistant (ou l'inverse) : un écart de temps peut subsister. Non corrigé ici. *(Orchestrateur, moment A, D-268.)*
+- **L2** : la trace d'un refus garde le projet réel ; un compte qui lit l'historique de ce projet y voit son propre refus, sans
+  `objectId` ni texte qui nomme la cible. Gardé pour le journal du gestionnaire ; à revoir au sujet « équipe et droits ».
+  *(Orchestrateur, moment A, D-268.)*
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -157,52 +216,73 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
 ## Passages bornés
 
 - `src/backend/modules/access/service.ts` (zone UC08/SEC, sans session active) : fuite 1, le cas `projects.get` de `filterResult`
-  (l. 1228) et une aide privée nouvelle avec sa table ; rien d'autre (CH-161). *(Orchestrateur, moment A, D-268.)*
-- `src/backend/modules/access/service.ts` : fuite 2, le message et les détails du refus (l. 1028-1140) seulement (CH-162).
-  *(Orchestrateur, moment A, D-268.)*
-- `src/backend/modules/access/service.ts` : fuite 4, le message et les détails du refus d'une cible d'élément (l. 1028-1140) et les
-  trois phrases des aperçus (l. 171, 3211, 3213) seulement ; attentes du message dans les essais existants qui citent un refus sur
-  un élément (liste écrite au journal **avant** de les modifier ; aucun autre changement d'essai) (CH-166).
-  *(Orchestrateur, moment A, D-268.)*
+  (l. 1228) et une aide privée nouvelle avec sa table (sans `access`) ; rien d'autre (CH-161). *(Orchestrateur, moment A, D-268.)*
+- `src/backend/modules/access/service.ts` : fuite 2, le message et les détails du refus (l. 1028-1140), les écritures de service
+  (l. 762-824) et l'aperçu `effective()` (l. 4925-4975) seulement (CH-162). *(Orchestrateur, moment A, D-268.)*
+- `src/backend/modules/access/service.ts` : fuite 4, le message, les détails et l'ordre du refus d'une cible de règle d'élément
+  (l. 1028-1140), la trace (l. 1157-1166), les écritures de service (l. 762-824) et les trois phrases des aperçus (l. 171, 3211,
+  3213) seulement ; attentes **du message et des détails** dans les essais existants qui citent un tel refus (liste écrite au journal
+  **avant** de les modifier ; aucun autre changement d'essai) (CH-166). *(Orchestrateur, moment A, D-268.)*
 - `src/backend/modules/finance/service.ts` (COORD) : l. 63 seulement ; `src/backend/modules/access/service.ts` : l. 1924-1925
   (`workloadOfReadItems`) seulement (CH-163). *(Orchestrateur, moment A, D-268.)*
-- Essais d'autres chantiers : si un essai existant change d'attente, ligne citée au journal et demande d'abord ; aucun n'est attendu
-  (aucun essai ne cite « élément introuvable : seule » pour un projet, vérifié par `git grep`). *(Orchestrateur, moment A, D-268.)*
+- Fuite 5, seulement si confirmée : `src/backend/modules/access/service.ts`, cas `default` du filtrage de l'historique
+  (l. 2649-2651) (CH-167). *(Orchestrateur, moment A, D-268.)*
+- Essais d'autres chantiers : des attentes existantes changent pour les fuites 2 et 4 (messages et détails : par exemple
+  `acces-lire-pour-modifier`, `access-review-m2r1`, `acces-acceptation-proposition`, qui citent `readRequired`) ; elles sont dans
+  CH-166 aux conditions écrites ci-dessus. La fuite 1 ne change aucune attente existante, **à condition** que la ligne `access` reste
+  hors de la table (`partage-projet` le prouve). *(Orchestrateur, moment A, D-268.)*
 - Rien d'autre : ni `src/core/access/**`, ni `src/backend/modules/core/**`, ni les modules sondés, ni `src/renderer/**`.
 
 ## Essais attendus (rouges d'abord, puis verts)
 
-1. **Fuite 1** — `tests/integration/coord-d268-onglets.test.ts`, en équipe, **un cas par module** (sept) : projet qui a des données
-   du module ; compte qui lit le projet sans la méthode de lecture du module : `moduleData[m]` faux ; compte qui la lit : vrai ;
-   aucun `access.denied` inscrit ; mode individuel inchangé. e2e `tests/e2e/coord-d268-onglets.spec.ts` (l'écran change) : onglet
-   « Documents » absent pour le premier compte, présent pour le second, sur une méthode qui ne propose pas de document ; onglets
-   lus seulement par `ongletProjet` / `ongletsProjet`. Rejeu : e2e `documents`, `bao-16-tableau-de-bord`, `cockpit`.
-   *(Orchestrateur, moment A, D-268.)*
-2. **Fuite 2** — `tests/integration/coord-d268-refus-projet.test.ts` : pour `finance.budget`, `finance.exportBudget` et une écriture
-   de cible projet (par exemple `finance.setCapacity`), l'erreur sur un projet non visible et sur un identifiant inexistant est
-   égale (code, message, détails) ; cas d'un rôle à règle sur le projet non visible ; compte qui liste le projet : message actuel,
-   nom réel. Rejeu : `access*.test.ts`, `acces-*.test.ts`, `sec2f-nom-projet-liste`, e2e `access-consequences`. *(Orchestrateur, moment A, D-268.)*
-3. **Fuite 4** — `tests/integration/coord-d268-refus-element.test.ts`, en équipe : pour une lecture (`items.get` et une méthode de
-   module de cible d'élément) et une écriture (`items.update`), l'erreur sur un élément existant non lu (projet listé, et projet non
-   listé) et sur un identifiant inexistant est égale (code, message, détails) ; élément lu : message actuel. Rouge d'abord (les trois
-   signes du constat). Rejeu : `acces-lire-pour-modifier`, `access-review-m2r1`, `access-review-r3`, `sec2f-nom-projet-liste`,
-   `meetings-guests`, e2e `access-consequences`, `access-consequences-reach`. *(Orchestrateur, moment A, D-268.)*
+1. **Fuite 1** — `tests/integration/coord-d268-onglets.test.ts`, en équipe, **un cas par module de la table** (six) : projet qui a
+   des données du module ; compte qui lit le projet sans la méthode de lecture du module : `moduleData[m]` faux ; compte qui la lit :
+   vrai ; `moduleData.access` vrai en équipe pour tout compte ; aucun `access.denied` inscrit ; mode individuel inchangé. e2e
+   `tests/e2e/coord-d268-onglets.spec.ts` (l'écran change) : onglet « Documents » absent pour le premier compte, présent pour le
+   second, sur une méthode qui ne propose pas de document ; onglets lus seulement par `ongletProjet` / `ongletsProjet`. Rejeu : e2e
+   `documents`, `bao-16-tableau-de-bord`, `cockpit`, **`partage-projet`**. *(Orchestrateur, moment A, D-268.)*
+2. **Fuite 2** — `tests/integration/coord-d268-refus-projet.test.ts` : *(Orchestrateur, moment A, D-268.)*
+   - pour `finance.budget`, `finance.exportBudget` et une écriture de cible projet (`finance.setCapacity`), l'erreur sur un projet
+     non visible et sur un identifiant inexistant est égale (code, message, détails) ; cas d'un rôle à règle et d'une permission
+     limitée à un type sur le projet non visible (m1) ; compte qui liste le projet : message actuel, nom réel ;
+   - `access.myPermissions({ projectId })` : réponses égales pour un projet non listé et pour un identifiant inexistant, pour un
+     compte sans droit sur le projet (B1) ; `access.effective` d'un gestionnaire et mode individuel inchangés ;
+   - une écriture de service (connecteur ou import) sur un projet non listé contre un identifiant inexistant : même refus (B5).
+3. **Fuite 4** — `tests/integration/coord-d268-refus-element.test.ts`, en équipe : *(Orchestrateur, moment A, D-268.)*
+   - lecture et écriture sur un élément existant non lu (projet listé, projet non listé) contre un identifiant inexistant : même
+     réponse par nature (code, message, détails) ; élément lu : message actuel ;
+   - cibles qui ne sont pas des éléments (B2) : une connexion, un sondage, une proposition de création, et
+     `history.list({ entityId: <id de projet> })` ; une entité lue de façon prouvée garde son message ;
+   - cas « écriture d'espace sans lecture d'espace » (B3) : sur un identifiant inexistant, refus « LIRE » et non `NOT_FOUND` ;
+   - trace : la ligne `access.denied` n'a ni `objectId` ni texte qui nomme la cible ;
+   - écriture de service (connecteur, import ou assistant) sur un élément existant non lu contre un identifiant inexistant (B5).
 4. **Fuite 3** — `tests/integration/coord-d268-charge.test.ts` : rôle réglé capacité par capacité avec `finance.workload` sans
    `resources.project` ; projet avec deux personnes affectées à un élément : aucun nom ni part d'affectation, lecteur complet et
-   lecteur partiel ; avec `resources.project` : les affectations ; aucun `access.denied`. Rejeu : `bao5-*`, `bao4-*`,
-   `acces-fuites-charge-colonnes`. Pas d'e2e : l'écran ne change pas, seules les données. *(Orchestrateur, moment A, D-268.)*
+   lecteur partiel ; avec `resources.project` : les affectations ; aucun `access.denied`. Pas d'e2e : l'écran ne change pas, seules
+   les données. *(Orchestrateur, moment A, D-268.)*
+5. **Fuite 5** — `tests/integration/coord-d268-historique-module.test.ts`, essai d'observation d'abord (voir plus haut).
+   *(Orchestrateur, moment A, D-268.)*
+
+**Rejeu complet (m3)** : `access.test.ts`, `access-reach`, `access-mission3`, `access-delegation`, `access-link-ends-mask`,
+`acces-resume-projet-partiel`, `acces-lire-pour-modifier`, `access-review-m2r1`, `access-review-r3`, `sec2e-invite`,
+`sec2f-nom-projet-liste`, `sec-extensions-accords`, `meetings-guests`, `bao5-*`, `bao4-*`, `acces-fuites-charge-colonnes`, puis tous
+les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois) ; e2e `access-consequences`,
+`access-consequences-reach`, `partage-projet`. *(Orchestrateur, moment A, D-268.)*
 
 **Mutations (au moins deux par fuite, une à la fois, remises)** *(Orchestrateur, moment A, D-268.)*
 
 - Fuite 1 : (1) une ligne de la table retirée ou toujours vraie ; (2) décision par `check` au lieu de `decideFor` (un refus
-  s'inscrit) ; (3) `moduleData` laissé tel quel pour `access`.
+  s'inscrit) ; (3) `access` ajouté à la table : `moduleData.access` devient faux pour un compte sans `access.projectShares`, et
+  l'essai de la fuite 1 et l'e2e `partage-projet` rougissent.
 - Fuite 2 : (1) texte « élément introuvable » remis pour un projet ; (2) message réel gardé pour un projet non visible couvert par
-  une règle ; (3) message masqué aussi pour un projet listé.
+  une règle ; (3) message masqué aussi pour un projet listé ; (4) `typeKey` gardé sur la cible fantôme ; (5) `NOT_FOUND` remis dans
+  `effective()` ; (6) message réel gardé dans `authorizeServiceWrite`.
 - Fuite 4 : (1) texte « élément introuvable » remis pour l'identifiant inexistant (lecture) ; (2) `objectId` rendu dans les détails
-  de l'identifiant inexistant ; (3) texte neutre appliqué aussi à un élément lu ; (4) écriture sur un identifiant inexistant sans
-  `readRequired`.
+  ou dans la trace ; (3) texte neutre appliqué à un élément lu ; (4) écriture sur un identifiant inexistant sans `readRequired` ;
+  (5) refus « LIRE » rendu après la décision (le cas B3 rend `NOT_FOUND`) ; (6) connexion traitée comme lue sans preuve.
 - Fuite 3 : (1) `forProject` remis dans `finance/service.ts` ; (2) `forProject` remis dans `workloadOfReadItems` (le cas du lecteur
   partiel doit rougir seul) ; (3) décision inversée.
+- Fuite 5 (si confirmée) : (1) cas `default` remis ; (2) masquage appliqué aussi au lecteur du module.
 
 ## Règles de la session
 
@@ -222,8 +302,8 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
 - Aucun rôle, aucun préréglage, aucune entrée du catalogue des capacités n'est changé. *(Orchestrateur, moment A, D-268.)*
 - Ne modifie que les fichiers attribués et les passages bornés ci-dessus ; toute autre ligne : demande dans « Demandes au
   coordinateur ».
-- Commandes de fin : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps`, essais touchés, `node
-  scripts/build.mjs` puis les e2e cités.
+- Commandes de fin : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps`, essais touchés et rejeu complet,
+  `node scripts/build.mjs` puis les e2e cités.
 - Restitution (CLAUDE.md) : UC, fichiers, commandes et résultats, limites, décisions ouvertes. Jamais « terminé » sans preuve sur
   le produit assemblé.
 
@@ -240,7 +320,7 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
 
 ## Questions au propriétaire
 
-(aucune : règle des fuites de D-267 ; choix prudent « ne rien révéler ».)
+(aucune : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
 
 ## Journal
 
@@ -248,3 +328,9 @@ la fuite 4 suit la fuite 2, dont elle reprend la zone). La fuite 4 est ajoutée 
   (état `prévu`, CH-161 à CH-163) ; annonce P-6 faite dans la fiche SEC. Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
 - 2026-11-23 — fuite 4 ajoutée sur consigne de la coordination (écart relevé au moment A : refus sur un élément) ; CH-166 ;
   annonce P-6 complétée dans la fiche SEC. Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
+- 2026-11-23 — relecture indépendante de niveau 3 (tête `0aca1e7b`) : « non conforme », bloquants B1 à B5. Corrigé dans cette
+  fiche : B1 (aperçu `effective()` dans la fuite 2), B2 (toutes les cibles d'une règle d'élément, trace, « données incohérentes »),
+  B3 (refus « LIRE » avant la décision sur une cible introuvable), B4 (`access` hors de la table de la fuite 1), B5 (écritures de
+  service) ; mineurs m1 à m6 (cible fantôme sans type ni sujet, détails de l'écriture, rejeu complet, fuite 5 à confirmer, limite
+  des délais, annonces et registre). CH-161, CH-162 et CH-166 étendus, CH-167 ajouté. Rien n'est construit.
+  *(Orchestrateur, moment A, D-268.)*

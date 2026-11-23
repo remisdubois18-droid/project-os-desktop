@@ -412,3 +412,11 @@ D-267). Rien d'autre dans les fichiers de la zone. *(Orchestrateur, moment A, D-
 Ajout du 2026-11-23 (P-6) : fuite 4 de `COORD-FUITES-D268` dans `src/backend/modules/access/service.ts`, seulement le message et les
 détails du refus d'une cible d'élément (l. 1028-1140) et trois phrases des aperçus (l. 171, 3211, 3213) : élément existant non lu et
 identifiant d'élément inexistant rendus indiscernables (CH-166). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
+
+Correction du 2026-11-23, après la relecture indépendante du moment A (P-6) : les passages de `COORD-FUITES-D268` dans
+`src/backend/modules/access/service.ts` sont **étendus** et remplacent ceux annoncés plus haut : fuite 1, `access` reste hors de la
+table (l'onglet « Partage » ne change pas) (CH-161) ; fuite 2, aussi les écritures de service (l. 762-824) et l'aperçu `effective()`
+(l. 4925-4975, vue du compte lui-même : projet fantôme au lieu de `NOT_FOUND`) (CH-162) ; fuite 4, toute cible d'une règle `item`,
+`entity`, `moduleEntity` ou `proposal`, la trace `access.denied` (l. 1157-1166), l'ordre du refus « LIRE » sur une cible
+introuvable et les écritures de service (l. 762-824) (CH-166) ; fuite 5, à confirmer par un essai d'observation, cas `default` du
+filtrage de l'historique (l. 2649-2651) (CH-167). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
