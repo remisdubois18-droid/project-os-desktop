@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
+import { PosError } from '../../src/core/contracts/errors';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -26,17 +27,26 @@ afterEach(() => {
 });
 
 const METHOD = pilotageSimpleMethod();
+/** La même méthode, budget configuré, **sans** la partie « charge » de son bloc `finance` (relance 1, m1 et m5). */
+const NO_WORKLOAD_METHOD = (() => {
+  const m = structuredClone(METHOD);
+  m.key = 'exemple.simple_sans_charge';
+  m.name = 'Méthode simple — budget sans charge';
+  delete (m.modules!.finance as { workload?: unknown }).workload;
+  return m;
+})();
 const WS = { kind: 'workspace' } as const;
 type Scope = typeof WS | { kind: 'project'; projectId: string };
 /** Ce qui ne doit jamais sortir de `finance.budget` : noms, identifiants de personnes, taux, coût d'un élément. */
 const NAMES = ['Marie', 'Paul', 'Durand', 'Petit'];
 
-async function world() {
+async function world(method = METHOD) {
+  env?.cleanup();
   env = testEnv();
   const a = env.makeApp();
   await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
-  await a.call('methods.importDefinition', { definition: METHOD });
-  const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: METHOD.key, fields: {} });
+  await a.call('methods.importDefinition', { definition: method });
+  const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: method.key, fields: {} });
   const marie = (await a.call('people.add', { name: 'Marie Durand' })).people.find((p) => p.name === 'Marie Durand')!.id;
   const paul = (await a.call('people.add', { name: 'Paul Petit' })).people.find((p) => p.name === 'Paul Petit')!.id;
   const serveurs = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Marie Durand', charge: 8 } });
@@ -49,9 +59,9 @@ const rates = async (w: { a: BackendApp; marie: string; paul: string }) => {
   await w.a.call('resources.setRate', { personId: w.marie, amount: 450, currency: '€', unit: 'j' });
   await w.a.call('resources.setRate', { personId: w.paul, amount: 300, currency: '€', unit: 'j' });
 };
-async function team() {
-  const w = await world();
-  await rates(w);
+async function team(method = METHOD, withRates = true) {
+  const w = await world(method);
+  if (withRates) await rates(w);
   const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
   const member = async (name: string, role: { fromPreset: string } | { permissions: AccessPermission[] }, scope: Scope = WS) => {
     await w.a.call('access.selectAccount', { accountId: admin.id });
@@ -65,6 +75,7 @@ async function team() {
 }
 const denials = (a: BackendApp) => a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 const budget = (w: { a: BackendApp; alpha: { id: string } }) => w.a.call('finance.budget', { projectId: w.alpha.id });
+type Role = { fromPreset: string } | { permissions: AccessPermission[] };
 const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
 const capability = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
 const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
@@ -183,6 +194,162 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
     expect(JSON.stringify(s)).not.toContain('Recette');
     expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
     expect(denials(t.a)).toBe(before);
+  }, 60_000);
+
+  it('lecteur partiel (relance 1, m3) : le total prévu compte toutes les lignes du projet, le coût seulement les éléments lus — comme le dit l’explication', async () => {
+    const t = await team();
+    // Ligne du budget que le compte ne lit pas : 1 000 € ; lignes du projet 3 000 €, dont 2 000 € lus.
+    await t.a.call('items.create', { projectId: t.alpha.id, typeKey: 'ligne_budgetaire', title: 'Matériel', fields: { montant_prevu: 1000 } } as never);
+    await t.member('Basile Partiel', { permissions: [group('projects'), group('finance'), group('access'), capability('resources.setRate'), object(t.serveurs.id), object(t.licences.id)] });
+    const s = await budget(t);
+    expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
+    expect(s.totals.planned).toBe(3000);
+    const r = s.outlook!.resources!;
+    expect(r.total).toEqual({ cost: 3600, load: 8, unratedLoad: 0 });
+    expect(r.complete).toBe(6600);
+    const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
+    expect(text('resources_cost')).toContain('Ce coût ne compte que les éléments que votre compte lit.');
+    expect(text('resources_cost')).not.toContain('total du projet seulement');
+    expect(text('budget_complete')).toContain('3 000 € + 3 600 € = 6 600 €. Le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les éléments que votre compte lit.');
+  }, 60_000);
+});
+
+describe('BAO-8 étape 3, relance 1 — méthode qui ne configure pas la charge (m1, m5)', () => {
+  const NOT_CONFIGURED = 'Coût des ressources non calculé : la méthode de ce projet ne configure pas la charge.';
+  function expectNotConfigured(s: BudgetSummary) {
+    const r = s.outlook!.resources!;
+    expect(r.status).toBe('not_configured');
+    expect(r.message).toBe(NOT_CONFIGURED);
+    expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+    expect(JSON.stringify(r)).not.toMatch(/\d\s€/);
+    noPerson(s);
+  }
+
+  it('mode individuel : état `not_configured` par le vrai service, avec ou sans taux saisis ; le budget des lignes reste lu', async () => {
+    const w = await world(NO_WORKLOAD_METHOD);
+    const direct = await w.a.call('resources.project', { projectId: w.alpha.id });
+    expect([direct.configured, direct.rateAccess, direct.cost]).toEqual([false, true, null]);
+    expectNotConfigured(await budget(w));
+    await rates(w);
+    const s = await budget(w);
+    expectNotConfigured(s);
+    expect(s.totals.planned).toBe(2000);
+    expect(s.outlook!.totals.forecast).toBe(2000);
+  }, 60_000);
+
+  it('équipe : l’administrateur et un responsable de projet de l’espace (droit des taux) lisent `not_configured`, aucun refus', async () => {
+    const t = await team(NO_WORKLOAD_METHOD);
+    expectNotConfigured(await budget(t));
+    await t.member('Rose Pilote', { fromPreset: 'responsable-projet' });
+    const before = denials(t.a);
+    expectNotConfigured(await budget(t));
+    expect(denials(t.a)).toBe(before);
+  }, 60_000);
+
+  it('contre-épreuve : sans le droit des taux (observateur) ou sans `resources.project`, `hidden` dans le même cas, aucun refus', async () => {
+    const t = await team(NO_WORKLOAD_METHOD);
+    await t.member('Sam Lecteur', { fromPreset: 'observateur' });
+    let before = denials(t.a);
+    expectHidden(await budget(t));
+    expect(denials(t.a)).toBe(before);
+    await t.member('Budget Seul', { permissions: [group('projects'), group('items'), capability('finance.budget')] });
+    before = denials(t.a);
+    expectHidden(await budget(t));
+    expect(denials(t.a)).toBe(before);
+    await t.member('Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: t.alpha.id });
+    expectHidden(await budget(t));
+  }, 60_000);
+
+  it('un compte sans le droit ne distingue pas « non configuré », « aucun taux », « aucune charge » et « coût calculé » : même `outlook.resources`', async () => {
+    const seen: unknown[] = [];
+    const worlds: (() => Promise<Awaited<ReturnType<typeof team>>>)[] = [
+      () => team(), // charge, taux : coût calculé
+      () => team(METHOD, false), // charge, aucun taux
+      () => team(NO_WORKLOAD_METHOD), // charge non configurée
+      async () => {
+        // charge configurée, aucune charge saisie
+        const t = await team();
+        for (const it of [t.serveurs, t.recette]) await t.a.call('items.delete', { id: it.id, rev: (await t.a.call('items.get', { id: it.id })).rev });
+        expect((await budget(t)).outlook!.resources!.status).toBe('no_load');
+        return t;
+      },
+    ];
+    for (const make of worlds) {
+      const t = await make();
+      for (const [name, role] of [['Sam Lecteur', { fromPreset: 'observateur' }], ['Budget Seul', { permissions: [group('projects'), group('items'), capability('finance.budget')] }]] as [string, Role][]) {
+        await t.member(name, role);
+        const s = await budget(t);
+        expectHidden(s);
+        seen.push(s.outlook!.resources);
+      }
+    }
+    expect(seen).toHaveLength(8);
+    for (const r of seen) expect(r).toEqual(seen[0]);
+  }, 180_000);
+});
+
+describe('BAO-8 étape 3, relance 1 — lecture de `resources.project` en panne (m2)', () => {
+  const UNAVAILABLE = 'Coût des ressources non lu : sa lecture a échoué.';
+  /** Panne simulée : le gestionnaire lève une erreur dont le texte porte un nom et un taux, qui ne doivent sortir nulle part. */
+  const breakResources = (a: BackendApp, error: () => Error = () => new Error('panne Marie Durand 450')) => {
+    let calls = 0;
+    a.registerHandlers(
+      {
+        'resources.project': async () => {
+          calls++;
+          throw error();
+        },
+      } as never,
+      { override: true },
+    );
+    return () => calls;
+  };
+  function expectUnavailable(s: BudgetSummary) {
+    const r = s.outlook!.resources!;
+    expect(r.status).toBe('unavailable');
+    expect(r.message).toBe(UNAVAILABLE);
+    expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+    expect(JSON.stringify(s.outlook)).not.toMatch(/panne|4\s?800|3\s?600|6\s?800|450/);
+    noPerson(s);
+    // Le reste du budget est lu.
+    expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
+    expect(s.outlook!.totals.forecast).toBe(2000);
+  }
+
+  it('mode individuel et administrateur : « non lu : sa lecture a échoué », jamais « (droit) » ; le budget reste lu', async () => {
+    const w = await world();
+    await rates(w);
+    breakResources(w.a);
+    expectUnavailable(await budget(w));
+    const t = await team();
+    const calls = breakResources(t.a);
+    expectUnavailable(await budget(t));
+    expect(calls()).toBe(1);
+  }, 60_000);
+
+  it('sans le droit des taux, ou sans `resources.project` : toujours `hidden`, même pendant la panne ; aucun refus', async () => {
+    const t = await team();
+    const calls = breakResources(t.a);
+    await t.member('Rose Pilote', { fromPreset: 'responsable-projet' });
+    expectUnavailable(await budget(t));
+    for (const [name, role, scope, called] of [
+      ['Sam Lecteur', { fromPreset: 'observateur' }, WS, 1],
+      ['Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: t.alpha.id }, 1],
+      ['Budget Seul', { permissions: [group('projects'), group('items'), capability('finance.budget')] }, WS, 0],
+    ] as [string, Role, Scope, number][]) {
+      await t.member(name, role, scope);
+      const before = denials(t.a);
+      const n = calls();
+      expectHidden(await budget(t));
+      expect(calls() - n, name).toBe(called);
+      expect(denials(t.a), name).toBe(before);
+    }
+  }, 60_000);
+
+  it('`resources.project` refusée pendant l’appel (droit retiré entre-temps) : `hidden`, pas « lecture échouée »', async () => {
+    const t = await team();
+    breakResources(t.a, () => new PosError('FORBIDDEN', 'refus'));
+    expectHidden(await budget(t));
   }, 60_000);
 });
 

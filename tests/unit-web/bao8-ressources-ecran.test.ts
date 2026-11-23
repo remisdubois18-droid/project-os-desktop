@@ -47,9 +47,13 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
     expect(out).not.toMatch(/Durand|450|reste à faire/i);
   });
 
-  it('sans le droit, ou sans taux : la phrase, aucun montant', () => {
-    for (const [c, status, phrase] of [[null, 'hidden', 'Coût des ressources non montré (droit).'], [cost([]), 'no_rate', 'Coût des ressources non calculé (aucun taux).']] as const) {
-      const s = withResourcesOutlook(summary(), c);
+  it('sans le droit, sans taux, ou lecture en panne : la phrase, aucun montant', () => {
+    for (const [c, status, phrase, unavailable] of [
+      [null, 'hidden', 'Coût des ressources non montré (droit).', false],
+      [cost([]), 'no_rate', 'Coût des ressources non calculé (aucun taux).', false],
+      [null, 'unavailable', 'Coût des ressources non lu : sa lecture a échoué.', true],
+    ] as const) {
+      const s = withResourcesOutlook(summary(), c, { unavailable });
       expect(resourcesKpis(s)).toEqual([]);
       const out = html(s);
       expect(out).toContain(`data-finance-resources="${status}"`);
@@ -71,10 +75,10 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
 });
 
 describe('BAO-8 étape 3 — boîte d’export : détail du format Excel (m5, D3)', () => {
-  it('le détail `xlsx` du budget dit les cellules typées, plus « valeurs en texte »', () => {
-    expect(SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail).toMatch(/valeurs en texte/);
+  it('le détail `xlsx` du budget dit les cellules typées, et n’est plus le détail commun de la boîte (constante de BAO-16)', () => {
     expect(BUDGET_EXPORT_FORMAT_DETAILS.xlsx).toBeDefined();
-    expect(BUDGET_EXPORT_FORMAT_DETAILS.xlsx).not.toMatch(/valeurs en texte/);
+    // Comparé à la constante de BAO-16 elle-même, jamais à une copie de son texte.
+    expect(BUDGET_EXPORT_FORMAT_DETAILS.xlsx).not.toBe(SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail);
     expect(BUDGET_EXPORT_FORMAT_DETAILS.xlsx).toMatch(/montants en nombres au format de la devise/);
     expect(BUDGET_EXPORT_FORMAT_DETAILS.xlsx).toMatch(/dates en dates/);
     expect(BUDGET_EXPORT_FORMAT_DETAILS.pdf).toBeUndefined();
