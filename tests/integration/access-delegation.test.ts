@@ -155,10 +155,12 @@ describe('cible fournie par un module (K-3), liste filtrée (K-4), fichiers, lim
     await expect(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000a' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // Bêta : refusé ; identifiant inconnu de tout module : règle prudente (espace), refusé.
     const e = await forbidden(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000b' }));
-    expect(e.message).toContain('le projet « (projet non visible) »');
+    // COORD-FUITES-D268, fuite 4 : écriture refusée sur une cible non lue (Bêta) ou introuvable — le même refus « LIRE ».
+    const lire = 'Modification refusée : le compte « Ana » ne peut pas lire cet élément ; pour modifier, il faut voir. Demandez la lecture à une personne qui gère les droits de l’espace.';
+    expect(e.message).toBe(lire);
     expect(e.message).not.toContain('Bêta');
     const u = await forbidden(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000c' }));
-    expect(u.message).toContain('élément introuvable');
+    expect(u.message).toBe(lire);
   });
 
   it('projects.list filtrée ; fichiers ouverts à la portée de leur élément ; limites dans l’aperçu', async () => {
