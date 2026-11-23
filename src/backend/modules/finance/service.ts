@@ -3,7 +3,8 @@
  * propre au module. Chaque écriture est atomique et tracée dans l'historique du projet.
  */
 import type { BudgetSummary, FinanceConfigState, ResourceCapacity, WorkloadPeriodKind, WorkloadSummary } from '../../../core/contracts/api/finance';
-import { computeBudget, computeWorkload, formatAmount, resolveFinanceConfig, splitCapacities } from '../../../core/finance';
+import { computeWorkload, formatAmount, resolveFinanceConfig, splitCapacities } from '../../../core/finance';
+import { projectBudget } from '../../../core/finance/project-budget';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
@@ -49,7 +50,8 @@ export class FinanceService {
 
   budget(projectId: string): BudgetSummary {
     const { project, def } = this.methodOf(projectId);
-    return computeBudget(def, resolveFinanceConfig(def), this.s.items.list({ projectId }), project.fields);
+    // Recette d'appel partagée avec le filtre d'accès (COORD-FUITES-D268, relance 4, m5).
+    return projectBudget(def, this.s.items.list({ projectId }), project.fields);
   }
 
   workload(projectId: string): WorkloadSummary {
