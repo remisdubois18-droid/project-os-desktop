@@ -110,6 +110,7 @@ import {
   scopeText,
   type AccessState,
   type CallTarget,
+  type TargetRule,
   type CapabilityRule,
   type ProjectNames,
   type TargetLookup,
@@ -185,6 +186,26 @@ const readRequiredMessage = (account: AccessAccount | null) =>
 
 /** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
 const MASKED_PROJECT = '(projet non visible)';
+
+/**
+ * Projet fantôme (COORD-FUITES-D268, fuite 2) : identifiant qu'aucune permission de projet ne peut couvrir (ce n'est pas un
+ * identifiant du produit). Le refus sur un projet absent de la liste du compte et le refus sur un identifiant de projet introuvable
+ * sont rédigés par `decide` sur cette même cible, sans type ni objet, sous le nom `MASKED_PROJECT` : les deux cas sont indiscernables.
+ */
+const PHANTOM_PROJECT_ID = '(projet fantôme)';
+const PHANTOM_PROJECT: CallTarget = { projectId: PHANTOM_PROJECT_ID };
+
+/** Règle de cible qui s'applique à ces paramètres : pour `firstOf`, la première dont le paramètre est présent (comme `resolveTarget`). */
+function appliedTargetRule(rule: TargetRule, params: unknown): TargetRule {
+  if (rule.kind !== 'firstOf') return rule;
+  const present = (r: TargetRule): boolean =>
+    r.kind === 'workspace' ? true : r.kind === 'firstOf' ? r.rules.some(present) : typeof paramAt(params, r.kind === 'newItem' ? r.project : r.param) === 'string';
+  const first = rule.rules.find(present);
+  return first ? appliedTargetRule(first, params) : { kind: 'workspace' };
+}
+
+/** Règles dont la cible est un projet nommé par l'appel (fuite 2). */
+const PROJECT_TARGET_KINDS: ReadonlySet<TargetRule['kind']> = new Set(['project', 'optionalProject', 'newItem']);
 
 /**
  * Noms non résolus (chantier `acces-resume-projet`, second tour — charge) : pour une décision dont seul le sens
@@ -809,7 +830,11 @@ export class AccessService {
     // gardent que le sens) — il n'est pas fabriqué (liste des projets du compte, noms) : même sens, sans son coût.
     if (readRule && readRule.nature === 'read' && readRule.status !== 'always') return { allowed: false, message: BLANK_READ_REFUSAL };
     const visible = this.listedMemo(account);
-    const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
+    const shownName: ProjectNames = (id) => (id === PHANTOM_PROJECT_ID || !visible(id) ? MASKED_PROJECT : this.projectName(id));
+    // Fuite 2 de COORD-FUITES-D268 : écriture de cible « projet » (aucun objet) dans un projet que le compte de l'opération ne liste
+    // pas, ou dont l'identifiant est introuvable — même texte, celui du projet fantôme (ni type, ni règle évaluée).
+    const hiddenProject = !!t.projectId && !t.objectId && (!this.lookup.isProject(t.projectId) || !visible(t.projectId));
+    const verdict = decideServiceWrite({ ...common, target: hiddenProject ? PHANTOM_PROJECT : target, projectName: shownName });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
   }
 
@@ -1147,13 +1172,29 @@ export class AccessService {
     const target_ = refusedTarget;
     this.recordDenial(rule, target_, account, decision.message);
     const shown = !target_.projectId || visible(target_.projectId);
-    throw new PosError('FORBIDDEN', decision.message, {
+    // Fuite 2 de COORD-FUITES-D268 : projet absent de la liste du compte, ou identifiant de projet introuvable (règle de cible
+    // « projet ») — le message rendu est celui du projet fantôme, le même dans les deux cas. La décision et la trace restent réelles.
+    const hiddenProject =
+      !fileRefusal && !fullViewRefusal && PROJECT_TARGET_KINDS.has(appliedTargetRule(rule.target, params).kind) && (target.projectId ? !visible(target.projectId) : !!target.unresolved);
+    const message = hiddenProject ? this.phantomProjectMessage(rule, account, shownName, decision.message) : decision.message;
+    throw new PosError('FORBIDDEN', message, {
       capability: method,
       label: rule.label,
       account: account ? { id: account.id, name: account.name } : null,
       projectId: shown ? target_.projectId : null,
       ...(shown && target_.objectId ? { objectId: target_.objectId } : {}),
     });
+  }
+
+  /**
+   * Message d'un refus sur un projet que le compte ne liste pas ou qui n'existe pas (COORD-FUITES-D268, fuite 2) : celui que `decide`
+   * rend pour le projet fantôme — ni type, ni objet, ni règle évaluée sur des valeurs ; les projets des portées du compte gardent
+   * leur nom montré (`shownName`). `actual` : message réel, gardé si la cible fantôme était accordée (jamais : un refus réel n'a
+   * aucune permission sans règle sur tout l'espace, seule à couvrir le fantôme).
+   */
+  private phantomProjectMessage(rule: CapabilityRule, account: AccessAccount | null, shownName: ProjectNames, actual: string): string {
+    const phantom = decide({ rule, target: PHANTOM_PROJECT, account, state: this.load(), projectName: (id) => (id === PHANTOM_PROJECT_ID ? MASKED_PROJECT : shownName(id)) });
+    return phantom.allowed ? actual : phantom.message;
   }
 
   private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string): void {
@@ -4965,23 +5006,27 @@ export class AccessService {
     if (accountId && !account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
     const copies = this.copiesPort(modules);
     const copy = projectId && !this.lookup.isProject(projectId) ? copies?.projectCopy(this.s, projectId) : null;
-    if (projectId && !this.lookup.isProject(projectId) && !copy) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const own = this.ownView(account ?? null);
+    // Fuite 2 de COORD-FUITES-D268 : en vue du compte lui-même (mode équipe), un identifiant de projet introuvable rend l'aperçu
+    // d'un projet fantôme, identique à celui d'un projet existant absent de sa liste, au lieu de « Projet introuvable. ».
+    const missing = !!projectId && !this.lookup.isProject(projectId) && !copy;
+    if (missing && !own) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const decidedId = missing ? PHANTOM_PROJECT_ID : projectId;
     const state = this.load();
     const individual = !this.isTeam() && !accountId;
     // Liste des projets du compte affiché, une fois par aperçu : réception, conséquences et noms (second tour).
     const lists = this.listedMemo(account ?? null);
-    const own = this.ownView(account ?? null);
     const names = new Map<string, string>();
     const projectName: ProjectNames = (id) => {
-      if (!names.has(id)) names.set(id, own && !lists(id) ? MASKED_PROJECT : this.projectName(id));
+      if (!names.has(id)) names.set(id, id === PHANTOM_PROJECT_ID || (own && !lists(id)) ? MASKED_PROJECT : this.projectName(id));
       return names.get(id)!;
     };
     const capabilities = [...ACCESS_RULES.values()].map((rule) => {
       const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
-        : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: projectId ?? null });
+        : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: decidedId ?? null });
       // Décider, clôturer, photographier (PIL-V) : refusés à l'appel à qui ne voit pas tout le projet ; l'aperçu dit de même.
-      if (!copy && projectId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, projectId))
+      if (!copy && decidedId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, decidedId))
         return { ...ordinary, decision: 'denied' as const, reasons: [], explanation: `Refusé : ${FULL_VIEW_WRITES[rule.method]} demande de voir tous les éléments du projet ; ce compte ne les voit pas tous.` };
       if (!copy || rule.status === 'always') return ordinary;
       const granted = copies && copyReadGranted({
@@ -5008,7 +5053,7 @@ export class AccessService {
       consequences: this.isTeam() && account ? this.consequences(account, reach, lists) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       // Copie détenue par ce poste : son nom (la copie reçue est l'autorisation) ; sinon même nom que les textes.
-      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? projectName(projectId) } : { kind: 'workspace' },
+      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? projectName(decidedId!) } : { kind: 'workspace' },
       capabilities,
       counts,
       reach,

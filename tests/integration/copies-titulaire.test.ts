@@ -138,9 +138,13 @@ describe('copies partielles réservées au titulaire du jeton (T1e, M1-e)', () =
     expect(apercu.capabilities.find((c) => c.method === 'projects.list')?.decision).toBe('granted');
     expect(apercu.capabilities.find((c) => c.method === 'projects.get')?.decision).toBe('denied');
     expect(apercu.capabilities.find((c) => c.method === 'items.get')?.decision).toBe('denied');
-    // Aperçu ciblé sur le projet copié : même réponse qu'un projet que le poste ne détient pas.
-    await refus(app.call('access.myPermissions', { projectId: P_COPIE }), 'NOT_FOUND');
-    await refus(app.call('access.myPermissions', { projectId: 'p-rien' }), 'NOT_FOUND');
+    // Aperçu ciblé sur le projet copié : même réponse qu'un projet que le poste ne détient pas. COORD-FUITES-D268, fuite 2 :
+    // en vue du compte lui-même, cette réponse est l'aperçu d'un projet « (projet non visible) », et non plus `NOT_FOUND`.
+    const copie = await app.call('access.myPermissions', { projectId: P_COPIE });
+    const rien = await app.call('access.myPermissions', { projectId: 'p-rien' });
+    expect(copie.target).toEqual({ kind: 'project', projectId: P_COPIE, projectName: '(projet non visible)' });
+    expect(rien.target).toEqual({ kind: 'project', projectId: 'p-rien', projectName: '(projet non visible)' });
+    expect({ ...copie, target: null }).toEqual({ ...rien, target: null });
   });
 
   it('garde d’écriture : Wanda (autre compte choisi, rôle qui écrit) reçoit NOT_FOUND ; rien n’est écrit', async () => {

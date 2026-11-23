@@ -409,4 +409,40 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
     (sans quoi l'écran du projet ne s'ouvre pas) ; un seul lit le groupe « Documents des projets ».
   - **Limites** : un projet détenu en copie partielle n'est pas essayé ici (ses sondes lisent les tables réelles, vides pour une
     copie) ; seule la décision ordinaire compte (ni invité, ni copie).
+- 2026-11-23 — **fuite 2 faite** (session COORD-FUITES-D268, CH-162). *(Session COORD-FUITES-D268.)*
+  - **Fait, appel refusé** (`check`) : quand la règle de cible qui s'applique est `project`, `optionalProject` ou `newItem` (pour
+    `firstOf`, la première dont le paramètre est présent : aide `appliedTargetRule`) et que le projet n'est pas dans la liste du
+    compte, ou que son identifiant est introuvable, le message rendu est celui de `decide` sur le **projet fantôme**
+    (`PHANTOM_PROJECT` : un identifiant qu'aucune permission ne couvre, sans type ni objet, nommé « (projet non visible) »). La
+    décision et la trace (`recordDenial` : projet réel, vrai message) ne changent pas. Détails : `capability`, `label`, `account`,
+    `projectId: null` dans les deux cas (déjà le cas avant).
+  - **Fait, aperçu** (`effective`) : en vue du compte lui-même, en équipe, un identifiant de projet introuvable sans copie rend
+    l'aperçu du projet fantôme (décisions sur `PHANTOM_PROJECT_ID`, nom « (projet non visible) », identifiant demandé rendu tel quel
+    dans `target`). Mode individuel, vue d'un gestionnaire et « Compte introuvable. » : inchangés (`NOT_FOUND`).
+  - **Fait, écritures de service** (`authorizeServiceWrite`) : cible de projet (sans objet) dans un projet non listé par le compte
+    de l'opération, ou d'identifiant introuvable : `decideServiceWrite` reçoit le projet fantôme ; même préfixe, mêmes détails.
+  - `src/core/access/**` n'est pas modifié.
+  - **Fichiers** : `src/backend/modules/access/service.ts` ; `tests/integration/coord-d268-refus-projet.test.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-refus-projet.test.ts` avant la correction : 4 échecs, 2 réussites
+    (les deux témoins : trace réelle, mode individuel). **Vert** : 6 sur 6.
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) « élément introuvable » remis pour un identifiant de projet : 2 échecs ;
+    (2) message réel gardé pour un projet non visible : 1 échec (cas du type et de la règle) ; (3) message masqué aussi pour un projet
+    listé : 1 échec ; (4) `typeKey` gardé sur la cible fantôme : 2 échecs ; (5) `NOT_FOUND` remis dans `effective()` : 1 échec ;
+    (6) message réel gardé dans `authorizeServiceWrite` : 1 échec.
+  - **Attentes d'essais existants changées (CH-166 ; liste écrite ici, dans le même commit que leur modification)** — deux, et
+    seulement le message ou la forme de la réponse :
+    1. `tests/integration/access.test.ts` (l. 104-106) : refus de `items.create` dans un projet non visible ; le texte ne dit plus
+       « (type « action ») » (cible fantôme, m1).
+    2. `tests/integration/copies-titulaire.test.ts` (l. 141-143) : `access.myPermissions({ projectId })` d'un compte qui n'est pas le
+       titulaire, sur le projet copié et sur un identifiant inconnu : au lieu de deux `NOT_FOUND`, deux aperçus « (projet non
+       visible) » **égaux** (B1). La propriété essayée (« même réponse qu'un projet que le poste ne détient pas ») est gardée.
+  - **Rejeu** : un seul vitest sur les 93 fichiers `access*`, `acces-*`, `sec*`, `meetings-guests`, `copies-*`, `d229-copies-*`,
+    `bao4-*`, `bao5-*`, `coord-d268-*` : 91 fichiers verts, 2 rouges (les deux attentes ci-dessus, 944 essais réussis, 2 échecs) ;
+    après leur mise à jour, les deux fichiers et les deux essais du chantier : 32 réussis sur 32. `npm run typecheck`,
+    `npm run lint:boundaries`, `npm run lint:overlaps` : code 0.
+  - **Limites** : (a) le noyau vérifie l'existence du projet **avant** d'appeler la décision d'une écriture de service : dans un
+    parcours réel, un projet inexistant y rend donc « introuvable » du noyau, et non ce refus ; l'égalité est prouvée sur la décision
+    (`checkServiceWrite`), seule partie du passage. (b) Un compte qui a une permission d'écriture sur un projet qu'il ne liste pas
+    voit ses appels y réussir : la décision réelle n'est pas changée (règle de la fiche). (c) La marque « refus neutre » de la trace
+    et son retrait à la lecture viennent avec la fuite 4 (même passage CH-166).
 
