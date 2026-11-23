@@ -605,9 +605,10 @@ est à revoir.
 
   **Décisions ouvertes** : inchangées (questions 1 à 3 au propriétaire ; demandes D1 à D4 ; question 24).
 
-- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : passages bornés de BAO-8 (étape 4) sur
-  `src/backend/modules/providers/contexts/classes.ts` : **CH-176** (sous-étape 4a), `'forecastField'`, `'quoteField'` et
-  `'overrunCostField'` ajoutés à `AMOUNT_FIELDS` (l. 52), rien d'autre ; **CH-178** (sous-étape 4c), le montant des parts prévues
-  par année (`yearParts[].amountField`) classé « montants » dans `amountFields` (l. 57-64). Chaque ajout dans le même commit que sa
-  clé ; rejeu de `ap-t15-*`, `ia-anon-etape1`, `ia-anon-etape5`. La cause du dépassement est un champ `longtext`, déjà classé par son
-  type. (Numéros d'abord écrits CH-169 et CH-171, repris.) *(Orchestrateur, moment A, D-269 et D-270.)*
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH ; reprise après la relecture du moment A)** : passages bornés de
+  BAO-8 (étape 4) sur `src/backend/modules/providers/contexts/classes.ts` : **CH-176** (sous-étape 4a), `'forecastField'`,
+  `'quoteAmountField'` et `'overrunCostField'` ajoutés à `AMOUNT_FIELDS` (l. 52), rien d'autre ; **CH-178** (sous-étape 4c), la valeur
+  de `plannedSplitField` (champ `text` de la ligne, « Répartition prévue », liste « année : montant ») classée « montants » dans
+  `classValuesOf` (l. 66-86). Chaque ajout dans le même commit que sa clé ; rejeu de `ap-t15-*`, `ia-anon-etape1`, `ia-anon-etape5`.
+  La cause du dépassement est un champ `longtext`, déjà classé par son type. (Numéros d'abord écrits CH-169 et CH-171 ; la
+  répartition, d'abord portée par des éléments « Part prévue par année », est passée sur la ligne.) *(Orchestrateur, moment A, D-269 et D-270.)*
