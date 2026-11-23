@@ -141,6 +141,27 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       });
     }
 
+    // Étape 3 : coût des ressources, totaux seulement (déjà réduits par le serveur selon les droits du compte) ; hors de
+    // l'état « montré », la phrase et « — », jamais un montant ; réalisé valorisé sans montant tant qu'il n'est pas relié.
+    const res = o?.resources;
+    if (res) {
+      const rExplain = (key: string) => res.explanations.find((e) => e.key === key)?.text;
+      blocks.push({
+        heading: 'Coût des ressources',
+        columns: ['Mesure', 'Montant', 'Explication'],
+        rows: [
+          ...(res.status === 'shown'
+            ? [
+                [text('Coût prévu des ressources'), money(res.total?.cost), text(rExplain('resources_cost'))],
+                [text('Coût restant des ressources'), money(res.remaining?.cost), text(rExplain('resources_remaining'))],
+                [text('Budget complet (lignes + ressources)'), money(res.complete), text(rExplain('budget_complete'))],
+              ]
+            : [[text('Coût des ressources'), text(null), text(`${res.message} ${rExplain('resources_cost') ?? ''}`.trim())]]),
+          [text('Réalisé valorisé'), money(res.valuedActual.value), text(rExplain('valued_actual') ?? res.valuedActual.message)],
+        ],
+      });
+    }
+
     const alerts: Cell[][] = [
       ...s.alerts.map((a) => [text(a.level === 'danger' ? 'Dépassement' : 'Attention'), text(a.message)]),
       ...(o?.alerts ?? []).map((a) => [text(a.level === 'danger' ? 'Prévision : dépassement' : 'Prévision : attention'), text(a.message)]),
