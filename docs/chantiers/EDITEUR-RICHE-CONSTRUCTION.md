@@ -1070,3 +1070,32 @@ format en attente d'un curseur sans sélection n'est pas touché. Format stocké
 comportement, non changé ici) ; l'essai attend donc toujours la sélection prise. Un souligné retiré par la garde pendant la frappe
 au curseur (« ré » puis Ctrl+U puis « union ») laisse le format en attente posé : voulu, non changé. EDITEUR-D8 : cause trouvée et
 corrigée ici, à clore par la coordination. Preuve sur le produit assemblé : à l'orchestrateur.
+
+### 2026-11-23 — relance 3 (D-268) : essais de `$fitSelectionFormat`, aucun changement du produit
+
+État : essais seuls. UC-16 (preuve de l'éditeur de description) ; aucun UC clos. Preuve sur le produit assemblé : à l'orchestrateur.
+
+**Fait** (fichier : `tests/unit-web/editeur-selection-format.test.ts`, nouveau ; `guards.ts` touché le temps des mutations seulement,
+remis, `cmp` identique à l'original) :
+1. Bords vides exclus : début de sélection au bout d'un nœud (l. 124) et fin au rang 0 d'un nœud (l. 125), un essai chacun ; plus
+   « souligné puis texte simple, début au bout du souligné » → format 0.
+2. Intersection (l. 127) : « gras » + « normal », tout le texte → pas gras ; « gras » seul → gras.
+
+**Écart à la fiche [V]** : la fiche proposait un parcours e2e (clavier, `aria-pressed`). Je l'ai écrit et exécuté : **vert, mais il
+survivait aux trois mutations** (3 passés avec chacune, construit à chaque fois ; avec `&` → `|` aucun changement d'état du bouton).
+Cause constatée : après un geste (Ctrl+I, Ctrl+U) l'état du bouton est celui que Lexical relit du DOM ; la garde ne l'emporte que si
+la sélection du DOM reste identique (cas « union » de la relance 1). Je l'ai **retiré** et j'ai écrit l'essai sans écran (Lexical
+`createEditor`, `registerRichGuards`, points de sélection exacts, un nœud salué pour que la garde passe, format de la sélection lu) :
+déterministe, rien à attendre, aucune retentative. L'essai e2e « relance 1 » est inchangé.
+Limite : ce niveau ne passe ni par le clavier ni par le bouton ; il prouve la règle de la garde, pas l'affichage.
+
+**Commandes et résultats réels** :
+- Vert sur le produit non modifié : `npx vitest run tests/unit-web/editeur-selection-format.test.ts` → 5 passed.
+- Mutations (une à la fois, remises) : M1 (condition l. 124 retirée) → 1 failed, « expected +0 to be 8 » ; M2 (l. 125 retirée) →
+  1 failed, « expected +0 to be 8 » ; M3 (`&` → `|` l. 127) → 5 failed (« expected 11 to be +0 », « expected 11 to be 1 »). Les trois tuées.
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes » ; `editeur-selection-format`,
+  `editeur-ecrans`, `editeur-liens` (unit-web) → 15 passed.
+- Poste : `node_modules` absent au départ ; `npm ci --ignore-scripts` puis `node node_modules/electron/install.js` (pour l'e2e tenté).
+
+**Défauts du produit / demandes au coordinateur** : aucun défaut constaté, aucune demande. [H] `$fitSelectionFormat` ne tourne que
+quand un nœud de texte est modifié (via `$fitText`) : un changement de sélection seul ne le déclenche pas.
