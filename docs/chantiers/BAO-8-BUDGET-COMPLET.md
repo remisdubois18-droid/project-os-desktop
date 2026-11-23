@@ -811,7 +811,7 @@ de dépassement dans l'encart « Budget » du tableau de bord) ; UC-17 et UC-19 
   `src/core/finance` (aide pure `isPaidOverrunAlert`), pour que chaque écran la reconnaisse sans relire le texte à la main. Elle
   arrive par `summary.alerts` dans l'onglet Budget et l'encart « Budget » du tableau de bord (sans changement de leur code) ; l'export
   du budget la nomme « Dépassement à expliquer » (`budget-export.ts` l. 166, fichier du chantier) et l'export du tableau de bord
-  aussi, au lieu de « Seuil d'alerte » (passage CH-182 sur `dashboard-print.ts` l. 196). Cause écrite : plus d'alerte, le dépassement
+  aussi, au lieu de « Seuil d'alerte » (passage CH-170 sur `dashboard-print.ts` l. 196). Cause écrite : plus d'alerte, le dépassement
   reste montré sur la ligne. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **Aucune fuite par cette alerte** : elle ne porte que sur les montants d'une ligne (payé, commandé, coût du dépassement), déjà
   lus par qui lit le budget et la ligne ; elle ne lit ni taux ni coût des ressources, et reste identique avec ou sans taux. Elle est
@@ -822,7 +822,7 @@ de dépassement dans l'encart « Budget » du tableau de bord) ; UC-17 et UC-19 
   elle ne rend pas le projet « en dépassement » (`overrun`, qui ne lit que les alertes `danger`). Pour qu'elle **se voie** (aujourd'hui
   les alertes ne sont qu'une info-bulle, `IndicatorsPanel.tsx` l. 250), la ligne du projet montre une marque distincte « Dépassement
   à expliquer » (classe existante `portfolio-flag-warning`, `portfolio.css` l. 19) quand un message de ses alertes est reconnu par
-  `isPaidOverrunAlert` (passage CH-181). Lecteur partiel : `filterPortfolioOverview` vide déjà toutes les alertes du budget d'un projet
+  `isPaidOverrunAlert` (passage CH-169). Lecteur partiel : `filterPortfolioOverview` vide déjà toutes les alertes du budget d'un projet
   dont il ne lit pas tous les éléments (`access/service.ts` l. 2264) ; il ne voit donc ni l'alerte ni la marque. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **Payé, commandé, reste à commander toujours montrés**, par ligne et au total : un montant que le type ne suit pas s'écrit « — »
   avec la raison (« non suivi par la méthode »), jamais une colonne cachée ni 0. Le reste à payer reste montré à côté.
@@ -925,7 +925,7 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
 
 - **Niveau 1, Opus 5.5, effort moyen.** Raison : calcul pur d'une ligne, quatre clés de configuration, une alerte de ligne, des
   libellés ; aucun taux, aucune donnée personnelle, aucun droit. Les points sensibles (montants et cause vers l'IA ; égalité du
-  portefeuille ; alerte filtrée par `itemId` ; lecteur partiel au portefeuille) sont cadrés par CH-176, CH-180, CH-181, CH-182 et
+  portefeuille ; alerte filtrée par `itemId` ; lecteur partiel au portefeuille) sont cadrés par CH-176, CH-180, CH-169, CH-170 et
   leurs essais. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **UC** : UC-18 ; UC-15 (encart du tableau de bord sans changement de son code ; libellé de l'export du tableau de bord) ; UC-21
   (marque au portefeuille). *(Orchestrateur, moment A, D-269 et D-270.)*
@@ -956,11 +956,11 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
     le payé, le coût du dépassement retenu et un **booléen « expliqué »**, jamais le texte de la cause. Rien d'autre. Rejoue
     `tests/integration/portfolio-bench.test.ts`, `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`.
     *(Orchestrateur, moment A, D-269 et D-270.)*
-  - **CH-181** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` (fonction `UC21.indicateurs`, F clos, zone COORD ; BAO-7 a un
+  - **CH-169** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` (fonction `UC21.indicateurs`, F clos, zone COORD ; BAO-7 a un
     accord sur ce fichier pour sa colonne « Météo » : annonce P-6 au journal de BAO-7) : dans la cellule du budget (l. 245-259), une
     marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand `b.alerts.some(isPaidOverrunAlert)`, à côté de la
     marque « Dépassement » (l. 258), et la même mention dans le libellé lu (l. 249). Rien d'autre. *(Orchestrateur, moment A, D-269 et D-270.)*
-  - **CH-182** — `src/core/documents/dashboard-print.ts` (BAO-16, actif ; annonce P-6 au journal de BAO-16) : dans le tableau des
+  - **CH-170** — `src/core/documents/dashboard-print.ts` (BAO-16, actif ; annonce P-6 au journal de BAO-16) : dans le tableau des
     alertes du budget (l. 196), le libellé « Dépassement à expliquer » pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil
     d'alerte ». Rien d'autre ; rejoue les essais `bao-16-*` du tableau de bord (dont l'essai d'égalité de `bao8-classeur-egalite`).
     *(Orchestrateur, moment A, D-269 et D-270.)*
@@ -1099,9 +1099,9 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
   étape 4 (raccord au budget) et sa question 1 restent les siennes. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **BAO-5** : rien de nouveau ; le coût prévu reste `total.cost` de `resources.project` (R-a3). *(Orchestrateur, moment A, D-269.)*
 - **IA-REF / AP** : passages CH-176 et CH-178 sur `classes.ts`, annoncés au journal d'IA-REF. *(Orchestrateur, moment A, D-269 et D-270.)*
-- **Portefeuille (F, clos ; COORD)** : passages CH-180 sur `indicators.ts` et CH-181 sur `IndicatorsPanel.tsx` ; **BAO-7** a un accord
+- **Portefeuille (F, clos ; COORD)** : passages CH-180 sur `indicators.ts` et CH-169 sur `IndicatorsPanel.tsx` ; **BAO-7** a un accord
   sur `IndicatorsPanel.tsx` (colonne « Météo ») : annonce P-6 à son journal. *(Orchestrateur, moment A, D-269 et D-270.)*
-- **BAO-16** : passage CH-182 sur `dashboard-print.ts` (libellé de l'alerte), annoncé au journal de BAO-16. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **BAO-16** : passage CH-170 sur `dashboard-print.ts` (libellé de l'alerte), annoncé au journal de BAO-16. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **BAO-4** : le réalisé valorisé reste sans source (BAO-8-D8) ; il n'entre pas dans le budget complet. *(Orchestrateur, moment A, D-269.)*
 
 ### Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
@@ -1785,8 +1785,11 @@ Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; 
   sens de D-267 : la répartition prévue n'est plus portée par des éléments « Part prévue par année » hors filtre, mais par un champ de
   la ligne, `plannedSplitField`, lu sous le droit de la ligne ; essai « un compte qui ne lit pas la ligne ne reçoit ni ses montants
   par année, ni la rangée de son année ») ; réponses 10 à 14 de D-270 intégrées aux règles ; choix de la coordination étiquetés ;
-  m1 à m12 (textes périmés retirés, portefeuille : marque visible CH-181 et lecteur partiel, libellés des exports CH-182, exception
+  m1 à m12 (textes périmés retirés, portefeuille : marque visible CH-169 et lecteur partiel, libellés des exports CH-170, exception
   du guide élargie, citations recalées, D12 dit en 4a et 4c, condition de CH-179, chemin réservé `tests/fixtures/bao8/**`,
-  `quoteAmountField` et `paidOverrun`, booléen « expliqué » au portefeuille). Passages : CH-176 à CH-178, CH-180 à CH-182 ; CH-179
-  à résoudre ; CH-169 à CH-172 restent libres ; CH-173 à CH-175 sont réservés par la relance 1 de COORD-FUITES-D268. Rien n'est
+  `quoteAmountField` et `paidOverrun`, booléen « expliqué » au portefeuille). Passages : CH-176 à CH-178, CH-180, CH-169 et CH-170 ; CH-179
+  à résoudre ; seuls CH-171 et CH-172 restent libres (CH-169 et CH-170 repris pour le portefeuille et l'export du tableau de bord, CH-181 et suivants étant réservés à la relance 2 de COORD-FUITES-D268) ; CH-173 à CH-175 sont réservés par la relance 1 de COORD-FUITES-D268. Rien n'est
   construit. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Renumérotation (même jour) : le passage sur `IndicatorsPanel.tsx` devient **CH-169** et celui sur `dashboard-print.ts` **CH-170**
+  (d'abord écrits CH-181 et CH-182, réservés à la relance 2 de COORD-FUITES-D268) ; seuls CH-171 et CH-172 restent libres. Les
+  anciennes mentions de CH-169 et CH-170 plus haut dans ce journal visent la première numérotation, reprise depuis. *(Orchestrateur, moment A, D-269 et D-270.)*
