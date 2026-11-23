@@ -77,6 +77,12 @@ export interface HistoryListParams {
   kinds?: readonly string[] | undefined;
 }
 
+/**
+ * Borne par défaut de `list` (COORD-FUITES-D268, relance 1, B1) : exportée pour que le filtre d'accès complète la page rendue
+ * jusqu'à la même borne que la lecture, sans la recopier.
+ */
+export const HISTORY_DEFAULT_LIMIT = 200;
+
 export class HistoryService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -103,7 +109,7 @@ export class HistoryService {
         params.beforeSeq ?? null,
         params.beforeSeq ?? null,
         ...kinds,
-        params.limit ?? 200,
+        params.limit ?? HISTORY_DEFAULT_LIMIT,
       )
       .map((r) => this.withEnd(toEvent(r)));
   }
