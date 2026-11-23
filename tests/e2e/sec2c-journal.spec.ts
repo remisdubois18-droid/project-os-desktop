@@ -34,7 +34,7 @@ test('Journal SEC-2c : motif d’un refus neutre, invité de réunion sans rien 
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
 
   const alpha = await invoke<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-  const action = await invoke<{ id: string }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+  const action = await invoke<{ id: string; rev: number }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
   const cache = await invoke<{ id: string }>(page, 'projects.create', { name: 'Projet caché', methodKey: 'builtin.simple' });
   const { meeting } = await invoke<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: cache.id, title: 'Copil secret', date: '2026-10-10' });
   await invoke(page, 'meetings.updateNotes', { meetingId: meeting.id, generalNotes: 'Notes confidentielles' });
@@ -61,17 +61,26 @@ test('Journal SEC-2c : motif d’un refus neutre, invité de réunion sans rien 
     { kind: 'workspace' },
   );
   await invoke(page, 'meetings.addParticipant', { meetingId: meeting.id, accountId: remi.id });
-  // Refus de Bob sur Alpha (motif rédigé pour lui : nomme « Projet caché »).
+  // Refus de Bob sur Alpha. Attente changée par COORD-FUITES-D268 (fuite 4, relevée à la relance 1 : cet e2e n'avait pas été rejoué
+  // avec la fuite 4) : Bob ne lit pas l'action, sa réponse est neutre (ni « Projet caché », ni Alpha) ; la trace garde le motif
+  // rédigé pour lui (il nomme « Projet caché »), lue par l'administrateur seul — son refus n'est plus au Journal de Léa.
   await invoke(page, 'access.selectAccount', { accountId: bob.id });
-  expect(await tryInvoke(page, 'items.get', { id: action.id })).toContain('Projet caché');
+  const neutre = await tryInvoke(page, 'items.get', { id: action.id });
+  expect(neutre).toContain('élément introuvable, ou que le compte « Bob » ne lit pas');
+  expect(neutre).not.toContain('Projet caché');
+  // Refus ordinaire de Rémi (il lit l'action d'Alpha, sans pouvoir la modifier) : celui-ci reste au Journal du projet.
+  await invoke(page, 'access.selectAccount', { accountId: remi.id });
+  expect(await tryInvoke(page, 'items.update', { id: action.id, rev: action.rev, title: 'Refusé' })).toContain('FORBIDDEN');
   await invoke(page, 'access.selectAccount', { accountId: camille.id });
 
-  // Léa : le refus est listé (elle lit tout Alpha), motif neutre ; rien du projet caché, aucun oracle de texte.
+  // Léa : le refus ordinaire est listé (elle lit tout Alpha), motif neutre ; le refus rendu neutre à Bob n'y est pas ; rien du
+  // projet caché, aucun oracle de texte.
   await useAccount(page, 'Léa');
   await nav(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   await expect(page.locator('tr[data-seq]').first()).toBeVisible();
-  const row = page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Lire un objet » (items.get) pour le compte « Bob »' });
+  await expect(page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Lire un objet » (items.get) pour le compte « Bob »' })).toHaveCount(0);
+  const row = page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Modifier un objet » (items.update) pour le compte « Rémi »' });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: /Détail/ }).click();
   await expect(page.locator('.history-audit-detail')).toContainText('Motif du refus non présenté');
