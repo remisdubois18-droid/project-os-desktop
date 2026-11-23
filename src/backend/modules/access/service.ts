@@ -909,7 +909,7 @@ export class AccessService {
     const shownName: ProjectNames = (id) => (id === PHANTOM_PROJECT_ID || !visible(id) ? MASKED_PROJECT : this.projectName(id));
     // Fuite 2 de COORD-FUITES-D268 : écriture de cible « projet » (aucun objet) dans un projet que le compte de l'opération ne liste
     // pas, ou dont l'identifiant est introuvable — même texte, celui du projet fantôme (ni type, ni règle évaluée).
-    const hiddenProject = !!t.projectId && !t.objectId && (!this.lookup.isProject(t.projectId) || !visible(t.projectId));
+    const hiddenProject = !!t.projectId && !t.objectId && (this.lookup.isProject(t.projectId) ? !visible(t.projectId) : !this.listsEveryProject(account));
     const verdict = decideServiceWrite({ ...common, target: hiddenProject ? PHANTOM_PROJECT : target, projectName: shownName });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
   }
@@ -1164,7 +1164,10 @@ export class AccessService {
     // Fuite 4 de COORD-FUITES-D268 : pour une règle de cible d'élément, la cible est-elle lue de façon prouvée (`provenRead`) ?
     // Décidé une fois, à blanc, seulement quand un refus doit être rédigé.
     const applied = appliedTargetRule(rule.target, params);
-    const elementRule = ELEMENT_TARGET_KINDS.has(applied.kind) && 'param' in applied && typeof paramAt(params, applied.param) === 'string';
+    // Relance 1 (m10) : un chemin de fichier dont la cible n'est pas l'espace (élément ou projet du chemin, ou cible prudente d'un
+    // identifiant inconnu) suit la même règle — le refus ne dit pas si l'élément du chemin existe.
+    const pathRule = applied.kind === 'path' && typeof paramAt(params, applied.param) === 'string' && (target.projectId !== null || !!target.unresolved);
+    const elementRule = pathRule || (ELEMENT_TARGET_KINDS.has(applied.kind) && 'param' in applied && typeof paramAt(params, applied.param) === 'string');
     let provenMemo: boolean | null = null;
     const proven = () => (provenMemo ??= this.provenRead(method, applied, params, target, account, modules, visible));
     if (rule.nature !== 'read' && account?.active && !this.receivedReplay()) {
@@ -1283,8 +1286,13 @@ export class AccessService {
     const shown = !target_.projectId || visible(target_.projectId);
     // Fuite 2 de COORD-FUITES-D268 : projet absent de la liste du compte, ou identifiant de projet introuvable (règle de cible
     // « projet ») — le message rendu est celui du projet fantôme, le même dans les deux cas. La décision et la trace restent réelles.
+    // Relance 1 (m5, m6) : un compte qui liste tous les projets (« Lire un projet » sur tout l'espace) garde le message exact d'un
+    // identifiant introuvable — aucun projet ne lui est caché, « (projet non visible) » serait faux pour lui (comme R5 pour les éléments).
     const hiddenProject =
-      !fileRefusal && !fullViewRefusal && PROJECT_TARGET_KINDS.has(appliedTargetRule(rule.target, params).kind) && (target.projectId ? !visible(target.projectId) : !!target.unresolved);
+      !fileRefusal &&
+      !fullViewRefusal &&
+      PROJECT_TARGET_KINDS.has(appliedTargetRule(rule.target, params).kind) &&
+      (target.projectId ? !visible(target.projectId) : !!target.unresolved && !this.listsEveryProject(account));
     const message = hiddenProject ? this.phantomProjectMessage(rule, account, shownName, decision.message) : decision.message;
     this.recordDenial(rule, target_, account, decision.message, hiddenProject);
     throw new PosError('FORBIDDEN', message, {
@@ -1316,6 +1324,8 @@ export class AccessService {
    *   y en a une) — il garde « élément introuvable », vrai pour lui (R5) — ou qui détient la cible en copie partielle (R2) ;
    * - entité qui n'est pas un élément : projet dans la liste du compte et lecture de la table accordée ; une entité qui est le
    *   projet lui-même : « Lire un projet » ; préfixe absent de la table : réputée non lue.
+   * - chemin de fichier (relance 1, m10 : `shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile`) : une lecture de
+   *   l'élément dont le fichier dépend, ou « Ouvrir un fichier de l'espace », accordée sur la cible du chemin (`fileReading`).
    * Décisions à blanc (`decideFor`) : aucune trace.
    */
   private provenRead(
@@ -1328,6 +1338,12 @@ export class AccessService {
     visible: (projectId: string) => boolean,
   ): boolean {
     if (!account || !account.active || target.incoherent) return false;
+    // Relance 1 (m10) : chemin de fichier — lu de façon prouvée si une lecture de l'élément dont il dépend, ou « Ouvrir un fichier
+    // de l'espace », est accordée sur la cible du chemin (règle unique des fichiers, `fileReading`).
+    if (applied.kind === 'path') {
+      const path = paramAt(params, applied.param);
+      return typeof path === 'string' && this.fileReading(account, path).readable;
+    }
     const read = Object.hasOwn(ENTITY_READS, method.split('.')[0]!) ? ENTITY_READS[method.split('.')[0]!]! : null;
     const granted = (on: CallTarget) => !!read && this.decideFor(read.method, read.on === 'project' && on.projectId ? { projectId: on.projectId } : on, account).allowed;
     const entityParam = applied.kind === 'entity' || applied.kind === 'moduleEntity' ? applied.param : undefined;
@@ -1352,7 +1368,10 @@ export class AccessService {
 
   /** `neutral` : refus rendu neutre au compte (fuites 2 et 4 de COORD-FUITES-D268) ; la trace reste entière, avec cette marque. */
   private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string, neutral = false): void {
-    const key = `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}`;
+    // Relance 1 (m1) : l'identifiant demandé fait partie de la clé même quand il est introuvable (`unresolved`) — sinon deux refus
+    // sur deux identifiants de projet inexistants n'inscriraient qu'un événement, contre deux pour deux projets non listés, et le
+    // numéro (`seq`) de l'événement suivant les distinguerait.
+    const key = `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}|${target.unresolved ?? '-'}`;
     const now = Date.now();
     const prev = this.denials.get(key);
     if (prev && now - prev.at < DENIAL_REPEAT_MS) {
@@ -1368,6 +1387,8 @@ export class AccessService {
           entityKind: 'access_denial',
           entityId: rule.method,
           action: 'access.denied',
+          // Relance 1 (m2) : l'avis de changement d'un refus rendu neutre ne porte pas le projet (la trace, elle, le garde).
+          ...(neutral ? { noticeWithoutProject: true } : {}),
           data: {
             summary: `Refus : « ${rule.label} » (${rule.method}) pour ${account ? `le compte « ${account.name} »` : 'aucun compte choisi'}${repeated ? ` (${repeated} refus identiques non réinscrits depuis le précédent)` : ''}`,
             capability: rule.method,
@@ -3217,6 +3238,15 @@ export class AccessService {
   private listsProject(account: AccessAccount | null, projectId: string): boolean {
     if (this.decideFor('projects.get', { projectId }, account).allowed) return true;
     return this.readsWithin(account, projectId) && this.readableItemsOf(account, projectId, 1).length > 0;
+  }
+
+  /**
+   * Le compte liste tous les projets, présents et à venir (COORD-FUITES-D268, relance 1, m5 et m6) : « Lire un projet » lui est
+   * accordée sur tout l'espace. Pour lui, un identifiant de projet introuvable n'est jamais un projet caché : il garde le message
+   * exact (« Projet introuvable. », « élément introuvable »), au lieu de la réponse du projet fantôme.
+   */
+  private listsEveryProject(account: AccessAccount | null): boolean {
+    return !!account?.active && this.decideFor('projects.get', WORKSPACE_TARGET, account).allowed;
   }
 
   /**
@@ -5240,7 +5270,8 @@ export class AccessService {
     // Fuite 2 de COORD-FUITES-D268 : en vue du compte lui-même (mode équipe), un identifiant de projet introuvable rend l'aperçu
     // d'un projet fantôme, identique à celui d'un projet existant absent de sa liste, au lieu de « Projet introuvable. ».
     const missing = !!projectId && !this.lookup.isProject(projectId) && !copy;
-    if (missing && !own) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    // Relance 1 (m5, m6) : un compte qui liste tous les projets garde « Projet introuvable. » (aucun projet ne lui est caché).
+    if (missing && (!own || this.listsEveryProject(account ?? null))) throw new PosError('NOT_FOUND', 'Projet introuvable.');
     const decidedId = missing ? PHANTOM_PROJECT_ID : projectId;
     const state = this.load();
     const individual = !this.isTeam() && !accountId;

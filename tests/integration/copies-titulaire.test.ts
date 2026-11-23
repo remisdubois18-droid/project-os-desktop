@@ -147,7 +147,7 @@ describe('copies partielles réservées au titulaire du jeton (T1e, M1-e)', () =
     expect({ ...copie, target: null }).toEqual({ ...rien, target: null });
   });
 
-  it('garde d’écriture : Wanda (autre compte choisi, rôle qui écrit) reçoit NOT_FOUND ; rien n’est écrit', async () => {
+  it('garde d’écriture : Wanda (autre compte choisi, rôle qui écrit) reçoit le refus « LIRE » sur un élément et NOT_FOUND sur un projet, comme pour un identifiant inconnu ; rien n’est écrit', async () => {
     const db = app.requireSession().db;
     const avant = releve(db);
     await app.call('access.selectAccount', { accountId: wanda.id });
