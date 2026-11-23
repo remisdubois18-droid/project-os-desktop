@@ -47,7 +47,7 @@ const s = computeBudget(def, resolveFinanceConfig(def), items, { enveloppe_budge
 const eur = (n: number) => `${formatAmount(n)} €`;
 
 group('BAO-8 — modèle du graphique par année', () => {
-  it('une catégorie par année, « Sans année » en dernier ; prévu, engagé, réalisé des lignes ; pas de série d’atterrissage', () => {
+  it('une catégorie par année, « Sans année » en dernier ; prévu, engagé, réalisé des lignes ; pas de série du coût final estimé', () => {
     const m = budgetYearChartModel(s);
     expect(m.title).toBe('Budget par année');
     expect(m.categories).toEqual(['2026', '2027', 'Sans année']);
@@ -72,21 +72,24 @@ group('BAO-8 — rendu de la prévision', () => {
     expect(html).toContain('data-finance="prevision"');
     expect(html).toContain('<h2 id="finance-outlook-title">Prévision</h2>');
     for (const [key, value] of [
-      ['forecast', 2050],
+      ['forecast', 1650],
       ['to_commit', 400],
       ['to_pay', 700],
-      ['forecast_variance', -550],
+      ['forecast_variance', -150],
     ] as const) {
       expect(html).toContain(`data-finance="prevision-${key}"`);
       expect(html).toContain(`${formatAmount(value)} €`);
     }
-    expect(html).toContain('Règles proposées en attendant la décision du propriétaire');
+    // Étape 4 (D-269, D-270) : règle du propriétaire écrite ; enveloppe de 2 000 € non dépassée par 1 650 €.
+    expect(html).toContain('Coût final estimé d’une ligne : la valeur saisie, sinon le montant commandé, sinon le montant du devis, sinon le montant prévu, et jamais moins que le montant payé.');
+    expect(html).not.toContain('en attendant la décision');
     expect(html).toContain('data-finance="prevision-alertes"');
-    expect(html).toContain('Alertes de prévision (2)');
-    expect(html).toContain('Atterrissage au-delà de l’enveloppe');
+    expect(html).toContain('Alertes de prévision (1)');
+    expect(html).toContain('Coût final estimé au-delà du prévu');
+    expect(html.toLowerCase()).not.toContain('atterrissage');
   });
 
-  it('par année et par nature : tableaux avec atterrissage et restes ; par nature caché sans champ de nature', () => {
+  it('par année et par nature : tableaux avec coût final estimé et restes ; par nature caché sans champ de nature', () => {
     const years = renderToStaticMarkup(createElement(BudgetOutlookYears, { summary: s }));
     expect(years).toContain('data-finance="par-annee"');
     expect(years).toContain('data-chart="budget-annee"');
@@ -118,15 +121,15 @@ group('BAO-8 — montage dans l’onglet Budget : ajouts seulement', () => {
 });
 
 group('BAO-8 — colonnes de prévision : un seul choix, pour les groupes et pour les lignes', () => {
-  it('quatre colonnes quand tout est mesuré ; un reste ou un écart qu’aucun type ne mesure est caché', () => {
+  it('quatre colonnes quand tout est mesuré ; restes toujours montrés (D-269), écart caché sans prévu suivi', () => {
     expect(outlookColumns(s).map((c) => [c.key, c.lineKey, c.label])).toEqual([
-      ['forecast', 'forecast', 'Atterrissage'],
-      ['toCommit', 'toCommit', 'Reste à engager'],
+      ['forecast', 'forecast', 'Coût final estimé'],
+      ['toCommit', 'toCommit', 'Reste à commander'],
       ['toPay', 'toPay', 'Reste à payer'],
-      ['variance', 'forecastVariance', 'Écart à l’atterrissage'],
+      ['variance', 'forecastVariance', 'Écart au coût final estimé'],
     ]);
     const partial = { ...s, outlook: { ...s.outlook!, totals: { ...s.outlook!.totals, toCommit: null, variance: null } } };
-    expect(outlookColumns(partial).map((c) => c.key)).toEqual(['forecast', 'toPay']);
+    expect(outlookColumns(partial).map((c) => c.key)).toEqual(['forecast', 'toCommit', 'toPay']);
     const { outlook: _o, ...without } = s;
     expect(outlookColumns(without)).toEqual([]);
   });
