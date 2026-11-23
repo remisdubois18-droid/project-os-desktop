@@ -191,9 +191,10 @@ des personnes, lire les coûts des ressources », sur l’espace). Tout autre co
 (droit).** », sans aucun montant ; aucun refus n’est inscrit au Journal. Ce compte lit cette phrase dans tous les cas :
 elle ne dit ni s’il existe des taux, ni s’il y a de la charge, ni si la méthode configure la charge.
 
-Si votre compte ne lit qu’une partie des éléments du projet : le coût des ressources ne compte que les éléments que
-votre compte lit, alors que le total prévu des lignes compte toutes les lignes du budget du projet. Le budget complet
-additionne donc les deux ; l’explication de l’écran le dit.
+Si votre compte ne lit qu’une partie des éléments du projet : tout le budget est calculé sur ce que votre compte lit.
+Le total prévu, les autres totaux, les ventilations, les alertes et la prévision ne comptent que les lignes du budget
+que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Le budget complet
+additionne ces deux montants ; l’explication de l’écran le dit. Rien n’indique s’il existe d’autres lignes.
 
 Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
 du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
