@@ -1028,3 +1028,14 @@ Règles communes (vague D-268, 2026-11-23) :
     4. `tests/integration/acces-fuites-listes.test.ts` l. 246 (« Activité enregistrée (détail réservé aux lecteurs de
        l'historique du projet) ») : **non touchée** (consigne d'ORCH : ne pas toucher ce fichier) ; cet essai (« lecteur des
        modules sans les types concernés… ») est donc rouge **pour une raison nouvelle**, due à B1 — voir la demande D13.
+  - **m1 et m6 — attentes d'essais existants à adapter (CH-195), liste écrite avant de les modifier.** Rejeu des 247 fichiers qui
+    lisent l'historique, le Journal ou les enregistrements : 5 rouges, dont `acces-fuites-balayage-complet` (raison connue, non
+    touché). Les quatre autres attendaient l'ancien comportement :
+    1. `tests/integration/access-review-r3.test.ts` l. 247 (T7) — `history.list({ entityId })` d'un document non lu, comptes
+       « Tia » et « Rex » : `FORBIDDEN` attendu, liste vide désormais (m1) ;
+    2. `tests/integration/sec2e-invite.test.ts` l. 150 — historique de la réunion demandé par un invité (« Gil », qui lit la
+       réunion par invitation mais pas son historique) : `FORBIDDEN` attendu, liste vide désormais (m1) ;
+    3. `tests/integration/coord-d268-refus-element.test.ts` l. 220-221 (fichier attribué) — `history.list({ entityId })` d'un
+       projet non listé et d'un identifiant inexistant : refus neutre attendu, liste vide désormais (m1) ;
+    4. `tests/integration/coord-d268-relance1-historique.test.ts` (fichier attribué), essai « `recordings.list` accordée sans
+       `recordings.meeting` : les événements rattachés à la réunion sont retirés » : inversé par m6 (ils sont gardés).
