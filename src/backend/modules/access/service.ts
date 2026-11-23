@@ -330,6 +330,20 @@ const MODULE_DATA_READS: Record<string, string> = {
   providers: 'providers.runs',
 };
 
+/**
+ * Module de la table `MODULE_DATA_READS` qui écrit ce genre d'événement d'historique (COORD-FUITES-D268, fuite 5, bornée aux six
+ * modules de la fuite 1), ou `null` : `analysis` ; `connector`, `connector_*` ; `recording`, `recording_*` ; `provider`, `provider_*` ;
+ * `document`, `document_*`. La matrice RACI (`stakeholders`) n'écrit que des liens du noyau, qui suivent la règle des liens.
+ */
+function moduleOfEventKind(kind: unknown): string | null {
+  if (typeof kind !== 'string') return null;
+  if (kind === 'analysis') return 'analyses';
+  for (const [prefix, module] of [['connector', 'connectors'], ['recording', 'recordings'], ['provider', 'providers'], ['document', 'documents']] as const) {
+    if (kind === prefix || kind.startsWith(`${prefix}_`)) return module;
+  }
+  return null;
+}
+
 /** Vues de modules qui désignent des objets du projet ou de l'espace, filtrées par `filterModuleView`. */
 const MODULE_VIEWS = new Set([
   'risks.register',
@@ -2841,9 +2855,16 @@ export class AccessService {
         }
         case 'item':
           return this.copyItemHeld(e.entityId) || entire(e.projectId);
-        default:
+        default: {
+          // Rattaché à une réunion par ses données : suit la lecture de la réunion (règle de `uc08-HIST`, inchangée).
           if (typeof data.meetingId === 'string') return readsId(data.meetingId, e.projectId) === true;
+          // Fuite 5 de COORD-FUITES-D268 (R4) : un autre événement d'un des six modules de la table de la fuite 1 n'est rendu que
+          // si le compte lit la liste de ce module sur le projet (même table, décision à blanc) ; sinon il est retiré — la lecture
+          // de tout le projet ne suffit plus. Les autres événements ne changent pas.
+          const module = moduleOfEventKind(e.entityKind);
+          if (module && !this.decideFor(MODULE_DATA_READS[module]!, { projectId: e.projectId }, account).allowed) return false;
           return entire(e.projectId);
+        }
       }
     };
   }

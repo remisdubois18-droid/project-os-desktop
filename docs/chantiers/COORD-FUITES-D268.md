@@ -6,6 +6,8 @@
 - **État** : prévu — fiche écrite le 2026-11-23 par la coordination (moment A de la vague D-268, procédure CTRL-5) ; corrigée le
   même jour après la relecture indépendante de niveau 3 (« non conforme », bloquants B1 à B5, mineurs m1 à m6), puis après la
   contre-relecture (« conforme avec réserves », R1 à R5). Rien n'est construit. *(Orchestrateur, moment A, D-268.)*
+  **Depuis (2026-11-23)** : les cinq fuites sont construites et poussées sur `claude/coord-fuites-d268`, un commit par fuite ;
+  **rien n'est intégré** à `claude/scr-integration` (voir la restitution en fin de journal). *(Session COORD-FUITES-D268.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -377,10 +379,23 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
 - **D3 (limite de la fuite 2, hors passage)** — le noyau vérifie l'existence du projet avant la décision d'une écriture de service : un
   parcours réel sur un projet inexistant y rend « introuvable », pas le refus fantôme. Corriger demanderait un passage sur
   `src/backend/modules/core/**`. *(Session COORD-FUITES-D268.)*
+- **D4 (fuite 5, hors du passage CH-167)** — trois endroits gardent l'écart, parce que le passage ne couvre que le cas `default` :
+  (a) le raccourci de `filterHistoryEvents` pour un compte qui lit tout élément et toute fiche de l'espace (il ne passe pas par
+  `elementEvents`) : ce compte voit encore les événements d'un module qu'il ne lit pas ; (b) le Journal (`backup/audit.ts`), qui
+  applique sa propre copie de la règle ; (c) les événements rattachés à une réunion par `meetingId` (voir la question Q1).
+  Un passage sur ces lignes est à décider par la coordination. *(Session COORD-FUITES-D268.)*
 
 ## Questions au propriétaire
 
-(aucune : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
+(aucune au moment A : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
+
+- **Q1 (fuite 5, posée par la session)** — Un compte lit une réunion, mais pas les enregistrements. Aujourd'hui, l'historique du
+  projet lui montre qu'un enregistrement de cette réunion existe (événement rattaché à la réunion). C'est une règle déjà en place
+  (`uc08-HIST` ; l'aperçu des permissions dit aussi qu'une permission limitée à une réunion couvre ses enregistrements) et un essai
+  existant la garde (`acces-historique-lecture`, compte « Sec »). La règle R4 de cette fiche, lue à la lettre, la retirerait.
+  **Proposition de la session** : ne rien changer (l'événement suit la lecture de la réunion), ce que le code livré fait ; l'autre
+  choix (le retirer sans la lecture des enregistrements) demande de changer cet essai et la phrase de l'aperçu.
+  *(Session COORD-FUITES-D268.)*
 
 ## Journal
 
@@ -541,9 +556,54 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
     (2) `forProject` sans décision dans `workloadOfReadItems` : 1 échec, **le cas du lecteur partiel seul** ; (3) décision inversée :
     2 échecs.
   - **Rejeu** : un seul vitest sur 67 fichiers (tout essai qui cite la charge ou les affectations, `bao4-*`, `bao5-*`,
-    `acces-fuites-charge-colonnes`, `coord-d268-*`) : 66 fichiers verts, 1 ignoré (déjà ignoré avant), 910 essais réussis, 2 échecs
+    `acces-fuites-charge-colonnes`, `coord-d268-*`) : 66 fichiers verts, 1 fichier ignoré (essai à condition d'exécution, que ce chantier ne modifie pas), 910 essais réussis, 2 échecs
     attendus (`it.fails` existants), 7 ignorés. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0.
   - **Pas d'e2e** (fiche : l'écran ne change pas, seules les données).
   - **Limite** : le nom saisi dans le champ « personne » d'un élément lu reste rendu (c'est une valeur de l'élément, pas une
     affectation) ; les capacités saisies (`ignoredCapacities`) ne sont pas touchées (limite déjà écrite dans le code).
+- 2026-11-23 — **fuite 5 : confirmée, corrigée dans la borne du passage** (session COORD-FUITES-D268, CH-167). *(Session COORD-FUITES-D268.)*
+  - **Essai d'observation, rouge** : `npx vitest run tests/integration/coord-d268-historique-module.test.ts` avant la correction :
+    un lecteur de tout le projet sans la lecture d'un module voyait 1 événement de ce module dans `history.list({ projectId })`, pour
+    les analyses, les connecteurs et les enregistrements (3 échecs, 2 réussites après correction du relevé de référence de l'essai).
+    L'hypothèse de la fiche est donc **confirmée**.
+  - **Fait** : cas `default` d'`elementEvents` : un événement dont le genre est celui d'un des modules de la table de la fuite 1
+    (`moduleOfEventKind` : `analysis` ; `connector*` ; `recording*` ; `provider*` ; `document*`) n'est rendu que si
+    `decideFor(MODULE_DATA_READS[module], { projectId }, compte)` accorde ; sinon il est retiré. Les autres événements ne changent pas.
+  - **Écart à la lettre de R4, gardé exprès** : un événement rattaché à une réunion par `meetingId` (enregistrement, accord, capture)
+    suit toujours la lecture de la réunion — sans quoi l'essai existant `acces-historique-lecture` (« Sec ») rougit (vu au rejeu
+    final), et aucun passage ne permet de changer cette attente. Question Q1 au propriétaire, demande D4.
+  - **Fichiers** : `src/backend/modules/access/service.ts` (cas `default`, aide `moduleOfEventKind` à côté de la table de la fuite 1),
+    `tests/integration/coord-d268-historique-module.test.ts`.
+  - **Vert** : 5 sur 5 (analyses et connecteurs retirés sans leur lecture ; témoin des enregistrements rattachés à une réunion ;
+    témoin du noyau : `item`, `project`, `meeting` inchangés ; lecteur de toutes les lectures : même historique que l'administrateur).
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) cas `default` remis (contrôle du module retiré) : 2 échecs ; (2) retrait
+    appliqué aussi au lecteur du module : 4 échecs ; (3) retrait étendu aux autres événements du cas `default` (attribution du compte) :
+    1 échec. Les événements `item` et `project` n'atteignent pas ce cas : le témoin du noyau est leur nombre inchangé dans chaque essai.
+  - **Limites** : (a) `stakeholders` n'écrit que des liens du noyau (cas `link`, hors passage) : inchangé ; (b) `documents` : ses
+    événements portent sur des éléments (voie « élément »), jamais sur ce cas ; les événements `provider*` d'un projet ne sont pas
+    essayés ici (ils demandent une demande réelle à un assistant) ; (c) demande D4 : raccourci du lecteur de tout l'espace et Journal
+    non couverts.
+- 2026-11-23 — **restitution de la session** (COORD-FUITES-D268). *(Session COORD-FUITES-D268.)*
+  - **UC couverts** : UC-08 (fuites 1, 2, 4, 5), UC-18 (fuite 3) ; aucun UC clos.
+  - **Commits (dans l'ordre demandé 1, 2, 4, 3, 5)** : `a41b29a` fuite 1 ; `99d5f03` fuite 2 ; `dce4cc6` fuite 4 ; `c12647b` fuite 3 ; la
+    fuite 5 dans le commit qui porte cette ligne.
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts` (CH-161, 162, 163, 166, 167),
+    `src/backend/modules/finance/service.ts` (CH-163, une ligne), `src/backend/modules/backup/audit.ts` (CH-168, une ligne et son
+    commentaire). Ni `src/core/access/**`, ni `src/backend/modules/core/**`, ni les modules sondés, ni `src/renderer/**`. Aucun rôle,
+    aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle.
+  - **Essais du chantier** : `tests/integration/coord-d268-onglets` (8), `-refus-projet` (6), `-refus-element` (10), `-charge` (4),
+    `-historique-module` (5) ; `tests/e2e/coord-d268-onglets.spec.ts` (1). Dix essais existants ont une attente changée (deux pour la
+    fuite 2, huit fichiers pour la fuite 4 ; listes ci-dessus ; demande D1).
+  - **Vérifications finales, sur le code du dernier commit** : un seul vitest sur 351 fichiers d'essai (tous les `access*`, `acces-*`,
+    `sec*`, `meetings-guests`, `copies-*`, `d229-copies-*`, `bao4-*`, `bao5-*`, tout essai qui cite un refus, la charge, l'historique ou
+    le Journal, et les essais du chantier) : **350 fichiers verts, 1 ignoré, 4305 essais réussis**, 2 échecs attendus (`it.fails`
+    existants), 12 ignorés, aucun échec. `node scripts/build.mjs`, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` : `access-consequences` (1), `access-consequences-reach` (2),
+    `partage-projet` (2), `coord-d268-onglets` (1), `documents` (3), `bao-16-tableau-de-bord` (2), `cockpit` (1) : **12 réussis sur 12**.
+    `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0 (« aucun chevauchement trouvé »).
+  - **Non fait** : la suite complète `npm test` (925 fichiers d'intégration et les autres dossiers) et la suite e2e complète n'ont pas
+    été lancées ; seuls les fichiers cités l'ont été. Rien n'a été intégré à `claude/scr-integration` : la preuve sur le produit
+    assemblé est celle des e2e ci-dessus, sur cette branche seulement.
+  - **Limites** : celles écrites à chaque fuite, et L1 (délais de réponse non mesurés).
+  - **Ouvert** : demandes D1 à D4 au coordinateur ; question Q1 au propriétaire (enregistrements d'une réunion lue).
 
