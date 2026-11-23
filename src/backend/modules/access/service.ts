@@ -1458,8 +1458,10 @@ export class AccessService {
    * les listes de connexions, propositions des exécutions d'assistant, documents repris ; sixième tour : avertissements
    * des exécutions d'assistant qui citent le titre d'une action (`filterAssistantRun`). Limite écrite (en attente de D9 /
    * D-UC08-7) : les **agrégats** calculés par le module sur le projet entier (totaux, comptes, niveaux, « n sur m
-   * conformes », capacités) restent ceux du projet entier ; le portefeuille garde ses lignes de projet (nom, statut,
-   * indicateurs) — la règle de liste des projets ne s'y applique pas encore.
+   * conformes », capacités) restent ceux du projet entier, **sauf ceux du budget et de la charge**, recalculés sur les seuls
+   * éléments lus (`budgetOfReadLines`, `workloadOfReadItems`, ligne du portefeuille) ou non rendus à qui ne lit pas chaque
+   * élément (coût prévu d'une référence, cas `'baselines.compare'`) — COORD-FUITES-D268 ; le portefeuille garde ses lignes de
+   * projet (nom, statut, indicateurs) — la règle de liste des projets ne s'y applique pas encore.
    * Autres limites écrites (sixième tour, relecture du cinquième) — hors de ce filtre ou choix à confirmer :
    * - erreurs : une erreur ne passe pas par ce filtre. `documents.syncExternal` sur un projet, quand un document est
    *   refusé (copie de travail verrouillée ou illisible, trop grande, copie OneNote), rend une erreur dont le message
@@ -1784,9 +1786,12 @@ export class AccessService {
         const reads = this.itemReader(account, [...cmp.added, ...cmp.removed, ...cmp.changed].map((x) => x.id));
         // Relance 4 de COORD-FUITES-D268 (m2 b) : le coût prévu compare deux clichés des totaux du budget du projet entier (celui de la
         // référence, gardé, et celui du jour) ; un cliché ne se recalcule pas sur les lignes lues — il n'est rendu qu'à un compte qui
-        // lit chaque élément vivant du projet (comme la ligne du portefeuille) ; sinon `budget: null`, `budgetCaptured` inchangé, comme
-        // pour un compte sans « Lire le budget » (`core/handlers.ts`). Mode individuel : inchangé (aucun compte).
-        const wholeBudget = cmp.budget === null || !account || this.readsEveryItem(account, cmp.baseline.projectId) || this.readsAllLiveItems(account, cmp.baseline.projectId);
+        // lit chaque élément du projet ; sinon `budget: null`, `budgetCaptured` inchangé, comme pour un compte sans « Lire le budget »
+        // (`core/handlers.ts`). Mode individuel : inchangé (aucun compte).
+        // Relance 5 (Bq1) : éléments **supprimés compris** (`readsAllItems(…, true)`, comme les données d'historique) — le cliché de la
+        // référence compte les lignes vivantes du jour de la référence ; décidé sur les seuls éléments vivants du jour, une ligne jamais
+        // lue puis supprimée se lisait par l'écart entre le cliché et le jour, alors que la liste `removed` rendue ne la porte pas.
+        const wholeBudget = cmp.budget === null || !account || this.readsEveryItem(account, cmp.baseline.projectId) || this.readsAllItems(account, cmp.baseline.projectId, true);
         return {
           ...cmp,
           ...(wholeBudget ? {} : { budget: null }),
