@@ -13,6 +13,8 @@
  *   lecture qui la couvre ; un lien sans extrémités connues : lecteur de tout le projet) ;
  * - tout autre genre (proposition, réunion, document, capacité, refus d'accès, module futur) : la lecture de son objet
  *   si l'identifiant de l'élément en désigne un du même projet, sinon la lecture de tout le projet ;
+ *   hors élément, un événement d'un module (connecteur, enregistrement, analyse, assistant, document) demande en plus la lecture
+ *   de ce module, décidée par la règle de l'historique (port d'`access`, COORD-FUITES-D268 relance 1, jamais recopiée ici) ;
  * - données d'un événement rendu qui citent un objet ou une proposition que le compte ne lit pas : réduites selon les
  *   règles de `reduceObjectEvents` du module `access` (« Historique d'un objet lu sans tout le projet »), reproduites ici
  *   (l'import entre modules est interdit) ; une proposition n'est tenue pour lue que par le lecteur de tout son projet
@@ -817,6 +819,23 @@ const renderedText = (e: AuditEvent): string[] =>
 const NEUTRAL_DENIAL_MESSAGE = 'Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.';
 
 /**
+ * Port « règle des événements de module » de l'historique (COORD-FUITES-D268, relance 1, D4 (b) ; CH-174) : fourni par le module
+ * `access` (service de session `access.historyModuleRule`, inscrit à sa construction — `access/service.ts`,
+ * `HISTORY_MODULE_RULE_SERVICE`). Le Journal n'a aucune copie de la règle : seules la clé et la forme du port sont redites ici
+ * (l'import entre modules est interdit ; emplacement commun demandé à la coordination). Sans module `access` : rien à décider.
+ */
+const HISTORY_MODULE_RULE_SERVICE = 'access.historyModuleRule';
+interface HistoryModuleEvent {
+  projectId: string | null;
+  entityKind?: unknown;
+  data?: unknown;
+}
+interface HistoryModuleRule {
+  readerFor(accountId: string | null): (event: HistoryModuleEvent) => boolean;
+}
+const NO_HISTORY_MODULE_RULE: HistoryModuleRule = { readerFor: () => () => true };
+
+/**
  * Lecture du Journal par un compte qui n'est pas administrateur (voir l'en-tête du fichier). Décisions à blanc
  * mémorisées le temps de l'appel ; lignes d'objets et de propositions citées relues par lots.
  */
@@ -832,11 +851,15 @@ class AccountJournal {
   private unread: { id: string; names: string[] }[] | null = null;
 
   /** `invited` : le compte est invité de cet objet (port des réunions) — lecture hors invitation exigée (décideur à blanc). */
+  /** Règle des événements de module de l'historique, pour le compte de l'appel (port d'`access` ; décisions mémorisées par appel). */
+  private readonly readsModuleOf: (event: HistoryModuleEvent) => boolean;
+
   constructor(
     private readonly s: WorkspaceSession,
     invited?: (objectId: string) => boolean,
   ) {
     this.reads = readDecider(s, BACKUP_READ, invited);
+    this.readsModuleOf = s.service<HistoryModuleRule>(HISTORY_MODULE_RULE_SERVICE, () => NO_HISTORY_MODULE_RULE).readerFor(s.actor.id);
   }
 
   /** Le texte (données et changements) nomme-t-il un autre projet que celui de l'événement, que le compte ne lit pas ? */
@@ -919,8 +942,13 @@ class AccountJournal {
         if (typeof d.fromId !== 'string' || typeof d.toId !== 'string') return this.readsEntireProject(projectId);
         return this.reads.item(d.fromId) && this.reads.item(d.toId);
       }
-      default:
-        return this.readsObjectOf(r, owners.get(r.entity_id), projectId);
+      default: {
+        const owner = owners.get(r.entity_id);
+        // COORD-FUITES-D268, relance 1, D4 (b) et Q1 (CH-174) : un événement d'un module, hors élément, n'est rendu que si le compte lit
+        // ce module — règle de l'historique demandée à `access` par son port (une seule implémentation, jamais recopiée ici).
+        if (owner === undefined && !this.readsModuleOf({ projectId, entityKind: r.entity_kind, data: dataOf(r.data) })) return false;
+        return this.readsObjectOf(r, owner, projectId);
+      }
     }
   }
 
