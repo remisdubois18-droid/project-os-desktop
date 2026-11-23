@@ -834,3 +834,12 @@ lancées.
   le diaporama, par ce seul chemin. Rien n'est stocké en plus ; le contrat `report.record` ne change pas. Essai :
   `tests/integration/coord-d268-relance4-budget.test.ts` (« m6 »). Le guide (`docs/guide/15-communications.md` l. 289) ne dit
   pas cette mention : à compléter par BAO-7. *(Session COORD-FUITES-D268, relance 4.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 5, points Bq2, m1 et m5 ; passage borné CH-206)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, aucun droit changé), `src/backend/modules/reports/service.ts` change en quatre endroits :
+  (1) `readsStoredBudget` — les totaux du budget gardés avec un point et sa ligne d'écart ne sont rendus qu'à un compte qui a
+  « Lire le budget », la liste des éléments du projet **et** qui lit chaque élément du projet, supprimés compris (aide privée
+  nouvelle `readsEachItem`, décisions à blanc d'`items.get`) ; (2) `create` — la portée gardée avec le cliché n'est « tout le
+  projet » (`null`) que si l'auteur lit chaque élément vivant, sinon les types des éléments qu'il lit ; (3) `storedSnapshot` rend
+  `scopeKnown` (faux pour un point d'ancienne forme ou illisible) ; (4) `contextOf` — la mention « lignes que lisait l'auteur du
+  point » n'est écrite que si la portée est connue et partielle. Aucun champ de contrat ajouté ; essais :
+  `tests/integration/coord-d268-relance5-budget.test.ts`. *(Session COORD-FUITES-D268, relance 5.)*
