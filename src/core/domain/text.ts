@@ -66,7 +66,7 @@ export function isBlankText(value: string): boolean {
  * U+1F3FF) entre le premier pictogramme et lui ; U+FE0E et U+FE0F ne sont admis que juste après un pictogramme.
  * Suites d'emoji bien formées (UTS #51 ; D-267, réponse 5 : « touches et tous les drapeaux ou autres emoji », lecture 5
  * d'ORCH) : touche `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3) ; drapeau de subdivision U+1F3F4,
- * 1 à 6 étiquettes (U+E0061 à U+E007A, U+E0030 à U+E0039), U+E007F ; paires d'indicateurs régionaux et modificateurs de
+ * 3 à 6 étiquettes (U+E0061 à U+E007A, U+E0030 à U+E0039), U+E007F ; paires d'indicateurs régionaux et modificateurs de
  * teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, au-delà de 6, sans U+E007F)
  * reste refusée. U+200C et les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
  * relance D-267, D12.
@@ -99,7 +99,7 @@ export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBr
       let end = i + 1;
       while (FLAG_TAG.test(at(end))) end++;
       const tags = end - i - 1;
-      if (tags >= 1 && tags <= MAX_FLAG_TAGS && at(end) === '\u{e007f}') i = end;
+      if (tags >= 3 && tags <= MAX_FLAG_TAGS && at(end) === '\u{e007f}') i = end;
       continue;
     }
     if (INVISIBLE_CHAR.test(c)) return true;
