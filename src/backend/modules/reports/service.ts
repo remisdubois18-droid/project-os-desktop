@@ -287,8 +287,10 @@ export class ReportService {
       }
     }
     const budget = storedBudget(r);
-    if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
     const cur = storedSnapshot(r);
+    // COORD-FUITES-D268, relance 4 (m6) : point créé par un compte qui ne lisait pas tout le projet (portée gardée avec le cliché,
+    // non nulle) — ses totaux sont ceux des lignes qu'il lisait ; la ligne le dit à l'écran et aux exports (un seul chemin).
+    if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scope !== null)];
     const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
       report: toSummary(r),

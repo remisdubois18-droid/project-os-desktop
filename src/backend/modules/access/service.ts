@@ -67,7 +67,8 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { provideHistoryModuleRule, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { provideHistoryLastKept } from '../../../core/access/history-last-kept';
-import { computeBudget, computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
+import { computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
+import { projectBudget } from '../../../core/finance/project-budget';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
@@ -1671,7 +1672,9 @@ export class AccessService {
 
   /**
    * Vue d'un module qui désigne des objets du projet (ou de l'espace) : chaque désignation d'un objet que le compte ne
-   * lit pas est retirée (décision `items.get`, `itemReader`) ; agrégats gardés (limite écrite dans `filterResult`).
+   * lit pas est retirée (décision `items.get`, `itemReader`) ; agrégats gardés (limite écrite dans `filterResult`), **sauf** ceux
+   * du budget et de la charge, recalculés sur les seuls éléments lus (`budgetOfReadLines`, `workloadOfReadItems`), et le coût prévu
+   * d'une référence, rendu seulement à qui lit chaque élément du projet (`baselines.compare`, relance 4 de COORD-FUITES-D268, m2).
    * Lecteur sans condition de tout l'espace : réponse inchangée, sans décision une à une ; autres comptes : objets cités
    * relus par lots (un lecteur sans condition d'un projet est couvert par son attribution, sans décision une à une).
    * Par méthode :
@@ -1779,7 +1782,18 @@ export class AccessService {
       case 'baselines.compare': {
         const cmp = result as BaselineComparison;
         const reads = this.itemReader(account, [...cmp.added, ...cmp.removed, ...cmp.changed].map((x) => x.id));
-        return { ...cmp, added: keep(cmp.added, (x) => x.id, reads), removed: keep(cmp.removed, (x) => x.id, reads), changed: keep(cmp.changed, (x) => x.id, reads) };
+        // Relance 4 de COORD-FUITES-D268 (m2 b) : le coût prévu compare deux clichés des totaux du budget du projet entier (celui de la
+        // référence, gardé, et celui du jour) ; un cliché ne se recalcule pas sur les lignes lues — il n'est rendu qu'à un compte qui
+        // lit chaque élément vivant du projet (comme la ligne du portefeuille) ; sinon `budget: null`, `budgetCaptured` inchangé, comme
+        // pour un compte sans « Lire le budget » (`core/handlers.ts`). Mode individuel : inchangé (aucun compte).
+        const wholeBudget = cmp.budget === null || !account || this.readsEveryItem(account, cmp.baseline.projectId) || this.readsAllLiveItems(account, cmp.baseline.projectId);
+        return {
+          ...cmp,
+          ...(wholeBudget ? {} : { budget: null }),
+          added: keep(cmp.added, (x) => x.id, reads),
+          removed: keep(cmp.removed, (x) => x.id, reads),
+          changed: keep(cmp.changed, (x) => x.id, reads),
+        };
       }
       case 'planning.workdays': {
         // CAL-h (D-175) : seules les lignes des éléments que le compte lit ; un calendrier sans ligne gardée disparaît et chaque calendrier est ramené à la réunion des
@@ -2167,7 +2181,8 @@ export class AccessService {
     }
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
-    const recomputed = computeBudget(def, resolveFinanceConfig(def), this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
+    // Relance 4 (m5) : même fonction que le module Finance (`projectBudget`), seule la liste des éléments diffère.
+    const recomputed = projectBudget(def, this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
     const resources = budget.outlook?.resources;
     if (!resources || !recomputed.outlook) return recomputed;
     // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec le prévu des lignes lues ; tout autre état ne porte aucun montant.
