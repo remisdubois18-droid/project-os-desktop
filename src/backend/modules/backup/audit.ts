@@ -45,7 +45,7 @@
  */
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
-import { HISTORY_MODULE_RULE_SERVICE, NO_HISTORY_MODULE_RULE, type HistoryModuleEvent, type HistoryModuleRule } from '../../../core/access/history-module-rule';
+import { historyModuleRuleOf, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
@@ -843,7 +843,8 @@ class AccountJournal {
     invited?: (objectId: string) => boolean,
   ) {
     this.reads = readDecider(s, BACKUP_READ, invited);
-    this.readsModuleOf = s.service<HistoryModuleRule>(HISTORY_MODULE_RULE_SERVICE, () => NO_HISTORY_MODULE_RULE).readerFor(s.actor.id);
+    // Relance 3 de COORD-FUITES-D268 (m3) : règle relue dans la case du port à chaque appel ; sans règle inscrite, repli fermé.
+    this.readsModuleOf = historyModuleRuleOf(s).readerFor(s.actor.id);
   }
 
   /** Le texte (données et changements) nomme-t-il un autre projet que celui de l'événement, que le compte ne lit pas ? */

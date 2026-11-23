@@ -65,7 +65,7 @@ import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
-import { HISTORY_MODULE_RULE_SERVICE, type HistoryModuleEvent, type HistoryModuleRule } from '../../../core/access/history-module-rule';
+import { provideHistoryModuleRule, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { provideHistoryLastKept } from '../../../core/access/history-last-kept';
 import { computeBudget, computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
@@ -340,6 +340,9 @@ const MODULE_DATA_READS: Record<string, string> = {
 
 /** Taille des lots relus pour compléter une page de `history.list` après filtrage (relance 1 de COORD-FUITES-D268, B1). */
 const HISTORY_COMPLETION_BATCH = 500;
+
+/** Lectures qui montrent les enregistrements d'une réunion, décidées sur la réunion (règle Q1 des événements d'enregistrement, m6). */
+const RECORDING_READS = ['recordings.meeting', 'recordings.list'] as const;
 
 /**
  * Module de la table `MODULE_DATA_READS` qui écrit ce genre d'événement d'historique (COORD-FUITES-D268, fuite 5, bornée aux six
@@ -653,12 +656,13 @@ export class AccessService {
     private secrets?: SecretStore,
   ) {
     // Port de la règle des événements de module, lu par le Journal (relance 1 de COORD-FUITES-D268, D4 (b)).
-    s.service<HistoryModuleRule>(HISTORY_MODULE_RULE_SERVICE, () => ({
+    // Relance 3 (m3) : inscrit dans la case du port — un lecteur passé avant cette construction n'y laisse aucun repli.
+    provideHistoryModuleRule(s, {
       readerFor: (accountId) => {
         if (!this.isTeam()) return () => true;
         return this.moduleEventReader(this.load().accounts.find((a) => a.id === accountId && a.active) ?? null);
       },
-    }));
+    });
     // Port du dernier événement gardé par l'historique, lu par le portefeuille (relance 3 de COORD-FUITES-D268, B1).
     provideHistoryLastKept(s, { lastOf: (accountId, projectIds) => this.lastKeptEvents(accountId, projectIds) });
   }
@@ -1276,6 +1280,11 @@ export class AccessService {
     // réponse par nature : texte neutre pour une lecture, refus « LIRE » pour une écriture ; ni projet, ni identifiant, ni type.
     // La trace garde la cible réelle et le vrai message, avec la marque « refus neutre » (retirée à la lecture, `filterHistoryEvents`).
     if (elementRule && !fileRefusal && !fullViewRefusal && !proven()) {
+      // Relance 3 de COORD-FUITES-D268 (m1) : historique d'une entité (`history.list({ entityId })`) que le compte ne lit pas de façon
+      // prouvée, existante ou non — l'appel passe et le filtre de l'historique décide événement par événement (`completedHistoryPage`) :
+      // la liste rendue est vide dans tous les cas. Avant, une entité d'un projet dont le compte lit l'historique rendait `[]`, un
+      // identifiant inexistant ce refus. Aucune trace (aucun refus n'est rendu). Compte absent ou désactivé : refus ordinaire.
+      if (method === 'history.list' && account?.active) return;
       this.recordDenial(rule, target_, account, decision.message, true);
       const active = account?.active ? account : null;
       const neutral = !active ? decision.message : rule.nature === 'read' ? neutralReadMessage(rule, active) : `Modification refusée : ${readRequiredMessage(active)}`;
@@ -3010,9 +3019,10 @@ export class AccessService {
    * par le Journal. Le compte lit-il le module dont parle cet événement d'un projet ?
    * - genre d'un autre module que les six de la table de la fuite 1 (`moduleOfEventKind`), ou événement hors projet : oui (la règle
    *   ne dit rien) ;
-   * - événement d'enregistrement rattaché à une réunion (`data.meetingId`) : seulement si « Lire les enregistrements d'une réunion »
-   *   (`recordings.meeting`) est accordée sur cette réunion (Q1 : une permission du groupe limitée à la réunion garde ses
-   *   événements ; la lecture de la réunion seule ne suffit pas) ;
+   * - événement d'enregistrement rattaché à une réunion (`data.meetingId`) : seulement si le compte lit les enregistrements de
+   *   cette réunion — « Lire les enregistrements d'une réunion » (`recordings.meeting`) accordée sur la réunion (Q1 : une
+   *   permission du groupe limitée à la réunion garde ses événements ; la lecture de la réunion seule ne suffit pas), ou
+   *   « Lister les enregistrements » (`recordings.list`) accordée sur la réunion (relance 3, m6) ;
    * - sinon : lecture de la liste du module sur le projet (`MODULE_DATA_READS`).
    * Décisions à blanc (`decideFor`, aucune trace), mémorisées par réunion et par module et projet le temps d'un appel (m9).
    */
@@ -3029,7 +3039,12 @@ export class AccessService {
       const projectId = e.projectId;
       const meetingId = eventData(e).meetingId;
       if (module === 'recordings' && typeof meetingId === 'string') {
-        return once(`r|${meetingId}`, () => this.decideFor('recordings.meeting', resolveTarget(ACCESS_RULES.get('recordings.meeting')!.target, { meetingId }, this.lookup), account).allowed);
+        // Relance 3 (m6) : le compte lit les enregistrements de cette réunion par l'une **ou** l'autre méthode — « Lire les
+        // enregistrements d'une réunion » ou « Lister les enregistrements », décidées sur la réunion (une permission sur le
+        // projet ou sur l'espace la couvre : `recordings.list` les lui montre alors) ; jamais au-delà de ce qu'il lit.
+        return once(`r|${meetingId}`, () =>
+          RECORDING_READS.some((method) => this.decideFor(method, resolveTarget(ACCESS_RULES.get(method)!.target, { meetingId }, this.lookup), account).allowed),
+        );
       }
       return once(`${module}|${projectId}`, () => this.decideFor(MODULE_DATA_READS[module]!, { projectId }, account).allowed);
     };

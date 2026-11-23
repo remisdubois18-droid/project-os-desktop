@@ -244,6 +244,8 @@ describe('revue R3 K — renommage (R2-K-4) et historique (R2-K-2), cas limites'
     const rAct = await app.call('history.list', { entityId: act.id }).then((l) => String(l.length)).catch((e: PosError) => e.code);
     const rDoc = await app.call('history.list', { entityId: doc.id }).then((l) => String(l.length)).catch((e: PosError) => e.code);
     console.log('REVUE3-T7 Tia history(action)', hAct, '; history(document)', hDoc, '; Rex history(son action)', rAct, '; history(document sans responsable)', rDoc);
-    expect([hAct, hDoc, rAct, rDoc]).toEqual(['1', 'FORBIDDEN', '1', 'FORBIDDEN']);
+    // COORD-FUITES-D268, relance 3, m1 : l'historique d'une entité que le compte ne lit pas est une liste vide (comme pour un identifiant
+    // inexistant), plus un refus.
+    expect([hAct, hDoc, rAct, rDoc]).toEqual(['1', '0', '1', '0']);
   });
 });

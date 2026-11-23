@@ -147,7 +147,8 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
     // Référence : l'invitation accorde bien `items.get` de la réunion à Gil (et seulement à lui), pas son historique.
     await as(s.app, gil.id);
     expect((await s.app.call('items.get', { id: s.m.id })).id).toBe(s.m.id);
-    expect(await code(s.app.call('history.list', { entityId: s.m.id }))).toBe('FORBIDDEN');
+    // COORD-FUITES-D268, relance 3, m1 : liste vide (comme pour un identifiant inexistant), plus un refus — rien de l'historique n'est rendu.
+    expect(await s.app.call('history.list', { entityId: s.m.id })).toEqual([]);
     const seenGil: Activity = await s.app.call('extensions.activity', { id: ID });
     await as(s.app, eve.id);
     expect(await code(s.app.call('items.get', { id: s.m.id }))).toBe('FORBIDDEN');
