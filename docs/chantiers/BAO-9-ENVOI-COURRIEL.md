@@ -441,6 +441,25 @@ aucun passage borné. **Chevauchements** : aucun. *(Orchestrateur, moment A, D-2
 - Un seul vitest à la fois.
 - e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
 
+**Journal de la relance D-268 (session BAO-9, 2026-11-23)**
+
+- **Fait** : essai du clic réel d'un bouton « Insérer une valeur » dans l'application construite :
+  `tests/e2e/bao9-phrase-variables-clic.spec.ts` (nouveau, seul fichier ajouté ; aucun changement du produit). Parcours : page
+  « Connecteurs », champ « Phrase » de l'espace ; curseur après « Bonjour », clic « Version du compte rendu » → le champ vaut
+  `Bonjour{{version_compte_rendu}}, fin.` ; curseur au début, clic « Projet » → `{{projet}}Bonjour{{version_compte_rendu}}, fin.` ;
+  le champ ne contient jamais un libellé de bouton.
+- **Écart avec la demande** : pas de variable `nom` ; essai sur `version_compte_rendu` et `projet`, comme la fiche le prévoit.
+- **Choix** : e2e plutôt que `unit-web` : le dépôt n'a pas de DOM (ni jsdom ni happy-dom) pour `unit-web` ; aucune dépendance ajoutée.
+- **Vert** : `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-phrase-variables-clic.spec.ts`
+  → `1 passed`. `npm run typecheck` : sans erreur (après correction d'un type DOM absent des e2e) ; `npm run lint:boundaries` : conformes.
+- **Mutations (dans `PhraseSettings.tsx`, une à la fois, reconstruites, remises par `git checkout`)** :
+  (1) le clic insère `v.label` → rouge : attendu `Bonjour{{version_compte_rendu}}, fin.`, reçu `Bonjour{{Version du compte rendu}}, fin.` ;
+  (2) insertion à la fin (positions `null`) → rouge : reçu `Bonjour, fin.{{version_compte_rendu}}`. Deux mutations tuées ;
+  fichier du produit identique à `HEAD` ensuite (`git status` : seul le nouvel essai).
+- **Limites** : l'essai est vert dès sa première exécution (le produit était déjà correct) ; les mutations tiennent lieu de rouge.
+  Seul le groupe de la page « Connecteurs » (espace) est cliqué ; le même composant sert l'onglet « Communications » (non cliqué ici).
+  Aucun défaut du produit constaté ; aucune demande au coordinateur nouvelle.
+
 ## Demandes au coordinateur
 
 Posées par la session de l'étape 1 (2026-11-19) :
