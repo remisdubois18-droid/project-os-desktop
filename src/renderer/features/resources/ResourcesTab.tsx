@@ -281,7 +281,10 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
         <section className="finance-block" aria-labelledby="resources-cost-title" data-resources="cout-prevu">
           <h2 id="resources-cost-title">Coût prévu des ressources</h2>
           <p data-resources="cout-total">
-            <strong>Total : {costText(r.cost.total, r.currency, r.unit)}</strong> pour {formatAmount(r.cost.total.load)} {r.unit} de charge.
+            <strong>Coût total : {costText(r.cost.total, r.currency, r.unit)}</strong> pour {formatAmount(r.cost.total.load)} {r.unit} de charge, éléments terminés compris.
+          </p>
+          <p data-resources="cout-restant">
+            Coût restant : {costText(r.cost.remaining, r.currency, r.unit)} pour {formatAmount(r.cost.remaining.load)} {r.unit} de charge des éléments non terminés.
           </p>
           {r.cost.notApplied.length > 0 && (
             <div className="finance-ignored" role="note" data-resources="taux-non-appliques">
@@ -314,7 +317,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     <tr key={it.itemId} data-item={it.ref}>
                       <th scope="row">
                         <span className="ref">{it.ref}</span> {it.title}
-                        {it.done && <span className="muted small"> (terminé{it.counted ? '' : ' : hors du total'})</span>}
+                        {it.done && <span className="muted small"> (terminé : hors du coût restant)</span>}
                       </th>
                       <td className="finance-num">{formatAmount(it.load)}</td>
                       <td className="finance-num">{costText(it, r.currency, r.unit)}</td>
