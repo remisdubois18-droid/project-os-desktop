@@ -274,7 +274,7 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
     expect(loads(await a.call('finance.workload', { projectId: alpha.id }))).toEqual([['Marie Durand', 6], ['Paul Petit', 4]]);
   });
 
-  it('coût par élément : un élément terminé garde son coût sur sa ligne, hors des totaux ; un élément annulé n’est pas rendu', async () => {
+  it('coût par élément : un élément terminé garde son coût sur sa ligne et compte dans le coût total, pas dans le coût restant (R-a3) ; un élément annulé n’est pas rendu', async () => {
     const { a, alpha, action, marie, item } = await affected();
     await rate(a, marie, 100);
     const done = await action(alpha.id, 'Câblage', { responsable: 'Marie Durand', charge: 4 });
@@ -282,8 +282,9 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
     await a.call('items.transition', { id: done.id, rev: done.rev, to: 'terminee' });
     await a.call('items.transition', { id: cancelled.id, rev: cancelled.rev, to: 'annulee', comment: 'Plus utile' } as never);
     const r = await a.call('resources.project', { projectId: alpha.id });
-    expect(r.cost!.items.map((i) => [i.title, i.cost, i.done, i.counted])).toEqual([['Serveurs', 1000, false, true], ['Câblage', 400, true, false]]);
-    expect(r.cost!.total).toEqual({ load: 10, cost: 1000, unratedLoad: 0 });
+    expect(r.cost!.items.map((i) => [i.title, i.cost, i.done, i.counted])).toEqual([['Serveurs', 1000, false, true], ['Câblage', 400, true, true]]);
+    expect(r.cost!.total).toEqual({ load: 14, cost: 1400, unratedLoad: 0 });
+    expect(r.cost!.remaining).toEqual({ load: 10, cost: 1000, unratedLoad: 0 });
     expect(r.items.map((i) => [i.title, i.done])).toEqual([['Serveurs', false], ['Câblage', true]]);
     expect(item.id).toBe(r.items[0]!.itemId);
   });

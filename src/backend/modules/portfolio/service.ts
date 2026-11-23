@@ -27,6 +27,8 @@ import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
+import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
+import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 import { carriedStateOf, readCalendars } from '../workcal/read';
@@ -691,7 +693,25 @@ export class PortfolioService {
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
     // CAL-l (D-183 (3), D-184 QL-5) : un projet que ce poste tient par un prêt compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
-    const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items, carried: this.carriedDays(project.id) }));
+    // BAO-5 étape 2 : affectations (clé du module `resources`) et restes à faire (clé du module `timesheets`, D15 de BAO-4) de chaque projet vu, comme
+    // `finance.workload`. Projet vu en partie : les seules affectations et les seuls restes des éléments lus — rien d'un élément non lu n'entre dans le calcul.
+    // Relance 1 (D-267, question 6) : les affectations d'un projet n'entrent que si le compte lit « Budget et charge » de ce projet (`resources.project`,
+    // décidé à blanc par le module `resources`, comme la feuille de temps pour le prévu des autres) ; sinon la charge se répartit sans elles, et ni nom ni
+    // part n'apparaît. Les restes à faire restent lus (ils le sont déjà par `timesheets.summary`).
+    const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
+    const remainingOf = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
+    const projects = seen.map(({ project, items, whole }) => {
+      const read = whole ? null : new Set(items.map((i) => i.id));
+      const all = assignmentsOf.forProjectIfReadable(project.id);
+      return {
+        project: project as Project,
+        def: cache.def(project),
+        items,
+        carried: this.carriedDays(project.id),
+        assignments: read ? new Map([...all].filter(([itemId]) => read.has(itemId))) : all,
+        remaining: (read ? remainingOf.forProject(project.id, (itemId) => read.has(itemId)) : remainingOf.forProject(project.id))?.byItem ?? null,
+      };
+    });
     // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
     const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
     // BAO-4 (relance 6, R5-D1 b) : jour **local** du poste, comme le départ du reste à faire de l'onglet « Charge » (règle du retard, D-264 q. 4).
