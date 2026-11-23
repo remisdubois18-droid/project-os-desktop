@@ -399,3 +399,29 @@ lecture des affectations et des restes à faire de chaque projet vu) et dans `sr
 `sharedWorkloadOfReadItems`, l. 1963-1989 : les mêmes, filtrés aux éléments lus), rien d'autre (CH-158). Pour mémoire (P-6,
 annonces manquantes), passages déjà faits dans `portfolio/service.ts` (et `access/service.ts` pour le dernier) : BAO-17 étape 1
 (`798c01ea`), GANTT-LIENS relance 1 (`c4146de5`), BAO-4 relance 6 (`d6162c1c`).
+
+## Annonce de la coordination — 2026-11-23 (D-268)
+
+passages bornés annoncés (P-6) : `COORD-FUITES-D268` (titulaire COORD, niveau 3) dans `src/backend/modules/access/service.ts`,
+seulement : (1) le cas `projects.get` de `filterResult` (l. 1228) et une aide privée nouvelle : `moduleData` d'un module vrai
+seulement si le compte lit la liste de ce module, décision à blanc (CH-161) ; (2) le message et les détails d'un refus (l. 1028-1140) :
+projet absent de la liste du compte et identifiant de projet introuvable rendus indiscernables (CH-162) ; (3) `workloadOfReadItems`
+(l. 1924-1925) : affectations seulement avec `resources.project` (CH-163). Aucun rôle ni aucun droit changé (règle des fuites de
+D-267). Rien d'autre dans les fichiers de la zone. *(Orchestrateur, moment A, D-268.)*
+
+Ajout du 2026-11-23 (P-6) : fuite 4 de `COORD-FUITES-D268` dans `src/backend/modules/access/service.ts`, seulement le message et les
+détails du refus d'une cible d'élément (l. 1028-1140) et trois phrases des aperçus (l. 171, 3211, 3213) : élément existant non lu et
+identifiant d'élément inexistant rendus indiscernables (CH-166). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
+
+Correction du 2026-11-23, après la relecture indépendante du moment A (P-6) : les passages de `COORD-FUITES-D268` dans
+`src/backend/modules/access/service.ts` sont **étendus** et remplacent ceux annoncés plus haut : fuite 1, `access` reste hors de la
+table (l'onglet « Partage » ne change pas) (CH-161) ; fuite 2, aussi les écritures de service (l. 762-824) et l'aperçu `effective()`
+(l. 4925-4975, vue du compte lui-même : projet fantôme au lieu de `NOT_FOUND`) (CH-162) ; fuite 4, toute cible d'une règle `item`,
+`entity`, `moduleEntity` ou `proposal`, la trace `access.denied` (l. 1157-1166), l'ordre du refus « LIRE » sur une cible
+introuvable et les écritures de service (l. 762-824) (CH-166) ; fuite 5, à confirmer par un essai d'observation, cas `default` du
+filtrage de l'historique (l. 2649-2651) (CH-167). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
+
+Contre-relecture du 2026-11-23 (P-6) : fuite 4, la trace `access.denied` reste entière (marque ajoutée dans `data`, l. 1157-1166) ;
+les refus marqués sont retirés à la lecture de l'historique pour un compte qui n'administre pas l'espace (`filterHistoryEvents`,
+`neutralForReader`, l. 2476-2557) (CH-166) ; même règle pour le Journal, `src/backend/modules/backup/audit.ts` (fichier de SEC,
+`SEC-2c`), seulement si un essai d'observation le montre rouge (CH-168). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
