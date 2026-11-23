@@ -806,3 +806,10 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
   passer `formatDetails={{ xlsx: '…' }}` pour dire ses cellules typées (CH-160) ; le texte reste à écrire par BAO-8.
   Tableau de bord et portefeuille inchangés. Preuve : `tests/unit-web/bao-16-export-detail-format.test.ts` (3 cas) ; branche
   `claude/bao-16-exports` (journal de la fiche BAO-16).
+
+### 2026-11-23 — coordination, intégration D-267
+
+- **D6 faite** par la coordination (`43729113`) : `tests/e2e/bao8-export-budget.spec.ts` attend `toEqual([])` depuis BAO-16-D9.
+- **D7 faite** par la coordination (`43729113`) : commentaire de `src/backend/app/backend-app.ts` l. 67-69 corrigé.
+- `tests/unit/bao8-classeur-egalite.test.ts` : empreinte du tableau de bord relevée de nouveau (cause : BAO-7 `593ba067`, météo « non lue » ; la brique n'y est pour rien, prouvé par la relecture). Suite proposée : comparer à la brique d'avant l'option, figée dans `tests/fixtures/`, plutôt qu'à une empreinte (étape 3).
+- Reste à BAO-8 (étape 3) : passer `formatDetails` à la boîte d'export du budget (D3, désormais possible depuis BAO-16 relance 7), pour qu'elle ne dise plus « valeurs en texte ».
