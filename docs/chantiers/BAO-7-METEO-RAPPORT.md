@@ -815,3 +815,8 @@ lancées.
     tableau de bord n'est pas rejoué en e2e (couvert par l'essai unitaire et l'intégration). Suite complète non relancée.
     `npm ci` lancé (modules absents du conteneur ; lockfile inchangé, aucune dépendance nouvelle).
   - **Demandes / questions** : BAO-7-D14 ci-dessus. Aucune question au propriétaire.
+
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : passage borné **CH-181** de BAO-8 (étape 4, sous-étape 4a) sur
+  `src/renderer/features/portfolio/IndicatorsPanel.tsx`, où BAO-7 a un accord pour sa colonne « Météo » : dans la cellule du budget
+  seulement (l. 245-259), une marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand une alerte du budget est
+  reconnue par `isPaidOverrunAlert` (D-270, réponse 11). Aucune autre ligne ; la colonne « Météo » n'est pas touchée. *(Orchestrateur, moment A, D-269 et D-270.)*
