@@ -67,7 +67,7 @@ export function isBlankText(value: string): boolean {
  * Suites d'emoji bien formées (UTS #51 ; D-267, réponse 5 : « touches et tous les drapeaux ou autres emoji », lecture 5
  * d'ORCH) : touche `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3) ; drapeau de subdivision U+1F3F4,
  * 3 à 6 étiquettes (U+E0061 à U+E007A, U+E0030 à U+E0039), U+E007F ; paires d'indicateurs régionaux et modificateurs de
- * teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, au-delà de 6, sans U+E007F)
+ * teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, moins de 3 ou plus de 6, sans U+E007F)
  * reste refusée. U+200C et les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
  * relance D-267, D12.
  */
