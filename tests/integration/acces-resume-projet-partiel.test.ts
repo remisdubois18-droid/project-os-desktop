@@ -170,7 +170,8 @@ describe('acces-resume-projet : résumé de projet servi au lecteur partiel (pos
     );
     expect(e?.code).toBe('FORBIDDEN');
     expect(e!.message).not.toContain('Beta sans action');
-    expect(e!.message).toContain('(projet non visible)');
+    // COORD-FUITES-D268, fuite 4 : lecture refusée d'un élément non lu — texte neutre, sans projet (même masqué).
+    expect(e!.message).toBe('Opération refusée : « Lire un objet » (items.get) — élément introuvable, ou que le compte « Tib » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
     expect(e!.details).toMatchObject({ projectId: null });
     expect(JSON.stringify(e!.details)).not.toContain(beta.id);
   });
@@ -273,7 +274,8 @@ describe('acces-resume-projet, second tour : charge, nom masqué de myPermission
     // Appels de la relecture : un appel accordé, la liste, un refus, l'aperçu de ses droits ; écritures de service.
     expect(await app.call('projects.list')).toEqual([]);
     const masked = await refusal(app.call('items.get', { id: db.id }));
-    expect(masked.message).toContain('(projet non visible)');
+    // COORD-FUITES-D268, fuite 4 : lecture refusée d'un élément non lu — texte neutre, sans projet (même masqué).
+    expect(masked.message).toBe('Opération refusée : « Lire un objet » (items.get) — élément introuvable, ou que le compte « Tiw » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
     expect(masked.message).not.toContain('Beta sans action');
     decisions.reset();
     await app.call('access.myPermissions');
@@ -300,7 +302,9 @@ describe('acces-resume-projet, second tour : charge, nom masqué de myPermission
     expect(decisions.listings()).toBe(0);
     expect(await app.call('projects.list')).toEqual([projected(fullBeta, counts({ total: 1, todo: 1 }))]);
     const named = await refusal(app.call('items.get', { id: db.id }));
-    expect(named.message).toContain('le projet « Beta sans action »');
+    // COORD-FUITES-D268, fuite 4 : même dans un projet listé, la lecture refusée d'un élément non lu rend le texte neutre ; le nom
+    // du projet listé reste montré par l'aperçu et par le refus d'une création (lignes suivantes).
+    expect(named.message).toBe('Opération refusée : « Lire un objet » (items.get) — élément introuvable, ou que le compte « Tiw » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
     expect((await app.call('access.myPermissions', { projectId: beta.id })).target).toEqual({ kind: 'project', projectId: beta.id, projectName: 'Beta sans action' });
     expect(serviceWrite('action')).toEqual({ allowed: true });
     expect(message(serviceWrite('decision'))).toContain('« Beta sans action »');
