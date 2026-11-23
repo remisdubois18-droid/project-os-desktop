@@ -399,3 +399,12 @@ lecture des affectations et des restes à faire de chaque projet vu) et dans `sr
 `sharedWorkloadOfReadItems`, l. 1963-1989 : les mêmes, filtrés aux éléments lus), rien d'autre (CH-158). Pour mémoire (P-6,
 annonces manquantes), passages déjà faits dans `portfolio/service.ts` (et `access/service.ts` pour le dernier) : BAO-17 étape 1
 (`798c01ea`), GANTT-LIENS relance 1 (`c4146de5`), BAO-4 relance 6 (`d6162c1c`).
+
+## Annonce de la coordination — 2026-11-23 (D-268)
+
+passages bornés annoncés (P-6) : `COORD-FUITES-D268` (titulaire COORD, niveau 3) dans `src/backend/modules/access/service.ts`,
+seulement : (1) le cas `projects.get` de `filterResult` (l. 1228) et une aide privée nouvelle : `moduleData` d'un module vrai
+seulement si le compte lit la liste de ce module, décision à blanc (CH-161) ; (2) le message et les détails d'un refus (l. 1028-1140) :
+projet absent de la liste du compte et identifiant de projet introuvable rendus indiscernables (CH-162) ; (3) `workloadOfReadItems`
+(l. 1924-1925) : affectations seulement avec `resources.project` (CH-163). Aucun rôle ni aucun droit changé (règle des fuites de
+D-267). Rien d'autre dans les fichiers de la zone. *(Orchestrateur, moment A, D-268.)*
