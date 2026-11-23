@@ -95,7 +95,9 @@ const digest = (doc: PrintDocument, sheetName?: string) => {
 
 /** Relevées sur `0e4d750c`, avant l'option (voir l'en-tête). */
 const BEFORE = {
-  dashboard: 'f7c1ddae7f1549876e8c1325b3521755e55208b3d01d8743dd64942d19839981',
+  // Empreinte relevée de nouveau à l'intégration D-267 (coordination) : BAO-7 (`593ba067`) fait dire « non lue » à la météo d'un
+  // document sans section météo ; c'est le document qui change, pas la brique (prouvé avec `print-workbook.ts` de `0e4d750c`).
+  dashboard: 'af062cfa821ea0226d52a79a36f01dfde6342c2f5dcc0a70316514245cb3ff0e',
   portfolio: 'cd27611d6ae20ff5563bc5a55ad141d04337e6f76a3e681dcd6e2a902674a802',
 };
 
