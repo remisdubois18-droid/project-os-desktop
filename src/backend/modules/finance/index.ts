@@ -18,9 +18,13 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
     // (`access.myPermissions`, aucune trace de refus ; modèle `baselines.compare`) : sans `resources.project` sur le projet,
     // **aucun appel** ; sinon `resources.project`, sous les droits du compte, dont `cost` est `null` sans le droit des taux.
     // Un échec de cette lecture facultative ne casse pas le budget : il vaut « non montré ».
+    // Seulement quand l'opération est la lecture du budget ou son export : lu au sein d'une autre opération (point d'avancement,
+    // tableau de bord, écriture captée), le budget est rendu sans ce coût — `resources.*` est déclaré non capté, un appel
+    // imbriqué rendrait toute l'opération non captée (`capture-precablage`), et le coût n'a rien à faire dans ces usages.
     'finance.budget': async (p) => {
       const summary = f().budget(p.projectId);
-      if (!summary.configured) return summary;
+      const root = ctx.requireSession().callInfo().method;
+      if (!summary.configured || (root !== 'finance.budget' && root !== 'finance.exportBudget')) return summary;
       let cost = null;
       try {
         const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId });
