@@ -824,14 +824,17 @@ de dépassement dans l'encart « Budget » du tableau de bord) ; UC-17 et UC-19 
   elle ne rend pas le projet « en dépassement » (`overrun`, qui ne lit que les alertes `danger`). Pour qu'elle **se voie** (aujourd'hui
   les alertes ne sont qu'une info-bulle, `IndicatorsPanel.tsx` l. 250), la ligne du projet montre une marque distincte « Dépassement
   à expliquer » (classe existante `portfolio-flag-warning`, `portfolio.css` l. 19), reconnue **par une donnée, pas par le texte**
-  (choix de la coordination) : `BudgetLineLite` porte le booléen « dépassement non expliqué » (CH-180) et le portefeuille rend
-  `PortfolioBudget.paidOverrunToExplain` (contrat `src/core/contracts/api/portfolio.ts` l. 85-94), lu par l'écran (passage CH-169).
+  (choix de la coordination) : `BudgetLineLite` porte le booléen « dépassement à expliquer » (vrai quand un dépassement n'a pas de
+  cause ; CH-180) et le portefeuille rend `PortfolioBudget.paidOverrunToExplain` (contrat `src/core/contracts/api/portfolio.ts`
+  l. 85-94, passage CH-172), lu par l'écran (passage CH-169).
   Lecteur partiel : `filterPortfolioOverview` vide toutes les alertes du budget d'un projet dont il ne lit pas tous les éléments
   (`access/service.ts` l. 2317), mais **ne connaît pas** ce champ nouveau : laissé tel quel, il dirait à ce lecteur qu'une ligne qu'il
   ne lit pas est en dépassement (fuite au sens de D-267). Le filtre doit donc le remettre à `false` dans la même ligne l. 2317
-  (passage **CH-171, à résoudre**, zone `access`, fait par la coordination après le moment C de COORD-FUITES-D268) ; **le champ et la
-  marque ne sont livrés qu'avec CH-171** : d'ici là, 4a livre l'alerte au portefeuille dans l'info-bulle seulement, sans le champ ni
-  la marque. *(Orchestrateur, moment A, D-269 et D-270.)*
+  (passage **CH-171**, zone `access`). Choix de la coordination : cette **seconde moitié** (champ `paidOverrunToExplain` dans
+  `budgetIndicator`, CH-172 au contrat, marque CH-169, filtre CH-171) est livrée par **une relance de BAO-8 lancée après le moment C
+  de COORD-FUITES-D268**, au **niveau 3** (CH-171 est un filtre d'accès), pas par la session 4a ; CH-171 est la seule ligne de
+  `access/service.ts` qu'elle touche, sous un passage nommé. La session 4a livre l'alerte au portefeuille dans l'info-bulle seulement,
+  sans le champ ni la marque. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **Payé, commandé, reste à commander toujours montrés**, par ligne et au total : un montant que le type ne suit pas s'écrit « — »
   avec la raison (« non suivi par la méthode »), jamais une colonne cachée ni 0. Le reste à payer reste montré à côté.
   *(Orchestrateur, moment A, D-269.)*
@@ -968,19 +971,25 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
   - **CH-180** — `src/core/portfolio/indicators.ts` (fonction `UC21.indicateurs`, chantier F clos, zone COORD) : dans
     `budgetIndicator` (l. 306-359), l'alerte « dépassement à expliquer » ajoutée **juste après** celle « sans montant prévu »
     (l. 346-347), même texte, même ordre que `computeBudget` ; `BudgetLineLite` (l. 293-301) et la préparation des lignes reçoivent
-    le payé, le coût du dépassement retenu et un **booléen « expliqué »**, jamais le texte de la cause ; `budgetIndicator` en tire
-    `paidOverrunToExplain` (vrai si une ligne comptée a un dépassement non expliqué), livré seulement avec CH-171. Rien d'autre. Rejoue
+    le payé, le coût du dépassement retenu et un **booléen « dépassement à expliquer »** (vrai quand un dépassement n'a pas de
+    cause), jamais le texte de la cause. Rien d'autre en 4a. La relance de la seconde moitié (après le moment C de COORD-FUITES-D268)
+    y ajoute seulement : `budgetIndicator` en tire `paidOverrunToExplain` (vrai si une ligne comptée est « dépassement à expliquer »).
+    Rejoue
     `tests/integration/portfolio-bench.test.ts`, `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`.
     *(Orchestrateur, moment A, D-269 et D-270.)*
   - **CH-169** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` (fonction `UC21.indicateurs`, F clos, zone COORD ; BAO-7 a un
     accord sur ce fichier pour sa colonne « Météo » : annonce P-6 au journal de BAO-7) : dans la cellule du budget (l. 245-259), une
     marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand `b.paidOverrunToExplain` est vrai (jamais d'après le
-    texte des alertes), à côté de la marque « Dépassement » (l. 258), et la même mention dans le libellé lu (l. 249). Rien d'autre ;
-    livré seulement avec CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
-  - **CH-171, à résoudre, non attribué** — `src/backend/modules/access/service.ts` (zone `access`, COORD-FUITES-D268) : dans
+    texte des alertes), à côté de la marque « Dépassement » (l. 258), et la même mention dans le libellé lu (l. 249). Rien d'autre.
+    **Pas dans la session 4a** : livré par la relance de la seconde moitié, avec CH-171 et CH-172. *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-171, à résoudre (conditionné)** — `src/backend/modules/access/service.ts` (zone `access`, COORD-FUITES-D268) : dans
     `filterPortfolioOverview`, ligne du budget (l. 2317), remettre `paidOverrunToExplain` à `false` pour un lecteur qui ne lit pas tous
-    les éléments du projet, comme `alerts: []`. Fait par la coordination après le **moment C** de COORD-FUITES-D268 (relances 1 et 2
-    relues, vérifiées et intégrées). *(Orchestrateur, moment A, D-269 et D-270.)*
+    les éléments du projet, comme `alerts: []` ; seule ligne de ce fichier touchée. **Pas dans la session 4a** : fait par la relance
+    de la seconde moitié (niveau 3), sous ce passage nommé, après le **moment C** de COORD-FUITES-D268 (relances 1 et 2 relues,
+    vérifiées et intégrées). *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-172, à résoudre (conditionné à CH-171)** — `src/core/contracts/api/portfolio.ts` (fonction `UC21.indicateurs`, F clos, zone COORD) : dans
+    `PortfolioBudget` (l. 85-94), le champ facultatif `paidOverrunToExplain?: boolean`, rien d'autre. **Pas dans la session 4a** : même
+    relance, même condition que CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
   - **CH-170** — `src/core/documents/dashboard-print.ts` (BAO-16, actif ; annonce P-6 au journal de BAO-16) : dans le tableau des
     alertes du budget (l. 196), le libellé « Dépassement à expliquer » pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil
     d'alerte ». Rien d'autre ; rejoue les essais `bao-16-*` du tableau de bord (dont l'essai d'égalité de `bao8-classeur-egalite`).
@@ -1001,10 +1010,10 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
   - intégration en équipe : compte qui ne lit pas la ligne en dépassement → aucune alerte de dépassement, ni dans `finance.budget`
     ni dans l'export du tableau de bord ; compte qui la lit → l'alerte, nommée « Dépassement à expliquer » dans les deux exports ;
     réponse identique avec et sans taux saisis ; `portfolio-bench.test.ts` vert (égalité des messages) ; **lecteur partiel au
-    portefeuille** (compte qui ne lit pas tous les éléments du projet) : aucune alerte de dépassement dans `portfolio.overview`, ni
-    marque ; lecteur de tout le projet : l'alerte, `overrun` inchangé ; *(Orchestrateur, moment A, D-269 et D-270.)*
-  - unit-web : la marque « Dépassement à expliquer » de `IndicatorsPanel` présente quand une alerte est reconnue, absente sinon ;
-    *(Orchestrateur, moment A, D-269 et D-270.)*
+    portefeuille** (compte qui ne lit pas tous les éléments du projet) : aucune alerte de dépassement dans `portfolio.overview` (4a),
+    ni marque (avec CH-171, relance de la seconde moitié) ; lecteur de tout le projet : l'alerte, `overrun` inchangé ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - unit-web (avec CH-171, relance de la seconde moitié) : la marque « Dépassement à expliquer » de `IndicatorsPanel` présente quand
+    `paidOverrunToExplain` est vrai, absente sinon ; *(Orchestrateur, moment A, D-269 et D-270.)*
   - unit-web `tests/unit-web/bao8-*.test.ts` : colonnes et libellés nouveaux (« Reste à commander »), dépassement sur la ligne ;
     *(Orchestrateur, moment A, D-269 et D-270.)*
   - e2e `tests/e2e/bao8-budget-complet.spec.ts` recalé : champs choisis au Studio, devis saisi, coût final estimé lu à l'écran et dans
@@ -1014,16 +1023,17 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
     `tests/integration/acces-fuites-listes.test.ts`, `tests/integration/acces-fuites-balayage-complet.test.ts` ;
     *(Orchestrateur, moment A, D-269 et D-270.)*
   - **titre piégé** (unit et unit-web) : une ligne **sans** dépassement dont le titre contient « dépassement à expliquer » → aucune
-    alerte `paid_overrun`, `paidOverrunToExplain` faux, aucune marque au portefeuille, libellé « Seuil d'alerte » ou « Attention »
-    inchangé dans les exports pour ses autres alertes ; *(Orchestrateur, moment A, D-269 et D-270.)*
+    alerte `paid_overrun`, libellé « Seuil d'alerte » ou « Attention » inchangé dans les exports pour ses autres alertes (4a) ;
+    `paidOverrunToExplain` faux et aucune marque au portefeuille (avec CH-171, relance de la seconde moitié) ; *(Orchestrateur, moment A, D-269 et D-270.)*
   - **mutations (au moins trois)** : (1) le devis pris avant le commandé ; (2) le plancher du payé retiré, ou non appliqué à une
     valeur saisie ; (3) `quoteAmountField` retiré de `AMOUNT_FIELDS` ; (4) alerte gardée quand la cause est écrite ; (5) alerte
     ajoutée à `computeBudget` mais pas au portefeuille (`portfolio-bench` rougit) ; (6) colonne cachée quand un type ne suit pas
-    l'engagé ; (7) montant calculé dans le message quand un coût est saisi ; (8) marque du portefeuille absente ; (9) marque reconnue
-    par le texte des alertes (l'essai du titre piégé rougit) ; (10) `paidOverrunToExplain` non remis à `false` pour un lecteur partiel
-    (avec CH-171). *(Orchestrateur, moment A, D-269 et D-270.)*
+    l'engagé ; (7) montant calculé dans le message quand un coût est saisi ; avec CH-171 (relance de la seconde moitié) : (8) marque
+    du portefeuille absente ; (9) marque reconnue par le texte des alertes (l'essai du titre piégé rougit) ; (10)
+    `paidOverrunToExplain` non remis à `false` pour un lecteur partiel. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **Dépendances** : la relance 1 de l'étape 3 est intégrée (`08374e30`, contenu dans `735717ab`) ; 4a part de l'assemblage qui la
-  contient. Le champ `paidOverrunToExplain` et la marque du portefeuille (CH-169) attendent CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
+  contient. La seconde moitié (champ `paidOverrunToExplain`, CH-169, CH-171, CH-172) n'est pas dans la session 4a : une relance de
+  BAO-8 au niveau 3, lancée après le moment C de COORD-FUITES-D268, la livre. *(Orchestrateur, moment A, D-269 et D-270.)*
 
 #### Sous-étape 4b — budget complet et alerte réservée au droit des taux
 
@@ -1110,7 +1120,8 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
   ajouts au § 8). *(Orchestrateur, moment A, D-269.)*
 - **Aucun rôle ni droit changé** ; aucune entrée nouvelle dans `src/core/access/catalog.ts`. Ni `src/backend/modules/access/service.ts`,
   ni `src/backend/modules/finance/service.ts`, ni `core/history.ts`, `backup/audit.ts`, `workspace/session.ts` (relance 1 de
-  `COORD-FUITES-D268`, CH-173 à CH-175). *(Orchestrateur, moment A, D-269 et D-270.)*
+  `COORD-FUITES-D268`, CH-173 à CH-175) ; seule exception, pour la relance de la seconde moitié et non pour 4a, 4b ou 4c : la ligne
+  de CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
 - Aucune décision métier prise par la session : les règles de D-269 et D-270 et les choix de la coordination écrits ici s'appliquent
   tels quels ; un cas nouveau, non écrit, va en question au propriétaire dans le journal, sans être tranché. *(Orchestrateur, moment A, D-269 et D-270.)*
 - Fin de chaque sous-étape : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`,
@@ -1121,7 +1132,7 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
 - **BAO-8 étape 3, relance 1** : intégrée dans `integ-g61` (`08374e30`, contenu dans `735717ab`) ; l'étape 4 part d'un assemblage
   qui la contient ; ses demandes D11 à D14 restent à la coordination. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **COORD-FUITES-D268** : le code de sa relance 1 est dans l'intégration (`735717ab`), sa relecture est en cours et une relance 2
-  suit. Rien ne lui est pris ; CH-179 et CH-171 attendent son **moment C** (relances 1 et 2 relues, vérifiées et intégrées), pas la
+  suit. Rien ne lui est pris ; CH-179, et la relance de BAO-8 qui livrera CH-169, CH-171 et CH-172, attendent son **moment C** (relances 1 et 2 relues, vérifiées et intégrées), pas la
   seule présence du code ; la correction de BAO-8-D12 (total prévu d'un lecteur partiel, zone `access`) est faite par la coordination hors de
   BAO-8, et le budget complet d'un lecteur partiel en dépend. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **BAO-10** : date de commande et **date de paiement** des factures, demande **BAO-8-D15** (recopiée dans la fiche BAO-10, P-9) ; son
@@ -1131,6 +1142,9 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
 - **Portefeuille (F, clos ; COORD)** : passages CH-180 sur `indicators.ts` et CH-169 sur `IndicatorsPanel.tsx` ; **BAO-7** a un accord
   sur `IndicatorsPanel.tsx` (colonne « Météo ») : annonce P-6 à son journal. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **BAO-16** : passage CH-170 sur `dashboard-print.ts` (libellé de l'alerte), annoncé au journal de BAO-16. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Note, rien d'attribué à BAO-8** : le booléen existant `overrun` de `PortfolioBudget` est rendu à un lecteur partiel par
+  `filterPortfolioOverview` (`access/service.ts` l. 2317) alors qu'il compte les lignes non lues (`indicators.ts` l. 350) ; la
+  coordination le corrige dans la relance 3 de COORD-FUITES-D268, de la famille de BAO-8-D12. *(Orchestrateur, moment A, D-269 et D-270.)*
 - **BAO-4** : le réalisé valorisé reste sans source (BAO-8-D8) ; il n'entre pas dans le budget complet. *(Orchestrateur, moment A, D-269.)*
 
 ### Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
@@ -1151,8 +1165,9 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   - `BudgetOutlook` : commentaire l. 202 réécrit ; *(Orchestrateur, moment A, D-269 et D-270.)*
   - `BudgetAlert` : `kind?: 'paid_overrun'` (l'alerte de dépassement reste une alerte de ligne ordinaire, `warning`, avec
     `itemId`), seule façon de la reconnaître (jamais par son texte). *(Orchestrateur, moment A, D-269 et D-270.)*
-- `src/core/contracts/api/portfolio.ts` (F, clos ; COORD), 4a, avec CH-171 : `PortfolioBudget.paidOverrunToExplain?: boolean` (une
-  ligne comptée du projet a un dépassement payé non expliqué ; remis à `false` par le filtre pour un lecteur partiel). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `src/core/contracts/api/portfolio.ts` (F, clos ; COORD), passage CH-172, par la relance de la seconde moitié (après le moment C de
+  COORD-FUITES-D268) : `PortfolioBudget.paidOverrunToExplain?: boolean` (une ligne comptée du projet est « dépassement à expliquer » ;
+  remis à `false` par le filtre pour un lecteur partiel, CH-171). *(Orchestrateur, moment A, D-269 et D-270.)*
 - `finance.ts`, 4b : `BudgetOutlookResources.alerts?: BudgetOutlookAlert[]` (seulement à l'état `shown`) ; `complete` = somme des coûts
   finaux estimés + coût prévu des ressources (commentaire l. 195 réécrit ; **sens changé**, à dire au journal § 8). *(Orchestrateur, moment A, D-269 et D-270.)*
 - `finance.ts`, 4c : *(Orchestrateur, moment A, D-269.)*
@@ -1833,3 +1848,11 @@ Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; 
   portefeuille est reconnue par une donnée (`PortfolioBudget.paidOverrunToExplain`), jamais par le texte ; ce champ demande que le
   filtre du portefeuille le remette à `false` pour un lecteur partiel (CH-171, à résoudre, après le moment C de COORD-FUITES-D268),
   et n'est livré qu'avec lui ; essai du titre piégé. Seul CH-172 reste libre. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination, moment A de D-269 et D-270 : derniers points de la vérification finale (`741c8deb`)
+
+- Vérification finale (niveau 3) « conforme avec réserves », aucun bloquant, étape lançable. **s1** : l'ajout au contrat du
+  portefeuille reçoit CH-172 ; aucun numéro de CH-169 à CH-172 ne reste libre. **s2** : la seconde moitié (champ
+  `paidOverrunToExplain`, CH-169, CH-171, CH-172) est livrée par une relance de BAO-8 au niveau 3, après le moment C de
+  COORD-FUITES-D268, pas par la session 4a ; essais et mutations qui en dépendent marqués « avec CH-171 ». **s3** : un seul sens
+  pour le booléen de `BudgetLineLite` : « dépassement à expliquer ». Note sur `overrun` (relance 3 de COORD-FUITES-D268). *(Orchestrateur, moment A, D-269 et D-270.)*
