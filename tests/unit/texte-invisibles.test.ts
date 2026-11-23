@@ -109,8 +109,8 @@ describe('hasInvisibleChar — suites d’emoji bien formées (D-267, réponse 5
       expect(hasInvisibleChar(flag), JSON.stringify(flag)).toBe(false);
     }
   });
-  it('drapeau de subdivision de 1 à 6 étiquettes, chiffres compris, admis ; deux drapeaux à la suite admis', () => {
-    for (const code of ['a', 'fr75', 'usca', 'gbsct9']) expect(hasInvisibleChar(subdivision(code)), code).toBe(false);
+  it('drapeau de subdivision de 3 à 6 étiquettes, chiffres compris, admis ; deux drapeaux à la suite admis', () => {
+    for (const code of ['fr7', 'fr75', 'usca', 'gbsct9']) expect(hasInvisibleChar(subdivision(code)), code).toBe(false);
     expect(hasInvisibleChar(`${subdivision('gbeng')}${subdivision('gbsct')}`)).toBe(false);
   });
   it('paire d’indicateurs régionaux 🇫🇷 et teinte 👍🏽 admises', () => {
@@ -121,6 +121,13 @@ describe('hasInvisibleChar — suites d’emoji bien formées (D-267, réponse 5
     for (const bad of ['\u{e0067}', '\u{e007f}', 'a\u{e0067}\u{e007f}', '\u{1f3f3}\u{e0067}\u{e0062}\u{e007f}', '\u{1f600}\u{e0067}\u{e007f}']) {
       expect(hasInvisibleChar(bad), JSON.stringify(bad)).toBe(true);
     }
+  });
+  it('1 ou 2 étiquettes (une région de deux lettres et une subdivision au moins sont requises, UTS #51) : refusé', () => {
+    for (const code of ['a', 'fr']) expect(hasInvisibleChar(subdivision(code)), code).toBe(true);
+  });
+  it('U+20E3 hors d’une touche reste admis (marque visible, décision d’ORCH D-268)', () => {
+    expect(hasInvisibleChar('a\u20e3')).toBe(false);
+    expect(hasInvisibleChar('Étape\u20e3')).toBe(false);
   });
   it('plus de 6 étiquettes, sans U+E007F, sans étiquette, fin doublée, étiquette hors lettres et chiffres : refusé', () => {
     expect(hasInvisibleChar(subdivision('gbengxy'))).toBe(true);
