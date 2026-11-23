@@ -160,7 +160,14 @@ describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
       name: 'Budget',
       permissions: [{ grant: { kind: 'capability', method: 'finance.budget' }, scope: { kind: 'workspace' } }],
     });
+    // COORD-FUITES-D268, relance 4 (m2 b, CH-204) : le coût prévu n'est rendu qu'à un compte qui lit chaque élément du projet —
+    // Zoé lit donc les éléments des deux projets ; seul le droit sur le budget distingue toujours A de B.
+    const items = await app.call('access.createRole', {
+      name: 'Éléments',
+      permissions: [{ grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } }],
+    });
     await app.call('access.assign', { accountId: zoe.id, roleId: compare.id, scope: { kind: 'workspace' } });
+    await app.call('access.assign', { accountId: zoe.id, roleId: items.id, scope: { kind: 'workspace' } });
     await app.call('access.assign', { accountId: zoe.id, roleId: budget.id, scope: { kind: 'project', projectId: a.id } });
     await app.call('access.selectAccount', { accountId: zoe.id });
     expect((await app.call('baselines.compare', { projectId: a.id, baselineId: refA.id })).budget).toMatchObject({ baseline: { planned: 1000 } });
