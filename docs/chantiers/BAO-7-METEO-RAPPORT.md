@@ -820,3 +820,5 @@ lancées.
   `src/renderer/features/portfolio/IndicatorsPanel.tsx`, où BAO-7 a un accord pour sa colonne « Météo » : dans la cellule du budget
   seulement (l. 245-259), une marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand une alerte du budget est
   reconnue par `isPaidOverrunAlert` (D-270, réponse 11). Aucune autre ligne ; la colonne « Météo » n'est pas touchée. *(Orchestrateur, moment A, D-269 et D-270.)*
+  Reprise (contre-relecture) : la marque est reconnue par la donnée `PortfolioBudget.paidOverrunToExplain` (`b.paidOverrunToExplain`),
+  jamais par le texte des alertes ; elle n'est livrée qu'avec CH-171 (filtre du portefeuille, coordination). *(Orchestrateur, moment A, D-269 et D-270.)*
