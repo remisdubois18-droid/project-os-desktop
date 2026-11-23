@@ -234,6 +234,10 @@ const ENTITY_READS: Record<string, { method: string; on: 'target' | 'project' }>
 const neutralReadMessage = (rule: CapabilityRule, account: AccessAccount) =>
   `Opération refusée : « ${rule.label} » (${rule.method}) — élément introuvable, ou que le compte « ${account.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`;
 
+/** Refus neutre d'un fichier source (relance 2, D7) : un seul texte, que l'élément du chemin existe sans être lu ou qu'il n'existe pas. */
+const neutralSourceMessage = (param: string, account: AccessAccount | null) =>
+  `Opération refusée : le fichier source (${param}) dépend d’un élément introuvable, ou que le compte${account ? ` « ${account.name} »` : ''} ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`;
+
 /** Règles dont la cible est un projet nommé par l'appel (fuite 2). */
 const PROJECT_TARGET_KINDS: ReadonlySet<TargetRule['kind']> = new Set(['project', 'optionalProject', 'newItem']);
 
@@ -1197,6 +1201,7 @@ export class AccessService {
     let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
     let refusedTarget = target;
     let fileRefusal = false;
+    let sourceParam = '';
     let fullViewRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
@@ -1247,6 +1252,7 @@ export class AccessService {
         };
         refusedTarget = fileTarget;
         fileRefusal = true;
+        sourceParam = param;
         break;
       }
     }
@@ -1268,6 +1274,18 @@ export class AccessService {
     // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
     if (!fileRefusal && !fullViewRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     const target_ = refusedTarget;
+    // Relance 2 de COORD-FUITES-D268 (D7) : refus « fichier source » — le compte ne lit pas le fichier (aucune lecture de l'élément
+    // dont il dépend, `fileReading`) : une seule réponse, que l'élément du chemin existe ou non, comme pour m10 — ni projet, ni
+    // identifiant, ni « fichier sans élément connu ». La trace garde la cible réelle et le vrai motif, avec la marque « refus neutre ».
+    if (fileRefusal) {
+      this.recordDenial(rule, target_, account, decision.message, true);
+      throw new PosError('FORBIDDEN', neutralSourceMessage(sourceParam, account), {
+        capability: method,
+        label: rule.label,
+        account: account ? { id: account.id, name: account.name } : null,
+        projectId: null,
+      });
+    }
     // Fuite 4 de COORD-FUITES-D268 : règle de cible d'élément, cible non lue de façon prouvée (existante ou non) — une seule
     // réponse par nature : texte neutre pour une lecture, refus « LIRE » pour une écriture ; ni projet, ni identifiant, ni type.
     // La trace garde la cible réelle et le vrai message, avec la marque « refus neutre » (retirée à la lecture, `filterHistoryEvents`).

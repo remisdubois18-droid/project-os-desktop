@@ -175,7 +175,9 @@ describe('revue R3 K — R2-K-5 : fichiers sources des autres méthodes (non tes
     const traces = (await app.call('history.list', { entityId: 'meetings.addAttachment' })).map((e) => `${e.projectId === beta.id ? 'Bêta' : e.projectId === alpha.id ? 'Alpha' : e.projectId}`);
     console.log('REVUE3-T5 message :', msg, '\nREVUE3-T5 détails :', JSON.stringify(details), '\nREVUE3-T5 refus tracé dans :', traces);
     // R3-K-4, K-10 (a) : ni le nom ni l'identifiant du projet que Wes ne touche pas ; la trace garde le projet réel.
-    expect(msg).toContain('dépend d’un élément que le compte « Wes » ne peut pas lire (le projet « (projet non visible) »)');
+    // COORD-FUITES-D268, relance 2 (D7) : texte neutre — le même que l'élément du chemin existe ou non, sans « (projet non visible) ».
+    expect(msg).toContain('dépend d’un élément introuvable, ou que le compte « Wes » ne lit pas');
+    expect(msg).not.toContain('projet');
     expect(msg).not.toContain('Bêta');
     expect(details).toMatchObject({ projectId: null });
     expect(JSON.stringify(details)).not.toContain(beta.id);
