@@ -23,6 +23,8 @@ import {
   RECOMMENDED_BUDGET_TYPE,
 } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { dashboardExportPlan, dashboardPrintDocument } from '../../src/core/documents/dashboard-print';
 
 const base: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao8.cout', version: '1.0.0' });
 
@@ -240,6 +242,33 @@ describe('4a — dépassement à expliquer', () => {
     const doc = budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' }).doc;
     const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes'))!;
     expect(alertes.rows.map((r) => r[0])).toEqual(['Dépassement à expliquer']);
+  });
+
+  it('export du tableau de bord (CH-170) : « Dépassement à expliquer » par kind ; titre piégé : « Seuil d’alerte » inchangé', () => {
+    const s = run(method(), [
+      item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'demande', 'Licences'),
+      item('B-8', { montant_prevu: 100, montant_engage: 50, montant_realise: 0 }, 'demande', 'Ligne — dépassement à expliquer (coût 1 €)'),
+      item('B-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement à expliquer'),
+    ]);
+    const plan = dashboardExportPlan({ def: base, moduleData: {}, overlay: null, methodVersion: '1' });
+    const doc = dashboardPrintDocument({
+      projectName: 'P',
+      projectCode: null,
+      today: '2026-11-23',
+      projectActive: true,
+      def: base,
+      cockpit: computeCockpit(base, [], '2026-11-23'),
+      items: [],
+      cards: plan.cards,
+      omitted: plan.omitted,
+      footer: 'f',
+      budget: s,
+    } as Parameters<typeof dashboardPrintDocument>[0]);
+    const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes du budget'))!;
+    expect(alertes.rows).toEqual([
+      ['Dépassement à expliquer', `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (coût ${money(500)})`],
+      ['Seuil d’alerte', 'B-9 « Autre — dépassement à expliquer » : montant engagé ou réalisé sans montant prévu.'],
+    ]);
   });
 });
 
