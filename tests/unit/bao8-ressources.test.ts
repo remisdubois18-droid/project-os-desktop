@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { budgetExportDocument, computeBudget, resolveFinanceConfig, resourcesOutlook, resourcesReadable, withRecommendedFinance, withResourcesOutlook } from '../../src/core/finance';
+import { budgetExportDocument, computeBudget, resolveFinanceConfig, resourceCostForBudget, resourcesOutlook, resourcesReadable, withRecommendedFinance, withResourcesOutlook } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import type { PeopleDirectory } from '../../src/core/people';
 import type { StoredRate } from '../../src/core/resources';
@@ -144,6 +144,61 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
       const r = resourcesOutlook({ cost, currency: '€', planned: 2000 });
       expect(r.valuedActual).toEqual({ value: null, message: 'Réalisé valorisé non relié dans cette version.' });
     }
+  });
+});
+
+describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.project` (m1), lecture en panne (m2), phrases (m3)', () => {
+  const zero = { cost: 0, load: 0, unratedLoad: 0 };
+  it('m1 — sans le droit des taux : toujours `null` (donc « non montré (droit) »), que la charge soit configurée ou non', () => {
+    expect(resourceCostForBudget({ rateAccess: false, configured: false, cost: null })).toBeNull();
+    expect(resourceCostForBudget({ rateAccess: false, configured: true, cost: null })).toBeNull();
+    // Même un coût présent par erreur n'est pas pris sans le droit.
+    expect(resourceCostForBudget({ rateAccess: false, configured: true, cost: costOf(actions(), RATES) })).toBeNull();
+    for (const configured of [true, false]) expect(resourcesOutlook({ cost: resourceCostForBudget({ rateAccess: false, configured, cost: null }), currency: '€', planned: 2000 }).status).toBe('hidden');
+  });
+
+  it('m1 — avec le droit des taux et une méthode qui ne configure pas la charge : état `not_configured`, aucun montant', () => {
+    const cost = resourceCostForBudget({ rateAccess: true, configured: false, cost: null });
+    expect(cost).toEqual({ configured: false, unit: '', total: zero, remaining: zero });
+    const r = resourcesOutlook({ cost, currency: '€', planned: 2000 });
+    expect(r.status).toBe('not_configured');
+    expect(r.message).toBe('Coût des ressources non calculé : la méthode de ce projet ne configure pas la charge.');
+    expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+    expect(JSON.stringify(r)).not.toMatch(/\d\s€/);
+  });
+
+  it('m1 — avec le droit et la charge configurée : les deux totaux et l’unité, rien d’autre du coût reçu', () => {
+    const cost = resourceCostForBudget({ rateAccess: true, configured: true, cost: costOf(actions(), RATES) })!;
+    expect(Object.keys(cost).sort()).toEqual(['configured', 'remaining', 'total', 'unit']);
+    expect(cost.total).toEqual({ cost: 4800, load: 12, unratedLoad: 0 });
+    expect(JSON.stringify(cost)).not.toMatch(/PERS|marie|paul|450|300/);
+    // Droit accordé mais coût absent (ne devrait pas arriver) : choix prudent, « non montré ».
+    expect(resourceCostForBudget({ rateAccess: true, configured: true, cost: null })).toBeNull();
+  });
+
+  it('m2 — lecture en panne : état `unavailable`, phrase distincte de « (droit) », aucun montant, quel que soit le coût passé', () => {
+    for (const cost of [null, costOf(actions(), RATES)]) {
+      const r = resourcesOutlook({ cost, unavailable: true, currency: '€', planned: 2000 });
+      expect(r.status).toBe('unavailable');
+      expect(r.message).toBe('Coût des ressources non lu : sa lecture a échoué.');
+      expect(r.message).not.toMatch(/droit/);
+      expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+      for (const e of r.explanations) expect(e.value, e.key).toBeNull();
+      expect(JSON.stringify(r)).not.toMatch(/\d\s€|PERS|450|300/);
+    }
+    const s = withResourcesOutlook(summary(), null, { unavailable: true });
+    expect(s.outlook!.resources!.status).toBe('unavailable');
+    expect(withResourcesOutlook(summary(), null).outlook!.resources!.status).toBe('hidden');
+  });
+
+  it('m3 — phrases exactes : le coût porte sur les éléments que le compte lit ; le total prévu des lignes, sur toutes les lignes du projet', () => {
+    const r = resourcesOutlook({ cost: costOf(actions(), RATES), currency: '€', planned: 2000 });
+    const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
+    expect(text('resources_cost')).not.toMatch(/total du projet seulement/);
+    expect(text('resources_cost')).toBe(
+      'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800 € pour 12 j de charge. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.',
+    );
+    expect(text('budget_complete')).toMatch(/^Total prévu des lignes \+ coût prévu des ressources : 2 000 € \+ 4 800 € = 6 800 €\. Le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les éléments que votre compte lit\. Montré à part : /);
   });
 });
 

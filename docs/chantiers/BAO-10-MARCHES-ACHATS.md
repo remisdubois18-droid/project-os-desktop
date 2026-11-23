@@ -355,15 +355,17 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au coordinateur ».
   - **Faite le 2026-11-20** (BAO-10) : `procurementCockpitFigures` dans `src/core/procurement/screen.ts` ; voir Demande 8.
 
-- **BAO-8-D11 (de BAO-8, étape 4, D-269)** — **date des pièces dans le raccord au budget**, pour que le réel par année du budget
-  vienne des dates des commandes et des factures (D-269, réponse 11). Dans les fichiers de BAO-10 seulement : `ProcurementFeedSource`
-  (`src/core/contracts/api/procurement.ts` l. 253) reçoit `date: string | null` (champ `dateField` du type de la pièce, déjà lu par
-  `compute.ts` l. 163-174) ; `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 34) la remplit ; `toBudgetExtra`
-  (l. 69-73) transmet `kind`, `amount` et `date` de chaque source ; la copie de `BudgetExtra` (`procurement.ts` l. 284) suit la forme
-  de BAO-8. Totaux et explications du raccord inchangés ; essai `tests/unit/bao10-raccord-budget.test.ts` complété. Si le propriétaire
-  répond à la question 8 de BAO-8 qu'un paiement a sa propre date : `paymentDateField?` facultatif sur le type de facture. Le
-  branchement dans la lecture du budget n'est pas demandé ici (CH-172, après `COORD-FUITES-D268`). Source :
-  `docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4 » et « Demandes au coordinateur ». *(Orchestrateur, moment A, D-269.)*
+- **BAO-8-D15 (de BAO-8, étape 4, D-269 et D-270)** — **dates des pièces dans le raccord au budget**, pour que le réel par année
+  du budget vienne des dates des commandes et des **paiements** (D-269, réponse 11 ; D-270, réponses 3, 4 et 6 : une facture compte
+  dans le payé de l'année de sa date de paiement ; sans date de paiement, elle reste dans le commandé). Dans les fichiers de BAO-10
+  seulement : (1) un champ facultatif `paymentDateField` (champ `date`, « date de paiement ») sur le type de **facture**
+  (`ProcurementPieceTypeConfig`, `src/core/contracts/api/procurement.ts` l. 63-80), contrôlé comme `dateField`, lu dans le résumé
+  (`ProcurementPieceRow.paidDate`, à côté de `date` l. 191) et montré dans l'onglet ; (2) `ProcurementFeedSource` (l. 253) reçoit
+  `date` et `paidDate` (`null` : pas encore payée), remplis par `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 34) ;
+  (3) `toBudgetExtra` (l. 69-73) transmet `kind`, `amount`, `date` et `paidDate`, et la copie de `BudgetExtra` (l. 284) suit la forme
+  de BAO-8. Totaux et explications du raccord inchangés ; essais `tests/unit/bao10-raccord-budget.test.ts` et
+  `tests/unit/bao10-config.test.ts` complétés. Le branchement dans la lecture du budget n'est pas demandé ici (CH-179, après
+  `COORD-FUITES-D268`). Source : `docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4 » et « Demandes au coordinateur ». *(Orchestrateur, moment A, D-269 et D-270.)*
 
 ## Questions au propriétaire
 
@@ -556,9 +558,10 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     horizon commun de 3 jours de travail (question 4) ; pas d'essai unit-web propre de l'encart (rendu inchangé, couvert par
     l'e2e) ; `raid-rappels.test.ts` rouge tant que la Demande 6 n'est pas traitée.
 
-- 2026-11-23 — **annonce P-6 (D-269, moment A, ORCH)** : BAO-8 (étape 4, sous-étape 4c) lira la date des pièces dans le
-  paramètre `extra` de `computeBudget` ; demande BAO-8-D11 recopiée dans « Demandes reçues » (P-9). Aucun fichier de BAO-10 n'est
-  modifié par BAO-8 ; la question 1 de cette fiche (pièces à côté de la saisie) reste ouverte et rejoint la question 11 de BAO-8. *(Orchestrateur, moment A, D-269.)*
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : BAO-8 (étape 4, sous-étape 4c) lira dans le paramètre `extra`
+  de `computeBudget` la date des commandes et la date de paiement des factures ; demande BAO-8-D15 (d'abord numérotée D11, renumérotée :
+  D11 à D14 sont des demandes de la relance 1 de l'étape 3 de BAO-8) recopiée dans « Demandes reçues » (P-9). Aucun fichier de BAO-10
+  n'est modifié par BAO-8 ; la question 1 de cette fiche (pièces à côté de la saisie) reste ouverte. *(Orchestrateur, moment A, D-269 et D-270.)*
 
 ## Bilan de session (2026-11-19)
 
