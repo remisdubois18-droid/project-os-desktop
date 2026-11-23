@@ -1,7 +1,14 @@
 /**
- * COORD-FUITES-D268, relance 4, point D16 (b) (UC-08) contre le vrai serveur — les autres événements que le module `access`
- * inscrit dans l'historique d'un projet (attribution et retrait d'un rôle de portée « projet ») ne sont pas une activité du
- * projet : comme la trace d'un refus (relance 3), ils ne rendent pas une migration de méthode non annulable. Attendus en dur.
+ * COORD-FUITES-D268, point D16 (b) (UC-08) contre le vrai serveur — **constat**, pas une correction. Le module `access` inscrit
+ * trois sortes d'événements dans l'historique d'un projet : la trace d'un refus (`access_denial`), l'attribution ou le retrait
+ * d'un rôle de portée « projet », partage compris (`access_assignment`), et le changement de propriétaire
+ * (`access.owner_changed`, sur la fiche du projet). Seule la trace d'un refus est sortie du compte d'activité d'une migration
+ * (relance 3) : ce n'est pas un geste. Les deux autres sont des gestes volontaires d'administration : ils rendent la migration
+ * non annulable, comme toute activité du projet.
+ *
+ * Relance 4 : ces essais attendaient l'inverse pour `access_assignment` (correction CH-203). Relance 5 (choix de la
+ * coordination, CH-207) : correction retirée — la règle « annulable tant que rien n'a été fait dans le projet » n'est pas une
+ * fuite et ne se change pas sans décision du propriétaire (question Q2 de la fiche). Attendus en dur.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,26 +41,36 @@ async function world() {
 
 const code = (p: Promise<unknown>) => p.then(() => 'OK', (e: { code: string }) => e.code);
 
-describe('COORD-FUITES-D268, relance 4, D16 (b) — une attribution de rôle sur le projet ne rend pas une migration non annulable', () => {
-  it('rôle attribué puis retiré sur Alpha après la migration : deux événements dans l’historique du projet, migration toujours annulable, annulation réussie', async () => {
+describe('COORD-FUITES-D268, D16 (b), constat — un geste d’administration des droits sur le projet rend une migration non annulable', () => {
+  it('rôle de portée « projet » attribué après la migration : un événement dans l’historique du projet, migration non annulable, annulation refusée', async () => {
     const w = await world();
     expect(await w.revertible()).toBe(true);
-    const assignment = await w.a.call('access.assign', { accountId: w.tom.id, roleId: w.role.id, scope: { kind: 'project', projectId: w.alpha.id } });
+    await w.a.call('access.assign', { accountId: w.tom.id, roleId: w.role.id, scope: { kind: 'project', projectId: w.alpha.id } });
+    // L'événement est bien inscrit dans l'historique du projet (sinon l'essai ne prouverait rien).
     expect(w.projectEvents()).toEqual(['access.assigned']);
-    expect(await w.revertible()).toBe(true);
-    await w.a.call('access.unassign', { id: assignment.id });
-    // Les deux événements sont bien inscrits dans l'historique du projet (sinon l'essai ne prouverait rien).
-    expect(w.projectEvents()).toEqual(['access.assigned', 'access.unassigned']);
+    expect(await w.revertible()).toBe(false);
+    expect(await code(w.a.call('projects.revertMigration', { id: w.alpha.id, rev: await w.rev(), migrationId: w.migrated.migration.id }))).toBe('CONFLICT');
+  }, 60_000);
+
+  it('projet partagé en lecture après la migration (« Partager un projet ») : même constat', async () => {
+    const w = await world();
+    await w.a.call('access.shareProject', { projectId: w.alpha.id, accountId: w.tom.id, level: 'read' });
+    expect(w.projectEvents()).toEqual(['access.assigned']);
+    expect(await w.revertible()).toBe(false);
+  }, 60_000);
+
+  it('propriétaire du projet changé après la migration : même constat (`access.owner_changed`)', async () => {
+    const w = await world();
+    await w.a.call('access.transferProjectOwner', { projectId: w.alpha.id, newOwnerId: w.tom.id, formerAccess: 'write', motif: 'Passage de relais' });
+    expect(w.projectEvents()).toContain('access.owner_changed');
+    expect(await w.revertible()).toBe(false);
+  }, 60_000);
+
+  it('témoin : sans aucun geste après la migration, elle est annulable et l’annulation réussit', async () => {
+    const w = await world();
+    expect(w.projectEvents()).toEqual([]);
     expect(await w.revertible()).toBe(true);
     const reverted = await w.a.call('projects.revertMigration', { id: w.alpha.id, rev: await w.rev(), migrationId: w.migrated.migration.id });
     expect(reverted.methodVersion).toBe('1.3.0');
-  }, 60_000);
-
-  it('témoin : une vraie modification du projet après l’attribution rend la migration non annulable (inchangé)', async () => {
-    const w = await world();
-    await w.a.call('access.assign', { accountId: w.tom.id, roleId: w.role.id, scope: { kind: 'project', projectId: w.alpha.id } });
-    await w.a.call('items.create', { projectId: w.alpha.id, typeKey: 'action', title: 'Après la migration' });
-    expect(await w.revertible()).toBe(false);
-    expect(await code(w.a.call('projects.revertMigration', { id: w.alpha.id, rev: await w.rev(), migrationId: w.migrated.migration.id }))).toBe('CONFLICT');
   }, 60_000);
 });
