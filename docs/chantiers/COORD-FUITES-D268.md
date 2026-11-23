@@ -1017,3 +1017,14 @@ Règles communes (vague D-268, 2026-11-23) :
     sur une application empaquetée ni sur un point de synchronisation réel ; rien n'est intégré à `claude/scr-integration`.
   - **Ouvert** : demandes D9 (fuite restante des points d'avancement), D10 (deux essais rouges venus de BAO-8), D11, D12 (ordre
     d'intégration avec BAO-8), et les inscriptions (registre, contrat du port, CH-181 à CH-186) ; aucune question au propriétaire.
+- 2026-11-23 — **relance 3** (consignes d'ORCH recopiées plus haut ; tête de départ `a8e2a6c5`). *(Session COORD-FUITES-D268, relance 3.)*
+  - **B1 — attentes d'essais existants à adapter (CH-195), liste écrite avant de les modifier.** Le rejeu des 71 fichiers qui
+    lisent le portefeuille, après la correction, montre des attentes de l'ancien comportement : elles attendaient le résumé
+    **neutre** du dernier événement brut (« Création d'un lien », « Modification », « Activité »…) pour un compte à qui
+    l'historique ne rend pas cet événement ; la dernière activité est maintenant le dernier événement que l'historique lui garde.
+    1. `tests/integration/sec-portfolio-activite.test.ts` — huit attentes (l. 84, 97, 120 et 122, 134, 170, 229, 237, 248) ;
+    2. `tests/integration/f1a-resume-evenement.test.ts` — une attente (l. 61, compte « Tia ») ;
+    3. `tests/integration/sec-lectures-copie-illisible.test.ts` — une attente (l. 99, compte « Lou ») ;
+    4. `tests/integration/acces-fuites-listes.test.ts` l. 246 (« Activité enregistrée (détail réservé aux lecteurs de
+       l'historique du projet) ») : **non touchée** (consigne d'ORCH : ne pas toucher ce fichier) ; cet essai (« lecteur des
+       modules sans les types concernés… ») est donc rouge **pour une raison nouvelle**, due à B1 — voir la demande D13.

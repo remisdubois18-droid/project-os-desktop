@@ -66,6 +66,7 @@ import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { HISTORY_MODULE_RULE_SERVICE, type HistoryModuleEvent, type HistoryModuleRule } from '../../../core/access/history-module-rule';
+import { provideHistoryLastKept } from '../../../core/access/history-last-kept';
 import { computeBudget, computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
@@ -658,6 +659,8 @@ export class AccessService {
         return this.moduleEventReader(this.load().accounts.find((a) => a.id === accountId && a.active) ?? null);
       },
     }));
+    // Port du dernier événement gardé par l'historique, lu par le portefeuille (relance 3 de COORD-FUITES-D268, B1).
+    provideHistoryLastKept(s, { lastOf: (accountId, projectIds) => this.lastKeptEvents(accountId, projectIds) });
   }
 
   private codeRequirementMode: CodeRequirementMode = 'by-team';
@@ -2327,11 +2330,11 @@ export class AccessService {
     const rows = overview.rows.map((row): PortfolioProjectRow => {
       // Lecteur de chaque objet vivant du projet (portée « projet », ou portées plus étroites qui les couvrent tous) et
       // de son historique : ligne inchangée. Sinon, désignations d'objets illisibles retirées ; alertes budgétaires
-      // retirées si un objet du projet est illisible (textes sans identifiant) ; dernière activité neutre sans
-      // « Lire l'historique » sur le projet.
+      // retirées si un objet du projet est illisible (textes sans identifiant). La dernière activité n'est plus retouchée ici
+      // (relance 3 de COORD-FUITES-D268, B1) : le module la calcule sur le dernier événement que le filtre de l'historique garde
+      // au compte (`lastKeptEvents`, par le port) — sans « Lire l'historique », aucun événement n'est gardé, donc aucune activité.
       const allItems = entire.has(row.projectId) || this.readsAllLiveItems(account, row.projectId);
-      const history = this.decideFor('history.list', { projectId: row.projectId }, account).allowed;
-      if (allItems && history) return row;
+      if (allItems) return row;
       const milestone = row.nextMilestone.applicable ? row.nextMilestone.value : null;
       return {
         ...row,
@@ -2347,7 +2350,6 @@ export class AccessService {
             ? { ...row.nextMilestone, value: { ...milestone, label: `Jalon porté par un ${NEUTRAL_ELEMENT}`, date: null, late: false, item: null } }
             : row.nextMilestone,
         budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [] } } : row.budget,
-        lastActivity: row.lastActivity && !history ? { ...row.lastActivity, summary: 'Activité enregistrée (détail réservé aux lecteurs de l’historique du projet)' } : row.lastActivity,
       };
     });
     return { ...overview, rows };
@@ -2833,6 +2835,24 @@ export class AccessService {
       kept.push(...this.filterHistoryEvents(account, batch));
     }
     return kept.length > limit ? kept.slice(0, limit) : kept;
+  }
+
+  /**
+   * Dernier événement de chaque projet que l'historique garde au compte (COORD-FUITES-D268, relance 3, B1 ; port
+   * `HISTORY_LAST_KEPT_SERVICE`, lu par la « Dernière activité » du portefeuille) : exactement le premier événement de
+   * `history.list({ projectId, limit: 1 })` tel que `completedHistoryPage` le rend — même filtre, même réduction, aucune seconde
+   * règle. Hors équipe : `null` (rien n'est filtré). Projet sans événement gardé : absent de la table.
+   */
+  private lastKeptEvents(accountId: string | null, projectIds: readonly string[]): Map<string, HistoryEvent> | null {
+    if (!this.isTeam()) return null;
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    const out = new Map<string, HistoryEvent>();
+    for (const projectId of projectIds) {
+      const params: HistoryListParams = { projectId, limit: 1 };
+      const [last] = this.completedHistoryPage(account, this.s.history.list(params), params);
+      if (last) out.set(projectId, last);
+    }
+    return out;
   }
 
   /**
