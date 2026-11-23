@@ -132,6 +132,10 @@ describe('BAO-8 4a — dépassement à expliquer : compte qui lit la ligne', () 
     const after = await w.a.call('finance.budget', { projectId: w.projectId });
     expect(after.alerts).toEqual(before.alerts);
     expect(paidOverruns(after)).toHaveLength(1);
+    // Tout le reste de la réponse (lignes, dépassement, totaux, prévision) est identique ; seul le coût des ressources
+    // (`outlook.resources`, étape 3, 4b) dépend des taux.
+    const sansRessources = (s: BudgetSummary) => ({ ...s, outlook: { ...s.outlook!, resources: undefined } });
+    expect(sansRessources(after)).toEqual(sansRessources(before));
   });
 });
 
