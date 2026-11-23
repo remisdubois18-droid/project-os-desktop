@@ -156,6 +156,17 @@ export class ReportService {
   }
 
   /**
+   * Totaux du budget gardés avec un point (cliché pris par son créateur, jamais recalculé) et ligne d'écart du budget : rendus
+   * seulement à un compte qui lit **tout le projet** — « Lire le budget » et la liste des éléments accordés sur le projet sans
+   * restriction (décisions à blanc). COORD-FUITES-D268, relance 3, D9 (CH-189) : un lecteur partiel du budget y lisait les totaux
+   * du projet entier, lignes non lues comprises. Limite : un compte qui lit chaque ligne par des portées étroites (type, élément)
+   * ne les reçoit pas non plus (côté prudent ; `finance.budget` lui rend le budget recalculé du jour).
+   */
+  private readsStoredBudget(projectId: string): boolean {
+    return this.may('finance.budget', projectId) && this.may('items.list', projectId);
+  }
+
+  /**
    * Éléments que le compte de l'appel lit **maintenant** dans le projet : `items.list` sous ses droits (résultat filtré par le
    * contrôle d'accès). Lecture de tout le projet décidée à blanc ; sinon, les seuls types qu'il lit (`typeKeys`, décision à blanc
    * par type de la méthode du projet) ; sinon rien. Limite écrite : une lecture accordée seulement sous une règle (« @moi »)
@@ -199,12 +210,12 @@ export class ReportService {
 
   private async full(r: Row): Promise<ProgressReport> {
     const readable = await this.readableIds(r.project_id);
-    // Référence et totaux du budget : rendus seulement au lecteur qui lit les références ou le budget (décision à blanc).
+    // Référence : rendue seulement au lecteur qui lit les références (décision à blanc) ; totaux du budget : `readsStoredBudget`.
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
       baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
-      budget: this.may('finance.budget', r.project_id) ? storedBudget(r) : null,
+      budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
     };
   }
 
@@ -276,7 +287,7 @@ export class ReportService {
       }
     }
     const budget = storedBudget(r);
-    if (sections.includes('budget') && budget && this.may('finance.budget', project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
+    if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
     const cur = storedSnapshot(r);
     const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
