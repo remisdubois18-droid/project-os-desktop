@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-8-budget-complet`
 - **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
   seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) livrée sur la branche le 2026-11-22 (relance D-267), non intégrée ; reste : étape 3 (coût des ressources et réalisé valorisé, niveau 3, après BAO-5 et BAO-4)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) intégrée (D-267, 2026-11-23) ; étape 3 (coût des ressources en totaux) livrée sur la branche le 2026-11-23 (relance D-268), non intégrée ; réalisé valorisé : non relié, attend la demande BAO-8-D8
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
   **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
   export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :
@@ -651,6 +651,39 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
   `PRINT_MODULES` (`src/backend/app/print-gate.ts` : `documents` et `finance`, BAO-8-D1) l'atteignent, par
   `ModuleContext.print`. »
 
+- **BAO-8-D8** (étape 3, D-268 ; titulaire BAO-4) : **réalisé valorisé au budget**. Aucune source ne le rend aujourd'hui
+  (`valueActuals`, `src/core/timesheets/valued.ts`, n'est appelée par aucun fichier de `src/`). Forme voulue par BAO-8 : une
+  lecture des **totaux valorisés d'un projet**, par exemple `timesheets.valuedTotals({ projectId })`, qui rend
+  `{ configured, unit, currency, total: { time, cost, unratedTime }, byYear?: { year, time, cost, unratedTime }[] } | null` :
+  - `null` (jamais un refus, rien au Journal) pour un compte sans le droit des taux (`resources.setRate` sur l'espace), comme
+    `cost` de `resources.project` ;
+  - seulement les temps des éléments que le compte lit ; **aucune personne, aucun taux, aucun montant par élément ni par
+    jour** (un seul temps daté d'une seule personne donnerait son taux) ;
+  - temps sans taux appliqué compté à part (`unratedTime`), jamais valorisé à 0 ;
+  - si le module `timesheets` déclare ses méthodes non captées, la lecture ne doit être appelée par le budget que dans
+    l'opération `finance.budget` ou `finance.exportBudget` (garde déjà en place, voir le journal du 2026-11-23).
+  En attendant : `outlook.resources.valuedActual = { value: null, message: « Réalisé valorisé non relié dans cette version. » }`,
+  aucun montant. Le champ est prêt à recevoir la valeur.
+- **BAO-8-D9** (étape 3, D-268 ; zone `access`, essais d'une autre zone devenus rouges pour une raison voulue) : depuis
+  l'étape 3, la réponse de `finance.budget` **dépend du droit des taux** (`outlook.resources` : « non calculé (aucun taux) »
+  en mode individuel, « non montré (droit) » pour un lecteur de tout l'espace sans `resources.setRate`). Deux essais comparent
+  encore la réponse entière d'un lecteur de tout l'espace à celle du mode individuel :
+  - `tests/integration/acces-fuites-listes.test.ts` l. 247-258 (« mode individuel, administrateur, lecteur de tout l'espace et
+    lecteur de chaque objet : réponses inchangées ») : échec sur `budget.outlook.resources` pour Lou (l. 252) ; Tom (l. 258)
+    aura la même différence ;
+  - `tests/integration/acces-fuites-balayage-complet.test.ts` l. 583-587 (boucle « Lecteur de tout l'espace : mêmes réponses
+    que le mode individuel ») : `finance.budget`.
+  Proposition : dans ces deux comparaisons, comparer `finance.budget` **hors `outlook.resources`**, et ajouter que ce champ
+  vaut `status: 'hidden'`, tous montants `null`, pour le lecteur sans le droit des taux (c'est la règle voulue, pas une
+  fuite : le lecteur reçoit moins, jamais plus). L'administrateur (l. 250), lui, reçoit la même réponse que le mode
+  individuel. Je n'ai pas touché ces fichiers.
+- **BAO-8-D10** (constat de l'étape 3, pour tous les essais « aucun refus inscrit ») : un refus identique (même compte, même
+  méthode, même projet) n'est pas réinscrit pendant `DENIAL_REPEAT_MS` (`src/backend/modules/access/service.ts`,
+  `recordDenial`). Un essai qui provoque d'abord le refus par un appel direct, puis compte les refus autour du parcours
+  essayé, ne voit donc **pas** un second appel refusé : ma mutation « appel sans lire le droit » a d'abord survécu pour
+  cette raison (essai corrigé : aucun appel direct avant la mesure, contre-épreuve après). À vérifier dans les autres essais
+  de ce modèle (par exemple `bao5-ressources.test.ts`, `bao8-export.test.ts`).
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -667,6 +700,11 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
    textes en texte — appliqué à l'étape 2 (session du 2026-11-22). « Une seule feuille par blocs » reste appliquée en attendant.*
 4. **« Reste à faire » du budget.** Proposition appliquée : reste à engager (prévu − engagé) ; le reste à payer
    (engagé − réalisé) est montré à côté. Autre choix : reste à réaliser (engagé non payé) comme seul « reste à faire ».
+5. **« Budget complet » (étape 3).** Proposition appliquée en attendant : budget complet = **total prévu des lignes + coût
+   prévu des ressources** (éléments terminés compris), montré à part, sans changer ni les totaux des lignes, ni
+   l'atterrissage, ni les alertes ; l'écran dit que le coût de personnes déjà compté dans une ligne du budget y est compté
+   deux fois. Autres choix : atterrissage des lignes + coût des ressources ; ou ne montrer que le coût des ressources, sans
+   total « budget complet ». Faut-il aussi une alerte quand le budget complet dépasse l'enveloppe (aucune aujourd'hui) ?
 
 ## Journal
 
@@ -911,3 +949,100 @@ donnée personnelle). *(Orchestrateur, moment A, D-268.)*
 - **D7 faite** par la coordination (`43729113`) : commentaire de `src/backend/app/backend-app.ts` l. 67-69 corrigé.
 - `tests/unit/bao8-classeur-egalite.test.ts` : empreinte du tableau de bord relevée de nouveau (cause : BAO-7 `593ba067`, météo « non lue » ; la brique n'y est pour rien, prouvé par la relecture). Suite proposée : comparer à la brique d'avant l'option, figée dans `tests/fixtures/`, plutôt qu'à une empreinte (étape 3).
 - Reste à BAO-8 (étape 3) : passer `formatDetails` à la boîte d'export du budget (D3, désormais possible depuis BAO-16 relance 7), pour qu'elle ne dise plus « valeurs en texte ».
+
+### 2026-11-23 — session BAO-8, relance D-268 : étape 3 livrée sur la branche
+
+Partie de la tête de `claude/scr-integration` (`374a9479`). **Pas encore intégrée ni vérifiée sur le produit assemblé par
+l'orchestrateur.** Aucun rôle ni droit changé ; `catalog.ts`, `access/service.ts`, `finance/service.ts` non touchés.
+
+- **UC** : UC-18 (coût des ressources au budget, en totaux). Aucun UC clos.
+- **Fait, point par point** :
+  - **Coût des ressources dans `finance.budget`** (`outlook.resources`, champ facultatif) : coût prévu = `total.cost` de
+    `resources.project` (terminés compris, R-a3), coût restant = `remaining.cost`, charge et charge sans taux des deux
+    totaux, « budget complet » = total prévu des lignes + coût prévu (à part). **Totaux seulement** : le calcul pur
+    (`resourcesOutlook`, `withResourcesOutlook`, `src/core/finance/budget-outlook.ts`) ne reçoit qu'un type réduit
+    (`ResourceCostTotals` : `configured`, `unit`, `total`, `remaining`) et recopie les nombres un par un ; ni `people`, ni
+    `items`, ni `notApplied`, ni les explications de BAO-5 (elles citent des taux). Totaux des lignes, écarts, alertes,
+    atterrissage (Q1), ventilations, explications et portefeuille **inchangés** (essai `toEqual` hors `resources`).
+  - **Droit lu d'abord** (gestionnaire `'finance.budget'`, `src/backend/modules/finance/index.ts`) :
+    `access.myPermissions` ; sans `resources.project` entière (`always` ou `granted` ; `partial` vaut non, choix prudent)
+    sur le projet : **aucun appel** ; sinon `ctx.app.call('resources.project')` et son `cost` (`null` sans
+    `resources.setRate`). Dans les deux cas sans droit : même état `hidden`, même phrase « Coût des ressources non montré
+    (droit). », tous montants `null`, unité `null` — la réponse ne dit pas lequel des deux droits manque, ni s'il existe
+    des taux. Un échec de cette lecture facultative vaut « non montré » (le budget reste lu).
+  - **Sans taux** : charge non nulle, coût 0, charge sans taux = charge → « Coût des ressources non calculé (aucun taux). »,
+    aucun montant (jamais 0). Aussi : « aucune charge saisie » et « la méthode ne configure pas la charge », sans montant.
+    Une partie de la charge sans taux : coût sur la partie qui a un taux, charge sans taux dite.
+  - **Pas d'année** pour le coût des ressources (Q2) ; « coût restant des ressources », jamais « reste à faire » (Q4).
+  - **Réalisé valorisé** : « Réalisé valorisé non relié dans cette version. », aucun montant ; forme voulue écrite en
+    **BAO-8-D8**.
+  - **Seulement dans l'opération `finance.budget` ou `finance.exportBudget`** (constat de la session, non prévu par la
+    fiche) : `resources.*` est déclaré non capté ; appelé en imbriqué, il rendait **non captée toute écriture qui lit le
+    budget** (`tests/integration/capture-precablage.test.ts`, « appel imbriqué non capturable », devenu rouge :
+    `uncaptured: "declared"` au lieu de `null`). Le gestionnaire lit donc la méthode de l'opération
+    (`session.callInfo().method`) : budget lu au sein d'une autre opération (point d'avancement, tableau de bord, écriture
+    captée) → rendu **sans** `outlook.resources`, aucun appel de plus. Ces usages ne lisaient que les totaux des lignes.
+  - **Écran** : section « Coût des ressources » sous « Prévision » (`BudgetOutlookResources.tsx`, monté dans `BudgetTab.tsx`) :
+    trois chiffres avec leur règle, ou la phrase seule ; aucun appel de plus par l'écran.
+  - **Export** (`src/core/finance/budget-export.ts`) : bloc « Coût des ressources » après « Prévision » (trois montants typés,
+    ou la phrase et « — ») et ligne « Réalisé valorisé » sans montant ; note nouvelle dans la boîte (le total figure
+    seulement si le compte lit les taux : transmettre le fichier en connaissance de cause).
+  - **m5 / D3** : `BudgetExportButton.tsx` passe `formatDetails={BUDGET_EXPORT_FORMAT_DETAILS}` (« classeur d'une feuille,
+    cellules typées : montants en nombres au format de la devise, dates en dates, libellés en texte ») ; la note des types
+    est raccourcie. La boîte ne dit plus « valeurs en texte » pour le budget (vu sur capture).
+  - **Essai d'égalité (CH-164)** : `tests/fixtures/avant-ch160/print-workbook.ts`, copie exacte de
+    `c805f825:src/core/documents/print-workbook.ts` (`diff` : seules les six lignes d'import diffèrent ; en-tête « figé »),
+    importée seulement par `tests/unit/bao8-classeur-egalite.test.ts`, qui compare les parties des deux classeurs octet par
+    octet (tableau de bord, portefeuille) ; plus aucune empreinte fixe.
+  - **Guide** : section nouvelle « Coût des ressources au budget » sous « Exporter le budget »
+    (`docs/guide/06-risques-budget.md`, ajout seulement).
+- **Fichiers attribués** : `src/core/finance/budget-outlook.ts`, `src/core/finance/budget-export.ts`,
+  `src/renderer/features/finance/BudgetOutlookResources.tsx` (nouveau), `BudgetTab.tsx` (import, montage, en-tête),
+  `BudgetExportButton.tsx`, `tests/unit/bao8-ressources.test.ts`, `tests/unit/bao8-classeur-egalite.test.ts`,
+  `tests/integration/bao8-ressources.test.ts`, `tests/unit-web/bao8-ressources-ecran.test.ts`,
+  `tests/e2e/bao8-ressources.spec.ts`, cette fiche.
+- **Passages bornés** : `src/core/contracts/api/finance.ts` — champ facultatif `resources?` dans `BudgetOutlook`, et, **en
+  plus** de « champs facultatifs de totaux », trois types nouveaux qu'il porte (`BudgetResourceAmounts`,
+  `BudgetResourcesStatus`, `BudgetOutlookResources`) ; aucune ligne existante modifiée. `src/backend/modules/finance/index.ts`
+  — gestionnaire `'finance.budget'` et import. `tests/fixtures/avant-ch160/print-workbook.ts` (CH-164).
+  **Fichier partagé** : `docs/guide/06-risques-budget.md` (ajout).
+- **Commandes exécutées (décomptes recopiés de la sortie)** :
+  - rouge : `npx vitest run tests/unit/bao8-ressources.test.ts` → 13 échoués, 1 réussi (14) (« withResourcesOutlook is not a
+    function »…) ; `npx vitest run tests/integration/bao8-ressources.test.ts` → 9 échoués (9) (« Cannot read properties of
+    undefined (reading 'status') ») ; `npx vitest run tests/unit-web/bao8-ressources-ecran.test.ts` → fichier échoué, aucun
+    essai (composant absent). L'essai « budget lu au sein d'une autre opération » a été écrit avec sa correction : sa preuve
+    est le rouge de `capture-precablage` (1 échoué) et la mutation (7) ci-dessous ;
+  - vert : `bao8-*` (unit, unit-web, intégration, 9 fichiers) → 96 réussis, puis `bao8-ressources` (10 essais) et
+    `capture-precablage` ensemble → 42 réussis ;
+  - **mutations (7, toutes tuées)** : (1) coût prévu pris sur `remaining` (sans les terminés) → au moins 8 échecs ;
+    (2) `resources.project` appelée sans lire le droit → 1 échec (« expected 1 to be +0 » refus inscrit ; **avait survécu
+    au premier passage**, voir BAO-8-D10 ; essai corrigé puis mutation rejouée) ; (3) coût montré 0 sans taux → 4 échecs ;
+    (4) option typée appliquée par défaut dans `print-workbook.ts` → 2 échecs (égalité contre la brique figée) ;
+    (5) décision `partial` admise → 1 échec ; (6) objet du coût recopié en entier (personnes, taux) → 4 échecs ;
+    (7) garde d'opération retirée → 2 échecs (dont `capture-precablage`). Fichiers rétablis par `git checkout` ;
+  - `npx vitest run tests/unit tests/unit-web` + 63 fichiers d'intégration (budget, ressources, accès et fuites, exports,
+    rapports, capture, portefeuille, références, IA : `bao5-*`, `ap-t15-*`, `ia-anon-*`) → **1 141 fichiers réussis,
+    6 échoués, 3 ignorés ; 13 790 essais réussis, 16 échoués, 79 ignorés**. Les 16 échecs : 14 dans `one-wasm-component`,
+    `one-wasm-parity`, `formats-pieces`, `formats-matrix` (composant ONE/wasm non construit dans ce conteneur, `build/one`
+    absent, comme aux étapes 1 et 2) ; 2 voulus, en **BAO-8-D9** (`acces-fuites-listes`, `acces-fuites-balayage-complet`) ;
+  - `node scripts/build.mjs` (réussi) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-export-budget.spec.ts tests/e2e/bao8-budget-complet.spec.ts
+    tests/e2e/finance.spec.ts --trace off` → **5 réussis** (Linux ; Windows non vérifié). Captures regardées : section avec
+    les trois chiffres (4 800 €, 3 600 €, 6 800 €), section « non montré (droit) » du compte sans le droit des taux, boîte
+    d'export avec le détail du format Excel ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+- **Limites** :
+  - deux essais de la zone `access` sont **rouges** sur cette branche (BAO-8-D9), par l'effet voulu du droit ;
+  - lecteur partiel qui a le droit des taux : le coût porte sur les éléments qu'il lit, mais le total prévu des lignes est
+    celui du projet entier (limite déjà écrite des totaux) ; le « budget complet » mélange donc les deux, dit à l'écran
+    (« sur les éléments que votre compte lit ») ;
+  - un fichier exporté par un compte qui lit les taux contient le total du coût : il sort du contrôle des droits une fois
+    transmis (note dans la boîte et au guide) ;
+  - le budget lu dans une autre opération n'a pas le coût des ressources (voulu) ; le tableau de bord et les points
+    d'avancement ne le montrent donc pas ;
+  - aucune alerte ne compare le budget complet à l'enveloppe (question 5) ; aucune année pour le coût (Q2) ;
+  - réalisé valorisé non relié (BAO-8-D8) ; `forecastField` toujours absent ;
+  - suite d'intégration complète non rejouée (63 fichiers choisis) ; Windows non vérifié.
+- **Décisions ouvertes** : Q1, Q2, Q4 et la question 5 nouvelle au propriétaire ; BAO-8-D2, D3 (traitée ici côté budget, à
+  clore par la coordination), D4, D8, D9, D10 à la coordination.

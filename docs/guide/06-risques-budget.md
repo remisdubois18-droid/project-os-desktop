@@ -172,6 +172,35 @@ En attendant les décisions encore ouvertes, l’export suit les règles de l’
 (le plus grand des montants renseignés de la ligne), le reste à engager et le reste à payer sont côte à côte, et il
 n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
 
+### Coût des ressources au budget
+
+Sous la prévision, l’onglet Budget montre une section **Coût des ressources**, en **totaux seulement** : jamais le nom
+d’une personne, jamais un taux, jamais le coût d’un élément.
+
+- **Coût prévu des ressources** : charge des éléments × part × taux de chaque personne, éléments **terminés compris**,
+  annulés exclus (le même calcul que l’onglet des ressources).
+- **Coût restant des ressources** : le même calcul sur les seuls éléments non terminés.
+- **Budget complet (lignes + ressources)** : total prévu des lignes + coût prévu des ressources. Il est montré **à part** :
+  les totaux des lignes, l’atterrissage, les alertes et le portefeuille ne changent pas. Si des lignes du budget comptent
+  déjà le coût de personnes, ce coût est compté deux fois dans ce total. Règle appliquée en attendant la décision du
+  propriétaire.
+
+Le taux d’une personne est une donnée personnelle, et un coût divisé par une charge le donne. Ces montants ne sont donc
+montrés qu’à un compte qui lit les ressources du projet **et** les taux des personnes (droit « Lire et modifier les taux
+des personnes, lire les coûts des ressources », sur l’espace). Tout autre compte lit « **Coût des ressources non montré
+(droit).** », sans aucun montant ; aucun refus n’est inscrit au Journal. Les totaux portent sur les éléments que votre
+compte lit.
+
+Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
+du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
+partie seulement de la charge a un taux, le coût porte sur cette partie, et la charge sans taux est dite.
+
+Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette version : aucun montant.
+
+L’export du budget reprend ce bloc tel que votre compte le lit. Si votre compte lit les taux, le fichier contient donc le
+total du coût des ressources : transmettez-le en connaissance de cause. Le coût des ressources n’a pas d’année (aucune
+ventilation par année). Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 3).
+
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
