@@ -408,3 +408,7 @@ seulement si le compte lit la liste de ce module, décision à blanc (CH-161) ; 
 projet absent de la liste du compte et identifiant de projet introuvable rendus indiscernables (CH-162) ; (3) `workloadOfReadItems`
 (l. 1924-1925) : affectations seulement avec `resources.project` (CH-163). Aucun rôle ni aucun droit changé (règle des fuites de
 D-267). Rien d'autre dans les fichiers de la zone. *(Orchestrateur, moment A, D-268.)*
+
+Ajout du 2026-11-23 (P-6) : fuite 4 de `COORD-FUITES-D268` dans `src/backend/modules/access/service.ts`, seulement le message et les
+détails du refus d'une cible d'élément (l. 1028-1140) et trois phrases des aperçus (l. 171, 3211, 3213) : élément existant non lu et
+identifiant d'élément inexistant rendus indiscernables (CH-166). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
