@@ -1514,6 +1514,9 @@ Règles communes (vague D-268, 2026-11-23) :
     par la coordination, non touché ici). Aucun échec dû à la relance.
   - **Vérifications** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
     `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+  - **e2e** (après `node scripts/build.mjs`, code 0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur
+    10 fichiers (`bao-7-meteo`, `bao-7-rapport`, `bao-7-diaporama`, `baselines-cost`, `baselines`, `fin-b1-cout-references`,
+    `migration`, `portfolio`, `bao8-budget-complet`, `coord-d268-onglets`) : **12 réussis, aucun échec** (code 0).
   - **Non fait** : la suite `npm test` entière, les essais de `tests/unit` et `tests/unit-web`, et la suite e2e entière n'ont pas
     été lancés ; aucun e2e nouveau — rien de cette relance n'est regardé à l'écran, seulement dans les réponses et les fichiers
     exportés ; le raccourci de m2 n'est pas chronométré ; rien n'est intégré à `claude/scr-integration`.
