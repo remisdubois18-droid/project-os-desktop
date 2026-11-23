@@ -2092,7 +2092,10 @@ export class AccessService {
     const reads = this.itemReader(account, items.map((i) => i.id));
     const capacities = Object.fromEntries(load.resources.flatMap((r) => (r.resource !== null && r.capacity !== null ? [[r.resource, r.capacity] as const] : [])));
     // BAO-5 : mêmes affectations que le module (clé du module `resources`), **filtrées aux éléments lus** — même répartition que pour un lecteur complet.
-    const assignments = new Map([...this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId)].filter(([itemId]) => reads.item(itemId)));
+    // COORD-FUITES-D268, fuite 3 : seulement si le compte lit « Budget et charge » des ressources (`resources.project`, à blanc) ; sinon aucune, comme `sharedWorkloadOfReadItems`.
+    const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
+    const assigned = this.decideFor('resources.project', { projectId }, account).allowed ? assignmentsOf.forProject(projectId) : NO_ASSIGNMENTS_SOURCE.forProject(projectId);
+    const assignments = new Map([...assigned].filter(([itemId]) => reads.item(itemId)));
     return {
       ...computeWorkload(
         def,

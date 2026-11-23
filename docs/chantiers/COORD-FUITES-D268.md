@@ -527,4 +527,23 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
     garde la décision ordinaire en écriture (garde `knownEntity`, pour ne retirer aucun droit) ; son refus, lui, est neutre.
     (c) Un invité d'une réunion qui se voit refuser une autre méthode sur elle reçoit la réponse neutre (seule la décision ordinaire
     prouve une lecture). (d) L1 de la fiche (délais) inchangée.
+- 2026-11-23 — **fuite 3 faite** (session COORD-FUITES-D268, CH-163). *(Session COORD-FUITES-D268.)*
+  - **Fait** : `FinanceService.workload()` lit les affectations par `forProjectIfReadable(projectId)` (une ligne) ;
+    `workloadOfReadItems` ne lit les affectations que si `decideFor('resources.project', { projectId }, compte)` accorde, sinon aucune
+    (comme `sharedWorkloadOfReadItems`). Sans le droit, la charge se répartit par le champ « personne » ; restes à faire inchangés.
+  - **Fichiers** : `src/backend/modules/finance/service.ts` (ligne des affectations de `workload()`),
+    `src/backend/modules/access/service.ts` (`workloadOfReadItems`, lecture des affectations),
+    `tests/integration/coord-d268-charge.test.ts`.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-charge.test.ts` avant la correction : 2 échecs (lecteur complet et
+    lecteur partiel sans `resources.project` : « Marie Durand » 3 et « Paul Petit » 2 rendus), 2 réussites (témoins : avec le droit,
+    mode individuel). **Vert** : 4 sur 4 ; aucun `access.denied` inscrit (compté dans l'essai).
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) `forProject` remis dans `finance/service.ts` : 1 échec (lecteur complet) ;
+    (2) `forProject` sans décision dans `workloadOfReadItems` : 1 échec, **le cas du lecteur partiel seul** ; (3) décision inversée :
+    2 échecs.
+  - **Rejeu** : un seul vitest sur 67 fichiers (tout essai qui cite la charge ou les affectations, `bao4-*`, `bao5-*`,
+    `acces-fuites-charge-colonnes`, `coord-d268-*`) : 66 fichiers verts, 1 ignoré (déjà ignoré avant), 910 essais réussis, 2 échecs
+    attendus (`it.fails` existants), 7 ignorés. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` : code 0.
+  - **Pas d'e2e** (fiche : l'écran ne change pas, seules les données).
+  - **Limite** : le nom saisi dans le champ « personne » d'un élément lu reste rendu (c'est une valeur de l'élément, pas une
+    affectation) ; les capacités saisies (`ignoredCapacities`) ne sont pas touchées (limite déjà écrite dans le code).
 
