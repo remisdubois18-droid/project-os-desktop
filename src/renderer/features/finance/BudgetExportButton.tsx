@@ -17,9 +17,18 @@ import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 /** Promesses écrites dans la boîte. */
 export const BUDGET_EXPORT_NOTES = [
   'Une seule feuille ou un seul document, par blocs : chiffres, prévision, alertes, par année, par nature, par catégorie, par état, lignes et explications.',
-  'Dans le classeur Excel du budget, chaque cellule garde son type : un montant est un nombre au format de la devise du budget (Excel peut l’additionner), un nombre (lignes, année, criticité) est un nombre, une date est une date ; un libellé reste du texte.',
+  'Dans le classeur Excel, un montant est un nombre au format de la devise du budget : Excel peut l’additionner.',
   'Le fichier ne contient que les lignes et les risques que votre compte lit.',
+  'Le total du coût des ressources y figure seulement si votre compte lit les taux des personnes (jamais une personne ni un taux) : transmettez alors le fichier en connaissance de cause.',
 ];
+
+/**
+ * Détail du format Excel dans la boîte (m5 / D3, option `formatDetails` de BAO-16 relance 7) : le classeur du budget écrit des
+ * cellules typées (CH-160), il ne doit pas dire « valeurs en texte » comme les autres écrans.
+ */
+export const BUDGET_EXPORT_FORMAT_DETAILS: Partial<Record<ScreenExportFormat, string>> = {
+  xlsx: 'classeur d’une feuille, cellules typées : montants en nombres au format de la devise, dates en dates, libellés en texte',
+};
 
 export interface BudgetExportDeps {
   permissionFor: (method: string, projectId: string) => Promise<Permission>;
@@ -58,6 +67,7 @@ export function BudgetExportButton({ projectId, projectName, projectCode }: { pr
         title="Exporter le budget"
         intro={`Le budget du projet à la date du jour${risksShown.data === true && withRisks ? ', avec le registre des risques' : ''}.`}
         notes={BUDGET_EXPORT_NOTES}
+        formatDetails={BUDGET_EXPORT_FORMAT_DETAILS}
         fileStem={`Budget ${projectCode ? `${projectCode} ` : ''}${projectName}`}
         onExport={(format, target) => sendBudgetExport(projectId, { format, targetPath: target.path, overwrite: target.replaceConfirmed, withRisks: risksShown.data === true && withRisks })}
       />

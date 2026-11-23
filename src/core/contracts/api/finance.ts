@@ -158,6 +158,47 @@ export interface BudgetOutlookAlert {
   message: string;
 }
 
+/** BAO-8, étape 3 : montants d'un total des ressources du projet. Jamais par personne ni par élément. */
+export interface BudgetResourceAmounts {
+  /** Coût de la charge qui a un taux appliqué, dans la devise du budget. */
+  cost: number;
+  /** Charge comptée, dans l'unité de charge de la méthode. */
+  load: number;
+  /** Charge sans taux appliqué : elle n'entre dans aucun coût. */
+  unratedLoad: number;
+}
+
+/**
+ * BAO-8, étape 3 : `shown`, totaux rendus ; `hidden`, « non montré (droit) » — même réponse que le compte ne lise pas les
+ * ressources du projet ou pas les taux ; `no_rate`, charge sans aucun taux appliqué (jamais 0) ; `no_load`, aucune charge
+ * saisie ; `not_configured`, la méthode ne configure pas la charge ; `unavailable` (relance 1, m2), la lecture du coût a
+ * échoué pour un compte qui lit les ressources du projet et les taux (ni droit manquant, ni coût de 0). Un compte sans
+ * l'un des deux droits ne reçoit **que** `hidden`, quel que soit l'état réel.
+ */
+export type BudgetResourcesStatus = 'shown' | 'hidden' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
+
+/**
+ * BAO-8, étape 3 : coût des ressources au budget, **en totaux seulement** — aucune personne, aucun taux, aucun coût par
+ * élément (le taux d'une personne est une donnée personnelle ; un coût divisé par une charge le donne). Tous les montants
+ * sont `null` hors de l'état `shown`. Ajouté par le gestionnaire `finance.budget` ; absent d'un calcul pur (`computeBudget`).
+ */
+export interface BudgetOutlookResources {
+  status: BudgetResourcesStatus;
+  /** Phrase lue à l'écran et dans l'export. */
+  message: string;
+  /** Unité de charge ; `null` hors de l'état `shown`. */
+  unit: string | null;
+  /** Coût prévu des ressources : éléments terminés compris, annulés exclus (R-a3), sur les éléments que le compte lit. */
+  total: BudgetResourceAmounts | null;
+  /** Coût restant des ressources : éléments non terminés seulement. */
+  remaining: BudgetResourceAmounts | null;
+  /** Budget complet = total prévu des lignes + coût prévu des ressources, montré à part ; `null` s'il n'est pas calculé. */
+  complete: number | null;
+  /** Réalisé valorisé (temps passés × taux) : `null` tant qu'aucune source ne le rend (demande BAO-8-D8). */
+  valuedActual: { value: number | null; message: string };
+  explanations: BudgetExplanation[];
+}
+
 /** BAO-8 : prévision du budget (atterrissage, restes, années, natures), calculée à la lecture, avec ses explications. */
 export interface BudgetOutlook {
   totals: BudgetOutlookAmounts;
@@ -167,6 +208,8 @@ export interface BudgetOutlook {
   natureConfigured: boolean;
   alerts: BudgetOutlookAlert[];
   explanations: BudgetExplanation[];
+  /** BAO-8, étape 3 : coût des ressources en totaux ; les totaux, alertes et explications ci-dessus n'en dépendent pas. */
+  resources?: BudgetOutlookResources;
 }
 
 export interface BudgetGroup {
