@@ -815,3 +815,13 @@ lancées.
     tableau de bord n'est pas rejoué en e2e (couvert par l'essai unitaire et l'intégration). Suite complète non relancée.
     `npm ci` lancé (modules absents du conteneur ; lockfile inchangé, aucune dépendance nouvelle).
   - **Demandes / questions** : BAO-7-D14 ci-dessus. Aucune question au propriétaire.
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 3, point D9 ; passage borné CH-189)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, choix de la coordination), la branche `claude/coord-fuites-d268` modifie
+  `src/backend/modules/reports/service.ts` en **deux lignes** et y ajoute une aide privée : les totaux du budget gardés avec un
+  point (`full()`, rendus par `report.get`) et la ligne d'écart du budget (`contextOf`, lue par `report.latest`, l'export Word et
+  le diaporama) ne sont plus rendus qu'à un compte qui lit **tout le projet** (`readsStoredBudget` : `finance.budget` **et**
+  `items.list` accordés sur le projet, décisions à blanc). Avant, « Lire le budget » suffisait : un lecteur partiel du budget
+  relisait les totaux du projet entier pris par le créateur du point. Rien d'autre du fichier ne change ; aucun contrat ni forme
+  de réponse ne change (`budget: null` et `gaps` sans ligne de budget existaient déjà). Essais :
+  `tests/integration/coord-d268-relance2-budget.test.ts` (« D9 »). Conséquence pour l'écran : la section « budget » demandée par
+  `ReportsTab.tsx` reste vide pour un lecteur partiel. *(Session COORD-FUITES-D268, relance 3.)*

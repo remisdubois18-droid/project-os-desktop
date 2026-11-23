@@ -19,6 +19,8 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { BudgetSummary, FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
+import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -204,20 +206,51 @@ describe('D12 — `finance.budget` d’un lecteur partiel : recalculé sur les s
     expectNothingHidden(w.stable(r));
   }, 60_000);
 
-  // Échec attendu (`it.fails`) : fuite confirmée, hors des passages de cette relance (`src/backend/modules/reports/service.ts`, chantier BAO-7,
-  // demande D9 de la fiche COORD-FUITES-D268). Les totaux gardés avec le point (3 000 / 8 277 / 433, pris par son créateur) sont rendus tels quels à
-  // tout compte qui a « Lire le budget ». Quand ce sera corrigé, cet essai rougira : retirer alors `.fails`.
-  it.fails('observation — point d’avancement créé par un lecteur complet, relu par le lecteur partiel (`report.get`, `report.latest`) : rien de la ligne cachée', async () => {
+  // Relance 3, D9 (choix de la coordination) : les totaux gardés avec un point (pris par son créateur) et la ligne d'écart du budget ne sont
+  // rendus qu'à un compte qui lit tout le projet (`finance.budget` et `items.list` accordés sans restriction) ; un cliché ne se recalcule pas.
+  it('D9 — point d’avancement créé par un lecteur complet, relu par le lecteur partiel (`report.get`, `report.latest`, Word, diaporama) : rien de la ligne cachée', async () => {
     const w = await world(true);
-    const { admin } = await member(w, 'Basile', byObject(w));
+    const { admin } = await member(w, 'Basile', [...byObject(w), capability('report.exportWord'), capability('report.exportDeck')]);
     await w.app.call('access.selectAccount', { accountId: admin.id });
     const created = await w.app.call('report.create', { projectId: w.projectId, reportDate: TODAY, weather: 'good', weatherNote: '' } as never);
     expect(created.budget).toEqual({ currency: '€', planned: 3000, committed: 8277, actual: 433 });
+    const sections = ['budget'] as never;
+    // Témoin : l'administrateur relit les totaux gardés et la ligne d'écart du budget.
+    expect((await w.app.call('report.get', { id: created.id })).budget).toEqual(created.budget);
+    expect(JSON.stringify((await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps)).toMatch(/8\s?277/);
     const basile = (await w.app.call('access.accounts')).find((a) => a.name === 'Basile')!;
     await w.app.call('access.selectAccount', { accountId: basile.id });
     const got = await w.app.call('report.get', { id: created.id });
-    const latest = await w.app.call('report.latest', { projectId: w.projectId });
-    expectNothingHidden(w.stable({ budget: got.budget, latest }));
+    expect(got.budget).toBeNull();
+    const latest = await w.app.call('report.latest', { projectId: w.projectId, sections });
+    expect(latest!.context.gaps).toBeNull();
+    expectNothingHidden(w.stable({ got, latest }));
+    const word = await w.app.call('report.exportWord', { projectId: w.projectId, reportId: created.id, targetPath: join(w.env.root, 'rapport.docx'), sections });
+    const deck = await w.app.call('report.exportDeck', { projectId: w.projectId, reportId: created.id, targetPath: join(w.env.root, 'comite.pptx'), sections });
+    const texts = [docxAdapter.read(word.written.path).text, pptxAdapter.read(deck.written.path).text];
+    for (const text of texts) {
+      expect(text).toContain('Refonte intranet');
+      expectNothingHidden(text);
+    }
+    expect(denials(w)).toBe(0);
+  }, 60_000);
+
+  it('D9, témoins — lecteur de tout le projet sans être administrateur : totaux gardés et ligne d’écart rendus ; lecteur du budget et de chaque ligne par des portées étroites : non (pas « tout le projet »)', async () => {
+    const w = await world(true);
+    const { admin } = await member(w, 'Complet', [group('projects'), group('finance'), group('items')]);
+    await w.app.call('access.selectAccount', { accountId: admin.id });
+    const created = await w.app.call('report.create', { projectId: w.projectId, reportDate: TODAY, weather: 'good', weatherNote: '' } as never);
+    const complet = (await w.app.call('access.accounts')).find((a) => a.name === 'Complet')!;
+    await w.app.call('access.selectAccount', { accountId: complet.id });
+    expect((await w.app.call('report.get', { id: created.id })).budget).toEqual({ currency: '€', planned: 3000, committed: 8277, actual: 433 });
+    expect(JSON.stringify((await w.app.call('report.latest', { projectId: w.projectId, sections: ['budget'] as never }))!.context.gaps)).toMatch(/8\s?277/);
+    // Limite écrite au journal : ce compte lit pourtant chaque ligne ; « tout le projet » se décide sans regarder les éléments un à un.
+    await member(w, 'Étroit', [group('projects'), group('finance'), object(w.licences), object(w.hidden!)]);
+    expect((await w.app.call('report.get', { id: created.id })).budget).toBeNull();
+    // Lecteur de tous les éléments sans « Lire le budget » : rien non plus (comme avant la relance 3).
+    await member(w, 'Sans budget', [group('projects'), group('items')]);
+    expect((await w.app.call('report.get', { id: created.id })).budget).toBeNull();
+    expect((await w.app.call('report.latest', { projectId: w.projectId, sections: ['budget'] as never }))!.context.gaps).toBeNull();
   }, 60_000);
 
   it('lecteur de toutes les lignes (en équipe) et mode individuel : exactement la réponse du module', async () => {
