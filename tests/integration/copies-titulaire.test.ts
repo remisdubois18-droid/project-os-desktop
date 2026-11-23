@@ -151,10 +151,14 @@ describe('copies partielles réservées au titulaire du jeton (T1e, M1-e)', () =
     const db = app.requireSession().db;
     const avant = releve(db);
     await app.call('access.selectAccount', { accountId: wanda.id });
-    await refus(app.call('items.update', { id: OBJET_C1.id, rev: 4, title: 'Écrit par Wanda' }), 'NOT_FOUND');
+    // COORD-FUITES-D268, fuite 4 (B3) : Wanda écrit sur tout l'espace sans le lire ; sur un élément absent des tables réelles, elle
+    // reçoit le refus « LIRE » (et non plus « introuvable » du gestionnaire). Les projets gardent `NOT_FOUND` (règle de cible « projet »).
+    const copie = await refus(app.call('items.update', { id: OBJET_C1.id, rev: 4, title: 'Écrit par Wanda' }), 'FORBIDDEN');
+    expect(copie.details).toMatchObject({ readRequired: true, projectId: null });
     await refus(app.call('projects.update', { id: P_COPIE, rev: 1, name: 'Écrit par Wanda' }), 'NOT_FOUND');
     // Même réponse qu'un identifiant inconnu : rien ne révèle la copie du titulaire.
-    await refus(app.call('items.update', { id: 'itm-rien', rev: 1, title: 'X' }), 'NOT_FOUND');
+    const rien = await refus(app.call('items.update', { id: 'itm-rien', rev: 1, title: 'X' }), 'FORBIDDEN');
+    expect({ message: rien.message, details: rien.details }).toEqual({ message: copie.message, details: copie.details });
     await refus(app.call('projects.update', { id: 'p-rien', rev: 1, name: 'X' }), 'NOT_FOUND');
     expect(releve(db)).toEqual(avant);
   });

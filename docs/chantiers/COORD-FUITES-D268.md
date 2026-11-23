@@ -362,7 +362,21 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
 
 ## Demandes au coordinateur
 
-(aucune)
+- **D1 (fuites 2 et 4, CH-166) — attentes d'essais existants qui dépassent « message et détails »**. Quatre attentes changées ne sont
+  pas un texte de refus ; chacune est la conséquence directe d'une règle écrite de la fiche, et la suite ne pouvait pas rester rouge.
+  À valider par la coordination (détail au journal de la fuite 4) : *(Session COORD-FUITES-D268.)*
+  1. `copies-titulaire.test.ts` : code `NOT_FOUND` devenu `FORBIDDEN` « LIRE » pour une écriture d'espace sur un élément introuvable (B3) ;
+  2. `access-sources.test.ts` : `connectors.update` sur une connexion inexistante, par un compte qui ne lit pas tout l'espace : `FORBIDDEN`
+     « LIRE » au lieu de « introuvable » (B3) ; le contrôle du fichier source reste prouvé par les cinq autres méthodes ;
+  3. `access-review-r2.test.ts` : un événement de moins dans l'historique du projet pour un lecteur qui n'administre pas (R1 : refus
+     marqué neutre retiré) ;
+  4. `sec2c-journal.test.ts` : le refus rendu neutre n'est plus au Journal d'un lecteur du projet (R1, CH-168) ; l'administrateur le garde.
+- **D2 (CH-168)** — le passage conditionnel sur `src/backend/modules/backup/audit.ts` a servi (essai d'observation rouge : le Journal
+  montrait le refus marqué à un lecteur de tout le projet). Une ligne ajoutée dans `AccountJournal.shown`. L'annonce P-6 à la fiche SEC
+  et l'inscription au registre restent à faire par la coordination (fichiers hors de mes attributions). *(Session COORD-FUITES-D268.)*
+- **D3 (limite de la fuite 2, hors passage)** — le noyau vérifie l'existence du projet avant la décision d'une écriture de service : un
+  parcours réel sur un projet inexistant y rend « introuvable », pas le refus fantôme. Corriger demanderait un passage sur
+  `src/backend/modules/core/**`. *(Session COORD-FUITES-D268.)*
 
 ## Questions au propriétaire
 
@@ -445,4 +459,72 @@ les `tests/integration/access*`, `acces-*` et `sec*` (un seul vitest à la fois)
     (`checkServiceWrite`), seule partie du passage. (b) Un compte qui a une permission d'écriture sur un projet qu'il ne liste pas
     voit ses appels y réussir : la décision réelle n'est pas changée (règle de la fiche). (c) La marque « refus neutre » de la trace
     et son retrait à la lecture viennent avec la fuite 4 (même passage CH-166).
+- 2026-11-23 — **fuite 4 faite** (session COORD-FUITES-D268, CH-166 et CH-168). *(Session COORD-FUITES-D268.)*
+  - **Fait, appel refusé** (`check`) : pour une règle de cible qui s'applique `item`, `entity`, `moduleEntity` ou `proposal`, l'aide
+    privée nouvelle `provenRead` dit si le compte lit la cible de façon prouvée. Sinon : lecture refusée → texte neutre de la fiche ;
+    écriture refusée → refus « LIRE » mot pour mot ; détails `capability`, `label`, `account`, `projectId: null` (et `readRequired: true`
+    en écriture), jamais `objectId` ni type. Le texte neutre remplace aussi « données incohérentes ». Le refus « LIRE » d'un élément
+    existant ne rend plus le projet, même listé (m2).
+  - **Fait, B3** : écriture (compte actif, hors rejeu reçu) sur un identifiant introuvable — ni élément, ni entité connue d'un module,
+    ni entité connue de l'historique (`knownEntity`) — que le compte ne lit pas de façon prouvée : refus « LIRE » **avant** la décision.
+    Jamais pour une cible détenue en copie partielle par le compte (R2), jamais si le compte lit tout élément de l'espace (R5).
+  - **`provenRead` (choix de la session, dans la règle de la fiche)** : élément → `readsElement` ; entité portée par un élément (case à
+    cocher, point d'ordre du jour, enregistrement, commentaire, fichier joint) → `readsElement` de l'élément **et** lecture de la table ;
+    entité qui n'est pas un élément → projet listé **et** lecture de la table ; entité qui est le projet lui-même
+    (`history.list({ entityId })`) → « Lire un projet » ; cible introuvable → seulement si `items.get` (et la lecture de la table, s'il y
+    en a une) est accordée sur tout l'espace, ou si la cible est détenue en copie. `items.get` refusée sur l'élément même : non lu, sans
+    seconde décision (l'essai de charge `acces-resume-projet-partiel` reste à zéro décision par élément).
+  - **Table R3 complétée par le catalogue (à relire)** : aux neuf lignes de la fiche s'ajoutent `comment` → `comment.list` et
+    `cardfile` → `cardfile.list` (sur l'élément qui porte l'entité) ; l'entité « projet » → `projects.get`. Restent **hors table, donc
+    réputés non lus** : `access.unassign` (une attribution) et `recordingShares.*` (un partage d'enregistrement), sauf si le module rend
+    un élément porteur lu **et** que le préfixe est dans la table (ce n'est pas le cas de `recordingShares`).
+  - **Fait, trace (R1)** : `recordDenial` reçoit une marque (`data.neutral: true`, ajout seul) pour tout refus rendu neutre (fuite 4,
+    et projet fantôme de la fuite 2) ; projet, `objectId` et vrai message gardés. `filterHistoryEvents` retire ces refus marqués pour
+    un compte qui n'administre pas l'espace. Le retrait est fait au filtre des événements gardés ; `neutralForReader` n'a pas eu à
+    changer.
+  - **Fait, Journal (CH-168)** : essai d'observation **rouge** (le Journal d'un lecteur de tout le projet gagnait une ligne
+    « Refus d'accès » après le refus sur la connexion existante, aucune après l'identifiant inexistant) ; corrigé par une ligne dans
+    `AccountJournal.shown` de `src/backend/modules/backup/audit.ts` (même règle, lecture seulement).
+  - **Fait, écritures de service (B5)** : `serviceReadRequired` rend le même refus « LIRE » (préfixe « Écriture refusée pendant … : »,
+    `readRequired: true`) pour un identifiant d'élément introuvable que pour un élément existant non lu.
+  - **Fait, aperçus** : « (ou, pour une cible qu’il ne lit pas, un message neutre) » ajouté aux trois phrases (notice « Liste des
+    projets et refus » et les deux conséquences).
+  - `src/core/access/**` n'est pas modifié.
+  - **Fichiers** : `src/backend/modules/access/service.ts`, `src/backend/modules/backup/audit.ts`,
+    `tests/integration/coord-d268-refus-element.test.ts`, et les huit essais existants listés ci-dessous.
+  - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-refus-element.test.ts` avant la correction : 9 échecs, 1 réussite
+    (le témoin R5). **Vert** : 10 sur 10.
+  - **Mutations (une à la fois, remises), toutes tuées** : (1) « élément introuvable » remis pour l'identifiant inexistant : 6 échecs ;
+    (2) `objectId` rendu dans les détails : 4 ; (3) texte neutre appliqué à un élément lu : 4 ; (4) écriture sur un identifiant
+    inexistant sans `readRequired` : 5 ; (5) refus « LIRE » rendu après la décision (B3 rend `NOT_FOUND`) : 2 ; (6) connexion traitée
+    comme lue sans preuve : 5 ; (7) trace marquée non retirée pour le lecteur du projet : 1 ; (8) refus « LIRE » anticipé sur une cible
+    en copie : 1 ; (9) refus « LIRE » anticipé malgré `items.get` accordée : 1 ; (10) entité hors table réputée lue : 1 ; en plus :
+    (11) écriture de service sur un identifiant introuvable laissée à la décision ordinaire : 1 ; (12) ligne du Journal retirée : 1 ;
+    (13) marque non posée dans la trace : 3. La mutation (2) porte sur les détails ; la trace garde `objectId` par décision (R1).
+  - **Attentes d'essais existants changées (CH-166 ; liste écrite ici, dans le même commit)** — relevées par un rejeu de 134 fichiers
+    (9 essais rouges sur 1470, dans 8 fichiers) :
+    1. `acces-lire-pour-modifier.test.ts` (WilP) : détails du refus « LIRE » : `projectId: null` au lieu du projet listé (m2).
+    2. `acces-resume-projet-partiel.test.ts` (trois endroits : Tib ; Tiw projet non listé ; Tiw projet listé) : `items.get` refusée sur un
+       élément non lu : texte neutre au lieu de « (projet non visible) » ou du nom du projet.
+    3. `access-delegation.test.ts` (`meetings.removeAgendaPoint`, Bêta et identifiant inconnu) : le même refus « LIRE » au lieu de
+       « le projet « (projet non visible) » » et de « élément introuvable ».
+    4. `access-recordings.test.ts` (M2R3-K-2) : texte neutre au lieu de « données incohérentes » (remplacement écrit dans la fiche).
+    5. `access-review-r2.test.ts` (S6) : Lou, lecteur du projet, voit un événement de moins que le propriétaire (le refus de Rex,
+       marqué neutre). **Demande D1.**
+    6. `access-sources.test.ts` : `connectors.update` sur une connexion inexistante avec un fichier hors de l'espace : `FORBIDDEN`
+       « LIRE » (B3). **Demande D1.**
+    7. `copies-titulaire.test.ts` (Wanda) : `items.update` sur l'élément copié d'un autre titulaire et sur un identifiant inconnu :
+       `FORBIDDEN` « LIRE », réponses égales, au lieu de deux `NOT_FOUND` (B3) ; les projets gardent `NOT_FOUND`. **Demande D1.**
+    8. `sec2c-journal.test.ts` (C-1) : réponse neutre rendue à Bob ; son refus n'est plus au Journal de Léa ; l'administrateur le garde
+       avec le vrai motif. Le motif neutre d'un refus ordinaire au Journal est essayé dans l'essai du chantier. **Demande D1.**
+  - **Rejeu après mise à jour** : un seul vitest sur les mêmes 134 fichiers (les 93 du rejeu de la fuite 2, plus tout essai qui cite
+    `readRequired`, « élément introuvable », « données incohérentes », `access.denied` ou « projet non visible ») : 134 fichiers verts,
+    1465 essais réussis, 1 échec attendu (`it.fails` existant), 4 ignorés. `npm run typecheck`, `npm run lint:boundaries`,
+    `npm run lint:overlaps` : code 0.
+  - **Limites** : (a) un compte qui écrit sur tout l'espace sans le lire réussit son écriture sur une entité existante qui n'est pas
+    un élément (droit inchangé) et reçoit « LIRE » sur un identifiant inexistant : la réussite elle-même distingue les deux cas, sans
+    changer un droit on ne peut pas l'éviter. (b) Une entité existante que ni l'historique ni son module ne rattachent à un projet
+    garde la décision ordinaire en écriture (garde `knownEntity`, pour ne retirer aucun droit) ; son refus, lui, est neutre.
+    (c) Un invité d'une réunion qui se voit refuser une autre méthode sur elle reçoit la réponse neutre (seule la décision ordinaire
+    prouve une lecture). (d) L1 de la fiche (délais) inchangée.
 
