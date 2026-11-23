@@ -425,3 +425,12 @@ Contre-relecture du 2026-11-23 (P-6) : fuite 4, la trace `access.denied` reste e
 les refus marqués sont retirés à la lecture de l'historique pour un compte qui n'administre pas l'espace (`filterHistoryEvents`,
 `neutralForReader`, l. 2476-2557) (CH-166) ; même règle pour le Journal, `src/backend/modules/backup/audit.ts` (fichier de SEC,
 `SEC-2c`), seulement si un essai d'observation le montre rouge (CH-168). Aucun rôle ni aucun droit changé. *(Orchestrateur, moment A, D-268.)*
+
+## Annonce de la coordination — 2026-11-23 (D-268, relance 1 de COORD-FUITES-D268)
+
+Annonce P-6 : la coordination (session COORD-FUITES-D268) a touché `src/backend/modules/backup/audit.ts` (fichier de SEC,
+`SEC-2c`) sous deux passages bornés. CH-168 a servi : l'essai d'observation était rouge (le Journal montrait un refus marqué
+« refus neutre » à un lecteur de tout le projet) ; une ligne de `AccountJournal.shown` le retire désormais pour un compte qui
+n'administre pas l'espace. CH-174 (relance 1, D4 (b)) : le Journal applique la règle des événements de module de l'historique,
+par le port `access.historyModuleRule` (une seule implémentation, dans `access/service.ts`), au lieu de sa propre copie.
+Aucun rôle ni aucun droit changé. Le repli du port sans règle inscrite sera fermé par la relance 3 (m3). *(Orchestrateur, D-268.)*
