@@ -1972,3 +1972,63 @@ clos / COORD (CH-180, `indicators.ts`), COORD (CH-177, `ModulesEditor.tsx` ; `fi
   d'alerte (question 15).
 - Windows non essayé ; rien n'est intégré au produit assemblé.
 
+
+### 2026-11-23 — session BAO-8, sous-étape 4a, fin du travail (relance d'ORCH, D-269 et D-270) : compléments, pas intégrés
+
+Session lancée sur `85ce7522` ; pendant le travail, la session précédente a poussé `efe9574b` (journal ci-dessus, mutations 1 à 9,
+demande D19) : fusionné sans conflit (`9af1a9b2`). Cette entrée ne dit que ce qui s'ajoute. Rien de 4b, 4c ni de la seconde moitié
+(CH-169, CH-171, CH-172) ; `access/service.ts`, `finance/service.ts`, le guide et le code du produit **non touchés** par cette
+session ; aucun rôle ni droit changé ; aucune dépendance nouvelle (`npm ci` seul, conteneur neuf). *(Session BAO-8, 4a, fin.)*
+
+**Comparaison point par point de `85ce7522` à 4a** : résultats attendus (quatre clés et contrôles, règle du coût final estimé et
+`estimateSource`, dépassement et alerte `kind: 'paid_overrun'`, portefeuille en info-bulle, colonnes toujours montrées, « Reste à
+commander », vocabulaire, méthode d'exemple, IA), passages CH-170, CH-176, CH-177, CH-180 : **présents**, conformes à la fiche
+(choix de la question 15 mis à part, toujours ouvert). Guide : dans « Coût des ressources au budget », un seul mot changé (consigne
+COORD-FUITES-D268 respectée). Manquaient seulement des essais, ajoutés ici :
+- **unit-web** `tests/unit-web/bao8-depassement-ecran.test.ts` (nouveau ; onglet Budget rendu par `react-dom/server` depuis le vrai
+  `computeBudget`, seul `useQuery` remplacé) : « Dépassement à expliquer (coût 500 €, calculé) » sur la ligne et alerte nommée ;
+  coût saisi 450 € (ligne et message) ; cause écrite → « Dépassement expliqué », plus d'alerte, texte de la cause jamais montré ;
+  **titre piégé** (aucune marque, libellés « Dépassement » et « Attention » seulement) ; colonnes « Reste à commander », « Reste à
+  payer », « Origine du coût final estimé », aucun « Reste à engager » ni « atterrissage » ; type sans engagé → colonne, reste à
+  commander et total du commandé « — » avec « Non suivi par la méthode » ;
+- **unit** `bao8-cout-final` : export du **tableau de bord** (CH-170) : « Dépassement à expliquer » par `kind`, et « Seuil d'alerte »
+  inchangé pour une ligne au titre piégé ;
+- **intégration** `bao8-depassement-equipe` : avec et sans taux saisis, toute la réponse de `finance.budget` est égale hors
+  `outlook.resources` (seule partie qui dépend des taux, 4b).
+
+**Commandes et résultats réels** :
+- Rouges d'abord (même essai copié sur `d7d78e05`, code d'avant 4a, copie à part) : `bao8-depassement-ecran` → 5 échecs sur 6 (le
+  titre piégé, garde de non-régression, passe des deux côtés) ; essai CH-170 de `bao8-cout-final` → échec. Verts sur la branche :
+  6/6 et 32/32 ; `bao8-depassement-equipe` 7/7.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` et
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+- Vitest, **un fichier à la fois**, 80 fichiers (`bao8-*`, `portfolio*`, `bao-16-*`, essais qui lisent `docs/guide`, `ap-t15-*`,
+  `ia-anon-etape1`, `ia-anon-etape5`, `finance`, `aud-3-trous`, `acces-fuites-*`, `baselines-cost`, `bao-6-graphiques`,
+  `ux-comprendre-les-champs`, `sec2c-journal`, `sync-dossier-recuperation`, `imports-saved-mappings`, `studio*`) : **78 verts**
+  (dont `portfolio-bench` : 3 réussis, 3 sautés par l'essai lui-même hors banc ; `portfolio-perf` : 3 sautés, idem) ; **2 rouges**,
+  les deux de BAO-8-D19, pour la raison voulue déjà écrite : `tests/unit/finance.test.ts` (« alerte sur les dépassements de ligne… »)
+  et `tests/integration/baselines-cost.test.ts` (« mesure non configurée… », méthode refusée). Non touchés (hors de mes fichiers).
+- `node scripts/build.mjs` : « Build terminé ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur
+  `bao8-budget-complet`, `bao8-export-budget`, `bao8-ressources`, `finance`, `finance-capacity-unit`, `bao-16-tableau-de-bord`,
+  `portfolio`, `portfolio-export-vsdx` : **10 réussis (50,1 s)**, aucun échec.
+- Mutations (chacune dans une copie neuve, `git worktree` hors de la copie de travail, supprimée ensuite) : **7 sur 7 tuées** —
+  (4) alerte gardée cause écrite : unit, unit-web, intégration ; (6) « Reste à commander » caché : unit, unit-web ; (6b) montant non
+  suivi caché (`lineMeasures`) : unit, unit-web ; (7) montant calculé dans le message malgré un coût saisi : unit, unit-web ;
+  (8) libellé CH-170 retiré : unit (nouvel essai), intégration ; (9) alerte reconnue par son texte : unit, unit-web (titres piégés) ;
+  (10) alerte sans `kind` : unit (5 échecs), intégration (3).
+
+**Limites** : l'écran est essayé en rendu statique (pas de clic) ; l'e2e garde celles écrites plus haut (cause écrite par le pont).
+`fields-help.tsx` (facultatif) non touché. Windows non essayé. Rien n'est intégré ni vérifié sur le produit assemblé.
+
+**Demandes au coordinateur** (rien de nouveau) : inscrire au § 8 de `docs/CONTRACTS.md` les ajouts de BAO-8-D16 (inchangés) ;
+corriger les deux essais de BAO-8-D19 ; BAO-8-D17 (banc du portefeuille sans ligne payée) et BAO-8-D18 (conflit textuel attendu
+avec COORD-FUITES-D268 sur l'explication `budget_complete` et la section « Coût des ressources au budget » du guide : un mot).
+
+**Essais à reprendre après l'intégration de la correction BAO-8-D12 (COORD-FUITES-D268)** : `tests/integration/bao8-depassement-equipe.test.ts`
+(compte qui ne lit pas la ligne : égalité des totaux, `outlook.totals.forecast` compris, avec ceux des seules lignes lues ;
+portefeuille du lecteur partiel), `tests/unit/bao8-prevision.test.ts` (totaux d'un lecteur partiel), `tests/integration/bao8-ressources.test.ts`
+(phrase « Le total prévu compte toutes les lignes… »), puis les e2e `bao8-*` et `bao-16-tableau-de-bord`. Rejouer aussi
+`bao8-depassement-ecran` et `bao8-cout-final` si la relance 4 de COORD-FUITES-D268 change l'explication `budget_complete`.
+
+**Question au propriétaire** : aucune nouvelle ; la question 15 (alerte seulement si la méthode désigne un champ de cause) reste
+ouverte. *(Session BAO-8, 4a, fin.)*
