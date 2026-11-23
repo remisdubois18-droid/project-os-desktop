@@ -1,10 +1,10 @@
 /**
- * BAO-8, étape 2 (CH-160) — l'option des cellules typées de `printWorkbook` est **additive** : sans elle, le classeur du
- * tableau de bord et celui du portefeuille (BAO-16) sont égaux **à l'octet** à ceux d'avant l'option. Les empreintes
- * ci-dessous ont été relevées sur l'arbre `0e4d750c`, avant toute modification de `print-workbook.ts`, avec les mêmes
- * documents (règles pures de BAO-16, entrées fixes, mention de production fixe).
+ * BAO-8 (CH-160 ; essai revu à l'étape 3, D-268) — l'option des cellules typées de `printWorkbook` est **additive** : sans
+ * elle, le classeur du tableau de bord et celui du portefeuille (BAO-16) sont égaux **à l'octet** à ceux de la brique d'avant
+ * l'option. La référence n'est plus une empreinte fixe (relevée deux fois quand le *document* a changé, cause BAO-7) : c'est
+ * la brique d'avant l'option elle-même, figée dans `tests/fixtures/avant-ch160/print-workbook.ts` (copie exacte de
+ * `c805f825`), appelée sur les mêmes documents.
  */
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
@@ -15,6 +15,7 @@ import type { PrintDocument } from '../../src/core/documents/print-html';
 import { printWorkbook } from '../../src/core/documents/print-workbook';
 import { portfolioPrintDocument } from '../../src/core/documents/portfolio-print';
 import { withRecommendedFinance } from '../../src/core/finance';
+import { printWorkbook as printWorkbookBefore } from '../fixtures/avant-ch160/print-workbook';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
 const TODAY = '2031-02-01';
@@ -86,29 +87,25 @@ function portfolioDoc(): PrintDocument {
   return portfolioPrintDocument({ overview, rows, footer: 'Produit par Project OS le 1 février 2031 à 10:00' });
 }
 
-/** Empreinte des parties du classeur (noms et textes, dans l'ordre rendu). */
-const digest = (doc: PrintDocument, sheetName?: string) => {
-  const h = createHash('sha256');
-  for (const p of printWorkbook(doc, sheetName).parts) h.update(`${p.name}\n${p.text}\n`);
-  return h.digest('hex');
-};
-
-/** Relevées sur `0e4d750c`, avant l'option (voir l'en-tête). */
-const BEFORE = {
-  // Empreinte relevée de nouveau à l'intégration D-267 (coordination) : BAO-7 (`593ba067`) fait dire « non lue » à la météo d'un
-  // document sans section météo ; c'est le document qui change, pas la brique (prouvé avec `print-workbook.ts` de `0e4d750c`).
-  dashboard: 'af062cfa821ea0226d52a79a36f01dfde6342c2f5dcc0a70316514245cb3ff0e',
-  portfolio: 'cd27611d6ae20ff5563bc5a55ad141d04337e6f76a3e681dcd6e2a902674a802',
-};
+/** Parties du classeur (noms et textes, dans l'ordre rendu), comparées une à une : octets égaux. */
+const partsOf = (wb: { parts: { name: string; text: string }[] }) => wb.parts.map((p) => ({ name: p.name, bytes: Buffer.from(p.text, 'utf8').toString('hex') }));
 
 describe('BAO-8 — classeurs des autres appelants inchangés à l’octet (CH-160)', () => {
   it('tableau de bord (budget et valeurs de son graphique compris)', () => {
     const doc = dashboardDoc();
     expect(doc.figures?.filter((f) => f.kind === 'chart')).toHaveLength(1);
     expect(doc.tables.some((t) => t.heading === 'Budget')).toBe(true);
-    expect(digest(dashboardDoc(), 'Tableau de bord')).toBe(BEFORE.dashboard);
+    const now = printWorkbook(dashboardDoc(), 'Tableau de bord');
+    const before = printWorkbookBefore(dashboardDoc(), 'Tableau de bord');
+    expect(partsOf(now)).toEqual(partsOf(before));
+    expect({ ...now, parts: [] }).toEqual({ ...before, parts: [] });
+    expect(now.parts.find((p) => p.name === 'xl/worksheets/sheet1.xml')!.text).toContain('Budget');
   });
   it('portefeuille', () => {
-    expect(digest(portfolioDoc(), 'Portefeuille')).toBe(BEFORE.portfolio);
+    const now = printWorkbook(portfolioDoc(), 'Portefeuille');
+    const before = printWorkbookBefore(portfolioDoc(), 'Portefeuille');
+    expect(partsOf(now)).toEqual(partsOf(before));
+    expect({ ...now, parts: [] }).toEqual({ ...before, parts: [] });
+    expect(now.parts.length).toBeGreaterThan(3);
   });
 });

@@ -3,7 +3,7 @@
  * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
  * BAO-8 : section « Prévision » (atterrissage, restes, écart, alertes de prévision), par année, par nature et colonnes
  * de prévision des lignes (`BudgetOutlookSection.tsx`). BAO-8, étape 2 : « Exporter… » du budget en PDF ou en Excel
- * (`BudgetExportButton.tsx`).
+ * (`BudgetExportButton.tsx`). BAO-8, étape 3 : section « Coût des ressources », totaux seulement (`BudgetOutlookResources.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -16,6 +16,7 @@ import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
+import { BudgetOutlookResources } from './BudgetOutlookResources';
 import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount, hasLineDates, outlookColumns } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -139,6 +140,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       </div>
 
       <BudgetOutlookSection summary={s} />
+      <BudgetOutlookResources summary={s} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
