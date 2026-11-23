@@ -754,11 +754,13 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
    Excel pour le tableau de bord et le portefeuille.
 
 5. **(Relance 6, D12, 2026-11-22) Emoji sans ZWJ refusés par la règle D-267 : faut-il les admettre ?** La règle admise
-   (ZWJ entre deux pictogrammes, U+FE0E et U+FE0F juste après un pictogramme, tout autre ignorable refusé) refuse encore
+   (ZWJ entre deux pictogrammes, U+FE0E et U+FE0F juste après un pictogramme, tout autre ignorable refusé) refusait encore
    deux familles d'emoji courants : les touches (« 1 » U+FE0F U+20E3 : sélecteur après un chiffre, pas un pictogramme) et
-   les drapeaux de régions (U+1F3F4 suivi d'étiquettes U+E0000 à U+E007F, ex. drapeau d'Angleterre ; étiquettes
-   ignorables). **Proposition** : les garder refusés (rares dans un libellé de projet ; l'aide reste stricte) ; à
-   rouvrir si un utilisateur en a besoin. Aucune règle appliquée au-delà de D-267.
+   les drapeaux de subdivision (U+1F3F4 suivi d'étiquettes U+E0030 à U+E007A puis U+E007F, ex. drapeau d'Angleterre ;
+   étiquettes ignorables). **Réponse reçue (D-267, réponse 5 du propriétaire) : « touches et tous les drapeaux ou autres
+   emoji »** ; lecture d'ORCH (5) : toute suite d'emoji bien formée selon UTS #51 est admise, drapeaux de subdivision bornés
+   à 6 étiquettes ; tout le reste reste refusé. **Appliquée en relance 7** (journal). La proposition de la relance 6 (les
+   garder refusés) est donc écartée.
 
 ## Journal
 
@@ -1570,3 +1572,66 @@ Partie de `0e4d750c` (tête de `claude/scr-integration`). UC-15, UC-18 : aucun U
 **Limites** : touches (« 1️⃣ ») et drapeaux de régions encore refusés (question 5) ; les autres copies locales restent à
 migrer une par une (liste de la relance, plus `backend/workspace/layout.ts`) ; pas de jsdom : la phrase `null` de l'encart des
 risques n'est pas rendue par un essai unitaire, elle est prouvée par l'e2e (aucun refus) et par lecture de la source.
+
+### 2026-11-22 — session BAO-16, relance 7 (D-267, réponse 5 ; m1, m3 ; demande D3 de BAO-8) — sur `claude/bao-16-exports`
+
+Partie de `e84f400d` (tête de la branche). UC-15, UC-18 : aucun UC clos.
+
+**Note sur l'historique (m1)** : le commit `723c5ef9` pris seul ne passait pas `npm run typecheck` (accès par index sur le
+tableau des caractères dans `hasInvisibleChar`, `noUncheckedIndexedAccess`) ; corrigé dans `e84f400d` (aide `at(k)` qui
+rend `''` hors du tableau). Seule la tête `e84f400d` est à intégrer.
+
+- **Emoji (D-267, réponse 5) — fait.** `hasInvisibleChar` (`src/core/domain/text.ts`) admet en plus : la touche
+  `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3 ; sans U+FE0F, la touche était déjà admise) ; le drapeau
+  de subdivision U+1F3F4, 1 à 6 étiquettes U+E0061-U+E007A ou U+E0030-U+E0039, U+E007F (`FLAG_TAG`, `MAX_FLAG_TAGS = 6`).
+  Paires d'indicateurs régionaux, teintes et ZWJ : inchangés (déjà admis). Toujours refusés : étiquette seule, après un
+  autre caractère que U+1F3F4, plus de 6, sans U+E007F, sans étiquette, U+E007F doublé, étiquette majuscule ou espace ;
+  U+FE0F après un chiffre sans U+20E3. Question 5 corrigée (réponse reçue, « drapeaux de subdivision »).
+  **Lecture de la décision** : la réponse 5 n'est pas encore écrite dans la ligne D-267 de `docs/DECISIONS.md` (ni sur
+  cette branche, ni sur `claude/scr-integration` à `0e4d750c`) ; appliquée d'après la relance 7 d'ORCH, à recopier par
+  l'orchestrateur.
+- **m3 — fait.** `tests/e2e/bao-16-tableau-de-bord.spec.ts` (après la ligne du budget, vers l. 200) : Lou voit « Votre compte
+  ne lit pas les risques de ce projet. » dans l'encart `[data-cockpit="risques"]` ; le relevé « aucun refus » qui suit couvre
+  toujours l'encart.
+- **Demande D3 de BAO-8 — faite.** `ScreenExportDialog` (`src/renderer/components/print/ScreenExportDialog.tsx`) reçoit
+  `formatDetails?: Partial<Record<ScreenExportFormat, string>>`, facultatif : le détail donné remplace celui de
+  `SCREEN_EXPORT_FORMATS_LABELS` pour ce format seul ; `ScreenExportButton` le transmet (props passées telles quelles).
+  Tableau de bord et portefeuille : inchangés (ils ne le passent pas). Le texte du détail du budget est à écrire par BAO-8.
+  Annonce écrite au journal de la fiche BAO-8.
+
+**Fichiers** : `src/core/domain/text.ts`, `tests/unit/texte-invisibles.test.ts` (7 cas ajoutés),
+`src/renderer/components/print/ScreenExportDialog.tsx`, `tests/unit-web/bao-16-export-detail-format.test.ts` (nouveau),
+`tests/e2e/bao-16-tableau-de-bord.spec.ts` (2 lignes), `docs/chantiers/BAO-8-BUDGET-COMPLET.md` (annonce, ajout seul),
+cette fiche.
+
+**Rouges d'abord (sortie relevée)**
+- `vitest tests/unit/texte-invisibles.test.ts` : « Tests 3 failed | 27 passed (30) » (« 1 FE0F 20E3: expected true to be
+  false » ; « "🏴󠁧󠁢󠁥󠁮󠁧󠁿": expected true to be false » ; « a: expected true to be false »). Les cas de refus passaient déjà.
+- `vitest tests/unit-web/bao-16-export-detail-format.test.ts` : « Tests 2 failed | 1 passed (3) » (« expected … to contain
+  '— classeur d’une feuille, montants en…' »).
+- e2e m3 : la phrase existait déjà (D9) ; l'essai est donc prouvé par mutation (ci-dessous, 5).
+
+**Verts**
+- `vitest tests/unit/texte-invisibles.test.ts` : « Tests 30 passed (30) » ; `vitest tests/unit-web/bao-16-export-detail-format.test.ts` :
+  « Tests 3 passed (3) ».
+- Appelants et voisins de l'aide, un seul vitest : `texte-invisibles`, `text-plural`, `t10-recherche-domaine`, `core-domain`,
+  `text-normalisation`, `unit/bao-16-graphique`, `connectors-policy`, `aud-5-pluriels-serveur`, `aud-3-pluriels`,
+  `unit-web/bao-6-graphiques`, `unit-web/bao-16-graphique`, `integration/e-methode-assistant`, `integration/bao-16-tableau-de-bord` :
+  « Test Files 13 passed (13) », « Tests 225 passed (225) ».
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts` :
+  « 2 passed (11.5s) ».
+
+**Mutations (une à la fois, fichier remis, chacune tuée)**
+1. `MAX_FLAG_TAGS = 7` : 1 rouge (plus de 6 étiquettes).
+2. `tags >= 0` : 1 rouge (U+1F3F4 U+E007F sans étiquette).
+3. U+FE0F admis après un chiffre sans U+20E3 : 1 rouge (« "1️": expected false to be true »).
+4. U+E007F non exigé : 1 rouge (drapeau sans fin).
+5. Étiquettes majuscules admises (U+E0041 à U+E007A) : 1 rouge.
+6. Drapeau admis après toute base suivie d'une étiquette : 2 rouges (étiquette après une lettre, après un autre pictogramme).
+7. Phrase de `RisksCockpitCard` changée (rebuild) : e2e « 1 failed » (« locator('[data-cockpit="risques"]') … toContainText »).
+   Fichier remis, `git diff` vide, rebuild 0.
+
+**Limites** : ZWJ après une touche ou un drapeau de subdivision (suites rares, hors de la demande) reste refusé ; les autres
+copies locales des caractères invisibles restent à migrer une par une ; suite vitest complète non rejouée ; Windows non
+vérifié.
