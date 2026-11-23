@@ -1443,3 +1443,79 @@ Règles communes (vague D-268, 2026-11-23) :
     `claude/scr-integration`.
   - **Ouvert** : demandes D17 (deux essais rouges antérieurs), D18 (inscriptions, annonces P-6), D19 (passages précisés), D20 à
     D22 ; D10, D12, D14 à D16 (a) des relances précédentes ; aucune question au propriétaire.
+- 2026-11-23 — **relance 5** (consignes d'ORCH recopiées plus haut ; tête de départ `d7e53d70`). *(Session COORD-FUITES-D268, relance 5.)*
+  - **Départ** : la copie de travail était sur `14bbdd42` (première livraison) ; avancée sans fusion jusqu'à `d7e53d70`, tête
+    distante de la branche, avant tout changement. Dépendances installées par `npm ci` (absentes de la machine).
+  - **Attentes d'essais existants (CH-210)** : aucune changée hors des fichiers attribués. Dans les fichiers attribués :
+    `coord-d268-relance4-migration.test.ts` réécrit en constat (D16 (b)).
+  - **Bq1 — fait** (CH-205). Essai rouge d'abord (`coord-d268-relance5-budget.test.ts`, les trois lecteurs partiels — par objet,
+    par objet avec `items.list`, par règle : `budget` rendu au lieu de nul après la suppression de « Matériel »). Correction : le
+    cas `'baselines.compare'` du filtre décide « lit tout » avec les éléments supprimés compris (`readsAllItems(…, true)`). Vert :
+    `budget: null`, `budgetCaptured: true`, `removed` vide, rien de la ligne, aucun refus inscrit ; témoins : lecteur de tout le
+    projet et lecteur de chaque élément par objet, ligne supprimée comprise : coût prévu rendu (3 000 / 8 277 / 433 contre
+    2 000 / 500 / 100). **Mutation** Bq1-1 (éléments vivants seuls) : **tuée** (3). Limite L9 corrigée, indice d'existence écrit.
+    Recherche d'une suppression définitive d'élément (`DELETE FROM items` sous `src`) : aucune trouvée.
+  - **Bq2 — fait** (CH-206). Essai rouge d'abord (lecteur partiel avec `items.list`, par objet et par règle : `report.get` rendait
+    3 000 / 8 277 / 433). Correction : `readsStoredBudget` demande en plus la lecture de chaque élément du projet, supprimés
+    compris (aide privée `readsEachItem`, décisions à blanc d'`items.get`). Vert : `report.get` budget nul, `report.latest` sans
+    ligne d'écart, Word et diaporama sans rien de la ligne cachée, aucun refus inscrit ; ligne cachée supprimée après le point :
+    toujours nul ; témoins : lecteur de tout le projet, et lecteur de chaque élément un à un avec la liste : totaux rendus.
+    **Mutations** : Bq2-1 (condition retirée) **tuée** (3) ; Bq2-2 (éléments vivants seuls) **tuée** (1) ; Bq2-3 (`items.list`
+    tenu pour « lit chaque élément ») **tuée** (5). Constat D23 (ce compte lit déjà « Matériel » par `items.list`). Limite L13.
+  - **m1 (relecture r4) — fait** (CH-206). Essai rouge d'abord (auteur partiel avec `items.list` : ligne sans mention). À la
+    création, la portée gardée n'est « tout le projet » que si l'auteur lit chaque élément vivant ; sinon les types des éléments
+    qu'il lit (`['ligne_budgetaire']` dans l'essai). Vert : mention à l'écran (`report.latest`), au Word et au diaporama ; témoin :
+    auteur qui lit chaque élément un à un : portée `null`, aucune mention. **Mutations** : m1-1 (ancienne portée) **tuée** (2) ;
+    m1-2 (portée toujours partielle dès `items.list`) **tuée** (1). Limite L10.
+  - **m5 (relecture r4) — fait, c'était simple** (CH-206) : `storedSnapshot` rend `scopeKnown` ; la mention n'est écrite que si la
+    portée est connue et partielle. Essai rouge d'abord (point remis sous l'ancienne forme : mention écrite), puis vert.
+    **Mutation** m5-1 : **tuée** (1).
+  - **m4 (relecture r4) — fait** (CH-208) : commentaire de `filterResult` corrigé (« sauf ceux du budget et de la charge… »).
+  - **D16 (b) — retiré** (CH-207) : `core/project-migration.ts` revient à `entity_kind <> 'access_denial'` (ligne identique à celle
+    d'avant la relance 4), commentaire réécrit. Essai gardé comme **constat** (4 sur 4) : rôle de portée « projet » attribué,
+    projet partagé en lecture, propriétaire changé — chacun rend la migration non annulable (annulation `CONFLICT` pour le
+    premier) ; témoin sans geste : annulable, annulation réussie. **Mutation** (exclusion remise) : **tuée** (2). Constat faux du
+    journal de la relance 4 corrigé sur place (trois sortes d'événements, **lu dans le code** : `access_denial`,
+    `access_assignment`, `access.owner_changed` de genre `project`). Question Q2 écrite.
+  - **m2 (relecture r3) — fait** (CH-209). Essai rouge d'abord (`coord-d268-relance5-historique.test.ts` : 4 lectures brutes de
+    l'historique d'Alpha, 1 200 événements, pour un compte sans aucune lecture de l'historique ; 0 attendu). Raccourci
+    `keepsNoHistoryOf` dans `lastKeptEvents` : rien n'est lu si aucune permission de `history.list` du compte ne peut toucher le
+    projet et si le poste ne détient ni copie du projet ni copie d'un de ses éléments. Vert : 0 lecture par le port et par
+    `portfolio.overview`, dernière activité `null` ; témoins : six comptes (administrateur, sans connecteurs, sans historique,
+    par objet, par type, un seul projet) — résultat du port écrit en dur et égal à `history.list({ projectId, limit: 1 })` quand
+    cet appel est permis ; projet copié et élément copié seul : événements gardés. **Mutations** : raccourci retiré **tuée** (1) ;
+    copies ignorées **tuée** (1) ; copie d'élément ignorée **tuée** (1) ; copie de projet ignorée **tuée** (1) ; portée sans
+    projet ignorée **tuée** (1) ; portée d'un projet ignorée **tuée** (1). Une première mutation survivait parce qu'une ligne du
+    raccourci était redondante (cas « espace ») : ligne retirée. Durée non mesurée (limite L14).
+  - **m3 (relecture r3) — fait** (essais seuls) : `history.list({ entityId })` sans compte choisi (« aucun compte n'est choisi sur
+    ce poste ») et sous un compte désactivé resté choisi (« le compte « Dan » est désactivé. ») : `FORBIDDEN`, même réponse pour
+    un identifiant existant et inexistant. Verts dès le premier lancement. **Mutation** (`account?.active` retiré) : **tuée** (2).
+  - **m4 (relecture r3) — fait** (essais seuls, appel direct de `describeEvent` avec un cache et des décisions écrits à la
+    main) : résumé stocké, événement d'élément, événement de lien (extrémité non lue, introuvable, charge de remplacement non
+    lue). Verts dès le premier lancement. **Mutations** dans `portfolio/service.ts` (six : résumé toujours rendu, résumé rendu
+    pour un objet non lu, titre d'un objet non lu, extrémité non lue citée, charge non lue citée, action brute au lieu
+    d'« Activité ») : **toutes tuées** (1 chacune). Aucune ligne du module `portfolio` n'est changée.
+  - **Écart de méthode, dit** : une première série de mutations de m2, m3 et m4 a tourné alors qu'un témoin de l'essai était
+    encore rouge (attendu mal écrit) ; ses résultats sont écartés, toutes ont été relancées sur l'essai vert (résultats ci-dessus).
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/reports/service.ts`,
+    `src/backend/modules/core/project-migration.ts`. Fiches : celle-ci, `BAO-7-METEO-RAPPORT.md` (annonce P-6). Essais nouveaux :
+    `coord-d268-relance5-budget` (11), `coord-d268-relance5-historique` (8) ; réécrit : `coord-d268-relance4-migration` (4).
+    Aucun rôle, aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ; aucune variable
+    d'environnement lue ; ni `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md` ;
+    `connectors-acces-realignement.test.ts` non touché (D17).
+  - **UC** : UC-08 (visibilité selon les droits), UC-18 (budget), UC-15 (points d'avancement), UC-21 (portefeuille) ; aucun UC clos.
+  - **Rejeu** (code terminé, un seul vitest à la fois) : 189 fichiers d'intégration des familles touchées (`access*`, `acces-*`,
+    `sec*`, `coord-d268-*`, `bao8-*`, `bao5-*`, `bao4-*`, `bao-16-*`, `bao-7-*`, `bao10-*`, `copies-*`, `d229-copies-*`,
+    `meetings-guests*`, `portfolio*`, `f1a-*`, `history*`, `recordings*`, `a2-methodes*`, `baseline*`, `finance*`, `report*`,
+    `migration*`, `a5-*`, `stu-*`, `t12-*`, `sm08*`, `uc08*`, `partage-projet`, `connectors-acces*`, `changements-report*`) :
+    **185 verts, 1 ignoré, 3 rouges ; 1 879 essais réussis, 1 échec attendu, 11 ignorés, 4 échecs** — `acces-fuites-listes` (1)
+    et `acces-fuites-balayage-complet` (1), raison connue BAO-8-D9 (lue dans la sortie des deux : « non calculé (aucun taux) »
+    contre « non montré (droit) ») ; `connectors-acces-realignement` (2), D17 (ancien texte attendu, aligné dans l'intégration
+    par la coordination, non touché ici). Aucun échec dû à la relance.
+  - **Vérifications** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+    `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+  - **Non fait** : la suite `npm test` entière, les essais de `tests/unit` et `tests/unit-web`, et la suite e2e entière n'ont pas
+    été lancés ; aucun e2e nouveau — rien de cette relance n'est regardé à l'écran, seulement dans les réponses et les fichiers
+    exportés ; le raccourci de m2 n'est pas chronométré ; rien n'est intégré à `claude/scr-integration`.
+  - **Ouvert** : question Q2 (propriétaire, sujet « équipe et droits ») ; demandes D23 (liste des éléments par `items.list`),
+    D24 (inscriptions), D25 (passages précisés), D26 ; D10, D12, D14 à D16 (a), D18 à D22 des relances précédentes.
