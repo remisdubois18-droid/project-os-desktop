@@ -1020,7 +1020,7 @@ l'orchestrateur.** Aucun rôle ni droit changé ; `catalog.ts`, `access/service.
     (4) option typée appliquée par défaut dans `print-workbook.ts` → 2 échecs (égalité contre la brique figée) ;
     (5) décision `partial` admise → 1 échec ; (6) objet du coût recopié en entier (personnes, taux) → 4 échecs ;
     (7) garde d'opération retirée → 2 échecs (dont `capture-precablage`). Fichiers rétablis par `git checkout` ;
-  - `npx vitest run tests/unit tests/unit-web` + 63 fichiers d'intégration (budget, ressources, accès et fuites, exports,
+  - `npx vitest run tests/unit tests/unit-web` + 106 fichiers d'intégration (budget, ressources, accès et fuites, exports,
     rapports, capture, portefeuille, références, IA : `bao5-*`, `ap-t15-*`, `ia-anon-*`) → **1 141 fichiers réussis,
     6 échoués, 3 ignorés ; 13 790 essais réussis, 16 échoués, 79 ignorés**. Les 16 échecs : 14 dans `one-wasm-component`,
     `one-wasm-parity`, `formats-pieces`, `formats-matrix` (composant ONE/wasm non construit dans ce conteneur, `build/one`
@@ -1043,6 +1043,6 @@ l'orchestrateur.** Aucun rôle ni droit changé ; `catalog.ts`, `access/service.
     d'avancement ne le montrent donc pas ;
   - aucune alerte ne compare le budget complet à l'enveloppe (question 5) ; aucune année pour le coût (Q2) ;
   - réalisé valorisé non relié (BAO-8-D8) ; `forecastField` toujours absent ;
-  - suite d'intégration complète non rejouée (63 fichiers choisis) ; Windows non vérifié.
+  - suite d'intégration complète non rejouée (106 fichiers choisis) ; Windows non vérifié.
 - **Décisions ouvertes** : Q1, Q2, Q4 et la question 5 nouvelle au propriétaire ; BAO-8-D2, D3 (traitée ici côté budget, à
   clore par la coordination), D4, D8, D9, D10 à la coordination.
