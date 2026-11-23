@@ -243,7 +243,9 @@ describe('balayage : propositions, références, budget, charge, portefeuille', 
     const portfolio = seen.portfolio as { rows: { projectId: string; overdue: { applicable: boolean; value?: unknown[] }; lastActivity: { summary: string } | null }[] };
     const row = portfolio.rows.find((r) => r.projectId === s.p.id)!;
     expect(row.overdue).toEqual({ applicable: true, value: [] });
-    expect(row.lastActivity?.summary).toBe('Activité enregistrée (détail réservé aux lecteurs de l’historique du projet)');
+    // COORD-FUITES-D268, relance 3 (B1), aligné à la relance 4 (D13, CH-202) : la dernière activité est le dernier événement que
+    // l'historique garde à ce compte — ici la création de la décision qu'il lit (plus le texte neutre du dernier événement brut).
+    expect(row.lastActivity?.summary).toBe('Création : D-2 « Décision lisible ajoutée »');
   }, 60_000);
 
   it('mode individuel, administrateur, lecteur de tout l’espace et lecteur de chaque objet : réponses inchangées', async () => {
