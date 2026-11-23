@@ -16,6 +16,7 @@ import { ACCESS_GROUPS } from '../../src/core/access/catalog';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
+import { HISTORY_PAGE, endState, mergeOlder, oldestSeq } from '../../src/core/domain/history-page';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -133,6 +134,27 @@ describe('COORD-FUITES-D268, relance 1, B1 — la borne `limit` de `history.list
     }
     expect(pages).toEqual(chunks(w.ids(all), size));
   }, 60_000);
+
+  it('appel de l’écran (`ProjectHistory` : pages de `HISTORY_PAGE`, liens entrants) : première page pleine malgré les événements retirés, suite par le curseur, sans trou ni doublon', async () => {
+    const w = await world();
+    const hugo = await w.member('Hugo', readsWithout('connectors'));
+    // Plus d'une page d'événements lus, puis des événements retirés au sommet (refus rendu neutre, connecteur modifié).
+    await w.as(w.admin.id);
+    for (let i = 0; i < HISTORY_PAGE + 5; i++) await w.a.call('items.create', { projectId: w.alpha.id, typeKey: 'action', title: `Carte ${i}` });
+    await w.a.call('connectors.update', { id: w.connection.id, rev: w.connection.rev, label: 'Suivi-secret-2' });
+    await w.as(hugo.id);
+    await failure(w.a.call('connectors.get', { id: w.connection.id }));
+    const first = await w.list({ limit: HISTORY_PAGE, includeIncomingLinks: true });
+    // Page pleine : l'écran propose « plus ancien » (`endState` : `more`) au lieu d'annoncer à tort la fin.
+    expect(first).toHaveLength(HISTORY_PAGE);
+    expect(endState('server', first.length)).toBe('more');
+    const second = await w.list({ limit: HISTORY_PAGE, includeIncomingLinks: true, beforeSeq: oldestSeq(first)! });
+    expect(endState('server', second.length)).toBe('end');
+    const merged = mergeOlder(first, second);
+    expect(merged).toHaveLength(first.length + second.length);
+    expect(w.ids(merged)).toEqual(w.ids(await w.list({ limit: 1000, includeIncomingLinks: true })));
+    expect(merged.some((e) => e.entityKind.startsWith('connector') || e.entityKind === 'access_denial')).toBe(false);
+  }, 120_000);
 
   it('témoins : l’administrateur reçoit la page brute ; en mode individuel rien ne change', async () => {
     const w = await world();
