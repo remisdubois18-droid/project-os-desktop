@@ -682,6 +682,7 @@ ici. **Niveau 2**. *(Orchestrateur, moment A, D-268.)*
 - Passage borné : `src/core/domain/text.ts` (`TECH.normalisation-texte`, COORD) : l. 69-71 et l. 102 seulement (CH-165). Rien
   d'autre. *(Orchestrateur, moment A, D-268.)*
 - Chevauchements : aucun (aucune autre relance de la vague ne touche `text.ts`). *(Orchestrateur, moment A, D-268.)*
+- Relecture du moment C de la relance 8 : **niveau 1** (relecture de la relance du moment A, m9). *(Orchestrateur, moment A, D-268.)*
 
 **Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
 
