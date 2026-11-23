@@ -1680,3 +1680,27 @@ cette fiche.
 **Limites** : ZWJ après une touche ou un drapeau de subdivision (suites rares, hors de la demande) reste refusé ; les autres
 copies locales des caractères invisibles restent à migrer une par une ; suite vitest complète non rejouée ; Windows non
 vérifié.
+
+### 2026-11-23 — session BAO-16, relance 8 (D-268 ; CH-165) — sur `claude/bao-16-exports`
+
+**UC** : UC-15, UC-18 (libellés) ; aucun UC clos. Niveau 2. Départ : `374a9479` (`claude/scr-integration`).
+
+**Fait**
+- `src/core/domain/text.ts` (passage borné CH-165, l. 69 et 102 seulement) : un drapeau de subdivision exige au moins 3
+  étiquettes (`tags >= 3`, `MAX_FLAG_TAGS` inchangé) ; commentaire « 3 à 6 étiquettes ». Aucune seconde implémentation (CH-12).
+- `tests/unit/texte-invisibles.test.ts` : cas « 3 à 6 » (`fr7`, `fr75`, `usca`, `gbsct9` admis) ; nouveau cas « 1 ou 2
+  étiquettes refusé » (`a`, `fr`) ; témoin U+20E3 hors touche admis (« a » et « Étape » + U+20E3).
+
+**Rouge d'abord** : `vitest tests/unit/texte-invisibles.test.ts` : « 1 failed | 31 passed (32) » (« a: expected false to be true »).
+Le témoin U+20E3 passait déjà (comportement conservé, attendu).
+
+**Verts**
+- `texte-invisibles` : « Tests 32 passed (32) ».
+- Voisins de la relance 7 (13 fichiers, un seul vitest) : « Test Files 13 passed (13) », « Tests 227 passed (227) ».
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+
+**Mutations (fichier remis après chacune, chacune tuée)**
+1. `tags >= 2` : 1 rouge (cas `fr`). 2. `tags >= 4` : 1 rouge (cas `fr7`). 3. U+20E3 ajouté aux refusés : 2 rouges (touches, témoin).
+
+**Limites** : e2e non rejoués (aucun parcours de l'écran touché) ; suite vitest complète non rejouée ; `npm ci --ignore-scripts`
+exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne montre aucun changement de verrou).
