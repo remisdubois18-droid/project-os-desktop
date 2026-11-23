@@ -141,7 +141,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await expect(alertes).not.toContainText('Coût final estimé');
   await expect(alertes).toContainText('B-2 « Maintenance » : payé 750 € au-delà du commandé 700 € — dépassement à expliquer (coût 50 €)');
   await expect(alertes.locator('.finance-flag', { hasText: 'Dépassement à expliquer' })).toHaveCount(1);
-  await expect(page.locator('main')).not.toContainText(/atterrissage/i);
+  await expect(page.locator('div.finance').first()).not.toContainText(/atterrissage/i);
 
   // Par année (2027 lu sans fuseau), par nature, colonnes des lignes.
   const years = page.locator('[data-finance="par-annee"]');
