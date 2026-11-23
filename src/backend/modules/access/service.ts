@@ -1161,6 +1161,8 @@ export class AccessService {
     // Relance 1 (m10) : un chemin de fichier dont la cible n'est pas l'espace (élément ou projet du chemin, ou cible prudente d'un
     // identifiant inconnu) suit la même règle — le refus ne dit pas si l'élément du chemin existe.
     const pathRule = applied.kind === 'path' && typeof paramAt(params, applied.param) === 'string' && (target.projectId !== null || !!target.unresolved);
+    // Relance 4 (B1) : chemin demandé, clé de dédoublonnage de la trace d'un refus neutre sur un chemin (voir `recordDenial`).
+    const requestedPath = pathRule ? (paramAt(params, (applied as { param: string }).param) as string) : undefined;
     const elementRule = pathRule || (ELEMENT_TARGET_KINDS.has(applied.kind) && 'param' in applied && typeof paramAt(params, applied.param) === 'string');
     let provenMemo: boolean | null = null;
     const proven = () => (provenMemo ??= this.provenRead(method, applied, params, target, account, modules, visible));
@@ -1174,7 +1176,7 @@ export class AccessService {
       const missing = !element && elementRule && !!target.unresolved && !target.incoherent && !this.lookup.knownEntity!(target.unresolved);
       if (element ? !this.readsElement(account, element) : missing && !proven()) {
         const message = `Modification refusée : ${readRequiredMessage(account)}`;
-        this.recordDenial(rule, target, account, message, true);
+        this.recordDenial(rule, target, account, message, true, pathRule ? requestedPath : undefined);
         throw new PosError('FORBIDDEN', message, {
           capability: method,
           label: rule.label,
@@ -1192,6 +1194,7 @@ export class AccessService {
     let refusedTarget = target;
     let fileRefusal = false;
     let sourceParam = '';
+    let sourcePath = '';
     let fullViewRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
@@ -1243,6 +1246,7 @@ export class AccessService {
         refusedTarget = fileTarget;
         fileRefusal = true;
         sourceParam = param;
+        sourcePath = path;
         break;
       }
     }
@@ -1268,7 +1272,7 @@ export class AccessService {
     // dont il dépend, `fileReading`) : une seule réponse, que l'élément du chemin existe ou non, comme pour m10 — ni projet, ni
     // identifiant, ni « fichier sans élément connu ». La trace garde la cible réelle et le vrai motif, avec la marque « refus neutre ».
     if (fileRefusal) {
-      this.recordDenial(rule, target_, account, decision.message, true);
+      this.recordDenial(rule, target_, account, decision.message, true, sourcePath);
       throw new PosError('FORBIDDEN', neutralSourceMessage(sourceParam, account), {
         capability: method,
         label: rule.label,
@@ -1285,7 +1289,7 @@ export class AccessService {
       // la liste rendue est vide dans tous les cas. Avant, une entité d'un projet dont le compte lit l'historique rendait `[]`, un
       // identifiant inexistant ce refus. Aucune trace (aucun refus n'est rendu). Compte absent ou désactivé : refus ordinaire.
       if (method === 'history.list' && account?.active) return;
-      this.recordDenial(rule, target_, account, decision.message, true);
+      this.recordDenial(rule, target_, account, decision.message, true, requestedPath);
       const active = account?.active ? account : null;
       const neutral = !active ? decision.message : rule.nature === 'read' ? neutralReadMessage(rule, active) : `Modification refusée : ${readRequiredMessage(active)}`;
       throw new PosError('FORBIDDEN', neutral, {
@@ -1380,11 +1384,17 @@ export class AccessService {
   }
 
   /** `neutral` : refus rendu neutre au compte (fuites 2 et 4 de COORD-FUITES-D268) ; la trace reste entière, avec cette marque. */
-  private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string, neutral = false): void {
+  private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string, neutral = false, requestedPath?: string): void {
     // Relance 1 (m1) : l'identifiant demandé fait partie de la clé même quand il est introuvable (`unresolved`) — sinon deux refus
     // sur deux identifiants de projet inexistants n'inscriraient qu'un événement, contre deux pour deux projets non listés, et le
     // numéro (`seq`) de l'événement suivant les distinguerait.
-    const key = `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}|${target.unresolved ?? '-'}`;
+    // Relance 4 (B1) : pour un refus neutre sur un chemin de fichier (« fichier source », m10), la clé est le chemin demandé, jamais
+    // la cible résolue — celle-ci est l'élément du dossier s'il existe (deux fichiers du même dossier : une seule clé) et le chemin
+    // entier sinon (deux clés) : le nombre d'avis et d'événements disait si l'élément existe.
+    const key =
+      requestedPath !== undefined
+        ? `${account?.id ?? '-'}|${rule.method}|chemin|${requestedPath}`
+        : `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}|${target.unresolved ?? '-'}`;
     const now = Date.now();
     const prev = this.denials.get(key);
     if (prev && now - prev.at < DENIAL_REPEAT_MS) {
