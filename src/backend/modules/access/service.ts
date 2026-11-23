@@ -65,7 +65,7 @@ import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
-import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
+import { computeBudget, computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
@@ -1658,7 +1658,8 @@ export class AccessService {
    *   `projects.closureOverview` (sonde P8) : objets qui empêchent un prérequis (`checks[].failing`), aussi dans l'état
    *   des prérequis gardé avec chaque décision de jalon ;
    * - `baselines.compare` : éléments ajoutés, retirés ou modifiés depuis la référence ;
-   * - `finance.budget` : lignes budgétaires et alertes d'une ligne (`itemId`) ;
+   * - `finance.budget` (COORD-FUITES-D268, relance 2, D12) : budget **recalculé** par la règle du noyau sur les seules
+   *   lignes lues (`budgetOfReadLines`) — totaux, écarts, ventilations, alertes, explications et prévision ne viennent que d'elles ;
    * - `finance.workload`, `portfolio.workload` (troisième tour, sonde S-A) : charge **recalculée** par la règle du
    *   module sur les seuls objets lus (`workloadOfReadItems`, `sharedWorkloadOfReadItems`) — ressources, périodes,
    *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux. CAL-g (D-170) : le recalcul
@@ -1766,11 +1767,8 @@ export class AccessService {
         const reads = this.itemReader(account, planning.rows.map((r) => r.itemId));
         return reducePlanningDays(planning, (id) => reads.item(id));
       }
-      case 'finance.budget': {
-        const budget = result as BudgetSummary;
-        const reads = this.itemReader(account, [...budget.lines.map((l) => l.id), ...budget.alerts.flatMap((a) => (a.itemId ? [a.itemId] : []))]);
-        return { ...budget, lines: keep(budget.lines, (l) => l.id, reads), alerts: budget.alerts.filter((a) => a.itemId === null || reads.item(a.itemId)) };
-      }
+      case 'finance.budget':
+        return this.budgetOfReadLines(result as BudgetSummary, account);
       case 'finance.workload':
         return this.workloadOfReadItems(result as WorkloadSummary, account);
       case 'procurement.summary': {
@@ -2121,6 +2119,39 @@ export class AccessService {
         return { ...f, match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null };
       }),
     };
+  }
+
+  /**
+   * Budget du projet (`finance.budget`) pour un compte qui ne lit pas toutes les lignes (COORD-FUITES-D268, relance 2, D12 ;
+   * règle des fuites de D-267) : retirer les lignes ne suffit pas — totaux, écarts, ventilations par catégorie, par état, par
+   * année et par nature, alertes du projet, explications (« de 2 lignes non annulées ») et prévision comptaient la ligne
+   * cachée. Le budget est donc **recalculé par la règle du noyau** (`computeBudget`, aucune règle nouvelle, CH-12) sur les
+   * seules lignes lues (décision `items.get`, `itemReader`) : la réponse est celle que le module rendrait si les lignes
+   * illisibles n'existaient pas. L'enveloppe (champ de la fiche du projet) est gardée. Coût des ressources (BAO-8, déjà
+   * calculé sur les éléments lus) : gardé ; seul le budget complet est refait par la fonction du noyau
+   * (`withResourcesOutlook`) avec le prévu des lignes lues. Compte qui lit toutes les lignes, budget non configuré ou sans
+   * ligne : réponse du module, inchangée. Projet introuvable (refus prudent) : aucun montant.
+   */
+  private budgetOfReadLines(budget: BudgetSummary, account: AccessAccount | null): BudgetSummary {
+    if (!budget.configured || budget.lines.length === 0) return budget;
+    const reads = this.itemReader(account, budget.lines.map((l) => l.id));
+    const read = new Set(budget.lines.filter((l) => reads.item(l.id)).map((l) => l.id));
+    if (read.size === budget.lines.length) return budget;
+    const projectId = this.lookup.item(budget.lines[0]!.id)?.projectId;
+    if (!projectId) {
+      const { outlook: _outlook, ...rest } = budget;
+      return { ...rest, totals: { planned: 0, committed: 0, actual: 0 }, variances: { committed: 0, actual: 0 }, lines: [], byCategory: [], byState: [], alerts: [], explanations: [] };
+    }
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    const recomputed = computeBudget(def, resolveFinanceConfig(def), this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
+    const resources = budget.outlook?.resources;
+    if (!resources || !recomputed.outlook) return recomputed;
+    // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec le prévu des lignes lues ; tout autre état ne porte aucun montant.
+    if (resources.status === 'shown' && resources.total && resources.remaining && resources.unit !== null) {
+      return withResourcesOutlook(recomputed, { configured: true, unit: resources.unit, total: resources.total, remaining: resources.remaining });
+    }
+    return { ...recomputed, outlook: { ...recomputed.outlook, resources } };
   }
 
   /**

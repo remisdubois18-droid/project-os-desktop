@@ -386,7 +386,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
         text:
           complete === null
             ? 'Aucun type de ligne ne suit le montant prévu : budget complet non calculé.'
-            : `Total prévu des lignes + coût prévu des ressources : ${money(p.planned!)} + ${money(total.cost)} = ${money(complete)}. Le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, l’atterrissage et les alertes ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici. Règle proposée en attendant la décision du propriétaire.`,
+            : `Total prévu des lignes + coût prévu des ressources : ${money(p.planned!)} + ${money(total.cost)} = ${money(complete)}. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, l’atterrissage et les alertes ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici. Règle proposée en attendant la décision du propriétaire.`,
       },
       valuedExplanation,
     ],
