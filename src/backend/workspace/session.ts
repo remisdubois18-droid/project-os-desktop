@@ -66,6 +66,13 @@ export interface RecordInput {
    * normal, écouteurs avertis). Absent : heure et auteur du poste, comportement inchangé. Ajout du chantier R.
    */
   recordedAs?: { at: string; actorId: string | null; actorName: string };
+  /**
+   * Avis de changement sans projet (COORD-FUITES-D268, relance 1, m2 ; CH-175) : l'événement garde son projet dans l'historique,
+   * mais l'avis envoyé aux écouteurs (`data.changed` à l'écran) n'en porte aucun. Posé par `access` pour un refus dont la réponse
+   * a été rendue neutre : l'avis d'un refus sur un projet que le compte ne liste pas serait sinon distinct de celui d'un refus
+   * sur un identifiant inexistant, qui n'a pas de projet. Absent : comportement inchangé.
+   */
+  noticeWithoutProject?: boolean;
 }
 
 export type Clock = () => Date;
@@ -457,7 +464,7 @@ export class WorkspaceSession {
       input.data === undefined ? null : JSON.stringify(input.data),
       input.correlationId ?? null,
     );
-    this.pending.push({ entityKind: input.entityKind, entityId: input.entityId, projectId: input.projectId, action: input.action });
+    this.pending.push({ entityKind: input.entityKind, entityId: input.entityId, projectId: input.noticeWithoutProject ? null : input.projectId, action: input.action });
     return { id, seq: r.lastInsertRowid };
   }
 
