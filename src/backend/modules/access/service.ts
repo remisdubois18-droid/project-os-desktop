@@ -2887,11 +2887,36 @@ export class AccessService {
     const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
     const out = new Map<string, HistoryEvent>();
     for (const projectId of projectIds) {
+      // Relance 5 (m2 de la relecture r3 ; CH-209) : rien ne peut être gardé — aucune lecture, donc aucun lot de complément.
+      if (this.keepsNoHistoryOf(account, projectId)) continue;
       const params: HistoryListParams = { projectId, limit: 1 };
       const [last] = this.completedHistoryPage(account, this.s.history.list(params), params);
       if (last) out.set(projectId, last);
     }
     return out;
+  }
+
+  /**
+   * Raccourci de charge de `lastKeptEvents` (COORD-FUITES-D268, relance 5, m2 de la relecture r3) : `filterHistoryEvents` ne peut
+   * garder **aucun** événement de ce projet au compte. Il n'en garde un que par l'une de ses trois voies — la décision ordinaire de
+   * `history.list` sur le projet ou sur l'élément de l'événement, le projet détenu en copie partielle, l'élément détenu en copie —
+   * et la décision ordinaire n'accorde une cible de projet ou d'élément que par une permission du compte actif dont la portée la
+   * couvre (`decide`, `scopeCovers`). Donc : aucune permission de `history.list` dont la portée peut toucher le projet (espace, ce
+   * projet, type ou élément sans projet ou de ce projet) et aucune copie du projet ni d'un de ses éléments sur ce poste — sans ce
+   * raccourci, tout l'historique du projet était relu par lots pour n'en rien garder, à chaque recalcul du portefeuille. Condition
+   * plus large que le filtre (une permission à règle, une copie d'un projet réel) : alors la lecture a lieu, comme avant. Ne lit
+   * aucun événement et ne change aucun résultat ; ne dépend que des permissions du compte et des copies du poste.
+   */
+  private keepsNoHistoryOf(account: AccessAccount | null, projectId: string): boolean {
+    if (account && account.active) {
+      for (const g of grantsFor(this.load(), account.id, ACCESS_RULES.get('history.list')!, UNRESOLVED_NAMES)) {
+        // Portée sans projet (espace, type ou élément de tout projet) : elle peut toucher ce projet ; sinon, son projet seulement.
+        const within = 'projectId' in g.scope ? g.scope.projectId : undefined;
+        if (!within || within === projectId) return false;
+      }
+    }
+    const copies = this.copiesPort(this.guardModules);
+    return !copies || (copies.projectCopy(this.s, projectId) === null && copies.itemCopies(this.s, projectId).length === 0);
   }
 
   /**
