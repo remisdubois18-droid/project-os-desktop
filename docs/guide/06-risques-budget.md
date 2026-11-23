@@ -225,7 +225,7 @@ de date d’effet : le coût prévu prend toujours le taux actuel.
 **Le coût prévu.** Coût d’une personne = charge de ses éléments × sa part × son taux. L’onglet le donne par personne, par élément et pour le projet. La
 charge sans taux (personne sans taux, hors de la liste des personnes, retirée de la liste, ou charge sans ressource) n’entre dans aucun coût : le montant
 affiché porte sur la seule charge qui a un taux, et l’écran dit combien de charge reste sans taux. Les totaux comptent les mêmes éléments que la charge
-(les éléments terminés seulement si la méthode les compte, jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
+(éléments terminés compris dans le coût total, exclus du coût restant ; jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
 
 **Qui voit les taux et les coûts.** Le taux d’une personne dit sa rémunération ou le prix d’un prestataire, et un coût divisé par une charge donne ce taux.
 En équipe, les taux et **tous** les coûts (par personne, par élément, total du projet) ne sont donc visibles et modifiables que par l’Administrateur et par
@@ -246,7 +246,12 @@ Limites :
 
 - Les taux et les affectations sont enregistrés **sur ce poste seulement** : ils ne sont ni dans le fichier d’un projet ni envoyés aux autres postes. Un
   projet ouvert sur un autre poste n’a ni taux ni affectations.
-- La charge partagée du portefeuille ne lit pas encore les affectations : elle compte toujours la charge entière à la personne du champ « personne ».
+- **Charge partagée du portefeuille.** Elle suit les mêmes règles que l’onglet « Charge » de chaque projet : un élément affecté à plusieurs
+  personnes est compté par part, chacune sous sa personne ; un élément qui a des temps passés ou un reste réestimé compte pour son reste à
+  faire ; un élément ouvert dont la fin est passée est « non planifié ». Un compte qui ne lit qu’une partie d’un projet voit la même
+  répartition, sur les seuls éléments qu’il lit. Les parts d’affectation d’un projet n’y sont comptées que pour un compte qui lit « Budget et
+  charge » de ce projet ; sinon la charge de l’élément va en entier à la personne de son champ. Le coût des ressources compte les éléments
+  terminés dans le coût total, pas dans le coût restant.
 - Un élément chargé qui a des sous-éléments chargés est compté deux fois dans la charge, donc dans le coût.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
 - Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
@@ -511,11 +516,9 @@ ne voit pas cette section.
 
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
-(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), mais elle ne reprend pas encore les temps :
-un élément qui a des temps passés ou un reste réestimé y compte pour sa charge saisie entière, pas pour son reste à faire, et la phrase du
-portefeuille le dit ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
-le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet sur la charge, et le coût de
-l’onglet « Ressources » la lit encore ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
+(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
+« Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
+le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
 d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
 liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
