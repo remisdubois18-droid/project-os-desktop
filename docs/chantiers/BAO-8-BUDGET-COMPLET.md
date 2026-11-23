@@ -1258,13 +1258,16 @@ Questions encore ouvertes après D-270 (proposition d'abord, appliquée en atten
     moins que le payé ». Proposition : le payé l'emporte, car c'est une somme déjà sortie ; l'écran dit « valeur saisie relevée
     au payé ». Exemple : payé 6 500 €, vous tapez 6 000 € → coût final estimé 6 500 €. Autre choix : garder 6 000 € et
     signaler l'écart. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 10) : « Le payé : 6 500 € (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
 13. **L'alerte « dépassement à expliquer » au portefeuille.** Le portefeuille reprend les alertes du budget de chaque projet.
     Proposition : oui, la même alerte y figure (sans rendre le projet « en dépassement », c'est une alerte simple). Exemple :
     une ligne payée 6 500 € pour 6 000 € commandés, cause vide → l'alerte apparaît au tableau de bord du projet et dans sa
     ligne du portefeuille. Autre choix : seulement au tableau de bord du projet. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 11) : « Oui, la même alerte (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
 14. **Payé sans rien de commandé.** Proposition : c'est aussi un dépassement à expliquer. Exemple : commandé 0 €, payé 500 €
     (un achat réglé directement) → coût final estimé 500 €, dépassement 500 €, alerte jusqu'à la saisie de la cause. Autre
     choix : pas d'alerte quand aucune commande n'a été saisie. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 12) : « Oui, dépassement à expliquer (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
 
 ## Journal
 
