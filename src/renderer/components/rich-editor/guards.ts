@@ -111,11 +111,29 @@ function $spaceBeforeLink(text: TextNode): void {
   if (text.getFormat() === 0 && $isRichLinkNode(text.getNextSibling()) && text.getTextContent().endsWith('!')) text.setTextContent(`${text.getTextContent()} `);
 }
 
+/**
+ * Format d'une sélection étendue = celui du texte qu'elle couvre (formats communs à ses nœuds de texte non vides). Un format retiré du
+ * texte par une garde (souligné collé à une lettre) est ainsi retiré de la sélection : le bouton enfoncé et la frappe qui remplace la
+ * sélection suivent le vrai format. Le format en attente d'un curseur sans sélection n'est pas touché.
+ */
+function $fitSelectionFormat(): void {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return;
+  const [start, end] = selection.isBackward() ? [selection.focus, selection.anchor] : [selection.anchor, selection.focus];
+  const texts = selection.getNodes().filter((n): n is TextNode => $isTextNode(n) && n.getTextContentSize() > 0
+    && !(n.getKey() === start.key && start.type === 'text' && start.offset === n.getTextContentSize())
+    && !(n.getKey() === end.key && end.type === 'text' && end.offset === 0));
+  if (!texts.length) return;
+  const format = texts.reduce((bits, n) => bits & n.getFormat(), ALLOWED_BITS());
+  if (selection.format !== format) selection.setFormat(format);
+}
+
 /** Texte et ses voisins ramenés à ce qui se relit pareil (souligné, lien après « ! »). */
 function $fitText(node: TextNode): void {
   if (!node.isAttached()) return;
   for (const n of [node.getPreviousSibling(), node, node.getNextSibling()]) if ($isTextNode(n) && n.hasFormat('underline') && !$isRichLinkNode(n.getParent())) $fitUnderline(n);
   if (node.isAttached()) $spaceBeforeLink(node);
+  $fitSelectionFormat();
 }
 
 /** Bloc : ni alignement, ni retrait, ni direction, ni style. */
