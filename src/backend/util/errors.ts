@@ -6,9 +6,11 @@
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 
 /**
- * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : le message natif (`ENOENT: … open
- * 'C:\\…'`, erreur SQLite, pile…) reste au journal du poste (`console.error` à l'appelant) ; la
- * frontière de l'API ne reçoit que le code système (`ENOENT`, `ERR_SQLITE_ERROR`…) quand il existe.
+ * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : la frontière de l'API ne reçoit que le code système (`ENOENT`,
+ * `ERR_SQLITE_ERROR`…) quand il existe. Le message natif (`ENOENT: … open 'C:\\…'`, erreur SQLite, pile…) n'est **pas** rendu ;
+ * depuis COORD-FUITES-D268 (relance 2, D14), le dispatcher ne l'écrit plus non plus sur la sortie d'erreur (`printInternal` de
+ * `api/dispatcher.ts` : méthode, `INTERNAL` et code système seulement, comme le journal technique). Un autre appelant de cette
+ * fonction décide lui-même de ce qu'il écrit ; ce commentaire ne promet plus que le message natif reste au journal du poste.
  */
 export function internalErrorData(e: unknown, message: string): PosErrorData {
   const code = e instanceof Error ? (e as { code?: unknown }).code : undefined;
