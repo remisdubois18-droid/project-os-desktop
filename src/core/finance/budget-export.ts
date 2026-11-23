@@ -7,9 +7,10 @@
  *
  * Forme (proposition appliquée en attendant, question 3 de la fiche) : une seule feuille par blocs titrés — chiffres du
  * budget, prévision, alertes, par année, par nature, par catégorie, par état, lignes, explications, puis un tableau de
- * risques par registre fourni. Valeur absente : « — », jamais 0. Atterrissage : celui calculé (question 1, en attendant :
- * le plus grand des montants renseignés), sans colonne « saisi » ; reste à engager et reste à payer côte à côte sous ces
- * noms (question 4, en attendant) ; ventilation par année civile, sans enveloppe par année (question 2).
+ * risques par registre fourni. Valeur absente : « — », jamais 0. Coût final estimé (étape 4, D-269 et D-270) : valeur saisie,
+ * sinon commandé, sinon devis, sinon prévu, jamais moins que le payé, avec son origine par ligne ; reste à commander et
+ * reste à payer toujours montrés côte à côte (« — » quand aucun type ne les suit, raison dite) ; dépassement du payé au-delà
+ * du commandé dit sur la ligne ; ventilation par année civile, sans enveloppe par année (question 2).
  *
  * Chaque cellule garde son type (D-267, réponse 2 ; relance 1 de l'étape 2, m2) : un montant est une valeur `amount`
  * (nombre au format de la devise du budget dans le classeur), une date une valeur `date`, un nombre de lignes, une année et
@@ -21,7 +22,7 @@
  * `outlookColumns` et `hasLineDates` : règle unique des colonnes de prévision, partagée avec l'écran
  * (`BudgetOutlookSection.tsx` la réexporte).
  */
-import type { BudgetAmounts, BudgetGroup, BudgetOutlookGroup, BudgetSummary } from '../contracts/api/finance';
+import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetLine, BudgetOutlookGroup, BudgetSummary } from '../contracts/api/finance';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
@@ -33,19 +34,58 @@ import { formatAmount, roundAmount } from './format';
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const BUDGET_EXPORT_NO_VALUE = '—';
 
+/** Raison écrite d'un montant que la méthode ne suit pas (jamais une colonne cachée ni 0 : D-269). */
+export const BUDGET_NOT_TRACKED = 'Non suivi par la méthode';
+
 /**
  * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
- * lignes (`lineKey`) : un reste ou un écart qu'aucun type ne mesure (`null` au projet) est caché.
+ * lignes (`lineKey`). Reste à commander et reste à payer toujours montrés (D-269 : « — » quand aucun type ne les suit) ;
+ * l'écart au coût final estimé, seulement si un type suit le prévu.
  */
 export function outlookColumns(summary: BudgetSummary) {
   const t = summary.outlook?.totals;
   if (!t) return [];
   return [
-    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Atterrissage', shown: true },
-    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à engager', shown: t.toCommit !== null },
-    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: t.toPay !== null },
-    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: t.variance !== null },
+    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Coût final estimé', shown: true },
+    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à commander', shown: true },
+    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: true },
+    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart au coût final estimé', shown: t.variance !== null },
   ].filter((c) => c.shown);
+}
+
+/**
+ * Montants des lignes (prévu, commandé, payé) : toujours les trois, avec la prévision (D-269 : payé, commandé et reste à
+ * commander toujours montrés) ; `available` faux : « — », non suivi par la méthode. Sans prévision : ceux que la méthode suit.
+ */
+export function lineMeasures(summary: BudgetSummary) {
+  return summary.outlook ? summary.measures : summary.measures.filter((m) => m.available);
+}
+
+const SOURCE_LABEL: Record<NonNullable<BudgetLine['estimateSource']>, string> = {
+  entered: 'Valeur saisie',
+  committed: 'Commandé',
+  quote: 'Devis',
+  planned: 'Prévu',
+  actual: 'Payé',
+};
+
+/** Origine du coût final estimé d'une ligne ; « valeur saisie relevée au payé » quand le payé l'a relevée (D-270, réponse 10). */
+export function estimateSourceLabel(l: BudgetLine): string | null {
+  if (l.forecastRaised) return 'Valeur saisie relevée au payé';
+  return l.estimateSource ? SOURCE_LABEL[l.estimateSource] : null;
+}
+
+/** Dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté). */
+export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): string | null {
+  const o = l.paidOverrun;
+  if (!o) return null;
+  const cost = `coût ${money(o.cost)}${o.entered ? ', saisi' : ', calculé'}`;
+  return o.explained ? `Dépassement expliqué (${cost})` : `Dépassement à expliquer (${cost})`;
+}
+
+/** Libellé du niveau d'une alerte du budget dans l'export ; « Dépassement à expliquer » reconnu par `kind`, jamais par le texte. */
+export function budgetAlertLabel(a: BudgetAlert): string {
+  return a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Attention';
 }
 
 /** La colonne « Année » (écran) ou « Date » (export) des lignes n'a de sens que si une ligne porte une date. */
@@ -126,6 +166,9 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       const e = explanation(`variance_${m}`);
       if (e) figures.push([text(e.label), money(s.variances[m]), text(e.text)]);
     }
+    if (s.outlook) {
+      for (const m of s.measures.filter((x) => !x.available)) figures.push([text(`Total ${m.label.toLowerCase()}`), text(null), text(`${BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.`)]);
+    }
     if (s.envelope) figures.push([text(s.envelope.label), money(s.envelope.value), text(explanation('envelope')?.text)]);
     blocks.push({ heading: 'Chiffres du budget', columns: ['Mesure', 'Montant', 'Explication'], rows: figures });
 
@@ -163,7 +206,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     }
 
     const alerts: Cell[][] = [
-      ...s.alerts.map((a) => [text(a.level === 'danger' ? 'Dépassement' : 'Attention'), text(a.message)]),
+      ...s.alerts.map((a) => [text(budgetAlertLabel(a)), text(a.message)]),
       ...(o?.alerts ?? []).map((a) => [text(a.level === 'danger' ? 'Prévision : dépassement' : 'Prévision : attention'), text(a.message)]),
     ];
     blocks.push({ heading: counted('Alertes', alerts.length), columns: ['Niveau', 'Message'], rows: alerts });
@@ -189,9 +232,11 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
 
     const showDate = hasLineDates(s);
     const natures = !!o?.natureConfigured;
+    const lineCols = lineMeasures(s);
+    const plain = (n: number) => `${formatAmount(n)} ${currency}`;
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...measures.map((m) => m.label), ...cols.map((c) => c.label), 'Alerte'],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', 'Dépassement du commandé'] : []), 'Alerte'],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
@@ -200,8 +245,9 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(l.budgetCategoryLabel),
         ...(showDate ? [day(l.date), numeric(l.year)] : []),
         ...(natures ? [text(l.natureLabel)] : []),
-        ...measures.map((m) => money(l[m.key])),
+        ...lineCols.map((m) => money(l[m.key])),
         ...cols.map((c) => money(l[c.lineKey])),
+        ...(o ? [text(estimateSourceLabel(l)), text(paidOverrunLabel(l, plain))] : []),
         text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'engagé' : 'réalisé')).join(', ')})` : null),
       ]),
     });

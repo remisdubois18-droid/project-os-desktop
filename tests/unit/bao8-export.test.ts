@@ -217,8 +217,8 @@ const summary = (over: Partial<BudgetSummary> = {}): BudgetSummary => {
       ],
       byNature: [{ key: 'investissement', label: 'Investissement', count: 2, totals: { planned: 3500.5, committed: 1200, actual: 300 }, forecast: 3500.5, toCommit: 2300.5, toPay: 900, variance: 0 }],
       natureConfigured: true,
-      alerts: [{ level: 'warning', message: 'L’atterrissage dépasse l’enveloppe.' }],
-      explanations: [{ key: 'forecast', label: 'Atterrissage', value: 3500.5, text: 'Le plus grand des montants renseignés de chaque ligne.' }],
+      alerts: [{ level: 'warning', message: 'Le coût final estimé dépasse l’enveloppe.' }],
+      explanations: [{ key: 'forecast', label: 'Coût final estimé', value: 3500.5, text: 'Valeur saisie, sinon commandé, sinon devis, sinon prévu, jamais moins que le payé.' }],
     },
     ...over,
   };
@@ -303,11 +303,13 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     // Engagé non renseigné : « — », jamais 0.
     expect(t.rows[1]![t.columns.indexOf('Engagé')]).toBe('—');
     expect(typed.tables[i]![1]![t.columns.indexOf('Engagé')]).toBeNull();
-    // Reste à engager et reste à payer côte à côte, sous ces noms (Q4, en attendant) ; atterrissage calculé (Q1).
-    const toCommit = t.columns.indexOf('Reste à engager');
+    // Reste à commander et reste à payer côte à côte, sous ces noms (D-269, D-270) ; coût final estimé et son origine.
+    const toCommit = t.columns.indexOf('Reste à commander');
+    expect(toCommit).toBeGreaterThan(0);
     expect(t.columns[toCommit + 1]).toBe('Reste à payer');
-    expect(t.columns).toContain('Atterrissage');
-    expect(t.columns.join('|')).not.toMatch(/Reste à faire|Reste à réaliser|Atterrissage saisi/);
+    expect(t.columns).toContain('Coût final estimé');
+    expect(t.columns).toContain('Origine du coût final estimé');
+    expect(t.columns.join('|')).not.toMatch(/Reste à faire|Reste à réaliser|Reste à engager|tterrissage/);
   });
 
   it('typé partout où le texte est un montant ; mêmes dimensions que les tableaux', () => {
@@ -359,10 +361,12 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
 
   it('les colonnes de prévision suivent la règle unique de l’écran (`outlookColumns`, `hasLineDates`)', () => {
     const s = summary({ outlook: { ...summary().outlook!, totals: { forecast: 1, toCommit: null, toPay: 2, variance: null } } });
-    expect(outlookColumns(s).map((c) => c.label)).toEqual(['Atterrissage', 'Reste à payer']);
+    // Étape 4 (D-269) : le reste à commander reste montré (« — ») même qu'aucun type ne le mesure ; l'écart, non.
+    expect(outlookColumns(s).map((c) => c.label)).toEqual(['Coût final estimé', 'Reste à commander', 'Reste à payer']);
     const { doc } = budgetExportDocument({ ...input, summary: s });
     const cols = tableOf(doc, /^Lignes/).t.columns;
-    expect(cols).not.toContain('Reste à engager');
+    expect(cols).toContain('Reste à commander');
+    expect(cols).not.toContain('Écart au coût final estimé');
     expect(cols).toContain('Reste à payer');
     const noDates = summary({ lines: summary().lines.map((l) => ({ ...l, date: null, year: null })) });
     expect(hasLineDates(noDates)).toBe(false);

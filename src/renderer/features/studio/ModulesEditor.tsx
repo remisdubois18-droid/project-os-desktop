@@ -379,6 +379,11 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   {/* BAO-8 : date de la ligne (année de la prévision) et nature (liste), facultatives. */}
                   <FieldSelect id={fid(...tb, 'dateField')} label="Date de la ligne" value={cfg.dateField} fields={f(cfg.typeKey, ['date'])} optional="(date ou échéance du type)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'dateField', k))} />
                   <FieldSelect id={fid(...tb, 'natureField')} label="Nature (liste)" value={cfg.natureField} fields={f(cfg.typeKey, ['enum'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'natureField', k))} />
+                  {/* BAO-8, étape 4 (CH-177) : montant du devis, coût final estimé saisi, coût et cause du dépassement, facultatifs. */}
+                  <FieldSelect id={fid(...tb, 'quoteAmountField')} label="Montant du devis" value={cfg.quoteAmountField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'quoteAmountField', k))} />
+                  <FieldSelect id={fid(...tb, 'forecastField')} label="Coût final estimé saisi" value={cfg.forecastField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'forecastField', k))} />
+                  <FieldSelect id={fid(...tb, 'overrunCostField')} label="Coût du dépassement" value={cfg.overrunCostField} fields={f(cfg.typeKey, ['number'])} optional="(calculé)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'overrunCostField', k))} />
+                  <FieldSelect id={fid(...tb, 'overrunCauseField')} label="Cause du dépassement" value={cfg.overrunCauseField} fields={f(cfg.typeKey, ['longtext'])} optional="(non suivie)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'overrunCauseField', k))} />
                   {budget.types.length > 1 && (
                     <Button size="sm" variant="danger" onClick={() => setPart('budget', { ...budget, types: budget.types.filter((_, j) => j !== i) })}>
                       Retirer ce type

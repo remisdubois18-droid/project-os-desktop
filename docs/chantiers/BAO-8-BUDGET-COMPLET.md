@@ -1299,6 +1299,24 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   ordinaire de la méthode (aucune classe IA à ajouter). Le branchement dans la lecture du budget reste CH-179 (après
   `COORD-FUITES-D268`). *(Orchestrateur, moment A, D-269 et D-270.)*
 
+- **BAO-8-D16** (étape 4, sous-étape 4a, session du 2026-11-23 ; **ajouts de contrat à inscrire par la coordination** au § 8
+  de `docs/CONTRACTS.md`) : dans `src/core/contracts/api/finance.ts`, livrés tels que la liste « Contrats » de l'étape 4 les
+  décrit : `BudgetTypeConfig.quoteAmountField`, `forecastField`, `overrunCostField`, `overrunCauseField` ; `BudgetLine.quote`,
+  `forecastEntered`, `estimateSource`, `forecastRaised`, `paidOverrun` ; `BudgetAlert.kind?: 'paid_overrun'` ; commentaires de
+  `forecast`, `forecastVariance` et de `BudgetOutlook` réécrits (sens « coût final estimé »). Aides pures exportées par
+  `src/core/finance/budget-outlook.ts` (une seule façon de compter, partagées avec le portefeuille) : `lineEstimate`,
+  `linePaidOverrun`, `paidOverrunToExplain`, `paidOverrunMessage` ; par `budget-export.ts` (partagées avec l'écran) :
+  `lineMeasures`, `estimateSourceLabel`, `paidOverrunLabel`, `budgetAlertLabel`, `BUDGET_NOT_TRACKED`.
+- **BAO-8-D17** (4a, constat ; fichier non attribué `scripts/bench/portfolio-data.*`) : le jeu de `portfolio-bench.test.ts` ne
+  saisit aucun montant réalisé ; il ne peut donc pas voir une alerte « dépassement à expliquer » ajoutée d'un seul côté (mutation
+  5 de la fiche). La mutation est tuée par `tests/integration/bao8-depassement-equipe.test.ts` (égalité stricte des messages
+  budget ↔ portefeuille). Proposition : ajouter au jeu du banc quelques lignes payées au-delà du commandé.
+- **BAO-8-D18** (4a, passages de la relance 2 de COORD-FUITES-D268 touchés, pour l'intégration) : seul le mot a changé, rien
+  d'autre : dans l'explication `budget_complete` de `src/core/finance/budget-outlook.ts`, « l’atterrissage » → « le coût final
+  estimé » ; dans la section « Coût des ressources au budget » de `docs/guide/06-risques-budget.md`, même remplacement d'un mot.
+  Le commentaire de `resourcesOutlook` (« ni atterrissage — question 1, en attendant — ») est aussi réduit à « ni coût final
+  estimé ». Conflit textuel attendu sur ces lignes seulement.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -1382,6 +1400,14 @@ Questions posées après D-270, toutes répondues depuis (réponses 10 à 12 de 
     (un achat réglé directement) → coût final estimé 500 €, dépassement 500 €, alerte jusqu'à la saisie de la cause. Autre
     choix : pas d'alerte quand aucune commande n'a été saisie. *(Orchestrateur, moment A, D-269 et D-270.)*
     *Répondue (D-270, réponse 12) : « Oui, dépassement à expliquer (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
+
+15. **Dépassement sans champ de cause dans la méthode.** La fiche demande que les méthodes sans champ nouveau gardent leurs
+    alertes à l'identique (`tests/unit/finance.test.ts` inchangé), mais une ligne payée sans commande y existe : prévu 100 €,
+    commandé vide, payé 250 €. Si la méthode n'a pas de champ « Cause du dépassement », la cause ne peut jamais être écrite :
+    une alerte « dépassement à expliquer » resterait pour toujours. Choix prudent appliqué par la session (4a) : **l'alerte
+    n'apparaît que si la méthode désigne un champ de cause** ; le dépassement (250 €) reste montré sur la ligne et dans l'export.
+    Autre choix : l'alerte toujours, même sans champ de cause (elle ne pourrait alors être retirée qu'en ajoutant ce champ à la
+    méthode). La méthode d'exemple désigne le champ : rien ne change pour elle. *(Session BAO-8, sous-étape 4a, 2026-11-23.)*
 
 ## Journal
 
