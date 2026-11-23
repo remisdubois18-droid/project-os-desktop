@@ -1333,3 +1333,14 @@ Règles communes (vague D-268, 2026-11-23) :
        puis relancé en entier.
   - **Vérifications** : `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture :
     conformes. » ; `npm run lint:overlaps` : « aucun chevauchement trouvé ». `node scripts/build.mjs` : code 0.
+  - **e2e** (après `node scripts/build.mjs`, code 0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur
+    15 fichiers (`bao-7-meteo`, `bao-7-rapport`, `bao-7-diaporama`, `baselines-cost`, `baselines`, `fin-b1-cout-references`,
+    `migration`, `finance`, `bao8-budget-complet`, `sec2c-journal`, `sm05-journal-technique`, `portfolio`, `partage-projet`,
+    `coord-d268-onglets`, `access-consequences`) : **19 réussis, aucun échec**. Typecheck (code 0) et les deux contrôles relancés
+    après le dernier changement d'essai : mêmes résultats.
+  - **Non fait** : la suite `npm test` entière (530 autres fichiers d'intégration, qui ne citent aucune méthode touchée) et la
+    suite e2e entière n'ont pas été lancées ; aucun e2e nouveau — la mention de m6 et le coût prévu absent (m2 b) pour un lecteur
+    partiel ne sont pas regardés à l'écran, seulement dans les réponses et les fichiers exportés ; rien n'est intégré à
+    `claude/scr-integration`.
+  - **Ouvert** : demandes D17 (deux essais rouges antérieurs), D18 (inscriptions, annonces P-6), D19 (passages précisés), D20 à
+    D22 ; D10, D12, D14 à D16 (a) des relances précédentes ; aucune question au propriétaire.
