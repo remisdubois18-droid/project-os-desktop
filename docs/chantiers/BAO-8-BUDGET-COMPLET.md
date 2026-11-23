@@ -1176,3 +1176,11 @@ Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; 
   `tests/unit/bao8-ressources.test.ts`, la seule attente qui cite la phrase de `budget_complete` (non nommée par la consigne,
   mais elle rougit avec la phrase). La branche `claude/bao-8-budget-complet` (tête `7202bcd`) a été fusionnée dans
   `claude/coord-fuites-d268` pour ce point ; rien n'est poussé sur la branche de BAO-8. *(Session COORD-FUITES-D268, relance 2.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 4, point m1 ; passage borné CH-197)**. Deux phrases de
+  `docs/guide/06-risques-budget.md`, devenues fausses depuis D12 (budget d'un lecteur partiel recalculé sur les lignes lues),
+  sont corrigées sur la branche `claude/coord-fuites-d268`, et rien d'autre dans ce guide : (1) section « Par année et par
+  nature » — « ces tableaux comptent toutes les lignes du projet, même celles qu'un compte d'équipe ne lit pas (…) » devient
+  « ces tableaux ne comptent, pour un compte d'équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte
+  lit » ; (2) section « Exporter le budget » — « les totaux et les ventilations restent ceux du projet entier, comme à l'écran »
+  devient « les totaux et les ventilations ne comptent que ces lignes, comme à l'écran ». L'étape 4a de BAO-8 travaille sur ce
+  guide : un conflit de fusion sur ces deux paragraphes se résout en gardant ces deux phrases. *(Session COORD-FUITES-D268, relance 4.)*
