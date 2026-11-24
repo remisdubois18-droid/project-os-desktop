@@ -265,11 +265,13 @@ describe('COORD-FUITES-D268, relance 1, Q1 — événements d’enregistrement d
     expect(recordingEvents((await w.a.call('backup.auditQuery', { projectId: w.alpha.id, limit: 200 })).events)).toEqual(['recording:imported', 'recording_consent:recording_granted']);
   }, 60_000);
 
-  it('`recordings.list` accordée sans `recordings.meeting` : les événements rattachés à la réunion sont retirés', async () => {
+  // Relance 3, m6 : Q1 était trop restrictif — `recordings.list` montre ces enregistrements à ce compte, leurs événements sont gardés.
+  it('`recordings.list` accordée sans `recordings.meeting` : les événements rattachés à la réunion sont gardés (relance 3, m6)', async () => {
     const w = await world();
     const noe = await w.member('Noé', readsExcept((m) => m === 'recordings.meeting'));
     await w.as(noe.id);
-    expect(recordingEvents(await w.list({ limit: 1000 }))).toEqual([]);
+    expect((await w.a.call('recordings.list', { projectId: w.alpha.id })).length).toBe(1);
+    expect(recordingEvents(await w.list({ limit: 1000 }))).toEqual(['recording:imported', 'recording_consent:recording_granted']);
   }, 60_000);
 
   it('`meetings.minutesSource` en équipe : aucun enregistrement listé, quel que soit le compte (rien à corriger)', async () => {

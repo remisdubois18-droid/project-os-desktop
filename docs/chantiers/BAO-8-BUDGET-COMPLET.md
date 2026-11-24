@@ -1856,3 +1856,23 @@ Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; 
   `paidOverrunToExplain`, CH-169, CH-171, CH-172) est livrée par une relance de BAO-8 au niveau 3, après le moment C de
   COORD-FUITES-D268, pas par la session 4a ; essais et mutations qui en dépendent marqués « avec CH-171 ». **s3** : un seul sens
   pour le booléen de `BudgetLineLite` : « dépassement à expliquer ». Note sur `overrun` (relance 3 de COORD-FUITES-D268). *(Orchestrateur, moment A, D-269 et D-270.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 2, point D12 ; passage borné CH-182)**. La demande
+  BAO-8-D12 est traitée sur la branche `claude/coord-fuites-d268` : le budget d'un compte qui ne lit pas toutes les lignes est
+  recalculé sur les seules lignes lues (`access/service.ts`, passage CH-181 ; fonction du noyau `computeBudget`, inchangée).
+  Quatre fichiers de BAO-8 sont modifiés par cette session, et seulement ceci : (1) `src/core/finance/budget-outlook.ts`,
+  une phrase de l'explication `budget_complete` (« Le total prévu ne compte que les lignes du budget que votre compte lit ; … »
+  au lieu de « … compte toutes les lignes du budget du projet ; … ») ; la phrase de `resources_cost` reste vraie, non modifiée ;
+  (2) `docs/guide/06-risques-budget.md`, le paragraphe « Si votre compte ne lit qu'une partie des éléments du projet » de la
+  section « Coût des ressources au budget » ; (3) `tests/integration/bao8-ressources.test.ts`, l'essai « lecteur partiel
+  (relance 1, m3) » (prévu 2 000 € et budget complet 5 600 €, au lieu de 3 000 € et 6 600 €) ; (4)
+  `tests/unit/bao8-ressources.test.ts`, la seule attente qui cite la phrase de `budget_complete` (non nommée par la consigne,
+  mais elle rougit avec la phrase). La branche `claude/bao-8-budget-complet` (tête `7202bcd`) a été fusionnée dans
+  `claude/coord-fuites-d268` pour ce point ; rien n'est poussé sur la branche de BAO-8. *(Session COORD-FUITES-D268, relance 2.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 4, point m1 ; passage borné CH-197)**. Deux phrases de
+  `docs/guide/06-risques-budget.md`, devenues fausses depuis D12 (budget d'un lecteur partiel recalculé sur les lignes lues),
+  sont corrigées sur la branche `claude/coord-fuites-d268`, et rien d'autre dans ce guide : (1) section « Par année et par
+  nature » — « ces tableaux comptent toutes les lignes du projet, même celles qu'un compte d'équipe ne lit pas (…) » devient
+  « ces tableaux ne comptent, pour un compte d'équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte
+  lit » ; (2) section « Exporter le budget » — « les totaux et les ventilations restent ceux du projet entier, comme à l'écran »
+  devient « les totaux et les ventilations ne comptent que ces lignes, comme à l'écran ». L'étape 4a de BAO-8 travaille sur ce
+  guide : un conflit de fusion sur ces deux paragraphes se résout en gardant ces deux phrases. *(Session COORD-FUITES-D268, relance 4.)*

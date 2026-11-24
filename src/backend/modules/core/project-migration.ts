@@ -362,9 +362,19 @@ export class ProjectMigrationService {
     return row;
   }
 
+  /**
+   * Annulable tant que rien n'a été fait dans le projet depuis la migration. La trace d'un refus d'accès (`access_denial`, inscrite
+   * par le module `access` dans l'historique du projet de la cible) n'est pas une activité du projet : rien n'y a changé
+   * (COORD-FUITES-D268, relance 3, CH-194) — sinon un appel refusé de n'importe quel compte rendait la migration non annulable.
+   * Seule cette trace est sortie du compte : ce n'est pas un geste. Les gestes d'administration des droits sur le projet comptent
+   * comme toute activité — attribution ou retrait d'un rôle de portée « projet », partage (`access_assignment`), changement de
+   * propriétaire (`access.owner_changed`, inscrit sur la fiche du projet) : la règle « annulable tant que rien n'a été fait dans
+   * le projet » n'est pas une fuite et ne se change pas sans décision du propriétaire (relance 5, CH-207 : l'exclusion
+   * d'`access_assignment` posée à la relance 4 est retirée ; question Q2 de la fiche COORD-FUITES-D268).
+   */
   private revertible(row: MigrationRow): boolean {
     if (row.reverted_at) return false;
-    const later = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ?', row.project_id, row.event_seq);
+    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial'`, row.project_id, row.event_seq);
     return Number(later?.n ?? 0) === 0;
   }
 

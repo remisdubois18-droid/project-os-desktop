@@ -26,6 +26,7 @@ import { toEvent } from '../core/history';
 import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
+import { historyLastKeptOf } from '../../../core/access/history-last-kept';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
@@ -583,7 +584,11 @@ export class PortfolioService {
 
     const cards = seen.filter((x) => x.card).map((x) => x.project);
     const phases = this.phaseViews(cards, cache);
-    const lastEvents = cache.lastEvents(cards.map((p) => p.id));
+    // COORD-FUITES-D268, relance 3, B1 : en équipe, le dernier événement que le filtre de l'historique garde au compte de l'appel
+    // (port d'`access` : même règle que `history.list`, une seule implémentation) — jamais le dernier événement brut du projet, qui
+    // peut être celui d'un module non lu ou la trace d'un refus. Hors équipe (`null`) ou sans module `access` : lecture par lot.
+    const cardIds = cards.map((p) => p.id);
+    const lastEvents = historyLastKeptOf(this.s)?.lastOf(this.s.actor.id, cardIds) ?? cache.lastEvents(cardIds);
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
       const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
