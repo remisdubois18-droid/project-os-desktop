@@ -1,10 +1,10 @@
 /**
- * BAO-8 — prévision du budget (UC-18) : atterrissage, reste à engager, reste à payer, écart à l'atterrissage par ligne,
- * puis totaux du projet, ventilations par année et par nature, alertes de prévision et leurs explications.
+ * BAO-8 — prévision du budget (UC-18) : coût final estimé, reste à commander, reste à payer, écart au coût final estimé
+ * et dépassement du payé au-delà du commandé par ligne, puis totaux du projet, ventilations par année et par nature,
+ * alertes de prévision et leurs explications.
  * Fonctions pures, appelées par `computeBudget` : les montants, l'exclusion des lignes annulées et l'arrondi sont ceux
  * de `budget.ts` (aucune seconde façon de compter). Règles écrites dans `docs/chantiers/BAO-8-BUDGET-COMPLET.md`
- * (« Règles de calcul retenues pour l'étape 1 ») ; ce sont des propositions appliquées en attendant les réponses du
- * propriétaire (questions 1, 2 et 4), dites à l'écran.
+ * (étape 1, puis étape 4 : règles du propriétaire de D-269 et D-270 pour le coût final estimé et le dépassement).
  */
 import type { FieldValues } from '../contracts/entities';
 import type {
@@ -37,6 +37,12 @@ export interface BudgetLineOutlook {
   toCommit: number | null;
   toPay: number | null;
   forecastVariance: number | null;
+  /* Étape 4 (D-269, D-270). */
+  quote: number | null;
+  forecastEntered: number | null;
+  estimateSource: 'entered' | 'committed' | 'quote' | 'planned' | 'actual' | null;
+  forecastRaised: boolean;
+  paidOverrun: { computed: number; cost: number; entered: boolean; explained: boolean } | null;
 }
 
 /** Paramètres d'une ligne (un seul objet : l'étape 3 y ajoutera ses entrées). */
@@ -61,14 +67,67 @@ export function budgetLineDate(type: ObjectTypeDef | undefined, cfg: BudgetTypeC
 /** Année civile d'une date AAAA-MM-JJ, lue sur ses quatre premiers caractères (jamais par `Date` : pas de fuseau). */
 export const yearOf = (date: string | null): number | null => (date === null ? null : Number(date.slice(0, 4)));
 
+const numberIn = (fields: FieldValues, key: string | undefined): number | null => {
+  if (!key) return null;
+  const v = fields[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+
+/**
+ * Étape 4 (D-270, réponses 2, 5 et 12) : dépassement du payé au-delà du commandé (vide compté 0), pour un type qui suit les
+ * deux. Coût = valeur saisie (`overrunCostField`) sinon payé − commandé ; cause écrite (non vide, hors espaces) : expliqué.
+ * Partagé avec le portefeuille (une seule façon de compter, CH-12).
+ */
+export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null): BudgetLineOutlook['paidOverrun'] {
+  if (!cfg.committedField || !cfg.actualField || actual === null || actual <= (committed ?? 0)) return null;
+  const computed = roundAmount(actual - (committed ?? 0));
+  const entered = numberIn(fields, cfg.overrunCostField);
+  const cause = cfg.overrunCauseField ? fields[cfg.overrunCauseField] : undefined;
+  return { computed, cost: entered ?? computed, entered: entered !== null, explained: typeof cause === 'string' && cause.trim() !== '' };
+}
+
+/**
+ * Le dépassement d'une ligne est-il « à expliquer » (alerte) ? Seulement si le type désigne un champ de cause (sinon la
+ * cause ne pourrait jamais être écrite, et une méthode sans clé nouvelle garde ses alertes à l'identique : choix de la
+ * session, question au propriétaire dans la fiche) et que la cause est vide. Partagé avec le portefeuille.
+ */
+export function paidOverrunToExplain(cfg: BudgetTypeConfig | undefined, paid: BudgetLineOutlook['paidOverrun'] | undefined): boolean {
+  return !!paid && !paid.explained && !!cfg?.overrunCauseField;
+}
+
+/** Message de l'alerte « dépassement à expliquer » (montant : coût retenu), partagé avec le portefeuille (même texte). */
+export function paidOverrunMessage(l: { ref: string; title: string; committed: number | null; actual: number | null }, cost: number, money: (n: number) => string): string {
+  return `${l.ref} « ${l.title} » : payé ${money(l.actual ?? 0)} au-delà du commandé ${money(l.committed ?? 0)} — dépassement à expliquer (coût ${money(cost)})`;
+}
+
+/**
+ * Coût final estimé d'une ligne (D-269, D-270) : (1) valeur saisie ; (2) sinon le commandé s'il est supérieur à 0 ; (3)
+ * sinon le montant du devis ; (4) sinon le prévu ; puis jamais moins que le payé (une valeur saisie plus petite est
+ * « relevée au payé »).
+ */
+export function lineEstimate(p: { quote: number | null; entered: number | null; planned: number | null; committed: number | null; actual: number | null }): Pick<BudgetLineOutlook, 'forecast' | 'estimateSource' | 'forecastRaised'> {
+  let forecast: number | null = null;
+  let estimateSource: BudgetLineOutlook['estimateSource'] = null;
+  if (p.entered !== null) [forecast, estimateSource] = [p.entered, 'entered'];
+  else if (p.committed !== null && p.committed > 0) [forecast, estimateSource] = [p.committed, 'committed'];
+  else if (p.quote !== null) [forecast, estimateSource] = [p.quote, 'quote'];
+  else if (p.planned !== null) [forecast, estimateSource] = [p.planned, 'planned'];
+  if (p.actual !== null && (forecast === null || p.actual > forecast)) {
+    return { forecast: p.actual, estimateSource: 'actual', forecastRaised: p.entered !== null };
+  }
+  return { forecast, estimateSource, forecastRaised: false };
+}
+
 export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
   const { cfg, planned, committed, actual } = p;
   const date = budgetLineDate(p.type, cfg, p.fields);
   const natureDef = cfg.natureField ? p.type?.fields.find((f) => f.key === cfg.natureField) : undefined;
   const raw = natureDef ? p.fields[natureDef.key] : undefined;
   const nature = typeof raw === 'string' && raw !== '' ? raw : null;
-  const filled = [planned, committed, actual].filter((x): x is number => x !== null);
-  const forecast = filled.length ? Math.max(...filled) : null;
+  const quote = numberIn(p.fields, cfg.quoteAmountField);
+  const forecastEntered = numberIn(p.fields, cfg.forecastField);
+  const estimate = lineEstimate({ quote, entered: forecastEntered, planned, committed, actual });
+  const forecast = estimate.forecast;
   const both = (a: string | undefined, b: string | undefined) => !!a && !!b;
   return {
     date,
@@ -79,6 +138,11 @@ export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
     toCommit: both(cfg.plannedField, cfg.committedField) ? roundAmount(Math.max(0, (planned ?? 0) - (committed ?? 0))) : null,
     toPay: both(cfg.committedField, cfg.actualField) ? roundAmount(Math.max(0, (committed ?? 0) - (actual ?? 0))) : null,
     forecastVariance: cfg.plannedField ? roundAmount((planned ?? 0) - (forecast ?? 0)) : null,
+    quote,
+    forecastEntered,
+    estimateSource: estimate.estimateSource,
+    forecastRaised: estimate.forecastRaised,
+    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual),
   };
 }
 
@@ -152,12 +216,14 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
   const excl = excluded ? [plural(excluded, 'ligne annulée exclue', 'lignes annulées exclues')] : [];
   const explanations: BudgetExplanation[] = [];
   const empty = counted.filter((l) => l.forecast === null).length;
+  const raised = counted.filter((l) => l.forecastRaised).length;
   explanations.push({
     key: 'forecast',
-    label: 'Atterrissage',
+    label: 'Coût final estimé',
     value: totals.forecast,
     text: [
-      `Montant attendu à la fin : pour chaque ligne, le plus grand des montants renseignés (prévu, engagé, réalisé) — règle proposée en attendant la décision du propriétaire ; somme de ${base}`,
+      `Montant attendu à la fin : pour chaque ligne, la valeur saisie si elle existe, sinon le montant commandé s’il est supérieur à 0, sinon le montant du devis, sinon le montant prévu, et jamais moins que le montant payé ; somme de ${base}`,
+      ...(raised ? [plural(raised, 'ligne dont la valeur saisie est relevée au payé', 'lignes dont la valeur saisie est relevée au payé')] : []),
       ...(empty ? [`${plural(empty, 'ligne sans aucun montant comptée', 'lignes sans aucun montant comptées')} pour 0`] : []),
       ...excl,
     ].join(' ; ') + ` = ${money(totals.forecast)}.`,
@@ -193,21 +259,21 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
       ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'} : non calculé.`
       : `${parts.join(' ; ')} = ${money(value)}.`;
   };
-  explanations.push({ key: 'to_commit', label: 'Reste à engager', value: totals.toCommit, text: restText('toCommit') });
+  explanations.push({ key: 'to_commit', label: 'Reste à commander', value: totals.toCommit, text: restText('toCommit') });
   explanations.push({ key: 'to_pay', label: 'Reste à payer', value: totals.toPay, text: restText('toPay') });
-  /* Ligne dont le type ne suit pas le prévu : son atterrissage est dans le total, son écart compte 0 (dit, comme les restes). */
+  /* Ligne dont le type ne suit pas le prévu : son coût final estimé est dans le total, son écart compte 0 (dit, comme les restes). */
   const noPlanned = counted.filter((l) => l.forecastVariance === null).length;
   const noPlannedText = noPlanned
     ? plural(noPlanned, 'ligne dont le type ne suit pas le prévu, non comptée', 'lignes dont le type ne suit pas le prévu, non comptées')
     : '';
   explanations.push({
     key: 'forecast_variance',
-    label: 'Écart à l’atterrissage',
+    label: 'Écart au coût final estimé',
     value: totals.variance,
     text:
       totals.variance === null
         ? 'Aucun type de ligne ne suit le montant prévu : écart non calculé.'
-        : [`Pour chaque ligne, prévu (vide = 0) − atterrissage ; somme de ${base}`, ...(noPlanned ? [noPlannedText] : []), ...excl].join(' ; ') +
+        : [`Pour chaque ligne, prévu (vide = 0) − coût final estimé ; somme de ${base}`, ...(noPlanned ? [noPlannedText] : []), ...excl].join(' ; ') +
           ` = ${money(totals.variance)}${totals.variance < 0 ? ' (négatif : dépassement attendu)' : noPlanned ? '' : ' (marge attendue)'}.`,
   });
   explanations.push({
@@ -231,13 +297,13 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
   if (p.hasPlanned && totals.forecast > p.totals.planned) {
     alerts.push({
       level: 'warning',
-      message: `Atterrissage au-delà du prévu : l’atterrissage (${money(totals.forecast)}) dépasse le total prévu (${money(p.totals.planned)}) de ${money(roundAmount(totals.forecast - p.totals.planned))}.`,
+      message: `Coût final estimé au-delà du prévu : le coût final estimé (${money(totals.forecast)}) dépasse le total prévu (${money(p.totals.planned)}) de ${money(roundAmount(totals.forecast - p.totals.planned))}.`,
     });
   }
   if (p.envelope && p.envelope.value !== null && totals.forecast > p.envelope.value) {
     alerts.push({
       level: 'warning',
-      message: `Atterrissage au-delà de l’enveloppe : l’atterrissage (${money(totals.forecast)}) dépasse « ${p.envelope.label} » (${money(p.envelope.value)}) de ${money(roundAmount(totals.forecast - p.envelope.value))}.`,
+      message: `Coût final estimé au-delà de l’enveloppe : le coût final estimé (${money(totals.forecast)}) dépasse « ${p.envelope.label} » (${money(p.envelope.value)}) de ${money(roundAmount(totals.forecast - p.envelope.value))}.`,
     });
   }
 
@@ -303,7 +369,7 @@ export function resourceCostForBudget(r: { rateAccess: boolean; configured: bool
  * Coût des ressources montré au budget : totaux recopiés champ par champ (jamais l'objet reçu), phrase et explications.
  * Coût prévu = `total` (éléments terminés compris, R-a3) ; coût restant = `remaining`. Sans droit, sans charge configurée,
  * sans charge ou sans aucun taux : aucun montant (`null`), jamais 0. Le budget complet est montré à part : rien d'autre
- * du budget ne change (ni totaux, ni atterrissage — question 1, en attendant —, ni alertes).
+ * du budget ne change (ni totaux, ni coût final estimé, ni alertes).
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
   const money = (n: number) => `${formatAmount(n)} ${p.currency}`;
@@ -386,7 +452,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
         text:
           complete === null
             ? 'Aucun type de ligne ne suit le montant prévu : budget complet non calculé.'
-            : `Total prévu des lignes + coût prévu des ressources : ${money(p.planned!)} + ${money(total.cost)} = ${money(complete)}. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, l’atterrissage et les alertes ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici. Règle proposée en attendant la décision du propriétaire.`,
+            : `Total prévu des lignes + coût prévu des ressources : ${money(p.planned!)} + ${money(total.cost)} = ${money(complete)}. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici. Règle proposée en attendant la décision du propriétaire.`,
       },
       valuedExplanation,
     ],

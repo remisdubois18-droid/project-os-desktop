@@ -1,7 +1,9 @@
 /**
- * BAO-8 étape 1 — prévision du budget (UC-18) : atterrissage, reste à engager, reste à payer, écart à l'atterrissage,
+ * BAO-8 étape 1 — prévision du budget (UC-18) : coût final estimé, reste à commander, reste à payer, écart au coût final estimé,
  * ventilations par année et par nature, alertes de prévision, paramètre `extra` (demande BAO-10-1).
- * Valeurs écrites À LA MAIN d'après les cas chiffrés de la fiche (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`).
+ * Valeurs écrites À LA MAIN d'après les cas chiffrés de la fiche (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`) ; recalées à
+ * l'étape 4 (D-269, D-270) : coût final estimé = valeur saisie, sinon commandé > 0, sinon devis, sinon prévu, jamais
+ * moins que le payé (A : 600, et non plus 1 000).
  *
  * Fuseau forcé à UTC−3 le temps de l'essai (restauré ensuite) : une année lue par `new Date('2027-01-01').getFullYear()`
  * y donnerait 2026 (mutation à tuer).
@@ -99,22 +101,22 @@ describe('BAO-8 — prévision par ligne (cas A à E de la fiche)', () => {
     expect(resolveFinanceConfig(def).issues).toEqual([]);
   });
 
-  it('A : atterrissage 1 000, reste à engager 400, reste à payer 400, écart 0, année 2026, Investissement', () => {
+  it('A : coût final estimé 600 (commandé), reste à commander 400, reste à payer 400, écart 400, année 2026, Investissement', () => {
     const l = line(s, 'B-1');
-    expect([l.forecast, l.toCommit, l.toPay, l.forecastVariance, l.date, l.year, l.nature, l.natureLabel]).toEqual([1000, 400, 400, 0, '2026-12-31', 2026, 'investissement', 'Investissement']);
+    expect([l.forecast, l.toCommit, l.toPay, l.forecastVariance, l.date, l.year, l.nature, l.natureLabel]).toEqual([600, 400, 400, 400, '2026-12-31', 2026, 'investissement', 'Investissement']);
   });
 
-  it('B : atterrissage 750 (réalisé), restes ramenés à 0, écart −250, année 2027 (lue sans fuseau)', () => {
+  it('B : coût final estimé 750 (relevé au payé), restes ramenés à 0, écart −250, année 2027 (lue sans fuseau)', () => {
     const l = line(s, 'B-2');
     expect([l.forecast, l.toCommit, l.toPay, l.forecastVariance, l.year, l.natureLabel]).toEqual([750, 0, 0, -250, 2027, 'Fonctionnement']);
   });
 
-  it('C : prévu vide → atterrissage 300, reste à engager 0, reste à payer 300, écart −300, sans année ni nature', () => {
+  it('C : prévu vide → coût final estimé 300 (commandé), reste à commander 0, reste à payer 300, écart −300, sans année ni nature', () => {
     const l = line(s, 'B-3');
     expect([l.forecast, l.toCommit, l.toPay, l.forecastVariance, l.date, l.year, l.nature, l.natureLabel]).toEqual([300, 0, 300, -300, null, null, null, null]);
   });
 
-  it('D : aucun montant → atterrissage null, restes 0, écart 0', () => {
+  it('D : aucun montant → coût final estimé null, restes 0, écart 0', () => {
     const l = line(s, 'B-4');
     expect([l.forecast, l.toCommit, l.toPay, l.forecastVariance]).toEqual([null, 0, 0, 0]);
   });
@@ -135,47 +137,49 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
 
   it('totaux : somme des valeurs par ligne déjà ramenées à 0 (reste à payer 700, et non 1 600 − 950 = 650)', () => {
     expect(s.totals).toEqual({ planned: 1500, committed: 1600, actual: 950 });
-    expect(o.totals).toEqual({ forecast: 2050, toCommit: 400, toPay: 700, variance: -550 });
+    expect(o.totals).toEqual({ forecast: 1650, toCommit: 400, toPay: 700, variance: -150 });
   });
 
-  it('par année : 2026 → 1 000, 2027 → 750, Sans année → 300 (dans cet ordre)', () => {
+  it('par année : 2026 → 600, 2027 → 750, Sans année → 300 (dans cet ordre)', () => {
     expect(o.byYear.map((g) => [g.label, g.count, g.forecast, g.totals.planned])).toEqual([
-      ['2026', 1, 1000, 1000],
+      ['2026', 1, 600, 1000],
       ['2027', 1, 750, 500],
       ['Sans année', 2, 300, 0],
     ]);
   });
 
-  it('par nature : Investissement 1 000, Fonctionnement 750, Sans nature 300', () => {
+  it('par nature : Investissement 600, Fonctionnement 750, Sans nature 300', () => {
     expect(o.natureConfigured).toBe(true);
     expect(o.byNature.map((g) => [g.label, g.count, g.forecast, g.toCommit, g.toPay, g.variance])).toEqual([
-      ['Investissement', 1, 1000, 400, 400, 0],
+      ['Investissement', 1, 600, 400, 400, 400],
       ['Fonctionnement', 1, 750, 0, 0, -250],
       ['Sans nature', 2, 300, 0, 300, -300],
     ]);
   });
 
   it('alertes de prévision dans outlook seulement : au-delà du prévu, au-delà de l’enveloppe', () => {
-    expect(o.alerts).toEqual([
-      { level: 'warning', message: `Atterrissage au-delà du prévu : l’atterrissage (${money(2050)}) dépasse le total prévu (${money(1500)}) de ${money(550)}.` },
-      { level: 'warning', message: `Atterrissage au-delà de l’enveloppe : l’atterrissage (${money(2050)}) dépasse « Enveloppe budgétaire » (${money(2000)}) de ${money(50)}.` },
+    // Enveloppe de 2 000 € : le coût final estimé (1 650 €) ne la dépasse plus ; enveloppe de 1 600 € : dépassée de 50 €.
+    expect(o.alerts.map((a) => a.message.split(' :')[0])).toEqual(['Coût final estimé au-delà du prévu']);
+    expect(run(method(), [A, B, C, D, E], 1600).outlook!.alerts).toEqual([
+      { level: 'warning', message: `Coût final estimé au-delà du prévu : le coût final estimé (${money(1650)}) dépasse le total prévu (${money(1500)}) de ${money(150)}.` },
+      { level: 'warning', message: `Coût final estimé au-delà de l’enveloppe : le coût final estimé (${money(1650)}) dépasse « Enveloppe budgétaire » (${money(1600)}) de ${money(50)}.` },
     ]);
-    expect(s.alerts.some((a) => a.message.includes('tterrissage'))).toBe(false);
+    expect(s.alerts.some((a) => a.message.includes('oût final estimé'))).toBe(false);
     // Enveloppe non renseignée : seule l'alerte du prévu.
-    expect(run(method(), [A, B, C, D, E], null).outlook!.alerts.map((a) => a.message.split(' :')[0])).toEqual(['Atterrissage au-delà du prévu']);
+    expect(run(method(), [A, B, C, D, E], null).outlook!.alerts.map((a) => a.message.split(' :')[0])).toEqual(['Coût final estimé au-delà du prévu']);
   });
 
   it('explications écrites : vides comptés 0, annulée exclue, dépassements ramenés à 0 et dits', () => {
     const ex = (key: string) => o.explanations.find((e) => e.key === key)!;
     expect(o.explanations.map((e) => e.key)).toEqual(['forecast', 'to_commit', 'to_pay', 'forecast_variance', 'by_year', 'by_nature']);
-    expect(ex('forecast').value).toBe(2050);
+    expect(ex('forecast').value).toBe(1650);
     expect(ex('forecast').text).toContain('1 ligne sans aucun montant comptée pour 0');
     expect(ex('forecast').text).toContain('1 ligne annulée exclue');
-    expect(ex('forecast').text).toContain(`= ${money(2050)}.`);
+    expect(ex('forecast').text).toContain(`= ${money(1650)}.`);
     expect(ex('to_commit').text).toContain('2 lignes engagées au-delà du prévu, ramenées à 0');
     expect(ex('to_pay').value).toBe(700);
     expect(ex('to_pay').text).toContain('1 ligne dont le réalisé dépasse l’engagé, ramenée à 0');
-    expect(ex('forecast_variance').value).toBe(-550);
+    expect(ex('forecast_variance').value).toBe(-150);
   });
 
   it('les totaux, alertes, ventilations et explications existants ne bougent pas (méthode sans date ni nature désignées)', () => {
@@ -197,18 +201,18 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
 });
 
 describe('BAO-8 — deux types, date désignée', () => {
-  it('type sans engagé : restes null, compté seulement dans l’atterrissage et l’écart ; année par le rôle « due »', () => {
+  it('type sans engagé : restes null, compté seulement dans le coût final estimé et l’écart ; année par le rôle « due »', () => {
     const s = run(method({ second: true }), [A, B, C, D, E, F]);
     const f = line(s, 'F-1');
     expect([f.forecast, f.toCommit, f.toPay, f.forecastVariance, f.year, f.nature]).toEqual([100, null, null, 0, 2027, null]);
-    expect(s.outlook!.totals).toEqual({ forecast: 2150, toCommit: 400, toPay: 700, variance: -550 });
+    expect(s.outlook!.totals).toEqual({ forecast: 1750, toCommit: 400, toPay: 700, variance: -150 });
     expect(s.outlook!.byYear.map((g) => [g.label, g.count, g.forecast])).toEqual([
-      ['2026', 1, 1000],
+      ['2026', 1, 600],
       ['2027', 2, 850],
       ['Sans année', 2, 300],
     ]);
     expect(s.outlook!.byNature.map((g) => [g.label, g.count, g.forecast])).toEqual([
-      ['Investissement', 1, 1000],
+      ['Investissement', 1, 600],
       ['Fonctionnement', 1, 750],
       ['Sans nature', 3, 400],
     ]);
@@ -254,8 +258,9 @@ describe('BAO-8 — validation du bloc', () => {
     expect(validateFinanceConfig(block({ dateField: 'date_prevue', natureField: 'nature' }), def).issues).toEqual([]);
   });
 
-  it('l’atterrissage saisi (forecastField) n’est pas livré à l’étape 1 : clé refusée', () => {
-    expect(validateFinanceConfig(block({ forecastField: 'montant_prevu' }), def).issues.map((i) => i.path)).toEqual(['modules.finance.budget.types.0']);
+  it('le coût final estimé saisi (forecastField) est livré à l’étape 4 : clé acceptée sur un champ number, refusée sur un autre type', () => {
+    expect(validateFinanceConfig(block({ forecastField: 'montant_prevu' }), def).issues).toEqual([]);
+    expect(validateFinanceConfig(block({ forecastField: 'categorie' }), def).issues.map((i) => i.path)).toEqual(['modules.finance.budget.types.0.forecastField']);
   });
 });
 
@@ -293,21 +298,22 @@ describe('BAO-8 — type qui ne suit pas le prévu (écart non compté, dit)', (
   };
   const K = item('frais', 'F-2', { paye: 40, echeance: '2027-03-05' }, null);
 
-  it('l’atterrissage de la ligne entre dans le total, son écart compte 0 : l’explication dit la ligne non comptée', () => {
+  it('le coût final estimé de la ligne entre dans le total, son écart compte 0 : l’explication dit la ligne non comptée', () => {
     const s = run(twoTypes(), [A, B, C, D, K]);
     const l = line(s, 'F-2');
     expect([l.forecast, l.forecastVariance]).toEqual([40, null]);
-    expect(s.outlook!.totals.forecast).toBe(2090);
-    expect(s.outlook!.totals.variance).toBe(-550);
+    expect(s.outlook!.totals.forecast).toBe(1690);
+    expect(s.outlook!.totals.variance).toBe(-150);
     const text = s.outlook!.explanations.find((e) => e.key === 'forecast_variance')!.text;
     expect(text).toContain('1 ligne dont le type ne suit pas le prévu, non comptée');
-    expect(text).toContain(`= ${money(-550)}`);
+    expect(text).toContain(`= ${money(-150)}`);
   });
 
   it('« marge attendue » n’est pas affirmée quand une ligne est non comptée ; elle l’est sinon', () => {
     const avec = run(twoTypes(), [A, K]).outlook!;
-    expect(avec.totals.variance).toBe(0);
-    expect(avec.alerts.map((a) => a.message.split(' :')[0])).toEqual(['Atterrissage au-delà du prévu']);
+    // A (coût final estimé 600, prévu 1 000) + K (40, sans prévu) : écart 400, aucune alerte (640 € ≤ 1 000 €).
+    expect(avec.totals.variance).toBe(400);
+    expect(avec.alerts).toEqual([]);
     const t = avec.explanations.find((e) => e.key === 'forecast_variance')!.text;
     expect(t).toContain('1 ligne dont le type ne suit pas le prévu, non comptée');
     expect(t).not.toContain('marge attendue');

@@ -49,7 +49,7 @@ export const CLASS_CUT_INSTRUCTION = 'Certains éléments du projet ne t’ont p
 const AMOUNT_MAX = 40;
 const LABEL_MAX = 80;
 const MAX_OF: Readonly<Record<DataClassKey, number>> = { 'project.long-text': LONG_TEXT_MAX, 'project.people': PERSON_MAX, 'project.amounts': AMOUNT_MAX };
-const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField'] as const;
+const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField', 'forecastField', 'quoteAmountField', 'overrunCostField'] as const;
 
 const zero = (): Record<DataClassKey, number> => ({ 'project.long-text': 0, 'project.people': 0, 'project.amounts': 0 });
 

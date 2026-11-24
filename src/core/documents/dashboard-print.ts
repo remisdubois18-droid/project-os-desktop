@@ -193,7 +193,7 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
   return [
     { heading: 'Budget', columns: ['Mesure', 'Montant'], rows },
-    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
+    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
   ];
 }
 
