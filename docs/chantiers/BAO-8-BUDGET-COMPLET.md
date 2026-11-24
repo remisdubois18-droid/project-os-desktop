@@ -2149,6 +2149,8 @@ rouge à cause de cette relance) :
 
 - `tests/unit/finance.test.ts` l. 137 (E, clos) : message de 4a « … — dépassement à expliquer (coût 250 €) » → forme facultative
   « … — dépassement de 250 € » (connu de la fiche).
+- `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156 (U, clos) : titre et attentes de l'aide de l'exemple (« Montant engagé »,
+  « Montant réalisé » → « Montant commandé », « Montant payé » ; CH-216 (a), connu de la fiche).
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
