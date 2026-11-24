@@ -8,11 +8,13 @@
  * - l'alerte ne lit aucun taux : réponse identique avec et sans taux saisis.
  * Les essais du lecteur partiel sont écrits pour la règle en vigueur (BAO-8-D12 non corrigée) : à reprendre après la
  * correction de la coordination (journal de la fiche).
+ * Recalé par la relance 1 de 4a (D-271) : alerte facultative par défaut (`paid_overrun_optional`, « dépassement de 500 € »,
+ * libellé « Dépassement du commandé »), cause écrite dans l'outil (clés `BUDGET_LINE_TOOL_FIELDS`) avec la somme gardée.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
-import type { BudgetSummary, FinanceConfig } from '../../src/core/contracts/api/finance';
+import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { formatAmount } from '../../src/core/finance/format';
 import { readSheet } from '../../src/core/imports/xlsx';
@@ -30,7 +32,7 @@ afterEach(() => {
 const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-11-23';
 const money = (n: number) => `${formatAmount(n)} €`;
-const MESSAGE = `B-1 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (coût ${money(500)})`;
+const MESSAGE = `B-1 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}`;
 
 /** Méthode : les champs et les clés de 4a sont posés par l'essai ; second type « Frais », même forme. */
 function method(): MethodDefinition {
@@ -88,28 +90,29 @@ const dashboard = (w: World, name: string) =>
   w.a.call('documents.exportDashboard', { projectId: w.projectId, today: TODAY, sections: ['budget'], format: 'xlsx', targetPath: join(w.env.root, name) } as never) as Promise<{ path: string }>;
 const budgetExport = (w: World, name: string) =>
   w.a.call('finance.exportBudget', { projectId: w.projectId, format: 'xlsx', targetPath: join(w.env.root, name) } as never) as Promise<{ path: string }>;
-const paidOverruns = (s: BudgetSummary) => s.alerts.filter((a) => a.kind === 'paid_overrun');
+const paidOverruns = (s: BudgetSummary) => s.alerts.filter((a) => a.kind === 'paid_overrun' || a.kind === 'paid_overrun_optional');
 
 describe('BAO-8 4a — dépassement à expliquer : compte qui lit la ligne', () => {
-  it('finance.budget : l’alerte, avec l’itemId de la ligne et kind paid_overrun', async () => {
+  it('finance.budget : l’alerte, avec l’itemId de la ligne et kind paid_overrun_optional', async () => {
     const w = await world();
     const s = await w.a.call('finance.budget', { projectId: w.projectId });
-    expect(paidOverruns(s)).toEqual([{ level: 'warning', itemId: w.licences.id, kind: 'paid_overrun', message: MESSAGE }]);
+    expect(paidOverruns(s)).toEqual([{ level: 'warning', itemId: w.licences.id, kind: 'paid_overrun_optional', message: MESSAGE }]);
   });
 
-  it('exports du budget et du tableau de bord : l’alerte nommée « Dépassement à expliquer »', async () => {
+  it('exports du budget et du tableau de bord : l’alerte facultative nommée « Dépassement du commandé »', async () => {
     const w = await world();
     const b = cellsOf((await budgetExport(w, 'budget.xlsx')).path);
-    expect(b.find((r) => r.includes(MESSAGE))?.[0]).toBe('Dépassement à expliquer');
+    expect(b.find((r) => r.includes(MESSAGE))?.[0]).toBe('Dépassement du commandé');
     const d = cellsOf((await dashboard(w, 'tdb.xlsx')).path);
-    expect(d.find((r) => r.includes(MESSAGE))?.[0]).toBe('Dépassement à expliquer');
+    expect(d.find((r) => r.includes(MESSAGE))?.[0]).toBe('Dépassement du commandé');
   });
 
-  it('cause écrite : plus d’alerte, ni à l’écran ni dans l’export du tableau de bord', async () => {
+  it('cause écrite dans l’outil (somme gardée) : plus d’alerte, ni à l’écran ni dans l’export du tableau de bord', async () => {
     const w = await world();
-    await w.a.call('items.update', { id: w.licences.id, rev: w.licences.rev, fields: { cause_dep: 'Supplément de licences' } } as never);
+    const T = BUDGET_LINE_TOOL_FIELDS;
+    await w.a.call('items.update', { id: w.licences.id, rev: w.licences.rev, fields: { [T.cause]: 'Supplément de licences', [T.treated]: 500 } } as never);
     expect(paidOverruns(await w.a.call('finance.budget', { projectId: w.projectId }))).toEqual([]);
-    expect(cellsOf((await dashboard(w, 'tdb.xlsx')).path).flat().join(' ')).not.toContain('dépassement à expliquer');
+    expect(cellsOf((await dashboard(w, 'tdb.xlsx')).path).flat().join(' ')).not.toContain('dépassement de');
   });
 
   it('portefeuille : la même alerte (message), le projet n’est pas classé « en dépassement »', async () => {
@@ -161,6 +164,6 @@ describe('BAO-8 4a — dépassement à expliquer : compte qui ne lit pas la lign
     await member(w, 'Frais Seul', partial);
     const row = (await w.a.call('portfolio.overview', { today: TODAY })).rows.find((r) => r.projectId === w.projectId);
     const alerts = row && row.budget.applicable ? (row.budget as { value: { alerts: string[] } }).value.alerts : [];
-    expect(alerts.join(' ')).not.toContain('dépassement à expliquer');
+    expect(alerts.join(' ')).not.toContain('dépassement de');
   });
 });
