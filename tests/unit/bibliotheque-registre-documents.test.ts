@@ -26,23 +26,25 @@ const PAIRES = [
 const entree = (key: string, version: string) => METHOD_LIBRARY.find((e) => e.definition.key === key && e.definition.version === version);
 const exporte = (nom: string) => (lib as unknown as Record<string, MethodDefinition | undefined>)[nom];
 /** Version la plus récente d'une clé avant ce lot (comparaison semver simple, numéros entiers). */
-const plusRecente = (key: string, sauf: string) =>
+const comparer = (a: string, b: string) => {
+  const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)];
+  return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
+};
+// D-271 : « plus récente » s'entend parmi les versions plus anciennes que la nouvelle (une 2.2.0 et une 1.2.0 existent depuis).
+const plusRecente = (key: string, nouvelle: string) =>
   METHOD_LIBRARY.map((e) => e.definition)
-    .filter((d) => d.key === key && d.version !== sauf)
+    .filter((d) => d.key === key && comparer(d.version, nouvelle) < 0)
     .map((d) => d.version)
-    .sort((a, b) => {
-      const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)];
-      return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
-    })
+    .sort(comparer)
     .at(-1);
 
 describe('METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS : dix versions nouvelles, vue « Registre des documents »', () => {
-  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 26 entrées en tout', () => {
+  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 36 entrées en tout (D-271 : dix de plus)', () => {
     const cles = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].sort();
     expect(cles).toEqual(PAIRES.map((p) => p[0]).sort());
-    expect(METHOD_LIBRARY).toHaveLength(26);
+    expect(METHOD_LIBRARY).toHaveLength(36);
     // Les dix nouvelles à la fin, dans l'ordre de la fiche.
-    expect(METHOD_LIBRARY.slice(-10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY.slice(-20, -10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
   });
 
   for (const [key, vSource, vNouvelle, expSource, expNouvelle] of PAIRES) {
