@@ -2140,6 +2140,16 @@ ouverte. *(Session BAO-8, 4a, fin.)*
   réponses 10 et 11 sont dites « lecture de la coordination, dite au propriétaire (D-271) ». R5 : annonce P-6 de CH-227 écrite aussi à
   AP. Annonces complétées aux journaux de BAO-10 et BAO-24. R2 (clôture de COORD-FUITES-D268) est faite par la coordination. *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-24 — session BAO-8, relance 1 de 4a (D-271) : en cours
+
+Partie de la tête `473e867f3` de `claude/scr-integration` (avance rapide de la branche, aucun conflit).
+
+**Liste CH-214, écrite avant toute modification d'un essai hors de BAO-8** (complétée au fil des rejeux ; chaque entrée est un rejeu
+rouge à cause de cette relance) :
+
+- `tests/unit/finance.test.ts` l. 137 (E, clos) : message de 4a « … — dépassement à expliquer (coût 250 €) » → forme facultative
+  « … — dépassement de 250 € » (connu de la fiche).
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*

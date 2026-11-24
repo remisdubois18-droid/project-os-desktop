@@ -10,6 +10,8 @@ import { isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
 import { plural } from './text';
+// BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire, gardées si le type reste budgétaire.
+import { budgetToolFields } from '../finance/budget-outlook';
 
 export type StateMappings = Record<string, Record<string, string>>;
 
@@ -208,7 +210,7 @@ export function planMethodMigration(input: {
       }
     }
     for (const item of ofType) {
-      const migrated = migrateFieldValues(t.fields, target.fields, item.fields, item.title);
+      const migrated = migrateFieldValues([...t.fields, ...budgetToolFields(from, t.key)], [...target.fields, ...budgetToolFields(to, target.key)], item.fields, item.title);
       for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value });
       if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state });
       if (item.deletedAt) continue;

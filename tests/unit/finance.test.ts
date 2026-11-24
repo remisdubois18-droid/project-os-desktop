@@ -133,8 +133,8 @@ describe('agrégats budgétaires', () => {
     expect(over.alerts.map((a) => a.message)).toEqual([
       'Dépassement : le total réalisé (250 €) dépasse le total prévu (200 €) de 50 €.',
       `B-${seq} « Objet ${seq} » : réalisé 250 € supérieur au prévu 100 €.`,
-      // BAO-8 étape 4a (D-269, D-270) : un payé au-delà du commandé (ici aucun commandé) est un dépassement à expliquer.
-      `B-${seq} « Objet ${seq} » : payé 250 € au-delà du commandé 0 € — dépassement à expliquer (coût 250 €)`,
+      // BAO-8 étape 4a et relance 1 (D-269, D-270, D-271) : un payé au-delà du commandé (ici aucun commandé), cause facultative.
+      `B-${seq} « Objet ${seq} » : payé 250 € au-delà du commandé 0 € — dépassement de 250 €`,
     ]);
     const near = computeBudget(def, state, [line({ montant_prevu: 100, montant_engage: 95 })]);
     expect(near.alerts.map((a) => [a.level, a.message])).toEqual([

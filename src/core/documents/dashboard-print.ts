@@ -37,6 +37,7 @@ import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatAmount } from '../finance/format';
+import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
 import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
@@ -193,7 +194,7 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
   return [
     { heading: 'Budget', columns: ['Mesure', 'Montant'], rows },
-    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
+    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte'), a.message]) },
   ];
 }
 
