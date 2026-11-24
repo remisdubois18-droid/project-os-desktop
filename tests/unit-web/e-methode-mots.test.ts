@@ -192,6 +192,8 @@ const TOUT_SRC = import.meta.glob(
     '!../../src/core/methods/library/*-*.0.0.ts',
     // Les dix versions « Registre des documents » (D-265, 1.1.0 / 2.1.0) sont recopiées de leur source figée : même exclusion.
     '!../../src/core/methods/library/*-*.1.0.ts',
+    // Les dix versions « mots du budget » (D-271, 1.2.0 / 2.2.0) sont recopiées de leur source figée : même exclusion.
+    '!../../src/core/methods/library/*-*.2.0.ts',
     '!../../src/**/migrations.ts',
     '!../../src/**/*.d.ts',
   ],
@@ -256,7 +258,7 @@ describe('SM-27 : « Étape », « Statut » et « État » à l’écran (garde
   it('le balayage voit bien les fichiers de l’écran et du noyau, et pas les fichiers gelés', () => {
     expect(fichiers).toContain('src/renderer/features/studio/StudioPage.tsx');
     expect(fichiers).toContain('src/core/domain/method-validation.ts');
-    expect(fichiers.filter((f) => /^src\/core\/(contracts|methods\/builtin)\//.test(f) || /^src\/core\/methods\/library\/.*-\d+\.[01]\.0\.ts$/.test(f))).toEqual([]);
+    expect(fichiers.filter((f) => /^src\/core\/(contracts|methods\/builtin)\//.test(f) || /^src\/core\/methods\/library\/.*-\d+\.[012]\.0\.ts$/.test(f))).toEqual([]);
     expect(fichiers.length).toBeGreaterThan(300);
   });
 
