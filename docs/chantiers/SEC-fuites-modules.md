@@ -434,3 +434,10 @@ Annonce P-6 : la coordination (session COORD-FUITES-D268) a touché `src/backend
 n'administre pas l'espace. CH-174 (relance 1, D4 (b)) : le Journal applique la règle des événements de module de l'historique,
 par le port `access.historyModuleRule` (une seule implémentation, dans `access/service.ts`), au lieu de sa propre copie.
 Aucun rôle ni aucun droit changé. Le repli du port sans règle inscrite sera fermé par la relance 3 (m3). *(Orchestrateur, D-268.)*
+
+## Annonce de la coordination — 2026-11-24 (D-268, relance 3 de COORD-FUITES-D268)
+
+Annonce P-6 : la session COORD-FUITES-D268 (relance 3, m3, passage borné CH-191) a touché `src/backend/modules/backup/audit.ts`
+(fichier de SEC, `SEC-2c`) : seulement le repli du port `access.historyModuleRule` (l. 836 et 862 ou voisines), désormais
+**fermé** (`CLOSED_HISTORY_MODULE_RULE`, fichier commun `src/core/access/history-module-rule.ts`) : sans règle inscrite, le Journal
+ne rend aucun événement soumis à la règle. Aucun rôle ni aucun droit changé. *(Orchestrateur, D-268.)*
