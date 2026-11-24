@@ -34,6 +34,16 @@ import { agile_1_1_0 } from './agile-1.1.0';
 import { agilepm_1_1_0 } from './agilepm-1.1.0';
 import { safe_1_1_0 } from './safe-1.1.0';
 import { hybride_1_1_0 } from './hybride-1.1.0';
+import { etapes_2_2_0 } from './etapes-2.2.0';
+import { cinqTemps_2_2_0 } from './cinq-temps-2.2.0';
+import { iterationsCourtes_2_2_0 } from './iterations-courtes-2.2.0';
+import { flux_2_2_0 } from './flux-2.2.0';
+import { cycleV_2_2_0 } from './cycle-v-2.2.0';
+import { services_2_2_0 } from './services-2.2.0';
+import { agile_1_2_0 } from './agile-1.2.0';
+import { agilepm_1_2_0 } from './agilepm-1.2.0';
+import { safe_1_2_0 } from './safe-1.2.0';
+import { hybride_1_2_0 } from './hybride-1.2.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -78,6 +88,17 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: agilepm_1_1_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
   { definition: safe_1_1_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
   { definition: hybride_1_1_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
+  // METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, lot D-271 : mots du budget (« Montant commandé », « Montant payé ») ; idée reprise de la source.
+  { definition: etapes_2_2_0, idea: 'Projet découpé en Étapes ; à chaque fin d’Étape, un comité décide de poursuivre ; documents et réunions attendus aux fins d’Étape.' },
+  { definition: cinqTemps_2_2_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; valeur attendue, parties prenantes, documents et réunions attendus.' },
+  { definition: iterationsCourtes_2_2_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
+  { definition: flux_2_2_0, idea: 'Travail en flux continu sur un tableau ; on limite le travail en cours ; règles du flux écrites, cadences tenues à titre d’information.' },
+  { definition: cycleV_2_2_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: services_2_2_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  { definition: agile_1_2_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
+  { definition: agilepm_1_2_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
+  { definition: safe_1_2_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
+  { definition: hybride_1_2_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
 ];
 
 export {
@@ -107,4 +128,14 @@ export {
   agilepm_1_1_0,
   safe_1_1_0,
   hybride_1_1_0,
+  etapes_2_2_0,
+  cinqTemps_2_2_0,
+  iterationsCourtes_2_2_0,
+  flux_2_2_0,
+  cycleV_2_2_0,
+  services_2_2_0,
+  agile_1_2_0,
+  agilepm_1_2_0,
+  safe_1_2_0,
+  hybride_1_2_0,
 };
