@@ -1,13 +1,14 @@
 /**
- * BAO-8 — prévision du budget dans l'onglet « Budget » (UC-18) : atterrissage, reste à engager, reste à payer, écart à
- * l'atterrissage, alertes de prévision (section distincte des alertes existantes), tableau et graphique par année,
- * tableau par nature. Tout vient de `summary.outlook`, calculé par le serveur : aucun calcul ici.
- * L'atterrissage n'a pas de couleur de graphique propre : il est montré en chiffres et en tableau (fiche BAO-8).
+ * BAO-8 — prévision du budget dans l'onglet « Budget » (UC-18) : coût final estimé, reste à commander, reste à payer,
+ * écart au coût final estimé, alertes de prévision (section distincte des alertes existantes), tableau et graphique par
+ * année, tableau par nature. Tout vient de `summary.outlook`, calculé par le serveur : aucun calcul ici.
+ * Le coût final estimé n'a pas de couleur de graphique propre : il est montré en chiffres et en tableau (fiche BAO-8).
  */
 import type {
   BudgetOutlookGroup,
   BudgetSummary,
 } from '../../../core/contracts/api/finance';
+import { BUDGET_NOT_TRACKED, outlookColumns } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
@@ -15,12 +16,21 @@ import type { ChartModel } from '../../components/chart/model';
 export function OutlookAmount({
   value,
   currency,
+  reason,
 }: {
   value: number | null | undefined;
   currency: string;
+  /** Raison d'une valeur absente (ex. « Non suivi par la méthode »), lue au survol et par un lecteur d'écran. */
+  reason?: string | undefined;
 }) {
   if (value === null || value === undefined)
-    return <span className="muted">—</span>;
+    return reason ? (
+      <span className="muted" title={reason} aria-label={`— (${reason})`}>
+        —
+      </span>
+    ) : (
+      <span className="muted">—</span>
+    );
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
       {formatAmount(value)} {currency}
@@ -47,25 +57,8 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
   };
 }
 
-/**
- * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
- * lignes (`lineKey`) : un reste ou un écart qu'aucun type ne mesure (`null` au projet) est caché.
- */
-export function outlookColumns(summary: BudgetSummary) {
-  const t = summary.outlook?.totals;
-  if (!t) return [];
-  return [
-    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Atterrissage', shown: true },
-    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à engager', shown: t.toCommit !== null },
-    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: t.toPay !== null },
-    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart à l’atterrissage', shown: t.variance !== null },
-  ].filter((c) => c.shown);
-}
-
-/** La colonne « Année » des lignes n'a de sens que si une ligne porte une date. */
-export function hasLineDates(summary: BudgetSummary): boolean {
-  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
-}
+// Règle unique des colonnes de prévision, partagée avec l'export du budget (`core/finance/budget-export.ts`).
+export { BUDGET_NOT_TRACKED, budgetAlertLabel, estimateSourceLabel, hasLineDates, lineMeasures, outlookColumns, paidOverrunLabel } from '../../../core/finance/budget-export';
 
 function OutlookGroupTable({
   title,
@@ -130,6 +123,7 @@ function OutlookGroupTable({
                       <OutlookAmount
                         value={g[c.key]}
                         currency={summary.currency}
+                        reason={summary.outlook?.totals[c.key] === null ? BUDGET_NOT_TRACKED : undefined}
                       />
                     </td>
                   ))}
@@ -155,7 +149,7 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
     { key: 'to_commit', value: o.totals.toCommit },
     { key: 'to_pay', value: o.totals.toPay },
     { key: 'forecast_variance', value: o.totals.variance },
-  ].filter((k) => k.value !== null);
+  ].filter((k) => k.value !== null || k.key !== 'forecast_variance');
   return (
     <section
       className="finance-block"
@@ -165,10 +159,10 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
       <h2 id="finance-outlook-title">Prévision</h2>
       <div className="finance">
         <p className="small muted finance-how">
-          Règles proposées en attendant la décision du propriétaire :
-          atterrissage = plus grand montant renseigné de la ligne ; « reste à
-          faire » lu comme reste à engager ; chaque ligne compte pour l’année de
-          sa date.
+          Coût final estimé d’une ligne : la valeur saisie, sinon le montant
+          commandé, sinon le montant du devis, sinon le montant prévu, et jamais
+          moins que le montant payé. Le reste à faire est le reste à commander.
+          Chaque ligne compte pour l’année de sa date.
         </p>
         <div className="finance-kpis">
           {kpis.map((k) => (
@@ -182,7 +176,11 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
                 {explanation(k.key)?.label}
               </h3>
               <p className="finance-kpi-value">
-                <OutlookAmount value={k.value} currency={summary.currency} />
+                <OutlookAmount
+                  value={k.value}
+                  currency={summary.currency}
+                  reason={k.value === null ? BUDGET_NOT_TRACKED : undefined}
+                />
               </p>
               <p className="small muted finance-how">
                 {explanation(k.key)?.text}
@@ -194,7 +192,7 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
           <h3>Alertes de prévision ({o.alerts.length})</h3>
           {o.alerts.length === 0 ? (
             <p className="muted small">
-              L’atterrissage ne dépasse ni le prévu ni l’enveloppe.
+              Le coût final estimé ne dépasse ni le prévu ni l’enveloppe.
             </p>
           ) : (
             <ul className="finance-alerts">

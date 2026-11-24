@@ -15,7 +15,7 @@ import { readChartColors } from '../../src/renderer/components/chart/colors';
 import { describe, tableRows, valueText, type ChartModel } from '../../src/renderer/components/chart/model';
 import { buildOption } from '../../src/renderer/components/chart/option';
 import { BudgetChart, budgetChartModel } from '../../src/renderer/features/finance/BudgetChart';
-import { budgetCockpitChartModel } from '../../src/renderer/features/finance/BudgetCockpitChart';
+import { budgetCockpitChartModel } from '../../src/core/documents/chart-svg';
 import { IndicatorsPanel } from '../../src/renderer/features/portfolio/IndicatorsPanel';
 import { progressChartModel } from '../../src/renderer/features/portfolio/ProgressChart';
 import { NavigationContext } from '../../src/renderer/shell/navigation';

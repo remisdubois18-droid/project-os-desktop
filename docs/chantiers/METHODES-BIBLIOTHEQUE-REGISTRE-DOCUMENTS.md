@@ -10,6 +10,8 @@
   registre (CH-142, `UC04.bibliotheque-registre-documents`) ; passe à « actif » au lancement de la session. *(Orchestrateur, moment A, D-265, contre-relecture.)*
   **Actif depuis le 2026-11-20** (session lancée) ; lot livré sur la branche, **non intégré** ; onze cas vitest (dix fichiers) et quatre
   e2e ont été corrigés à la relance 1 (Demandes 4 et 5 faites, voir Journal). *(Session METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, 2026-11-20.)*
+  **2026-11-24 (D-271, moment A)** : lot D-271 écrit (dix versions nouvelles, 2.2.0 et 1.2.0, aux mots du budget « Montant commandé »,
+  « Montant payé »), niveau 2, Sonnet 5.5, effort moyen ; passages CH-217 et CH-219 ; le chantier reste « actif » (P-7). *(Orchestrateur, moment A, D-271.)*
 - **Niveau du modèle** (proposé) : **N1, Opus 5.5, effort moyen**. Raison : dix versions nouvelles de méthodes fournies, chacune
   recopiée de la plus récente avec un seul libellé changé, et leurs essais ; ni sécurité, ni droit, ni donnée personnelle.
 - **Pourquoi une fiche nouvelle** : les méthodes de la bibliothèque (`src/core/methods/library/**`) relèvent de la fonction
@@ -116,6 +118,19 @@ qui ont une 2.0.0 ne reçoivent pas de version de plus (un projet en 1.0.0 qui v
 - `tests/unit/bibliotheque-registre-documents.test.ts`
 - `tests/integration/bibliotheque-registre-documents.test.ts`
 - `tests/e2e/bibliotheque-registre-documents.spec.ts`
+- `src/core/methods/library/etapes-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/cinq-temps-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/iterations-courtes-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/flux-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/cycle-v-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/services-2.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/agile-1.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/agilepm-1.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/safe-1.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/methods/library/hybride-1.2.0.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `tests/unit/bibliotheque-mots-budget.test.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `tests/integration/bibliotheque-mots-budget.test.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
+- `tests/e2e/bibliotheque-mots-budget.spec.ts` (lot D-271). *(Orchestrateur, moment A, D-271.)*
 - `docs/chantiers/METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.md`
 
 ## Passages bornés (accordés par la coordination, zone COORD issue de STU, clos)
@@ -203,6 +218,202 @@ Mineurs de la relecture de la relance 1, texte d'ORCH recopié. *(Orchestrateur,
 
 **Chevauchements** : CH-142 étendu par CH-157 (mêmes fichiers, même titulaire STU clos, COORD). *(Orchestrateur, moment A, D-267.)*
 
+## Lot D-271 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : branche locale `moment-a-d271`, tête `16c6c1fab` ; chaque
+numéro de ligne ci-dessous y a été vérifié. Rien n'est construit ici. **Niveau 2, Sonnet 5.5, effort moyen.** Raison : dix versions
+nouvelles recopiées mécaniquement de leur source avec une table de mots fixée ici, et des nombres d'essais ; ni sécurité, ni droit, ni
+donnée personnelle, aucun calcul. *(Orchestrateur, moment A, D-271.)*
+Réécrite le 2026-11-24 après la perte de la machine de travail ; les choix de la rédaction perdue (relue « non conforme », puis
+contre-relue « conforme avec réserves ») sont repris, réserves r1 (commentaire et liste de `sm02-reference`) et r2 (essais du lot
+précédent, nombres seulement) comprises. *(Orchestrateur, moment A, D-271.)*
+
+**UC** : UC-04 (méthodes fournies, versions figées, version épinglée au projet) ; UC-18 en raccord (mots du budget) ; aucun UC clos. *(Orchestrateur, moment A, D-271.)*
+
+**Décisions citées (mot pour mot)**
+
+- D-271, réponse 5, à la question résumée « les méthodes de la bibliothèque (mots « engagé », « réalisé », « Reste à engager ») » :
+  « Tout de suite ». Règle confirmée de D-271 : « les méthodes de la bibliothèque reçoivent tout de suite des versions nouvelles aux mots
+  « Montant commandé », « Montant payé », « Reste à commander » ». *(Orchestrateur, moment A, D-271.)*
+- D-270, réponse 8, à « la colonne « prévu − commandé » doit s'appeler comment ? » : « « Reste à commander » (Recommandé) » ; réponse 1 :
+  « Oui : commandé 6 000, payé 3 000 (Recommandé) » (le commandé comprend le payé). *(Orchestrateur, moment A, D-271.)*
+
+**Règle des versions (rappel, vérifiée sur la tête)** : une version livrée ne change plus (`src/core/methods/library/index.ts` l. 6-7 ;
+empreintes de `tests/unit/stu-bibliotheque.test.ts`) ; une évolution est une version nouvelle, à côté ; un projet garde sa version
+jusqu'à une migration choisie par une personne (`projects.migrate`) ; un seul lot de versions à la fois par clé (CH-142). *(Orchestrateur, moment A, D-271.)*
+
+**Constat vérifié sur `16c6c1fab`** *(Orchestrateur, moment A, D-271.)*
+
+- La bibliothèque compte 26 entrées (`index.ts` l. 52-81) ; la version la plus récente de chaque clé est la 2.1.0 ou la 1.1.0 du lot
+  D-264/D-265 (l. 70-80). *(Orchestrateur, moment A, D-271.)*
+- Chacune de ces dix versions contient **exactement cinq** textes du budget à changer, tous dans le type `ligne_budgetaire` et le flux
+  `achat` : la description du type (« Dépense prévue, engagée puis réalisée… »), les libellés « Montant engagé » et « Montant réalisé », les
+  messages des conditions des transitions « Commander » (« Renseignez le montant engagé. ») et « Payer » (« Renseignez le montant
+  réalisé. »). Aucune n'a de champ « Reste à engager » (il n'existe que dans `src/core/finance/recommended.ts`, fichier de BAO-8). *(Orchestrateur, moment A, D-271.)*
+- Les clés ne changent pas : champs `montant_engage` et `montant_realise`, `field` des conditions, bloc `modules.finance`
+  (`committedField: 'montant_engage'`, `actualField: 'montant_realise'`) ; aucune de ces méthodes ne désigne de champ de cause ou de coût
+  du dépassement (rien à retirer). *(Orchestrateur, moment A, D-271.)*
+- Mots voisins **non** visés, parce qu'ils ne disent pas un montant du budget : « Réalisé, à revoir » et « Déclarer réalisé »
+  (`services-2.1.0.ts` l. 370 et 396), « Bilan après réalisation », « Équipe de réalisation », « Réalisation itérative ». *(Orchestrateur, moment A, D-271.)*
+
+| Méthode | Clé | Source (fichier ; lignes des cinq textes) | Format | Version nouvelle (fichier, export) |
+|---|---|---|---|---|
+| Étapes contrôlées | `pret.etapes` | 2.1.0 (`etapes-2.1.0.ts` ; l. 224, 241, 242, 408, 410) | 2 | **2.2.0** (`etapes-2.2.0.ts`, `etapes_2_2_0`) |
+| Management de projet | `pret.cinq_temps` | 2.1.0 (`cinq-temps-2.1.0.ts` ; l. 250, 267, 268, 455, 457) | 2 | **2.2.0** (`cinq-temps-2.2.0.ts`, `cinqTemps_2_2_0`) |
+| Scrum : itérations courtes | `pret.iterations_courtes` | 2.1.0 (`iterations-courtes-2.1.0.ts` ; l. 225, 242, 243, 394, 396) | 2 | **2.2.0** (`iterations-courtes-2.2.0.ts`, `iterationsCourtes_2_2_0`) |
+| Kanban : flux continu | `pret.flux` | 2.1.0 (`flux-2.1.0.ts` ; l. 169, 186, 187, 306, 308) | 2 | **2.2.0** (`flux-2.2.0.ts`, `flux_2_2_0`) |
+| Cycle en V | `pret.cycle_v` | 2.1.0 (`cycle-v-2.1.0.ts` ; l. 243, 260, 261, 417, 419) | 2 | **2.2.0** (`cycle-v-2.2.0.ts`, `cycleV_2_2_0`) |
+| Services et changements | `pret.services` | 2.1.0 (`services-2.1.0.ts` ; l. 275, 292, 293, 511, 513) | 2 | **2.2.0** (`services-2.2.0.ts`, `services_2_2_0`) |
+| Agile itératif | `pret.agile` | 1.1.0 (`agile-1.1.0.ts` ; l. 224, 241, 242, 398, 400) | 1 | **1.2.0** (`agile-1.2.0.ts`, `agile_1_2_0`) |
+| Agile à échéance fixe | `pret.agilepm` | 1.1.0 (`agilepm-1.1.0.ts` ; l. 248, 265, 266, 425, 427) | 2 | **1.2.0** (`agilepm-1.2.0.ts`, `agilepm_1_2_0`) |
+| Équipes d'équipes agiles | `pret.safe` | 1.1.0 (`safe-1.1.0.ts` ; l. 301, 318, 319, 476, 478) | 2 | **1.2.0** (`safe-1.2.0.ts`, `safe_1_2_0`) |
+| Hybride : jalons et itérations | `pret.hybride` | 1.1.0 (`hybride-1.1.0.ts` ; l. 269, 286, 287, 458, 460) | 1 | **1.2.0** (`hybride-1.2.0.ts`, `hybride_1_2_0`) |
+
+Tableau vérifié ligne à ligne sur la tête (`grep -n` de chaque fichier source). *(Orchestrateur, moment A, D-271.)*
+
+**Table commune des mots (recopiée mot pour mot de la fiche BAO-8, section « Étape 4a, relance 1 », point 5)**
+
+Le tableau ci-dessous est identique, mot pour mot, à celui du point 5 de la section « Étape 4a, relance 1 » de la fiche BAO-8, qui
+l'applique à `src/core/finance/recommended.ts` ; un essai de chaque lot le vérifie mot pour mot. Remplacement exact, sensible à la casse ;
+les clés des champs (`montant_engage`, `montant_realise`, `reste_a_engager`) ne changent jamais. *(Orchestrateur, moment A, D-271.)*
+
+| N° | Texte ancien (exact) | Texte nouveau (exact) | Où (bibliothèque : chaque méthode source ; exemple : `recommended.ts`) |
+|---|---|---|---|
+| 1 | `Montant engagé` | `Montant commandé` | libellé du champ `montant_engage` (bibliothèque ; exemple l. 54) |
+| 2 | `Montant réalisé` | `Montant payé` | libellé du champ `montant_realise` (bibliothèque ; exemple l. 59) |
+| 3 | `engagée puis réalisée` | `commandée puis payée` | description du type `ligne_budgetaire` (bibliothèque ; exemple l. 24) |
+| 4 | `le montant engagé` | `le montant commandé` | message de la condition de la transition « Commander » (bibliothèque ; exemple l. 112) |
+| 5 | `le montant réalisé` | `le montant payé` | message de la condition de la transition « Payer » (bibliothèque ; exemple l. 114) |
+| 6 | `Reste à engager` | `Reste à commander` | libellé du champ calculé `reste_a_engager` (exemple l. 82 seulement) |
+| 7 | `− montant engagé` | `− montant commandé` | description du champ `reste_a_engager` (exemple l. 84 seulement) |
+| 8 | `restent à engager` | `restent à commander` | même description (exemple l. 84 seulement) |
+
+Pour ce lot, seules les lignes 1 à 5 trouvent un texte dans les méthodes sources (cinq par méthode) ; l'essai du lot applique pourtant la
+table entière et vérifie qu'aucun texte ancien des huit lignes ne reste dans une version nouvelle. *(Orchestrateur, moment A, D-271.)*
+
+**Ce qui change dans le produit (comportement attendu, vérifiable)** *(Orchestrateur, moment A, D-271.)*
+
+1. Dix fichiers nouveaux, chacun **égal à sa source** sauf `version` et les textes de la table (cinq remplacements par fichier) ; l'en-tête
+   du fichier (commentaire, hors de la définition) dit la source, la raison (D-271) et cite l'en-tête d'origine ; format gardé (1 ou 2) ;
+   **aucune clé changée**. *(Orchestrateur, moment A, D-271.)*
+2. Les **vingt-six versions actuelles restent intactes** (empreintes inchangées) ; aucune version existante n'est modifiée ; un projet garde
+   sa version jusqu'à une migration ; migré de 2.1.0 vers 2.2.0 (ou de 1.1.0 vers 1.2.0), il garde ses éléments et leurs valeurs (clés
+   inchangées) et lit les mots nouveaux. *(Orchestrateur, moment A, D-271.)*
+3. La fenêtre « Méthodes prêtes à l'emploi » montre 36 entrées ; une ligne budgétaire d'un projet en version nouvelle montre « Montant
+   commandé » et « Montant payé » dans sa fiche et dans l'onglet Budget ; la transition « Commander » sans montant dit « Renseignez le
+   montant commandé. ». *(Orchestrateur, moment A, D-271.)*
+
+**Résultats attendus** *(Orchestrateur, moment A, D-271.)*
+
+- Les dix versions livrées ; une empreinte épinglée par version nouvelle dans `tests/unit/stu-bibliotheque.test.ts` (`FROZEN` : 26 → 36
+  entrées) ; les vingt-six empreintes actuelles inchangées. *(Orchestrateur, moment A, D-271.)*
+- Essai unitaire `tests/unit/bibliotheque-mots-budget.test.ts` : la table recopiée telle quelle ; pour chaque paire (source, nouvelle),
+  égalité profonde entre la nouvelle (version remise) et la source à laquelle on applique la table ; exactement cinq remplacements par
+  méthode ; aucun texte ancien de la table dans une version nouvelle ; clés des champs, des types, des vues et des conditions identiques ;
+  validation sans problème ; idée reprise de l'entrée source ; les dix nouvelles à la fin de `METHOD_LIBRARY`, dans l'ordre du tableau ;
+  rouge d'abord (fichiers absents). *(Orchestrateur, moment A, D-271.)*
+- Essai d'intégration `tests/integration/bibliotheque-mots-budget.test.ts` : un projet par clé sur la version source, avec une ligne
+  budgétaire (commandé et payé saisis) ; la version nouvelle **d'abord importée** (`methods.importDefinition`), **puis** le projet migré
+  (`projects.migrate`) : valeurs gardées sous les mêmes clés, libellés nouveaux lus par `projects.get`, message nouveau de la condition de
+  « Commander ». *(Orchestrateur, moment A, D-271.)*
+- E2E `tests/e2e/bibliotheque-mots-budget.spec.ts` sur le produit construit : 36 entrées dans la fenêtre ; un projet en
+  `pret.etapes@2.2.0` et un en `pret.hybride@1.2.0` : champs « Montant commandé » et « Montant payé » dans la fiche d'une ligne
+  (`getByLabel`), mêmes mots dans l'onglet Budget (ouvert par `ongletProjet`) ; un projet resté en 2.1.0 garde « Montant engagé ». *(Orchestrateur, moment A, D-271.)*
+- Deux postes : sans objet (aucune donnée nouvelle ; la version voyage par le chemin existant ; rejouer
+  `tests/integration/sm31-export-import.test.ts`). Guide : demande 6. *(Orchestrateur, moment A, D-271.)*
+
+**Fichiers attribués et passages bornés (lot D-271)** *(Orchestrateur, moment A, D-271.)*
+
+- Fichiers du lot (nouveaux) : `src/core/methods/library/etapes-2.2.0.ts`, `cinq-temps-2.2.0.ts`, `iterations-courtes-2.2.0.ts`,
+  `flux-2.2.0.ts`, `cycle-v-2.2.0.ts`, `services-2.2.0.ts`, `agile-1.2.0.ts`, `agilepm-1.2.0.ts`, `safe-1.2.0.ts`, `hybride-1.2.0.ts` ;
+  `tests/unit/bibliotheque-mots-budget.test.ts`, `tests/integration/bibliotheque-mots-budget.test.ts`,
+  `tests/e2e/bibliotheque-mots-budget.spec.ts` ; cette fiche. *(Orchestrateur, moment A, D-271.)*
+- **Essais du lot précédent du chantier, nombres seulement (réserve r2)** : *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/bibliotheque-registre-documents.test.ts` : titre du cas l. 40 (« 26 entrées » → « 36 entrées »), nombre l. 43 (26 → 36),
+    l. 45 (`slice(-10)` → `slice(-20, -10)` : les dix du lot D-265 ne sont plus les dernières) ; et, **seule ligne qui n'est pas un
+    nombre** (écart trouvé sur la tête, choix de la coordination), le filtre de `plusRecente` l. 31 : garder les versions **plus anciennes**
+    que la nouvelle au lieu de « toute autre version » ; sans lui, `plusRecente('pret.etapes', '2.1.0')` rendrait 2.2.0 et l'essai l. 58
+    rougirait dans les dix cas. *(Orchestrateur, moment A, D-271.)*
+  - `tests/e2e/bibliotheque-registre-documents.spec.ts` : l. 76 (26 → 36), l. 77 (`pret.hybride` 2 → 3), l. 78 (`pret.etapes` 3 → 4) ; et le
+    nombre 26 du commentaire de tête (l. 3, « 36 entrées (vingt-six versions d'avant, dix nouvelles) ») et du titre (l. 62). *(Orchestrateur, moment A, D-271.)*
+- **CH-217** (zone COORD issue de STU, clos ; extension de CH-142) : *(Orchestrateur, moment A, D-271.)*
+  - `src/core/methods/library/index.ts` : dix imports (après l. 36) ; dix entrées `{ definition, idea }` **à la fin** de `METHOD_LIBRARY`
+    (après l. 80), précédées du commentaire « METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, lot D-271 : mots du budget (« Montant commandé »,
+    « Montant payé ») ; idée reprise de la source », texte `idea` repris tel quel de l'entrée source (l. 71-80) ; dix noms à la fin de
+    l'export (après l. 109). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/stu-bibliotheque.test.ts` : dix empreintes à la fin de `FROZEN` (après l. 53, avec un commentaire), nombre l. 64
+    (26 → 36), et le nombre du titre du cas l. 62 (« vingt-six » → « trente-six », avec les dix versions de D-271 dans son énumération). *(Orchestrateur, moment A, D-271.)*
+  - `tests/e2e/stu-bibliotheque.spec.ts` : l. 41, le nombre (26 → 36) et son commentaire. *(Orchestrateur, moment A, D-271.)*
+  - Rien d'autre. *(Orchestrateur, moment A, D-271.)*
+- **CH-219** (zone COORD, essais des lots SM clos ; nombres et leur commentaire seulement, sauf les deux lignes dites) : *(Orchestrateur, moment A, D-271.)*
+  - `tests/integration/sm02-reference.test.ts` : commentaire de tête de la liste l. 23 (« Les 37 méthodes » → « Les 47 méthodes », avec les
+    dix versions de D-271 — **réserve r1**) ; **dix `clé@version` ajoutées à la fin de `ATTENDUES`** (après l. 36) avec le commentaire
+    « METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) : dix versions nouvelles, mots du budget » ; titres l. 39 et 40 (37 → 47) ; l. 42 et 50
+    (37 → 47, commentaires « 37 + dix versions de D-271 »). *(Orchestrateur, moment A, D-271.)*
+  - Avec lui, **régénération** de `tests/fixtures/studio-reference/` par le script que l'essai désigne en tête (l. 6 :
+    `node scripts/fixtures/regenerer-reference-studio.mjs`) : dix fichiers `.json` nouveaux (`pret.*@2.2.0.json`, `pret.*@1.2.0.json`) et les
+    dix lignes de `tests/fixtures/studio-reference/ECARTS.md` que le script exige (empreintes données par lui, modèle des lignes du
+    2026-11-20) ; **aucun `.json` existant changé** ; dix lignes **ajoutées** à `ECARTS.md`, aucune ligne existante changée — sinon
+    arrêt et demande au coordinateur. *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm13-contrat-v2.test.ts` : titre l. 356 et nombre l. 359 (21 → 23 : agile et hybride 1.2.0, format 1). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm14-points-domaine.test.ts` : l. 93 (21 → 23, même raison). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm13-lecteur.test.ts` : l. 61 (33 → 41 : huit des dix, `pret.agilepm` et `pret.safe` exclus de `FOURNIES`, l. 14). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm15-criticite.test.ts` : l. 41 (33 → 41, même raison, `FOURNIES` l. 17). *(Orchestrateur, moment A, D-271.)*
+  - `tests/integration/sm06-changement-version.test.ts` : l. 175 (33 → 41, même raison) — **absent du brief, trouvé sur la tête** (le lot
+    D-265 l'avait aussi changé). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm24-controles.test.ts` : l. 40 (37 → 47). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm36-methodes.test.ts` : l. 64, versions de `pret.agilepm` et `pret.safe` : `['1.0.0', '1.1.0', '1.2.0']`, et la mention
+    des versions dans le titre l. 61. *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit-web/e-methode-mots.test.ts` (garde SM-27) — **absent du brief, trouvé sur la tête** : l. 193-194, une exclusion
+    `'!../../src/core/methods/library/*-*.2.0.ts'` ajoutée avec son commentaire (versions recopiées d'une source figée, même raison que D-265) ;
+    l. 259, l'expression du garde-fou élargie de `[01]` à `[012]`. Ce sont les deux lignes qui ne sont pas des nombres ; sans elles, le
+    balayage lirait les dix fichiers nouveaux comme les 2.1.0 avant la relance 1 du lot D-265 (« 2 failed »). *(Orchestrateur, moment A, D-271.)*
+  - `tests/unit/sm31-methodes-reference.test.ts` : **vérifié sans changement** (l. 69 ne compte que les 1.0.0 : 2). *(Orchestrateur, moment A, D-271.)*
+  - Rien d'autre. *(Orchestrateur, moment A, D-271.)*
+- **Autres essais qui comptent ou parcourent la bibliothèque, vérifiés sans changement** sur la tête : `tests/unit/sm12-galerie.test.ts`,
+  `tests/unit/sm16-diff-reference.test.ts`, `tests/unit/sm13-controles-croises.test.ts`, `tests/integration/stu-bibliotheque.test.ts`,
+  `tests/integration/g39-methodes-reference-cloture.test.ts` (versions nommées), `tests/integration/scr-p-pack.test.ts`,
+  `tests/unit/onglets-projet-garde.test.ts`, `tests/integration/bibliotheque-registre-documents.test.ts` (versions nommées) ; e2e
+  `stu-depart.spec.ts` (`.first()` : la 1.0.0), `sm09-frise-etapes.spec.ts` (« v2.0.0 » précis), `corr-audit-47-kanban.spec.ts` et
+  `klibre-kanban-colonnes.spec.ts` (« v1.0.0 » exact), `stu-bibliotheque.spec.ts` l. 56-58 (boutons nommés par version). À rejouer ; un
+  essai qui rougirait pour la seule raison des dix entrées nouvelles : demande au coordinateur, sans le modifier. *(Orchestrateur, moment A, D-271.)*
+
+**Essais attendus (rouges d'abord, sortie gardée)** *(Orchestrateur, moment A, D-271.)*
+
+- Unitaire et intégration nouveaux rouges avant les fichiers (et avec l'`index.ts` d'avant) ; e2e rouge sur un produit construit avec
+  l'`index.ts` d'avant (« Expected: 36 / Received: 26 »). Puis verts, avec les essais de CH-217 et CH-219 et la référence régénérée. *(Orchestrateur, moment A, D-271.)*
+- **Mutations (au moins quatre, chacune dans une copie jetée)** : (1) un mot de la table oublié dans une méthode (`flux-2.2.0` garde
+  « Montant engagé ») ; (2) une clé changée (`montant_engage` → `montant_commande` dans `cycle-v-2.2.0`) ; (3) un autre champ modifié
+  (`name` de `agile-1.2.0`) ; (4) mauvaise source (`hybride-1.2.0` recopiée de la 1.0.0 : vue « Documents ») ; (5) une ligne de la table de
+  l'essai changée (« Montant payé » → « Montant réglé ») : l'essai rougit sur les dix méthodes. *(Orchestrateur, moment A, D-271.)*
+- `npm run typecheck`, `npm run lint:boundaries` ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bibliotheque-mots-budget.spec.ts tests/e2e/bibliotheque-registre-documents.spec.ts tests/e2e/stu-bibliotheque.spec.ts`. *(Orchestrateur, moment A, D-271.)*
+
+**Règles de la session (celles de la relance D-267, reprises)** *(Orchestrateur, moment A, D-271.)*
+
+- Aucune dépendance nouvelle. *(Orchestrateur, moment A, D-271.)*
+- Le produit ne lit jamais une variable d'environnement d'essai. *(Orchestrateur, moment A, D-271.)*
+- Ni tolérance ni retentative dans les essais. *(Orchestrateur, moment A, D-271.)*
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`). *(Orchestrateur, moment A, D-271.)*
+- Un seul titulaire par contrat ; aucun contrat ouvert par ce lot (`src/core/contracts/method.ts` non touché). *(Orchestrateur, moment A, D-271.)*
+- Pas de seconde implémentation d'une aide partagée (CH-12). *(Orchestrateur, moment A, D-271.)*
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, `docs/CONTRACTS.md` et le registre jamais touchés. *(Orchestrateur, moment A, D-271.)*
+- **Aucun fichier de BAO-8 touché**, `src/core/finance/**` compris (`recommended.ts` est changé par BAO-8 avec la même table). *(Orchestrateur, moment A, D-271.)*
+- Aucune version existante modifiée ; aucune clé changée. *(Orchestrateur, moment A, D-271.)*
+- Pas de `git stash`. *(Orchestrateur, moment A, D-271.)*
+- Un seul vitest à la fois. *(Orchestrateur, moment A, D-271.)*
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-271.)*
+- Aucune décision métier ; un mot non écrit dans la table va en question au propriétaire, sans être changé. *(Orchestrateur, moment A, D-271.)*
+
+**Chevauchements (moment A, D-271)** *(Orchestrateur, moment A, D-271.)*
+
+- **BAO-8 (relance 1 de la sous-étape 4a)** : mêmes mots, fichiers distincts (`recommended.ts` pour BAO-8, `src/core/methods/library/` ici) ;
+  aucun ordre imposé ; annonce P-6 écrite au journal de BAO-8 (2026-11-24). *(Orchestrateur, moment A, D-271.)*
+- **Un seul lot de versions à la fois par clé** (CH-142) : BAO-11, BAO-12, BAO-14, BAO-19 et BAO-22 lisent ces méthodes sans y ajouter de
+  version pendant le lot. *(Orchestrateur, moment A, D-271.)*
+- **BAO-13** : `bao13-modeles-livrables.spec.ts` reste sur `hybride_1_0_0` ; aucun fichier commun. *(Orchestrateur, moment A, D-271.)*
+- CH-142 étendu par CH-217 (mêmes fichiers, même zone STU close, COORD) ; essais des lots SM : CH-219. *(Orchestrateur, moment A, D-271.)*
+
 ## Demandes au coordinateur
 
 1. **Faite (2026-11-20)** : chantier **inscrit** (CH-142, `UC04.bibliotheque-registre-documents`, état `prévu`), ligne du README des
@@ -237,6 +448,10 @@ Mineurs de la relecture de la relance 1, texte d'ORCH recopié. *(Orchestrateur,
    - `tests/e2e/sm09-frise-etapes.spec.ts`, cas « V2-1 » : `ouvrirBrouillon(…, { pret: /^Ajouter à l'espace « Étapes contrôlées/ })`
      prend `.last()` (l. 24), qui est désormais la 2.1.0 ; le bouton « Copier … v2.0.0 » attendu n'existe donc pas (délai dépassé l. 30).
      Proposer `.nth(1)` ou un nom qui vise la 2.0.0.
+6. **Lot D-271, guide (coordination)** : une phrase à ajouter dans `docs/guide/03-methodes-studio.md`, à la suite du paragraphe « Versions
+   nouvelles « Registre des documents » » (l. 171), pour dire que les versions 2.2.0 et 1.2.0 nomment les montants « Montant commandé » et
+   « Montant payé » et que les versions d'avant restent proposées sans changement ; fichier hors du lot (CH-217 n'accorde rien d'autre),
+   à faire par la coordination à l'intégration du lot ou par une extension de CH-217 annoncée. *(Orchestrateur, moment A, D-271.)*
 
 ## Questions au propriétaire
 
@@ -312,3 +527,11 @@ Mineurs de la relecture de la relance 1, texte d'ORCH recopié. *(Orchestrateur,
   - **Commandes et résultats** : `npm ci` (node_modules absent) ; `node scripts/build.mjs` → build terminé ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/stu-bibliotheque.spec.ts` → `1 passed` ; idem `tests/e2e/bibliotheque-registre-documents.spec.ts` → `1 passed` ; `npm run typecheck` sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes ».
   - **Mutations tuées** (copies d'essai `zz-mut*.spec.ts`, double de l'élément visé par clonage du DOM, supprimées) : (1) bouton du projet « Hybride neuf » doublé (l. 50) → `strict mode violation … resolved to 2 elements`, `1 failed` ; (2) bouton « … Scrum : itérations courtes » v1.0.0 doublé (l. 41) → même violation, `1 failed` ; (3) bouton « … Cycle en V » v1.0.0 doublé (l. 55) → même violation, `1 failed`.
   - **Limites** : l'état « rouge d'abord » est montré par les mutations (avec `.first()` l'essai restait vert sur un double) ; pas de rouge sur l'ancien code rejoué ici. Les e2e visés seuls ont été rejoués, pas les autres e2e.
+- 2026-11-24 — **coordination, moment A de D-271** : section « Lot D-271 (moment A, ORCH) » écrite d'après la tête `16c6c1fab` (branche
+  locale `moment-a-d271`) ; table commune des mots recopiée mot pour mot de la fiche BAO-8 ; passages CH-217 et CH-219 ; écarts trouvés
+  sur la tête et ajoutés : `tests/integration/sm06-changement-version.test.ts` l. 175, `tests/unit-web/e-methode-mots.test.ts` l. 193-194
+  et 259, filtre de `plusRecente` (`tests/unit/bibliotheque-registre-documents.test.ts` l. 31) ; demande 6 (guide). Réécrite après la
+  perte de la machine de travail. Rien n'est construit. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **coordination, moment A de D-271, corrections de la relecture indépendante** (tête `90f5d511e`) : réserve m9 faite
+  (CH-219 : « aucun `.json` existant changé ; dix lignes ajoutées à `ECARTS.md` »), au registre aussi ; le reste du lot est relu sans
+  autre réserve (tables communes identiques, lignes des dix sources et de CH-219 exactes). *(Orchestrateur, moment A, D-271.)*

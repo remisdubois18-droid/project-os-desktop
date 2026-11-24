@@ -52,14 +52,14 @@ describe('BAO-7 — encart « Météo du projet »', () => {
     expect(reportsFeature.projectTabs?.map((t) => [t.key, t.group])).toEqual([['reports', 'pilotage']]);
   });
   it('aucun point : « Aucun point d’avancement. » et le lien vers les points', () => {
-    state.data = { latest: null };
+    state.data = { read: true, latest: null };
     const text = plain(card());
     expect(text).toContain('Météo du projet');
     expect(text).toContain('Aucun point d’avancement.');
     expect(text).toContain('Points d’avancement');
   });
   it('dernier point : symbole ET mot, date, auteur, commentaire', () => {
-    state.data = { latest: { report: summary() } };
+    state.data = { read: true, latest: { report: summary() } };
     const html = card();
     expect(html).toContain(WEATHER_DISPLAY.watch.symbol);
     expect(plain(html)).toContain('À surveiller');
@@ -75,17 +75,26 @@ describe('BAO-7 — l’encart montre le texte de la règle du noyau `weatherCar
     [...html.matchAll(/<p class="(?:weather-current|small muted|small weather-note|muted small)">(.*?)<\/p>/g)].map((m) => plain(m[1] ?? '').trim());
   it('dernier point : mêmes lignes, dans le même ordre, que l’aide du noyau', () => {
     const report = summary();
-    state.data = { latest: { report } };
+    state.data = { read: true, latest: { report } };
     expect(cardLines(card())).toEqual(lines(report));
   });
   it('commentaire vide : ni ligne de commentaire à l’écran, ni dans l’aide', () => {
     const report = summary({ weatherNote: '', updatedBy: 'Dominique', weather: 'bad', reportDate: '2026-10-02' });
-    state.data = { latest: { report } };
+    state.data = { read: true, latest: { report } };
     expect(cardLines(card())).toEqual(lines(report));
   });
   it('aucun point : la phrase de l’aide', () => {
-    state.data = { latest: null };
+    state.data = { read: true, latest: null };
     expect(cardLines(card())).toEqual(weatherCardText(null).lines);
+  });
+  // Relance D-267, constat n1 : compte qui ne lit pas la météo.
+  it('non lu : la phrase « non lu » de l’aide, jamais « aucun point », et aucun lien vers les points', () => {
+    state.data = { read: false };
+    const html = card();
+    expect(cardLines(html)).toEqual(weatherCardText('unread').lines);
+    expect(plain(html)).toContain('Votre compte ne lit pas la météo de ce projet.');
+    expect(plain(html)).not.toContain('Aucun point d’avancement.');
+    expect(plain(html)).not.toContain('Points d’avancement');
   });
 });
 

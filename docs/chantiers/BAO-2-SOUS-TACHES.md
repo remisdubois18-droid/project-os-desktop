@@ -850,3 +850,13 @@ bornés déjà accordés (`imports/service.ts`, étape 4).
 **Limites et points ouverts** : les e2e ont tourné sur cette branche, pas sur le produit assemblé (l'intégration revient à
 l'orchestrateur) ; dans l'exécution locale, un parent **non résolu** (et non supprimé) garde le motif « parent non importé
 sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demandes 1 à 13 inchangées.
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passages bornés **CH-211** et **CH-218** de BAO-8 (sous-étape 4a, relance 1)
+  sur deux fichiers où BAO-2 tient des passages (titulaire du contrat `Item`, CH-137). **CH-211** — `src/backend/modules/core/items.ts` :
+  dans `readItem` (l. 149-156, contrôle l. 153) et dans `update` (l. 315-317), les définitions passées deviennent les champs du type +
+  `budgetToolFields` (quatre clés de l'outil portées par une ligne budgétaire) ; rien d'autre : ni `ItemRow`, ni `toItem`, ni `create`,
+  ni `checkParent`, ni le contrat `Item`, ni la méthode `items.update`. **CH-218** — `src/renderer/features/projects/history-text.ts` :
+  aides `label` et `value` de `describeItemEvent` (l. 170 et 174 ; la branche `updated`, votre passage, et le cas `parentId` ne changent
+  pas) et branche `updated` de `describeProjectEvent` (l. 266-268) : une clé de l'outil est nommée par la définition de
+  `budgetToolFields`, jamais la clé technique ; rien d'autre. Les essais `tests/unit-web/bao2-historique.test.ts` et ceux de la lecture
+  des éléments sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*

@@ -224,8 +224,8 @@ describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit l
     expect(sharedCells(shared, 'Claire')).toEqual(finCells(fin, 'Claire'));
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
     expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain('avant le 19/11/2026');
-    // Limite (D15 ouverte) : les temps passés ne sont pas repris au portefeuille — la phrase le dit.
-    expect(shared.explanations.some((e) => e.includes('les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici'))).toBe(true);
+    // D15 faite (BAO-5 étape 2, D-267 ; accordé par la coordination, demande D10 de BAO-5) : le portefeuille reprend les restes à faire — la phrase le dit.
+    expect(shared.explanations.some((e) => e.includes('un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire'))).toBe(true);
   });
 
   it('même règle au recalcul en lecture partielle : un compte qui ne lit que l’élément en retard le voit « non planifié » ; rien de l’élément non lu', async () => {

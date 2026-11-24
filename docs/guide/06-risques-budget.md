@@ -101,8 +101,8 @@ attente de validation).
 
 Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépense, catégorie, montants prévu, engagé,
 réalisé). L’onglet affiche les totaux avec **leur règle de calcul**, les écarts, les alertes (dépassement, seuil
-d’alerte de la méthode, enveloppe de la fiche projet) et les ventilations. Une ligne annulée est exclue des totaux,
-et c’est écrit.
+d’alerte de la méthode, enveloppe de la fiche projet, **dépassement à expliquer** quand le payé dépasse le commandé et
+que la cause n’est pas écrite) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
 ![Budget](images/e03-budget.webp)
 
@@ -124,31 +124,109 @@ tableau des données reste. Pas encore intégré ni vérifié sur le produit ass
 
 Sous les totaux, la section **Prévision** donne, avec leur règle écrite :
 
-- l’**atterrissage**, montant attendu à la fin : pour chaque ligne, le plus grand des montants renseignés (prévu,
-  engagé, réalisé) ; une ligne sans aucun montant compte 0 et c’est écrit ;
-- le **reste à engager** (prévu − engagé) et le **reste à payer** (engagé − réalisé), ligne par ligne, ramenés à 0
+- le **coût final estimé**, montant attendu à la fin. Pour chaque ligne : la valeur que vous avez **saisie** (champ
+  « Coût final estimé saisi »), sinon le montant **commandé** s’il est supérieur à 0, sinon le **montant du devis**,
+  sinon le montant **prévu** ; et **jamais moins que le payé**. Exemples : prévu 10 000 €, rien d’autre → 10 000 € ;
+  devis de 9 000 € reçu, rien de commandé → 9 000 € ; commandé 6 000 €, dont 3 000 € payés → 6 000 € ; commandé
+  6 000 €, payé 6 500 € → 6 500 €. Si vous tapez 6 000 € alors que 6 500 € sont payés, l’outil garde 6 500 € et la ligne
+  dit « valeur saisie relevée au payé ». Une ligne sans aucun montant compte 0 et c’est écrit ;
+- le **reste à commander** (prévu − commandé) et le **reste à payer** (commandé − payé), ligne par ligne, ramenés à 0
   quand ils seraient négatifs : le dépassement d’une ligne ne se compense jamais avec la marge d’une autre (une ligne
-  engagée 700 € pour 500 € prévus et une ligne engagée 600 € pour 1 000 € prévus laissent 400 € à engager, pas 200 €) ;
-- l’**écart à l’atterrissage** (prévu − atterrissage ; négatif : dépassement attendu).
+  commandée 700 € pour 500 € prévus et une ligne commandée 600 € pour 1 000 € prévus laissent 400 € à commander, pas
+  200 €). Le **reste à faire** du budget est le reste à commander ;
+- l’**écart au coût final estimé** (prévu − coût final estimé ; négatif : dépassement attendu).
 
-Ce sont des **propositions appliquées en attendant la décision du propriétaire** (l’écran le dit) : en particulier,
-« reste à faire » est lu comme le reste à engager. Un reste qu’aucun type de ligne ne permet de calculer (par exemple
-sans montant engagé suivi) n’est pas affiché. Les **alertes de prévision** (atterrissage au-delà du prévu, au-delà de
-l’enveloppe) sont dans cette section, à part des alertes de dépassement constaté, et sans seuil.
+Le montant **commandé comprend le payé** : une commande de 6 000 € dont 3 000 € sont payés s’écrit commandé 6 000 €,
+payé 3 000 €. Payé, commandé, reste à commander et reste à payer sont **toujours montrés** : un montant que la méthode
+ne suit pas s’écrit « — », avec la mention « non suivi par la méthode ». Les **alertes de prévision** (coût final estimé
+au-delà du prévu, au-delà de l’enveloppe) sont dans cette section, à part des alertes de dépassement constaté, et sans
+seuil.
 
-Le tableau des lignes gagne les colonnes **Année**, **Nature** (si la méthode en désigne une), **Atterrissage**,
-**Reste à engager**, **Reste à payer** et **Écart à l’atterrissage**. Une ligne annulée reste exclue de tous les totaux.
+Le tableau des lignes gagne les colonnes **Année**, **Nature** (si la méthode en désigne une), **Coût final estimé**,
+**Reste à commander**, **Reste à payer**, **Écart au coût final estimé** et **Origine du coût final estimé** (valeur
+saisie, commandé, devis, prévu, payé, ou « valeur saisie relevée au payé »). Une ligne annulée reste exclue de tous les
+totaux.
+
+**Dépassement à expliquer.** Quand le payé d’une ligne dépasse son commandé (un commandé vide compte 0), la ligne porte
+un **dépassement** : son coût est calculé (payé − commandé), ou celui que vous saisissez (champ « Coût du
+dépassement »). Exemple : commandé 6 000 €, payé 6 500 € → dépassement de 500 €. Tant que la **cause** (champ « Cause
+du dépassement ») n’est pas écrite, une alerte **« Dépassement à expliquer »** reste sur l’onglet Budget, dans l’encart
+« Budget » du tableau de bord et dans l’info-bulle du budget au portefeuille ; rien n’est bloqué. Une ligne payée sans
+commande (commandé 0 €, payé 500 €) est aussi un dépassement à expliquer. Le coût du dépassement est montré à côté :
+il n’entre dans aucun total. L’alerte n’apparaît que si la méthode désigne un champ de cause (Studio, bloc Finance,
+« Cause du dépassement ») ; la méthode d’exemple le fait. Un compte qui ne lit pas la ligne ne voit pas son alerte.
+Ces champs (montant du devis, coût final estimé saisi, coût et cause du dépassement) se choisissent dans le Studio,
+bloc Finance ; la cause est un texte long, le reste des montants. Pas encore intégré ni vérifié sur le produit assemblé
+(chantier BAO-8, étape 4a).
 
 ### Par année et par nature
 
 Chaque ligne compte pour l’**année civile de sa date** : le champ désigné par la méthode (Studio, bloc Finance,
 « Date de la ligne »), sinon la date ou l’échéance du type ; une dépense sur deux ans se saisit en deux lignes ; sans
-date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (l’atterrissage est
-dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît quand la méthode désigne un champ liste de
+date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (le coût final estimé
+est dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît quand la méthode désigne un champ liste de
 nature (Studio, « Nature (liste) ») ; la méthode d’exemple propose « Investissement » et « Fonctionnement », options
-modifiables. Comme les ventilations par catégorie et par état, ces tableaux comptent toutes les lignes du projet,
-même celles qu’un compte d’équipe ne lit pas (les lignes et leurs montants détaillés, eux, restent filtrés).
+modifiables. Comme les totaux et les ventilations par catégorie et par état, ces tableaux ne comptent, pour un compte
+d’équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte lit.
 Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 1).
+
+### Exporter le budget
+
+Le bouton **Exporter…** de l’onglet Budget écrit le budget en **PDF** (A4 paysage) ou en classeur **Excel** (`.xlsx`),
+à l’emplacement choisi (jamais dans le dossier de l’espace ; un fichier existant n’est remplacé que si vous le
+confirmez). Le fichier reprend, par blocs : les chiffres du budget, la prévision, les alertes, les tableaux par année,
+par nature, par catégorie et par état, les lignes, et l’explication des calculs. Le classeur n’a qu’une feuille.
+
+Dans le classeur, chaque cellule garde son type : un **montant est un nombre** au format de la devise du budget
+(l’euro pour un budget en euros) — Excel peut donc l’additionner —, un **nombre est un nombre** (nombre de lignes,
+criticité d’un risque), une **année est un nombre entier**, une **date est une date** (date de la ligne, échéance du
+traitement d’un risque), un libellé reste du texte (un libellé qui commence par « = », « + », « - » ou « @ » n’est
+jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
+Un montant absent est écrit « — », jamais 0.
+
+La case **Inclure les risques** n’apparaît que si votre compte lit le registre des risques ; cochée, le fichier
+ajoute le registre (tous les risques, un tableau par type de risque). Le fichier ne contient que les lignes et les
+risques que votre compte lit ; les totaux et les ventilations ne comptent que ces lignes, comme à l’écran.
+
+L’export suit les règles de l’écran : le coût final estimé et son origine par ligne, le reste à commander et le reste à
+payer côte à côte (toujours présents, « — » quand la méthode ne les suit pas), le dépassement du commandé de chaque
+ligne, et l’alerte nommée « Dépassement à expliquer » ; il n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
+
+### Coût des ressources au budget
+
+Sous la prévision, l’onglet Budget montre une section **Coût des ressources**, en **totaux seulement** : jamais le nom
+d’une personne, jamais un taux, jamais le coût d’un élément.
+
+- **Coût prévu des ressources** : charge des éléments × part × taux de chaque personne, éléments **terminés compris**,
+  annulés exclus (le même calcul que l’onglet des ressources).
+- **Coût restant des ressources** : le même calcul sur les seuls éléments non terminés.
+- **Budget complet (lignes + ressources)** : total prévu des lignes + coût prévu des ressources. Il est montré **à part** :
+  les totaux des lignes, le coût final estimé, les alertes et le portefeuille ne changent pas. Si des lignes du budget comptent
+  déjà le coût de personnes, ce coût est compté deux fois dans ce total. Règle appliquée en attendant la décision du
+  propriétaire.
+
+Le taux d’une personne est une donnée personnelle, et un coût divisé par une charge le donne. Ces montants ne sont donc
+montrés qu’à un compte qui lit les ressources du projet **et** les taux des personnes (droit « Lire et modifier les taux
+des personnes, lire les coûts des ressources », sur l’espace). Tout autre compte lit « **Coût des ressources non montré
+(droit).** », sans aucun montant ; aucun refus n’est inscrit au Journal. Ce compte lit cette phrase dans tous les cas :
+elle ne dit ni s’il existe des taux, ni s’il y a de la charge, ni si la méthode configure la charge.
+
+Si votre compte ne lit qu’une partie des éléments du projet : tout le budget est calculé sur ce que votre compte lit.
+Le total prévu, les autres totaux, les ventilations, les alertes et la prévision ne comptent que les lignes du budget
+que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Le budget complet
+additionne ces deux montants ; l’explication de l’écran le dit. Rien n’indique s’il existe d’autres lignes.
+
+Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
+du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
+partie seulement de la charge a un taux, le coût porte sur cette partie, et la charge sans taux est dite. Si la lecture
+du coût échoue, un compte qui lit les taux lit « **Coût des ressources non lu : sa lecture a échoué.** » : ce n’est ni
+un droit manquant ni un coût de 0, et le reste du budget est lu ; rouvrez le budget pour relire ce coût.
+
+Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette version : aucun montant.
+
+L’export du budget reprend ce bloc tel que votre compte le lit. Si votre compte lit les taux, le fichier contient donc le
+total du coût des ressources : transmettez-le en connaissance de cause. Le coût des ressources n’a pas d’année (aucune
+ventilation par année). Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 3).
 
 ## Charge et capacité
 
@@ -205,7 +283,7 @@ de date d’effet : le coût prévu prend toujours le taux actuel.
 **Le coût prévu.** Coût d’une personne = charge de ses éléments × sa part × son taux. L’onglet le donne par personne, par élément et pour le projet. La
 charge sans taux (personne sans taux, hors de la liste des personnes, retirée de la liste, ou charge sans ressource) n’entre dans aucun coût : le montant
 affiché porte sur la seule charge qui a un taux, et l’écran dit combien de charge reste sans taux. Les totaux comptent les mêmes éléments que la charge
-(les éléments terminés seulement si la méthode les compte, jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
+(éléments terminés compris dans le coût total, exclus du coût restant ; jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
 
 **Qui voit les taux et les coûts.** Le taux d’une personne dit sa rémunération ou le prix d’un prestataire, et un coût divisé par une charge donne ce taux.
 En équipe, les taux et **tous** les coûts (par personne, par élément, total du projet) ne sont donc visibles et modifiables que par l’Administrateur et par
@@ -226,7 +304,12 @@ Limites :
 
 - Les taux et les affectations sont enregistrés **sur ce poste seulement** : ils ne sont ni dans le fichier d’un projet ni envoyés aux autres postes. Un
   projet ouvert sur un autre poste n’a ni taux ni affectations.
-- La charge partagée du portefeuille ne lit pas encore les affectations : elle compte toujours la charge entière à la personne du champ « personne ».
+- **Charge partagée du portefeuille.** Elle suit les mêmes règles que l’onglet « Charge » de chaque projet : un élément affecté à plusieurs
+  personnes est compté par part, chacune sous sa personne ; un élément qui a des temps passés ou un reste réestimé compte pour son reste à
+  faire ; un élément ouvert dont la fin est passée est « non planifié ». Un compte qui ne lit qu’une partie d’un projet voit la même
+  répartition, sur les seuls éléments qu’il lit. Les parts d’affectation d’un projet n’y sont comptées que pour un compte qui lit « Budget et
+  charge » de ce projet ; sinon la charge de l’élément va en entier à la personne de son champ. Le coût des ressources compte les éléments
+  terminés dans le coût total, pas dans le coût restant.
 - Un élément chargé qui a des sous-éléments chargés est compté deux fois dans la charge, donc dans le coût.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
 - Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
@@ -491,18 +574,18 @@ ne voit pas cette section.
 
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
-(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), mais elle ne reprend pas encore les temps :
-un élément qui a des temps passés ou un reste réestimé y compte pour sa charge saisie entière, pas pour son reste à faire, et la phrase du
-portefeuille le dit ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
-le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet sur la charge, et le coût de
-l’onglet « Ressources » la lit encore ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
+(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
+« Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
+le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
 d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
 liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 
 ## Au tableau de bord
 
-Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.
+Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés. L’encart
+« Budget » montre aussi l’alerte « dépassement à expliquer » d’une ligne que votre compte lit ; l’export du tableau de
+bord la nomme « Dépassement à expliquer » (chantier BAO-8, étape 4a, pas encore intégré).
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
 

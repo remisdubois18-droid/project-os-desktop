@@ -355,6 +355,18 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, « Demandes au coordinateur ».
   - **Faite le 2026-11-20** (BAO-10) : `procurementCockpitFigures` dans `src/core/procurement/screen.ts` ; voir Demande 8.
 
+- **BAO-8-D15 (de BAO-8, étape 4, D-269 et D-270)** — **dates des pièces dans le raccord au budget**, pour que le réel par année
+  du budget vienne des dates des commandes et des **paiements** (D-269, réponse 11 ; D-270, réponses 3, 4 et 6 : une facture compte
+  dans le payé de l'année de sa date de paiement ; sans date de paiement, elle reste dans le commandé). Dans les fichiers de BAO-10
+  seulement : (1) un champ facultatif `paymentDateField` (champ `date`, « date de paiement ») sur le type de **facture**
+  (`ProcurementPieceTypeConfig`, `src/core/contracts/api/procurement.ts` l. 63-80), contrôlé comme `dateField`, lu dans le résumé
+  (`ProcurementPieceRow.paidDate`, à côté de `date` l. 191) et montré dans l'onglet ; (2) `ProcurementFeedSource` (l. 253) reçoit
+  `date` et `paidDate` (`null` : pas encore payée), remplis par `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 34) ;
+  (3) `toBudgetExtra` (l. 69-73) transmet `kind`, `amount`, `date` et `paidDate`, et la copie de `BudgetExtra` (l. 284) suit la forme
+  de BAO-8. Totaux et explications du raccord inchangés ; essais `tests/unit/bao10-raccord-budget.test.ts` et
+  `tests/unit/bao10-config.test.ts` complétés. Le branchement dans la lecture du budget n'est pas demandé ici (CH-179, après
+  `COORD-FUITES-D268`). Source : `docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4 » et « Demandes au coordinateur ». *(Orchestrateur, moment A, D-269 et D-270.)*
+
 ## Questions au propriétaire
 
 1. **Commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi.** Proposition prudente appliquée en
@@ -546,6 +558,11 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     horizon commun de 3 jours de travail (question 4) ; pas d'essai unit-web propre de l'encart (rendu inchangé, couvert par
     l'e2e) ; `raid-rappels.test.ts` rouge tant que la Demande 6 n'est pas traitée.
 
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : BAO-8 (étape 4, sous-étape 4c) lira dans le paramètre `extra`
+  de `computeBudget` la date des commandes et la date de paiement des factures ; demande BAO-8-D15 (d'abord numérotée D11, renumérotée :
+  D11 à D14 sont des demandes de la relance 1 de l'étape 3 de BAO-8) recopiée dans « Demandes reçues » (P-9). Aucun fichier de BAO-10
+  n'est modifié par BAO-8 ; la question 1 de cette fiche (pièces à côté de la saisie) reste ouverte. *(Orchestrateur, moment A, D-269 et D-270.)*
+
 ## Bilan de session (2026-11-19)
 
 - **Étapes livrées et poussées seules** : 1 (contrat et calcul pur), 2 (module en lecture), 3 (écran). Étapes 4 et 5 non
@@ -556,3 +573,35 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   Choix de forme à confirmer par la coordination : un type de pièce = une nature ; consommé = max(commandé, facturé) ;
   plafond par défaut = montant actuel ; sans horizon, alerte de préavis seulement une fois passée.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-229** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») sur
+  `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » au lieu de « Engagé selon les pièces » ; **l. 57 (« réalisé
+  selon les pièces ») ne change pas** : c'est une question au propriétaire (factures non encore payées, question 19 de la fiche BAO-8).
+  Rien d'autre. Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour cette raison voulue : il n'est pas modifié
+  par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **annonce P-6 (D-271, réponse 10, moment A, ORCH)** : le passage borné **CH-229** de BAO-8 s'étend à la l. 57 de
+  `src/core/procurement/budget-feed.ts` : « facturé selon les pièces : N factures non annulées liées, dont payé : non connu » au lieu de
+  « réalisé selon les pièces : … » (réponse du propriétaire : le mot est « facturé », et la part payée reste visible, facturé ne vaut
+  jamais payé). Rien d'autre : ni les montants (`committed`, `actual`, `sources`), ni `toBudgetExtra`, ni le contrat. Votre essai
+  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira aussi pour cette raison voulue : il n'est pas modifié par BAO-8 (demande
+  au coordinateur). *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **dépendance pour votre étape 4 (D-271, réponse 10)** : la part payée en montant (forme attendue : « facturé selon les
+  pièces : 1 500 € (2 factures), dont payé : 1 000 € ») attend la date de paiement des factures que votre étape 4 apporte (demande
+  BAO-8-D15, section « Demandes reçues ») ; quand `paidDate` existe, « non connu » devient la somme des factures liées qui ont une date de
+  paiement. Le détail est au point 11 (c) de la section « Étape 4a, relance 1 » de la fiche BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **annonce P-6 complétée (D-271, contre-relecture du moment A, ORCH)** : le passage **CH-229** de BAO-8 change, dans vos
+  fichiers, les mots seulement : *(Orchestrateur, moment A, D-271.)*
+  - `src/core/procurement/budget-feed.ts` l. 57 : « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non
+    connu » ; le montant est `actual` (l. 54), déjà calculé ; la devise est lue par votre aide `procurementCurrency(def, config)`
+    (`compute.ts` l. 50), une fois, et le montant mis en forme comme à `compute.ts` l. 125 ; lignes touchées : l. 16 (`formatAmount` ajouté
+    à l'import), une ligne d'import de `procurementCurrency` depuis `./compute`, la constante de la devise, l. 57. Ce texte remplace celui
+    de l'annonce précédente (« N factures non annulées liées, dont payé : non connu »). *(Orchestrateur, moment A, D-271.)*
+  - « dont payé : non connu » est un choix de la coordination, en attendant votre étape 4 ; la forme cible de votre étape 4 devient
+    « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : 1 000 € » (elle remplace la forme « (2 factures) » de
+    l'entrée précédente). Ces conséquences de la réponse 10 sont une lecture de la coordination, dite au propriétaire (D-271), pas des
+    règles confirmées. *(Orchestrateur, moment A, D-271.)*
+  - `src/core/procurement/recommended.ts` l. 60 (description du champ « Ligne budgétaire » d'une pièce) : « Ligne du budget du projet que
+    cette pièce commande ou facture. Ses montants saisis ne sont jamais remplacés. » au lieu de « … engage ou réalise. » ; aucun essai ne
+    cite ce texte. `src/core/procurement/config.ts` l. 157 (« un devis n’engage rien ») ne change pas : sens général « n'oblige à rien ».
+    Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour ces raisons voulues : il n'est pas modifié par BAO-8
+    (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*

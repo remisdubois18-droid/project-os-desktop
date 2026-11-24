@@ -184,9 +184,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture sans budget',
-    // Étape E5 : la méthode a désormais l'encart « Risques principaux », que l'écran lit par `call` (`RisksCockpitCard.tsx`
-    // l. 17, Demande BAO-16-D9) : Lou lit les risques, pour que le comptage des refus ne porte que sur l'export et le budget.
-    permissions: ['projects', 'items', 'documents', 'risks'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
+    permissions: ['projects', 'items', 'documents'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
   });
   await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
   // Point de départ relevé par le propriétaire (Lou ne lit pas l'historique) : tout le parcours de Lou est compté.
@@ -200,6 +198,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await expect(open).toBeVisible();
   // L'encart « Budget » s'abstient (`callIfAllowed`) : il le dit, sans appeler `finance.budget`.
   await expect(page.locator('[data-cockpit="budget"]')).toContainText('Votre compte ne lit pas le budget de ce projet.');
+  // Relance 7 (m3) : de même l'encart « Risques principaux » (D9, `callIfAllowed`), sans appeler `risks.register`.
+  await expect(page.locator('[data-cockpit="risques"]')).toContainText('Votre compte ne lit pas les risques de ce projet.');
   const limited = join(out, 'sans-budget.xlsx');
   await stubSave(app, limited);
   await open.click();
