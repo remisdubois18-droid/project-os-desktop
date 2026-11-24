@@ -1329,6 +1329,10 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   pas les deux). Proposition : retirer aussi ces deux clés dans l'essai. Aucun autre essai de la suite complète ne rougit à cause de
   4a (voir le journal).
   *Suite (D-271, moment A) : les deux essais sont rouges sur `16c6c1fab` (rejoués le 2026-11-24) ; (1) reste rouge après la relance 1 de 4a, avec le message de la forme facultative, et s'aligne sous le passage CH-214 ; (2) redevient vert sans changement (clés retirées de l'exemple, clé ancienne orpheline tolérée), à constater au journal de la relance.* *(Orchestrateur, moment A, D-271.)*
+  *Fait par la coordination dans l'intégration (`c0e8e867`, après la suite ci-dessus) : (1) le troisième message de 4a est
+  ajouté à l'attente de `tests/unit/finance.test.ts` ; il rougira à la relance 1 de 4a (forme facultative) et s'alignera sous
+  CH-214 ; (2) `tests/integration/baselines-cost.test.ts` retire aussi `overrunCostField` et `overrunCauseField` : vert ; la
+  relance le rejoue sans le modifier.* *(Orchestrateur, D-271.)*
 
 ## Questions au propriétaire
 
