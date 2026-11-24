@@ -1529,3 +1529,11 @@ Règles communes (vague D-268, 2026-11-23) :
     exportés ; le raccourci de m2 n'est pas chronométré ; rien n'est intégré à `claude/scr-integration`.
   - **Ouvert** : question Q2 (propriétaire, sujet « équipe et droits ») ; demandes D23 (liste des éléments par `items.list`),
     D24 (inscriptions), D25 (passages précisés), D26 ; D10, D12, D14 à D16 (a), D18 à D22 des relances précédentes.
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-215** de BAO-8 (sous-étape 4a, relance 1) sur la migration
+  de version : `src/backend/modules/core/project-migration.ts` (exécution, l. 266) et `src/core/domain/migration.ts` (plan, l. 211) :
+  les définitions source et cible de `migrateFieldValues` deviennent les champs du type + `budgetToolFields` de chaque version, pour
+  que les quatre clés de l'outil d'une ligne budgétaire ne soient pas perdues ; rien d'autre : le compte des événements de
+  `revertible` (l. 375-379, vos passages CH-194, CH-203 et CH-207) n'est pas touché. Essais rejoués par BAO-8 :
+  `tests/integration/sm06-changement-version.test.ts`, `tests/unit/migration-traits.test.ts`,
+  `tests/integration/coord-d268-relance3-migration.test.ts`, `tests/integration/coord-d268-relance4-migration.test.ts`. *(Orchestrateur, moment A, D-271.)*
