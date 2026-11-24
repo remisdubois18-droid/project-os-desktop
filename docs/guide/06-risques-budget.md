@@ -99,10 +99,10 @@ attente de validation).
 
 ## Budget
 
-Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépense, catégorie, montants prévu, engagé,
-réalisé). L’onglet affiche les totaux avec **leur règle de calcul**, les écarts, les alertes (dépassement, seuil
-d’alerte de la méthode, enveloppe de la fiche projet, **dépassement à expliquer** quand le payé dépasse le commandé et
-que la cause n’est pas écrite) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
+Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépense, catégorie, montants prévu, commandé,
+payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écarts, les alertes (dépassement, seuil
+d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
+traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
 ![Budget](images/e03-budget.webp)
 
@@ -147,17 +147,33 @@ Le tableau des lignes gagne les colonnes **Année**, **Nature** (si la méthode 
 saisie, commandé, devis, prévu, payé, ou « valeur saisie relevée au payé »). Une ligne annulée reste exclue de tous les
 totaux.
 
-**Dépassement à expliquer.** Quand le payé d’une ligne dépasse son commandé (un commandé vide compte 0), la ligne porte
-un **dépassement** : son coût est calculé (payé − commandé), ou celui que vous saisissez (champ « Coût du
-dépassement »). Exemple : commandé 6 000 €, payé 6 500 € → dépassement de 500 €. Tant que la **cause** (champ « Cause
-du dépassement ») n’est pas écrite, une alerte **« Dépassement à expliquer »** reste sur l’onglet Budget, dans l’encart
-« Budget » du tableau de bord et dans l’info-bulle du budget au portefeuille ; rien n’est bloqué. Une ligne payée sans
-commande (commandé 0 €, payé 500 €) est aussi un dépassement à expliquer. Le coût du dépassement est montré à côté :
-il n’entre dans aucun total. L’alerte n’apparaît que si la méthode désigne un champ de cause (Studio, bloc Finance,
-« Cause du dépassement ») ; la méthode d’exemple le fait. Un compte qui ne lit pas la ligne ne voit pas son alerte.
-Ces champs (montant du devis, coût final estimé saisi, coût et cause du dépassement) se choisissent dans le Studio,
-bloc Finance ; la cause est un texte long, le reste des montants. Pas encore intégré ni vérifié sur le produit assemblé
-(chantier BAO-8, étape 4a).
+**Dépassement du payé au-delà du commandé.** Quand le payé d’une ligne dépasse son commandé (un commandé vide compte
+0), la ligne porte un **dépassement**, et une **alerte, toujours** — que la méthode en parle ou non ; rien n’est
+bloqué. Exemple : commandé 6 000 €, payé 6 500 € → dépassement de 500 €. Une ligne payée sans commande (commandé 0 €,
+payé 500 €) est aussi un dépassement. L’alerte est sur l’onglet Budget, dans l’encart « Budget » du tableau de bord et
+dans l’info-bulle du budget au portefeuille ; un compte qui ne lit pas la ligne ne la voit pas.
+
+- **Cause facultative** (par défaut) : l’alerte dit « dépassement de 500 € » ; elle disparaît quand vous écrivez la
+  cause ou quand vous cliquez **Marquer vu**.
+- **Cause obligatoire** (la méthode le dit : Studio, bloc Finance, case « Cause du dépassement obligatoire ») : l’alerte
+  dit « dépassement à expliquer (500 €) » ; seule la cause la fait disparaître (pas de « Marquer vu »).
+
+La cause s’écrit **dans l’onglet Budget**, sur la ligne : **Écrire la cause…** ouvre une boîte qui rappelle le payé, le
+commandé, le reste à commander et le dépassement, avec la cause (texte) et, si vous voulez, le **coût du dépassement**
+(vide : calculé, payé − commandé). Le coût est montré à côté de la ligne et n’entre dans aucun total ; le montant de
+l’alerte est toujours le dépassement calculé. Les boutons n’apparaissent que si votre compte peut modifier la ligne et
+que le projet est modifiable. Si la ligne a changé pendant que la boîte était ouverte, la boîte le dit et relit la
+ligne.
+
+Une cause écrite ou un « vu » valent **pour la somme du moment**. Si le dépassement **grandit** ensuite (vu pour 500 €,
+puis payé 6 800 € → 800 €), l’alerte **revient** pour la somme nouvelle, et la ligne dit « revenue : traitée pour
+500 € » ; s’il baisse, rien ne revient.
+
+Ancienne méthode qui désignait un champ « Cause du dépassement » : la cause déjà écrite dans ce champ reste **lue et
+montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais l’alerte reste une fois, jusqu’à ce que vous
+la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
+tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relance 1 de l’étape 4a).
 
 ### Par année et par nature
 
@@ -189,8 +205,11 @@ ajoute le registre (tous les risques, un tableau par type de risque). Le fichier
 risques que votre compte lit ; les totaux et les ventilations ne comptent que ces lignes, comme à l’écran.
 
 L’export suit les règles de l’écran : le coût final estimé et son origine par ligne, le reste à commander et le reste à
-payer côte à côte (toujours présents, « — » quand la méthode ne les suit pas), le dépassement du commandé de chaque
-ligne, et l’alerte nommée « Dépassement à expliquer » ; il n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
+payer côte à côte (toujours présents, « — » quand la méthode ne les suit pas), et pour chaque ligne en dépassement les
+colonnes **Dépassement du commandé** (son état), **Cause du dépassement**, **Coût du dépassement** (un nombre au format
+de la devise dans le classeur), **Origine du coût du dépassement** (saisi dans l’outil, ancien champ, calculé) et
+**Dépassement vu** (« Oui » ou « — ») ; une ligne annulée y écrit « — ». L’alerte est nommée « Dépassement à
+expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) ; il n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
 
 ### Coût des ressources au budget
 
@@ -584,8 +603,9 @@ liste » ; si un élément et ses sous-tâches portent chacun une charge, le pr�
 ## Au tableau de bord
 
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés. L’encart
-« Budget » montre aussi l’alerte « dépassement à expliquer » d’une ligne que votre compte lit ; l’export du tableau de
-bord la nomme « Dépassement à expliquer » (chantier BAO-8, étape 4a, pas encore intégré).
+« Budget » montre aussi l’alerte de dépassement du payé d’une ligne que votre compte lit ; l’export du tableau de bord la
+nomme « Dépassement à expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) (chantier BAO-8,
+relance 1 de l’étape 4a, pas encore intégrée).
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
 
