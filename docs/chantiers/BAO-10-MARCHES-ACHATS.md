@@ -589,3 +589,19 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   pièces : 1 500 € (2 factures), dont payé : 1 000 € ») attend la date de paiement des factures que votre étape 4 apporte (demande
   BAO-8-D15, section « Demandes reçues ») ; quand `paidDate` existe, « non connu » devient la somme des factures liées qui ont une date de
   paiement. Le détail est au point 11 (c) de la section « Étape 4a, relance 1 » de la fiche BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **annonce P-6 complétée (D-271, contre-relecture du moment A, ORCH)** : le passage **CH-229** de BAO-8 change, dans vos
+  fichiers, les mots seulement : *(Orchestrateur, moment A, D-271.)*
+  - `src/core/procurement/budget-feed.ts` l. 57 : « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non
+    connu » ; le montant est `actual` (l. 54), déjà calculé ; la devise est lue par votre aide `procurementCurrency(def, config)`
+    (`compute.ts` l. 50), une fois, et le montant mis en forme comme à `compute.ts` l. 125 ; lignes touchées : l. 16 (`formatAmount` ajouté
+    à l'import), une ligne d'import de `procurementCurrency` depuis `./compute`, la constante de la devise, l. 57. Ce texte remplace celui
+    de l'annonce précédente (« N factures non annulées liées, dont payé : non connu »). *(Orchestrateur, moment A, D-271.)*
+  - « dont payé : non connu » est un choix de la coordination, en attendant votre étape 4 ; la forme cible de votre étape 4 devient
+    « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : 1 000 € » (elle remplace la forme « (2 factures) » de
+    l'entrée précédente). Ces conséquences de la réponse 10 sont une lecture de la coordination, dite au propriétaire (D-271), pas des
+    règles confirmées. *(Orchestrateur, moment A, D-271.)*
+  - `src/core/procurement/recommended.ts` l. 60 (description du champ « Ligne budgétaire » d'une pièce) : « Ligne du budget du projet que
+    cette pièce commande ou facture. Ses montants saisis ne sont jamais remplacés. » au lieu de « … engage ou réalise. » ; aucun essai ne
+    cite ce texte. `src/core/procurement/config.ts` l. 157 (« un devis n’engage rien ») ne change pas : sens général « n'oblige à rien ».
+    Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour ces raisons voulues : il n'est pas modifié par BAO-8
+    (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*

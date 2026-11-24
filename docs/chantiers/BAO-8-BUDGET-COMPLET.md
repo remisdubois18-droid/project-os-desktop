@@ -1434,14 +1434,14 @@ sont répondues par D-271, réponses 2 à 7). Proposition donnée, **rien n'est 
     selon les pièces : N factures non annulées liées » (`src/core/procurement/budget-feed.ts` l. 57). Ce sont des **factures** : une
     facture sans date de paiement n'est pas payée (D-270, réponse 6). Proposition : « facturé selon les pièces ». Autre choix : « payé
     selon les pièces » (même mot que le budget). Exemple : 2 factures liées, de 1 000 € et 500 €, dont une seule payée → « facturé : 1 500 € ». *(Orchestrateur, moment A, D-271.)*
-    *Répondue (D-271, réponse 10) : « facturé mais du coup il faut avoir la partie payé de visible ne pas pensé que ce qui est facturé est payé meme si normalement c'est tout le temps le cas car sinon c'est pas une facture mais un devis » ; le mot est « facturé selon les pièces », et la part payée reste visible (facturé ne vaut jamais payé) ; le module des achats ne connaît pas encore le paiement d'une facture, donc « dont payé : non connu » ; la part payée en montant attend l'étape 4 de BAO-10 (demande BAO-8-D15) ; point 11 (c) et CH-229.* *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 10) : « facturé mais du coup il faut avoir la partie payé de visible ne pas pensé que ce qui est facturé est payé meme si normalement c'est tout le temps le cas car sinon c'est pas une facture mais un devis » ; lecture de la coordination, dite au propriétaire (D-271), pas une règle confirmée : le mot est « facturé selon les pièces », avec le montant facturé, et la part payée reste visible (facturé ne vaut jamais payé) ; le module des achats ne connaît pas encore le paiement d'une facture, donc « dont payé : non connu » (choix de la coordination, en attendant l'étape 4 de BAO-10) ; la part payée en montant attend l'étape 4 de BAO-10 (demande BAO-8-D15) ; point 11 (c) et CH-229.* *(Orchestrateur, moment A, D-271.)*
 20. **« Réalisé » dans la valeur acquise (BAO-24).** Le coût réel additionne le « réalisé valorisé » des tâches (temps passés × taux, qui
     reste « réalisé valorisé ») et le « réalisé » des lignes budgétaires (`src/core/finance/earned-value.ts` l. 467-471), et les éléments
     écartés sont dits « réalisé annulé », « réalisé sans montant », « réalisé sans date », « réalisé sans avancement » (l. 205-220).
     Proposition : « payé » pour les lignes budgétaires seulement (« plus le payé des lignes budgétaires datées »), « réalisé valorisé »
     gardé pour les tâches, et les mots des éléments écartés dits selon leur sorte. Autre choix : ne rien changer dans la valeur acquise,
     dont « coût réel » est le mot d'usage. *(Orchestrateur, moment A, D-271.)*
-    *Répondue (D-271, réponse 11) : « j'ai pas compris mais on dit payé que pour ceux qu'on paie pas pour le cout de la masse salariale qui est présent que le projet soit la ou pas. Après si on a une prestation du coup on a un devis et on est facturé sur une prestation » ; « payé » seulement pour ce qu'on paie (les lignes du budget : achats, prestations avec devis et facture) ; le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » et garde « réalisé valorisé » ; dans la valeur acquise, le « réalisé » des lignes budgétaires devient « payé », celui des tâches reste « réalisé valorisé », et chaque élément écarté est dit selon sa sorte ; point 11 (c) et CH-230.* *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 11) : « j'ai pas compris mais on dit payé que pour ceux qu'on paie pas pour le cout de la masse salariale qui est présent que le projet soit la ou pas. Après si on a une prestation du coup on a un devis et on est facturé sur une prestation » ; lecture de la coordination, dite au propriétaire (D-271), pas une règle confirmée : « payé » seulement pour ce qu'on paie (les lignes du budget : achats, prestations avec devis et facture) ; le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » et garde « réalisé valorisé » ; dans la valeur acquise, le « réalisé » des lignes budgétaires devient « payé », celui des tâches reste « réalisé valorisé », et chaque élément écarté est dit selon sa sorte ; point 11 (c) et CH-230.* *(Orchestrateur, moment A, D-271.)*
 
 ## Journal
 
@@ -2123,14 +2123,22 @@ ouverte. *(Session BAO-8, 4a, fin.)*
 
 ### 2026-11-24 — coordination, moment A de D-271 : réponses 10 et 11 du propriétaire appliquées (tête `de434a3bc`)
 
-- D-271, réponse 10 (question 19) : « facturé selon les pièces », et la part payée visible ; le module des achats ne connaît pas le
+- D-271, réponse 10 (question 19) ; conséquences : lecture de la coordination, dite au propriétaire (D-271) : « facturé selon les pièces », et la part payée visible ; le module des achats ne connaît pas le
   paiement d'une facture (vérifié sur la tête et dans les branches), donc « dont payé : non connu » ; la part payée en montant attend
   l'étape 4 de BAO-10 (demande BAO-8-D15) ; montants comptés inchangés ; CH-229 étendu à la l. 57 ; annonce P-6 au journal de BAO-10. *(Orchestrateur, moment A, D-271.)*
-- D-271, réponse 11 (question 20) : « payé » pour les lignes du budget seulement ; « réalisé valorisé » pour les tâches (masse
+- D-271, réponse 11 (question 20) ; conséquences : lecture de la coordination, dite au propriétaire (D-271) : « payé » pour les lignes du budget seulement ; « réalisé valorisé » pour les tâches (masse
   salariale) ; mots de la valeur acquise vérifiés ligne par ligne selon la sorte de l'élément ; passage nouveau CH-230
   (`earned-value.ts`, BAO-24) ; annonce P-6 au journal de BAO-24. *(Orchestrateur, moment A, D-271.)*
 - Essais : ceux de COORD-FUITES-D268 (clos à cet envoi) passent sous CH-214 ; oubliés de l'inventaire ajoutés (`finance.spec.ts` l. 96,
   98, 159, `risks.spec.ts` l. 196, `budget-import.spec.ts` l. 134, `coord-d268-relance5-budget.test.ts` l. 245) ; mutations (31) à (34). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : contre-relecture « conforme avec réserves », R1, R3, R4 et R5 faites (tête `31d3ccc8a`)
+
+- R1 : `recommended.ts` l. 60 (« … que cette pièce commande ou facture ») ajouté à CH-229 ; `config.ts` l. 157 (« un devis n’engage
+  rien ») rangé en (c), inchangé. R3 : l. 57 de `budget-feed.ts` montre dès maintenant le montant facturé (`actual`, devise lue par
+  `procurementCurrency`) ; forme cible de l'étape 4 de BAO-10, essai du raccord et mutation (31) recalés. R4 : les conséquences des
+  réponses 10 et 11 sont dites « lecture de la coordination, dite au propriétaire (D-271) ». R5 : annonce P-6 de CH-227 écrite aussi à
+  AP. Annonces complétées aux journaux de BAO-10 et BAO-24. R2 (clôture de COORD-FUITES-D268) est faite par la coordination. *(Orchestrateur, moment A, D-271.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
@@ -2669,10 +2677,12 @@ devient « payé » pour les montants du budget, partout (écran, exports, Studi
 | `src/core/providers/data-classes.ts` et `docs/guide/12-connecteurs-assistants.md` (zone `providers`, IA-REF seul responsable actif, CH-127) | 59 ; guide l. 580 et 747 | classe « Montants » : « les montants prévu, engagé et réalisé des lignes budgétaires… » ; exemple « le reste à engager : prévu moins engagé » | **CH-227** |
 | `docs/guide/04-projets-vues.md` (COORD) | 59 | « prévu, engagé, réalisé… » (aide « Comprendre les champs ») | **CH-228** |
 | `src/core/procurement/budget-feed.ts` (BAO-10) | 56 ; 57 (ajoutée après la réponse 10) | « Engagé selon les pièces » (commandes liées à la ligne) ; « réalisé selon les pièces » (factures liées) | **CH-229** |
+| `src/core/procurement/recommended.ts` (BAO-10 ; ajouté après la contre-relecture, R1) | 60 | description du champ « Ligne budgétaire » d'une pièce : « … que cette pièce engage ou réalise » | **CH-229** |
 | `src/core/finance/earned-value.ts` (BAO-24 ; ajouté après la réponse 11) | 205, 210, 215, 220 ; 429-438 ; 467-471 | « réalisé annulé », « réalisé sans montant », « réalisé sans date d’une tâche comptée », « réalisé sans avancement » ; « réalisé compté au coût réel », « réalisé sans date, non compté », « réalisé daté après le …, non compté » ; « plus le réalisé des lignes budgétaires », « de réalisé d’éléments écartés », « un réalisé sans date n’est pas compté » | **CH-230** |
 
 Tableau vérifié sur `63975b123` ; la l. 57 de `budget-feed.ts` et les lignes de `earned-value.ts`, ajoutées après les réponses 10 et
-11, sont vérifiées sur `de434a3bc` (les commentaires de `earned-value.ts`, l. 9, 26-28, 40, 61, 63, 67, 92, 96, 98, 248, 258 et 423, ne
+11, sont vérifiées sur `de434a3bc`, et la l. 60 de `recommended.ts` sur `31d3ccc8a` (seuls textes montrés de `src/core/procurement/**`
+qui disent « engag » ou « réalis » : ces trois lignes et `config.ts` l. 157) (les commentaires de `earned-value.ts`, l. 9, 26-28, 40, 61, 63, 67, 92, 96, 98, 248, 258 et 423, ne
 sont pas montrés : non exigés, et hors du passage). Les commentaires du code qui disent ces mots (`BudgetCockpitCard.tsx` l. 2, `BudgetChart.tsx` l. 2,
 `BudgetOutlookSection.tsx` l. 41, `components/chart/model.ts` l. 86, `contexts/classes.ts` l. 7, `reports/service.ts` l. 480,
 `reports/migrations.ts` l. 12, contrats `finance.ts` l. 50, 141, 269, `portfolio.ts` l. 90, `procurement.ts` l. 273) ne sont pas montrés :
@@ -2690,26 +2700,30 @@ les attributs `data-*` et les clés des ventilations ne changent pas ; une répo
   (BAO-4 : `src/renderer/features/timesheets/**`, `src/core/timesheets/**`, guide 06 l. 498-534) ; les points « engagés » d'un sprint
   (BAO-19 : `SprintsTab.tsx`, guide 04 l. 1121-1123) ; un changement « Réalisé, à revoir » d'une méthode ; les noms de colonnes d'un
   fichier importé (« Engagé », « Mandaté »), qui sont des données de la personne. *(Orchestrateur, moment A, D-271.)*
-- **« Réalisé selon les pièces » : répondu (D-271, réponse 10 ; question 19)** — le mot est « facturé selon les pièces », et la part
-  payée reste visible à côté : facturé ne vaut jamais payé. *(Orchestrateur, moment A, D-271.)*
+- Non changé non plus (contre-relecture, R1) : « un devis n’engage rien » (`src/core/procurement/config.ts` l. 157, message du contrôle de
+  la configuration des achats, BAO-10) : sens général « n'oblige à rien », pas un montant du budget. *(Orchestrateur, moment A, D-271.)*
+- **« Réalisé selon les pièces » : répondu (D-271, réponse 10 ; question 19)** — lecture de la coordination, dite au propriétaire (D-271) ; ce qui suit n'est pas une règle
+  confirmée : le mot est « facturé selon les pièces », et la part payée reste visible à côté : facturé ne vaut jamais payé. *(Orchestrateur, moment A, D-271.)*
   - **Vérifié sur la tête `de434a3bc`** : le module des achats ne connaît pas le paiement d'une facture. `ProcurementPieceTypeConfig`
     (`src/core/contracts/api/procurement.ts` l. 63-80) n'a aucun champ de date de paiement (seulement `dateField`, `quoteField`,
     `orderField`…) ; le cycle des pièces (`src/core/procurement/recommended.ts` : en préparation, en cours, close, annulée) n'a aucun état
     « payée » ; `ProcurementFeedSource` ne porte que `itemId`, `ref`, `kind`, `amount` ; aucune branche non intégrée n'apporte
     `paymentDateField` ni `paidDate` (P-8, toutes les branches lues le 2026-11-24). *(Orchestrateur, moment A, D-271.)*
-  - **Donc, aujourd'hui** : l. 57 dit « facturé selon les pièces : N factures non annulées liées, dont payé : non connu » (CH-229). Rien
-    n'est inventé : aucune facture n'est dite payée, aucune n'est dite non payée. *(Orchestrateur, moment A, D-271.)*
-  - **Montant compté inchangé** : `actual` (l. 54) reste la somme des factures non annulées liées, `committed` et `sources` aussi ; seul le
+  - **Donc, aujourd'hui** (après la contre-relecture, R3) : l. 57 dit « facturé selon les pièces : 1 500 € (2 factures non annulées
+    liées), dont payé : non connu » (CH-229). Le montant facturé est `actual` (l. 54), déjà calculé ; « dont payé : non connu » est un
+    **choix de la coordination, en attendant l'étape 4 de BAO-10**. Rien n'est inventé : aucune facture n'est dite payée, aucune n'est dite
+    non payée. *(Orchestrateur, moment A, D-271.)*
+  - **Montant compté inchangé** (lecture de la coordination, dite au propriétaire (D-271)) : `actual` (l. 54) reste la somme des factures non annulées liées, `committed` et `sources` aussi ; seul le
     texte change. Sur la tête, cette explication n'est montrée nulle part (`procurementBudgetFeed` et `toBudgetExtra` ne sont appelés que
     par l'essai de BAO-10) : le branchement des pièces au budget, et donc ce qui compte dans le « payé » d'une ligne, reste celui de D-270,
     réponse 6 (une facture sans date de paiement reste dans le commandé), à l'étape 4 de BAO-10 et à la sous-étape 4c de BAO-8 (CH-179). *(Orchestrateur, moment A, D-271.)*
-  - **Dépendance : la part payée en montant** (forme attendue : « facturé selon les pièces : 1 500 € (2 factures), dont payé : 1 000 € »)
-    attend l'**étape 4 de BAO-10**, qui apporte la date de paiement des factures (demande **BAO-8-D15** : `paymentDateField` sur le type de
+  - **Dépendance : la part payée en montant** (lecture de la coordination, dite au propriétaire (D-271) ; forme cible : « facturé selon les pièces : 1 500 € (2 factures non
+    annulées liées), dont payé : 1 000 € ») attend l'**étape 4 de BAO-10**, qui apporte la date de paiement des factures (demande **BAO-8-D15** : `paymentDateField` sur le type de
     facture, `paidDate` dans `ProcurementFeedSource`). Ce n'est pas la sous-étape 4c de BAO-8 : la date est un champ des fichiers de
     BAO-10, et `budget-feed.ts` est son fichier ; 4c lit ensuite cette date pour le réel par année. Quand `paidDate` existe, BAO-10
     remplace « non connu » par la somme des factures liées qui ont une date de paiement, dans le même texte. *(Orchestrateur, moment A, D-271.)*
-- **« Réalisé » de la valeur acquise : répondu (D-271, réponse 11 ; question 20)** — « payé » seulement pour ce qu'on paie : les lignes du
-  budget (achats, prestations avec devis et facture). Le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » : il
+- **« Réalisé » de la valeur acquise : répondu (D-271, réponse 11 ; question 20)** — lecture de la coordination, dite au propriétaire (D-271) ; ce qui suit, et les cinq points
+  ci-dessous, ne sont pas des règles confirmées : « payé » seulement pour ce qu'on paie : les lignes du budget (achats, prestations avec devis et facture). Le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » : il
   garde « réalisé valorisé ». Le mot suit donc la **sorte** de l'élément, vérifiée ligne par ligne sur `de434a3bc` dans
   `src/core/finance/earned-value.ts` (CH-230) : *(Orchestrateur, moment A, D-271.)*
   - l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT`) : cette sorte est le réalisé valorisé **d'une tâche** (type l. 40 et 92 ; la
@@ -2753,15 +2767,25 @@ seulement, rien d'autre ») *(Orchestrateur, moment A, D-271.)*
   fichier (PIL-B) : **annonce P-6 écrite** à la fin de sa fiche le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
 - **CH-227** — `src/core/providers/data-classes.ts` l. 59 (description de la classe « Montants » : « les montants prévu, commandé et payé
   des lignes budgétaires… ») et `docs/guide/12-connecteurs-assistants.md` l. 580 (même phrase) et l. 747 (exemple : « le reste à commander :
-  prévu moins commandé ») ; aucune règle de classe changée. Zone `providers`, IA-REF seul responsable actif (CH-127) : **annonce P-6
-  écrite** au journal d'IA-REF le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+  prévu moins commandé ») ; aucune règle de classe changée. Zone `providers` : **annonce P-6 écrite** au journal d'IA-REF le
+  2026-11-24. Correction de la contre-relecture (R5) : IA-REF n'est pas seul ; AP est « actif » et tient `src/core/providers/**`
+  (registre, ligne AP ; CH-127), et `data-classes.ts` est dans cette zone : **annonce P-6 écrite** aussi à la fin de la fiche d'AP
+  (`docs/conception/propositions-2026-10-17/assistants-projet-admin.md`) le 2026-11-24 ; le guide 12 est hors de la zone d'AP (sa fiche,
+  T16). *(Orchestrateur, moment A, D-271.)*
 - **CH-228** — `docs/guide/04-projets-vues.md` l. 59 : « prévu, commandé, payé… ». Zone COORD, aucun titulaire actif de cette phrase. *(Orchestrateur, moment A, D-271.)*
-- **CH-229** — `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » ; l. 57 (D-271, réponse 10) : « facturé selon
-  les pièces : N factures non annulées liées, dont payé : non connu » (même `plural` qu'aujourd'hui, « , dont payé : non connu » ajouté à la
-  fin). Exemple rendu : « Commandé selon les pièces : 2 commandes non annulées liées ; facturé selon les pièces : 1 facture non annulée
-  liée, dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne inchangés. » Rien d'autre : ni `committed`, ni
-  `actual`, ni `sources`, ni `toBudgetExtra`, ni le contrat. Fichier de BAO-10 : **annonces P-6 écrites** au journal de BAO-10 le
-  2026-11-24 (réponse 9, puis réponse 10). *(Orchestrateur, moment A, D-271.)*
+- **CH-229** — `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » ; l. 57 (D-271, réponse 10, recalée par la
+  contre-relecture, R3) : « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu ». Le montant est
+  `actual` (l. 54), déjà calculé, mis en forme comme dans `compute.ts` l. 125 (`${formatAmount(n)} ${currency}`). La devise n'est pas
+  encore lue dans ce fichier : le passage la lit par l'aide existante `procurementCurrency(def, config)` (`src/core/procurement/compute.ts`
+  l. 50 : devise du bloc, sinon celle du budget, sinon « € »), une fois, après la l. 19, sans calcul nouveau. Lignes touchées : l. 16
+  (`formatAmount` ajouté à l'import de `../finance/format`), une ligne d'import de `procurementCurrency` depuis `./compute` (pas de
+  boucle : `compute.ts` n'importe pas `budget-feed.ts`), la constante de la devise, l. 57. « dont payé : non connu » : choix de la
+  coordination, en attendant l'étape 4 de BAO-10. Exemple rendu : « Commandé selon les pièces : 2 commandes non annulées liées ; facturé
+  selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne
+  inchangés. » Et `src/core/procurement/recommended.ts` l. 60 (contre-relecture, R1) : « Ligne du budget du projet que cette pièce
+  commande ou facture. Ses montants saisis ne sont jamais remplacés. » (une facture n'est pas un payé, D-271, réponse 10). Rien d'autre :
+  ni `committed`, ni `actual`, ni `sources`, ni `toBudgetExtra`, ni le contrat. Fichiers de BAO-10 : **annonces P-6 écrites** au journal
+  de BAO-10 le 2026-11-24 (réponse 9, réponse 10, puis contre-relecture). *(Orchestrateur, moment A, D-271.)*
 - **CH-230** (D-271, réponse 11 ; numéro vérifié libre au registre et dans toutes les branches le 2026-11-24) —
   `src/core/finance/earned-value.ts`, les mots seulement, rien d'autre : l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT` :
   « réalisé valorisé annulé », « réalisé valorisé sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé
@@ -2815,9 +2839,11 @@ modifier) *(Orchestrateur, moment A, D-271.)*
   « plus le payé des lignes budgétaires » ; aucun texte d'une tâche ne dit « payé », aucun texte d'une ligne ne dit « réalisé » ; les
   montants (`actualCost`, `countedActual`, `uncountedActual`) sont ceux d'avant. *(Orchestrateur, moment A, D-271.)*
 - **Raccord des pièces (D-271, réponse 10)** : même essai, sur `procurementBudgetFeed` (fonction pure de BAO-10, lue seulement) avec une
-  ligne liée à 2 commandes et 2 factures : l'explication contient « Commandé selon les pièces : 2 commandes non annulées liées » et
-  « facturé selon les pièces : 2 factures non annulées liées, dont payé : non connu » ; elle ne contient ni « réalisé selon », ni « payé
-  selon », ni « payé : » suivi d'un montant ; `actual` égale la somme des deux factures (montant compté inchangé). *(Orchestrateur, moment A, D-271.)*
+  ligne liée à 2 commandes et 2 factures de 1 000 € et 500 € : l'explication contient « Commandé selon les pièces : 2 commandes non
+  annulées liées » et « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu » ; avec une devise
+  « EUR » dans le budget de la méthode, « 1 500 EUR » ; elle ne contient ni « réalisé selon », ni « payé selon », ni « payé : » suivi d'un
+  montant ; `actual` égale 1 500 (montant compté inchangé). Et la description du champ « Ligne budgétaire » de la méthode d'exemple des
+  achats dit « commande ou facture », sans « engage » ni « réalise ». *(Orchestrateur, moment A, D-271.)*
 - **Balayage des sources** : même essai, sur les fichiers du tableau (a), lignes de texte montré seulement (commentaires écartés, comme
   `e-methode-mots`) ; un mot gardé hors des exceptions fait rougir. *(Orchestrateur, moment A, D-271.)*
 - Égalité budget ↔ portefeuille des messages gardée (`portfolio-bench`, et l'égalité stricte de `bao8-depassement-equipe`). *(Orchestrateur, moment A, D-271.)*
@@ -2825,7 +2851,7 @@ modifier) *(Orchestrateur, moment A, D-271.)*
   Studio non changé ; (27) colonne « Budget engagé » gardée dans l'export du portefeuille ; (28) ligne d'écart du point de suivi non
   changée ; (29) « Réalisé valorisé » changé à tort en « Payé valorisé » (l'exception de l'essai rougit) ; (30) un nom technique changé
   (`committed` renommé : les essais de contrat rougissent) ; (31) l. 57 de `budget-feed.ts` dit « payé selon les pièces », ou perd « dont
-  payé : non connu » (l'essai du raccord rougit) ; (32) le mot d'un élément écarté de la valeur acquise inversé (`task` → « payé ») ;
+  payé : non connu », ou montre `committed` au lieu de `actual`, ou garde « € » quand la méthode dit « EUR » (l'essai du raccord rougit) ; (32) le mot d'un élément écarté de la valeur acquise inversé (`task` → « payé ») ;
   (33) « plus le réalisé des lignes budgétaires » gardé ; (34) « réalisé valorisé » d'une tâche changé en « payé » dans le coût réel
   (l. 467). *(Orchestrateur, moment A, D-271.)*
 
