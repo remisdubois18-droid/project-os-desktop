@@ -23,6 +23,11 @@ export const BudgetTypeConfigSchema = z.strictObject({
   // BAO-8 : date de la ligne (année de la prévision) et nature (champ liste), facultatives.
   dateField: keySchema.optional(),
   natureField: keySchema.optional(),
+  // BAO-8, étape 4 (D-269, D-270) : montant du devis, coût final estimé saisi, coût et cause du dépassement, facultatifs.
+  quoteAmountField: keySchema.optional(),
+  forecastField: keySchema.optional(),
+  overrunCostField: keySchema.optional(),
+  overrunCauseField: keySchema.optional(),
 });
 
 export const BudgetConfigSchema = z.strictObject({
@@ -82,6 +87,18 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     check(type, cfg.categoryField, ['enum'], `${p}.categoryField`, 'Catégorie', issues);
     check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date de la ligne', issues); // BAO-8
     check(type, cfg.natureField, ['enum'], `${p}.natureField`, 'Nature', issues); // BAO-8
+    // BAO-8, étape 4 : le dépassement compare le payé au commandé ; ses deux champs demandent un type qui suit les deux.
+    check(type, cfg.quoteAmountField, ['number'], `${p}.quoteAmountField`, 'Montant du devis', issues);
+    check(type, cfg.forecastField, ['number'], `${p}.forecastField`, 'Coût final estimé saisi', issues);
+    const overrun = [
+      ['overrunCostField', 'Coût du dépassement', ['number']],
+      ['overrunCauseField', 'Cause du dépassement', ['longtext']],
+    ] as const;
+    for (const [key, role, types] of overrun) {
+      if (cfg[key] && !(cfg.committedField && cfg.actualField)) {
+        issues.push({ path: `${p}.${key}`, message: `${role} : le type « ${type.label} » doit suivre à la fois le montant engagé (commandé) et le montant réalisé (payé).` });
+      } else check(type, cfg[key], [...types], `${p}.${key}`, role, issues);
+    }
   });
   const envelope = config.budget?.envelopeField;
   if (envelope) {

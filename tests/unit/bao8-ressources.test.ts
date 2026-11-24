@@ -210,8 +210,8 @@ describe('BAO-8 étape 3 — le budget existant ne change pas', () => {
     expect({ ...after, outlook }).toEqual(before);
     expect(before.outlook!.resources).toBeUndefined();
     expect(resources!.complete).toBe(6800);
-    // Q1 : l'atterrissage ne reçoit pas le coût des ressources.
-    expect(after.outlook!.totals.forecast).toBe(2000);
+    // Le coût final estimé (étape 4 : le commandé, 600 €) ne reçoit pas le coût des ressources.
+    expect(after.outlook!.totals.forecast).toBe(600);
     expect(after.outlook!.alerts).toEqual(before.outlook!.alerts);
   });
 
