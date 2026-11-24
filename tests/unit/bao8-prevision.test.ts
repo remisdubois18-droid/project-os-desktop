@@ -187,7 +187,8 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
     // Valeurs écrites à la main (cas A à E) : les mêmes avec ou sans nature désignée.
     for (const x of [s, sans]) {
       expect(x.totals).toEqual({ planned: 1500, committed: 1600, actual: 950 });
-      expect(x.alerts.map((a) => [a.level, a.itemId ?? null])).toEqual([['danger', null], ['danger', 'id-B-2'], ['danger', 'id-B-2'], ['warning', 'id-B-3']]);
+      // Relance 1 de 4a (D-271, réponse 1) : B-2, payé au-delà du commandé, est toujours en alerte (sans champ de cause).
+      expect(x.alerts.map((a) => [a.level, a.itemId ?? null])).toEqual([['danger', null], ['danger', 'id-B-2'], ['danger', 'id-B-2'], ['warning', 'id-B-2'], ['warning', 'id-B-3']]);
     }
     expect(sans.alerts).toEqual(s.alerts);
     expect(sans.explanations).toEqual(s.explanations);

@@ -4,7 +4,7 @@
  * Sans bloc, le module est « non configuré » pour la méthode ; un bloc invalide est signalé avec ses problèmes.
  */
 import { z } from 'zod';
-import { WORKLOAD_PERIODS, type FinanceConfig, type FinanceConfigState } from '../contracts/api/finance';
+import { BUDGET_LINE_TOOL_FIELDS, WORKLOAD_PERIODS, type FinanceConfig, type FinanceConfigState } from '../contracts/api/finance';
 import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
 import { readDeclared } from '../domain/method-reader';
@@ -26,8 +26,11 @@ export const BudgetTypeConfigSchema = z.strictObject({
   // BAO-8, étape 4 (D-269, D-270) : montant du devis, coût final estimé saisi, coût et cause du dépassement, facultatifs.
   quoteAmountField: keySchema.optional(),
   forecastField: keySchema.optional(),
+  // Anciennes, lues en repli (D-271) : tolérées même orphelines (champ absent, mauvais type, type qui ne suit plus commandé et payé).
   overrunCostField: keySchema.optional(),
   overrunCauseField: keySchema.optional(),
+  // BAO-8, relance 1 de 4a (D-271) : « Cause du dépassement obligatoire » ; absente : facultative.
+  overrunCauseRequired: z.boolean().optional(),
 });
 
 export const BudgetConfigSchema = z.strictObject({
@@ -87,18 +90,17 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     check(type, cfg.categoryField, ['enum'], `${p}.categoryField`, 'Catégorie', issues);
     check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date de la ligne', issues); // BAO-8
     check(type, cfg.natureField, ['enum'], `${p}.natureField`, 'Nature', issues); // BAO-8
-    // BAO-8, étape 4 : le dépassement compare le payé au commandé ; ses deux champs demandent un type qui suit les deux.
+    // BAO-8, étape 4 : montant du devis et coût final estimé saisi.
     check(type, cfg.quoteAmountField, ['number'], `${p}.quoteAmountField`, 'Montant du devis', issues);
     check(type, cfg.forecastField, ['number'], `${p}.forecastField`, 'Coût final estimé saisi', issues);
-    const overrun = [
-      ['overrunCostField', 'Coût du dépassement', ['number']],
-      ['overrunCauseField', 'Cause du dépassement', ['longtext']],
-    ] as const;
-    for (const [key, role, types] of overrun) {
-      if (cfg[key] && !(cfg.committedField && cfg.actualField)) {
-        issues.push({ path: `${p}.${key}`, message: `${role} : le type « ${type.label} » doit suivre à la fois le montant engagé (commandé) et le montant réalisé (payé).` });
-      } else check(type, cfg[key], [...types], `${p}.${key}`, role, issues);
-    }
+    // Relance 1 de 4a (D-271) : `overrunCostField` et `overrunCauseField` (anciennes) ne sont plus contrôlées, une clé orpheline
+    // est tolérée et ignorée ; un champ de la méthode ne peut pas porter une clé réservée aux données de l'outil.
+    const reserved = new Set<string>(Object.values(BUDGET_LINE_TOOL_FIELDS));
+    type.fields.forEach((f) => {
+      if (reserved.has(f.key)) {
+        issues.push({ path: `${p}.typeKey`, message: `Le champ « ${f.label} » du type « ${type.label} » porte la clé « ${f.key} », réservée aux données de l’outil (dépassement du budget) : renommez ce champ.` });
+      }
+    });
   });
   const envelope = config.budget?.envelopeField;
   if (envelope) {
