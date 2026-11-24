@@ -506,3 +506,6 @@ est remplacée par la règle de la relance.
   ou un payé sans date n’est pas compté ». Ni calcul, ni clé, ni type, ni commentaire. Votre essai `tests/unit/bao24-valeur-acquise.test.ts`
   l. 309, 316, 321, 329, 400, 402, 410 et 419 rougira pour cette raison voulue : il n'est pas modifié par BAO-8 (demande au
   coordinateur). Détail : point 11 (c) et (d) de la section « Étape 4a, relance 1 » de la fiche BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **précision sur l'annonce P-6 de CH-230 (D-271, contre-relecture du moment A, ORCH)** : la règle citée plus haut
+  (« payé » pour les lignes, « réalisé valorisé » pour les tâches, mot de chaque élément écarté selon sa sorte) est une lecture de la
+  coordination de la réponse 11, dite au propriétaire (D-271), pas une règle confirmée. Rien d'autre ne change. *(Orchestrateur, moment A, D-271.)*
