@@ -20,7 +20,7 @@ import { calculerReference, methodesFournies, nomFichier, serialiser } from '../
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'studio-reference');
 
-/** Les 37 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36 et les dix versions « Registre des documents » de D-265) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
+/** Les 47 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265 et les dix versions « mots du budget » de D-271) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
 const ATTENDUES = [
   'builtin.simple@1.6.0', 'builtin.simple@1.3.0', 'builtin.simple@1.2.0', 'builtin.simple@1.1.0', 'builtin.simple@1.0.0',
   'builtin.phases@1.3.0', 'builtin.phases@1.0.0',
@@ -34,12 +34,15 @@ const ATTENDUES = [
   // METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-264, D-265) : dix versions nouvelles, vue « Documents » renommée « Registre des documents ».
   'pret.etapes@2.1.0', 'pret.cinq_temps@2.1.0', 'pret.iterations_courtes@2.1.0', 'pret.flux@2.1.0', 'pret.cycle_v@2.1.0', 'pret.services@2.1.0',
   'pret.agile@1.1.0', 'pret.agilepm@1.1.0', 'pret.safe@1.1.0', 'pret.hybride@1.1.0',
+  // METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) : dix versions nouvelles, mots du budget
+  'pret.etapes@2.2.0', 'pret.cinq_temps@2.2.0', 'pret.iterations_courtes@2.2.0', 'pret.flux@2.2.0', 'pret.cycle_v@2.2.0', 'pret.services@2.2.0',
+  'pret.agile@1.2.0', 'pret.agilepm@1.2.0', 'pret.safe@1.2.0', 'pret.hybride@1.2.0',
 ];
 
-describe('SM-02 — référence des 37 méthodes fournies', () => {
-  it('le catalogue compte exactement les 37 méthodes attendues (clé@version)', () => {
+describe('SM-02 — référence des 47 méthodes fournies', () => {
+  it('le catalogue compte exactement les 47 méthodes attendues (clé@version)', () => {
     const vues = methodesFournies().map((m) => `${m.definition.key}@${m.definition.version}`);
-    expect(vues).toHaveLength(37); // 27 + dix versions de D-265
+    expect(vues).toHaveLength(47); // 37 + dix versions de D-271
     expect([...vues].sort()).toEqual([...ATTENDUES].sort());
   });
 
@@ -47,7 +50,7 @@ describe('SM-02 — référence des 37 méthodes fournies', () => {
     const premiere = await calculerReference();
     const seconde = await calculerReference();
     const noms = Object.keys(premiere).sort();
-    expect(noms).toHaveLength(37); // 27 + dix versions de D-265
+    expect(noms).toHaveLength(47); // 37 + dix versions de D-271
     // (1) deux calculs successifs : mêmes octets.
     for (const nom of noms) expect(serialiser(seconde[nom]), nom).toBe(serialiser(premiere[nom]));
 
