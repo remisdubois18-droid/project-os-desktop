@@ -850,3 +850,9 @@ lancées.
   `scopeKnown` (faux pour un point d'ancienne forme ou illisible) ; (4) `contextOf` — la mention « lignes que lisait l'auteur du
   point » n'est écrite que si la portée est connue et partielle. Aucun champ de contrat ajouté ; essais :
   `tests/integration/coord-d268-relance5-budget.test.ts`. *(Session COORD-FUITES-D268, relance 5.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-213** de BAO-8 (sous-étape 4a, relance 1 ; prolonge CH-170)
+  sur `src/core/documents/dashboard-print.ts` (fichier de BAO-16, où BAO-7 tient le passage CH-153, cas « non lu » de la météo) : dans
+  le tableau des alertes du budget (l. 196), le libellé d'une alerte de dépassement est lu par `kind` (« Dépassement à expliquer » pour
+  `paid_overrun`, « Dépassement du commandé » pour `paid_overrun_optional`) ; rien d'autre, aucune ligne de la météo. Les essais du
+  tableau de bord sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*

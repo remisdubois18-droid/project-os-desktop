@@ -1709,3 +1709,10 @@ exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne 
   `src/core/documents/dashboard-print.ts` : dans le tableau des alertes du budget (l. 196), le libellé « Dépassement à expliquer »
   pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil d'alerte » ; rien d'autre. Les essais du tableau de bord sont rejoués
   par BAO-8. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-213** de BAO-8 (sous-étape 4a, relance 1 ; prolonge CH-170)
+  sur `src/core/documents/dashboard-print.ts` : dans le tableau des alertes du budget (l. 196), le libellé d'une alerte de dépassement
+  est lu par `kind` dans l'aide de libellé exportée par `src/core/finance/budget-export.ts` (« Dépassement à expliquer » pour
+  `paid_overrun`, « Dépassement du commandé » pour la valeur nouvelle `paid_overrun_optional`) ; « Seuil d'alerte » et « Dépassement »
+  inchangés pour les autres alertes ; rien d'autre. Les essais du tableau de bord (`bao-16-*`) et `bao8-classeur-egalite` sont rejoués
+  par BAO-8. *(Orchestrateur, moment A, D-271.)*

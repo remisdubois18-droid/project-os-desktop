@@ -756,3 +756,9 @@ BAO-12), registre, STATUS, DECISIONS. Rien sous `.github/`. Lecteur OneNote non 
   `check-overlaps --statique --chantier GANTT-LIENS` : « Verdict : aucun chevauchement trouvé ».
 
 **Décisions ouvertes** : question 7 (lien gardé, et précision de la relance 2 sur le retrait) ; questions 1 à 6 ; demandes 1 à 8.
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-218** de BAO-8 (sous-étape 4a, relance 1) sur
+  `src/renderer/features/projects/history-text.ts`, où GANTT-LIENS tient un passage (`linkEventDetail`, branche `link` de
+  `describeProjectEvent`) : aides `label` et `value` de `describeItemEvent` (l. 170 et 174) et branche `updated` de
+  `describeProjectEvent` (l. 266-268) : une clé de l'outil est nommée par la définition de `budgetToolFields`, jamais la clé technique ;
+  rien d'autre, aucune ligne de vos passages. L'essai `tests/unit/gantt-liens-historique-portefeuille.test.ts` est rejoué par BAO-8. *(Orchestrateur, moment A, D-271.)*
