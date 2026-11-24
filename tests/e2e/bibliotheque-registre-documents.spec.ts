@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-264, D-265) — parcours réel sur le produit construit : la fenêtre « Méthodes
- * prêtes à l'emploi » montre 26 entrées (seize versions d'avant, dix nouvelles) ; un projet en `pret.hybride@1.1.0` et un
+ * prêtes à l'emploi » montre 36 entrées (vingt-six versions d'avant, dix nouvelles de D-271) ; un projet en `pret.hybride@1.1.0` et un
  * projet en `pret.etapes@2.1.0` ont l'onglet « Registre des documents » (vue `documents`) et un seul onglet « Documents »
  * (le module), barre et menu « Plus » compris ; un projet resté en `pret.etapes@2.0.0` garde ses deux onglets « Documents »
  * tant que personne ne le migre ; une fois la version nouvelle importée (`methods.importDefinition`) puis le projet migré
@@ -59,7 +59,7 @@ async function verifierRegistre(page: Page, document: string) {
   await expect(page.getByRole('row', { name: new RegExp(document) })).toBeVisible();
 }
 
-test('Registre des documents : 26 entrées de bibliothèque, projets neufs et projet migré', async () => {
+test('Registre des documents : 36 entrées de bibliothèque, projets neufs et projet migré', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Registre');
@@ -68,14 +68,14 @@ test('Registre des documents : 26 entrées de bibliothèque, projets neufs et pr
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Registre');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
-  // La fenêtre « Méthodes prêtes à l'emploi » : seize versions d'avant et les dix nouvelles.
+  // La fenêtre « Méthodes prêtes à l'emploi » : seize versions d'avant D-265, les dix de D-265 et les dix de D-271.
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(26);
-  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(2);
-  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(3);
+  await expect(list.locator('[data-library]')).toHaveCount(36);
+  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(3);
+  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(4);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
