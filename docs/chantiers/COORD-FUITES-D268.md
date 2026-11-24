@@ -10,6 +10,17 @@
   **rien n'est intégré** à `claude/scr-integration` (voir la restitution en fin de journal). *(Session COORD-FUITES-D268.)*
   **Relance 1 (2026-11-23)** : les points B1, D4 (a), D4 (b), Q1, m1 à m3 et m5 à m10 de la relecture de niveau 3 sont traités et
   poussés sur la même branche (voir « Relance 1 » et la fin du journal) ; **rien n'est intégré**. *(Session COORD-FUITES-D268, relance 1.)*
+  **Relance 2 (2026-11-23)** : les points D12 (budget d'un lecteur partiel), D14 (sortie d'erreur), D7 (fichier source), D5 (fichier
+  commun du port) et D8 (limite L4) sont traités et poussés sur la même branche, un commit par point ; la branche
+  `claude/bao-8-budget-complet` (`7202bcd`) y a été fusionnée pour D12 ; **rien n'est intégré** à `claude/scr-integration`.
+  *(Session COORD-FUITES-D268, relance 2.)*
+  **Relance 3 (2026-11-23)** : les points B1, B2 (essai seul, rien à corriger), D9, m1, m3, m4, m5, m6, « Migration » et D11 (a)
+  sont traités et poussés sur la même branche (voir « Relance 3 » et la fin du journal) ; **rien n'est intégré** à
+  `claude/scr-integration`. *(Session COORD-FUITES-D268, relance 3.)*
+  **Relance 4 (2026-11-23)** : voir « Relance 4 » et le journal. **Relance 5 (2026-11-23)** : les points Bq1, Bq2, m1, m4 et m5 de la
+  relecture de la relance 4, le retrait de D16 (b) et les restes m2, m3, m4 de la relecture de la relance 3 sont traités et poussés
+  sur la même branche (voir « Relance 5 » et la fin du journal) ; **rien n'est intégré** à `claude/scr-integration`.
+  *(Session COORD-FUITES-D268, relance 5.)*
 - **Niveau du modèle** : **niveau 3**. Raison : corrections du contrôle d'accès (`src/backend/modules/access/service.ts`) et d'une
   lecture de données personnelles (noms et parts d'affectation). *(Orchestrateur, moment A, D-268.)*
 - **Titulaire** : la coordination (COORD). Zones touchées : `access/service.ts` (zone UC08/SEC, sans session active), module
@@ -250,15 +261,74 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
   sur un projet existant et « Projet introuvable » sur un fantôme ; `items.create` réussit sur l'un et rend `NOT_FOUND` sur l'autre.
   Ce compte a un droit d'écriture sur tout l'espace : sans lui retirer un droit, la réussite elle-même dit que le projet existe.
   Le fond relève du sujet « équipe et droits », renvoyé à la fin (D-259). Non corrigé ici. *(Session COORD-FUITES-D268, relance 1.)*
-- **L4 (m4, relance 1)** : la consigne demande d'écrire ici le point m4 de la relecture de niveau 3, mais son texte n'a pas été
-  transmis à la session (la relance cite B1, D4, Q1, m1 à m3 et m5 à m10). **Hypothèse de la session, à confirmer** : il s'agit de la
-  limite (a) déjà écrite au journal de la fuite 4 — un compte qui écrit sur tout l'espace sans le lire réussit son écriture sur une
-  entité existante qui n'est pas un élément (droit inchangé) et reçoit le refus « LIRE » sur un identifiant inexistant ; même fond
-  que L3 (D-259). Voir la demande D8. *(Session COORD-FUITES-D268, relance 1.)*
+- **L4 (m4 de la relecture de la cinquième fuite ; corrigée à la relance 2, D8)** : l'hypothèse écrite à la relance 1 était
+  **inexacte** (elle parlait d'une écriture *réussie* sur une entité qui n'est pas un élément). Le point m4, reçu à la relance 2,
+  dit : « identifiant connu de l'historique passé à une méthode d'élément. Pour un compte qui écrit sur tout l'espace sans le
+  lire, un identifiant de connexion passé à `assistantFill.fill` est accordé (puis introuvable au gestionnaire), alors qu'un
+  fantôme reçoit le refus « LIRE ». Garde `knownEntity`, `access/service.ts` l. 1146. Limite déjà écrite, sans droit en jeu. »
+  **Confirmé** : le refus « LIRE » anticipé de la fuite 4 (B3) ne vaut que pour un identifiant que rien ne connaît ; un identifiant
+  connu de l'historique (connexion, import, sondage… : `knownEntity`, aujourd'hui l. 1184 de `access/service.ts`) passé à une
+  méthode dont la cible est un élément suit la décision ordinaire : la permission d'écriture sur tout l'espace l'accorde, puis le
+  gestionnaire répond « introuvable ». Ce compte distingue donc « identifiant d'une entité qui existe ou a existé » de
+  « identifiant que rien ne connaît » ; il n'apprend ni le projet, ni le genre, ni le contenu, et aucun droit n'est en jeu (il
+  écrit déjà partout). **Constaté par un essai** (`tests/integration/coord-d268-relance2-limite-l4.test.ts`, avec `items.update`
+  et l'identifiant d'une vraie connexion : `NOT_FOUND` contre `FORBIDDEN` « Modification refusée »). Même fond que L3 (sujet
+  « équipe et droits », D-259). Non corrigé ici : retirer la garde `knownEntity` rendrait « LIRE » à ce compte pour une entité
+  que la table R3 lui ferait lire, ce que la relance ne demande pas. *(Session COORD-FUITES-D268, relance 2.)*
 - **L5 (B1, relance 1)** : pour compléter une page, le filtre relit l'historique par lots de 500 jusqu'à la borne ou l'épuisement.
   Un compte à qui presque tout est retiré dans un très long historique fait relire beaucoup de lots : le délai de réponse grandit
   avec le nombre d'événements retirés (même nature que L1, non mesurée). Les numéros `seq` rendus gardent leurs trous, comme pour
   tout événement d'un autre projet. *(Session COORD-FUITES-D268, relance 1.)*
+
+- **L6 (D11 (b), relance 3 — écrite comme limite sur consigne d'ORCH, non corrigée)** : hors du dispatcher (corrigé par D14),
+  27 autres `console.error` existent sous `src/backend` et `src/main` (compte de la relance 2, non refait) ; plusieurs écrivent une
+  erreur brute sur la sortie d'erreur (`[extensions]`, `[access] trace du refus impossible`, `[hosting]`…), donc son message et sa
+  pile, qui peuvent porter un chemin, un nom ou une valeur. Sur le point de synchronisation, cette sortie est gardée dans des
+  fichiers (voir D14 au journal de la relance 2). Non regardés un à un. *(Session COORD-FUITES-D268, relance 3.)*
+- **L7 (B1, relance 3)** : en équipe, la « Dernière activité » demande une lecture de l'historique par projet affiché (et, si le
+  dernier événement est retiré, des lots de complément — même nature que L5), au lieu d'une requête pour tous les projets ; le
+  délai n'est pas mesuré. Le mode individuel garde la requête par lot. *(Session COORD-FUITES-D268, relance 3.)*
+- **L8 (m1, relance 3)** : `history.list({ entityId })` sur une cible non lue n'inscrit plus de refus : l'administrateur ne voit
+  plus ces tentatives au Journal (avant, la trace existait pour une cible refusée, pas pour une cible d'un projet dont le compte
+  lisait l'historique). *(Session COORD-FUITES-D268, relance 3.)*
+- **L9 (m2 b, relance 4 ; corrigée à la relance 5, Bq1)** : le coût prévu d'une référence (`baselines.compare`) n'est rendu qu'à un
+  compte qui lit chaque élément du projet, **supprimés compris** (`readsAllItems(…, true)`), même s'il lit toutes les lignes du
+  budget (côté prudent : les deux clichés sont des totaux du projet entier, gardés sans le détail des lignes). La version de la
+  relance 4 décidait sur les seuls éléments vivants du jour : une ligne jamais lue, une fois supprimée, se lisait par l'écart entre
+  le cliché et le jour (Bq1). **Indice d'existence, accepté et écrit** : `budget: null` avec `budgetCaptured: true` apprend au
+  compte qu'au moins un élément du projet, vivant ou supprimé, lui échappe — même nature que le refus « ne les voit pas tous » ;
+  il n'apprend ni lequel, ni combien, ni aucun montant. Conséquence : un compte qui lit chaque élément vivant mais pas un élément
+  supprimé ne reçoit plus le coût prévu, pour toutes les références du projet, tant que cet élément reste à la corbeille.
+  *(Session COORD-FUITES-D268, relances 4 et 5.)*
+- **L10 (m6, relance 4 ; corrigée à la relance 5, m1 et m5)** : la mention « lignes que lisait l'auteur du point » suit la portée
+  gardée avec le cliché. Depuis la relance 5, cette portée n'est « tout le projet » que si l'auteur avait la liste des éléments
+  **et** lisait chaque élément vivant ; sinon elle vaut les types des éléments qu'il lisait, et la mention est écrite. Restes :
+  (a) la mention est écrite aussi quand l'auteur, sans la liste des éléments, lisait pourtant toutes les lignes du budget par des
+  portées étroites (elle reste vraie) ; (b) un point créé **entre la relance 4 et la relance 5** par un auteur partiel qui avait
+  `items.list` garde la portée « tout le projet » : il reste sans mention (rien ne permet de le recalculer) ; (c) un point
+  d'ancienne forme ou illisible (portée inconnue) ne porte pas la mention, même si son auteur était partiel (m5) ; (d) la portée
+  du **lecteur** (`readerScope`, comparaison « fait depuis ») n'est pas changée : hors de la demande ; (e) `report.get` rend
+  toujours les totaux gardés sans indication propre (aucun champ ajouté au contrat) ; l'écran ne les lit que par `report.latest`.
+  *(Session COORD-FUITES-D268, relances 4 et 5.)*
+- **L11 (m4, relance 4)** : le code système non filtré reste dans les détails de l'erreur rendue à l'appelant (`details.systemCode`,
+  `internalErrorData`) ; seule la sortie d'erreur est filtrée, comme le journal technique. *(Session COORD-FUITES-D268, relance 4.)*
+- **L12 (m5, relance 4)** : `src/backend/modules/core/baselines.ts` l. 196 (`currentBudget`) garde une troisième copie de la recette
+  d'appel de `computeBudget`, hors du passage CH-200. *(Session COORD-FUITES-D268, relance 4.)*
+
+- **L13 (Bq2, relance 5)** : les totaux gardés d'un point demandent « Lire le budget », la liste des éléments du projet **et** la
+  lecture de chaque élément, supprimés compris. Un compte qui lit chaque élément par des portées étroites sans la liste des
+  éléments ne les reçoit toujours pas (limite de la relance 3, gardée : côté prudent). La lecture de chaque élément est décidée
+  dans le module des points par des décisions à blanc d'`items.get` (permissions dérivées « invité » et « copie partielle »
+  comprises, comme un appel direct), alors que le coût prévu d'une référence (Bq1) la décide dans le filtre d'accès par la
+  décision ordinaire seule : deux chemins, même sens, pas de fonction commune (l'import entre modules est interdit ; un port
+  « lit tout le projet » est annoncé dans le code d'`access` mais n'existe pas). Coût : une décision par élément du projet, à
+  chaque lecture d'un point, pour un compte qui ne lit pas tout le projet sans condition (non mesuré).
+  *(Session COORD-FUITES-D268, relance 5.)*
+- **L14 (m2 de la relecture r3, relance 5)** : le raccourci de la « Dernière activité » ne vaut que pour un compte sans aucune
+  permission de `history.list` dont la portée peut toucher le projet et sans copie du projet ni d'un de ses éléments. Un compte
+  qui a une telle permission mais à qui le filtre ne garde rien (portée « type » sans élément de ce type, règle jamais remplie,
+  module non lu) fait encore relire tout l'historique par lots (L5, L7). La durée n'est pas mesurée par l'essai : il compte les
+  lectures brutes de l'historique (0 au lieu de 4 pour 1 200 événements). *(Session COORD-FUITES-D268, relance 5.)*
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -415,6 +485,137 @@ Règles communes (vague D-268, 2026-11-23) :
 - **CH-174** : `src/backend/modules/backup/audit.ts` — réutilisation de la règle de l'historique par le Journal (D4 (b)) ; annonce P-6 à la fiche SEC par la coordination.
 - **CH-175** : `src/backend/workspace/session.ts` (et `src/main/main.ts` seulement si indispensable) — notification d'un refus rendu neutre (m2).
 
+## Relance 2 (D-268, consignes d'ORCH)
+
+*(Consignes de l'orchestrateur ORCH, relance 2 de la vague D-268, 2026-11-23, recopiées mot pour mot par la session. Tête de départ : `3d92dad3` (relance 1). Une relecture indépendante de la relance 1 tourne en parallèle : ce que la relance 1 a fait n'est pas réécrit, sauf si un point ci-dessous l'exige.)*
+
+Règle (ligne D-267 de `docs/DECISIONS.md`) : toute fuite se corrige maintenant, avec le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit ; mode individuel inchangé.
+
+- **D12 (demande BAO-8-D12, confirmée par une relecture de niveau 3) — fuite du budget vers un lecteur partiel.** `finance.budget` calcule ses totaux sur toutes les lignes du projet ; le filtre d'accès (`src/backend/modules/access/service.ts`, cas `'finance.budget'`, l. 1532-1536 ou voisines sur ta tête) retire les lignes et les alertes à `itemId` sans rien recalculer. Un lecteur qui lit « Licences » (2 000 / 500 / 100, logiciel, fonctionnement, 2026) mais pas une ligne cachée (1 000 / 7 777 / 333, matériel, investissement, 2027) reçoit, en comptant la ligne cachée : `totals.planned`, `.committed`, `.actual` ; `variances.committed`, `.actual` ; `byCategory[]` (rangée « Matériel » entière) ; `byState[]` ; `alerts[]` sans `itemId` (« Dépassement : le total engagé (8 277 €) dépasse… ») ; `explanations[].value` et `.text` (dont « de 2 lignes non annulées ») ; `outlook.totals.forecast`, `.toPay`, `.variance`, `.toCommit` ; `outlook.byYear[]` (rangée « 2027 ») ; `outlook.byNature[]` (rangée « Investissement ») ; `outlook.alerts[]` ; `outlook.explanations[]` ; `outlook.resources.complete` et son explication. Même fuite dans `finance.exportBudget` (Excel et PDF) et dans l'export du tableau de bord et l'encart, qui relisent `finance.budget` ; `reports/service.ts` l. 430 lit aussi `finance.budget` : vérifie-le. Le portefeuille (`portfolio.overview`) recalcule déjà sur les éléments lus : prends-le pour modèle. **Correction** : pour un compte qui ne lit pas toutes les lignes, le budget est **recalculé sur les seules lignes lues** (même calcul que pour le projet entier, par la même fonction du noyau — une seule implémentation, CH-12), y compris prévision, années, natures, alertes et explications ; un compte qui lit tout reçoit exactement la réponse d'aujourd'hui. Le coût des ressources (`outlook.resources`, calculé par BAO-8 sur les éléments lus) ne change pas ; seul `complete` doit additionner le prévu des lignes lues. Les phrases qui décrivent aujourd'hui l'ancien comportement comme normal sont dans des fichiers de BAO-8 (`src/core/finance/budget-outlook.ts` explications `resources_cost` et `budget_complete`, `docs/guide/06-risques-budget.md` section « Coût des ressources au budget ») et l'essai « lecteur partiel (relance 1, m3) » de BAO-8 (`tests/integration/bao8-ressources.test.ts`) rougira : **ne touche ces fichiers que par un passage borné nommé** (CH-181 et suivants) et seulement pour ces phrases et cet essai ; écris l'annonce P-6 dans la fiche BAO-8. Essais : lecteur partiel par objet et par règle, contre le même monde sans la ligne cachée : réponses et exports égaux ; lecteur complet et mode individuel inchangés ; mutations.
+- **D14 (demande BAO-8-D14, confirmée)** : `src/backend/api/dispatcher.ts` l. 390 écrit `console.error('[api] <méthode>', e)` pour toute erreur `INTERNAL`, donc le message et la pile bruts (vu : « [api] resources.project Error: panne Marie Durand 450 »), alors que le journal technique (`logInternal`, l. 49-52) ne porte que le code, la méthode et le code système. Choix prudent : la ligne de la sortie d'erreur ne porte plus le message de l'erreur ni sa pile, seulement ce que porte `logInternal` (passage borné sur `dispatcher.ts`) ; dis si cette sortie est recopiée dans un fichier par l'application empaquetée.
+- **D7 (ta relance 1)** : le refus « fichier source » d'une méthode qui copie un fichier (`check`, paramètres `sources`) dit « le projet « … » » quand l'élément du chemin existe et « l'espace (fichier sans élément connu …) » sinon : essaie-le d'abord (rouge), puis rends le texte neutre comme pour m10.
+- **D5 (ta relance 1)** : place la clé et la forme du port `access.historyModuleRule` dans un fichier commun sous `src/core/` (par exemple à côté des autres contrats de services de session), importé par `access/service.ts` et `backup/audit.ts`, pour qu'il n'y ait plus de redite ; passage borné nommé ; la coordination inscrira le contrat.
+- **D8** : texte du point m4 de la relecture de la cinquième fuite, pour ta limite L4 : « m4 — identifiant connu de l'historique passé à une méthode d'élément. Pour un compte qui écrit sur tout l'espace sans le lire, un identifiant de connexion passé à `assistantFill.fill` est accordé (puis introuvable au gestionnaire), alors qu'un fantôme reçoit le refus « LIRE ». Garde `knownEntity`, `access/service.ts` l. 1146. Limite déjà écrite, sans droit en jeu. » Confirme ou corrige L4 en conséquence.
+
+Règles communes (vague D-268, 2026-11-23) :
+- Lis `CLAUDE.md`, puis ta fiche en entier. Fais seulement ce que demande cette relance ; un autre besoin va en « Demandes au coordinateur » de ta fiche, et tu continues.
+- Travaille et pousse seulement sur ta branche (`git push -u origin claude/coord-fuites-d268`, jusqu'à 4 essais en cas d'erreur réseau ; vérifie ensuite par `git ls-remote` que la tête distante est la tienne). Commits en français, terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt. Pas de `git stash`.
+- Essais rouges d'abord (garde la sortie), puis verts ; au moins une mutation par point D12, D14 et D7, chacune tuée. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` et les essais touchés passent ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; un seul vitest à la fois ; ni tolérance ni retentative.
+- Ne touche jamais `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre des responsabilités, `docs/CONTRACTS.md`. Aucune exécution GitHub. Aucune dépendance nouvelle. Le produit ne lit jamais une variable d'environnement d'essai. Aucun rôle ni aucun droit ne change. Aucune décision métier : une question ouverte va en « Questions au propriétaire » avec ta proposition.
+- Fin : journal de la fiche tenu (ce qui est fait point par point, fichiers, commandes et résultats réels, limites), puis push. N'annonce rien comme « vérifié » sans la sortie de la commande.
+
+**Passages bornés nouveaux de la relance 2** *(numérotés par la session sur consigne d'ORCH : CH-181 et suivants ; CH-176 à CH-180 sont réservés à l'étape 4 de BAO-8.)*
+
+- **CH-181** (D12) : `src/backend/modules/access/service.ts` — le cas `'finance.budget'` de `filterModuleView` et une aide privée nouvelle (budget recalculé sur les lignes lues par la fonction du noyau `computeBudget`), avec leurs imports ; rien d'autre.
+- **CH-182** (D12, fichiers de BAO-8) : `src/core/finance/budget-outlook.ts` — seulement les phrases des explications `resources_cost` et `budget_complete` ; `docs/guide/06-risques-budget.md` — seulement la section « Coût des ressources au budget » ; `tests/integration/bao8-ressources.test.ts` — seulement l'essai « lecteur partiel (relance 1, m3) » ; `docs/chantiers/BAO-8-BUDGET-COMPLET.md` — seulement l'annonce P-6. Ces fichiers ne sont pas sur `3d92dad3` : ils viennent de `claude/bao-8-budget-complet`, fusionnée dans cette branche pour ce point (voir le journal).
+- **CH-183** (D14) : `src/backend/api/dispatcher.ts` — seulement la ligne de la sortie d'erreur d'une erreur `INTERNAL` (l. 390 ou voisine). **Précision de la session** : les quatre autres lignes « [api] … » du même fichier (revalidation des droits, fin d'opération, contrôle d'accès, filtrage des droits) écrivaient la même erreur brute pour une panne traduite en `INTERNAL` ; elles sont corrigées par la même aide, dans le même passage (voir le journal).
+- **CH-184** (D7) : `src/backend/modules/access/service.ts` — seulement le texte, les détails et la trace du refus « fichier source » (`check`, paramètres `sources`).
+- **CH-185** (D5) : un fichier commun nouveau sous `src/core/` pour la clé et la forme du port `access.historyModuleRule` ; `src/backend/modules/access/service.ts` et `src/backend/modules/backup/audit.ts` — seulement l'import de ce fichier à la place de la redite. La coordination inscrira le contrat.
+- **CH-186** (D12 et D7, ajouté par la session ; attentes d'essais existants, liste écrite au journal) : `tests/unit/bao8-ressources.test.ts` — la seule attente qui cite la phrase de `budget_complete` ; `tests/integration/acces-fuites-listes.test.ts` — les deux attentes qui constataient l'ancien budget d'un lecteur partiel (alertes du projet gardées, « LIMITE : totaux … du projet entier ») ; `tests/integration/access-review-r3.test.ts` — le texte attendu du refus « fichier source » ; `tests/unit-web/audit-identity-copies.test.ts` — l'attente `NOT_FOUND` d'un aperçu sur un projet non détenu, rouge depuis la fuite 2 de ce chantier (oubli trouvé au rejeu final, voir le journal). Aucun autre changement d'essai existant.
+
+## Relance 3 (D-268, consignes d'ORCH)
+
+*(Consignes de l'orchestrateur ORCH, relance 3 de la vague D-268, 2026-11-23, recopiées mot pour mot par la session. Tête de départ : `a8e2a6c5` (relance 2). Une relecture indépendante de la relance 2 tourne en parallèle : ce que les relances 1 et 2 ont fait n'est pas réécrit, sauf si un point ci-dessous l'exige.)*
+
+Règle (ligne D-267 de `docs/DECISIONS.md`) : toute fuite se corrige maintenant, avec le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit ; mode individuel inchangé. La relecture de ta relance 1 dit : points demandés conformes, aucun droit changé (balayage de 744 appels × 6 comptes), 15 mutations sur 17 tuées, mais un bloquant nouveau, antérieur à la relance.
+
+- **B1 — `portfolio.overview`, colonne « Dernière activité », rend le dernier événement brut du projet.** `src/backend/modules/portfolio/service.ts` l. 279-292 (`lastEvents`, `MAX(seq)` sans filtre) et l. 586-589 ; filtre d'accès `src/backend/modules/access/service.ts` l. 2300-2318 (ligne rendue telle quelle si le compte lit tous les éléments et l'historique ; sinon seul le résumé est neutralisé, la date et l'auteur restent). Constat (compte « Tom », lecteur de tout l'espace sauf les connecteurs) : avant `"Modification du projet"` ; après une modification de la connexion par l'administrateur `"Connexion « Suivi-secret-2 » modifiée (nom)"` alors que `history.list limit 1` rend `22:project:updated` ; après un refus sur la connexion existante `"Refus : « Lire une connexion » (connectors.get) pour le compte « Tom »"`, inchangé après un refus fantôme. Correction prudente : la « Dernière activité » d'un compte est le dernier événement **que le filtre de l'historique lui garde** (même règle, une seule implémentation, CH-12) — date, auteur et résumé compris ; vérifie aussi l'export du portefeuille.
+- **B2 — `PortfolioBudget.overrun` rendu à un lecteur partiel.** `filterPortfolioOverview` (`access/service.ts` l. 2317) remet à vide les alertes du budget d'un lecteur partiel, mais garde `overrun`, vrai dès qu'une ligne quelconque dépasse son prévu (`src/core/portfolio/indicators.ts` l. 350), ligne non lue comprise ; il est montré par la marque « Dépassement » (`IndicatorsPanel.tsx` l. 258), le filtre de priorité (l. 58) et l'export du portefeuille (`portfolio-print.ts` l. 58, « Oui / Non »). Vérifie d'abord par un essai si le budget du portefeuille d'un lecteur partiel est déjà recalculé sur les lignes lues ; si `overrun` compte une ligne non lue, corrige (recalcul sur les lignes lues, sinon `false`) — même famille que D12. Ne crée pas `paidOverrunToExplain` (réservé à une relance de BAO-8, CH-169 à CH-172).
+- **D9 de ta relance 2 — totaux du budget gardés avec un point d'avancement.** Choix de la coordination : ta proposition (ces totaux gardés et la ligne d'écart du budget ne sont rendus qu'à un compte qui lit tout le projet : `finance.budget` et `items.list` accordés sans restriction ; un cliché ne se recalcule pas) — `src/backend/modules/reports/service.ts` l. 207 (`full()`) et l. 279 (`report.latest`) ; passage borné nommé sur ce fichier (chantier BAO-7, actif : écris l'annonce P-6 dans la fiche BAO-7). Retourne l'essai `it.fails` de `coord-d268-relance2-budget.test.ts` en essai vert ; vérifie aussi l'export du rapport (Word, diaporama) et l'encart météo s'ils montrent ces totaux.
+- **m1** — `history.list({ entityId })` distingue un identifiant existant non lu (`[]`) d'un inexistant (`FORBIDDEN` « élément introuvable, ou que le compte ne lit pas ») pour un compte lecteur des seules actions d'Alpha avec l'historique (règle `src/core/access/catalog.ts` l. 289 ; résolution `access/service.ts` l. 706-707). Rends `[]` dans les deux cas (n'en fais pas une erreur de plus).
+- **m3** — repli permissif du port du Journal : `src/backend/modules/backup/audit.ts` l. 836 et 862 (`NO_HISTORY_MODULE_RULE` rend « oui ») ; le port n'est inscrit qu'à la construction d'`AccessService` (l. 668), alors que le précédent (`src/backend/modules/resources/index.ts` l. 34-35) s'inscrit à `onSessionOpen`. Rends le repli **fermé** (sans règle inscrite en équipe, le Journal ne montre pas les événements de module) ou inscris le port à l'ouverture de session ; essaie l'ordre inverse.
+- **m4** — deux trous d'essai (mutations qui survivent) : `includeIncomingLinks` oublié à la relecture des lots (`access/service.ts` l. 2800 environ) ; mémoire de Q1 commune à toutes les réunions (l. 2980 environ) : ajoute un essai avec deux réunions aux droits différents.
+- **m5** — commentaire périmé `src/core/domain/history-page.ts` l. 3-7 (dit que le service borne avant le contrôle d'accès).
+- **m6** — Q1 trop restrictif : un compte qui a `recordings.list` sans `recordings.meeting` ne voit plus les événements d'enregistrement d'une réunion, alors que `recordings.list` lui montre ces enregistrements. Garde ces événements si le compte lit les enregistrements de cette réunion **par l'une ou l'autre** méthode (jamais au-delà de ce qu'il lit).
+- **Migration** (lu dans le code, non essayé) — `src/backend/modules/core/project-migration.ts` l. 365-368 compte tout événement du projet : un refus rendu neutre inscrit dans l'historique du projet rendrait-il une migration non annulable ? Essaie-le ; si oui, corrige (les refus ne comptent pas comme activité), passage borné nommé.
+- **D11 (a) de ta relance 2** — corrige le commentaire d'`internalErrorData` (`src/backend/util/errors.ts` l. 9-12). D11 (b) (les 27 autres `console.error`) : écris-le comme limite, sans corriger.
+
+Règles communes (vague D-268, 2026-11-23) :
+- Lis `CLAUDE.md`, puis ta fiche en entier. Fais seulement ce que demande cette relance ; un autre besoin va en « Demandes au coordinateur » de ta fiche, et tu continues.
+- Travaille et pousse seulement sur ta branche (`git push -u origin claude/coord-fuites-d268`, jusqu'à 4 essais en cas d'erreur réseau ; vérifie ensuite par `git ls-remote` que la tête distante est la tienne). Commits en français, terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt. Pas de `git stash`.
+- Essais rouges d'abord (garde la sortie), puis verts ; au moins une mutation par point B1, B2, D9, m1, m3, m6, chacune tuée. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` et les essais touchés passent ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; un seul vitest à la fois ; ni tolérance ni retentative. Les deux essais `acces-fuites-listes` et `acces-fuites-balayage-complet` sont rouges sur ta branche pour la raison connue BAO-8-D9 (la coordination les a alignés ailleurs) : ne les touche pas, mais dis s'ils échouent pour une autre raison.
+- Ne touche jamais `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre des responsabilités, `docs/CONTRACTS.md`. Aucune exécution GitHub. Aucune dépendance nouvelle. Le produit ne lit jamais une variable d'environnement d'essai. Aucun rôle ni aucun droit ne change. Aucune décision métier : une question ouverte va en « Questions au propriétaire » avec ta proposition.
+- Fin : journal de la fiche tenu (ce qui est fait point par point, fichiers, commandes et résultats réels, limites), puis push. N'annonce rien comme « vérifié » sans la sortie de la commande.
+
+**Passages bornés nouveaux de la relance 3** *(numérotés par la session sur consigne d'ORCH : CH-187 et suivants ; CH-169 à CH-180 sont pris par l'étape 4 de BAO-8, CH-181 à CH-186 par la relance 2. Un passage peut être précisé au journal si le code lu l'exige ; il n'est jamais élargi à un autre point.)*
+
+- **CH-187** (B1) : `src/backend/modules/access/service.ts` — `filterPortfolioOverview` et son appel (cas `'portfolio.overview'`), plus une aide privée qui rend le dernier événement gardé par le filtre de l'historique ; `src/backend/modules/portfolio/service.ts` — seulement `lastEvents`, son appel et ce que la ligne « Dernière activité » en lit, si le filtre ne peut pas tout faire seul ; l'export du portefeuille seulement s'il lit la dernière activité par un autre chemin.
+- **CH-188** (B2) : `src/backend/modules/access/service.ts` — dans `filterPortfolioOverview`, seulement le budget de la ligne d'un lecteur partiel (`overrun`) ; `src/backend/modules/portfolio/service.ts` — seulement le calcul du budget de la ligne, si `overrun` y compte une ligne non lue. Sans création de `paidOverrunToExplain`.
+- **CH-189** (D9) : `src/backend/modules/reports/service.ts` (chantier BAO-7, actif) — seulement la condition de rendu des totaux gardés du budget (`full()`, l. 207 ou voisine) et de la ligne d'écart du budget (`report.latest`, l. 279 ou voisine), et les exports du rapport ou l'encart météo seulement s'ils montrent ces totaux par un autre chemin ; `docs/chantiers/` fiche de BAO-7 — seulement l'annonce P-6.
+- **CH-190** (m1) : `src/backend/modules/access/service.ts` — seulement la résolution de la cible de `history.list({ entityId })` (l. 706-707 ou voisines) et le refus qui en découle.
+- **CH-191** (m3) : `src/backend/modules/backup/audit.ts` — seulement le repli du port de la règle des événements de module (l. 836 et 862 ou voisines) ; `src/core/access/history-module-rule.ts` — seulement la valeur de repli ; `src/backend/modules/access/service.ts` ou son `index.ts` — seulement l'inscription du port.
+- **CH-192** (m6) : `src/backend/modules/access/service.ts` — seulement la règle Q1 des événements d'enregistrement d'une réunion et sa mémoire (l. 2980 ou voisines). Les essais de m4 sont dans les fichiers attribués (`tests/integration/coord-d268-*.test.ts`).
+- **CH-193** (m5 et D11 (a), commentaires seuls) : `src/core/domain/history-page.ts` l. 3-7 ; `src/backend/util/errors.ts` l. 9-12.
+- **CH-194** (Migration, seulement si l'essai est rouge) : `src/backend/modules/core/project-migration.ts` — seulement le compte des événements d'activité (l. 365-368 ou voisines).
+- **CH-195** (attentes d'essais existants, seulement si un rejeu en montre de rouges à cause d'un point ci-dessus ; liste écrite au journal avant de les modifier ; aucun autre changement d'essai).
+
+## Relance 4 (D-268, consignes d'ORCH)
+
+*(Consignes de l'orchestrateur ORCH, relance 4 de la vague D-268, 2026-11-23, recopiées mot pour mot par la session. Tête de départ : `ac83b084` (relance 3). Une relecture indépendante de la relance 3 tourne en parallèle : ce que les relances précédentes ont fait n'est pas réécrit, sauf si un point ci-dessous l'exige.)*
+
+Règle (ligne D-267 de `docs/DECISIONS.md`) : toute fuite se corrige maintenant, avec le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit ; mode individuel inchangé. La relecture de ta relance 2 dit : D12, D14, D5, D8 conformes, aucun droit changé (4 787 appels × 6 comptes identiques), mais un bloquant sur D7.
+
+- **B1 (D7, bloquant de la relecture de la relance 2)** — le nombre d'avis `data.changed` et d'événements distingue encore « élément existant » de « identifiant inexistant » pour un refus « fichier source » : la clé de dédoublonnage des refus répétés (60 s, `recordDenial`, `access/service.ts` vers l. 1375) contient `objectId = <id>` pour un élément existant mais `unresolved = <chemin complet>` pour un identifiant inexistant (`src/core/access/targets.ts` l. 197 et 203-213). Constat (lecteur partiel, `backup.inspect` sur `<id>/a.docx` puis `<id>/b.docx`) : élément existant non lu `{avis:1, événements:1}`, identifiant inexistant `{avis:2, événements:2}`. Rends la clé indépendante de l'existence (même forme dans les deux cas), et essaie avec **deux fichiers du même dossier**, puis le numéro de l'événement suivant.
+- **m1 (relecture r2)** — `docs/guide/06-risques-budget.md` l. 148-149 (« ces tableaux comptent toutes les lignes du projet, même celles qu'un compte d'équipe ne lit pas ») et l. 169 (« les totaux et les ventilations restent ceux du projet entier ») sont devenues fausses depuis D12 : corrige-les par un passage borné nommé (fichier de BAO-8 ; une session BAO-8 étape 4a travaille en ce moment sur ce guide : ne touche que ces deux phrases, et écris l'annonce P-6 dans la fiche BAO-8).
+- **m2 (relecture r2) — même famille que D12** : (a) `portfolio.overview` garde `budget.planned`, `committed`, `actual` du projet entier pour un lecteur partiel, seules les alertes étant retirées (`access/service.ts` vers l. 2349) : essaie-le, et si c'est le cas, rends au lecteur partiel les montants recalculés sur les lignes qu'il lit (même calcul, une seule implémentation) ; (b) `baselines.compare` rend le coût prévu du projet entier à tout compte qui a `finance.budget` (`src/backend/modules/core/handlers.ts` l. 269-275) : même traitement ; (c) le commentaire « agrégats gardés » (`access/service.ts` l. 1652) n'est plus vrai pour le budget : corrige-le.
+- **m3 (relecture r2)** — D14 : quatre des cinq lignes « [api] … » changées n'ont aucun essai (une mutation qui remet l'erreur brute sur la ligne « contrôle d'accès » survit) : ajoute les essais.
+- **m4 (relecture r2)** — D14 : le code système (`code` d'une erreur) part tel quel à la sortie d'erreur (`dispatcher.ts` l. 60-62), alors que le journal technique le filtre par motif : applique le même filtre.
+- **m5 (relecture r2)** — D12 : la recette d'appel de `computeBudget` est recopiée (`access/service.ts` vers l. 2147, contre `finance/service.ts` l. 52) : si c'est simple, fais-en une seule fonction partagée ; sinon écris la limite et un essai qui rougit si les deux divergent.
+- **m6 (relecture r2)** — un point d'avancement créé par un lecteur partiel garde ses totaux partiels (2 000 / 500 / 100), ensuite montrés aux lecteurs complets comme totaux du budget, sans mention : avec ton D9 de la relance 3, dis à l'écran et à l'export (sans rien révéler) que les totaux d'un point sont ceux que son auteur lisait, ou garde avec le point l'indication « totaux partiels » ; choisis le plus simple, sans question au propriétaire.
+- **Mutation qui survit (relecture r2, D12a)** — explications d'origine gardées seulement pour un appel imbriqué (tableau de bord, point) : ajoute l'essai qui la tue.
+- **D13 (ta relance 3)** — aligne `tests/integration/acces-fuites-listes.test.ts` l. 246 sur la conséquence voulue de B1 (le dernier événement que l'historique garde à ce compte), par un passage borné nommé ; ne touche pas les deux autres échecs connus BAO-8-D9 de ce fichier et du balayage.
+- **D16 (b) (ta relance 3)** — essaie si les autres événements que le module `access` inscrit sur un projet (attributions de portée « projet »…) rendent une migration non annulable ; si oui, corrige comme pour les refus ; sinon écris le constat.
+
+Règles communes (vague D-268, 2026-11-23) :
+- Lis `CLAUDE.md`, puis ta fiche en entier. Fais seulement ce que demande cette relance ; un autre besoin va en « Demandes au coordinateur » de ta fiche, et tu continues.
+- Travaille et pousse seulement sur ta branche (`git push -u origin claude/coord-fuites-d268`, jusqu'à 4 essais en cas d'erreur réseau ; vérifie ensuite par `git ls-remote` que la tête distante est la tienne). Commits en français, terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt. Pas de `git stash`.
+- Essais rouges d'abord (garde la sortie), puis verts ; au moins une mutation par point B1, m2, m3, m4, m6, chacune tuée. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` et les essais touchés passent ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; un seul vitest à la fois ; ni tolérance ni retentative.
+- Ne touche jamais `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre des responsabilités, `docs/CONTRACTS.md`. Aucune exécution GitHub. Aucune dépendance nouvelle. Le produit ne lit jamais une variable d'environnement d'essai. Aucun rôle ni aucun droit ne change. Aucune décision métier : une question ouverte va en « Questions au propriétaire » avec ta proposition.
+- Fin : journal de la fiche tenu (ce qui est fait point par point, fichiers, commandes et résultats réels, limites), puis push. N'annonce rien comme « vérifié » sans la sortie de la commande.
+
+**Passages bornés nouveaux de la relance 4** *(numérotés par la session sur consigne d'ORCH : CH-196 et suivants ; CH-169 à CH-195 sont pris. Un passage peut être précisé au journal si le code lu l'exige ; il n'est jamais élargi à un autre point.)*
+
+- **CH-196** (B1) : `src/backend/modules/access/service.ts` — seulement la clé de dédoublonnage des refus répétés (`recordDenial`, l. 1375 ou voisine) et ce qui la nourrit pour un refus « fichier source » ; `src/core/access/targets.ts` — seulement la forme de la cible d'un chemin de fichier (l. 197 et 203-213), si la clé ne peut pas être rendue indépendante de l'existence dans le service seul.
+- **CH-197** (m1, fichiers de BAO-8) : `docs/guide/06-risques-budget.md` — seulement les deux phrases citées (l. 148-149 et l. 169) ; `docs/chantiers/BAO-8-BUDGET-COMPLET.md` — seulement l'annonce P-6.
+- **CH-198** (m2) : `src/backend/modules/access/service.ts` — dans `filterPortfolioOverview`, seulement le budget de la ligne d'un lecteur partiel (l. 2349 ou voisine), et le commentaire « agrégats gardés » (l. 1652 ou voisine) ; `src/backend/modules/portfolio/service.ts` — seulement le calcul du budget de la ligne, si les montants y comptent une ligne non lue ; `src/backend/modules/core/handlers.ts` — seulement le coût prévu de `baselines.compare` (l. 269-275 ou voisines), ou son filtre dans `access/service.ts` (cas `'baselines.compare'`).
+- **CH-199** (m4) : `src/backend/api/dispatcher.ts` — seulement le code système écrit sur la sortie d'erreur (l. 60-62 ou voisines). Les essais de m3 sont dans les fichiers attribués.
+- **CH-200** (m5) : `src/backend/modules/access/service.ts` — seulement l'appel de `computeBudget` de l'aide de D12 (l. 2147 ou voisine) ; `src/backend/modules/finance/service.ts` — seulement l'appel de `computeBudget` (l. 52 ou voisine) ; un fichier commun sous `src/core/finance/` pour la fonction partagée, si c'est simple.
+- **CH-201** (m6) : `src/backend/modules/reports/service.ts` (chantier BAO-7) — seulement l'indication gardée avec le point ou rendue avec ses totaux ; l'écran du point et les exports du rapport — seulement la mention ; fiche de BAO-7 — seulement l'annonce P-6. Précisé au journal selon le choix fait.
+- **CH-202** (D13) : `tests/integration/acces-fuites-listes.test.ts` — seulement l'attente de la l. 246.
+- **CH-203** (D16 (b), seulement si l'essai est rouge) : `src/backend/modules/core/project-migration.ts` — seulement le compte des événements d'activité.
+- **CH-204** (attentes d'essais existants, seulement si un rejeu en montre de rouges à cause d'un point ci-dessus ; liste écrite au journal avant de les modifier ; aucun autre changement d'essai).
+
+## Relance 5 (D-268, consignes d'ORCH)
+
+*(Consignes de l'orchestrateur ORCH, relance 5 de la vague D-268, 2026-11-23, recopiées mot pour mot par la session. Tête de départ : `d7e53d70` (relance 4).)*
+
+Règle (ligne D-267 de `docs/DECISIONS.md`) : toute fuite se corrige maintenant, avec le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit ; mode individuel inchangé. **Une règle de fonctionnement qui n'est pas une fuite ne se change pas sans décision du propriétaire** ; le sujet « équipe et droits » est renvoyé à la fin (D-259). La relecture de ta relance 4 dit : B1, m3, m4, m5, D12a, D13 conformes, aucun droit changé (4 662 décisions × 8 comptes identiques), 12 mutations sur 12 tuées, mais deux fuites de montants à fermer.
+
+- **Bq1 — coût prévu d'une référence (m2 (b)) : une ligne non lue, une fois supprimée, se lit par les écarts.** `src/backend/modules/access/service.ts` l. 1789 décide « lit tout » sur les éléments vivants du jour (`readsAllLiveItems`). Scénario : référence prise avec la ligne « Matériel » cachée, puis ligne supprimée ; les trois lecteurs partiels (par objet, par objet avec `items.list`, par règle) reçoivent `budget.baseline` 3 000 / 8 277 / 433, `current` 2 000 / 500 / 100, écarts −1 000 / −7 777 / −333 — les montants de la ligne jamais lue — alors que leur liste `removed` est vide. Décide avec les éléments supprimés compris (comme `readsAllItems(…, true)` l. 1640 et 1770), et essaie ce scénario ; corrige ta limite L9 en conséquence (et écris-y l'indice d'existence : `budget: null` avec `budgetCaptured: true` apprend qu'au moins un élément échappe au compte — même nature que le refus « ne les voit pas tous », acceptable, à écrire).
+- **Bq2 — totaux gardés d'un point rendus à un lecteur partiel qui a `items.list`.** `src/backend/modules/reports/service.ts` l. 165-167 : `readsStoredBudget` teste « Lire le budget » et `items.list` à blanc, pas « lit chaque élément ». Compte : groupes `projects` et `finance`, capacité `items.list` sur l'espace, lecture de la seule ligne « Licences » (par objet ou par règle) : son `finance.budget` rend 2 000 / 500 / 100, mais pour un point créé par l'administrateur il reçoit 3 000 / 8 277 / 433 par `report.latest`, `report.get`, le Word et le diaporama. Corrige : ces totaux gardés ne sont rendus qu'à un compte qui lit tout le projet (chaque élément vivant, même règle que Bq1).
+- **m1 (relecture r4) — m6 incomplet** : `reports/service.ts` l. 176 garde `scope: null` dès que `items.list` est accordé, et la mention (l. 293) suit `cur.scope !== null` ; un auteur partiel qui a `items.list` (configuration du compte « Basile » de ton essai D12a) crée un point à 2 000 / 500 / 100 sans mention. La portée doit suivre ce que l'auteur lit vraiment.
+- **D16 (b) de ta relance 4 — à retirer (choix de la coordination).** `src/backend/modules/core/project-migration.ts` l. 374 (`NOT IN ('access_denial', 'access_assignment')`) change une règle de fonctionnement (« annulable tant que rien n'a été fait dans le projet ») sur un geste volontaire d'administration ; ce n'est pas une fuite. Remets `access_assignment` dans le compte (garde l'exclusion des seules traces `access_denial`, qui ne sont pas des gestes), garde ton essai comme **constat** (une attribution de rôle de portée projet rend la migration non annulable, comme un changement de propriétaire `access.owner_changed`, l. 5299-5303), et écris la question en « Questions au propriétaire » pour le sujet « équipe et droits » (à la fin), avec une proposition et un exemple simple. Corrige le constat faux du journal (trois sortes d'événements du module `access` sur un projet, pas deux).
+- **m4 (relecture r4)** — commentaire de `filterResult` (`access/service.ts` l. 1460-1461, « les agrégats… restent ceux du projet entier ») : faux pour le budget et la charge, corrige-le.
+- **m5 (relecture r4)** — points d'ancienne forme (`storedSnapshot`, `reports/service.ts` l. 106-109, portée `[]`) : ils reçoivent la mention même si l'auteur lisait tout ; si c'est simple, ne mets la mention que quand la portée est connue et partielle ; sinon écris la limite.
+- **Restes de la relecture de ta relance 3** : **m2** coût de B1 (`lastKeptEvents`, `access/service.ts` l. 2855-2865) : pour un compte à qui l'historique ne garde rien, tout l'historique du projet est relu par lots de 500 à chaque recalcul du portefeuille (544 ms pour 20 000 événements) — ajoute le raccourci sans rien révéler (ne rien lire si le compte n'a aucune lecture d'historique sur le projet et ne détient pas de copie) et un essai de durée raisonnable ; **m3** essai « compte absent ou désactivé : refus ordinaire » pour `history.list({ entityId })` (`access/service.ts` l. 1287, mutation qui retire `account?.active` survit) ; **m4** essais directs des replis neutres de `describeEvent` (`src/backend/modules/portfolio/service.ts` l. 497-540).
+- **D17 (ta relance 4)** : les attentes `tests/integration/connectors-acces-realignement.test.ts` l. 204 et l. 388 sont déjà alignées dans l'intégration par la coordination (refus neutre, `c6301f30`) ; ne les touche pas.
+
+Règles communes (vague D-268, 2026-11-23) :
+- Lis `CLAUDE.md`, puis ta fiche en entier. Fais seulement ce que demande cette relance ; un autre besoin va en « Demandes au coordinateur » de ta fiche, et tu continues.
+- Travaille et pousse seulement sur ta branche (`git push -u origin claude/coord-fuites-d268`, jusqu'à 4 essais en cas d'erreur réseau ; vérifie ensuite par `git ls-remote` que la tête distante est la tienne). Commits en français, terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt. Pas de `git stash`.
+- Essais rouges d'abord (garde la sortie), puis verts ; au moins une mutation par point Bq1, Bq2, m1 et le raccourci de m2, chacune tuée. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` et les essais touchés passent ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; un seul vitest à la fois ; ni tolérance ni retentative.
+- Ne touche jamais `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre des responsabilités, `docs/CONTRACTS.md`. Aucune exécution GitHub. Aucune dépendance nouvelle. Le produit ne lit jamais une variable d'environnement d'essai. Aucun rôle ni aucun droit ne change. Aucune décision métier : une question ouverte va en « Questions au propriétaire » avec ta proposition.
+- Fin : journal de la fiche tenu (ce qui est fait point par point, fichiers, commandes et résultats réels, limites), puis push. N'annonce rien comme « vérifié » sans la sortie de la commande.
+
+**Passages bornés nouveaux de la relance 5** *(numérotés par la session sur consigne d'ORCH : CH-205 et suivants ; CH-169 à CH-204 sont pris. Un passage peut être précisé au journal si le code lu l'exige ; il n'est jamais élargi à un autre point.)*
+
+- **CH-205** (Bq1) : `src/backend/modules/access/service.ts` — seulement la décision « lit tout » du cas `'baselines.compare'` du filtre (l. 1789 ou voisine) et son commentaire.
+- **CH-206** (Bq2, m1 et m5 de la relecture r4) : `src/backend/modules/reports/service.ts` (chantier BAO-7) — seulement `readsStoredBudget` (l. 165-167), la portée gardée avec le cliché à la création (l. 176 et l'appel de `create`), la condition de la mention (l. 293) et la lecture d'un point d'ancienne forme (`storedSnapshot`, l. 106-109), avec une aide privée de décision à blanc si elle est nécessaire ; fiche de BAO-7 — seulement l'annonce P-6.
+- **CH-207** (D16 (b), retrait) : `src/backend/modules/core/project-migration.ts` — seulement le compte des événements d'activité (l. 374) et son commentaire.
+- **CH-208** (m4 de la relecture r4) : `src/backend/modules/access/service.ts` — seulement le commentaire de `filterResult` (l. 1460-1461).
+- **CH-209** (m2 de la relecture r3) : `src/backend/modules/access/service.ts` — seulement `lastKeptEvents` (l. 2855-2865 de la relecture, l. 2880-2890 sur `d7e53d70`) et, si nécessaire, une aide privée du raccourci.
+- **CH-210** (attentes d'essais existants, seulement si un rejeu en montre de rouges à cause d'un point ci-dessus ; liste écrite au journal avant de les modifier ; aucun autre changement d'essai). Les essais de m3 et m4 de la relecture r3 sont dans les fichiers attribués (`tests/integration/coord-d268-*.test.ts`) ; `tests/integration/connectors-acces-realignement.test.ts` n'est pas touché (D17).
+
 ## Demandes au coordinateur
 
 - **D1 (fuites 2 et 4, CH-166) — attentes d'essais existants qui dépassent « message et détails »**. Quatre attentes changées ne sont
@@ -462,6 +663,114 @@ Règles communes (vague D-268, 2026-11-23) :
 - **D8 (relance 1)** — texte du point m4 de la relecture à transmettre, pour confirmer ou corriger la limite L4.
   *(Session COORD-FUITES-D268, relance 1.)*
 
+- **Suites de la relance 2** *(Session COORD-FUITES-D268, relance 2.)* :
+  - **D5 — fait** : fichier commun `src/core/access/history-module-rule.ts` (CH-185) ; reste à la coordination : inscrire ce
+    contrat (registre, `docs/CONTRACTS.md`) et les passages CH-181 à CH-186.
+  - **D7 — fait** (CH-184). **D8 — fait** : L4 corrigée et constatée par un essai.
+- **D9 (relance 2, trouvé en vérifiant `reports/service.ts` pour D12) — fuite confirmée, hors de mes passages : totaux du budget
+  gardés avec un point d'avancement.** `report.create` lit bien `finance.budget` sous les droits du compte (l. 430) : un point créé
+  par un lecteur partiel garde les totaux recalculés (essai vert). Mais les totaux **gardés** avec le point sont ensuite rendus tels
+  quels à tout compte qui a « Lire le budget » (`reports/service.ts` l. 207, `full()` ; et l. 279, ligne d'écart du budget de
+  `report.latest`) : un point créé par un lecteur complet montre 3 000 / 8 277 / 433 au lecteur partiel qui ne lit que « Licences ».
+  Essai d'observation gardé en échec attendu (`it.fails`, `coord-d268-relance2-budget.test.ts`). Fichier du chantier BAO-7 (actif).
+  **Proposition (choix prudent)** : ne rendre ces totaux gardés (et la ligne d'écart) qu'à un compte qui lit tout le projet —
+  `this.may('finance.budget', …) && this.may('items.list', …)` aux deux lignes ; un cliché ne se recalcule pas. À décider et à
+  attribuer par la coordination (passage sur `src/backend/modules/reports/service.ts`). *(Session COORD-FUITES-D268, relance 2.)*
+- **D10 (relance 2, constat sur la branche de BAO-8, hors de mes points)** — deux essais existants sont **rouges sur la tête de
+  BAO-8 seule** (`7202bcd`, rejoués dans une copie de travail à part, sans mes changements), donc aussi sur ma branche depuis la
+  fusion : `tests/integration/acces-fuites-listes.test.ts` (« mode individuel, administrateur, lecteur de tout l'espace et lecteur
+  de chaque objet : réponses inchangées ») et `tests/integration/acces-fuites-balayage-complet.test.ts` (« aucune réponse ne nomme
+  un objet illisible… »). Cause lue dans la sortie : `outlook.resources` de `finance.budget` (étape 3 de BAO-8) dépend du droit des
+  taux — « non calculé (aucun taux) » en mode individuel contre « non montré (droit) » en équipe — alors que ces essais comparent
+  les deux réponses mot pour mot. Je n'y ai pas touché (essais de UC08/SEC, cause chez BAO-8). *(Session COORD-FUITES-D268, relance 2.)*
+- **D11 (relance 2, D14, hors passage)** — (a) le commentaire d'`internalErrorData` (`src/backend/util/errors.ts` l. 9-12) dit
+  encore que le message natif « reste au journal du poste (`console.error` à l'appelant) » : faux pour le dispatcher depuis D14 ;
+  (b) 27 autres `console.error` existent sous `src/backend` et `src/main` hors du dispatcher ; plusieurs écrivent une erreur brute
+  (`[extensions]`, `[access] trace du refus impossible`, `[hosting]`…) : non regardés un à un, hors de la demande ; (c) depuis D14,
+  le message d'origine d'une panne n'est plus écrit nulle part (ni sortie d'erreur, ni journal technique) : le diagnostic d'une
+  panne ne dispose plus que de la méthode et du code système — conséquence voulue du choix prudent, à connaître.
+  *(Session COORD-FUITES-D268, relance 2.)*
+- **D12 de cette fiche (relance 2) — fusion de la branche de BAO-8.** Les fichiers que le point D12 d'ORCH demande de modifier
+  n'existaient pas sur `3d92dad3` : j'ai fusionné `origin/claude/bao-8-budget-complet` (`7202bcd`, fusion sans conflit) dans
+  `claude/coord-fuites-d268`. Ma branche contient donc l'étape 3 de BAO-8 et sa relance 1 : à intégrer **après ou avec** BAO-8 ; si
+  BAO-8 avance encore (étape 4, CH-176 à CH-180), les quatre fichiers de CH-182 et CH-186 peuvent entrer en conflit.
+  *(Session COORD-FUITES-D268, relance 2.)*
+
+- **Suites de la relance 3** *(Session COORD-FUITES-D268, relance 3.)* :
+  - **D9 — fait** (CH-189, annonce P-6 écrite dans la fiche BAO-7). **D11 (a) — fait** ; **D11 (b)** : limite L6.
+  - **D13 (B1) — `tests/integration/acces-fuites-listes.test.ts` est rouge pour une raison nouvelle.** L'essai « lecteur des
+    modules sans les types concernés… » attend l. 246 `row.lastActivity?.summary` = « Activité enregistrée (détail réservé aux
+    lecteurs de l'historique du projet) » ; depuis B1 il reçoit « Création : D-2 « Décision lisible ajoutée » » (le dernier
+    événement que l'historique garde à ce compte, qui lit cette décision et son historique). Je n'ai pas touché ce fichier
+    (consigne). À aligner par la coordination : attendre le résumé du dernier événement gardé. L'autre essai rouge du même
+    fichier et `acces-fuites-balayage-complet` échouent pour la seule raison connue (BAO-8-D9 : « non calculé (aucun taux) »
+    contre « non montré (droit) ») — pour le balayage, seule la première attente rouge est connue, l'essai s'arrête là.
+  - **D14 (contrats et inscriptions)** — à inscrire par la coordination (registre, `docs/CONTRACTS.md`) : (a) le port nouveau
+    `access.historyLastKept` (`src/core/access/history-last-kept.ts`, fourni par `access`, lu par `portfolio`) ; (b) le port
+    `access.historyModuleRule` change de forme interne (une case `{ rule }` lue par `historyModuleRuleOf` et remplie par
+    `provideHistoryModuleRule` ; `NO_HISTORY_MODULE_RULE` est remplacé par `CLOSED_HISTORY_MODULE_RULE`) ; (c) les passages
+    CH-187 à CH-195 ; (d) les annonces P-6 que je n'ai pas écrites, faute de consigne : module `portfolio` (CH-187), noyau
+    `core/project-migration.ts` (CH-194), fiche SEC pour `backup/audit.ts` (CH-191). Seule l'annonce à BAO-7 était demandée.
+  - **D15 (passages précisés par la session, à valider)** — CH-187 : le port a demandé un fichier nouveau sous `src/core/access/`
+    (non nommé dans le passage écrit au départ) ; CH-191 : le fichier commun du port reçoit la case et ses deux fonctions, pas
+    seulement « la valeur de repli » ; CH-188 n'a pas servi (B2 : rien à corriger) ; CH-195 a servi pour six fichiers d'essais
+    existants (listes au journal).
+  - **D16 (observé, hors des points demandés, non corrigé)** — (a) `src/core/domain/history-page.ts` : le mode `local` (compte qui
+    ne lit pas tout le projet) n'affirme jamais « fin » et ne propose pas de page plus ancienne ; depuis la page complétée (relance
+    1, B1) cette prudence n'est plus nécessaire — l'écran pourrait paginer pour tous. Seul le commentaire est corrigé (m5).
+    (b) Migration : seules les traces `access_denial` sont sorties du compte d'activité ; les autres événements que le module
+    `access` inscrit sur un projet (attributions de portée « projet »…) comptent toujours — non essayé.
+
+- **Suites de la relance 4** *(Session COORD-FUITES-D268, relance 4.)* :
+  - **D13 — fait** (CH-202). **D16 (b) — confirmé et corrigé** (CH-203) ; D16 (a) reste ouvert. *(Relance 5 : la correction de
+    D16 (b) est retirée, l'essai est gardé comme constat, la question est posée au propriétaire — Q2.)*
+  - **D17 (trouvé au rejeu, antérieur à la relance 4, non corrigé)** — `tests/integration/connectors-acces-realignement.test.ts`
+    a deux essais rouges (« C étendue (Alpha et Beta)… » l. 204 et « cas négatif… » l. 388) : ils attendent l'ancien texte d'un
+    refus (« seule une permission sur tout l'espace s'applique », « sur le projet « Beta » ») et reçoivent le refus neutre de la
+    fuite 4 (« élément introuvable, ou que le compte « Bob » ne lit pas »). **Rejoué sur `ac83b084` dans une copie de travail à
+    part : mêmes deux échecs** — oubli d'une relance précédente de ce chantier (ce fichier n'était dans aucun rejeu), pas un effet
+    de la relance 4. Hors de CH-204 (qui ne couvre que les points de cette relance) : à aligner par la coordination ou par un
+    passage nommé (attendre le texte neutre).
+  - **D18 (inscriptions)** — à inscrire par la coordination : passages CH-196 à CH-204 ; fichier nouveau
+    `src/core/finance/project-budget.ts` (`projectBudget`, lu par `finance` et `access`) ; annonces P-6 non écrites faute de
+    consigne : noyau (`core/project-migration.ts`, CH-203 ; `api/dispatcher.ts`, CH-199), module `finance` (CH-200). Écrites :
+    BAO-8 (m1) et BAO-7 (m6).
+  - **D19 (passages précisés par la session, à valider)** — CH-196 : la clé « chemin demandé » vaut aussi pour le refus neutre
+    d'une méthode à cible « chemin » (`shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile`, m10 de la relance 1) :
+    l'essai y montrait le même écart (1 contre 2) ; `src/core/access/targets.ts` n'est pas touché. CH-198 : m2 (b) est fait dans le
+    filtre d'accès (cas `'baselines.compare'`), `core/handlers.ts` et `portfolio/service.ts` ne sont pas touchés. CH-201 :
+    `src/core/reports/report-values.ts` (`budgetGapLine`, fichier de BAO-7) reçoit le paramètre de la mention ; ni écran ni export
+    touchés (ils lisent cette ligne). CH-204 a servi pour un fichier (`baselines-cost.test.ts`, voir le journal).
+  - **D20 (m5, hors passage)** — troisième copie de la recette dans `core/baselines.ts` (limite L12) : à remplacer par
+    `projectBudget` par le responsable du noyau.
+  - **D21 (m6, hors passage)** — `docs/guide/15-communications.md` l. 289 ne dit pas la mention nouvelle de la ligne du budget
+    d'un point (fichier de BAO-7, annonce écrite dans sa fiche).
+  - **D22 (observé)** — `tests/integration/bao4-temps.test.ts` (« Journal : une ligne par enregistrement… ») a échoué une fois
+    au rejeu large : il cherche « 3.75 » dans l'événement sérialisé, date comprise, et l'heure de l'événement valait
+    « …17:08:23.757Z ». Vert au rejeu suivant du fichier seul. Essai fragile de BAO-4 (une fois sur quelques centaines), sans
+    rapport avec la relance ; non touché.
+
+- **Suites de la relance 5** *(Session COORD-FUITES-D268, relance 5.)* :
+  - **D16 (b) — correction retirée** (CH-207), essai gardé comme constat, question Q2 posée. **D17** : non touché (consigne).
+  - **D23 (constat fait en écrivant les essais de Bq2 et m1, non corrigé : aucun droit ne change)** — le compte de Bq2 et de m1
+    (groupes `projects` et `finance`, capacité `items.list` sur l'espace, lecture de la seule ligne « Licences » par objet ou par
+    règle) reçoit par `items.list({ projectId })` **les deux lignes du budget avec leurs valeurs** (« Matériel » : prévu 1 000,
+    engagé 7 777, réalisé 333) : la capacité `items.list` accordée sur l'espace rend la liste entière, alors que `items.get`
+    de « Matériel » lui est refusé et que `finance.budget` lui rend 2 000 / 500 / 100. Les totaux gardés d'un point lui sont
+    maintenant refusés (Bq2), mais ce compte lit déjà ces montants par la liste — et le cliché des éléments d'un point
+    (`report.get`, champ `snapshot`) lui rend « Matériel », puisqu'il suit cette liste. C'est un droit accordé (la capacité
+    est donnée par l'administrateur), pas une réponse qui dépasse un droit : à regarder avec le sujet « équipe et droits »
+    (D-259) — la liste des éléments doit-elle suivre la lecture de chaque élément ? Essai qui le constate :
+    `coord-d268-relance5-budget.test.ts` (Bq2, attente sur `items.list`).
+  - **D24 (inscriptions)** — à inscrire par la coordination : passages CH-205 à CH-210 ; annonces P-6 non écrites faute de
+    consigne : noyau (`core/project-migration.ts`, CH-207). Écrite : BAO-7 (CH-206). Aucun contrat nouveau, aucun port nouveau.
+  - **D25 (passages précisés par la session, à valider)** — CH-206 : une aide privée nouvelle `readsEachItem` dans
+    `reports/service.ts` (décisions à blanc d'`items.get`, comme les aides `reads.ts` des modules `portfolio`, `imports`,
+    `extensions`, `timesheets` : une copie de plus de la même recette, faute d'emplacement commun — demande déjà écrite dans
+    `portfolio/reads.ts`). CH-209 : une aide privée nouvelle `keepsNoHistoryOf` dans `access/service.ts`. CH-210 n'a pas servi.
+  - **D26 (m2 de la relecture r3, hors passage)** — `completedHistoryPage` (`history.list` direct) garde la relecture par lots
+    pour un compte à qui rien n'est gardé : le raccourci n'est posé que sur le chemin du portefeuille, comme demandé.
+
 ## Questions au propriétaire
 
 (aucune au moment A : règle des fuites de D-267 ; choix prudent « ne rien révéler » ; les choix d'ORCH sont marqués comme tels.)
@@ -476,6 +785,19 @@ Règles communes (vague D-268, 2026-11-23) :
   **Close à la relance 1 (2026-11-23)** : choix de la coordination (règle D-267, aucune question au propriétaire) — ces événements
   ne sont gardés que si `recordings.meeting` est accordée sur la réunion ; appliqué, la phrase de l'aperçu reste vraie.
   *(Session COORD-FUITES-D268, relance 1.)*
+- **Q2 (relance 5, posée par la session — pour le sujet « équipe et droits », à la fin, D-259)** — Après avoir fait passer un
+  projet à une nouvelle version de sa méthode, vous pouvez annuler cette migration « tant que rien n'a été fait dans le projet ».
+  Aujourd'hui, un geste sur les **droits** du projet compte comme « quelque chose de fait » : partager le projet avec un collègue,
+  lui donner ou lui retirer un rôle sur ce projet, changer le propriétaire. Après l'un de ces gestes, l'annulation n'est plus
+  proposée, alors que rien n'a changé dans le contenu du projet.
+  **Exemple** : lundi, vous migrez le projet « Alpha ». Mardi, vous le partagez en lecture avec Tom ; personne ne modifie rien.
+  Mercredi, vous voulez annuler la migration : c'est refusé.
+  **Proposition de la session** : un geste sur les droits (partage, rôle sur le projet, changement de propriétaire) ne compte pas
+  comme une activité du projet ; seuls les changements du contenu (éléments, fiche, phases, documents…) empêchent d'annuler.
+  **Autre choix** : garder la règle actuelle (tout geste compte), plus simple à expliquer mais plus stricte.
+  État du produit : règle actuelle gardée (la correction de la relance 4 est retirée, CH-207) ; le constat est tenu par l'essai
+  `tests/integration/coord-d268-relance4-migration.test.ts`. La trace d'un **refus** d'accès, elle, ne compte pas (relance 3) :
+  ce n'est pas un geste. *(Session COORD-FUITES-D268, relance 5.)*
 
 ## Journal
 
@@ -780,3 +1102,423 @@ Règles communes (vague D-268, 2026-11-23) :
   - **Limites** : L2 à L5 ci-dessus ; `GET /v1/history` du point complétait déjà ses pages (non modifié) ; le port du Journal
     suppose le module `access` installé à l'ouverture de l'espace (sinon rien n'est décidé, comme en mode individuel).
   - **Ouvert** : demandes D1, D2, D5 à D8 au coordinateur ; aucune question au propriétaire.
+- 2026-11-23 — **relance 2 traitée** (session COORD-FUITES-D268, relance 2 ; CH-181 à CH-186). Un commit par point :
+  consignes `5689bab`, fusion de BAO-8 (commit de fusion), D12 `2570d2b`, D14 `990bdb9`, D7 `03858f9`, D5 `89b1860`, puis D8 et
+  ce journal. *(Session COORD-FUITES-D268, relance 2.)*
+  - **Préalable (choix de la session, demande D12 de cette fiche)** : `origin/claude/bao-8-budget-complet` (`7202bcd`) fusionnée
+    dans la branche, sans conflit — les phrases et l'essai que le point D12 demande de modifier n'étaient pas sur `3d92dad3`.
+  - **D12 — fait** (CH-181, CH-182, CH-186). **Résultat vérifié** : dans `filterModuleView`, le cas `'finance.budget'` appelle
+    l'aide privée nouvelle `budgetOfReadLines`. Pour un compte qui ne lit pas toutes les lignes, le budget est refait par la
+    fonction du noyau `computeBudget` (inchangée, seule implémentation) sur les seuls éléments lus (`itemReader`, décision
+    `items.get`, aucune trace) : totaux, écarts, catégories, états, alertes, explications, prévision, années, natures. L'enveloppe
+    (champ de la fiche du projet) est gardée. `outlook.resources` : gardé tel quel hors de l'état « montré » ; dans l'état
+    « montré », mêmes totaux et budget complet refait par `withResourcesOutlook` (fonction de BAO-8, inchangée) avec le prévu des
+    lignes lues. Compte qui lit toutes les lignes, budget non configuré ou sans ligne : réponse du module rendue telle quelle.
+    Mode individuel : `filterResult` sort avant, inchangé.
+    - **Exports et lectures dérivées, vérifiés par essai** : `finance.exportBudget` (classeur relu cellule par cellule, HTML du
+      PDF) et `documents.exportDashboard` (encarts « budget » et « graphique du budget », PDF et classeur) relisent
+      `finance.budget` sous les droits du compte : égaux à ceux du monde sans la ligne cachée. L'encart de l'écran lit la même
+      méthode. `reports/service.ts` l. 430 (`report.create`) : le point créé par le lecteur partiel garde 2 000 / 500 / 100.
+      **Fuite restante trouvée, non corrigée (demande D9)** : les totaux gardés avec un point créé par un lecteur complet sont
+      rendus au lecteur partiel par `report.get` et `report.latest`.
+    - **Fichiers de BAO-8 (CH-182, annonce P-6 écrite au journal de la fiche BAO-8)** : `src/core/finance/budget-outlook.ts`, une
+      phrase de `budget_complete` (« Le total prévu ne compte que les lignes du budget que votre compte lit ; … ») ; la phrase de
+      `resources_cost` (« Ce coût ne compte que les éléments que votre compte lit. ») reste vraie et n'est pas modifiée ;
+      `docs/guide/06-risques-budget.md`, un paragraphe de la section « Coût des ressources au budget » ;
+      `tests/integration/bao8-ressources.test.ts`, l'essai « lecteur partiel (relance 1, m3) » (2 000 € et 5 600 € au lieu de
+      3 000 € et 6 600 €).
+    - **Attentes d'essais existants changées (CH-186)** : `tests/unit/bao8-ressources.test.ts` (la phrase) ;
+      `tests/integration/acces-fuites-listes.test.ts`, deux attentes qui constataient l'ancien comportement (alertes du projet
+      entier gardées ; « LIMITE : totaux du budget … du projet entier », dont le titre est corrigé).
+    - **Essai nouveau** : `tests/integration/coord-d268-relance2-budget.test.ts` (9 essais, dont 1 échec attendu : D9). Deux mondes
+      construits par les mêmes appels, avec et sans la ligne cachée (« Matériel » 1 000 / 7 777 / 333, matériel, investissement,
+      2027 ; lue : « Licences » 2 000 / 500 / 100, logiciel, fonctionnement, 2026 ; enveloppe 5 000 €) : lecteur partiel **par
+      objet** et **par règle** (`nature = fonctionnement`), réponses égales (identifiants remplacés par le titre) ; chaque champ
+      nommé par la demande contrôlé en dur ; exports égaux ; point d'avancement ; lecteur de toutes les lignes (tout l'espace, par
+      type, par objets) égal au mode individuel, hors `outlook.resources` qui dépend d'un autre droit ; aucune ligne lue.
+    - **Rouge d'abord** : `npx vitest run tests/integration/coord-d268-relance2-budget.test.ts` avant correction : 6 échecs,
+      2 réussites (sortie gardée). Deux des six échecs venaient de l'essai lui-même (permission `items.list` du tableau de bord,
+      valeur de météo du point), corrigés ensuite : leur rouge réel est prouvé par la mutation D12-1, qui les fait échouer.
+      L'essai m3 de BAO-8, non modifié, rougit avec la correction (mutations D12-1 à D12-3).
+    - **Vert** : les six fichiers du budget (`coord-d268-relance2-budget`, `bao8-ressources` intégration, unité et écran,
+      `bao8-export`, `bao8-classeur-egalite`) : 63 réussis, 1 échec attendu.
+    - **Mutations (une à la fois, remises)** : D12-1 recalcul sur toutes les lignes : **tuée** (7 échecs) ; D12-2 budget complet non
+      refait : **tuée** (1, l'essai m3 de BAO-8) ; D12-3 ancien filtre remis dès qu'une ligne est lue : **tuée** (6) ; D12-4
+      recalcul aussi pour qui lit toutes les lignes : **survit — mutation équivalente** (le recalcul rend alors la réponse du module).
+    - **Rejeu** : un seul vitest sur les 123 fichiers qui citent `finance.budget`, les exports, la charge, le point d'avancement ou
+      le portefeuille : 120 verts, 1 ignoré, 2 rouges (4 essais) — deux attentes de l'ancien comportement, adaptées (CH-186), et
+      deux échecs qui existent sur la tête de BAO-8 seule (demande D10).
+    - **Limites** : (a) demande D9 ; (b) les montants liés d'une ligne (`linked`, demande BAO-10-1) ne sont pas repris par le
+      recalcul — aucun appelant ne les fournit aujourd'hui (`FinanceService.budget` n'en passe pas) ; (c) un compte qui lit toutes
+      les lignes du budget sans lire tout le projet garde la réponse du module (elle ne compte que des lignes) ; (d) l'égalité
+      « exactement la réponse d'aujourd'hui » du lecteur complet est prouvée contre le mode individuel du même monde, pas contre
+      une copie de la réponse d'avant correction.
+  - **D14 — fait** (CH-183). `src/backend/api/dispatcher.ts` : aide nouvelle `printInternal` ; la ligne de la sortie d'erreur est
+    « [api] <méthode> : INTERNAL » suivie de « (<code système>) » s'il existe — ni l'erreur, ni son message, ni sa pile. **Les cinq
+    lignes « [api] … » du fichier** sont passées par cette aide (panne d'un gestionnaire, l. 390 demandée ; revalidation des
+    droits ; fin d'opération ; contrôle d'accès ; filtrage des droits) : les quatre autres écrivaient la même erreur brute pour une
+    panne traduite en `INTERNAL`. Seule celle du gestionnaire a un essai. Le journal technique (`logInternal`) est inchangé.
+    - **Essai** : `tests/integration/coord-d268-relance2-sortie-erreur.test.ts` (4) — « panne Marie Durand 450 » ; erreur du
+      système avec code `ENOSPC` et chemin ; valeur levée qui n'est pas une erreur ; témoin : un refus explicite n'écrit rien.
+      **Rouge d'abord** : 3 échecs, 1 réussite (la ligne reçue : « [api] people.list Error: panne Marie Durand 450 » et sa pile).
+      **Vert** : 4 sur 4 ; les 15 fichiers qui espionnent `console.error` et `bao8-ressources` : 17 fichiers, 138 réussis, 13 ignorés.
+    - **Mutations** : D14-1 erreur d'origine remise : **tuée** (3) ; D14-2 message ajouté à la ligne : **tuée** (3) ; D14-3 code
+      système oublié : **tuée** (1).
+    - **Cette sortie est-elle recopiée dans un fichier ?** *Lu dans le code et les fichiers de déploiement, non essayé sur une
+      application empaquetée.* **Application de bureau** : aucun code de `src/main` ne redirige la sortie d'erreur vers un fichier
+      (pas de journal de fichier branché sur `console`) ; elle n'est gardée que si la personne lance l'application depuis un
+      terminal ou la redirige elle-même. **Point de synchronisation** (même dispatcher, `src/backend/sync-server/`) : **oui** — le
+      service Windows fourni garde les sorties dans des fichiers tournants (`deploy/point/windows/project-os-point.xml`,
+      `<log mode="roll-by-size">`), le service systemd les envoie au journal du système (`deploy/point/project-os-point.service`,
+      sortie par défaut), un conteneur les garde dans ses journaux. Les e2e les lisent aussi (`tests/e2e/documents-xlsb.spec.ts`).
+    - **Limites** : demande D11 (commentaire d'`internalErrorData` à corriger, autres `console.error` du serveur non regardés,
+      diagnostic d'une panne réduit à la méthode et au code système).
+  - **D7 — fait** (CH-184). Essai rouge d'abord, puis : dans `check`, un refus « fichier source » rend une seule réponse —
+    « Opération refusée : le fichier source (<paramètre>) dépend d'un élément introuvable, ou que le compte « <nom> » ne lit pas :
+    aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l'espace. », détails
+    `capability`, `label`, `account`, `projectId: null`, sans `objectId`. La trace garde la cible réelle et l'ancien texte (projet
+    nommé), marquée « refus neutre » : retirée de l'historique d'un compte qui n'administre pas, avis de changement sans projet.
+    La décision ne change pas (un fichier que le compte lit, ou hors de l'espace, n'est pas refusé).
+    - **Essai** : `tests/integration/coord-d268-relance2-fichier-source.test.ts` (5) — `backup.inspect`, `studio.readPack`,
+      `documents.importTemplate` : fichier d'un document de Bêta (projet non listé), d'un document d'Alpha non lu (projet listé),
+      d'un identifiant inexistant, d'un dossier sans identifiant → réponses égales, attendues en dur ; avis de changement égaux ;
+      trace lue par l'administrateur ; témoins (hors de l'espace, compte qui lit le document). **Rouge d'abord** : 4 échecs,
+      1 réussite (dont 1 échec dû à une permission de l'essai, récrit ensuite). **Vert** : 5 sur 5.
+    - **Attente d'essai existant changée (CH-186)** : `tests/integration/access-review-r3.test.ts` l. 178, le texte du refus.
+    - **Mutations** : D7-1 refus neutre retiré : **tuée** (3) ; D7-3 projet réel dans les détails : **tuée** (3) ; D7-2 trace non
+      marquée : d'abord **survivante** (l'essai d'historique ne la voyait pas : un lecteur de tout le projet lit aussi le fichier),
+      essai remplacé par celui des avis de changement, puis **tuée** (1).
+    - **Rejeu** : un seul vitest sur 280 fichiers qui citent un fichier source ou un refus : 276 verts, 1 ignoré, 3 rouges
+      (6 essais), aucun dû à D7 — `acces-fuites-balayage-complet` (demande D10) ; `documents-one` et `formats-pieces` (5 essais :
+      « Le lecteur OneNote facultatif est absent », composant non préparé sur cette machine).
+  - **D5 — fait** (CH-185). Fichier nouveau `src/core/access/history-module-rule.ts` : clé `HISTORY_MODULE_RULE_SERVICE`, formes
+    `HistoryModuleEvent` et `HistoryModuleRule`, valeur sans module `NO_HISTORY_MODULE_RULE` ; `access/service.ts` et
+    `backup/audit.ts` l'importent, leurs redites sont retirées. Aucun comportement changé. Vérifié : `npm run typecheck`,
+    `npm run lint:boundaries` (« conformes »), et les essais du port (`coord-d268-relance1-historique`,
+    `coord-d268-historique-module`, `sec2c-journal`) verts.
+  - **D8 — fait**. Limite L4 **corrigée** (l'hypothèse de la relance 1 était inexacte) et **constatée** par
+    `tests/integration/coord-d268-relance2-limite-l4.test.ts` (1 essai, vert : connexion existante → `NOT_FOUND`, identifiant
+    inexistant → `FORBIDDEN` « Modification refusée »). L'essai emploie `items.update` (même sorte de règle que
+    `assistantFill.fill`, paramètres plus simples) ; `assistantFill.fill` lui-même n'est pas essayé.
+  - **Fichiers du produit modifiés par la session** : `src/backend/modules/access/service.ts`, `src/backend/api/dispatcher.ts`,
+    `src/backend/modules/backup/audit.ts`, `src/core/access/history-module-rule.ts` (nouveau), `src/core/finance/budget-outlook.ts`
+    (une phrase), `docs/guide/06-risques-budget.md` (un paragraphe). Tout autre fichier changé depuis `3d92dad3` vient de la
+    fusion de BAO-8. Aucun rôle, aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ; aucune
+    variable d'environnement lue ; ni `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`.
+  - **UC** : UC-08 (visibilité selon les droits), UC-18 (budget) ; aucun UC clos.
+  - **Rejeu final** (sur le code terminé, un seul vitest) : 1 156 fichiers — tous les `access*`, `acces-*`, `sec*`, `coord-d268-*`,
+    `bao8-*`, `bao5-*`, `bao4-*`, `bao-16-*`, `bao-7-*`, `copies-*`, `d229-copies-*`, `meetings-guests*` d'intégration, et tous les
+    essais unitaires (`tests/unit`, `tests/unit-web` et dossiers voisins) : **1 147 fichiers verts, 2 ignorés, 7 rouges ;
+    13 871 essais réussis, 2 échecs attendus, 76 ignorés, 17 échecs**. Les 17 échecs, classés :
+    - 2 : `acces-fuites-listes` et `acces-fuites-balayage-complet`, rouges sur la tête de BAO-8 seule (demande D10) ;
+    - 14 : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-pieces` (1), `formats-matrix` (1) — composant OneNote
+      facultatif non préparé sur cette machine (`ENOENT … build/one/win32-x64/manifest.json`, « Le lecteur OneNote facultatif est
+      absent ») ; **hypothèse** : sans rapport avec la relance (aucun fichier touché n'y est lu), non rejoués ailleurs ;
+    - 1 : `tests/unit-web/audit-identity-copies.test.ts` — **oubli de ce chantier** : l'attente `NOT_FOUND` d'un aperçu de
+      permissions sur un projet non détenu est rouge depuis la fuite 2 (B1) ; vérifié dans deux copies de travail à part (verte sur
+      `374a947`, rouge sur `3d92dad3`). Les rejeux de la fuite 2 et de la relance 1 n'avaient pas pris `tests/unit-web`.
+      Attente adaptée (compte restreint : aperçu « (projet non visible) » ; administrateur : « Projet introuvable. », m5), puis
+      verte (4 sur 4). Ajoutée à CH-186 ; à valider par la coordination.
+  - **Vérifications** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+    `npm run lint:overlaps` : « aucun chevauchement trouvé ». `node scripts/build.mjs` : code 0, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur 11 fichiers (`bao8-ressources`, `bao8-budget-complet`,
+    `bao8-export-budget`, `bao-16-tableau-de-bord`, `finance`, `cockpit`, `sec2c-journal`, `access-consequences`,
+    `access-consequences-reach`, `partage-projet`, `coord-d268-onglets`) : **15 réussis, aucun échec**.
+  - **Non fait** : la suite `npm test` entière (les autres dossiers d'intégration) et la suite e2e entière n'ont pas été lancées ;
+    aucun e2e nouveau (l'écran ne change pas : seules les données rendues et un texte de refus changent) ; D14 n'est pas essayé
+    sur une application empaquetée ni sur un point de synchronisation réel ; rien n'est intégré à `claude/scr-integration`.
+  - **Ouvert** : demandes D9 (fuite restante des points d'avancement), D10 (deux essais rouges venus de BAO-8), D11, D12 (ordre
+    d'intégration avec BAO-8), et les inscriptions (registre, contrat du port, CH-181 à CH-186) ; aucune question au propriétaire.
+- 2026-11-23 — **relance 3** (consignes d'ORCH recopiées plus haut ; tête de départ `a8e2a6c5`). *(Session COORD-FUITES-D268, relance 3.)*
+  - **B1 — attentes d'essais existants à adapter (CH-195), liste écrite avant de les modifier.** Le rejeu des 71 fichiers qui
+    lisent le portefeuille, après la correction, montre des attentes de l'ancien comportement : elles attendaient le résumé
+    **neutre** du dernier événement brut (« Création d'un lien », « Modification », « Activité »…) pour un compte à qui
+    l'historique ne rend pas cet événement ; la dernière activité est maintenant le dernier événement que l'historique lui garde.
+    1. `tests/integration/sec-portfolio-activite.test.ts` — huit attentes (l. 84, 97, 120 et 122, 134, 170, 229, 237, 248) ;
+    2. `tests/integration/f1a-resume-evenement.test.ts` — une attente (l. 61, compte « Tia ») ;
+    3. `tests/integration/sec-lectures-copie-illisible.test.ts` — une attente (l. 99, compte « Lou ») ;
+    4. `tests/integration/acces-fuites-listes.test.ts` l. 246 (« Activité enregistrée (détail réservé aux lecteurs de
+       l'historique du projet) ») : **non touchée** (consigne d'ORCH : ne pas toucher ce fichier) ; cet essai (« lecteur des
+       modules sans les types concernés… ») est donc rouge **pour une raison nouvelle**, due à B1 — voir la demande D13.
+  - **m1 et m6 — attentes d'essais existants à adapter (CH-195), liste écrite avant de les modifier.** Rejeu des 247 fichiers qui
+    lisent l'historique, le Journal ou les enregistrements : 5 rouges, dont `acces-fuites-balayage-complet` (raison connue, non
+    touché). Les quatre autres attendaient l'ancien comportement :
+    1. `tests/integration/access-review-r3.test.ts` l. 247 (T7) — `history.list({ entityId })` d'un document non lu, comptes
+       « Tia » et « Rex » : `FORBIDDEN` attendu, liste vide désormais (m1) ;
+    2. `tests/integration/sec2e-invite.test.ts` l. 150 — historique de la réunion demandé par un invité (« Gil », qui lit la
+       réunion par invitation mais pas son historique) : `FORBIDDEN` attendu, liste vide désormais (m1) ;
+    3. `tests/integration/coord-d268-refus-element.test.ts` l. 220-221 (fichier attribué) — `history.list({ entityId })` d'un
+       projet non listé et d'un identifiant inexistant : refus neutre attendu, liste vide désormais (m1) ;
+    4. `tests/integration/coord-d268-relance1-historique.test.ts` (fichier attribué), essai « `recordings.list` accordée sans
+       `recordings.meeting` : les événements rattachés à la réunion sont retirés » : inversé par m6 (ils sont gardés).
+  - **B1 — fait** (CH-187). Essai rouge d'abord (3 échecs sur 6 : le compte « Tom » recevait « Connexion « Suivi-secret-2 »
+    modifiée (nom) », date et auteur de l'administrateur compris ; l'export Excel aussi ; un lecteur du projet sans « Lire
+    l'historique » recevait la date et l'auteur). Correction : port nouveau `access.historyLastKept`
+    (`src/core/access/history-last-kept.ts`), rempli par `AccessService` (`lastKeptEvents` : le premier événement de
+    `history.list({ projectId, limit: 1 })` rendu par `completedHistoryPage` — même filtre, aucune seconde règle) et lu par
+    `PortfolioService.computeOverview` à la place de `lastEvents` ; hors équipe, le port rend `null` et la requête par lot reste.
+    `describeEvent` résume l'événement gardé (date, auteur et résumé viennent donc de lui). `filterPortfolioOverview` ne
+    retouche plus la dernière activité : sans « Lire l'historique », aucun événement n'est gardé, donc **aucune** dernière
+    activité (avant : texte neutre, avec la date et l'auteur). Export du portefeuille : il relit `portfolio.overview` sous les
+    droits du compte (`documents/bao16-portfolio.ts`), rien à y changer ; essayé (Excel).
+    - **Essai** : `tests/integration/coord-d268-relance3-portefeuille.test.ts` (4 pour B1). **Vert** : 6 sur 6 (avec B2).
+    - **Mutations** : B1-1 port non lu par le portefeuille : **tuée** (3) ; B1-2 filtre sans page complétée : **tuée** (3) ;
+      B1-3 dernier événement brut dans le port : **tuée** (3).
+    - **Attentes d'essais existants adaptées** (liste plus haut) : dix attentes dans trois fichiers ; `acces-fuites-listes`
+      non touché (demande D13). **Rejeu** des 71 fichiers qui lisent le portefeuille : 68 verts, 1 ignoré, 2 rouges (3 essais,
+      tous dans `acces-fuites-listes` et `acces-fuites-balayage-complet`).
+    - **Limites** : L7 ; les replis neutres de `describeEvent` (lien dont une extrémité n'est pas lue…) ne servent presque plus
+      (l'historique retire déjà ces événements), ils restent comme seconde barrière.
+  - **B2 — vérifié, rien à corriger.** Essai d'abord (`coord-d268-relance3-portefeuille.test.ts`, 2 essais, **verts dès le
+    premier lancement**) : le budget de la ligne du portefeuille est déjà calculé sur les seules lignes lues (`seenItems`,
+    SEC-2a) — lecteur de « Licences » seule : 2 000 / 500 / 100, `overrun` faux, aucune alerte, export sans « Oui » ; lecteur de
+    la ligne en dépassement : `overrun` vrai. **Mutation** B2-1 (éléments non lus gardés dans `seenItems`) : **tuée** (2).
+    `paidOverrunToExplain` n'est pas créé. CH-188 n'a pas servi.
+  - **D9 — fait** (CH-189). Essai rouge d'abord (2 échecs : `report.get` rendait 3 000 / 8 277 / 433 au lecteur partiel).
+    `src/backend/modules/reports/service.ts` : aide privée `readsStoredBudget` (`finance.budget` **et** `items.list` accordés sur
+    le projet, décisions à blanc), employée par `full()` (totaux gardés) et `contextOf` (ligne d'écart du budget, lue par
+    `report.latest`, l'export Word et le diaporama — un seul chemin). L'essai `it.fails` est devenu deux essais verts
+    (`coord-d268-relance2-budget.test.ts`, 10 sur 10) : `report.get`, `report.latest`, Word et diaporama relus par les lecteurs du
+    produit ; témoins (lecteur de tout le projet non administrateur : rendu ; sans « Lire le budget » : non). Encart météo :
+    `ReportsTab.tsx` demande la section « budget » par `report.latest`, donc par le même chemin. Annonce P-6 écrite dans la fiche
+    BAO-7. **Mutations** : D9-1 ancienne condition dans `full()` : **tuée** (2) ; D9-2 ancienne condition dans `contextOf` :
+    **tuée** (1) ; D9-3 « Lire le budget » oublié : d'abord **survivante**, témoin ajouté, puis **tuée** (1). **Rejeu** des
+    19 fichiers qui citent les points d'avancement ou l'export du tableau de bord : 19 verts (290 essais).
+    **Limite** : un compte qui lit chaque ligne par des portées étroites ne reçoit pas ces totaux (côté prudent, essayé).
+  - **m1 — fait** (CH-190). Essai rouge d'abord (2 échecs : `[]` pour une décision et une connexion d'Alpha, `FORBIDDEN` pour un
+    élément de Bêta, le projet Bêta et un identifiant inexistant). Dans `check`, le refus neutre d'une règle de cible d'élément
+    n'est plus levé pour `history.list` d'un compte actif : l'appel passe et le filtre de l'historique rend une liste vide dans
+    tous les cas ; aucune trace. Une entité lue de façon prouvée garde le refus ordinaire. **Mutation** m1-1 (ligne retirée) :
+    **tuée** (2). Limite L8.
+  - **m3 — fait** (CH-191). Constat : `WorkspaceSession.service` garde la première fabrique ; un Journal lu avant la construction
+    d'`AccessService` aurait laissé le repli permissif pour toute la session. Dans l'application, `access` construit déjà son
+    service à `onSessionOpen` : l'ordre inverse n'arrivait pas en parcours réel (**lu dans le code**, `access/index.ts`). Correction :
+    le service de session est une case remplie par `provideHistoryModuleRule` et relue par `historyModuleRuleOf` à chaque appel ;
+    repli **fermé** (`CLOSED_HISTORY_MODULE_RULE`). Essais (rouges d'abord, 2) : ordre inverse sur une session réduite à ses
+    services ; vrai serveur, règle retirée de la case : le Journal d'un lecteur de tout l'espace ne montre plus aucun événement
+    de connecteur ni d'enregistrement, puis les remontre. **Mutations** : m3-1 repli ouvert : **tuée** (2) ; m3-2 inscription hors
+    de la case : **tuée** (4). **Limite** : le repli fermé retire tout événement du cas par défaut du Journal (pas seulement ceux
+    des six modules), tant que la règle manque.
+  - **m4 — fait** (essais seuls). (1) Page complétée avec `includeIncomingLinks` : le lien entrant est rendu quand l'événement
+    plus récent est retiré — mutation m4-1 (`includeIncomingLinks` oublié à la relecture des lots) : **tuée** (1). (2) Deux
+    réunions aux droits différents (« Lire les enregistrements d'une réunion » sur une seule) : seuls ses événements sont gardés
+    — mutation m4-2 (mémoire commune à toutes les réunions) : **tuée** (2).
+  - **m5 — fait** (CH-193) : commentaire de `src/core/domain/history-page.ts` corrigé ; le calcul n'est pas changé (demande D16 (a)).
+  - **m6 — fait** (CH-192). Essai rouge d'abord (2 échecs). `moduleEventReader` : un événement d'enregistrement rattaché à une
+    réunion est gardé si `recordings.meeting` **ou** `recordings.list` est accordée sur la réunion (une permission sur le projet ou
+    sur l'espace couvre la réunion). **Mutations** : m6-1 `recordings.list` oubliée : **tuée** (1) ; m6-2 décision élargie à la
+    lecture des réunions : **tuée** (3) ; m6-3 : une clause « sur le projet », ajoutée d'abord, **survivait** (redondante avec la
+    décision sur la réunion) — clause retirée. L'essai de la relance 1 (« Noé ») est inversé.
+  - **Attentes adaptées pour m1 et m6** (liste plus haut) : quatre fichiers. **Rejeu** des 247 fichiers qui lisent l'historique,
+    le Journal ou les enregistrements : 246 verts ou ignorés après adaptation, 1 rouge (`acces-fuites-balayage-complet`).
+  - **Migration — confirmé, corrigé** (CH-194). Essai d'observation rouge (`coord-d268-relance3-migration.test.ts`) : après un
+    refus rendu neutre et un refus ordinaire d'un lecteur partiel sur le projet, `projects.migrations` rendait `revertible: false`.
+    Correction : le compte des événements postérieurs ne prend plus les traces `access_denial`. Vert : 2 sur 2 (dont le témoin :
+    une vraie modification rend toujours la migration non annulable). **Mutation** MIG-1 (condition inversée) : **tuée** (2).
+    **Rejeu** des 44 fichiers qui citent une migration : 43 verts, 1 rouge (`acces-fuites-balayage-complet`).
+  - **D11 (a) — fait** (CH-193) : commentaire d'`internalErrorData` corrigé. **D11 (b)** : limite L6.
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/portfolio/service.ts`,
+    `src/backend/modules/reports/service.ts`, `src/backend/modules/backup/audit.ts`, `src/backend/modules/core/project-migration.ts`,
+    `src/core/access/history-last-kept.ts` (nouveau), `src/core/access/history-module-rule.ts`, et deux commentaires
+    (`src/core/domain/history-page.ts`, `src/backend/util/errors.ts`). Essais nouveaux : `coord-d268-relance3-portefeuille`,
+    `-historique`, `-migration`. Aucun rôle, aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ;
+    aucune variable d'environnement lue ; ni `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`.
+  - **UC** : UC-08 (visibilité selon les droits), UC-21 (portefeuille), UC-15 (points d'avancement) ; aucun UC clos.
+  - **Rejeu final** (code terminé, un seul vitest) : 138 fichiers d’intégration (`access*`, `acces-*`, `sec*`, `coord-d268-*`,
+    `bao8-*`, `bao5-*`, `bao4-*`, `bao-16-*`, `bao-7-*`, `copies-*`, `d229-copies-*`, `meetings-guests*`, `portfolio*`, `f1a-*`,
+    `history*`, `recordings*`, `a2-methodes*`) et tous les essais de `tests/unit` et `tests/unit-web` : **1 181 fichiers —
+    1 172 verts, 3 ignorés, 6 rouges ; 14 203 essais réussis, 1 échec attendu, 83 ignorés, 17 échecs**. Les 17 échecs :
+    - 3 : `acces-fuites-listes` (2) et `acces-fuites-balayage-complet` (1) — raison connue pour deux, raison nouvelle (B1) pour
+      un (demande D13) ;
+    - 14 : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-pieces` (1), `formats-matrix` (1) — composant OneNote
+      facultatif non préparé sur cette machine, mêmes échecs qu'à la relance 2 (**hypothèse** : sans rapport avec la relance).
+  - **Vérifications** : `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture :
+    conformes. » ; `npm run lint:overlaps` : « aucun chevauchement trouvé ». `node scripts/build.mjs` : code 0, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur 13 fichiers (`portfolio`, `bao-16-portefeuille`,
+    `bao-7-meteo`, `bao-7-rapport`, `bao-7-diaporama`, `sec2c-journal`, `migration`, `history-amont`, `access-consequences`,
+    `access-consequences-reach`, `partage-projet`, `coord-d268-onglets`, `recordings`) : **18 réussis, aucun échec**.
+  - **Non fait** : la suite `npm test` entière (les autres dossiers d'intégration) et la suite e2e entière n'ont pas été lancées ;
+    aucun e2e nouveau (seules des données rendues changent ; la colonne « Dernière activité » vide et la section « budget »
+    absente ne sont pas regardées à l'écran pour un lecteur partiel) ; rien n'est intégré à `claude/scr-integration`.
+  - **Ouvert** : demandes D13 (essai à aligner), D14 (contrats, registre, annonces P-6), D15 (passages précisés), D16 ; D10 et
+    D12 de la relance 2 ; aucune question au propriétaire.
+- 2026-11-23 — **relance 4** (consignes d'ORCH recopiées plus haut ; tête de départ `ac83b084`). *(Session COORD-FUITES-D268, relance 4.)*
+  - **Attente d'essai existant adaptée (CH-204), liste :** `tests/integration/baselines-cost.test.ts`, essai « MC12-R-2 : décision au
+    niveau du projet… » — le compte « Zoé » (« Lire le budget » sur le seul projet A, aucune lecture d'élément) attendait le coût
+    prévu de A ; depuis m2 (b) il n'est rendu qu'à un compte qui lit chaque élément. Zoé reçoit en plus la lecture des éléments de
+    l'espace ; les deux attentes (A rendu, B nul) sont inchangées et prouvent toujours que le droit du budget se décide par projet.
+    Aucune autre attente existante changée, hors D13 (CH-202).
+  - **B1 — fait** (CH-196). Essai rouge d'abord (`coord-d268-relance4-refus-fichier.test.ts`, 2 échecs sur 3 : deux fichiers du
+    dossier d'un élément existant non lu rendaient `{avis: 1, événements: 1, avance du numéro: 1}` contre 2 / 2 / 2 attendus, pour
+    `backup.inspect` **et** pour `shell.openPath`). Correction : `recordDenial` reçoit le chemin demandé pour un refus neutre sur un
+    chemin (« fichier source » et cible « chemin ») ; la clé est alors `compte|méthode|chemin|<chemin demandé>`, jamais la cible
+    résolue. Deux fichiers du même dossier : 2 avis, 2 événements, numéro suivant avancé de 2, que l'élément existe (projet listé
+    ou non) ou non ; le même fichier demandé deux fois reste dédoublonné (1). Vert : 3 sur 3. **Mutations** : B1-1 chemin non passé
+    au refus « fichier source » : **tuée** (1) ; B1-2 chemin non passé au refus de cible « chemin » : **tuée** (1) ; B1-3 clé
+    reprenant l'identifiant résolu : **tuée** (2). Conséquence : un élément existant non lu inscrit désormais une trace par fichier
+    demandé (avant : une par élément et par minute).
+  - **m1 — fait** (CH-197) : deux phrases de `docs/guide/06-risques-budget.md` (sections « Par année et par nature » et « Exporter
+    le budget ») ; annonce P-6 écrite dans la fiche BAO-8. Rien d'autre dans ce guide.
+  - **m2 (a) — vérifié, rien à corriger** : le budget de la ligne du portefeuille d'un lecteur partiel est déjà calculé sur les
+    seules lignes lues (constat B2 de la relance 3 : lecteur de « Licences » seule 2 000 / 500 / 100, lecteur de « Matériel » seule
+    1 000 / 7 777 / 333 ; `coord-d268-relance3-portefeuille.test.ts`, rejoué vert ; mutation B2-1 tuée à la relance 3). Le constat
+    de la relecture (montants du projet entier) n'est pas reproduit sur cette tête.
+  - **m2 (b) — fait** (CH-198). Essai rouge d'abord (`coord-d268-relance4-budget.test.ts` : le lecteur partiel recevait
+    `budget.baseline` et `budget.current` à 3 000 / 8 277 / 433). Choix : un cliché de totaux ne se recalcule pas sur les lignes
+    lues (la référence ne garde pas le détail) ; le coût prévu n'est donc rendu qu'à un compte qui lit chaque élément vivant du
+    projet (filtre d'accès, cas `'baselines.compare'`) ; sinon `budget: null`, `budgetCaptured` inchangé, aucun refus inscrit.
+    Témoins verts : mode individuel, lecteur de tout le projet non administrateur, lecteur de chaque élément par des portées
+    étroites (rendu) ; sans « Lire le budget » (nul, comme avant). **Mutations** : m2-1 coût prévu toujours rendu : **tuée** (1) ;
+    m2-2 lecteur de chaque élément par portées étroites oublié : **tuée** (1). Limite L9.
+  - **m2 (c) — fait** : commentaire de `filterModuleView` corrigé (« agrégats gardés, sauf ceux du budget et de la charge… »). Le
+    commentaire de `filterResult` (l. 1458-1461, « les agrégats… restent ceux du projet entier ») n'est pas touché (hors du passage) ;
+    il reste vrai pour les autres modules, faux pour le budget et la charge.
+  - **m3 — fait** (essais seuls, `coord-d268-relance4-sortie-erreur.test.ts`) : une panne provoquée dans chaque étape du vrai
+    dispatcher de l'application (contrôle d'accès, filtrage des droits, revalidation `checkAccess`, fin d'opération) — la ligne
+    est « [api] <étape> <méthode> : INTERNAL », sans message ni pile. Verts dès le premier lancement (le code était déjà corrigé).
+    **Mutations** (erreur brute remise sur chaque ligne) : revalidation **tuée** (1), contrôle d'accès **tuée** (2), filtrage
+    **tuée** (1), fin d'opération **tuée** (1).
+  - **m4 — fait** (CH-199). Essai rouge d'abord (7 échecs : « [api] people.list : INTERNAL (Marie Durand 450) », un chemin, un
+    code en minuscules, « E », un code de 42 caractères, un code suivi d'une pile). `printInternal` passe le code système par
+    `sanitizeTechEvent` (le filtre du journal technique, une seule règle). Vert : 14 sur 14, et les 4 essais de la relance 2.
+    **Mutation** m4-1 (code écrit tel quel) : **tuée** (7). Limite L11.
+  - **m5 — fait** (CH-200) : fonction partagée `projectBudget` (`src/core/finance/project-budget.ts`), appelée par
+    `FinanceService.budget` et par `budgetOfReadLines` ; essai d'égalité avec `computeBudget` et avec la réponse du module.
+    **Mutation** (fiche du projet oubliée dans la fonction) : **tuée** (1). Limite L12 (troisième copie dans `core/baselines.ts`).
+  - **m6 — fait** (CH-201). Choix le plus simple : rien de plus n'est gardé — la portée lue par l'auteur est déjà gardée avec le
+    cliché (`scope`, non nulle si l'auteur ne lisait pas tout le projet) ; la ligne d'écart du budget dit alors « Budget au
+    JJ/MM/AAAA (lignes que lisait l'auteur du point) : prévu … ». Un seul chemin (`contextOf`) pour l'écran (`report.latest`),
+    le Word et le diaporama. Essai rouge d'abord (1 échec), puis vert ; témoin : point d'un lecteur de tout le projet sans mention.
+    **Mutations** : m6-1 mention jamais écrite : **tuée** (1) ; m6-2 mention toujours écrite : **tuée** (1). Annonce P-6 écrite
+    dans la fiche BAO-7. Limite L10.
+  - **Mutation qui survivait (D12a) — essai ajouté** : les réponses de `finance.budget` rendues pendant l'export du tableau de bord
+    et la création d'un point (appels imbriqués, relevés par un espion sur `app.call`) sont comparées à l'appel direct et au
+    monde sans la ligne cachée, explications comprises. D'abord rouge pour une raison d'essai (le coût des ressources n'est joint
+    qu'à la lecture directe : mis à part), puis vert. **Mutation** (explications d'origine gardées quand `callInfo().depth > 0`) :
+    **tuée** (2).
+  - **D13 — fait** (CH-202) : `acces-fuites-listes.test.ts`, l'attente de la dernière activité devient « Création : D-2
+    « Décision lisible ajoutée » » ; cet essai est vert. L'autre essai rouge du fichier et le balayage ne sont pas touchés.
+  - **D16 (b) — confirmé, corrigé** (CH-203). Essai d'observation rouge (`coord-d268-relance4-migration.test.ts` : après
+    `access.assign` d'un rôle de portée « projet », `projects.migrations` rendait `revertible: false`). Le module `access`
+    n'inscrit sur un projet que deux sortes d'événements (**lu dans le code** : `access_denial`, `access_assignment` pour
+    `access.assigned` et `access.unassigned`) — **constat faux, corrigé à la relance 5** : il en inscrit **trois** ; la troisième
+    est le changement de propriétaire (`access.owner_changed`, genre `project`, inscrit sur la fiche du projet par
+    `transferProjectOwner`), qui comptait déjà et compte toujours dans l'activité. **La correction décrite ici est retirée à la
+    relance 5** (choix de la coordination, CH-207) ; le compte des événements postérieurs ne prend plus ni l'une ni l'autre. Vert :
+    2 sur 2 (attribution puis retrait : toujours annulable, annulation réussie ; témoin : une vraie modification la rend non
+    annulable). **Mutation** (`access_assignment` recompté) : **tuée** (1).
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/finance/service.ts`,
+    `src/backend/modules/reports/service.ts`, `src/backend/modules/core/project-migration.ts`, `src/backend/api/dispatcher.ts`,
+    `src/core/reports/report-values.ts`, `src/core/finance/project-budget.ts` (nouveau), `docs/guide/06-risques-budget.md`.
+    Essais nouveaux : `coord-d268-relance4-refus-fichier`, `-budget`, `-sortie-erreur`, `-migration`. Essais existants touchés :
+    `acces-fuites-listes.test.ts` (une attente, D13), `baselines-cost.test.ts` (un compte témoin, CH-204). Aucun rôle, aucun
+    préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ; aucune variable d'environnement lue ; ni
+    `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`.
+  - **UC** : UC-08 (visibilité selon les droits), UC-18 (budget), UC-15 (points d'avancement) ; aucun UC clos.
+  - **Rejeu** (code terminé, un seul vitest à la fois), en deux lancements :
+    1. 150 fichiers d'intégration des familles touchées (`access*`, `acces-*`, `sec*`, `coord-d268-*`, `bao8-*`, `bao5-*`,
+       `bao4-*`, `bao-16-*`, `bao-7-*`, `bao10-*`, `copies-*`, `d229-copies-*`, `meetings-guests*`, `portfolio*`, `f1a-*`,
+       `history*`, `recordings*`, `a2-methodes*`, `baseline*`, `finance*`, `report*`, `migration*`, `a5-*`…) : **145 verts,
+       1 ignoré, 4 rouges ; 1 521 essais réussis, 1 échec attendu, 11 ignorés, 4 échecs** — `acces-fuites-listes` (1) et
+       `acces-fuites-balayage-complet` (1), raison connue BAO-8-D9 (lue dans la sortie pour le premier : « non calculé (aucun
+       taux) » contre « non montré (droit) ») ; `baselines-cost` (1), dû à m2 (b), adapté ensuite (CH-204) puis vert (8 sur 8) ;
+       `bao4-temps` (1), hasard d'horodatage (demande D22), vert au rejeu du fichier seul (16 sur 16).
+    2. 264 autres fichiers d'intégration qui citent une méthode touchée, et tous les essais de `tests/unit` et `tests/unit-web` :
+       **1 308 fichiers — 1 300 verts, 2 ignorés, 6 rouges ; 15 610 essais réussis, 1 échec attendu, 104 ignorés, 20 échecs** —
+       18 du composant OneNote facultatif non préparé sur cette machine (`one-wasm-component` 10, `one-wasm-parity` 2,
+       `formats-pieces` 1, `formats-matrix` 1, `documents-one` 4 ; **hypothèse** : sans rapport avec la relance, mêmes fichiers
+       qu'aux relances 2 et 3 pour les 14 premiers) ; 2 de `connectors-acces-realignement`, rouges à l'identique sur `ac83b084`
+       (demande D17). Un premier lancement de ce second rejeu a été arrêté par la limite de temps de la machine (dix minutes),
+       puis relancé en entier.
+  - **Vérifications** : `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture :
+    conformes. » ; `npm run lint:overlaps` : « aucun chevauchement trouvé ». `node scripts/build.mjs` : code 0.
+  - **e2e** (après `node scripts/build.mjs`, code 0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur
+    15 fichiers (`bao-7-meteo`, `bao-7-rapport`, `bao-7-diaporama`, `baselines-cost`, `baselines`, `fin-b1-cout-references`,
+    `migration`, `finance`, `bao8-budget-complet`, `sec2c-journal`, `sm05-journal-technique`, `portfolio`, `partage-projet`,
+    `coord-d268-onglets`, `access-consequences`) : **19 réussis, aucun échec**. Typecheck (code 0) et les deux contrôles relancés
+    après le dernier changement d'essai : mêmes résultats.
+  - **Non fait** : la suite `npm test` entière (530 autres fichiers d'intégration, qui ne citent aucune méthode touchée) et la
+    suite e2e entière n'ont pas été lancées ; aucun e2e nouveau — la mention de m6 et le coût prévu absent (m2 b) pour un lecteur
+    partiel ne sont pas regardés à l'écran, seulement dans les réponses et les fichiers exportés ; rien n'est intégré à
+    `claude/scr-integration`.
+  - **Ouvert** : demandes D17 (deux essais rouges antérieurs), D18 (inscriptions, annonces P-6), D19 (passages précisés), D20 à
+    D22 ; D10, D12, D14 à D16 (a) des relances précédentes ; aucune question au propriétaire.
+- 2026-11-23 — **relance 5** (consignes d'ORCH recopiées plus haut ; tête de départ `d7e53d70`). *(Session COORD-FUITES-D268, relance 5.)*
+  - **Départ** : la copie de travail était sur `14bbdd42` (première livraison) ; avancée sans fusion jusqu'à `d7e53d70`, tête
+    distante de la branche, avant tout changement. Dépendances installées par `npm ci` (absentes de la machine).
+  - **Attentes d'essais existants (CH-210)** : aucune changée hors des fichiers attribués. Dans les fichiers attribués :
+    `coord-d268-relance4-migration.test.ts` réécrit en constat (D16 (b)).
+  - **Bq1 — fait** (CH-205). Essai rouge d'abord (`coord-d268-relance5-budget.test.ts`, les trois lecteurs partiels — par objet,
+    par objet avec `items.list`, par règle : `budget` rendu au lieu de nul après la suppression de « Matériel »). Correction : le
+    cas `'baselines.compare'` du filtre décide « lit tout » avec les éléments supprimés compris (`readsAllItems(…, true)`). Vert :
+    `budget: null`, `budgetCaptured: true`, `removed` vide, rien de la ligne, aucun refus inscrit ; témoins : lecteur de tout le
+    projet et lecteur de chaque élément par objet, ligne supprimée comprise : coût prévu rendu (3 000 / 8 277 / 433 contre
+    2 000 / 500 / 100). **Mutation** Bq1-1 (éléments vivants seuls) : **tuée** (3). Limite L9 corrigée, indice d'existence écrit.
+    Recherche d'une suppression définitive d'élément (`DELETE FROM items` sous `src`) : aucune trouvée.
+  - **Bq2 — fait** (CH-206). Essai rouge d'abord (lecteur partiel avec `items.list`, par objet et par règle : `report.get` rendait
+    3 000 / 8 277 / 433). Correction : `readsStoredBudget` demande en plus la lecture de chaque élément du projet, supprimés
+    compris (aide privée `readsEachItem`, décisions à blanc d'`items.get`). Vert : `report.get` budget nul, `report.latest` sans
+    ligne d'écart, Word et diaporama sans rien de la ligne cachée, aucun refus inscrit ; ligne cachée supprimée après le point :
+    toujours nul ; témoins : lecteur de tout le projet, et lecteur de chaque élément un à un avec la liste : totaux rendus.
+    **Mutations** : Bq2-1 (condition retirée) **tuée** (3) ; Bq2-2 (éléments vivants seuls) **tuée** (1) ; Bq2-3 (`items.list`
+    tenu pour « lit chaque élément ») **tuée** (5). Constat D23 (ce compte lit déjà « Matériel » par `items.list`). Limite L13.
+  - **m1 (relecture r4) — fait** (CH-206). Essai rouge d'abord (auteur partiel avec `items.list` : ligne sans mention). À la
+    création, la portée gardée n'est « tout le projet » que si l'auteur lit chaque élément vivant ; sinon les types des éléments
+    qu'il lit (`['ligne_budgetaire']` dans l'essai). Vert : mention à l'écran (`report.latest`), au Word et au diaporama ; témoin :
+    auteur qui lit chaque élément un à un : portée `null`, aucune mention. **Mutations** : m1-1 (ancienne portée) **tuée** (2) ;
+    m1-2 (portée toujours partielle dès `items.list`) **tuée** (1). Limite L10.
+  - **m5 (relecture r4) — fait, c'était simple** (CH-206) : `storedSnapshot` rend `scopeKnown` ; la mention n'est écrite que si la
+    portée est connue et partielle. Essai rouge d'abord (point remis sous l'ancienne forme : mention écrite), puis vert.
+    **Mutation** m5-1 : **tuée** (1).
+  - **m4 (relecture r4) — fait** (CH-208) : commentaire de `filterResult` corrigé (« sauf ceux du budget et de la charge… »).
+  - **D16 (b) — retiré** (CH-207) : `core/project-migration.ts` revient à `entity_kind <> 'access_denial'` (ligne identique à celle
+    d'avant la relance 4), commentaire réécrit. Essai gardé comme **constat** (4 sur 4) : rôle de portée « projet » attribué,
+    projet partagé en lecture, propriétaire changé — chacun rend la migration non annulable (annulation `CONFLICT` pour le
+    premier) ; témoin sans geste : annulable, annulation réussie. **Mutation** (exclusion remise) : **tuée** (2). Constat faux du
+    journal de la relance 4 corrigé sur place (trois sortes d'événements, **lu dans le code** : `access_denial`,
+    `access_assignment`, `access.owner_changed` de genre `project`). Question Q2 écrite.
+  - **m2 (relecture r3) — fait** (CH-209). Essai rouge d'abord (`coord-d268-relance5-historique.test.ts` : 4 lectures brutes de
+    l'historique d'Alpha, 1 200 événements, pour un compte sans aucune lecture de l'historique ; 0 attendu). Raccourci
+    `keepsNoHistoryOf` dans `lastKeptEvents` : rien n'est lu si aucune permission de `history.list` du compte ne peut toucher le
+    projet et si le poste ne détient ni copie du projet ni copie d'un de ses éléments. Vert : 0 lecture par le port et par
+    `portfolio.overview`, dernière activité `null` ; témoins : six comptes (administrateur, sans connecteurs, sans historique,
+    par objet, par type, un seul projet) — résultat du port écrit en dur et égal à `history.list({ projectId, limit: 1 })` quand
+    cet appel est permis ; projet copié et élément copié seul : événements gardés. **Mutations** : raccourci retiré **tuée** (1) ;
+    copies ignorées **tuée** (1) ; copie d'élément ignorée **tuée** (1) ; copie de projet ignorée **tuée** (1) ; portée sans
+    projet ignorée **tuée** (1) ; portée d'un projet ignorée **tuée** (1). Une première mutation survivait parce qu'une ligne du
+    raccourci était redondante (cas « espace ») : ligne retirée. Durée non mesurée (limite L14).
+  - **m3 (relecture r3) — fait** (essais seuls) : `history.list({ entityId })` sans compte choisi (« aucun compte n'est choisi sur
+    ce poste ») et sous un compte désactivé resté choisi (« le compte « Dan » est désactivé. ») : `FORBIDDEN`, même réponse pour
+    un identifiant existant et inexistant. Verts dès le premier lancement. **Mutation** (`account?.active` retiré) : **tuée** (2).
+  - **m4 (relecture r3) — fait** (essais seuls, appel direct de `describeEvent` avec un cache et des décisions écrits à la
+    main) : résumé stocké, événement d'élément, événement de lien (extrémité non lue, introuvable, charge de remplacement non
+    lue). Verts dès le premier lancement. **Mutations** dans `portfolio/service.ts` (six : résumé toujours rendu, résumé rendu
+    pour un objet non lu, titre d'un objet non lu, extrémité non lue citée, charge non lue citée, action brute au lieu
+    d'« Activité ») : **toutes tuées** (1 chacune). Aucune ligne du module `portfolio` n'est changée.
+  - **Écart de méthode, dit** : une première série de mutations de m2, m3 et m4 a tourné alors qu'un témoin de l'essai était
+    encore rouge (attendu mal écrit) ; ses résultats sont écartés, toutes ont été relancées sur l'essai vert (résultats ci-dessus).
+  - **Fichiers du produit modifiés** : `src/backend/modules/access/service.ts`, `src/backend/modules/reports/service.ts`,
+    `src/backend/modules/core/project-migration.ts`. Fiches : celle-ci, `BAO-7-METEO-RAPPORT.md` (annonce P-6). Essais nouveaux :
+    `coord-d268-relance5-budget` (11), `coord-d268-relance5-historique` (8) ; réécrit : `coord-d268-relance4-migration` (4).
+    Aucun rôle, aucun préréglage, aucune entrée du catalogue changé ; aucune dépendance nouvelle ; aucune variable
+    d'environnement lue ; ni `.github/`, ni `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md` ;
+    `connectors-acces-realignement.test.ts` non touché (D17).
+  - **UC** : UC-08 (visibilité selon les droits), UC-18 (budget), UC-15 (points d'avancement), UC-21 (portefeuille) ; aucun UC clos.
+  - **Rejeu** (code terminé, un seul vitest à la fois) : 189 fichiers d'intégration des familles touchées (`access*`, `acces-*`,
+    `sec*`, `coord-d268-*`, `bao8-*`, `bao5-*`, `bao4-*`, `bao-16-*`, `bao-7-*`, `bao10-*`, `copies-*`, `d229-copies-*`,
+    `meetings-guests*`, `portfolio*`, `f1a-*`, `history*`, `recordings*`, `a2-methodes*`, `baseline*`, `finance*`, `report*`,
+    `migration*`, `a5-*`, `stu-*`, `t12-*`, `sm08*`, `uc08*`, `partage-projet`, `connectors-acces*`, `changements-report*`) :
+    **185 verts, 1 ignoré, 3 rouges ; 1 879 essais réussis, 1 échec attendu, 11 ignorés, 4 échecs** — `acces-fuites-listes` (1)
+    et `acces-fuites-balayage-complet` (1), raison connue BAO-8-D9 (lue dans la sortie des deux : « non calculé (aucun taux) »
+    contre « non montré (droit) ») ; `connectors-acces-realignement` (2), D17 (ancien texte attendu, aligné dans l'intégration
+    par la coordination, non touché ici). Aucun échec dû à la relance.
+  - **Vérifications** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+    `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+  - **e2e** (après `node scripts/build.mjs`, code 0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` sur
+    10 fichiers (`bao-7-meteo`, `bao-7-rapport`, `bao-7-diaporama`, `baselines-cost`, `baselines`, `fin-b1-cout-references`,
+    `migration`, `portfolio`, `bao8-budget-complet`, `coord-d268-onglets`) : **12 réussis, aucun échec** (code 0).
+  - **Non fait** : la suite `npm test` entière, les essais de `tests/unit` et `tests/unit-web`, et la suite e2e entière n'ont pas
+    été lancés ; aucun e2e nouveau — rien de cette relance n'est regardé à l'écran, seulement dans les réponses et les fichiers
+    exportés ; le raccourci de m2 n'est pas chronométré ; rien n'est intégré à `claude/scr-integration`.
+  - **Ouvert** : question Q2 (propriétaire, sujet « équipe et droits ») ; demandes D23 (liste des éléments par `items.list`),
+    D24 (inscriptions), D25 (passages précisés), D26 ; D10, D12, D14 à D16 (a), D18 à D22 des relances précédentes.

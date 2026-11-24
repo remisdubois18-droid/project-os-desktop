@@ -1,9 +1,12 @@
 /**
  * Pages de l'historique d'un projet (TL2, UC-37, lecture seulement) : calcul pur du curseur, de la fusion et de la fin de liste.
- * Le service borne **avant** le contrôle d'accès : pour un compte qui ne lit pas tout le projet, une page peut revenir plus courte
- * sans que l'historique soit épuisé ; on n'y affirme donc jamais « fin » et on ne propose pas de relecture plus ancienne (le filtre
- * « commentaires » y est local aux événements déjà chargés). Pour un compte qui lit tout, page pleine = il en reste peut-être,
- * page courte = fin exacte.
+ * La page rendue par `history.list` est **complétée après le contrôle d'accès** (COORD-FUITES-D268, relance 1, B1 :
+ * `completedHistoryPage` du module `access` relit la suite par lots tant que la page filtrée n'est pas pleine) : pour tout compte,
+ * une page plus courte que la limite veut dire que l'historique qu'il lit est épuisé. Le calcul ci-dessous reste plus prudent que
+ * nécessaire pour un compte qui ne lit pas tout le projet (mode `local`) : il n'y affirme jamais « fin » et ne propose pas de
+ * relecture plus ancienne (le filtre « commentaires » y est local aux événements déjà chargés) — choix d'écran d'avant la page
+ * complétée, gardé tel quel. Pour un compte qui lit tout, page pleine = il en reste peut-être, page courte = fin exacte.
+ * (Commentaire corrigé à la relance 3, m5 : il disait que le service bornait avant le contrôle d'accès sans compléter.)
  */
 
 /** Taille d'une page (la limite envoyée à `history.list`). */

@@ -45,6 +45,7 @@
  */
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
+import { historyModuleRuleOf, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
@@ -819,23 +820,6 @@ const renderedText = (e: AuditEvent): string[] =>
 const NEUTRAL_DENIAL_MESSAGE = 'Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.';
 
 /**
- * Port « règle des événements de module » de l'historique (COORD-FUITES-D268, relance 1, D4 (b) ; CH-174) : fourni par le module
- * `access` (service de session `access.historyModuleRule`, inscrit à sa construction — `access/service.ts`,
- * `HISTORY_MODULE_RULE_SERVICE`). Le Journal n'a aucune copie de la règle : seules la clé et la forme du port sont redites ici
- * (l'import entre modules est interdit ; emplacement commun demandé à la coordination). Sans module `access` : rien à décider.
- */
-const HISTORY_MODULE_RULE_SERVICE = 'access.historyModuleRule';
-interface HistoryModuleEvent {
-  projectId: string | null;
-  entityKind?: unknown;
-  data?: unknown;
-}
-interface HistoryModuleRule {
-  readerFor(accountId: string | null): (event: HistoryModuleEvent) => boolean;
-}
-const NO_HISTORY_MODULE_RULE: HistoryModuleRule = { readerFor: () => () => true };
-
-/**
  * Lecture du Journal par un compte qui n'est pas administrateur (voir l'en-tête du fichier). Décisions à blanc
  * mémorisées le temps de l'appel ; lignes d'objets et de propositions citées relues par lots.
  */
@@ -859,7 +843,8 @@ class AccountJournal {
     invited?: (objectId: string) => boolean,
   ) {
     this.reads = readDecider(s, BACKUP_READ, invited);
-    this.readsModuleOf = s.service<HistoryModuleRule>(HISTORY_MODULE_RULE_SERVICE, () => NO_HISTORY_MODULE_RULE).readerFor(s.actor.id);
+    // Relance 3 de COORD-FUITES-D268 (m3) : règle relue dans la case du port à chaque appel ; sans règle inscrite, repli fermé.
+    this.readsModuleOf = historyModuleRuleOf(s).readerFor(s.actor.id);
   }
 
   /** Le texte (données et changements) nomme-t-il un autre projet que celui de l'événement, que le compte ne lit pas ? */

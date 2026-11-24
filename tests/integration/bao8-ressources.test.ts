@@ -196,21 +196,25 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
     expect(denials(t.a)).toBe(before);
   }, 60_000);
 
-  it('lecteur partiel (relance 1, m3) : le total prévu compte toutes les lignes du projet, le coût seulement les éléments lus — comme le dit l’explication', async () => {
+  // COORD-FUITES-D268, relance 2, D12 (passage CH-182) : le budget d'un lecteur partiel est recalculé sur les seules lignes lues ;
+  // le total prévu ne compte donc plus la ligne cachée (avant : 3 000 € et 6 600 €), et l'explication le dit.
+  it('lecteur partiel (relance 1, m3) : le total prévu ne compte que les lignes lues, le coût seulement les éléments lus — comme le dit l’explication', async () => {
     const t = await team();
     // Ligne du budget que le compte ne lit pas : 1 000 € ; lignes du projet 3 000 €, dont 2 000 € lus.
     await t.a.call('items.create', { projectId: t.alpha.id, typeKey: 'ligne_budgetaire', title: 'Matériel', fields: { montant_prevu: 1000 } } as never);
     await t.member('Basile Partiel', { permissions: [group('projects'), group('finance'), group('access'), capability('resources.setRate'), object(t.serveurs.id), object(t.licences.id)] });
     const s = await budget(t);
     expect(s.lines.map((l) => l.title)).toEqual(['Licences']);
-    expect(s.totals.planned).toBe(3000);
+    expect(s.totals.planned).toBe(2000);
     const r = s.outlook!.resources!;
     expect(r.total).toEqual({ cost: 3600, load: 8, unratedLoad: 0 });
-    expect(r.complete).toBe(6600);
+    expect(r.complete).toBe(5600);
     const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
     expect(text('resources_cost')).toContain('Ce coût ne compte que les éléments que votre compte lit.');
     expect(text('resources_cost')).not.toContain('total du projet seulement');
-    expect(text('budget_complete')).toContain('3 000 € + 3 600 € = 6 600 €. Le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les éléments que votre compte lit.');
+    expect(text('budget_complete')).toContain('2 000 € + 3 600 € = 5 600 €. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit.');
+    // Rien du projet entier (3 000 €, 6 600 €), ni la ligne cachée.
+    expect(JSON.stringify(s)).not.toMatch(/3\s?000|6\s?600|Matériel/);
   }, 60_000);
 });
 

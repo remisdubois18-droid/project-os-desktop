@@ -198,7 +198,7 @@ describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.pro
     expect(text('resources_cost')).toBe(
       'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800 € pour 12 j de charge. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.',
     );
-    expect(text('budget_complete')).toMatch(/^Total prévu des lignes \+ coût prévu des ressources : 2 000 € \+ 4 800 € = 6 800 €\. Le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les éléments que votre compte lit\. Montré à part : /);
+    expect(text('budget_complete')).toMatch(/^Total prévu des lignes \+ coût prévu des ressources : 2 000 € \+ 4 800 € = 6 800 €\. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit\. Montré à part : /);
   });
 });
 

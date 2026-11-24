@@ -217,8 +217,10 @@ describe('COORD-FUITES-D268, fuite 4 — cibles qui ne sont pas des éléments (
     expect(await failure(w.a.call('proposals.reject', { id: e.proposal.id }))).toEqual(neutralWrite(nora, 'proposals.reject'));
     expect(await failure(w.a.call('proposals.reject', { id: ghost }))).toEqual(neutralWrite(nora, 'proposals.reject'));
     // Historique d'une entité qui est un projet : projet non listé contre identifiant inexistant.
-    expect(await failure(w.a.call('history.list', { entityId: w.beta.id }))).toEqual(neutralRead(nora, 'history.list'));
-    expect(await failure(w.a.call('history.list', { entityId: ghost }))).toEqual(neutralRead(nora, 'history.list'));
+    // Relance 3, m1 : liste vide dans les deux cas (plus de refus neutre : une entité non lue d'un projet dont le compte lit l'historique
+    // rendait déjà une liste vide).
+    expect(await w.a.call('history.list', { entityId: w.beta.id })).toEqual([]);
+    expect(await w.a.call('history.list', { entityId: ghost })).toEqual([]);
     // Projet lu de façon prouvée (« Lire un projet ») : message actuel.
     expect(await failure(w.a.call('history.list', { entityId: w.alpha.id }))).toEqual({
       code: 'FORBIDDEN',

@@ -25,7 +25,7 @@ import { newId } from '../../core/domain/ids';
 import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
-import { logTech } from '../app/tech-log';
+import { logTech, sanitizeTechEvent } from '../app/tech-log';
 import { internalErrorData, toErrorData } from '../util/errors';
 
 /**
@@ -49,6 +49,20 @@ const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'pro
 function logInternal(method: string, error: PosErrorData): void {
   const systemCode = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
   logTech({ code: 'INTERNAL', method, ...(typeof systemCode === 'string' ? { systemCode } : {}) });
+}
+
+/**
+ * Ligne de la sortie d'erreur du processus pour une erreur traduite en INTERNAL (COORD-FUITES-D268, relance 2, D14 ; règle des
+ * fuites de D-267) : ce que porte le journal technique (`logInternal`), rien de plus — le contexte, la méthode, `INTERNAL` et le
+ * code système éventuel. **Jamais** l'erreur d'origine : son message et sa pile peuvent citer un nom, un taux ou un chemin
+ * (vu : « [api] resources.project Error: panne Marie Durand 450 »), et cette sortie peut être recopiée hors de l'application.
+ */
+function printInternal(label: string, error: PosErrorData): void {
+  // Relance 4 (m4) : le code système passe par le filtre du journal technique (`sanitizeTechEvent` : forme d'un code, 41 caractères
+  // au plus) — le `code` d'une erreur est une valeur libre, qui peut porter un nom, un chemin ou une phrase ; sinon il n'est pas écrit.
+  const raw = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
+  const systemCode = typeof raw === 'string' ? sanitizeTechEvent({ code: 'INTERNAL', systemCode: raw })?.systemCode : undefined;
+  console.error(`[api] ${label} : INTERNAL${typeof systemCode === 'string' ? ` (${systemCode})` : ''}`);
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -216,7 +230,7 @@ export class ApiDispatcher {
         else await check();
       } catch (error) {
         if (PosError.is(error)) throw error;
-        console.error(`[api] revalidation des droits ${method}`, error);
+        printInternal(`revalidation des droits ${method}`, internalErrorData(error, ''));
         throw new PosError('INTERNAL', 'Le contrôle des droits a échoué : l’opération est refusée.');
       }
     }
@@ -358,7 +372,7 @@ export class ApiDispatcher {
       try {
         this.operationEnd(op, result.ok, result.ok ? null : result.error);
       } catch (e) {
-        console.error(`[api] fin d'opération ${method}`, e);
+        printInternal(`fin d'opération ${method}`, internalErrorData(e, ''));
       }
     }
     return result;
@@ -376,7 +390,7 @@ export class ApiDispatcher {
       } catch (e) {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
-        console.error(`[api] contrôle d'accès ${method}`, e);
+        printInternal(`contrôle d'accès ${method}`, internalErrorData(e, ''));
         logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
@@ -387,7 +401,7 @@ export class ApiDispatcher {
     } catch (e) {
       const error = toErrorData(e);
       if (error.code === 'INTERNAL') {
-        console.error(`[api] ${method}`, e);
+        printInternal(method, error);
         logInternal(method, error);
       }
       return { ok: false, error };
@@ -398,7 +412,7 @@ export class ApiDispatcher {
         data = await runInCall(control, () => filter({ method, params }, current));
       } catch (e) {
         if (PosError.is(e)) return { ok: false, error: e.toData() };
-        console.error(`[api] filtrage des droits ${method}`, e);
+        printInternal(`filtrage des droits ${method}`, internalErrorData(e, ''));
         logInternal(method, internalErrorData(e, ''));
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }

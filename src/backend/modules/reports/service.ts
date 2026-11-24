@@ -99,20 +99,22 @@ const toSummary = (r: Row): ProgressReportSummary => ({
  * Cliché stocké relu, avec la portée lue par son créateur (relance 1) : colonne `snapshot` = `{ scope, items }`. Ancienne
  * forme (tableau seul, points de la branche avant la relance 1) : portée inconnue, prise comme vide (rien de comparable,
  * côté prudent). Une ligne illisible (base abîmée) donne un cliché vide de portée vide, jamais une exception.
+ * `scopeKnown` (COORD-FUITES-D268, relance 5, m5) : la portée a été gardée avec le cliché ; faux pour l'ancienne forme et pour une
+ * ligne illisible — la portée vide est alors un repli prudent de la comparaison, pas un fait sur ce que lisait l'auteur.
  */
-function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportScope } {
+function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportScope; scopeKnown: boolean } {
   try {
     const raw: unknown = JSON.parse(r.snapshot);
     if (Array.isArray(raw)) {
       const parsed = reportSnapshotSchema.safeParse(raw);
-      return { items: parsed.success ? parsed.data : [], scope: [] };
+      return { items: parsed.success ? parsed.data : [], scope: [], scopeKnown: false };
     }
     const env = raw as { items?: unknown; scope?: unknown };
     const items = reportSnapshotSchema.safeParse(env.items);
     const scope = reportScopeSchema.safeParse(env.scope);
-    return items.success && scope.success ? { items: items.data, scope: scope.data } : { items: [], scope: [] };
+    return items.success && scope.success ? { items: items.data, scope: scope.data, scopeKnown: true } : { items: [], scope: [], scopeKnown: false };
   } catch {
-    return { items: [], scope: [] };
+    return { items: [], scope: [], scopeKnown: false };
   }
 }
 
@@ -150,6 +152,48 @@ export class ReportService {
       const actor = this.s.actor;
       const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
       return this.s.checkServiceWrite({ operation, action: 'update', method, target: typeKey ? { projectId, typeKey } : { projectId } }).allowed;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Totaux du budget gardés avec un point (cliché pris par son créateur, jamais recalculé) et ligne d'écart du budget : rendus
+   * seulement à un compte qui lit **tout le projet** — « Lire le budget » et la liste des éléments accordés sur le projet sans
+   * restriction (décisions à blanc), **et** chaque élément du projet, supprimés compris (`readsEachItem`). COORD-FUITES-D268,
+   * relance 3, D9 (CH-189) : un lecteur partiel du budget y lisait les totaux du projet entier, lignes non lues comprises ;
+   * relance 5, Bq2 (CH-206) : la capacité `items.list` ne prouve pas que le compte lit chaque élément (sa liste est filtrée) —
+   * un lecteur de la seule ligne « Licences » qui avait cette capacité recevait encore ces totaux ; supprimés compris, comme le
+   * coût prévu d'une référence (une ligne jamais lue puis supprimée reste dans le cliché). Limite : un compte qui lit chaque
+   * ligne par des portées étroites (type, élément) sans la liste des éléments du projet ne les reçoit pas non plus (côté
+   * prudent ; `finance.budget` lui rend le budget recalculé du jour).
+   */
+  private readsStoredBudget(projectId: string): boolean {
+    return this.may('finance.budget', projectId) && this.may('items.list', projectId) && this.readsEachItem(projectId, true);
+  }
+
+  /**
+   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Décisions à blanc d'`items.get`,
+   * sans trace : tout le projet sans condition (raccourci, aucune ligne relue), sinon élément par élément avec ses valeurs (une
+   * règle de portée porte sur le titre, l'état ou les valeurs) — la décision d'un appel direct d'`items.get`, comme les aides
+   * `reads.ts` des autres modules. Ligne illisible ou décision qui échoue : non (côté prudent). Mode individuel : oui.
+   */
+  private readsEachItem(projectId: string, withDeleted: boolean): boolean {
+    try {
+      const actor = this.s.actor;
+      const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+      const ask = (target: { projectId: string; typeKey?: string; objectId?: string; subject?: { title: string; state: string | null; fields: Item['fields'] } }) =>
+        this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed;
+      if (ask({ projectId })) return true;
+      const rows = this.s.db.all<{ id: string; type_key: string; title: string; state: string | null; fields: string | null }>(
+        `SELECT id, type_key, title, state, fields FROM items WHERE project_id = ?${withDeleted ? '' : ' AND deleted_at IS NULL'}`,
+        projectId,
+      );
+      return rows.every((r) => {
+        const fields: unknown = r.fields === null ? {} : JSON.parse(r.fields);
+        if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return false;
+        return ask({ projectId, typeKey: r.type_key, objectId: r.id, subject: { title: r.title, state: r.state, fields: fields as Item['fields'] } });
+      });
     } catch {
       return false;
     }
@@ -199,12 +243,12 @@ export class ReportService {
 
   private async full(r: Row): Promise<ProgressReport> {
     const readable = await this.readableIds(r.project_id);
-    // Référence et totaux du budget : rendus seulement au lecteur qui lit les références ou le budget (décision à blanc).
+    // Référence : rendue seulement au lecteur qui lit les références (décision à blanc) ; totaux du budget : `readsStoredBudget`.
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
       baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
-      budget: this.may('finance.budget', r.project_id) ? storedBudget(r) : null,
+      budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
     };
   }
 
@@ -276,8 +320,11 @@ export class ReportService {
       }
     }
     const budget = storedBudget(r);
-    if (sections.includes('budget') && budget && this.may('finance.budget', project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
     const cur = storedSnapshot(r);
+    // COORD-FUITES-D268, relance 4 (m6) : point créé par un compte qui ne lisait pas tout le projet (portée gardée avec le cliché,
+    // non nulle) — ses totaux sont ceux des lignes qu'il lisait ; la ligne le dit à l'écran et aux exports (un seul chemin).
+    // Relance 5 (m5) : seulement si la portée est connue ; un point d'ancienne forme (portée inconnue) ne porte pas la mention.
+    if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scopeKnown && cur.scope !== null)];
     const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
       report: toSummary(r),
@@ -393,7 +440,13 @@ export class ReportService {
     this.s.projects.assertWritable(project);
     const input = validateReportInput(p);
     if (!input.ok) throw new PosError('VALIDATION', input.message, [{ path: input.field, message: input.message }]);
-    const { items, scope } = await this.readableItems(project);
+    const read = await this.readableItems(project);
+    const items = read.items;
+    // COORD-FUITES-D268, relance 5 (m1 de la relecture r4) : la portée gardée suit ce que l'auteur lit vraiment. La liste des
+    // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (sa liste est filtrée) : s'il ne les lit pas
+    // tous, la portée gardée est celle des types des éléments qu'il lit, jamais « tout le projet » — ses totaux du budget sont
+    // alors dits « lignes que lisait l'auteur du point », et la comparaison avec un autre point est dite limitée.
+    const scope: ReportScope = read.scope === null && !this.readsEachItem(project.id, false) ? [...new Set(items.map((i) => i.typeKey))].sort() : read.scope;
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
