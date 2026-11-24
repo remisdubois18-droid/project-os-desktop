@@ -176,10 +176,15 @@ describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
 
   it('mesure non configurée : capturée comme absente (null), jamais comme 0 (mutation M12)', async () => {
     const def = pilotageSimpleMethod();
-    const finance = def.modules!.finance as { budget: { types: { actualField?: string; committedField?: string }[] } };
+    const finance = def.modules!.finance as {
+      budget: { types: { actualField?: string; committedField?: string; overrunCostField?: string; overrunCauseField?: string }[] };
+    };
     for (const t of finance.budget.types) {
       delete t.actualField;
       delete t.committedField;
+      // BAO-8 étape 4a : les champs du dépassement demandent un type qui suit le commandé et le payé ; retirés avec eux.
+      delete t.overrunCostField;
+      delete t.overrunCauseField;
     }
     await app.call('methods.importDefinition', { definition: { ...def, key: 'exemple.prevu_seul', name: 'Prévu seul' } });
     const project = await app.call('projects.create', { name: 'Prévu seul', methodKey: 'exemple.prevu_seul', methodVersion: '1.0.0' });
