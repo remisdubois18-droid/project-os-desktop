@@ -171,6 +171,16 @@ export function paidOverrunMessage(l: { ref: string; title: string; committed: n
   return paid.required ? `${head} — dépassement à expliquer (${money(paid.computed)})` : `${head} — dépassement de ${money(paid.computed)}`;
 }
 
+/**
+ * Dépassement d'un élément relu (boîte de dialogue de l'onglet Budget, après `items.get`) : mêmes montants et même aide que
+ * `computeBudget` (aucun second calcul) ; `null` si l'élément n'est pas une ligne d'un type budgétaire valide ou sans dépassement.
+ */
+export function itemPaidOverrun(def: MethodDefinition, cfgs: readonly BudgetTypeConfig[], item: { typeKey: string; fields: FieldValues }): BudgetLineOutlook['paidOverrun'] {
+  const cfg = cfgs.find((c) => c.typeKey === item.typeKey);
+  if (!cfg) return null;
+  return linePaidOverrun(cfg, item.fields, numberIn(item.fields, cfg.committedField), numberIn(item.fields, cfg.actualField), findType(def, item.typeKey));
+}
+
 /** Geste de la boîte de dialogue : écrire la cause (coût facultatif), ou marquer « vu » (cause facultative seulement). */
 export type PaidOverrunGesture = { kind: 'cause'; cause: string; cost: number | null } | { kind: 'seen' };
 

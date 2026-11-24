@@ -54,31 +54,34 @@ const row = (html: string, ref: string) => html.match(new RegExp(`<tr data-item-
 const alertsBlock = (html: string) => html.match(/data-finance="alertes"[\s\S]*?<\/section>/)?.[0] ?? '';
 
 describe('BAO-8 4a — dépassement du payé au-delà du commandé, à l’écran', () => {
-  it('ligne commandé 6 000, payé 6 500, sans cause : « Dépassement à expliquer (coût 500 €, calculé) », origine « Payé », alerte nommée', () => {
+  // Recalé par la relance 1 de 4a (D-271) : cause facultative par défaut, « Dépassement de 500 € », coût et origine montrés à
+  // côté ; cause écrite dans l'outil (somme gardée) : « Dépassement expliqué », cause rendue avec la ligne (sous son droit).
+  it('ligne commandé 6 000, payé 6 500, sans cause : « Dépassement de 500 € », coût calculé, origine « Payé », alerte nommée par kind', () => {
     const { html } = render(def, [item('B-1', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'Licences')]);
     const r = row(html, 'B-1');
-    expect(plain(r)).toContain('Dépassement à expliquer (coût 500 €, calculé)');
+    expect(plain(r)).toContain('Dépassement de 500 €');
+    expect(plain(r)).toContain('coût 500 € (calculé)');
     expect(r).toContain('data-finance="depassement-commande"');
     expect(r).toContain('finance-flag-warning');
     expect(plain(r.match(/data-finance-col="estimateSource"[^>]*>([\s\S]*?)<\/td>/)![1]!)).toBe('Payé');
     const a = plain(alertsBlock(html));
-    expect(a).toContain('Dépassement à expliquer B-1 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement à expliquer (coût 500 €)');
+    expect(a).toContain('Dépassement du commandé B-1 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement de 500 €');
   });
 
-  it('coût saisi 450 € : « coût 450 €, saisi » sur la ligne et 450 € dans l’alerte', () => {
-    const { html } = render(def, [item('B-1', { montant_engage: 6000, montant_realise: 6500, cout_depassement: 450 })]);
-    expect(plain(row(html, 'B-1'))).toContain('Dépassement à expliquer (coût 450 €, saisi)');
-    expect(plain(alertsBlock(html))).toContain('dépassement à expliquer (coût 450 €)');
+  it('coût saisi dans l’outil 450 € : « coût 450 € (saisi dans l’outil) » ; l’alerte dit le dépassement calculé (500 €)', () => {
+    const { html } = render(def, [item('B-1', { montant_engage: 6000, montant_realise: 6500, outil_depassement_cout: 450 })]);
+    expect(plain(row(html, 'B-1'))).toContain('coût 450 € (saisi dans l’outil)');
+    expect(plain(alertsBlock(html))).toContain('dépassement de 500 €');
   });
 
-  it('cause écrite : « Dépassement expliqué », plus d’alerte, et le texte de la cause n’est jamais montré au budget', () => {
-    const { html, s } = render(def, [item('B-1', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500, cause_depassement: 'Pièces de rechange ajoutées' })]);
+  it('cause écrite dans l’outil, somme gardée : « Dépassement expliqué », plus d’alerte, cause montrée sur la ligne', () => {
+    const { html, s } = render(def, [item('B-1', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500, outil_depassement_cause: 'Pièces de rechange ajoutées', outil_depassement_traite: 500 })]);
     const r = row(html, 'B-1');
-    expect(plain(r)).toContain('Dépassement expliqué (coût 500 €, calculé)');
+    expect(plain(r)).toContain('Dépassement expliqué');
+    expect(plain(r)).toContain('Cause : « Pièces de rechange ajoutées »');
     expect(r).not.toContain('finance-flag-warning');
-    expect(s.alerts.filter((a) => a.kind === 'paid_overrun')).toEqual([]);
-    expect(plain(alertsBlock(html))).not.toContain('à expliquer');
-    expect(html).not.toContain('Pièces de rechange');
+    expect(s.alerts.filter((a) => a.kind)).toEqual([]);
+    expect(plain(alertsBlock(html))).not.toContain('dépassement de');
   });
 
   it('titre piégé : une ligne sans dépassement dont le titre contient « dépassement à expliquer » n’a ni marque ni alerte de ce nom', () => {
@@ -107,8 +110,6 @@ describe('BAO-8 4a — dépassement du payé au-delà du commandé, à l’écra
     const d = structuredClone(def);
     const t = (d.modules!.finance as { budget: { types: Record<string, unknown>[] } }).budget.types[0]!;
     delete t.committedField;
-    delete t.overrunCostField;
-    delete t.overrunCauseField;
     const { html } = render(d, [item('B-1', { montant_prevu: 100, montant_realise: 40 })]);
     const r = row(html, 'B-1');
     expect(r.match(/data-finance-col="committed"[^>]*>([\s\S]*?)<\/td>/)![1]).toContain('title="Non suivi par la méthode"');
