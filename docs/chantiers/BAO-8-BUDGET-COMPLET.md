@@ -1441,6 +1441,7 @@ sont répondues par D-271, réponses 2 à 7). Proposition donnée, **rien n'est 
     Proposition : « payé » pour les lignes budgétaires seulement (« plus le payé des lignes budgétaires datées »), « réalisé valorisé »
     gardé pour les tâches, et les mots des éléments écartés dits selon leur sorte. Autre choix : ne rien changer dans la valeur acquise,
     dont « coût réel » est le mot d'usage. *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 11) : « j'ai pas compris mais on dit payé que pour ceux qu'on paie pas pour le cout de la masse salariale qui est présent que le projet soit la ou pas. Après si on a une prestation du coup on a un devis et on est facturé sur une prestation » ; « payé » seulement pour ce qu'on paie (les lignes du budget : achats, prestations avec devis et facture) ; le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » et garde « réalisé valorisé » ; dans la valeur acquise, le « réalisé » des lignes budgétaires devient « payé », celui des tâches reste « réalisé valorisé », et chaque élément écarté est dit selon sa sorte ; point 11 (c) et CH-230.* *(Orchestrateur, moment A, D-271.)*
 
 ## Journal
 
@@ -2657,8 +2658,11 @@ devient « payé » pour les montants du budget, partout (écran, exports, Studi
 | `src/core/providers/data-classes.ts` et `docs/guide/12-connecteurs-assistants.md` (zone `providers`, IA-REF seul responsable actif, CH-127) | 59 ; guide l. 580 et 747 | classe « Montants » : « les montants prévu, engagé et réalisé des lignes budgétaires… » ; exemple « le reste à engager : prévu moins engagé » | **CH-227** |
 | `docs/guide/04-projets-vues.md` (COORD) | 59 | « prévu, engagé, réalisé… » (aide « Comprendre les champs ») | **CH-228** |
 | `src/core/procurement/budget-feed.ts` (BAO-10) | 56 ; 57 (ajoutée après la réponse 10) | « Engagé selon les pièces » (commandes liées à la ligne) ; « réalisé selon les pièces » (factures liées) | **CH-229** |
+| `src/core/finance/earned-value.ts` (BAO-24 ; ajouté après la réponse 11) | 205, 210, 215, 220 ; 429-438 ; 467-471 | « réalisé annulé », « réalisé sans montant », « réalisé sans date d’une tâche comptée », « réalisé sans avancement » ; « réalisé compté au coût réel », « réalisé sans date, non compté », « réalisé daté après le …, non compté » ; « plus le réalisé des lignes budgétaires », « de réalisé d’éléments écartés », « un réalisé sans date n’est pas compté » | **CH-230** |
 
-Tableau vérifié sur `63975b123`. Les commentaires du code qui disent ces mots (`BudgetCockpitCard.tsx` l. 2, `BudgetChart.tsx` l. 2,
+Tableau vérifié sur `63975b123` ; la l. 57 de `budget-feed.ts` et les lignes de `earned-value.ts`, ajoutées après les réponses 10 et
+11, sont vérifiées sur `de434a3bc` (les commentaires de `earned-value.ts`, l. 9, 26-28, 40, 61, 63, 67, 92, 96, 98, 248, 258 et 423, ne
+sont pas montrés : non exigés, et hors du passage). Les commentaires du code qui disent ces mots (`BudgetCockpitCard.tsx` l. 2, `BudgetChart.tsx` l. 2,
 `BudgetOutlookSection.tsx` l. 41, `components/chart/model.ts` l. 86, `contexts/classes.ts` l. 7, `reports/service.ts` l. 480,
 `reports/migrations.ts` l. 12, contrats `finance.ts` l. 50, 141, 269, `portfolio.ts` l. 90, `procurement.ts` l. 273) ne sont pas montrés :
 non exigés ; la session peut aligner ceux de ses fichiers et du contrat dont BAO-8 est titulaire, aucun autre. Choix de la coordination :
@@ -2693,9 +2697,26 @@ les attributs `data-*` et les clés des ventilations ne changent pas ; une répo
     facture, `paidDate` dans `ProcurementFeedSource`). Ce n'est pas la sous-étape 4c de BAO-8 : la date est un champ des fichiers de
     BAO-10, et `budget-feed.ts` est son fichier ; 4c lit ensuite cette date pour le réel par année. Quand `paidDate` existe, BAO-10
     remplace « non connu » par la somme des factures liées qui ont une date de paiement, dans le même texte. *(Orchestrateur, moment A, D-271.)*
-- **Cas douteux encore en question au propriétaire, sans trancher** (question 20 de cette fiche) : les mots « réalisé » de la valeur
-  acquise (`src/core/finance/earned-value.ts` l. 205-220, 435-437, 467-471), qui mêlent le réalisé valorisé des tâches (temps × taux) et
-  le réalisé des lignes budgétaires. Ces lignes ne changent pas avant la réponse. *(Orchestrateur, moment A, D-271.)*
+- **« Réalisé » de la valeur acquise : répondu (D-271, réponse 11 ; question 20)** — « payé » seulement pour ce qu'on paie : les lignes du
+  budget (achats, prestations avec devis et facture). Le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » : il
+  garde « réalisé valorisé ». Le mot suit donc la **sorte** de l'élément, vérifiée ligne par ligne sur `de434a3bc` dans
+  `src/core/finance/earned-value.ts` (CH-230) : *(Orchestrateur, moment A, D-271.)*
+  - l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT`) : cette sorte est le réalisé valorisé **d'une tâche** (type l. 40 et 92 ; la
+    seule entrée est `exclude('actual', 'undated', [a])`, l. 310, sur un montant de `t.actuals`) → « réalisé valorisé annulé »,
+    « réalisé valorisé sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé sans avancement » (pluriels :
+    « réalisés valorisés … »). Les clés `task` et `line` de ce tableau ne disent pas « réalisé » : inchangées. *(Orchestrateur, moment A, D-271.)*
+  - l. 435-437 (textes d'un élément écarté) : le même texte sert aux trois sortes ; le mot suit `e.kind` : `line` → « payé » (« payé
+    compté au coût réel : 300 », « payé sans date, non compté : 300 », « payé daté après le 31/03/2026, non compté : 300 ») ; `task` et
+    `actual` → « réalisé valorisé » (« réalisé valorisé compté au coût réel : 500 »…). La forme courte de la l. 436 pour `actual`
+    (« 90, non compté ») est inchangée. *(Orchestrateur, moment A, D-271.)*
+  - l. 467 : « réalisé valorisé daté jusqu’au … inclus » (tâches) **inchangé** ; « plus le réalisé des lignes budgétaires datées jusqu’à
+    cette date » → « plus le payé des lignes budgétaires datées jusqu’à cette date ». *(Orchestrateur, moment A, D-271.)*
+  - l. 469 et l. 471 mêlent les deux sortes (`excludedSpent`, l. 357-358, additionne le réalisé daté des tâches et des lignes écartées ;
+    un montant sans date peut être d'une tâche ou d'une ligne) : choix de la coordination, sans mot nouveau, « dont 500 de réalisé
+    valorisé ou de payé d’éléments écartés de la valeur acquise (…) » et « ; un réalisé valorisé ou un payé sans date n’est pas
+    compté. » *(Orchestrateur, moment A, D-271.)*
+  - Non changés : « Coût réel » (mot d'usage de la valeur acquise, et somme des deux sortes), « l’argent dépensé » (l. 481), les noms
+    techniques (`actual`, `actualCost`, `countedActual`, `uncountedActual`, `kind`) et le calcul. *(Orchestrateur, moment A, D-271.)*
 
 **(d) Passages bornés nouveaux** (numéros vérifiés libres au registre et dans toutes les branches le 2026-11-24 ; chacun « les mots
 seulement, rien d'autre ») *(Orchestrateur, moment A, D-271.)*
@@ -2730,6 +2751,15 @@ seulement, rien d'autre ») *(Orchestrateur, moment A, D-271.)*
   liée, dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne inchangés. » Rien d'autre : ni `committed`, ni
   `actual`, ni `sources`, ni `toBudgetExtra`, ni le contrat. Fichier de BAO-10 : **annonces P-6 écrites** au journal de BAO-10 le
   2026-11-24 (réponse 9, puis réponse 10). *(Orchestrateur, moment A, D-271.)*
+- **CH-230** (D-271, réponse 11 ; numéro vérifié libre au registre et dans toutes les branches le 2026-11-24) —
+  `src/core/finance/earned-value.ts`, les mots seulement, rien d'autre : l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT` :
+  « réalisé valorisé annulé », « réalisé valorisé sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé
+  sans avancement », et « réalisés valorisés … » au pluriel) ; l. 429-438 (une constante du mot selon `e.kind` — `line` : « payé » ;
+  `task` et `actual` : « réalisé valorisé » — et les trois textes l. 435-437 qui l'emploient) ; l. 467-471 (« plus le payé des lignes
+  budgétaires datées jusqu’à cette date », « de réalisé valorisé ou de payé d’éléments écartés », « un réalisé valorisé ou un payé sans
+  date n’est pas compté »). Ni calcul, ni clé, ni type, ni commentaire. Fichier de BAO-24 (actif ; registre : `BAO24.boite-a-outils`) ;
+  aucune branche non intégrée ne touche ce fichier (P-8, 2026-11-24) ; la valeur acquise n'est encore montrée nulle part (étape 2 de
+  BAO-24 non faite) : **annonce P-6 écrite** au journal de BAO-24 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
 - Fichiers de BAO-8 : `budget.ts` reçoit, pour cette partie, `MEASURE_NAME` (l. 26) et le message l. 213, en plus des alertes ; les
   autres fichiers de BAO-8 cités (`budget-outlook.ts`, `budget-export.ts`, `BudgetTab.tsx`) sont attribués en entier. *(Orchestrateur, moment A, D-271.)*
 
@@ -2744,7 +2774,8 @@ modifier) *(Orchestrateur, moment A, D-271.)*
 - Essais de chantiers **actifs** qui citent ces mots : **demande au coordinateur, sans les modifier** —
   `tests/integration/coord-d268-relance2-budget.test.ts` l. 125, `coord-d268-relance4-budget.test.ts` l. 134 et 146,
   `coord-d268-relance5-budget.test.ts` l. 214 et 230 (COORD-FUITES-D268) ; `tests/unit/bao-7-depuis.test.ts` l. 94 (BAO-7) ;
-  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 (BAO-10). *(Orchestrateur, moment A, D-271.)*
+  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 (BAO-10 : l. 56 et, depuis la réponse 10, l. 57) ;
+  `tests/unit/bao24-valeur-acquise.test.ts` l. 309, 316, 321, 329, 400, 402, 410 et 419 (BAO-24, depuis la réponse 11 : CH-230). *(Orchestrateur, moment A, D-271.)*
 - Non touchés : les essais dont « Engagé » ou « réalisé » est une **donnée d'entrée** (libellés de champs d'un essai, colonnes d'un fichier
   importé, texte donné à masquer ou à l'IA : `bao-16-graphique`, `texte-invisibles`, `imports-*`, `ia-anon-*`, `ia-ref-*`,
   `tests/fixtures/budget/exports.ts`), et ceux des temps passés et des sprints. Les essais `bao8-*` sont recalés par la session. *(Orchestrateur, moment A, D-271.)*
@@ -2757,7 +2788,14 @@ modifier) *(Orchestrateur, moment A, D-271.)*
   explications, alertes, document d'export du budget, export du tableau de bord, portefeuille et son export, ligne d'écart du point de
   suivi, onglet Budget, Studio, aide « Comprendre les champs », comparaison des références — ne contient « engagé », « engagée »,
   « engagés », « engagées », « Reste à engager », « réalisé » ou « réalisés » **pour un montant du budget** ; seules exceptions, écrites
-  dans l'essai avec leur raison : « Réalisé valorisé » et le cas douteux de la question 20 tant qu'il n'est pas répondu. *(Orchestrateur, moment A, D-271.)*
+  dans l'essai avec leur raison : « réalisé valorisé » et « réalisés valorisés » (coût de la masse salariale, temps passés × taux, jamais
+  dit « payé » : D-271, réponse 11). *(Orchestrateur, moment A, D-271.)*
+- **Valeur acquise (D-271, réponse 11)** : même essai, sur `computeEarnedValue` (fonction pure de BAO-24, lue seulement) avec une tâche
+  annulée au réalisé valorisé daté, une ligne annulée au payé daté, un réalisé valorisé sans date d'une tâche comptée et une ligne sans
+  date : le texte de la tâche dit « réalisé valorisé compté au coût réel », celui de la ligne dit « payé compté au coût réel » (et
+  « payé sans date, non compté »), celui du réalisé sans date dit « réalisé valorisé sans date d’une tâche comptée » ; le coût réel dit
+  « plus le payé des lignes budgétaires » ; aucun texte d'une tâche ne dit « payé », aucun texte d'une ligne ne dit « réalisé » ; les
+  montants (`actualCost`, `countedActual`, `uncountedActual`) sont ceux d'avant. *(Orchestrateur, moment A, D-271.)*
 - **Raccord des pièces (D-271, réponse 10)** : même essai, sur `procurementBudgetFeed` (fonction pure de BAO-10, lue seulement) avec une
   ligne liée à 2 commandes et 2 factures : l'explication contient « Commandé selon les pièces : 2 commandes non annulées liées » et
   « facturé selon les pièces : 2 factures non annulées liées, dont payé : non connu » ; elle ne contient ni « réalisé selon », ni « payé
@@ -2769,7 +2807,9 @@ modifier) *(Orchestrateur, moment A, D-271.)*
   Studio non changé ; (27) colonne « Budget engagé » gardée dans l'export du portefeuille ; (28) ligne d'écart du point de suivi non
   changée ; (29) « Réalisé valorisé » changé à tort en « Payé valorisé » (l'exception de l'essai rougit) ; (30) un nom technique changé
   (`committed` renommé : les essais de contrat rougissent) ; (31) l. 57 de `budget-feed.ts` dit « payé selon les pièces », ou perd « dont
-  payé : non connu » (l'essai du raccord rougit). *(Orchestrateur, moment A, D-271.)*
+  payé : non connu » (l'essai du raccord rougit) ; (32) le mot d'un élément écarté de la valeur acquise inversé (`task` → « payé ») ;
+  (33) « plus le réalisé des lignes budgétaires » gardé ; (34) « réalisé valorisé » d'une tâche changé en « payé » dans le coût réel
+  (l. 467). *(Orchestrateur, moment A, D-271.)*
 
 **Taille et ordre** : cette partie touche dix fichiers hors de BAO-8 et une vingtaine d'attentes d'essais. Proposition de la
 coordination : la faire dans la **seconde moitié de la même session**, après les points 1 à 10 livrés, vérifiés et journalisés ; si la
