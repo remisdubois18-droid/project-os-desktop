@@ -2091,6 +2091,13 @@ ouverte. *(Session BAO-8, 4a, fin.)*
 - Non touchés en attendant la réponse du propriétaire : l'ancienne cause sans somme gardée quand le dépassement grandit, et les mots
   propres de l'outil. *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-24 — coordination, moment A de D-271 : réponse 8 du propriétaire appliquée (tête `63975b123`)
+
+- D-271, réponse 8 : une cause d'un ancien champ sans somme gardée est montrée mais ne compte pas comme traitée ; l'alerte facultative est
+  présente une fois, jusqu'à un geste de l'outil qui garde la somme. Recalés : règles, résultats attendus (« Anciennes méthodes »,
+  écran, info-bulle « à confirmer dans l'outil », boîte préremplie), anciennes données, essais unitaires et unit-web, mutation (23). Le
+  choix de la coordination écrit d'abord pour r3 est retiré. *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -2121,6 +2128,12 @@ reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS
   (3) « Elle revient : 800 € (Recommandé) » ; (4) « Facultative (Recommandé) » ; (5) « Tout de suite » ; (6) « Revient dans les deux cas
   (Recommandé) » ; (7) « Facultative, comme par défaut (Recommandé) » (option décrite : « La cause déjà écrite dans l'ancien champ reste
   lue et affichée. »). Le texte exact des questions est perdu (ligne réécrite après l'incident) ; elles sont résumées dans D-271. *(Orchestrateur, moment A, D-271.)*
+- **D-271, réponses 8 et 9** (2026-11-24, après la relecture du moment A réécrit ; questions et réponses mot pour mot dans D-271) :
+  (8) à la ligne d'une ancienne méthode dont la cause a été écrite pour 500 € sans montant gardé, puis 800 € de dépassement : « Elle
+  revient : 800 € (Recommandé) » (option décrite : « L'alerte « dépassement de 800 € » revient une fois ; on marque « vu » ou on réécrit
+  la cause. C'est la même règle que votre réponse « Revient dans les deux cas ». ») ; (9) à « Faut-il remplacer partout « engagé » par
+  « commandé » et « réalisé » par « payé » ? » : « Oui, partout (Recommandé) » (option décrite : « Exemple : « Le total commandé
+  (12 500 €) dépasse l'enveloppe (10 000 €) ». Les mêmes mots sur tout l'écran, les exports et le Studio. »). *(Orchestrateur, moment A, D-271.)*
 - **Règle des fuites de D-267** : toute fuite se corrige par le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit. *(Orchestrateur, moment A, D-271.)*
 - **D-269 et D-270** : leurs règles restent (coût final estimé, payé, commandé et reste à commander toujours montrés, dépassement calculé
   et modifiable, rien n'est bloqué) ; D-271 précise la cause, la durée de l'alerte et la marque « vu ». *(Orchestrateur, moment A, D-271.)*
@@ -2145,6 +2158,9 @@ reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS
 - Rien n'est jamais bloqué. *(Orchestrateur, moment A, D-271.)*
 - Les méthodes de la bibliothèque reçoivent **tout de suite** des versions nouvelles aux mots « Montant commandé », « Montant payé »,
   « Reste à commander » (réponse 5) : lot D-271 de la fiche METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, avec la table commune du point 5. *(Orchestrateur, moment A, D-271.)*
+- Une cause écrite dans un ancien champ sans montant gardé ne vaut pas pour un dépassement plus grand : l'alerte revient (réponse 8). *(Orchestrateur, moment A, D-271.)*
+- Dans l'outil, « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget, partout : écran, exports,
+  Studio (réponse 9 ; partie « Mots de l'outil » ci-dessous). *(Orchestrateur, moment A, D-271.)*
 
 ### Questions de la fiche que D-271 répond
 
@@ -2152,6 +2168,8 @@ reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS
 - Les questions 16 à 18, nées de la relecture de la rédaction perdue, ne sont pas dans cette fiche (texte perdu avec la machine) ; cette
   section applique les réponses 2 (durée de l'alerte), 3 et 6 (somme gardée, retour à la hausse), 4 (défaut facultatif), 5 (mots de la
   bibliothèque, par le lot de METHODES) et 7 (anciennes méthodes facultatives, ancienne cause lue). *(Orchestrateur, moment A, D-271.)*
+- Les deux points laissés ouverts après la relecture du moment A sont répondus : l'ancienne cause sans somme gardée (réponse 8, point 3
+  « Anciennes méthodes ») et les mots propres de l'outil (réponse 9, partie « Mots de l'outil »). *(Orchestrateur, moment A, D-271.)*
 
 ### Constat sur le code réel (vérifié sur `16c6c1fab`)
 
@@ -2331,18 +2349,24 @@ reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS
 
 - Une méthode qui désigne `overrunCauseField` sans `overrunCauseRequired` : cause **facultative** ; la cause écrite dans l'ancien champ
   reste lue et affichée. *(Orchestrateur, moment A, D-271.)*
-- Choix de la coordination : une cause de l'ancien champ **sans somme gardée** vaut « traitée » pour le dépassement présent ; autrement
-  dit, **l'alerte ne revient pas sur une telle ligne, même si le dépassement grandit, tant qu'aucun geste de l'outil n'a été fait** ;
-  l'info-bulle de la ligne le dit (« cause d'un ancien champ, montant non gardé »). Ce cas ne touche que les données d'avant cette
-  relance ; le premier geste de l'outil (cause ou « vu ») pose la somme et la règle ordinaire s'applique ensuite. *(Orchestrateur, moment A, D-271.)*
+- **Règle du propriétaire (D-271, réponse 8)**, qui remplace le choix de la coordination écrit d'abord pour r3 (« l'alerte ne revient
+  pas tant qu'aucun geste… ») : sans somme gardée, la cause de l'ancien champ est **montrée**, mais ne compte **pas** comme traitée.
+  L'alerte (forme facultative « dépassement de N € » pour une ancienne méthode, réponse 7) est donc présente, une fois, jusqu'à un geste
+  de l'outil — « vu », ou cause écrite ou confirmée dans l'outil — qui garde la somme ; ensuite la règle ordinaire s'applique (retour à
+  la hausse, rien à la baisse). Exemple de la réponse 8 : cause écrite pour 500 € (payé 6 500 €, commandé 6 000 €) sans montant gardé,
+  puis payé 6 800 € → alerte « dépassement de 800 € ». La règle est la même que le dépassement ait grandi ou non (l'outil ne sait pas
+  pour quelle somme la cause avait été écrite) : choix simple et prudent de la coordination, lu dans l'option de la réponse 8 (« revient
+  une fois ; on marque « vu » ou on réécrit la cause »). L'info-bulle dit « cause d'un ancien champ, à confirmer dans l'outil ». Ce cas
+  ne touche que les données d'avant cette relance. *(Orchestrateur, moment A, D-271.)*
 
 **Écran, exports, portefeuille, tableau de bord.** *(Orchestrateur, moment A, D-271.)*
 
 - Rien n'est bloqué ; payé, commandé et reste à commander toujours montrés (D-269), par ligne et au total. *(Orchestrateur, moment A, D-271.)*
 - **Écran** (onglet Budget) : sur la ligne, l'état du dépassement (« Dépassement à expliquer (500 €) », « Dépassement de 500 € »,
-  « Dépassement expliqué », « Dépassement vu », « revenue : traitée pour 500 € », info-bulle de l'ancienne cause) ; un bouton « Écrire la
-  cause… » ouvre une **boîte de dialogue** (cause en texte long, coût facultatif, rappel du payé, du commandé, du reste à commander et du
-  dépassement calculé) ; un bouton « Marquer vu » pour une cause facultative seulement. Boutons montrés seulement si le projet est
+  « Dépassement expliqué », « Dépassement vu », « revenue : traitée pour 500 € », ancienne cause montrée avec l'info-bulle « cause d'un
+  ancien champ, à confirmer dans l'outil », D-271 réponse 8) ; un bouton « Écrire la cause… » ouvre une **boîte de dialogue** (cause en
+  texte long, préremplie par l'ancienne cause s'il y en a une, pour la confirmer ; coût facultatif ; rappel du payé, du commandé, du
+  reste à commander et du dépassement calculé) ; un bouton « Marquer vu » pour une cause facultative seulement. Boutons montrés seulement si le projet est
   modifiable et si l'aperçu des droits (lu sans trace) accorde `items.update` ; un refus du serveur est dit dans la boîte, rien n'est perdu.
   La boîte relit la ligne (`items.get`) pour son `rev`, tire la somme à garder de l'aide partagée du noyau (jamais un second calcul) et écrit
   le geste par `items.update` avec ce `rev` ; une ligne changée entre-temps : refus de version, la boîte le dit et relit. *(Orchestrateur, moment A, D-271.)*
@@ -2367,8 +2391,8 @@ reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS
 
 ### 4. Anciennes données
 
-- La cause écrite dans le champ désigné par `overrunCauseField` reste **lue tant que la cause de l'outil est vide** (réponse 7).
-  *(Orchestrateur, moment A, D-271.)*
+- La cause écrite dans le champ désigné par `overrunCauseField` reste **lue et montrée tant que la cause de l'outil est vide** (réponse 7) ;
+  sans somme gardée, elle ne compte pas comme traitée (réponse 8, point 3). *(Orchestrateur, moment A, D-271.)*
 - Choix de la coordination (relecture du moment A, m4 ; la réponse 7 ne parle que de la cause) : le coût écrit dans le champ désigné par
   `overrunCostField` est lu de même, en repli, **tant que le coût de l'outil est vide**. *(Orchestrateur, moment A, D-271.)*
 - Ni l'une ni l'autre valeur n'est effacée ni copiée sans geste ; une valeur écrite par l'outil l'emporte ensuite (`causeSource` et
@@ -2489,7 +2513,9 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
   de 500 € », `paid_overrun_optional`, « vu » qui vaut) ; méthode qui ne dit rien : facultative ; alerte présente même sans champ de cause
   (question 15) ; somme gardée écrite au geste ; retour à la hausse (vu pour 500 €, puis 800 € : alerte de 800 €, « revenue ») et rien à
   la baisse (500 € puis 300 €) ; geste nouveau qui remet la somme ; « vu » sans effet pour une cause obligatoire ; geste de l'outil sans
-  somme : alerte gardée ; ancienne cause lue en repli, sans retour à la hausse tant qu'aucun geste de l'outil n'existe ; ancien coût lu en
+  somme : alerte gardée ; ancienne cause lue en repli et montrée, mais sans somme gardée l'alerte facultative reste présente (D-271, réponse 8 : cause
+  écrite pour 500 €, payé 6 800 € → « dépassement de 800 € » ; même sans hausse, alerte présente) jusqu'à un geste de l'outil (« vu » ou
+  cause confirmée), qui garde la somme, puis retour à la hausse ; ancien coût lu en
   repli, l'outil l'emporte ; clé orpheline (champ absent, mauvais type, type qui ne suit plus commandé et payé) : méthode acceptée, clé
   ignorée (ni lue, ni affichée, ni exportée) ; clé de l'outil déclarée comme champ d'un type budgétaire : refusée ;
   `overrunCauseRequired` sans effet sur un type qui ne suit pas les deux ; `budgetToolFields` : quatre définitions pour un type
@@ -2515,7 +2541,7 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
   « montants », la cause de l'outil jamais ; classes décochées : rien des deux (**m6**) ; une méthode au bloc Finance mal formé entrée
   par le relais : les éléments du projet se lisent encore (**m1**). *(Orchestrateur, moment A, D-271.)*
 - **unit-web** (`bao8-depassement-ecran` recalé ou nouveau `bao8-depassement-outil-ecran`) : états de la ligne, boutons montrés selon la
-  sorte et le droit, boîte de dialogue, ancienne cause en info-bulle, aucun « Reste à engager » ni « Montant engagé » ; libellés de
+  sorte et le droit, boîte de dialogue, ancienne cause montrée avec « à confirmer dans l'outil » et boîte préremplie (réponse 8), aucun « Reste à engager » ni « Montant engagé » ; libellés de
   l'historique (CH-218) : jamais la clé technique ; Studio (CH-216) : case, lignes « lu en repli » et « (ignoré) », listes retirées. *(Orchestrateur, moment A, D-271.)*
 - **e2e sur le produit construit** (nouveau `tests/e2e/bao8-depassement-outil.spec.ts`, ou `bao8-budget-complet` recalé) : cause écrite
   **dans la boîte de l'onglet Budget** (plus par le pont), alerte disparue de l'onglet et de l'encart du tableau de bord ; « vu » posé sur
@@ -2534,7 +2560,7 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
   historique qui montre la clé technique ; (18) un mot ancien gardé dans `recommended.ts` ; (19) geste de l'outil sans somme gardée
   compté comme traité ; (20) coût saisi qui éteint l'alerte ; (21) `budgetToolFields` qui lève sur un bloc Finance mal formé (`types`
   qui n'est pas un tableau) ; (22) coût du dépassement écrit en texte dans le classeur. Mutations (19) à (22) ajoutées après la relecture
-  du moment A (m10, m1, m7). La mutation (7) de 4a (« montant calculé dans le
+  du moment A (m10, m1, m7) ; (23) cause d'un ancien champ sans somme gardée comptée comme traitée (D-271, réponse 8). La mutation (7) de 4a (« montant calculé dans le
   message malgré un coût saisi ») est **inversée** par le choix du point 3 : l'essai de 4a qui l'attendait est recalé. *(Orchestrateur, moment A, D-271.)*
 
 ### 8. Règles de la session
