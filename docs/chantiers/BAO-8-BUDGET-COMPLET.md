@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-8-budget-complet`
 - **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
   seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) intégrée (D-267, 2026-11-23) ; étape 3 (coût des ressources en totaux) livrée sur la branche le 2026-11-23 (relance D-268), non intégrée ; réalisé valorisé : non relié, attend la demande BAO-8-D8 ; étape 4 (coût final estimé et dépassement, budget complet et alerte, plusieurs années ; D-269 et D-270) écrite au moment A le 2026-11-23 et reprise après D-270, en trois sous-étapes 4a, 4b (niveau 3), 4c, à partir de la tête qui contient la relance 1 de l'étape 3
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) intégrée (D-267, 2026-11-23) ; étape 3 (coût des ressources en totaux) livrée sur la branche le 2026-11-23 (relance D-268), non intégrée ; réalisé valorisé : non relié, attend la demande BAO-8-D8 ; étape 4 (coût final estimé et dépassement, budget complet et alerte, plusieurs années ; D-269 et D-270) écrite au moment A le 2026-11-23 et reprise après D-270, en trois sous-étapes 4a, 4b (niveau 3), 4c, à partir de la tête qui contient la relance 1 de l'étape 3 ; sous-étape 4a relue et fusionnée dans l'assemblage local (`07d11c34`, contenue dans `16c6c1fab`) ; relance 1 de 4a (D-271 et relecture de 4a) écrite au moment A le 2026-11-24, niveau 1, à lancer avant 4b. *(Orchestrateur, moment A, D-271.)*
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
   **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
   export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :
@@ -118,6 +118,7 @@
 - `src/renderer/features/finance/BudgetTab.tsx`
 - `src/renderer/features/finance/BudgetOutlook*.tsx`
 - `src/renderer/features/finance/BudgetExport*.tsx`
+- `src/renderer/features/finance/BudgetOverrun*.tsx` (relance 1 de 4a, D-271). *(Orchestrateur, moment A, D-271.)*
 - `tests/unit/bao8-*.test.ts`
 - `tests/integration/bao8-*.test.ts`
 - `tests/unit-web/bao8-*.test.ts`
@@ -1327,6 +1328,7 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   `overrunCauseField` : la méthode est refusée (choix de la coordination : clés du dépassement refusées pour un type qui ne suit
   pas les deux). Proposition : retirer aussi ces deux clés dans l'essai. Aucun autre essai de la suite complète ne rougit à cause de
   4a (voir le journal).
+  *Suite (D-271, moment A) : les deux essais sont rouges sur `16c6c1fab` (rejoués le 2026-11-24) ; (1) reste rouge après la relance 1 de 4a, avec le message de la forme facultative, et s'aligne sous le passage CH-214 ; (2) redevient vert sans changement (clés retirées de l'exemple, clé ancienne orpheline tolérée), à constater au journal de la relance.* *(Orchestrateur, moment A, D-271.)*
 
 ## Questions au propriétaire
 
@@ -1419,6 +1421,7 @@ Questions posées après D-270, toutes répondues depuis (réponses 10 à 12 de 
     n'apparaît que si la méthode désigne un champ de cause** ; le dépassement (250 €) reste montré sur la ligne et dans l'export.
     Autre choix : l'alerte toujours, même sans champ de cause (elle ne pourrait alors être retirée qu'en ajoutant ce champ à la
     méthode). La méthode d'exemple désigne le champ : rien ne change pour elle. *(Session BAO-8, sous-étape 4a, 2026-11-23.)*
+    *Répondue (D-271, réponse 1) : « alors la cause du dépassement ne doit pas être dans la méthode sa doit être implementé dans l'outil après dans la méthode on peut dire si c'est obligatoire ou non de le renseigné juste. Mais dans tous les cas il faut une alerte » ; l'alerte est toujours présente, la cause est une donnée de l'outil, la méthode dit seulement si elle est obligatoire (réponses 2, 4 et 7) ; relance 1 de 4a.* *(Orchestrateur, moment A, D-271.)*
 
 ## Journal
 
@@ -2052,3 +2055,444 @@ portefeuille du lecteur partiel), `tests/unit/bao8-prevision.test.ts` (totaux d'
 
 **Question au propriétaire** : aucune nouvelle ; la question 15 (alerte seulement si la méthode désigne un champ de cause) reste
 ouverte. *(Session BAO-8, 4a, fin.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : relance 1 de 4a écrite
+
+- Section « Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH) » écrite en fin de fiche, d'après le code de la tête `16c6c1fab`
+  (branche locale `moment-a-d271` : sous-étape 4a relue et fusionnée, fuites de COORD-FUITES-D268, ligne D-271). Rien n'est construit. *(Orchestrateur, moment A, D-271.)*
+- Réécrite après la perte de la machine de travail : la rédaction précédente, relue « non conforme » puis corrigée et contre-relue
+  « conforme avec réserves », est perdue ; ses choix sont repris (bloquant B1 corrigé : CH-211 couvre `readItem` et `update` ; réserves
+  r1 à r3 reprises). *(Orchestrateur, moment A, D-271.)*
+- Passages CH-211 à CH-216 et CH-218 pour BAO-8 ; CH-217 et CH-219 pour le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.
+  Question 15 marquée répondue (D-271, réponse 1) ; les questions 16 à 18 de la relecture perdue ne sont pas dans cette fiche : la section
+  dit quelles réponses de D-271 elle applique. *(Orchestrateur, moment A, D-271.)*
+- **Annonce P-6 (coordination, lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS)** : ce lot écrit dix versions nouvelles des méthodes
+  de la bibliothèque (`src/core/methods/library/`) avec la même table de mots que `src/core/finance/recommended.ts` (section ci-dessous,
+  point 5). Mêmes mots, fichiers distincts : aucun fichier de BAO-8 n'est touché par ce lot, et aucun ordre n'est imposé entre les deux
+  sessions. *(Orchestrateur, moment A, D-271.)*
+
+## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
+Arbre lu : branche locale `moment-a-d271`, tête `16c6c1fab`, qui contient l'étape 4a de BAO-8 intégrée (relue, fusionnée par `07d11c34`), les fuites de COORD-FUITES-D268
+(recalcul du budget d'un lecteur partiel, D12, compris) et la ligne D-271 de `docs/DECISIONS.md`. **Le constat vaut sur `16c6c1fab`** :
+chaque numéro de ligne cité ci-dessous y a été vérifié. *(Orchestrateur, moment A, D-271.)*
+Réécrite le 2026-11-24 après la perte de la machine de travail : la rédaction précédente (relue « non conforme », puis corrigée et
+contre-relue « conforme avec réserves ») est perdue ; ses choix sont repris ici, bloquant B1 corrigé (point 2) et réserves r1 à r3
+reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, r3 au point 4). *(Orchestrateur, moment A, D-271.)*
+
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen.** Raison : calcul pur d'une ligne, quatre clés de données sur la ligne, une
+  boîte de dialogue, des libellés ; aucun taux, aucune donnée personnelle, aucun rôle ni droit changé. Les points sensibles (lecture de
+  chaque élément par `readItem`, données de l'outil sous le seul droit de la ligne, IA, migration de version) sont cadrés par CH-211,
+  CH-215 et leurs essais. *(Orchestrateur, moment A, D-271.)*
+- **UC** : UC-18 (dépassement du payé au-delà du commandé, cause, « vu », mots du budget) ; UC-15 (encart « Budget » du tableau de bord
+  sans changement de son code, libellé de l'export du tableau de bord) ; UC-21 (alerte dans l'info-bulle du portefeuille) ; UC-14 en
+  raccord (migration de version : données de l'outil gardées) ; UC-37 en raccord (libellés de l'historique). Aucun UC clos. *(Orchestrateur, moment A, D-271.)*
+
+### Sources
+
+- **D-271** (`docs/DECISIONS.md`, ligne D-271) : réponses du propriétaire, mot pour mot. (1) à la question 15 : « alors la cause du
+  dépassement ne doit pas être dans la méthode sa doit être implementé dans l'outil après dans la méthode on peut dire si c'est
+  obligatoire ou non de le renseigné juste. Mais dans tous les cas il faut une alerte » ; (2) « Durée de l'alerte (Recommandé) » ;
+  (3) « Elle revient : 800 € (Recommandé) » ; (4) « Facultative (Recommandé) » ; (5) « Tout de suite » ; (6) « Revient dans les deux cas
+  (Recommandé) » ; (7) « Facultative, comme par défaut (Recommandé) » (option décrite : « La cause déjà écrite dans l'ancien champ reste
+  lue et affichée. »). Le texte exact des questions est perdu (ligne réécrite après l'incident) ; elles sont résumées dans D-271. *(Orchestrateur, moment A, D-271.)*
+- **Règle des fuites de D-267** : toute fuite se corrige par le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit. *(Orchestrateur, moment A, D-271.)*
+- **D-269 et D-270** : leurs règles restent (coût final estimé, payé, commandé et reste à commander toujours montrés, dépassement calculé
+  et modifiable, rien n'est bloqué) ; D-271 précise la cause, la durée de l'alerte et la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- **Relecture de la sous-étape 4a, réserves m1 à m3** : **m1**, l'export d'une ligne annulée dit « Dépassement à expliquer » ; **m2**,
+  l'explication « N lignes dont la valeur saisie est relevée au payé » est comptée sur toutes les lignes alors qu'elle doit suivre le
+  filtre du lecteur partiel (D12) ; **m3**, la méthode d'exemple garde les libellés « Reste à engager », « Montant engagé » et
+  « Montant réalisé ». *(Orchestrateur, moment A, D-271.)*
+
+### Règles de D-271, telles qu'elles s'appliquent
+
+- Un payé au-delà du commandé (payé sans commande compris, D-270 réponse 12) est **toujours** en alerte, que la méthode désigne un champ
+  de cause ou non (réponse 1). *(Orchestrateur, moment A, D-271.)*
+- La **cause**, le **coût** du dépassement et la marque **« vu »** sont des données **de l'outil**, portées par la ligne du budget, pas des
+  champs de la méthode ; elles suivent le droit de lecture et d'écriture de la ligne (règle des fuites, D-267). *(Orchestrateur, moment A, D-271.)*
+- La méthode dit seulement si la cause est **obligatoire** ; ce choix règle la **durée de l'alerte** (réponse 2) : obligatoire, l'alerte
+  « dépassement à expliquer (N €) » reste jusqu'à la saisie de la cause ; facultative, l'alerte « dépassement de N € » reste jusqu'à la
+  cause ou jusqu'à la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- Une méthode qui ne dit rien : cause **facultative** (réponse 4) ; une ancienne méthode qui désigne déjà un champ de cause : facultative
+  aussi, et la cause déjà écrite dans l'ancien champ reste lue et affichée (réponse 7). *(Orchestrateur, moment A, D-271.)*
+- Une cause écrite ou un « vu » valent pour le dépassement calculé (payé − commandé) du **moment du geste** : l'alerte revient, pour la
+  somme nouvelle, si ce dépassement grandit (réponses 3 et 6) ; rien ne revient s'il baisse. *(Orchestrateur, moment A, D-271.)*
+- Rien n'est jamais bloqué. *(Orchestrateur, moment A, D-271.)*
+- Les méthodes de la bibliothèque reçoivent **tout de suite** des versions nouvelles aux mots « Montant commandé », « Montant payé »,
+  « Reste à commander » (réponse 5) : lot D-271 de la fiche METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, avec la table commune du point 5. *(Orchestrateur, moment A, D-271.)*
+
+### Questions de la fiche que D-271 répond
+
+- La question 15 de cette fiche est marquée « Répondue (D-271, réponse 1) » dans « Questions au propriétaire ». *(Orchestrateur, moment A, D-271.)*
+- Les questions 16 à 18, nées de la relecture de la rédaction perdue, ne sont pas dans cette fiche (texte perdu avec la machine) ; cette
+  section applique les réponses 2 (durée de l'alerte), 3 et 6 (somme gardée, retour à la hausse), 4 (défaut facultatif), 5 (mots de la
+  bibliothèque, par le lot de METHODES) et 7 (anciennes méthodes facultatives, ancienne cause lue). *(Orchestrateur, moment A, D-271.)*
+
+### Constat sur le code réel (vérifié sur `16c6c1fab`)
+
+**Cause et coût aujourd'hui.** *(Orchestrateur, moment A, D-271.)*
+
+- La cause et le coût du dépassement sont des **champs de la méthode**, désignés par `overrunCauseField` (champ `longtext`) et
+  `overrunCostField` (champ `number`) : schéma `src/core/finance/config.ts` l. 26-30, contrat `src/core/contracts/api/finance.ts`
+  l. 40-43. *(Orchestrateur, moment A, D-271.)*
+- Le contrôle croisé **refuse** ces deux clés si le type ne suit pas à la fois le commandé et le payé, et refuse un champ absent ou du
+  mauvais type (`config.ts` l. 93-101 : refus l. 98-99, type l. 100) : une méthode dont le champ désigné a disparu est refusée en entier.
+  *(Orchestrateur, moment A, D-271.)*
+- Le dépassement est lu par `linePaidOverrun` (`src/core/finance/budget-outlook.ts` l. 76-87) : coût saisi lu dans `overrunCostField`
+  (l. 84), cause lue dans `overrunCauseField` (l. 85), « expliqué » = cause non vide (l. 86). *(Orchestrateur, moment A, D-271.)*
+- **L'alerte n'existe que si le type désigne un champ de cause** : `paidOverrunToExplain` (l. 89-96, condition `!!cfg?.overrunCauseField`
+  l. 95), choix de la session 4a (question 15) **contraire à D-271** (réponse 1 : « dans tous les cas il faut une alerte »). Aucune méthode
+  de la bibliothèque ne désigne ce champ : leurs lignes payées au-delà du commandé n'ont aujourd'hui aucune alerte. *(Orchestrateur, moment A, D-271.)*
+- Message unique `paidOverrunMessage` (l. 98-101) : « … — dépassement à expliquer (coût N €) », N = coût retenu ; aucune forme
+  « dépassement de N € ». *(Orchestrateur, moment A, D-271.)*
+- **Aucune marque « vu », aucune somme gardée, aucune notion de cause obligatoire** : ni dans le schéma, ni dans le calcul, ni dans le
+  contrat. Une cause écrite éteint l'alerte pour toujours, même si le dépassement grandit ensuite. *(Orchestrateur, moment A, D-271.)*
+- L'alerte de ligne est ajoutée par `computeBudget` (`src/core/finance/budget.ts` l. 23 pour l'import, l. 215-218 pour l'alerte, sur les
+  lignes comptées seulement, boucle l. 208), avec `kind: 'paid_overrun'`, seule valeur de `BudgetAlert.kind` (`finance.ts` l. 247-253,
+  `kind` l. 252). *(Orchestrateur, moment A, D-271.)*
+- Le contrat dit de `paidOverrun` « Jamais le texte de la cause » (`finance.ts` l. 135-140) : la cause, champ de la méthode, se lit dans la
+  fiche de l'élément ; l'onglet Budget n'a aucun moyen de l'écrire ni de la montrer (`BudgetTab.tsx`, colonne « Alerte » l. 252-265 :
+  libellé seulement). *(Orchestrateur, moment A, D-271.)*
+
+**Lecture et écriture d'une valeur hors des champs du type.** *(Orchestrateur, moment A, D-271.)*
+
+- `applyFieldPatch` (`src/core/domain/fields.ts` l. 83-99) refuse toute clé absente des définitions données (« Champ inconnu », l. 89-91). *(Orchestrateur, moment A, D-271.)*
+- `readItem` (`src/backend/modules/core/items.ts` l. 149-156) relit **chaque** élément avec les seuls champs de son type (l. 153) et lève
+  `WORKSPACE_INVALID` au moindre écart (l. 154) ; `get` (l. 129-133) et `list` (l. 135-147) passent par lui. Une ligne qui porterait une clé
+  de l'outil ne se relirait plus, et toute la liste du projet tomberait avec elle (budget, portefeuille, migration, Kanban). *(Orchestrateur, moment A, D-271.)*
+- `update` (à partir de la l. 299) applique la saisie avec les seuls champs du type (l. 315), refuse les champs calculés (l. 316) et recalcule les formules
+  (l. 317) : une clé de l'outil y serait refusée. *(Orchestrateur, moment A, D-271.)*
+- La migration de version d'un projet **perd** toute clé absente des champs du type cible : `migrateFieldValues`
+  (`src/core/domain/migration.ts` l. 22-49, retrait l. 26-29), appelé par le plan (l. 211-212, perte inscrite dans `dataLoss`) et par
+  l'exécution (`src/backend/modules/core/project-migration.ts` l. 266). Sans passage, migrer un projet vers une version nouvelle (par
+  exemple les versions 2.2.0 du lot D-271 de la bibliothèque) effacerait la cause, le coût, la marque et la somme gardée. *(Orchestrateur, moment A, D-271.)*
+- Historique : la fiche d'un élément et l'historique du projet nomment un champ par la définition du type, sinon montrent **la clé
+  technique** (`src/renderer/features/projects/history-text.ts` l. 170 et 174 ; l. 266-268) ; le Journal écrit « Champ personnalisé »
+  (`src/renderer/features/history/journal-labels.ts` l. 44-49 et 54). Il n'existe pas de `src/core/journal/journal-labels.ts`. *(Orchestrateur, moment A, D-271.)*
+- Copies : la copie d'une carte (`src/core/domain/card-copy.ts` l. 40-45) et la copie d'un projet (`src/core/domain/project-copy.ts`
+  l. 274-284) ne gardent que les champs du type : les données de l'outil ne sont pas copiées et rien n'est refusé. La recherche ne lit que
+  les valeurs de rôle (`src/backend/modules/search/service.ts` l. 208-210). Une extension lit un élément sous la décision `items.get`
+  (`src/backend/modules/extensions/reads.ts` l. 106-113), donc sous le droit de la ligne. *(Orchestrateur, moment A, D-271.)*
+
+**Droits.** *(Orchestrateur, moment A, D-271.)*
+
+- Aucun droit par champ n'existe dans `src/backend/modules/access/service.ts` (vérifié : décisions par élément, par type ou par projet) :
+  une valeur portée par `Item.fields` est lue et écrite exactement sous le droit de la ligne (`items.get`, `items.list`, `items.update`). *(Orchestrateur, moment A, D-271.)*
+- Le budget d'un compte qui ne lit pas toutes les lignes est **recalculé** sur les seules lignes lues (`budgetOfReadLines`,
+  `access/service.ts` l. 2166-2198, appelé l. 1812-1813) : totaux, alertes, explications et prévision ne viennent que d'elles. *(Orchestrateur, moment A, D-271.)*
+
+**Réserves m1 à m3 sur la tête.** *(Orchestrateur, moment A, D-271.)*
+
+- **m1 confirmé** : l'export écrit le libellé du dépassement pour **toute** ligne (`src/core/finance/budget-export.ts` l. 250), annulée
+  comprise, alors que la même ligne dit « Exclue des totaux (annulée) » (l. 251) et n'a aucune alerte (`budget.ts` l. 208) ; l'écran, lui,
+  le cache (`BudgetTab.tsx` l. 256, `!l.excluded && l.paidOverrun`). *(Orchestrateur, moment A, D-271.)*
+- **m2** : l'explication est comptée dans `computeBudgetOutlook` sur les lignes comptées (`budget-outlook.ts` l. 219 et 226) ; sur la tête,
+  le recalcul D12 la refait sur les seules lignes lues, ce que la relecture de 4a ne pouvait pas voir (branche de BAO-8 sans D12). **Aucun
+  essai ne le prouve** : m2 se traite par un essai d'intégration (point 7), et par une correction si cet essai rougit. *(Orchestrateur, moment A, D-271.)*
+- **m3 confirmé** : `src/core/finance/recommended.ts` l. 24 (« engagée puis réalisée »), l. 54 (« Montant engagé »), l. 59 (« Montant
+  réalisé »), l. 82 et 84 (« Reste à engager », « restent à engager »), l. 112 et 114 (messages des transitions). *(Orchestrateur, moment A, D-271.)*
+
+**IA.** *(Orchestrateur, moment A, D-271.)*
+
+- Le contexte envoyé à une IA est une liste blanche : un élément n'y porte que les valeurs de classe des classes cochées
+  (`src/backend/modules/providers/contexts/project.ts` l. 96 ; `classValuesOf`, `src/backend/modules/providers/contexts/classes.ts`
+  l. 66-86), tirées des seuls champs du type (l. 73 et 80). Une clé de l'outil n'étant pas un champ du type, **aucune donnée de l'outil ne
+  part vers une IA**, et jamais la cause ; IA-ANON relève les montants par la même fonction (`providers/anonymize.ts` l. 100). L'ancien
+  champ de coût reste dans `AMOUNT_FIELDS` (`classes.ts` l. 52) et ne part que s'il désigne un champ `number` existant (l. 82). Choix de la
+  coordination : **aucun passage sur la zone de l'IA** ; le coût saisi dans l'outil ne part pas (choix prudent ; le payé et le commandé
+  partent déjà avec la classe « montants »). *(Orchestrateur, moment A, D-271.)*
+
+**Essais de la tête touchés (rejoués le 2026-11-24).** *(Orchestrateur, moment A, D-271.)*
+
+- `npx vitest run tests/unit/finance.test.ts` : « 1 failed | 21 passed (22) », l. 133-136 (BAO-8-D19 (1), message de 4a en trop) ;
+  `npx vitest run tests/integration/baselines-cost.test.ts` : « 1 failed | 7 passed (8) » (BAO-8-D19 (2), méthode refusée : l. 179-182
+  retirent le commandé et le payé mais gardent les deux clés du dépassement). *(Orchestrateur, moment A, D-271.)*
+- Les libellés de la méthode d'exemple sont lus par des essais hors de BAO-8 : `tests/e2e/finance.spec.ts` l. 83,
+  `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts` l. 132, 159, 185 et 243 (« Montant engagé »). *(Orchestrateur, moment A, D-271.)*
+
+### 1. Rangement des données de l'outil (proposition de la coordination)
+
+- Quatre **clés réservées**, portées par `Item.fields` de la ligne du budget (aucune table, aucune colonne, aucune méthode d'API
+  nouvelles) : *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_cause` : texte long, la cause écrite dans l'outil ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_cout` : nombre, le coût du dépassement saisi dans l'outil (vide : calculé) ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_vu` : booléen, la marque « vu » ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_traite` : nombre, la **somme gardée** = le dépassement calculé (payé − commandé) au moment où la cause a été écrite
+    ou le « vu » posé. *(Orchestrateur, moment A, D-271.)*
+- Ces clés sont déclarées par **une seule** aide pure, `budgetToolFields(def, typeKey)`, placée dans `src/core/finance/budget-outlook.ts`
+  (fichier de BAO-8, exportée par `src/core/finance/index.ts`, qui réexporte déjà ce fichier) : quatre `FieldDef` (`longtext`, `number`,
+  `boolean`, `number`), libellés « Cause du dépassement », « Coût du dépassement », « Dépassement vu », « Dépassement traité pour », pour
+  **tout type budgétaire** ; une liste vide pour tout autre type. *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : « type budgétaire », pour cette aide, = un type nommé par un `typeKey` de la partie budget du bloc Finance
+  de la méthode, **lue telle qu'écrite** (sans le contrôle croisé). Raison : une ligne qui porte déjà des clés de l'outil doit rester
+  lisible même si un contrôle de la méthode change un jour ; sinon `readItem` refuserait tout le projet. *(Orchestrateur, moment A, D-271.)*
+- Les clés sont lues et écrites sous le **seul droit de la ligne** : aucun filtre nouveau, aucun droit par champ (il n'en existe pas dans
+  `src/backend/modules/access/service.ts`), aucun rôle changé. Un compte qui ne lit pas la ligne ne reçoit ni la cause, ni le coût, ni
+  la marque, ni la somme gardée (la ligne entière lui est retirée, comme aujourd'hui). *(Orchestrateur, moment A, D-271.)*
+- Constante de contrat **`BUDGET_LINE_TOOL_FIELDS`** (`src/core/contracts/api/finance.ts`) : les quatre clés, nommées une seule fois ;
+  `budgetToolFields`, l'écran, l'export, l'historique et les essais la lisent (jamais une seconde liste, CH-12). *(Orchestrateur, moment A, D-271.)*
+- Le contrôle de la méthode **refuse** une méthode dont un type budgétaire déclare un champ portant l'une de ces quatre clés (collision
+  avec l'outil), avec un message qui le dit. *(Orchestrateur, moment A, D-271.)*
+
+### 2. Lecture et écriture des clés de l'outil (bloquant B1 de la relecture perdue, corrigé)
+
+- `readItem` relit chaque ligne avec les seuls champs du type et rejetterait une ligne qui porte une clé de l'outil (constat ci-dessus).
+  Le passage **CH-211** couvre donc **les deux** endroits de `src/backend/modules/core/items.ts` : *(Orchestrateur, moment A, D-271.)*
+  - **lecture** : `readItem` (l. 149-156 ; contrôle l. 153) ; *(Orchestrateur, moment A, D-271.)*
+  - **écriture** : `update` (l. 315-317 : `applyFieldPatch`, `rejectComputed`, `applyFormulas`). *(Orchestrateur, moment A, D-271.)*
+- Dans les deux, les définitions passées deviennent **les champs du type + `budgetToolFields(définition, type)`**, rien d'autre : aucune
+  autre ligne de `items.ts`, ni `create`, ni `transition`, ni le contrat `Item` (titulaire BAO-2, CH-137), ni la méthode `items.update`
+  ne changent. Une valeur de l'outil est contrôlée comme tout champ de son type déclaré (texte long, nombre, booléen) ; la règle des
+  champs obligatoires (`missingRequired`, l. 319) reste sur les seuls champs du type. *(Orchestrateur, moment A, D-271.)*
+- `create` n'est pas ouvert : les gestes de l'outil se font sur une ligne existante ; une copie ne porte pas les données de l'outil
+  (constat). *(Orchestrateur, moment A, D-271.)*
+
+### 3. Résultats attendus
+
+**Alerte et durée.** *(Orchestrateur, moment A, D-271.)*
+
+- Clé de méthode nouvelle, facultative, par type budgétaire : **`overrunCauseRequired?: boolean`** (« Cause du dépassement
+  obligatoire »). Absente : cause **facultative** (réponse 4). Choix de la coordination : admise pour tout type budgétaire, sans effet
+  tant que le type ne suit pas à la fois le commandé et le payé (même raison que la tolérance des clés anciennes du point 4 : une
+  méthode n'est jamais refusée pour une clé sans objet). *(Orchestrateur, moment A, D-271.)*
+- Toute ligne non annulée dont le payé dépasse le commandé (vide compté 0) d'un type qui suit les deux porte un dépassement, et une
+  **alerte** dans `summary.alerts` (niveau `warning`, `itemId` de la ligne), **que la méthode désigne un champ de cause ou non** : *(Orchestrateur, moment A, D-271.)*
+  - **cause obligatoire** (`overrunCauseRequired: true`) : `kind: 'paid_overrun'`, message « LB-3 « Licences » : payé 6 500 € au-delà
+    du commandé 6 000 € — dépassement à expliquer (500 €) », jusqu'à la saisie de la cause ; *(Orchestrateur, moment A, D-271.)*
+  - **cause facultative** (défaut) : `kind: 'paid_overrun_optional'`, message « LB-3 « Licences » : payé 6 500 € au-delà du commandé
+    6 000 € — dépassement de 500 € », jusqu'à la cause ou la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : le montant du message est le **dépassement calculé** (payé − commandé) du moment, et non plus le coût retenu
+  (choix de 4a) : c'est lui qui fait revenir l'alerte (réponses 3 et 6) ; un coût saisi plus petit ne doit pas cacher une hausse. Le coût
+  (saisi ou calculé) reste montré sur la ligne et dans les exports. *(Orchestrateur, moment A, D-271.)*
+- **Cause écrite, ou « vu » valable : plus d'alerte**, le dépassement reste montré sur la ligne. Pour une cause **obligatoire**, seul le
+  geste « cause » vaut : aucun « vu » n'est proposé, et une marque « vu » posée quand la cause était facultative ne vaut plus si une version
+  nouvelle de la méthode la rend obligatoire. *(Orchestrateur, moment A, D-271.)*
+- Un coût saisi n'est pas un geste : il ne fait ni disparaître ni revenir l'alerte. *(Orchestrateur, moment A, D-271.)*
+
+**Pour quelle somme vaut un geste (réponses 3 et 6).** *(Orchestrateur, moment A, D-271.)*
+
+- Écrire la cause ou poser « vu » écrit aussi `outil_depassement_traite` = dépassement calculé du moment ; un **geste nouveau** remet cette
+  somme au dépassement du moment. *(Orchestrateur, moment A, D-271.)*
+- Le dépassement calculé **grandit** au-delà de la somme gardée : l'alerte **revient**, pour la somme nouvelle (vu pour 500 €, puis 800 € :
+  « … — dépassement de 800 € ») ; la ligne dit « revenue : traitée pour 500 € ». Il **baisse** ou reste égal : rien ne revient, la somme
+  gardée ne change pas (rien n'est écrit par l'outil à la lecture). *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : une cause ou un « vu » **de l'outil** sans somme gardée (écrits par un autre chemin que la boîte) ne valent
+  pas : l'alerte reste, la boîte écrit toujours le geste et la somme ensemble. *(Orchestrateur, moment A, D-271.)*
+
+**Anciennes méthodes (réponse 7).** *(Orchestrateur, moment A, D-271.)*
+
+- Une méthode qui désigne `overrunCauseField` sans `overrunCauseRequired` : cause **facultative** ; la cause écrite dans l'ancien champ
+  reste lue et affichée. *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : une cause de l'ancien champ **sans somme gardée** vaut « traitée » pour le dépassement présent ; autrement
+  dit, **l'alerte ne revient pas sur une telle ligne, même si le dépassement grandit, tant qu'aucun geste de l'outil n'a été fait** ;
+  l'info-bulle de la ligne le dit (« cause d'un ancien champ, montant non gardé »). Ce cas ne touche que les données d'avant cette
+  relance ; le premier geste de l'outil (cause ou « vu ») pose la somme et la règle ordinaire s'applique ensuite. *(Orchestrateur, moment A, D-271.)*
+
+**Écran, exports, portefeuille, tableau de bord.** *(Orchestrateur, moment A, D-271.)*
+
+- Rien n'est bloqué ; payé, commandé et reste à commander toujours montrés (D-269), par ligne et au total. *(Orchestrateur, moment A, D-271.)*
+- **Écran** (onglet Budget) : sur la ligne, l'état du dépassement (« Dépassement à expliquer (500 €) », « Dépassement de 500 € »,
+  « Dépassement expliqué », « Dépassement vu », « revenue : traitée pour 500 € », info-bulle de l'ancienne cause) ; un bouton « Écrire la
+  cause… » ouvre une **boîte de dialogue** (cause en texte long, coût facultatif, rappel du payé, du commandé, du reste à commander et du
+  dépassement calculé) ; un bouton « Marquer vu » pour une cause facultative seulement. Boutons montrés seulement si le projet est
+  modifiable et si l'aperçu des droits (lu sans trace) accorde `items.update` ; un refus du serveur est dit dans la boîte, rien n'est perdu.
+  La boîte relit la ligne (`items.get`) pour son `rev`, tire la somme à garder de l'aide partagée du noyau (jamais un second calcul) et écrit
+  le geste par `items.update` avec ce `rev` ; une ligne changée entre-temps : refus de version, la boîte le dit et relit. *(Orchestrateur, moment A, D-271.)*
+- **Exports** (budget en PDF et Excel) : colonnes « Cause du dépassement » (texte), « Coût du dépassement » (montant, avec son origine :
+  saisi dans l'outil, ancien champ, calculé) et « Dépassement vu » (« Oui » ou « — »), à côté de « Dépassement du commandé ». Libellé de
+  l'alerte par `kind` : « Dépassement à expliquer » (`paid_overrun`), « Dépassement du commandé » (`paid_overrun_optional`, choix de la
+  coordination). **m1** : une ligne annulée écrit « — » dans ces quatre colonnes, comme l'écran. *(Orchestrateur, moment A, D-271.)*
+- **Portefeuille** : la même alerte, des deux sortes, dans l'info-bulle (CH-212), message égal à celui de `computeBudget` ; `overrun`
+  inchangé (alerte de niveau `warning`). La marque visible reste à la seconde moitié (CH-169, CH-171, CH-172). *(Orchestrateur, moment A, D-271.)*
+- **Tableau de bord** : l'encart « Budget » (`BudgetCockpitCard.tsx`, non modifié) montre les deux sortes par `summary.alerts` ; l'export
+  du tableau de bord les nomme par `kind` (CH-213). *(Orchestrateur, moment A, D-271.)*
+- Partout la reconnaissance se fait **par `kind`, jamais par le texte** (titre piégé : une ligne sans dépassement dont le titre contient
+  « dépassement de » ou « dépassement à expliquer » ne reçoit aucune marque). *(Orchestrateur, moment A, D-271.)*
+- **m2** : un lecteur partiel lit l'explication « N lignes dont la valeur saisie est relevée au payé » comptée sur ses seules lignes
+  (essai du point 7). **m3** : traité par la table du point 5. *(Orchestrateur, moment A, D-271.)*
+- Historique : la fiche de la ligne, l'historique du projet et le Journal nomment les quatre clés par leur libellé (CH-218), jamais par la
+  clé technique. *(Orchestrateur, moment A, D-271.)*
+- Migration de version : les quatre clés sont gardées quand le type reste budgétaire dans la version cible (CH-215) ; sinon elles sont
+  inscrites dans les pertes du plan, comme tout champ retiré. *(Orchestrateur, moment A, D-271.)*
+
+### 4. Anciennes données
+
+- La cause écrite dans le champ désigné par `overrunCauseField` et le coût écrit dans celui de `overrunCostField` restent **lus tant que la
+  valeur de l'outil est vide** ; ils ne sont ni effacés ni copiés sans geste ; une valeur écrite par l'outil l'emporte ensuite
+  (`causeSource` et `costSource` le disent). *(Orchestrateur, moment A, D-271.)*
+- Les deux clés restent admises par le schéma, commentées « anciennes, lues en repli (D-271) » ; le Studio ne les propose plus (CH-216)
+  mais les **garde** à la réédition d'une méthode qui les porte ; l'édition guidée montre une ligne « Ancien champ de cause : « … » (lu en
+  repli) » (et de même pour le coût), sans bouton. *(Orchestrateur, moment A, D-271.)*
+- **Clé ancienne orpheline (réserve r3)** : si le champ désigné n'existe plus, n'a plus le bon type, ou si le type ne suit plus à la fois
+  commandé et payé, la clé est **tolérée** — le contrôle de `src/core/finance/config.ts` (boucle l. 93-101) ne la refuse plus — et
+  **ignorée** : ni lue, ni affichée, ni exportée ; le Studio dit « (ignoré) » sur sa ligne ; un essai le prouve. *(Orchestrateur, moment A, D-271.)*
+- La méthode d'exemple (`src/core/finance/recommended.ts`) ne désigne plus ces clés (l. 141-142 retirées) et perd ses champs
+  `cout_depassement` et `cause_depassement` (l. 67-79) ; `overrunCauseRequired` est absent de l'exemple (cause facultative). *(Orchestrateur, moment A, D-271.)*
+
+### 5. Table commune des mots
+
+La même table sert à `src/core/finance/recommended.ts` (cette relance) et au lot D-271 de la fiche METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS ;
+elle est recopiée mot pour mot dans les deux fiches, et un essai de chaque lot la vérifie mot pour mot. Établie en lisant `recommended.ts`
+et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). Remplacement exact, sensible à la casse ; les clés des champs
+(`montant_engage`, `montant_realise`, `reste_a_engager`) ne changent jamais. *(Orchestrateur, moment A, D-271.)*
+
+| N° | Texte ancien (exact) | Texte nouveau (exact) | Où (bibliothèque : chaque méthode source ; exemple : `recommended.ts`) |
+|---|---|---|---|
+| 1 | `Montant engagé` | `Montant commandé` | libellé du champ `montant_engage` (bibliothèque ; exemple l. 54) |
+| 2 | `Montant réalisé` | `Montant payé` | libellé du champ `montant_realise` (bibliothèque ; exemple l. 59) |
+| 3 | `engagée puis réalisée` | `commandée puis payée` | description du type `ligne_budgetaire` (bibliothèque ; exemple l. 24) |
+| 4 | `le montant engagé` | `le montant commandé` | message de la condition de la transition « Commander » (bibliothèque ; exemple l. 112) |
+| 5 | `le montant réalisé` | `le montant payé` | message de la condition de la transition « Payer » (bibliothèque ; exemple l. 114) |
+| 6 | `Reste à engager` | `Reste à commander` | libellé du champ calculé `reste_a_engager` (exemple l. 82 seulement) |
+| 7 | `− montant engagé` | `− montant commandé` | description du champ `reste_a_engager` (exemple l. 84 seulement) |
+| 8 | `restent à engager` | `restent à commander` | même description (exemple l. 84 seulement) |
+
+- Décompte vérifié sur la tête : chaque méthode source de la bibliothèque contient exactement cinq occurrences (lignes 1 à 5 de la table) ;
+  « Reste à engager » n'existe que dans l'exemple. Les autres mots voisins restent (« Réalisé, à revoir », « Déclarer réalisé », « Bilan
+  après réalisation », « Équipe de réalisation », « Somme commandée, déjà payée comprise », « Somme réellement payée ») : ils ne disent pas
+  un montant du budget ou sont déjà justes. *(Orchestrateur, moment A, D-271.)*
+- Hors table, non changés par cette relance : les mots propres à l'outil (`MEASURE_NAME` de `budget.ts` l. 26 et le libellé par défaut
+  l. 141, messages « total engagé » comparés par le banc du portefeuille ; rôles « Montant engagé », « Montant réalisé » du Studio,
+  `ModulesEditor.tsx` l. 376-377 ; aide `fields-help.tsx` l. 246-247 ; messages de `config.ts` l. 85-86). Point ouvert, à reprendre
+  à un moment A suivant si le propriétaire le veut : D-271 (réponse 5) ne vise que les méthodes. *(Orchestrateur, moment A, D-271.)*
+
+### 6. Découpage, niveau et fichiers
+
+- Une seule session, **niveau 1, Opus 5.5, effort moyen**. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts` ; `src/core/finance/budget.ts` (**alertes seulement** :
+  l'import l. 23 et l'alerte de ligne l. 215-218, rien d'autre) ; `src/core/finance/budget-export.ts` ;
+  `src/renderer/features/finance/BudgetTab.tsx` ; `src/renderer/features/finance/BudgetOutlook*.tsx` ;
+  `src/renderer/features/finance/BudgetOverrun*.tsx` (nouveau, si la boîte est extraite) ; essais `bao8-*` (unit, unit-web, intégration,
+  e2e) ; `tests/fixtures/bao8/**` ; cette fiche. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers partagés (ajouts annoncés au journal)** : *(Orchestrateur, moment A, D-271.)*
+  - `src/core/finance/config.ts` : clé `overrunCauseRequired` dans `BudgetTypeConfigSchema` (l. 17-31) ; refus des quatre clés de l'outil
+    comme clés de champ d'un type budgétaire ; tolérance des clés anciennes orphelines dans la boucle l. 93-101 (lignes écrites par BAO-8 à
+    l'étape 4a, donc modifiables par elle) ; rien dans la partie charge. *(Orchestrateur, moment A, D-271.)*
+  - `src/core/finance/recommended.ts` : **exception accordée** pour les lignes de la table commune (l. 24, 54, 59, 82, 84, 112, 114) ;
+    champs l. 67-79 et clés l. 141-142 retirés ; rien d'autre. *(Orchestrateur, moment A, D-271.)*
+  - `docs/guide/06-risques-budget.md` : **même exception que 4a**, pour « ## Budget » (l. 102-105), le paragraphe « Dépassement à
+    expliquer » de « Prévision du budget » (l. 150-160), « Exporter le budget » (colonnes nouvelles) et « ## Au tableau de bord »
+    (l. 586-588) ; aucune phrase des sections de BAO-5, BAO-10, BAO-22 ou BAO-24. *(Orchestrateur, moment A, D-271.)*
+- **Contrat** `src/core/contracts/api/finance.ts` (zone COORD, contrat du module) : **BAO-8 seul titulaire** ; ajouts de la liste du point 10
+  et commentaires dits ; aucune autre ligne. *(Orchestrateur, moment A, D-271.)*
+- **Passages bornés** (zone COORD sauf mention ; chacun « rien d'autre ») : *(Orchestrateur, moment A, D-271.)*
+  - **CH-211** — `src/backend/modules/core/items.ts` : `readItem` (l. 149-156, contrôle l. 153) et `update` (l. 315-317) ; définitions =
+    champs du type + `budgetToolFields` (point 2). Annonce P-6 au journal de BAO-2 (titulaire du contrat `Item`, CH-137, passages sur ce
+    fichier). *(Orchestrateur, moment A, D-271.)*
+  - **CH-212** — `src/core/portfolio/indicators.ts` (fonction `UC21.indicateurs`, F clos) : `BudgetLineLite` (l. 293-304), préparation des
+    lignes (l. 429-439, dont l. 437-438) et alerte de `budgetIndicator` (l. 352) tirées de la même aide partagée que `computeBudget`
+    (présence, `kind`, message ; la ligne légère garde le `kind`, jamais la cause, ni la marque, ni la somme gardée) ; même ordre que
+    `computeBudget`. Rejoue `tests/integration/portfolio-bench.test.ts`, `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-213** — `src/core/documents/dashboard-print.ts` (BAO-16, actif) : le libellé de l'alerte du budget (l. 196) par `kind`, par la
+    même aide de libellé que l'export du budget (exportée par `budget-export.ts`, aucune seconde table) ; « Seuil d'alerte » et
+    « Dépassement » inchangés pour les autres alertes. Annonce P-6 aux journaux de BAO-16 et de BAO-7 (CH-153). Rejoue les essais
+    `bao-16-*` du tableau de bord et `bao8-classeur-egalite`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-214** — attentes d'essais existants hors de BAO-8, **seulement** si un rejeu les montre rouges à cause de cette relance (mots de
+    la méthode d'exemple, alerte toujours présente) ; liste écrite au journal **avant** de les modifier ; aucun autre changement d'essai.
+    Connus : `tests/unit/finance.test.ts` l. 133-136 (BAO-8-D19 (1) : le troisième message attendu, forme facultative),
+    `tests/e2e/finance.spec.ts` l. 83, `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts` l. 132, 159, 185 et 243
+    (« Montant commandé », « Montant payé »). Essais de chantiers clos ou de la zone COORD seulement ; un essai d'un chantier actif qui
+    rougit : demande au coordinateur, sans le modifier. *(Orchestrateur, moment A, D-271.)*
+  - **CH-215** — migration de version (`UC14.migration`, `UC14.trait-perdu`, COORD) : `src/core/domain/migration.ts` (plan, l. 211) et
+    `src/backend/modules/core/project-migration.ts` (exécution, l. 266) ; les définitions source et cible de `migrateFieldValues`
+    deviennent champs du type + `budgetToolFields` de chaque version ; aucune autre ligne (le compte des événements, CH-194, CH-203 et
+    CH-207 de COORD-FUITES-D268, n'est pas touché). Annonce P-6 au journal de COORD-FUITES-D268. *(Orchestrateur, moment A, D-271.)*
+  - **CH-216** — `src/renderer/features/studio/ModulesEditor.tsx` (Studio) : retirer les deux listes de choix de 4a (l. 385-386) ; ajouter
+    une case « Cause du dépassement obligatoire » (`overrunCauseRequired`, sur le modèle de la case l. 487-488) ; ajouter les lignes
+    « Ancien champ de cause : « … » (lu en repli) » et « Ancien champ de coût : « … » (lu en repli) », ou « (ignoré) » pour une clé
+    orpheline, sans bouton ; garder les deux clés à la réédition. Facultatif, même numéro : `src/renderer/features/projects/fields-help.tsx`
+    (une ligne qui dit que la cause s'écrit dans l'onglet Budget). Rejoue `tests/unit-web/ux-comprendre-les-champs.test.ts`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-218** — libellés de l'historique (il n'existe pas de `src/core/journal/journal-labels.ts` ; fichiers réels) :
+    `src/renderer/features/projects/history-text.ts` (`describeItemEvent`, aides `label` et `value` l. 170 et 174 ; branche `updated` de
+    `describeProjectEvent`, l. 266-268) et `src/renderer/features/history/journal-labels.ts` (`fieldDef`, l. 44-49) : une clé de l'outil
+    est nommée et sa valeur dite par la définition de `budgetToolFields` (« Cause du dépassement », « Dépassement vu : Oui ») ; rien
+    d'autre. Annonce P-6 aux journaux de BAO-2, GANTT-LIENS et BAO-16 (passages sur `history-text.ts`). *(Orchestrateur, moment A, D-271.)*
+- CH-217 et CH-219 sont au lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS ; aucun n'est touché par cette relance. Numéros vérifiés
+  libres au registre et dans toutes les branches (`git grep` du 2026-11-24 ; CH-182 à CH-210 sont pris par COORD-FUITES-D268, écrits dans
+  sa fiche, pas encore inscrits au registre). *(Orchestrateur, moment A, D-271.)*
+
+### 7. Essais attendus (rouges d'abord, sortie gardée)
+
+- **Unitaires** (nouveau `tests/unit/bao8-depassement-outil.test.ts`, valeurs écrites à la main ; `tests/unit/bao8-cout-final.test.ts`
+  recalé) : cause obligatoire (« dépassement à expliquer (500 €) », `paid_overrun`, aucun « vu » qui vaille) et facultative (« dépassement
+  de 500 € », `paid_overrun_optional`, « vu » qui vaut) ; méthode qui ne dit rien : facultative ; alerte présente même sans champ de cause
+  (question 15) ; somme gardée écrite au geste ; retour à la hausse (vu pour 500 €, puis 800 € : alerte de 800 €, « revenue ») et rien à
+  la baisse (500 € puis 300 €) ; geste nouveau qui remet la somme ; « vu » sans effet pour une cause obligatoire ; geste de l'outil sans
+  somme : alerte gardée ; ancienne cause lue en repli, sans retour à la hausse tant qu'aucun geste de l'outil n'existe ; ancien coût lu en
+  repli, l'outil l'emporte ; clé orpheline (champ absent, mauvais type, type qui ne suit plus commandé et payé) : méthode acceptée, clé
+  ignorée (ni lue, ni affichée, ni exportée) ; clé de l'outil déclarée comme champ d'un type budgétaire : refusée ;
+  `overrunCauseRequired` sans effet sur un type qui ne suit pas les deux ; `budgetToolFields` : quatre définitions pour un type
+  budgétaire, aucune pour un autre, quatre aussi quand le bloc Finance ne passe plus le contrôle croisé ; ligne annulée : aucune alerte et
+  « — » dans les quatre colonnes de l'export (**m1**) ; titre piégé ; table commune vérifiée mot pour mot sur `recommended.ts` (nouveau
+  `tests/unit/bao8-mots-budget.test.ts`). *(Orchestrateur, moment A, D-271.)*
+- **Intégration** (nouveau `tests/integration/bao8-depassement-outil-equipe.test.ts` ; `bao8-depassement-equipe`, `bao8-montants-ia`
+  recalés) : écriture et relecture des quatre clés par `items.update` puis `items.get` et `items.list` sous le droit de la ligne ; un compte
+  qui ne lit pas la ligne ne reçoit ni la cause, ni le coût, ni la marque, ni la somme (`items.get`, `items.list`, `finance.budget`,
+  `finance.exportBudget`, historique) ; un compte sans écriture ne peut pas les poser (refus, rien de changé) ; aucun `access.denied` en
+  trop au Journal ; aucune clé de l'outil ni sa valeur dans le contexte de l'IA, classes toutes cochées, l'ancien champ de coût toujours
+  « montants » ; **m2** : un lecteur partiel lit « N lignes dont la valeur saisie est relevée au payé » égal à celui d'un projet qui ne
+  contiendrait que ses lignes ; migration vers une version où le type reste budgétaire : les quatre clés gardées, rien dans `dataLoss` ;
+  vers une version sans ce type budgétaire : clés dans `dataLoss` ; égalité budget ↔ portefeuille des messages, deux sortes comprises ;
+  export du tableau de bord : libellé par `kind`. *(Orchestrateur, moment A, D-271.)*
+- **unit-web** (`bao8-depassement-ecran` recalé ou nouveau `bao8-depassement-outil-ecran`) : états de la ligne, boutons montrés selon la
+  sorte et le droit, boîte de dialogue, ancienne cause en info-bulle, aucun « Reste à engager » ni « Montant engagé » ; libellés de
+  l'historique (CH-218) : jamais la clé technique ; Studio (CH-216) : case, lignes « lu en repli » et « (ignoré) », listes retirées. *(Orchestrateur, moment A, D-271.)*
+- **e2e sur le produit construit** (nouveau `tests/e2e/bao8-depassement-outil.spec.ts`, ou `bao8-budget-complet` recalé) : cause écrite
+  **dans la boîte de l'onglet Budget** (plus par le pont), alerte disparue de l'onglet et de l'encart du tableau de bord ; « vu » posé sur
+  une cause facultative ; payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle ; export relu ; projet en
+  équipe : un compte qui ne lit pas la ligne ne voit ni la ligne ni sa cause. *(Orchestrateur, moment A, D-271.)*
+- **Inchangés et verts** : `tests/integration/acces-fuites-listes.test.ts`, `tests/integration/acces-fuites-balayage-complet.test.ts`,
+  `tests/unit/aud-3-trous.test.ts`, `tests/integration/finance.test.ts` ; `tests/integration/baselines-cost.test.ts` **redevient vert**
+  sans changement (BAO-8-D19 (2) levée : clés retirées de l'exemple, clé orpheline tolérée) — à constater au journal. *(Orchestrateur, moment A, D-271.)*
+- **Mutations nommées (toutes à tuer, chacune dans une copie jetée)** : (1) alerte seulement si un champ de cause est désigné (règle de 4a) ;
+  (2) « vu » accepté pour une cause obligatoire ; (3) somme gardée ignorée (l'alerte ne revient pas à la hausse) ; (4) retour aussi à la
+  baisse ; (5) somme non remise par un geste nouveau ; (6) repli de l'ancienne cause retiré ; (7) clé orpheline refusée, ou lue ; (8)
+  `readItem` sans `budgetToolFields` ; (9) `update` sans `budgetToolFields` ; (10) clés de l'outil admises sur un type non budgétaire ; (11)
+  alerte reconnue par son texte, ou sans `kind` ; (12) ligne annulée exportée avec son dépassement (m1) ; (13) recalcul du lecteur partiel
+  retiré dans une copie de `access/service.ts` (m2 : l'essai rougit ; la copie n'est jamais gardée) ; (14) libellé `paid_overrun_optional`
+  absent de l'export du tableau de bord ; (15) alerte facultative absente du portefeuille ; (16) migration qui perd les clés ; (17)
+  historique qui montre la clé technique ; (18) un mot ancien gardé dans `recommended.ts`. La mutation (7) de 4a (« montant calculé dans le
+  message malgré un coût saisi ») est **inversée** par le choix du point 3 : l'essai de 4a qui l'attendait est recalé. *(Orchestrateur, moment A, D-271.)*
+
+### 8. Règles de la session
+
+- Aucune dépendance nouvelle ; le produit ne lit jamais une variable d'environnement d'essai ; ni tolérance ni retentative dans les
+  essais ; onglets d'un projet dans les e2e seulement par `ongletProjet` / `ongletsProjet` ; un seul titulaire par contrat ; pas de
+  seconde implémentation d'une aide partagée (CH-12) ; pas de `git stash` ; un seul vitest à la fois ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-271.)*
+- Jamais touchés : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`, `src/core/access/catalog.ts`,
+  `src/backend/modules/access/service.ts`, `src/backend/modules/finance/service.ts`. *(Orchestrateur, moment A, D-271.)*
+- Aucun rôle ni droit changé, aucun filtre d'accès nouveau, aucune table ni méthode d'API nouvelle. *(Orchestrateur, moment A, D-271.)*
+- Aucune décision métier : les règles de D-269, D-270, D-271 et les choix de la coordination écrits ici s'appliquent tels quels ; un cas non
+  écrit va en question au propriétaire dans le journal, sans être tranché. *(Orchestrateur, moment A, D-271.)*
+- Fin : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`, `npm run lint:boundaries`,
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`. *(Orchestrateur, moment A, D-271.)*
+
+### 9. Dépendances
+
+- Après 4a (relue, fusionnée dans l'assemblage local `07d11c34`, contenue dans `16c6c1fab`). **Avant 4b** : mêmes fichiers (`budget-outlook.ts`, `budget-export.ts`), une seule session à la
+  fois ; 4b part de l'assemblage qui contient cette relance. *(Orchestrateur, moment A, D-271.)*
+- La seconde moitié du portefeuille (CH-169, CH-171, CH-172) reste après le **moment C** de COORD-FUITES-D268 ; son moment A dira, par
+  `kind`, quelle sorte d'alerte donne la marque visible. *(Orchestrateur, moment A, D-271.)*
+- Lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS : mêmes mots, fichiers distincts, aucun ordre imposé (annonce P-6 au journal). *(Orchestrateur, moment A, D-271.)*
+- Point ouvert, non attribué : aucun essai ne montre aujourd'hui comment une copie partielle (`itemFromCopy`, `items.ts` l. 90-109) porte
+  les clés de l'outil ; elles y suivent le droit de la ligne comme les autres valeurs ; la session le constate par un rejeu des essais de
+  copie (`tests/integration/copies-*.test.ts`) et écrit une demande s'il rougit. *(Orchestrateur, moment A, D-271.)*
+
+### 10. Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
+
+Tous facultatifs, ajoutés sans modifier une ligne existante (sauf les commentaires dits) ; aucune méthode d'API nouvelle ; aucun
+changement de `Item` ni de `items.update`. *(Orchestrateur, moment A, D-271.)*
+
+- `BudgetTypeConfig.overrunCauseRequired?: boolean` (« Cause du dépassement obligatoire » ; absente : facultative). *(Orchestrateur, moment A, D-271.)*
+- `BudgetTypeConfig.overrunCauseField` et `overrunCostField` **gardés** ; leurs commentaires (`finance.ts` l. 40-43) deviennent « anciens,
+  lus en repli (D-271) ». *(Orchestrateur, moment A, D-271.)*
+- `BUDGET_LINE_TOOL_FIELDS` : constante des quatre clés de l'outil (`outil_depassement_cause`, `outil_depassement_cout`,
+  `outil_depassement_vu`, `outil_depassement_traite`). *(Orchestrateur, moment A, D-271.)*
+- `BudgetLine.paidOverrun` : champs ajoutés `required: boolean`, `seen: boolean`, `causeText: string | null` (sous le droit de la ligne),
+  `causeSource: 'tool' | 'method' | null`, `costSource: 'tool' | 'method' | 'computed'`, `treatedFor: number | null`, `returned: boolean` ;
+  `computed`, `cost`, `entered`, `explained` gardés (`entered` : coût saisi dans l'outil ou l'ancien champ ; `explained` : cause écrite,
+  outil ou ancien champ) ; commentaire l. 135-139 réécrit (la cause est rendue avec la ligne, sous son droit). *(Orchestrateur, moment A, D-271.)*
+- `BudgetAlert.kind` : valeur ajoutée `'paid_overrun_optional'` (commentaire l. 251 réécrit) ; `'paid_overrun'` = cause obligatoire. *(Orchestrateur, moment A, D-271.)*
+- Commentaire de `toCommit` (l. 141) : « Reste à commander » (mot seulement). *(Orchestrateur, moment A, D-271.)*
