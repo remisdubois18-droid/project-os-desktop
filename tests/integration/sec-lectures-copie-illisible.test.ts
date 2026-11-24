@@ -96,7 +96,7 @@ describe('SEC AC-2 — copie reçue illisible : décision « non lu », jamais u
     }
     // Lou lit le projet et son historique : la ligne d'Alpha et son résumé sont bien calculés (essai non vide).
     await select(w.app, w.accounts.Lou!);
-    expect((await w.app.call('portfolio.overview', { today })).rows.find((r) => r.projectId === w.alpha.id)?.lastActivity?.summary).toBe('Création d’un lien');
+    expect((await w.app.call('portfolio.overview', { today })).rows.find((r) => r.projectId === w.alpha.id)?.lastActivity?.summary).toBe('Création du projet'); // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à Lou l'événement du lien (extrémité non lue)
     // Hypothèse de l'essai : la copie est bien illisible pour l'appel direct (inchangé, hors de ce correctif).
     await expect(w.app.call('items.get', { id: BROKEN })).rejects.toMatchObject({ code: 'INTERNAL' });
   }, 90_000);

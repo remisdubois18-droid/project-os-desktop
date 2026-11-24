@@ -250,12 +250,16 @@ describe('balayage : propositions, références, budget, charge, portefeuille', 
     const budget = seen.budget as { lines: unknown[]; totals: unknown; alerts: { itemId: string | null }[] };
     const fullBudget = s.individual.budget as typeof budget;
     expect(budget.lines).toEqual([]);
-    // Alertes d'une ligne illisible retirées (les totaux : limite écrite, relevée dans « Limites écrites »).
-    expect(budget.alerts).toEqual(fullBudget.alerts.filter((a) => a.itemId === null));
+    // COORD-FUITES-D268, relance 2, D12 : budget recalculé sur les seules lignes lues (aucune ici) — ni alerte du projet entier, ni total.
+    expect(fullBudget.alerts.filter((a) => a.itemId === null)).not.toEqual([]);
+    expect(budget.alerts).toEqual([]);
+    expect(budget.totals).toEqual({ planned: 0, committed: 0, actual: 0 });
     const portfolio = seen.portfolio as { rows: { projectId: string; overdue: { applicable: boolean; value?: unknown[] }; lastActivity: { summary: string } | null }[] };
     const row = portfolio.rows.find((r) => r.projectId === s.p.id)!;
     expect(row.overdue).toEqual({ applicable: true, value: [] });
-    expect(row.lastActivity?.summary).toBe('Activité enregistrée (détail réservé aux lecteurs de l’historique du projet)');
+    // COORD-FUITES-D268, relance 3 (B1), aligné à la relance 4 (D13, CH-202) : la dernière activité est le dernier événement que
+    // l'historique garde à ce compte — ici la création de la décision qu'il lit (plus le texte neutre du dernier événement brut).
+    expect(row.lastActivity?.summary).toBe('Création : D-2 « Décision lisible ajoutée »');
   }, 60_000);
 
   it('mode individuel, administrateur, lecteur de tout l’espace et lecteur de chaque objet : réponses inchangées', async () => {
@@ -285,7 +289,7 @@ describe('balayage : propositions, références, budget, charge, portefeuille', 
  * voulu. Une décision D9 qui réduit les agrégats doit les inverser (et ne doit rien changer aux essais ci-dessus).
  */
 describe('limites écrites (constat en attente de D9, non une exigence)', () => {
-  it('LIMITE : totaux du budget et explications du registre restent ceux du projet entier', async () => {
+  it('LIMITE : les explications du registre restent celles du projet entier ; les totaux du budget ne le sont plus (COORD-FUITES-D268, relance 2, D12)', async () => {
     const app = await workspace();
     const p = await app.call('projects.create', { name: 'Alpha', methodKey: await moduleMethod(app) });
     await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Ligne cachée', fields: { montant_prevu: 100, montant_engage: 200 } });
@@ -298,8 +302,9 @@ describe('limites écrites (constat en attente de D9, non une exigence)', () => 
     const register = await app.call('risks.register', { projectId: p.id, scope: 'all' });
     expect(budget.lines).toEqual([]);
     expect(register.rows).toEqual([]);
-    // Constat : les totaux donnent les montants de la seule ligne, illisible ; les explications comptent le risque caché.
-    expect(budget.totals).toEqual(fullBudget.totals);
+    // Budget : recalculé sur les seules lignes lues (D12) — plus rien de la ligne illisible. Registre, constat : les explications comptent le risque caché.
+    expect(fullBudget.totals).toEqual({ planned: 100, committed: 200, actual: 0 });
+    expect(budget.totals).toEqual({ planned: 0, committed: 0, actual: 0 });
     expect(register.explanations).toEqual(fullRegister.explanations);
   }, 60_000);
 });

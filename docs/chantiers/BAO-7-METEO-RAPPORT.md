@@ -822,3 +822,31 @@ lancées.
   reconnue par `isPaidOverrunAlert` (D-270, réponse 11). Aucune autre ligne ; la colonne « Météo » n'est pas touchée. *(Orchestrateur, moment A, D-269 et D-270.)*
   Reprise (contre-relecture) : la marque est reconnue par la donnée `PortfolioBudget.paidOverrunToExplain` (`b.paidOverrunToExplain`),
   jamais par le texte des alertes ; elle n'est livrée qu'avec CH-171 (filtre du portefeuille, coordination). *(Orchestrateur, moment A, D-269 et D-270.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 3, point D9 ; passage borné CH-189)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, choix de la coordination), la branche `claude/coord-fuites-d268` modifie
+  `src/backend/modules/reports/service.ts` en **deux lignes** et y ajoute une aide privée : les totaux du budget gardés avec un
+  point (`full()`, rendus par `report.get`) et la ligne d'écart du budget (`contextOf`, lue par `report.latest`, l'export Word et
+  le diaporama) ne sont plus rendus qu'à un compte qui lit **tout le projet** (`readsStoredBudget` : `finance.budget` **et**
+  `items.list` accordés sur le projet, décisions à blanc). Avant, « Lire le budget » suffisait : un lecteur partiel du budget
+  relisait les totaux du projet entier pris par le créateur du point. Rien d'autre du fichier ne change ; aucun contrat ni forme
+  de réponse ne change (`budget: null` et `gaps` sans ligne de budget existaient déjà). Essais :
+  `tests/integration/coord-d268-relance2-budget.test.ts` (« D9 »). Conséquence pour l'écran : la section « budget » demandée par
+  `ReportsTab.tsx` reste vide pour un lecteur partiel. *(Session COORD-FUITES-D268, relance 3.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 4, point m6 ; passage borné CH-201)**. Sur consigne d'ORCH
+  (relecture de la relance 2, m6), deux fichiers de BAO-7 sont modifiés sur la branche `claude/coord-fuites-d268`, et seulement
+  ceci : (1) `src/core/reports/report-values.ts` — `budgetGapLine` reçoit un troisième paramètre facultatif `authorPartial` ;
+  vrai, la ligne devient « Budget au JJ/MM/AAAA (lignes que lisait l'auteur du point) : prévu …, engagé …, réalisé … » ; faux ou
+  absent, la ligne est inchangée ; (2) `src/backend/modules/reports/service.ts` — `contextOf` passe `cur.scope !== null` (portée
+  gardée avec le cliché : l'auteur ne lisait pas tout le projet). La ligne est lue par `report.latest` (écran), l'export Word et
+  le diaporama, par ce seul chemin. Rien n'est stocké en plus ; le contrat `report.record` ne change pas. Essai :
+  `tests/integration/coord-d268-relance4-budget.test.ts` (« m6 »). Le guide (`docs/guide/15-communications.md` l. 289) ne dit
+  pas cette mention : à compléter par BAO-7. *(Session COORD-FUITES-D268, relance 4.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 5, points Bq2, m1 et m5 ; passage borné CH-206)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, aucun droit changé), `src/backend/modules/reports/service.ts` change en quatre endroits :
+  (1) `readsStoredBudget` — les totaux du budget gardés avec un point et sa ligne d'écart ne sont rendus qu'à un compte qui a
+  « Lire le budget », la liste des éléments du projet **et** qui lit chaque élément du projet, supprimés compris (aide privée
+  nouvelle `readsEachItem`, décisions à blanc d'`items.get`) ; (2) `create` — la portée gardée avec le cliché n'est « tout le
+  projet » (`null`) que si l'auteur lit chaque élément vivant, sinon les types des éléments qu'il lit ; (3) `storedSnapshot` rend
+  `scopeKnown` (faux pour un point d'ancienne forme ou illisible) ; (4) `contextOf` — la mention « lignes que lisait l'auteur du
+  point » n'est écrite que si la portée est connue et partielle. Aucun champ de contrat ajouté ; essais :
+  `tests/integration/coord-d268-relance5-budget.test.ts`. *(Session COORD-FUITES-D268, relance 5.)*

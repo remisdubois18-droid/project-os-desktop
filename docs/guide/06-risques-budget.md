@@ -146,8 +146,8 @@ Chaque ligne compte pour l’**année civile de sa date** : le champ désigné p
 date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (l’atterrissage est
 dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît quand la méthode désigne un champ liste de
 nature (Studio, « Nature (liste) ») ; la méthode d’exemple propose « Investissement » et « Fonctionnement », options
-modifiables. Comme les ventilations par catégorie et par état, ces tableaux comptent toutes les lignes du projet,
-même celles qu’un compte d’équipe ne lit pas (les lignes et leurs montants détaillés, eux, restent filtrés).
+modifiables. Comme les totaux et les ventilations par catégorie et par état, ces tableaux ne comptent, pour un compte
+d’équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte lit.
 Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 1).
 
 ### Exporter le budget
@@ -166,7 +166,7 @@ Un montant absent est écrit « — », jamais 0.
 
 La case **Inclure les risques** n’apparaît que si votre compte lit le registre des risques ; cochée, le fichier
 ajoute le registre (tous les risques, un tableau par type de risque). Le fichier ne contient que les lignes et les
-risques que votre compte lit ; les totaux et les ventilations restent ceux du projet entier, comme à l’écran.
+risques que votre compte lit ; les totaux et les ventilations ne comptent que ces lignes, comme à l’écran.
 
 En attendant les décisions encore ouvertes, l’export suit les règles de l’écran : l’atterrissage est celui calculé
 (le plus grand des montants renseignés de la ligne), le reste à engager et le reste à payer sont côte à côte, et il
@@ -191,9 +191,10 @@ des personnes, lire les coûts des ressources », sur l’espace). Tout autre co
 (droit).** », sans aucun montant ; aucun refus n’est inscrit au Journal. Ce compte lit cette phrase dans tous les cas :
 elle ne dit ni s’il existe des taux, ni s’il y a de la charge, ni si la méthode configure la charge.
 
-Si votre compte ne lit qu’une partie des éléments du projet : le coût des ressources ne compte que les éléments que
-votre compte lit, alors que le total prévu des lignes compte toutes les lignes du budget du projet. Le budget complet
-additionne donc les deux ; l’explication de l’écran le dit.
+Si votre compte ne lit qu’une partie des éléments du projet : tout le budget est calculé sur ce que votre compte lit.
+Le total prévu, les autres totaux, les ventilations, les alertes et la prévision ne comptent que les lignes du budget
+que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Le budget complet
+additionne ces deux montants ; l’explication de l’écran le dit. Rien n’indique s’il existe d’autres lignes.
 
 Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
 du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
