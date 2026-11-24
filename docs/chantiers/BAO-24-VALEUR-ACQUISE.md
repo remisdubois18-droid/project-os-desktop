@@ -496,3 +496,13 @@ est remplacée par la règle de la relance.
   - **Contrôles** : `npm run typecheck` : aucune erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npx vitest run` sur `bao24-valeur-acquise` et `onglets-projet-garde` : `Test Files 2 passed (2)`, `Tests 45 passed (45)`. Les autres essais `finance`, `bao4-*`, `bao5-*` et `check-overlaps` non relancés (seuls des textes de ce fichier ont changé). Aucun e2e (aucun écran).
   - **Limites** : le comportement d'un montant négatif est figé tel quel (m5) ; le décompte d'un réalisé sans date d'une tâche comptée reste un nombre de réalisés, non de tâches ; `npm ci --ignore-scripts` lancé dans ce conteneur (aucune dépendance modifiée).
   - **Demandes** : aucune. **Questions** : aucune nouvelle.
+- 2026-11-24 — **annonce P-6 (D-271, réponse 11, moment A, ORCH)** : passage borné **CH-230** de BAO-8 (sous-étape 4a, relance 1, partie
+  « Mots de l'outil ») sur `src/core/finance/earned-value.ts`, les mots seulement. Règle du propriétaire : « payé » seulement pour ce qu'on
+  paie (les lignes du budget) ; le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » et garde « réalisé
+  valorisé ». Donc : l. 205, 210, 215, 220 (clé `actual`, réalisé valorisé d'une tâche) : « réalisé valorisé annulé », « réalisé valorisé
+  sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé sans avancement » ; l. 429-438 : le mot des
+  trois textes d'un élément écarté suit `e.kind` (`line` : « payé » ; `task` et `actual` : « réalisé valorisé ») ; l. 467-471 : « plus le
+  payé des lignes budgétaires datées jusqu’à cette date », « de réalisé valorisé ou de payé d’éléments écartés », « un réalisé valorisé
+  ou un payé sans date n’est pas compté ». Ni calcul, ni clé, ni type, ni commentaire. Votre essai `tests/unit/bao24-valeur-acquise.test.ts`
+  l. 309, 316, 321, 329, 400, 402, 410 et 419 rougira pour cette raison voulue : il n'est pas modifié par BAO-8 (demande au
+  coordinateur). Détail : point 11 (c) et (d) de la section « Étape 4a, relance 1 » de la fiche BAO-8. *(Orchestrateur, moment A, D-271.)*
