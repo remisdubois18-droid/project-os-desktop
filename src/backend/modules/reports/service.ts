@@ -162,7 +162,8 @@ export class ReportService {
    * seulement à un compte qui lit **tout le projet** — « Lire le budget » et la liste des éléments accordés sur le projet sans
    * restriction (décisions à blanc), **et** chaque élément du projet, supprimés compris (`readsEachItem`). COORD-FUITES-D268,
    * relance 3, D9 (CH-189) : un lecteur partiel du budget y lisait les totaux du projet entier, lignes non lues comprises ;
-   * relance 5, Bq2 (CH-206) : la capacité `items.list` ne prouve pas que le compte lit chaque élément (sa liste est filtrée) —
+   * relance 5, Bq2 (CH-206) : la capacité `items.list` ne prouve pas que le compte lit chaque élément (la liste peut lui rendre des éléments qu'il ne lit
+   * pas un par un, constat D23) —
    * un lecteur de la seule ligne « Licences » qui avait cette capacité recevait encore ces totaux ; supprimés compris, comme le
    * coût prévu d'une référence (une ligne jamais lue puis supprimée reste dans le cliché). Limite : un compte qui lit chaque
    * ligne par des portées étroites (type, élément) sans la liste des éléments du projet ne les reçoit pas non plus (côté
@@ -443,8 +444,8 @@ export class ReportService {
     const read = await this.readableItems(project);
     const items = read.items;
     // COORD-FUITES-D268, relance 5 (m1 de la relecture r4) : la portée gardée suit ce que l'auteur lit vraiment. La liste des
-    // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (sa liste est filtrée) : s'il ne les lit pas
-    // tous, la portée gardée est celle des types des éléments qu'il lit, jamais « tout le projet » — ses totaux du budget sont
+    // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (la liste peut lui rendre des éléments qu'il ne lit
+    // pas un par un, constat D23) : s'il ne les lit pas tous, la portée gardée est celle des types des éléments listés, jamais « tout le projet » — ses totaux du budget sont
     // alors dits « lignes que lisait l'auteur du point », et la comparaison avec un autre point est dite limitée.
     const scope: ReportScope = read.scope === null && !this.readsEachItem(project.id, false) ? [...new Set(items.map((i) => i.typeKey))].sort() : read.scope;
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);

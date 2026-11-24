@@ -310,6 +310,9 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
   du **lecteur** (`readerScope`, comparaison « fait depuis ») n'est pas changée : hors de la demande ; (e) `report.get` rend
   toujours les totaux gardés sans indication propre (aucun champ ajouté au contrat) ; l'écran ne les lit que par `report.latest`.
   *(Session COORD-FUITES-D268, relances 4 et 5.)*
+  Complément de la coordination sur (b) : la relance 4 n'a jamais été intégrée seule ni envoyée sur les branches communes (elle
+  l'est avec la relance 5, second envoi de D-268) ; seul un produit construit sur la branche de la session entre ces deux relances
+  peut avoir de tels points. *(Orchestrateur, D-268.)*
 - **L11 (m4, relance 4)** : le code système non filtré reste dans les détails de l'erreur rendue à l'appelant (`details.systemCode`,
   `internalErrorData`) ; seule la sortie d'erreur est filtrée, comme le journal technique. *(Session COORD-FUITES-D268, relance 4.)*
 - **L12 (m5, relance 4)** : `src/backend/modules/core/baselines.ts` l. 196 (`currentBudget`) garde une troisième copie de la recette
@@ -329,6 +332,10 @@ de la relecture. *(Orchestrateur, moment A, D-268.)*
   qui a une telle permission mais à qui le filtre ne garde rien (portée « type » sans élément de ce type, règle jamais remplie,
   module non lu) fait encore relire tout l'historique par lots (L5, L7). La durée n'est pas mesurée par l'essai : il compte les
   lectures brutes de l'historique (0 au lieu de 4 pour 1 200 événements). *(Session COORD-FUITES-D268, relance 5.)*
+  Complément de la coordination (relecture de la relance 5) : la durée est pourtant mesurable — environ 426 ms sans le raccourci
+  contre 4 ms avec lui — ; et la condition « copie » du raccourci (`itemCopies` : toute copie d'un élément du projet sur le poste)
+  est plus large que celle du filtre (`copyItemHeld` : copie gardée d'un élément absent du poste) : dans ce cas la lecture a lieu,
+  côté prudent. *(Orchestrateur, D-268.)*
 
 ## Fichiers attribués (seuls modifiables)
 
