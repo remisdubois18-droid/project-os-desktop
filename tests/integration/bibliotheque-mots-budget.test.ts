@@ -59,7 +59,7 @@ const libelle = (d: MethodDefinition, champ: string) => d.objectTypes.find((t) =
 /** Messages des conditions des transitions « Commander » et « Payer » du flux `achat`. */
 const messages = (d: MethodDefinition) => {
   const flux = d.workflows.find((w) => w.key === 'achat')!;
-  const msg = (label: string) => flux.transitions.find((t) => t.label === label)!.conditions!.map((c) => (c as { message?: string }).message);
+  const msg = (label: string) => flux.transitions!.find((t) => t.label === label)!.conditions!.map((c) => (c as { message?: string }).message);
   return { commander: msg('Commander'), payer: msg('Payer') };
 };
 
