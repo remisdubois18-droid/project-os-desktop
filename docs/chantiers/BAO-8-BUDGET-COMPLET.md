@@ -2121,6 +2121,17 @@ ouverte. *(Session BAO-8, 4a, fin.)*
   CH-229, CH-214 étendu, balayage et mutations (24) à (30), proposition de la faire en seconde moitié de la session. Annonces P-6
   écrites aux journaux de BAO-7 (CH-223, CH-225), BAO-16 (CH-224), PIL (CH-226), IA-REF (CH-227) et BAO-10 (CH-229). *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-24 — coordination, moment A de D-271 : réponses 10 et 11 du propriétaire appliquées (tête `de434a3bc`)
+
+- D-271, réponse 10 (question 19) : « facturé selon les pièces », et la part payée visible ; le module des achats ne connaît pas le
+  paiement d'une facture (vérifié sur la tête et dans les branches), donc « dont payé : non connu » ; la part payée en montant attend
+  l'étape 4 de BAO-10 (demande BAO-8-D15) ; montants comptés inchangés ; CH-229 étendu à la l. 57 ; annonce P-6 au journal de BAO-10. *(Orchestrateur, moment A, D-271.)*
+- D-271, réponse 11 (question 20) : « payé » pour les lignes du budget seulement ; « réalisé valorisé » pour les tâches (masse
+  salariale) ; mots de la valeur acquise vérifiés ligne par ligne selon la sorte de l'élément ; passage nouveau CH-230
+  (`earned-value.ts`, BAO-24) ; annonce P-6 au journal de BAO-24. *(Orchestrateur, moment A, D-271.)*
+- Essais : ceux de COORD-FUITES-D268 (clos à cet envoi) passent sous CH-214 ; oubliés de l'inventaire ajoutés (`finance.spec.ts` l. 96,
+  98, 159, `risks.spec.ts` l. 196, `budget-import.spec.ts` l. 134, `coord-d268-relance5-budget.test.ts` l. 245) ; mutations (31) à (34). *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -2771,9 +2782,16 @@ modifier) *(Orchestrateur, moment A, D-271.)*
   « le total engagé ») ; `tests/integration/imports-saved-mappings.test.ts` l. 120 et 146 (H, clos) ;
   `tests/unit-web/ux-portefeuille-priorites.test.ts` l. 212-213 et `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 215-216 (U,
   clos). *(Orchestrateur, moment A, D-271.)*
+- Ajoutés sur `de434a3bc` (oubliés de l'inventaire de `63975b123`, mêmes textes de `budget.ts`) : `tests/e2e/finance.spec.ts` l. 96
+  (« Total prévu − total engagé »), 98 et 159 (« B-1 « Serveurs » : engagé ») ; `tests/e2e/risks.spec.ts` l. 196 (même texte) ;
+  `tests/e2e/budget-import.spec.ts` l. 134 (même texte ; essai de P4a, clos). *(Orchestrateur, moment A, D-271.)*
+- **COORD-FUITES-D268, clos par la coordination à cet envoi** (2026-11-24) : ses essais passent en zone COORD, donc sous CH-214, et ne
+  sont plus une demande au coordinateur — `tests/integration/coord-d268-relance2-budget.test.ts` l. 125 (« le total engagé »),
+  `tests/integration/coord-d268-relance4-budget.test.ts` l. 134 et 146 et `tests/integration/coord-d268-relance5-budget.test.ts`
+  l. 214, 230 et 245 (ligne d'écart du point de suivi « prévu …, engagé …, réalisé … », CH-225 ; la l. 245 était oubliée de
+  l'inventaire). *(Orchestrateur, moment A, D-271.)*
 - Essais de chantiers **actifs** qui citent ces mots : **demande au coordinateur, sans les modifier** —
-  `tests/integration/coord-d268-relance2-budget.test.ts` l. 125, `coord-d268-relance4-budget.test.ts` l. 134 et 146,
-  `coord-d268-relance5-budget.test.ts` l. 214 et 230 (COORD-FUITES-D268) ; `tests/unit/bao-7-depuis.test.ts` l. 94 (BAO-7) ;
+  `tests/unit/bao-7-depuis.test.ts` l. 94 (BAO-7) ;
   `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 (BAO-10 : l. 56 et, depuis la réponse 10, l. 57) ;
   `tests/unit/bao24-valeur-acquise.test.ts` l. 309, 316, 321, 329, 400, 402, 410 et 419 (BAO-24, depuis la réponse 11 : CH-230). *(Orchestrateur, moment A, D-271.)*
 - Non touchés : les essais dont « Engagé » ou « réalisé » est une **donnée d'entrée** (libellés de champs d'un essai, colonnes d'un fichier
@@ -2814,3 +2832,5 @@ modifier) *(Orchestrateur, moment A, D-271.)*
 **Taille et ordre** : cette partie touche dix fichiers hors de BAO-8 et une vingtaine d'attentes d'essais. Proposition de la
 coordination : la faire dans la **seconde moitié de la même session**, après les points 1 à 10 livrés, vérifiés et journalisés ; si la
 session ne peut pas la finir, elle s'arrête après le point 10 et le dit au journal, et la partie 11 est relancée seule (même niveau). *(Orchestrateur, moment A, D-271.)*
+Les réponses 10 et 11 ajoutent une ligne de `budget-feed.ts` (CH-229) et un fichier, `earned-value.ts` (CH-230), avec huit attentes d'un
+essai de BAO-24 (demande au coordinateur) ; la proposition ne change pas. *(Orchestrateur, moment A, D-271.)*
