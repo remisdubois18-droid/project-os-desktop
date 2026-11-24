@@ -1716,3 +1716,7 @@ exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne 
   `paid_overrun`, « Dépassement du commandé » pour la valeur nouvelle `paid_overrun_optional`) ; « Seuil d'alerte » et « Dépassement »
   inchangés pour les autres alertes ; rien d'autre. Les essais du tableau de bord (`bao-16-*`) et `bao8-classeur-egalite` sont rejoués
   par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-224** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») sur
+  `src/core/documents/portfolio-print.ts` l. 80 : colonnes « Budget commandé » et « Budget payé » au lieu de « Budget engagé » et « Budget
+  réalisé » ; rien d'autre. Les essais de l'export du portefeuille sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*

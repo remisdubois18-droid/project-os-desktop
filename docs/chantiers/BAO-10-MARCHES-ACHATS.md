@@ -573,3 +573,9 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   Choix de forme à confirmer par la coordination : un type de pièce = une nature ; consommé = max(commandé, facturé) ;
   plafond par défaut = montant actuel ; sans horizon, alerte de préavis seulement une fois passée.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-229** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») sur
+  `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » au lieu de « Engagé selon les pièces » ; **l. 57 (« réalisé
+  selon les pièces ») ne change pas** : c'est une question au propriétaire (factures non encore payées, question 19 de la fiche BAO-8).
+  Rien d'autre. Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour cette raison voulue : il n'est pas modifié
+  par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
