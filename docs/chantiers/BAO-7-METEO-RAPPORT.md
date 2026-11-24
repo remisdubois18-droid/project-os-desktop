@@ -856,3 +856,11 @@ lancées.
   le tableau des alertes du budget (l. 196), le libellé d'une alerte de dépassement est lu par `kind` (« Dépassement à expliquer » pour
   `paid_overrun`, « Dépassement du commandé » pour `paid_overrun_optional`) ; rien d'autre, aucune ligne de la météo. Les essais du
   tableau de bord sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passages bornés **CH-223** et **CH-225** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de
+  l'outil » : « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget). **CH-223** —
+  `src/renderer/features/portfolio/IndicatorsPanel.tsx` (où vous tenez un accord pour la colonne « Météo ») : l. 249 et 255-256, les mots
+  du budget seulement ; rien d'autre, aucune ligne de la météo. **CH-225** — `src/core/reports/report-values.ts` l. 49 (ligne d'écart du
+  budget du point de suivi : « prévu …, commandé …, payé … ») et `docs/guide/15-communications.md` l. 289 (« totaux prévu, commandé et payé
+  du budget »), les mots seulement ; un point déjà gardé garde ses totaux. Votre essai `tests/unit/bao-7-depuis.test.ts` l. 94 rougira pour
+  cette raison voulue : il n'est pas modifié par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*

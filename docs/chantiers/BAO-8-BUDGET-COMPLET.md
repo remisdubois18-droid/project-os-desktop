@@ -1427,6 +1427,20 @@ Questions posées après D-270, toutes répondues depuis (réponses 10 à 12 de 
     méthode). La méthode d'exemple désigne le champ : rien ne change pour elle. *(Session BAO-8, sous-étape 4a, 2026-11-23.)*
     *Répondue (D-271, réponse 1) : « alors la cause du dépassement ne doit pas être dans la méthode sa doit être implementé dans l'outil après dans la méthode on peut dire si c'est obligatoire ou non de le renseigné juste. Mais dans tous les cas il faut une alerte » ; l'alerte est toujours présente, la cause est une donnée de l'outil, la méthode dit seulement si elle est obligatoire (réponses 2, 4 et 7) ; relance 1 de 4a.* *(Orchestrateur, moment A, D-271.)*
 
+Questions nouvelles du moment A de D-271 (réponse 9, cas douteux ; les questions 16 à 18, nées de la relecture de la rédaction perdue,
+sont répondues par D-271, réponses 2 à 7). Proposition donnée, **rien n'est changé avant la réponse**. *(Orchestrateur, moment A, D-271.)*
+
+19. **« Réalisé selon les pièces » (raccord des achats au budget, BAO-10).** L'explication des montants venus des pièces dit « réalisé
+    selon les pièces : N factures non annulées liées » (`src/core/procurement/budget-feed.ts` l. 57). Ce sont des **factures** : une
+    facture sans date de paiement n'est pas payée (D-270, réponse 6). Proposition : « facturé selon les pièces ». Autre choix : « payé
+    selon les pièces » (même mot que le budget). Exemple : 2 factures liées, de 1 000 € et 500 €, dont une seule payée → « facturé : 1 500 € ». *(Orchestrateur, moment A, D-271.)*
+20. **« Réalisé » dans la valeur acquise (BAO-24).** Le coût réel additionne le « réalisé valorisé » des tâches (temps passés × taux, qui
+    reste « réalisé valorisé ») et le « réalisé » des lignes budgétaires (`src/core/finance/earned-value.ts` l. 467-471), et les éléments
+    écartés sont dits « réalisé annulé », « réalisé sans montant », « réalisé sans date », « réalisé sans avancement » (l. 205-220).
+    Proposition : « payé » pour les lignes budgétaires seulement (« plus le payé des lignes budgétaires datées »), « réalisé valorisé »
+    gardé pour les tâches, et les mots des éléments écartés dits selon leur sorte. Autre choix : ne rien changer dans la valeur acquise,
+    dont « coût réel » est le mot d'usage. *(Orchestrateur, moment A, D-271.)*
+
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
@@ -2098,6 +2112,13 @@ ouverte. *(Session BAO-8, 4a, fin.)*
   écran, info-bulle « à confirmer dans l'outil », boîte préremplie), anciennes données, essais unitaires et unit-web, mutation (23). Le
   choix de la coordination écrit d'abord pour r3 est retiré. *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-24 — coordination, moment A de D-271 : réponse 9 du propriétaire, partie « Mots de l'outil » écrite
+
+- D-271, réponse 9 : « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget, partout. Point 11 de la
+  section : inventaire sur `63975b123`, noms techniques inchangés, cas non changés, questions 19 et 20 (cas douteux), passages CH-220 à
+  CH-229, CH-214 étendu, balayage et mutations (24) à (30), proposition de la faire en seconde moitié de la session. Annonces P-6
+  écrites aux journaux de BAO-7 (CH-223, CH-225), BAO-16 (CH-224), PIL (CH-226), IA-REF (CH-227) et BAO-10 (CH-229). *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -2428,28 +2449,29 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
   « Reste à engager » n'existe que dans l'exemple. Les autres mots voisins restent (« Réalisé, à revoir », « Déclarer réalisé », « Bilan
   après réalisation », « Équipe de réalisation », « Somme commandée, déjà payée comprise », « Somme réellement payée ») : ils ne disent pas
   un montant du budget ou sont déjà justes. *(Orchestrateur, moment A, D-271.)*
-- Hors table, non changés par cette relance : les mots propres à l'outil (`MEASURE_NAME` de `budget.ts` l. 26 et le libellé par défaut
-  l. 141, messages « total engagé » comparés par le banc du portefeuille ; rôles « Montant engagé », « Montant réalisé » du Studio,
-  `ModulesEditor.tsx` l. 376-377 ; aide `fields-help.tsx` l. 246-247 ; messages de `config.ts` l. 85-86). Point ouvert, à reprendre
-  à un moment A suivant si le propriétaire le veut : D-271 (réponse 5) ne vise que les méthodes. *(Orchestrateur, moment A, D-271.)*
+- Les mots propres à l'outil (`MEASURE_NAME` de `budget.ts`, messages « total engagé », rôles du Studio, aide « Comprendre les champs »,
+  messages de `config.ts`, portefeuille, points de suivi…) ne sont pas dans cette table : D-271, réponse 9, les change aussi ; ils sont
+  traités au point 11 « Mots de l'outil ». *(Orchestrateur, moment A, D-271.)*
 
 ### 6. Découpage, niveau et fichiers
 
 - Une seule session, **niveau 1, Opus 5.5, effort moyen**. *(Orchestrateur, moment A, D-271.)*
 - **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts` ; `src/core/finance/budget.ts` (**alertes seulement** :
-  l'import l. 23 et l'alerte de ligne l. 215-218, rien d'autre) ; `src/core/finance/budget-export.ts` ;
+  l'import l. 23 et l'alerte de ligne l. 215-218 ; et, pour le point 11, `MEASURE_NAME` l. 26 et le message l. 213 ; rien d'autre) ; `src/core/finance/budget-export.ts` ;
   `src/renderer/features/finance/BudgetTab.tsx` ; `src/renderer/features/finance/BudgetOutlook*.tsx` ;
   `src/renderer/features/finance/BudgetOverrun*.tsx` (nouveau, si la boîte est extraite) ; essais `bao8-*` (unit, unit-web, intégration,
   e2e) ; `tests/fixtures/bao8/**` ; cette fiche. *(Orchestrateur, moment A, D-271.)*
 - **Fichiers partagés (ajouts annoncés au journal)** : *(Orchestrateur, moment A, D-271.)*
   - `src/core/finance/config.ts` : clé `overrunCauseRequired` dans `BudgetTypeConfigSchema` (l. 17-31) ; refus des quatre clés de l'outil
     comme clés de champ d'un type budgétaire ; tolérance des clés anciennes orphelines dans la boucle l. 93-101 (lignes écrites par BAO-8 à
-    l'étape 4a, donc modifiables par elle) ; rien dans la partie charge. *(Orchestrateur, moment A, D-271.)*
+    l'étape 4a, donc modifiables par elle) ; rien dans la partie charge. Pour le point 11, **exception accordée** sur les lignes d'E
+    (clos) l. 85-86, 99 et 144 : les mots seulement. *(Orchestrateur, moment A, D-271.)*
   - `src/core/finance/recommended.ts` : **exception accordée** pour les lignes de la table commune (l. 24, 54, 59, 82, 84, 112, 114) ;
     champs l. 67-79 et clés l. 141-142 retirés ; rien d'autre. *(Orchestrateur, moment A, D-271.)*
   - `docs/guide/06-risques-budget.md` : **même exception que 4a**, pour « ## Budget » (l. 102-105), le paragraphe « Dépassement à
     expliquer » de « Prévision du budget » (l. 150-160), « Exporter le budget » (colonnes nouvelles) et « ## Au tableau de bord »
-    (l. 586-588) ; aucune phrase des sections de BAO-5, BAO-10, BAO-22 ou BAO-24. *(Orchestrateur, moment A, D-271.)*
+    (l. 586-588) ; aucune phrase des sections de BAO-5, BAO-10, BAO-22 ou BAO-24. Pour le point 11, la même exception couvre aussi
+    l. 111 (« Graphiques du budget », section de BAO-6, clos) : les mots seulement. *(Orchestrateur, moment A, D-271.)*
   - `src/renderer/features/finance/finance.css` (relecture du moment A, m8) : la part partagée n'admet aujourd'hui que des classes
     nouvelles préfixées `finance-outlook-` et `finance-export-` (« Fichiers partagés » de cette fiche) ; le préfixe `finance-overrun-`
     n'y est pas admis. Ajout borné accordé par cette relance : des classes nouvelles préfixées `finance-overrun-`, **seulement** si la
@@ -2475,7 +2497,8 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
     aligné par `c0e8e867`), `tests/e2e/finance.spec.ts` l. 83, `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts`
     l. 132, 159, 185 et 243 (« Montant commandé », « Montant payé »), `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156
     (titre et attentes de l'aide de l'exemple, relecture du moment A, m2). `tests/integration/baselines-cost.test.ts` reste vert sans
-    changement. Essais de chantiers clos ou de la zone COORD seulement ; un essai d'un chantier actif qui
+    changement. Étendu par le point 11 (e) aux attentes qui citent les mots propres de l'outil (D-271, réponse 9). Essais de chantiers
+    clos ou de la zone COORD seulement ; un essai d'un chantier actif qui
     rougit : demande au coordinateur, sans le modifier. *(Orchestrateur, moment A, D-271.)*
   - **CH-215** — migration de version (`UC14.migration`, `UC14.trait-perdu`, COORD) : `src/core/domain/migration.ts` (plan, l. 211) et
     `src/backend/modules/core/project-migration.ts` (exécution, l. 266) ; les définitions source et cible de `migrateFieldValues`
@@ -2490,7 +2513,8 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
     **obligatoire** (relecture du moment A, m2) : l'aide de l'exemple, titre l. 150 (« Budget : prévu, commandé, payé (exemple) »),
     l. 157 (« Montant commandé » : la somme commandée, **déjà payée comprise**, avec l'exemple de `recommended.ts`, D-270 réponse 1),
     l. 160 (« Montant payé ») et l. 163-164 (« Reste à commander » : prévu − commandé, « restent à commander »), mots de la table du
-    point 5 ; les autres lignes de l'aide, dont l. 167-169 et l. 246-247, qui disent les mots propres de l'outil, ne changent pas ;
+    point 5 ; les autres lignes de l'aide qui disent les mots propres de l'outil (l. 168, 173, 212-213, 246-247) sont au point 11
+    (CH-221) ;
     (b) facultatif : une ligne qui dit que la cause s'écrit dans l'onglet Budget. Rejoue
     `tests/unit-web/ux-comprendre-les-champs.test.ts` (ses attentes l. 151-156 sous CH-214). *(Orchestrateur, moment A, D-271.)*
   - **CH-218** — libellés de l'historique (il n'existe pas de `src/core/journal/journal-labels.ts` ; fichiers réels) :
@@ -2548,7 +2572,7 @@ et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). R
   une cause facultative ; payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle ; export relu ; projet en
   équipe : un compte qui ne lit pas la ligne ne voit ni la ligne ni sa cause. *(Orchestrateur, moment A, D-271.)*
 - **Inchangés et verts** : `tests/integration/acces-fuites-listes.test.ts`, `tests/integration/acces-fuites-balayage-complet.test.ts`,
-  `tests/unit/aud-3-trous.test.ts`, `tests/integration/finance.test.ts` ; `tests/integration/baselines-cost.test.ts` **reste vert**
+  `tests/unit/aud-3-trous.test.ts` ; `tests/integration/baselines-cost.test.ts` **reste vert**
   sans changement (aligné par `c0e8e867` ; il retire déjà les deux anciennes clés, que l'exemple ne porte plus). *(Orchestrateur, moment A, D-271.)*
 - **Mutations nommées (toutes à tuer, chacune dans une copie jetée)** : (1) alerte seulement si un champ de cause est désigné (règle de 4a) ;
   (2) « vu » accepté pour une cause obligatoire ; (3) somme gardée ignorée (l'alerte ne revient pas à la hausse) ; (4) retour aussi à la
@@ -2604,3 +2628,122 @@ changement de `Item` ni de `items.update`. *(Orchestrateur, moment A, D-271.)*
   outil ou ancien champ) ; commentaire l. 135-139 réécrit (la cause est rendue avec la ligne, sous son droit). *(Orchestrateur, moment A, D-271.)*
 - `BudgetAlert.kind` : valeur ajoutée `'paid_overrun_optional'` (commentaire l. 251 réécrit) ; `'paid_overrun'` = cause obligatoire. *(Orchestrateur, moment A, D-271.)*
 - Commentaire de `toCommit` (l. 141) : « Reste à commander » (mot seulement). *(Orchestrateur, moment A, D-271.)*
+
+### 11. Mots de l'outil (D-271, réponse 9)
+
+Règle du propriétaire (D-271, réponse 9 : « Oui, partout (Recommandé) ») : dans l'outil, « engagé » devient « commandé » et « réalisé »
+devient « payé » pour les montants du budget, partout (écran, exports, Studio). Inventaire fait sur la tête `63975b123` (`grep` de
+`engag` et `réalis` dans `src/` hors des méthodes fournies, et dans `docs/guide/`) ; chaque numéro de ligne y a été vérifié. *(Orchestrateur, moment A, D-271.)*
+
+**(a) Inventaire : textes montrés à l'utilisateur, pour un montant du budget** *(Orchestrateur, moment A, D-271.)*
+
+| Fichier (titulaire) | Lignes | Texte d'aujourd'hui | Passage |
+|---|---|---|---|
+| `src/core/finance/budget.ts` (BAO-8) | 26 (`MEASURE_NAME`), et ce qui en dépend : 141, 157-167, 191-204, 210, 332 | « engagé », « réalisé » dans « Total engagé », « Écart prévu − engagé », « le total engagé (…) dépasse… », « engagé 1 200 € supérieur au prévu », « Montant engagé » par défaut, libellés de la comparaison des références | fichier de BAO-8 |
+| `src/core/finance/budget.ts` (BAO-8) | 213 | « montant engagé ou réalisé sans montant prévu » | fichier de BAO-8 |
+| `src/core/finance/budget-outlook.ts` (BAO-8) | 238-239, 244-245, 252-253, 259 | « prévu − engagé », « engagé − réalisé », « ligne engagée au-delà du prévu », « le réalisé dépasse l'engagé », « le prévu et l'engagé », « l'engagé et le réalisé » | fichier de BAO-8 |
+| `src/core/finance/budget-export.ts` (BAO-8) | 251 | « Dépassement (engagé, réalisé) » | fichier de BAO-8 |
+| `src/renderer/features/finance/BudgetTab.tsx` (BAO-8) | 254 | « Dépassement (engagé, réalisé) » | fichier de BAO-8 |
+| `src/core/finance/config.ts` (partagé ; lignes d'E, clos) | 85-86, 99, 144 | rôles « Montant engagé », « Montant réalisé » des messages ; « le montant engagé (commandé) et le montant réalisé (payé) » ; « (prévu, engagé ou réalisé) » | exception accordée (point 6) |
+| `docs/guide/06-risques-budget.md` (partagé) | 102-103, 111 | « montants prévu, engagé, réalisé » ; « le prévu, l'engagé et le réalisé » (section « Graphiques du budget », BAO-6, clos) | exception accordée (point 6) |
+| `src/renderer/features/studio/ModulesEditor.tsx` (COORD) | 376-377 | rôles « Montant engagé », « Montant réalisé » | **CH-220** |
+| `src/renderer/features/projects/fields-help.tsx` (COORD) | 168, 173, 212-213, 246-247 | « le total engagé (ou réalisé) » ; « « Commander » exige le montant engagé ; « Payer » exige le montant réalisé » ; badges de rôle « engagé », « réalisé » ; « Engagé : champ… », « Réalisé : champ… » | **CH-221** |
+| `src/core/portfolio/indicators.ts` (F clos, COORD) | 306 (`MEASURE_FR`), 350, 555, 566 | mêmes messages que `budget.ts` ; « prévu … · engagé … · réalisé … » ; « Projets dont l'engagé ou le réalisé dépasse le prévu » | **CH-222** |
+| `src/renderer/features/portfolio/IndicatorsPanel.tsx` (F clos, COORD ; accord de BAO-7) | 249, 255-256 | « Budget prévu …, engagé …, réalisé … » ; « Engagé … », « Réalisé … » | **CH-223** |
+| `src/core/documents/portfolio-print.ts` (BAO-16) | 80 | colonnes « Budget engagé », « Budget réalisé » de l'export du portefeuille | **CH-224** |
+| `src/core/reports/report-values.ts` (BAO-7) et `docs/guide/15-communications.md` (section de BAO-7) | 49 ; guide l. 289 | ligne d'écart du budget du point de suivi « prévu …, engagé …, réalisé … » ; « totaux prévu, engagé et réalisé du budget » | **CH-225** |
+| `src/renderer/features/projects/BaselinesTab.tsx` (passage de PIL) | 77 | « Total engagé », « Total réalisé » (comparaison des références) | **CH-226** |
+| `src/core/providers/data-classes.ts` et `docs/guide/12-connecteurs-assistants.md` (zone `providers`, IA-REF seul responsable actif, CH-127) | 59 ; guide l. 580 et 747 | classe « Montants » : « les montants prévu, engagé et réalisé des lignes budgétaires… » ; exemple « le reste à engager : prévu moins engagé » | **CH-227** |
+| `docs/guide/04-projets-vues.md` (COORD) | 59 | « prévu, engagé, réalisé… » (aide « Comprendre les champs ») | **CH-228** |
+| `src/core/procurement/budget-feed.ts` (BAO-10) | 56 | « Engagé selon les pièces » (commandes liées à la ligne) | **CH-229** |
+
+Tableau vérifié sur `63975b123`. Les commentaires du code qui disent ces mots (`BudgetCockpitCard.tsx` l. 2, `BudgetChart.tsx` l. 2,
+`BudgetOutlookSection.tsx` l. 41, `components/chart/model.ts` l. 86, `contexts/classes.ts` l. 7, `reports/service.ts` l. 480,
+`reports/migrations.ts` l. 12, contrats `finance.ts` l. 50, 141, 269, `portfolio.ts` l. 90, `procurement.ts` l. 273) ne sont pas montrés :
+non exigés ; la session peut aligner ceux de ses fichiers et du contrat dont BAO-8 est titulaire, aucun autre. Choix de la coordination :
+« engagée » et « engagées » d'une ligne deviennent « commandée » et « commandées » (« ligne commandée au-delà du prévu »). *(Orchestrateur, moment A, D-271.)*
+
+**(b) Noms techniques inchangés** : `committedField`, `actualField`, `committed`, `actual`, `toCommit`, les clés d'explication
+(`variance_committed`, `variance_actual`…), les clés des champs des méthodes (`montant_engage`, `montant_realise`, `reste_a_engager`),
+les attributs `data-*` et les clés des ventilations ne changent pas ; une réponse ou un fichier lu par un poste plus ancien garde son sens. *(Orchestrateur, moment A, D-271.)*
+
+**(c) Non changés, et cas douteux** *(Orchestrateur, moment A, D-271.)*
+
+- Non changés, parce qu'ils ne parlent pas d'un montant payé du budget : « Réalisé valorisé » (temps passés × taux, étape 3 :
+  `budget-outlook.ts` l. 333 et 379, `budget-export.ts` l. 203, guide 06 l. 225) ; la « charge réalisée » et le « réalisé » des temps passés
+  (BAO-4 : `src/renderer/features/timesheets/**`, `src/core/timesheets/**`, guide 06 l. 498-534) ; les points « engagés » d'un sprint
+  (BAO-19 : `SprintsTab.tsx`, guide 04 l. 1121-1123) ; un changement « Réalisé, à revoir » d'une méthode ; les noms de colonnes d'un
+  fichier importé (« Engagé », « Mandaté »), qui sont des données de la personne. *(Orchestrateur, moment A, D-271.)*
+- **Cas douteux, en question au propriétaire, sans trancher** (questions 19 et 20 de cette fiche) : « réalisé selon les pièces »
+  (`budget-feed.ts` l. 57 : ce sont des **factures**, et une facture sans date de paiement n'est pas payée, D-270 réponse 6) ; les mots
+  « réalisé » de la valeur acquise (`src/core/finance/earned-value.ts` l. 205-220, 435-437, 467-471), qui mêlent le réalisé valorisé des
+  tâches (temps × taux) et le réalisé des lignes budgétaires. Ces lignes ne changent pas avant la réponse. *(Orchestrateur, moment A, D-271.)*
+
+**(d) Passages bornés nouveaux** (numéros vérifiés libres au registre et dans toutes les branches le 2026-11-24 ; chacun « les mots
+seulement, rien d'autre ») *(Orchestrateur, moment A, D-271.)*
+
+- **CH-220** — `src/renderer/features/studio/ModulesEditor.tsx` l. 376-377 : « Montant commandé », « Montant payé ». Zone COORD (Studio),
+  aucun titulaire actif. *(Orchestrateur, moment A, D-271.)*
+- **CH-221** — `src/renderer/features/projects/fields-help.tsx` l. 168, 173, 212-213, 246-247 : « total commandé (ou payé) », « « Commander »
+  exige le montant commandé ; « Payer » exige le montant payé », badges « commandé », « payé », « Commandé : champ… », « Payé : champ… ».
+  Zone COORD, aucun titulaire actif ; prolonge CH-216. *(Orchestrateur, moment A, D-271.)*
+- **CH-222** — `src/core/portfolio/indicators.ts` l. 306, 350, 555, 566 : `MEASURE_FR` et les messages, **mot pour mot comme `budget.ts`**
+  (égalité de `tests/integration/portfolio-bench.test.ts`) ; « prévu … · commandé … · payé … » ; « Projets dont le commandé ou le payé
+  dépasse le prévu ». F clos, zone COORD ; prolonge CH-212. *(Orchestrateur, moment A, D-271.)*
+- **CH-223** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 249 et 255-256 : « commandé », « payé » dans le libellé lu et les
+  deux montants. F clos, zone COORD ; BAO-7 tient un accord sur ce fichier (colonne « Météo ») : **annonce P-6 écrite** au journal de
+  BAO-7 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-224** — `src/core/documents/portfolio-print.ts` l. 80 : colonnes « Budget commandé », « Budget payé ». Fichier de BAO-16 : **annonce
+  P-6 écrite** au journal de BAO-16 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-225** — `src/core/reports/report-values.ts` l. 49 (ligne d'écart du budget du point de suivi : « prévu …, commandé …, payé … ») et
+  `docs/guide/15-communications.md` l. 289 (« totaux prévu, commandé et payé du budget »). Fichier et section de BAO-7 : **annonce P-6
+  écrite** au journal de BAO-7 le 2026-11-24. Un point déjà gardé garde ses totaux (noms techniques inchangés) ; seule la phrase rendue
+  change. *(Orchestrateur, moment A, D-271.)*
+- **CH-226** — `src/renderer/features/projects/BaselinesTab.tsx` l. 77 : « Total commandé », « Total payé ». PIL tient un passage sur ce
+  fichier (PIL-B) : **annonce P-6 écrite** à la fin de sa fiche le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-227** — `src/core/providers/data-classes.ts` l. 59 (description de la classe « Montants » : « les montants prévu, commandé et payé
+  des lignes budgétaires… ») et `docs/guide/12-connecteurs-assistants.md` l. 580 (même phrase) et l. 747 (exemple : « le reste à commander :
+  prévu moins commandé ») ; aucune règle de classe changée. Zone `providers`, IA-REF seul responsable actif (CH-127) : **annonce P-6
+  écrite** au journal d'IA-REF le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-228** — `docs/guide/04-projets-vues.md` l. 59 : « prévu, commandé, payé… ». Zone COORD, aucun titulaire actif de cette phrase. *(Orchestrateur, moment A, D-271.)*
+- **CH-229** — `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » ; **l. 57 (« réalisé selon les pièces ») ne
+  change pas** avant la réponse à la question 19. Fichier de BAO-10 : **annonce P-6 écrite** au journal de BAO-10 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- Fichiers de BAO-8 : `budget.ts` reçoit, pour cette partie, `MEASURE_NAME` (l. 26) et le message l. 213, en plus des alertes ; les
+  autres fichiers de BAO-8 cités (`budget-outlook.ts`, `budget-export.ts`, `BudgetTab.tsx`) sont attribués en entier. *(Orchestrateur, moment A, D-271.)*
+
+**(e) Attentes d'essais existants** (CH-214 étendu : chantiers clos et zone COORD seulement ; liste écrite au journal avant de les
+modifier) *(Orchestrateur, moment A, D-271.)*
+
+- Connues sur `63975b123` : `tests/unit/finance.test.ts` l. 75, 121, 129, 130, 134, 135, 141 (E, clos) ; `tests/integration/finance.test.ts`
+  l. 52, 53, 64 et 92 (E) ; `tests/e2e/finance.spec.ts` l. 100 et 113 et `tests/e2e/risks.spec.ts` l. 184 (« Dépassement (engagé) »,
+  « le total engagé ») ; `tests/integration/imports-saved-mappings.test.ts` l. 120 et 146 (H, clos) ;
+  `tests/unit-web/ux-portefeuille-priorites.test.ts` l. 212-213 et `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 215-216 (U,
+  clos). *(Orchestrateur, moment A, D-271.)*
+- Essais de chantiers **actifs** qui citent ces mots : **demande au coordinateur, sans les modifier** —
+  `tests/integration/coord-d268-relance2-budget.test.ts` l. 125, `coord-d268-relance4-budget.test.ts` l. 134 et 146,
+  `coord-d268-relance5-budget.test.ts` l. 214 et 230 (COORD-FUITES-D268) ; `tests/unit/bao-7-depuis.test.ts` l. 94 (BAO-7) ;
+  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 (BAO-10). *(Orchestrateur, moment A, D-271.)*
+- Non touchés : les essais dont « Engagé » ou « réalisé » est une **donnée d'entrée** (libellés de champs d'un essai, colonnes d'un fichier
+  importé, texte donné à masquer ou à l'IA : `bao-16-graphique`, `texte-invisibles`, `imports-*`, `ia-anon-*`, `ia-ref-*`,
+  `tests/fixtures/budget/exports.ts`), et ceux des temps passés et des sprints. Les essais `bao8-*` sont recalés par la session. *(Orchestrateur, moment A, D-271.)*
+
+**(f) Essais attendus et mutations** *(Orchestrateur, moment A, D-271.)*
+
+- **Balayage du rendu** (nouveau `tests/unit/bao8-mots-outil.test.ts`, et sa part unit-web) : sur des budgets calculés pour couvrir chaque
+  texte (méthode sans libellés de champs, donc libellés par défaut ; dépassements de ligne et de total ; seuil ; enveloppe ; montant sans
+  prévu ; restes et leurs explications ; comparaison de références ; type qui ne suit pas un montant), aucun texte rendu — `summary`,
+  explications, alertes, document d'export du budget, export du tableau de bord, portefeuille et son export, ligne d'écart du point de
+  suivi, onglet Budget, Studio, aide « Comprendre les champs », comparaison des références — ne contient « engagé », « engagée »,
+  « engagés », « engagées », « Reste à engager », « réalisé » ou « réalisés » **pour un montant du budget** ; seules exceptions, écrites
+  dans l'essai avec leur raison : « Réalisé valorisé » et les deux cas douteux (questions 19 et 20) tant qu'ils ne sont pas répondus. *(Orchestrateur, moment A, D-271.)*
+- **Balayage des sources** : même essai, sur les fichiers du tableau (a), lignes de texte montré seulement (commentaires écartés, comme
+  `e-methode-mots`) ; un mot gardé hors des exceptions fait rougir. *(Orchestrateur, moment A, D-271.)*
+- Égalité budget ↔ portefeuille des messages gardée (`portfolio-bench`, et l'égalité stricte de `bao8-depassement-equipe`). *(Orchestrateur, moment A, D-271.)*
+- **Mutations** : (24) `MEASURE_NAME` gardé « engagé » ; (25) `MEASURE_FR` du portefeuille non changé (l'égalité rougit) ; (26) un rôle du
+  Studio non changé ; (27) colonne « Budget engagé » gardée dans l'export du portefeuille ; (28) ligne d'écart du point de suivi non
+  changée ; (29) « Réalisé valorisé » changé à tort en « Payé valorisé » (l'exception de l'essai rougit) ; (30) un nom technique changé
+  (`committed` renommé : les essais de contrat rougissent). *(Orchestrateur, moment A, D-271.)*
+
+**Taille et ordre** : cette partie touche dix fichiers hors de BAO-8 et une vingtaine d'attentes d'essais. Proposition de la
+coordination : la faire dans la **seconde moitié de la même session**, après les points 1 à 10 livrés, vérifiés et journalisés ; si la
+session ne peut pas la finir, elle s'arrête après le point 10 et le dit au journal, et la partie 11 est relancée seule (même niveau). *(Orchestrateur, moment A, D-271.)*
