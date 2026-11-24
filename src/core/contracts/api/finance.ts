@@ -33,6 +33,14 @@ export interface BudgetTypeConfig {
   dateField?: string | undefined;
   /** BAO-8 : champ `enum` de nature (ex. investissement, fonctionnement : options saisies par la méthode). */
   natureField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `number` « Montant du devis » (le nom `quoteField` est pris par les achats). */
+  quoteAmountField?: string | undefined;
+  /** BAO-8, étape 4 (D-269, D-270) : champ `number` « Coût final estimé saisi » ; une valeur saisie l'emporte (jamais moins que le payé). */
+  forecastField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `number` « Coût du dépassement » (payé au-delà du commandé) ; vide : calculé. Type qui suit commandé et payé. */
+  overrunCostField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `longtext` « Cause du dépassement » ; vide : alerte « dépassement à expliquer ». */
+  overrunCauseField?: string | undefined;
 }
 
 export interface BudgetConfig {
@@ -112,12 +120,28 @@ export interface BudgetLine {
   /** Clé et libellé de la nature (champ `natureField`) ; `null` sans valeur. */
   nature?: string | null;
   natureLabel?: string | null;
-  /** Atterrissage : plus grand montant renseigné (prévu, engagé, réalisé) ; `null` si aucun. */
+  /**
+   * Coût final estimé (D-269, D-270) : valeur saisie, sinon commandé s'il est supérieur à 0, sinon montant du devis, sinon
+   * prévu ; jamais moins que le payé ; `null` si aucun montant.
+   */
   forecast?: number | null;
+  /** BAO-8, étape 4 : montant du devis (`quoteAmountField`) et coût final estimé saisi (`forecastField`) ; `null` si vides ou non désignés. */
+  quote?: number | null;
+  forecastEntered?: number | null;
+  /** BAO-8, étape 4 : d'où vient le coût final estimé ; `actual` quand le payé l'a relevé ; `null` sans aucun montant. */
+  estimateSource?: 'entered' | 'committed' | 'quote' | 'planned' | 'actual' | null;
+  /** BAO-8, étape 4 : « valeur saisie relevée au payé » (valeur saisie plus petite que le payé, D-270 réponse 10). */
+  forecastRaised?: boolean;
+  /**
+   * BAO-8, étape 4 : dépassement du payé au-delà du commandé (vide compté 0), à côté de `overruns` (dépassement du prévu) ;
+   * `computed` = payé − commandé, `cost` = valeur saisie sinon `computed`, `explained` = cause écrite. Jamais le texte de la
+   * cause. `null` sans dépassement ou si le type ne suit pas à la fois le commandé et le payé. N'entre dans aucun total.
+   */
+  paidOverrun?: { computed: number; cost: number; entered: boolean; explained: boolean } | null;
   /** Reste à engager (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
   toCommit?: number | null;
   toPay?: number | null;
-  /** Écart à l'atterrissage : prévu − atterrissage (négatif : dépassement attendu) ; `null` sans prévu configuré. */
+  /** Écart au coût final estimé : prévu − coût final estimé (négatif : dépassement attendu) ; `null` sans prévu configuré. */
   forecastVariance?: number | null;
   /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
   linked?: BudgetLinkedAmounts;
@@ -199,7 +223,7 @@ export interface BudgetOutlookResources {
   explanations: BudgetExplanation[];
 }
 
-/** BAO-8 : prévision du budget (atterrissage, restes, années, natures), calculée à la lecture, avec ses explications. */
+/** BAO-8 : prévision du budget (coût final estimé, restes, années, natures), calculée à la lecture, avec ses explications. */
 export interface BudgetOutlook {
   totals: BudgetOutlookAmounts;
   byYear: BudgetOutlookGroup[];
@@ -224,6 +248,8 @@ export interface BudgetAlert {
   level: 'danger' | 'warning';
   message: string;
   itemId: string | null;
+  /** BAO-8, étape 4 : `paid_overrun` = « dépassement à expliquer » ; seule façon de la reconnaître (jamais par son texte). */
+  kind?: 'paid_overrun';
 }
 
 export interface BudgetExplanation {

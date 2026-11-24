@@ -1299,6 +1299,35 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   ordinaire de la méthode (aucune classe IA à ajouter). Le branchement dans la lecture du budget reste CH-179 (après
   `COORD-FUITES-D268`). *(Orchestrateur, moment A, D-269 et D-270.)*
 
+- **BAO-8-D16** (étape 4, sous-étape 4a, session du 2026-11-23 ; **ajouts de contrat à inscrire par la coordination** au § 8
+  de `docs/CONTRACTS.md`) : dans `src/core/contracts/api/finance.ts`, livrés tels que la liste « Contrats » de l'étape 4 les
+  décrit : `BudgetTypeConfig.quoteAmountField`, `forecastField`, `overrunCostField`, `overrunCauseField` ; `BudgetLine.quote`,
+  `forecastEntered`, `estimateSource`, `forecastRaised`, `paidOverrun` ; `BudgetAlert.kind?: 'paid_overrun'` ; commentaires de
+  `forecast`, `forecastVariance` et de `BudgetOutlook` réécrits (sens « coût final estimé »). Aides pures exportées par
+  `src/core/finance/budget-outlook.ts` (une seule façon de compter, partagées avec le portefeuille) : `lineEstimate`,
+  `linePaidOverrun`, `paidOverrunToExplain`, `paidOverrunMessage` ; par `budget-export.ts` (partagées avec l'écran) :
+  `lineMeasures`, `estimateSourceLabel`, `paidOverrunLabel`, `budgetAlertLabel`, `BUDGET_NOT_TRACKED`.
+- **BAO-8-D17** (4a, constat ; fichier non attribué `scripts/bench/portfolio-data.*`) : le jeu de `portfolio-bench.test.ts` ne
+  saisit aucun montant réalisé ; il ne peut donc pas voir une alerte « dépassement à expliquer » ajoutée d'un seul côté (mutation
+  5 de la fiche). La mutation est tuée par `tests/integration/bao8-depassement-equipe.test.ts` (égalité stricte des messages
+  budget ↔ portefeuille). Proposition : ajouter au jeu du banc quelques lignes payées au-delà du commandé.
+- **BAO-8-D18** (4a, passages de la relance 2 de COORD-FUITES-D268 touchés, pour l'intégration) : seul le mot a changé, rien
+  d'autre : dans l'explication `budget_complete` de `src/core/finance/budget-outlook.ts`, « l’atterrissage » → « le coût final
+  estimé » ; dans la section « Coût des ressources au budget » de `docs/guide/06-risques-budget.md`, même remplacement d'un mot.
+  Le commentaire de `resourcesOutlook` (« ni atterrissage — question 1, en attendant — ») est aussi réduit à « ni coût final
+  estimé ». Conflit textuel attendu sur ces lignes seulement.
+
+- **BAO-8-D19** (4a, **deux essais hors de mes fichiers devenus rouges pour une raison voulue** ; à corriger par leur titulaire ou
+  la coordination, je ne les ai pas touchés) : (1) `tests/unit/finance.test.ts` l. 132-136 : la ligne « prévu 100 €, commandé
+  vide, payé 250 € » de la méthode d'exemple reçoit désormais l'alerte « B-16 « Objet 16 » : payé 250 € au-delà du commandé 0 € —
+  dépassement à expliquer (coût 250 €) », voulue par D-270 (réponse 12, payé sans commande) parce que la méthode d'exemple désigne
+  maintenant le champ de cause (fiche, « Méthode d'exemple ») ; la fiche demandait cet essai « inchangé et vert » : les deux ne
+  tiennent pas ensemble. Proposition : ajouter ce troisième message attendu. (2) `tests/integration/baselines-cost.test.ts`
+  l. 170-177 retire `actualField` et `committedField` de la méthode d'exemple mais garde `overrunCostField` et
+  `overrunCauseField` : la méthode est refusée (choix de la coordination : clés du dépassement refusées pour un type qui ne suit
+  pas les deux). Proposition : retirer aussi ces deux clés dans l'essai. Aucun autre essai de la suite complète ne rougit à cause de
+  4a (voir le journal).
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -1382,6 +1411,14 @@ Questions posées après D-270, toutes répondues depuis (réponses 10 à 12 de 
     (un achat réglé directement) → coût final estimé 500 €, dépassement 500 €, alerte jusqu'à la saisie de la cause. Autre
     choix : pas d'alerte quand aucune commande n'a été saisie. *(Orchestrateur, moment A, D-269 et D-270.)*
     *Répondue (D-270, réponse 12) : « Oui, dépassement à expliquer (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
+
+15. **Dépassement sans champ de cause dans la méthode.** La fiche demande que les méthodes sans champ nouveau gardent leurs
+    alertes à l'identique. Exemple : prévu 100 €, commandé vide, payé 250 €. Si la méthode n'a pas de champ « Cause du
+    dépassement », la cause ne peut jamais être écrite :
+    une alerte « dépassement à expliquer » resterait pour toujours. Choix prudent appliqué par la session (4a) : **l'alerte
+    n'apparaît que si la méthode désigne un champ de cause** ; le dépassement (250 €) reste montré sur la ligne et dans l'export.
+    Autre choix : l'alerte toujours, même sans champ de cause (elle ne pourrait alors être retirée qu'en ajoutant ce champ à la
+    méthode). La méthode d'exemple désigne le champ : rien ne change pour elle. *(Session BAO-8, sous-étape 4a, 2026-11-23.)*
 
 ## Journal
 
@@ -1876,3 +1913,142 @@ Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; 
   lit » ; (2) section « Exporter le budget » — « les totaux et les ventilations restent ceux du projet entier, comme à l'écran »
   devient « les totaux et les ventilations ne comptent que ces lignes, comme à l'écran ». L'étape 4a de BAO-8 travaille sur ce
   guide : un conflit de fusion sur ces deux paragraphes se résout en gardant ces deux phrases. *(Session COORD-FUITES-D268, relance 4.)*
+
+### 2026-11-23 — session BAO-8, étape 4, sous-étape 4a (D-269, D-270) : livrée sur la branche, pas intégrée
+
+Base : `d7d78e05` (tête de `claude/scr-integration`). Branche `claude/bao-8-budget-complet`. Rien de 4b, 4c ni de la seconde
+moitié (champ `paidOverrunToExplain`, CH-169, CH-171, CH-172) ; `access/service.ts` et `finance/service.ts` non touchés ;
+aucun rôle ni droit changé ; aucune dépendance nouvelle. *(Session BAO-8, 4a.)*
+
+**UC** : UC-18 (coût final estimé, dépassement, reste à commander) ; UC-15 (alerte dans l'encart « Budget », sans changer son code ;
+libellé de l'export du tableau de bord) ; UC-21 (alerte dans l'info-bulle du portefeuille seulement). Aucun UC clos.
+
+**Fait, point par point (résultats attendus de 4a)** :
+- Coût final estimé (`lineEstimate`, `budget-outlook.ts`) : valeur saisie, sinon commandé > 0, sinon devis, sinon prévu, jamais
+  moins que le payé ; `estimateSource`, `forecastRaised` (« valeur saisie relevée au payé »), `quote`, `forecastEntered`.
+- Quatre clés (`config.ts`) avec contrôle du type de champ ; `overrunCostField` et `overrunCauseField` refusés si le type ne suit
+  pas commandé et payé ; `quotesReceivedField` refusée (clé inconnue).
+- Dépassement (`linePaidOverrun`) : coût saisi sinon payé − commandé (vide = 0), cause écrite = expliqué ; hors de tout total.
+  Alerte `warning`, `itemId`, `kind: 'paid_overrun'`, message de la fiche (`paidOverrunMessage`), après l'alerte « sans montant
+  prévu » (`budget.ts`) ; même alerte, même ordre au portefeuille (CH-180 : `BudgetLineLite` reçoit le coût retenu et le booléen,
+  jamais la cause). **Choix de la session** : alerte seulement si le type désigne un champ de cause (question 15).
+- Export du budget : « Dépassement à expliquer » reconnu par `kind` ; colonnes « Origine du coût final estimé » et « Dépassement du
+  commandé ». Export du tableau de bord (CH-170) : même libellé, par `kind`.
+- Payé, commandé, reste à commander, reste à payer toujours montrés (écran et export) : « — » avec « Non suivi par la méthode » ;
+  l'écart reste caché sans prévu suivi (inchangé).
+- Vocabulaire : « Coût final estimé », « Reste à commander », « Écart au coût final estimé », alertes de prévision renommées ;
+  phrase « Règles proposées en attendant… » remplacée par la règle du propriétaire. `grep -rn -i atterrissage src tests docs/guide`
+  ne rend plus que des essais qui vérifient l'absence du mot.
+- Méthode d'exemple : « Montant du devis », « Coût du dépassement », « Cause du dépassement » ajoutés et désignés ; description
+  du montant engagé corrigée (D-270, réponse 1).
+- IA (CH-176) : `forecastField`, `quoteAmountField`, `overrunCostField` ajoutés à `AMOUNT_FIELDS`, rien d'autre.
+- Studio (CH-177) : quatre `FieldSelect` après la nature. `fields-help.tsx` (facultatif) non touché.
+- Guide : sections « Budget », « Prévision du budget », « Par année et par nature », « Exporter le budget », « Au tableau de bord » ;
+  « Coût des ressources au budget » : un mot seulement (BAO-8-D18).
+
+**Fichiers** : `src/core/contracts/api/finance.ts`, `src/core/finance/{config,budget,budget-outlook,budget-export,recommended}.ts`,
+`src/core/portfolio/indicators.ts` (CH-180), `src/core/documents/dashboard-print.ts` (CH-170),
+`src/backend/modules/providers/contexts/classes.ts` (CH-176), `src/renderer/features/studio/ModulesEditor.tsx` (CH-177),
+`src/renderer/features/finance/{BudgetOutlookSection,BudgetTab}.tsx`, `docs/guide/06-risques-budget.md`, cette fiche ; essais
+nouveaux `tests/unit/bao8-cout-final.test.ts`, `tests/integration/bao8-montants-ia.test.ts`,
+`tests/integration/bao8-depassement-equipe.test.ts` ; recalés `tests/unit/bao8-{prevision,export,ressources}.test.ts`,
+`tests/unit-web/bao8-prevision-ecran.test.ts`, `tests/e2e/bao8-budget-complet.spec.ts`, `tests/e2e/bao8-ressources.spec.ts` (un
+commentaire).
+
+**Annonces P-6** (passages bornés touchés) : IA-REF (CH-176, `classes.ts`), BAO-16 (CH-170, `dashboard-print.ts`), portefeuille F
+clos / COORD (CH-180, `indicators.ts`), COORD (CH-177, `ModulesEditor.tsx` ; `finance.ts`). BAO-7 : rien (CH-169 non fait).
+
+**Commandes et résultats réels** :
+- Rouges d'abord : `npx vitest run tests/unit/bao8-cout-final.test.ts` → 28 échecs sur 30 ; `bao8-montants-ia` → 1 sur 2 ;
+  `bao8-depassement-equipe` → 7 sur 7 (méthode refusée : clés inconnues).
+- Verts : les trois essais nouveaux → 40 réussis sur 40 (31 + 7 + 2) ; `bao8-prevision` 23/23, `bao8-export` + `bao8-prevision-ecran`
+  + `bao8-ressources` 46/46.
+- Suite complète `npx vitest run` (une exécution) : 1950 fichiers réussis, 8 en échec, 21 essais en échec. Dont **2 dus à 4a** :
+  `finance.test.ts` et `baselines-cost.test.ts` (BAO-8-D19). Les 19 autres (`one-wasm-component`, `one-wasm-parity`,
+  `documents-one`, `formats-pieces` unit et intégration, `formats-matrix`) cherchent le composant ONE absent de ce conteneur
+  (`build/one/win32-x64/manifest.json` introuvable) ; aucun fichier de 4a n'y touche. `portfolio-bench`, `portfolio` (unit et
+  intégration), `integration/finance`, `aud-3-trous`, `acces-fuites-listes`, `acces-fuites-balayage-complet`, `ap-t15-*`,
+  `ia-anon-etape1`, `ia-anon-etape5`, `bao-16-*`, `bao8-classeur-egalite` : verts dans cette exécution.
+- Mutations (script : appliquée, essai lancé, fichier restauré par `git checkout`) : 10 sur 10 tuées — (1) devis avant le
+  commandé ; (2a) plancher du payé retiré ; (2b) plancher non appliqué à une valeur saisie ; (3) `quoteAmountField` hors de
+  `AMOUNT_FIELDS` ; (4) alerte gardée cause écrite ; (5) alerte absente du portefeuille (tuée par `bao8-depassement-equipe`, pas
+  par `portfolio-bench` : BAO-8-D17) ; (6) colonne « Reste à commander » cachée ; (7) montant calculé dans le message ; (8) alerte
+  reconnue par le texte (titre piégé) ; (9) libellé CH-170 non changé.
+- `npm run typecheck`, `npm run lint:boundaries` (« conformes »), `npm run lint:overlaps` et
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` (« aucun chevauchement trouvé ») : verts.
+- e2e, après `node scripts/build.mjs` : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-export-budget.spec.ts
+  tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-budget-complet.spec.ts` → 3 réussis (le premier passage de
+  `bao8-budget-complet` avait échoué sur un sélecteur `main` inexistant de l'essai, corrigé en `div.finance`).
+
+**Limites** :
+- La cause du dépassement est écrite dans l'e2e par l'appel `items.update` (pont), pas par la fiche de l'élément à l'écran ;
+  l'export est relu après `finance.exportBudget` par le pont, pas par la boîte « Exporter… » (couverte par `bao8-export-budget`).
+- Lecteur partiel (BAO-8-D12, non corrigée ici) : le coût final estimé du projet (`outlook.totals.forecast`), avec devis, valeur
+  saisie et plancher du payé, compte encore toutes les lignes. **Essais à reprendre après l'intégration de la correction** :
+  `bao8-depassement-equipe` (« compte qui ne lit pas la ligne » : y ajouter l'égalité des totaux avec ceux des seules lignes lues)
+  et `bao8-prevision` (totaux d'un lecteur partiel). Au portefeuille, le lecteur partiel n'a aucune alerte du budget (règle en
+  vigueur) ; la marque et `paidOverrunToExplain` attendent la relance de la seconde moitié.
+- Une ligne dont le type n'a pas de champ de cause montre « Dépassement à expliquer (coût …) » sur la ligne mais ne donne pas
+  d'alerte (question 15).
+- Windows non essayé ; rien n'est intégré au produit assemblé.
+
+
+### 2026-11-23 — session BAO-8, sous-étape 4a, fin du travail (relance d'ORCH, D-269 et D-270) : compléments, pas intégrés
+
+Session lancée sur `85ce7522` ; pendant le travail, la session précédente a poussé `efe9574b` (journal ci-dessus, mutations 1 à 9,
+demande D19) : fusionné sans conflit (`9af1a9b2`). Cette entrée ne dit que ce qui s'ajoute. Rien de 4b, 4c ni de la seconde moitié
+(CH-169, CH-171, CH-172) ; `access/service.ts`, `finance/service.ts`, le guide et le code du produit **non touchés** par cette
+session ; aucun rôle ni droit changé ; aucune dépendance nouvelle (`npm ci` seul, conteneur neuf). *(Session BAO-8, 4a, fin.)*
+
+**Comparaison point par point de `85ce7522` à 4a** : résultats attendus (quatre clés et contrôles, règle du coût final estimé et
+`estimateSource`, dépassement et alerte `kind: 'paid_overrun'`, portefeuille en info-bulle, colonnes toujours montrées, « Reste à
+commander », vocabulaire, méthode d'exemple, IA), passages CH-170, CH-176, CH-177, CH-180 : **présents**, conformes à la fiche
+(choix de la question 15 mis à part, toujours ouvert). Guide : dans « Coût des ressources au budget », un seul mot changé (consigne
+COORD-FUITES-D268 respectée). Manquaient seulement des essais, ajoutés ici :
+- **unit-web** `tests/unit-web/bao8-depassement-ecran.test.ts` (nouveau ; onglet Budget rendu par `react-dom/server` depuis le vrai
+  `computeBudget`, seul `useQuery` remplacé) : « Dépassement à expliquer (coût 500 €, calculé) » sur la ligne et alerte nommée ;
+  coût saisi 450 € (ligne et message) ; cause écrite → « Dépassement expliqué », plus d'alerte, texte de la cause jamais montré ;
+  **titre piégé** (aucune marque, libellés « Dépassement » et « Attention » seulement) ; colonnes « Reste à commander », « Reste à
+  payer », « Origine du coût final estimé », aucun « Reste à engager » ni « atterrissage » ; type sans engagé → colonne, reste à
+  commander et total du commandé « — » avec « Non suivi par la méthode » ;
+- **unit** `bao8-cout-final` : export du **tableau de bord** (CH-170) : « Dépassement à expliquer » par `kind`, et « Seuil d'alerte »
+  inchangé pour une ligne au titre piégé ;
+- **intégration** `bao8-depassement-equipe` : avec et sans taux saisis, toute la réponse de `finance.budget` est égale hors
+  `outlook.resources` (seule partie qui dépend des taux, 4b).
+
+**Commandes et résultats réels** :
+- Rouges d'abord (même essai copié sur `d7d78e05`, code d'avant 4a, copie à part) : `bao8-depassement-ecran` → 5 échecs sur 6 (le
+  titre piégé, garde de non-régression, passe des deux côtés) ; essai CH-170 de `bao8-cout-final` → échec. Verts sur la branche :
+  6/6 et 32/32 ; `bao8-depassement-equipe` 7/7.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` et
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+- Vitest, **un fichier à la fois**, 80 fichiers (`bao8-*`, `portfolio*`, `bao-16-*`, essais qui lisent `docs/guide`, `ap-t15-*`,
+  `ia-anon-etape1`, `ia-anon-etape5`, `finance`, `aud-3-trous`, `acces-fuites-*`, `baselines-cost`, `bao-6-graphiques`,
+  `ux-comprendre-les-champs`, `sec2c-journal`, `sync-dossier-recuperation`, `imports-saved-mappings`, `studio*`) : **78 verts**
+  (dont `portfolio-bench` : 3 réussis, 3 sautés par l'essai lui-même hors banc ; `portfolio-perf` : 3 sautés, idem) ; **2 rouges**,
+  les deux de BAO-8-D19, pour la raison voulue déjà écrite : `tests/unit/finance.test.ts` (« alerte sur les dépassements de ligne… »)
+  et `tests/integration/baselines-cost.test.ts` (« mesure non configurée… », méthode refusée). Non touchés (hors de mes fichiers).
+- `node scripts/build.mjs` : « Build terminé ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur
+  `bao8-budget-complet`, `bao8-export-budget`, `bao8-ressources`, `finance`, `finance-capacity-unit`, `bao-16-tableau-de-bord`,
+  `portfolio`, `portfolio-export-vsdx` : **10 réussis (50,1 s)**, aucun échec.
+- Mutations (chacune dans une copie neuve, `git worktree` hors de la copie de travail, supprimée ensuite) : **7 sur 7 tuées** —
+  (4) alerte gardée cause écrite : unit, unit-web, intégration ; (6) « Reste à commander » caché : unit, unit-web ; (6b) montant non
+  suivi caché (`lineMeasures`) : unit, unit-web ; (7) montant calculé dans le message malgré un coût saisi : unit, unit-web ;
+  (8) libellé CH-170 retiré : unit (nouvel essai), intégration ; (9) alerte reconnue par son texte : unit, unit-web (titres piégés) ;
+  (10) alerte sans `kind` : unit (5 échecs), intégration (3).
+
+**Limites** : l'écran est essayé en rendu statique (pas de clic) ; l'e2e garde celles écrites plus haut (cause écrite par le pont).
+`fields-help.tsx` (facultatif) non touché. Windows non essayé. Rien n'est intégré ni vérifié sur le produit assemblé.
+
+**Demandes au coordinateur** (rien de nouveau) : inscrire au § 8 de `docs/CONTRACTS.md` les ajouts de BAO-8-D16 (inchangés) ;
+corriger les deux essais de BAO-8-D19 ; BAO-8-D17 (banc du portefeuille sans ligne payée) et BAO-8-D18 (conflit textuel attendu
+avec COORD-FUITES-D268 sur l'explication `budget_complete` et la section « Coût des ressources au budget » du guide : un mot).
+
+**Essais à reprendre après l'intégration de la correction BAO-8-D12 (COORD-FUITES-D268)** : `tests/integration/bao8-depassement-equipe.test.ts`
+(compte qui ne lit pas la ligne : égalité des totaux, `outlook.totals.forecast` compris, avec ceux des seules lignes lues ;
+portefeuille du lecteur partiel), `tests/unit/bao8-prevision.test.ts` (totaux d'un lecteur partiel), `tests/integration/bao8-ressources.test.ts`
+(phrase « Le total prévu compte toutes les lignes… »), puis les e2e `bao8-*` et `bao-16-tableau-de-bord`. Rejouer aussi
+`bao8-depassement-ecran` et `bao8-cout-final` si la relance 4 de COORD-FUITES-D268 change l'explication `budget_complete`.
+
+**Question au propriétaire** : aucune nouvelle ; la question 15 (alerte seulement si la méthode désigne un champ de cause) reste
+ouverte. *(Session BAO-8, 4a, fin.)*

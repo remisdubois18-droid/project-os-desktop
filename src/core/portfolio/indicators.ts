@@ -29,7 +29,7 @@ import type { BudgetMeasure, BudgetTypeConfig, FinanceConfigState } from '../con
 import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contracts/api/risks';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
-import { formatAmount, resolveFinanceConfig, roundAmount } from '../finance';
+import { formatAmount, linePaidOverrun, paidOverrunMessage, paidOverrunToExplain, resolveFinanceConfig, roundAmount } from '../finance';
 import { levelOf, resolveRisksConfig } from '../risks';
 
 /**
@@ -298,6 +298,9 @@ interface BudgetLineLite {
   committed: number | null;
   actual: number | null;
   overruns: BudgetMeasure[];
+  /** BAO-8, étape 4 (CH-180) : coût retenu du dépassement du payé au-delà du commandé, et « à expliquer » (sans cause). Jamais la cause. */
+  paidOverrunCost: number | null;
+  paidOverrunToExplain: boolean;
 }
 
 const MEASURE_FR: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
@@ -346,6 +349,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
     if (l.planned === null && prepared.budgetCfgByType.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
       alerts.push({ level: 'warning', message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
     }
+    if (l.paidOverrunToExplain) alerts.push({ level: 'warning', message: paidOverrunMessage(l, l.paidOverrunCost!, money) });
   }
   const overrun = lines.some((l) => l.overruns.length > 0) || alerts.some((a) => a.level === 'danger');
   return ok({
@@ -430,7 +434,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       const overruns: BudgetMeasure[] = [];
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
-      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, committed, actual, overruns });
+      const paid = linePaidOverrun(bc, i.fields, committed, actual);
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, committed, actual, overruns, paidOverrunCost: paid?.cost ?? null, paidOverrunToExplain: paidOverrunToExplain(bc, paid) });
     }
   }
   overdue.sort(byDateThenRef);
