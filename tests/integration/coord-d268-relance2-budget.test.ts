@@ -139,11 +139,12 @@ describe('D12 — `finance.budget` d’un lecteur partiel : recalculé sur les s
     expect(s.explanations.find((e) => e.key === 'planned')).toMatchObject({ value: 2000 });
     expect(s.explanations.find((e) => e.key === 'planned')!.text).toContain('de 1 ligne non annulée');
     const o = s.outlook!;
-    expect(o.totals).toEqual({ forecast: 2000, toCommit: 1500, toPay: 400, variance: 0 });
+    // Coût final estimé de l'étape 4a de BAO-8 (D-270) : le commandé (500 €) l'emporte sur le prévu (2 000 €).
+    expect(o.totals).toEqual({ forecast: 500, toCommit: 1500, toPay: 400, variance: 1500 });
     expect(o.byYear.map((g) => g.label)).toEqual(['2026']);
     expect(o.byNature.map((g) => g.label)).toEqual(['Fonctionnement']);
     expect(o.alerts).toEqual([]);
-    expect(o.explanations.find((e) => e.key === 'forecast')).toMatchObject({ value: 2000 });
+    expect(o.explanations.find((e) => e.key === 'forecast')).toMatchObject({ value: 500 });
     // L'enveloppe est un champ de la fiche du projet, que le compte lit : gardée.
     expect(s.envelope).toEqual({ label: 'Enveloppe budgétaire', value: 5000 });
     expectNothingHidden(JSON.stringify(s));
