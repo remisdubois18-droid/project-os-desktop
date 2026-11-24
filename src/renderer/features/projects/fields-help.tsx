@@ -147,23 +147,28 @@ function EchellesExemple() {
         </table>
       </div>
       <p className="small muted">Exemples : une criticité de 6 est « Moyen » ; une criticité de 9 est « Élevé » ; une criticité de 16 est « Critique ».</p>
-      <h4>Budget : prévu, engagé, réalisé (exemple)</h4>
+      <h4>Budget : prévu, commandé, payé (exemple)</h4>
       <p className="small">Chaque ligne budgétaire suit trois montants, dans l’ordre du cycle d’achat.</p>
       <ul className="small">
         <li>
           <strong>Montant prévu</strong> : la somme prévue avant toute commande. Exemple : « 1 500 » pour l’achat de licences prévu.
         </li>
         <li>
-          <strong>Montant engagé</strong> : la somme commandée, pas encore payée. Exemple : un bon de commande de 1 200 € signé.
+          <strong>Montant commandé</strong> : la somme commandée, déjà payée comprise. Exemple : bon de commande de 1 200 € signé, dont 400 € déjà payés :
+          1 200 €.
         </li>
         <li>
-          <strong>Montant réalisé</strong> : la somme réellement payée. Exemple : une facture de 1 200 € réglée.
+          <strong>Montant payé</strong> : la somme réellement payée. Exemple : une facture de 1 200 € réglée.
         </li>
         <li>
-          <strong>Reste à engager</strong> : calculé par l’application (prévu − engagé). Exemple : 1 500 € prévus, 1 200 € commandés → 300 € restent
-          à engager.
+          <strong>Reste à commander</strong> : calculé par l’application (prévu − commandé). Exemple : 1 500 € prévus, 1 200 € commandés → 300 € restent
+          à commander.
         </li>
       </ul>
+      <p className="small">
+        Quand le montant payé dépasse le montant commandé, l’onglet Budget le signale ; la cause du dépassement s’écrit dans l’onglet Budget
+        (« Écrire la cause… »), pas dans un champ de la méthode.
+      </p>
       <p className="small">
         L’exemple affiche un avertissement quand le total engagé (ou réalisé) atteint 90 % du total prévu. Exemple : 10 000 € prévus → avertissement
         dès 9 000 € commandés. Au-delà du prévu, l’écart est signalé comme un dépassement.

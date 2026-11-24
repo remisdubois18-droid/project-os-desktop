@@ -5,11 +5,15 @@
  * de prévision des lignes (`BudgetOutlookSection.tsx`) ; étape 4 : payé, commandé et reste à commander toujours montrés,
  * origine du coût final estimé et dépassement du payé au-delà du commandé sur chaque ligne. BAO-8, étape 2 : « Exporter… » du budget en PDF ou en Excel
  * (`BudgetExportButton.tsx`). BAO-8, étape 3 : section « Coût des ressources », totaux seulement (`BudgetOutlookResources.tsx`).
+ * Relance 1 de 4a (D-271) : état du dépassement du payé, cause, coût et gestes de l'outil sur la ligne (`BudgetOverrunDialog.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import { formatAmount } from '../../../core/finance/format';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { permissionFor } from '../../components/permissions';
+import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -29,7 +33,6 @@ import {
   hasLineDates,
   lineMeasures,
   outlookColumns,
-  paidOverrunLabel,
 } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -108,6 +111,8 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
 export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
+  // Relance 1 de 4a (D-271) : gestes du dépassement montrés seulement si l'aperçu des droits (lu sans trace) accorde `items.update`.
+  const update = useQuery(() => permissionFor('items.update', ctx.project.id), [ctx.project.id]);
   const s = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer le budget." />;
   if (!s) return <Spinner />;
@@ -115,6 +120,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
   const def = ctx.method.definition;
   const writable = projectWritable(ctx.project);
+  const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
+  const canWriteOverrun = writable && (update.data === 'yes' || update.data === 'partial');
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),
@@ -256,9 +263,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {!l.excluded && l.paidOverrun && (
                         <>
                           {l.overruns.length > 0 && ' '}
-                          <span className={l.paidOverrun.explained ? 'finance-flag' : 'finance-flag finance-flag-warning'} data-finance="depassement-commande">
-                            {paidOverrunLabel(l, (n) => `${formatAmount(n)} ${s.currency}`)}
-                          </span>
+                          <BudgetOverrunState line={l} currency={s.currency} />
+                          <BudgetOverrunActions line={l} currency={s.currency} canWrite={canWriteOverrun} deps={overrunDeps} onDone={q.reload} />
                         </>
                       )}
                       {(l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}

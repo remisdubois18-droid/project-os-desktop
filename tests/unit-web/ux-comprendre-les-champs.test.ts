@@ -148,12 +148,13 @@ describe('UI-05 — contenu marqué « exemple », jamais universel', () => {
   const html = renderToStaticMarkup(createElement(HelpPage, { initialPanel: 'champs' }));
   const text = decode(html);
 
-  it('les rubriques demandées sont couvertes : probabilité, impact, prévu/engagé/réalisé, calculés, requis', () => {
+  // BAO-8, relance 1 de 4a (D-271, réponse 9 ; CH-214, CH-216) : « engagé » devient « commandé », « réalisé » devient « payé ».
+  it('les rubriques demandées sont couvertes : probabilité, impact, prévu/commandé/payé, calculés, requis', () => {
     expect(text).toContain('Probabilité');
     expect(text).toContain('Impact');
     expect(text).toContain('Montant prévu');
-    expect(text).toContain('Montant engagé');
-    expect(text).toContain('Montant réalisé');
+    expect(text).toContain('Montant commandé');
+    expect(text).toContain('Montant payé');
     expect(text).toContain('calculé');
     expect(text).toContain('obligatoire');
   });

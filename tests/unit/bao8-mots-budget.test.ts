@@ -18,7 +18,7 @@ const TABLE: [number, string, string][] = [
 ];
 
 const field = (key: string) => RECOMMENDED_BUDGET_TYPE.fields.find((f) => f.key === key)!;
-const transition = (label: string) => RECOMMENDED_PURCHASE_WORKFLOW.transitions.find((t) => t.label === label)!;
+const transition = (label: string) => RECOMMENDED_PURCHASE_WORKFLOW.transitions!.find((t) => t.label === label)!;
 
 describe('table commune des mots (méthode d’exemple)', () => {
   it('chaque texte nouveau est à sa place, mot pour mot', () => {
