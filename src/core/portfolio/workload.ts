@@ -26,6 +26,18 @@ export interface WorkloadProjectInput {
    * jours dits sous chaque nom restent ceux de l'espace.
    */
   carried?: WorkloadDaysParam;
+  /**
+   * BAO-5 étape 2 (facultatif) : affectations des éléments de ce projet à plusieurs personnes (identifiant d'élément → parts en %), passées telles quelles à
+   * la règle de l'onglet « Charge » (`computeWorkloadDetailed`, paramètre `assignments`). Absent, `null` ou élément sans part : inchangé. L'appelant ne
+   * passe que les affectations des éléments qu'il donne (lecture partielle : les seuls éléments lus).
+   */
+  assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null;
+  /**
+   * BAO-5 étape 2 (demande D15 de BAO-4 ; facultatif) : restes à faire connus des éléments de ce projet (identifiant d'élément → reste, unité de la méthode),
+   * comptés à la place de la charge saisie comme dans l'onglet « Charge » — seulement avec le jour du serveur (`asOf` de `computeSharedWorkload`), d'où part
+   * le reste. Absent ou `null` : aucun reste connu. Même consigne en lecture partielle : les seuls éléments lus.
+   */
+  remaining?: ReadonlyMap<string, number> | null;
 }
 
 /**
@@ -122,14 +134,15 @@ export function computeSharedWorkload(
   people?: PeopleDirectory | null,
   /**
    * BAO-4 (relance 6, R5-D1 b ; facultatif) : jour du serveur (AAAA-MM-JJ). La règle du retard de l'onglet « Charge » s'applique alors à chaque
-   * projet (`computeWorkloadDetailed`, paramètre `remaining` avec une table de restes **vide**) : un objet ouvert dont la fin (ou la seule date) est
-   * avant ce jour est « non planifié ». Les temps passés et restes à faire (onglet « Temps ») ne sont pas repris ici (D15 ouverte). Absent, `null`
-   * ou illisible : inchangé.
+   * projet (`computeWorkloadDetailed`, paramètre `remaining`) : un objet ouvert dont la fin (ou la seule date) est avant ce jour est « non planifié ».
+   * BAO-5 étape 2 (D15) : les restes à faire de chaque projet (`WorkloadProjectInput.remaining`) sont alors comptés, à partir de ce jour. Absent, `null`
+   * ou illisible : ni règle du retard ni reste (inchangé).
    */
   asOf?: string | null,
 ): SharedWorkload {
   const day = asOf ? usableDate(asOf) : null;
-  const lateRule: WorkloadRemainingParam = day !== null ? { asOf: day, byItem: new Map() } : undefined;
+  const NO_REMAINING: ReadonlyMap<string, number> = new Map();
+  const remainingOf = (byItem: ReadonlyMap<string, number> | null | undefined): WorkloadRemainingParam => (day !== null ? { asOf: day, byItem: byItem ?? NO_REMAINING } : undefined);
   // RES-PERS (`people`, facultatif) : avec la liste des personnes, un alias est compté avec sa personne dans chaque projet (même règle que l'onglet « Charge »),
   // donc entre projets ; la capacité partagée saisie sous un alias vaut pour la personne (`chooseCapacity`, par unité et par période, jamais additionnée).
   const resolver = personResolver(people);
@@ -167,7 +180,7 @@ export function computeSharedWorkload(
   const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
 
   const carriedNotes: string[] = [];
-  for (const { project, def, items, carried } of projects) {
+  for (const { project, def, items, carried, assignments, remaining } of projects) {
     const state = financeStateOf(def);
     const config = state.config?.workload;
     if (!config) {
@@ -181,8 +194,8 @@ export function computeSharedWorkload(
       continue;
     }
     status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
-    // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
-    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people, undefined, lateRule);
+    // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille ; BAO-5 étape 2 : avec ses affectations et ses restes à faire.
+    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people, assignments ?? undefined, remainingOf(remaining));
     for (const [alias, name] of detailed.grouped) grouped.set(alias, name);
     if (carried !== undefined) carriedNotes.push(carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
     const w = detailed.summary;
@@ -283,15 +296,13 @@ export function computeSharedWorkload(
       ...personNotes,
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
-      // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; les temps passés ne sont pas repris (D15 ouverte).
+      // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; BAO-5 étape 2 (D15) : et ses restes à faire.
       day !== null
-        ? `Seule la charge saisie des objets non terminés compte, en entier (les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici) : objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans l’onglet « Charge » du projet.`
+        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans l’onglet « Charge » du projet.`
         : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
       `Surcharge = charge de la période supérieure à la capacité partagée ${days === null ? 'saisie ici pour la ressource' : 'de la période : la capacité saisie ici pour la ressource, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
-      day !== null
-        ? 'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième), sauf pour un objet qui a des temps passés ou un reste à faire réestimé : l’onglet « Charge » compte son reste à faire, le portefeuille sa charge saisie.'
-        : 'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
+      'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
       'Ressource = valeur libre du champ, comparée à l’écriture exacte après suppression des espaces de bord, faute de comptes utilisateurs : un même nom dans plusieurs projets est additionné (homonymie possible) et des écritures voisines ne le sont pas ; les deux cas sont signalés.',
     ],
   };

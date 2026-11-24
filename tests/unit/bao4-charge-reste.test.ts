@@ -179,7 +179,7 @@ describe('BAO-4 relance 6 (R5-D1 b) — la charge partagée du portefeuille reç
     expect(tab.resources[0]!.unscheduled).toBe(10);
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
     expect(shared.explanations.join(' ')).toContain('avant le 06/10/2026 est compté « non planifié », comme dans l’onglet « Charge » du projet');
-    expect(shared.explanations.join(' ')).toContain('les temps passés et les restes à faire de l’onglet « Temps » ne sont pas repris ici');
+    expect(shared.explanations.join(' ')).toContain('un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire');
   });
 
   it('fin le jour même : planifiée ; sans le jour (absent, `null`, illisible) : résultat et phrases d’avant', () => {

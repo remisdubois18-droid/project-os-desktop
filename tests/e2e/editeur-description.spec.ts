@@ -494,32 +494,46 @@ test('relance 1 : ce qui est vu est ce qui est stocké — souligné dans un mot
   const dialog = await open(page, 'A-2');
   const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
   const linkDialog = page.getByRole('dialog', { name: 'Lien vers une adresse' });
+  const underlineButton = bar.getByRole('button', { name: 'Souligné', exact: true });
   const underlined = () => page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].filter((n) => n.children.length === 0 && getComputedStyle(n).textDecorationLine.includes("underline")).map((n) => n.textContent)') as Promise<string[]>;
+  const selected = () => page.evaluate('window.getSelection()?.toString() ?? ""') as Promise<string>;
+  // La sélection du DOM est lue par l'éditeur à l'événement `selectionchange` : on attend la sélection voulue, puis que cet événement soit passé (deux images), pour que Ctrl+U porte sur elle.
+  const selectionTaken = async (text: string) => {
+    await expect.poll(selected).toBe(text);
+    await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))');
+    expect(await selected()).toBe(text);
+  };
   await editorOf(dialog).click();
 
   // Ctrl+U sur « union » dans « réunion » : rien n'est souligné (`ré++union++` se relirait en texte).
   await page.keyboard.type('réunion');
   for (let k = 0; k < 5; k++) await page.keyboard.press('Shift+ArrowLeft');
+  await selectionTaken('union');
   await page.keyboard.press('Control+u');
-  expect(await underlined()).toEqual([]);
-  await expect(bar.getByRole('button', { name: 'Souligné', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(underlined).toEqual([]);
+  // Le bouton suit le vrai format : rien n'est souligné, « Souligné » n'est pas enfoncé.
+  await expect(underlineButton).toHaveAttribute('aria-pressed', 'false');
 
   // Ctrl+U sur « mot » et son espace finale : seul « mot » est souligné.
   await page.keyboard.press('End');
   await page.keyboard.type(' mot fin');
   for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowLeft');
   for (let k = 0; k < 4; k++) await page.keyboard.press('Shift+ArrowLeft');
+  await selectionTaken('mot ');
   await page.keyboard.press('Control+u');
-  expect(await underlined()).toEqual(['mot']);
+  await expect.poll(underlined).toEqual(['mot']);
 
   // Frappe soulignée de deux mots : l'espace entre eux reste soulignée pendant la frappe.
   await page.keyboard.press('End');
   await page.keyboard.type(' ');
   await page.keyboard.press('Control+u');
+  // Format en attente au curseur : le bouton le montre, et la frappe suivante le prend.
+  await expect(underlineButton).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.type('deux mots');
   await page.keyboard.press('Control+u');
+  await expect(underlineButton).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.type('.');
-  expect(await underlined()).toEqual(['mot', 'deux mots']);
+  await expect.poll(underlined).toEqual(['mot', 'deux mots']);
 
   // Lien posé juste après « ! » : une espace l'en sépare, il reste un lien.
   await page.keyboard.type(' Attention!');
@@ -540,7 +554,7 @@ test('relance 1 : ce qui est vu est ce qui est stocké — souligné dans un mot
 
   // Relu : la même mise en forme qu'avant l'enregistrement.
   const again = await open(page, 'A-2');
-  expect(await underlined()).toEqual(['mot', 'deux mots']);
+  await expect.poll(underlined).toEqual(['mot', 'deux mots']);
   await expect(editorOf(again).locator('.rich-editor-link')).toHaveText('x');
   await app.close();
 });

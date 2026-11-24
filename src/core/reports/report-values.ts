@@ -40,10 +40,13 @@ export function baselineGapLines(c: Pick<BaselineComparison, 'baseline' | 'chang
   return lines;
 }
 
-/** Totaux du budget lus au jour du point (aucun calcul nouveau). */
-export function budgetGapLine(b: ReportBudgetTotals, reportDate: string): string {
+/**
+ * Totaux du budget lus au jour du point (aucun calcul nouveau). `authorPartial` (COORD-FUITES-D268, relance 4, m6) : l'auteur du
+ * point ne lisait pas tout le projet — ses totaux sont ceux des lignes qu'il lisait, et la ligne le dit (sans rien nommer).
+ */
+export function budgetGapLine(b: ReportBudgetTotals, reportDate: string, authorPartial = false): string {
   const cur = b.currency ? ` ${b.currency}` : '';
-  return `Budget au ${formatDateFr(reportDate)} : prévu ${formatAmount(b.planned)}${cur}, engagé ${formatAmount(b.committed)}${cur}, réalisé ${formatAmount(b.actual)}${cur}`;
+  return `Budget au ${formatDateFr(reportDate)}${authorPartial ? ' (lignes que lisait l’auteur du point)' : ''} : prévu ${formatAmount(b.planned)}${cur}, engagé ${formatAmount(b.committed)}${cur}, réalisé ${formatAmount(b.actual)}${cur}`;
 }
 
 export interface ReportValuesInput {

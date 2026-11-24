@@ -193,7 +193,7 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
   return [
     { heading: 'Budget', columns: ['Mesure', 'Montant'], rows },
-    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
+    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte', a.message]) },
   ];
 }
 
@@ -304,11 +304,12 @@ function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
 
 /**
  * « Météo du projet » (étape E3) : les lignes de l'encart, par la règle du noyau de BAO-7 (`weatherCardText`, Demande
- * BAO-16-R2) : météo en mot et symbole, point (date et auteur), commentaire. Sans point, ou compte qui ne lit pas les points
- * (non demandé), la phrase de l'écran (l'encart, qui lit par `callIfAllowed`, rend alors aussi « aucun point »).
+ * BAO-16-R2) : météo en mot et symbole, point (date et auteur), commentaire. Sans point (`null`), « Aucun point
+ * d'avancement. » ; compte qui ne lit pas les points (section non demandée, `undefined`), la phrase « non lu » de la même
+ * règle, comme l'encart (BAO-7, relance D-267, constat n1 ; passage borné CH-153).
  */
 function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
-  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src ?? null).lines.map((l) => [l]) };
+  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src === undefined ? 'unread' : src).lines.map((l) => [l]) };
 }
 
 /**

@@ -652,6 +652,51 @@ titre avec U+202E refusé. *(Orchestrateur, moment A, D-267.)*
   relance 6 n'y touche pas. *(Orchestrateur, moment A, D-267.)*
 - BAO-19 (CH-136) : annonce P-6 pour D10. *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 (moment A, ORCH) : relance 8
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (relance 7 intégrée). Rien n'est construit
+ici. **Niveau 2**. *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-15, UC-18 (libellés des graphiques et des exports) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+### Drapeau de subdivision : au moins 3 étiquettes
+
+- **Constat (vérifié sur `2e4d14ff`)** : `hasInvisibleChar` (`src/core/domain/text.ts`) admet U+1F3F4 suivi de **1** à 6 étiquettes
+  puis U+E007F (`tags >= 1 && tags <= MAX_FLAG_TAGS`, l. 102 ; `MAX_FLAG_TAGS = 6`, l. 120 ; commentaire l. 69-71 « 1 à 6
+  étiquettes »). *(Orchestrateur, moment A, D-268.)*
+- **Règle (UTS #51)** : un drapeau de subdivision valide porte une région de deux lettres et au moins un caractère de subdivision,
+  donc **au moins 3 étiquettes**. Une ou deux étiquettes sont refusées. Correction : `tags >= 3` l. 102 et le commentaire
+  l. 69-71 (« 3 à 6 étiquettes ») ; `MAX_FLAG_TAGS` inchangé. *(Orchestrateur, moment A, D-268.)*
+- **U+20E3 hors d'une touche** (par exemple « a » U+20E3) reste **admis** : c'est une marque visible (catégorie Mn, pas un point de
+  code ignorable). Décision d'ORCH, réversible ; un essai témoin la fige. *(Orchestrateur, moment A, D-268.)*
+- Essai : `tests/unit/texte-invisibles.test.ts`. Le cas l. 112-113 admet aujourd'hui `'a'` (1 étiquette) : il passe aux refusés,
+  avec `'fr'` (2 étiquettes) ; `'fr7'` (3), `'fr75'`, `'usca'`, `'gbsct9'` restent admis ; titre de l'essai corrigé (« de 3 à 6 »).
+  Témoin : « a » U+20E3 et « Étape » U+20E3 admis. *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins deux)** : (1) `tags >= 2` (le cas `'fr'` rougit) ; (2) `tags >= 4` (le cas `'fr7'` rougit) ; (3) U+20E3
+  ajouté aux refusés (le témoin rougit). *(Orchestrateur, moment A, D-268.)*
+- Rejeu : les voisins de l'aide listés à la relance 7 (un seul vitest). *(Orchestrateur, moment A, D-268.)*
+
+### Fichiers attribués et passages bornés de la relance 8
+
+- Fichiers du chantier : `tests/unit/texte-invisibles.test.ts`, cette fiche. *(Orchestrateur, moment A, D-268.)*
+- Passage borné : `src/core/domain/text.ts` (`TECH.normalisation-texte`, COORD) : l. 69-71 et l. 102 seulement (CH-165). Rien
+  d'autre. *(Orchestrateur, moment A, D-268.)*
+- Chevauchements : aucun (aucune autre relance de la vague ne touche `text.ts`). *(Orchestrateur, moment A, D-268.)*
+- Relecture du moment C de la relance 8 : **niveau 1** (relecture de la relance du moment A, m9). *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ## Demandes au coordinateur
 
 - **BAO-16-D5 (session, 2026-11-20)** — encart « Budget » de l'écran (`src/renderer/features/finance/BudgetCockpitCard.tsx`,
@@ -752,6 +797,15 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
    ne vaut pas pour le compte rendu (D-262) ; aucun export du compte rendu n'est livré par BAO-16. Texte historique : le relevé cite « compte rendu en PDF et Excel » ; un compte rendu est un texte par
    sections. **Proposition appliquée en attendant** : pas de compte rendu en Excel (page web et Word seulement) ;
    Excel pour le tableau de bord et le portefeuille.
+
+5. **(Relance 6, D12, 2026-11-22) Emoji sans ZWJ refusés par la règle D-267 : faut-il les admettre ?** La règle admise
+   (ZWJ entre deux pictogrammes, U+FE0E et U+FE0F juste après un pictogramme, tout autre ignorable refusé) refusait encore
+   deux familles d'emoji courants : les touches (« 1 » U+FE0F U+20E3 : sélecteur après un chiffre, pas un pictogramme) et
+   les drapeaux de subdivision (U+1F3F4 suivi d'étiquettes U+E0030 à U+E007A puis U+E007F, ex. drapeau d'Angleterre ;
+   étiquettes ignorables). **Réponse reçue (D-267, réponse 5 du propriétaire) : « touches et tous les drapeaux ou autres
+   emoji »** ; lecture d'ORCH (5) : toute suite d'emoji bien formée selon UTS #51 est admise, drapeaux de subdivision bornés
+   à 6 étiquettes ; tout le reste reste refusé. **Appliquée en relance 7** (journal). La proposition de la relance 6 (les
+   garder refusés) est donc écartée.
 
 ## Journal
 
@@ -1505,3 +1559,164 @@ dans le composant (mutation « note figée sur la lecture anticipée ») n'est p
   (montant en euro, date, pourcentage, texte) ; le rendu des autres appelants (tableau de bord, portefeuille) ne change pas, essai
   d'égalité à l'octet à l'appui. CH-160. *(Orchestrateur, moment A, D-267.)*
 - La relance 6 de BAO-16 (D12, D9, D10, D11) ne touche ni l'un ni l'autre de ces passages. *(Orchestrateur, moment A, D-267.)*
+
+### 2026-11-22 — session BAO-16, relance 6 (D-267) : D12, D9, D10, D11 — sur `claude/bao-16-exports`
+
+Partie de `0e4d750c` (tête de `claude/scr-integration`). UC-15, UC-18 : aucun UC clos.
+
+- **D12 — fait.** `hasInvisibleChar(value, { tab?, lineBreaks? })` ajoutée à la fin de `src/core/domain/text.ts` (rien
+  d'existant modifié) : contrôles `\p{Cc}` (tabulation et U+000A / U+000D seulement avec l'option), U+2028, U+2029, marques et
+  isolats de direction, `\p{Default_Ignorable_Code_Point}`, `\p{Noncharacter_Code_Point}`, moitiés isolées. Règle des emoji
+  (D-267, réponse 1, lecture 1 et proposition d'ORCH) : ZWJ seulement entre deux pictogrammes, avec au plus un sélecteur
+  U+FE0E / U+FE0F ou un modificateur de teinte entre le premier et lui ; U+FE0E / U+FE0F seulement juste après un pictogramme.
+  `chart-svg.ts` importe l'aide, retire `INVISIBLE` et son commentaire ; phrase du refus inchangée ; le refus « caractère de
+  contrôle » (`CONTROL_CHARS`) reste avant. Copies listées dans la section de la relance : non touchées.
+- **D9 — fait.** `RisksCockpitCard.tsx` lit `risks.register` par `callIfAllowed` ; `null` → « Votre compte ne lit pas les
+  risques de ce projet. ». L'e2e `bao-16-tableau-de-bord` ne donne plus `'risks'` à Lou (commentaire retiré).
+- **D10 — fait.** `chart/model.ts` importe du noyau `chartValueText`, `CHART_MISSING`, `ChartTone`, `ChartUnit` ;
+  `valueText = chartValueText` (toujours exporté) ; `ChartTone` / `ChartUnit` réexportés ; `missingText` emploie
+  `CHART_MISSING` ; `tableRows` inchangé. Annonce P-6 écrite au journal de BAO-19 avant le premier commit.
+- **D11 — fait.** `bao-6-graphiques.test.ts` l. 18 importe du noyau ; réexport retiré de `BudgetCockpitChart.tsx` ;
+  `tests/unit-web/bao-16-graphique.test.ts` l. 102 lit `core.budgetCockpitChartModel`.
+
+**Écarts annoncés (à accepter ou refaire à la fusion)**
+- `chart-svg.ts` : l'import est ajouté à la ligne existante `import { plural } from '../domain/text';` (l. 30, juste hors de
+  la borne « l. 29 ») plutôt qu'en import double du même module.
+- `tests/unit-web/bao-16-graphique.test.ts` l. 65 : au lieu de `expect(core.budgetCockpitChartModel).toBe(core.budgetCockpitChartModel)`
+  (toujours vrai), la ligne vérifie `expect(screen).not.toHaveProperty('budgetCockpitChartModel')` : preuve que le réexport est
+  retiré ; l'emploi du noyau reste prouvé par la lecture de la source (l. 66-68).
+
+**Fichiers** : `src/core/domain/text.ts`, `src/core/documents/chart-svg.ts`, `src/renderer/features/risks/RisksCockpitCard.tsx`,
+`src/renderer/components/chart/model.ts`, `src/renderer/features/finance/BudgetCockpitChart.tsx`,
+`tests/unit/texte-invisibles.test.ts` (nouveau), `tests/unit/bao-16-graphique.test.ts` (cas D12), `tests/unit-web/bao-16-graphique.test.ts`
+(l. 65, 102), `tests/unit-web/bao-6-graphiques.test.ts` (l. 18), `tests/e2e/bao-16-tableau-de-bord.spec.ts` (l. 187-189),
+`docs/chantiers/BAO-19-AGILE.md` (annonce P-6), cette fiche.
+
+**Rouges d'abord (sortie relevée)**
+- `vitest tests/unit/texte-invisibles.test.ts tests/unit/bao-16-graphique.test.ts` : « Failed Tests 22 » (aide absente ; « titre
+  Équipe 👨‍👩‍👧: expected 'VALIDATION' to be 'accepté' »).
+- e2e `bao-16-tableau-de-bord` sans `'risks'` pour Lou : « 1 failed », refus reçu `[ "risks.register" ]`.
+
+**Verts**
+- `npm run typecheck` : sortie sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `vitest texte-invisibles, bao-16-graphique, text-normalisation, text-plural` : « Test Files 4 passed », « Tests 65 passed ».
+- `vitest unit-web/bao-6-graphiques, unit-web/bao-16-graphique` : « 2 passed », « Tests 64 passed ».
+- `vitest unit-web/bao-6-echarts-rendu, bao19-graphique-modele, bao19-textes, bao8-prevision-ecran` : « Tests 24 passed » ;
+  `raid-onglet, bao-16-disposition, ux-gains-rapides, m1-mots-ecrans` : « Tests 155 passed ».
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `bao-16-tableau-de-bord`,
+  `risks`, `cockpit`, `bao-6-graphiques` : « 6 passed (28.3s) » ; après les mutations, rebuild et `bao-16-tableau-de-bord` : « 2 passed ».
+
+**Mutations (une à la fois, fichier remis, chacune tuée)**
+1. ZWJ admis partout : 4 rouges (dont « ZWJ refusé entre deux lettres… »).
+2. Sélecteur admis après une lettre : 2 rouges.
+3. `Default_Ignorable_Code_Point` retiré : 3 rouges.
+4. `RisksCockpitCard` revenu à `call` (rebuild) : e2e « 1 failed », refus `risks.register`.
+5. `valueText` de l'écran différent du noyau : `unit-web/bao-16-graphique` « 2 failed » (« mêmes textes de valeurs que l’écran
+   pour chaque unité », « tableau équivalent… »).
+
+**Limites** : touches (« 1️⃣ ») et drapeaux de régions encore refusés (question 5) ; les autres copies locales restent à
+migrer une par une (liste de la relance, plus `backend/workspace/layout.ts`) ; pas de jsdom : la phrase `null` de l'encart des
+risques n'est pas rendue par un essai unitaire, elle est prouvée par l'e2e (aucun refus) et par lecture de la source.
+
+### 2026-11-22 — session BAO-16, relance 7 (D-267, réponse 5 ; m1, m3 ; demande D3 de BAO-8) — sur `claude/bao-16-exports`
+
+Partie de `e84f400d` (tête de la branche). UC-15, UC-18 : aucun UC clos.
+
+**Note sur l'historique (m1)** : le commit `723c5ef9` pris seul ne passait pas `npm run typecheck` (accès par index sur le
+tableau des caractères dans `hasInvisibleChar`, `noUncheckedIndexedAccess`) ; corrigé dans `e84f400d` (aide `at(k)` qui
+rend `''` hors du tableau). Seule la tête `e84f400d` est à intégrer.
+
+- **Emoji (D-267, réponse 5) — fait.** `hasInvisibleChar` (`src/core/domain/text.ts`) admet en plus : la touche
+  `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3 ; sans U+FE0F, la touche était déjà admise) ; le drapeau
+  de subdivision U+1F3F4, 1 à 6 étiquettes U+E0061-U+E007A ou U+E0030-U+E0039, U+E007F (`FLAG_TAG`, `MAX_FLAG_TAGS = 6`).
+  Paires d'indicateurs régionaux, teintes et ZWJ : inchangés (déjà admis). Toujours refusés : étiquette seule, après un
+  autre caractère que U+1F3F4, plus de 6, sans U+E007F, sans étiquette, U+E007F doublé, étiquette majuscule ou espace ;
+  U+FE0F après un chiffre sans U+20E3. Question 5 corrigée (réponse reçue, « drapeaux de subdivision »).
+  **Lecture de la décision** : la réponse 5 n'est pas encore écrite dans la ligne D-267 de `docs/DECISIONS.md` (ni sur
+  cette branche, ni sur `claude/scr-integration` à `0e4d750c`) ; appliquée d'après la relance 7 d'ORCH, à recopier par
+  l'orchestrateur.
+- **m3 — fait.** `tests/e2e/bao-16-tableau-de-bord.spec.ts` (après la ligne du budget, vers l. 200) : Lou voit « Votre compte
+  ne lit pas les risques de ce projet. » dans l'encart `[data-cockpit="risques"]` ; le relevé « aucun refus » qui suit couvre
+  toujours l'encart.
+- **Demande D3 de BAO-8 — faite.** `ScreenExportDialog` (`src/renderer/components/print/ScreenExportDialog.tsx`) reçoit
+  `formatDetails?: Partial<Record<ScreenExportFormat, string>>`, facultatif : le détail donné remplace celui de
+  `SCREEN_EXPORT_FORMATS_LABELS` pour ce format seul ; `ScreenExportButton` le transmet (props passées telles quelles).
+  Tableau de bord et portefeuille : inchangés (ils ne le passent pas). Le texte du détail du budget est à écrire par BAO-8.
+  Annonce écrite au journal de la fiche BAO-8.
+
+**Fichiers** : `src/core/domain/text.ts`, `tests/unit/texte-invisibles.test.ts` (7 cas ajoutés),
+`src/renderer/components/print/ScreenExportDialog.tsx`, `tests/unit-web/bao-16-export-detail-format.test.ts` (nouveau),
+`tests/e2e/bao-16-tableau-de-bord.spec.ts` (2 lignes), `docs/chantiers/BAO-8-BUDGET-COMPLET.md` (annonce, ajout seul),
+cette fiche.
+
+**Rouges d'abord (sortie relevée)**
+- `vitest tests/unit/texte-invisibles.test.ts` : « Tests 3 failed | 27 passed (30) » (« 1 FE0F 20E3: expected true to be
+  false » ; « "🏴󠁧󠁢󠁥󠁮󠁧󠁿": expected true to be false » ; « a: expected true to be false »). Les cas de refus passaient déjà.
+- `vitest tests/unit-web/bao-16-export-detail-format.test.ts` : « Tests 2 failed | 1 passed (3) » (« expected … to contain
+  '— classeur d’une feuille, montants en…' »).
+- e2e m3 : la phrase existait déjà (D9) ; l'essai est donc prouvé par mutation (ci-dessous, 5).
+
+**Verts**
+- `vitest tests/unit/texte-invisibles.test.ts` : « Tests 30 passed (30) » ; `vitest tests/unit-web/bao-16-export-detail-format.test.ts` :
+  « Tests 3 passed (3) ».
+- Appelants et voisins de l'aide, un seul vitest : `texte-invisibles`, `text-plural`, `t10-recherche-domaine`, `core-domain`,
+  `text-normalisation`, `unit/bao-16-graphique`, `connectors-policy`, `aud-5-pluriels-serveur`, `aud-3-pluriels`,
+  `unit-web/bao-6-graphiques`, `unit-web/bao-16-graphique`, `integration/e-methode-assistant`, `integration/bao-16-tableau-de-bord` :
+  « Test Files 13 passed (13) », « Tests 225 passed (225) ».
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-16-tableau-de-bord.spec.ts` :
+  « 2 passed (11.5s) ».
+
+**Mutations (une à la fois, fichier remis, chacune tuée)**
+1. `MAX_FLAG_TAGS = 7` : 1 rouge (plus de 6 étiquettes).
+2. `tags >= 0` : 1 rouge (U+1F3F4 U+E007F sans étiquette).
+3. U+FE0F admis après un chiffre sans U+20E3 : 1 rouge (« "1️": expected false to be true »).
+4. U+E007F non exigé : 1 rouge (drapeau sans fin).
+5. Étiquettes majuscules admises (U+E0041 à U+E007A) : 1 rouge.
+6. Drapeau admis après toute base suivie d'une étiquette : 2 rouges (étiquette après une lettre, après un autre pictogramme).
+7. Phrase de `RisksCockpitCard` changée (rebuild) : e2e « 1 failed » (« locator('[data-cockpit="risques"]') … toContainText »).
+   Fichier remis, `git diff` vide, rebuild 0.
+
+**Limites** : ZWJ après une touche ou un drapeau de subdivision (suites rares, hors de la demande) reste refusé ; les autres
+copies locales des caractères invisibles restent à migrer une par une ; suite vitest complète non rejouée ; Windows non
+vérifié.
+
+### 2026-11-23 — session BAO-16, relance 8 (D-268 ; CH-165) — sur `claude/bao-16-exports`
+
+**UC** : UC-15, UC-18 (libellés) ; aucun UC clos. Niveau 2. Départ : `374a9479` (`claude/scr-integration`).
+
+**Fait**
+- `src/core/domain/text.ts` (passage borné CH-165, l. 69 et 102 seulement) : un drapeau de subdivision exige au moins 3
+  étiquettes (`tags >= 3`, `MAX_FLAG_TAGS` inchangé) ; commentaire « 3 à 6 étiquettes ». Aucune seconde implémentation (CH-12).
+- `tests/unit/texte-invisibles.test.ts` : cas « 3 à 6 » (`fr7`, `fr75`, `usca`, `gbsct9` admis) ; nouveau cas « 1 ou 2
+  étiquettes refusé » (`a`, `fr`) ; témoin U+20E3 hors touche admis (« a » et « Étape » + U+20E3).
+
+**Rouge d'abord** : `vitest tests/unit/texte-invisibles.test.ts` : « 1 failed | 31 passed (32) » (« a: expected false to be true »).
+Le témoin U+20E3 passait déjà (comportement conservé, attendu).
+
+**Verts**
+- `texte-invisibles` : « Tests 32 passed (32) ».
+- Voisins de la relance 7 (13 fichiers, un seul vitest) : « Test Files 13 passed (13) », « Tests 227 passed (227) ».
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+
+**Mutations (fichier remis après chacune, chacune tuée)**
+1. `tags >= 2` : 1 rouge (cas `fr`). 2. `tags >= 4` : 1 rouge (cas `fr7`). 3. U+20E3 ajouté aux refusés : 2 rouges (touches, témoin).
+
+**Limites** : e2e non rejoués (aucun parcours de l'écran touché) ; suite vitest complète non rejouée ; `npm ci --ignore-scripts`
+exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne montre aucun changement de verrou).
+
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : passage borné **CH-170** de BAO-8 (étape 4, sous-étape 4a) sur
+  `src/core/documents/dashboard-print.ts` : dans le tableau des alertes du budget (l. 196), le libellé « Dépassement à expliquer »
+  pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil d'alerte » ; rien d'autre. Les essais du tableau de bord sont rejoués
+  par BAO-8. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-213** de BAO-8 (sous-étape 4a, relance 1 ; prolonge CH-170)
+  sur `src/core/documents/dashboard-print.ts` : dans le tableau des alertes du budget (l. 196), le libellé d'une alerte de dépassement
+  est lu par `kind` dans l'aide de libellé exportée par `src/core/finance/budget-export.ts` (« Dépassement à expliquer » pour
+  `paid_overrun`, « Dépassement du commandé » pour la valeur nouvelle `paid_overrun_optional`) ; « Seuil d'alerte » et « Dépassement »
+  inchangés pour les autres alertes ; rien d'autre. Les essais du tableau de bord (`bao-16-*`) et `bao8-classeur-egalite` sont rejoués
+  par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-224** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») sur
+  `src/core/documents/portfolio-print.ts` l. 80 : colonnes « Budget commandé » et « Budget payé » au lieu de « Budget engagé » et « Budget
+  réalisé » ; rien d'autre. Les essais de l'export du portefeuille sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*

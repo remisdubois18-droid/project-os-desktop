@@ -27,7 +27,7 @@ import type { BudgetSummary } from '../contracts/api/finance';
 import { PosError } from '../contracts/errors';
 import { wrapLabel } from '../diagrams/svg-writer';
 import { CONTROL_CHARS } from '../domain/board-print';
-import { plural } from '../domain/text';
+import { hasInvisibleChar, plural } from '../domain/text';
 import { formatAmount } from '../finance/format';
 import { escapeXml } from './xml';
 
@@ -100,13 +100,11 @@ function list(value: unknown, what: string, min: number, max: number): unknown[]
 /** Balise ou fin de section CDATA dans un libellé : refusées (le texte serait sinon lu comme du balisage s'il fuyait). */
 const MARKUP = /<[A-Za-z!/?]|]]>/;
 /**
- * Caractères invisibles ou trompeurs d'un libellé (relance 3, m2), en plus des contrôles C0 et C1 et des séparateurs
- * U+2028 et U+2029 (`CONTROL_CHARS`, règle du noyau, importée) : marques et isolats de direction (U+061C, U+200E, U+200F,
- * U+202A à U+202E, U+2066 à U+2069, comme `domain/project-relay.ts`), largeur nulle (U+200B à U+200D, U+2060, U+FEFF, comme
- * `domain/board-paste.ts`), non-caractères U+FFFE et U+FFFF et moitiés isolées de paire (comme `documents/xml.ts`). Aucune
- * aide commune du noyau ne réunit encore ces familles : Demande BAO-16-D12 ; cette liste en tient lieu en attendant.
+ * Caractères invisibles ou trompeurs d'un libellé : contrôles C0 et C1 et séparateurs U+2028 et U+2029 d'abord
+ * (`CONTROL_CHARS`, message propre), puis l'aide commune du noyau `hasInvisibleChar` (`domain/text.ts`, Demande BAO-16-D12,
+ * D-267) : direction, ignorables, non-caractères, moitiés isolées ; emoji composés admis (ZWJ entre deux pictogrammes,
+ * sélecteur de variante juste après un pictogramme, D-267 réponse 1).
  */
-const INVISIBLE = /[\u061c\u200b-\u200f\u2060\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
 /** Libellé court : texte non vide, sans contrôle ni caractère invisible, sans balise ni `]]>`, au plus `max` signes. Le message ne recopie jamais le texte. */
 function label(value: unknown, what: string, max: number = CHART_LIMITS.maxLabelSigns): string {
@@ -114,7 +112,7 @@ function label(value: unknown, what: string, max: number = CHART_LIMITS.maxLabel
   if (value.trim() === '') refuse(`${what} : texte vide.`);
   if (Array.from(value).length > max) refuse(`${what} : plus de ${max} signes.`);
   if (CONTROL_CHARS.test(value)) refuse(`${what} : caractère de contrôle.`);
-  if (INVISIBLE.test(value)) refuse(`${what} : caractère invisible ou de sens d’écriture.`);
+  if (hasInvisibleChar(value)) refuse(`${what} : caractère invisible ou de sens d’écriture.`);
   if (MARKUP.test(value)) refuse(`${what} : balise refusée.`);
   return value;
 }

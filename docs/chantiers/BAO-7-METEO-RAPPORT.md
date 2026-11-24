@@ -490,6 +490,13 @@ nommé reste rouge sur la branche (relevé : suite complète après l'étape 2, 
 - **BAO-7-D13** — guide `docs/guide/07-portefeuille.md` : paragraphe « Météo » non écrit (colonne non livrée, D5) ; à écrire
   avec la colonne.
 
+- **BAO-7-D14 (relance D-267, constat n1)** — `tests/integration/bao-16-tableau-de-bord.test.ts` (fichier de BAO-16, non attribué
+  à BAO-7) fige l'ancien défaut : l. 530 et l. 559, `toEqual([[WEATHER_CARD_EMPTY]])` pour un fichier où la section `weather`
+  n'est pas lue, à remplacer par `toEqual([[WEATHER_CARD_UNREAD]])` (import l. 21 : ajouter `WEATHER_CARD_UNREAD`) ; titres des
+  deux essais l. 516 et l. 551 : « la phrase de l’écran » (partie « section non demandée » / « phrase de l’écran ») devient « la phrase « non lu » ». La l. 518 (section lue, aucun
+  point) reste `WEATHER_CARD_EMPTY`. Rouge sans elle : `Tests 2 failed | 32 passed (34)`, reçu « Votre compte ne lit pas la
+  météo de ce projet. » au lieu de « Aucun point d'avancement. » (c'est la correction demandée).
+
 Hors BAO-7 (constaté, non corrigé) : `tests/unit/one-wasm-component.test.ts`, `one-wasm-parity.test.ts`,
 `tests/integration/documents-one.test.ts`, `tests/integration/formats-pieces.test.ts`, `tests/unit/formats-pieces.test.ts`,
 `tests/unit/formats-matrix.test.ts` échouent dans ce conteneur faute du composant OneNote préparé (`build/one/…/manifest.json`
@@ -767,3 +774,93 @@ lancées.
   `SendByMail`) et une section « Phrase d'envoi du compte rendu (projet) » placée après `</section>` de `comm-main`, avant la
   fermeture de `<div className="comm">` (bloc `send-mail-phrase-row`, toute la largeur). Ni l'en-tête, ni la rangée de « Copier »,
   ni l'ouverture de l'onglet sur un texte (D6) ne sont touchés. Branche `claude/bao-9-envoi-courriel`.
+- 2026-11-22 — **Relance D-267 (moment A, ORCH), constat n1** : branche `claude/bao-7-meteo-rapport`, partie de
+  `claude/scr-integration` à `0e4d750`. Seule cette section.
+  - **UC servis** : UC-15 (encart « Météo du projet » et son export). Aucun UC clos.
+  - **Fait, point par point** : (1) `src/core/reports/weather.ts` : `WEATHER_CARD_UNREAD = 'Votre compte ne lit pas la météo de
+    ce projet.'`, variante `{ kind: 'unread', lines: [WEATHER_CARD_UNREAD] }` de `WeatherCardText`, rendue par
+    `weatherCardText('unread')` (valeur à part, choix de la session) ; « vide » et « point » inchangés. (2)
+    `ReportsCockpitCard.tsx` : lecture `loadWeatherCard(projectId)` qui décide « non lu » **avant** l'appel par
+    `permissionFor('report.latest', projectId)` (≠ `'yes'`, `partial` compris → `{ read: false }`, aucun appel) ; sinon
+    `{ read: true, latest }` par `callIfAllowed` (`null` : aucun point). L'encart rend la phrase de la règle du noyau ; le
+    bouton « Points d'avancement » n'est montré qu'une fois la lecture permise. (3) `dashboard-print.ts`, `weatherTable`
+    seulement (passage borné CH-153) : `undefined` (section non lue) → `weatherCardText('unread')` ; `null` → « Aucun point
+    d'avancement. ».
+  - **Fichiers** : `src/core/reports/weather.ts` (l. 25-69, plage attribuée l. 25-58 allongée par les lignes ajoutées), `src/renderer/features/reports/ReportsCockpitCard.tsx`,
+    `src/core/documents/dashboard-print.ts` (`weatherTable` et son commentaire), `tests/unit/bao-7-meteo.test.ts` (1 essai),
+    `tests/unit-web/bao-7-meteo-ecrans.test.ts` (données `{ read: true, … }`, 1 essai « non lu »),
+    `tests/unit-web/bao-7-meteo-non-lu.test.ts` (nouveau : lecture d'après le droit, phrase venue du noyau),
+    `tests/unit/bao-16-meteo-marches.test.ts` (passage CH-153), `tests/e2e/bao-7-meteo.spec.ts` (compte « Bob » en équipe :
+    `projects.get` + groupe `items`, sans le groupe des points), cette fiche.
+  - **Écart à signaler** : dans `bao-16-meteo-marches.test.ts`, l'essai existant « aucun point, ou compte qui ne lit pas les
+    points » affirmait `doc(base)` (section non lue) = « Aucun point d'avancement. », c'est-à-dire le défaut : il est scindé en
+    « aucun point » (inchangé) et « section non lue » (nouveau, « non lu »). Ce n'est donc pas un pur ajout.
+  - **Rouge d'abord** : `npx vitest run tests/unit/bao-7-meteo.test.ts tests/unit/bao-16-meteo-marches.test.ts
+    tests/unit-web/bao-7-meteo-ecrans.test.ts tests/unit-web/bao-7-meteo-non-lu.test.ts` : `Test Files 4 failed (4)`,
+    `Tests 8 failed | 33 passed (41)`. e2e sur l'ancien encart (fichier remis à `0e4d750`, reconstruit) : `1 failed`,
+    « Expected substring: "Votre compte ne lit pas la météo de ce projet." Received string: "Météo du projetAucun point
+    d’avancement.Points d’avancement" » (l. 123).
+  - **Vert** : même commande : `Tests 41 passed (41)`. `npx vitest run tests/unit/bao-7-*.test.ts tests/unit-web/bao-7-*.test.ts
+    tests/unit/bao-16-meteo-marches.test.ts` : `Test Files 7 passed (7)`, `Tests 64 passed (64)`. `npm run typecheck` : sans
+    erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `node scripts/build.mjs` puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-meteo.spec.ts` : `1 passed (5.6s)`.
+  - **Intégration `bao-16-tableau-de-bord` rejouée** : `Tests 2 failed | 32 passed (34)` — l. 530 et 559 figent l'ancien
+    « Aucun point d'avancement. » pour une section non lue ; reçu « Votre compte ne lit pas la météo de ce projet. ». Fichier
+    de BAO-16 non touché : demande **BAO-7-D14**.
+  - **Mutations tuées (4)** : (1) décision « non lu » retirée (le `null` de l'appel devient « aucun point ») : 3 rouges ; (2)
+    `weatherCardText(src ?? null)` dans l'export : 1 rouge ; (3) phrase « non lu » écrite en dur à l'écran : 1 rouge (la
+    règle du noyau est remplacée dans l'essai) ; (4) bouton « Points d'avancement » toujours montré : 2 rouges.
+  - **Limites** : si le droit change entre `permissionFor` et l'appel, `callIfAllowed` rend `null`, lu « aucun point »
+    (fenêtre très courte, réparée au rechargement suivant). Pendant le chargement, le bouton n'est pas montré. L'export du
+    tableau de bord n'est pas rejoué en e2e (couvert par l'essai unitaire et l'intégration). Suite complète non relancée.
+    `npm ci` lancé (modules absents du conteneur ; lockfile inchangé, aucune dépendance nouvelle).
+  - **Demandes / questions** : BAO-7-D14 ci-dessus. Aucune question au propriétaire.
+
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH)** : passage borné **CH-169** de BAO-8 (étape 4, sous-étape 4a) sur
+  `src/renderer/features/portfolio/IndicatorsPanel.tsx`, où BAO-7 a un accord pour sa colonne « Météo » : dans la cellule du budget
+  seulement (l. 245-259), une marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand une alerte du budget est
+  reconnue par `isPaidOverrunAlert` (D-270, réponse 11). Aucune autre ligne ; la colonne « Météo » n'est pas touchée. *(Orchestrateur, moment A, D-269 et D-270.)*
+  Reprise (contre-relecture) : la marque est reconnue par la donnée `PortfolioBudget.paidOverrunToExplain` (`b.paidOverrunToExplain`),
+  jamais par le texte des alertes ; elle n'est livrée qu'avec CH-171 (filtre du portefeuille, coordination). *(Orchestrateur, moment A, D-269 et D-270.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 3, point D9 ; passage borné CH-189)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, choix de la coordination), la branche `claude/coord-fuites-d268` modifie
+  `src/backend/modules/reports/service.ts` en **deux lignes** et y ajoute une aide privée : les totaux du budget gardés avec un
+  point (`full()`, rendus par `report.get`) et la ligne d'écart du budget (`contextOf`, lue par `report.latest`, l'export Word et
+  le diaporama) ne sont plus rendus qu'à un compte qui lit **tout le projet** (`readsStoredBudget` : `finance.budget` **et**
+  `items.list` accordés sur le projet, décisions à blanc). Avant, « Lire le budget » suffisait : un lecteur partiel du budget
+  relisait les totaux du projet entier pris par le créateur du point. Rien d'autre du fichier ne change ; aucun contrat ni forme
+  de réponse ne change (`budget: null` et `gaps` sans ligne de budget existaient déjà). Essais :
+  `tests/integration/coord-d268-relance2-budget.test.ts` (« D9 »). Conséquence pour l'écran : la section « budget » demandée par
+  `ReportsTab.tsx` reste vide pour un lecteur partiel. *(Session COORD-FUITES-D268, relance 3.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 4, point m6 ; passage borné CH-201)**. Sur consigne d'ORCH
+  (relecture de la relance 2, m6), deux fichiers de BAO-7 sont modifiés sur la branche `claude/coord-fuites-d268`, et seulement
+  ceci : (1) `src/core/reports/report-values.ts` — `budgetGapLine` reçoit un troisième paramètre facultatif `authorPartial` ;
+  vrai, la ligne devient « Budget au JJ/MM/AAAA (lignes que lisait l'auteur du point) : prévu …, engagé …, réalisé … » ; faux ou
+  absent, la ligne est inchangée ; (2) `src/backend/modules/reports/service.ts` — `contextOf` passe `cur.scope !== null` (portée
+  gardée avec le cliché : l'auteur ne lisait pas tout le projet). La ligne est lue par `report.latest` (écran), l'export Word et
+  le diaporama, par ce seul chemin. Rien n'est stocké en plus ; le contrat `report.record` ne change pas. Essai :
+  `tests/integration/coord-d268-relance4-budget.test.ts` (« m6 »). Le guide (`docs/guide/15-communications.md` l. 289) ne dit
+  pas cette mention : à compléter par BAO-7. *(Session COORD-FUITES-D268, relance 4.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 5, points Bq2, m1 et m5 ; passage borné CH-206)**. Sur consigne d'ORCH
+  (règle des fuites de D-267, aucun droit changé), `src/backend/modules/reports/service.ts` change en quatre endroits :
+  (1) `readsStoredBudget` — les totaux du budget gardés avec un point et sa ligne d'écart ne sont rendus qu'à un compte qui a
+  « Lire le budget », la liste des éléments du projet **et** qui lit chaque élément du projet, supprimés compris (aide privée
+  nouvelle `readsEachItem`, décisions à blanc d'`items.get`) ; (2) `create` — la portée gardée avec le cliché n'est « tout le
+  projet » (`null`) que si l'auteur lit chaque élément vivant, sinon les types des éléments qu'il lit ; (3) `storedSnapshot` rend
+  `scopeKnown` (faux pour un point d'ancienne forme ou illisible) ; (4) `contextOf` — la mention « lignes que lisait l'auteur du
+  point » n'est écrite que si la portée est connue et partielle. Aucun champ de contrat ajouté ; essais :
+  `tests/integration/coord-d268-relance5-budget.test.ts`. *(Session COORD-FUITES-D268, relance 5.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, moment A, ORCH)** : passage borné **CH-213** de BAO-8 (sous-étape 4a, relance 1 ; prolonge CH-170)
+  sur `src/core/documents/dashboard-print.ts` (fichier de BAO-16, où BAO-7 tient le passage CH-153, cas « non lu » de la météo) : dans
+  le tableau des alertes du budget (l. 196), le libellé d'une alerte de dépassement est lu par `kind` (« Dépassement à expliquer » pour
+  `paid_overrun`, « Dépassement du commandé » pour `paid_overrun_optional`) ; rien d'autre, aucune ligne de la météo. Les essais du
+  tableau de bord sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passages bornés **CH-223** et **CH-225** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de
+  l'outil » : « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget). **CH-223** —
+  `src/renderer/features/portfolio/IndicatorsPanel.tsx` (où vous tenez un accord pour la colonne « Météo ») : l. 249 et 255-256, les mots
+  du budget seulement ; rien d'autre, aucune ligne de la météo. **CH-225** — `src/core/reports/report-values.ts` l. 49 (ligne d'écart du
+  budget du point de suivi : « prévu …, commandé …, payé … ») et `docs/guide/15-communications.md` l. 289 (« totaux prévu, commandé et payé
+  du budget »), les mots seulement ; un point déjà gardé garde ses totaux. Votre essai `tests/unit/bao-7-depuis.test.ts` l. 94 rougira pour
+  cette raison voulue : il n'est pas modifié par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*

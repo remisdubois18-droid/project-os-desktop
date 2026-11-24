@@ -123,7 +123,8 @@ describe('import Access : dossier de lecture resté et erreur qui n’est pas un
     expect(err!.message).toContain(READ_LEFTOVER);
     if (c.code === 'INTERNAL') {
       expect(err!.message, 'message natif jamais montré').not.toContain('database or disk is full');
-      expect(journalHolds(original), 'erreur d’origine au journal du poste').toBe(true);
+      // COORD-FUITES-D268, relance 2, D14 : la sortie d'erreur ne porte plus le message ni la pile d'une erreur INTERNAL.
+      expect(journalHolds(original), 'erreur d’origine absente de la sortie d’erreur (D14)').toBe(false);
     }
     expect(left()).toHaveLength(1);
     expect(await app.call('items.list', { projectId })).toEqual([]);
@@ -138,7 +139,8 @@ describe('import Access : dossier de lecture resté et erreur qui n’est pas un
     expect(err!.message.startsWith(`${INTERNAL_MESSAGE} `)).toBe(true);
     expect(err!.message).toContain(READ_LEFTOVER);
     expect(err!.message).not.toContain('disk I/O error');
-    expect(journalHolds(original)).toBe(true);
+    // COORD-FUITES-D268, relance 2, D14 : la sortie d'erreur ne porte plus le message ni la pile d'une erreur INTERNAL.
+    expect(journalHolds(original)).toBe(false);
     expect(left()).toHaveLength(1);
   }, 90_000);
 

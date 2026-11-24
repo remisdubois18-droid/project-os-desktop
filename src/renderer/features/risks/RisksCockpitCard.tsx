@@ -3,8 +3,8 @@
  * niveau écrit, issus du même calcul que le registre (`risks.register`, sélection « ouverts »).
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { LevelTag } from './RisksTab';
@@ -14,8 +14,16 @@ const MAX = 5;
 
 export function RisksCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
+  // `callIfAllowed` : un compte sans droit sur les risques n'appelle pas `risks.register`, donc aucun refus inscrit (D9, D-267).
+  const reg = useQuery(() => callIfAllowed('risks.register', { projectId: ctx.project.id, scope: 'open' }, ctx.project.id), [ctx.project.id], concerns);
   const r = reg.data;
+  if (r === null) {
+    return (
+      <DashboardCard title="Risques principaux" testId="risques">
+        <p className="muted small">Votre compte ne lit pas les risques de ce projet.</p>
+      </DashboardCard>
+    );
+  }
   if (!r) {
     return (
       <DashboardCard title="Risques principaux" testId="risques">

@@ -20,13 +20,24 @@
  *
  * `sheetNameOf` et `cutAt` vivent ici (déplacés d'`export-view.ts`, qui les réexporte : le noyau ne peut pas importer le
  * backend).
+ *
+ * Cellules typées (BAO-8, CH-160, D-267 réponse 2 ; option **additive**) : l'appelant peut donner, à côté du document, la
+ * valeur typée de certaines cellules de ses tableaux (`PrintWorkbookTyped`) : un montant est écrit comme un **nombre** au
+ * format de la devise donnée, une date comme une **date** (numéro de série, format `jj/mm/aaaa`), un pourcentage comme un
+ * **pourcentage** (fraction, format `0,00 %`), un nombre (nombre de lignes, année, criticité : relance 1 de l'étape 2,
+ * m2) comme un **nombre** au style général ; toute autre cellule reste le texte du document. Le PDF garde le texte mis
+ * en forme de la même cellule (un seul `PrintDocument`). Les styles sont écrits ici (`xl/styles.xml` propre à l'option) ;
+ * la valeur est écrite par `editSheetXml` (zone CF, inchangée), qui garde le style d'une cellule déjà présente : la feuille
+ * de départ porte donc des cellules vides stylées aux places typées. **Sans l'option, le classeur est le même à l'octet**
+ * qu'avant elle (`tests/unit/bao8-classeur-egalite.test.ts`). Une date invalide reste du texte ; un nombre non fini est
+ * refusé (`VALIDATION`).
  */
-import { editSheetXml, minimalWorkbook } from '../connectors/xlsx-sheet';
+import { dateToSerial, editSheetXml, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { MAX_CELL_CHARS } from '../spreadsheets/ods';
 import { chartTable, checkChartModel } from './chart-svg';
 import { PRINT_HTML_LIMITS, type PrintDocument, type PrintTable } from './print-html';
-import { xmlSafeText } from './xml';
+import { escapeXml, xmlSafeText } from './xml';
 
 /**
  * Nom de feuille accepté par les tableurs : 31 caractères au plus, sans `[ ] : * ? / \` ni caractère interdit par XML 1.0
@@ -61,6 +72,54 @@ export interface PrintWorkbook {
   ignoredFigures: number;
 }
 
+/**
+ * Valeur typée d'une cellule (option CH-160) : montant, pourcentage (fraction : 0,25 = 25 %), date `AAAA-MM-JJ`, nombre
+ * (style général, sans format : un nombre de lignes, une année, une criticité).
+ */
+export type PrintWorkbookCell = { kind: 'amount'; value: number } | { kind: 'percent'; value: number } | { kind: 'date'; value: string } | { kind: 'number'; value: number };
+
+/**
+ * Option des cellules typées : pour chaque tableau de `doc.tables` (même rang), chaque ligne et chaque colonne, la valeur
+ * typée ou `null` / absent (le texte du document). Les tableaux des figures ne sont jamais typés.
+ */
+export interface PrintWorkbookTyped {
+  /** Devise des montants (symbole ou code : « € », « EUR », « CHF »), écrite dans leur format. */
+  currency: string;
+  tables: ReadonlyArray<ReadonlyArray<ReadonlyArray<PrintWorkbookCell | null | undefined> | undefined> | undefined>;
+}
+
+/**
+ * Format Excel d'un montant dans la devise donnée : `#,##0.00\ "€"` (séparateurs selon la langue du tableur). Guillemets,
+ * barres obliques inverses et caractères de contrôle retirés de la devise (jamais un format cassé) ; sans devise : nombre seul.
+ */
+export function amountFormatCode(currency: string): string {
+  const unit = currency.replace(/["\\\u0000-\u001F\u007F]/g, '').trim().slice(0, 20);
+  return unit ? `#,##0.00\\ "${unit}"` : '#,##0.00';
+}
+
+/** Index des styles de l'option (`cellXfs`) : 0 sans format (style général, celui d'un nombre), puis montant, date, pourcentage. */
+const TYPED_STYLE = { number: 0, amount: 1, date: 2, percent: 3 } as const;
+
+/** `xl/styles.xml` de l'option : les trois formats (montant dans la devise, date, pourcentage) après le style de base. */
+function typedStylesXml(currency: string): string {
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const xf = (numFmtId: number) => `<xf numFmtId="${numFmtId}" fontId="0" fillId="0" borderId="0" xfId="0"${numFmtId ? ' applyNumberFormat="1"' : ''}/>`;
+  return `${head}<styleSheet xmlns="${main}"><numFmts count="2"><numFmt numFmtId="164" formatCode="${escapeXml(amountFormatCode(currency))}"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${xf(0)}${xf(164)}${xf(165)}${xf(10)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+}
+
+/** Lettres d'une colonne (0 → A, 26 → AA). */
+function columnName(col: number): string {
+  let n = col + 1;
+  let out = '';
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    out = String.fromCharCode(65 + m) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
 /** Tableaux des figures « graphique » (valeurs du graphique ; modèle revalidé). Les schémas n'en donnent aucun. */
 function chartFigureTables(doc: PrintDocument): PrintTable[] {
   if (!Array.isArray(doc.figures)) return [];
@@ -71,26 +130,78 @@ function chartFigureTables(doc: PrintDocument): PrintTable[] {
   });
 }
 
-/** Lignes de la feuille pour `doc` (fonction pure ; cellules non raccourcies). */
-export function printWorkbookRows(doc: PrintDocument): string[][] {
+/**
+ * Lignes de la feuille et, pour chaque ligne d'un tableau de `doc.tables`, son rang dans la feuille (`at[tableau][ligne]`,
+ * à partir de 0). Disposition unique, partagée par le texte et l'option typée.
+ */
+function layoutRows(doc: PrintDocument): { lines: string[][]; at: number[][] } {
   const lines: string[][] = [[doc.title]];
+  const at: number[][] = [];
   if (doc.subtitle) lines.push([doc.subtitle]);
-  for (const t of [...doc.tables, ...chartFigureTables(doc)]) {
+  [...doc.tables, ...chartFigureTables(doc)].forEach((t, ti) => {
+    const here: number[] = [];
+    if (ti < doc.tables.length) at.push(here);
     lines.push([]);
     if (t.heading) lines.push([t.heading]);
     if (t.rows.length === 0) {
       lines.push([PRINT_WORKBOOK_EMPTY]);
-      continue;
+      return;
     }
     lines.push([...t.columns]);
-    for (const r of t.rows) lines.push(t.columns.map((_, i) => r[i] ?? ''));
-  }
+    for (const r of t.rows) {
+      here.push(lines.length);
+      lines.push(t.columns.map((_, i) => r[i] ?? ''));
+    }
+  });
   lines.push([], [doc.footer]);
-  return lines;
+  return { lines, at };
 }
 
-/** Classeur `.xlsx` d'une feuille pour `doc` ; `sheetName` : nom de la feuille (par défaut le titre du document). */
-export function printWorkbook(doc: PrintDocument, sheetName?: string): PrintWorkbook {
+/** Lignes de la feuille pour `doc` (fonction pure ; cellules non raccourcies). */
+export function printWorkbookRows(doc: PrintDocument): string[][] {
+  return layoutRows(doc).lines;
+}
+
+/**
+ * Valeurs typées placées dans la feuille (option CH-160) : rang de ligne → colonne → valeur écrite (nombre, ou date en
+ * texte `AAAA-MM-JJ` que `editSheetXml` écrit en numéro de série grâce au style de date) et style. Date invalide : rien
+ * (la cellule reste le texte du document). Nombre non fini : refus.
+ */
+function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkbookTyped): Map<number, Map<number, { value: number | string; style: number }>> {
+  const out = new Map<number, Map<number, { value: number | string; style: number }>>();
+  doc.tables.forEach((t, ti) => {
+    const table = typed.tables[ti];
+    if (!table) return;
+    t.rows.forEach((_, ri) => {
+      const row = table[ri];
+      if (!row) return;
+      t.columns.forEach((__, ci) => {
+        const cell = row[ci];
+        if (!cell) return;
+        let value: number | string;
+        if (cell.kind === 'date') {
+          if (typeof cell.value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(cell.value) || dateToSerial(cell.value, false) === null) return;
+          value = cell.value;
+        } else {
+          if (typeof cell.value !== 'number' || !Number.isFinite(cell.value)) {
+            throw new PosError('VALIDATION', `Export Excel impossible : un montant, un pourcentage ou un nombre n’est pas un nombre fini (tableau ${ti + 1}, ligne ${ri + 1}).`);
+          }
+          value = cell.value;
+        }
+        const line = at[ti]![ri]!;
+        if (!out.has(line)) out.set(line, new Map());
+        out.get(line)!.set(ci, { value, style: TYPED_STYLE[cell.kind] });
+      });
+    });
+  });
+  return out;
+}
+
+/**
+ * Classeur `.xlsx` d'une feuille pour `doc` ; `sheetName` : nom de la feuille (par défaut le titre du document) ; `typed` :
+ * option des cellules typées (CH-160) — absente, le classeur est celui d'avant l'option, à l'octet.
+ */
+export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: PrintWorkbookTyped): PrintWorkbook {
   const charts = chartFigureTables(doc);
   const count = [...doc.tables, ...charts].reduce((n, t) => n + t.rows.length, 0);
   if (count > PRINT_WORKBOOK_MAX_ROWS) {
@@ -101,15 +212,30 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string): PrintWork
     );
   }
   let truncated = 0;
-  const rows = printWorkbookRows(doc).map((r) =>
-    r.map((c) => {
+  const layout = layoutRows(doc);
+  const placed = typed ? typedPlacements(doc, layout.at, typed) : null;
+  const rows: (string | number)[][] = layout.lines.map((r, li) =>
+    r.map((c, ci) => {
+      const v = placed?.get(li)?.get(ci);
+      if (v) return v.value;
       if (c.length <= MAX_CELL_CHARS) return c;
       truncated++;
       return cutAt(c, MAX_CELL_CHARS);
     }),
   );
   const parts = minimalWorkbook(sheetNameOf(sheetName ?? doc.title));
-  const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: rows, cleared: [] }, { dates: new Set(), date1904: false });
+  let start = parts['xl/worksheets/sheet1.xml']!;
+  if (typed && placed) {
+    parts['xl/styles.xml'] = typedStylesXml(typed.currency);
+    // Cellules vides stylées aux places typées : `editSheetXml` y écrit la valeur en gardant le style (aucune valeur avant :
+    // les lignes ajoutées commencent toujours en ligne 1).
+    const seeded = [...placed.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([li, cols]) => `<row r="${li + 1}">${[...cols.entries()].sort((a, b) => a[0] - b[0]).map(([ci, v]) => `<c r="${columnName(ci)}${li + 1}" s="${v.style}"/>`).join('')}</row>`)
+      .join('');
+    start = start.replace('<sheetData/>', `<sheetData>${seeded}</sheetData>`);
+  }
+  const sheet = editSheetXml(start, { cells: [], appended: rows, cleared: [] }, { dates: typed ? new Set([TYPED_STYLE.date]) : new Set(), date1904: false });
   parts['xl/worksheets/sheet1.xml'] = sheet.xml;
   const ordered = Object.entries(parts).map(([name, text]) => ({ name, text }));
   ordered.sort((a, b) => (a.name === '[Content_Types].xml' ? -1 : b.name === '[Content_Types].xml' ? 1 : 0));

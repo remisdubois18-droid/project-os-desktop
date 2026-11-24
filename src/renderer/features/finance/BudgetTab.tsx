@@ -1,8 +1,10 @@
 /**
  * Onglet « Budget » d'un projet (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement,
  * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
- * BAO-8 : section « Prévision » (atterrissage, restes, écart, alertes de prévision), par année, par nature et colonnes
- * de prévision des lignes (`BudgetOutlookSection.tsx`).
+ * BAO-8 : section « Prévision » (coût final estimé, restes, écart, alertes de prévision), par année, par nature et colonnes
+ * de prévision des lignes (`BudgetOutlookSection.tsx`) ; étape 4 : payé, commandé et reste à commander toujours montrés,
+ * origine du coût final estimé et dépassement du payé au-delà du commandé sur chaque ligne. BAO-8, étape 2 : « Exporter… » du budget en PDF ou en Excel
+ * (`BudgetExportButton.tsx`). BAO-8, étape 3 : section « Coût des ressources », totaux seulement (`BudgetOutlookResources.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -14,7 +16,21 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
-import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, OutlookAmount, hasLineDates, outlookColumns } from './BudgetOutlookSection';
+import { BudgetExportButton } from './BudgetExportButton';
+import { BudgetOutlookResources } from './BudgetOutlookResources';
+import {
+  BUDGET_NOT_TRACKED,
+  BudgetOutlookNatures,
+  BudgetOutlookSection,
+  BudgetOutlookYears,
+  OutlookAmount,
+  budgetAlertLabel,
+  estimateSourceLabel,
+  hasLineDates,
+  lineMeasures,
+  outlookColumns,
+  paidOverrunLabel,
+} from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 
@@ -106,7 +122,9 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       .filter((m) => explanation(`variance_${m}`))
       .map((m) => ({ key: `variance_${m}`, label: explanation(`variance_${m}`)!.label, value: s.variances[m] })),
   ];
-  const measures = s.measures.filter((m) => m.available);
+  // BAO-8, étape 4 (D-269) : un montant que la méthode ne suit pas reste montré, « — » avec sa raison.
+  const untracked = s.outlook ? s.measures.filter((m) => !m.available) : [];
+  const lineAmounts = lineMeasures(s);
   const others = s.explanations.filter((e) => !kpis.some((k) => k.key === e.key));
   const o = s.outlook;
   const lineCols = outlookColumns(s);
@@ -121,6 +139,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
               Nouvel élément : {t.label}
             </Button>
           ))}
+        <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
 
       <div className="finance-kpis">
@@ -133,9 +152,19 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
             <p className="small muted finance-how">{explanation(k.key)?.text}</p>
           </section>
         ))}
+        {untracked.map((m) => (
+          <section key={m.key} className="finance-kpi" aria-labelledby={`finance-kpi-${m.key}`} data-finance={`total-${m.key}`}>
+            <h2 id={`finance-kpi-${m.key}`}>Total {m.label.toLowerCase()}</h2>
+            <p className="finance-kpi-value">
+              <OutlookAmount value={null} currency={s.currency} reason={BUDGET_NOT_TRACKED} />
+            </p>
+            <p className="small muted finance-how">{BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.</p>
+          </section>
+        ))}
       </div>
 
       <BudgetOutlookSection summary={s} />
+      <BudgetOutlookResources summary={s} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -145,7 +174,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           <ul className="finance-alerts">
             {s.alerts.map((a, k) => (
               <li key={k} className={`finance-alert-${a.level}`}>
-                <span className={`finance-flag finance-flag-${a.level}`}>{a.level === 'danger' ? 'Dépassement' : 'Attention'}</span> {a.message}
+                <span className={`finance-flag finance-flag-${a.level}`}>{budgetAlertLabel(a)}</span> {a.message}
                 {a.itemId && (
                   <>
                     {' '}
@@ -179,7 +208,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Catégorie</th>
                   {showYear && <th scope="col">Année</th>}
                   {o?.natureConfigured && <th scope="col">Nature</th>}
-                  {measures.map((m) => (
+                  {lineAmounts.map((m) => (
                     <th scope="col" key={m.key} className="finance-num">
                       {m.label}
                     </th>
@@ -189,6 +218,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {c.label}
                     </th>
                   ))}
+                  {o && <th scope="col">Origine du coût final estimé</th>}
                   <th scope="col">Alerte</th>
                 </tr>
               </thead>
@@ -208,22 +238,30 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
                     {showYear && <td>{l.year ?? <span className="muted">—</span>}</td>}
                     {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
-                    {measures.map((m) => (
-                      <td key={m.key} className="finance-num">
-                        <Amount value={l[m.key]} currency={s.currency} />
+                    {lineAmounts.map((m) => (
+                      <td key={m.key} className="finance-num" data-finance-col={m.key}>
+                        <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
                       </td>
                     ))}
                     {lineCols.map((c) => (
-                      <td key={c.key} className="finance-num">
-                        <OutlookAmount value={l[c.lineKey]} currency={s.currency} />
+                      <td key={c.key} className="finance-num" data-finance-col={c.key}>
+                        <OutlookAmount value={l[c.lineKey]} currency={s.currency} reason={c.key !== 'forecast' && l[c.lineKey] === null ? BUDGET_NOT_TRACKED : undefined} />
                       </td>
                     ))}
+                    {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                     <td>
-                      {!l.excluded && l.overruns.length > 0 ? (
+                      {!l.excluded && l.overruns.length > 0 && (
                         <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'engagé' : 'réalisé')).join(', ')})</span>
-                      ) : (
-                        <span className="muted small">—</span>
                       )}
+                      {!l.excluded && l.paidOverrun && (
+                        <>
+                          {l.overruns.length > 0 && ' '}
+                          <span className={l.paidOverrun.explained ? 'finance-flag' : 'finance-flag finance-flag-warning'} data-finance="depassement-commande">
+                            {paidOverrunLabel(l, (n) => `${formatAmount(n)} ${s.currency}`)}
+                          </span>
+                        </>
+                      )}
+                      {(l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
                     </td>
                   </tr>
                 ))}

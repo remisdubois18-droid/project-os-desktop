@@ -605,3 +605,16 @@ est à revoir.
 
   **Décisions ouvertes** : inchangées (questions 1 à 3 au propriétaire ; demandes D1 à D4 ; question 24).
 
+- 2026-11-23 — **annonce P-6 (D-269 et D-270, moment A, ORCH ; reprise après la relecture du moment A)** : passages bornés de
+  BAO-8 (étape 4) sur `src/backend/modules/providers/contexts/classes.ts` : **CH-176** (sous-étape 4a), `'forecastField'`,
+  `'quoteAmountField'` et `'overrunCostField'` ajoutés à `AMOUNT_FIELDS` (l. 52), rien d'autre ; **CH-178** (sous-étape 4c), la valeur
+  de `plannedSplitField` (champ `text` de la ligne, « Répartition prévue », liste « année : montant ») classée « montants » dans
+  `classValuesOf` (l. 66-86). Chaque ajout dans le même commit que sa clé ; rejeu de `ap-t15-*`, `ia-anon-etape1`, `ia-anon-etape5`.
+  La cause du dépassement est un champ `longtext`, déjà classé par son type. (Numéros d'abord écrits CH-169 et CH-171 ; la
+  répartition, d'abord portée par des éléments « Part prévue par année », est passée sur la ligne.) *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-227** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») dans la
+  zone `providers` dont IA-REF est le seul responsable actif (CH-127) : `src/core/providers/data-classes.ts` l. 59 (description de la
+  classe « Montants » : « les montants prévu, commandé et payé des lignes budgétaires… ») et `docs/guide/12-connecteurs-assistants.md`
+  l. 580 (même phrase) et l. 747 (exemple : « le reste à commander : prévu moins commandé ») ; les mots seulement, aucune règle de classe
+  changée. Les essais de l'IA qui donnent « le reste à engager » comme texte d'entrée ne changent pas. *(Orchestrateur, moment A, D-271.)*

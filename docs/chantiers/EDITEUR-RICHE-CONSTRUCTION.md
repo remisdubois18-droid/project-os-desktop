@@ -495,6 +495,48 @@ aucun passage borné. *(Orchestrateur, moment A, D-267.)*
 
 **Chevauchements** : aucun (fichier du chantier). *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 (moment A, ORCH) : relance 3
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (relance 2 intégrée). Rien n'est construit
+ici. **Niveau 2, essais seuls** (aucun changement du produit). *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-16 (preuve de l'éditeur de description) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+**Ce qui est demandé (vérifié sur `2e4d14ff`)** : deux règles de `$fitSelectionFormat` (`src/renderer/components/rich-editor/guards.ts`
+l. 119-129), ajoutée par la relance 2, n'ont pas d'essai. *(Orchestrateur, moment A, D-268.)*
+
+1. **Bords vides exclus** (l. 124-125) : un nœud dont la sélection ne couvre que la fin (début de la sélection à la fin du nœud)
+   ou que le début (fin de la sélection au rang 0) ne compte pas. Essai : texte « ++ab++cd », sélection qui commence juste après
+   « b » (fin du nœud souligné) et couvre « cd » : « Souligné » **non** enfoncé, et la frappe qui remplace la sélection n'est pas
+   soulignée. Cas miroir pour l. 125 : sélection de « ab » qui finit au rang 0 du nœud suivant : « Souligné » enfoncé.
+   *(Orchestrateur, moment A, D-268.)*
+2. **Intersection des formats** (l. 127) : sur « **gras** normal », sélection de tout le texte : « Gras » **non** enfoncé ; sur
+   « **gras** » seul : enfoncé. *(Orchestrateur, moment A, D-268.)*
+
+- Où : dans les fichiers du chantier, au choix de la session (`tests/e2e/editeur-description.spec.ts`, ou `tests/unit-web/editeur-*.test.ts`
+  si l'éditeur s'y monte réellement) ; attentes d'état seulement (`expect.poll` sur la sélection prise, puis sur `aria-pressed`),
+  comme la relance 1. *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins deux, faites dans le produit, une à la fois, remises)** : (1) condition l. 124 retirée ; (2) condition l. 125
+  retirée ; (3) `&` remplacé par `|` l. 127. Chacune constatée rouge. *(Orchestrateur, moment A, D-268.)*
+
+**Fichiers attribués** : fichiers du chantier seulement (`tests/e2e/editeur-*.spec.ts`, `tests/unit-web/editeur-*.test.ts`, cette
+fiche) ; aucun passage borné ; `guards.ts` n'est touché que le temps d'une mutation. *(Orchestrateur, moment A, D-268.)*
+
+**Chevauchements** : aucun. *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
 ## Demandes au coordinateur
 
 Écrites par la session du chantier le 2026-11-19 ; aucune n'est exécutée par elle.
@@ -535,6 +577,16 @@ aucun passage borné. *(Orchestrateur, moment A, D-267.)*
    phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien » ; **aides ajoutées à
    `rich-text.ts` hors des lignes nommées par le passage** (`WORD`, `BLANK`, `signBefore`, `signAt`, `ADDRESS_STOP`,
    `underlineClose` ; en relance 1, le type importé `SafeRichLink` et la variable `addressLink` de `parseSpans`).
+7. **EDITEUR-D8 — essai « relance 1 » : instable malgré les attentes d'état, cause probablement dans le produit (relance D-267).**
+   Constats [V, sorties de cette session] : (a) après Ctrl+U sur « union » (sélection réellement prise), le bouton « Souligné »
+   reste `aria-pressed="true"` alors que rien n'est souligné (échec constant dès que l'on attend la sélection de l'éditeur) ;
+   (b) en rejouant, deux échecs différents, sans charge : Ctrl+U sur `'mot '` souligne « fin » au lieu de « mot » ; la frappe
+   soulignée « deux mots » ne se souligne pas. Lecture [H] : l'éditeur relit la sélection du DOM à `selectionchange`, et le format
+   « en attente » du curseur peut se perdre ou se poser sur une autre sélection si le clavier va plus vite. À examiner côté produit
+   (hors de ma fiche, niveau 2 « essai seul »). Proposé : confier à un chantier produit l'état du format en attente.
+   **Relance 2 (2026-11-23)** : cause trouvée dans `guards.ts` (format de la sélection laissé par la garde du souligné) et
+   corrigée ; essai stable (10 à vide, 3 sous charge). Voir le journal du 2026-11-23. À clore par la coordination.
+
 6. **EDITEUR-D7 — `tests/unit/access.test.ts`** : plafond des « toujours permises » passé de 85 à 86 (passage accordé) ; la
    valeur est à recaler à l'intégration si un autre chantier de la vague y touche.
 
@@ -957,3 +1009,93 @@ dépôt) pour lire le découpage de l'ancien exemple.
   `[` non fermé devant une marque ; un italique collé à un gras. Dit au guide (« Pas d'échappement »), non corrigé ici.
 - Décisions ouvertes inchangées : questions 2 et 3 au propriétaire ; D2 à D7 à la coordination ; preuve sur le produit assemblé
   par l'orchestrateur.
+
+### 2026-11-22 — relance D-267 (moment A) : essai « relance 1 », **non clos**
+
+Partie de `0e4d750c`. Fichier touché : `tests/e2e/editeur-description.spec.ts` (essai « relance 1 » seulement) ; cette fiche.
+
+**Fait** [V] : lectures uniques (l. 504, 513, 522, 543) remplacées par `expect.poll(underlined)` ; avant chaque Ctrl+U sur sélection
+au clavier, attente de la sélection voulue (`'union'`, `'mot '` avec son espace) par `expect.poll` puis deux images
+(`selectionchange` passé). Prise de `npm ci` + `node scripts/build.mjs` : « Build terminé ».
+**Retiré** : l'assertion `aria-pressed="false"` après Ctrl+U sur « union » (elle est constamment « true » quand la sélection est
+prise ; non preuve selon la fiche ; voir EDITEUR-D8).
+**Résultats réels** : avant mes changements d'attente, 2 passes à vide vertes (7/7), mais sous charge 2 échecs sur 3. Avec les
+attentes : échecs intermittents, y compris sans charge (3 échecs distincts, voir D8). **L'essai n'est donc PAS prouvé stable ;
+je ne l'annonce pas vérifié.** Mutations (union / « mot » + espace / espace de « deux mots ») : **non faites**. `typecheck`,
+`lint:boundaries` : non rejoués. Aucun code du produit changé.
+
+### 2026-11-23 — relance 2 (D-267, EDITEUR-D8) : défaut du produit, format de la sélection
+
+Partie de `0e4d750c`, puis fusion de `5be77fa2` (seuls l'essai « relance 1 » et cette fiche diffèrent de la base). **UC** : UC-16
+(preuve de l'éditeur de description) ; aucun UC clos.
+
+**Cause [V]** : `src/renderer/components/rich-editor/guards.ts`. Ctrl+U sur une sélection pose le souligné sur le texte **et** sur
+le format de la sélection (`formatText`). La garde `$fitUnderline` retire ensuite le souligné du texte (« ré|union| » collé à une
+lettre), mais le format de la sélection garde le bit souligné. Deux effets :
+- (a) la barre lit `selection.hasFormat` : « Souligné » reste enfoncé alors que rien n'est souligné (constant : 5 rouges sur 5) ;
+- (b), (c) ce bit périmé passe au texte tapé ensuite (« End » puis « mot fin ») tant que `selectionchange` n'a pas recalculé le
+  format du curseur. Selon l'ordre des événements, « mot fin » est tapé souligné (Ctrl+U sur « mot » le retire, « fin » reste
+  souligné), ou le Ctrl+U de la frappe retire au lieu de poser. D'où l'intermittence, même sans charge.
+L'hypothèse de D8 (sélection relue à `selectionchange`) n'était donc qu'une partie : le déclencheur est le format laissé par la garde.
+
+**Correction** : `$fitSelectionFormat` (appelée à la fin de `$fitText`) : le format d'une sélection étendue redevient celui du texte
+qu'elle couvre (formats communs à ses nœuds de texte non vides, bords vides exclus, même règle que Lexical à `selectionchange`). Le
+format en attente d'un curseur sans sélection n'est pas touché. Format stocké et lecture inchangés.
+
+**Essai** (`tests/e2e/editeur-description.spec.ts`, « relance 1 » seulement) : assertion `aria-pressed="false"` après Ctrl+U sur
+« union » **remise** ; ajout : « Souligné » enfoncé après Ctrl+U au curseur (format en attente), relâché après le second ;
+`selected` et l'attente de deux images écrites en chaîne (le typecheck refusait `window` et `requestAnimationFrame`).
+
+**Vérifications exécutées** (sorties gardées dans la session) :
+- Rouge d'abord (produit non corrigé, assertion remise) : `--repeat-each 5` → **5 failed**, `aria-pressed` « true » au lieu de « false ».
+- `node scripts/build.mjs` → « Build terminé ». `npm run typecheck` → sans erreur. `npm run lint:boundaries` → « Frontières
+  d’architecture : conformes ».
+- À vide : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/editeur-description.spec.ts -g "relance 1"
+  --repeat-each 10 --trace off` → **10 passed** (essai final).
+- Sous charge : même commande, `--repeat-each 3`, pendant `flock /tmp/pos-vitest.lock npx vitest run tests/unit` (4 cœurs, charge
+  3,37 ; vitest encore en cours à la fin des passes) → **3 passed** (4,5 à 4,9 s au lieu de 3,2 s).
+- Le vitest de charge lui-même : 12 669 réussis, **14 échoués**, tous dans `formats-matrix`, `formats-pieces`, `one-wasm-component`,
+  `one-wasm-parity` (hors de ce chantier, non examinés).
+- Vitest de l'éditeur (un seul) : `editeur-ecrans`, `t7-description-ecrans`, `editeur-balayage`, `editeur-grammaire`,
+  `editeur-conversion`, `editeur-voyage`, `editeur-anonymisation` → **183 passed**.
+- e2e `editeur-description`, `editeur-liens`, `editeur-produit-construit` entiers → **10 passed**.
+
+**Mutations** (une à la fois, construite, `--repeat-each 3`, puis remise ; toutes tuées) :
+- M1, ancien comportement remis (appel de `$fitSelectionFormat` retiré) → 3 failed, l. 515 (`aria-pressed` « true »).
+- M2, état du bouton découplé (`sameState` ignore les formats) → 3 failed, l. 531 (« false » au lieu de « true »).
+- M3, format en attente oublié (`$toggleFormat` ne pose plus le format au curseur) → 3 failed, l. 531.
+- M3b, format en attente perdu à la frappe (montré par le bouton, remis à zéro avant la lettre) → 3 failed, l. 534.
+
+**Limites** : Ctrl+U envoyé **avant** que `selectionchange` ait été traité agit encore sur la sélection connue de Lexical (son
+comportement, non changé ici) ; l'essai attend donc toujours la sélection prise. Un souligné retiré par la garde pendant la frappe
+au curseur (« ré » puis Ctrl+U puis « union ») laisse le format en attente posé : voulu, non changé. EDITEUR-D8 : cause trouvée et
+corrigée ici, à clore par la coordination. Preuve sur le produit assemblé : à l'orchestrateur.
+
+### 2026-11-23 — relance 3 (D-268) : essais de `$fitSelectionFormat`, aucun changement du produit
+
+État : essais seuls. UC-16 (preuve de l'éditeur de description) ; aucun UC clos. Preuve sur le produit assemblé : à l'orchestrateur.
+
+**Fait** (fichier : `tests/unit-web/editeur-selection-format.test.ts`, nouveau ; `guards.ts` touché le temps des mutations seulement,
+remis, `cmp` identique à l'original) :
+1. Bords vides exclus : début de sélection au bout d'un nœud (l. 124) et fin au rang 0 d'un nœud (l. 125), un essai chacun ; plus
+   « souligné puis texte simple, début au bout du souligné » → format 0.
+2. Intersection (l. 127) : « gras » + « normal », tout le texte → pas gras ; « gras » seul → gras.
+
+**Écart à la fiche [V]** : la fiche proposait un parcours e2e (clavier, `aria-pressed`). Je l'ai écrit et exécuté : **vert, mais il
+survivait aux trois mutations** (3 passés avec chacune, construit à chaque fois ; avec `&` → `|` aucun changement d'état du bouton).
+Cause constatée : après un geste (Ctrl+I, Ctrl+U) l'état du bouton est celui que Lexical relit du DOM ; la garde ne l'emporte que si
+la sélection du DOM reste identique (cas « union » de la relance 1). Je l'ai **retiré** et j'ai écrit l'essai sans écran (Lexical
+`createEditor`, `registerRichGuards`, points de sélection exacts, un nœud salué pour que la garde passe, format de la sélection lu) :
+déterministe, rien à attendre, aucune retentative. L'essai e2e « relance 1 » est inchangé.
+Limite : ce niveau ne passe ni par le clavier ni par le bouton ; il prouve la règle de la garde, pas l'affichage.
+
+**Commandes et résultats réels** :
+- Vert sur le produit non modifié : `npx vitest run tests/unit-web/editeur-selection-format.test.ts` → 5 passed.
+- Mutations (une à la fois, remises) : M1 (condition l. 124 retirée) → 1 failed, « expected +0 to be 8 » ; M2 (l. 125 retirée) →
+  1 failed, « expected +0 to be 8 » ; M3 (`&` → `|` l. 127) → 5 failed (« expected 11 to be +0 », « expected 11 to be 1 »). Les trois tuées.
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes » ; `editeur-selection-format`,
+  `editeur-ecrans`, `editeur-liens` (unit-web) → 15 passed.
+- Poste : `node_modules` absent au départ ; `npm ci --ignore-scripts` puis `node node_modules/electron/install.js` (pour l'e2e tenté).
+
+**Défauts du produit / demandes au coordinateur** : aucun défaut constaté, aucune demande. [H] `$fitSelectionFormat` ne tourne que
+quand un nœud de texte est modifié (via `$fitText`) : un changement de sélection seul ne le déclenche pas.

@@ -41,6 +41,7 @@ import type {
   CheckResult,
   ClosureOverview,
   FieldValues,
+  HistoryEvent,
   Item,
   MilestoneDecision,
   PhaseOverview,
@@ -64,7 +65,10 @@ import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
-import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
+import { provideHistoryModuleRule, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
+import { provideHistoryLastKept } from '../../../core/access/history-last-kept';
+import { computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
+import { projectBudget } from '../../../core/finance/project-budget';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
@@ -110,11 +114,13 @@ import {
   scopeText,
   type AccessState,
   type CallTarget,
+  type TargetRule,
   type CapabilityRule,
   type ProjectNames,
   type TargetLookup,
 } from '../../../core/access';
 import type { WorkspaceSession } from '../../workspace/session';
+import { HISTORY_DEFAULT_LIMIT, type HistoryListParams } from '../core/history';
 import type { SecretStore } from '../../app/secrets';
 import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWriteInput, StationCopiesPorts } from '../types';
 import { checksumOf } from '../../util/hash';
@@ -168,7 +174,7 @@ export const ACCESS_NOTICES: string[] = [
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
   'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des étapes (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté). Limites écrites : liens et graphe des dépendances, fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
-  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
+  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) » (ou, pour une cible qu’il ne lit pas, un message neutre). Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
   LIMIT_NOTICE,
 ];
@@ -185,6 +191,58 @@ const readRequiredMessage = (account: AccessAccount | null) =>
 
 /** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
 const MASKED_PROJECT = '(projet non visible)';
+
+/**
+ * Projet fantôme (COORD-FUITES-D268, fuite 2) : identifiant qu'aucune permission de projet ne peut couvrir (ce n'est pas un
+ * identifiant du produit). Le refus sur un projet absent de la liste du compte et le refus sur un identifiant de projet introuvable
+ * sont rédigés par `decide` sur cette même cible, sans type ni objet, sous le nom `MASKED_PROJECT` : les deux cas sont indiscernables.
+ */
+const PHANTOM_PROJECT_ID = '(projet fantôme)';
+const PHANTOM_PROJECT: CallTarget = { projectId: PHANTOM_PROJECT_ID };
+
+/** Règle de cible qui s'applique à ces paramètres : pour `firstOf`, la première dont le paramètre est présent (comme `resolveTarget`). */
+function appliedTargetRule(rule: TargetRule, params: unknown): TargetRule {
+  if (rule.kind !== 'firstOf') return rule;
+  const present = (r: TargetRule): boolean =>
+    r.kind === 'workspace' ? true : r.kind === 'firstOf' ? r.rules.some(present) : typeof paramAt(params, r.kind === 'newItem' ? r.project : r.param) === 'string';
+  const first = rule.rules.find(present);
+  return first ? appliedTargetRule(first, params) : { kind: 'workspace' };
+}
+
+/** Règles dont la cible est un élément ou une entité nommés par l'appel (COORD-FUITES-D268, fuite 4). */
+const ELEMENT_TARGET_KINDS: ReadonlySet<TargetRule['kind']> = new Set(['item', 'entity', 'moduleEntity', 'proposal']);
+
+/**
+ * Lecture qui prouve qu'un compte lit une entité qui n'est pas un élément (COORD-FUITES-D268, fuite 4, table R3 de la fiche), par
+ * préfixe de la méthode appelée : décidée à blanc sur la cible (`target` : l'entité, ou l'élément qui la porte) ou sur son projet
+ * (`project`). Lignes de la fiche : connexion, sondage, import, lien, case à cocher, enregistrement et transcription, point
+ * d'avancement, réunion et point d'ordre du jour, proposition de création. Complétées par la session (catalogue) : commentaire et
+ * fichier joint d'une carte, lus par la liste de leur élément. Une entité dont le préfixe n'est pas ici est réputée non lue.
+ */
+const ENTITY_READS: Record<string, { method: string; on: 'target' | 'project' }> = {
+  connectors: { method: 'connectors.get', on: 'target' },
+  survey: { method: 'survey.get', on: 'target' },
+  imports: { method: 'imports.get', on: 'target' },
+  links: { method: 'links.list', on: 'project' },
+  checklist: { method: 'checklist.list', on: 'target' },
+  recordings: { method: 'recordings.list', on: 'project' },
+  report: { method: 'report.get', on: 'target' },
+  meetings: { method: 'meetings.get', on: 'target' },
+  proposals: { method: 'proposals.list', on: 'project' },
+  comment: { method: 'comment.list', on: 'target' },
+  cardfile: { method: 'cardfile.list', on: 'target' },
+};
+
+/** Refus neutre d'une lecture (fuite 4) : un seul texte, que la cible existe sans être lue ou qu'elle n'existe pas. */
+const neutralReadMessage = (rule: CapabilityRule, account: AccessAccount) =>
+  `Opération refusée : « ${rule.label} » (${rule.method}) — élément introuvable, ou que le compte « ${account.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`;
+
+/** Refus neutre d'un fichier source (relance 2, D7) : un seul texte, que l'élément du chemin existe sans être lu ou qu'il n'existe pas. */
+const neutralSourceMessage = (param: string, account: AccessAccount | null) =>
+  `Opération refusée : le fichier source (${param}) dépend d’un élément introuvable, ou que le compte${account ? ` « ${account.name} »` : ''} ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`;
+
+/** Règles dont la cible est un projet nommé par l'appel (fuite 2). */
+const PROJECT_TARGET_KINDS: ReadonlySet<TargetRule['kind']> = new Set(['project', 'optionalProject', 'newItem']);
 
 /**
  * Noms non résolus (chantier `acces-resume-projet`, second tour — charge) : pour une décision dont seul le sens
@@ -266,6 +324,40 @@ const METHOD_COUNT_VIEWS = new Set([
   'extensions.grant',
   'extensions.revoke',
 ]);
+
+/**
+ * Lecture de la liste d'un module sur un projet (COORD-FUITES-D268, fuite 1) : `moduleData[module]` du détail d'un projet n'est vrai
+ * que si cette méthode est accordée au compte sur le projet. `stakeholders` n'a pas d'API : la matrice RACI est faite de liens du
+ * noyau. `access` n'y figure pas (sa sonde ne dit que le mode équipe). Un module futur s'y inscrit ; absent, il est rendu faux.
+ */
+const MODULE_DATA_READS: Record<string, string> = {
+  documents: 'documents.list',
+  recordings: 'recordings.list',
+  connectors: 'connectors.list',
+  analyses: 'analysis.list',
+  stakeholders: 'links.list',
+  providers: 'providers.runs',
+};
+
+/** Taille des lots relus pour compléter une page de `history.list` après filtrage (relance 1 de COORD-FUITES-D268, B1). */
+const HISTORY_COMPLETION_BATCH = 500;
+
+/** Lectures qui montrent les enregistrements d'une réunion, décidées sur la réunion (règle Q1 des événements d'enregistrement, m6). */
+const RECORDING_READS = ['recordings.meeting', 'recordings.list'] as const;
+
+/**
+ * Module de la table `MODULE_DATA_READS` qui écrit ce genre d'événement d'historique (COORD-FUITES-D268, fuite 5, bornée aux six
+ * modules de la fuite 1), ou `null` : `analysis` ; `connector`, `connector_*` ; `recording`, `recording_*` ; `provider`, `provider_*` ;
+ * `document`, `document_*`. La matrice RACI (`stakeholders`) n'écrit que des liens du noyau, qui suivent la règle des liens.
+ */
+function moduleOfEventKind(kind: unknown): string | null {
+  if (typeof kind !== 'string') return null;
+  if (kind === 'analysis') return 'analyses';
+  for (const [prefix, module] of [['connector', 'connectors'], ['recording', 'recordings'], ['provider', 'providers'], ['document', 'documents']] as const) {
+    if (kind === prefix || kind.startsWith(`${prefix}_`)) return module;
+  }
+  return null;
+}
 
 /** Vues de modules qui désignent des objets du projet ou de l'espace, filtrées par `filterModuleView`. */
 const MODULE_VIEWS = new Set([
@@ -355,6 +447,9 @@ const OBJECT_CONTENT_EVENTS = new Set([
 /** Données d'un événement d'historique, telles que le filtrage les lit (objet JSON, sinon vide). */
 const eventData = (e: { data?: unknown }): Record<string, unknown> =>
   e.data && typeof e.data === 'object' && !Array.isArray(e.data) ? (e.data as Record<string, unknown>) : {};
+
+/** Refus d'accès dont la réponse a été rendue neutre au compte refusé (marque posée par `recordDenial` ; fuites 2 et 4 de D-268). */
+const isNeutralDenial = (e: { entityKind?: unknown; data?: unknown }): boolean => e.entityKind === 'access_denial' && eventData(e).neutral === true;
 
 /** Chaînes d'une valeur JSON (profondeur bornée) : identifiants candidats d'une action inconnue. */
 function stringsOf(value: unknown, out: Set<string>, depth = 0): Set<string> {
@@ -560,7 +655,18 @@ export class AccessService {
   constructor(
     private readonly s: WorkspaceSession,
     private secrets?: SecretStore,
-  ) {}
+  ) {
+    // Port de la règle des événements de module, lu par le Journal (relance 1 de COORD-FUITES-D268, D4 (b)).
+    // Relance 3 (m3) : inscrit dans la case du port — un lecteur passé avant cette construction n'y laisse aucun repli.
+    provideHistoryModuleRule(s, {
+      readerFor: (accountId) => {
+        if (!this.isTeam()) return () => true;
+        return this.moduleEventReader(this.load().accounts.find((a) => a.id === accountId && a.active) ?? null);
+      },
+    });
+    // Port du dernier événement gardé par l'historique, lu par le portefeuille (relance 3 de COORD-FUITES-D268, B1).
+    provideHistoryLastKept(s, { lastOf: (accountId, projectIds) => this.lastKeptEvents(accountId, projectIds) });
+  }
 
   private codeRequirementMode: CodeRequirementMode = 'by-team';
 
@@ -795,7 +901,11 @@ export class AccessService {
     // gardent que le sens) — il n'est pas fabriqué (liste des projets du compte, noms) : même sens, sans son coût.
     if (readRule && readRule.nature === 'read' && readRule.status !== 'always') return { allowed: false, message: BLANK_READ_REFUSAL };
     const visible = this.listedMemo(account);
-    const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
+    const shownName: ProjectNames = (id) => (id === PHANTOM_PROJECT_ID || !visible(id) ? MASKED_PROJECT : this.projectName(id));
+    // Fuite 2 de COORD-FUITES-D268 : écriture de cible « projet » (aucun objet) dans un projet que le compte de l'opération ne liste
+    // pas, ou dont l'identifiant est introuvable — même texte, celui du projet fantôme (ni type, ni règle évaluée).
+    const hiddenProject = !!t.projectId && !t.objectId && (this.lookup.isProject(t.projectId) ? !visible(t.projectId) : !this.listsEveryProject(account));
+    const verdict = decideServiceWrite({ ...common, target: hiddenProject ? PHANTOM_PROJECT : target, projectName: shownName });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
   }
 
@@ -812,7 +922,16 @@ export class AccessService {
     if (!rule || rule.nature === 'read' || rule.status === 'always' || !t.objectId || !account?.active || this.receivedReplay()) return null;
     if (input.method.startsWith('links.') || t.proposalKind === 'create' || ['workspace', 'project', 'optionalProject', 'newItem'].includes(rule.target.kind)) return null;
     const element = this.elementOf({ projectId: t.projectId, objectId: t.objectId });
-    if (!element || this.readsElement(account, element)) return null;
+    if (element) {
+      if (this.readsElement(account, element)) return null;
+    } else {
+      // Fuite 4 de COORD-FUITES-D268 (B5) : identifiant introuvable (ni élément, ni entité connue de l'historique) — même refus
+      // qu'un élément existant non lu, sauf pour un compte qui lit tout élément de l'espace ou qui détient la cible en copie.
+      const missing: CallTarget = { projectId: null, objectId: t.objectId, unresolved: t.objectId };
+      const copies = this.copiesPort(this.guardModules);
+      if (this.lookup.knownEntity!(t.objectId) || this.decideFor('items.get', missing, account).allowed) return null;
+      if (copies && copyReadGranted({ account, method: 'items.get', rule: ACCESS_RULES.get('items.get')!, target: missing, held: this.copyHeld(copies) })) return null;
+    }
     const what = SERVICE_OPERATION_LABELS[input.operation.kind] ?? `l’opération « ${input.operation.kind} »`;
     return {
       allowed: false,
@@ -1037,20 +1156,35 @@ export class AccessService {
     // d'une permission à règle dirait la condition non remplie (oracle). Refus avant le gestionnaire (rien n'est rendu),
     // tracé, détails habituels sans l'identifiant de l'élément, plus `readRequired`. Compte absent ou désactivé : refus ordinaire
     // (texte fixe). Jamais au rejeu reçu.
+    // Fuite 4 de COORD-FUITES-D268 : pour une règle de cible d'élément, la cible est-elle lue de façon prouvée (`provenRead`) ?
+    // Décidé une fois, à blanc, seulement quand un refus doit être rédigé.
+    const applied = appliedTargetRule(rule.target, params);
+    // Relance 1 (m10) : un chemin de fichier dont la cible n'est pas l'espace (élément ou projet du chemin, ou cible prudente d'un
+    // identifiant inconnu) suit la même règle — le refus ne dit pas si l'élément du chemin existe.
+    const pathRule = applied.kind === 'path' && typeof paramAt(params, applied.param) === 'string' && (target.projectId !== null || !!target.unresolved);
+    // Relance 4 (B1) : chemin demandé, clé de dédoublonnage de la trace d'un refus neutre sur un chemin (voir `recordDenial`).
+    const requestedPath = pathRule ? (paramAt(params, (applied as { param: string }).param) as string) : undefined;
+    const elementRule = pathRule || (ELEMENT_TARGET_KINDS.has(applied.kind) && 'param' in applied && typeof paramAt(params, applied.param) === 'string');
+    let provenMemo: boolean | null = null;
+    const proven = () => (provenMemo ??= this.provenRead(method, applied, params, target, account, modules, visible));
     if (rule.nature !== 'read' && account?.active && !this.receivedReplay()) {
       const entityParam = rule.target.kind === 'entity' || rule.target.kind === 'moduleEntity' ? rule.target.param : undefined;
       const element = this.elementOf(target, method, entityParam, modules);
-      if (element && !this.readsElement(account, element)) {
+      // Fuite 4 (B3) : écriture sur un identifiant introuvable (ni élément, ni entité connue d'un module ou de l'historique) que le
+      // compte ne lirait pas — refus « LIRE » rendu avant la décision, même si une permission d'espace l'accordait : il n'y a rien
+      // à écrire, et la décision ordinaire puis « introuvable » diraient que l'identifiant n'existe pas. Jamais pour une cible
+      // détenue en copie (`provenRead` : la garde « copie reçue, en lecture seule » du noyau répond), jamais au rejeu reçu.
+      const missing = !element && elementRule && !!target.unresolved && !target.incoherent && !this.lookup.knownEntity!(target.unresolved);
+      if (element ? !this.readsElement(account, element) : missing && !proven()) {
         const message = `Modification refusée : ${readRequiredMessage(account)}`;
-        this.recordDenial(rule, target, account, message);
-        const shown = !target.projectId || visible(target.projectId);
+        this.recordDenial(rule, target, account, message, true, pathRule ? requestedPath : undefined);
         throw new PosError('FORBIDDEN', message, {
           capability: method,
           label: rule.label,
           account: { id: account.id, name: account.name },
-          projectId: shown ? target.projectId : null,
-          // Jamais l'identifiant : la cible peut être un élément que l'appel ne nommait pas (objet visé par une
-          // proposition, réunion d'un point d'ordre du jour) et que le compte ne lit pas.
+          // Fuite 4 : jamais le projet (un identifiant introuvable n'en a pas), ni l'identifiant — la cible peut être un élément
+          // que l'appel ne nommait pas (objet visé par une proposition, réunion d'un point d'ordre du jour).
+          projectId: null,
           readRequired: true,
         });
       }
@@ -1060,6 +1194,8 @@ export class AccessService {
     let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
     let refusedTarget = target;
     let fileRefusal = false;
+    let sourceParam = '';
+    let sourcePath = '';
     let fullViewRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
@@ -1110,6 +1246,8 @@ export class AccessService {
         };
         refusedTarget = fileTarget;
         fileRefusal = true;
+        sourceParam = param;
+        sourcePath = path;
         break;
       }
     }
@@ -1131,9 +1269,51 @@ export class AccessService {
     // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
     if (!fileRefusal && !fullViewRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     const target_ = refusedTarget;
-    this.recordDenial(rule, target_, account, decision.message);
+    // Relance 2 de COORD-FUITES-D268 (D7) : refus « fichier source » — le compte ne lit pas le fichier (aucune lecture de l'élément
+    // dont il dépend, `fileReading`) : une seule réponse, que l'élément du chemin existe ou non, comme pour m10 — ni projet, ni
+    // identifiant, ni « fichier sans élément connu ». La trace garde la cible réelle et le vrai motif, avec la marque « refus neutre ».
+    if (fileRefusal) {
+      this.recordDenial(rule, target_, account, decision.message, true, sourcePath);
+      throw new PosError('FORBIDDEN', neutralSourceMessage(sourceParam, account), {
+        capability: method,
+        label: rule.label,
+        account: account ? { id: account.id, name: account.name } : null,
+        projectId: null,
+      });
+    }
+    // Fuite 4 de COORD-FUITES-D268 : règle de cible d'élément, cible non lue de façon prouvée (existante ou non) — une seule
+    // réponse par nature : texte neutre pour une lecture, refus « LIRE » pour une écriture ; ni projet, ni identifiant, ni type.
+    // La trace garde la cible réelle et le vrai message, avec la marque « refus neutre » (retirée à la lecture, `filterHistoryEvents`).
+    if (elementRule && !fileRefusal && !fullViewRefusal && !proven()) {
+      // Relance 3 de COORD-FUITES-D268 (m1) : historique d'une entité (`history.list({ entityId })`) que le compte ne lit pas de façon
+      // prouvée, existante ou non — l'appel passe et le filtre de l'historique décide événement par événement (`completedHistoryPage`) :
+      // la liste rendue est vide dans tous les cas. Avant, une entité d'un projet dont le compte lit l'historique rendait `[]`, un
+      // identifiant inexistant ce refus. Aucune trace (aucun refus n'est rendu). Compte absent ou désactivé : refus ordinaire.
+      if (method === 'history.list' && account?.active) return;
+      this.recordDenial(rule, target_, account, decision.message, true, requestedPath);
+      const active = account?.active ? account : null;
+      const neutral = !active ? decision.message : rule.nature === 'read' ? neutralReadMessage(rule, active) : `Modification refusée : ${readRequiredMessage(active)}`;
+      throw new PosError('FORBIDDEN', neutral, {
+        capability: method,
+        label: rule.label,
+        account: account ? { id: account.id, name: account.name } : null,
+        projectId: null,
+        ...(active && rule.nature !== 'read' ? { readRequired: true } : {}),
+      });
+    }
     const shown = !target_.projectId || visible(target_.projectId);
-    throw new PosError('FORBIDDEN', decision.message, {
+    // Fuite 2 de COORD-FUITES-D268 : projet absent de la liste du compte, ou identifiant de projet introuvable (règle de cible
+    // « projet ») — le message rendu est celui du projet fantôme, le même dans les deux cas. La décision et la trace restent réelles.
+    // Relance 1 (m5, m6) : un compte qui liste tous les projets (« Lire un projet » sur tout l'espace) garde le message exact d'un
+    // identifiant introuvable — aucun projet ne lui est caché, « (projet non visible) » serait faux pour lui (comme R5 pour les éléments).
+    const hiddenProject =
+      !fileRefusal &&
+      !fullViewRefusal &&
+      PROJECT_TARGET_KINDS.has(appliedTargetRule(rule.target, params).kind) &&
+      (target.projectId ? !visible(target.projectId) : !!target.unresolved && !this.listsEveryProject(account));
+    const message = hiddenProject ? this.phantomProjectMessage(rule, account, shownName, decision.message) : decision.message;
+    this.recordDenial(rule, target_, account, decision.message, hiddenProject);
+    throw new PosError('FORBIDDEN', message, {
       capability: method,
       label: rule.label,
       account: account ? { id: account.id, name: account.name } : null,
@@ -1142,8 +1322,80 @@ export class AccessService {
     });
   }
 
-  private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string): void {
-    const key = `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}`;
+  /**
+   * Message d'un refus sur un projet que le compte ne liste pas ou qui n'existe pas (COORD-FUITES-D268, fuite 2) : celui que `decide`
+   * rend pour le projet fantôme — ni type, ni objet, ni règle évaluée sur des valeurs ; les projets des portées du compte gardent
+   * leur nom montré (`shownName`). `actual` : message réel, gardé si la cible fantôme était accordée (jamais : un refus réel n'a
+   * aucune permission sans règle sur tout l'espace, seule à couvrir le fantôme).
+   */
+  private phantomProjectMessage(rule: CapabilityRule, account: AccessAccount | null, shownName: ProjectNames, actual: string): string {
+    const phantom = decide({ rule, target: PHANTOM_PROJECT, account, state: this.load(), projectName: (id) => (id === PHANTOM_PROJECT_ID ? MASKED_PROJECT : shownName(id)) });
+    return phantom.allowed ? actual : phantom.message;
+  }
+
+  /**
+   * COORD-FUITES-D268, fuite 4 : le compte lit-il de façon prouvée la cible d'une règle d'élément (`item`, `entity`, `moduleEntity`,
+   * `proposal`) ? Seul cas où un refus garde son message (projet nommé, type, identifiant) ; sinon la réponse est neutre.
+   * - élément (ligne de la table `items`, ou élément qui porte l'entité selon son module) : `readsElement` ; pour une entité portée
+   *   (case à cocher, point d'ordre du jour, enregistrement, commentaire…), il faut aussi la lecture de la table `ENTITY_READS` ;
+   * - cible introuvable : jamais, sauf pour un compte qui lit tout élément de l'espace (`items.get`, et la lecture de la table s'il
+   *   y en a une) — il garde « élément introuvable », vrai pour lui (R5) — ou qui détient la cible en copie partielle (R2) ;
+   * - entité qui n'est pas un élément : projet dans la liste du compte et lecture de la table accordée ; une entité qui est le
+   *   projet lui-même : « Lire un projet » ; préfixe absent de la table : réputée non lue.
+   * - chemin de fichier (relance 1, m10 : `shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile`) : une lecture de
+   *   l'élément dont le fichier dépend, ou « Ouvrir un fichier de l'espace », accordée sur la cible du chemin (`fileReading`).
+   * Décisions à blanc (`decideFor`) : aucune trace.
+   */
+  private provenRead(
+    method: string,
+    applied: TargetRule,
+    params: unknown,
+    target: CallTarget,
+    account: AccessAccount | null,
+    modules: readonly BackendModule[],
+    visible: (projectId: string) => boolean,
+  ): boolean {
+    if (!account || !account.active || target.incoherent) return false;
+    // Relance 1 (m10) : chemin de fichier — lu de façon prouvée si une lecture de l'élément dont il dépend, ou « Ouvrir un fichier
+    // de l'espace », est accordée sur la cible du chemin (règle unique des fichiers, `fileReading`).
+    if (applied.kind === 'path') {
+      const path = paramAt(params, applied.param);
+      return typeof path === 'string' && this.fileReading(account, path).readable;
+    }
+    const read = Object.hasOwn(ENTITY_READS, method.split('.')[0]!) ? ENTITY_READS[method.split('.')[0]!]! : null;
+    const granted = (on: CallTarget) => !!read && this.decideFor(read.method, read.on === 'project' && on.projectId ? { projectId: on.projectId } : on, account).allowed;
+    const entityParam = applied.kind === 'entity' || applied.kind === 'moduleEntity' ? applied.param : undefined;
+    const element = this.elementOf(target, method, entityParam, modules);
+    if (element) {
+      const carried = entityParam !== undefined && paramAt(params, entityParam) !== element.objectId;
+      // `items.get` vient d'être refusée sur cet élément même : il n'est pas lu de façon prouvée, sans autre décision (charge :
+      // un refus ne redécide pas l'élément ; une lecture par le seul trait — réunion, document — reçoit alors le texte neutre).
+      if (method === 'items.get' && !carried) return false;
+      if (!this.readsElement(account, element)) return false;
+      return !carried || granted(element);
+    }
+    if (target.unresolved) {
+      const copies = this.copiesPort(modules);
+      if (copies && copyReadGranted({ account, method: 'items.get', rule: ACCESS_RULES.get('items.get')!, target, held: this.copyHeld(copies) })) return true;
+      return this.decideFor('items.get', target, account).allowed && (!read || granted(target));
+    }
+    if (target.projectId && !visible(target.projectId)) return false;
+    if (target.projectId && target.objectId === target.projectId) return this.decideFor('projects.get', { projectId: target.projectId }, account).allowed;
+    return granted(target);
+  }
+
+  /** `neutral` : refus rendu neutre au compte (fuites 2 et 4 de COORD-FUITES-D268) ; la trace reste entière, avec cette marque. */
+  private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string, neutral = false, requestedPath?: string): void {
+    // Relance 1 (m1) : l'identifiant demandé fait partie de la clé même quand il est introuvable (`unresolved`) — sinon deux refus
+    // sur deux identifiants de projet inexistants n'inscriraient qu'un événement, contre deux pour deux projets non listés, et le
+    // numéro (`seq`) de l'événement suivant les distinguerait.
+    // Relance 4 (B1) : pour un refus neutre sur un chemin de fichier (« fichier source », m10), la clé est le chemin demandé, jamais
+    // la cible résolue — celle-ci est l'élément du dossier s'il existe (deux fichiers du même dossier : une seule clé) et le chemin
+    // entier sinon (deux clés) : le nombre d'avis et d'événements disait si l'élément existe.
+    const key =
+      requestedPath !== undefined
+        ? `${account?.id ?? '-'}|${rule.method}|chemin|${requestedPath}`
+        : `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}|${target.unresolved ?? '-'}`;
     const now = Date.now();
     const prev = this.denials.get(key);
     if (prev && now - prev.at < DENIAL_REPEAT_MS) {
@@ -1159,6 +1411,8 @@ export class AccessService {
           entityKind: 'access_denial',
           entityId: rule.method,
           action: 'access.denied',
+          // Relance 1 (m2) : l'avis de changement d'un refus rendu neutre ne porte pas le projet (la trace, elle, le garde).
+          ...(neutral ? { noticeWithoutProject: true } : {}),
           data: {
             summary: `Refus : « ${rule.label} » (${rule.method}) pour ${account ? `le compte « ${account.name} »` : 'aucun compte choisi'}${repeated ? ` (${repeated} refus identiques non réinscrits depuis le précédent)` : ''}`,
             capability: rule.method,
@@ -1166,6 +1420,7 @@ export class AccessService {
             objectId: target.objectId ?? null,
             message,
             repeatedSincePrevious: repeated,
+            ...(neutral ? { neutral: true } : {}),
           },
         }),
       );
@@ -1203,8 +1458,10 @@ export class AccessService {
    * les listes de connexions, propositions des exécutions d'assistant, documents repris ; sixième tour : avertissements
    * des exécutions d'assistant qui citent le titre d'une action (`filterAssistantRun`). Limite écrite (en attente de D9 /
    * D-UC08-7) : les **agrégats** calculés par le module sur le projet entier (totaux, comptes, niveaux, « n sur m
-   * conformes », capacités) restent ceux du projet entier ; le portefeuille garde ses lignes de projet (nom, statut,
-   * indicateurs) — la règle de liste des projets ne s'y applique pas encore.
+   * conformes », capacités) restent ceux du projet entier, **sauf ceux du budget et de la charge**, recalculés sur les seuls
+   * éléments lus (`budgetOfReadLines`, `workloadOfReadItems`, ligne du portefeuille) ou non rendus à qui ne lit pas chaque
+   * élément (coût prévu d'une référence, cas `'baselines.compare'`) — COORD-FUITES-D268 ; le portefeuille garde ses lignes de
+   * projet (nom, statut, indicateurs) — la règle de liste des projets ne s'y applique pas encore.
    * Autres limites écrites (sixième tour, relecture du cinquième) — hors de ce filtre ou choix à confirmer :
    * - erreurs : une erreur ne passe pas par ce filtre. `documents.syncExternal` sur un projet, quand un document est
    *   refusé (copie de travail verrouillée ou illisible, trop grande, copie OneNote), rend une erreur dont le message
@@ -1225,7 +1482,12 @@ export class AccessService {
     // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
     if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
     // « Utilisée par » d'une méthode (SM-08, D-60 (14), ARB-I-17) : seuls les projets que le compte lit sont comptés.
-    if (METHOD_COUNT_VIEWS.has(method) && result && typeof result === 'object') return this.withReadableProjectCounts(result, this.callerAccount(profile.id));
+    if (METHOD_COUNT_VIEWS.has(method) && result && typeof result === 'object') {
+      const account = this.callerAccount(profile.id);
+      const counted = this.withReadableProjectCounts(result, account);
+      // Fuite 1 de COORD-FUITES-D268 (D-267, réponse 3) : les modules du détail d'un projet suivent la lecture de leur liste.
+      return method === 'projects.get' ? this.withReadableModuleData(counted, account) : counted;
+    }
     if (result && typeof result === 'object' && !Array.isArray(result)) {
       switch (method) {
         case 'meetings.preparation':
@@ -1308,8 +1570,9 @@ export class AccessService {
         return [...entire, ...projected, ...copies];
       }
       case 'history.list':
-        // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point).
-        return this.filterHistoryEvents(account, result as { projectId: string | null; entityId: string }[]);
+        // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point) ; la page est
+        // complétée après filtrage (relance 1 de COORD-FUITES-D268, B1).
+        return this.completedHistoryPage(account, result as HistoryEvent[], params);
       case 'portfolio.targets': {
         // Objets candidats des seuls projets lisibles (R1-K-6). Quatrième tour (balayage final) : et seulement ceux que
         // le compte lit (décision `items.get`, `itemReader`) — un lecteur du projet (« Lire un projet ») qui ne lit
@@ -1411,7 +1674,9 @@ export class AccessService {
 
   /**
    * Vue d'un module qui désigne des objets du projet (ou de l'espace) : chaque désignation d'un objet que le compte ne
-   * lit pas est retirée (décision `items.get`, `itemReader`) ; agrégats gardés (limite écrite dans `filterResult`).
+   * lit pas est retirée (décision `items.get`, `itemReader`) ; agrégats gardés (limite écrite dans `filterResult`), **sauf** ceux
+   * du budget et de la charge, recalculés sur les seuls éléments lus (`budgetOfReadLines`, `workloadOfReadItems`), et le coût prévu
+   * d'une référence, rendu seulement à qui lit chaque élément du projet (`baselines.compare`, relance 4 de COORD-FUITES-D268, m2).
    * Lecteur sans condition de tout l'espace : réponse inchangée, sans décision une à une ; autres comptes : objets cités
    * relus par lots (un lecteur sans condition d'un projet est couvert par son attribution, sans décision une à une).
    * Par méthode :
@@ -1421,7 +1686,8 @@ export class AccessService {
    *   `projects.closureOverview` (sonde P8) : objets qui empêchent un prérequis (`checks[].failing`), aussi dans l'état
    *   des prérequis gardé avec chaque décision de jalon ;
    * - `baselines.compare` : éléments ajoutés, retirés ou modifiés depuis la référence ;
-   * - `finance.budget` : lignes budgétaires et alertes d'une ligne (`itemId`) ;
+   * - `finance.budget` (COORD-FUITES-D268, relance 2, D12) : budget **recalculé** par la règle du noyau sur les seules
+   *   lignes lues (`budgetOfReadLines`) — totaux, écarts, ventilations, alertes, explications et prévision ne viennent que d'elles ;
    * - `finance.workload`, `portfolio.workload` (troisième tour, sonde S-A) : charge **recalculée** par la règle du
    *   module sur les seuls objets lus (`workloadOfReadItems`, `sharedWorkloadOfReadItems`) — ressources, périodes,
    *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux. CAL-g (D-170) : le recalcul
@@ -1518,7 +1784,21 @@ export class AccessService {
       case 'baselines.compare': {
         const cmp = result as BaselineComparison;
         const reads = this.itemReader(account, [...cmp.added, ...cmp.removed, ...cmp.changed].map((x) => x.id));
-        return { ...cmp, added: keep(cmp.added, (x) => x.id, reads), removed: keep(cmp.removed, (x) => x.id, reads), changed: keep(cmp.changed, (x) => x.id, reads) };
+        // Relance 4 de COORD-FUITES-D268 (m2 b) : le coût prévu compare deux clichés des totaux du budget du projet entier (celui de la
+        // référence, gardé, et celui du jour) ; un cliché ne se recalcule pas sur les lignes lues — il n'est rendu qu'à un compte qui
+        // lit chaque élément du projet ; sinon `budget: null`, `budgetCaptured` inchangé, comme pour un compte sans « Lire le budget »
+        // (`core/handlers.ts`). Mode individuel : inchangé (aucun compte).
+        // Relance 5 (Bq1) : éléments **supprimés compris** (`readsAllItems(…, true)`, comme les données d'historique) — le cliché de la
+        // référence compte les lignes vivantes du jour de la référence ; décidé sur les seuls éléments vivants du jour, une ligne jamais
+        // lue puis supprimée se lisait par l'écart entre le cliché et le jour, alors que la liste `removed` rendue ne la porte pas.
+        const wholeBudget = cmp.budget === null || !account || this.readsEveryItem(account, cmp.baseline.projectId) || this.readsAllItems(account, cmp.baseline.projectId, true);
+        return {
+          ...cmp,
+          ...(wholeBudget ? {} : { budget: null }),
+          added: keep(cmp.added, (x) => x.id, reads),
+          removed: keep(cmp.removed, (x) => x.id, reads),
+          changed: keep(cmp.changed, (x) => x.id, reads),
+        };
       }
       case 'planning.workdays': {
         // CAL-h (D-175) : seules les lignes des éléments que le compte lit ; un calendrier sans ligne gardée disparaît et chaque calendrier est ramené à la réunion des
@@ -1529,11 +1809,8 @@ export class AccessService {
         const reads = this.itemReader(account, planning.rows.map((r) => r.itemId));
         return reducePlanningDays(planning, (id) => reads.item(id));
       }
-      case 'finance.budget': {
-        const budget = result as BudgetSummary;
-        const reads = this.itemReader(account, [...budget.lines.map((l) => l.id), ...budget.alerts.flatMap((a) => (a.itemId ? [a.itemId] : []))]);
-        return { ...budget, lines: keep(budget.lines, (l) => l.id, reads), alerts: budget.alerts.filter((a) => a.itemId === null || reads.item(a.itemId)) };
-      }
+      case 'finance.budget':
+        return this.budgetOfReadLines(result as BudgetSummary, account);
       case 'finance.workload':
         return this.workloadOfReadItems(result as WorkloadSummary, account);
       case 'procurement.summary': {
@@ -1887,6 +2164,40 @@ export class AccessService {
   }
 
   /**
+   * Budget du projet (`finance.budget`) pour un compte qui ne lit pas toutes les lignes (COORD-FUITES-D268, relance 2, D12 ;
+   * règle des fuites de D-267) : retirer les lignes ne suffit pas — totaux, écarts, ventilations par catégorie, par état, par
+   * année et par nature, alertes du projet, explications (« de 2 lignes non annulées ») et prévision comptaient la ligne
+   * cachée. Le budget est donc **recalculé par la règle du noyau** (`computeBudget`, aucune règle nouvelle, CH-12) sur les
+   * seules lignes lues (décision `items.get`, `itemReader`) : la réponse est celle que le module rendrait si les lignes
+   * illisibles n'existaient pas. L'enveloppe (champ de la fiche du projet) est gardée. Coût des ressources (BAO-8, déjà
+   * calculé sur les éléments lus) : gardé ; seul le budget complet est refait par la fonction du noyau
+   * (`withResourcesOutlook`) avec le prévu des lignes lues. Compte qui lit toutes les lignes, budget non configuré ou sans
+   * ligne : réponse du module, inchangée. Projet introuvable (refus prudent) : aucun montant.
+   */
+  private budgetOfReadLines(budget: BudgetSummary, account: AccessAccount | null): BudgetSummary {
+    if (!budget.configured || budget.lines.length === 0) return budget;
+    const reads = this.itemReader(account, budget.lines.map((l) => l.id));
+    const read = new Set(budget.lines.filter((l) => reads.item(l.id)).map((l) => l.id));
+    if (read.size === budget.lines.length) return budget;
+    const projectId = this.lookup.item(budget.lines[0]!.id)?.projectId;
+    if (!projectId) {
+      const { outlook: _outlook, ...rest } = budget;
+      return { ...rest, totals: { planned: 0, committed: 0, actual: 0 }, variances: { committed: 0, actual: 0 }, lines: [], byCategory: [], byState: [], alerts: [], explanations: [] };
+    }
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    // Relance 4 (m5) : même fonction que le module Finance (`projectBudget`), seule la liste des éléments diffère.
+    const recomputed = projectBudget(def, this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
+    const resources = budget.outlook?.resources;
+    if (!resources || !recomputed.outlook) return recomputed;
+    // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec le prévu des lignes lues ; tout autre état ne porte aucun montant.
+    if (resources.status === 'shown' && resources.total && resources.remaining && resources.unit !== null) {
+      return withResourcesOutlook(recomputed, { configured: true, unit: resources.unit, total: resources.total, remaining: resources.remaining });
+    }
+    return { ...recomputed, outlook: { ...recomputed.outlook, resources } };
+  }
+
+  /**
    * Charge du projet (`finance.workload`) pour un compte qui ne lit pas tout le projet (troisième tour, sonde S-A de la
    * relecture) : filtrer les contributions ne suffit pas — le nom d'une ressource est la valeur d'un champ de l'objet,
    * et la charge d'une case, le total, la surcharge, l'alerte, les périodes (de la première à la dernière chargée) et le
@@ -1922,7 +2233,10 @@ export class AccessService {
     const reads = this.itemReader(account, items.map((i) => i.id));
     const capacities = Object.fromEntries(load.resources.flatMap((r) => (r.resource !== null && r.capacity !== null ? [[r.resource, r.capacity] as const] : [])));
     // BAO-5 : mêmes affectations que le module (clé du module `resources`), **filtrées aux éléments lus** — même répartition que pour un lecteur complet.
-    const assignments = new Map([...this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId)].filter(([itemId]) => reads.item(itemId)));
+    // COORD-FUITES-D268, fuite 3 : seulement si le compte lit « Budget et charge » des ressources (`resources.project`, à blanc) ; sinon aucune, comme `sharedWorkloadOfReadItems`.
+    const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
+    const assigned = this.decideFor('resources.project', { projectId }, account).allowed ? assignmentsOf.forProject(projectId) : NO_ASSIGNMENTS_SOURCE.forProject(projectId);
+    const assignments = new Map([...assigned].filter(([itemId]) => reads.item(itemId)));
     return {
       ...computeWorkload(
         def,
@@ -1970,14 +2284,28 @@ export class AccessService {
       return whole.get(projectId)!;
     };
     if (configured.every((row) => readsWhole(row.projectId))) return shared;
+    const assignmentsOf = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE);
+    const remainingOf = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
     const inputs = shared.projects.map((row) => {
       const project = this.s.projects.get(row.projectId);
       const def = this.s.projects.methodOf(project);
       if (!row.configured) return { project, def, items: [] };
       const items = this.s.items.list({ projectId: row.projectId });
-      if (readsWhole(row.projectId)) return { project, def, items };
+      // BAO-5 étape 2 : mêmes affectations (clé du module `resources`) et mêmes restes à faire (clé du module `timesheets`, D15 de BAO-4) que le module.
+      // Relance 1 (D-267, question 6) : comme le module, les affectations d'un projet n'entrent que si le compte lit « Budget et charge » de ce projet
+      // (`resources.project`, décision de ce compte) ; sinon aucune — ni nom ni part. Les restes à faire restent lus.
+      const assigned = this.decideFor('resources.project', { projectId: row.projectId }, account).allowed ? assignmentsOf.forProject(row.projectId) : NO_ASSIGNMENTS_SOURCE.forProject(row.projectId);
+      // Projet lu en entier : tous, sans filtre (sinon il perdrait ses parts dès qu'un autre projet n'est lu qu'en partie).
+      if (readsWhole(row.projectId)) return { project, def, items, assignments: assigned, remaining: remainingOf.forProject(row.projectId)?.byItem ?? null };
+      // Projet lu en partie : **filtrés aux éléments lus** — ni part, ni personne affectée, ni reste d'un élément non lu n'entre dans le calcul.
       const reads = this.itemReader(account, items.map((i) => i.id));
-      return { project, def, items: items.filter((i) => reads.item(i.id)) };
+      return {
+        project,
+        def,
+        items: items.filter((i) => reads.item(i.id)),
+        assignments: new Map([...assigned].filter(([itemId]) => reads.item(itemId))),
+        remaining: remainingOf.forProject(row.projectId, (itemId) => reads.item(itemId))?.byItem ?? null,
+      };
     });
     const capacities = shared.groups.flatMap((g) =>
       g.resources.flatMap((r): SharedCapacity[] =>
@@ -2041,11 +2369,11 @@ export class AccessService {
     const rows = overview.rows.map((row): PortfolioProjectRow => {
       // Lecteur de chaque objet vivant du projet (portée « projet », ou portées plus étroites qui les couvrent tous) et
       // de son historique : ligne inchangée. Sinon, désignations d'objets illisibles retirées ; alertes budgétaires
-      // retirées si un objet du projet est illisible (textes sans identifiant) ; dernière activité neutre sans
-      // « Lire l'historique » sur le projet.
+      // retirées si un objet du projet est illisible (textes sans identifiant). La dernière activité n'est plus retouchée ici
+      // (relance 3 de COORD-FUITES-D268, B1) : le module la calcule sur le dernier événement que le filtre de l'historique garde
+      // au compte (`lastKeptEvents`, par le port) — sans « Lire l'historique », aucun événement n'est gardé, donc aucune activité.
       const allItems = entire.has(row.projectId) || this.readsAllLiveItems(account, row.projectId);
-      const history = this.decideFor('history.list', { projectId: row.projectId }, account).allowed;
-      if (allItems && history) return row;
+      if (allItems) return row;
       const milestone = row.nextMilestone.applicable ? row.nextMilestone.value : null;
       return {
         ...row,
@@ -2061,7 +2389,6 @@ export class AccessService {
             ? { ...row.nextMilestone, value: { ...milestone, label: `Jalon porté par un ${NEUTRAL_ELEMENT}`, date: null, late: false, item: null } }
             : row.nextMilestone,
         budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [] } } : row.budget,
-        lastActivity: row.lastActivity && !history ? { ...row.lastActivity, summary: 'Activité enregistrée (détail réservé aux lecteurs de l’historique du projet)' } : row.lastActivity,
       };
     });
     return { ...overview, rows };
@@ -2346,6 +2673,25 @@ export class AccessService {
   }
 
   /**
+   * Détail d'un projet (`projects.get` ; COORD-FUITES-D268, fuite 1 ; D-267, réponse 3 « ne rien révéler ») : `moduleData[m]` ne reste
+   * vrai que si le compte lit la liste de ce module sur ce projet (`MODULE_DATA_READS`), décidé à blanc (`decideFor` : aucun refus
+   * inscrit) — sinon la seule présence de données ferait apparaître l'onglet du module. `access` est laissé tel quel : sa sonde ne dit
+   * que le mode équipe, que tout compte de l'équipe connaît. Tout autre module absent de la table : faux (choix prudent).
+   */
+  private withReadableModuleData(detail: unknown, account: AccessAccount | null): unknown {
+    const d = detail as { project?: { id?: unknown }; moduleData?: unknown };
+    const projectId = d.project?.id;
+    if (typeof projectId !== 'string' || !d.moduleData || typeof d.moduleData !== 'object') return detail;
+    const moduleData = Object.fromEntries(
+      Object.entries(d.moduleData as Record<string, unknown>).map(([m, has]) => {
+        if (m === 'access' || has !== true) return [m, has];
+        return [m, Object.hasOwn(MODULE_DATA_READS, m) && this.decideFor(MODULE_DATA_READS[m]!, { projectId }, account).allowed];
+      }),
+    );
+    return { ...d, moduleData };
+  }
+
+  /**
    * Le compte lit-il tout objet de ce projet sans condition (`items.get` sans règle, portée effective « espace » ou ce
    * projet) ? Propriété de ses seules permissions, jamais des données : sert à dire une comparaison partielle sans rien
    * révéler de ce qui est masqué, et à dispenser un lecteur de tout le projet des décisions une à une (même réponse :
@@ -2454,7 +2800,8 @@ export class AccessService {
    * les cas, un événement n'est rendu que si le compte lit ce dont il parle (`elementEvents`, mêmes règles que le Journal,
    * SEC-2c) — la lecture de l'historique du projet ne suffit plus ; et, sans lecture de tout le projet, tout événement
    * gardé, voie « projet » comprise, est réduit (`reduceObjectEvents`). Raccourci (charge) : un lecteur sans condition de
-   * tous les objets et de toutes les fiches de l'espace reçoit les événements tels quels (chaque décision serait un accord).
+   * tous les objets et de toutes les fiches de l'espace reçoit les événements tels quels (chaque décision serait un accord),
+   * sauf les événements d'un module qu'il ne lit pas (relance 1 de COORD-FUITES-D268, D4 (a) : `moduleEventReader`).
    * Second tour (N-H1, règle 6 de la fiche « même règle que le Journal ») : pour un compte qui n'administre pas l'espace,
    * événements hors projet retirés (SEC-5), motif d'un refus d'un autre compte neutre, événement qui nomme un projet que
    * le compte ne lit pas rendu neutre (`neutralForReader`, règles du Journal recopiées : pas de port commun, D-SEC-4).
@@ -2467,7 +2814,12 @@ export class AccessService {
       return readable.get(key)!;
     };
     const everything = this.readsEveryItem(account, null) && this.decideFor('projects.get', WORKSPACE_TARGET, account).allowed;
-    const readsOwn = everything ? () => true : this.elementEvents(account);
+    // Relance 1 (D4 (a)) : le raccourci ne décide plus rien pour un élément ni pour la fiche, mais un événement d'un module (hors
+    // élément) passe toujours par la règle des événements de module — lire tout élément n'est pas lire la liste d'un module.
+    const moduleReads = this.moduleEventReader(account);
+    const readsOwn = everything
+      ? (e: T) => moduleOfEventKind((e as HistoryModuleEvent).entityKind) === null || this.elementOf({ projectId: e.projectId, objectId: e.entityId }) !== null || moduleReads(e)
+      : this.elementEvents(account, moduleReads);
     const entire = this.entireProjectReader(account);
     const admin = this.administersWorkspace(account);
     const byObject = new Set<T>();
@@ -2475,6 +2827,9 @@ export class AccessService {
       // SEC-5 (Journal) : événement sans projet (comptes, rôles, attributions, réglages, méthodes, espace) —
       // administrateur seul.
       if (!e.projectId && !admin) return false;
+      // Fuite 4 de COORD-FUITES-D268 (R1) : un refus rendu neutre au compte refusé est retiré pour qui n'administre pas l'espace —
+      // sa ligne dans l'historique du projet dirait que la cible existe (un refus sur un identifiant introuvable n'a pas de projet).
+      if (!admin && isNeutralDenial(e as { entityKind?: unknown; data?: unknown })) return false;
       if (canRead(e.projectId)) {
         if (!readsOwn(e)) return false;
         if (!everything && e.projectId && !entire(e.projectId)) byObject.add(e);
@@ -2496,6 +2851,72 @@ export class AccessService {
     });
     const reduced = byObject.size === 0 ? kept : this.reduceObjectEvents(account, kept, byObject);
     return admin ? reduced : this.neutralForReader(account, reduced);
+  }
+
+  /**
+   * Page de `history.list` rendue au compte (COORD-FUITES-D268, relance 1, B1) : la même que si les événements retirés par
+   * `filterHistoryEvents` n'avaient jamais existé. Le gestionnaire coupe à `limit` **avant** le filtre ; une page raccourcie (ou
+   * vide) dirait qu'un événement retiré existe — un refus rendu neutre, un événement d'un module non lu. Tant que la page filtrée
+   * n'est pas pleine et que la lecture brute n'est pas épuisée, la suite est relue par lots (`beforeSeq` : dernier numéro brut
+   * balayé, mêmes filtres de projet, d'élément et de genres), filtrée par la même règle, puis la page est coupée à `limit` — comme
+   * `GET /v1/history` du point (`sync-server/authority.ts`). Le curseur de l'écran (`beforeSeq` : dernier événement rendu) reprend
+   * donc sans trou ni doublon : les événements retirés entre deux pages sont relus et retirés de nouveau.
+   */
+  private completedHistoryPage(account: AccessAccount | null, first: HistoryEvent[], params: unknown): HistoryEvent[] {
+    const p = (params && typeof params === 'object' ? params : {}) as HistoryListParams;
+    const limit = p.limit ?? HISTORY_DEFAULT_LIMIT;
+    const kept = this.filterHistoryEvents(account, first);
+    let batch = first;
+    let size = limit;
+    while (kept.length < limit && batch.length >= size) {
+      size = HISTORY_COMPLETION_BATCH;
+      batch = this.s.history.list({ ...p, limit: size, beforeSeq: batch[batch.length - 1]!.seq });
+      kept.push(...this.filterHistoryEvents(account, batch));
+    }
+    return kept.length > limit ? kept.slice(0, limit) : kept;
+  }
+
+  /**
+   * Dernier événement de chaque projet que l'historique garde au compte (COORD-FUITES-D268, relance 3, B1 ; port
+   * `HISTORY_LAST_KEPT_SERVICE`, lu par la « Dernière activité » du portefeuille) : exactement le premier événement de
+   * `history.list({ projectId, limit: 1 })` tel que `completedHistoryPage` le rend — même filtre, même réduction, aucune seconde
+   * règle. Hors équipe : `null` (rien n'est filtré). Projet sans événement gardé : absent de la table.
+   */
+  private lastKeptEvents(accountId: string | null, projectIds: readonly string[]): Map<string, HistoryEvent> | null {
+    if (!this.isTeam()) return null;
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    const out = new Map<string, HistoryEvent>();
+    for (const projectId of projectIds) {
+      // Relance 5 (m2 de la relecture r3 ; CH-209) : rien ne peut être gardé — aucune lecture, donc aucun lot de complément.
+      if (this.keepsNoHistoryOf(account, projectId)) continue;
+      const params: HistoryListParams = { projectId, limit: 1 };
+      const [last] = this.completedHistoryPage(account, this.s.history.list(params), params);
+      if (last) out.set(projectId, last);
+    }
+    return out;
+  }
+
+  /**
+   * Raccourci de charge de `lastKeptEvents` (COORD-FUITES-D268, relance 5, m2 de la relecture r3) : `filterHistoryEvents` ne peut
+   * garder **aucun** événement de ce projet au compte. Il n'en garde un que par l'une de ses trois voies — la décision ordinaire de
+   * `history.list` sur le projet ou sur l'élément de l'événement, le projet détenu en copie partielle, l'élément détenu en copie —
+   * et la décision ordinaire n'accorde une cible de projet ou d'élément que par une permission du compte actif dont la portée la
+   * couvre (`decide`, `scopeCovers`). Donc : aucune permission de `history.list` dont la portée peut toucher le projet (espace, ce
+   * projet, type ou élément sans projet ou de ce projet) et aucune copie du projet ni d'un de ses éléments sur ce poste — sans ce
+   * raccourci, tout l'historique du projet était relu par lots pour n'en rien garder, à chaque recalcul du portefeuille. Condition
+   * plus large que le filtre (une permission à règle, une copie d'un projet réel) : alors la lecture a lieu, comme avant. Ne lit
+   * aucun événement et ne change aucun résultat ; ne dépend que des permissions du compte et des copies du poste.
+   */
+  private keepsNoHistoryOf(account: AccessAccount | null, projectId: string): boolean {
+    if (account && account.active) {
+      for (const g of grantsFor(this.load(), account.id, ACCESS_RULES.get('history.list')!, UNRESOLVED_NAMES)) {
+        // Portée sans projet (espace, type ou élément de tout projet) : elle peut toucher ce projet ; sinon, son projet seulement.
+        const within = 'projectId' in g.scope ? g.scope.projectId : undefined;
+        if (!within || within === projectId) return false;
+      }
+    }
+    const copies = this.copiesPort(this.guardModules);
+    return !copies || (copies.projectCopy(this.s, projectId) === null && copies.itemCopies(this.s, projectId).length === 0);
   }
 
   /**
@@ -2592,13 +3013,15 @@ export class AccessService {
    *   références, clôture, réouverture) : `projects.get` ;
    * - lien : ses deux extrémités lues (extrémité absente des tables : cible non résolue, couverte par une lecture de
    *   tout l'espace seulement ; lien sans extrémités dites : tout le projet) ;
-   * - événement rattaché à une réunion par ses données (`meetingId` : enregistrement, accord, capture) : la réunion ;
+   * - événement rattaché à une réunion par ses données (`meetingId` : enregistrement, accord, capture) : la réunion, et — relance 1
+   *   de COORD-FUITES-D268, Q1 — « Lire les enregistrements d'une réunion » sur elle (`moduleEventReader`) ;
    * - objet disparu des tables (`item:*` sans ligne) : détenu en copie, ou lecture de tout le projet ;
-   * - tout autre genre (transcription, refus, import, connecteur, module futur) : lecture de tout le projet ;
+   * - tout autre genre (transcription, refus, import, connecteur, module futur) : lecture de tout le projet, et du module pour un
+   *   événement d'un des six modules de la table de la fuite 1 (`moduleEventReader`) ;
    * - événement hors projet : règle de FHL (lecture de l'historique de l'espace).
    * Un événement refusé est retiré, comme les événements d'un objet illisible dans la voie « objet » de FHL.
    */
-  private elementEvents(account: AccessAccount | null): (e: { projectId: string | null; entityId: string }) => boolean {
+  private elementEvents(account: AccessAccount | null, moduleReads = this.moduleEventReader(account)): (e: { projectId: string | null; entityId: string }) => boolean {
     const entire = this.entireProjectReader(account);
     const reads = new Map<string, boolean | null>();
     /** Lecture de l'élément de cet identifiant (du projet `projectId` s'il est dit) ; `null` : absent de la table `items`. */
@@ -2632,10 +3055,53 @@ export class AccessService {
         }
         case 'item':
           return this.copyItemHeld(e.entityId) || entire(e.projectId);
-        default:
+        default: {
+          // Fuite 5 de COORD-FUITES-D268 (R4) et relance 1 (Q1) : un événement d'un des six modules de la table de la fuite 1 n'est
+          // rendu que si le compte lit ce module (`moduleEventReader`) ; sinon il est retiré — la lecture de tout le projet, ou de
+          // la réunion, ne suffit plus. Les autres événements ne changent pas.
+          if (!moduleReads(e)) return false;
+          // Rattaché à une réunion par ses données : suit la lecture de la réunion (règle de `uc08-HIST`).
           if (typeof data.meetingId === 'string') return readsId(data.meetingId, e.projectId) === true;
           return entire(e.projectId);
+        }
       }
+    };
+  }
+
+  /**
+   * Règle des événements de module — **seule implémentation** (COORD-FUITES-D268, fuite 5 et relance 1 : D4 (a), D4 (b), Q1, m9),
+   * réemployée par l'historique (`elementEvents`, raccourci de `filterHistoryEvents`) et, par le port `HISTORY_MODULE_RULE_SERVICE`,
+   * par le Journal. Le compte lit-il le module dont parle cet événement d'un projet ?
+   * - genre d'un autre module que les six de la table de la fuite 1 (`moduleOfEventKind`), ou événement hors projet : oui (la règle
+   *   ne dit rien) ;
+   * - événement d'enregistrement rattaché à une réunion (`data.meetingId`) : seulement si le compte lit les enregistrements de
+   *   cette réunion — « Lire les enregistrements d'une réunion » (`recordings.meeting`) accordée sur la réunion (Q1 : une
+   *   permission du groupe limitée à la réunion garde ses événements ; la lecture de la réunion seule ne suffit pas), ou
+   *   « Lister les enregistrements » (`recordings.list`) accordée sur la réunion (relance 3, m6) ;
+   * - sinon : lecture de la liste du module sur le projet (`MODULE_DATA_READS`).
+   * Décisions à blanc (`decideFor`, aucune trace), mémorisées par réunion et par module et projet le temps d'un appel (m9).
+   */
+  private moduleEventReader(account: AccessAccount | null): (event: HistoryModuleEvent) => boolean {
+    const memo = new Map<string, boolean>();
+    const once = (key: string, decided: () => boolean): boolean => {
+      let v = memo.get(key);
+      if (v === undefined) memo.set(key, (v = decided()));
+      return v;
+    };
+    return (e) => {
+      const module = moduleOfEventKind(e.entityKind);
+      if (!module || !e.projectId) return true;
+      const projectId = e.projectId;
+      const meetingId = eventData(e).meetingId;
+      if (module === 'recordings' && typeof meetingId === 'string') {
+        // Relance 3 (m6) : le compte lit les enregistrements de cette réunion par l'une **ou** l'autre méthode — « Lire les
+        // enregistrements d'une réunion » ou « Lister les enregistrements », décidées sur la réunion (une permission sur le
+        // projet ou sur l'espace la couvre : `recordings.list` les lui montre alors) ; jamais au-delà de ce qu'il lit.
+        return once(`r|${meetingId}`, () =>
+          RECORDING_READS.some((method) => this.decideFor(method, resolveTarget(ACCESS_RULES.get(method)!.target, { meetingId }, this.lookup), account).allowed),
+        );
+      }
+      return once(`${module}|${projectId}`, () => this.decideFor(MODULE_DATA_READS[module]!, { projectId }, account).allowed);
     };
   }
 
@@ -2894,6 +3360,15 @@ export class AccessService {
   private listsProject(account: AccessAccount | null, projectId: string): boolean {
     if (this.decideFor('projects.get', { projectId }, account).allowed) return true;
     return this.readsWithin(account, projectId) && this.readableItemsOf(account, projectId, 1).length > 0;
+  }
+
+  /**
+   * Le compte liste tous les projets, présents et à venir (COORD-FUITES-D268, relance 1, m5 et m6) : « Lire un projet » lui est
+   * accordée sur tout l'espace. Pour lui, un identifiant de projet introuvable n'est jamais un projet caché : il garde le message
+   * exact (« Projet introuvable. », « élément introuvable »), au lieu de la réponse du projet fantôme.
+   */
+  private listsEveryProject(account: AccessAccount | null): boolean {
+    return !!account?.active && this.decideFor('projects.get', WORKSPACE_TARGET, account).allowed;
   }
 
   /**
@@ -3194,9 +3669,9 @@ export class AccessService {
     }
     const hidden = [...touched].filter((id) => !listed.has(id)).length;
     if (projects.length && listed.size === 0) {
-      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet », ou une lecture d’un type ou d’un objet qui couvre au moins un élément du projet) : ses refus disent « (projet non visible) »${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
+      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet », ou une lecture d’un type ou d’un objet qui couvre au moins un élément du projet) : ses refus disent « (projet non visible) » (ou, pour une cible qu’il ne lit pas, un message neutre)${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
     } else if (hidden) {
-      out.push(`${hidden} projet${hidden > 1 ? 's' : ''} où ce compte a des droits sans ${hidden > 1 ? 'les' : 'le'} voir dans sa liste (écriture seule, règle « @moi » sur le projet…) : ses refus y disent « (projet non visible) ».`);
+      out.push(`${hidden} projet${hidden > 1 ? 's' : ''} où ce compte a des droits sans ${hidden > 1 ? 'les' : 'le'} voir dans sa liste (écriture seule, règle « @moi » sur le projet…) : ses refus y disent « (projet non visible) » (ou, pour une cible qu’il ne lit pas, un message neutre).`);
     }
     const recordings = [...ACCESS_RULES.values()].filter((r) => r.group === 'recordings' && r.status === 'precise');
     const narrow = held.some((h) => (h.scope.kind === 'object' || h.scope.kind === 'type') && recordings.some((r) => selectorCovers(h.grant, r)));
@@ -4913,23 +5388,28 @@ export class AccessService {
     if (accountId && !account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
     const copies = this.copiesPort(modules);
     const copy = projectId && !this.lookup.isProject(projectId) ? copies?.projectCopy(this.s, projectId) : null;
-    if (projectId && !this.lookup.isProject(projectId) && !copy) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const own = this.ownView(account ?? null);
+    // Fuite 2 de COORD-FUITES-D268 : en vue du compte lui-même (mode équipe), un identifiant de projet introuvable rend l'aperçu
+    // d'un projet fantôme, identique à celui d'un projet existant absent de sa liste, au lieu de « Projet introuvable. ».
+    const missing = !!projectId && !this.lookup.isProject(projectId) && !copy;
+    // Relance 1 (m5, m6) : un compte qui liste tous les projets garde « Projet introuvable. » (aucun projet ne lui est caché).
+    if (missing && (!own || this.listsEveryProject(account ?? null))) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const decidedId = missing ? PHANTOM_PROJECT_ID : projectId;
     const state = this.load();
     const individual = !this.isTeam() && !accountId;
     // Liste des projets du compte affiché, une fois par aperçu : réception, conséquences et noms (second tour).
     const lists = this.listedMemo(account ?? null);
-    const own = this.ownView(account ?? null);
     const names = new Map<string, string>();
     const projectName: ProjectNames = (id) => {
-      if (!names.has(id)) names.set(id, own && !lists(id) ? MASKED_PROJECT : this.projectName(id));
+      if (!names.has(id)) names.set(id, id === PHANTOM_PROJECT_ID || (own && !lists(id)) ? MASKED_PROJECT : this.projectName(id));
       return names.get(id)!;
     };
     const capabilities = [...ACCESS_RULES.values()].map((rule) => {
       const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
-        : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: projectId ?? null });
+        : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: decidedId ?? null });
       // Décider, clôturer, photographier (PIL-V) : refusés à l'appel à qui ne voit pas tout le projet ; l'aperçu dit de même.
-      if (!copy && projectId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, projectId))
+      if (!copy && decidedId && account && ordinary.decision === 'granted' && Object.hasOwn(FULL_VIEW_WRITES, rule.method) && !this.readsWholeProject(account, decidedId))
         return { ...ordinary, decision: 'denied' as const, reasons: [], explanation: `Refusé : ${FULL_VIEW_WRITES[rule.method]} demande de voir tous les éléments du projet ; ce compte ne les voit pas tous.` };
       if (!copy || rule.status === 'always') return ordinary;
       const granted = copies && copyReadGranted({
@@ -4956,7 +5436,7 @@ export class AccessService {
       consequences: this.isTeam() && account ? this.consequences(account, reach, lists) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       // Copie détenue par ce poste : son nom (la copie reçue est l'autorisation) ; sinon même nom que les textes.
-      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? projectName(projectId) } : { kind: 'workspace' },
+      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? projectName(decidedId!) } : { kind: 'workspace' },
       capabilities,
       counts,
       reach,
