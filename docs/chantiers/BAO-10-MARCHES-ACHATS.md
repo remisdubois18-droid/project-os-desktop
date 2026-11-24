@@ -579,3 +579,13 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   selon les pièces ») ne change pas** : c'est une question au propriétaire (factures non encore payées, question 19 de la fiche BAO-8).
   Rien d'autre. Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour cette raison voulue : il n'est pas modifié
   par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **annonce P-6 (D-271, réponse 10, moment A, ORCH)** : le passage borné **CH-229** de BAO-8 s'étend à la l. 57 de
+  `src/core/procurement/budget-feed.ts` : « facturé selon les pièces : N factures non annulées liées, dont payé : non connu » au lieu de
+  « réalisé selon les pièces : … » (réponse du propriétaire : le mot est « facturé », et la part payée reste visible, facturé ne vaut
+  jamais payé). Rien d'autre : ni les montants (`committed`, `actual`, `sources`), ni `toBudgetExtra`, ni le contrat. Votre essai
+  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira aussi pour cette raison voulue : il n'est pas modifié par BAO-8 (demande
+  au coordinateur). *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **dépendance pour votre étape 4 (D-271, réponse 10)** : la part payée en montant (forme attendue : « facturé selon les
+  pièces : 1 500 € (2 factures), dont payé : 1 000 € ») attend la date de paiement des factures que votre étape 4 apporte (demande
+  BAO-8-D15, section « Demandes reçues ») ; quand `paidDate` existe, « non connu » devient la somme des factures liées qui ont une date de
+  paiement. Le détail est au point 11 (c) de la section « Étape 4a, relance 1 » de la fiche BAO-8. *(Orchestrateur, moment A, D-271.)*
