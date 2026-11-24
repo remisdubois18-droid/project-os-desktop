@@ -260,6 +260,34 @@ test('clavier : flèches dans la liste, Tab vers « Plus », menu au clavier, fo
   await app.close();
 });
 
+test('M1 (D-267) : un choix dans « Plus » arrêté par la garde UI-02 ne rend pas le focus à l’onglet le jour où il s’ouvre autrement', async () => {
+  test.setTimeout(180_000);
+  const { app, page } = await demarrer('FocusEnAttente');
+  await page.setViewportSize({ width: 1008, height: 663 });
+  await ongletProjet(page, 'Fiche projet', { exact: true });
+  await page.getByLabel('Nom du projet').fill('Projet barre modifié');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await attendreRangement(page);
+  // Choix dans « Plus » ; la garde s'ouvre ; « Continuer la saisie » : le choix n'a pas abouti.
+  await plus(page).focus();
+  await page.keyboard.press('Enter');
+  const entree = menu(page).getByRole('menuitem').first();
+  const nom = (await entree.textContent())!.trim();
+  await page.keyboard.press('Enter');
+  await CONFIRM(page).getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(plus(page)).toBeFocused();
+  // L'onglet devient visible (fenêtre élargie), puis actif par un autre chemin que le menu : clic sans prise de focus.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const onglet = visibles(page).filter({ hasText: new RegExp(`^${nom}$`) });
+  await expect(onglet).toBeVisible();
+  await onglet.dispatchEvent('click');
+  await CONFIRM(page).getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+  await expect(onglet).toHaveAttribute('aria-selected', 'true');
+  // Le choix ancien ne doit pas faire sauter le focus sur lui.
+  await expect(onglet).not.toBeFocused();
+  await app.close();
+});
+
 test('liens directs vers un onglet rangé : encart du tableau de bord, réunion depuis la page des réunions, mémoire de session', async () => {
   test.setTimeout(180_000);
   const { app, page } = await demarrer('Liens');

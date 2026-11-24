@@ -75,7 +75,12 @@ for (const identity of ['restricted', 'administrator'] as const) {
     expect(rights.capabilities.find((c) => c.method === 'items.create')?.decision).toBe('denied');
     expect(rights.capabilities.find((c) => c.method === 'items.list')?.decision).toBe('granted');
     await expect(app.call('items.update', { id: 'copie-action', rev: 1, title: 'Écriture interdite' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('access.myPermissions', { projectId: 'jamais-detenu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // COORD-FUITES-D268, fuite 2 (B1) et relance 1 (m5) — attente adaptée à la relance 2 (essai oublié par les rejeux précédents) :
+    // en vue du compte lui-même, un projet que le poste ne détient pas rend l'aperçu d'un projet « (projet non visible) » ; un
+    // compte qui liste tous les projets (l'administrateur) garde « Projet introuvable. ».
+    const missing = app.call('access.myPermissions', { projectId: 'jamais-detenu' });
+    if (identity === 'administrator') await expect(missing).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    else expect((await missing).target).toEqual({ kind: 'project', projectId: 'jamais-detenu', projectName: '(projet non visible)' });
   });
 }
 

@@ -147,12 +147,15 @@ export function ProjectTabBar<K extends string>({
   const familleDe = new Map<string, string>(pleins.flatMap((g) => g.tabs.map((t) => [t.key as string, g.label] as const)));
 
   // Après un choix dans « Plus » : focus sur l'onglet ouvert, une fois rendu (le menu a d'abord rendu le focus au bouton).
+  // Une valeur en attente ne survit pas à un choix non abouti (garde UI-02 annulée, D-267) : à chaque rendu, elle est
+  // consommée ; si `active` n'est pas l'onglet voulu, elle est effacée sans rendre le focus (il ne saute pas plus tard).
   useEffect(() => {
     const voulu = focusApresChoix.current;
-    if (voulu === null || voulu !== active) return;
+    if (voulu === null) return;
     focusApresChoix.current = null;
+    if (voulu !== active) return;
     nav.listRef.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(voulu)}"]`)?.focus();
-  }, [active]);
+  });
 
   const entrees: MenuEntry[] = rangement.plus.map((p, i) => ({
     key: p.tab.key,

@@ -89,7 +89,8 @@ describe('BAO-5 relance 1 — point 1 : la charge par personne vient du serveur,
     expect(r.loads).toEqual(expected);
     // Aucun coût, aucun taux, aucune « charge sans taux » (elle dirait qui a un taux) : trois clés, rien d'autre.
     for (const l of r.loads) expect(Object.keys(l).sort()).toEqual(['load', 'name', 'personId']);
-    const text = JSON.stringify(r);
+    // Identifiants retirés avant la recherche (BAO-8-D13, coordination D-268) : un identifiant tiré au hasard peut contenir « 457 ».
+    const text = JSON.stringify(r).replace(/"(\w*[iI]d)":"[^"]*"/g, '"$1":"<id>"');
     for (const secret of ['457', '311', 'unratedLoad', 'cost":{']) expect(text, secret).not.toContain(secret);
     // D-264 q. 11 (lecture d'ORCH) : l'onglet « Ressources » montre la charge totale par personne, terminées comprises ;
     // l'onglet « Charge » montre le reste à faire, terminées exclues (« Fini » n'y compte pas). Les deux chiffres diffèrent.

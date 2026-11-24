@@ -58,7 +58,11 @@ const history = () => call(b, 'history.list', { projectId: P, limit: 500 });
 describe('F1A — résumé de l’événement de réception, après passage en équipe', () => {
   it('un compte à lecture partielle ne lit aucun texte de la réception, ni dans le portefeuille ni dans l’historique', async () => {
     await asAccount(tia.id);
-    expect(await lastActivity()).toMatchObject({ summary: 'Activité', actorName: 'Marie' });
+    // COORD-FUITES-D268, relance 3, B1 : l'historique ne rend pas à Tia l'événement de réception (`project_file`, de Marie) ; la dernière
+    // activité est le dernier événement qu'il lui garde (de Paul), résumé par le libellé neutre de son action.
+    const activity = await lastActivity();
+    expect(activity).toMatchObject({ summary: 'Création', actorName: 'Paul' });
+    expect(JSON.stringify(activity)).not.toContain('Fichier du projet repris');
     const h = await history();
     expect(h.some((e: any) => e.entityKind === 'project_file')).toBe(false);
     expect(JSON.stringify(h)).not.toContain('Fichier du projet repris');

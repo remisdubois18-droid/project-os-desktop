@@ -62,7 +62,7 @@ beforeEach(() => {
 
 describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', () => {
   it('l’encart emploie la fonction du noyau ; l’écran n’en garde aucune définition', () => {
-    expect(screen.budgetCockpitChartModel).toBe(core.budgetCockpitChartModel);
+    expect(screen).not.toHaveProperty('budgetCockpitChartModel');
     const src = fs.readFileSync('src/renderer/features/finance/BudgetCockpitChart.tsx', 'utf8');
     expect(src).not.toMatch(/function budgetCockpitChartModel|categoryTones|Totaux du budget/);
     expect(src).toContain("from '../../../core/documents/chart-svg'");
@@ -99,7 +99,7 @@ describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', ()
     const s = summary();
     const d = dashboardPrintDocument({ projectName: 'P', projectCode: null, today: '2031-02-01', projectActive: true, def, cockpit: computeCockpit(def, [], '2031-02-01'), items: [], cards: plan.cards, omitted: plan.omitted, budget: s, budgetChart: true, footer: 'f' });
     expect(d.figures).toHaveLength(1);
-    expect((d.figures![0] as { chart: unknown }).chart).toEqual(screen.budgetCockpitChartModel(s));
+    expect((d.figures![0] as { chart: unknown }).chart).toEqual(core.budgetCockpitChartModel(s));
   });
 });
 

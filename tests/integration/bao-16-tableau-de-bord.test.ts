@@ -18,7 +18,7 @@ import { budgetCockpitChartModel, chartTable } from '../../src/core/documents/ch
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount } from '../../src/core/finance/format';
 import { procurementCockpitFigures, withRecommendedProcurement } from '../../src/core/procurement';
-import { WEATHER_CARD_EMPTY, weatherCardText } from '../../src/core/reports/weather';
+import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText } from '../../src/core/reports/weather';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
@@ -513,7 +513,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     expect(h[h.findIndex((x) => x.startsWith('Décisions attendues')) + 1]).toBe('Météo du projet');
   });
 
-  it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, la phrase de l’écran', async () => {
+  it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, « non lue » (BAO-7-D14, D-267)', async () => {
     const r = await exportTo('sans-point.xlsx', { format: 'xlsx', sections: ['weather'] });
     expect(rowsAfter(xlsxRows(r.path), 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
     await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'good', weatherNote: 'Point publié non lu.' });
@@ -527,7 +527,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     const x = await exportDashboard(ctx, { projectId, today: TODAY, sections: [], format: 'xlsx', targetPath: join(env.root, 'non-lu.xlsx'), overwrite: false });
     expect(calls).not.toContain('report.latest');
     const rows = xlsxRows(x.path);
-    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_UNREAD]]);
     expect(JSON.stringify(rows)).not.toContain('Point publié non lu.');
   });
 
@@ -548,7 +548,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     expect(JSON.stringify(rows)).not.toContain('Caché');
   });
 
-  it('compte qui ne lit pas les points : section non demandée, aucun refus inscrit, phrase de l’écran ; demandée quand même : erreur claire, rien d’écrit', async () => {
+  it('compte qui ne lit pas les points : section non demandée, aucun refus inscrit, « non lue » (BAO-7-D14, D-267) ; demandée quand même : erreur claire, rien d’écrit', async () => {
     await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'bad', weatherNote: 'Réservé' });
     // `report.latest` est du groupe `projects` : ce compte lit le projet par la seule capacité `projects.get`.
     await member('Sans météo', [{ grant: { kind: 'capability', method: 'projects.get' }, scope: WS }, group('items'), canExport]);
@@ -556,7 +556,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     const r = await exportTo('sans-meteo.xlsx', { format: 'xlsx' });
     expect(denials()).toBe(before);
     const rows = xlsxRows(r.path);
-    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_UNREAD]]);
     expect(JSON.stringify(rows)).not.toContain('Réservé');
     await expect(exportTo('force-meteo.xlsx', { format: 'xlsx', sections: ['weather'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(existsSync(join(env.root, 'force-meteo.xlsx'))).toBe(false);

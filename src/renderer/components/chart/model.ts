@@ -7,14 +7,15 @@
  * Valeur absente (`null`) : jamais dessinée comme 0 ; « — » (ou le texte donné par l'écran, ex. « Sans objet ») dans le
  * tableau, et dite dans la description.
  */
-import { formatAmount } from '../../../core/finance/format';
+import { CHART_MISSING, chartValueText, type ChartTone, type ChartUnit } from '../../../core/documents/chart-svg';
 import { plural } from '../text';
 
-/** Rôle d'une couleur ; chaque rôle a son jeton `--chart-<rôle>` dans `styles.css` (clair et sombre). */
-export type ChartTone = 'planned' | 'committed' | 'actual' | 'envelope' | 'progress';
-
-/** Unité : montant et devise ; part en pour cent ; quantité avec son libellé (BAO-19, ex. « 12 points »). */
-export type ChartUnit = { kind: 'amount'; currency: string } | { kind: 'percent' } | { kind: 'count'; label: string };
+/**
+ * Rôle d'une couleur (chaque rôle a son jeton `--chart-<rôle>` dans `styles.css`, clair et sombre) et unité (montant et
+ * devise ; part en pour cent ; quantité avec son libellé, BAO-19) : types du noyau (`core/documents/chart-svg.ts`),
+ * réexportés pour `colors.ts` et `option.ts` (Demande BAO-16-D10, CH-151 : une seule règle pour l'écran et le fichier).
+ */
+export type { ChartTone, ChartUnit };
 
 export interface ChartSeries {
   key: string;
@@ -50,23 +51,14 @@ export interface ChartModel {
   missing?: (string | null)[];
 }
 
-/** Valeur mise en forme avec son unité : montant toujours suivi de la devise ; part en pour cent entier. */
-export function valueText(unit: ChartUnit, value: number): string {
-  switch (unit.kind) {
-    case 'amount':
-      return `${formatAmount(value)} ${unit.currency}`;
-    case 'percent':
-      return `${Math.round(value)} %`;
-    case 'count':
-      return `${formatAmount(value)} ${unit.label}`;
-  }
-}
+/** Valeur mise en forme avec son unité (règle du noyau, `chartValueText`) : montant suivi de la devise ; part en pour cent entier. */
+export const valueText = chartValueText;
 
 const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
 
 /** Texte d'une valeur absente pour la catégorie `i`. */
 export function missingText(model: ChartModel, i: number): string {
-  return model.missing?.[i] ?? '—';
+  return model.missing?.[i] ?? CHART_MISSING;
 }
 
 /** Lignes du tableau équivalent : une par catégorie, une cellule par série, la remarque éventuelle. */

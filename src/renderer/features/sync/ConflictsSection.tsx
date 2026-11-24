@@ -185,13 +185,14 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
 
 /**
  * Message du point (QA-13) : « Conflit : <clés> modifié aussi sur un autre poste… » (pluriel : « modifiés ») nomme les clés brutes ; elles sont
- * remplacées par les libellés du tableau, seulement quand la liste citée est exactement celle des champs du conflit. Le
- * texte du point et le journal ne changent pas. Forme ancienne « modifié(s) » (conflits déjà gardés dans un espace) toujours reconnue.
+ * remplacées par les libellés du tableau, seulement quand la liste citée est exactement celle des champs du conflit. Depuis D-267 l'écran
+ * rend une forme neutre, sans accord (« changement fait aussi sur un autre poste depuis votre lecture — <libellés> ») ; le texte du point et le
+ * journal ne changent pas. Formes anciennes « modifié », « modifiés » et « modifié(s) » (conflits déjà gardés dans un espace) toujours reconnues.
  */
 export function conflictMessage(c: Pick<SyncConflict, 'message' | 'fields'>, pointTitles?: ReadonlyMap<string, string>): string {
-  const m = /^(Conflit : )(.+?)( modifiés? aussi sur un autre poste.*| modifié\(s\) aussi sur un autre poste.*)$/s.exec(c.message);
-  if (!m || m[2] !== c.fields.map((f) => f.key).join(', ')) return c.message;
-  return `${m[1]}${c.fields.map((f) => keyLabel(f.key, pointTitles)).join(', ')}${m[3]}`;
+  const m = /^Conflit : (.+?) modifié(?:s|\(s\))? aussi sur un autre poste( depuis votre lecture)?(.*)$/s.exec(c.message);
+  if (!m || m[1] !== c.fields.map((f) => f.key).join(', ')) return c.message;
+  return `Conflit : changement fait aussi sur un autre poste${m[2] ?? ''} — ${c.fields.map((f) => keyLabel(f.key, pointTitles)).join(', ')}${m[3]}`;
 }
 
 export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean; version: number }) {

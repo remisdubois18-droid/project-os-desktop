@@ -402,6 +402,64 @@ Q5. **Répondue (D-265, 2026-11-20, réponse écrite, mot pour mot)** : « avoir
 Q6. **Répondue (D-265, par bouton, mot pour mot)** : « Oui, la même (Recommandé) » (texte : « Même phrase et mêmes réglages (espace,
     projet) pour les deux voies d'envoi. »). Appliqué : passage sur `MicrosoftMeetingPanel.tsx`. *(Orchestrateur, moment A, D-265, réponse du propriétaire.)*
 
+## Relance D-268 (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff`. Rien n'est construit ici. **Niveau 2, essai
+seul** (aucun changement du produit). Source : reste inscrit au registre, « clic du bouton « Insérer une valeur » non essayé ».
+*(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-25, UC-32 (phrase type de l'envoi du compte rendu) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+**Ce qui est demandé (vérifié sur `2e4d14ff`)**
+
+- `src/renderer/components/send-by-mail/PhraseSettings.tsx` l. 159-176 : groupe « Insérer une valeur » (`data-mailsend-phrase-variables`),
+  un bouton par variable, libellé `v.label`, clic : `insertToken` (l. 51-56) au curseur du champ « Phrase ». L'aide `insertToken` est
+  essayée seule (`tests/unit-web/bao9-phrase-reglee.test.ts` l. 170-171), **pas le clic**. *(Orchestrateur, moment A, D-268.)*
+- Essai du **clic réel** : le champ reçoit le jeton exact, et non le libellé. **Écart avec la demande** : il n'existe pas de variable
+  `nom` ; les variables sont `projet`, `reunion`, `version_compte_rendu`, `date` (`MINUTES_MAIL_VARIABLES`,
+  `src/core/connectors/send-choice.ts` l. 118 ; `{{nom}}` n'est qu'un exemple de l'aide, `PHRASE_SYNTAX_HELP` l. 40). L'essai clique
+  donc sur « Version du compte rendu » (libellé le plus éloigné du jeton) et attend `{{version_compte_rendu}}` à l'endroit du curseur,
+  et sur « Projet », `{{projet}}` ; le texte du champ ne contient jamais le libellé ajouté. *(Orchestrateur, moment A, D-268.)*
+- Où : `tests/e2e/bao9-phrase-type.spec.ts` (clic dans l'application construite), ou un `tests/unit-web/bao9-*.test.tsx` avec le DOM
+  déjà employé par d'autres essais `unit-web`, sans dépendance nouvelle. *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins deux, faites dans le produit, une à la fois, remises)** : (1) le clic insère `v.label` ; (2) le clic insère à la
+  fin au lieu du curseur. *(Orchestrateur, moment A, D-268.)*
+
+**Fichiers attribués** : fichiers du chantier seulement (`tests/e2e/bao9-*.spec.ts`, `tests/unit-web/bao9-*.test.ts(x)`, cette fiche) ;
+aucun passage borné. **Chevauchements** : aucun. *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
+**Journal de la relance D-268 (session BAO-9, 2026-11-23)**
+
+- **Fait** : essai du clic réel d'un bouton « Insérer une valeur » dans l'application construite :
+  `tests/e2e/bao9-phrase-variables-clic.spec.ts` (nouveau, seul fichier ajouté ; aucun changement du produit). Parcours : page
+  « Connecteurs », champ « Phrase » de l'espace ; curseur après « Bonjour », clic « Version du compte rendu » → le champ vaut
+  `Bonjour{{version_compte_rendu}}, fin.` ; curseur au début, clic « Projet » → `{{projet}}Bonjour{{version_compte_rendu}}, fin.` ;
+  le champ ne contient jamais un libellé de bouton.
+- **Écart avec la demande** : pas de variable `nom` ; essai sur `version_compte_rendu` et `projet`, comme la fiche le prévoit.
+- **Choix** : e2e plutôt que `unit-web` : le dépôt n'a pas de DOM (ni jsdom ni happy-dom) pour `unit-web` ; aucune dépendance ajoutée.
+- **Vert** : `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-phrase-variables-clic.spec.ts`
+  → `1 passed`. `npm run typecheck` : sans erreur (après correction d'un type DOM absent des e2e) ; `npm run lint:boundaries` : conformes.
+- **Mutations (dans `PhraseSettings.tsx`, une à la fois, reconstruites, remises par `git checkout`)** :
+  (1) le clic insère `v.label` → rouge : attendu `Bonjour{{version_compte_rendu}}, fin.`, reçu `Bonjour{{Version du compte rendu}}, fin.` ;
+  (2) insertion à la fin (positions `null`) → rouge : reçu `Bonjour, fin.{{version_compte_rendu}}`. Deux mutations tuées ;
+  fichier du produit identique à `HEAD` ensuite (`git status` : seul le nouvel essai).
+- **Limites** : l'essai est vert dès sa première exécution (le produit était déjà correct) ; les mutations tiennent lieu de rouge.
+  Seul le groupe de la page « Connecteurs » (espace) est cliqué ; le même composant sert l'onglet « Communications » (non cliqué ici).
+  Aucun défaut du produit constaté ; aucune demande au coordinateur nouvelle.
+
 ## Demandes au coordinateur
 
 Posées par la session de l'étape 1 (2026-11-19) :

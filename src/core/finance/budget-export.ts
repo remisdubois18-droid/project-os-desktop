@@ -1,0 +1,292 @@
+/**
+ * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) — budget du projet → document imprimable. Fonction pure : à partir du
+ * `BudgetSummary` (et des registres des risques) **déjà filtrés** par les droits du compte (lus par le serveur sous contrôle
+ * d'accès), elle rend **un seul** `PrintDocument`, qui sert au PDF (`printHtml` : texte mis en forme) et au classeur
+ * (`printWorkbook` : même document, avec la valeur typée de chaque cellule, option CH-160). Aucun calcul du budget ici :
+ * tout vient de `computeBudget` (chiffres, prévision, ventilations, explications).
+ *
+ * Forme (proposition appliquée en attendant, question 3 de la fiche) : une seule feuille par blocs titrés — chiffres du
+ * budget, prévision, alertes, par année, par nature, par catégorie, par état, lignes, explications, puis un tableau de
+ * risques par registre fourni. Valeur absente : « — », jamais 0. Coût final estimé (étape 4, D-269 et D-270) : valeur saisie,
+ * sinon commandé, sinon devis, sinon prévu, jamais moins que le payé, avec son origine par ligne ; reste à commander et
+ * reste à payer toujours montrés côte à côte (« — » quand aucun type ne les suit, raison dite) ; dépassement du payé au-delà
+ * du commandé dit sur la ligne ; ventilation par année civile, sans enveloppe par année (question 2).
+ *
+ * Chaque cellule garde son type (D-267, réponse 2 ; relance 1 de l'étape 2, m2) : un montant est une valeur `amount`
+ * (nombre au format de la devise du budget dans le classeur), une date une valeur `date`, un nombre de lignes, une année et
+ * une criticité une valeur `number` (nombre entier ou non, style général). Colonnes de traitement des risques : typées
+ * selon le champ de la méthode (`method`) — champ `date` en date (l'« Échéance du traitement »), champ `number` en nombre ;
+ * tout autre champ, et tout libellé, reste du texte (une formule saisie aussi). Sans `method` : le traitement reste du texte.
+ * Une valeur absente (« — ») n'est jamais typée.
+ *
+ * `outlookColumns` et `hasLineDates` : règle unique des colonnes de prévision, partagée avec l'écran
+ * (`BudgetOutlookSection.tsx` la réexporte).
+ */
+import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetLine, BudgetOutlookGroup, BudgetSummary } from '../contracts/api/finance';
+import type { RiskRegister } from '../contracts/api/risks';
+import type { MethodDefinition } from '../contracts/method';
+import { formatDateFr } from '../domain/dates';
+import { findType } from '../domain/method-model';
+import type { PrintDocument, PrintTable } from '../documents/print-html';
+import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
+import { formatAmount, roundAmount } from './format';
+
+/** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
+export const BUDGET_EXPORT_NO_VALUE = '—';
+
+/** Raison écrite d'un montant que la méthode ne suit pas (jamais une colonne cachée ni 0 : D-269). */
+export const BUDGET_NOT_TRACKED = 'Non suivi par la méthode';
+
+/**
+ * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
+ * lignes (`lineKey`). Reste à commander et reste à payer toujours montrés (D-269 : « — » quand aucun type ne les suit) ;
+ * l'écart au coût final estimé, seulement si un type suit le prévu.
+ */
+export function outlookColumns(summary: BudgetSummary) {
+  const t = summary.outlook?.totals;
+  if (!t) return [];
+  return [
+    { key: 'forecast' as const, lineKey: 'forecast' as const, label: 'Coût final estimé', shown: true },
+    { key: 'toCommit' as const, lineKey: 'toCommit' as const, label: 'Reste à commander', shown: true },
+    { key: 'toPay' as const, lineKey: 'toPay' as const, label: 'Reste à payer', shown: true },
+    { key: 'variance' as const, lineKey: 'forecastVariance' as const, label: 'Écart au coût final estimé', shown: t.variance !== null },
+  ].filter((c) => c.shown);
+}
+
+/**
+ * Montants des lignes (prévu, commandé, payé) : toujours les trois, avec la prévision (D-269 : payé, commandé et reste à
+ * commander toujours montrés) ; `available` faux : « — », non suivi par la méthode. Sans prévision : ceux que la méthode suit.
+ */
+export function lineMeasures(summary: BudgetSummary) {
+  return summary.outlook ? summary.measures : summary.measures.filter((m) => m.available);
+}
+
+const SOURCE_LABEL: Record<NonNullable<BudgetLine['estimateSource']>, string> = {
+  entered: 'Valeur saisie',
+  committed: 'Commandé',
+  quote: 'Devis',
+  planned: 'Prévu',
+  actual: 'Payé',
+};
+
+/** Origine du coût final estimé d'une ligne ; « valeur saisie relevée au payé » quand le payé l'a relevée (D-270, réponse 10). */
+export function estimateSourceLabel(l: BudgetLine): string | null {
+  if (l.forecastRaised) return 'Valeur saisie relevée au payé';
+  return l.estimateSource ? SOURCE_LABEL[l.estimateSource] : null;
+}
+
+/** Dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté). */
+export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): string | null {
+  const o = l.paidOverrun;
+  if (!o) return null;
+  const cost = `coût ${money(o.cost)}${o.entered ? ', saisi' : ', calculé'}`;
+  return o.explained ? `Dépassement expliqué (${cost})` : `Dépassement à expliquer (${cost})`;
+}
+
+/** Libellé du niveau d'une alerte du budget dans l'export ; « Dépassement à expliquer » reconnu par `kind`, jamais par le texte. */
+export function budgetAlertLabel(a: BudgetAlert): string {
+  return a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Attention';
+}
+
+/** La colonne « Année » (écran) ou « Date » (export) des lignes n'a de sens que si une ligne porte une date. */
+export function hasLineDates(summary: BudgetSummary): boolean {
+  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
+}
+
+export interface BudgetExportInput {
+  summary: BudgetSummary;
+  /** Registres des risques lus (un par type de risque) ; absent : non demandés. */
+  risks?: RiskRegister[] | undefined;
+  projectName: string;
+  projectCode: string | null;
+  /** Date de situation (AAAA-MM-JJ), écrite en tête. */
+  today: string;
+  /** Mention de production (« Produit par Project OS le … »). */
+  footer: string;
+  /** Méthode du projet : type des champs de traitement des risques (date, nombre) ; absente, le traitement reste du texte. */
+  method?: MethodDefinition | undefined;
+}
+
+export interface BudgetExportDocument {
+  doc: PrintDocument;
+  /** Valeurs typées des cellules, même forme que `doc.tables` (option du classeur). */
+  typed: PrintWorkbookTyped;
+}
+
+/** Cellule : texte du document et valeur typée (ou `null` : le texte reste du texte). */
+type Cell = { text: string; typed: PrintWorkbookCell | null };
+const text = (v: string | number | null | undefined): Cell => ({ text: v === null || v === undefined || v === '' ? BUDGET_EXPORT_NO_VALUE : String(v), typed: null });
+
+/** Tableau en construction : texte et valeurs typées ensemble (jamais deux listes qui divergent). */
+interface Block {
+  heading: string;
+  columns: string[];
+  rows: Cell[][];
+}
+
+/** Nombre (nombre de lignes, année, criticité) : texte du document, nombre dans le classeur ; absent : « — » en texte. */
+const numeric = (v: number | null | undefined): Cell => (v === null || v === undefined || !Number.isFinite(v) ? text(null) : { text: String(v), typed: { kind: 'number', value: v } });
+
+/**
+ * Valeur de traitement d'un risque (texte de `displayValue`) typée selon son champ : date (`JJ/MM/AAAA`, forme écrite par
+ * `displayValue` pour un champ `date`) en date, nombre en nombre ; tout autre champ, ou texte qui ne se relit pas : texte.
+ */
+function treatmentCell(type: string | undefined, value: string | undefined): Cell {
+  if (value === undefined || value === '') return text(null);
+  if (type === 'date') {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+    if (m) return { text: value, typed: { kind: 'date', value: `${m[3]}-${m[2]}-${m[1]}` } };
+  }
+  if (type === 'number' && value.trim() !== '' && Number.isFinite(Number(value))) return { text: value, typed: { kind: 'number', value: Number(value) } };
+  return text(value);
+}
+
+const counted = (heading: string, n: number) => `${heading} (${n})`;
+
+export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocument {
+  const s = input.summary;
+  const currency = s.currency;
+  const money = (v: number | null | undefined): Cell =>
+    v === null || v === undefined || !Number.isFinite(v) ? text(null) : { text: `${formatAmount(v)} ${currency}`, typed: { kind: 'amount', value: roundAmount(v) } };
+  const day = (v: string | null | undefined): Cell => {
+    const fr = formatDateFr(v);
+    return fr ? { text: fr, typed: { kind: 'date', value: v! } } : text(null);
+  };
+
+  const blocks: Block[] = [];
+  if (!s.configured) {
+    blocks.push({ heading: 'Budget', columns: ['Message'], rows: [[text(s.explanations[0]?.text ?? 'Le budget n’est pas configuré pour ce projet.')]] });
+  } else {
+    const measures = s.measures.filter((m) => m.available);
+    const explanation = (key: string) => s.explanations.find((e) => e.key === key);
+
+    // Chiffres du budget : les mêmes que les chiffres de l'onglet (totaux, écarts expliqués, enveloppe).
+    const figures: Cell[][] = measures.map((m) => [text(`Total ${m.label.toLowerCase()}`), money(s.totals[m.key]), text(explanation(m.key)?.text)]);
+    for (const m of ['committed', 'actual'] as const) {
+      const e = explanation(`variance_${m}`);
+      if (e) figures.push([text(e.label), money(s.variances[m]), text(e.text)]);
+    }
+    if (s.outlook) {
+      for (const m of s.measures.filter((x) => !x.available)) figures.push([text(`Total ${m.label.toLowerCase()}`), text(null), text(`${BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.`)]);
+    }
+    if (s.envelope) figures.push([text(s.envelope.label), money(s.envelope.value), text(explanation('envelope')?.text)]);
+    blocks.push({ heading: 'Chiffres du budget', columns: ['Mesure', 'Montant', 'Explication'], rows: figures });
+
+    const o = s.outlook;
+    const cols = outlookColumns(s);
+    if (o) {
+      const oExplain = (key: string) => o.explanations.find((e) => e.key === key)?.text;
+      const keyOf: Record<string, string> = { forecast: 'forecast', toCommit: 'to_commit', toPay: 'to_pay', variance: 'forecast_variance' };
+      blocks.push({
+        heading: 'Prévision',
+        columns: ['Mesure', 'Montant', 'Explication'],
+        rows: cols.map((c) => [text(c.label), money(o.totals[c.key]), text(oExplain(keyOf[c.key]!))]),
+      });
+    }
+
+    // Étape 3 : coût des ressources, totaux seulement (déjà réduits par le serveur selon les droits du compte) ; hors de
+    // l'état « montré », la phrase et « — », jamais un montant ; réalisé valorisé sans montant tant qu'il n'est pas relié.
+    const res = o?.resources;
+    if (res) {
+      const rExplain = (key: string) => res.explanations.find((e) => e.key === key)?.text;
+      blocks.push({
+        heading: 'Coût des ressources',
+        columns: ['Mesure', 'Montant', 'Explication'],
+        rows: [
+          ...(res.status === 'shown'
+            ? [
+                [text('Coût prévu des ressources'), money(res.total?.cost), text(rExplain('resources_cost'))],
+                [text('Coût restant des ressources'), money(res.remaining?.cost), text(rExplain('resources_remaining'))],
+                [text('Budget complet (lignes + ressources)'), money(res.complete), text(rExplain('budget_complete'))],
+              ]
+            : [[text('Coût des ressources'), text(null), text(`${res.message} ${rExplain('resources_cost') ?? ''}`.trim())]]),
+          [text('Réalisé valorisé'), money(res.valuedActual.value), text(rExplain('valued_actual') ?? res.valuedActual.message)],
+        ],
+      });
+    }
+
+    const alerts: Cell[][] = [
+      ...s.alerts.map((a) => [text(budgetAlertLabel(a)), text(a.message)]),
+      ...(o?.alerts ?? []).map((a) => [text(a.level === 'danger' ? 'Prévision : dépassement' : 'Prévision : attention'), text(a.message)]),
+    ];
+    blocks.push({ heading: counted('Alertes', alerts.length), columns: ['Niveau', 'Message'], rows: alerts });
+
+    // Année : clé d'un groupe d'année (`String(année)`) écrite en nombre entier ; « Sans année » reste du texte.
+    const outlookGroup = (heading: string, header: string, groups: BudgetOutlookGroup[], years = false): Block => ({
+      heading,
+      columns: [header, 'Lignes', ...measures.map((m) => m.label), ...cols.map((c) => c.label)],
+      rows: groups.map((g) => [years && /^\d+$/.test(g.key) ? numeric(Number(g.key)) : text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), ...cols.map((c) => money(g[c.key]))]),
+    });
+    if (o) {
+      blocks.push(outlookGroup('Par année', 'Année', o.byYear, true));
+      if (o.natureConfigured) blocks.push(outlookGroup('Par nature', 'Nature', o.byNature));
+    }
+
+    const group = (heading: string, header: string, groups: BudgetGroup[]): Block => ({
+      heading,
+      columns: [header, 'Lignes', ...measures.map((m) => m.label), 'Alerte'],
+      rows: groups.map((g) => [text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), text(g.overrun ? 'Dépassement' : null)]),
+    });
+    if (s.byCategory.length > 0) blocks.push(group('Par catégorie', 'Catégorie', s.byCategory));
+    blocks.push(group('Par état', 'État', s.byState));
+
+    const showDate = hasLineDates(s);
+    const natures = !!o?.natureConfigured;
+    const lineCols = lineMeasures(s);
+    const plain = (n: number) => `${formatAmount(n)} ${currency}`;
+    blocks.push({
+      heading: counted('Lignes', s.lines.length),
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', 'Dépassement du commandé'] : []), 'Alerte'],
+      rows: s.lines.map((l) => [
+        text(l.ref),
+        text(l.title),
+        text(l.typeLabel),
+        text(l.stateLabel),
+        text(l.budgetCategoryLabel),
+        ...(showDate ? [day(l.date), numeric(l.year)] : []),
+        ...(natures ? [text(l.natureLabel)] : []),
+        ...lineCols.map((m) => money(l[m.key])),
+        ...cols.map((c) => money(l[c.lineKey])),
+        ...(o ? [text(estimateSourceLabel(l)), text(paidOverrunLabel(l, plain))] : []),
+        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'engagé' : 'réalisé')).join(', ')})` : null),
+      ]),
+    });
+
+    const shownKeys = new Set([...measures.map((m) => m.key as string), 'variance_committed', 'variance_actual']);
+    const explanations = [...s.explanations.filter((e) => !shownKeys.has(e.key)), ...(o?.explanations ?? [])];
+    blocks.push({ heading: 'Comment ces résultats sont calculés', columns: ['Calcul', 'Explication'], rows: explanations.map((e) => [text(e.label), text(e.text)]) });
+  }
+
+  for (const r of input.risks ?? []) {
+    const typeLabel = r.types.find((t) => t.typeKey === r.typeKey)?.label ?? 'Risques';
+    const fields = input.method && r.typeKey ? (findType(input.method, r.typeKey)?.fields ?? []) : [];
+    const fieldType = (key: string) => fields.find((f) => f.key === key)?.type;
+    if (!r.configured) {
+      blocks.push({ heading: 'Risques', columns: ['Message'], rows: [[text(r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.')]] });
+      continue;
+    }
+    blocks.push({
+      heading: counted(`Risques — ${typeLabel}`, r.rows.length),
+      columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'État', ...r.treatmentColumns.map((c) => c.label)],
+      rows: r.rows.map((row) => [
+        text(row.ref),
+        text(row.title),
+        text(row.level?.label ?? 'Non coté'),
+        numeric(row.score),
+        text(row.owner),
+        text(row.stateLabel),
+        ...r.treatmentColumns.map((c) => treatmentCell(fieldType(c.key), row.treatment.find((t) => t.key === c.key)?.value)),
+      ]),
+    });
+  }
+
+  const tables: PrintTable[] = blocks.map((b) => ({ heading: b.heading, columns: b.columns, rows: b.rows.map((r) => r.map((c) => c.text)) }));
+  const doc: PrintDocument = {
+    title: `Budget — ${input.projectCode ? `${input.projectCode} — ` : ''}${input.projectName}`,
+    subtitle: `Situation au ${formatDateFr(input.today) || input.today}`,
+    tables,
+    footer: input.footer,
+    orientation: 'landscape',
+  };
+  return { doc, typed: { currency, tables: blocks.map((b) => b.rows.map((r) => r.map((c) => c.typed))) } };
+}

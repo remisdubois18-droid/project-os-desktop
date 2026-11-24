@@ -15,6 +15,8 @@ import type { Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';
+// BAO-8, étape 2 (ajout) : formats et résultat des exports d'écran (contrat de BAO-16), repris tels quels.
+import { SCREEN_EXPORT_FORMATS, type ScreenExportResult } from './documents-exports';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.finance`) */
 
@@ -31,6 +33,14 @@ export interface BudgetTypeConfig {
   dateField?: string | undefined;
   /** BAO-8 : champ `enum` de nature (ex. investissement, fonctionnement : options saisies par la méthode). */
   natureField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `number` « Montant du devis » (le nom `quoteField` est pris par les achats). */
+  quoteAmountField?: string | undefined;
+  /** BAO-8, étape 4 (D-269, D-270) : champ `number` « Coût final estimé saisi » ; une valeur saisie l'emporte (jamais moins que le payé). */
+  forecastField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `number` « Coût du dépassement » (payé au-delà du commandé) ; vide : calculé. Type qui suit commandé et payé. */
+  overrunCostField?: string | undefined;
+  /** BAO-8, étape 4 (D-270) : champ `longtext` « Cause du dépassement » ; vide : alerte « dépassement à expliquer ». */
+  overrunCauseField?: string | undefined;
 }
 
 export interface BudgetConfig {
@@ -110,12 +120,28 @@ export interface BudgetLine {
   /** Clé et libellé de la nature (champ `natureField`) ; `null` sans valeur. */
   nature?: string | null;
   natureLabel?: string | null;
-  /** Atterrissage : plus grand montant renseigné (prévu, engagé, réalisé) ; `null` si aucun. */
+  /**
+   * Coût final estimé (D-269, D-270) : valeur saisie, sinon commandé s'il est supérieur à 0, sinon montant du devis, sinon
+   * prévu ; jamais moins que le payé ; `null` si aucun montant.
+   */
   forecast?: number | null;
+  /** BAO-8, étape 4 : montant du devis (`quoteAmountField`) et coût final estimé saisi (`forecastField`) ; `null` si vides ou non désignés. */
+  quote?: number | null;
+  forecastEntered?: number | null;
+  /** BAO-8, étape 4 : d'où vient le coût final estimé ; `actual` quand le payé l'a relevé ; `null` sans aucun montant. */
+  estimateSource?: 'entered' | 'committed' | 'quote' | 'planned' | 'actual' | null;
+  /** BAO-8, étape 4 : « valeur saisie relevée au payé » (valeur saisie plus petite que le payé, D-270 réponse 10). */
+  forecastRaised?: boolean;
+  /**
+   * BAO-8, étape 4 : dépassement du payé au-delà du commandé (vide compté 0), à côté de `overruns` (dépassement du prévu) ;
+   * `computed` = payé − commandé, `cost` = valeur saisie sinon `computed`, `explained` = cause écrite. Jamais le texte de la
+   * cause. `null` sans dépassement ou si le type ne suit pas à la fois le commandé et le payé. N'entre dans aucun total.
+   */
+  paidOverrun?: { computed: number; cost: number; entered: boolean; explained: boolean } | null;
   /** Reste à engager (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
   toCommit?: number | null;
   toPay?: number | null;
-  /** Écart à l'atterrissage : prévu − atterrissage (négatif : dépassement attendu) ; `null` sans prévu configuré. */
+  /** Écart au coût final estimé : prévu − coût final estimé (négatif : dépassement attendu) ; `null` sans prévu configuré. */
   forecastVariance?: number | null;
   /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
   linked?: BudgetLinkedAmounts;
@@ -156,7 +182,48 @@ export interface BudgetOutlookAlert {
   message: string;
 }
 
-/** BAO-8 : prévision du budget (atterrissage, restes, années, natures), calculée à la lecture, avec ses explications. */
+/** BAO-8, étape 3 : montants d'un total des ressources du projet. Jamais par personne ni par élément. */
+export interface BudgetResourceAmounts {
+  /** Coût de la charge qui a un taux appliqué, dans la devise du budget. */
+  cost: number;
+  /** Charge comptée, dans l'unité de charge de la méthode. */
+  load: number;
+  /** Charge sans taux appliqué : elle n'entre dans aucun coût. */
+  unratedLoad: number;
+}
+
+/**
+ * BAO-8, étape 3 : `shown`, totaux rendus ; `hidden`, « non montré (droit) » — même réponse que le compte ne lise pas les
+ * ressources du projet ou pas les taux ; `no_rate`, charge sans aucun taux appliqué (jamais 0) ; `no_load`, aucune charge
+ * saisie ; `not_configured`, la méthode ne configure pas la charge ; `unavailable` (relance 1, m2), la lecture du coût a
+ * échoué pour un compte qui lit les ressources du projet et les taux (ni droit manquant, ni coût de 0). Un compte sans
+ * l'un des deux droits ne reçoit **que** `hidden`, quel que soit l'état réel.
+ */
+export type BudgetResourcesStatus = 'shown' | 'hidden' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
+
+/**
+ * BAO-8, étape 3 : coût des ressources au budget, **en totaux seulement** — aucune personne, aucun taux, aucun coût par
+ * élément (le taux d'une personne est une donnée personnelle ; un coût divisé par une charge le donne). Tous les montants
+ * sont `null` hors de l'état `shown`. Ajouté par le gestionnaire `finance.budget` ; absent d'un calcul pur (`computeBudget`).
+ */
+export interface BudgetOutlookResources {
+  status: BudgetResourcesStatus;
+  /** Phrase lue à l'écran et dans l'export. */
+  message: string;
+  /** Unité de charge ; `null` hors de l'état `shown`. */
+  unit: string | null;
+  /** Coût prévu des ressources : éléments terminés compris, annulés exclus (R-a3), sur les éléments que le compte lit. */
+  total: BudgetResourceAmounts | null;
+  /** Coût restant des ressources : éléments non terminés seulement. */
+  remaining: BudgetResourceAmounts | null;
+  /** Budget complet = total prévu des lignes + coût prévu des ressources, montré à part ; `null` s'il n'est pas calculé. */
+  complete: number | null;
+  /** Réalisé valorisé (temps passés × taux) : `null` tant qu'aucune source ne le rend (demande BAO-8-D8). */
+  valuedActual: { value: number | null; message: string };
+  explanations: BudgetExplanation[];
+}
+
+/** BAO-8 : prévision du budget (coût final estimé, restes, années, natures), calculée à la lecture, avec ses explications. */
 export interface BudgetOutlook {
   totals: BudgetOutlookAmounts;
   byYear: BudgetOutlookGroup[];
@@ -165,6 +232,8 @@ export interface BudgetOutlook {
   natureConfigured: boolean;
   alerts: BudgetOutlookAlert[];
   explanations: BudgetExplanation[];
+  /** BAO-8, étape 3 : coût des ressources en totaux ; les totaux, alertes et explications ci-dessus n'en dépendent pas. */
+  resources?: BudgetOutlookResources;
 }
 
 export interface BudgetGroup {
@@ -179,6 +248,8 @@ export interface BudgetAlert {
   level: 'danger' | 'warning';
   message: string;
   itemId: string | null;
+  /** BAO-8, étape 4 : `paid_overrun` = « dépassement à expliquer » ; seule façon de la reconnaître (jamais par son texte). */
+  kind?: 'paid_overrun';
 }
 
 export interface BudgetExplanation {
@@ -336,6 +407,21 @@ export const financeParams = {
     unit: z.string().trim().min(1).max(20).nullable().optional(),
     period: z.enum(WORKLOAD_PERIODS).nullable().optional(),
   }),
+  /**
+   * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) : exporte le budget du projet en PDF (A4 paysage) ou en classeur `.xlsx` à
+   * l'emplacement choisi (aide R-41 : jamais dans l'espace ; remplacement seulement avec `overwrite` ; extension imposée).
+   * Le serveur relit le budget (`finance.budget`) et, si `risks` est vrai, les registres des risques (`risks.register`,
+   * tous les risques) **sous les droits du compte** : le fichier ne contient que ce que le compte lit. Un seul document
+   * pour les deux formats ; dans le classeur, un montant est un nombre au format de la devise du budget, une date une date,
+   * un texte reste du texte (D-267, réponse 2). Lecture seule : rien n'est écrit dans l'espace ; jamais captée.
+   */
+  'finance.exportBudget': z.strictObject({
+    projectId: idSchema,
+    format: z.enum(SCREEN_EXPORT_FORMATS),
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+    risks: z.boolean().optional(),
+  }),
 } as const;
 
 export interface FinanceResults {
@@ -345,6 +431,8 @@ export interface FinanceResults {
   'finance.workload': WorkloadSummary;
   'finance.capacities': ResourceCapacity[];
   'finance.setCapacity': ResourceCapacity[];
+  /** BAO-8 : fichier écrit (même forme que les exports d'écran de BAO-16). */
+  'finance.exportBudget': ScreenExportResult;
 }
 
 export type FinanceApi = ModuleApi<typeof financeParams, FinanceResults>;

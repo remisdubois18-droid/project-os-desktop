@@ -411,3 +411,5 @@ et `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` : « 
   ajouts, CH-136) importe du noyau (`src/core/documents/chart-svg.ts`) `chartValueText`, `CHART_MISSING`, `ChartTone` et `ChartUnit`
   au lieu de les recopier ; `tableRows` et les autres aides restent. Aucun ajout au modèle (ni forme, ni ton, ni unité). CH-151.
   BAO-19 n'a pas d'étape en cours sur ce fichier : si une étape s'y ouvre, elle passe après ce passage. *(Orchestrateur, moment A, D-267.)*
+- **2026-11-22 — BAO-16 relance 6 (session), annonce P-6** : passage CH-151 commencé sur `src/renderer/components/chart/model.ts`
+  (imports ; `ChartTone`, `ChartUnit`, `valueText`, `missingText` repris du noyau). Aucun ajout au modèle. *(BAO-16, session.)*

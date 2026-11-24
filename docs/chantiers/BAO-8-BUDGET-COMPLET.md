@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-8-budget-complet`
 - **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
   seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; reste : étape 2 (export Excel et PDF, après BAO-16 et la demande D1) et étape 3 (coût des ressources et réalisé valorisé, niveau 3, après BAO-5 et BAO-4)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape 1 intégrée par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relue ; étape 2 (export Excel et PDF) intégrée (D-267, 2026-11-23) ; étape 3 (coût des ressources en totaux) livrée sur la branche le 2026-11-23 (relance D-268), non intégrée ; réalisé valorisé : non relié, attend la demande BAO-8-D8 ; étape 4 (coût final estimé et dépassement, budget complet et alerte, plusieurs années ; D-269 et D-270) écrite au moment A le 2026-11-23 et reprise après D-270, en trois sous-étapes 4a, 4b (niveau 3), 4c, à partir de la tête qui contient la relance 1 de l'étape 3 ; sous-étape 4a relue et fusionnée dans l'assemblage local (`07d11c34`, contenue dans `16c6c1fab`) ; relance 1 de 4a (D-271 et relecture de 4a) écrite au moment A le 2026-11-24, niveau 1, à lancer avant 4b. *(Orchestrateur, moment A, D-271.)*
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
   **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
   export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :
@@ -118,6 +118,7 @@
 - `src/renderer/features/finance/BudgetTab.tsx`
 - `src/renderer/features/finance/BudgetOutlook*.tsx`
 - `src/renderer/features/finance/BudgetExport*.tsx`
+- `src/renderer/features/finance/BudgetOverrun*.tsx` (relance 1 de 4a, D-271). *(Orchestrateur, moment A, D-271.)*
 - `tests/unit/bao8-*.test.ts`
 - `tests/integration/bao8-*.test.ts`
 - `tests/unit-web/bao8-*.test.ts`
@@ -516,6 +517,677 @@ Elles restent ouvertes. Ce qui en dépend est exclu de l'étape 2, ou appliqué 
 L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-5 étape 2** : la demande R-a3 change les totaux de
 `src/core/resources/cost.ts` (l. 154 et 216). *(Orchestrateur, moment A, D-267.)*
 
+## Relance D-268 : étape 3
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `2e4d14ff` (intégration locale de D-267 : BAO-5 étape 2
+et sa relance 1, BAO-8 étape 2, BAO-16 relance 7 comprises). Rien n'est construit ici. **Étape 3 : niveau 3** (taux d'une personne,
+donnée personnelle). *(Orchestrateur, moment A, D-268.)*
+
+**UC** : UC-18 (coût des ressources au budget) ; aucun UC clos. *(Orchestrateur, moment A, D-268.)*
+
+### Ce que la fiche prévoit (rappel, section « Résultats attendus », étape 3)
+
+- Coût prévu des ressources et réalisé valorisé remontés au budget, **en totaux seulement**, sans nom ni taux ; totaux des lignes,
+  alertes et portefeuille inchangés ; le service lit d'abord `access.myPermissions` (modèle `src/backend/modules/core/handlers.ts`
+  l. 266-275, `baselines.compare`) : sans le droit, « coût des ressources non montré (droit) », aucun appel refusé.
+  *(Orchestrateur, moment A, D-268.)*
+
+### Recalage sur le code actuel (vérifié sur `2e4d14ff`)
+
+- **Sens de `total` changé (R-a3)** : `computeResourceCost` (`src/core/resources/cost.ts` l. 109) compte dans `total` les éléments
+  **terminés** ; `remaining` (l. 90, 220) ne compte que les non terminés ; `includeDone` n'a plus d'effet (journal des contrats,
+  `docs/CONTRACTS.md` § 8, ligne R-a3 du 2026-11-22, l. 449 ; D-267, réponse 7 : « Oui, total avec terminés »). Donc : « coût prévu
+  des ressources » = `total.cost` ; « coût restant des ressources » = `remaining.cost`, montré à côté, sous ce nom (jamais « reste
+  à faire », Q4). *(Orchestrateur, moment A, D-268.)*
+- **D'où vient le coût** : le budget n'appelle pas `computeResourceCost` lui-même (il lui manque les taux, que seul le module
+  `resources` lit). Il prend `cost` de la réponse de `resources.project` (`src/core/contracts/api/resources.ts` l. 100 :
+  `ResourceCost | null`, `null` sans le droit des taux `resources.setRate`, jamais un refus). Ordre : `access.myPermissions` d'abord ;
+  si `resources.project` n'est pas accordée sur le projet, **aucun appel** ; sinon `ctx.app.call('resources.project', …)` ; `cost`
+  `null` : « coût des ressources non montré (droit) ». *(Orchestrateur, moment A, D-268.)*
+- **Affectations** : le budget ne lit jamais les affectations par la clé `resources.assignments`. S'il devait le faire, ce serait par
+  `forProjectIfReadable` (`src/core/resources/index.ts` l. 63), jamais `forProject` (même règle que la fuite 3 de
+  `COORD-FUITES-D268`). *(Orchestrateur, moment A, D-268.)*
+- **Pas de ventilation par année pour les ressources** : `ResourceCost` n'a pas de date. Totaux seulement (Q2 : en attendant, aucune
+  année pour le coût des ressources ; une demande à BAO-5 si une année est voulue). *(Orchestrateur, moment A, D-268.)*
+- **Réalisé valorisé : aucune source aujourd'hui (vérifié)**. L'aide `valueActuals` (`src/core/timesheets/valued.ts` l. 101) n'est
+  appelée par aucun fichier de `src/` ; aucune clé de service ni méthode d'API ne rend les temps datés avec les taux. La session
+  écrit d'abord la forme voulue en demande (**BAO-8-D8**, titulaire BAO-4 : une lecture des totaux valorisés du projet, rendue
+  seulement avec `resources.setRate`). En attendant : « réalisé valorisé non relié dans cette version », aucun montant.
+  *(Orchestrateur, moment A, D-268.)*
+- **Sans taux** : charge non nulle et `cost` 0 avec `unratedLoad` égal à la charge : « coût des ressources non calculé (aucun taux) »,
+  jamais 0. *(Orchestrateur, moment A, D-268.)*
+
+### Ajouts de cette relance
+
+- **m5 / D3** : `src/renderer/features/finance/BudgetExportButton.tsx` passe `formatDetails={{ xlsx: '…' }}` à `ScreenExportButton`
+  (l. 54-63 ; option de BAO-16 relance 7, `ScreenExportDialog.tsx` l. 48 et 100), pour que la boîte dise que les cellules sont typées
+  (montants en nombres au format de la devise, dates en dates). La note l. 20 de `BUDGET_EXPORT_NOTES` peut alors être raccourcie.
+  Essai : `tests/unit-web/bao8-*.test.ts` (le détail du format `xlsx` n'est plus « valeurs en texte »). *(Orchestrateur, moment A, D-268.)*
+- **Essai d'égalité** : `tests/unit/bao8-classeur-egalite.test.ts` compare la brique actuelle (`printWorkbook` sans l'option) à la
+  brique d'avant l'option, figée dans `tests/fixtures/avant-ch160/print-workbook.ts`, **octet par octet**, pour le tableau de bord
+  et le portefeuille, au lieu d'une empreinte fixe (relevée deux fois déjà, cause BAO-7). Le fichier figé est la copie exacte de
+  `c805f825:src/core/documents/print-workbook.ts` (dernier état avant `80330aa4`), imports seuls réécrits vers `src/`, avec un
+  en-tête « figé, ne pas modifier ; référence de CH-160 ». Ce n'est pas une seconde implémentation (CH-12) : il n'est importé que
+  par cet essai. *(Orchestrateur, moment A, D-268.)*
+- **Questions encore ouvertes Q1, Q2, Q4** : rien de l'étape 3 n'en dépend sans écrit « en attendant ». Q1 : l'atterrissage
+  ne reçoit pas le coût des ressources (en attendant). Q2 : aucune année pour le coût des ressources (ci-dessus). Q4 : « coût restant
+  des ressources », jamais « reste à faire ». *(Orchestrateur, moment A, D-268.)*
+
+### Fichiers attribués et passages bornés de l'étape 3
+
+- Fichiers du chantier (inchangés) : `budget-outlook.ts`, `BudgetOutlook*.tsx`, `BudgetExport*.tsx`, essais `bao8-*`, cette fiche.
+  *(Orchestrateur, moment A, D-268.)*
+- Passages bornés : `src/core/contracts/api/finance.ts`, `BudgetOutlook` (l. 162) : champs facultatifs de totaux seulement, comme
+  prévu ; `src/backend/modules/finance/index.ts` (module E clos, COORD) : le gestionnaire `'finance.budget'` (l. 17) et un import ;
+  `tests/fixtures/avant-ch160/print-workbook.ts` (nouveau) (CH-164). Rien d'autre. *(Orchestrateur, moment A, D-268.)*
+
+### Chevauchements
+
+- L'étape 3 **ne touche pas** `src/backend/modules/access/service.ts` (fuites de `COORD-FUITES-D268`) ni
+  `src/backend/modules/finance/service.ts` (fuite 3, l. 63). Aucun ordre imposé. Si la session voit qu'il faut changer le filtre de
+  `finance.budget` : demande, après l'intégration de `COORD-FUITES-D268`. *(Orchestrateur, moment A, D-268.)*
+
+### Essais attendus
+
+- Rouges d'abord : `tests/unit/bao8-ressources.test.ts` (valeurs à la main : total terminés compris, restant, sans taux) ;
+  `tests/integration/bao8-*.test.ts` en équipe : compte sans `resources.project` (aucun appel, aucun `access.denied`), compte avec
+  `resources.project` sans `resources.setRate` (non montré, aucun refus), compte avec les deux (totaux), mode individuel ; e2e
+  `bao8-*` (onglet Budget et export). *(Orchestrateur, moment A, D-268.)*
+- **Lecteur partiel (relecture du moment A, m7)** : `tests/integration/bao8-*.test.ts`, compte qui lit une partie des éléments du
+  projet avec `resources.project` et `resources.setRate` : les totaux viennent de `resources.project`, qui ne compte que les éléments
+  lus (`src/backend/modules/resources/service.ts` l. 89-90) ; le filtre de `finance.budget` (`access/service.ts` l. 1532-1536), qui
+  ne garde que les lignes et alertes lues, ne doit pas les fausser (totaux égaux au calcul à la main sur les seuls éléments lus).
+  *(Orchestrateur, moment A, D-268.)*
+- **Mutations (au moins trois)** : (1) `total` pris sans les terminés ; (2) appel de `resources.project` sans lire le droit (un refus
+  s'inscrit) ; (3) coût montré 0 sans taux ; (4) option typée appliquée par défaut (l'essai d'égalité rougit contre la brique figée).
+  *(Orchestrateur, moment A, D-268.)*
+
+**Règles de la session (D-268)** *(Orchestrateur, moment A, D-268.)*
+
+- Aucune dépendance nouvelle.
+- Le produit ne lit jamais une variable d'environnement d'essai.
+- Ni tolérance ni retentative dans les essais.
+- Onglets d'un projet dans les e2e : seulement par `ongletProjet` / `ongletsProjet` (`docs/DEVELOPMENT.md`).
+- Un seul titulaire par contrat.
+- Pas de seconde implémentation d'une aide partagée (CH-12).
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+
+## Relance 1 de l'étape 3 (D-268, consignes d'ORCH)
+
+Consignes de l'orchestrateur, recopiées mot pour mot (2026-11-23). La relecture indépendante (niveau 3) de l'étape 3 est
+« conforme avec réserves », sans fuite trouvée. À corriger :
+
+- **m1** : quand la méthode ne configure pas la charge, tout compte lit « Coût des ressources non montré (droit). », même en mode individuel et pour l'administrateur. Cause : `resources.project` rend `cost: null` dans ce cas (`src/backend/modules/resources/service.ts` l. 200 environ), que le gestionnaire prend pour un droit manquant (`src/backend/modules/finance/index.ts` l. 31 environ). L'état `not_configured` (`src/core/finance/budget-outlook.ts` l. 311 environ) n'est jamais atteint par le vrai service. Corrige sans rien révéler : un compte qui a le droit et dont la méthode ne configure pas la charge lit l'état `not_configured` ; un compte sans le droit lit toujours `hidden`, quel que soit l'état réel (il ne doit pas pouvoir distinguer « non configuré », « aucun taux » ou « aucune charge »).
+- **m2** : `finance/index.ts` l. 32-34, le `catch` avale toute erreur : une panne de `resources.project` s'affiche « non montré (droit) » à un administrateur. Ce `catch` n'est atteint que par un compte qui a le droit (le droit est lu avant l'appel) : une phrase distincte, sans montant ni nom, est donc sans fuite. Utilise un état existant si l'un convient ; sinon ajoute un état et décris l'ajout de contrat en « Demandes au coordinateur » (la coordination écrit `docs/CONTRACTS.md`). Ne journalise ni montant, ni taux, ni nom.
+- **m3** : `budget-outlook.ts` l. 340 environ, l'explication dit à la fois « sur les éléments que votre compte lit » et « total du projet seulement », contradictoire pour un lecteur partiel. Rends la phrase exacte pour chaque cas (lecteur partiel : le prévu des lignes et le coût des ressources portent sur ce que le compte lit, dis-le simplement).
+- **m4** : `tests/unit-web/bao8-ressources-ecran.test.ts` l. 75 recopie le texte d'une constante de BAO-16 (`SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail`) : importe la constante au lieu du texte.
+- **m5** : ajoute un essai d'intégration de l'état `not_configured` par le vrai service (mode individuel, et administrateur en équipe), et la contre-épreuve : un compte sans le droit lit `hidden` dans le même cas.
+
+Sache aussi : les deux essais `tests/integration/acces-fuites-listes.test.ts` et `tests/integration/acces-fuites-balayage-complet.test.ts` restent rouges sur ta branche (BAO-8-D9) ; la coordination les a déjà alignés dans l'intégration. **Ne les touche pas.** Ne touche pas non plus `src/backend/modules/access/service.ts` (une autre session y travaille). La question 5 (« budget complet ») est posée au propriétaire par la coordination : garde la proposition appliquée telle quelle.
+
+## Étape 4 (D-269, moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-269.)*
+Reprise après D-270 sur la tête `08374e30` de la branche locale `integ-g61` (étape 3 et sa relance 1 fusionnées, `COORD-FUITES-D268`
+fusionnée, lignes D-269 et D-270 consignées), puis corrigée après la relecture indépendante du moment A (niveau 3, « conforme avec
+réserves » : B1, m1 à m12) sur `8b57da86` (réponses 10 à 14 de D-270), puis recalée après la contre-relecture sur `735717ab`, qui
+contient le code de la relance 1 de COORD-FUITES-D268 (`access/service.ts` a pris 164 lignes). **Le constat vaut sur `735717ab`** :
+chaque numéro de ligne ci-dessous y a été vérifié ; hors de `access/service.ts`, les fichiers cités n'ont pas changé depuis `08374e30`.
+*(Orchestrateur, moment A, D-269 et D-270.)*
+
+Sources : les lignes **D-269** et **D-270** de `docs/DECISIONS.md` (réponses du propriétaire mot pour mot et règles confirmées ;
+D-270 précise D-269 et remplace les propositions des questions 6 à 11), la règle des fuites de D-267 (toute fuite se corrige par le
+choix prudent : ne rien révéler, sans changer aucun rôle ni aucun droit) et D-268 (étape 3, R-a3). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**UC** : UC-18 (budget et achats : coût final estimé, dépassement, budget complet, plusieurs années) ; UC-15 en lecture (l'alerte
+de dépassement dans l'encart « Budget » du tableau de bord) ; UC-17 et UC-19 : rien. Aucun UC clos. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### Règles de D-269 et D-270, telles qu'elles s'appliquent
+
+- Par ligne : **payé**, **commandé** et **reste à commander** toujours montrés ; le commandé **comprend** le payé (commande de
+  6 000 € dont 3 000 € payés : commandé 6 000 €, payé 3 000 €). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Coût final estimé** d'une ligne = la valeur **saisie à la main** si elle existe ; sinon le **commandé** s'il est supérieur à 0 ;
+  sinon le **montant du devis** s'il est saisi ; sinon le **prévu** ; **jamais moins que le payé**, même pour une valeur saisie
+  (« valeur saisie relevée au payé », réponse 10). Le champ « montant du devis » remplace la case « devis reçus » de D-269. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Le réel (commandé et payé) reste à 0 tant que rien n'est commandé. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Un payé au-delà du commandé crée un **dépassement** : son coût est calculé (payé − commandé) et reste modifiable ; une **alerte
+  « dépassement à expliquer »** reste sur la ligne, au tableau de bord et au portefeuille (réponse 11, sans classer tout le projet
+  « en dépassement ») tant que la **cause** n'est pas écrite ; rien n'est bloqué. Un payé sans commande (commandé 0 €, payé 500 €)
+  est aussi un dépassement à expliquer (réponse 12). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Budget complet** = somme des coûts finaux estimés des lignes + coût prévu des ressources (BAO-5, R-a3), avec une **alerte** quand
+  il dépasse l'enveloppe, montrée **seulement aux comptes qui ont le droit des taux** (règle des fuites, D-267). *(Orchestrateur, moment A, D-269.)*
+- **Reste à faire** = reste à engager, inchangé ; la colonne « prévu − commandé » s'appelle **« Reste à commander »**.
+  *(Orchestrateur, moment A, D-269 et D-270.)*
+- Une ligne peut couvrir **plusieurs années** ; une répartition prévue par année est facultative et modifiable ; une facture compte
+  dans le payé de l'année de sa **date de paiement** (champ nouveau) ; sans date de paiement, elle reste dans le commandé, pas dans
+  le payé. Une ligne d'**une seule année** garde son réel (payé et commandé) dans son année, même sans pièce datée (réponse 13) ;
+  pour une ligne sur **plusieurs années**, le payé et le commandé non couverts par une pièce datée vont dans **« année non connue »**
+  (réponses 4 et 14 : 5 000 € de factures datées sur 6 000 € payés → 5 000 € à leurs années, 1 000 € en « année non connue »). *(Orchestrateur, moment A, D-269 et D-270.)*
+- Le mot « atterrissage » est remplacé par **« coût final estimé »** à l'écran, dans les exports, le guide et les messages.
+  *(Orchestrateur, moment A, D-269.)*
+
+### Constat sur le code réel (vérifié sur `735717ab`)
+
+**Montants d'une ligne.** *(Orchestrateur, moment A, D-269.)*
+
+- Une ligne budgétaire est un élément d'un type de trait `cost` ; ses montants sont trois champs `number` désignés par la méthode :
+  `plannedField`, `committedField`, `actualField` (`src/core/contracts/api/finance.ts` l. 23-36 ; schéma strict
+  `src/core/finance/config.ts` l. 17-26). Ils sont lus par `num` (`src/core/finance/budget.ts` l. 30-34) dans la boucle des lignes
+  (l. 88-125). *(Orchestrateur, moment A, D-269.)*
+- Champs d'une ligne (`BudgetLine`, `finance.ts` l. 89-124) : `planned`, `committed`, `actual`, `excluded`, `overruns` (dépassement
+  du **prévu** seulement), `date`, `year`, `nature`, `natureLabel`, `forecast` (l'atterrissage), `toCommit`, `toPay`,
+  `forecastVariance`, `linked`. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Aucun atterrissage saisi n'existe** : la clé `forecastField` n'a jamais été livrée (refusée par le schéma, essai
+  `tests/unit/bao8-prevision.test.ts` l. 257) et `AMOUNT_FIELDS` ne compte que les trois montants
+  (`src/backend/modules/providers/contexts/classes.ts` l. 52). Aucune donnée n'est donc enregistrée sous l'ancien nom ; ce qui doit
+  rester lu, ce sont les noms techniques (`forecast`, `forecastVariance`, clés d'explication `forecast` et `forecast_variance`), qui
+  ne changent pas. Un champ qu'un utilisateur a lui-même appelé « Atterrissage » dans sa méthode est sa donnée : jamais renommé.
+  *(Orchestrateur, moment A, D-269.)*
+- **Aucun montant du devis, aucun coût ni aucune cause de dépassement, aucune répartition par année** sur une ligne : le bloc Finance ne désigne que les trois
+  montants, la catégorie, la date et la nature. Les devis existent dans BAO-10 comme pièces (`kind: 'quote'`), jamais comptés au
+  budget (`src/core/procurement/budget-feed.ts` l. 6 et 23) ; D-270 demande un champ **sur la ligne**. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Atterrissage, reste à engager, écart, alertes.** *(Orchestrateur, moment A, D-269.)*
+
+- Atterrissage d'une ligne = le **plus grand** des montants renseignés parmi prévu, engagé, réalisé (`src/core/finance/budget-outlook.ts`
+  l. 70-71), écrit « proposé en attendant » dans l'explication (l. 155-164). Il ne suit pas D-270 : prévu 10 000 €, devis 9 000 €,
+  rien de commandé donne 10 000 € au lieu de 9 000 €. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Reste à engager = max(0, prévu − engagé) (l. 79) ; reste à payer = max(0, engagé − réalisé) (l. 80) ; écart = prévu − atterrissage
+  (l. 81). *(Orchestrateur, moment A, D-269.)*
+- **« Toujours montrés » n'est pas tenu** : `outlookColumns` (`src/core/finance/budget-export.ts` l. 41-49, employée par l'écran
+  `BudgetTab.tsx` l. 115 et par l'export) cache une colonne qu'aucun type ne mesure ; le libellé est « Reste à engager » (l. 45).
+  *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Description contraire à D-270 dans l'exemple** : la méthode d'exemple décrit le montant engagé comme « Somme commandée mais pas
+  encore payée » (`src/core/finance/recommended.ts` l. 53-58) ; D-270 (réponse 1) dit que le commandé comprend le payé, comme le
+  calcul le lit déjà (reste à payer = engagé − réalisé). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Aucune alerte « payé au-delà du commandé »** : les alertes par ligne (`budget.ts` l. 208-215, dans `summary.alerts`, avec
+  `itemId`) disent seulement un engagé ou un réalisé **au-delà du prévu** et un montant sans prévu. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Chemin des alertes du budget vers le tableau de bord (vérifié)** : `summary.alerts` est lu par l'encart « Budget »
+  (`src/renderer/features/finance/BudgetCockpitCard.tsx` l. 42-78 : tri, ton, quatre premières), par l'export du tableau de bord
+  (`src/core/documents/dashboard-print.ts` l. 196, qui nomme toute alerte `warning` « Seuil d'alerte », via `finance.budget` dans
+  `src/backend/modules/documents/bao16-dashboard.ts` l. 50) et par l'export du budget (`budget-export.ts` l. 165-166, qui la nomme
+  « Attention »). Le filtre d'accès (`src/backend/modules/access/service.ts`
+  l. 1769-1773) retire toute alerte dont l'`itemId` désigne un élément que le compte ne lit pas. Le portefeuille **recalcule** les
+  mêmes alertes à part (`src/core/portfolio/indicators.ts` l. 306-359, « mêmes règles, même ordre d'alertes »), et
+  `tests/integration/portfolio-bench.test.ts` l. 172-187 compare tous leurs messages à ceux de `computeBudget` : une alerte nouvelle
+  dans `summary.alerts` doit être ajoutée aux deux endroits. Au portefeuille, l'alerte perd son `itemId` (`indicators.ts` l. 357 :
+  seuls les messages sont gardés) ; le filtre `filterPortfolioOverview` (`access/service.ts` l. 2279, budget l. 2317) **vide toutes**
+  les alertes du budget d'un projet dès que le compte ne lit pas tous ses éléments ; et l'écran du portefeuille ne les montre qu'en
+  info-bulle (`src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 250), la seule marque visible étant « Dépassement », liée à
+  `overrun` (l. 258). `outlook.alerts` (prévision) n'est lu que par l'onglet Budget et son export. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Montants par année.** *(Orchestrateur, moment A, D-269.)*
+
+- Une ligne a **une seule date** (`budgetLineDate`, `budget-outlook.ts` l. 53-59 ; année l. 62) et tous ses montants vont à cette
+  année (`byYear`, l. 132-136) ; l'explication dit « une dépense sur deux ans se saisit en deux lignes » (l. 217). Aucune ligne ne
+  couvre deux années, aucune répartition n'existe. La méthode d'exemple porte une seule « Date de commande » par ligne
+  (`recommended.ts` l. 68), aucune date de paiement. *(Orchestrateur, moment A, D-269.)*
+
+**Source datée des commandes et des paiements.** *(Orchestrateur, moment A, D-269.)*
+
+- **Dans BAO-8 : aucune** ; engagé et réalisé sont des nombres sans date. *(Orchestrateur, moment A, D-269.)*
+- **Dans BAO-10 : des pièces datées, mais pas de date de paiement, et rien n'arrive au budget.** Le type d'une pièce peut désigner
+  une date facultative et une référence vers une ligne budgétaire (`dateField`, `budgetLineField` :
+  `src/core/contracts/api/procurement.ts` l. 63-80) ; la date est lue dans le résumé des achats (`ProcurementPieceRow.date`, l. 191 ;
+  `src/core/procurement/compute.ts` l. 163-174). Il n'existe **aucun champ de date de paiement** : la facture est la dernière pièce,
+  comptée comme réalisé (`budget-feed.ts` l. 52-54). Le raccord `procurementBudgetFeed` (`budget-feed.ts` l. 18-66) ne garde de chaque
+  pièce que `itemId`, `ref`, `kind`, `amount` (`ProcurementFeedSource`, `procurement.ts` l. 253), et `toBudgetExtra` (l. 69-73) que
+  `itemId`. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Le raccord n'est appelé nulle part** : la lecture du budget appelle `computeBudget` sans `extra`
+  (`src/backend/modules/finance/service.ts` l. 50-53), et le filtre de `finance.budget` (`access/service.ts` l. 1769-1773) ne filtre
+  pas `linked.sources` (demande BAO-8-D2, ouverte). C'est l'étape 4 de BAO-10, pas faite. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Conclusion** : le réel par année ne peut pas venir aujourd'hui de dates qui n'existent pas. Le plus petit moyen fidèle à D-269
+  (réponse 11) et D-270 (réponses 3, 4, 6, 13 et 14) : lire la date des **commandes** et la **date de paiement** des **factures** de
+  BAO-10 liées à la ligne (champ nouveau sur la facture, titulaire BAO-10 : demande BAO-8-D15) ; une facture sans date de paiement
+  reste dans le commandé ; le réel non couvert par une pièce datée reste dans l'année d'une ligne d'une seule année, et va dans
+  « année non connue » pour une ligne sur plusieurs années. Aucune règle métier n'est
+  inventée : les dates viennent de champs que la méthode désigne. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Budget complet de l'étape 3 (après la relance 1).** *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- `complete` = **total prévu des lignes** + coût prévu des ressources (`resourcesOutlook`, `budget-outlook.ts` l. 360 ; explication
+  l. 383-389 ; `withResourcesOutlook` l. 400-404, qui passe `summary.totals.planned`). D-269 demande les **coûts finaux estimés** à
+  la place du prévu. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Le gestionnaire (`src/backend/modules/finance/index.ts` l. 29-52) lit d'abord `access.myPermissions` (`resourcesReadable`) ; sans
+  `resources.project` : `hidden`, aucun appel ; sinon `resources.project`, dont le droit des taux est lu par `resourceCostForBudget`
+  (`budget-outlook.ts` l. 293) ; en cas d'échec, `unavailable` seulement pour un compte qui a aussi les taux (`ratesReadable`, l. 281 ;
+  demande BAO-8-D11 de la relance), sinon `hidden`. Toujours seulement dans l'opération `finance.budget` ou `finance.exportBudget`
+  (l. 32). États possibles : `shown`, `hidden`, `no_rate`, `no_load`, `not_configured`, `unavailable` (`finance.ts` l. 178) ; hors
+  `shown`, tous montants `null` (`budget-outlook.ts` l. 317-326). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Aucune alerte** ne compare le budget complet à l'enveloppe. *(Orchestrateur, moment A, D-269.)*
+- **Lecteur partiel** : le total prévu compte toutes les lignes du projet, même celles qu'un lecteur partiel ne lit pas (BAO-8-D12,
+  explication l. 389). C'est une fuite que la coordination corrigera **hors de BAO-8**, dans la zone `access` ; elle n'est pas
+  attribuée ici. Le budget complet (et son alerte) d'un lecteur partiel **dépendra de cette correction**. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Occurrences du mot « atterrissage »** (`grep -rn -i atterrissage src docs tests`, sur `08374e30`). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- Produit (textes montrés et commentaires, à changer) : `src/core/finance/budget-outlook.ts` (9 : l. 2, 157, 160, 198, 205, 210, 234,
+  240, 306 ; et l. 389), `src/core/finance/budget-export.ts` (3 : l. 10, 44, 47), `src/renderer/features/finance/BudgetOutlookSection.tsx`
+  (5 : l. 2-5, 153, 181), `src/renderer/features/finance/BudgetTab.tsx` (1 : l. 4), `src/core/contracts/api/finance.ts` (3
+  commentaires : l. 115, 120, 202 ; zone COORD, passage). *(Orchestrateur, moment A, D-269 et D-270.)*
+- Guide : `docs/guide/06-risques-budget.md` (8 : l. 127, 132, 136, 139-140, 146, 171, 184), sections de BAO-8 seulement.
+  *(Orchestrateur, moment A, D-269.)*
+- Essais de BAO-8 (attentes à recaler) : `tests/unit/bao8-prevision.test.ts` (12), `tests/unit/bao8-export.test.ts` (6),
+  `tests/unit-web/bao8-prevision-ecran.test.ts` (5), `tests/e2e/bao8-budget-complet.spec.ts` (5), `tests/unit/bao8-ressources.test.ts`
+  (1), `tests/e2e/bao8-ressources.spec.ts` (1). *(Orchestrateur, moment A, D-269.)*
+- Documents de conception et d'histoire, **non changés** (écrits datés, pas des textes du produit) : `docs/DECISIONS.md`,
+  `docs/STATUS.md`, `docs/CONTRACTS.md`, `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, le registre, le relevé
+  `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`, `docs/coordination/reponses/REP-20261009-1920-K-L4-7B.md`, les fiches BAO-5,
+  BAO-7, BAO-15, BAO-24 et les sections passées de cette fiche. *(Orchestrateur, moment A, D-269.)*
+- Aucun autre module ne lit `outlook` ni `forecast` (vérifié) ; les références (`BaselineBudgetSnapshot`,
+  `src/core/contracts/entities.ts` l. 601-607) ne portent pas l'atterrissage. *(Orchestrateur, moment A, D-269.)*
+
+### Résultats attendus de l'étape 4
+
+**Coût final estimé, dépassement et vocabulaire (sous-étape 4a).** *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- La méthode peut désigner, par type budgétaire, quatre champs facultatifs nouveaux : **« Montant du devis »** (`quoteAmountField`, champ
+  `number` ; le nom `quoteField` est déjà pris dans `ProcurementPieceTypeConfig`, `procurement.ts` l. 77), **« Coût final estimé saisi »** (`forecastField`, champ `number`, nom de clé prévu depuis l'étape 1), **« Coût du
+  dépassement »** (`overrunCostField`, champ `number`) et **« Cause du dépassement »** (`overrunCauseField`, champ `longtext`, pour
+  qu'elle soit dans la classe « textes longs » envoyée ou non à l'IA). La clé `quotesReceivedField` de D-269 **n'existe pas** (D-270,
+  réponse 9). Choix de la coordination : les deux champs du dépassement sont refusés si le type ne suit pas à la fois le commandé
+  et le payé (contrôle de `crossCheckFinanceConfig`). *(Orchestrateur, moment A, D-269 et D-270.)*
+- Règle par ligne, dans cet ordre : (1) valeur saisie dans `forecastField` ; (2) sinon le commandé s'il est supérieur à 0 ; (3) sinon
+  le montant du devis s'il est saisi ; (4) sinon le prévu ; puis **jamais moins que le payé** (le coût final estimé vaut le plus
+  grand du montant retenu et du payé). Chaque ligne dit d'où vient son coût final (`estimateSource` : `entered`, `committed`,
+  `quote`, `planned`, `actual` quand le payé l'a relevé, ou `null` sans aucune valeur). Le plancher du payé s'applique aussi à une
+  valeur saisie plus petite, et l'écran dit « valeur saisie relevée au payé » (D-270, réponse 10 : payé 6 500 €, 6 000 € tapés →
+  6 500 €). Un payé sans commande (commandé vide ou 0) est un dépassement à expliquer (réponse 12). *(Orchestrateur, moment A, D-269 et D-270.)*
+- Exemples chiffrés (écrits à la main dans l'essai) : prévu 10 000 €, rien d'autre → **10 000 €** ; devis 9 000 € saisi, rien de
+  commandé → **9 000 €** (réel : commandé 0 €, payé 0 €) ; commandé 6 000 €, payé 3 000 € → **6 000 €** ; commandé 6 000 €, payé
+  6 500 € → **6 500 €** ; 9 500 € saisis → **9 500 €**. Dans tous les cas l'écran montre aussi payé, commandé et reste à commander
+  (prévu 10 000 €, commandé 6 000 € → reste à commander 4 000 €). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Dépassement** : quand le payé dépasse le commandé, vide compté 0 (et que le type suit les deux), la ligne porte un dépassement ; son **coût**
+  vaut la valeur de `overrunCostField` si elle est saisie, sinon payé − commandé (calculé, montré comme tel) ; sa **cause** est la
+  valeur de `overrunCauseField`. Exemple : commandé 6 000 €, payé 6 500 € → coût du dépassement **500 €** ; 450 € saisis → **450 €**.
+  Le coût du dépassement est montré à côté, il **n'entre dans aucun total** et ne change pas le coût final estimé (qui suit la règle
+  ci-dessus) : choix de la coordination. Rien n'est bloqué, rien n'est écrit par l'outil dans l'élément (calcul à la lecture). Exemple
+  du payé sans commande : commandé 0 €, payé 500 € → coût final estimé 500 €, dépassement 500 €. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Alerte « dépassement à expliquer »** tant que la cause est vide (ou faite d'espaces) : une alerte de niveau `warning` dans
+  `summary.alerts`, avec l'`itemId` de la ligne et un message sur le modèle des alertes de ligne existantes (`budget.ts` l. 210-213) :
+  « LB-3 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement à expliquer (coût 500 €) ». Choix de la
+  coordination : le montant du message est le coût du dépassement **retenu** (la valeur saisie si elle existe, sinon le calcul).
+  L'alerte porte une marque `kind: 'paid_overrun'` (contrat) : un écran ou un export la reconnaît **par cette donnée, jamais par son
+  texte** (choix de la coordination après la contre-relecture : un titre de ligne libre peut contenir « dépassement à expliquer »). Elle
+  arrive par `summary.alerts` dans l'onglet Budget et l'encart « Budget » du tableau de bord (sans changement de leur code) ; l'export
+  du budget la nomme « Dépassement à expliquer » (`budget-export.ts` l. 166, fichier du chantier) et l'export du tableau de bord
+  aussi, au lieu de « Seuil d'alerte » (passage CH-170 sur `dashboard-print.ts` l. 196). Cause écrite : plus d'alerte, le dépassement
+  reste montré sur la ligne. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Aucune fuite par cette alerte** : elle ne porte que sur les montants d'une ligne (payé, commandé, coût du dépassement), déjà
+  lus par qui lit le budget et la ligne ; elle ne lit ni taux ni coût des ressources, et reste identique avec ou sans taux. Elle est
+  filtrée comme les autres alertes de ligne : un compte qui ne lit pas la ligne ne la reçoit pas (`access/service.ts` l. 1769-1773,
+  par `itemId`). Le texte de la cause n'est jamais dans le message. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Portefeuille** (D-270, réponse 11) : la même alerte est ajoutée au recalcul du portefeuille (`indicators.ts`, passage CH-180),
+  pour garder l'égalité vérifiée par `portfolio-bench.test.ts` (une seule façon de compter, CH-12). Elle est de niveau `warning` :
+  elle ne rend pas le projet « en dépassement » (`overrun`, qui ne lit que les alertes `danger`). Pour qu'elle **se voie** (aujourd'hui
+  les alertes ne sont qu'une info-bulle, `IndicatorsPanel.tsx` l. 250), la ligne du projet montre une marque distincte « Dépassement
+  à expliquer » (classe existante `portfolio-flag-warning`, `portfolio.css` l. 19), reconnue **par une donnée, pas par le texte**
+  (choix de la coordination) : `BudgetLineLite` porte le booléen « dépassement à expliquer » (vrai quand un dépassement n'a pas de
+  cause ; CH-180) et le portefeuille rend `PortfolioBudget.paidOverrunToExplain` (contrat `src/core/contracts/api/portfolio.ts`
+  l. 85-94, passage CH-172), lu par l'écran (passage CH-169).
+  Lecteur partiel : `filterPortfolioOverview` vide toutes les alertes du budget d'un projet dont il ne lit pas tous les éléments
+  (`access/service.ts` l. 2317), mais **ne connaît pas** ce champ nouveau : laissé tel quel, il dirait à ce lecteur qu'une ligne qu'il
+  ne lit pas est en dépassement (fuite au sens de D-267). Le filtre doit donc le remettre à `false` dans la même ligne l. 2317
+  (passage **CH-171**, zone `access`). Choix de la coordination : cette **seconde moitié** (champ `paidOverrunToExplain` dans
+  `budgetIndicator`, CH-172 au contrat, marque CH-169, filtre CH-171) est livrée par **une relance de BAO-8 lancée après le moment C
+  de COORD-FUITES-D268**, au **niveau 3** (CH-171 est un filtre d'accès), pas par la session 4a ; CH-171 est la seule ligne de
+  `access/service.ts` qu'elle touche, sous un passage nommé. La session 4a livre l'alerte au portefeuille dans l'info-bulle seulement,
+  sans le champ ni la marque. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Payé, commandé, reste à commander toujours montrés**, par ligne et au total : un montant que le type ne suit pas s'écrit « — »
+  avec la raison (« non suivi par la méthode »), jamais une colonne cachée ni 0. Le reste à payer reste montré à côté.
+  *(Orchestrateur, moment A, D-269.)*
+- **Reste à commander** : même calcul et même nom technique que le reste à engager (`toCommit`, prévu − commandé ramené à 0, par
+  ligne) ; seul le libellé montré change (écran, export, guide, explication). *(Orchestrateur, moment A, D-269 et D-270.)*
+- Écart : « Écart au coût final estimé » = prévu − coût final estimé. Alertes de prévision renommées : « Coût final estimé au-delà
+  du prévu », « Coût final estimé au-delà de l'enveloppe » (aucun taux lu ; restent dans `outlook.alerts`). *(Orchestrateur, moment A, D-269.)*
+- **Méthode d'exemple** : champs « Montant du devis », « Coût du dépassement », « Cause du dépassement » ajoutés au type
+  `ligne_budgetaire` et désignés dans `recommendedFinanceBlock` ; la description du montant engagé (`recommended.ts` l. 53-58)
+  corrigée : « Somme commandée, déjà payée comprise. Exemple : bon de commande de 1 200 € signé, dont 400 € déjà payés : 1 200 €. »
+  *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Vocabulaire** : « atterrissage » remplacé par « coût final estimé » dans les libellés, explications, alertes, messages, colonnes
+  de l'écran et de l'export, commentaires du produit, aide « Comprendre les champs » et guide (sections de BAO-8). Après la
+  sous-étape, `grep -rn -i atterrissage src tests docs/guide` ne rend **rien**, hors d'un essai qui vérifie l'absence du mot.
+  *(Orchestrateur, moment A, D-269.)*
+- **Anciennes données** : aucune valeur n'est enregistrée sous l'ancien nom ; les noms techniques ne changent pas, donc une réponse
+  ou un fichier lu par un poste plus ancien garde son sens. Une méthode existante sans clé nouvelle garde ses totaux, `byCategory`,
+  `byState` et alertes existantes à l'identique ; seuls `forecast`, l'écart et les alertes de prévision suivent la règle nouvelle
+  (voulu par D-269 et D-270, dit dans l'explication). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Montants vers l'IA** (vérifié sur `735717ab`) : le contexte envoyé à une IA est une **liste blanche** : un élément n'y porte que
+  sa référence, son titre, son état, sa phase et ses dates de rôle, plus les valeurs de classe des seules classes cochées
+  (`src/backend/modules/providers/contexts/project.ts` l. 83-111 ; `classValuesOf`, `classes.ts` l. 66-86). Un champ qui n'est dans
+  aucune classe **ne part donc jamais**. `forecastField`, `quoteAmountField` et `overrunCostField` entrent dans `AMOUNT_FIELDS`
+  (`classes.ts` l. 52), dans le même commit que les clés, pour qu'ils partent **avec** la classe « montants » quand elle est cochée,
+  comme les trois montants actuels, et qu'IA-ANON les masque (`providers/anonymize.ts` l. 100-104 relève les nombres de la classe). La cause est un champ `longtext`, déjà classé « textes longs » par son type (`classes.ts` l. 71-79). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Lecteur partiel (BAO-8-D12)** : le devis, la valeur saisie et le plancher du payé entrent dans `outlook.totals.forecast`, qui
+  compte aujourd'hui toutes les lignes du projet, même celles qu'un lecteur partiel ne lit pas. La correction est faite par la
+  coordination hors de BAO-8 (zone `access`) ; les essais du lecteur partiel de 4a sont écrits pour la règle en vigueur et repris
+  après cette correction. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Budget complet et alerte (sous-étape 4b, niveau 3).** *(Orchestrateur, moment A, D-269.)*
+
+- Budget complet = **somme des coûts finaux estimés des lignes non annulées** (`outlook.totals.forecast`, règle de 4a, payé
+  compris) + **coût prévu des ressources** (`total.cost`, terminés compris, R-a3), montré à part ; aucun autre total ne change.
+  Exemple : lignes 15 000 €, ressources 4 000 € → **19 000 €**. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Alerte** « Budget complet au-delà de l'enveloppe » quand il dépasse l'enveloppe renseignée. Exemple : enveloppe 18 000 € →
+  « Budget complet au-delà de l'enveloppe : le budget complet (19 000 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 000 €. » ;
+  enveloppe 20 000 € → aucune alerte. Aucun seuil (R-06). *(Orchestrateur, moment A, D-269.)*
+- **Aucune fuite** (D-267) : l'alerte vit **seulement** dans `outlook.resources` (champ nouveau `alerts`), présente seulement à l'état
+  `shown` ; jamais dans `outlook.alerts` ni dans `summary.alerts` (lus sans le droit des taux, par l'encart du tableau de bord et le
+  portefeuille). Pour un compte sans le droit des taux (ou sans `resources.project`), la réponse de `finance.budget` **et** le
+  fichier exporté sont **identiques**, que le budget complet dépasse l'enveloppe ou non, que des taux existent ou non : même état
+  `hidden`, même phrase, `complete` `null`, et le champ `alerts` toujours sous la même forme (absent partout, ou tableau vide partout :
+  un seul choix, figé par l'essai). L'état `unavailable` (relance 1) ne porte ni montant ni alerte. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Le budget lu au sein d'une autre opération (point d'avancement, tableau de bord, rapports, courriel) reste rendu **sans**
+  `outlook.resources` (`finance/index.ts` l. 32) : l'alerte n'y apparaît jamais. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Écran (section « Coût des ressources ») et export : budget complet et alerte avec leur règle écrite ; les phrases « Règle proposée
+  en attendant la décision du propriétaire » et « Le total prévu compte toutes les lignes… » sont reprises pour la règle nouvelle
+  (l. 389) ; « si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois » reste. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Lecteur partiel** : le budget complet additionne les coûts finaux estimés et le coût des ressources tels que la réponse les rend ;
+  il **dépendra de la correction de BAO-8-D12** par la coordination (zone `access`, hors de BAO-8). La sous-étape n'y touche pas ;
+  son essai du lecteur partiel est écrit pour la règle en vigueur et sera repris après cette correction. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+**Plusieurs années, réel par année, répartition prévue (sous-étape 4c).** *(Orchestrateur, moment A, D-269.)*
+
+- Choix de la coordination : la méthode peut désigner, par type budgétaire, un champ facultatif **« Fin de la ligne »**
+  (`endDateField`, champ `date`) ; la ligne couvre les années civiles de sa date (début) à sa fin. Sans fin, ou fin avant le début :
+  une seule année (dit). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Répartition prévue facultative et modifiable, portée par la ligne elle-même** (choix de la coordination après la relecture, B1) :
+  un champ facultatif de la ligne, **« Répartition prévue »** (`plannedSplitField`, champ `text`), où la personne écrit une liste
+  « année : montant » (par exemple « 2026 : 8000 ; 2027 : 1000 »), lue par une aide pure de `budget-outlook.ts`. La répartition est
+  donc lue **exactement sous le droit de la ligne** : un compte qui ne lit pas la ligne ne reçoit ni ses montants par année, ni rien
+  qui en vienne (le filtre de `finance.budget` retire déjà la ligne entière, `access/service.ts` l. 1769-1773). Aucun type d'élément
+  nouveau, aucune table, aucune méthode d'API, aucun droit nouveaux ; la saisie se fait par la modification ordinaire de la ligne.
+  Une liste illisible (année non numérique, montant négatif, année hors des années de la ligne, année répétée) n'est pas devinée :
+  la ligne dit « répartition illisible » et tout son prévu reste « Non réparti ». *(Orchestrateur, moment A, D-269 et D-270.)*
+- Prévu par année d'une ligne sur plusieurs années : les montants de sa répartition, chacun à son année ; le reste du prévu va dans
+  « **Non réparti** » (jamais forcé, jamais partagé à parts égales : D-269, réponse 8). Choix de la coordination : « Non réparti »
+  n'est **jamais négatif** ; quand la répartition dépasse le prévu, il vaut 0 et l'écart est dit à part (« répartition supérieure au
+  prévu de 500 € »). Exemple : 10 000 € sur 2026-2027, répartition « 2026 : 8000 ; 2027 : 1000 » → 2026 : 8 000 € ; 2027 : 1 000 € ;
+  non réparti : 1 000 €. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Réel par année**, quand les pièces de BAO-10 liées à la ligne arrivent au budget avec leurs dates (demande BAO-8-D15, branchement
+  CH-179) : une **commande** compte dans le commandé de l'année de sa date ; une **facture** compte dans le **payé** de l'année de sa
+  **date de paiement**, même si cette année est hors des années de la ligne (choix de la coordination) ; une facture **sans date de
+  paiement** ne compte pas dans le payé. Exemple : commande de 6 000 € du 2026-03-10, facture de 2 000 € du 2026-12-20 payée le
+  2027-01-10, facture de 1 000 € pas encore payée ; ligne sur 2026-2027 qui porte commandé 6 000 €, payé 3 000 € → 2026 : commandé
+  6 000 € ; 2027 : payé 2 000 € ; année non connue : payé 1 000 €. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Reste non daté** (D-270, réponses 4, 13 et 14) : pour une ligne d'**une seule année**, le payé et le commandé non couverts par une
+  pièce datée restent dans **son année** (3 000 € payés sans facture datée sur une ligne de 2026 → 2026) ; pour une ligne sur
+  **plusieurs années**, ils vont dans « **année non connue** » (8 000 € commandés, une commande datée de 5 000 € en mars 2026 →
+  2026 : 5 000 € ; année non connue : 3 000 €). Choix de la coordination : des pièces datées **supérieures** au payé ou au commandé
+  saisis sur la ligne sont montrées à leurs années, avec l'écart signalé, sans toucher les montants de la ligne (le reste non daté
+  vaut alors 0, jamais négatif). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **En attendant le branchement** (CH-179) : aucune pièce n'arrive datée ; une ligne d'une seule année garde donc tout son réel dans
+  son année ; une ligne sur plusieurs années met tout son commandé et tout son payé dans « année non connue » (réponse 4 : « 6 000 €
+  payés, année non connue »). *(Orchestrateur, moment A, D-269 et D-270.)*
+- L'explication `by_year` ne dit plus « une dépense sur deux ans se saisit en deux lignes » ; elle dit la règle ci-dessus.
+  *(Orchestrateur, moment A, D-269.)*
+- La répartition est faite de **montants** pour l'IA. Constat (vérifié sur `735717ab`) : un champ `text` n'est dans aucune classe
+  et le contexte est une liste blanche (`contexts/project.ts` l. 83-111) : **sans CH-178, la répartition ne partirait jamais**, même
+  classe « montants » cochée. CH-178 sert seulement à la faire partir **avec** cette classe, comme les autres montants : une valeur de
+  classe par entrée lisible (« Répartition prévue 2026 » : « 8000 € »), et non la liste entière, parce qu'IA-ANON relève le nombre de
+  chaque valeur par `Number.parseFloat` (`anonymize.ts` l. 100-104 ; sur « 2026 : 8000 ; … » il ne relèverait que 2026). Une liste
+  illisible n'envoie rien. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Lecteur partiel (BAO-8-D12)** : les rangées par année, « Non réparti » et « année non connue » sont des sommes de lignes ; tant
+  que la coordination n'a pas corrigé D12 (zone `access`, hors de BAO-8), elles comptent toutes les lignes du projet, comme les
+  autres ventilations (limite déjà écrite à l'étape 1). Les essais du lecteur partiel de 4c sont écrits pour la règle en vigueur et
+  repris après cette correction. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### Découpage
+
+Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en tête : une seule session à la fois) : 4a, puis 4b, puis
+4c. Chacune est livrable seule. *(Orchestrateur, moment A, D-269.)*
+
+#### Sous-étape 4a — coût final estimé, dépassement et vocabulaire
+
+- **Niveau 1, Opus 5.5, effort moyen.** Raison : calcul pur d'une ligne, quatre clés de configuration, une alerte de ligne, des
+  libellés ; aucun taux, aucune donnée personnelle, aucun droit. Les points sensibles (montants et cause vers l'IA ; égalité du
+  portefeuille ; alerte filtrée par `itemId` ; lecteur partiel au portefeuille) sont cadrés par CH-176, CH-180, CH-169, CH-170 et
+  leurs essais. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **UC** : UC-18 ; UC-15 (encart du tableau de bord sans changement de son code ; libellé de l'export du tableau de bord) ; UC-21
+  (marque au portefeuille). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts`, `src/core/finance/budget.ts` (lecture des champs
+  nouveaux de la ligne et l'alerte « dépassement à expliquer », après l. 213 ; rien d'autre), `src/core/finance/budget-export.ts`,
+  `src/renderer/features/finance/BudgetOutlook*.tsx`, `src/renderer/features/finance/BudgetTab.tsx`,
+  `src/renderer/features/finance/BudgetExport*.tsx`, essais `bao8-*` (unit, unit-web, intégration, e2e), `tests/fixtures/bao8/**`
+  (chemin réservé, encore inexistant), cette fiche. `BudgetCockpitCard.tsx` **n'est pas modifié** : il lit déjà `summary.alerts`. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Fichiers partagés (ajouts annoncés au journal)** : `src/core/finance/config.ts` (quatre clés dans `BudgetTypeConfigSchema`
+  l. 17-26 et leurs contrôles après l. 84) ; `src/core/finance/recommended.ts` (trois champs, leurs clés dans `recommendedFinanceBlock`
+  l. 109-121, et la description du montant engagé l. 53-58 **corrigée**, D-270 réponse 1) ; `docs/guide/06-risques-budget.md` :
+  **exception accordée**, les phrases des sections de BAO-8 (« Prévision du budget », « Par année et par nature », « Exporter le
+  budget », « Coût des ressources au budget »), ainsi que « ## Budget » (guide l. 100-105, liste des alertes) et « ## Au tableau de
+  bord » (l. 563), peuvent être modifiées pour le mot, le libellé, la règle et l'alerte nouveaux ; aucune phrase des sections de BAO-5,
+  BAO-10, BAO-22 ou BAO-24. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Passages bornés** : *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-176** — `src/backend/modules/providers/contexts/classes.ts` (zone `providers` d'AP ; IA-REF, intégré à D-260, reste le
+    responsable actif, CH-127) : ajouter `'forecastField'`, `'quoteAmountField'` et `'overrunCostField'` au tableau `AMOUNT_FIELDS`
+    (l. 52), **rien d'autre**, dans le même commit que les clés. Annonce P-6 au journal d'IA-REF. *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-177** — `src/renderer/features/studio/ModulesEditor.tsx` (zone COORD, Studio) : quatre `FieldSelect` après celui de la
+    nature (l. 381), sur le même modèle : « Montant du devis », « Coût final estimé saisi », « Coût du dépassement » (champs
+    `number`), « Cause du dépassement » (champs `longtext`) ; `newBudgetTypeConfig` (`src/core/studio/module-blocks.ts`) inchangé.
+    Facultatif, même numéro : `src/renderer/features/projects/fields-help.tsx` (zone COORD), des lignes ajoutées pour dire le rôle de
+    ces champs. *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-180** — `src/core/portfolio/indicators.ts` (fonction `UC21.indicateurs`, chantier F clos, zone COORD) : dans
+    `budgetIndicator` (l. 306-359), l'alerte « dépassement à expliquer » ajoutée **juste après** celle « sans montant prévu »
+    (l. 346-347), même texte, même ordre que `computeBudget` ; `BudgetLineLite` (l. 293-301) et la préparation des lignes reçoivent
+    le payé, le coût du dépassement retenu et un **booléen « dépassement à expliquer »** (vrai quand un dépassement n'a pas de
+    cause), jamais le texte de la cause. Rien d'autre en 4a. La relance de la seconde moitié (après le moment C de COORD-FUITES-D268)
+    y ajoute seulement : `budgetIndicator` en tire `paidOverrunToExplain` (vrai si une ligne comptée est « dépassement à expliquer »).
+    Rejoue
+    `tests/integration/portfolio-bench.test.ts`, `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`.
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-169** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` (fonction `UC21.indicateurs`, F clos, zone COORD ; BAO-7 a un
+    accord sur ce fichier pour sa colonne « Météo » : annonce P-6 au journal de BAO-7) : dans la cellule du budget (l. 245-259), une
+    marque « Dépassement à expliquer » (classe `portfolio-flag-warning`) quand `b.paidOverrunToExplain` est vrai (jamais d'après le
+    texte des alertes), à côté de la marque « Dépassement » (l. 258), et la même mention dans le libellé lu (l. 249). Rien d'autre.
+    **Pas dans la session 4a** : livré par la relance de la seconde moitié, avec CH-171 et CH-172. *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-171, à résoudre (conditionné)** — `src/backend/modules/access/service.ts` (zone `access`, COORD-FUITES-D268) : dans
+    `filterPortfolioOverview`, ligne du budget (l. 2317), remettre `paidOverrunToExplain` à `false` pour un lecteur qui ne lit pas tous
+    les éléments du projet, comme `alerts: []` ; seule ligne de ce fichier touchée. **Pas dans la session 4a** : fait par la relance
+    de la seconde moitié (niveau 3), sous ce passage nommé, après le **moment C** de COORD-FUITES-D268 (relances 1 et 2 relues,
+    vérifiées et intégrées). *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-172, à résoudre (conditionné à CH-171)** — `src/core/contracts/api/portfolio.ts` (fonction `UC21.indicateurs`, F clos, zone COORD) : dans
+    `PortfolioBudget` (l. 85-94), le champ facultatif `paidOverrunToExplain?: boolean`, rien d'autre. **Pas dans la session 4a** : même
+    relance, même condition que CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-170** — `src/core/documents/dashboard-print.ts` (BAO-16, actif ; annonce P-6 au journal de BAO-16) : dans le tableau des
+    alertes du budget (l. 196), le libellé « Dépassement à expliquer » pour une alerte `kind === 'paid_overrun'` au lieu de « Seuil
+    d'alerte ». Rien d'autre ; rejoue les essais `bao-16-*` du tableau de bord (dont l'essai d'égalité de `bao8-classeur-egalite`).
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `src/core/contracts/api/finance.ts` (zone COORD, contrat du module ; BAO-8 seul titulaire, comme CH-164) : ajouts de la liste
+    « Contrats » ci-dessous et les trois commentaires qui disent « atterrissage » (l. 115, 120, 202) réécrits ; aucune autre ligne.
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Essais attendus (rouges d'abord, sortie gardée)** : *(Orchestrateur, moment A, D-269 et D-270.)*
+  - unitaires `tests/unit/bao8-cout-final.test.ts` (nouveau ; valeurs écrites à la main) : les cinq exemples ci-dessus ; commandé 0
+    saisi et devis saisi (le devis) ; valeur saisie 0 (l'emporte) ; ligne annulée exclue ; dépassement calculé 500 € puis saisi
+    450 € ; alerte présente quand la cause est vide ou faite d'espaces, absente quand elle est écrite ; type qui ne suit pas le
+    payé : aucun dépassement et clés refusées ; mauvais type de champ refusé ; `quotesReceivedField` refusée (clé inconnue) ; colonnes
+    payé, commandé, reste à commander présentes quand un type ne suit pas l'engagé ; aucun mot « atterrissage » dans les textes
+    rendus ; `tests/unit/bao8-prevision.test.ts` l. 257 inversé et attentes recalées ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - intégration `tests/integration/bao8-montants-ia.test.ts` (nouveau) sur `classValuesOf` : devis, coût final saisi et coût du
+    dépassement classés « montants », cause classée « textes longs » ; rejoue `ap-t15-*`, `ia-anon-etape1`, `ia-anon-etape5` ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - intégration en équipe : compte qui ne lit pas la ligne en dépassement → aucune alerte de dépassement, ni dans `finance.budget`
+    ni dans l'export du tableau de bord ; compte qui la lit → l'alerte, nommée « Dépassement à expliquer » dans les deux exports ;
+    réponse identique avec et sans taux saisis ; `portfolio-bench.test.ts` vert (égalité des messages) ; **lecteur partiel au
+    portefeuille** (compte qui ne lit pas tous les éléments du projet) : aucune alerte de dépassement dans `portfolio.overview` (4a),
+    ni marque (avec CH-171, relance de la seconde moitié) ; lecteur de tout le projet : l'alerte, `overrun` inchangé ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - unit-web (avec CH-171, relance de la seconde moitié) : la marque « Dépassement à expliquer » de `IndicatorsPanel` présente quand
+    `paidOverrunToExplain` est vrai, absente sinon ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - unit-web `tests/unit-web/bao8-*.test.ts` : colonnes et libellés nouveaux (« Reste à commander »), dépassement sur la ligne ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - e2e `tests/e2e/bao8-budget-complet.spec.ts` recalé : champs choisis au Studio, devis saisi, coût final estimé lu à l'écran et dans
+    l'export relu, alerte « dépassement à expliquer » vue dans l'encart du tableau de bord puis disparue après la saisie de la cause ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - inchangés et verts : `tests/unit/finance.test.ts`, `tests/integration/finance.test.ts`, `tests/unit/aud-3-trous.test.ts`,
+    `tests/integration/acces-fuites-listes.test.ts`, `tests/integration/acces-fuites-balayage-complet.test.ts` ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **titre piégé** (unit et unit-web) : une ligne **sans** dépassement dont le titre contient « dépassement à expliquer » → aucune
+    alerte `paid_overrun`, libellé « Seuil d'alerte » ou « Attention » inchangé dans les exports pour ses autres alertes (4a) ;
+    `paidOverrunToExplain` faux et aucune marque au portefeuille (avec CH-171, relance de la seconde moitié) ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **mutations (au moins trois)** : (1) le devis pris avant le commandé ; (2) le plancher du payé retiré, ou non appliqué à une
+    valeur saisie ; (3) `quoteAmountField` retiré de `AMOUNT_FIELDS` ; (4) alerte gardée quand la cause est écrite ; (5) alerte
+    ajoutée à `computeBudget` mais pas au portefeuille (`portfolio-bench` rougit) ; (6) colonne cachée quand un type ne suit pas
+    l'engagé ; (7) montant calculé dans le message quand un coût est saisi ; avec CH-171 (relance de la seconde moitié) : (8) marque
+    du portefeuille absente ; (9) marque reconnue par le texte des alertes (l'essai du titre piégé rougit) ; (10)
+    `paidOverrunToExplain` non remis à `false` pour un lecteur partiel. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Dépendances** : la relance 1 de l'étape 3 est intégrée (`08374e30`, contenu dans `735717ab`) ; 4a part de l'assemblage qui la
+  contient. La seconde moitié (champ `paidOverrunToExplain`, CH-169, CH-171, CH-172) n'est pas dans la session 4a : une relance de
+  BAO-8 au niveau 3, lancée après le moment C de COORD-FUITES-D268, la livre. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+#### Sous-étape 4b — budget complet et alerte réservée au droit des taux
+
+- **Niveau 3.** Raison : le budget complet et son alerte se calculent avec le coût des ressources, donc avec les taux des personnes
+  (donnée personnelle, BAO-5) ; une alerte, son absence ou un total peut révéler ce coût (règle des fuites, D-267). L'alerte de
+  dépassement de 4a, elle, ne lit aucun taux : elle reste en 4a. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **UC** : UC-18. *(Orchestrateur, moment A, D-269.)*
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts` (`resourcesOutlook`, `withResourcesOutlook`),
+  `src/core/finance/budget-export.ts` (bloc « Coût des ressources »), `src/renderer/features/finance/BudgetOutlookResources.tsx`,
+  essais `bao8-*`, cette fiche ; guide : la section « Coût des ressources au budget » (même exception que 4a). *(Orchestrateur, moment A, D-269.)*
+- **Passages bornés** : `src/core/contracts/api/finance.ts`, `BudgetOutlookResources` (l. 185-200) : un champ `alerts` et le
+  commentaire de `complete` (l. 195) réécrit (sens nouveau). **Aucun autre** : `src/backend/modules/finance/index.ts` n'a pas à
+  changer (le gestionnaire passe déjà le résumé entier à `withResourcesOutlook`, l. 39 et 51) ; s'il le fallait, c'est une demande.
+  *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Essais attendus (rouges d'abord)** : *(Orchestrateur, moment A, D-269.)*
+  - unitaires `tests/unit/bao8-ressources.test.ts` : 15 000 + 4 000 = 19 000 ; alerte à 18 000, aucune à 20 000 ni à 19 000 (égal :
+    pas de dépassement) ; enveloppe vide : aucune alerte ; `hidden`, `no_rate`, `no_load`, `not_configured`, `unavailable` : ni
+    montant ni alerte ; une ligne au payé plus grand que son commandé compte pour son payé dans le budget complet ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - intégration `tests/integration/bao8-ressources.test.ts`, **essai de non-fuite** : le même projet lu trois fois — sans taux, avec
+    un taux qui laisse le budget complet sous l'enveloppe, avec un taux qui le fait dépasser (les taux sont sur l'espace) ; pour un
+    compte sans `resources.setRate` (et pour un compte sans `resources.project`) : les trois réponses de `finance.budget` **égales**
+    (`toEqual`) et les trois fichiers `.xlsx` exportés égaux (hors date de production) ; aucun `access.denied` au Journal ; pour un
+    compte avec le droit : l'alerte à la troisième lecture seulement ; `summary.alerts` et `outlook.alerts` égaux dans les trois
+    lectures pour tous les comptes ; tableau de bord, point d'avancement et portefeuille égaux avec et sans taux ; mode individuel ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - e2e `tests/e2e/bao8-ressources.spec.ts` : alerte lue par le compte avec le droit ; « non montré (droit) » et aucune alerte pour
+    l'autre ; *(Orchestrateur, moment A, D-269.)*
+  - **mutations (au moins trois)** : (1) `complete` calculé sur le prévu ; (2) alerte posée dans `outlook.alerts` ou `summary.alerts` ;
+    (3) alerte calculée aussi hors de l'état `shown` ; (4) champ `alerts` absent seulement quand il n'y a pas de dépassement.
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Dépendances** : après 4a intégrée (la somme des coûts finaux vient de 4a). Le budget complet d'un lecteur partiel dépendra de la
+  correction de BAO-8-D12 par la coordination (zone `access`, non attribuée à BAO-8). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+#### Sous-étape 4c — plusieurs années, répartition prévue, réel par année
+
+- **Niveau 1, Opus 5.5, effort moyen.** Raison : dates et sommes par année sur des champs de la ligne elle-même ; aucun taux (le coût
+  des ressources reste sans année, Q2 de D-268) ; depuis le choix de B1, plus rien n'y touche un droit de lecture : la répartition
+  est lue avec la ligne, sous son droit. Le branchement des pièces de BAO-10 (filtre d'accès des sources) n'est **pas** dans cette
+  sous-étape (CH-179). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **UC** : UC-18. *(Orchestrateur, moment A, D-269.)*
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts`, `src/core/finance/budget.ts` (lecture de la fin, de
+  la répartition et du paramètre `extra` daté ; rien d'autre), `src/core/finance/budget-export.ts`,
+  `src/renderer/features/finance/BudgetOutlook*.tsx`, `src/renderer/features/finance/BudgetTab.tsx`, essais `bao8-*`,
+  `tests/fixtures/bao8/**` (chemin réservé, encore inexistant), cette fiche. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Fichiers partagés (ajouts annoncés)** : `src/core/finance/config.ts` (`endDateField`, `plannedSplitField` et leurs contrôles :
+  champ `date`, champ `text`) ; `src/core/finance/recommended.ts` (champs « Fin de la ligne » et « Répartition prévue » du type
+  `ligne_budgetaire`) ; guide (mêmes sections que 4a, même exception). *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Passages bornés** : *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `src/core/contracts/api/finance.ts` : ajouts de la liste « Contrats » (4c) ; *(Orchestrateur, moment A, D-269.)*
+  - **CH-178** — `src/backend/modules/providers/contexts/classes.ts` : dans `classValuesOf` (l. 66-86), une valeur de classe
+    « montants » par entrée lisible de `plannedSplitField` (champ `text`), à côté des champs de `amountFields` (l. 57-64), même commit
+    que la clé ; annonce P-6 au journal d'IA-REF. Essai dans les deux sens, avec le constat écrit par la session : classe « montants »
+    décochée → aucune valeur de la répartition dans le contexte ; cochée → chaque montant présent, et masqué par IA-ANON ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - **CH-177** (prolongé) — `ModulesEditor.tsx` : deux `FieldSelect` « Fin de la ligne » (champs `date`) et « Répartition prévue »
+    (champs `text`) sur le même modèle. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Essais attendus (rouges d'abord)** : unitaires `tests/unit/bao8-annees.test.ts` (nouveau ; valeurs à la main) : ligne 2026-2027 sans
+  répartition (tout « Non réparti »), avec « 2026 : 8000 ; 2027 : 1000 » (non réparti 1 000), répartition au-delà du prévu (non réparti
+  0, écart dit), répartition illisible (tout non réparti, dit), fin avant début (une année) ; ligne d'une année sans pièce datée
+  (réel dans son année) ; ligne sur deux ans sans pièce (« 6 000 € payés, année non connue ») ; avec un `extra` daté (calcul pur, sans
+  branchement) : l'exemple 6 000 / 2 000 / 1 000, la facture sans date de paiement absente du payé, une date de paiement hors des années
+  de la ligne (comptée dans son année), une commande datée de 5 000 € sur 8 000 € commandés (3 000 € en « année non connue »), des
+  pièces supérieures aux montants de la ligne (écart dit, non daté 0) ; **intégration en équipe : un compte qui ne lit pas la ligne ne
+  reçoit ni ses montants par année, ni sa répartition, ni la rangée de son année** (réponse de `finance.budget` et export) ; classe
+  « montants » de la répartition (`classValuesOf`) ; e2e `bao8-*` : ligne sur deux ans, sa répartition saisie sur la ligne, à l'écran et
+  dans l'export ; **mutations** : (1) prévu partagé à parts égales ; (2) facture comptée à sa date de facture ; (3) facture sans date de
+  paiement comptée payée ; (4) réel d'une ligne d'une seule année mis en « année non connue » ; (5) année lue en UTC ; (6) « Non
+  réparti » négatif ; (7) `plannedSplitField` non classé « montants ». *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Dépendances** : après 4b intégrée (mêmes fichiers). Le réel daté **à l'écran** attend en plus : la demande BAO-8-D15 faite par
+  BAO-10 (date de commande, date de paiement des factures) ; un passage, à donner à un moment A suivant, sur la lecture du budget
+  (`src/backend/modules/finance/service.ts` l. 50-53 : appel de `computeBudget` avec `extra`) et sur le filtre de `finance.budget`
+  (`src/backend/modules/access/service.ts` l. 1769-1773 : retirer les pièces que le compte ne lit pas, demande BAO-8-D2) — inscrit
+  **CH-179, à résoudre, non attribué**, après le **moment C** de COORD-FUITES-D268 (relances 1 et 2 relues, vérifiées et intégrées ;
+  elles touchent ces zones). D'ici là,
+  4c livre le calcul pur prêt à recevoir les dates et l'écran « en attendant ». *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### Règles de la session (étape 4, toutes sous-étapes)
+
+- Mêmes règles que les sections D-268 : aucune dépendance nouvelle ; le produit ne lit jamais une variable d'environnement d'essai ;
+  ni tolérance ni retentative dans les essais ; onglets d'un projet dans les e2e seulement par `ongletProjet` / `ongletsProjet` ; un
+  seul titulaire par contrat ; pas de seconde implémentation d'une aide partagée (CH-12) ; pas de `git stash` ; un seul vitest à la
+  fois ; e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-269.)*
+- Jamais touchés : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md` (la coordination y inscrit les
+  ajouts au § 8). *(Orchestrateur, moment A, D-269.)*
+- **Aucun rôle ni droit changé** ; aucune entrée nouvelle dans `src/core/access/catalog.ts`. Ni `src/backend/modules/access/service.ts`,
+  ni `src/backend/modules/finance/service.ts`, ni `core/history.ts`, `backup/audit.ts`, `workspace/session.ts` (relance 1 de
+  `COORD-FUITES-D268`, CH-173 à CH-175) ; seule exception, pour la relance de la seconde moitié et non pour 4a, 4b ou 4c : la ligne
+  de CH-171. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Aucune décision métier prise par la session : les règles de D-269 et D-270 et les choix de la coordination écrits ici s'appliquent
+  tels quels ; un cas nouveau, non écrit, va en question au propriétaire dans le journal, sans être tranché. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Fin de chaque sous-étape : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`,
+  `npm run lint:boundaries`, `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`. *(Orchestrateur, moment A, D-269.)*
+
+### Dépendances connues
+
+- **BAO-8 étape 3, relance 1** : intégrée dans `integ-g61` (`08374e30`, contenu dans `735717ab`) ; l'étape 4 part d'un assemblage
+  qui la contient ; ses demandes D11 à D14 restent à la coordination. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **COORD-FUITES-D268** : le code de sa relance 1 est dans l'intégration (`735717ab`), sa relecture est en cours et une relance 2
+  suit. Rien ne lui est pris ; CH-179, et la relance de BAO-8 qui livrera CH-169, CH-171 et CH-172, attendent son **moment C** (relances 1 et 2 relues, vérifiées et intégrées), pas la
+  seule présence du code ; la correction de BAO-8-D12 (total prévu d'un lecteur partiel, zone `access`) est faite par la coordination hors de
+  BAO-8, et le budget complet d'un lecteur partiel en dépend. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **BAO-10** : date de commande et **date de paiement** des factures, demande **BAO-8-D15** (recopiée dans la fiche BAO-10, P-9) ; son
+  étape 4 (raccord au budget) et sa question 1 restent les siennes. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **BAO-5** : rien de nouveau ; le coût prévu reste `total.cost` de `resources.project` (R-a3). *(Orchestrateur, moment A, D-269.)*
+- **IA-REF / AP** : passages CH-176 et CH-178 sur `classes.ts`, annoncés au journal d'IA-REF. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Portefeuille (F, clos ; COORD)** : passages CH-180 sur `indicators.ts` et CH-169 sur `IndicatorsPanel.tsx` ; **BAO-7** a un accord
+  sur `IndicatorsPanel.tsx` (colonne « Météo ») : annonce P-6 à son journal. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **BAO-16** : passage CH-170 sur `dashboard-print.ts` (libellé de l'alerte), annoncé au journal de BAO-16. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **Note, rien d'attribué à BAO-8** : le booléen existant `overrun` de `PortfolioBudget` est rendu à un lecteur partiel par
+  `filterPortfolioOverview` (`access/service.ts` l. 2317) alors qu'il compte les lignes non lues (`indicators.ts` l. 350) ; la
+  coordination le corrige dans la relance 3 de COORD-FUITES-D268, de la famille de BAO-8-D12. *(Orchestrateur, moment A, D-269 et D-270.)*
+- **BAO-4** : le réalisé valorisé reste sans source (BAO-8-D8) ; il n'entre pas dans le budget complet. *(Orchestrateur, moment A, D-269.)*
+
+### Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
+
+Tous facultatifs, ajoutés sans modifier une ligne existante (sauf les commentaires dits) ; aucune méthode d'API nouvelle, aucun champ
+de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
+
+- `src/core/contracts/api/finance.ts`, 4a : *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetTypeConfig` : `quoteAmountField?: string` (« Montant du devis », `number` ; pas `quoteField`, déjà employé par
+    `ProcurementPieceTypeConfig`, `procurement.ts` l. 77), `forecastField?: string` (« Coût final estimé
+    saisi », `number`), `overrunCostField?: string` (« Coût du dépassement », `number`), `overrunCauseField?: string` (« Cause du
+    dépassement », `longtext`) ; **pas** de `quotesReceivedField` ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetLine` : `quote?: number | null`, `forecastEntered?: number | null`, `estimateSource?: 'entered' | 'committed' | 'quote' |
+    'planned' | 'actual' | null`, `forecastRaised?: boolean` (« valeur saisie relevée au payé »), `paidOverrun?: { computed: number;
+    cost: number; entered: boolean; explained: boolean } | null` (dépassement payé − commandé, à côté de `overruns` qui reste le
+    dépassement du prévu ; jamais le texte de la cause) ; le sens de `forecast` devient « coût final estimé » (commentaire
+    l. 115) et celui de `forecastVariance` « écart au coût final estimé » (l. 120) ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetOutlook` : commentaire l. 202 réécrit ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetAlert` : `kind?: 'paid_overrun'` (l'alerte de dépassement reste une alerte de ligne ordinaire, `warning`, avec
+    `itemId`), seule façon de la reconnaître (jamais par son texte). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `src/core/contracts/api/portfolio.ts` (F, clos ; COORD), passage CH-172, par la relance de la seconde moitié (après le moment C de
+  COORD-FUITES-D268) : `PortfolioBudget.paidOverrunToExplain?: boolean` (une ligne comptée du projet est « dépassement à expliquer » ;
+  remis à `false` par le filtre pour un lecteur partiel, CH-171). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `finance.ts`, 4b : `BudgetOutlookResources.alerts?: BudgetOutlookAlert[]` (seulement à l'état `shown`) ; `complete` = somme des coûts
+  finaux estimés + coût prévu des ressources (commentaire l. 195 réécrit ; **sens changé**, à dire au journal § 8). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `finance.ts`, 4c : *(Orchestrateur, moment A, D-269.)*
+  - `BudgetTypeConfig.endDateField?: string` (`date`) ; *(Orchestrateur, moment A, D-269.)*
+  - `BudgetTypeConfig.plannedSplitField?: string` (champ `text` de la ligne, « Répartition prévue », liste « année : montant ») ;
+    plus de `yearParts` (B1) ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetLine` : `endDate?`, `endYear?`, `plannedByYear?: { year: number; amount: number }[]`, `plannedUnallocated?: number | null`
+    (jamais négatif), `plannedSplitIssue?: 'unreadable' | 'over_planned' | null`, `actualByYear?` et `committedByYear?` (`{ year:
+    number | null; amount: number }[]`, `null` = « année non connue »), `datedOverLine?: boolean` (pièces datées supérieures aux
+    montants de la ligne) ; *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetOutlookGroup.kind?: 'year' | 'unallocated' | 'unknown_year'` (rangées « Non réparti » et « année non connue ») ;
+    *(Orchestrateur, moment A, D-269 et D-270.)*
+  - `BudgetExtra.lines[].sources[]` et `BudgetLinkedAmounts.sources[]` : `kind?: 'order' | 'invoice'`, `amount?: number`,
+    `date?: string | null` (date de la commande), `paidDate?: string | null` (date de paiement d'une facture ; `null` : pas encore
+    payée) — forme demandée à BAO-10 (BAO-8-D15). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `src/core/contracts/api/procurement.ts` (titulaire BAO-10, par BAO-8-D15) : `ProcurementPieceTypeConfig.paymentDateField?: string`
+  (facture seulement, champ `date`) ; `ProcurementPieceRow.paidDate: string | null` ; `ProcurementFeedSource.date: string | null` et
+  `paidDate: string | null` ; la copie de `BudgetExtra` (l. 284) alignée sur la forme ci-dessus. *(Orchestrateur, moment A, D-269 et D-270.)*
+
 ## Demandes au coordinateur
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
@@ -524,21 +1196,252 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
   (`src/backend/modules/access/service.ts`, cas `'finance.budget'`) garde une ligne par son identifiant, mais pas les
   `linked.sources` (pièces liées venues du paramètre `extra`). Avant de brancher `extra`, soit BAO-10 ne passe que des
   pièces lues par le compte, soit le filtre retire les sources illisibles (zone `access`). À trancher par la coordination.
+- **BAO-8-D3** (session du 2026-11-22, étape 2 ; rien de bloquant) : la boîte commune « Exporter… » de BAO-16
+  (`src/renderer/components/print/ScreenExportDialog.tsx`, `SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail`) écrit « classeur
+  d'une feuille, valeurs en texte » pour tous les écrans ; pour le budget, c'est faux depuis CH-160 (montants en nombres,
+  dates en dates). La boîte du budget le corrige par une note, mais les deux phrases se contredisent à l'écran. Proposition :
+  une propriété facultative du détail par format dans `ScreenExportProps` (titulaire BAO-16 / coordination).
+- **BAO-8-D4** (session du 2026-11-22, étape 2) : `checkFileName` (noms réservés de Windows, « : », noms de programmes) est dans
+  le module `documents` (`documents/export-board.ts`), que `finance` ne peut pas importer (frontières). L'export du budget fait
+  comme `portfolio.exportDependenciesVsdx`, `surveys`, `meetings` : `prepareExportTarget` seul (extension imposée). Proposition :
+  déplacer `checkFileName` dans `src/backend/util/` (titulaire coordination) et l'appeler dans tous les exports.
+- **BAO-8-D5** (constat de l'e2e, 2026-11-22 ; défaut connu, Demande BAO-16-D9) : à l'ouverture d'un projet, l'encart
+  « Risques » du tableau de bord (`src/renderer/features/risks/RisksCockpitCard.tsx` l. 17) appelle `risks.register` sans lire
+  le droit : un compte qui ne lit pas les risques reçoit un refus inscrit au Journal. Ce n'est pas l'export du budget (prouvé
+  dans `tests/e2e/bao8-export-budget.spec.ts`), mais la règle « aucun refus pour voir » n'est pas tenue sur ce parcours.
+
+- **BAO-8-D6** (relance 1 de l'étape 2, m5 ; à appliquer par la coordination à l'intégration) : ma base (`789cbb44`) ne
+  contient pas BAO-16 relance 6 (aucun `callIfAllowed` dans `RisksCockpitCard.tsx`) ; je ne touche donc pas l'e2e. Sur la
+  tête de `claude/scr-integration` qui contient BAO-16 relance 6 (D9), dans `tests/e2e/bao8-export-budget.spec.ts` l. 161-164 :
+  remplacer `expect(await deniedSince(page, seq)).toEqual(['risks.register']);` par
+  `expect(await deniedSince(page, seq)).toEqual([]);`, et le commentaire des l. 161-163 par : « Aucun refus : ni l'export
+  (il n'a demandé ni les risques ni rien de refusé ; sinon le serveur aurait refusé `risks: true`), ni l'encart « Risques »
+  du tableau de bord, qui lit le droit avant d'appeler (`callIfAllowed`, BAO-16 relance 6, D9). » Puis rejouer cet e2e.
+  Cela clôt aussi BAO-8-D5.
+- **BAO-8-D7** (relance 1 de l'étape 2, m3 ; zone COORD, hors de mon passage) : commentaire de `printer` dans
+  `src/backend/app/backend-app.ts` l. 67-69, faux depuis D1 (`PRINT_MODULES` = `documents` et `finance`). Phrase corrigée
+  proposée : « Imprimeur en PDF du processus principal (`src/main/print-host.ts`, demande L-17) ; sans lui (essais, assistant
+  hors ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seuls les modules de
+  `PRINT_MODULES` (`src/backend/app/print-gate.ts` : `documents` et `finance`, BAO-8-D1) l'atteignent, par
+  `ModuleContext.print`. »
+
+- **BAO-8-D8** (étape 3, D-268 ; titulaire BAO-4) : **réalisé valorisé au budget**. Aucune source ne le rend aujourd'hui
+  (`valueActuals`, `src/core/timesheets/valued.ts`, n'est appelée par aucun fichier de `src/`). Forme voulue par BAO-8 : une
+  lecture des **totaux valorisés d'un projet**, par exemple `timesheets.valuedTotals({ projectId })`, qui rend
+  `{ configured, unit, currency, total: { time, cost, unratedTime }, byYear?: { year, time, cost, unratedTime }[] } | null` :
+  - `null` (jamais un refus, rien au Journal) pour un compte sans le droit des taux (`resources.setRate` sur l'espace), comme
+    `cost` de `resources.project` ;
+  - seulement les temps des éléments que le compte lit ; **aucune personne, aucun taux, aucun montant par élément ni par
+    jour** (un seul temps daté d'une seule personne donnerait son taux) ;
+  - temps sans taux appliqué compté à part (`unratedTime`), jamais valorisé à 0 ;
+  - si le module `timesheets` déclare ses méthodes non captées, la lecture ne doit être appelée par le budget que dans
+    l'opération `finance.budget` ou `finance.exportBudget` (garde déjà en place, voir le journal du 2026-11-23).
+  En attendant : `outlook.resources.valuedActual = { value: null, message: « Réalisé valorisé non relié dans cette version. » }`,
+  aucun montant. Le champ est prêt à recevoir la valeur.
+- **BAO-8-D9** (étape 3, D-268 ; zone `access`, essais d'une autre zone devenus rouges pour une raison voulue) : depuis
+  l'étape 3, la réponse de `finance.budget` **dépend du droit des taux** (`outlook.resources` : « non calculé (aucun taux) »
+  en mode individuel, « non montré (droit) » pour un lecteur de tout l'espace sans `resources.setRate`). Deux essais comparent
+  encore la réponse entière d'un lecteur de tout l'espace à celle du mode individuel :
+  - `tests/integration/acces-fuites-listes.test.ts` l. 247-258 (« mode individuel, administrateur, lecteur de tout l'espace et
+    lecteur de chaque objet : réponses inchangées ») : échec sur `budget.outlook.resources` pour Lou (l. 252) ; Tom (l. 258)
+    aura la même différence ;
+  - `tests/integration/acces-fuites-balayage-complet.test.ts` l. 583-587 (boucle « Lecteur de tout l'espace : mêmes réponses
+    que le mode individuel ») : `finance.budget`.
+  Proposition : dans ces deux comparaisons, comparer `finance.budget` **hors `outlook.resources`**, et ajouter que ce champ
+  vaut `status: 'hidden'`, tous montants `null`, pour le lecteur sans le droit des taux (c'est la règle voulue, pas une
+  fuite : le lecteur reçoit moins, jamais plus). L'administrateur (l. 250), lui, reçoit la même réponse que le mode
+  individuel. Je n'ai pas touché ces fichiers.
+- **BAO-8-D10** (constat de l'étape 3, pour tous les essais « aucun refus inscrit ») : un refus identique (même compte, même
+  méthode, même projet) n'est pas réinscrit pendant `DENIAL_REPEAT_MS` (`src/backend/modules/access/service.ts`,
+  `recordDenial`). Un essai qui provoque d'abord le refus par un appel direct, puis compte les refus autour du parcours
+  essayé, ne voit donc **pas** un second appel refusé : ma mutation « appel sans lire le droit » a d'abord survécu pour
+  cette raison (essai corrigé : aucun appel direct avant la mesure, contre-épreuve après). À vérifier dans les autres essais
+  de ce modèle (par exemple `bao5-ressources.test.ts`, `bao8-export.test.ts`).
+
+- **BAO-8-D11** (relance 1 de l'étape 3, m2 ; **ajout de contrat à inscrire par la coordination** dans `docs/CONTRACTS.md`) :
+  `src/core/contracts/api/finance.ts`, type `BudgetResourcesStatus` : valeur nouvelle **`'unavailable'`** (« Coût des ressources
+  non lu : sa lecture a échoué. »). Aucun état existant ne convenait (`hidden` dit un droit manquant ; `no_rate`, `no_load`,
+  `not_configured` disent un état réel du projet). Ajout seul : aucune valeur ni aucun champ existant ne change ; comme pour
+  tout état hors `shown`, `unit`, `total`, `remaining`, `complete` sont `null`. Rendu **seulement** à un compte qui lit
+  `resources.project` sur le projet et dont l'aperçu des permissions sur l'espace accorde `resources.setRate` ; tout autre
+  compte lit `hidden`. Écran et export n'ont pas changé (ils rendent la phrase du serveur pour tout état hors `shown`).
+  Aides pures nouvelles de `src/core/finance/budget-outlook.ts` (fichier du chantier) : `resourceCostForBudget`,
+  `ratesReadable` ; `withResourcesOutlook` et `resourcesOutlook` reçoivent une option facultative `unavailable`.
+- **BAO-8-D12** (relance 1, m3 ; zone `access`, constat) : la consigne m3 dit que, pour un lecteur partiel, « le prévu des
+  lignes et le coût des ressources portent sur ce que le compte lit ». **Vérifié sur le vrai service, ce n'est pas le cas du
+  prévu** : `finance.budget` calcule ses totaux sur toutes les lignes du projet (`finance/service.ts`, `budget`), et le filtre
+  d'accès (`access/service.ts`, cas `'finance.budget'`) retire les lignes et alertes illisibles **sans recalculer les totaux**
+  (essai : compte qui lit « Licences » 2 000 € et pas « Matériel » 1 000 € → `totals.planned` = 3 000). J'ai donc écrit la
+  phrase exacte (« le total prévu compte toutes les lignes du budget du projet ; le coût des ressources ne compte que les
+  éléments que votre compte lit »), sans toucher ce filtre. À trancher par la coordination : ce total du projet rendu à un
+  lecteur partiel est-il voulu (limite déjà écrite à l'étape 1) ? Si le filtre recalcule un jour les totaux, l'essai
+  « lecteur partiel (relance 1, m3) » rougira et la phrase sera à reprendre.
+- **BAO-8-D13** (relance 1, constat ; essai de BAO-5 instable) : `tests/integration/bao5-relance1.test.ts` l. 93 cherche
+  « 457 » et « 311 » dans le JSON entier de `resources.project`, qui contient des identifiants tirés au hasard : échec vu une
+  fois (« itemId … d260eb911457 »), réussi au rejeu seul. Proposition : chercher ces nombres hors des identifiants (comme
+  `expectHidden` de `bao8-ressources.test.ts`, qui retire les lignes), ou choisir des taux non numériques en hexadécimal.
+- **BAO-8-D14** (relance 1, m2, constat ; zone `src/backend/api/`) : quand `resources.project` échoue, appelée par le budget,
+  le serveur écrit lui-même sur sa sortie d'erreur la ligne « [api] resources.project » suivie de l'erreur (vu dans la sortie
+  des essais : « [api] resources.project Error: panne Marie Durand 450 », texte de ma panne simulée). Le gestionnaire du budget
+  n'écrit rien, mais si le texte d'une vraie erreur de `resources` portait un nom ou un taux, cette ligne commune le porterait.
+  À voir par la coordination (même ligne pour tout appel en échec, budget ou non).
+
+- **BAO-8-D15** (étape 4, D-269 et D-270, moment A ; titulaire BAO-10 ; recopiée dans la fiche BAO-10, P-9) : **dates des pièces
+  dans le raccord au budget.** Pour que le réel par année vienne des dates des commandes et des paiements (D-269, réponse 11 ;
+  D-270, réponses 3, 4, 6, 13 et 14), dans les fichiers de BAO-10 seulement : (1) un champ facultatif **`paymentDateField`** (champ `date`,
+  « date de paiement ») sur le type de **facture** dans `ProcurementPieceTypeConfig` (`src/core/contracts/api/procurement.ts`
+  l. 63-80), contrôlé comme `dateField`, lu dans le résumé des achats (`ProcurementPieceRow.paidDate`, à côté de `date` l. 191) et
+  montré dans l'onglet « Marchés et achats » ; (2) `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 34) garde pour
+  chaque source `date` (champ `dateField`, déjà lu par `compute.ts` l. 163-174) et, pour une facture, `paidDate` (`null` : pas encore
+  payée) dans `ProcurementFeedSource` (`procurement.ts` l. 253) ; (3) `toBudgetExtra` (l. 69-73) transmet `kind`, `amount`, `date` et
+  `paidDate` de chaque source, et la copie de `BudgetExtra` (l. 284) suit la forme de BAO-8 (liste « Contrats » de l'étape 4).
+  Totaux et explications du raccord inchangés (une facture compte toujours dans le facturé du marché) ; essais
+  `tests/unit/bao10-raccord-budget.test.ts` et `tests/unit/bao10-config.test.ts` complétés ; la date de paiement est une date
+  ordinaire de la méthode (aucune classe IA à ajouter). Le branchement dans la lecture du budget reste CH-179 (après
+  `COORD-FUITES-D268`). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+- **BAO-8-D16** (étape 4, sous-étape 4a, session du 2026-11-23 ; **ajouts de contrat à inscrire par la coordination** au § 8
+  de `docs/CONTRACTS.md`) : dans `src/core/contracts/api/finance.ts`, livrés tels que la liste « Contrats » de l'étape 4 les
+  décrit : `BudgetTypeConfig.quoteAmountField`, `forecastField`, `overrunCostField`, `overrunCauseField` ; `BudgetLine.quote`,
+  `forecastEntered`, `estimateSource`, `forecastRaised`, `paidOverrun` ; `BudgetAlert.kind?: 'paid_overrun'` ; commentaires de
+  `forecast`, `forecastVariance` et de `BudgetOutlook` réécrits (sens « coût final estimé »). Aides pures exportées par
+  `src/core/finance/budget-outlook.ts` (une seule façon de compter, partagées avec le portefeuille) : `lineEstimate`,
+  `linePaidOverrun`, `paidOverrunToExplain`, `paidOverrunMessage` ; par `budget-export.ts` (partagées avec l'écran) :
+  `lineMeasures`, `estimateSourceLabel`, `paidOverrunLabel`, `budgetAlertLabel`, `BUDGET_NOT_TRACKED`.
+- **BAO-8-D17** (4a, constat ; fichier non attribué `scripts/bench/portfolio-data.*`) : le jeu de `portfolio-bench.test.ts` ne
+  saisit aucun montant réalisé ; il ne peut donc pas voir une alerte « dépassement à expliquer » ajoutée d'un seul côté (mutation
+  5 de la fiche). La mutation est tuée par `tests/integration/bao8-depassement-equipe.test.ts` (égalité stricte des messages
+  budget ↔ portefeuille). Proposition : ajouter au jeu du banc quelques lignes payées au-delà du commandé.
+- **BAO-8-D18** (4a, passages de la relance 2 de COORD-FUITES-D268 touchés, pour l'intégration) : seul le mot a changé, rien
+  d'autre : dans l'explication `budget_complete` de `src/core/finance/budget-outlook.ts`, « l’atterrissage » → « le coût final
+  estimé » ; dans la section « Coût des ressources au budget » de `docs/guide/06-risques-budget.md`, même remplacement d'un mot.
+  Le commentaire de `resourcesOutlook` (« ni atterrissage — question 1, en attendant — ») est aussi réduit à « ni coût final
+  estimé ». Conflit textuel attendu sur ces lignes seulement.
+
+- **BAO-8-D19** (4a, **deux essais hors de mes fichiers devenus rouges pour une raison voulue** ; à corriger par leur titulaire ou
+  la coordination, je ne les ai pas touchés) : (1) `tests/unit/finance.test.ts` l. 132-136 : la ligne « prévu 100 €, commandé
+  vide, payé 250 € » de la méthode d'exemple reçoit désormais l'alerte « B-16 « Objet 16 » : payé 250 € au-delà du commandé 0 € —
+  dépassement à expliquer (coût 250 €) », voulue par D-270 (réponse 12, payé sans commande) parce que la méthode d'exemple désigne
+  maintenant le champ de cause (fiche, « Méthode d'exemple ») ; la fiche demandait cet essai « inchangé et vert » : les deux ne
+  tiennent pas ensemble. Proposition : ajouter ce troisième message attendu. (2) `tests/integration/baselines-cost.test.ts`
+  l. 170-177 retire `actualField` et `committedField` de la méthode d'exemple mais garde `overrunCostField` et
+  `overrunCauseField` : la méthode est refusée (choix de la coordination : clés du dépassement refusées pour un type qui ne suit
+  pas les deux). Proposition : retirer aussi ces deux clés dans l'essai. Aucun autre essai de la suite complète ne rougit à cause de
+  4a (voir le journal).
+  *Suite (D-271, moment A) : les deux essais sont rouges sur `16c6c1fab` (rejoués le 2026-11-24) ; (1) reste rouge après la relance 1 de 4a, avec le message de la forme facultative, et s'aligne sous le passage CH-214 ; (2) redevient vert sans changement (clés retirées de l'exemple, clé ancienne orpheline tolérée), à constater au journal de la relance.* *(Orchestrateur, moment A, D-271.)*
+  *Fait par la coordination dans l'intégration (`c0e8e867`, après la suite ci-dessus) : (1) le troisième message de 4a est
+  ajouté à l'attente de `tests/unit/finance.test.ts` ; il rougira à la relance 1 de 4a (forme facultative) et s'alignera sous
+  CH-214 ; (2) `tests/integration/baselines-cost.test.ts` retire aussi `overrunCostField` et `overrunCauseField` : vert ; la
+  relance le rejoue sans le modifier.* *(Orchestrateur, D-271.)*
 
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
    ligne, et un champ « Atterrissage » facultatif pour saisir une autre valeur. Autre choix : réalisé + reste à engager.
+   *Répondue (D-269, réponses 3, 6, 7 et 9, précisées par D-270) : le mot devient « coût final estimé » ; il vaut la valeur
+   saisie, sinon le commandé s'il est supérieur à 0, sinon le montant du devis, sinon le prévu, jamais moins que le payé ;
+   étape 4, sous-étape 4a.* *(Orchestrateur, moment A, D-269 et D-270.)*
 2. **Plusieurs années.** Proposition appliquée : chaque ligne compte pour l'année civile de sa date ; une dépense sur deux
    ans se saisit en deux lignes. Pas d'exercice décalé ni d'enveloppe par année dans cette tranche. Voulez-vous une enveloppe
    par année (plafond annuel) ?
+   *Répondue (D-269, réponses 8 et 11) : pas de plafond par année ; une ligne peut couvrir plusieurs années, le réel par année
+   vient des dates des commandes et des paiements, une répartition prévue est facultative ; étape 4, sous-étape 4c.* *(Orchestrateur, moment A, D-269.)*
 3. **Investissement et fonctionnement, et forme de l'export.** Proposition appliquée : la nature est un champ liste de la
    méthode (exemple fourni « Investissement », « Fonctionnement », modifiable dans le Studio) ; l'Excel a une seule feuille
    par blocs. Autre choix : une feuille par bloc (demande une aide nouvelle du classeur). Dans le classeur, les montants
    sont écrits en **texte** (brique commune) : Excel ne peut pas les additionner. Est-ce acceptable, ou faut-il des
    nombres (demande à la brique de BAO-16) ?
+   *Répondue pour la forme des cellules (D-267, réponse 2) : montants en nombres au format de la devise, dates en dates,
+   textes en texte — appliqué à l'étape 2 (session du 2026-11-22). « Une seule feuille par blocs » reste appliquée en attendant.*
 4. **« Reste à faire » du budget.** Proposition appliquée : reste à engager (prévu − engagé) ; le reste à payer
    (engagé − réalisé) est montré à côté. Autre choix : reste à réaliser (engagé non payé) comme seul « reste à faire ».
+   *Répondue (D-269, réponse 4) : « Reste à engager (Recommandé) », inchangé.* *(Orchestrateur, moment A, D-269.)*
+5. **« Budget complet » (étape 3).** Proposition appliquée en attendant : budget complet = **total prévu des lignes + coût
+   prévu des ressources** (éléments terminés compris), montré à part, sans changer ni les totaux des lignes, ni
+   l'atterrissage, ni les alertes ; l'écran dit que le coût de personnes déjà compté dans une ligne du budget y est compté
+   deux fois. Autres choix : atterrissage des lignes + coût des ressources ; ou ne montrer que le coût des ressources, sans
+   total « budget complet ». Faut-il aussi une alerte quand le budget complet dépasse l'enveloppe (aucune aujourd'hui) ?
+   *Répondue (D-269, réponses 2, 5 et 10) : budget complet = coûts finaux estimés des lignes + coût prévu des ressources, avec
+   une alerte au-delà de l'enveloppe, réservée aux comptes qui ont le droit des taux ; étape 4, sous-étape 4b.* *(Orchestrateur, moment A, D-269.)*
+
+Questions nouvelles de l'étape 4 (D-269, moment A). Chaque question donne d'abord la proposition, appliquée en attendant
+la réponse et dite à l'écran. *(Orchestrateur, moment A, D-269.)*
+
+6. **Le « commandé » comprend-il ce qui est déjà payé ?** Proposition : oui. Exemple : une commande de 6 000 €, dont
+   3 000 € déjà payés → vous saisissez commandé 6 000 € et payé 3 000 € (et non commandé 3 000 €). C'est ce que l'outil
+   calcule déjà (reste à payer = commandé − payé = 3 000 €), et c'est ce qui donne un coût final estimé juste (6 000 €).
+   L'exemple de méthode dit aujourd'hui « somme commandée mais pas encore payée » : il serait corrigé. Autre choix :
+   commandé = seulement le non payé ; le coût final estimé serait alors commandé + payé. *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponse 1) : « Oui : commandé 6 000, payé 3 000 (Recommandé) » — le commandé comprend le payé ; la description de l'exemple est corrigée en 4a.* *(Orchestrateur, moment A, D-269 et D-270.)*
+7. **« Devis reçus » coché, mais rien n'est encore commandé.** Proposition : tant que le montant commandé est vide, le
+   coût final estimé reste le prévu, et l'écran dit « devis reçus, rien de commandé : prévu gardé ». Exemple : prévu
+   10 000 €, case cochée, commandé vide → 10 000 € ; dès que vous saisissez commandé 6 000 € → 6 000 €. Autre choix :
+   prendre 0 €. Et une ligne **sans prévu** ? Proposition : le commandé, sinon le payé. Exemple : prévu vide, rien de coché,
+   commandé 300 € → coût final estimé 300 € (jamais 0 € quand une somme est connue). *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponses 7 et 9) : « je dirai que si rien n'est commandé rien n'est engagé donc e cout final réel est 0 par contre le cout final estimé est égal au devis » ; un champ « montant du devis » remplace la case « devis reçus » : coût final estimé = valeur saisie, sinon commandé > 0, sinon devis, sinon prévu (4a).* *(Orchestrateur, moment A, D-269 et D-270.)*
+8. **Une facture compte-t-elle comme payée à sa date ?** L'onglet « Marchés et achats » connaît les devis, les commandes et
+   les factures, pas les paiements. Proposition : la date de la facture tient lieu de date de paiement. Exemple : facture
+   de 2 000 € datée du 20 décembre 2026, payée le 10 janvier 2027 → comptée payée en 2026. Autre choix : ajouter sur la
+   facture une case « date de paiement » ; la facture serait alors comptée payée en 2027. *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponses 3 et 6) : l'année du paiement (2027) ; une facture sans date de paiement reste dans le commandé, pas dans le payé (champ nouveau de BAO-10, BAO-8-D15 ; 4c).* *(Orchestrateur, moment A, D-269 et D-270.)*
+9. **Payé plus que commandé, une fois les devis reçus.** Proposition : le coût final estimé ne descend jamais sous ce qui
+   est déjà payé. Exemple : case cochée, commandé 6 000 €, payé 6 500 € (un supplément) → coût final estimé 6 500 €, et
+   l'écran le dit. En attendant votre réponse, la règle confirmée est appliquée telle quelle (6 000 €) et l'écran signale
+   « payé au-delà du commandé ». Autre choix : garder 6 000 € sans rien dire. *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponses 2 et 5) : « jamais moins que le payé » ; le coût du dépassement est calculé (payé − commandé) et modifiable, une alerte « dépassement à expliquer » reste sur la ligne et au tableau de bord tant que la cause n'est pas écrite, rien n'est bloqué (4a).* *(Orchestrateur, moment A, D-269 et D-270.)*
+10. **Nom du « reste à faire ».** Proposition : l'écrire « Reste à commander » (le même calcul : prévu − commandé), comme
+    dans la question que vous avez validée (réponse 9). Exemple : prévu 10 000 €, commandé 6 000 € → reste à commander
+    4 000 €. En attendant : « Reste à engager ». Autre choix : garder « Reste à engager ». *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponse 8) : « Reste à commander (Recommandé) » (4a).* *(Orchestrateur, moment A, D-269 et D-270.)*
+11. **Ligne sur deux ans sans commande ni facture datée.** Proposition : l'outil ne devine pas l'année ; il montre le réel
+    dans une rangée « réel non daté ». Exemple : ligne de 10 000 € sur 2026 et 2027, payé 6 000 €, aucune facture saisie dans
+    « Marchés et achats » → « 6 000 € payés, année non connue ». Pour avoir le réel par année, il suffit de saisir les
+    commandes et factures avec leur date. Autre choix : tout compter dans la première année. Et si les factures datées ne font
+    que 5 000 € alors que la ligne dit payé 6 000 € ? Proposition : 5 000 € à leurs années, 1 000 € « non daté » ; la valeur
+    saisie sur la ligne n'est jamais remplacée (question 1 de BAO-10). *(Orchestrateur, moment A, D-269.)*
+   *Répondue (D-270, réponse 4) : « 6 000 € payés, année non connue (Recommandé) » (4c).* *(Orchestrateur, moment A, D-269 et D-270.)*
+
+Questions posées après D-270, toutes répondues depuis (réponses 10 à 12 de D-270 ; les règles sont dans la section « Étape 4 »). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+12. **Valeur tapée à la main plus petite que le payé.** D-269 dit qu'une valeur saisie l'emporte toujours, D-270 dit « jamais
+    moins que le payé ». Proposition : le payé l'emporte, car c'est une somme déjà sortie ; l'écran dit « valeur saisie relevée
+    au payé ». Exemple : payé 6 500 €, vous tapez 6 000 € → coût final estimé 6 500 €. Autre choix : garder 6 000 € et
+    signaler l'écart. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 10) : « Le payé : 6 500 € (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
+13. **L'alerte « dépassement à expliquer » au portefeuille.** Le portefeuille reprend les alertes du budget de chaque projet.
+    Proposition : oui, la même alerte y figure (sans rendre le projet « en dépassement », c'est une alerte simple). Exemple :
+    une ligne payée 6 500 € pour 6 000 € commandés, cause vide → l'alerte apparaît au tableau de bord du projet et dans sa
+    ligne du portefeuille. Autre choix : seulement au tableau de bord du projet. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 11) : « Oui, la même alerte (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
+14. **Payé sans rien de commandé.** Proposition : c'est aussi un dépassement à expliquer. Exemple : commandé 0 €, payé 500 €
+    (un achat réglé directement) → coût final estimé 500 €, dépassement 500 €, alerte jusqu'à la saisie de la cause. Autre
+    choix : pas d'alerte quand aucune commande n'a été saisie. *(Orchestrateur, moment A, D-269 et D-270.)*
+    *Répondue (D-270, réponse 12) : « Oui, dépassement à expliquer (Recommandé) ». La proposition devient la règle. (Orchestrateur, D-270.)*
+
+15. **Dépassement sans champ de cause dans la méthode.** La fiche demande que les méthodes sans champ nouveau gardent leurs
+    alertes à l'identique. Exemple : prévu 100 €, commandé vide, payé 250 €. Si la méthode n'a pas de champ « Cause du
+    dépassement », la cause ne peut jamais être écrite :
+    une alerte « dépassement à expliquer » resterait pour toujours. Choix prudent appliqué par la session (4a) : **l'alerte
+    n'apparaît que si la méthode désigne un champ de cause** ; le dépassement (250 €) reste montré sur la ligne et dans l'export.
+    Autre choix : l'alerte toujours, même sans champ de cause (elle ne pourrait alors être retirée qu'en ajoutant ce champ à la
+    méthode). La méthode d'exemple désigne le champ : rien ne change pour elle. *(Session BAO-8, sous-étape 4a, 2026-11-23.)*
+    *Répondue (D-271, réponse 1) : « alors la cause du dépassement ne doit pas être dans la méthode sa doit être implementé dans l'outil après dans la méthode on peut dire si c'est obligatoire ou non de le renseigné juste. Mais dans tous les cas il faut une alerte » ; l'alerte est toujours présente, la cause est une donnée de l'outil, la méthode dit seulement si elle est obligatoire (réponses 2, 4 et 7) ; relance 1 de 4a.* *(Orchestrateur, moment A, D-271.)*
+
+Questions nouvelles du moment A de D-271 (réponse 9, cas douteux ; les questions 16 à 18, nées de la relecture de la rédaction perdue,
+sont répondues par D-271, réponses 2 à 7). Proposition donnée, **rien n'est changé avant la réponse**. *(Orchestrateur, moment A, D-271.)*
+
+19. **« Réalisé selon les pièces » (raccord des achats au budget, BAO-10).** L'explication des montants venus des pièces dit « réalisé
+    selon les pièces : N factures non annulées liées » (`src/core/procurement/budget-feed.ts` l. 57). Ce sont des **factures** : une
+    facture sans date de paiement n'est pas payée (D-270, réponse 6). Proposition : « facturé selon les pièces ». Autre choix : « payé
+    selon les pièces » (même mot que le budget). Exemple : 2 factures liées, de 1 000 € et 500 €, dont une seule payée → « facturé : 1 500 € ». *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 10) : « facturé mais du coup il faut avoir la partie payé de visible ne pas pensé que ce qui est facturé est payé meme si normalement c'est tout le temps le cas car sinon c'est pas une facture mais un devis » ; lecture de la coordination, dite au propriétaire (D-271), pas une règle confirmée : le mot est « facturé selon les pièces », avec le montant facturé, et la part payée reste visible (facturé ne vaut jamais payé) ; le module des achats ne connaît pas encore le paiement d'une facture, donc « dont payé : non connu » (choix de la coordination, en attendant l'étape 4 de BAO-10) ; la part payée en montant attend l'étape 4 de BAO-10 (demande BAO-8-D15) ; point 11 (c) et CH-229.* *(Orchestrateur, moment A, D-271.)*
+20. **« Réalisé » dans la valeur acquise (BAO-24).** Le coût réel additionne le « réalisé valorisé » des tâches (temps passés × taux, qui
+    reste « réalisé valorisé ») et le « réalisé » des lignes budgétaires (`src/core/finance/earned-value.ts` l. 467-471), et les éléments
+    écartés sont dits « réalisé annulé », « réalisé sans montant », « réalisé sans date », « réalisé sans avancement » (l. 205-220).
+    Proposition : « payé » pour les lignes budgétaires seulement (« plus le payé des lignes budgétaires datées »), « réalisé valorisé »
+    gardé pour les tâches, et les mots des éléments écartés dits selon leur sorte. Autre choix : ne rien changer dans la valeur acquise,
+    dont « coût réel » est le mot d'usage. *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 11) : « j'ai pas compris mais on dit payé que pour ceux qu'on paie pas pour le cout de la masse salariale qui est présent que le projet soit la ou pas. Après si on a une prestation du coup on a un devis et on est facturé sur une prestation » ; lecture de la coordination, dite au propriétaire (D-271), pas une règle confirmée : « payé » seulement pour ce qu'on paie (les lignes du budget : achats, prestations avec devis et facture) ; le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » et garde « réalisé valorisé » ; dans la valeur acquise, le « réalisé » des lignes budgétaires devient « payé », celui des tâches reste « réalisé valorisé », et chaque élément écarté est dit selon sa sorte ; point 11 (c) et CH-230.* *(Orchestrateur, moment A, D-271.)*
 
 ## Journal
 
@@ -646,3 +1549,1314 @@ L'étape 3 (coût des ressources et réalisé valorisé, niveau 3) attend **BAO-
       --chantier BAO-8` : aucun chevauchement trouvé.
   - **Limites** : suite vitest complète non rejouée ; échecs du lecteur OneNote (`build/one` absent) non touchés ; aucune
     capture d'écran regardée pour la colonne « Année » masquée (couverte par l'essai de la fonction et de la source).
+- 2026-11-22 — **Relance D-267, étape 2 (export du budget) livrée sur la branche**, partie de `claude/scr-integration`
+  (`0e4d750c`). Pas encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur. Étape 3 non touchée (attend
+  BAO-5 étape 2). Q1, Q2, Q4 toujours ouvertes : seules les règles « en attendant » sont appliquées.
+  - **UC** : UC-18 (export du budget en `.xlsx` et en PDF) ; UC-17 en lecture (registre des risques repris si demandé et
+    lu). Aucun UC clos.
+  - **Fait, point par point** :
+    - `finance.exportBudget` : PDF (A4 paysage) ou `.xlsx` ; destination par `prepareExportTarget` / `writeExportFile`
+      (jamais dans l'espace, remplacement seulement confirmé, dossier absent refusé, extension imposée, dossier refusé) ;
+      lectures par `ctx.app.call` sous les droits : `projects.get`, `finance.budget`, et `risks.register` (tous les
+      risques, un appel par type) **seulement** si `risks: true`. Sans imprimeur : `UNSUPPORTED`, rien d'écrit.
+    - Un seul document (`budgetExportDocument`, noyau) : chiffres, prévision, alertes (du budget, puis de prévision),
+      par année, par nature (si configurée), par catégorie, par état, lignes, explications, puis un tableau par registre
+      de risques. Valeur absente « — ». Atterrissage calculé (Q1), reste à engager et reste à payer côte à côte (Q4),
+      par année civile sans enveloppe par année (Q2) ; aucune colonne « Atterrissage saisi ».
+    - Cellules typées (D-267, réponse 2) : montant → nombre au format de la devise du budget (`BudgetSummary.currency`,
+      `#,##0.00\ "€"` pour « € », `"USD"` pour « USD ») ; date de ligne → date (`dd/mm/yyyy`) ; *(relance 1, m2 : nombre
+      de lignes, année et criticité → nombre au style général ; échéance du traitement → date ; voir le journal)* ; les
+      libellés en texte (« =1+1 » compris, jamais une formule). Le PDF garde le texte mis en forme de la même cellule. Pourcentage : pris en
+      charge par la brique, non employé par le budget (aucun pourcentage dans le `BudgetSummary`).
+    - D1 (CH-159) : `finance` dans `PRINT_MODULES` ; en-tête et message du refus corrigés (« Seuls les modules des
+      documents et du budget peuvent imprimer en PDF. ») ; `tests/unit/print-gate.test.ts` : deux titres et un cas.
+    - CH-160 : option additive `printWorkbook(doc, sheetName?, typed?)`. Styles écrits par `print-workbook.ts` (un
+      `xl/styles.xml` propre à l'option : montant, date, pourcentage) ; valeurs écrites par `editSheetXml` **inchangé**
+      (cellules vides stylées en départ, dont il garde le style ; date convertie par son `dateToSerial`). Sans l'option :
+      classeurs du tableau de bord et du portefeuille égaux à l'octet (empreintes relevées **avant** toute modification,
+      commit `33a92e7`). Rien de changé en zone CF.
+    - Écran : « Exporter… » dans la barre de l'onglet (boîte commune `ScreenExportButton` de BAO-16, montrée par
+      `permissionFor`) ; case « Inclure les risques » seulement si le compte peut exporter et lit le registre ; droit relu
+      au clic avant d'envoyer `risks: true`.
+    - Règle unique des colonnes : `outlookColumns` et `hasLineDates` déplacées dans `src/core/finance/budget-export.ts`
+      (l'écran les réexporte, `BudgetOutlookSection.tsx`) : l'écran et l'export ont les mêmes colonnes.
+    - Guide : section « Exporter le budget » sous « Par année et par nature ».
+  - **Fichiers attribués** : `src/core/finance/budget-export.ts` (nouveau), `src/backend/modules/finance/budget-export.ts`
+    (nouveau), `src/renderer/features/finance/BudgetExportButton.tsx` (nouveau), `BudgetTab.tsx` (import et bouton),
+    `BudgetOutlookSection.tsx` (réexport de la règle), `tests/unit/bao8-export.test.ts`, `tests/unit/bao8-classeur-egalite.test.ts`,
+    `tests/integration/bao8-export.test.ts`, `tests/unit-web/bao8-export-ecran.test.ts`, `tests/e2e/bao8-export-budget.spec.ts`,
+    cette fiche.
+  - **Fichiers partagés (ajouts seulement)** : `src/core/finance/index.ts` (`export * from './budget-export'`) ;
+    `docs/guide/06-risques-budget.md` (section nouvelle).
+  - **Passages bornés** : `print-gate.ts` et `tests/unit/print-gate.test.ts` (CH-159) ; `print-workbook.ts` (CH-160) ;
+    `catalog.ts` (bloc `// --- BAO-8` entre `finance.setCapacity` et le commentaire de BAO-10 :
+    `r('Exporter le budget (exige aussi « Lire le budget »)', 'finance', project())`) ; `contracts/api/finance.ts` (entrée
+    `'finance.exportBudget'` à la fin de `financeParams` et de `FinanceResults`, résultat `ScreenExportResult` et formats
+    `SCREEN_EXPORT_FORMATS` repris du contrat de BAO-16, une ligne d'import) ; `backend/modules/finance/index.ts` (import et
+    une ligne de gestionnaire).
+  - **Commandes exécutées (décomptes recopiés de la sortie)** :
+    - empreintes « avant » : `npx vitest run tests/unit/bao8-classeur-egalite.test.ts` sur l'arbre non modifié → 2 réussis,
+      commit `33a92e7` avant tout code ;
+    - rouge : `npx vitest run tests/unit/bao8-export.test.ts tests/unit/print-gate.test.ts tests/integration/bao8-export.test.ts`
+      → 3 fichiers échoués ; 11 échoués, 4 réussis (`budget-export` introuvable ; « Opération inconnue :
+      finance.exportBudget » ; « Seul le module des documents peut imprimer en PDF ») ;
+    - vert : les mêmes + `bao8-classeur-egalite` → 22 réussis (unitaires), 8 réussis (intégration) ;
+    - mutations (5, toutes tuées) : (1) montant écrit en texte → 5 échecs ; (2) option typée par défaut pour tous les
+      appelants → 2 échecs (égalité à l'octet du tableau de bord et du portefeuille) ; (3) date écrite en texte → 3 échecs ;
+      (4) `finance` retiré de `PRINT_MODULES` → 5 échecs ; (5) risques envoyés sans relire le droit → 2 échecs
+      (`unit-web`). L'essai `unit-web` a été écrit après le composant : sa preuve est la mutation (5), pas une sortie rouge ;
+    - rejeu ciblé : `bao8-*`, `print-gate`, `presets-sans-assistant`, `access`, `access-exports-l18`, `capture-precablage`,
+      `f3b-garde-inventaire`, `sync-capacites-declarations`, `bao-16-*` (unit, intégration, unit-web), `finance` (unit et
+      intégration), `portfolio-bench`, `aud-3-trous`, `acces-fuites-listes`, `acces-fuites-balayage-complet`,
+      `bao-6-graphiques`, `ux-comprendre-les-champs`, `ui-plural-unique` → 32 fichiers, 482 réussis, 3 ignorés ;
+    - `npx vitest run tests/unit tests/unit-web` (entier) → 1 032 fichiers réussis, 4 échoués ; 12 690 tests réussis,
+      14 échoués, 72 ignorés. Les 14 échecs : `one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix`
+      (composant ONE/wasm non construit dans ce conteneur, `build/one` absent), les mêmes qu'à l'étape 1 ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao8-export-budget.spec.ts`,
+      `bao8-budget-complet.spec.ts`, `finance.spec.ts`, `bao-16-tableau-de-bord.spec.ts`, `bao-16-portefeuille.spec.ts`,
+      `print-port.spec.ts` → 8 réussis (Linux ; Windows non vérifié). Capture regardée : boîte « Exporter le budget ».
+      Premiers passages de l'e2e nouveau rouges pour des raisons d'essai (titre du PDF relu par `pdfjs-dist`, droits du
+      compte d'équipe sans le groupe `items`), puis le constat BAO-8-D5 (ci-dessous) ;
+    - fin : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes ; `check-overlaps.mjs --statique
+      --chantier BAO-8` : aucun chevauchement trouvé.
+  - **Limites** : la boîte commune dit « valeurs en texte » pour Excel, que la note du budget contredit (BAO-8-D3) ;
+    `checkFileName` non appelé (BAO-8-D4) ; en e2e, un refus `risks.register` est inscrit à l'ouverture du projet par
+    l'encart « Risques » du tableau de bord, pas par l'export (BAO-8-D5) ; totaux, ventilations et explications restent
+    ceux du projet entier pour un lecteur partiel (limite déjà écrite, D9) ; ~~nombres de lignes, années et criticités
+    restent du texte dans le classeur~~ (levée à la relance 1, m2 : chaque cellule garde son type) ; une seule feuille (question 3, forme) ;
+    Windows non vérifié.
+  - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D5 à la coordination ; relecture de niveau 3 du
+    passage D1 prévue par la fiche.
+- 2026-11-22 — **Relance 1 de l'étape 2 (relecture de niveau 3 : m2, m6, m5, m3)**, partie de la tête `789cbb44`. Pas
+  encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur. D3 et D4 restent ouvertes (non traitées).
+  - **UC** : UC-18 (export du budget) ; UC-17 en lecture. Aucun UC clos.
+  - **m2 — chaque cellule garde son type** (D-267, réponse 2) :
+    - `print-workbook.ts` (passage CH-160, additif) : valeur typée nouvelle `{ kind: 'number' }`, écrite en nombre au style
+      général (style 0, sans format) ; nombre non fini refusé comme un montant. Sans l'option, rien ne change (égalité à
+      l'octet rejouée : `bao8-classeur-egalite` vert).
+    - `budget-export.ts` (noyau) : nombre de lignes (tous les tableaux groupés) → nombre ; année (groupe « Par année » et
+      colonne « Année » des lignes) → nombre entier, « Sans année » et « — » restent du texte ; criticité d'un risque →
+      nombre ; colonnes de traitement typées selon le champ de la méthode (champ `date` → date : l'« Échéance du
+      traitement » ; champ `number` → nombre ; tout autre champ → texte, même s'il ressemble à une date). Entrée nouvelle
+      facultative `method` ; le service (`backend/.../budget-export.ts`) passe `detail.method.definition` (déjà lu par
+      `projects.get`, aucune lecture de plus).
+    - Fiche, guide (`06-risques-budget.md`, seulement le paragraphe « chaque cellule garde son type » de la section
+      « Exporter le budget » de BAO-8) et note de la boîte (`BudgetExportButton.tsx`) mis d'accord avec le code.
+  - **m6 — injection** : essais unitaires et d'intégration (API réelle) : libellés `<script>alert(1)</script>` et
+    `<img src=x onerror=alert(1)>` (titre de ligne, catégorie, nom du projet, titre et responsable d'un risque) échappés dans
+    le HTML envoyé à l'imprimeur ; libellés `+33`, `-5`, `@SUM(A1)`, `=cmd|' /C calc'!A0` écrits en `inlineStr`, aucune
+    `<f>` dans la feuille, relus tels quels par le lecteur du produit.
+  - **m5** : BAO-16 relance 6 absente de ma base → demande **BAO-8-D6** (correction écrite), e2e non touché.
+  - **m3** : phrase corrigée de `backend-app.ts` l. 67-69 → demande **BAO-8-D7**.
+  - **Fichiers modifiés** : `src/core/documents/print-workbook.ts` (CH-160), `src/core/finance/budget-export.ts`,
+    `src/backend/modules/finance/budget-export.ts`, `src/renderer/features/finance/BudgetExportButton.tsx`,
+    `tests/unit/bao8-export.test.ts`, `tests/integration/bao8-export.test.ts`, `docs/guide/06-risques-budget.md` (passage
+    BAO-8 seulement), cette fiche.
+  - **Commandes exécutées (décomptes recopiés de la sortie)** :
+    - rouge : `npx vitest run tests/unit/bao8-export.test.ts` → 4 échoués, 13 réussis (nombre au style général ; criticité
+      en nombre ; nombre de lignes et année ; échéance en date) ; `npx vitest run tests/integration/bao8-export.test.ts` →
+      1 échoué, 9 réussis (« A25: expected 'inlineStr' to be null »). Les essais d'injection étaient verts dès l'écriture
+      (l'échappement existait) : leur preuve est les mutations (8) et (9) ;
+    - vert : les mêmes → 17 réussis ; 10 réussis ;
+    - mutations (9, toutes tuées, une par type) : (1) nombre au style du montant ; (2) nombre de lignes en texte ; (3) année
+      d'une ligne en texte ; (4) année d'un groupe en texte ; (5) criticité en texte ; (6) échéance en texte ; (7) champ
+      non `number` typé en nombre ; (8) PDF sans échappement (`print-html.ts`, temporaire) ; (9) libellé « = + - @ » écrit en
+      formule (`xlsx-sheet.ts`, temporaire) → chaque fois au moins 1 échec ; fichiers rétablis (`git diff` vide sur eux) ;
+    - rejeu : `bao8-*` (unit, intégration, unit-web), `bao-16-*` (unit, intégration), `print-gate`, `finance` (unit et
+      intégration) → 16 fichiers, 222 réussis ;
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-export-budget.spec.ts
+      tests/e2e/bao8-budget-complet.spec.ts` → 2 réussis (Linux) ;
+    - `npm run typecheck` sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+  - **Limites** : l'échéance est relue depuis le texte d'affichage (`JJ/MM/AAAA` de `displayValue`), le contrat du registre
+    ne portant pas la valeur brute ; une date qui ne se relit pas reste du texte. Suite vitest complète non rejouée ;
+    `scripts/check-overlaps.mjs` absent de la branche (non exécuté) ; Windows non vérifié.
+  - **Décisions ouvertes** : Q1, Q2, Q4 au propriétaire ; BAO-8-D2 à D7 à la coordination.
+
+- 2026-11-22 — **annonce de BAO-16 (relance 7), réponse à la demande D3** : la boîte commune « Exporter… »
+  (`src/renderer/components/print/ScreenExportDialog.tsx`) reçoit `formatDetails?: Partial<Record<ScreenExportFormat, string>>`,
+  facultatif, passé par l'appelant (`ScreenExportButton` le transmet) : le détail donné remplace, pour ce format seul, celui
+  de `SCREEN_EXPORT_FORMATS_LABELS` (`xlsx` : « classeur d’une feuille, valeurs en texte »). La boîte du budget peut donc
+  passer `formatDetails={{ xlsx: '…' }}` pour dire ses cellules typées (CH-160) ; le texte reste à écrire par BAO-8.
+  Tableau de bord et portefeuille inchangés. Preuve : `tests/unit-web/bao-16-export-detail-format.test.ts` (3 cas) ; branche
+  `claude/bao-16-exports` (journal de la fiche BAO-16).
+
+### 2026-11-23 — coordination, intégration D-267
+
+- **D6 faite** par la coordination (`43729113`) : `tests/e2e/bao8-export-budget.spec.ts` attend `toEqual([])` depuis BAO-16-D9.
+- **D7 faite** par la coordination (`43729113`) : commentaire de `src/backend/app/backend-app.ts` l. 67-69 corrigé.
+- `tests/unit/bao8-classeur-egalite.test.ts` : empreinte du tableau de bord relevée de nouveau (cause : BAO-7 `593ba067`, météo « non lue » ; la brique n'y est pour rien, prouvé par la relecture). Suite proposée : comparer à la brique d'avant l'option, figée dans `tests/fixtures/`, plutôt qu'à une empreinte (étape 3).
+- Reste à BAO-8 (étape 3) : passer `formatDetails` à la boîte d'export du budget (D3, désormais possible depuis BAO-16 relance 7), pour qu'elle ne dise plus « valeurs en texte ».
+
+### 2026-11-23 — session BAO-8, relance D-268 : étape 3 livrée sur la branche
+
+Partie de la tête de `claude/scr-integration` (`374a9479`). **Pas encore intégrée ni vérifiée sur le produit assemblé par
+l'orchestrateur.** Aucun rôle ni droit changé ; `catalog.ts`, `access/service.ts`, `finance/service.ts` non touchés.
+
+- **UC** : UC-18 (coût des ressources au budget, en totaux). Aucun UC clos.
+- **Fait, point par point** :
+  - **Coût des ressources dans `finance.budget`** (`outlook.resources`, champ facultatif) : coût prévu = `total.cost` de
+    `resources.project` (terminés compris, R-a3), coût restant = `remaining.cost`, charge et charge sans taux des deux
+    totaux, « budget complet » = total prévu des lignes + coût prévu (à part). **Totaux seulement** : le calcul pur
+    (`resourcesOutlook`, `withResourcesOutlook`, `src/core/finance/budget-outlook.ts`) ne reçoit qu'un type réduit
+    (`ResourceCostTotals` : `configured`, `unit`, `total`, `remaining`) et recopie les nombres un par un ; ni `people`, ni
+    `items`, ni `notApplied`, ni les explications de BAO-5 (elles citent des taux). Totaux des lignes, écarts, alertes,
+    atterrissage (Q1), ventilations, explications et portefeuille **inchangés** (essai `toEqual` hors `resources`).
+  - **Droit lu d'abord** (gestionnaire `'finance.budget'`, `src/backend/modules/finance/index.ts`) :
+    `access.myPermissions` ; sans `resources.project` entière (`always` ou `granted` ; `partial` vaut non, choix prudent)
+    sur le projet : **aucun appel** ; sinon `ctx.app.call('resources.project')` et son `cost` (`null` sans
+    `resources.setRate`). Dans les deux cas sans droit : même état `hidden`, même phrase « Coût des ressources non montré
+    (droit). », tous montants `null`, unité `null` — la réponse ne dit pas lequel des deux droits manque, ni s'il existe
+    des taux. Un échec de cette lecture facultative vaut « non montré » (le budget reste lu).
+  - **Sans taux** : charge non nulle, coût 0, charge sans taux = charge → « Coût des ressources non calculé (aucun taux). »,
+    aucun montant (jamais 0). Aussi : « aucune charge saisie » et « la méthode ne configure pas la charge », sans montant.
+    Une partie de la charge sans taux : coût sur la partie qui a un taux, charge sans taux dite.
+  - **Pas d'année** pour le coût des ressources (Q2) ; « coût restant des ressources », jamais « reste à faire » (Q4).
+  - **Réalisé valorisé** : « Réalisé valorisé non relié dans cette version. », aucun montant ; forme voulue écrite en
+    **BAO-8-D8**.
+  - **Seulement dans l'opération `finance.budget` ou `finance.exportBudget`** (constat de la session, non prévu par la
+    fiche) : `resources.*` est déclaré non capté ; appelé en imbriqué, il rendait **non captée toute écriture qui lit le
+    budget** (`tests/integration/capture-precablage.test.ts`, « appel imbriqué non capturable », devenu rouge :
+    `uncaptured: "declared"` au lieu de `null`). Le gestionnaire lit donc la méthode de l'opération
+    (`session.callInfo().method`) : budget lu au sein d'une autre opération (point d'avancement, tableau de bord, écriture
+    captée) → rendu **sans** `outlook.resources`, aucun appel de plus. Ces usages ne lisaient que les totaux des lignes.
+  - **Écran** : section « Coût des ressources » sous « Prévision » (`BudgetOutlookResources.tsx`, monté dans `BudgetTab.tsx`) :
+    trois chiffres avec leur règle, ou la phrase seule ; aucun appel de plus par l'écran.
+  - **Export** (`src/core/finance/budget-export.ts`) : bloc « Coût des ressources » après « Prévision » (trois montants typés,
+    ou la phrase et « — ») et ligne « Réalisé valorisé » sans montant ; note nouvelle dans la boîte (le total figure
+    seulement si le compte lit les taux : transmettre le fichier en connaissance de cause).
+  - **m5 / D3** : `BudgetExportButton.tsx` passe `formatDetails={BUDGET_EXPORT_FORMAT_DETAILS}` (« classeur d'une feuille,
+    cellules typées : montants en nombres au format de la devise, dates en dates, libellés en texte ») ; la note des types
+    est raccourcie. La boîte ne dit plus « valeurs en texte » pour le budget (vu sur capture).
+  - **Essai d'égalité (CH-164)** : `tests/fixtures/avant-ch160/print-workbook.ts`, copie exacte de
+    `c805f825:src/core/documents/print-workbook.ts` (`diff` : seules les six lignes d'import diffèrent ; en-tête « figé »),
+    importée seulement par `tests/unit/bao8-classeur-egalite.test.ts`, qui compare les parties des deux classeurs octet par
+    octet (tableau de bord, portefeuille) ; plus aucune empreinte fixe.
+  - **Guide** : section nouvelle « Coût des ressources au budget » sous « Exporter le budget »
+    (`docs/guide/06-risques-budget.md`, ajout seulement).
+- **Fichiers attribués** : `src/core/finance/budget-outlook.ts`, `src/core/finance/budget-export.ts`,
+  `src/renderer/features/finance/BudgetOutlookResources.tsx` (nouveau), `BudgetTab.tsx` (import, montage, en-tête),
+  `BudgetExportButton.tsx`, `tests/unit/bao8-ressources.test.ts`, `tests/unit/bao8-classeur-egalite.test.ts`,
+  `tests/integration/bao8-ressources.test.ts`, `tests/unit-web/bao8-ressources-ecran.test.ts`,
+  `tests/e2e/bao8-ressources.spec.ts`, cette fiche.
+- **Passages bornés** : `src/core/contracts/api/finance.ts` — champ facultatif `resources?` dans `BudgetOutlook`, et, **en
+  plus** de « champs facultatifs de totaux », trois types nouveaux qu'il porte (`BudgetResourceAmounts`,
+  `BudgetResourcesStatus`, `BudgetOutlookResources`) ; aucune ligne existante modifiée. `src/backend/modules/finance/index.ts`
+  — gestionnaire `'finance.budget'` et import. `tests/fixtures/avant-ch160/print-workbook.ts` (CH-164).
+  **Fichier partagé** : `docs/guide/06-risques-budget.md` (ajout).
+- **Commandes exécutées (décomptes recopiés de la sortie)** :
+  - rouge : `npx vitest run tests/unit/bao8-ressources.test.ts` → 13 échoués, 1 réussi (14) (« withResourcesOutlook is not a
+    function »…) ; `npx vitest run tests/integration/bao8-ressources.test.ts` → 9 échoués (9) (« Cannot read properties of
+    undefined (reading 'status') ») ; `npx vitest run tests/unit-web/bao8-ressources-ecran.test.ts` → fichier échoué, aucun
+    essai (composant absent). L'essai « budget lu au sein d'une autre opération » a été écrit avec sa correction : sa preuve
+    est le rouge de `capture-precablage` (1 échoué) et la mutation (7) ci-dessous ;
+  - vert : `bao8-*` (unit, unit-web, intégration, 9 fichiers) → 96 réussis, puis `bao8-ressources` (10 essais) et
+    `capture-precablage` ensemble → 42 réussis ;
+  - **mutations (7, toutes tuées)** : (1) coût prévu pris sur `remaining` (sans les terminés) → au moins 8 échecs ;
+    (2) `resources.project` appelée sans lire le droit → 1 échec (« expected 1 to be +0 » refus inscrit ; **avait survécu
+    au premier passage**, voir BAO-8-D10 ; essai corrigé puis mutation rejouée) ; (3) coût montré 0 sans taux → 4 échecs ;
+    (4) option typée appliquée par défaut dans `print-workbook.ts` → 2 échecs (égalité contre la brique figée) ;
+    (5) décision `partial` admise → 1 échec ; (6) objet du coût recopié en entier (personnes, taux) → 4 échecs ;
+    (7) garde d'opération retirée → 2 échecs (dont `capture-precablage`). Fichiers rétablis par `git checkout` ;
+  - `npx vitest run tests/unit tests/unit-web` + 106 fichiers d'intégration (budget, ressources, accès et fuites, exports,
+    rapports, capture, portefeuille, références, IA : `bao5-*`, `ap-t15-*`, `ia-anon-*`) → **1 141 fichiers réussis,
+    6 échoués, 3 ignorés ; 13 790 essais réussis, 16 échoués, 79 ignorés**. Les 16 échecs : 14 dans `one-wasm-component`,
+    `one-wasm-parity`, `formats-pieces`, `formats-matrix` (composant ONE/wasm non construit dans ce conteneur, `build/one`
+    absent, comme aux étapes 1 et 2) ; 2 voulus, en **BAO-8-D9** (`acces-fuites-listes`, `acces-fuites-balayage-complet`) ;
+  - `node scripts/build.mjs` (réussi) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-export-budget.spec.ts tests/e2e/bao8-budget-complet.spec.ts
+    tests/e2e/finance.spec.ts --trace off` → **5 réussis** (Linux ; Windows non vérifié). Captures regardées : section avec
+    les trois chiffres (4 800 €, 3 600 €, 6 800 €), section « non montré (droit) » du compte sans le droit des taux, boîte
+    d'export avec le détail du format Excel ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+- **Limites** :
+  - deux essais de la zone `access` sont **rouges** sur cette branche (BAO-8-D9), par l'effet voulu du droit ;
+  - lecteur partiel qui a le droit des taux : le coût porte sur les éléments qu'il lit, mais le total prévu des lignes est
+    celui du projet entier (limite déjà écrite des totaux) ; le « budget complet » mélange donc les deux, dit à l'écran
+    (« sur les éléments que votre compte lit ») ;
+  - un fichier exporté par un compte qui lit les taux contient le total du coût : il sort du contrôle des droits une fois
+    transmis (note dans la boîte et au guide) ;
+  - le budget lu dans une autre opération n'a pas le coût des ressources (voulu) ; le tableau de bord et les points
+    d'avancement ne le montrent donc pas ;
+  - aucune alerte ne compare le budget complet à l'enveloppe (question 5) ; aucune année pour le coût (Q2) ;
+  - réalisé valorisé non relié (BAO-8-D8) ; `forecastField` toujours absent ;
+  - suite d'intégration complète non rejouée (106 fichiers choisis) ; Windows non vérifié.
+- **Décisions ouvertes** : Q1, Q2, Q4 et la question 5 nouvelle au propriétaire ; BAO-8-D2, D3 (traitée ici côté budget, à
+  clore par la coordination), D4, D8, D9, D10 à la coordination.
+
+### 2026-11-23 — session BAO-8, relance 1 de l'étape 3 (D-268) : m1 à m5 traités sur la branche
+
+Partie de `b0ade7d6`. **Pas encore intégrée ni vérifiée sur le produit assemblé par l'orchestrateur.** Aucun rôle ni droit
+changé ; `access/service.ts`, `resources/service.ts`, `finance/service.ts`, les deux essais `acces-fuites-*` non touchés.
+Dépendances installées par `npm ci` (conteneur neuf, `node_modules` absent) ; aucune dépendance nouvelle.
+
+- **UC** : UC-18 (coût des ressources au budget). Aucun UC clos.
+- **Fait, point par point** :
+  - **m1** : aide pure `resourceCostForBudget` (`budget-outlook.ts`), appelée par le gestionnaire sur la réponse entière de
+    `resources.project`. Elle lit **d'abord** `rateAccess` : sans le droit des taux → `null` → `hidden`, que la charge soit
+    configurée ou non ; avec le droit et `configured: false` → totaux « non configurés » → état `not_configured` ; sinon les
+    deux totaux et l'unité, recopiés champ par champ. Un compte sans `resources.project` : toujours aucun appel, `hidden`.
+    Essai : un compte sans le droit reçoit **le même** `outlook.resources` (`toEqual`) dans quatre mondes (coût calculé,
+    aucun taux, charge non configurée, aucune charge saisie), pour deux comptes (observateur ; sans `resources.project`).
+  - **m2** : état nouveau `unavailable` (aucun état existant ne convenait ; ajout de contrat décrit en **BAO-8-D11**),
+    phrase « Coût des ressources non lu : sa lecture a échoué. », aucun montant. Gestionnaire : deux `try` séparés. Aperçu
+    des permissions illisible → droit non établi → `hidden`. `resources.project` en échec → `unavailable` **seulement** si
+    l'erreur n'est pas un refus (`FORBIDDEN` → `hidden`) et si l'aperçu des permissions, relu sur l'espace
+    (`access.myPermissions` sans projet, aucune trace), accorde `resources.setRate` (`ratesReadable`). **Choix plus prudent
+    que la consigne** : un compte qui lit `resources.project` sans le droit des taux (observateur, responsable limité à un
+    projet) lit `hidden` même pendant la panne, donc toujours la même réponse. Le gestionnaire ne rend ni ne journalise
+    l'erreur (voir BAO-8-D14 pour la ligne commune du serveur).
+  - **m3** : explications réécrites. Coût prévu : « … éléments terminés compris, annulés exclus : X pour N de charge. Ce coût
+    ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. … » (« total du projet
+    seulement » retiré). Budget complet : « … Le total prévu compte toutes les lignes du budget du projet ; le coût des
+    ressources ne compte que les éléments que votre compte lit. … ». **Écart avec la consigne**, vérifié sur le vrai
+    service : le total prévu d'un lecteur partiel compte toutes les lignes du projet, pas seulement celles qu'il lit
+    (**BAO-8-D12**) ; j'ai écrit ce qui est vrai.
+  - **m4** : `tests/unit-web/bao8-ressources-ecran.test.ts` compare `BUDGET_EXPORT_FORMAT_DETAILS.xlsx` à la constante
+    importée `SCREEN_EXPORT_FORMATS_LABELS.xlsx.detail` (`not.toBe`) ; plus aucune copie de son texte.
+  - **m5** : `tests/integration/bao8-ressources.test.ts`, méthode d'essai sans la partie « charge » : `not_configured` en mode
+    individuel (avec et sans taux saisis), pour l'administrateur et un responsable de projet de l'espace ; contre-épreuve
+    `hidden` pour l'observateur, le compte sans `resources.project` et le responsable limité à un projet, aucun refus inscrit.
+  - **Guide** (`docs/guide/06-risques-budget.md`, section « Coût des ressources au budget », ajouts) : phrase du lecteur
+    partiel, phrase « non lu : sa lecture a échoué », et « non montré (droit) » dit dans tous les cas.
+- **Fichiers** : `src/core/finance/budget-outlook.ts` ; passages bornés `src/backend/modules/finance/index.ts` (gestionnaire
+  `'finance.budget'` et import) et `src/core/contracts/api/finance.ts` (`BudgetResourcesStatus` : valeur et commentaire) ;
+  `tests/unit/bao8-ressources.test.ts`, `tests/unit-web/bao8-ressources-ecran.test.ts`,
+  `tests/integration/bao8-ressources.test.ts` ; `docs/guide/06-risques-budget.md` ; cette fiche.
+- **Commandes exécutées (décomptes recopiés de la sortie)** :
+  - rouge : `npx vitest run tests/unit/bao8-ressources.test.ts tests/unit-web/bao8-ressources-ecran.test.ts
+    tests/integration/bao8-ressources.test.ts` → **11 échoués, 32 réussis (43)** : « expected 'hidden' to be
+    'not_configured' » (m1, m5, deux essais), « expected 'hidden' to be 'unavailable' » (m2, trois essais), « resourceCostForBudget
+    is not a function » (trois), « not to match /total du projet seulement/ » et « to contain 'Ce coût ne compte que… » (m3),
+    « to contain 'data-finance-resources="unavailable"' » (écran). Les contre-épreuves `hidden` étaient vertes dès le rouge
+    (comportement à garder) : leur preuve est la mutation A ;
+  - vert : les mêmes trois fichiers → **43 réussis (43)** ;
+  - **mutations (5, toutes tuées, fichiers rétablis par copie)** : (A, m1 et m5) « non configuré » rendu avant de lire le
+    droit des taux → 3 échecs (« expected 'not_configured' to be 'hidden' ») ; (B, m1 et m5) gestionnaire qui reprend `cost`
+    tel quel → 2 échecs ; (C, m2) panne rendue « non montré (droit) » → 2 échecs ; (D, m2) panne dite sans relire le droit
+    des taux → 1 échec (« expected 'unavailable' to be 'hidden' ») ; (E, m2) refus pendant l'appel dit « lecture échouée »
+    → 1 échec ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé » ;
+  - `npx vitest run` sur `bao8-*` (unit, unit-web, intégration : 9 fichiers), `capture-precablage`, `bao5-*`,
+    `texte-invisibles` → 17 fichiers, **220 réussis, 1 échoué**, 1 échec attendu (222) ; l'échec est
+    `bao5-relance1.test.ts` l. 93, instable (**BAO-8-D13**) ; rejoué seul : 9 réussis, 1 échec attendu (10) ;
+  - `npx vitest run tests/unit tests/unit-web` → 1 038 fichiers réussis, 4 échoués, 2 ignorés ; 12 771 essais réussis,
+    14 échoués, 72 ignorés ; les 14 : `one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix` (composant
+    ONE/wasm non construit dans ce conteneur, comme aux étapes précédentes) ;
+  - `acces-fuites-listes` et `acces-fuites-balayage-complet` : toujours **2 échoués** (12 réussis), non touchés (BAO-8-D9) ;
+  - `node scripts/build.mjs` (réussi), puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-export-budget.spec.ts tests/e2e/bao8-budget-complet.spec.ts
+    tests/e2e/finance.spec.ts --trace off` → **5 réussis** (Linux ; Windows non vérifié).
+- **Limites** :
+  - les états `not_configured` et `unavailable` sont prouvés par le vrai service (intégration) et par le rendu de l'écran
+    (unit-web), **pas par un e2e** sur le produit construit (non demandé) ;
+  - la panne est simulée en remplaçant le gestionnaire `resources.project` de l'application d'essai ; aucune panne réelle
+    n'a été observée ;
+  - pendant une panne, la relecture du droit des taux se fait dans l'aperçu des permissions de l'espace, pas par
+    `rateAccess` du module `resources` (inatteignable, puisque c'est lui qui a échoué) : si les deux divergeaient, l'erreur
+    irait vers `hidden` ou `unavailable`, jamais vers un montant ;
+  - lecteur partiel : le budget complet additionne un prévu du projet entier et un coût des seuls éléments lus (dit à l'écran
+    et au guide ; BAO-8-D12) ;
+  - suite d'intégration complète non rejouée ; les limites de l'étape 3 restent (réalisé valorisé, année, alerte, Windows).
+- **Décisions ouvertes** : BAO-8-D11 (contrat), D12, D13, D14 à la coordination ; question 5 inchangée (proposition gardée).
+
+### 2026-11-23 — coordination, moment A de D-269 : étape 4 écrite
+
+- Section « Étape 4 (D-269, moment A, ORCH) » écrite d'après le code de `8ebd9525` : sous-étapes 4a (niveau 1), 4b (niveau 3),
+  4c (niveau 1) ; passages CH-169 à CH-171 ; CH-172 à résoudre (non attribué, après `COORD-FUITES-D268`) ; demande BAO-8-D11 à
+  BAO-10 ; questions 6 à 11 au propriétaire ; questions 1, 2, 4 et 5 marquées répondues. Rien n'est construit. *(Orchestrateur, moment A, D-269.)*
+  Numéros repris le même jour (reprise D-270) : CH-169 à CH-172 deviennent CH-176 à CH-179 (CH-173 à CH-175 pris par la
+  relance 1 de `COORD-FUITES-D268`) et la demande à BAO-10 devient BAO-8-D15 (D11 à D14 : relance 1 de l'étape 3). *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination, moment A de D-269 et D-270 : étape 4 reprise
+
+- Section « Étape 4 » reprise après D-270 sur `08374e30` : règle du coût final estimé (valeur saisie, commandé > 0, montant du
+  devis, prévu ; jamais moins que le payé), champ « montant du devis » à la place de la case « devis reçus », dépassement (coût
+  calculé et modifiable, cause, alerte « dépassement à expliquer » par `summary.alerts`) en 4a ; date de paiement des factures en
+  4c ; « Reste à commander ». Passages renumérotés CH-176 à CH-178 et CH-180, CH-179 à résoudre ; demande à BAO-10 renumérotée
+  BAO-8-D15 (D11 à D14 sont celles de la relance 1). Questions 6 à 11 répondues ; questions 12 à 14 posées (répondues ensuite,
+  voir plus bas). Rien n'est
+  construit. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination : questions 12 à 14 répondues (`0e740907`) et réponses 13 et 14 (`8b57da86`)
+
+- `0e740907` (ORCH) : mentions « Répondue (D-270) » ajoutées aux questions 12 à 14 (réponses 10 à 12 de D-270) ; `8b57da86` : réponses
+  13 et 14 de D-270 (ligne d'une seule année, commandé non daté). Fusionnés dans `moment-a-d269`. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination, moment A de D-269 et D-270 : corrections de la relecture indépendante
+
+- Relecture indépendante du moment A (niveau 3) : « conforme avec réserves ». Corrigé dans la section « Étape 4 » : **B1** (fuite au
+  sens de D-267 : la répartition prévue n'est plus portée par des éléments « Part prévue par année » hors filtre, mais par un champ de
+  la ligne, `plannedSplitField`, lu sous le droit de la ligne ; essai « un compte qui ne lit pas la ligne ne reçoit ni ses montants
+  par année, ni la rangée de son année ») ; réponses 10 à 14 de D-270 intégrées aux règles ; choix de la coordination étiquetés ;
+  m1 à m12 (textes périmés retirés, portefeuille : marque visible CH-169 et lecteur partiel, libellés des exports CH-170, exception
+  du guide élargie, citations recalées, D12 dit en 4a et 4c, condition de CH-179, chemin réservé `tests/fixtures/bao8/**`,
+  `quoteAmountField` et `paidOverrun`, booléen « expliqué » au portefeuille). Passages : CH-176 à CH-178, CH-180, CH-169 et CH-170 ; CH-179
+  à résoudre ; seuls CH-171 et CH-172 restent libres (CH-169 et CH-170 repris pour le portefeuille et l'export du tableau de bord, CH-181 et suivants étant réservés à la relance 2 de COORD-FUITES-D268) ; CH-173 à CH-175 sont réservés par la relance 1 de COORD-FUITES-D268. Rien n'est
+  construit. *(Orchestrateur, moment A, D-269 et D-270.)*
+- Renumérotation (même jour) : le passage sur `IndicatorsPanel.tsx` devient **CH-169** et celui sur `dashboard-print.ts` **CH-170**
+  (d'abord écrits CH-181 et CH-182, réservés à la relance 2 de COORD-FUITES-D268) ; seuls CH-171 et CH-172 restent libres. Les
+  anciennes mentions de CH-169 et CH-170 plus haut dans ce journal visent la première numérotation, reprise depuis. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination, moment A de D-269 et D-270 : retouches de la contre-relecture (`735717ab`)
+
+- Contre-relecture (niveau 3) « conforme avec réserves », B1 levé. **r1** : constat recalé sur `735717ab` (filtre de `finance.budget`
+  l. 1769-1773, `filterPortfolioOverview` l. 2279 et l. 2317). **r2** : CH-179 attend le moment C de COORD-FUITES-D268. **r3** : le
+  contexte de l'IA est une liste blanche, un champ hors classe ne part jamais ; CH-176 et CH-178 servent à faire partir ces montants
+  avec la classe « montants » cochée (une valeur par entrée de la répartition) ; essai dans les deux sens. **r4** : la marque du
+  portefeuille est reconnue par une donnée (`PortfolioBudget.paidOverrunToExplain`), jamais par le texte ; ce champ demande que le
+  filtre du portefeuille le remette à `false` pour un lecteur partiel (CH-171, à résoudre, après le moment C de COORD-FUITES-D268),
+  et n'est livré qu'avec lui ; essai du titre piégé. Seul CH-172 reste libre. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-23 — coordination, moment A de D-269 et D-270 : derniers points de la vérification finale (`741c8deb`)
+
+- Vérification finale (niveau 3) « conforme avec réserves », aucun bloquant, étape lançable. **s1** : l'ajout au contrat du
+  portefeuille reçoit CH-172 ; aucun numéro de CH-169 à CH-172 ne reste libre. **s2** : la seconde moitié (champ
+  `paidOverrunToExplain`, CH-169, CH-171, CH-172) est livrée par une relance de BAO-8 au niveau 3, après le moment C de
+  COORD-FUITES-D268, pas par la session 4a ; essais et mutations qui en dépendent marqués « avec CH-171 ». **s3** : un seul sens
+  pour le booléen de `BudgetLineLite` : « dépassement à expliquer ». Note sur `overrun` (relance 3 de COORD-FUITES-D268). *(Orchestrateur, moment A, D-269 et D-270.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 2, point D12 ; passage borné CH-182)**. La demande
+  BAO-8-D12 est traitée sur la branche `claude/coord-fuites-d268` : le budget d'un compte qui ne lit pas toutes les lignes est
+  recalculé sur les seules lignes lues (`access/service.ts`, passage CH-181 ; fonction du noyau `computeBudget`, inchangée).
+  Quatre fichiers de BAO-8 sont modifiés par cette session, et seulement ceci : (1) `src/core/finance/budget-outlook.ts`,
+  une phrase de l'explication `budget_complete` (« Le total prévu ne compte que les lignes du budget que votre compte lit ; … »
+  au lieu de « … compte toutes les lignes du budget du projet ; … ») ; la phrase de `resources_cost` reste vraie, non modifiée ;
+  (2) `docs/guide/06-risques-budget.md`, le paragraphe « Si votre compte ne lit qu'une partie des éléments du projet » de la
+  section « Coût des ressources au budget » ; (3) `tests/integration/bao8-ressources.test.ts`, l'essai « lecteur partiel
+  (relance 1, m3) » (prévu 2 000 € et budget complet 5 600 €, au lieu de 3 000 € et 6 600 €) ; (4)
+  `tests/unit/bao8-ressources.test.ts`, la seule attente qui cite la phrase de `budget_complete` (non nommée par la consigne,
+  mais elle rougit avec la phrase). La branche `claude/bao-8-budget-complet` (tête `7202bcd`) a été fusionnée dans
+  `claude/coord-fuites-d268` pour ce point ; rien n'est poussé sur la branche de BAO-8. *(Session COORD-FUITES-D268, relance 2.)*
+- 2026-11-23 — **Annonce P-6 de la session COORD-FUITES-D268 (relance 4, point m1 ; passage borné CH-197)**. Deux phrases de
+  `docs/guide/06-risques-budget.md`, devenues fausses depuis D12 (budget d'un lecteur partiel recalculé sur les lignes lues),
+  sont corrigées sur la branche `claude/coord-fuites-d268`, et rien d'autre dans ce guide : (1) section « Par année et par
+  nature » — « ces tableaux comptent toutes les lignes du projet, même celles qu'un compte d'équipe ne lit pas (…) » devient
+  « ces tableaux ne comptent, pour un compte d'équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte
+  lit » ; (2) section « Exporter le budget » — « les totaux et les ventilations restent ceux du projet entier, comme à l'écran »
+  devient « les totaux et les ventilations ne comptent que ces lignes, comme à l'écran ». L'étape 4a de BAO-8 travaille sur ce
+  guide : un conflit de fusion sur ces deux paragraphes se résout en gardant ces deux phrases. *(Session COORD-FUITES-D268, relance 4.)*
+
+### 2026-11-23 — session BAO-8, étape 4, sous-étape 4a (D-269, D-270) : livrée sur la branche, pas intégrée
+
+Base : `d7d78e05` (tête de `claude/scr-integration`). Branche `claude/bao-8-budget-complet`. Rien de 4b, 4c ni de la seconde
+moitié (champ `paidOverrunToExplain`, CH-169, CH-171, CH-172) ; `access/service.ts` et `finance/service.ts` non touchés ;
+aucun rôle ni droit changé ; aucune dépendance nouvelle. *(Session BAO-8, 4a.)*
+
+**UC** : UC-18 (coût final estimé, dépassement, reste à commander) ; UC-15 (alerte dans l'encart « Budget », sans changer son code ;
+libellé de l'export du tableau de bord) ; UC-21 (alerte dans l'info-bulle du portefeuille seulement). Aucun UC clos.
+
+**Fait, point par point (résultats attendus de 4a)** :
+- Coût final estimé (`lineEstimate`, `budget-outlook.ts`) : valeur saisie, sinon commandé > 0, sinon devis, sinon prévu, jamais
+  moins que le payé ; `estimateSource`, `forecastRaised` (« valeur saisie relevée au payé »), `quote`, `forecastEntered`.
+- Quatre clés (`config.ts`) avec contrôle du type de champ ; `overrunCostField` et `overrunCauseField` refusés si le type ne suit
+  pas commandé et payé ; `quotesReceivedField` refusée (clé inconnue).
+- Dépassement (`linePaidOverrun`) : coût saisi sinon payé − commandé (vide = 0), cause écrite = expliqué ; hors de tout total.
+  Alerte `warning`, `itemId`, `kind: 'paid_overrun'`, message de la fiche (`paidOverrunMessage`), après l'alerte « sans montant
+  prévu » (`budget.ts`) ; même alerte, même ordre au portefeuille (CH-180 : `BudgetLineLite` reçoit le coût retenu et le booléen,
+  jamais la cause). **Choix de la session** : alerte seulement si le type désigne un champ de cause (question 15).
+- Export du budget : « Dépassement à expliquer » reconnu par `kind` ; colonnes « Origine du coût final estimé » et « Dépassement du
+  commandé ». Export du tableau de bord (CH-170) : même libellé, par `kind`.
+- Payé, commandé, reste à commander, reste à payer toujours montrés (écran et export) : « — » avec « Non suivi par la méthode » ;
+  l'écart reste caché sans prévu suivi (inchangé).
+- Vocabulaire : « Coût final estimé », « Reste à commander », « Écart au coût final estimé », alertes de prévision renommées ;
+  phrase « Règles proposées en attendant… » remplacée par la règle du propriétaire. `grep -rn -i atterrissage src tests docs/guide`
+  ne rend plus que des essais qui vérifient l'absence du mot.
+- Méthode d'exemple : « Montant du devis », « Coût du dépassement », « Cause du dépassement » ajoutés et désignés ; description
+  du montant engagé corrigée (D-270, réponse 1).
+- IA (CH-176) : `forecastField`, `quoteAmountField`, `overrunCostField` ajoutés à `AMOUNT_FIELDS`, rien d'autre.
+- Studio (CH-177) : quatre `FieldSelect` après la nature. `fields-help.tsx` (facultatif) non touché.
+- Guide : sections « Budget », « Prévision du budget », « Par année et par nature », « Exporter le budget », « Au tableau de bord » ;
+  « Coût des ressources au budget » : un mot seulement (BAO-8-D18).
+
+**Fichiers** : `src/core/contracts/api/finance.ts`, `src/core/finance/{config,budget,budget-outlook,budget-export,recommended}.ts`,
+`src/core/portfolio/indicators.ts` (CH-180), `src/core/documents/dashboard-print.ts` (CH-170),
+`src/backend/modules/providers/contexts/classes.ts` (CH-176), `src/renderer/features/studio/ModulesEditor.tsx` (CH-177),
+`src/renderer/features/finance/{BudgetOutlookSection,BudgetTab}.tsx`, `docs/guide/06-risques-budget.md`, cette fiche ; essais
+nouveaux `tests/unit/bao8-cout-final.test.ts`, `tests/integration/bao8-montants-ia.test.ts`,
+`tests/integration/bao8-depassement-equipe.test.ts` ; recalés `tests/unit/bao8-{prevision,export,ressources}.test.ts`,
+`tests/unit-web/bao8-prevision-ecran.test.ts`, `tests/e2e/bao8-budget-complet.spec.ts`, `tests/e2e/bao8-ressources.spec.ts` (un
+commentaire).
+
+**Annonces P-6** (passages bornés touchés) : IA-REF (CH-176, `classes.ts`), BAO-16 (CH-170, `dashboard-print.ts`), portefeuille F
+clos / COORD (CH-180, `indicators.ts`), COORD (CH-177, `ModulesEditor.tsx` ; `finance.ts`). BAO-7 : rien (CH-169 non fait).
+
+**Commandes et résultats réels** :
+- Rouges d'abord : `npx vitest run tests/unit/bao8-cout-final.test.ts` → 28 échecs sur 30 ; `bao8-montants-ia` → 1 sur 2 ;
+  `bao8-depassement-equipe` → 7 sur 7 (méthode refusée : clés inconnues).
+- Verts : les trois essais nouveaux → 40 réussis sur 40 (31 + 7 + 2) ; `bao8-prevision` 23/23, `bao8-export` + `bao8-prevision-ecran`
+  + `bao8-ressources` 46/46.
+- Suite complète `npx vitest run` (une exécution) : 1950 fichiers réussis, 8 en échec, 21 essais en échec. Dont **2 dus à 4a** :
+  `finance.test.ts` et `baselines-cost.test.ts` (BAO-8-D19). Les 19 autres (`one-wasm-component`, `one-wasm-parity`,
+  `documents-one`, `formats-pieces` unit et intégration, `formats-matrix`) cherchent le composant ONE absent de ce conteneur
+  (`build/one/win32-x64/manifest.json` introuvable) ; aucun fichier de 4a n'y touche. `portfolio-bench`, `portfolio` (unit et
+  intégration), `integration/finance`, `aud-3-trous`, `acces-fuites-listes`, `acces-fuites-balayage-complet`, `ap-t15-*`,
+  `ia-anon-etape1`, `ia-anon-etape5`, `bao-16-*`, `bao8-classeur-egalite` : verts dans cette exécution.
+- Mutations (script : appliquée, essai lancé, fichier restauré par `git checkout`) : 10 sur 10 tuées — (1) devis avant le
+  commandé ; (2a) plancher du payé retiré ; (2b) plancher non appliqué à une valeur saisie ; (3) `quoteAmountField` hors de
+  `AMOUNT_FIELDS` ; (4) alerte gardée cause écrite ; (5) alerte absente du portefeuille (tuée par `bao8-depassement-equipe`, pas
+  par `portfolio-bench` : BAO-8-D17) ; (6) colonne « Reste à commander » cachée ; (7) montant calculé dans le message ; (8) alerte
+  reconnue par le texte (titre piégé) ; (9) libellé CH-170 non changé.
+- `npm run typecheck`, `npm run lint:boundaries` (« conformes »), `npm run lint:overlaps` et
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` (« aucun chevauchement trouvé ») : verts.
+- e2e, après `node scripts/build.mjs` : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-export-budget.spec.ts
+  tests/e2e/bao8-ressources.spec.ts tests/e2e/bao8-budget-complet.spec.ts` → 3 réussis (le premier passage de
+  `bao8-budget-complet` avait échoué sur un sélecteur `main` inexistant de l'essai, corrigé en `div.finance`).
+
+**Limites** :
+- La cause du dépassement est écrite dans l'e2e par l'appel `items.update` (pont), pas par la fiche de l'élément à l'écran ;
+  l'export est relu après `finance.exportBudget` par le pont, pas par la boîte « Exporter… » (couverte par `bao8-export-budget`).
+- Lecteur partiel (BAO-8-D12, non corrigée ici) : le coût final estimé du projet (`outlook.totals.forecast`), avec devis, valeur
+  saisie et plancher du payé, compte encore toutes les lignes. **Essais à reprendre après l'intégration de la correction** :
+  `bao8-depassement-equipe` (« compte qui ne lit pas la ligne » : y ajouter l'égalité des totaux avec ceux des seules lignes lues)
+  et `bao8-prevision` (totaux d'un lecteur partiel). Au portefeuille, le lecteur partiel n'a aucune alerte du budget (règle en
+  vigueur) ; la marque et `paidOverrunToExplain` attendent la relance de la seconde moitié.
+- Une ligne dont le type n'a pas de champ de cause montre « Dépassement à expliquer (coût …) » sur la ligne mais ne donne pas
+  d'alerte (question 15).
+- Windows non essayé ; rien n'est intégré au produit assemblé.
+
+
+### 2026-11-23 — session BAO-8, sous-étape 4a, fin du travail (relance d'ORCH, D-269 et D-270) : compléments, pas intégrés
+
+Session lancée sur `85ce7522` ; pendant le travail, la session précédente a poussé `efe9574b` (journal ci-dessus, mutations 1 à 9,
+demande D19) : fusionné sans conflit (`9af1a9b2`). Cette entrée ne dit que ce qui s'ajoute. Rien de 4b, 4c ni de la seconde moitié
+(CH-169, CH-171, CH-172) ; `access/service.ts`, `finance/service.ts`, le guide et le code du produit **non touchés** par cette
+session ; aucun rôle ni droit changé ; aucune dépendance nouvelle (`npm ci` seul, conteneur neuf). *(Session BAO-8, 4a, fin.)*
+
+**Comparaison point par point de `85ce7522` à 4a** : résultats attendus (quatre clés et contrôles, règle du coût final estimé et
+`estimateSource`, dépassement et alerte `kind: 'paid_overrun'`, portefeuille en info-bulle, colonnes toujours montrées, « Reste à
+commander », vocabulaire, méthode d'exemple, IA), passages CH-170, CH-176, CH-177, CH-180 : **présents**, conformes à la fiche
+(choix de la question 15 mis à part, toujours ouvert). Guide : dans « Coût des ressources au budget », un seul mot changé (consigne
+COORD-FUITES-D268 respectée). Manquaient seulement des essais, ajoutés ici :
+- **unit-web** `tests/unit-web/bao8-depassement-ecran.test.ts` (nouveau ; onglet Budget rendu par `react-dom/server` depuis le vrai
+  `computeBudget`, seul `useQuery` remplacé) : « Dépassement à expliquer (coût 500 €, calculé) » sur la ligne et alerte nommée ;
+  coût saisi 450 € (ligne et message) ; cause écrite → « Dépassement expliqué », plus d'alerte, texte de la cause jamais montré ;
+  **titre piégé** (aucune marque, libellés « Dépassement » et « Attention » seulement) ; colonnes « Reste à commander », « Reste à
+  payer », « Origine du coût final estimé », aucun « Reste à engager » ni « atterrissage » ; type sans engagé → colonne, reste à
+  commander et total du commandé « — » avec « Non suivi par la méthode » ;
+- **unit** `bao8-cout-final` : export du **tableau de bord** (CH-170) : « Dépassement à expliquer » par `kind`, et « Seuil d'alerte »
+  inchangé pour une ligne au titre piégé ;
+- **intégration** `bao8-depassement-equipe` : avec et sans taux saisis, toute la réponse de `finance.budget` est égale hors
+  `outlook.resources` (seule partie qui dépend des taux, 4b).
+
+**Commandes et résultats réels** :
+- Rouges d'abord (même essai copié sur `d7d78e05`, code d'avant 4a, copie à part) : `bao8-depassement-ecran` → 5 échecs sur 6 (le
+  titre piégé, garde de non-régression, passe des deux côtés) ; essai CH-170 de `bao8-cout-final` → échec. Verts sur la branche :
+  6/6 et 32/32 ; `bao8-depassement-equipe` 7/7.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` et
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+- Vitest, **un fichier à la fois**, 80 fichiers (`bao8-*`, `portfolio*`, `bao-16-*`, essais qui lisent `docs/guide`, `ap-t15-*`,
+  `ia-anon-etape1`, `ia-anon-etape5`, `finance`, `aud-3-trous`, `acces-fuites-*`, `baselines-cost`, `bao-6-graphiques`,
+  `ux-comprendre-les-champs`, `sec2c-journal`, `sync-dossier-recuperation`, `imports-saved-mappings`, `studio*`) : **78 verts**
+  (dont `portfolio-bench` : 3 réussis, 3 sautés par l'essai lui-même hors banc ; `portfolio-perf` : 3 sautés, idem) ; **2 rouges**,
+  les deux de BAO-8-D19, pour la raison voulue déjà écrite : `tests/unit/finance.test.ts` (« alerte sur les dépassements de ligne… »)
+  et `tests/integration/baselines-cost.test.ts` (« mesure non configurée… », méthode refusée). Non touchés (hors de mes fichiers).
+- `node scripts/build.mjs` : « Build terminé ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur
+  `bao8-budget-complet`, `bao8-export-budget`, `bao8-ressources`, `finance`, `finance-capacity-unit`, `bao-16-tableau-de-bord`,
+  `portfolio`, `portfolio-export-vsdx` : **10 réussis (50,1 s)**, aucun échec.
+- Mutations (chacune dans une copie neuve, `git worktree` hors de la copie de travail, supprimée ensuite) : **7 sur 7 tuées** —
+  (4) alerte gardée cause écrite : unit, unit-web, intégration ; (6) « Reste à commander » caché : unit, unit-web ; (6b) montant non
+  suivi caché (`lineMeasures`) : unit, unit-web ; (7) montant calculé dans le message malgré un coût saisi : unit, unit-web ;
+  (8) libellé CH-170 retiré : unit (nouvel essai), intégration ; (9) alerte reconnue par son texte : unit, unit-web (titres piégés) ;
+  (10) alerte sans `kind` : unit (5 échecs), intégration (3).
+
+**Limites** : l'écran est essayé en rendu statique (pas de clic) ; l'e2e garde celles écrites plus haut (cause écrite par le pont).
+`fields-help.tsx` (facultatif) non touché. Windows non essayé. Rien n'est intégré ni vérifié sur le produit assemblé.
+
+**Demandes au coordinateur** (rien de nouveau) : inscrire au § 8 de `docs/CONTRACTS.md` les ajouts de BAO-8-D16 (inchangés) ;
+corriger les deux essais de BAO-8-D19 ; BAO-8-D17 (banc du portefeuille sans ligne payée) et BAO-8-D18 (conflit textuel attendu
+avec COORD-FUITES-D268 sur l'explication `budget_complete` et la section « Coût des ressources au budget » du guide : un mot).
+
+**Essais à reprendre après l'intégration de la correction BAO-8-D12 (COORD-FUITES-D268)** : `tests/integration/bao8-depassement-equipe.test.ts`
+(compte qui ne lit pas la ligne : égalité des totaux, `outlook.totals.forecast` compris, avec ceux des seules lignes lues ;
+portefeuille du lecteur partiel), `tests/unit/bao8-prevision.test.ts` (totaux d'un lecteur partiel), `tests/integration/bao8-ressources.test.ts`
+(phrase « Le total prévu compte toutes les lignes… »), puis les e2e `bao8-*` et `bao-16-tableau-de-bord`. Rejouer aussi
+`bao8-depassement-ecran` et `bao8-cout-final` si la relance 4 de COORD-FUITES-D268 change l'explication `budget_complete`.
+
+**Question au propriétaire** : aucune nouvelle ; la question 15 (alerte seulement si la méthode désigne un champ de cause) reste
+ouverte. *(Session BAO-8, 4a, fin.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : relance 1 de 4a écrite
+
+- Section « Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH) » écrite en fin de fiche, d'après le code de la tête `16c6c1fab`
+  (branche locale `moment-a-d271` : sous-étape 4a relue et fusionnée, fuites de COORD-FUITES-D268, ligne D-271). Rien n'est construit. *(Orchestrateur, moment A, D-271.)*
+- Réécrite après la perte de la machine de travail : la rédaction précédente, relue « non conforme » puis corrigée et contre-relue
+  « conforme avec réserves », est perdue ; ses choix sont repris (bloquant B1 corrigé : CH-211 couvre `readItem` et `update` ; réserves
+  r1 à r3 reprises). *(Orchestrateur, moment A, D-271.)*
+- Passages CH-211 à CH-216 et CH-218 pour BAO-8 ; CH-217 et CH-219 pour le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS.
+  Question 15 marquée répondue (D-271, réponse 1) ; les questions 16 à 18 de la relecture perdue ne sont pas dans cette fiche : la section
+  dit quelles réponses de D-271 elle applique. *(Orchestrateur, moment A, D-271.)*
+- **Annonce P-6 (coordination, lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS)** : ce lot écrit dix versions nouvelles des méthodes
+  de la bibliothèque (`src/core/methods/library/`) avec la même table de mots que `src/core/finance/recommended.ts` (section ci-dessous,
+  point 5). Mêmes mots, fichiers distincts : aucun fichier de BAO-8 n'est touché par ce lot, et aucun ordre n'est imposé entre les deux
+  sessions. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : corrections de la relecture indépendante (tête `90f5d511e`)
+
+- Relecture indépendante du moment A : « non conforme » pour un seul bloquant (B1 : annonces P-6 promises par CH-211, CH-213, CH-215 et
+  CH-218, mais non écrites), sinon « conforme avec réserves » (m1 à m10). *(Orchestrateur, moment A, D-271.)*
+- **B1** : annonces P-6 écrites aux journaux des titulaires réels, vérifiés au registre et dans les fiches : BAO-2 (CH-211 et CH-218),
+  BAO-16 et BAO-7 (CH-213), COORD-FUITES-D268 (CH-215), GANTT-LIENS (CH-218). BAO-16 retiré de CH-218 : son seul passage sur
+  `history-text.ts` (BAO-16-R5, réexport l. 57) est fait, et le registre ne lui donne pas ce fichier. *(Orchestrateur, moment A, D-271.)*
+- **m1** `budgetToolFields` sans exception sur un bloc mal formé ; **m2** aide de l'exemple (`fields-help.tsx` l. 150-164) dans CH-216 et
+  son essai (`ux-comprendre-les-champs` l. 151-156) dans CH-214 ; **m3** constat des essais recalé (verts au départ, message de 4a
+  l. 137) et CH-181 à CH-210 dits inscrits ; **m4** repli de l'ancien coût étiqueté « choix de la coordination » ; **m5** copies
+  étiquetées et essayées ; **m6** phrase de l'IA précisée (ancienne cause en « texte long », ancien coût orphelin en « montants ») ;
+  **m7** coût du dépassement en cellule nombre, origine à part ; **m8** préfixe `finance-overrun-` accordé dans `finance.css` ;
+  **m10** mutations (19) à (22). m9 est dans la fiche METHODES. *(Orchestrateur, moment A, D-271.)*
+- Non touchés en attendant la réponse du propriétaire : l'ancienne cause sans somme gardée quand le dépassement grandit, et les mots
+  propres de l'outil. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : réponse 8 du propriétaire appliquée (tête `63975b123`)
+
+- D-271, réponse 8 : une cause d'un ancien champ sans somme gardée est montrée mais ne compte pas comme traitée ; l'alerte facultative est
+  présente une fois, jusqu'à un geste de l'outil qui garde la somme. Recalés : règles, résultats attendus (« Anciennes méthodes »,
+  écran, info-bulle « à confirmer dans l'outil », boîte préremplie), anciennes données, essais unitaires et unit-web, mutation (23). Le
+  choix de la coordination écrit d'abord pour r3 est retiré. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : réponse 9 du propriétaire, partie « Mots de l'outil » écrite
+
+- D-271, réponse 9 : « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget, partout. Point 11 de la
+  section : inventaire sur `63975b123`, noms techniques inchangés, cas non changés, questions 19 et 20 (cas douteux), passages CH-220 à
+  CH-229, CH-214 étendu, balayage et mutations (24) à (30), proposition de la faire en seconde moitié de la session. Annonces P-6
+  écrites aux journaux de BAO-7 (CH-223, CH-225), BAO-16 (CH-224), PIL (CH-226), IA-REF (CH-227) et BAO-10 (CH-229). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : réponses 10 et 11 du propriétaire appliquées (tête `de434a3bc`)
+
+- D-271, réponse 10 (question 19) ; conséquences : lecture de la coordination, dite au propriétaire (D-271) : « facturé selon les pièces », et la part payée visible ; le module des achats ne connaît pas le
+  paiement d'une facture (vérifié sur la tête et dans les branches), donc « dont payé : non connu » ; la part payée en montant attend
+  l'étape 4 de BAO-10 (demande BAO-8-D15) ; montants comptés inchangés ; CH-229 étendu à la l. 57 ; annonce P-6 au journal de BAO-10. *(Orchestrateur, moment A, D-271.)*
+- D-271, réponse 11 (question 20) ; conséquences : lecture de la coordination, dite au propriétaire (D-271) : « payé » pour les lignes du budget seulement ; « réalisé valorisé » pour les tâches (masse
+  salariale) ; mots de la valeur acquise vérifiés ligne par ligne selon la sorte de l'élément ; passage nouveau CH-230
+  (`earned-value.ts`, BAO-24) ; annonce P-6 au journal de BAO-24. *(Orchestrateur, moment A, D-271.)*
+- Essais : ceux de COORD-FUITES-D268 (clos à cet envoi) passent sous CH-214 ; oubliés de l'inventaire ajoutés (`finance.spec.ts` l. 96,
+  98, 159, `risks.spec.ts` l. 196, `budget-import.spec.ts` l. 134, `coord-d268-relance5-budget.test.ts` l. 245) ; mutations (31) à (34). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — coordination, moment A de D-271 : contre-relecture « conforme avec réserves », R1, R3, R4 et R5 faites (tête `31d3ccc8a`)
+
+- R1 : `recommended.ts` l. 60 (« … que cette pièce commande ou facture ») ajouté à CH-229 ; `config.ts` l. 157 (« un devis n’engage
+  rien ») rangé en (c), inchangé. R3 : l. 57 de `budget-feed.ts` montre dès maintenant le montant facturé (`actual`, devise lue par
+  `procurementCurrency`) ; forme cible de l'étape 4 de BAO-10, essai du raccord et mutation (31) recalés. R4 : les conséquences des
+  réponses 10 et 11 sont dites « lecture de la coordination, dite au propriétaire (D-271) ». R5 : annonce P-6 de CH-227 écrite aussi à
+  AP. Annonces complétées aux journaux de BAO-10 et BAO-24. R2 (clôture de COORD-FUITES-D268) est faite par la coordination. *(Orchestrateur, moment A, D-271.)*
+
+## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
+Arbre lu : branche locale `moment-a-d271`, tête `16c6c1fab`, qui contient l'étape 4a de BAO-8 intégrée (relue, fusionnée par `07d11c34`), les fuites de COORD-FUITES-D268
+(recalcul du budget d'un lecteur partiel, D12, compris) et la ligne D-271 de `docs/DECISIONS.md`. **Le constat vaut sur `16c6c1fab`** :
+chaque numéro de ligne cité ci-dessous y a été vérifié. *(Orchestrateur, moment A, D-271.)*
+Recalée le 2026-11-24 sur la tête d'intégration `90f5d511e`, après la relecture indépendante du moment A (« non conforme » pour un seul
+bloquant, B1 : annonces P-6 promises mais non écrites ; sinon « conforme avec réserves », m1 à m10) : depuis `16c6c1fab`, seul
+`src/backend/modules/reports/service.ts`, qui n'est pas cité ici, a changé dans `src/` ; les numéros de ligne cités restent justes ; les
+essais ont changé (constat recalé plus bas). *(Orchestrateur, moment A, D-271.)*
+Réécrite le 2026-11-24 après la perte de la machine de travail : la rédaction précédente (relue « non conforme », puis corrigée et
+contre-relue « conforme avec réserves ») est perdue ; ses choix sont repris ici, bloquant B1 corrigé (point 2) et réserves r1 à r3
+reprises (r1 et r2 dans le lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, r3 au point 4). *(Orchestrateur, moment A, D-271.)*
+
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen.** Raison : calcul pur d'une ligne, quatre clés de données sur la ligne, une
+  boîte de dialogue, des libellés ; aucun taux, aucune donnée personnelle, aucun rôle ni droit changé. Les points sensibles (lecture de
+  chaque élément par `readItem`, données de l'outil sous le seul droit de la ligne, IA, migration de version) sont cadrés par CH-211,
+  CH-215 et leurs essais. *(Orchestrateur, moment A, D-271.)*
+- **UC** : UC-18 (dépassement du payé au-delà du commandé, cause, « vu », mots du budget) ; UC-15 (encart « Budget » du tableau de bord
+  sans changement de son code, libellé de l'export du tableau de bord) ; UC-21 (alerte dans l'info-bulle du portefeuille) ; UC-14 en
+  raccord (migration de version : données de l'outil gardées) ; UC-37 en raccord (libellés de l'historique). Aucun UC clos. *(Orchestrateur, moment A, D-271.)*
+
+### Sources
+
+- **D-271** (`docs/DECISIONS.md`, ligne D-271) : réponses du propriétaire, mot pour mot. (1) à la question 15 : « alors la cause du
+  dépassement ne doit pas être dans la méthode sa doit être implementé dans l'outil après dans la méthode on peut dire si c'est
+  obligatoire ou non de le renseigné juste. Mais dans tous les cas il faut une alerte » ; (2) « Durée de l'alerte (Recommandé) » ;
+  (3) « Elle revient : 800 € (Recommandé) » ; (4) « Facultative (Recommandé) » ; (5) « Tout de suite » ; (6) « Revient dans les deux cas
+  (Recommandé) » ; (7) « Facultative, comme par défaut (Recommandé) » (option décrite : « La cause déjà écrite dans l'ancien champ reste
+  lue et affichée. »). Le texte exact des questions est perdu (ligne réécrite après l'incident) ; elles sont résumées dans D-271. *(Orchestrateur, moment A, D-271.)*
+- **D-271, réponses 8 et 9** (2026-11-24, après la relecture du moment A réécrit ; questions et réponses mot pour mot dans D-271) :
+  (8) à la ligne d'une ancienne méthode dont la cause a été écrite pour 500 € sans montant gardé, puis 800 € de dépassement : « Elle
+  revient : 800 € (Recommandé) » (option décrite : « L'alerte « dépassement de 800 € » revient une fois ; on marque « vu » ou on réécrit
+  la cause. C'est la même règle que votre réponse « Revient dans les deux cas ». ») ; (9) à « Faut-il remplacer partout « engagé » par
+  « commandé » et « réalisé » par « payé » ? » : « Oui, partout (Recommandé) » (option décrite : « Exemple : « Le total commandé
+  (12 500 €) dépasse l'enveloppe (10 000 €) ». Les mêmes mots sur tout l'écran, les exports et le Studio. »). *(Orchestrateur, moment A, D-271.)*
+- **Règle des fuites de D-267** : toute fuite se corrige par le choix prudent (ne rien révéler), sans changer aucun rôle ni aucun droit. *(Orchestrateur, moment A, D-271.)*
+- **D-269 et D-270** : leurs règles restent (coût final estimé, payé, commandé et reste à commander toujours montrés, dépassement calculé
+  et modifiable, rien n'est bloqué) ; D-271 précise la cause, la durée de l'alerte et la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- **Relecture de la sous-étape 4a, réserves m1 à m3** : **m1**, l'export d'une ligne annulée dit « Dépassement à expliquer » ; **m2**,
+  l'explication « N lignes dont la valeur saisie est relevée au payé » est comptée sur toutes les lignes alors qu'elle doit suivre le
+  filtre du lecteur partiel (D12) ; **m3**, la méthode d'exemple garde les libellés « Reste à engager », « Montant engagé » et
+  « Montant réalisé ». *(Orchestrateur, moment A, D-271.)*
+
+### Règles de D-271, telles qu'elles s'appliquent
+
+- Un payé au-delà du commandé (payé sans commande compris, D-270 réponse 12) est **toujours** en alerte, que la méthode désigne un champ
+  de cause ou non (réponse 1). *(Orchestrateur, moment A, D-271.)*
+- La **cause**, le **coût** du dépassement et la marque **« vu »** sont des données **de l'outil**, portées par la ligne du budget, pas des
+  champs de la méthode ; elles suivent le droit de lecture et d'écriture de la ligne (règle des fuites, D-267). *(Orchestrateur, moment A, D-271.)*
+- La méthode dit seulement si la cause est **obligatoire** ; ce choix règle la **durée de l'alerte** (réponse 2) : obligatoire, l'alerte
+  « dépassement à expliquer (N €) » reste jusqu'à la saisie de la cause ; facultative, l'alerte « dépassement de N € » reste jusqu'à la
+  cause ou jusqu'à la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- Une méthode qui ne dit rien : cause **facultative** (réponse 4) ; une ancienne méthode qui désigne déjà un champ de cause : facultative
+  aussi, et la cause déjà écrite dans l'ancien champ reste lue et affichée (réponse 7). *(Orchestrateur, moment A, D-271.)*
+- Une cause écrite ou un « vu » valent pour le dépassement calculé (payé − commandé) du **moment du geste** : l'alerte revient, pour la
+  somme nouvelle, si ce dépassement grandit (réponses 3 et 6) ; rien ne revient s'il baisse. *(Orchestrateur, moment A, D-271.)*
+- Rien n'est jamais bloqué. *(Orchestrateur, moment A, D-271.)*
+- Les méthodes de la bibliothèque reçoivent **tout de suite** des versions nouvelles aux mots « Montant commandé », « Montant payé »,
+  « Reste à commander » (réponse 5) : lot D-271 de la fiche METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, avec la table commune du point 5. *(Orchestrateur, moment A, D-271.)*
+- Une cause écrite dans un ancien champ sans montant gardé ne vaut pas pour un dépassement plus grand : l'alerte revient (réponse 8). *(Orchestrateur, moment A, D-271.)*
+- Dans l'outil, « engagé » devient « commandé » et « réalisé » devient « payé » pour les montants du budget, partout : écran, exports,
+  Studio (réponse 9 ; partie « Mots de l'outil » ci-dessous). *(Orchestrateur, moment A, D-271.)*
+
+### Questions de la fiche que D-271 répond
+
+- La question 15 de cette fiche est marquée « Répondue (D-271, réponse 1) » dans « Questions au propriétaire ». *(Orchestrateur, moment A, D-271.)*
+- Les questions 16 à 18, nées de la relecture de la rédaction perdue, ne sont pas dans cette fiche (texte perdu avec la machine) ; cette
+  section applique les réponses 2 (durée de l'alerte), 3 et 6 (somme gardée, retour à la hausse), 4 (défaut facultatif), 5 (mots de la
+  bibliothèque, par le lot de METHODES) et 7 (anciennes méthodes facultatives, ancienne cause lue). *(Orchestrateur, moment A, D-271.)*
+- Les deux points laissés ouverts après la relecture du moment A sont répondus : l'ancienne cause sans somme gardée (réponse 8, point 3
+  « Anciennes méthodes ») et les mots propres de l'outil (réponse 9, partie « Mots de l'outil »). *(Orchestrateur, moment A, D-271.)*
+
+### Constat sur le code réel (vérifié sur `16c6c1fab`)
+
+**Cause et coût aujourd'hui.** *(Orchestrateur, moment A, D-271.)*
+
+- La cause et le coût du dépassement sont des **champs de la méthode**, désignés par `overrunCauseField` (champ `longtext`) et
+  `overrunCostField` (champ `number`) : schéma `src/core/finance/config.ts` l. 26-30, contrat `src/core/contracts/api/finance.ts`
+  l. 40-43. *(Orchestrateur, moment A, D-271.)*
+- Le contrôle croisé **refuse** ces deux clés si le type ne suit pas à la fois le commandé et le payé, et refuse un champ absent ou du
+  mauvais type (`config.ts` l. 93-101 : refus l. 98-99, type l. 100) : une méthode dont le champ désigné a disparu est refusée en entier.
+  *(Orchestrateur, moment A, D-271.)*
+- Le dépassement est lu par `linePaidOverrun` (`src/core/finance/budget-outlook.ts` l. 76-87) : coût saisi lu dans `overrunCostField`
+  (l. 84), cause lue dans `overrunCauseField` (l. 85), « expliqué » = cause non vide (l. 86). *(Orchestrateur, moment A, D-271.)*
+- **L'alerte n'existe que si le type désigne un champ de cause** : `paidOverrunToExplain` (l. 89-96, condition `!!cfg?.overrunCauseField`
+  l. 95), choix de la session 4a (question 15) **contraire à D-271** (réponse 1 : « dans tous les cas il faut une alerte »). Aucune méthode
+  de la bibliothèque ne désigne ce champ : leurs lignes payées au-delà du commandé n'ont aujourd'hui aucune alerte. *(Orchestrateur, moment A, D-271.)*
+- Message unique `paidOverrunMessage` (l. 98-101) : « … — dépassement à expliquer (coût N €) », N = coût retenu ; aucune forme
+  « dépassement de N € ». *(Orchestrateur, moment A, D-271.)*
+- **Aucune marque « vu », aucune somme gardée, aucune notion de cause obligatoire** : ni dans le schéma, ni dans le calcul, ni dans le
+  contrat. Une cause écrite éteint l'alerte pour toujours, même si le dépassement grandit ensuite. *(Orchestrateur, moment A, D-271.)*
+- L'alerte de ligne est ajoutée par `computeBudget` (`src/core/finance/budget.ts` l. 23 pour l'import, l. 215-218 pour l'alerte, sur les
+  lignes comptées seulement, boucle l. 208), avec `kind: 'paid_overrun'`, seule valeur de `BudgetAlert.kind` (`finance.ts` l. 247-253,
+  `kind` l. 252). *(Orchestrateur, moment A, D-271.)*
+- Le contrat dit de `paidOverrun` « Jamais le texte de la cause » (`finance.ts` l. 135-140) : la cause, champ de la méthode, se lit dans la
+  fiche de l'élément ; l'onglet Budget n'a aucun moyen de l'écrire ni de la montrer (`BudgetTab.tsx`, colonne « Alerte » l. 252-265 :
+  libellé seulement). *(Orchestrateur, moment A, D-271.)*
+
+**Lecture et écriture d'une valeur hors des champs du type.** *(Orchestrateur, moment A, D-271.)*
+
+- `applyFieldPatch` (`src/core/domain/fields.ts` l. 83-99) refuse toute clé absente des définitions données (« Champ inconnu », l. 89-91). *(Orchestrateur, moment A, D-271.)*
+- `readItem` (`src/backend/modules/core/items.ts` l. 149-156) relit **chaque** élément avec les seuls champs de son type (l. 153) et lève
+  `WORKSPACE_INVALID` au moindre écart (l. 154) ; `get` (l. 129-133) et `list` (l. 135-147) passent par lui. Une ligne qui porterait une clé
+  de l'outil ne se relirait plus, et toute la liste du projet tomberait avec elle (budget, portefeuille, migration, Kanban). *(Orchestrateur, moment A, D-271.)*
+- `update` (à partir de la l. 299) applique la saisie avec les seuls champs du type (l. 315), refuse les champs calculés (l. 316) et recalcule les formules
+  (l. 317) : une clé de l'outil y serait refusée. *(Orchestrateur, moment A, D-271.)*
+- La migration de version d'un projet **perd** toute clé absente des champs du type cible : `migrateFieldValues`
+  (`src/core/domain/migration.ts` l. 22-49, retrait l. 26-29), appelé par le plan (l. 211-212, perte inscrite dans `dataLoss`) et par
+  l'exécution (`src/backend/modules/core/project-migration.ts` l. 266). Sans passage, migrer un projet vers une version nouvelle (par
+  exemple les versions 2.2.0 du lot D-271 de la bibliothèque) effacerait la cause, le coût, la marque et la somme gardée. *(Orchestrateur, moment A, D-271.)*
+- Historique : la fiche d'un élément et l'historique du projet nomment un champ par la définition du type, sinon montrent **la clé
+  technique** (`src/renderer/features/projects/history-text.ts` l. 170 et 174 ; l. 266-268) ; le Journal écrit « Champ personnalisé »
+  (`src/renderer/features/history/journal-labels.ts` l. 44-49 et 54). Il n'existe pas de `src/core/journal/journal-labels.ts`. *(Orchestrateur, moment A, D-271.)*
+- Copies : la copie d'une carte (`src/core/domain/card-copy.ts` l. 40-45) et la copie d'un projet (`src/core/domain/project-copy.ts`
+  l. 274-284) ne gardent que les champs du type : les données de l'outil ne sont pas copiées et rien n'est refusé. La recherche ne lit que
+  les valeurs de rôle (`src/backend/modules/search/service.ts` l. 208-210). Une extension lit un élément sous la décision `items.get`
+  (`src/backend/modules/extensions/reads.ts` l. 106-113), donc sous le droit de la ligne. *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination (copies) : une copie de carte ou de projet garde le payé et le commandé, mais ni la cause, ni le coût saisi
+  dans l'outil, ni la marque « vu », ni la somme gardée ; l'alerte réapparaît donc sur la copie, ligne nouvelle dont le dépassement n'a
+  pas été traité. Un essai d'intégration le prouve (point 7). *(Orchestrateur, moment A, D-271.)*
+
+**Droits.** *(Orchestrateur, moment A, D-271.)*
+
+- Aucun droit par champ n'existe dans `src/backend/modules/access/service.ts` (vérifié : décisions par élément, par type ou par projet) :
+  une valeur portée par `Item.fields` est lue et écrite exactement sous le droit de la ligne (`items.get`, `items.list`, `items.update`). *(Orchestrateur, moment A, D-271.)*
+- Le budget d'un compte qui ne lit pas toutes les lignes est **recalculé** sur les seules lignes lues (`budgetOfReadLines`,
+  `access/service.ts` l. 2166-2198, appelé l. 1812-1813) : totaux, alertes, explications et prévision ne viennent que d'elles. *(Orchestrateur, moment A, D-271.)*
+
+**Réserves m1 à m3 sur la tête.** *(Orchestrateur, moment A, D-271.)*
+
+- **m1 confirmé** : l'export écrit le libellé du dépassement pour **toute** ligne (`src/core/finance/budget-export.ts` l. 250), annulée
+  comprise, alors que la même ligne dit « Exclue des totaux (annulée) » (l. 251) et n'a aucune alerte (`budget.ts` l. 208) ; l'écran, lui,
+  le cache (`BudgetTab.tsx` l. 256, `!l.excluded && l.paidOverrun`). *(Orchestrateur, moment A, D-271.)*
+- **m2** : l'explication est comptée dans `computeBudgetOutlook` sur les lignes comptées (`budget-outlook.ts` l. 219 et 226) ; sur la tête,
+  le recalcul D12 la refait sur les seules lignes lues, ce que la relecture de 4a ne pouvait pas voir (branche de BAO-8 sans D12). **Aucun
+  essai ne le prouve** : m2 se traite par un essai d'intégration (point 7), et par une correction si cet essai rougit. *(Orchestrateur, moment A, D-271.)*
+- **m3 confirmé** : `src/core/finance/recommended.ts` l. 24 (« engagée puis réalisée »), l. 54 (« Montant engagé »), l. 59 (« Montant
+  réalisé »), l. 82 et 84 (« Reste à engager », « restent à engager »), l. 112 et 114 (messages des transitions). *(Orchestrateur, moment A, D-271.)*
+- **Aide « Comprendre les champs »** (relecture du moment A, m2) : `src/renderer/features/projects/fields-help.tsx` décrit l'exemple sous le
+  titre « Budget : prévu, engagé, réalisé (exemple) » (l. 150), avec « Montant engagé : la somme commandée, pas encore payée » (l. 157,
+  contraire à D-270, réponse 1 : le commandé comprend le payé), « Montant réalisé » (l. 160) et « Reste à engager … restent à engager »
+  (l. 163-164) ; ce texte est lu par `tests/unit-web/ux-comprendre-les-champs.test.ts` (titre l. 151, attentes l. 155-156). *(Orchestrateur, moment A, D-271.)*
+
+**IA.** *(Orchestrateur, moment A, D-271.)*
+
+- Le contexte envoyé à une IA est une liste blanche : un élément n'y porte que les valeurs de classe des classes cochées
+  (`src/backend/modules/providers/contexts/project.ts` l. 96 ; `classValuesOf`, `src/backend/modules/providers/contexts/classes.ts`
+  l. 66-86), tirées des seuls champs du type (l. 73 et 80) ; IA-ANON relève les montants par la même fonction (`providers/anonymize.ts`
+  l. 100). *(Orchestrateur, moment A, D-271.)*
+- **Données de l'outil** : une clé de l'outil n'est pas un champ du type ; **la cause écrite dans l'outil ne part jamais**, ni le coût
+  saisi dans l'outil, ni la marque, ni la somme gardée (choix prudent ; le payé et le commandé partent déjà avec la classe « montants »).
+  *(Orchestrateur, moment A, D-271.)*
+- **Anciens champs** (relecture du moment A, m6) : une cause écrite dans l'ancien champ, texte long du type, part avec la classe « texte
+  long » quand elle est cochée (`classes.ts` l. 71-77), comme tout texte long de la méthode ; l'ancien champ de coût reste dans
+  `AMOUNT_FIELDS` (l. 52), et un ancien champ de coût **orphelin** qui existe encore comme champ `number` du type (par exemple quand le
+  type ne suit plus à la fois commandé et payé) part en « montants » (l. 79-84), parce que `amountFields` lit le bloc sans le contrôle
+  croisé (l. 57-64). Dans les deux cas c'est une valeur de la ligne, envoyée sous le droit de la ligne et selon les classes choisies : pas
+  une fuite. Choix de la coordination : **aucun passage sur la zone de l'IA** ; ces deux cas sont ajoutés à l'essai IA (point 7). *(Orchestrateur, moment A, D-271.)*
+
+**Essais touchés, recalés sur `90f5d511e` (rejoués le 2026-11-24).** *(Orchestrateur, moment A, D-271.)*
+
+- `npx vitest run tests/unit/finance.test.ts` : « 22 passed (22) » ; `npx vitest run tests/integration/baselines-cost.test.ts` :
+  « 8 passed (8) ». Les deux sont **verts au départ** : la coordination les a alignés sur 4a (`c0e8e867`, BAO-8-D19). Sur `16c6c1fab`,
+  avant cet alignement, ils étaient rouges (« 1 failed | 21 passed » et « 1 failed | 7 passed »). *(Orchestrateur, moment A, D-271.)*
+- Le message de 4a attendu par `tests/unit/finance.test.ts` est à la **l. 137** (« … — dépassement à expliquer (coût 250 €) ») : il
+  rougira à la relance, qui donne la forme facultative (« … — dépassement de 250 € »), et s'alignera sous CH-214.
+  `tests/integration/baselines-cost.test.ts` **reste vert sans changement** (l. 186-187 retirent déjà les deux anciennes clés ; l'exemple
+  ne les porte plus). *(Orchestrateur, moment A, D-271.)*
+- Les libellés de la méthode d'exemple sont lus par des essais hors de BAO-8 : `tests/e2e/finance.spec.ts` l. 83,
+  `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts` l. 132, 159, 185 et 243 (« Montant engagé ») ; l'aide de
+  l'exemple est lue par `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156 (« Montant engagé », « Montant réalisé »). *(Orchestrateur, moment A, D-271.)*
+
+### 1. Rangement des données de l'outil (proposition de la coordination)
+
+- Quatre **clés réservées**, portées par `Item.fields` de la ligne du budget (aucune table, aucune colonne, aucune méthode d'API
+  nouvelles) : *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_cause` : texte long, la cause écrite dans l'outil ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_cout` : nombre, le coût du dépassement saisi dans l'outil (vide : calculé) ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_vu` : booléen, la marque « vu » ; *(Orchestrateur, moment A, D-271.)*
+  - `outil_depassement_traite` : nombre, la **somme gardée** = le dépassement calculé (payé − commandé) au moment où la cause a été écrite
+    ou le « vu » posé. *(Orchestrateur, moment A, D-271.)*
+- Ces clés sont déclarées par **une seule** aide pure, `budgetToolFields(def, typeKey)`, placée dans `src/core/finance/budget-outlook.ts`
+  (fichier de BAO-8, exportée par `src/core/finance/index.ts`, qui réexporte déjà ce fichier) : quatre `FieldDef` (`longtext`, `number`,
+  `boolean`, `number`), libellés « Cause du dépassement », « Coût du dépassement », « Dépassement vu », « Dépassement traité pour », pour
+  **tout type budgétaire** ; une liste vide pour tout autre type. *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : « type budgétaire », pour cette aide, = un type nommé par un `typeKey` de la partie budget du bloc Finance
+  de la méthode, **lue telle qu'écrite** (sans le contrôle croisé). Raison : une ligne qui porte déjà des clés de l'outil doit rester
+  lisible même si un contrôle de la méthode change un jour ; sinon `readItem` refuserait tout le projet. *(Orchestrateur, moment A, D-271.)*
+- **`budgetToolFields` ne lève jamais d'exception** (relecture du moment A, m1) : bloc Finance absent, partie budget absente ou qui n'est
+  pas un objet, `types` qui n'est pas un tableau : liste vide ; une entrée qui n'est pas un objet ou dont `typeKey` n'est pas un texte est
+  ignorée. Raison : un bloc de module invalide peut entrer par le relais ou le rejeu (`src/backend/modules/core/methods.ts` l. 799-800,
+  « seul le relais (ou le rejeu) les laisse entrer ») ; une exception ferait tomber `readItem`, donc tout le projet. Essai et mutation
+  nommés au point 7. *(Orchestrateur, moment A, D-271.)*
+- Les clés sont lues et écrites sous le **seul droit de la ligne** : aucun filtre nouveau, aucun droit par champ (il n'en existe pas dans
+  `src/backend/modules/access/service.ts`), aucun rôle changé. Un compte qui ne lit pas la ligne ne reçoit ni la cause, ni le coût, ni
+  la marque, ni la somme gardée (la ligne entière lui est retirée, comme aujourd'hui). *(Orchestrateur, moment A, D-271.)*
+- Constante de contrat **`BUDGET_LINE_TOOL_FIELDS`** (`src/core/contracts/api/finance.ts`) : les quatre clés, nommées une seule fois ;
+  `budgetToolFields`, l'écran, l'export, l'historique et les essais la lisent (jamais une seconde liste, CH-12). *(Orchestrateur, moment A, D-271.)*
+- Le contrôle de la méthode **refuse** une méthode dont un type budgétaire déclare un champ portant l'une de ces quatre clés (collision
+  avec l'outil), avec un message qui le dit. *(Orchestrateur, moment A, D-271.)*
+
+### 2. Lecture et écriture des clés de l'outil (bloquant B1 de la relecture perdue, corrigé)
+
+- `readItem` relit chaque ligne avec les seuls champs du type et rejetterait une ligne qui porte une clé de l'outil (constat ci-dessus).
+  Le passage **CH-211** couvre donc **les deux** endroits de `src/backend/modules/core/items.ts` : *(Orchestrateur, moment A, D-271.)*
+  - **lecture** : `readItem` (l. 149-156 ; contrôle l. 153) ; *(Orchestrateur, moment A, D-271.)*
+  - **écriture** : `update` (l. 315-317 : `applyFieldPatch`, `rejectComputed`, `applyFormulas`). *(Orchestrateur, moment A, D-271.)*
+- Dans les deux, les définitions passées deviennent **les champs du type + `budgetToolFields(définition, type)`**, rien d'autre : aucune
+  autre ligne de `items.ts`, ni `create`, ni `transition`, ni le contrat `Item` (titulaire BAO-2, CH-137), ni la méthode `items.update`
+  ne changent. Une valeur de l'outil est contrôlée comme tout champ de son type déclaré (texte long, nombre, booléen) ; la règle des
+  champs obligatoires (`missingRequired`, l. 319) reste sur les seuls champs du type. *(Orchestrateur, moment A, D-271.)*
+- `create` n'est pas ouvert : les gestes de l'outil se font sur une ligne existante ; une copie ne porte pas les données de l'outil
+  (constat). *(Orchestrateur, moment A, D-271.)*
+
+### 3. Résultats attendus
+
+**Alerte et durée.** *(Orchestrateur, moment A, D-271.)*
+
+- Clé de méthode nouvelle, facultative, par type budgétaire : **`overrunCauseRequired?: boolean`** (« Cause du dépassement
+  obligatoire »). Absente : cause **facultative** (réponse 4). Choix de la coordination : admise pour tout type budgétaire, sans effet
+  tant que le type ne suit pas à la fois le commandé et le payé (même raison que la tolérance des clés anciennes du point 4 : une
+  méthode n'est jamais refusée pour une clé sans objet). *(Orchestrateur, moment A, D-271.)*
+- Toute ligne non annulée dont le payé dépasse le commandé (vide compté 0) d'un type qui suit les deux porte un dépassement, et une
+  **alerte** dans `summary.alerts` (niveau `warning`, `itemId` de la ligne), **que la méthode désigne un champ de cause ou non** : *(Orchestrateur, moment A, D-271.)*
+  - **cause obligatoire** (`overrunCauseRequired: true`) : `kind: 'paid_overrun'`, message « LB-3 « Licences » : payé 6 500 € au-delà
+    du commandé 6 000 € — dépassement à expliquer (500 €) », jusqu'à la saisie de la cause ; *(Orchestrateur, moment A, D-271.)*
+  - **cause facultative** (défaut) : `kind: 'paid_overrun_optional'`, message « LB-3 « Licences » : payé 6 500 € au-delà du commandé
+    6 000 € — dépassement de 500 € », jusqu'à la cause ou la marque « vu ». *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : le montant du message est le **dépassement calculé** (payé − commandé) du moment, et non plus le coût retenu
+  (choix de 4a) : c'est lui qui fait revenir l'alerte (réponses 3 et 6) ; un coût saisi plus petit ne doit pas cacher une hausse. Le coût
+  (saisi ou calculé) reste montré sur la ligne et dans les exports. *(Orchestrateur, moment A, D-271.)*
+- **Cause écrite, ou « vu » valable : plus d'alerte**, le dépassement reste montré sur la ligne. Pour une cause **obligatoire**, seul le
+  geste « cause » vaut : aucun « vu » n'est proposé, et une marque « vu » posée quand la cause était facultative ne vaut plus si une version
+  nouvelle de la méthode la rend obligatoire. *(Orchestrateur, moment A, D-271.)*
+- Un coût saisi n'est pas un geste : il ne fait ni disparaître ni revenir l'alerte. *(Orchestrateur, moment A, D-271.)*
+
+**Pour quelle somme vaut un geste (réponses 3 et 6).** *(Orchestrateur, moment A, D-271.)*
+
+- Écrire la cause ou poser « vu » écrit aussi `outil_depassement_traite` = dépassement calculé du moment ; un **geste nouveau** remet cette
+  somme au dépassement du moment. *(Orchestrateur, moment A, D-271.)*
+- Le dépassement calculé **grandit** au-delà de la somme gardée : l'alerte **revient**, pour la somme nouvelle (vu pour 500 €, puis 800 € :
+  « … — dépassement de 800 € ») ; la ligne dit « revenue : traitée pour 500 € ». Il **baisse** ou reste égal : rien ne revient, la somme
+  gardée ne change pas (rien n'est écrit par l'outil à la lecture). *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination : une cause ou un « vu » **de l'outil** sans somme gardée (écrits par un autre chemin que la boîte) ne valent
+  pas : l'alerte reste, la boîte écrit toujours le geste et la somme ensemble. *(Orchestrateur, moment A, D-271.)*
+
+**Anciennes méthodes (réponse 7).** *(Orchestrateur, moment A, D-271.)*
+
+- Une méthode qui désigne `overrunCauseField` sans `overrunCauseRequired` : cause **facultative** ; la cause écrite dans l'ancien champ
+  reste lue et affichée. *(Orchestrateur, moment A, D-271.)*
+- **Règle du propriétaire (D-271, réponse 8)**, qui remplace le choix de la coordination écrit d'abord pour r3 (« l'alerte ne revient
+  pas tant qu'aucun geste… ») : sans somme gardée, la cause de l'ancien champ est **montrée**, mais ne compte **pas** comme traitée.
+  L'alerte (forme facultative « dépassement de N € » pour une ancienne méthode, réponse 7) est donc présente, une fois, jusqu'à un geste
+  de l'outil — « vu », ou cause écrite ou confirmée dans l'outil — qui garde la somme ; ensuite la règle ordinaire s'applique (retour à
+  la hausse, rien à la baisse). Exemple de la réponse 8 : cause écrite pour 500 € (payé 6 500 €, commandé 6 000 €) sans montant gardé,
+  puis payé 6 800 € → alerte « dépassement de 800 € ». La règle est la même que le dépassement ait grandi ou non (l'outil ne sait pas
+  pour quelle somme la cause avait été écrite) : choix simple et prudent de la coordination, lu dans l'option de la réponse 8 (« revient
+  une fois ; on marque « vu » ou on réécrit la cause »). L'info-bulle dit « cause d'un ancien champ, à confirmer dans l'outil ». Ce cas
+  ne touche que les données d'avant cette relance. *(Orchestrateur, moment A, D-271.)*
+
+**Écran, exports, portefeuille, tableau de bord.** *(Orchestrateur, moment A, D-271.)*
+
+- Rien n'est bloqué ; payé, commandé et reste à commander toujours montrés (D-269), par ligne et au total. *(Orchestrateur, moment A, D-271.)*
+- **Écran** (onglet Budget) : sur la ligne, l'état du dépassement (« Dépassement à expliquer (500 €) », « Dépassement de 500 € »,
+  « Dépassement expliqué », « Dépassement vu », « revenue : traitée pour 500 € », ancienne cause montrée avec l'info-bulle « cause d'un
+  ancien champ, à confirmer dans l'outil », D-271 réponse 8) ; un bouton « Écrire la cause… » ouvre une **boîte de dialogue** (cause en
+  texte long, préremplie par l'ancienne cause s'il y en a une, pour la confirmer ; coût facultatif ; rappel du payé, du commandé, du
+  reste à commander et du dépassement calculé) ; un bouton « Marquer vu » pour une cause facultative seulement. Boutons montrés seulement si le projet est
+  modifiable et si l'aperçu des droits (lu sans trace) accorde `items.update` ; un refus du serveur est dit dans la boîte, rien n'est perdu.
+  La boîte relit la ligne (`items.get`) pour son `rev`, tire la somme à garder de l'aide partagée du noyau (jamais un second calcul) et écrit
+  le geste par `items.update` avec ce `rev` ; une ligne changée entre-temps : refus de version, la boîte le dit et relit. *(Orchestrateur, moment A, D-271.)*
+- **Exports** (budget en PDF et Excel) : colonnes « Cause du dépassement » (texte), « Coût du dépassement », « Origine du coût du
+  dépassement » (texte : saisi dans l'outil, ancien champ, calculé) et « Dépassement vu » (« Oui » ou « — »), à côté de « Dépassement du
+  commandé ». « Coût du dépassement » est une **vraie cellule nombre** au format de la devise du budget dans le classeur (D-267, réponse 2,
+  comme les autres montants), jamais un texte ; l'origine reste dans sa colonne texte à part (relecture du moment A, m7). Libellé de
+  l'alerte par `kind` : « Dépassement à expliquer » (`paid_overrun`), « Dépassement du commandé » (`paid_overrun_optional`, choix de la
+  coordination). **m1** : une ligne annulée écrit « — » dans ces cinq colonnes, comme l'écran. *(Orchestrateur, moment A, D-271.)*
+- **Portefeuille** : la même alerte, des deux sortes, dans l'info-bulle (CH-212), message égal à celui de `computeBudget` ; `overrun`
+  inchangé (alerte de niveau `warning`). La marque visible reste à la seconde moitié (CH-169, CH-171, CH-172). *(Orchestrateur, moment A, D-271.)*
+- **Tableau de bord** : l'encart « Budget » (`BudgetCockpitCard.tsx`, non modifié) montre les deux sortes par `summary.alerts` ; l'export
+  du tableau de bord les nomme par `kind` (CH-213). *(Orchestrateur, moment A, D-271.)*
+- Partout la reconnaissance se fait **par `kind`, jamais par le texte** (titre piégé : une ligne sans dépassement dont le titre contient
+  « dépassement de » ou « dépassement à expliquer » ne reçoit aucune marque). *(Orchestrateur, moment A, D-271.)*
+- **m2** : un lecteur partiel lit l'explication « N lignes dont la valeur saisie est relevée au payé » comptée sur ses seules lignes
+  (essai du point 7). **m3** : traité par la table du point 5. *(Orchestrateur, moment A, D-271.)*
+- Historique : la fiche de la ligne, l'historique du projet et le Journal nomment les quatre clés par leur libellé (CH-218), jamais par la
+  clé technique. *(Orchestrateur, moment A, D-271.)*
+- Migration de version : les quatre clés sont gardées quand le type reste budgétaire dans la version cible (CH-215) ; sinon elles sont
+  inscrites dans les pertes du plan, comme tout champ retiré. *(Orchestrateur, moment A, D-271.)*
+
+### 4. Anciennes données
+
+- La cause écrite dans le champ désigné par `overrunCauseField` reste **lue et montrée tant que la cause de l'outil est vide** (réponse 7) ;
+  sans somme gardée, elle ne compte pas comme traitée (réponse 8, point 3). *(Orchestrateur, moment A, D-271.)*
+- Choix de la coordination (relecture du moment A, m4 ; la réponse 7 ne parle que de la cause) : le coût écrit dans le champ désigné par
+  `overrunCostField` est lu de même, en repli, **tant que le coût de l'outil est vide**. *(Orchestrateur, moment A, D-271.)*
+- Ni l'une ni l'autre valeur n'est effacée ni copiée sans geste ; une valeur écrite par l'outil l'emporte ensuite (`causeSource` et
+  `costSource` le disent). *(Orchestrateur, moment A, D-271.)*
+- Les deux clés restent admises par le schéma, commentées « anciennes, lues en repli (D-271) » ; le Studio ne les propose plus (CH-216)
+  mais les **garde** à la réédition d'une méthode qui les porte ; l'édition guidée montre une ligne « Ancien champ de cause : « … » (lu en
+  repli) » (et de même pour le coût), sans bouton. *(Orchestrateur, moment A, D-271.)*
+- **Clé ancienne orpheline (réserve r3)** : si le champ désigné n'existe plus, n'a plus le bon type, ou si le type ne suit plus à la fois
+  commandé et payé, la clé est **tolérée** — le contrôle de `src/core/finance/config.ts` (boucle l. 93-101) ne la refuse plus — et
+  **ignorée** : ni lue, ni affichée, ni exportée ; le Studio dit « (ignoré) » sur sa ligne ; un essai le prouve. *(Orchestrateur, moment A, D-271.)*
+- La méthode d'exemple (`src/core/finance/recommended.ts`) ne désigne plus ces clés (l. 141-142 retirées) et perd ses champs
+  `cout_depassement` et `cause_depassement` (l. 67-79) ; `overrunCauseRequired` est absent de l'exemple (cause facultative). *(Orchestrateur, moment A, D-271.)*
+
+### 5. Table commune des mots
+
+La même table sert à `src/core/finance/recommended.ts` (cette relance) et au lot D-271 de la fiche METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS ;
+elle est recopiée mot pour mot dans les deux fiches, et un essai de chaque lot la vérifie mot pour mot. Établie en lisant `recommended.ts`
+et les dix méthodes sources de la bibliothèque (`*-2.1.0.ts`, `*-1.1.0.ts`). Remplacement exact, sensible à la casse ; les clés des champs
+(`montant_engage`, `montant_realise`, `reste_a_engager`) ne changent jamais. *(Orchestrateur, moment A, D-271.)*
+
+| N° | Texte ancien (exact) | Texte nouveau (exact) | Où (bibliothèque : chaque méthode source ; exemple : `recommended.ts`) |
+|---|---|---|---|
+| 1 | `Montant engagé` | `Montant commandé` | libellé du champ `montant_engage` (bibliothèque ; exemple l. 54) |
+| 2 | `Montant réalisé` | `Montant payé` | libellé du champ `montant_realise` (bibliothèque ; exemple l. 59) |
+| 3 | `engagée puis réalisée` | `commandée puis payée` | description du type `ligne_budgetaire` (bibliothèque ; exemple l. 24) |
+| 4 | `le montant engagé` | `le montant commandé` | message de la condition de la transition « Commander » (bibliothèque ; exemple l. 112) |
+| 5 | `le montant réalisé` | `le montant payé` | message de la condition de la transition « Payer » (bibliothèque ; exemple l. 114) |
+| 6 | `Reste à engager` | `Reste à commander` | libellé du champ calculé `reste_a_engager` (exemple l. 82 seulement) |
+| 7 | `− montant engagé` | `− montant commandé` | description du champ `reste_a_engager` (exemple l. 84 seulement) |
+| 8 | `restent à engager` | `restent à commander` | même description (exemple l. 84 seulement) |
+
+- Décompte vérifié sur la tête : chaque méthode source de la bibliothèque contient exactement cinq occurrences (lignes 1 à 5 de la table) ;
+  « Reste à engager » n'existe que dans l'exemple. Les autres mots voisins restent (« Réalisé, à revoir », « Déclarer réalisé », « Bilan
+  après réalisation », « Équipe de réalisation », « Somme commandée, déjà payée comprise », « Somme réellement payée ») : ils ne disent pas
+  un montant du budget ou sont déjà justes. *(Orchestrateur, moment A, D-271.)*
+- Les mots propres à l'outil (`MEASURE_NAME` de `budget.ts`, messages « total engagé », rôles du Studio, aide « Comprendre les champs »,
+  messages de `config.ts`, portefeuille, points de suivi…) ne sont pas dans cette table : D-271, réponse 9, les change aussi ; ils sont
+  traités au point 11 « Mots de l'outil ». *(Orchestrateur, moment A, D-271.)*
+
+### 6. Découpage, niveau et fichiers
+
+- Une seule session, **niveau 1, Opus 5.5, effort moyen**. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-outlook.ts` ; `src/core/finance/budget.ts` (**alertes seulement** :
+  l'import l. 23 et l'alerte de ligne l. 215-218 ; et, pour le point 11, `MEASURE_NAME` l. 26 et le message l. 213 ; rien d'autre) ; `src/core/finance/budget-export.ts` ;
+  `src/renderer/features/finance/BudgetTab.tsx` ; `src/renderer/features/finance/BudgetOutlook*.tsx` ;
+  `src/renderer/features/finance/BudgetOverrun*.tsx` (nouveau, si la boîte est extraite) ; essais `bao8-*` (unit, unit-web, intégration,
+  e2e) ; `tests/fixtures/bao8/**` ; cette fiche. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers partagés (ajouts annoncés au journal)** : *(Orchestrateur, moment A, D-271.)*
+  - `src/core/finance/config.ts` : clé `overrunCauseRequired` dans `BudgetTypeConfigSchema` (l. 17-31) ; refus des quatre clés de l'outil
+    comme clés de champ d'un type budgétaire ; tolérance des clés anciennes orphelines dans la boucle l. 93-101 (lignes écrites par BAO-8 à
+    l'étape 4a, donc modifiables par elle) ; rien dans la partie charge. Pour le point 11, **exception accordée** sur les lignes d'E
+    (clos) l. 85-86, 99 et 144 : les mots seulement. *(Orchestrateur, moment A, D-271.)*
+  - `src/core/finance/recommended.ts` : **exception accordée** pour les lignes de la table commune (l. 24, 54, 59, 82, 84, 112, 114) ;
+    champs l. 67-79 et clés l. 141-142 retirés ; rien d'autre. *(Orchestrateur, moment A, D-271.)*
+  - `docs/guide/06-risques-budget.md` : **même exception que 4a**, pour « ## Budget » (l. 102-105), le paragraphe « Dépassement à
+    expliquer » de « Prévision du budget » (l. 150-160), « Exporter le budget » (colonnes nouvelles) et « ## Au tableau de bord »
+    (l. 586-588) ; aucune phrase des sections de BAO-5, BAO-10, BAO-22 ou BAO-24. Pour le point 11, la même exception couvre aussi
+    l. 111 (« Graphiques du budget », section de BAO-6, clos) : les mots seulement. *(Orchestrateur, moment A, D-271.)*
+  - `src/renderer/features/finance/finance.css` (relecture du moment A, m8) : la part partagée n'admet aujourd'hui que des classes
+    nouvelles préfixées `finance-outlook-` et `finance-export-` (« Fichiers partagés » de cette fiche) ; le préfixe `finance-overrun-`
+    n'y est pas admis. Ajout borné accordé par cette relance : des classes nouvelles préfixées `finance-overrun-`, **seulement** si la
+    boîte de dialogue ou la ligne en ont besoin ; aucune classe existante modifiée ; annoncées au journal. *(Orchestrateur, moment A, D-271.)*
+- **Contrat** `src/core/contracts/api/finance.ts` (zone COORD, contrat du module) : **BAO-8 seul titulaire** ; ajouts de la liste du point 10
+  et commentaires dits ; aucune autre ligne. *(Orchestrateur, moment A, D-271.)*
+- **Passages bornés** (zone COORD sauf mention ; chacun « rien d'autre ») : *(Orchestrateur, moment A, D-271.)*
+  - **CH-211** — `src/backend/modules/core/items.ts` : `readItem` (l. 149-156, contrôle l. 153) et `update` (l. 315-317) ; définitions =
+    champs du type + `budgetToolFields` (point 2). **Annonce P-6 écrite** au journal de BAO-2 le 2026-11-24 (titulaire du contrat `Item`,
+    CH-137, passages sur ce fichier). *(Orchestrateur, moment A, D-271.)*
+  - **CH-212** — `src/core/portfolio/indicators.ts` (fonction `UC21.indicateurs`, F clos) : `BudgetLineLite` (l. 293-304), préparation des
+    lignes (l. 429-439, dont l. 437-438) et alerte de `budgetIndicator` (l. 352) tirées de la même aide partagée que `computeBudget`
+    (présence, `kind`, message ; la ligne légère garde le `kind`, jamais la cause, ni la marque, ni la somme gardée) ; même ordre que
+    `computeBudget`. Rejoue `tests/integration/portfolio-bench.test.ts`, `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-213** — `src/core/documents/dashboard-print.ts` (BAO-16, actif) : le libellé de l'alerte du budget (l. 196) par `kind`, par la
+    même aide de libellé que l'export du budget (exportée par `budget-export.ts`, aucune seconde table) ; « Seuil d'alerte » et
+    « Dépassement » inchangés pour les autres alertes. **Annonces P-6 écrites** le 2026-11-24 aux journaux de BAO-16 (titulaire du
+    fichier) et de BAO-7 (passage CH-153). Rejoue les essais
+    `bao-16-*` du tableau de bord et `bao8-classeur-egalite`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-214** — attentes d'essais existants hors de BAO-8, **seulement** si un rejeu les montre rouges à cause de cette relance (mots de
+    la méthode d'exemple et de son aide, alerte toujours présente) ; liste écrite au journal **avant** de les modifier ; aucun autre
+    changement d'essai. Connus : `tests/unit/finance.test.ts` l. 137 (message de 4a, à mettre à la forme facultative ; vert au départ,
+    aligné par `c0e8e867`), `tests/e2e/finance.spec.ts` l. 83, `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts`
+    l. 132, 159, 185 et 243 (« Montant commandé », « Montant payé »), `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156
+    (titre et attentes de l'aide de l'exemple, relecture du moment A, m2). `tests/integration/baselines-cost.test.ts` reste vert sans
+    changement. Étendu par le point 11 (e) aux attentes qui citent les mots propres de l'outil (D-271, réponse 9). Essais de chantiers
+    clos ou de la zone COORD seulement ; un essai d'un chantier actif qui
+    rougit : demande au coordinateur, sans le modifier. *(Orchestrateur, moment A, D-271.)*
+  - **CH-215** — migration de version (`UC14.migration`, `UC14.trait-perdu`, COORD) : `src/core/domain/migration.ts` (plan, l. 211) et
+    `src/backend/modules/core/project-migration.ts` (exécution, l. 266) ; les définitions source et cible de `migrateFieldValues`
+    deviennent champs du type + `budgetToolFields` de chaque version ; aucune autre ligne (le compte des événements, CH-194, CH-203 et
+    CH-207 de COORD-FUITES-D268, n'est pas touché). **Annonce P-6 écrite** au journal de COORD-FUITES-D268 le 2026-11-24. Rejoue
+    `tests/integration/sm06-changement-version.test.ts`, `tests/unit/migration-traits.test.ts`,
+    `tests/integration/coord-d268-relance3-migration.test.ts` et `tests/integration/coord-d268-relance4-migration.test.ts`. *(Orchestrateur, moment A, D-271.)*
+  - **CH-216** — `src/renderer/features/studio/ModulesEditor.tsx` (Studio) : retirer les deux listes de choix de 4a (l. 385-386) ; ajouter
+    une case « Cause du dépassement obligatoire » (`overrunCauseRequired`, sur le modèle de la case l. 487-488) ; ajouter les lignes
+    « Ancien champ de cause : « … » (lu en repli) » et « Ancien champ de coût : « … » (lu en repli) », ou « (ignoré) » pour une clé
+    orpheline, sans bouton ; garder les deux clés à la réédition. Même numéro, `src/renderer/features/projects/fields-help.tsx` : (a)
+    **obligatoire** (relecture du moment A, m2) : l'aide de l'exemple, titre l. 150 (« Budget : prévu, commandé, payé (exemple) »),
+    l. 157 (« Montant commandé » : la somme commandée, **déjà payée comprise**, avec l'exemple de `recommended.ts`, D-270 réponse 1),
+    l. 160 (« Montant payé ») et l. 163-164 (« Reste à commander » : prévu − commandé, « restent à commander »), mots de la table du
+    point 5 ; les autres lignes de l'aide qui disent les mots propres de l'outil (l. 168, 173, 212-213, 246-247) sont au point 11
+    (CH-221) ;
+    (b) facultatif : une ligne qui dit que la cause s'écrit dans l'onglet Budget. Rejoue
+    `tests/unit-web/ux-comprendre-les-champs.test.ts` (ses attentes l. 151-156 sous CH-214). *(Orchestrateur, moment A, D-271.)*
+  - **CH-218** — libellés de l'historique (il n'existe pas de `src/core/journal/journal-labels.ts` ; fichiers réels) :
+    `src/renderer/features/projects/history-text.ts` (`describeItemEvent`, aides `label` et `value` l. 170 et 174 ; branche `updated` de
+    `describeProjectEvent`, l. 266-268) et `src/renderer/features/history/journal-labels.ts` (`fieldDef`, l. 44-49) : une clé de l'outil
+    est nommée et sa valeur dite par la définition de `budgetToolFields` (« Cause du dépassement », « Dépassement vu : Oui ») ; rien
+    d'autre. **Annonces P-6 écrites** le 2026-11-24 aux journaux de BAO-2 et de GANTT-LIENS, qui tiennent des passages dans
+    `describeItemEvent` et `describeProjectEvent`. BAO-16 n'est pas annoncé (écart corrigé) : son seul passage sur ce fichier, BAO-16-R5,
+    est le réexport de `PROPOSAL_SOURCE_LABELS` (l. 57), fait et intégré, et le registre ne lui donne pas ce fichier. Rejoue
+    `tests/unit-web/bao2-historique.test.ts`, `tests/unit/gantt-liens-historique-portefeuille.test.ts`,
+    `tests/unit-web/code-journal-libelles.test.ts` et `tests/unit-web/w4-1-journal-detail-libelles.test.ts`. *(Orchestrateur, moment A, D-271.)*
+- CH-217 et CH-219 sont au lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS ; aucun n'est touché par cette relance. Numéros vérifiés
+  libres au registre et dans toutes les branches (`git grep` du 2026-11-24 ; CH-181 à CH-210 sont pris par COORD-FUITES-D268 et inscrits au
+  registre par `57842cd9`). *(Orchestrateur, moment A, D-271.)*
+
+### 7. Essais attendus (rouges d'abord, sortie gardée)
+
+- **Unitaires** (nouveau `tests/unit/bao8-depassement-outil.test.ts`, valeurs écrites à la main ; `tests/unit/bao8-cout-final.test.ts`
+  recalé) : cause obligatoire (« dépassement à expliquer (500 €) », `paid_overrun`, aucun « vu » qui vaille) et facultative (« dépassement
+  de 500 € », `paid_overrun_optional`, « vu » qui vaut) ; méthode qui ne dit rien : facultative ; alerte présente même sans champ de cause
+  (question 15) ; somme gardée écrite au geste ; retour à la hausse (vu pour 500 €, puis 800 € : alerte de 800 €, « revenue ») et rien à
+  la baisse (500 € puis 300 €) ; geste nouveau qui remet la somme ; « vu » sans effet pour une cause obligatoire ; geste de l'outil sans
+  somme : alerte gardée ; ancienne cause lue en repli et montrée, mais sans somme gardée l'alerte facultative reste présente (D-271, réponse 8 : cause
+  écrite pour 500 €, payé 6 800 € → « dépassement de 800 € » ; même sans hausse, alerte présente) jusqu'à un geste de l'outil (« vu » ou
+  cause confirmée), qui garde la somme, puis retour à la hausse ; ancien coût lu en
+  repli, l'outil l'emporte ; clé orpheline (champ absent, mauvais type, type qui ne suit plus commandé et payé) : méthode acceptée, clé
+  ignorée (ni lue, ni affichée, ni exportée) ; clé de l'outil déclarée comme champ d'un type budgétaire : refusée ;
+  `overrunCauseRequired` sans effet sur un type qui ne suit pas les deux ; `budgetToolFields` : quatre définitions pour un type
+  budgétaire, aucune pour un autre, quatre aussi quand le bloc Finance ne passe plus le contrôle croisé ; ligne annulée : aucune alerte et
+  « — » dans les cinq colonnes de l'export (**m1**) ; titre piégé ; table commune vérifiée mot pour mot sur `recommended.ts` (nouveau
+  `tests/unit/bao8-mots-budget.test.ts`). *(Orchestrateur, moment A, D-271.)*
+- **Unitaires, suite (relecture du moment A)** : `budgetToolFields` sans exception sur un bloc mal formé (bloc Finance absent, partie
+  budget qui n'est pas un objet, `types` qui n'est pas un tableau, entrée sans `typeKey` texte : liste vide ou entrée ignorée) (**m1**) ;
+  export : « Coût du dépassement » écrit en cellule nombre au format de la devise, origine dans sa colonne texte (**m7**) ; aide de
+  l'exemple (`fields-help.tsx`) sans « Montant engagé », « Reste à engager » ni « pas encore payée » (**m2**, unit-web). *(Orchestrateur, moment A, D-271.)*
+- **Intégration** (nouveau `tests/integration/bao8-depassement-outil-equipe.test.ts` ; `bao8-depassement-equipe`, `bao8-montants-ia`
+  recalés) : écriture et relecture des quatre clés par `items.update` puis `items.get` et `items.list` sous le droit de la ligne ; un compte
+  qui ne lit pas la ligne ne reçoit ni la cause, ni le coût, ni la marque, ni la somme (`items.get`, `items.list`, `finance.budget`,
+  `finance.exportBudget`, historique) ; un compte sans écriture ne peut pas les poser (refus, rien de changé) ; aucun `access.denied` en
+  trop au Journal ; aucune clé de l'outil ni sa valeur dans le contexte de l'IA, classes toutes cochées, l'ancien champ de coût toujours
+  « montants » ; **m2** : un lecteur partiel lit « N lignes dont la valeur saisie est relevée au payé » égal à celui d'un projet qui ne
+  contiendrait que ses lignes ; migration vers une version où le type reste budgétaire : les quatre clés gardées, rien dans `dataLoss` ;
+  vers une version sans ce type budgétaire : clés dans `dataLoss` ; égalité budget ↔ portefeuille des messages, deux sortes comprises ;
+  export du tableau de bord : libellé par `kind`. *(Orchestrateur, moment A, D-271.)*
+- **Intégration, suite (relecture du moment A)** : copie d'une carte et copie d'un projet qui portent une ligne au dépassement traité :
+  payé et commandé copiés, ni cause, ni coût de l'outil, ni marque, ni somme gardée, alerte présente sur la copie (**m5**) ; IA, classes
+  cochées : une cause écrite dans l'ancien champ part avec « texte long », un ancien champ de coût orphelin encore `number` part en
+  « montants », la cause de l'outil jamais ; classes décochées : rien des deux (**m6**) ; une méthode au bloc Finance mal formé entrée
+  par le relais : les éléments du projet se lisent encore (**m1**). *(Orchestrateur, moment A, D-271.)*
+- **unit-web** (`bao8-depassement-ecran` recalé ou nouveau `bao8-depassement-outil-ecran`) : états de la ligne, boutons montrés selon la
+  sorte et le droit, boîte de dialogue, ancienne cause montrée avec « à confirmer dans l'outil » et boîte préremplie (réponse 8), aucun « Reste à engager » ni « Montant engagé » ; libellés de
+  l'historique (CH-218) : jamais la clé technique ; Studio (CH-216) : case, lignes « lu en repli » et « (ignoré) », listes retirées. *(Orchestrateur, moment A, D-271.)*
+- **e2e sur le produit construit** (nouveau `tests/e2e/bao8-depassement-outil.spec.ts`, ou `bao8-budget-complet` recalé) : cause écrite
+  **dans la boîte de l'onglet Budget** (plus par le pont), alerte disparue de l'onglet et de l'encart du tableau de bord ; « vu » posé sur
+  une cause facultative ; payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle ; export relu ; projet en
+  équipe : un compte qui ne lit pas la ligne ne voit ni la ligne ni sa cause. *(Orchestrateur, moment A, D-271.)*
+- **Inchangés et verts** : `tests/integration/acces-fuites-listes.test.ts`, `tests/integration/acces-fuites-balayage-complet.test.ts`,
+  `tests/unit/aud-3-trous.test.ts` ; `tests/integration/baselines-cost.test.ts` **reste vert**
+  sans changement (aligné par `c0e8e867` ; il retire déjà les deux anciennes clés, que l'exemple ne porte plus). *(Orchestrateur, moment A, D-271.)*
+- **Mutations nommées (toutes à tuer, chacune dans une copie jetée)** : (1) alerte seulement si un champ de cause est désigné (règle de 4a) ;
+  (2) « vu » accepté pour une cause obligatoire ; (3) somme gardée ignorée (l'alerte ne revient pas à la hausse) ; (4) retour aussi à la
+  baisse ; (5) somme non remise par un geste nouveau ; (6) repli de l'ancienne cause retiré ; (7) clé orpheline refusée, ou lue ; (8)
+  `readItem` sans `budgetToolFields` ; (9) `update` sans `budgetToolFields` ; (10) clés de l'outil admises sur un type non budgétaire ; (11)
+  alerte reconnue par son texte, ou sans `kind` ; (12) ligne annulée exportée avec son dépassement (m1) ; (13) recalcul du lecteur partiel
+  retiré dans une copie de `access/service.ts` (m2 : l'essai rougit ; la copie n'est jamais gardée) ; (14) libellé `paid_overrun_optional`
+  absent de l'export du tableau de bord ; (15) alerte facultative absente du portefeuille ; (16) migration qui perd les clés ; (17)
+  historique qui montre la clé technique ; (18) un mot ancien gardé dans `recommended.ts` ; (19) geste de l'outil sans somme gardée
+  compté comme traité ; (20) coût saisi qui éteint l'alerte ; (21) `budgetToolFields` qui lève sur un bloc Finance mal formé (`types`
+  qui n'est pas un tableau) ; (22) coût du dépassement écrit en texte dans le classeur. Mutations (19) à (22) ajoutées après la relecture
+  du moment A (m10, m1, m7) ; (23) cause d'un ancien champ sans somme gardée comptée comme traitée (D-271, réponse 8). La mutation (7) de 4a (« montant calculé dans le
+  message malgré un coût saisi ») est **inversée** par le choix du point 3 : l'essai de 4a qui l'attendait est recalé. *(Orchestrateur, moment A, D-271.)*
+
+### 8. Règles de la session
+
+- Aucune dépendance nouvelle ; le produit ne lit jamais une variable d'environnement d'essai ; ni tolérance ni retentative dans les
+  essais ; onglets d'un projet dans les e2e seulement par `ongletProjet` / `ongletsProjet` ; un seul titulaire par contrat ; pas de
+  seconde implémentation d'une aide partagée (CH-12) ; pas de `git stash` ; un seul vitest à la fois ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-271.)*
+- Jamais touchés : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`, `src/core/access/catalog.ts`,
+  `src/backend/modules/access/service.ts`, `src/backend/modules/finance/service.ts`. *(Orchestrateur, moment A, D-271.)*
+- Aucun rôle ni droit changé, aucun filtre d'accès nouveau, aucune table ni méthode d'API nouvelle. *(Orchestrateur, moment A, D-271.)*
+- Aucune décision métier : les règles de D-269, D-270, D-271 et les choix de la coordination écrits ici s'appliquent tels quels ; un cas non
+  écrit va en question au propriétaire dans le journal, sans être tranché. *(Orchestrateur, moment A, D-271.)*
+- Fin : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`, `npm run lint:boundaries`,
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`. *(Orchestrateur, moment A, D-271.)*
+
+### 9. Dépendances
+
+- Après 4a (relue, fusionnée dans l'assemblage local `07d11c34`, contenue dans `16c6c1fab`). **Avant 4b** : mêmes fichiers (`budget-outlook.ts`, `budget-export.ts`), une seule session à la
+  fois ; 4b part de l'assemblage qui contient cette relance. *(Orchestrateur, moment A, D-271.)*
+- La seconde moitié du portefeuille (CH-169, CH-171, CH-172) reste après le **moment C** de COORD-FUITES-D268 ; son moment A dira, par
+  `kind`, quelle sorte d'alerte donne la marque visible. *(Orchestrateur, moment A, D-271.)*
+- Lot D-271 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS : mêmes mots, fichiers distincts, aucun ordre imposé (annonce P-6 au journal). *(Orchestrateur, moment A, D-271.)*
+- Point ouvert, non attribué : aucun essai ne montre aujourd'hui comment une copie partielle (`itemFromCopy`, `items.ts` l. 90-109) porte
+  les clés de l'outil ; elles y suivent le droit de la ligne comme les autres valeurs ; la session le constate par un rejeu des essais de
+  copie (`tests/integration/copies-*.test.ts`) et écrit une demande s'il rougit. *(Orchestrateur, moment A, D-271.)*
+
+### 10. Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
+
+Tous facultatifs, ajoutés sans modifier une ligne existante (sauf les commentaires dits) ; aucune méthode d'API nouvelle ; aucun
+changement de `Item` ni de `items.update`. *(Orchestrateur, moment A, D-271.)*
+
+- `BudgetTypeConfig.overrunCauseRequired?: boolean` (« Cause du dépassement obligatoire » ; absente : facultative). *(Orchestrateur, moment A, D-271.)*
+- `BudgetTypeConfig.overrunCauseField` et `overrunCostField` **gardés** ; leurs commentaires (`finance.ts` l. 40-43) deviennent « anciens,
+  lus en repli (D-271) ». *(Orchestrateur, moment A, D-271.)*
+- `BUDGET_LINE_TOOL_FIELDS` : constante des quatre clés de l'outil (`outil_depassement_cause`, `outil_depassement_cout`,
+  `outil_depassement_vu`, `outil_depassement_traite`). *(Orchestrateur, moment A, D-271.)*
+- `BudgetLine.paidOverrun` : champs ajoutés `required: boolean`, `seen: boolean`, `causeText: string | null` (sous le droit de la ligne),
+  `causeSource: 'tool' | 'method' | null`, `costSource: 'tool' | 'method' | 'computed'`, `treatedFor: number | null`, `returned: boolean` ;
+  `computed`, `cost`, `entered`, `explained` gardés (`entered` : coût saisi dans l'outil ou l'ancien champ ; `explained` : cause écrite,
+  outil ou ancien champ) ; commentaire l. 135-139 réécrit (la cause est rendue avec la ligne, sous son droit). *(Orchestrateur, moment A, D-271.)*
+- `BudgetAlert.kind` : valeur ajoutée `'paid_overrun_optional'` (commentaire l. 251 réécrit) ; `'paid_overrun'` = cause obligatoire. *(Orchestrateur, moment A, D-271.)*
+- Commentaire de `toCommit` (l. 141) : « Reste à commander » (mot seulement). *(Orchestrateur, moment A, D-271.)*
+
+### 11. Mots de l'outil (D-271, réponse 9)
+
+Règle du propriétaire (D-271, réponse 9 : « Oui, partout (Recommandé) ») : dans l'outil, « engagé » devient « commandé » et « réalisé »
+devient « payé » pour les montants du budget, partout (écran, exports, Studio). Inventaire fait sur la tête `63975b123` (`grep` de
+`engag` et `réalis` dans `src/` hors des méthodes fournies, et dans `docs/guide/`) ; chaque numéro de ligne y a été vérifié. *(Orchestrateur, moment A, D-271.)*
+
+**(a) Inventaire : textes montrés à l'utilisateur, pour un montant du budget** *(Orchestrateur, moment A, D-271.)*
+
+| Fichier (titulaire) | Lignes | Texte d'aujourd'hui | Passage |
+|---|---|---|---|
+| `src/core/finance/budget.ts` (BAO-8) | 26 (`MEASURE_NAME`), et ce qui en dépend : 141, 157-167, 191-204, 210, 332 | « engagé », « réalisé » dans « Total engagé », « Écart prévu − engagé », « le total engagé (…) dépasse… », « engagé 1 200 € supérieur au prévu », « Montant engagé » par défaut, libellés de la comparaison des références | fichier de BAO-8 |
+| `src/core/finance/budget.ts` (BAO-8) | 213 | « montant engagé ou réalisé sans montant prévu » | fichier de BAO-8 |
+| `src/core/finance/budget-outlook.ts` (BAO-8) | 238-239, 244-245, 252-253, 259 | « prévu − engagé », « engagé − réalisé », « ligne engagée au-delà du prévu », « le réalisé dépasse l'engagé », « le prévu et l'engagé », « l'engagé et le réalisé » | fichier de BAO-8 |
+| `src/core/finance/budget-export.ts` (BAO-8) | 251 | « Dépassement (engagé, réalisé) » | fichier de BAO-8 |
+| `src/renderer/features/finance/BudgetTab.tsx` (BAO-8) | 254 | « Dépassement (engagé, réalisé) » | fichier de BAO-8 |
+| `src/core/finance/config.ts` (partagé ; lignes d'E, clos) | 85-86, 99, 144 | rôles « Montant engagé », « Montant réalisé » des messages ; « le montant engagé (commandé) et le montant réalisé (payé) » ; « (prévu, engagé ou réalisé) » | exception accordée (point 6) |
+| `docs/guide/06-risques-budget.md` (partagé) | 102-103, 111 | « montants prévu, engagé, réalisé » ; « le prévu, l'engagé et le réalisé » (section « Graphiques du budget », BAO-6, clos) | exception accordée (point 6) |
+| `src/renderer/features/studio/ModulesEditor.tsx` (COORD) | 376-377 | rôles « Montant engagé », « Montant réalisé » | **CH-220** |
+| `src/renderer/features/projects/fields-help.tsx` (COORD) | 168, 173, 212-213, 246-247 | « le total engagé (ou réalisé) » ; « « Commander » exige le montant engagé ; « Payer » exige le montant réalisé » ; badges de rôle « engagé », « réalisé » ; « Engagé : champ… », « Réalisé : champ… » | **CH-221** |
+| `src/core/portfolio/indicators.ts` (F clos, COORD) | 306 (`MEASURE_FR`), 350, 555, 566 | mêmes messages que `budget.ts` ; « prévu … · engagé … · réalisé … » ; « Projets dont l'engagé ou le réalisé dépasse le prévu » | **CH-222** |
+| `src/renderer/features/portfolio/IndicatorsPanel.tsx` (F clos, COORD ; accord de BAO-7) | 249, 255-256 | « Budget prévu …, engagé …, réalisé … » ; « Engagé … », « Réalisé … » | **CH-223** |
+| `src/core/documents/portfolio-print.ts` (BAO-16) | 80 | colonnes « Budget engagé », « Budget réalisé » de l'export du portefeuille | **CH-224** |
+| `src/core/reports/report-values.ts` (BAO-7) et `docs/guide/15-communications.md` (section de BAO-7) | 49 ; guide l. 289 | ligne d'écart du budget du point de suivi « prévu …, engagé …, réalisé … » ; « totaux prévu, engagé et réalisé du budget » | **CH-225** |
+| `src/renderer/features/projects/BaselinesTab.tsx` (passage de PIL) | 77 | « Total engagé », « Total réalisé » (comparaison des références) | **CH-226** |
+| `src/core/providers/data-classes.ts` et `docs/guide/12-connecteurs-assistants.md` (zone `providers`, IA-REF seul responsable actif, CH-127) | 59 ; guide l. 580 et 747 | classe « Montants » : « les montants prévu, engagé et réalisé des lignes budgétaires… » ; exemple « le reste à engager : prévu moins engagé » | **CH-227** |
+| `docs/guide/04-projets-vues.md` (COORD) | 59 | « prévu, engagé, réalisé… » (aide « Comprendre les champs ») | **CH-228** |
+| `src/core/procurement/budget-feed.ts` (BAO-10) | 56 ; 57 (ajoutée après la réponse 10) | « Engagé selon les pièces » (commandes liées à la ligne) ; « réalisé selon les pièces » (factures liées) | **CH-229** |
+| `src/core/procurement/recommended.ts` (BAO-10 ; ajouté après la contre-relecture, R1) | 60 | description du champ « Ligne budgétaire » d'une pièce : « … que cette pièce engage ou réalise » | **CH-229** |
+| `src/core/finance/earned-value.ts` (BAO-24 ; ajouté après la réponse 11) | 205, 210, 215, 220 ; 429-438 ; 467-471 | « réalisé annulé », « réalisé sans montant », « réalisé sans date d’une tâche comptée », « réalisé sans avancement » ; « réalisé compté au coût réel », « réalisé sans date, non compté », « réalisé daté après le …, non compté » ; « plus le réalisé des lignes budgétaires », « de réalisé d’éléments écartés », « un réalisé sans date n’est pas compté » | **CH-230** |
+
+Tableau vérifié sur `63975b123` ; la l. 57 de `budget-feed.ts` et les lignes de `earned-value.ts`, ajoutées après les réponses 10 et
+11, sont vérifiées sur `de434a3bc`, et la l. 60 de `recommended.ts` sur `31d3ccc8a` (seuls textes montrés de `src/core/procurement/**`
+qui disent « engag » ou « réalis » : ces trois lignes et `config.ts` l. 157) (les commentaires de `earned-value.ts`, l. 9, 26-28, 40, 61, 63, 67, 92, 96, 98, 248, 258 et 423, ne
+sont pas montrés : non exigés, et hors du passage). Les commentaires du code qui disent ces mots (`BudgetCockpitCard.tsx` l. 2, `BudgetChart.tsx` l. 2,
+`BudgetOutlookSection.tsx` l. 41, `components/chart/model.ts` l. 86, `contexts/classes.ts` l. 7, `reports/service.ts` l. 480,
+`reports/migrations.ts` l. 12, contrats `finance.ts` l. 50, 141, 269, `portfolio.ts` l. 90, `procurement.ts` l. 273) ne sont pas montrés :
+non exigés ; la session peut aligner ceux de ses fichiers et du contrat dont BAO-8 est titulaire, aucun autre. Choix de la coordination :
+« engagée » et « engagées » d'une ligne deviennent « commandée » et « commandées » (« ligne commandée au-delà du prévu »). *(Orchestrateur, moment A, D-271.)*
+
+**(b) Noms techniques inchangés** : `committedField`, `actualField`, `committed`, `actual`, `toCommit`, les clés d'explication
+(`variance_committed`, `variance_actual`…), les clés des champs des méthodes (`montant_engage`, `montant_realise`, `reste_a_engager`),
+les attributs `data-*` et les clés des ventilations ne changent pas ; une réponse ou un fichier lu par un poste plus ancien garde son sens. *(Orchestrateur, moment A, D-271.)*
+
+**(c) Non changés, et cas douteux** *(Orchestrateur, moment A, D-271.)*
+
+- Non changés, parce qu'ils ne parlent pas d'un montant payé du budget : « Réalisé valorisé » (temps passés × taux, étape 3 :
+  `budget-outlook.ts` l. 333 et 379, `budget-export.ts` l. 203, guide 06 l. 225) ; la « charge réalisée » et le « réalisé » des temps passés
+  (BAO-4 : `src/renderer/features/timesheets/**`, `src/core/timesheets/**`, guide 06 l. 498-534) ; les points « engagés » d'un sprint
+  (BAO-19 : `SprintsTab.tsx`, guide 04 l. 1121-1123) ; un changement « Réalisé, à revoir » d'une méthode ; les noms de colonnes d'un
+  fichier importé (« Engagé », « Mandaté »), qui sont des données de la personne. *(Orchestrateur, moment A, D-271.)*
+- Non changé non plus (contre-relecture, R1) : « un devis n’engage rien » (`src/core/procurement/config.ts` l. 157, message du contrôle de
+  la configuration des achats, BAO-10) : sens général « n'oblige à rien », pas un montant du budget. *(Orchestrateur, moment A, D-271.)*
+- **« Réalisé selon les pièces » : répondu (D-271, réponse 10 ; question 19)** — lecture de la coordination, dite au propriétaire (D-271) ; ce qui suit n'est pas une règle
+  confirmée : le mot est « facturé selon les pièces », et la part payée reste visible à côté : facturé ne vaut jamais payé. *(Orchestrateur, moment A, D-271.)*
+  - **Vérifié sur la tête `de434a3bc`** : le module des achats ne connaît pas le paiement d'une facture. `ProcurementPieceTypeConfig`
+    (`src/core/contracts/api/procurement.ts` l. 63-80) n'a aucun champ de date de paiement (seulement `dateField`, `quoteField`,
+    `orderField`…) ; le cycle des pièces (`src/core/procurement/recommended.ts` : en préparation, en cours, close, annulée) n'a aucun état
+    « payée » ; `ProcurementFeedSource` ne porte que `itemId`, `ref`, `kind`, `amount` ; aucune branche non intégrée n'apporte
+    `paymentDateField` ni `paidDate` (P-8, toutes les branches lues le 2026-11-24). *(Orchestrateur, moment A, D-271.)*
+  - **Donc, aujourd'hui** (après la contre-relecture, R3) : l. 57 dit « facturé selon les pièces : 1 500 € (2 factures non annulées
+    liées), dont payé : non connu » (CH-229). Le montant facturé est `actual` (l. 54), déjà calculé ; « dont payé : non connu » est un
+    **choix de la coordination, en attendant l'étape 4 de BAO-10**. Rien n'est inventé : aucune facture n'est dite payée, aucune n'est dite
+    non payée. *(Orchestrateur, moment A, D-271.)*
+  - **Montant compté inchangé** (lecture de la coordination, dite au propriétaire (D-271)) : `actual` (l. 54) reste la somme des factures non annulées liées, `committed` et `sources` aussi ; seul le
+    texte change. Sur la tête, cette explication n'est montrée nulle part (`procurementBudgetFeed` et `toBudgetExtra` ne sont appelés que
+    par l'essai de BAO-10) : le branchement des pièces au budget, et donc ce qui compte dans le « payé » d'une ligne, reste celui de D-270,
+    réponse 6 (une facture sans date de paiement reste dans le commandé), à l'étape 4 de BAO-10 et à la sous-étape 4c de BAO-8 (CH-179). *(Orchestrateur, moment A, D-271.)*
+  - **Dépendance : la part payée en montant** (lecture de la coordination, dite au propriétaire (D-271) ; forme cible : « facturé selon les pièces : 1 500 € (2 factures non
+    annulées liées), dont payé : 1 000 € ») attend l'**étape 4 de BAO-10**, qui apporte la date de paiement des factures (demande **BAO-8-D15** : `paymentDateField` sur le type de
+    facture, `paidDate` dans `ProcurementFeedSource`). Ce n'est pas la sous-étape 4c de BAO-8 : la date est un champ des fichiers de
+    BAO-10, et `budget-feed.ts` est son fichier ; 4c lit ensuite cette date pour le réel par année. Quand `paidDate` existe, BAO-10
+    remplace « non connu » par la somme des factures liées qui ont une date de paiement, dans le même texte. *(Orchestrateur, moment A, D-271.)*
+- **« Réalisé » de la valeur acquise : répondu (D-271, réponse 11 ; question 20)** — lecture de la coordination, dite au propriétaire (D-271) ; ce qui suit, et les cinq points
+  ci-dessous, ne sont pas des règles confirmées : « payé » seulement pour ce qu'on paie : les lignes du budget (achats, prestations avec devis et facture). Le coût de la masse salariale (temps passés × taux) n'est jamais dit « payé » : il
+  garde « réalisé valorisé ». Le mot suit donc la **sorte** de l'élément, vérifiée ligne par ligne sur `de434a3bc` dans
+  `src/core/finance/earned-value.ts` (CH-230) : *(Orchestrateur, moment A, D-271.)*
+  - l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT`) : cette sorte est le réalisé valorisé **d'une tâche** (type l. 40 et 92 ; la
+    seule entrée est `exclude('actual', 'undated', [a])`, l. 310, sur un montant de `t.actuals`) → « réalisé valorisé annulé »,
+    « réalisé valorisé sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé sans avancement » (pluriels :
+    « réalisés valorisés … »). Les clés `task` et `line` de ce tableau ne disent pas « réalisé » : inchangées. *(Orchestrateur, moment A, D-271.)*
+  - l. 435-437 (textes d'un élément écarté) : le même texte sert aux trois sortes ; le mot suit `e.kind` : `line` → « payé » (« payé
+    compté au coût réel : 300 », « payé sans date, non compté : 300 », « payé daté après le 31/03/2026, non compté : 300 ») ; `task` et
+    `actual` → « réalisé valorisé » (« réalisé valorisé compté au coût réel : 500 »…). La forme courte de la l. 436 pour `actual`
+    (« 90, non compté ») est inchangée. *(Orchestrateur, moment A, D-271.)*
+  - l. 467 : « réalisé valorisé daté jusqu’au … inclus » (tâches) **inchangé** ; « plus le réalisé des lignes budgétaires datées jusqu’à
+    cette date » → « plus le payé des lignes budgétaires datées jusqu’à cette date ». *(Orchestrateur, moment A, D-271.)*
+  - l. 469 et l. 471 mêlent les deux sortes (`excludedSpent`, l. 357-358, additionne le réalisé daté des tâches et des lignes écartées ;
+    un montant sans date peut être d'une tâche ou d'une ligne) : choix de la coordination, sans mot nouveau, « dont 500 de réalisé
+    valorisé ou de payé d’éléments écartés de la valeur acquise (…) » et « ; un réalisé valorisé ou un payé sans date n’est pas
+    compté. » *(Orchestrateur, moment A, D-271.)*
+  - Non changés : « Coût réel » (mot d'usage de la valeur acquise, et somme des deux sortes), « l’argent dépensé » (l. 481), les noms
+    techniques (`actual`, `actualCost`, `countedActual`, `uncountedActual`, `kind`) et le calcul. *(Orchestrateur, moment A, D-271.)*
+
+**(d) Passages bornés nouveaux** (numéros vérifiés libres au registre et dans toutes les branches le 2026-11-24 ; chacun « les mots
+seulement, rien d'autre ») *(Orchestrateur, moment A, D-271.)*
+
+- **CH-220** — `src/renderer/features/studio/ModulesEditor.tsx` l. 376-377 : « Montant commandé », « Montant payé ». Zone COORD (Studio),
+  aucun titulaire actif. *(Orchestrateur, moment A, D-271.)*
+- **CH-221** — `src/renderer/features/projects/fields-help.tsx` l. 168, 173, 212-213, 246-247 : « total commandé (ou payé) », « « Commander »
+  exige le montant commandé ; « Payer » exige le montant payé », badges « commandé », « payé », « Commandé : champ… », « Payé : champ… ».
+  Zone COORD, aucun titulaire actif ; prolonge CH-216. *(Orchestrateur, moment A, D-271.)*
+- **CH-222** — `src/core/portfolio/indicators.ts` l. 306, 350, 555, 566 : `MEASURE_FR` et les messages, **mot pour mot comme `budget.ts`**
+  (égalité de `tests/integration/portfolio-bench.test.ts`) ; « prévu … · commandé … · payé … » ; « Projets dont le commandé ou le payé
+  dépasse le prévu ». F clos, zone COORD ; prolonge CH-212. *(Orchestrateur, moment A, D-271.)*
+- **CH-223** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 249 et 255-256 : « commandé », « payé » dans le libellé lu et les
+  deux montants. F clos, zone COORD ; BAO-7 tient un accord sur ce fichier (colonne « Météo ») : **annonce P-6 écrite** au journal de
+  BAO-7 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-224** — `src/core/documents/portfolio-print.ts` l. 80 : colonnes « Budget commandé », « Budget payé ». Fichier de BAO-16 : **annonce
+  P-6 écrite** au journal de BAO-16 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-225** — `src/core/reports/report-values.ts` l. 49 (ligne d'écart du budget du point de suivi : « prévu …, commandé …, payé … ») et
+  `docs/guide/15-communications.md` l. 289 (« totaux prévu, commandé et payé du budget »). Fichier et section de BAO-7 : **annonce P-6
+  écrite** au journal de BAO-7 le 2026-11-24. Un point déjà gardé garde ses totaux (noms techniques inchangés) ; seule la phrase rendue
+  change. *(Orchestrateur, moment A, D-271.)*
+- **CH-226** — `src/renderer/features/projects/BaselinesTab.tsx` l. 77 : « Total commandé », « Total payé ». PIL tient un passage sur ce
+  fichier (PIL-B) : **annonce P-6 écrite** à la fin de sa fiche le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- **CH-227** — `src/core/providers/data-classes.ts` l. 59 (description de la classe « Montants » : « les montants prévu, commandé et payé
+  des lignes budgétaires… ») et `docs/guide/12-connecteurs-assistants.md` l. 580 (même phrase) et l. 747 (exemple : « le reste à commander :
+  prévu moins commandé ») ; aucune règle de classe changée. Zone `providers` : **annonce P-6 écrite** au journal d'IA-REF le
+  2026-11-24. Correction de la contre-relecture (R5) : IA-REF n'est pas seul ; AP est « actif » et tient `src/core/providers/**`
+  (registre, ligne AP ; CH-127), et `data-classes.ts` est dans cette zone : **annonce P-6 écrite** aussi à la fin de la fiche d'AP
+  (`docs/conception/propositions-2026-10-17/assistants-projet-admin.md`) le 2026-11-24 ; le guide 12 est hors de la zone d'AP (sa fiche,
+  T16). *(Orchestrateur, moment A, D-271.)*
+- **CH-228** — `docs/guide/04-projets-vues.md` l. 59 : « prévu, commandé, payé… ». Zone COORD, aucun titulaire actif de cette phrase. *(Orchestrateur, moment A, D-271.)*
+- **CH-229** — `src/core/procurement/budget-feed.ts` l. 56 : « Commandé selon les pièces » ; l. 57 (D-271, réponse 10, recalée par la
+  contre-relecture, R3) : « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu ». Le montant est
+  `actual` (l. 54), déjà calculé, mis en forme comme dans `compute.ts` l. 125 (`${formatAmount(n)} ${currency}`). La devise n'est pas
+  encore lue dans ce fichier : le passage la lit par l'aide existante `procurementCurrency(def, config)` (`src/core/procurement/compute.ts`
+  l. 50 : devise du bloc, sinon celle du budget, sinon « € »), une fois, après la l. 19, sans calcul nouveau. Lignes touchées : l. 16
+  (`formatAmount` ajouté à l'import de `../finance/format`), une ligne d'import de `procurementCurrency` depuis `./compute` (pas de
+  boucle : `compute.ts` n'importe pas `budget-feed.ts`), la constante de la devise, l. 57. « dont payé : non connu » : choix de la
+  coordination, en attendant l'étape 4 de BAO-10. Exemple rendu : « Commandé selon les pièces : 2 commandes non annulées liées ; facturé
+  selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne
+  inchangés. » Et `src/core/procurement/recommended.ts` l. 60 (contre-relecture, R1) : « Ligne du budget du projet que cette pièce
+  commande ou facture. Ses montants saisis ne sont jamais remplacés. » (une facture n'est pas un payé, D-271, réponse 10). Rien d'autre :
+  ni `committed`, ni `actual`, ni `sources`, ni `toBudgetExtra`, ni le contrat. Fichiers de BAO-10 : **annonces P-6 écrites** au journal
+  de BAO-10 le 2026-11-24 (réponse 9, réponse 10, puis contre-relecture). *(Orchestrateur, moment A, D-271.)*
+- **CH-230** (D-271, réponse 11 ; numéro vérifié libre au registre et dans toutes les branches le 2026-11-24) —
+  `src/core/finance/earned-value.ts`, les mots seulement, rien d'autre : l. 205, 210, 215, 220 (clé `actual` de `REASON_TEXT` :
+  « réalisé valorisé annulé », « réalisé valorisé sans montant », « réalisé valorisé sans date d’une tâche comptée », « réalisé valorisé
+  sans avancement », et « réalisés valorisés … » au pluriel) ; l. 429-438 (une constante du mot selon `e.kind` — `line` : « payé » ;
+  `task` et `actual` : « réalisé valorisé » — et les trois textes l. 435-437 qui l'emploient) ; l. 467-471 (« plus le payé des lignes
+  budgétaires datées jusqu’à cette date », « de réalisé valorisé ou de payé d’éléments écartés », « un réalisé valorisé ou un payé sans
+  date n’est pas compté »). Ni calcul, ni clé, ni type, ni commentaire. Fichier de BAO-24 (actif ; registre : `BAO24.boite-a-outils`) ;
+  aucune branche non intégrée ne touche ce fichier (P-8, 2026-11-24) ; la valeur acquise n'est encore montrée nulle part (étape 2 de
+  BAO-24 non faite) : **annonce P-6 écrite** au journal de BAO-24 le 2026-11-24. *(Orchestrateur, moment A, D-271.)*
+- Fichiers de BAO-8 : `budget.ts` reçoit, pour cette partie, `MEASURE_NAME` (l. 26) et le message l. 213, en plus des alertes ; les
+  autres fichiers de BAO-8 cités (`budget-outlook.ts`, `budget-export.ts`, `BudgetTab.tsx`) sont attribués en entier. *(Orchestrateur, moment A, D-271.)*
+
+**(e) Attentes d'essais existants** (CH-214 étendu : chantiers clos et zone COORD seulement ; liste écrite au journal avant de les
+modifier) *(Orchestrateur, moment A, D-271.)*
+
+- Connues sur `63975b123` : `tests/unit/finance.test.ts` l. 75, 121, 129, 130, 134, 135, 141 (E, clos) ; `tests/integration/finance.test.ts`
+  l. 52, 53, 64 et 92 (E) ; `tests/e2e/finance.spec.ts` l. 100 et 113 et `tests/e2e/risks.spec.ts` l. 184 (« Dépassement (engagé) »,
+  « le total engagé ») ; `tests/integration/imports-saved-mappings.test.ts` l. 120 et 146 (H, clos) ;
+  `tests/unit-web/ux-portefeuille-priorites.test.ts` l. 212-213 et `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 215-216 (U,
+  clos). *(Orchestrateur, moment A, D-271.)*
+- Ajoutés sur `de434a3bc` (oubliés de l'inventaire de `63975b123`, mêmes textes de `budget.ts`) : `tests/e2e/finance.spec.ts` l. 96
+  (« Total prévu − total engagé »), 98 et 159 (« B-1 « Serveurs » : engagé ») ; `tests/e2e/risks.spec.ts` l. 196 (même texte) ;
+  `tests/e2e/budget-import.spec.ts` l. 134 (même texte ; essai de P4a, clos). *(Orchestrateur, moment A, D-271.)*
+- **COORD-FUITES-D268, clos par la coordination à cet envoi** (2026-11-24) : ses essais passent en zone COORD, donc sous CH-214, et ne
+  sont plus une demande au coordinateur — `tests/integration/coord-d268-relance2-budget.test.ts` l. 125 (« le total engagé »),
+  `tests/integration/coord-d268-relance4-budget.test.ts` l. 134 et 146 et `tests/integration/coord-d268-relance5-budget.test.ts`
+  l. 214, 230 et 245 (ligne d'écart du point de suivi « prévu …, engagé …, réalisé … », CH-225 ; la l. 245 était oubliée de
+  l'inventaire). *(Orchestrateur, moment A, D-271.)*
+- Essais de chantiers **actifs** qui citent ces mots : **demande au coordinateur, sans les modifier** —
+  `tests/unit/bao-7-depuis.test.ts` l. 94 (BAO-7) ;
+  `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 (BAO-10 : l. 56 et, depuis la réponse 10, l. 57) ;
+  `tests/unit/bao24-valeur-acquise.test.ts` l. 309, 316, 321, 329, 400, 402, 410 et 419 (BAO-24, depuis la réponse 11 : CH-230). *(Orchestrateur, moment A, D-271.)*
+- Non touchés : les essais dont « Engagé » ou « réalisé » est une **donnée d'entrée** (libellés de champs d'un essai, colonnes d'un fichier
+  importé, texte donné à masquer ou à l'IA : `bao-16-graphique`, `texte-invisibles`, `imports-*`, `ia-anon-*`, `ia-ref-*`,
+  `tests/fixtures/budget/exports.ts`), et ceux des temps passés et des sprints. Les essais `bao8-*` sont recalés par la session. *(Orchestrateur, moment A, D-271.)*
+
+**(f) Essais attendus et mutations** *(Orchestrateur, moment A, D-271.)*
+
+- **Balayage du rendu** (nouveau `tests/unit/bao8-mots-outil.test.ts`, et sa part unit-web) : sur des budgets calculés pour couvrir chaque
+  texte (méthode sans libellés de champs, donc libellés par défaut ; dépassements de ligne et de total ; seuil ; enveloppe ; montant sans
+  prévu ; restes et leurs explications ; comparaison de références ; type qui ne suit pas un montant), aucun texte rendu — `summary`,
+  explications, alertes, document d'export du budget, export du tableau de bord, portefeuille et son export, ligne d'écart du point de
+  suivi, onglet Budget, Studio, aide « Comprendre les champs », comparaison des références — ne contient « engagé », « engagée »,
+  « engagés », « engagées », « Reste à engager », « réalisé » ou « réalisés » **pour un montant du budget** ; seules exceptions, écrites
+  dans l'essai avec leur raison : « réalisé valorisé » et « réalisés valorisés » (coût de la masse salariale, temps passés × taux, jamais
+  dit « payé » : D-271, réponse 11). *(Orchestrateur, moment A, D-271.)*
+- **Valeur acquise (D-271, réponse 11)** : même essai, sur `computeEarnedValue` (fonction pure de BAO-24, lue seulement) avec une tâche
+  annulée au réalisé valorisé daté, une ligne annulée au payé daté, un réalisé valorisé sans date d'une tâche comptée et une ligne sans
+  date : le texte de la tâche dit « réalisé valorisé compté au coût réel », celui de la ligne dit « payé compté au coût réel » (et
+  « payé sans date, non compté »), celui du réalisé sans date dit « réalisé valorisé sans date d’une tâche comptée » ; le coût réel dit
+  « plus le payé des lignes budgétaires » ; aucun texte d'une tâche ne dit « payé », aucun texte d'une ligne ne dit « réalisé » ; les
+  montants (`actualCost`, `countedActual`, `uncountedActual`) sont ceux d'avant. *(Orchestrateur, moment A, D-271.)*
+- **Raccord des pièces (D-271, réponse 10)** : même essai, sur `procurementBudgetFeed` (fonction pure de BAO-10, lue seulement) avec une
+  ligne liée à 2 commandes et 2 factures de 1 000 € et 500 € : l'explication contient « Commandé selon les pièces : 2 commandes non
+  annulées liées » et « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : non connu » ; avec une devise
+  « EUR » dans le budget de la méthode, « 1 500 EUR » ; elle ne contient ni « réalisé selon », ni « payé selon », ni « payé : » suivi d'un
+  montant ; `actual` égale 1 500 (montant compté inchangé). Et la description du champ « Ligne budgétaire » de la méthode d'exemple des
+  achats dit « commande ou facture », sans « engage » ni « réalise ». *(Orchestrateur, moment A, D-271.)*
+- **Balayage des sources** : même essai, sur les fichiers du tableau (a), lignes de texte montré seulement (commentaires écartés, comme
+  `e-methode-mots`) ; un mot gardé hors des exceptions fait rougir. *(Orchestrateur, moment A, D-271.)*
+- Égalité budget ↔ portefeuille des messages gardée (`portfolio-bench`, et l'égalité stricte de `bao8-depassement-equipe`). *(Orchestrateur, moment A, D-271.)*
+- **Mutations** : (24) `MEASURE_NAME` gardé « engagé » ; (25) `MEASURE_FR` du portefeuille non changé (l'égalité rougit) ; (26) un rôle du
+  Studio non changé ; (27) colonne « Budget engagé » gardée dans l'export du portefeuille ; (28) ligne d'écart du point de suivi non
+  changée ; (29) « Réalisé valorisé » changé à tort en « Payé valorisé » (l'exception de l'essai rougit) ; (30) un nom technique changé
+  (`committed` renommé : les essais de contrat rougissent) ; (31) l. 57 de `budget-feed.ts` dit « payé selon les pièces », ou perd « dont
+  payé : non connu », ou montre `committed` au lieu de `actual`, ou garde « € » quand la méthode dit « EUR » (l'essai du raccord rougit) ; (32) le mot d'un élément écarté de la valeur acquise inversé (`task` → « payé ») ;
+  (33) « plus le réalisé des lignes budgétaires » gardé ; (34) « réalisé valorisé » d'une tâche changé en « payé » dans le coût réel
+  (l. 467). *(Orchestrateur, moment A, D-271.)*
+
+**Taille et ordre** : cette partie touche dix fichiers hors de BAO-8 et une vingtaine d'attentes d'essais. Proposition de la
+coordination : la faire dans la **seconde moitié de la même session**, après les points 1 à 10 livrés, vérifiés et journalisés ; si la
+session ne peut pas la finir, elle s'arrête après le point 10 et le dit au journal, et la partie 11 est relancée seule (même niveau). *(Orchestrateur, moment A, D-271.)*
+Les réponses 10 et 11 ajoutent une ligne de `budget-feed.ts` (CH-229) et un fichier, `earned-value.ts` (CH-230), avec huit attentes d'un
+essai de BAO-24 (demande au coordinateur) ; la proposition ne change pas. *(Orchestrateur, moment A, D-271.)*

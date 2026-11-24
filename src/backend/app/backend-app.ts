@@ -65,8 +65,8 @@ export interface BackendAppOptions {
   vault?: VaultManager;
   /**
    * Imprimeur en PDF du processus principal (`src/main/print-host.ts`, demande L-17) ; sans lui (essais, assistant hors
-   * ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seul le module `documents` l'atteint,
-   * par `ModuleContext.print`.
+   * ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seuls les modules admis par
+   * `PRINT_MODULES` (`documents`, et `finance` depuis BAO-8 D1, D-267) l'atteignent, par `ModuleContext.print`.
    */
   printer?: HtmlPrinter;
   /**

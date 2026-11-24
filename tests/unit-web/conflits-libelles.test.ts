@@ -22,17 +22,22 @@ const conflict = (
   fields: keys.map((key) => ({ key, base: null, mine: "a", theirs: "b" })),
 });
 
-describe("V2-7 : forme du point accordée au nombre, ancienne forme gardée reconnue", () => {
+describe("D-267 : forme neutre à l’écran, sans accord ; anciennes formes gardées reconnues", () => {
   const ONE =
     " modifié aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.";
   const MANY =
     " modifiés aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.";
-  it("une clé au singulier, deux clés au pluriel, ancienne forme « modifié(s) » d’un conflit déjà gardé", () => {
-    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${ONE}`))).toBe(`Conflit : notes de la réunion${ONE}`);
+  const TAIL = " ; rien n’est appliqué au point, arbitrage à faire sur ce poste.";
+  const NEUTRE = (labels: string) => `Conflit : changement fait aussi sur un autre poste depuis votre lecture — ${labels}${TAIL}`;
+  it("une clé, deux clés : forme neutre sans « modifié »", () => {
+    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${ONE}`))).toBe(NEUTRE("notes de la réunion"));
     expect(conflictMessage(conflict(["generalNotes", "roles.chef.accountId"], `Conflit : generalNotes, roles.chef.accountId${MANY}`))).toBe(
-      `Conflit : notes de la réunion, compte associé au rôle « chef »${MANY}`,
+      NEUTRE("notes de la réunion, compte associé au rôle « chef »"),
     );
-    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${SUFFIX}`))).toBe(`Conflit : notes de la réunion${SUFFIX}`);
+    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${ONE}`))).not.toMatch(/modifiés?/);
+  });
+  it("ancienne forme « modifié(s) » d’un conflit déjà gardé : reconnue, rendue en forme neutre", () => {
+    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${SUFFIX}`))).toBe(NEUTRE("notes de la réunion"));
   });
 });
 
@@ -43,13 +48,13 @@ describe("QA-13 message de la carte", () => {
       conflict([k], `Conflit : ${k}${SUFFIX}`),
       new Map([[POINT, "Budget"]]),
     );
-    expect(out).toBe(`Conflit : notes du point « Budget »${SUFFIX}`);
+    expect(out).toBe(`Conflit : changement fait aussi sur un autre poste depuis votre lecture — notes du point « Budget » ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`);
     expect(out).not.toContain(POINT);
   });
   it("libellé sans titre quand le point est inconnu de cette copie", () => {
     const k = `agenda.${POINT}.notes`;
     expect(conflictMessage(conflict([k], `Conflit : ${k}${SUFFIX}`))).toBe(
-      `Conflit : notes du point${SUFFIX}`,
+      `Conflit : changement fait aussi sur un autre poste depuis votre lecture — notes du point ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`,
     );
   });
   it("notes générales et compte d’un rôle, plusieurs clés", () => {
@@ -58,7 +63,7 @@ describe("QA-13 message de la carte", () => {
       conflict(["generalNotes", "roles.chef.accountId"], msg),
     );
     expect(out).toBe(
-      `Conflit : notes de la réunion, compte associé au rôle « chef »${SUFFIX}`,
+      `Conflit : changement fait aussi sur un autre poste depuis votre lecture — notes de la réunion, compte associé au rôle « chef » ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`,
     );
   });
   it("laisse intact un message d’une autre forme ou dont les clés ne correspondent pas", () => {

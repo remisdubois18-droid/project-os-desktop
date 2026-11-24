@@ -20,7 +20,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatAmount, roundAmount } from './format';
-import { computeBudgetOutlook, lineOutlook } from './budget-outlook';
+import { computeBudgetOutlook, lineOutlook, paidOverrunMessage, paidOverrunToExplain } from './budget-outlook';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
 const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
@@ -211,6 +211,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     }
     if (l.planned === null && cfgOf.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
       alerts.push({ level: 'warning', itemId: l.id, message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
+    }
+    // BAO-8, étape 4 (D-270) : payé au-delà du commandé sans cause écrite ; reconnue par `kind`, jamais par son texte.
+    if (l.paidOverrun && paidOverrunToExplain(cfgOf.get(l.typeKey), l.paidOverrun)) {
+      alerts.push({ level: 'warning', itemId: l.id, kind: 'paid_overrun', message: paidOverrunMessage(l, l.paidOverrun.cost, money) });
     }
   }
 
