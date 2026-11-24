@@ -535,3 +535,46 @@ table entière et vérifie qu'aucun texte ancien des huit lignes ne reste dans u
 - 2026-11-24 — **coordination, moment A de D-271, corrections de la relecture indépendante** (tête `90f5d511e`) : réserve m9 faite
   (CH-219 : « aucun `.json` existant changé ; dix lignes ajoutées à `ECARTS.md` »), au registre aussi ; le reste du lot est relu sans
   autre réserve (tables communes identiques, lignes des dix sources et de CH-219 exactes). *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **lot D-271 construit** (moment A, ORCH ; Sonnet 5.5). **UC** : UC-04 ; UC-18 en raccord ; aucun UC clos. Départ : ma branche
+  (`e55507e`, D-267) ne contenait pas la section du lot ; `claude/scr-integration` `473e867f3` fusionnée dans la branche (commit de fusion
+  `1b0e21b`, seul conflit : le journal de cette fiche, résolu en gardant les deux séries d'entrées), sans réécriture d'historique.
+  - **Dix versions livrées** (`etapes-2.2.0`, `cinq-temps-2.2.0`, `iterations-courtes-2.2.0`, `flux-2.2.0`, `cycle-v-2.2.0`, `services-2.2.0`,
+    `agile-1.2.0`, `agilepm-1.2.0`, `safe-1.2.0`, `hybride-1.2.0`, tous dans `src/core/methods/library/`) : chacune recopiée de sa source par script
+    (hors dépôt), table de la fiche appliquée au corps du fichier, **exactement cinq remplacements par fichier** contrôlés par le script (sinon arrêt) ;
+    `version` et nom d'export changés ; en-tête dit la source, la raison (D-271) et reprend l'en-tête d'origine ; aucune clé changée ; aucune version
+    existante modifiée.
+  - **CH-217** : `index.ts` (dix imports, dix entrées à la fin après le commentaire prévu, idées reprises telles quelles, dix noms exportés) ;
+    `tests/unit/stu-bibliotheque.test.ts` (dix empreintes ajoutées à `FROZEN` avec commentaire, 26 → 36, titre « trente-six versions » avec D-271
+    dans l'énumération ; les vingt-six empreintes d'avant inchangées) ; `tests/e2e/stu-bibliotheque.spec.ts` (26 → 36 et son commentaire).
+  - **CH-219** : `sm02-reference` (commentaire, `ATTENDUES` + dix entrées, titres et nombres 37 → 47) ; `sm13-contrat-v2` et `sm14-points-domaine`
+    (21 → 23) ; `sm13-lecteur`, `sm15-criticite`, `sm06-changement-version` (33 → 41) ; `sm24-controles` (37 → 47) ; `sm36-methodes`
+    (`['1.0.0', '1.1.0', '1.2.0']`, titre) ; `e-methode-mots` (exclusion `*-*.2.0.ts` + commentaire, garde-fou `[01]` → `[012]`) ; `sm31-methodes-reference`
+    sans changement. Référence régénérée par `node scripts/fixtures/regenerer-reference-studio.mjs` : **dix `.json` ajoutés, aucun `.json` existant changé** ;
+    dix lignes ajoutées à `ECARTS.md` (date 2026-11-24, aucune ligne existante changée).
+  - **Essais du lot précédent (r2)** : `tests/unit/bibliotheque-registre-documents.test.ts` : nombres (26 → 36, `slice(-20, -10)`) et filtre de `plusRecente`
+    — **écart à signaler** : pour garder « plus ancienne que la nouvelle » j'ai extrait la comparaison semver en une constante `comparer` (la
+    ligne seule ne suffisait pas, le tri et le filtre la partagent) ; `tests/e2e/bibliotheque-registre-documents.spec.ts` : 26 → 36, `pret.hybride` 2 → 3,
+    `pret.etapes` 3 → 4, titre et commentaires.
+  - **Essais nouveaux** : `tests/unit/bibliotheque-mots-budget.test.ts` (table recopiée mot pour mot et vérifiée ; par méthode : exportée/inscrite/idée,
+    source = plus récente d'avant, égalité profonde avec la source + table, cinq remplacements, aucun ancien texte, clés identiques, validation sans
+    problème ; dix nouvelles à la fin dans l'ordre) ; `tests/integration/bibliotheque-mots-budget.test.ts` (dix cas : import, migration choisie,
+    commandé 6 000 et payé 3 000 gardés, mots et messages nouveaux, projet neuf et projet resté) ; `tests/e2e/bibliotheque-mots-budget.spec.ts`
+    (36 entrées ; fiche et création de ligne de l'onglet Budget : mots nouveaux en `pret.etapes@2.2.0` et `pret.hybride@1.2.0`, anciens en 2.1.0).
+  - **Rouge d'abord (sorties gardées, scratchpad de la session)** : unitaire neuf : « 41 failed | 11 passed » avant les fichiers ; `stu-bibliotheque` :
+    « 1 failed » (empreinte à épingler) ; neuf essais des lots SM/CH-219 : « 10 failed » avant édition ; intégration neuf avec l'`index.ts` d'avant :
+    « 10 failed » (`pret.etapes@2.2.0 absente de la bibliothèque`) ; e2e neuf sur un produit construit avec l'`index.ts` d'avant : « Expected: 36 /
+    Received: 26 ». Puis verts.
+  - **Verts (sorties réelles)** : `npx vitest run` des 12 fichiers de CH-217, CH-219, du lot précédent et du lot : « 12 passed, 499 passed » ; rejeu
+    des essais « sans changement » de la fiche et de `sm31-export-import` : « 11 files, 286 tests passed » (dont l'intégration neuve, 10) ; `npm run typecheck` sans
+    sortie d'erreur (après correction d'un `!` manquant dans l'intégration neuve) ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ;
+    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : les trois e2e du lot « 3 passed » ; rejeu e2e `stu-depart`,
+    `sm09-frise-etapes`, `corr-audit-47-kanban`, `klibre-kanban-colonnes` « 26 passed » ; `sm12-galerie`, `bao13-modeles-livrables`, `documents` « 12 passed ».
+  - **Mutations tuées** (fichiers modifiés sur place puis restaurés, `git status` propre après chacune ; la fiche disait « copie jetée », écart de forme) :
+    (1) `flux-2.2.0` garde « Montant engagé » → 4 rouges ; (2) clé `montant_engage` → `montant_commande` dans `cycle-v-2.2.0` → 4 rouges (dont l'empreinte) ;
+    (3) `name` de `agile-1.2.0` changé → 3 rouges ; (4) `hybride-1.2.0` recopiée de la 1.0.0 → 2 rouges ; (5) ligne de la table de l'essai « Montant payé » →
+    « Montant réglé » → 10 rouges (une par méthode).
+  - **Limites** : la suite complète n'a pas été rejouée (seulement les essais nommés par la fiche et leurs voisins) ; la phrase du guide
+    `docs/guide/03-methodes-studio.md` (demande 6) n'est pas faite, elle est à la coordination ; le « Reste à commander » et la table des lignes 6 à 8 ne
+    concernent que `recommended.ts` (BAO-8), non touché ; aucun fichier de `src/core/finance/**`, de la fiche BAO-8, de `.github/`, de `DECISIONS`,
+    `STATUS`, `CONTRACTS` ni du registre n'a été modifié ; les traces Playwright écrites par `run-e2e.mjs` sont ignorées par git. Aucune question au propriétaire.
+  *(Orchestrateur, moment A, D-271.)*
