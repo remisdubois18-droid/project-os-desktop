@@ -353,7 +353,8 @@ table entière et vérifie qu'aucun texte ancien des huit lignes ne reste dans u
   - Avec lui, **régénération** de `tests/fixtures/studio-reference/` par le script que l'essai désigne en tête (l. 6 :
     `node scripts/fixtures/regenerer-reference-studio.mjs`) : dix fichiers `.json` nouveaux (`pret.*@2.2.0.json`, `pret.*@1.2.0.json`) et les
     dix lignes de `tests/fixtures/studio-reference/ECARTS.md` que le script exige (empreintes données par lui, modèle des lignes du
-    2026-11-20) ; **aucun fichier existant changé** — sinon arrêt et demande au coordinateur. *(Orchestrateur, moment A, D-271.)*
+    2026-11-20) ; **aucun `.json` existant changé** ; dix lignes **ajoutées** à `ECARTS.md`, aucune ligne existante changée — sinon
+    arrêt et demande au coordinateur. *(Orchestrateur, moment A, D-271.)*
   - `tests/unit/sm13-contrat-v2.test.ts` : titre l. 356 et nombre l. 359 (21 → 23 : agile et hybride 1.2.0, format 1). *(Orchestrateur, moment A, D-271.)*
   - `tests/unit/sm14-points-domaine.test.ts` : l. 93 (21 → 23, même raison). *(Orchestrateur, moment A, D-271.)*
   - `tests/unit/sm13-lecteur.test.ts` : l. 61 (33 → 41 : huit des dix, `pret.agilepm` et `pret.safe` exclus de `FOURNIES`, l. 14). *(Orchestrateur, moment A, D-271.)*
@@ -531,3 +532,6 @@ table entière et vérifie qu'aucun texte ancien des huit lignes ne reste dans u
   sur la tête et ajoutés : `tests/integration/sm06-changement-version.test.ts` l. 175, `tests/unit-web/e-methode-mots.test.ts` l. 193-194
   et 259, filtre de `plusRecente` (`tests/unit/bibliotheque-registre-documents.test.ts` l. 31) ; demande 6 (guide). Réécrite après la
   perte de la machine de travail. Rien n'est construit. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-24 — **coordination, moment A de D-271, corrections de la relecture indépendante** (tête `90f5d511e`) : réserve m9 faite
+  (CH-219 : « aucun `.json` existant changé ; dix lignes ajoutées à `ECARTS.md` »), au registre aussi ; le reste du lot est relu sans
+  autre réserve (tables communes identiques, lignes des dix sources et de CH-219 exactes). *(Orchestrateur, moment A, D-271.)*
