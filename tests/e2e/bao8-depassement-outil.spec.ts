@@ -6,6 +6,9 @@
  * - payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle (« revenue : traitée pour 500 € ») ;
  * - export relu (cause, coût en nombre, origine, « vu ») ;
  * - projet en équipe : un compte qui ne lit pas la ligne ne voit ni la ligne ni sa cause.
+ * Relance 2 de 4a (D-271, réponse 15) : exemple 15 — « vu » pour 500 €, avoir saisi dans la fiche de la ligne (payé
+ * 5 900 €), payé remonté (6 300 €) → alerte de 300 €, « nouveau : le précédent, traité pour 500 €, a disparu » ; l'historique
+ * de la ligne montre le « vu », la somme d'avant et « Dépassement disparu ».
  * Méthode : l'exemple du budget (cause facultative par défaut). Valeurs écrites à la main.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -136,5 +139,53 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   await expect(page.locator('main, body').first()).not.toContainText('Licences ajoutées');
   await expect(page.locator('body')).not.toContainText('« Licences »');
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await app.close();
+});
+
+test('relance 2 — exemple 15 : « vu », avoir, payé remonté → alerte de 300 € ; l’historique de la ligne garde tout', async () => {
+  const s = sandbox();
+  const { app, page } = (await launch(s)) as { app: ElectronApplication; page: Page };
+  page.on('dialog', (d) => void d.accept());
+  await page.getByLabel('Nom de l’espace').fill('Avoir');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Avoir'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const methodKey = await publishMethod(page);
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet avoir', methodKey, fields: {} });
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 } });
+
+  await page.reload();
+  await openProject(page, 'Projet avoir');
+  await ongletProjet(page, 'Budget', { exact: true });
+  const alertes = page.locator('[data-finance="alertes"]');
+  const etat = lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]');
+  await lineRow(page, 'Licences').getByRole('button', { name: 'Marquer vu' }).click();
+  await expect(etat).toHaveText('Dépassement vu');
+
+  // Avoir saisi dans la fiche de la ligne : le dépassement disparaît (la marque est écrite avec la modification).
+  const dialog = page.getByRole('dialog');
+  const saisirPaye = async (montant: string) => {
+    await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
+    await dialog.getByLabel('Montant payé').fill(montant);
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await saisirPaye('5900');
+  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-commande"]')).toHaveCount(0);
+  await expect(alertes).not.toContainText('« Licences »');
+
+  // Payé remonté : nouveau dépassement, alerte pour 300 €.
+  await saisirPaye('6300');
+  await expect(etat).toHaveText(/^Dépassement de 300\s€ — nouveau : le précédent, traité pour 500\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
+  await expect(alertes).toContainText(/« Licences » : payé 6\s300\s€ au-delà du commandé 6\s000\s€ — dépassement de 300\s€/);
+  await lineRow(page, 'Licences').scrollIntoViewIfNeeded();
+  await shot(page, 'bao8-depassement-nouveau', { hideNotifications: true });
+
+  // Historique de la ligne : le « vu », la somme d'avant et la marque, en libellés.
+  await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
+  const historique = dialog.locator('.history-list');
+  await expect(historique).toContainText('Dépassement vu : (vide) → Oui');
+  await expect(historique).toContainText(/Dépassement traité pour : \(vide\) → 500/);
+  await expect(historique).toContainText('Dépassement disparu : (vide) → Oui');
+  await expect(historique).not.toContainText('outil_depassement');
   await app.close();
 });
