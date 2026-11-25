@@ -762,3 +762,8 @@ BAO-12), registre, STATUS, DECISIONS. Rien sous `.github/`. Lecteur OneNote non 
   `describeProjectEvent`) : aides `label` et `value` de `describeItemEvent` (l. 170 et 174) et branche `updated` de
   `describeProjectEvent` (l. 266-268) : une clé de l'outil est nommée par la définition de `budgetToolFields`, jamais la clé technique ;
   rien d'autre, aucune ligne de vos passages. L'essai `tests/unit/gantt-liens-historique-portefeuille.test.ts` est rejoué par BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-25 — **annonce P-6 (D-271, moment A de la relance 2 de 4a, ORCH)** : passage borné **CH-232** de BAO-8 sur
+  `src/renderer/features/projects/history-text.ts` (l. 172 dans `describeItemEvent`, l. 269 dans `describeProjectEvent`) : repli des
+  libellés et des valeurs des clés de l'outil sur `budgetToolFieldDef` quand la version actuelle ne fait plus du type un type
+  budgétaire ; rien d'autre, aucune ligne de vos passages. L'essai `tests/unit/gantt-liens-historique-portefeuille.test.ts` est rejoué
+  par BAO-8. *(Orchestrateur, moment A, D-271.)*
