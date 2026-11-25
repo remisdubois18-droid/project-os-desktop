@@ -457,6 +457,10 @@ export const financeParams = {
    * tous les risques) **sous les droits du compte** : le fichier ne contient que ce que le compte lit. Un seul document
    * pour les deux formats ; dans le classeur, un montant est un nombre au format de la devise du budget, une date une date,
    * un texte reste du texte (D-267, réponse 2). Lecture seule : rien n'est écrit dans l'espace ; jamais captée.
+   * Étape 4d (D-271, réponse 14) : tableau « Dépassements » ; `overrunHistory` vrai : le serveur relit aussi l'historique de
+   * chaque ligne du budget (`history.list`, **sous les droits du compte**) pour y écrire les dépassements passés, leurs
+   * gestes et leurs dates ; absent : l'état présent seulement. L'écran ne le demande que si l'aperçu du droit de lire
+   * l'historique est acquis sans condition.
    */
   'finance.exportBudget': z.strictObject({
     projectId: idSchema,
@@ -464,6 +468,7 @@ export const financeParams = {
     targetPath: z.string().min(1).max(4096),
     overwrite: z.boolean().optional(),
     risks: z.boolean().optional(),
+    overrunHistory: z.boolean().optional(),
   }),
 } as const;
 

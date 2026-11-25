@@ -9,13 +9,13 @@ import { BUDGET_EXPORT_NOTES, sendBudgetExport, type BudgetExportDeps } from '..
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
 
-function deps(risks: 'yes' | 'no' | 'partial') {
+function deps(risks: 'yes' | 'no' | 'partial', history: 'yes' | 'no' | 'partial' = 'no') {
   const asked: string[] = [];
   const sent: unknown[] = [];
   const d: BudgetExportDeps = {
     permissionFor: async (method) => {
       asked.push(method);
-      return method === 'risks.register' ? risks : 'yes';
+      return method === 'risks.register' ? risks : method === 'history.list' ? history : 'yes';
     },
     call: (async (method: string, params: unknown) => {
       sent.push({ method, params });
@@ -27,17 +27,17 @@ function deps(risks: 'yes' | 'no' | 'partial') {
 const args = (withRisks: boolean) => ({ format: 'xlsx' as const, targetPath: '/tmp/b.xlsx', overwrite: false, withRisks });
 
 describe('BAO-8 — envoi de l’export du budget', () => {
-  it('risques non cochés : aucun droit lu, aucune demande des risques', async () => {
+  it('risques non cochés : le droit des risques n’est pas lu, aucune demande des risques ; sans droit d’historique, aucune demande d’historique', async () => {
     const { d, asked, sent } = deps('yes');
     await sendBudgetExport('p1', args(false), d);
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(['history.list']);
     expect(sent).toEqual([{ method: 'finance.exportBudget', params: { projectId: 'p1', format: 'xlsx', targetPath: '/tmp/b.xlsx', overwrite: false } }]);
   });
 
   it('cochés et lus au clic : `risks: true`', async () => {
     const { d, asked, sent } = deps('yes');
     await sendBudgetExport('p1', args(true), d);
-    expect(asked).toEqual(['risks.register']);
+    expect(asked).toEqual(['risks.register', 'history.list']);
     expect((sent[0] as { params: { risks?: boolean } }).params.risks).toBe(true);
   });
 
@@ -47,6 +47,18 @@ describe('BAO-8 — envoi de l’export du budget', () => {
       await sendBudgetExport('p1', args(true), d);
       expect(sent).toHaveLength(1);
       expect((sent[0] as { params: object }).params).not.toHaveProperty('risks');
+    }
+  });
+
+  it('étape 4d : `overrunHistory: true` seulement si l’aperçu du droit history.list, relu au clic, est « yes »', async () => {
+    const yes = deps('no', 'yes');
+    await sendBudgetExport('p1', args(false), yes.d);
+    expect((yes.sent[0] as { params: object }).params).toEqual({ projectId: 'p1', format: 'xlsx', targetPath: '/tmp/b.xlsx', overwrite: false, overrunHistory: true });
+    for (const h of ['no', 'partial'] as const) {
+      const x = deps('yes', h);
+      await sendBudgetExport('p1', args(true), x.d);
+      expect(x.sent).toHaveLength(1);
+      expect((x.sent[0] as { params: object }).params).not.toHaveProperty('overrunHistory');
     }
   });
 

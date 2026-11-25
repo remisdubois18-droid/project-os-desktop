@@ -6,6 +6,9 @@
  * - lectures **par l'API, sous les droits du compte** (`ctx.app.call`) : `projects.get`, `finance.budget`, et seulement
  *   si `risks` est demandé, `risks.register` (tous les risques, un appel par type de risque) ; jamais `computeBudget` en
  *   direct ni `items.list` sans filtre : le fichier ne contient que ce que le compte lit ;
+ * - étape 4d (D-271, réponse 14) : tableau « Dépassements ». Seulement si `overrunHistory` est demandé, l'historique de
+ *   chaque ligne **rendue par `finance.budget`** est lu par `history.list`, toujours par l'API et sous les droits du compte
+ *   (un refus arrête l'export, rien n'est écrit) ; sinon, l'état présent seulement et la phrase. Aucun filtre d'accès ici ;
  * - un seul document (`budgetExportDocument`, noyau) : PDF par le port d'impression du module (BAO-8-D1, CH-159) puis
  *   contrôle `%PDF-` ; classeur par la brique commune `printWorkbook` avec l'option des cellules typées (CH-160), mis en
  *   archive par `ZipWriter` ; écriture par `writeExportFile`. Rien n'est écrit dans l'espace ; aucun événement.
@@ -18,6 +21,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { printWorkbook } from '../../../core/documents/print-workbook';
 import { budgetExportDocument } from '../../../core/finance/budget-export';
+import { budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ModuleContext } from '../types';
@@ -49,10 +53,14 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
       if (t.typeKey !== first.typeKey) risks.push(await ctx.app.call('risks.register', { projectId: p.projectId, typeKey: t.typeKey, scope: 'all' }));
     }
   }
+  // Étape 4d : dépassements des seules lignes du budget lu ; historique lu seulement s'il est demandé (droit vérifié par l'API).
+  const history = p.overrunHistory ? await readOverrunHistory((q) => ctx.app.call('history.list', q), p.projectId, summary.lines) : null;
+  const overruns = budgetOverrunSection(detail.method.definition, summary, history);
   const now = new Date();
   const { doc, typed } = budgetExportDocument({
     summary,
     risks,
+    overruns,
     projectName: detail.project.name,
     projectCode: detail.project.code ?? null,
     today: toIsoDate(now),

@@ -6,6 +6,7 @@
  * origine du coût final estimé et dépassement du payé au-delà du commandé sur chaque ligne. BAO-8, étape 2 : « Exporter… » du budget en PDF ou en Excel
  * (`BudgetExportButton.tsx`). BAO-8, étape 3 : section « Coût des ressources », totaux seulement (`BudgetOutlookResources.tsx`).
  * Relance 1 de 4a (D-271) : état du dépassement du payé, cause, coût et gestes de l'outil sur la ligne (`BudgetOverrunDialog.tsx`).
+ * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
  */
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -14,6 +15,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { permissionFor } from '../../components/permissions';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
+import { BudgetOverrunSection } from './BudgetOverrunSection';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -195,6 +197,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         )}
       </section>
+
+      <BudgetOverrunSection projectId={ctx.project.id} summary={s} def={def} onOpenItem={ctx.openItem} />
 
       <BudgetChart summary={s} />
 

@@ -30,6 +30,7 @@ import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { paidOverrunAlertKind } from './budget-outlook';
+import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, overrunActor, overrunDay, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { formatAmount, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -135,6 +136,11 @@ export interface BudgetExportInput {
   footer: string;
   /** Méthode du projet : type des champs de traitement des risques (date, nombre) ; absente, le traitement reste du texte. */
   method?: MethodDefinition | undefined;
+  /**
+   * Étape 4d (D-271, réponse 14) : dépassements passés et présents des lignes de `summary`, déjà reconstruits sous les droits
+   * du compte (`budgetOverrunSection`) ; sans historique, l'état présent seulement et la phrase. Absent : aucun tableau.
+   */
+  overruns?: BudgetOverrunSection | undefined;
 }
 
 export interface BudgetExportDocument {
@@ -172,6 +178,22 @@ function treatmentCell(type: string | undefined, value: string | undefined): Cel
 }
 
 const counted = (heading: string, n: number) => `${heading} (${n})`;
+
+/** Colonnes du tableau « Dépassements » (étape 4d) : une ligne par geste, une ligne pour un dépassement sans geste. */
+export const OVERRUN_HISTORY_COLUMNS = ['Réf.', 'Objet', 'Apparu le', 'Payé à l’apparition', 'Commandé à l’apparition', 'Dépassement le plus haut', 'Geste', 'Cause', 'Coût du dépassement', 'Somme gardée', 'Geste par', 'Geste le', 'Disparu le', 'Raison'];
+
+/**
+ * « Disparu le » et « Raison » d'un dépassement : clos, la date de la fin et sa raison ; sinon, pour une étape « disparu puis
+ * revenu aux montants du geste », la date de la pose de la marque et « revenu aux montants du geste le JJ/MM/AAAA » (le
+ * dépassement reste le même) ; les autres étapes et l'état présent suivent dans « Raison ».
+ */
+export function overrunEndCells(ep: BudgetOverrunEpisode, presentLabel: string | null): { goneAt: string | null; reason: string } {
+  const fr = (at: string | null) => formatDateFr(overrunDay(at)) || 'date non connue';
+  const steps = ep.steps.map((s) => (s.kind === 'gone_returned' && s.to !== null ? `revenu aux montants du geste le ${fr(s.to)}` : overrunStepText(s)));
+  if (ep.endedAt !== null) return { goneAt: ep.endedAt, reason: [...steps, BUDGET_OVERRUN_END_LABEL[ep.endReason ?? 'mark']].join(' ; ') };
+  const back = [...ep.steps].reverse().find((s) => s.kind === 'gone_returned' || s.kind === 'mark_removed');
+  return { goneAt: back?.from ?? null, reason: [...steps, ...(ep.present ? [overrunPresentText(presentLabel)] : [])].join(' ; ') };
+}
 
 /** Colonnes du dépassement du payé dans le tableau des lignes (D-271). */
 const OVERRUN_COLUMNS = ['Dépassement du commandé', 'Cause du dépassement', 'Coût du dépassement', 'Origine du coût du dépassement', 'Dépassement vu'];
@@ -290,6 +312,32 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null),
       ]),
     });
+
+    // Étape 4d (D-271, réponse 14) : dépassements passés et présents des lignes lues ; sans historique, l'état présent et la phrase.
+    const ov = input.overruns;
+    if (ov) {
+      const lineOf = new Map(s.lines.map((l) => [l.id, l]));
+      const at = (v: string | null): Cell => day(overrunDay(v));
+      const rows: Cell[][] = [];
+      for (const ep of ov.episodes) {
+        const l = lineOf.get(ep.lineId);
+        if (!l) continue;
+        const end = overrunEndCells(ep, ep.present ? paidOverrunLabel(l, plain) : null);
+        const tail = [at(end.goneAt), text(end.reason)];
+        if (!ep.historyRead) {
+          // État présent seulement : cause, coût saisi, « vu » et somme gardée de la ligne lue ; ni date ni auteur.
+          const p = l.paidOverrun!;
+          const gesture = p.causeSource === 'tool' ? BUDGET_OVERRUN_GESTURE_LABEL.cause : p.seen ? BUDGET_OVERRUN_GESTURE_LABEL.seen : null;
+          rows.push([text(ep.ref), text(ep.title), text(null), text(null), text(null), text(null), text(gesture), text(p.causeText), p.entered ? money(p.cost) : text(null), p.lapsed ? text(null) : money(p.treatedFor), text(null), text(null), ...tail]);
+          continue;
+        }
+        const head = [text(ep.ref), text(ep.title), at(ep.appearedAt), money(ep.paidAtAppearance), money(ep.committedAtAppearance), money(ep.highest)];
+        if (ep.gestures.length === 0) rows.push([...head, text(null), text(null), text(null), text(null), text(null), text(null), ...tail]);
+        for (const g of ep.gestures) rows.push([...head, text(BUDGET_OVERRUN_GESTURE_LABEL[g.kind]), text(g.cause), money(g.cost), money(g.treatedFor), text(overrunActor(g.by)), at(g.at), ...tail]);
+      }
+      blocks.push({ heading: counted('Dépassements', ov.episodes.filter((e) => lineOf.has(e.lineId)).length), columns: OVERRUN_HISTORY_COLUMNS, rows });
+      if (ov.notice) blocks.push({ heading: 'Dépassements — historique', columns: ['Message'], rows: [[text(ov.notice)]] });
+    }
 
     const shownKeys = new Set([...measures.map((m) => m.key as string), 'variance_committed', 'variance_actual']);
     const explanations = [...s.explanations.filter((e) => !shownKeys.has(e.key)), ...(o?.explanations ?? [])];
