@@ -93,11 +93,11 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   const committed = page.locator('[data-finance="total-committed"]');
   await expect(committed).toContainText(eur('12 500'));
   await expect(committed).toContainText('1 ligne sans valeur comptée pour 0');
-  await expect(page.locator('[data-finance="total-variance_committed"]')).toContainText('Total prévu − total engagé');
+  await expect(page.locator('[data-finance="total-variance_committed"]')).toContainText('Total prévu − total commandé');
   const alerts = page.locator('[data-finance="alertes"]');
-  await expect(alerts).toContainText('B-1 « Serveurs » : engagé');
+  await expect(alerts).toContainText('B-1 « Serveurs » : commandé');
   await expect(alerts).toContainText('Seuil d’alerte atteint');
-  await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (engagé)');
+  await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (commandé)');
   await expect(page.locator('[data-finance="par-categorie"]')).toContainText('Matériel');
   await shot(page, 'e03-budget');
 
@@ -110,7 +110,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(planned).toContainText(eur('10 000'));
   await expect(planned).toContainText('1 ligne annulée exclue');
-  await expect(alerts).toContainText('Dépassement : le total engagé');
+  await expect(alerts).toContainText('Dépassement : le total commandé');
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-2"]')).toContainText('exclue des totaux');
   await expect(page.locator('[data-finance="par-etat"]')).toContainText('Annulée (exclu des totaux)');
 
@@ -156,7 +156,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await page.getByRole('button', { name: 'Projet chiffré' }).first().click();
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('10 000'));
-  await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : engagé');
+  await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : commandé');
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.getByLabel('Capacité de Alice (j par semaine)')).toHaveValue('5');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité du projet de 5 j');
