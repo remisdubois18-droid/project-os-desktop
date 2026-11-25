@@ -161,7 +161,7 @@ describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () =>
   it('commandé 6 000, payé 6 500 → dépassement calculé 500 €, non expliqué, alerte facultative kind paid_overrun_optional', () => {
     const s = run(method(), [item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'demande', 'Licences')]);
     const l = s.lines[0]!;
-    expect(l.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false, lapsed: false });
+    expect(l.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false, lapsed: false, committedCounted: 6000 });
     expect(s.alerts).toEqual([
       { level: 'warning', itemId: 'id-B-3', kind: 'paid_overrun_optional', message: `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}` },
     ]);
@@ -199,7 +199,7 @@ describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () =>
   it('type sans champ de cause : dépassement montré sur la ligne ET alerte (D-271, réponse 1 : « dans tous les cas il faut une alerte »)', () => {
     const def = method({ quoteAmountField: 'devis', overrunCostField: 'cout_dep' });
     const s = run(def, [item('B-9', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 })]);
-    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false, lapsed: false });
+    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false, lapsed: false, committedCounted: 6000 });
     expect(s.alerts.map((a) => [a.kind, a.itemId])).toEqual([['paid_overrun_optional', 'id-B-9']]);
   });
 
