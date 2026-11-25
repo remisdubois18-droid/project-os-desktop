@@ -1346,6 +1346,14 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   `tests/unit/bao24-valeur-acquise.test.ts`, six essais (CH-230 : « réalisé valorisé … » pour une tâche, « payé … » pour une ligne).
   Demande : que leurs titulaires (BAO-7, BAO-10, BAO-24) alignent ces attentes, ou que la coordination les ouvre à CH-214.
 
+- **BAO-8-D22** (2026-11-25, relance 1 de 4a) : `tests/e2e/fin-b1-cout-references.spec.ts` (FIN-B1, hors CH-214) passe à `473e867f3`,
+  et échoue seul, à chaque rejeu, depuis le commit `9d9d890` de cette relance (il était passé une fois dans un lot, sur `08521ce`) :
+  l. 78, `dialog.getByRole('button', { name: 'Annuler' })` trouve deux boutons (celui de la boîte de commentaire de transition, encore
+  affichée tant que `items.transition` n'a pas répondu, et celui du pied). La transition elle-même réussit (vérifié par l'API et par une
+  capture d'écran : « Approuvée »). Lecture de la session : l'essai clique « Annuler » sans attendre la fin de la transition ; la cause
+  exacte du changement de délai n'est pas trouvée. Demande : examen par le titulaire de l'essai (attente de la fermeture de la boîte de
+  commentaire), ou par la relecture de cette relance si elle trouve un lien avec `items.ts`.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -2264,6 +2272,47 @@ partie seulement :
 - Verts sans changement : `bao-6-graphiques` (unit-web), `ux-portefeuille-priorites`, `ap-t15-data-classes`, `bao4-ra-regles`,
   `portfolio-bench`, `bao-16-portefeuille` (unit et intégration), `baselines-cost`, `bao8-export` (unit et intégration),
   `bao8-depassement-equipe`, les écrans `bao8-*`.
+
+### 2026-11-25 — session BAO-8, relance 1 de 4a, partie 11 (« Mots de l'outil », D-271 réponses 9 à 11) : livrée sur la branche, pas intégrée
+
+**Fait** (les mots seulement, rien d'autre ; noms techniques inchangés) :
+
+- Fichiers de BAO-8 : `budget.ts` (`MEASURE_NAME`, message « montant commandé ou payé sans montant prévu »), `budget-outlook.ts`
+  (explications des restes : « prévu − commandé », « commandé − payé », « ligne commandée au-delà du prévu », « le payé dépasse le
+  commandé », « le prévu et le commandé », « le commandé et le payé » ; commentaire des totaux), `budget-export.ts` et `BudgetTab.tsx`
+  (« Dépassement (commandé, payé) ») ; `config.ts` l. 88-89 et 146 (exception accordée, mots seulement).
+- CH-220 `ModulesEditor.tsx` (« Montant commandé », « Montant payé ») ; CH-221 `fields-help.tsx` (seuil, conditions des transitions,
+  badges « commandé » et « payé », « Commandé : champ… », « Payé : champ… ») ; CH-222 `indicators.ts` (`MEASURE_FR`, message, valeur
+  « prévu … · commandé … · payé … », règle « Projets dont le commandé ou le payé dépasse le prévu ») ; CH-223 `IndicatorsPanel.tsx` ;
+  CH-224 `portfolio-print.ts` (« Budget commandé », « Budget payé ») ; CH-225 `report-values.ts` et guide 15 l. 289 ; CH-226
+  `BaselinesTab.tsx` (« Total commandé », « Total payé ») ; CH-227 `data-classes.ts` et guide 12 l. 580 et 747 ; CH-228 guide 04 l. 59 ;
+  CH-229 `budget-feed.ts` (« Commandé selon les pièces … ; facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont
+  payé : non connu », devise par `procurementCurrency`, montant `actual` inchangé) et `procurement/recommended.ts` l. 60 (« commande ou
+  facture ») ; CH-230 `earned-value.ts` (« réalisé valorisé » pour une tâche et pour un réalisé sans date d'une tâche comptée, « payé »
+  pour une ligne, coût réel « plus le payé des lignes budgétaires », phrases mixtes de la fiche) ; guide 06 l. 111.
+- Essais : nouveau `tests/unit/bao8-mots-outil.test.ts` (rendu, valeur acquise, raccord des pièces, balayage des sources et des guides) ;
+  part unit-web ajoutée à `tests/unit-web/bao8-depassement-outil-ecran.test.ts` (onglet Budget, Studio, aide). CH-214 (e) : liste
+  écrite ci-dessus avant de modifier, puis attentes alignées. `bao8-cout-final`, `bao8-prevision`, `bao8-budget-complet.spec` recalés.
+
+**Commandes et résultats réels**
+
+- Rouge d'abord : `npx vitest run tests/unit/bao8-mots-outil.test.ts` avant les changements : « 9 failed (9) » (sortie gardée) ; après :
+  « 9 passed (9) ». Part unit-web : 13/13 ; rouge prouvé par deux mutations (rôle du Studio, mots de l'aide).
+- Rejeu CH-214 après alignement : `finance` (unit 22/22, intégration 7/7), `imports-saved-mappings` 7/7, `ux-comprendre-les-champs` 14/14,
+  `coord-d268-relance2-budget` 10/10, `coord-d268-relance4-budget` 6/6, `coord-d268-relance5-budget` 11/11, `bao8-cout-final` 31/31,
+  `bao8-prevision` 23/23.
+- e2e (après `node scripts/build.mjs`) : 16 e2e du budget, du portefeuille, des références, des marchés, du Studio et de la météo :
+  rouges attendus (`finance`, `risks`, `budget-import`, `bao8-budget-complet`), alignés puis verts (« 6 passed » au rejeu) ; les autres
+  verts. `fin-b1-cout-references` rouge : voir demande BAO-8-D22.
+- Mutations (24) à (34) : toutes tuées ((25) aussi par `portfolio-bench`, (30) par `finance.test.ts`, (31) en quatre formes) ; (31c)
+  survivait au premier tour (commandes et factures de même total dans l'essai) : montant changé, puis tuée.
+- `npm run typecheck`, `npm run lint:boundaries` : conformes. Suite complète `npx vitest run` (rejouée après le remplacement de la
+  machine) : « 10 failed | 1967 passed | 5 skipped » fichiers ; rouges sans rapport : six fichiers du composant OneNote (non construit
+  ici), `ui-sombre-clair-identique` (clone superficiel) ; rouges attendus de chantiers actifs : `bao-7-depuis`, `bao10-raccord-budget`,
+  `bao24-valeur-acquise` (BAO-8-D21). Aucun autre.
+
+**Limites** : `fin-b1-cout-references.spec.ts` rouge depuis `9d9d890` (demande BAO-8-D22) ; les trois essais de chantiers actifs (BAO-7, BAO-10, BAO-24) restent rouges, non modifiés (demande BAO-8-D21). La
+valeur acquise n'est montrée nulle part (étape 2 de BAO-24 non faite) : seul le texte est vérifié.
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
