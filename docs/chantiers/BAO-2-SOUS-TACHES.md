@@ -860,3 +860,11 @@ sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demand
   pas) et branche `updated` de `describeProjectEvent` (l. 266-268) : une clé de l'outil est nommée par la définition de
   `budgetToolFields`, jamais la clé technique ; rien d'autre. Les essais `tests/unit-web/bao2-historique.test.ts` et ceux de la lecture
   des éléments sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-25 — **annonce P-6 (D-271, moment A de la relance 2 de 4a, ORCH)** : deux passages bornés nouveaux de BAO-8. **CH-231** sur
+  `src/backend/modules/core/items.ts` : `readItem` (l. 156) relit avec une aide de lecture de BAO-8, `budgetToolReadFields`, au lieu de
+  `budgetToolFields` (bornes non appliquées à la lecture ; clés de l'outil bien typées tolérées sous un bloc Finance mal formé), et son
+  import (l. 25) ; `update` (l. 318) inchangé ; ni `create`, ni le contrat `Item`, ni la méthode `items.update`. **CH-232** sur
+  `src/renderer/features/projects/history-text.ts` (l. 172 dans `describeItemEvent`, l. 269 dans `describeProjectEvent`) : repli des
+  libellés et des valeurs des clés de l'outil sur `budgetToolFieldDef` quand la version actuelle ne fait plus du type un type budgétaire ;
+  rien d'autre, aucune ligne de vos passages. Les essais `tests/unit-web/bao2-historique.test.ts` et ceux de la lecture des éléments sont
+  rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
