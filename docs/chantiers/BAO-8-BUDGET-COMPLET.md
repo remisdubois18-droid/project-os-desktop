@@ -1360,6 +1360,13 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   exacte du changement de délai n'est pas trouvée. Demande : examen par le titulaire de l'essai (attente de la fermeture de la boîte de
   commentaire), ou par la relecture de cette relance si elle trouve un lien avec `items.ts`.
 
+- **BAO-8-D23** (2026-11-25, relance 3 de 4a ; écart d'écriture, pas une règle) : la question 18 de D-271, et la fiche après elle
+  (sources et point 1 de la relance 3), disent « un avoir partiel ramène le payé à 6 400 € : il reste 100 € de dépassement » et « alerte
+  de 100 € ». Avec un commandé de 6 000 €, un payé de 6 400 € laisse **400 €** ; 100 € correspond à un payé de 6 100 €. La règle répondue
+  (« seul le retour aux montants exacts du « vu » est reconnu ») ne dépend pas de ce chiffre : le code donne l'alerte du dépassement
+  calculé (400 € à 6 000 / 6 400 ; 100 € à 6 000 / 6 100), et les essais portent les deux lectures. Demande : corriger l'exemple dans la
+  fiche (et le dire au propriétaire si la coordination le juge utile). Rien n'est tranché par la session.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -2468,6 +2475,72 @@ entiers). Inscriptions au § 8 de `docs/CONTRACTS.md` (point 10) laissées à la
   inverse (6 200 / 6 700) ; R3 : droits du retrait par un appelant interne ; R4 : l. 1486 = annulation d'un lot, essai import puis
   annulation ; R5 : `committedCounted` obligatoire, `gone` et `lapsed` déjà inscrits ; R6 : « revenu aux montants du geste », colonnes de
   l'export ; R7 : numéros recalés ou relus par la session ; R8 : mutation (67) distincte de (63) ; mutations (72) à (75). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-25 — session BAO-8, relance 3 de 4a (D-271, réponses 17 et 18 ; m1 à m3 ; R1 à R4) : livrée sur la branche, pas intégrée
+
+Partie de `512088418` (tête de `claude/scr-integration`). Commit `d2863be` (noyau, contrat, CH-233 étendu, guide, essais), puis ce
+journal. Ni 4b ni 4c ; 4d suit dans la même session. *(Session BAO-8, relance 3.)*
+
+**Machine** : trouvés prêts `node_modules`, Electron (`node_modules/electron/dist`), `build/one` (`linux-x64`, `win32-x64`),
+`build/access` (les deux `.jar`), Bubblewrap (`/usr/bin/bwrap`, 0.9.0) ; rien installé.
+
+**Fait, point par point** (section « Étape 4a, relance 3 ») :
+
+1. Réponse 17 — sixième clé `outil_depassement_commande` (« Commandé au geste », `number`, `min: 0`, `BUDGET_LINE_TOOL_FIELDS.committed`),
+   ajoutée à la liste unique des définitions : clés réservées, lecture et écriture, migration, historique et Journal la prennent sans
+   changement de leur code (vérifié par les essais qui parcourent la constante). `linePaidOverrun` rend `committedCounted` (vide compté
+   0), rien d'autre n'y change (`lapsed` reste « marque posée »). `paidOverrunGesture` écrit le commandé compté à chaque geste (« vu »
+   comme cause). `paidOverrunGoneMark` rend désormais **les valeurs à écrire** : inchangées, marque ajoutée, ou marque **retirée** (clé
+   absente, jamais `null`) quand, sous la marque, avec un commandé au geste gardé, le correctif change le payé ou le commandé et ramène
+   la ligne au commandé du geste **et** à la somme gardée, au centime ; mêmes conditions que la pose (clé non envoyée par le correctif,
+   m5, geste lu brut après le correctif, m6). `items.ts` (CH-233 étendu, même ligne, l. 324) prend ces valeurs telles quelles : même
+   transaction, même écriture, même événement, même contrôle des droits. Jamais à la lecture.
+2. Réponse 18 et R1, R2 — couverts par la même règle (aucun code de plus) : 6 000 / 6 100 après l'erreur → marque gardée, alerte ;
+   5 900 puis 6 300 puis 6 500 → marque retirée, plus d'alerte ; 6 200 / 6 700 sous la marque → marque gardée. Geste sans commandé
+   gardé (ligne d'avant cette relance) : marque gardée, alerte (choix prudent de la fiche).
+3. Essais manquants de la relance 2 — m1 (contrôle du service par un appelant interne), m2 (geste et montant dans le même correctif),
+   m3 (cause d'un ancien champ sous la marque) : écrits, code inchangé. **m1 et R3** : l'appelant interne est `imports.execute`, pour un
+   compte qui lit les lignes, lit et écrit les imports, et n'écrit aucune ligne ; aucun contrôle de l'import ne refuse avant :
+   `items.update` est atteint, et c'est son contrôle (`authorizeServiceWrite`) qui refuse — prouvé par les deux mutations « contrôle
+   sauté quand la marque est posée / retirée », tuées par ces deux essais seulement.
+4. Guide 06 (paragraphe du dépassement) : la phrase de la fiche, plus « l'outil garde avec chaque cause ou chaque « vu » le commandé
+   du moment (« Commandé au geste » dans l'historique) ».
+5. Contrat `finance.ts` (seul titulaire) : `BUDGET_LINE_TOOL_FIELDS.committed`, `BudgetLine.paidOverrun.committedCounted` (obligatoire),
+   commentaire du bloc complété ; aucune méthode d'API nouvelle ; `exactReturn` non ajouté.
+
+**Écart signalé, pas tranché** (demande BAO-8-D23) : la question 18 dit « payé à 6 400 € : il reste 100 € » ; à 6 000 / 6 400 le
+dépassement calculé est 400 €. La règle répondue est appliquée telle quelle ; les essais portent 6 100 € (alerte de 100 €) et 6 400 €
+(alerte de 400 €).
+
+**Fichiers** : `src/core/contracts/api/finance.ts` ; `src/core/finance/budget-outlook.ts` ; `src/backend/modules/core/items.ts`
+(CH-233 étendu : une ligne et son commentaire) ; `docs/guide/06-risques-budget.md` ; essais `tests/unit/bao8-depassement-outil.test.ts`,
+`tests/unit/bao8-cout-final.test.ts` (champ `committedCounted`), `tests/integration/bao8-depassement-outil-equipe.test.ts`. La boîte
+(`BudgetOverrunDialog.tsx`) n'est pas modifiée : elle écrit ce que rend `paidOverrunGesture`.
+
+**Commandes et résultats réels**
+
+- Rouges d'abord (sorties gardées), essais nouveaux joués sur une copie de `512088418` : `npx vitest run tests/unit/bao8-depassement-outil.test.ts
+  tests/unit/bao8-cout-final.test.ts` « 56 failed | 67 passed (123) » ; `npx vitest run tests/integration/bao8-depassement-outil-equipe.test.ts`
+  « 11 failed | 21 passed (32) ». À dire : m1 et R3 y sont rouges parce que la base refuse la clé nouvelle écrite par leur préparation,
+  pas par un défaut des droits (le code livré était juste, comme la relecture le dit) ; leur preuve est la mutation, ci-dessous.
+- Verts : unitaire « 123 passed (123) » (deux fichiers) ; intégration « 32 passed (32) ».
+- Mutations, chacune dans une copie jetée de l'arbre, essais unitaires ou d'intégration de BAO-8 : **24 formes, toutes tuées** — 63, 64,
+  65, 66a (« vu »), 66b (cause), 66c (non remis à jour), 66d (vide non compté 0), 67 × 5 (cause, coût, « vu », somme, commandé au
+  geste), 69a (retrait hors de l'écriture de la modification), 69b (retrait à la lecture), 70, 71 (marque à `null`), 71b (`items.ts`
+  qui fusionne encore), 72, 73, m1, R3, m2, m3.
+- Rejeu (168 fichiers : `bao8-*`, `bao2-historique`, `gantt-liens-historique-portefeuille`, `code-journal-libelles`,
+  `w4-1-journal-detail-libelles`, `sm06-changement-version`, `migration-traits`, `portfolio*`, `bao-16-*`, `acces-fuites-listes`,
+  `acces-fuites-balayage-complet`, `aud-3-trous`, `imports-*`, `sync-*`, `copies-*`, `items*`, `coord-d268*`, en unit, unit-web et
+  intégration) : « Test Files 166 passed | 2 skipped (168) », « Tests 1734 passed | 1 expected fail | 32 skipped (1767) ».
+- e2e après `node scripts/build.mjs` (« Build terminé ») : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao8-depassement-outil.spec.ts --trace off` « 2 passed (15.5s) ».
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+
+**Limites** : celles de la fiche (lignes d'avant cette relance sans commandé gardé : alerte jusqu'à un geste ; poste resté à une
+version plus ancienne : il ne relit plus une ligne qui porte la sixième clé et ne retire pas la marque) ; le retour exact n'est pas
+essayé par le rejeu de la synchronisation (la pose l'est depuis la relance 2, même chemin) ; suite complète `npx vitest run` non
+rejouée en entier (rejeu ciblé ci-dessus). Inscriptions au § 8 de `docs/CONTRACTS.md` laissées à la coordination. Rien d'intégré.
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
