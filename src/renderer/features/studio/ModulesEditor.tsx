@@ -383,7 +383,7 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   <FieldSelect id={fid(...tb, 'quoteAmountField')} label="Montant du devis" value={cfg.quoteAmountField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'quoteAmountField', k))} />
                   <FieldSelect id={fid(...tb, 'forecastField')} label="Coût final estimé saisi" value={cfg.forecastField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'forecastField', k))} />
                   {/* BAO-8, relance 1 de 4a (D-271, CH-216) : la cause et le coût du dépassement s'écrivent dans l'outil (onglet Budget) ;
-                      la méthode dit seulement si la cause est obligatoire. Anciennes clés montrées, lues en repli, gardées à la réédition. */}
+                      la méthode dit seulement si la cause est obligatoire. Anciens champs désignés montrés, lus en repli, gardés à la réédition. */}
                   <label className="checkbox studio-check">
                     <input type="checkbox" id={fid(...tb, 'overrunCauseRequired')} checked={cfg.overrunCauseRequired === true} onChange={(e) => setBudgetType(i, withOptional(cfg, 'overrunCauseRequired', e.target.checked || undefined))} />
                     Cause du dépassement obligatoire
