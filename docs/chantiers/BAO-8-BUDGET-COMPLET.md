@@ -119,6 +119,7 @@
 - `src/renderer/features/finance/BudgetOutlook*.tsx`
 - `src/renderer/features/finance/BudgetExport*.tsx`
 - `src/renderer/features/finance/BudgetOverrun*.tsx` (relance 1 de 4a, D-271). *(Orchestrateur, moment A, D-271.)*
+- `src/core/finance/budget-overrun*.ts` (étape 4d, D-271, réponse 14). *(Orchestrateur, moment A, D-271.)*
 - `tests/unit/bao8-*.test.ts`
 - `tests/integration/bao8-*.test.ts`
 - `tests/unit-web/bao8-*.test.ts`
@@ -1068,6 +1069,8 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
     *(Orchestrateur, moment A, D-269 et D-270.)*
 - **Dépendances** : après 4a intégrée (la somme des coûts finaux vient de 4a). Le budget complet d'un lecteur partiel dépendra de la
   correction de BAO-8-D12 par la coordination (zone `access`, non attribuée à BAO-8). *(Orchestrateur, moment A, D-269 et D-270.)*
+  Ajout du 2026-11-25 (D-271, réponse 14) : 4b vient aussi **après la relance 2 de 4a et l'étape 4d** intégrées (mêmes fichiers d'écran
+  et d'export, `BudgetTab.tsx` et `budget-export.ts` : une seule session à la fois). *(Orchestrateur, moment A, D-271.)*
 
 #### Sous-étape 4c — plusieurs années, répartition prévue, réel par année
 
@@ -1110,6 +1113,7 @@ Trois sous-étapes, **dans cet ordre** (mêmes fichiers, `budget-outlook.ts` en 
   **CH-179, à résoudre, non attribué**, après le **moment C** de COORD-FUITES-D268 (relances 1 et 2 relues, vérifiées et intégrées ;
   elles touchent ces zones). D'ici là,
   4c livre le calcul pur prêt à recevoir les dates et l'écran « en attendant ». *(Orchestrateur, moment A, D-269 et D-270.)*
+  Ajout du 2026-11-25 (D-271, réponse 14) : 4c vient donc aussi **après l'étape 4d** (par 4b ; mêmes fichiers d'écran et d'export). *(Orchestrateur, moment A, D-271.)*
 
 ### Règles de la session (étape 4, toutes sous-étapes)
 
@@ -2348,6 +2352,17 @@ valeur acquise n'est montrée nulle part (étape 2 de BAO-24 non faite) : seul l
   mutations (35) à (48). Questions 21 (espace des dépassements) et 22 (payé qui redescend puis remonte) au propriétaire. Annonces P-6
   écrites aux journaux de BAO-2 (CH-231, CH-232) et de GANTT-LIENS (CH-232). *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-25 — coordination, moment A de D-271 : réponses 14 et 15 appliquées (tête `7f7beac78`)
+
+- Réponse 15 (question 22, « Alerte pour 300 € ») : point 3 de la relance 2 réécrit : marque « dépassement disparu »
+  (`outil_depassement_disparu`) écrite par l'outil dans `items.update`, dans la même opération que la modification de la ligne et sous
+  le droit de celui qui la modifie (passage CH-233) ; la marque suffit, la clé « commandé au geste » est retirée ; relais et rejeu la
+  recalculent ou la portent ; tous les postes à la même version (limite et phrase du guide) ; mutations (39) à (50) reprises. *(Orchestrateur, moment A, D-271.)*
+- Réponse 14 (question 21, « Oui, tout de suite ») : section « Étape 4d — espace des dépassements », niveau 3, après la relance 2 et
+  avant 4b et 4c (dépendances de 4b et 4c complétées) ; choix de la coordination (règle des fuites) : un compte sans historique voit
+  l'état présent seulement ; aucun passage nouveau ; mutations (51) à (60). Questions 21 et 22 marquées répondues. Annonce P-6 écrite au
+  journal de BAO-2 (CH-233). *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -3434,5 +3449,146 @@ Ajouts seulement, sans modifier une ligne existante ; aucune méthode d'API nouv
 - **Dépendances** : après la relance 1 intégrée (`0b6ecec9a`) ; **avant 4d, puis 4b et 4c** (mêmes fichiers, une seule session à la
   fois) ; la seconde
   moitié du portefeuille (CH-169, CH-171, CH-172) reste à son moment A, COORD-FUITES-D268 étant clos. *(Orchestrateur, moment A, D-271.)*
+- Fin : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`, `npm run lint:boundaries`,
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`. *(Orchestrateur, moment A, D-271.)*
+
+## Étape 4d — espace des dépassements (D-271, réponse 14, moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. Arbre lu : branche `moment-a-bao8-r2`, tête
+`7f7beac78` (relance 1 de 4a intégrée ; relance 2 écrite, pas construite ; ligne D-271 avec les réponses 14 et 15). **Le constat vaut sur
+`7f7beac78`** : chaque numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
+
+- **Niveau du modèle** : **niveau 3, effort élevé** (consigne de la coordination). Raison : lecture de l'historique des lignes sous les
+  droits de chaque compte (historique, ligne, lecteur partiel), reconstruction des dépassements passés, même contenu dans un fichier
+  exporté ; une fuite y dirait l'existence ou la cause d'une ligne non lue. *(Orchestrateur, moment A, D-271.)*
+- **UC** : UC-18 (dépassements et justifications), UC-37 (historique relu), UC-08 (lecture selon les droits), UC-17 en lecture (export
+  du budget). Aucun UC clos. *(Orchestrateur, moment A, D-271.)*
+- **Ordre** : **après la relance 2 de 4a** (la marque « dépassement disparu » et la lecture des clés de l'outil) et **avant 4b et 4c**
+  (mêmes fichiers d'écran et d'export : `BudgetTab.tsx`, `budget-export.ts`, une seule session à la fois). *(Orchestrateur, moment A, D-271.)*
+
+### Sources
+
+- **D-271, réponse 14** (question 21 de cette fiche, mot pour mot dans D-271) : « Oui, tout de suite » (option décrite : « Elle passe
+  avant le budget complet (4b) et la répartition par année (4c). »). La question décrivait : « dans l'onglet Budget, une section
+  « Dépassements » qui liste chaque dépassement passé ou présent des lignes que le compte lit, avec ses dates, sa cause, son coût, le
+  « vu » et qui l'a fait, et le même contenu dans l'export du budget. […] Rien n'est stocké en plus : tout est relu dans l'historique. » *(Orchestrateur, moment A, D-271.)*
+- **D-271, réponses 12, 13 et 15** : rien n'est effacé de l'historique ; un nouveau dépassement après la disparition du précédent donne une
+  alerte ; marque « dépassement disparu » écrite par l'outil (relance 2, point 3). **Règle des fuites (D-267)** : ne rien révéler. *(Orchestrateur, moment A, D-271.)*
+
+### Constat (vérifié sur `7f7beac78`)
+
+- **Données** : l'événement `created` d'un élément porte ses valeurs de départ (`data.fields`, `src/backend/modules/core/items.ts`
+  l. 286-293) ; chaque `updated` porte l'ancienne et la nouvelle valeur de chaque champ changé (l. 326-331, 347-355), clés de l'outil
+  comprises ; `migrated` et `migration_reverted` de même (`project-migration.ts` l. 268-293). `HistoryEvent` porte `at`, `actorName`,
+  `action`, `changes`, `data` (`src/core/contracts/entities.ts` l. 816-829). Toute l'histoire d'un dépassement (apparition, gestes,
+  disparition, nouveau) se relit donc dans l'historique de la ligne ; rien n'est à stocker en plus. *(Orchestrateur, moment A, D-271.)*
+- **Lecture** : `history.list` (`src/core/contracts/api/core.ts` l. 584-600 : `projectId`, `entityId`, `kinds`, `limit` jusqu'à 1 000,
+  `beforeSeq`) ; droit « Lire l'historique » (`src/core/access/catalog.ts` l. 289 : projet, sinon élément) ; filtre par événement
+  (`src/backend/modules/access/service.ts` l. 2809-2855) : un événement n'est rendu que si le compte lit l'élément ; sans lecture de tout
+  le projet, il est **réduit** (`reduceObjectEvents`). Le droit de lire le budget et celui de lire l'historique sont distincts : un compte
+  peut lire les lignes sans lire leur historique. *(Orchestrateur, moment A, D-271.)*
+- **Précédents à suivre** : l'écran demande le droit **avant** l'appel, sans refus inscrit (`callIfAllowed`, `decisionFor`,
+  `src/renderer/components/permissions.ts` l. 70-85 ; `src/renderer/features/reminders/activity-data.ts` l. 110-117) ; l'export du tableau
+  de bord lit l'historique par l'API, sous les droits du compte, seulement si la section est demandée après que le bouton a vérifié le
+  droit (`src/backend/modules/documents/bao16-dashboard.ts` l. 53 ; `src/renderer/components/print/DashboardExportButton.tsx` l. 21-31). *(Orchestrateur, moment A, D-271.)*
+- **Budget d'un lecteur partiel** : `finance.budget` rend les seules lignes que le compte lit (D12) ; l'export du budget lit par l'API,
+  sous les droits du compte (`src/backend/modules/finance/budget-export.ts` l. 1-11, 42-43). *(Orchestrateur, moment A, D-271.)*
+
+### Résultats attendus
+
+- **Section « Dépassements »** de l'onglet Budget, sous les alertes : pour chaque ligne du budget **que le compte lit** (les lignes de
+  `finance.budget`, jamais une autre), chaque dépassement **passé ou présent** : date d'apparition ; payé et commandé à l'apparition ;
+  dépassement le plus haut ; chaque geste (cause écrite, « vu », coût saisi) avec sa date, **qui l'a fait** (`actorName` de l'événement)
+  et la somme gardée ; date de disparition et sa raison (« commande relevée », « payé baissé », « ligne annulée ») ou « présent » ; un
+  dépassement **présent** dit aussi son état d'aujourd'hui (« à expliquer », « de N € », « expliqué », « vu », « revenue »), par la même
+  aide que la ligne (`paidOverrunLabel`). Toutes les causes successives restent listées (réponse 12 : rien n'est effacé). Ordre : par
+  référence de ligne, puis par date. Aucun total sur des lignes non lues. *(Orchestrateur, moment A, D-271.)*
+- Exemple de la réponse 14 : « LB-3 « Licences » — dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 €
+  le 03/03/2026 par le compte A, disparu le 10/04/2026 (commande relevée) ; dépassement apparu le 02/05/2026 (payé 7 300 €, commandé
+  7 000 €), cause « Frais de port » le 05/05/2026 par le compte B, présent : expliqué ». *(Orchestrateur, moment A, D-271.)*
+- **Choix de la coordination, règle des fuites (D-267)** : un compte qui lit le budget mais **pas l'historique** de la ligne ne voit que
+  **l'état présent** (le dépassement d'aujourd'hui, sa cause et son « vu », données de la ligne qu'il lit), sans dates, sans gestes passés,
+  avec la phrase « L'historique des dépassements n'est pas montré : votre compte ne lit pas l'historique de ce projet. » ; un droit
+  d'historique **sous condition** (aperçu `partial`) est traité de même (aucun appel qui pourrait être refusé) ; **rien d'une ligne qu'il
+  ne lit pas, ni son existence** (ni ligne, ni nombre, ni phrase qui la suppose). *(Orchestrateur, moment A, D-271.)*
+- **Lecture** : l'écran lit le droit par `decisionFor('history.list', projectId)` ; seulement à `yes`, il lit, pour chaque ligne du budget,
+  `history.list({ projectId, entityId, kinds: ['item'], limit: 1000 })`, page après page par `beforeSeq` ; aucun appel sinon, donc aucun
+  refus inscrit. Rien n'est écrit ; aucune méthode d'API nouvelle ; aucun filtre d'accès nouveau : les événements sont ceux que le filtre
+  existant rend au compte. *(Orchestrateur, moment A, D-271.)*
+- **Reconstruction** : une aide pure de BAO-8, `budgetOverrunEpisodes(def, cfgs, line, events)` (fichier nouveau
+  `src/core/finance/budget-overruns.ts`), rejoue les événements d'une ligne dans l'ordre (`seq`) à partir des valeurs de `created` : un
+  dépassement **apparaît** quand payé > commandé (vide compté 0) d'une ligne non annulée, **disparaît** quand ce n'est plus vrai (par les
+  montants, ou par la marque de la relance 2), **revient** comme dépassement nouveau ensuite ; les gestes sont les changements des clés de
+  l'outil pendant le dépassement ; mêmes règles que `linePaidOverrun` (aucun second calcul du dépassement : l'aide de la relance 1 est
+  appelée sur les valeurs reconstruites). Les champs du commandé et du payé sont ceux de la version **actuelle** de la méthode. *(Orchestrateur, moment A, D-271.)*
+- **Export du budget** (PDF et Excel) : même contenu, un tableau « Dépassements » après les lignes : une ligne par geste (et une ligne pour
+  un dépassement sans geste), colonnes « Réf. », « Objet », « Apparu le », « Payé à l'apparition », « Commandé à l'apparition »,
+  « Dépassement le plus haut », « Geste », « Cause », « Coût du dépassement », « Somme gardée », « Geste par », « Geste le », « Disparu
+  le », « Raison » ; montants en **cellules nombre** au format de la devise (D-267, réponse 2), dates comme la colonne « Date » existante ;
+  pour un compte sans historique, l'état présent seulement et la même phrase. Paramètre facultatif nouveau de `finance.exportBudget` :
+  `overrunHistory?: boolean`, demandé par le bouton seulement si l'aperçu de `history.list` est `yes` (précédent de l'export du tableau
+  de bord) ; le serveur lit alors l'historique par l'API, sous les droits du compte ; absent : état présent seulement. *(Orchestrateur, moment A, D-271.)*
+- **Guide** (`docs/guide/06-risques-budget.md`, sous « Budget », sous-section nouvelle « Dépassements », exception de BAO-8) : ce que la
+  section montre, ce qu'un compte sans historique voit, le même contenu à l'export. *(Orchestrateur, moment A, D-271.)*
+
+### Fichiers et passages
+
+- **Fichiers attribués (seuls modifiables)** : `src/core/finance/budget-overrun*.ts` (nouveau, ajouté à la liste de la fiche) ;
+  `src/core/finance/budget-export.ts` ; `src/backend/modules/finance/budget-export.ts` ; `src/renderer/features/finance/BudgetTab.tsx` ;
+  `src/renderer/features/finance/BudgetOverrun*.tsx` (section nouvelle) ; `src/renderer/features/finance/BudgetExport*.tsx` (bouton :
+  aperçu du droit et paramètre) ; essais `bao8-*` ; `tests/fixtures/bao8/**` ; cette fiche. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers partagés (ajouts annoncés au journal)** : `src/core/finance/index.ts` (une ligne `export * from './budget-overruns'`) ;
+  `src/renderer/features/finance/finance.css` (classes nouvelles préfixées `finance-overrun-`, comme la relance 1 l'accorde, ici aussi
+  pour la section) ; `docs/guide/06-risques-budget.md` (sous-section nouvelle sous « Budget »). *(Orchestrateur, moment A, D-271.)*
+- **Contrat** `src/core/contracts/api/finance.ts` : BAO-8 seul titulaire ; ajout du paramètre facultatif `overrunHistory` de
+  `finance.exportBudget` (l. 449-455), rien d'autre. *(Orchestrateur, moment A, D-271.)*
+- **Aucun passage nouveau** : aucun fichier d'un autre titulaire n'est touché ; ni `src/core/access/**`, ni
+  `src/backend/modules/access/service.ts`, ni `src/backend/modules/core/history.ts`, ni `src/backend/modules/finance/service.ts` (lus
+  seulement) ; le droit « Lire l'historique » et son filtre restent tels quels. Le numéro CH-234 n'est pas pris. *(Orchestrateur, moment A, D-271.)*
+
+### Essais attendus (rouges d'abord, sortie gardée)
+
+- **Unitaires** (nouveau `tests/unit/bao8-espace-depassements.test.ts`, événements écrits à la main) : apparition, gestes, disparition par
+  commande relevée (exemple 13), par avoir (exemple 15), par la marque seule, par annulation ; dépassement nouveau ensuite ; hausse dans
+  un même dépassement (« revenue ») ; causes successives toutes gardées ; geste attribué à l'auteur de **son** événement ; ligne sans
+  événement `created` lisible (copie) : départ « non connu » ; égalité avec `linePaidOverrun` sur l'état présent ; document d'export :
+  tableau, cellules nombre, « — » où rien n'est connu. *(Orchestrateur, moment A, D-271.)*
+- **Droits** (nouveau `tests/integration/bao8-espace-depassements-droits.test.ts`, projet en équipe) : (1) **compte qui ne lit pas la
+  ligne** : ni la ligne, ni ses gestes, ni un nombre ou une phrase qui la suppose, à l'écran (données de la section) comme à l'export
+  (document égal à celui d'un projet sans cette ligne) ; (2) **compte qui lit le budget sans l'historique** : état présent seulement,
+  la phrase, **aucun appel** `history.list` (aucun refus inscrit au Journal : nombre d'`access_denial` inchangé) ; export avec
+  `overrunHistory: true` demandé quand même : refus, rien d'écrit ; (3) **lecteur partiel** (lit une partie des lignes et l'historique du
+  projet) : seuls ses dépassements, égaux à ceux d'un projet qui ne contiendrait que ses lignes ; aucun événement d'une autre ligne
+  employé ; (4) droit d'historique sous condition (`partial`) : comme (2) ; (5) un compte qui lit tout : l'exemple de la réponse 14
+  complet. *(Orchestrateur, moment A, D-271.)*
+- **unit-web** (nouveau `tests/unit-web/bao8-espace-depassements-ecran.test.ts`) : section, ordre, textes, phrase du compte sans
+  historique, aucun appel quand l'aperçu n'est pas `yes`. *(Orchestrateur, moment A, D-271.)*
+- **e2e sur le produit construit** (nouveau `tests/e2e/bao8-espace-depassements.spec.ts`) : parcours de l'exemple de la réponse 14 dans
+  l'onglet Budget (« vu », commande relevée, nouveau dépassement, cause), la section le montre, l'export Excel le relit ; un second compte
+  sans historique voit l'état présent seulement. *(Orchestrateur, moment A, D-271.)*
+- **Rejoués sans changement** : `bao8-export` (unit et intégration ; colonnes existantes inchangées), `bao8-classeur-egalite`,
+  `acces-fuites-listes`, `acces-fuites-balayage-complet`, `coord-d268-relance2-budget`, les essais `bao-16-*` du tableau de bord
+  (activité). *(Orchestrateur, moment A, D-271.)*
+- **Mutations nommées** (suite des relances de 4a ; toutes à tuer) : (51) une ligne hors de `finance.budget` dans la section ; (52)
+  `history.list` appelé sans aperçu `yes` (un refus s'inscrit) ; (53) `partial` traité comme `yes` ; (54) gestes passés montrés à un compte
+  sans historique ; (55) disparition par avoir non vue (marque seule lue) ; (56) geste attribué à l'auteur du dernier événement ; (57)
+  causes anciennes d'un même dépassement retirées ; (58) montants de l'export en texte ; (59) export avec la section d'un compte sans
+  historique ; (60) nombre de dépassements compté sur toutes les lignes du projet. *(Orchestrateur, moment A, D-271.)*
+
+### Règles, dépendances, contrats
+
+- Mêmes règles que les relances de 4a (point 8 de la relance 1) : aucun rôle ni droit changé, aucun filtre d'accès nouveau, aucune table
+  nouvelle, rien d'écrit par la section ; jamais touchés : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre,
+  `docs/CONTRACTS.md`, `src/core/access/**`, `src/backend/modules/access/service.ts`, `src/backend/modules/finance/service.ts` ; aucune
+  décision métier (un cas non écrit va en question au propriétaire). *(Orchestrateur, moment A, D-271.)*
+- **Limites dites** : les champs du commandé et du payé sont lus dans la version actuelle de la méthode (une migration qui change ces
+  champs rend les dépassements d'avant moins sûrs ; dit sur la section) ; un événement réduit pour un lecteur par objet peut ne pas porter
+  toutes les valeurs (la session constate ce que `reduceObjectEvents` garde d'un événement d'une ligne du budget, et dit « non connu »
+  plutôt que de deviner) ; la section relit l'historique à chaque ouverture de l'onglet (aucune mise en cache). *(Orchestrateur, moment A, D-271.)*
+- **Dépendances** : après la relance 2 de 4a intégrée ; **avant 4b et 4c** (mêmes fichiers d'écran et d'export, une seule session à la
+  fois) ; écrit aussi dans les dépendances de 4b et 4c. *(Orchestrateur, moment A, D-271.)*
+- **Contrats** (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`) : `finance.exportBudget` reçoit `overrunHistory?: boolean`
+  (facultatif ; absent : état présent seulement) ; type du noyau `BudgetOverrunEpisode` (dans `budget-overruns.ts`, pas dans le contrat
+  d'API). *(Orchestrateur, moment A, D-271.)*
 - Fin : journal de la fiche (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`, `npm run lint:boundaries`,
   `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`. *(Orchestrateur, moment A, D-271.)*
