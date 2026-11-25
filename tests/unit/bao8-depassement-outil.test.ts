@@ -16,10 +16,13 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
   budgetExportDocument,
+  budgetToolFieldDef,
   budgetToolFields,
+  budgetToolReadFields,
   computeBudget,
   formatAmount,
   paidOverrunGesture,
+  paidOverrunGoneMark,
   paidOverrunLabel,
   resolveFinanceConfig,
   withRecommendedFinance,
@@ -90,6 +93,7 @@ describe('relance 1 — alerte toujours présente (D-271, réponse 1) et ses deu
       costSource: 'computed',
       treatedFor: null,
       returned: false,
+      lapsed: false,
     });
   });
 
@@ -128,7 +132,7 @@ describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)'
   it('« vu » sur une cause facultative : plus d’alerte, la somme gardée est le dépassement du moment', () => {
     const paid = line(method(), F).lines[0]!.paidOverrun!;
     const patch = paidOverrunGesture(paid, { kind: 'seen' });
-    expect(patch).toEqual({ [T.seen]: true, [T.treated]: 500 });
+    expect(patch).toEqual({ [T.seen]: true, [T.treated]: 500, [T.gone]: null });
     const s = line(method(), { ...F, ...patch });
     expect(alertsOf(s)).toEqual([]);
     expect(s.lines[0]!.paidOverrun).toMatchObject({ seen: true, treatedFor: 500, returned: false, explained: false });
@@ -138,7 +142,7 @@ describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)'
   it('cause écrite dans l’outil : plus d’alerte, cause rendue avec la ligne (sous son droit), coût saisi gardé', () => {
     const paid = line(method(REQUIRED), F).lines[0]!.paidOverrun!;
     const patch = paidOverrunGesture(paid, { kind: 'cause', cause: '  Licences en plus  ', cost: 450 });
-    expect(patch).toEqual({ [T.cause]: 'Licences en plus', [T.cost]: 450, [T.treated]: 500 });
+    expect(patch).toEqual({ [T.cause]: 'Licences en plus', [T.cost]: 450, [T.treated]: 500, [T.gone]: null });
     const s = line(method(REQUIRED), { ...F, ...patch });
     expect(alertsOf(s)).toEqual([]);
     expect(s.lines[0]!.paidOverrun).toMatchObject({ explained: true, causeText: 'Licences en plus', causeSource: 'tool', cost: 450, costSource: 'tool', treatedFor: 500 });
@@ -147,7 +151,7 @@ describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)'
 
   it('cause sans coût : le coût de l’outil est effacé (null), le coût revient au calcul', () => {
     const paid = line(method(), { ...F, [T.cost]: 99 }).lines[0]!.paidOverrun!;
-    expect(paidOverrunGesture(paid, { kind: 'cause', cause: 'x', cost: null })).toEqual({ [T.cause]: 'x', [T.cost]: null, [T.treated]: 500 });
+    expect(paidOverrunGesture(paid, { kind: 'cause', cause: 'x', cost: null })).toEqual({ [T.cause]: 'x', [T.cost]: null, [T.treated]: 500, [T.gone]: null });
   });
 
   it('retour à la hausse : vu pour 500 €, puis payé 6 800 € → alerte de 800 €, « revenue : traitée pour 500 € »', () => {
@@ -171,7 +175,7 @@ describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)'
 
   it('un geste nouveau remet la somme au dépassement du moment', () => {
     const paid = line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 }).lines[0]!.paidOverrun!;
-    expect(paidOverrunGesture(paid, { kind: 'seen' })).toEqual({ [T.seen]: true, [T.treated]: 800 });
+    expect(paidOverrunGesture(paid, { kind: 'seen' })).toEqual({ [T.seen]: true, [T.treated]: 800, [T.gone]: null });
     expect(alertsOf(line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 800 }))).toEqual([]);
   });
 
@@ -266,21 +270,22 @@ describe('relance 1 — anciennes données (réponses 7 et 8) et clés orpheline
 });
 
 describe('relance 1 — clés de l’outil dans la méthode (point 1)', () => {
-  it('budgetToolFields : quatre définitions pour un type budgétaire, aucune pour un autre', () => {
+  it('budgetToolFields : cinq définitions pour un type budgétaire (relance 2 : marque « dépassement disparu »), aucune pour un autre', () => {
     const defs = budgetToolFields(method(), 'ligne_budgetaire');
     expect(defs.map((d) => [d.key, d.type, d.label])).toEqual([
       [T.cause, 'longtext', 'Cause du dépassement'],
       [T.cost, 'number', 'Coût du dépassement'],
       [T.seen, 'boolean', 'Dépassement vu'],
       [T.treated, 'number', 'Dépassement traité pour'],
+      [T.gone, 'boolean', 'Dépassement disparu'],
     ]);
     expect(budgetToolFields(method(), 'tache')).toEqual([]);
   });
 
-  it('budgetToolFields : quatre aussi quand le bloc Finance ne passe plus le contrôle croisé', () => {
+  it('budgetToolFields : cinq aussi quand le bloc Finance ne passe plus le contrôle croisé', () => {
     const def = method({ plannedField: 'inconnu' });
     expect(resolveFinanceConfig(def).issues.length).toBeGreaterThan(0);
-    expect(budgetToolFields(def, 'ligne_budgetaire')).toHaveLength(4);
+    expect(budgetToolFields(def, 'ligne_budgetaire')).toHaveLength(5);
   });
 
   it('budgetToolFields ne lève jamais (bloc mal formé : liste vide ou entrée ignorée)', () => {
@@ -288,7 +293,7 @@ describe('relance 1 — clés de l’outil dans la méthode (point 1)', () => {
     for (const b of [undefined, null, 3, 'x', { budget: 'x' }, { budget: null }, { budget: { types: 'x' } }, { budget: { types: { typeKey: 'ligne_budgetaire' } } }, { budget: { types: [null, 3, { typeKey: 7 }] } }]) {
       expect(budgetToolFields(bad(b), 'ligne_budgetaire')).toEqual([]);
     }
-    expect(budgetToolFields(bad({ budget: { types: [null, { typeKey: 7 }, { typeKey: 'ligne_budgetaire' }] } }), 'ligne_budgetaire')).toHaveLength(4);
+    expect(budgetToolFields(bad({ budget: { types: [null, { typeKey: 7 }, { typeKey: 'ligne_budgetaire' }] } }), 'ligne_budgetaire')).toHaveLength(5);
     expect(budgetToolFields({ ...method(), modules: undefined } as MethodDefinition, 'ligne_budgetaire')).toEqual([]);
   });
 
@@ -363,5 +368,271 @@ describe('relance 1 — export du budget (m1, m7) et du tableau de bord (CH-213)
     const rows = doc.tables.find((t) => t.heading?.startsWith('Alertes du budget'))!.rows;
     expect(rows.map((r) => r[0])).toEqual(['Dépassement du commandé', 'Seuil d’alerte']);
     expect(rows[0]![1]).toBe(OPT(500));
+  });
+});
+
+/* ------------------------------------------------------------------ Relance 2 de 4a (D-271, réponses 12, 13, 15, 16 ; m1, m2, BAO-8-D20) */
+
+/** Correctif appliqué comme `applyFieldPatch` : `null` efface la clé. */
+const patched = (fields: FieldValues, patch: FieldValues): FieldValues => {
+  const out: FieldValues = { ...fields };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete out[k];
+    else out[k] = v;
+  }
+  return out;
+};
+/** Modification de la ligne par `items.update` : correctif, puis marque de l'outil (même ordre que CH-233). */
+const edit = (def: MethodDefinition, before: FieldValues, patch: FieldValues): FieldValues => {
+  const values = patched(before, patch);
+  return { ...values, ...paidOverrunGoneMark(def, 'ligne_budgetaire', before, values, patch) };
+};
+const SEEN500 = { ...F, [T.seen]: true, [T.treated]: 500 };
+const MSG = (n: number, committed: number, paid: number, required = false) =>
+  `LB-3 « Licences » : payé ${money(paid)} au-delà du commandé ${money(committed)} — ${required ? `dépassement à expliquer (${money(n)})` : `dépassement de ${money(n)}`}`;
+
+describe('relance 2 — m1 : coût et somme gardée jamais négatifs', () => {
+  it('définitions d’écriture : coût et somme gardée à min 0 ; les autres sans borne', () => {
+    const defs = budgetToolFields(method(), 'ligne_budgetaire');
+    expect(defs.map((d) => [d.key, d.min])).toEqual([
+      [T.cause, undefined],
+      [T.cost, 0],
+      [T.seen, undefined],
+      [T.treated, 0],
+      [T.gone, undefined],
+    ]);
+  });
+
+  it('aide de lecture : mêmes définitions, sans min (une ligne qui porte déjà −5 se relit)', () => {
+    const defs = budgetToolReadFields(method(), 'ligne_budgetaire');
+    expect(defs.map((d) => d.key)).toEqual([T.cause, T.cost, T.seen, T.treated, T.gone]);
+    expect(defs.every((d) => d.min === undefined)).toBe(true);
+  });
+
+  it('coût négatif lu comme absent : coût calculé (ou ancien champ)', () => {
+    expect(line(method(), { ...F, [T.cost]: -5 }).lines[0]!.paidOverrun).toMatchObject({ cost: 500, entered: false, costSource: 'computed' });
+    expect(line(method({ overrunCostField: 'cout_dep' }), { ...F, [T.cost]: -5, cout_dep: 450 }).lines[0]!.paidOverrun).toMatchObject({ cost: 450, costSource: 'method' });
+  });
+
+  it('somme gardée négative lue comme absente : geste sans somme, non traité, l’alerte reste une fois', () => {
+    const s = line(method(), { ...F, [T.seen]: true, [T.treated]: -1 });
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(500)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ treatedFor: null, returned: false });
+  });
+
+  it('0 reste admis : coût saisi 0 ; somme gardée 0 avec un dépassement plus grand → revenue', () => {
+    expect(line(method(), { ...F, [T.cost]: 0 }).lines[0]!.paidOverrun).toMatchObject({ cost: 0, costSource: 'tool' });
+    expect(line(method(), { ...F, [T.seen]: true, [T.treated]: 0 }).lines[0]!.paidOverrun).toMatchObject({ treatedFor: 0, returned: true });
+  });
+});
+
+describe('relance 2 — m2 : cause de l’ancien champ, « vu » pour 500 €, puis cause rendue obligatoire', () => {
+  it('« vu » vaut sous une cause facultative, puis la méthode rend la cause obligatoire : « dépassement à expliquer (500 €) »', () => {
+    const OLD = { overrunCauseField: 'cause_dep' };
+    const fields = { ...SEEN500, cause_dep: 'Écrite dans l’ancien champ' };
+    expect(alertsOf(line(method(OLD), fields))).toEqual([]);
+    const s = line(method({ ...OLD, ...REQUIRED }), fields);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ causeSource: 'method', seen: false, treatedFor: 500 });
+    expect(alertsOf(s)).toEqual([['paid_overrun', REQ(500)]]);
+  });
+});
+
+describe('relance 2 — marque « dépassement disparu » (réponses 13 et 15) : paidOverrunGoneMark', () => {
+  const mark = (before: FieldValues, patch: FieldValues, def = method()) => paidOverrunGoneMark(def, 'ligne_budgetaire', before, patched(before, patch), patch);
+
+  it('exemple 13 : commande relevée à 7 000 € (plus de dépassement) → marque', () => {
+    expect(mark(SEEN500, { montant_engage: 7000 })).toEqual({ [T.gone]: true });
+  });
+
+  it('exemple 15 : un avoir fait redescendre le payé à 5 900 € → marque ; payé vidé → marque', () => {
+    expect(mark(SEEN500, { montant_realise: 5900 })).toEqual({ [T.gone]: true });
+    expect(mark(SEEN500, { montant_realise: null })).toEqual({ [T.gone]: true });
+    expect(mark(SEEN500, { montant_realise: 6000 })).toEqual({ [T.gone]: true });
+  });
+
+  it('cause de l’outil comme geste : marque de même', () => {
+    expect(mark({ ...F, [T.cause]: 'Licences', [T.treated]: 500 }, { montant_engage: 7000 })).toEqual({ [T.gone]: true });
+  });
+
+  it('pas de disparition → rien : commande relevée en partie, payé qui monte, commande et payé relevés ensemble', () => {
+    expect(mark(SEEN500, { montant_engage: 6200 })).toEqual({});
+    expect(mark(SEEN500, { montant_realise: 6800 })).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 6500, montant_realise: 7000 })).toEqual({});
+  });
+
+  it('rien sans geste, sans somme gardée, avec la marque déjà posée, ou avec la clé envoyée dans le correctif', () => {
+    expect(mark(F, { montant_engage: 7000 })).toEqual({});
+    expect(mark({ ...F, [T.seen]: true }, { montant_engage: 7000 })).toEqual({});
+    expect(mark({ ...SEEN500, [T.treated]: -1 }, { montant_engage: 7000 })).toEqual({});
+    expect(mark({ ...SEEN500, [T.gone]: true }, { montant_engage: 7000 })).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 7000, [T.gone]: null })).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 7000, [T.gone]: false })).toEqual({});
+  });
+
+  it('rien pour un type non budgétaire, un type qui ne suit pas le payé, une configuration refusée', () => {
+    const def = method();
+    expect(paidOverrunGoneMark(def, 'tache', SEEN500, patched(SEEN500, { montant_engage: 7000 }), { montant_engage: 7000 })).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 7000 }, method({}, ['actualField']))).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 7000 }, method({ plannedField: 'inconnu' }))).toEqual({});
+  });
+
+  it('m5 : un correctif qui ne change ni le payé ni le commandé n’écrit rien (titre seul, même valeur, autre champ)', () => {
+    const gone = { ...SEEN500, montant_engage: 7000 }; /* dépassement déjà disparu, sans marque (donnée d'avant cette relance) */
+    expect(mark(gone, {})).toEqual({});
+    expect(mark(gone, { montant_engage: 7000 })).toEqual({});
+    expect(mark(gone, { montant_prevu: 12000 })).toEqual({});
+  });
+
+  it('ne lève jamais (méthode sans bloc Finance, bloc mal formé)', () => {
+    const bad = { ...method(), modules: { finance: { budget: { types: 'x' } } } } as MethodDefinition;
+    expect(mark(SEEN500, { montant_engage: 7000 }, bad)).toEqual({});
+    expect(mark(SEEN500, { montant_engage: 7000 }, { ...method(), modules: undefined } as MethodDefinition)).toEqual({});
+  });
+});
+
+describe('relance 2 — un nouveau dépassement, après la disparition du précédent, donne une alerte', () => {
+  it('exemple 13 : « vu » pour 500 €, commande relevée à 7 000 €, payé 7 300 € → alerte de 300 €, « nouveau »', () => {
+    const def = method();
+    const raised = edit(def, SEEN500, { montant_engage: 7000 });
+    expect(raised[T.gone]).toBe(true);
+    expect(alertsOf(line(def, raised))).toEqual([]);
+    const after = edit(def, raised, { montant_realise: 7300 });
+    const s = line(def, after);
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', MSG(300, 7000, 7300)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ computed: 300, lapsed: true, seen: false, causeText: null, causeSource: null, explained: false, returned: false, treatedFor: 500, costSource: 'computed' });
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement de ${money(300)} — nouveau : le précédent, traité pour ${money(500)}, a disparu ; sa trace reste dans l’historique de la ligne`);
+  });
+
+  it('exemple 15 : même « vu », avoir (payé 5 900 €), puis payé 6 300 € → alerte de 300 €', () => {
+    const def = method();
+    const after = edit(def, edit(def, SEEN500, { montant_realise: 5900 }), { montant_realise: 6300 });
+    expect(after[T.gone]).toBe(true);
+    expect(alertsOf(line(def, after))).toEqual([['paid_overrun_optional', OPT(300)]]);
+  });
+
+  it('cause obligatoire : « à expliquer (300 €) » ; la cause et le coût d’avant ne sont plus montrés', () => {
+    const def = method(REQUIRED);
+    const treated = { ...F, [T.cause]: 'Licences en plus', [T.cost]: 450, [T.treated]: 500 };
+    const after = edit(def, edit(def, treated, { montant_engage: 7000 }), { montant_realise: 7300 });
+    const s = line(def, after);
+    expect(alertsOf(s)).toEqual([['paid_overrun', MSG(300, 7000, 7300, true)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ causeText: null, explained: false, cost: 300, costSource: 'computed', lapsed: true });
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement à expliquer (${money(300)}) — nouveau : le précédent, traité pour ${money(500)}, a disparu ; sa trace reste dans l’historique de la ligne`);
+    expect(after[T.cause]).toBe('Licences en plus');
+  });
+
+  it('les règles confirmées restent : commande relevée en partie (rien) ; payé qui monte (revenue, 800 €) ; commande et payé ensemble (rien)', () => {
+    const def = method();
+    const partial = edit(def, SEEN500, { montant_engage: 6200 });
+    expect([partial[T.gone], alertsOf(line(def, partial))]).toEqual([undefined, []]);
+    const up = edit(def, SEEN500, { montant_realise: 6800 });
+    expect(alertsOf(line(def, up))).toEqual([['paid_overrun_optional', OPT(800)]]);
+    expect(paidOverrunLabel(line(def, up).lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenue : traitée pour ${money(500)}`);
+    const both = edit(def, SEEN500, { montant_engage: 6500, montant_realise: 7000 });
+    expect([both[T.gone], alertsOf(line(def, both))]).toEqual([undefined, []]);
+  });
+
+  it('m6 : geste lu sur les valeurs brutes (« vu », cause rendue obligatoire, commande relevée, cause facultative, nouveau dépassement → alerte)', () => {
+    const optional = method();
+    const required = method(REQUIRED);
+    const raised = edit(required, SEEN500, { montant_engage: 7000 });
+    expect(raised[T.gone]).toBe(true);
+    const after = edit(optional, raised, { montant_realise: 7300 });
+    expect(alertsOf(line(optional, after))).toEqual([['paid_overrun_optional', MSG(300, 7000, 7300)]]);
+  });
+
+  it('réponse 16 : ligne traitée, annulée puis rétablie sans changer les montants → ni marque ni alerte', () => {
+    const def = method();
+    expect(run(def, [item('LB-3', SEEN500, 'annulee')]).alerts.filter((a) => a.kind)).toEqual([]);
+    const back = run(def, [item('LB-3', SEEN500, 'demande')]);
+    expect(alertsOf(back)).toEqual([]);
+    expect(back.lines[0]!.paidOverrun).toMatchObject({ lapsed: false, seen: true });
+  });
+
+  it('marque posée et aucun dépassement : rien n’est montré', () => {
+    expect(line(method(), { ...SEEN500, montant_engage: 7000, [T.gone]: true }).lines[0]!.paidOverrun).toBeNull();
+  });
+
+  it('la marque ne vaut que posée à vrai (false ou absente : le geste vaut)', () => {
+    expect(alertsOf(line(method(), { ...SEEN500, [T.gone]: false }))).toEqual([]);
+  });
+});
+
+describe('relance 2 — geste sur un dépassement nouveau', () => {
+  const def = method();
+  const lapsedFields = { ...F, montant_engage: 7000, montant_realise: 7300, [T.cause]: 'Ancienne', [T.cost]: 450, [T.seen]: true, [T.treated]: 500, [T.gone]: true };
+  const paid = () => line(def, lapsedFields).lines[0]!.paidOverrun!;
+
+  it('« vu » : la marque est remise à vide, la cause et le coût du dépassement disparu aussi ; somme = dépassement du moment', () => {
+    const patch = paidOverrunGesture(paid(), { kind: 'seen' });
+    expect(patch).toEqual({ [T.seen]: true, [T.treated]: 300, [T.gone]: null, [T.cause]: null, [T.cost]: null });
+    const s = line(def, edit(def, lapsedFields, patch));
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ lapsed: false, seen: true, treatedFor: 300, causeText: null });
+  });
+
+  it('cause : la marque et le « vu » du dépassement disparu sont remis à vide', () => {
+    const patch = paidOverrunGesture(paid(), { kind: 'cause', cause: 'Nouvelle', cost: null });
+    expect(patch).toEqual({ [T.cause]: 'Nouvelle', [T.cost]: null, [T.treated]: 300, [T.gone]: null, [T.seen]: null });
+    const s = line(def, edit(def, lapsedFields, patch));
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ lapsed: false, seen: false, causeText: 'Nouvelle', causeSource: 'tool' });
+  });
+
+  it('export : « — » pour la cause et « Dépassement vu » d’un geste qui ne vaut plus', () => {
+    const { doc } = budgetExportDocument({ summary: line(def, lapsedFields), projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f' });
+    const t = doc.tables.find((x) => x.heading?.startsWith('Lignes'))!;
+    const col = (n: string) => t.columns.indexOf(n);
+    expect(t.rows[0]![col('Cause du dépassement')]).toBe('—');
+    expect(t.rows[0]![col('Dépassement vu')]).toBe('—');
+    expect(t.rows[0]![col('Coût du dépassement')]).toBe(money(300));
+    expect(t.rows[0]![col('Dépassement du commandé')]).toContain('nouveau : le précédent, traité pour');
+  });
+});
+
+describe('relance 2 — demande BAO-8-D20 : budgetToolReadFields (lecture tolérante) et budgetToolFieldDef', () => {
+  const withFinance = (finance: unknown) => ({ ...method(), modules: { finance } }) as MethodDefinition;
+  const keys = (defs: { key: string }[]) => defs.map((d) => d.key);
+  const ALL = [T.cause, T.cost, T.seen, T.treated, T.gone];
+
+  it('(a) type budgétaire : les cinq, sans min', () => {
+    expect(keys(budgetToolReadFields(method(), 'ligne_budgetaire'))).toEqual(ALL);
+  });
+
+  it('(b) bloc présent mais mal formé : les cinq sans min, pour tout type, sauf une clé que le type déclare déjà', () => {
+    for (const b of [3, 'x', { budget: 'x' }, { budget: null }, { budget: {} }, { budget: { types: 'x' } }, { budget: { types: { typeKey: 'ligne_budgetaire' } } }, { budget: { types: [null] } }, { budget: { types: [{ typeKey: 7 }] } }]) {
+      const defs = budgetToolReadFields(withFinance(b), 'ligne_budgetaire');
+      expect(keys(defs)).toEqual(ALL);
+      expect(defs.every((d) => d.min === undefined)).toBe(true);
+      expect(keys(budgetToolReadFields(withFinance(b), 'tache'))).toEqual(ALL);
+    }
+    const def = withFinance({ budget: { types: 'x' } });
+    def.objectTypes.find((x) => x.key === 'ligne_budgetaire')!.fields.push({ key: T.seen, label: 'Vu', type: 'boolean' });
+    expect(keys(budgetToolReadFields(def, 'ligne_budgetaire'))).toEqual([T.cause, T.cost, T.treated, T.gone]);
+  });
+
+  it('(c) sinon liste vide : bloc bien formé et type non budgétaire, aucun bloc Finance, bloc sans partie budget', () => {
+    expect(budgetToolReadFields(method(), 'tache')).toEqual([]);
+    expect(budgetToolReadFields({ ...method(), modules: undefined } as MethodDefinition, 'ligne_budgetaire')).toEqual([]);
+    expect(budgetToolReadFields(withFinance({ workload: { period: 'month' } }), 'ligne_budgetaire')).toEqual([]);
+    expect(budgetToolReadFields(undefined, 'ligne_budgetaire')).toEqual([]);
+  });
+
+  it('(b) une entrée mal formée à côté du type : le type reste lisible par (a)', () => {
+    expect(keys(budgetToolReadFields(withFinance({ budget: { types: [null, { typeKey: 'ligne_budgetaire' }] } }), 'ligne_budgetaire'))).toEqual(ALL);
+  });
+
+  it('budgetToolFieldDef : les cinq clés, libellé et type ; une autre clé : undefined', () => {
+    expect(ALL.map((k) => [budgetToolFieldDef(k)?.label, budgetToolFieldDef(k)?.type])).toEqual([
+      ['Cause du dépassement', 'longtext'],
+      ['Coût du dépassement', 'number'],
+      ['Dépassement vu', 'boolean'],
+      ['Dépassement traité pour', 'number'],
+      ['Dépassement disparu', 'boolean'],
+    ]);
+    expect(budgetToolFieldDef('montant_prevu')).toBeUndefined();
+    const d = budgetToolFieldDef(T.cause)!;
+    d.label = 'changé';
+    expect(budgetToolFieldDef(T.cause)!.label).toBe('Cause du dépassement');
   });
 });

@@ -79,7 +79,9 @@ export function estimateSourceLabel(l: BudgetLine): string | null {
 /**
  * État du dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté ; D-271) : « Dépassement à
  * expliquer (N) » (cause obligatoire) ou « Dépassement de N » (facultative) tant qu'il n'est pas traité, suivi de « revenue :
- * traitée pour M » s'il a grandi depuis le geste ; sinon « Dépassement expliqué » ou « Dépassement vu ». N = dépassement calculé.
+ * traitée pour M » s'il a grandi depuis le geste, ou de « nouveau : le précédent, traité pour M, a disparu ; sa trace reste dans
+ * l'historique de la ligne » après la marque « dépassement disparu » (relance 2) ; sinon « Dépassement expliqué » ou
+ * « Dépassement vu ». N = dépassement calculé.
  */
 export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): string | null {
   const o = l.paidOverrun;
@@ -87,6 +89,7 @@ export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): s
   const kind = paidOverrunAlertKind(o);
   if (kind) {
     const head = kind === 'paid_overrun' ? `Dépassement à expliquer (${money(o.computed)})` : `Dépassement de ${money(o.computed)}`;
+    if (o.lapsed && o.treatedFor !== null) return `${head} — nouveau : le précédent, traité pour ${money(o.treatedFor)}, a disparu ; sa trace reste dans l’historique de la ligne`;
     return o.returned && o.treatedFor !== null ? `${head} — revenue : traitée pour ${money(o.treatedFor)}` : head;
   }
   return o.causeSource === 'tool' ? 'Dépassement expliqué' : 'Dépassement vu';
