@@ -56,7 +56,7 @@ export const DATA_CLASSES: readonly DataClassDefinition[] = [
     key: 'project.amounts',
     label: 'Montants',
     noun: 'montants',
-    description: 'les montants prévu, engagé et réalisé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre',
+    description: 'les montants prévu, commandé et payé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre',
   },
 ];
 

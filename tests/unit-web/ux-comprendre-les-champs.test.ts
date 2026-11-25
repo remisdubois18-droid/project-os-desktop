@@ -148,12 +148,13 @@ describe('UI-05 — contenu marqué « exemple », jamais universel', () => {
   const html = renderToStaticMarkup(createElement(HelpPage, { initialPanel: 'champs' }));
   const text = decode(html);
 
-  it('les rubriques demandées sont couvertes : probabilité, impact, prévu/engagé/réalisé, calculés, requis', () => {
+  // BAO-8, relance 1 de 4a (D-271, réponse 9 ; CH-214, CH-216) : « engagé » devient « commandé », « réalisé » devient « payé ».
+  it('les rubriques demandées sont couvertes : probabilité, impact, prévu/commandé/payé, calculés, requis', () => {
     expect(text).toContain('Probabilité');
     expect(text).toContain('Impact');
     expect(text).toContain('Montant prévu');
-    expect(text).toContain('Montant engagé');
-    expect(text).toContain('Montant réalisé');
+    expect(text).toContain('Montant commandé');
+    expect(text).toContain('Montant payé');
     expect(text).toContain('calculé');
     expect(text).toContain('obligatoire');
   });
@@ -212,8 +213,8 @@ describe('UI-05 — « Votre méthode » : labels, descriptions, options et seui
     const h = renderToStaticMarkup(createElement(FieldsHelp, { type: budgetType, method: def }));
     const t = decode(h);
     expect(t).toContain('Prévu : champ « Montant prévu »');
-    expect(t).toContain('Engagé : champ « Montant engagé »');
-    expect(t).toContain('Réalisé : champ « Montant réalisé »');
+    expect(t).toContain('Commandé : champ « Montant engagé »');
+    expect(t).toContain('Payé : champ « Montant réalisé »');
     expect(t).toContain('Seuil d’alerte de votre méthode : 80 % du prévu');
     expect(t).toContain('Enveloppe du projet : champ « Enveloppe du projet »');
     // 90 % n'apparaît que dans le bloc marqué « Exemple », jamais dans « Votre méthode ».

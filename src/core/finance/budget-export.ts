@@ -29,6 +29,7 @@ import { formatDateFr } from '../domain/dates';
 import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
+import { paidOverrunAlertKind } from './budget-outlook';
 import { formatAmount, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -75,17 +76,43 @@ export function estimateSourceLabel(l: BudgetLine): string | null {
   return l.estimateSource ? SOURCE_LABEL[l.estimateSource] : null;
 }
 
-/** Dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté). */
+/**
+ * État du dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté ; D-271) : « Dépassement à
+ * expliquer (N) » (cause obligatoire) ou « Dépassement de N » (facultative) tant qu'il n'est pas traité, suivi de « revenue :
+ * traitée pour M » s'il a grandi depuis le geste ; sinon « Dépassement expliqué » ou « Dépassement vu ». N = dépassement calculé.
+ */
 export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): string | null {
   const o = l.paidOverrun;
   if (!o) return null;
-  const cost = `coût ${money(o.cost)}${o.entered ? ', saisi' : ', calculé'}`;
-  return o.explained ? `Dépassement expliqué (${cost})` : `Dépassement à expliquer (${cost})`;
+  const kind = paidOverrunAlertKind(o);
+  if (kind) {
+    const head = kind === 'paid_overrun' ? `Dépassement à expliquer (${money(o.computed)})` : `Dépassement de ${money(o.computed)}`;
+    return o.returned && o.treatedFor !== null ? `${head} — revenue : traitée pour ${money(o.treatedFor)}` : head;
+  }
+  return o.causeSource === 'tool' ? 'Dépassement expliqué' : 'Dépassement vu';
 }
 
-/** Libellé du niveau d'une alerte du budget dans l'export ; « Dépassement à expliquer » reconnu par `kind`, jamais par le texte. */
+/** Origine du coût du dépassement (colonne texte de l'export, info de l'écran). */
+export const PAID_OVERRUN_COST_SOURCE: Record<NonNullable<BudgetLine['paidOverrun']>['costSource'], string> = {
+  tool: 'Saisi dans l’outil',
+  method: 'Ancien champ',
+  computed: 'Calculé',
+};
+
+/** Info-bulle d'une cause lue dans l'ancien champ de la méthode (D-271, réponse 8). */
+export const PAID_OVERRUN_OLD_CAUSE_HINT = 'cause d’un ancien champ, à confirmer dans l’outil';
+
+/**
+ * Libellé d'une alerte de dépassement du payé, par `kind` (jamais par le texte) : « Dépassement à expliquer » (cause
+ * obligatoire), « Dépassement du commandé » (facultative) ; `null` pour toute autre alerte. Partagé avec l'export du tableau de bord.
+ */
+export function paidOverrunAlertLabel(kind: BudgetAlert['kind']): string | null {
+  return kind === 'paid_overrun' ? 'Dépassement à expliquer' : kind === 'paid_overrun_optional' ? 'Dépassement du commandé' : null;
+}
+
+/** Libellé du niveau d'une alerte du budget dans l'export ; dépassement du payé reconnu par `kind`, jamais par le texte. */
 export function budgetAlertLabel(a: BudgetAlert): string {
-  return a.kind === 'paid_overrun' ? 'Dépassement à expliquer' : a.level === 'danger' ? 'Dépassement' : 'Attention';
+  return paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Attention');
 }
 
 /** La colonne « Année » (écran) ou « Date » (export) des lignes n'a de sens que si une ligne porte une date. */
@@ -142,6 +169,9 @@ function treatmentCell(type: string | undefined, value: string | undefined): Cel
 }
 
 const counted = (heading: string, n: number) => `${heading} (${n})`;
+
+/** Colonnes du dépassement du payé dans le tableau des lignes (D-271). */
+const OVERRUN_COLUMNS = ['Dépassement du commandé', 'Cause du dépassement', 'Coût du dépassement', 'Origine du coût du dépassement', 'Dépassement vu'];
 
 export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocument {
   const s = input.summary;
@@ -234,9 +264,15 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
     const plain = (n: number) => `${formatAmount(n)} ${currency}`;
+    // Relance 1 de 4a (D-271, m1, m7) : état, cause, coût (cellule montant), origine du coût et « vu » ; « — » sur une ligne annulée.
+    const overrunCells = (l: BudgetLine): Cell[] => {
+      const p = l.excluded ? null : l.paidOverrun;
+      if (!p) return OVERRUN_COLUMNS.map(() => text(null));
+      return [text(paidOverrunLabel(l, plain)), text(p.causeText), money(p.cost), text(PAID_OVERRUN_COST_SOURCE[p.costSource]), text(p.seen ? 'Oui' : null)];
+    };
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', 'Dépassement du commandé'] : []), 'Alerte'],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte'],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
@@ -247,8 +283,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         ...(natures ? [text(l.natureLabel)] : []),
         ...lineCols.map((m) => money(l[m.key])),
         ...cols.map((c) => money(l[c.lineKey])),
-        ...(o ? [text(estimateSourceLabel(l)), text(paidOverrunLabel(l, plain))] : []),
-        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'engagé' : 'réalisé')).join(', ')})` : null),
+        ...(o ? [text(estimateSourceLabel(l)), ...overrunCells(l)] : []),
+        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null),
       ]),
     });
 

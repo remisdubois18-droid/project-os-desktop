@@ -577,7 +577,7 @@ de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’ava
 |---|---|
 | **Textes longs** | Le contenu des champs de texte long des éléments envoyés (description, commentaire…), coupé à 1 500 caractères par champ |
 | **Personnes** | Les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs : voir la mise en garde sous le tableau |
-| **Montants** | Les montants prévu, engagé et réalisé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre |
+| **Montants** | Les montants prévu, commandé et payé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre |
 
 **Un nom peut partir sans la case « Personnes ».** Un nom écrit dans le titre d’un élément part toujours : le titre
 fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché. Il en va de même d’un
@@ -744,7 +744,7 @@ pas partir ; **en espace d’équipe, le remplissage n’est pas proposé dans c
 
 **Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
 **Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
-doit calculer (« le reste à engager : prévu moins engagé »). L’assistant ne reçoit que la **structure** du type — la
+doit calculer (« le reste à commander : prévu moins commandé »). L’assistant ne reçoit que la **structure** du type — la
 clé, le libellé et le type de chaque champ — et votre phrase : **aucune valeur, aucun élément, aucun titre**. L’aperçu
 le montre mot pour mot. La formule qu’il rend n’est jamais exécutée telle quelle : Project OS la lit, la fait juger par
 les règles de la méthode (champs connus, pas de calcul en boucle, type calculable) et **calcule son résultat sur ce

@@ -1,0 +1,367 @@
+/**
+ * BAO-8, relance 1 de la sous-étape 4a (D-271 ; UC-18, UC-15, UC-21) — cause, coût et marque « vu » du dépassement du payé
+ * au-delà du commandé, données DE L'OUTIL portées par la ligne. Valeurs écrites À LA MAIN d'après la fiche
+ * (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4a, relance 1 », points 1 à 4) :
+ * - une ligne payée au-delà du commandé est TOUJOURS en alerte, champ de cause désigné ou non (réponse 1) ;
+ * - cause obligatoire (`overrunCauseRequired`) : « dépassement à expliquer (N €) », `paid_overrun`, seul le geste « cause »
+ *   vaut ; facultative (défaut, réponse 4) : « dépassement de N € », `paid_overrun_optional`, la cause ou « vu » valent ;
+ * - un geste garde la somme (payé − commandé du moment) ; l'alerte revient si le dépassement grandit, rien à la baisse
+ *   (réponses 3 et 6) ; un geste sans somme gardée ne vaut pas ;
+ * - ancien champ de cause : lu et montré, mais sans somme gardée l'alerte facultative reste (réponses 7 et 8) ; clé ancienne
+ *   orpheline tolérée et ignorée (réserve r3).
+ */
+import { describe, expect, it } from 'vitest';
+import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary } from '../../src/core/contracts/api/finance';
+import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import {
+  budgetExportDocument,
+  budgetToolFields,
+  computeBudget,
+  formatAmount,
+  paidOverrunGesture,
+  paidOverrunLabel,
+  resolveFinanceConfig,
+  withRecommendedFinance,
+} from '../../src/core/finance';
+import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { dashboardExportPlan, dashboardPrintDocument } from '../../src/core/documents/dashboard-print';
+
+const T = BUDGET_LINE_TOOL_FIELDS;
+const base: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao8.outil', version: '1.0.0' });
+
+const OLD_FIELDS = [
+  { key: 'cout_dep', label: 'Ancien coût', type: 'number' },
+  { key: 'cause_dep', label: 'Ancienne cause', type: 'longtext' },
+] as const;
+
+function method(cfgOver: Record<string, unknown> = {}, drop: string[] = [], withOld = true): MethodDefinition {
+  const def = structuredClone(base);
+  const t = def.objectTypes.find((x) => x.key === 'ligne_budgetaire')!;
+  if (withOld) for (const f of OLD_FIELDS) if (!t.fields.some((x) => x.key === f.key)) t.fields.push({ ...f });
+  const cfg: Record<string, unknown> = { typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', committedField: 'montant_engage', actualField: 'montant_realise', ...cfgOver };
+  for (const k of drop) delete cfg[k];
+  def.modules = { ...def.modules, finance: { budget: { types: [cfg], currency: '€' } } };
+  return def;
+}
+
+function item(ref: string, fields: FieldValues, state: string | null = 'demande', title = 'Licences'): Item {
+  return {
+    id: `id-${ref}`,
+    projectId: 'p',
+    typeKey: 'ligne_budgetaire',
+    ref,
+    title,
+    state,
+    fields,
+    rev: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    createdBy: 't',
+    updatedAt: '2026-01-01T00:00:00Z',
+    updatedBy: 't',
+    deletedAt: null,
+  } as unknown as Item;
+}
+
+const run = (def: MethodDefinition, items: Item[]): BudgetSummary => computeBudget(def, resolveFinanceConfig(def), items, {});
+const money = (n: number) => `${formatAmount(n)} €`;
+const F = { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 };
+const OPT = (n: number, paid = 6000 + n) => `LB-3 « Licences » : payé ${money(paid)} au-delà du commandé ${money(6000)} — dépassement de ${money(n)}`;
+const REQ = (n: number, paid = 6000 + n) => `LB-3 « Licences » : payé ${money(paid)} au-delà du commandé ${money(6000)} — dépassement à expliquer (${money(n)})`;
+const alertsOf = (s: BudgetSummary) => s.alerts.filter((a) => a.itemId === 'id-LB-3').map((a) => [a.kind ?? null, a.message]);
+const line = (def: MethodDefinition, fields: FieldValues) => run(def, [item('LB-3', fields)]);
+const REQUIRED = { overrunCauseRequired: true };
+
+describe('relance 1 — alerte toujours présente (D-271, réponse 1) et ses deux sortes', () => {
+  it('méthode qui ne dit rien (aucun champ de cause, aucune clé) : facultative, alerte « dépassement de 500 € »', () => {
+    const s = line(method({}, [], false), F);
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(500)]]);
+    expect(s.alerts.find((a) => a.itemId === 'id-LB-3')!.level).toBe('warning');
+    expect(s.lines[0]!.paidOverrun).toEqual({
+      computed: 500,
+      cost: 500,
+      entered: false,
+      explained: false,
+      required: false,
+      seen: false,
+      causeText: null,
+      causeSource: null,
+      costSource: 'computed',
+      treatedFor: null,
+      returned: false,
+    });
+  });
+
+  it('cause obligatoire : « dépassement à expliquer (500 €) », kind paid_overrun', () => {
+    const s = line(method(REQUIRED), F);
+    expect(alertsOf(s)).toEqual([['paid_overrun', REQ(500)]]);
+    expect(s.lines[0]!.paidOverrun!.required).toBe(true);
+  });
+
+  it('overrunCauseRequired accepté ; sans effet sur un type qui ne suit pas les deux (aucun dépassement, aucun refus)', () => {
+    expect(resolveFinanceConfig(method(REQUIRED)).issues).toEqual([]);
+    const def = method(REQUIRED, ['actualField']);
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    const s = line(def, F);
+    expect([s.lines[0]!.paidOverrun, alertsOf(s)]).toEqual([null, []]);
+  });
+
+  it('payé égal au commandé : aucun dépassement ; ligne annulée : aucune alerte', () => {
+    expect(alertsOf(line(method(), { ...F, montant_realise: 6000 }))).toEqual([]);
+    expect(run(method(), [item('LB-3', F, 'annulee')]).alerts.filter((a) => a.kind)).toEqual([]);
+  });
+
+  it('le montant du message est le dépassement calculé, pas un coût saisi plus petit ; un coût saisi n’éteint pas l’alerte', () => {
+    const s = line(method(), { ...F, [T.cost]: 120 });
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(500)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ cost: 120, entered: true, costSource: 'tool' });
+  });
+
+  it('titre piégé : une ligne sans dépassement dont le titre contient les deux textes ne reçoit aucune alerte de kind', () => {
+    const s = run(method(), [item('LB-8', { montant_prevu: 100, montant_engage: 50 }, 'demande', 'dépassement de 500 € — dépassement à expliquer (500 €)')]);
+    expect(s.alerts.filter((a) => a.kind)).toEqual([]);
+  });
+});
+
+describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)', () => {
+  it('« vu » sur une cause facultative : plus d’alerte, la somme gardée est le dépassement du moment', () => {
+    const paid = line(method(), F).lines[0]!.paidOverrun!;
+    const patch = paidOverrunGesture(paid, { kind: 'seen' });
+    expect(patch).toEqual({ [T.seen]: true, [T.treated]: 500 });
+    const s = line(method(), { ...F, ...patch });
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ seen: true, treatedFor: 500, returned: false, explained: false });
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe('Dépassement vu');
+  });
+
+  it('cause écrite dans l’outil : plus d’alerte, cause rendue avec la ligne (sous son droit), coût saisi gardé', () => {
+    const paid = line(method(REQUIRED), F).lines[0]!.paidOverrun!;
+    const patch = paidOverrunGesture(paid, { kind: 'cause', cause: '  Licences en plus  ', cost: 450 });
+    expect(patch).toEqual({ [T.cause]: 'Licences en plus', [T.cost]: 450, [T.treated]: 500 });
+    const s = line(method(REQUIRED), { ...F, ...patch });
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ explained: true, causeText: 'Licences en plus', causeSource: 'tool', cost: 450, costSource: 'tool', treatedFor: 500 });
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe('Dépassement expliqué');
+  });
+
+  it('cause sans coût : le coût de l’outil est effacé (null), le coût revient au calcul', () => {
+    const paid = line(method(), { ...F, [T.cost]: 99 }).lines[0]!.paidOverrun!;
+    expect(paidOverrunGesture(paid, { kind: 'cause', cause: 'x', cost: null })).toEqual({ [T.cause]: 'x', [T.cost]: null, [T.treated]: 500 });
+  });
+
+  it('retour à la hausse : vu pour 500 €, puis payé 6 800 € → alerte de 800 €, « revenue : traitée pour 500 € »', () => {
+    const s = line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 });
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(800)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ returned: true, treatedFor: 500 });
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenue : traitée pour ${money(500)}`);
+  });
+
+  it('retour à la hausse aussi pour une cause écrite (obligatoire) : « dépassement à expliquer (800 €) »', () => {
+    const s = line(method(REQUIRED), { ...F, montant_realise: 6800, [T.cause]: 'Licences', [T.treated]: 500 });
+    expect(alertsOf(s)).toEqual([['paid_overrun', REQ(800)]]);
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement à expliquer (${money(800)}) — revenue : traitée pour ${money(500)}`);
+  });
+
+  it('rien à la baisse : vu pour 500 €, puis 300 € → aucune alerte, la somme gardée ne change pas', () => {
+    const s = line(method(), { ...F, montant_realise: 6300, [T.seen]: true, [T.treated]: 500 });
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ computed: 300, treatedFor: 500, returned: false });
+  });
+
+  it('un geste nouveau remet la somme au dépassement du moment', () => {
+    const paid = line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 }).lines[0]!.paidOverrun!;
+    expect(paidOverrunGesture(paid, { kind: 'seen' })).toEqual({ [T.seen]: true, [T.treated]: 800 });
+    expect(alertsOf(line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 800 }))).toEqual([]);
+  });
+
+  it('« vu » sans effet pour une cause obligatoire (même avec une somme gardée), et refusé par l’aide', () => {
+    const s = line(method(REQUIRED), { ...F, [T.seen]: true, [T.treated]: 500 });
+    expect(alertsOf(s)).toEqual([['paid_overrun', REQ(500)]]);
+    expect(s.lines[0]!.paidOverrun!.seen).toBe(false);
+    expect(() => paidOverrunGesture(s.lines[0]!.paidOverrun!, { kind: 'seen' })).toThrow();
+  });
+
+  it('geste de l’outil sans somme gardée (écrit par un autre chemin) : ne vaut pas, alerte gardée', () => {
+    expect(alertsOf(line(method(), { ...F, [T.seen]: true }))).toEqual([['paid_overrun_optional', OPT(500)]]);
+    expect(alertsOf(line(method(), { ...F, [T.cause]: 'Écrite ailleurs' }))).toEqual([['paid_overrun_optional', OPT(500)]]);
+  });
+
+  it('cause faite d’espaces : refusée par l’aide, et ne vaut pas à la lecture', () => {
+    const paid = line(method(), F).lines[0]!.paidOverrun!;
+    expect(() => paidOverrunGesture(paid, { kind: 'cause', cause: '   ', cost: null })).toThrow();
+    expect(alertsOf(line(method(), { ...F, [T.cause]: '  ', [T.treated]: 500 }))).toEqual([['paid_overrun_optional', OPT(500)]]);
+  });
+});
+
+describe('relance 1 — anciennes données (réponses 7 et 8) et clés orphelines (r3)', () => {
+  const OLD = { overrunCauseField: 'cause_dep', overrunCostField: 'cout_dep' };
+
+  it('ancienne méthode qui désigne le champ de cause : facultative ; cause lue et montrée ; sans somme gardée l’alerte reste', () => {
+    const s = line(method(OLD), { ...F, cause_dep: 'Écrite pour 500 €' });
+    expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(500)]]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ explained: true, causeText: 'Écrite pour 500 €', causeSource: 'method', required: false, treatedFor: null });
+  });
+
+  it('réponse 8 : cause écrite pour 500 € sans montant gardé, puis payé 6 800 € → « dépassement de 800 € »', () => {
+    expect(alertsOf(line(method(OLD), { ...F, montant_realise: 6800, cause_dep: 'Écrite pour 500 €' }))).toEqual([['paid_overrun_optional', OPT(800)]]);
+  });
+
+  it('confirmée dans l’outil (cause préremplie) : la somme est gardée, plus d’alerte, puis retour à la hausse', () => {
+    const paid = line(method(OLD), { ...F, cause_dep: 'Écrite pour 500 €' }).lines[0]!.paidOverrun!;
+    const patch = paidOverrunGesture(paid, { kind: 'cause', cause: paid.causeText!, cost: null });
+    expect(alertsOf(line(method(OLD), { ...F, cause_dep: 'Écrite pour 500 €', ...patch }))).toEqual([]);
+    const after = line(method(OLD), { ...F, montant_realise: 6900, cause_dep: 'Écrite pour 500 €', ...patch });
+    expect(alertsOf(after)).toEqual([['paid_overrun_optional', OPT(900)]]);
+    expect(after.lines[0]!.paidOverrun!.causeSource).toBe('tool');
+  });
+
+  it('« vu » sur une ancienne cause : vaut (facultative), la cause de l’ancien champ reste montrée', () => {
+    const s = line(method(OLD), { ...F, cause_dep: 'Ancienne', [T.seen]: true, [T.treated]: 500 });
+    expect(alertsOf(s)).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ causeText: 'Ancienne', causeSource: 'method', seen: true });
+  });
+
+  it('cause de l’outil : l’emporte sur l’ancien champ', () => {
+    const s = line(method(OLD), { ...F, cause_dep: 'Ancienne', [T.cause]: 'Nouvelle', [T.treated]: 500 });
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ causeText: 'Nouvelle', causeSource: 'tool' });
+  });
+
+  it('ancien coût lu en repli tant que le coût de l’outil est vide ; l’outil l’emporte ensuite', () => {
+    expect(line(method(OLD), { ...F, cout_dep: 450 }).lines[0]!.paidOverrun).toMatchObject({ cost: 450, entered: true, costSource: 'method' });
+    expect(line(method(OLD), { ...F, cout_dep: 450, [T.cost]: 300 }).lines[0]!.paidOverrun).toMatchObject({ cost: 300, costSource: 'tool' });
+  });
+
+  it('clé orpheline (champ absent) : méthode acceptée, clé ignorée (ni lue ni montrée)', () => {
+    const def = method({ overrunCauseField: 'disparu', overrunCostField: 'disparu_aussi' });
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    expect(line(def, F).lines[0]!.paidOverrun).toMatchObject({ causeText: null, costSource: 'computed' });
+  });
+
+  it('clé orpheline (mauvais type) : acceptée et ignorée', () => {
+    const def = method({ overrunCauseField: 'cout_dep', overrunCostField: 'cause_dep' });
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    expect(line(def, { ...F, cout_dep: 12, cause_dep: 'texte' }).lines[0]!.paidOverrun).toMatchObject({ causeText: null, causeSource: null, costSource: 'computed', cost: 500 });
+  });
+
+  it('clé orpheline (champ texte court, valeur texte) : acceptée et ignorée — seul le texte long vaut cause (mutation 7b)', () => {
+    const def = method({ overrunCauseField: 'note_courte' });
+    def.objectTypes.find((x) => x.key === 'ligne_budgetaire')!.fields.push({ key: 'note_courte', label: 'Note courte', type: 'text' });
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    expect(line(def, { ...F, note_courte: 'Écrite ici' }).lines[0]!.paidOverrun).toMatchObject({ causeText: null, causeSource: null, explained: false });
+  });
+
+  it('clé orpheline (type qui ne suit plus commandé et payé) : acceptée, aucun dépassement', () => {
+    const def = method(OLD, ['committedField']);
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    expect(line(def, { ...F, cause_dep: 'x' }).lines[0]!.paidOverrun).toBeNull();
+  });
+
+  it('clé orpheline : ni dans l’export (colonnes « — »)', () => {
+    const def = method({ overrunCauseField: 'cout_dep' });
+    const doc = budgetExportDocument({ summary: line(def, { ...F, cout_dep: 12 }), projectName: 'P', projectCode: null, today: '2026-11-24', footer: 'f' }).doc;
+    const t = doc.tables.find((x) => x.heading?.startsWith('Lignes'))!;
+    expect(t.rows[0]![t.columns.indexOf('Cause du dépassement')]).toBe('—');
+  });
+});
+
+describe('relance 1 — clés de l’outil dans la méthode (point 1)', () => {
+  it('budgetToolFields : quatre définitions pour un type budgétaire, aucune pour un autre', () => {
+    const defs = budgetToolFields(method(), 'ligne_budgetaire');
+    expect(defs.map((d) => [d.key, d.type, d.label])).toEqual([
+      [T.cause, 'longtext', 'Cause du dépassement'],
+      [T.cost, 'number', 'Coût du dépassement'],
+      [T.seen, 'boolean', 'Dépassement vu'],
+      [T.treated, 'number', 'Dépassement traité pour'],
+    ]);
+    expect(budgetToolFields(method(), 'tache')).toEqual([]);
+  });
+
+  it('budgetToolFields : quatre aussi quand le bloc Finance ne passe plus le contrôle croisé', () => {
+    const def = method({ plannedField: 'inconnu' });
+    expect(resolveFinanceConfig(def).issues.length).toBeGreaterThan(0);
+    expect(budgetToolFields(def, 'ligne_budgetaire')).toHaveLength(4);
+  });
+
+  it('budgetToolFields ne lève jamais (bloc mal formé : liste vide ou entrée ignorée)', () => {
+    const bad = (finance: unknown) => ({ ...method(), modules: { finance } }) as MethodDefinition;
+    for (const b of [undefined, null, 3, 'x', { budget: 'x' }, { budget: null }, { budget: { types: 'x' } }, { budget: { types: { typeKey: 'ligne_budgetaire' } } }, { budget: { types: [null, 3, { typeKey: 7 }] } }]) {
+      expect(budgetToolFields(bad(b), 'ligne_budgetaire')).toEqual([]);
+    }
+    expect(budgetToolFields(bad({ budget: { types: [null, { typeKey: 7 }, { typeKey: 'ligne_budgetaire' }] } }), 'ligne_budgetaire')).toHaveLength(4);
+    expect(budgetToolFields({ ...method(), modules: undefined } as MethodDefinition, 'ligne_budgetaire')).toEqual([]);
+  });
+
+  it('clé de l’outil déclarée comme champ d’un type budgétaire : méthode refusée, avec un message qui le dit', () => {
+    const def = method();
+    def.objectTypes.find((x) => x.key === 'ligne_budgetaire')!.fields.push({ key: T.seen, label: 'Vu', type: 'boolean' });
+    const issues = resolveFinanceConfig(def).issues;
+    expect(issues.map((i) => i.message).join(' ')).toContain('réservée');
+    expect(issues.map((i) => i.message).join(' ')).toContain(T.seen);
+  });
+});
+
+describe('relance 1 — export du budget (m1, m7) et du tableau de bord (CH-213)', () => {
+  const exportOf = (s: BudgetSummary) => budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-24', footer: 'f' });
+  const COLS = ['Dépassement du commandé', 'Cause du dépassement', 'Coût du dépassement', 'Origine du coût du dépassement', 'Dépassement vu'];
+
+  it('colonnes de l’outil, coût en vraie cellule nombre au format de la devise, origine en texte', () => {
+    const { doc, typed } = exportOf(line(method(), { ...F, [T.cause]: 'Licences en plus', [T.cost]: 450, [T.treated]: 500 }));
+    const ti = doc.tables.findIndex((x) => x.heading?.startsWith('Lignes'));
+    const t = doc.tables[ti]!;
+    const col = (n: string) => t.columns.indexOf(n);
+    expect(COLS.every((c) => col(c) >= 0)).toBe(true);
+    expect(COLS.map((c) => t.rows[0]![col(c)])).toEqual(['Dépassement expliqué', 'Licences en plus', money(450), 'Saisi dans l’outil', '—']);
+    expect(typed.tables[ti]![0]![col('Coût du dépassement')]).toEqual({ kind: 'amount', value: 450 });
+    expect(typed.tables[ti]![0]![col('Origine du coût du dépassement')]).toBeNull();
+  });
+
+  it('« vu » : « Oui » ; calculé : origine « Calculé »', () => {
+    const { doc } = exportOf(line(method(), { ...F, [T.seen]: true, [T.treated]: 500 }));
+    const t = doc.tables.find((x) => x.heading?.startsWith('Lignes'))!;
+    const col = (n: string) => t.columns.indexOf(n);
+    expect(COLS.map((c) => t.rows[0]![col(c)])).toEqual(['Dépassement vu', '—', money(500), 'Calculé', 'Oui']);
+  });
+
+  it('m1 : ligne annulée → « — » dans les cinq colonnes', () => {
+    const { doc, typed } = exportOf(run(method(), [item('LB-3', { ...F, [T.cause]: 'x', [T.cost]: 1, [T.seen]: true, [T.treated]: 500 }, 'annulee')]));
+    const ti = doc.tables.findIndex((x) => x.heading?.startsWith('Lignes'));
+    const t = doc.tables[ti]!;
+    expect(COLS.map((c) => t.rows[0]![t.columns.indexOf(c)])).toEqual(['—', '—', '—', '—', '—']);
+    expect(typed.tables[ti]![0]![t.columns.indexOf('Coût du dépassement')]).toBeNull();
+  });
+
+  it('titre piégé dans l’export du budget : une alerte sans kind garde « Attention », même si son texte dit « dépassement de » (mutation 11a)', () => {
+    const s = run(method(), [item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5 €')]);
+    const rows = exportOf(s).doc.tables.find((x) => x.heading?.startsWith('Alertes'))!.rows;
+    expect(rows.find((r) => r[1]!.includes('Autre — dépassement de 5 €'))![0]).toBe('Attention');
+  });
+
+  it('libellé de l’alerte par kind : « Dépassement à expliquer » (obligatoire), « Dépassement du commandé » (facultative)', () => {
+    const lab = (def: MethodDefinition) => exportOf(line(def, F)).doc.tables.find((x) => x.heading?.startsWith('Alertes'))!.rows.map((r) => r[0]);
+    expect(lab(method(REQUIRED))[0]).toBe('Dépassement à expliquer');
+    expect(lab(method())[0]).toBe('Dépassement du commandé');
+  });
+
+  it('export du tableau de bord : les deux sortes nommées par kind ; titre piégé : « Seuil d’alerte »', () => {
+    const def = method();
+    const s = run(def, [item('LB-3', F), item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5 €')]);
+    const plan = dashboardExportPlan({ def: base, moduleData: {}, overlay: null, methodVersion: '1' });
+    const doc = dashboardPrintDocument({
+      projectName: 'P',
+      projectCode: null,
+      today: '2026-11-24',
+      projectActive: true,
+      def: base,
+      cockpit: computeCockpit(base, [], '2026-11-24'),
+      items: [],
+      cards: plan.cards,
+      omitted: plan.omitted,
+      footer: 'f',
+      budget: s,
+    } as Parameters<typeof dashboardPrintDocument>[0]);
+    const rows = doc.tables.find((t) => t.heading?.startsWith('Alertes du budget'))!.rows;
+    expect(rows.map((r) => r[0])).toEqual(['Dépassement du commandé', 'Seuil d’alerte']);
+    expect(rows[0]![1]).toBe(OPT(500));
+  });
+});
