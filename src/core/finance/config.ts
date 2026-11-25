@@ -85,8 +85,8 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
     if (!type.traits.includes('cost')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.cost} ».` });
     check(type, cfg.plannedField, ['number'], `${p}.plannedField`, 'Montant prévu', issues);
-    check(type, cfg.committedField, ['number'], `${p}.committedField`, 'Montant engagé', issues);
-    check(type, cfg.actualField, ['number'], `${p}.actualField`, 'Montant réalisé', issues);
+    check(type, cfg.committedField, ['number'], `${p}.committedField`, 'Montant commandé', issues);
+    check(type, cfg.actualField, ['number'], `${p}.actualField`, 'Montant payé', issues);
     check(type, cfg.categoryField, ['enum'], `${p}.categoryField`, 'Catégorie', issues);
     check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date de la ligne', issues); // BAO-8
     check(type, cfg.natureField, ['enum'], `${p}.natureField`, 'Nature', issues); // BAO-8
@@ -143,7 +143,7 @@ export function validateFinanceConfig(block: unknown, def?: MethodDefinition): {
     dup(config.budget.types.map((t) => t.typeKey), `${PREFIX}.budget.types`, 'Type budgétaire');
     config.budget.types.forEach((t, i) => {
       if (!t.plannedField && !t.committedField && !t.actualField) {
-        issues.push({ path: `${PREFIX}.budget.types.${i}`, message: `Le type « ${t.typeKey} » doit désigner au moins un montant (prévu, engagé ou réalisé).` });
+        issues.push({ path: `${PREFIX}.budget.types.${i}`, message: `Le type « ${t.typeKey} » doit désigner au moins un montant (prévu, commandé ou payé).` });
       }
     });
   }

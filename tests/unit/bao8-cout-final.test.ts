@@ -258,21 +258,22 @@ describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () =>
     const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes du budget'))!;
     expect(alertes.rows).toEqual([
       ['Dépassement à expliquer', `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (${money(500)})`],
-      ['Seuil d’alerte', 'B-9 « Autre — dépassement à expliquer » : montant engagé ou réalisé sans montant prévu.'],
+      ['Seuil d’alerte', 'B-9 « Autre — dépassement à expliquer » : montant commandé ou payé sans montant prévu.'],
     ]);
   });
 });
 
 describe('4a — colonnes toujours montrées et vocabulaire', () => {
-  it('type qui ne suit pas l’engagé : colonnes « Reste à commander » et « Reste à payer » présentes (valeur « — »)', () => {
+  it('type qui ne suit pas le commandé : colonnes « Reste à commander » et « Reste à payer » présentes (valeur « — »)', () => {
     const def = method({}, ['committedField']);
     const s = run(def, [item('B-1', { montant_prevu: 100, montant_realise: 40 })]);
     expect(outlookColumns(s).map((c) => c.label)).toEqual(['Coût final estimé', 'Reste à commander', 'Reste à payer', 'Écart au coût final estimé']);
     const doc = budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' }).doc;
     const lignes = doc.tables.find((t) => t.heading?.startsWith('Lignes'))!;
-    expect(lignes.columns).toEqual(expect.arrayContaining(['Montant prévu', 'Montant engagé', 'Montant payé', 'Reste à commander', 'Reste à payer']));
+    // Partie 11 (D-271, réponse 9) : le libellé par défaut d'un montant non suivi dit « commandé ».
+    expect(lignes.columns).toEqual(expect.arrayContaining(['Montant prévu', 'Montant commandé', 'Montant payé', 'Reste à commander', 'Reste à payer']));
     const col = (name: string) => lignes.rows[0]![lignes.columns.indexOf(name)];
-    expect([col('Montant engagé'), col('Reste à commander')]).toEqual(['—', '—']);
+    expect([col('Montant commandé'), col('Reste à commander')]).toEqual(['—', '—']);
   });
 
   it('aucun mot « atterrissage » dans les textes rendus (explications, alertes, export)', () => {

@@ -305,7 +305,7 @@ interface BudgetLineLite {
   paidOverrun: { kind: 'paid_overrun' | 'paid_overrun_optional'; computed: number; required: boolean } | null;
 }
 
-const MEASURE_FR: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
+const MEASURE_FR: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
 
 /** Totaux et alertes de `computeBudget` réduits à ce que la ligne consomme (mêmes règles, même ordre d'alertes). */
 function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: Project): Indicator<PortfolioBudget> {
@@ -349,7 +349,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
       alerts.push({ level: 'danger', message: `${l.ref} « ${l.title} » : ${MEASURE_FR[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
     }
     if (l.planned === null && prepared.budgetCfgByType.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
-      alerts.push({ level: 'warning', message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
+      alerts.push({ level: 'warning', message: `${l.ref} « ${l.title} » : montant commandé ou payé sans montant prévu.` });
     }
     if (l.paidOverrun) alerts.push({ level: 'warning', message: paidOverrunMessage(l, l.paidOverrun, money) });
   }
@@ -555,7 +555,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     totals.push({
       key: `budget:${currency}`,
       label: byCurrency.size > 1 ? `Budget (${currency})` : 'Budget',
-      value: `prévu ${formatAmount(t.planned)} ${currency} · engagé ${formatAmount(t.committed)} ${currency} · réalisé ${formatAmount(t.actual)} ${currency}`,
+      value: `prévu ${formatAmount(t.planned)} ${currency} · commandé ${formatAmount(t.committed)} ${currency} · payé ${formatAmount(t.actual)} ${currency}`,
       rule: `Somme des budgets (lignes non annulées) des ${plural(t.ids.length, 'projet', 'projets')} en ${currency} ; des devises différentes ne sont jamais additionnées.`,
       ...exclusion(notApplicable('budget')),
       projectIds: t.ids,
@@ -566,7 +566,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'budgetOverrun',
     label: 'Projets en dépassement',
     value: String(over.length),
-    rule: 'Projets dont l’engagé ou le réalisé dépasse le prévu, pour le projet entier ou pour une ligne.',
+    rule: 'Projets dont le commandé ou le payé dépasse le prévu, pour le projet entier ou pour une ligne.',
     projectIds: over.map((r) => r.projectId),
   });
 

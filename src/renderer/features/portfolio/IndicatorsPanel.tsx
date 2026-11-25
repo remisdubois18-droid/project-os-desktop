@@ -246,14 +246,14 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
             <SourceLink
               projectId={row.projectId}
               tab={row.tabs.budget}
-              label={`Budget prévu ${money(b.planned, b.currency)}, engagé ${money(b.committed, b.currency)}, réalisé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''} — ouvrir le budget du projet ${row.name}`}
+              label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''} — ouvrir le budget du projet ${row.name}`}
               title={b.alerts.join('\n') || undefined}
               testId="budget"
             >
               <span className="portfolio-budget small">
                 <span>Prévu {money(b.planned, b.currency)}</span>
-                <span>Engagé {money(b.committed, b.currency)}</span>
-                <span>Réalisé {money(b.actual, b.currency)}</span>
+                <span>Commandé {money(b.committed, b.currency)}</span>
+                <span>Payé {money(b.actual, b.currency)}</span>
               </span>
               {b.overrun && <span className="portfolio-flag portfolio-flag-danger">Dépassement</span>}
             </SourceLink>
