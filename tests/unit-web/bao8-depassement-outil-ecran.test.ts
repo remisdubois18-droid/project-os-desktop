@@ -195,3 +195,74 @@ describe('partie 11 — mots rendus (D-271, réponse 9) : onglet Budget, Studio,
     expect(plain(help)).toContain('Montant payé');
   });
 });
+
+/* ------------------------------------------------------------------ Relance 2 de 4a (D-271, réponses 13 et 15 ; CH-232) */
+
+describe('relance 2 — dépassement nouveau après la marque « dépassement disparu »', () => {
+  const LAPSED = { ...F, montant_engage: 7000, montant_realise: 7300, [T.cause]: 'Ancienne cause', [T.cost]: 450, [T.seen]: true, [T.treated]: 500, [T.gone]: true };
+
+  it('ligne : « Dépassement de 300 € — nouveau : le précédent, traité pour 500 €, a disparu » ; ni cause ni « vu » montrés ; boutons présents', () => {
+    const r = row(render(method(), [item('B-1', LAPSED)]).html, 'B-1');
+    const text = plain(r);
+    expect(text).toContain('Dépassement de 300 € — nouveau : le précédent, traité pour 500 €, a disparu ; sa trace reste dans l’historique de la ligne');
+    expect(text).not.toContain('Ancienne cause');
+    expect(text).not.toContain('Dépassement vu');
+    expect(text).toContain('coût 300 € (calculé)');
+    expect(r).toContain('data-finance="ecrire-cause"');
+    expect(r).toContain('data-finance="marquer-vu"');
+  });
+
+  it('boîte : ouverte vide (cause et coût), avec la phrase du dépassement nouveau', () => {
+    const d = method();
+    const s = computeBudget(d, resolveFinanceConfig(d), [item('B-1', LAPSED)], {});
+    const html = renderToStaticMarkup(
+      createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types }, onClose: () => undefined, onSaved: () => undefined }),
+    );
+    expect(html).toContain('></textarea>');
+    expect(html).not.toContain('Ancienne cause');
+    expect(html).toMatch(/id="finance-overrun-cost"[^>]*value=""/);
+    expect(html).toContain('data-finance="boite-depassement-nouveau"');
+    expect(plain(html)).toContain('Nouveau dépassement : le précédent, traité pour 500 €, a disparu.');
+  });
+});
+
+describe('relance 2 — historique (CH-232) : « Dépassement disparu », et libellés gardés quand le type n’est plus budgétaire', () => {
+  const ev = {
+    id: 'e',
+    entityKind: 'item',
+    entityId: 'id-B-1',
+    action: 'updated',
+    changes: [
+      { field: 'fields.montant_engage', before: 6000, after: 7000 },
+      { field: `fields.${T.gone}`, before: null, after: true },
+      { field: `fields.${T.cause}`, before: 'A', after: 'B' },
+      { field: `fields.${T.seen}`, before: true, after: null },
+    ],
+    data: null,
+  } as unknown as HistoryEvent;
+  /** Version de la méthode où la ligne n'est plus un type budgétaire (bloc Finance sans elle). */
+  const notBudget = (): MethodDefinition => {
+    const d = method();
+    (d.modules!.finance as { budget: { types: unknown[] } }).budget.types = [];
+    return d;
+  };
+
+  for (const [name, d] of [['type budgétaire', method()], ['type qui n’est plus budgétaire', notBudget()]] as const) {
+    it(`${name} : fiche, projet et Journal disent les libellés, jamais la clé technique`, () => {
+      const record = { definition: d } as unknown as MethodVersionRecord;
+      const type = d.objectTypes.find((x) => x.key === 'ligne_budgetaire')!;
+      const a = describeItemEvent(ev, type, record, 'ligne_budgetaire');
+      const b = describeProjectEvent(ev, record, new Map([['id-B-1', { id: 'id-B-1', ref: 'B-1', title: 'Licences', typeKey: 'ligne_budgetaire' }]])).detail;
+      for (const text of [a, b]) {
+        expect(text).toContain('Dépassement disparu : (vide) → Oui');
+        expect(text).toContain('Cause du dépassement : A → B');
+        expect(text).toContain('Dépassement vu : Oui → (vide)');
+        for (const k of Object.values(T)) expect(text, k).not.toContain(k);
+      }
+      const audit = { ...ev, subject: 'B-1', projectName: 'P', itemTypeKey: 'ligne_budgetaire' } as unknown as AuditEvent;
+      expect(changeLabel(audit, `fields.${T.gone}`, { definition: d })).toBe('Dépassement disparu');
+      expect(changeLabel(audit, `fields.${T.cause}`, { definition: d })).toBe('Cause du dépassement');
+      expect(changeValue(audit, `fields.${T.gone}`, true, { definition: d })).toBe('Oui');
+    });
+  }
+});
