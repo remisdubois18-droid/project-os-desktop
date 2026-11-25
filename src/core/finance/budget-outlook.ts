@@ -83,9 +83,10 @@ const numberIn = (fields: FieldValues, key: string | undefined): number | null =
 const TOOL = BUDGET_LINE_TOOL_FIELDS;
 
 /**
- * Libellés et types des cinq clés de l'outil (une seule liste, lue par l'écran, l'export, l'historique et les essais).
+ * Libellés et types des six clés de l'outil (une seule liste, lue par l'écran, l'export, l'historique et les essais).
  * Relance 2 (m1) : coût et somme gardée jamais négatifs à l'écriture (`min: 0`) ; la lecture n'applique pas la borne
- * (`budgetToolReadFields`). Relance 2 (réponse 15) : marque « dépassement disparu ».
+ * (`budgetToolReadFields`). Relance 2 (réponse 15) : marque « dépassement disparu ». Relance 3 (réponse 17) : commandé
+ * compté au moment du geste.
  */
 const TOOL_FIELD_DEFS: FieldDef[] = [
   { key: TOOL.cause, label: 'Cause du dépassement', type: 'longtext' },
@@ -93,6 +94,7 @@ const TOOL_FIELD_DEFS: FieldDef[] = [
   { key: TOOL.seen, label: 'Dépassement vu', type: 'boolean' },
   { key: TOOL.treated, label: 'Dépassement traité pour', type: 'number', min: 0 },
   { key: TOOL.gone, label: 'Dépassement disparu', type: 'boolean' },
+  { key: TOOL.committed, label: 'Commandé au geste', type: 'number', min: 0 },
 ];
 
 /** Définition d'une clé de l'outil (libellé et type), copie ; `undefined` pour une autre clé. Repli des libellés de l'historique (CH-232). */
@@ -110,7 +112,7 @@ const unbounded = (f: FieldDef): FieldDef => {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * Définitions des données de l'outil d'une ligne (D-271, point 1 de la fiche) : les quatre clés pour un type nommé par un
+ * Définitions des données de l'outil d'une ligne (D-271, point 1 de la fiche) : les clés de l'outil pour un type nommé par un
  * `typeKey` de la partie budget du bloc Finance **lue telle qu'écrite** (sans le contrôle croisé : une ligne qui porte déjà
  * ces clés doit rester lisible) ; une liste vide pour tout autre type. Ne lève jamais : un bloc mal formé (entré par le relais
  * ou le rejeu) donne une liste vide, une entrée mal formée est ignorée. Une clé que le type déclare déjà (méthode refusée par
@@ -166,7 +168,7 @@ const textIn = (fields: FieldValues, key: string | undefined): string | null => 
   return typeof v === 'string' && v.trim() !== '' ? v : null;
 };
 
-/** Coût ou somme gardée de l'outil : une valeur négative (écrite avant la borne, m1) est lue comme absente. */
+/** Coût, somme gardée ou commandé au geste de l'outil : une valeur négative (écrite avant la borne, m1) est lue comme absente. */
 const toolAmount = (fields: FieldValues, key: string): number | null => {
   const n = numberIn(fields, key);
   return n !== null && n >= 0 ? n : null;
@@ -203,6 +205,7 @@ export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, comm
     treatedFor,
     returned: gesture && computed > treatedFor,
     lapsed,
+    committedCounted: committed ?? 0,
   };
 }
 
@@ -215,31 +218,47 @@ export function paidOverrunTreated(paid: BudgetPaidOverrun): boolean {
 }
 
 /**
- * Relance 2 de 4a (D-271, réponses 13, 15 et 16) : marque « dépassement disparu » que l'outil écrit avec une modification
- * de la ligne (`items.update`, CH-233, même opération). Rend `{ outil_depassement_disparu: true }` seulement si : le type
- * est budgétaire dans une configuration valide qui suit le commandé et le payé ; le correctif n'envoie pas lui-même la
- * clé ; le correctif change le payé ou le commandé (valeur après correctif et formules différente de celle d'avant, m5) ;
- * après le correctif, un geste est posé (somme gardée et cause de l'outil ou « vu », lus bruts, sans `required`, m6), sans
- * marque ; et il n'y a plus de dépassement (payé vide, ou payé ≤ commandé, vide compté 0). Sinon `{}`. Ne lève jamais.
- * L'annulation, la suppression et la migration ne passent pas par ici (réponse 16 : pas de marque).
+ * Relance 2 de 4a (D-271, réponses 13, 15 et 16) puis relance 3 (réponses 17 et 18) : marque « dépassement disparu » que
+ * l'outil pose ou retire avec une modification de la ligne (`items.update`, CH-233, même opération). Rend **les valeurs à
+ * écrire** : celles reçues, telles quelles, sauf dans deux cas.
+ * Conditions communes : le type est budgétaire dans une configuration valide qui suit le commandé et le payé ; le
+ * correctif n'envoie pas lui-même la clé ; le correctif change le payé ou le commandé (valeur après correctif et formules
+ * différente de celle d'avant, m5) ; après le correctif, un geste est posé (somme gardée et cause de l'outil ou « vu », lus
+ * bruts, sans `required`, m6).
+ * - **Pose** (`outil_depassement_disparu: true` ajoutée) : aucune marque, et il n'y a plus de dépassement (payé vide, ou
+ *   payé ≤ commandé, vide compté 0).
+ * - **Retrait** (clé retirée des valeurs, jamais écrite à `null`) : marque posée, commandé au geste gardé, et la ligne
+ *   revient **exactement** aux montants du geste : commandé compté = commandé au geste et dépassement calculé = somme
+ *   gardée, au centime. Le geste vaut alors de nouveau pleinement (règle ordinaire : rien ne revient s'il baisse). Tout
+ *   autre montant, ou un geste sans commandé gardé (ligne d'avant la relance 3) : la marque reste (choix prudent).
+ * Ne lève jamais ; ne modifie pas les valeurs reçues. L'annulation, la suppression et la migration ne passent pas par ici
+ * (réponse 16 : pas de marque).
  */
 export function paidOverrunGoneMark(def: MethodDefinition, typeKey: string, before: FieldValues, values: FieldValues, patch: Record<string, unknown>): FieldValues {
-  if (Object.prototype.hasOwnProperty.call(patch, TOOL.gone)) return {};
+  if (Object.prototype.hasOwnProperty.call(patch, TOOL.gone)) return values;
   let cfg: BudgetTypeConfig | undefined;
   try {
     cfg = resolveFinanceConfig(def).config?.budget?.types.find((c) => c.typeKey === typeKey);
   } catch {
-    return {};
+    return values;
   }
-  if (!cfg?.committedField || !cfg.actualField) return {};
+  if (!cfg?.committedField || !cfg.actualField) return values;
   const { committedField, actualField } = cfg;
-  if (numberIn(before, committedField) === numberIn(values, committedField) && numberIn(before, actualField) === numberIn(values, actualField)) return {};
-  if (values[TOOL.gone] === true) return {};
-  const gesture = toolAmount(values, TOOL.treated) !== null && (textIn(values, TOOL.cause) !== null || values[TOOL.seen] === true);
-  if (!gesture) return {};
+  if (numberIn(before, committedField) === numberIn(values, committedField) && numberIn(before, actualField) === numberIn(values, actualField)) return values;
+  const treated = toolAmount(values, TOOL.treated);
+  const gesture = treated !== null && (textIn(values, TOOL.cause) !== null || values[TOOL.seen] === true);
+  if (treated === null || !gesture) return values;
   const actual = numberIn(values, actualField);
-  if (actual !== null && actual > (numberIn(values, committedField) ?? 0)) return {};
-  return { [TOOL.gone]: true };
+  const committed = numberIn(values, committedField) ?? 0;
+  const overrun = actual !== null && actual > committed;
+  if (values[TOOL.gone] === true) {
+    const atGesture = toolAmount(values, TOOL.committed);
+    if (atGesture === null || !overrun) return values;
+    if (roundAmount(committed) !== roundAmount(atGesture) || roundAmount(actual - committed) !== roundAmount(treated)) return values;
+    const { [TOOL.gone]: _gone, ...rest } = values;
+    return rest;
+  }
+  return overrun ? values : { ...values, [TOOL.gone]: true };
 }
 
 /**
@@ -276,15 +295,16 @@ export type PaidOverrunGesture = { kind: 'cause'; cause: string; cost: number | 
  * Relance 2 : chaque geste remet à vide la marque « dépassement disparu » ; sur un dépassement nouveau (`lapsed`), il remet
  * aussi à vide les valeurs de l'outil qu'il n'écrit pas (cause et coût pour « vu », « vu » pour la cause), qui
  * appartenaient au dépassement disparu ; l'historique garde l'ancienne et la nouvelle valeur (réponse 12).
+ * Relance 3 (réponse 17) : chaque geste garde aussi le commandé compté du moment (vide compté 0), remis à jour à chaque geste.
  */
 export function paidOverrunGesture(paid: BudgetPaidOverrun, gesture: PaidOverrunGesture): FieldValues {
   if (gesture.kind === 'seen') {
     if (paid.required) throw new Error('La cause de ce dépassement est obligatoire : « vu » ne vaut pas.');
-    return { [TOOL.seen]: true, [TOOL.treated]: paid.computed, [TOOL.gone]: null, ...(paid.lapsed ? { [TOOL.cause]: null, [TOOL.cost]: null } : {}) } as FieldValues;
+    return { [TOOL.seen]: true, [TOOL.treated]: paid.computed, [TOOL.committed]: paid.committedCounted, [TOOL.gone]: null, ...(paid.lapsed ? { [TOOL.cause]: null, [TOOL.cost]: null } : {}) } as FieldValues;
   }
   const cause = gesture.cause.trim();
   if (!cause) throw new Error('La cause du dépassement est vide.');
-  return { [TOOL.cause]: cause, [TOOL.cost]: gesture.cost, [TOOL.treated]: paid.computed, [TOOL.gone]: null, ...(paid.lapsed ? { [TOOL.seen]: null } : {}) } as FieldValues;
+  return { [TOOL.cause]: cause, [TOOL.cost]: gesture.cost, [TOOL.treated]: paid.computed, [TOOL.committed]: paid.committedCounted, [TOOL.gone]: null, ...(paid.lapsed ? { [TOOL.seen]: null } : {}) } as FieldValues;
 }
 
 /**

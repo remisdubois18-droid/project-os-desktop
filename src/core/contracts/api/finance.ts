@@ -56,6 +56,8 @@ export const BUDGET_LINE_TOOL_FIELDS = {
   treated: 'outil_depassement_traite',
   /** BAO-8, relance 2 de 4a (D-271, réponse 15) : marque « dépassement disparu », écrite par l'outil avec la modification de la ligne. */
   gone: 'outil_depassement_disparu',
+  /** BAO-8, relance 3 de 4a (D-271, réponse 17) : commandé compté au moment du geste (vide compté 0), écrit par le geste avec la somme gardée. */
+  committed: 'outil_depassement_commande',
 } as const;
 
 export interface BudgetConfig {
@@ -156,6 +158,9 @@ export interface BudgetLine {
    * Relance 2 de 4a (D-271, réponses 13 et 15) : `lapsed` (marque « dépassement disparu » posée : le dépassement traité par
    * le dernier geste a disparu depuis ; ses valeurs restent sur la ligne et dans l'historique mais ne valent plus : ni cause
    * ni « vu » montrés, coût calculé ou ancien champ, `returned` faux, `treatedFor` = somme du geste d'avant).
+   * Relance 3 de 4a (D-271, réponses 17 et 18) : `committedCounted` (commandé compté du moment, vide = 0), que le geste
+   * garde avec la somme ; quand une modification ramène la ligne exactement aux montants du geste (commandé au geste et
+   * somme gardée, au centime), l'outil retire la marque à l'écriture : `lapsed` reste « marque posée ».
    * `null` sans dépassement ou si le type ne suit pas à la fois le commandé et le payé. N'entre dans aucun total.
    */
   paidOverrun?: {
@@ -171,6 +176,7 @@ export interface BudgetLine {
     treatedFor: number | null;
     returned: boolean;
     lapsed: boolean;
+    committedCounted: number;
   } | null;
   /** Reste à commander (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
   toCommit?: number | null;

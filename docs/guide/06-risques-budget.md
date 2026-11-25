@@ -176,6 +176,11 @@ disparu »**. Un dépassement qui apparaît ensuite est **nouveau** : il donne u
 s’ouvre alors vide ; votre cause ou votre « vu » retire la marque. Une ligne **annulée puis rétablie**, ou supprimée
 puis restaurée, sans changer ses montants, garde son dépassement d’avant, déjà traité : pas de nouvelle alerte.
 
+Si les montants reviennent exactement à ceux du « vu » ou de la cause (erreur de saisie corrigée), c’est le même
+dépassement, déjà vu : la marque « dépassement disparu » est retirée, pas d’alerte, et l’historique garde la
+disparition et le retour ; tout autre montant donne une alerte. Pour le reconnaître, l’outil garde avec chaque cause
+ou chaque « vu » le commandé du moment (« Commandé au geste » dans l’historique).
+
 **Rien n’est effacé de l’historique** : chaque cause, chaque coût, chaque « vu », la marque « Dépassement disparu » et
 son retrait sont inscrits dans l’historique de la ligne et dans le Journal, avec l’ancienne et la nouvelle valeur
 (par exemple « Cause du dépassement : Licences → Serveurs »), même après un changement de version de la méthode. La ligne peut ne plus
