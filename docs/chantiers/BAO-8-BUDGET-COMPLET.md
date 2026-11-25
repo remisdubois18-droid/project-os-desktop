@@ -2375,6 +2375,74 @@ valeur acquise n'est montrée nulle part (étape 2 de BAO-24 non faite) : seul l
   l'espace, restaurée y revient (m4, guide) ; section repliée, lue à la demande (m9) ; mutations (61) et (62). Registre : fichiers de
   `BAO8.boite-a-outils` complétés (m8) ; CH-233 précisé ; annonce P-6 complétée au journal de BAO-2. *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-25 — session BAO-8, relance 2 de 4a (D-271, réponses 12, 13, 15, 16 ; m1, m2, BAO-8-D20) : livrée sur la branche, pas intégrée
+
+Partie de `b9d9cde23` (tête de `claude/scr-integration`, avance rapide depuis `5330d127f`). Commits `b9286f8` (noyau), `6ae62a9`
+(CH-231, CH-233), `f82de87` (CH-232, boîte, guide), `f9a3023` (e2e). Ni 4d, ni 4b, ni 4c. *(Session BAO-8, relance 2.)*
+
+**Machine** : trouvés prêts `node_modules`, Electron (`node_modules/electron/dist`), `build/one`, `build/access`, Bubblewrap
+(`/usr/bin/bwrap`) ; rien installé. Dépôt en clone superficiel.
+
+**Fait, point par point** (section « Étape 4a, relance 2 ») :
+
+1. m1 — `min: 0` sur le coût et la somme gardée (`TOOL_FIELD_DEFS`) ; `items.update` refuse −5 et −1 (« doit être ≥ 0 »), 0 admis.
+   Lecture sans borne (`budgetToolReadFields`) ; au calcul, une valeur négative de ces deux clés est lue comme absente (`toolAmount`).
+2. m2 — cas ajouté (ancien champ de cause, « vu » pour 500 €, cause rendue obligatoire → « dépassement à expliquer (500 €) ») ; code inchangé.
+3. Réponses 13, 15, 16 — clé `outil_depassement_disparu` (« Dépassement disparu », `BUDGET_LINE_TOOL_FIELDS.gone`) ; aide
+   `paidOverrunGoneMark` (conditions de la fiche, geste lu brut m6, changement du payé ou du commandé m5, clé envoyée qui l'emporte) ;
+   `linePaidOverrun` rend `lapsed` (ni cause — outil ou ancien champ —, ni « vu », coût de l'outil ignoré, `returned` faux, `treatedFor`
+   gardé) ; `paidOverrunTreated` exige `!lapsed` ; `paidOverrunGesture` écrit la marque à vide à chaque geste et, sur `lapsed`, remet à
+   vide cause et coût (« vu ») ou « vu » (cause) ; `paidOverrunLabel` : « Dépassement de 300 € — nouveau : le précédent, traité pour
+   500 €, a disparu ; sa trace reste dans l'historique de la ligne » ; boîte ouverte vide avec une phrase. CH-233 : dans `update`,
+   après `applyFormulas`, marque ajoutée aux valeurs (même transaction, même écriture, même événement, même contrôle des droits).
+   Annulation, suppression et restauration ne posent pas de marque (réponse 16).
+4. Réponse 12 — rien à corriger au stockage (constat de la fiche) ; CH-232 : `budgetToolFieldDef` en repli dans `describeItemEvent`,
+   `describeProjectEvent` et `fieldDef` du Journal (événements d'élément seulement).
+5. BAO-8-D20 — `budgetToolReadFields` (sortes a, b, c ; ne lève jamais ; filtre des clés déclarées gardé) ; CH-231 : `readItem` seul.
+   Bloc Finance présent sans partie budget (charge seule) : compté **bien formé** (liste vide), choix prudent de la session.
+6. m3 — phrase du guide écrite (guide 06, paragraphe du dépassement, avec la marque, la réponse 16, « rien n'est effacé » et le coût
+   jamais négatif). Aucune négociation de version.
+7. Reprises : la clé de la marque n'entre pas dans le contexte de l'IA : `bao8-montants-ia` parcourt `BUDGET_LINE_TOOL_FIELDS` (cinq
+   clés) et passe au rejeu (point 9).
+
+**Choix de la session (mots, pas de règle)** : la fin du texte proposé « sa cause reste dans l'historique de la ligne » est écrite « sa
+trace reste… » : le geste d'avant peut être un « vu » sans cause, et le contrat (point 10) ne dit pas lequel ; « trace » reprend la
+réponse 12. Si la coordination préfère le texte proposé, c'est une ligne de `budget-export.ts`.
+
+**Fichiers** : `src/core/contracts/api/finance.ts` (ajouts du point 10 seulement), `src/core/finance/budget-outlook.ts`,
+`src/core/finance/budget-export.ts`, `src/renderer/features/finance/BudgetOverrunDialog.tsx`, `src/backend/modules/core/items.ts`
+(CH-231 l. 158, CH-233 dans `update`, import l. 25-26), `src/renderer/features/projects/history-text.ts` et
+`src/renderer/features/history/journal-labels.ts` (CH-232), `docs/guide/06-risques-budget.md` (paragraphe du dépassement) ; essais
+`tests/unit/bao8-depassement-outil.test.ts`, `tests/unit/bao8-cout-final.test.ts` (champ `lapsed`), `tests/unit-web/bao8-depassement-outil-ecran.test.ts`,
+`tests/integration/bao8-depassement-outil-equipe.test.ts`, `tests/e2e/bao8-depassement-outil.spec.ts`. `BudgetTab.tsx` non modifié (rien n'y était à changer).
+
+**Commandes et résultats réels**
+
+- Rouges d'abord (sorties gardées) : `npx vitest run tests/unit/bao8-depassement-outil.test.ts` avant le code : « 34 failed | 33 passed
+  (67) » ; écran et intégration joués sur une copie de `b9d9cde23` portant les essais nouveaux : unit-web « 4 failed | 13 passed (17) »,
+  intégration « 14 failed | 11 passed (25) » (dont le relais : `WORKSPACE_INVALID`) ; e2e sur le produit construit de cette copie :
+  « 1 failed, 1 passed » (« Dépassement vu » reçu au lieu de l'alerte de 300 €).
+- Verts : unitaire 67/67 ; unit-web 17/17 ; intégration 25/25 (après recalage de l'essai : le champ calculé `reste_a_engager` change
+  dans le même événement, et la transition demande un commentaire — écarts de l'essai, pas du code) ; e2e après
+  `node scripts/build.mjs` : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-depassement-outil.spec.ts` « 2 passed ».
+- Rejeu des essais nommés (148 fichiers : `bao8-*`, `bao2-historique`, `gantt-liens-historique-portefeuille`, `code-journal-libelles`,
+  `w4-1-journal-detail-libelles`, `sm06-changement-version`, `migration-traits`, `portfolio*`, `bao-16-*`, `acces-fuites-listes`,
+  `acces-fuites-balayage-complet`, `aud-3-trous`, `imports-*`, `sync-*`, `copies-*`, `items*`, en unit, unit-web et intégration) :
+  « 146 passed | 2 skipped (148) » fichiers, « 1559 passed | 1 expected fail | 32 skipped ».
+- `npx vitest run tests/unit` (qui prend aussi `tests/unit-web`) : « 1 failed | 1049 passed | 2 skipped (1052) » ; seul rouge
+  `ui-sombre-clair-identique` (« la base est lisible (historique git présent) » : clone superficiel), sans rapport.
+- Mutations (35) à (50c), chacune dans une copie jetée de `b9286f8`+ (script `mutations.py`, essais unit, unit-web et intégration de
+  BAO-8) : **23 formes, toutes tuées** — 35, 36, 37, 38, 39, 40, 41, 42a (cause), 42b (« vu »), 43, 44, 45, 46 (problèmes des clés de
+  l'outil ignorés à la lecture), 47a (fiche et projet), 47b (Journal), 48a (« vu »), 48b (cause), 49 (seconde écriture et second
+  événement), 50, 50a, 50b, 50c (transition qui pose la marque).
+- `npm run typecheck` et `npm run lint:boundaries` : conformes. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` :
+  « aucun chevauchement trouvé ».
+
+**Limites** : celles de la fiche (migration qui fait disparaître le dépassement sans marque ; données d'avant cette relance ; poste
+resté à une version plus ancienne ; marque qui peut différer au rejeu jusqu'au réalignement) ; la migration n'est essayée que pour les
+libellés de l'historique. Suite complète `npx vitest run` non rejouée en entier (rejeux ciblés ci-dessus, plus unit et unit-web
+entiers). Inscriptions au § 8 de `docs/CONTRACTS.md` (point 10) laissées à la coordination. Rien d'intégré.
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
