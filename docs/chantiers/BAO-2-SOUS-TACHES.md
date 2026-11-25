@@ -874,3 +874,7 @@ sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demand
   fait disparaître un dépassement traité ; même transaction, même écriture, même événement d'historique, même contrôle des droits ; ni
   `create`, ni `transition`, ni le contrat `Item`, ni la méthode `items.update` ; aucune ligne de vos passages. Les essais de
   `items.update` et de la lecture des éléments sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-25 — **annonce P-6 complétée (D-271, relecture de la relance 2 de 4a, ORCH)** : le passage **CH-233** garde les mêmes lignes de
+  `update` (après le calcul des formules, l. 321) ; l'aide `paidOverrunGoneMark` y reçoit aussi les valeurs d'avant (`current.fields`) et
+  ne pose la marque que si le correctif change le payé ou le commandé ; `transition`, `delete` et `restore` ne la posent jamais. Rien
+  d'autre. *(Orchestrateur, moment A, D-271.)*
