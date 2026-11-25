@@ -109,6 +109,8 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   expect([cell(serveurs.ref, 'Dépassement du commandé'), cell(serveurs.ref, 'Dépassement vu')]).toEqual(['Dépassement vu', 'Oui']);
 
   // Projet en équipe : un compte qui lit seulement un autre type ne voit ni la ligne ni sa cause.
+  // Une action dans le projet : le compte la lit, donc voit le projet (sans lire ses lignes budgétaires).
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Préparer la commande', fields: {} });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   await sansCodeSurCePoste(page);
   const noe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Noé' });
@@ -126,9 +128,13 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   const budget = await api<{ lines: unknown[] }>(page, 'finance.budget', { projectId: project.id });
   expect(budget.lines).toEqual([]);
   expect(JSON.stringify(budget)).not.toContain('Licences ajoutées');
-  await openProject(page, 'Projet dépassement');
-  await ongletProjet(page, 'Budget', { exact: true });
-  await expect(page.locator('div.finance').first()).not.toContainText('Licences');
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await page.locator('.project-card', { hasText: 'Projet dépassement' }).click();
+  // Lecteur partiel : la page du projet n'en montre rien (règle en vigueur du produit) ; ni la ligne, ni sa cause.
+  await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
+  await expect(page.locator('main, body').first()).not.toContainText('Licences ajoutées');
+  await expect(page.locator('body')).not.toContainText('« Licences »');
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
