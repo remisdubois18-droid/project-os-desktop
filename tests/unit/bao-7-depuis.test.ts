@@ -91,6 +91,6 @@ describe('BAO-7 — écarts (mise en phrases de valeurs existantes)', () => {
       'Début : A-2 — Tester, posée au 02/11/2026 (aucune date à la référence), référence n° 2',
       'Échéance : A-3 — Retirée, retirée (le 05/11/2026 à la référence), référence n° 2',
     ]);
-    expect(budgetGapLine({ currency: 'EUR', planned: 12000, committed: 4500.5, actual: 0 }, '2026-11-19')).toBe('Budget au 19/11/2026 : prévu 12\u00a0000 EUR, engagé 4\u00a0500,5 EUR, réalisé 0 EUR');
+    expect(budgetGapLine({ currency: 'EUR', planned: 12000, committed: 4500.5, actual: 0 }, '2026-11-19')).toBe('Budget au 19/11/2026 : prévu 12\u00a0000 EUR, commandé 4\u00a0500,5 EUR, payé 0 EUR');
   });
 });

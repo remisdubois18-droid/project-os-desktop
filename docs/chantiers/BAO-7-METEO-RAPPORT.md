@@ -864,3 +864,5 @@ lancées.
   budget du point de suivi : « prévu …, commandé …, payé … ») et `docs/guide/15-communications.md` l. 289 (« totaux prévu, commandé et payé
   du budget »), les mots seulement ; un point déjà gardé garde ses totaux. Votre essai `tests/unit/bao-7-depuis.test.ts` l. 94 rougira pour
   cette raison voulue : il n'est pas modifié par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
+
+2026-11-25 — **Annonce d'ORCH (P-6) : attentes d'un essai de ce chantier alignées par la coordination à l'intégration** (D-271, réponses 9 à 11 ; demande BAO-8-D21) : `tests/unit/bao-7-depuis.test.ts` (l. 94) ; la ligne d'écart du budget d'un point de suivi dit désormais « prévu …, commandé …, payé … » (passage CH-225 de BAO-8). Seules ces attentes changent (mots), aucun calcul ni aucun autre essai. *(Orchestrateur, D-271.)*

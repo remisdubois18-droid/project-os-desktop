@@ -605,3 +605,5 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     cite ce texte. `src/core/procurement/config.ts` l. 157 (« un devis n’engage rien ») ne change pas : sens général « n'oblige à rien ».
     Votre essai `tests/unit/bao10-raccord-budget.test.ts` l. 51 et 58 rougira pour ces raisons voulues : il n'est pas modifié par BAO-8
     (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
+
+2026-11-25 — **Annonce d'ORCH (P-6) : attentes d'un essai de ce chantier alignées par la coordination à l'intégration** (D-271, réponses 9 à 11 ; demande BAO-8-D21) : `tests/unit/bao10-raccord-budget.test.ts` (les deux explications du premier cas) ; l'explication du raccord dit désormais « Commandé selon les pièces … ; facturé selon les pièces : N € (… facture(s) non annulée(s) liée(s)), dont payé : non connu » (passage CH-229 de BAO-8). Seules ces attentes changent (mots), aucun calcul ni aucun autre essai. *(Orchestrateur, D-271.)*
