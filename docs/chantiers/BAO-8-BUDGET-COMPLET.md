@@ -2337,6 +2337,15 @@ partie seulement :
 **Limites** : `fin-b1-cout-references.spec.ts` rouge depuis `9d9d890` (demande BAO-8-D22) ; les trois essais de chantiers actifs (BAO-7, BAO-10, BAO-24) restent rouges, non modifiés (demande BAO-8-D21). La
 valeur acquise n'est montrée nulle part (étape 2 de BAO-24 non faite) : seul le texte est vérifié.
 
+### 2026-11-25 — coordination, moment A de la relance 2 de 4a (relecture de la relance 1, D-271 réponses 12 et 13 ; tête `0b6ecec9a`)
+
+- Section « Étape 4a, relance 2 » écrite : m1 (minimum 0 à l'écriture, lecture tolérante), m2 (cas d'essai de `paidOverrunTreated`),
+  réponse 13 (cinquième clé « Commandé au geste » : un geste ne vaut plus quand le commandé atteint le payé du geste ; proposition de la
+  coordination), réponse 12 (historique vérifié : rien ne disparaît sans trace ; repli des libellés, CH-232), demande BAO-8-D20 (lecture
+  tolérante, CH-231), m3 (limite des versions mêlées au guide ; aucune négociation de version), reprises du journal de la session,
+  mutations (35) à (48). Questions 21 (espace des dépassements) et 22 (payé qui redescend puis remonte) au propriétaire. Annonces P-6
+  écrites aux journaux de BAO-2 (CH-231, CH-232) et de GANTT-LIENS (CH-232). *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
