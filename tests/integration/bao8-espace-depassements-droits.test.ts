@@ -9,7 +9,8 @@
  *     contiendrait que ses lignes ;
  * (4) un droit d'historique sous condition (aperçu `partial`) : comme (2) ;
  * (5) un compte qui lit tout : l'exemple de la réponse 14 complet, à l'écran et dans le classeur.
- * L'écran est joué par sa vraie fonction de lecture (`loadOverrunHistory`), l'aperçu des droits venant d'`access.myPermissions`.
+ * L'écran est joué par la garde de lecture du noyau qu'il appelle (`gatedOverrunHistory`), l'aperçu des droits venant
+ * d'`access.myPermissions` (même lecture que `decisionFor` de l'écran : `always` ou `granted` → oui, `partial`, sinon non).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -18,10 +19,9 @@ import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from 
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { paidOverrunLabel } from '../../src/core/finance/budget-export';
-import { BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, type BudgetOverrunSection } from '../../src/core/finance/budget-overruns';
+import { BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, gatedOverrunHistory, type BudgetOverrunSection } from '../../src/core/finance/budget-overruns';
 import { formatAmount } from '../../src/core/finance/format';
 import { readSheet } from '../../src/core/imports/xlsx';
-import { loadOverrunHistory } from '../../src/renderer/features/finance/BudgetOverrunSection';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -106,20 +106,23 @@ function overrunBlock(cells: string[][]) {
   return from < 0 ? [] : cells.slice(from, to < 0 ? undefined : to).filter((r) => r.some((c) => c !== ''));
 }
 
-/** L'écran, joué par sa vraie fonction de lecture : aperçu des droits (`access.myPermissions`), puis `history.list` seulement à `yes`. */
+/** L'écran, joué par sa garde de lecture : aperçu des droits (`access.myPermissions`), puis `history.list` seulement à `yes`. */
 async function screen(w: World): Promise<{ section: BudgetOverrunSection; summary: BudgetSummary; permission: string; listCalls: Record<string, unknown>[]; texts: string[] }> {
   const summary = await budget(w);
   const mine = await w.a.call('access.myPermissions', { projectId: w.projectId });
   const decision = mine.capabilities.find((c: { method: string }) => c.method === 'history.list')?.decision;
   const permission = decision === 'always' || decision === 'granted' ? 'yes' : decision === 'partial' ? 'partial' : 'no';
   const listCalls: Record<string, unknown>[] = [];
-  const history = await loadOverrunHistory(true, w.projectId, summary.lines, {
-    decisionFor: async () => ({ permission: permission as 'yes', account: undefined }),
-    callFor: (async (_account: unknown, m: string, params: Record<string, unknown>) => {
+  const history = await gatedOverrunHistory(
+    true,
+    async () => ({ permission: permission as 'yes' | 'no' | 'partial', account: undefined }),
+    async (_account, params) => {
       listCalls.push(params);
-      return w.a.call(m as 'history.list', params as never);
-    }) as never,
-  });
+      return (await w.a.call('history.list', params)) as HistoryEvent[];
+    },
+    w.projectId,
+    summary.lines,
+  );
   const section = budgetOverrunSection(w.def, summary, history);
   const lineOf = new Map(summary.lines.map((l) => [l.id, l]));
   const texts = section.episodes.map((e) => norm(`${e.ref} « ${e.title} » — ${budgetOverrunEpisodeText(e, money, e.present ? paidOverrunLabel(lineOf.get(e.lineId)!, money) : null)}`));
