@@ -244,6 +244,13 @@ describe('relance 1 — anciennes données (réponses 7 et 8) et clés orpheline
     expect(line(def, { ...F, cout_dep: 12, cause_dep: 'texte' }).lines[0]!.paidOverrun).toMatchObject({ causeText: null, causeSource: null, costSource: 'computed', cost: 500 });
   });
 
+  it('clé orpheline (champ texte court, valeur texte) : acceptée et ignorée — seul le texte long vaut cause (mutation 7b)', () => {
+    const def = method({ overrunCauseField: 'note_courte' });
+    def.objectTypes.find((x) => x.key === 'ligne_budgetaire')!.fields.push({ key: 'note_courte', label: 'Note courte', type: 'text' });
+    expect(resolveFinanceConfig(def).issues).toEqual([]);
+    expect(line(def, { ...F, note_courte: 'Écrite ici' }).lines[0]!.paidOverrun).toMatchObject({ causeText: null, causeSource: null, explained: false });
+  });
+
   it('clé orpheline (type qui ne suit plus commandé et payé) : acceptée, aucun dépassement', () => {
     const def = method(OLD, ['committedField']);
     expect(resolveFinanceConfig(def).issues).toEqual([]);
@@ -322,6 +329,12 @@ describe('relance 1 — export du budget (m1, m7) et du tableau de bord (CH-213)
     const t = doc.tables[ti]!;
     expect(COLS.map((c) => t.rows[0]![t.columns.indexOf(c)])).toEqual(['—', '—', '—', '—', '—']);
     expect(typed.tables[ti]![0]![t.columns.indexOf('Coût du dépassement')]).toBeNull();
+  });
+
+  it('titre piégé dans l’export du budget : une alerte sans kind garde « Attention », même si son texte dit « dépassement de » (mutation 11a)', () => {
+    const s = run(method(), [item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5 €')]);
+    const rows = exportOf(s).doc.tables.find((x) => x.heading?.startsWith('Alertes'))!.rows;
+    expect(rows.find((r) => r[1]!.includes('Autre — dépassement de 5 €'))![0]).toBe('Attention');
   });
 
   it('libellé de l’alerte par kind : « Dépassement à expliquer » (obligatoire), « Dépassement du commandé » (facultative)', () => {
