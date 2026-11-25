@@ -10,7 +10,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
-import { budgetToolFields } from '../../../core/finance/budget-outlook';
+import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
 
 /** Ce que le détail sait de la méthode du projet de l'événement ; `null` : projet ou méthode inconnus. */
 export interface JournalMethod {
@@ -47,7 +47,8 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
   if (!method) return undefined;
   if (ev.entityKind === 'project') return method.definition.projectFields.find((f) => f.key === key);
   const type = ev.itemTypeKey ? findType(method.definition, ev.itemTypeKey) : undefined;
-  return type?.fields.find((f) => f.key === key) ?? (type ? budgetToolFields(method.definition, type.key).find((f) => f.key === key) : undefined);
+  // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil, même hors type budgétaire.
+  return type?.fields.find((f) => f.key === key) ?? (type ? budgetToolFields(method.definition, type.key).find((f) => f.key === key) : undefined) ?? (ev.entityKind === 'item' ? budgetToolFieldDef(key) : undefined);
 }
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {

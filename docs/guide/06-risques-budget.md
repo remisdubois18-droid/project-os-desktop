@@ -169,11 +169,31 @@ Une cause écrite ou un « vu » valent **pour la somme du moment**. Si le dépa
 puis payé 6 800 € → 800 €), l’alerte **revient** pour la somme nouvelle, et la ligne dit « revenue : traitée pour
 500 € » ; s’il baisse, rien ne revient.
 
+Si le dépassement **disparaît** par une modification de la ligne (la commande est relevée à 7 000 €, ou un avoir fait
+redescendre le payé à 5 900 €), l’outil écrit sur la ligne, dans la même modification, la marque **« Dépassement
+disparu »**. Un dépassement qui apparaît ensuite est **nouveau** : il donne une alerte pour sa propre somme (payé
+7 300 € → « dépassement de 300 € »), et la ligne dit « nouveau : le précédent, traité pour 500 €, a disparu ». La boîte
+s’ouvre alors vide ; votre cause ou votre « vu » retire la marque. Une ligne **annulée puis rétablie**, ou supprimée
+puis restaurée, sans changer ses montants, garde son dépassement d’avant, déjà traité : pas de nouvelle alerte.
+
+**Rien n’est effacé de l’historique** : chaque cause, chaque coût, chaque « vu », la marque « Dépassement disparu » et
+son retrait sont inscrits dans l’historique de la ligne et dans le Journal, avec l’ancienne et la nouvelle valeur
+(par exemple « Cause du dépassement : Licences → Serveurs »), même après un changement de version de la méthode. La ligne peut ne plus
+les montrer quand le dépassement a disparu ; l’historique les garde, sous le même droit que la ligne.
+
+Le coût du dépassement et la somme gardée ne sont **jamais négatifs** : une valeur négative est refusée (« doit être
+≥ 0 ») ; 0 est accepté.
+
+**En équipe**, mettez à jour le point d’abord, puis tous les postes, avant d’écrire une cause, un coût ou un « vu » :
+un poste resté à une version plus ancienne ne relit plus une ligne qui porte ces données (ni la liste du projet), et
+ne peut pas appliquer l’opération reçue (« reçue non appliquée ici ») ; il n’écrit pas non plus la marque
+« dépassement disparu », et une alerte peut y manquer.
+
 Ancienne méthode qui désignait un champ « Cause du dépassement » : la cause déjà écrite dans ce champ reste **lue et
 montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais l’alerte reste une fois, jusqu’à ce que vous
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relance 1 de l’étape 4a).
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relances 1 et 2 de l’étape 4a).
 
 ### Par année et par nature
 
