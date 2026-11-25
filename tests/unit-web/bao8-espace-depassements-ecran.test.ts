@@ -129,6 +129,15 @@ describe('4d — section « Dépassements »', () => {
     expect(text).not.toContain('/2026');
   });
 
+  it('(62) repliée : un historique déjà reçu (lecture d’avant) n’est pas montré — état présent seulement', () => {
+    const text = plain(view({ open: false, past: history() }));
+    expect(text).toContain('Dépassements (2)');
+    expect(text).toContain('LB-3 « Licences » — dépassement présent : expliqué');
+    expect(text).not.toContain('apparu le');
+    expect(text).not.toContain('Compte A');
+    expect(text).not.toContain('version actuelle de la méthode');
+  });
+
   it('(54) compte sans historique (« no ») ou sous condition (« partial ») : état présent seulement, la phrase, aucun bouton — même si des événements étaient donnés', () => {
     for (const right of ['no', 'partial'] as const) {
       for (const open of [false, true]) {
