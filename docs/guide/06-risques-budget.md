@@ -108,7 +108,7 @@ traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’e
 
 ### Graphiques du budget
 
-Sous les alertes, un graphique en barres montre le prévu, l’engagé et le réalisé **par catégorie** (par état si les
+Sous les alertes, un graphique en barres montre le prévu, le commandé et le payé **par catégorie** (par état si les
 lignes n’ont pas de catégorie), avec l’enveloppe de la fiche projet en trait pointillé quand elle est saisie ; seules
 les mesures configurées par la méthode y figurent et ce sont les totaux de l’onglet, sans autre calcul (une ligne
 annulée reste exclue). L’encart **Budget** du tableau de bord montre les mêmes totaux et l’enveloppe en petites barres,

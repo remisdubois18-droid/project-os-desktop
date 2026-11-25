@@ -1339,6 +1339,13 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   liste) est refusée par `readItem` (`WORKSPACE_INVALID`), et avec elle la liste du projet. Proposition : décider si `budgetToolFields`
   doit aussi déclarer les quatre clés quand le bloc est illisible mais que la ligne les porte, ou si le refus est voulu.
 
+- **BAO-8-D21** (2026-11-25, relance 1 de 4a, partie 11, D-271 réponses 9 à 11) : trois essais de chantiers actifs citent les mots
+  anciens et rougissent (CH-214 ne les couvre pas ; non modifiés) : `tests/unit/bao-7-depuis.test.ts` (ligne d'écart du point de suivi,
+  CH-225 : « prévu …, commandé …, payé … ») ; `tests/unit/bao10-raccord-budget.test.ts` (explication du raccord, CH-229 : « Commandé
+  selon les pièces … ; facturé selon les pièces : 300 € (1 facture non annulée liée), dont payé : non connu ») ;
+  `tests/unit/bao24-valeur-acquise.test.ts`, six essais (CH-230 : « réalisé valorisé … » pour une tâche, « payé … » pour une ligne).
+  Demande : que leurs titulaires (BAO-7, BAO-10, BAO-24) alignent ces attentes, ou que la coordination les ouvre à CH-214.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -2237,6 +2244,26 @@ au portefeuille), UC-14 en raccord (migration), UC-37 en raccord (historique). A
 - IA : l'essai reste au niveau de la liste blanche (`classValuesOf`), le cas « classes décochées » n'est pas rejoué par le paquet de
   contexte (règle inchangée, déjà couverte par les essais de la zone `providers`).
 - Un lecteur partiel n'ouvre pas la page du projet (« La vue partielle n'est pas encore disponible sur ce poste ») : l'e2e le constate.
+
+### 2026-11-25 — session BAO-8, relance 1 de 4a, partie 11 (« Mots de l'outil ») : liste CH-214 (e), écrite avant de modifier
+
+Rejeu du 2026-11-25 après les changements de mots (sortie gardée dans le bloc-notes de la session), essais rouges à cause de cette
+partie seulement :
+
+- `tests/unit/finance.test.ts` l. 75, 121, 129, 130, 134, 135, 141 (E, clos) ; `tests/integration/finance.test.ts` l. 52, 53, 64, 92 (E).
+- `tests/integration/imports-saved-mappings.test.ts` l. 120, 146 (H, clos) ; la l. 202 (colonne « Engagé » d'un fichier importé) est une
+  donnée d'entrée : non touchée.
+- `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 216-217 (U, clos ; les l. 80-81 sont la méthode d'essai, donnée d'entrée).
+- `tests/integration/coord-d268-relance2-budget.test.ts` l. 125, `tests/integration/coord-d268-relance4-budget.test.ts` l. 134 et 146,
+  `tests/integration/coord-d268-relance5-budget.test.ts` l. 214, 230 et 245 (COORD-FUITES-D268, clos, zone COORD).
+- e2e : `tests/e2e/finance.spec.ts` l. 96, 98, 100, 113 et 159, `tests/e2e/risks.spec.ts` l. 184 et 196, `tests/e2e/budget-import.spec.ts`
+  l. 134 (rejoués après la construction ; les lignes qui rougissent sont confirmées au rejeu).
+- Essais `bao8-*` (recalés par la session, hors CH-214) : `bao8-cout-final`, `bao8-prevision`, `bao8-budget-complet.spec`.
+- Chantiers **actifs**, non modifiés (demande BAO-8-D21) : `tests/unit/bao-7-depuis.test.ts` (1 rouge), `tests/unit/bao10-raccord-budget.test.ts`
+  (1 rouge), `tests/unit/bao24-valeur-acquise.test.ts` (6 rouges).
+- Verts sans changement : `bao-6-graphiques` (unit-web), `ux-portefeuille-priorites`, `ap-t15-data-classes`, `bao4-ra-regles`,
+  `portfolio-bench`, `bao-16-portefeuille` (unit et intégration), `baselines-cost`, `bao8-export` (unit et intégration),
+  `bao8-depassement-equipe`, les écrans `bao8-*`.
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 

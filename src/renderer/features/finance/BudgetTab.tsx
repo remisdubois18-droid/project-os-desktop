@@ -1,5 +1,5 @@
 /**
- * Onglet « Budget » d'un projet (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement,
+ * Onglet « Budget » d'un projet (UC-18) : totaux prévu / commandé / payé, écarts, alertes de dépassement,
  * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
  * BAO-8 : section « Prévision » (coût final estimé, restes, écart, alertes de prévision), par année, par nature et colonnes
  * de prévision des lignes (`BudgetOutlookSection.tsx`) ; étape 4 : payé, commandé et reste à commander toujours montrés,
@@ -258,7 +258,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                     <td>
                       {!l.excluded && l.overruns.length > 0 && (
-                        <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'engagé' : 'réalisé')).join(', ')})</span>
+                        <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'commandé' : 'payé')).join(', ')})</span>
                       )}
                       {!l.excluded && l.paidOverrun && (
                         <>

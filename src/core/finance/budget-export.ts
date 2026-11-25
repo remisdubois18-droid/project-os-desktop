@@ -284,7 +284,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         ...lineCols.map((m) => money(l[m.key])),
         ...cols.map((c) => money(l[c.lineKey])),
         ...(o ? [text(estimateSourceLabel(l)), ...overrunCells(l)] : []),
-        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'engagé' : 'réalisé')).join(', ')})` : null),
+        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null),
       ]),
     });
 

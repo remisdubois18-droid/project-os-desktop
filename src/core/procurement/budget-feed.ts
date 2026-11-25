@@ -13,11 +13,13 @@ import type { BudgetExtra, ProcurementBudgetFeed, ProcurementConfigState, Procur
 import type { MethodDefinition } from '../contracts/method';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
-import { roundAmount } from '../finance/format';
+import { formatAmount, roundAmount } from '../finance/format';
+import { procurementCurrency } from './compute';
 
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
   const config = state.config;
   if (!config) return { configured: false, lines: [], unattached: [] };
+  const currency = procurementCurrency(def, config);
   const live = items.filter((i) => !i.deletedAt);
   const byId = new Map(live.map((i) => [i.id, i]));
   const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
@@ -53,8 +55,8 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const committed = orders.reduce((a, s) => roundAmount(a + s.amount), 0);
     const actual = invoices.reduce((a, s) => roundAmount(a + s.amount), 0);
     const parts = [
-      `Engagé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
-      `réalisé selon les pièces : ${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}`,
+      `Commandé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
+      `facturé selon les pièces : ${formatAmount(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : non connu`,
       `champ lu : « ${[...e.labels].join(' / ')} »`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);

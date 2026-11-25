@@ -213,8 +213,8 @@ describe('UI-05 — « Votre méthode » : labels, descriptions, options et seui
     const h = renderToStaticMarkup(createElement(FieldsHelp, { type: budgetType, method: def }));
     const t = decode(h);
     expect(t).toContain('Prévu : champ « Montant prévu »');
-    expect(t).toContain('Engagé : champ « Montant engagé »');
-    expect(t).toContain('Réalisé : champ « Montant réalisé »');
+    expect(t).toContain('Commandé : champ « Montant engagé »');
+    expect(t).toContain('Payé : champ « Montant réalisé »');
     expect(t).toContain('Seuil d’alerte de votre méthode : 80 % du prévu');
     expect(t).toContain('Enveloppe du projet : champ « Enveloppe du projet »');
     // 90 % n'apparaît que dans le bloc marqué « Exemple », jamais dans « Votre méthode ».

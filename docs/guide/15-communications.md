@@ -286,7 +286,7 @@ Le modèle standard **Rapport d’avancement ou de comité** reprend le dernier 
 point) et son commentaire (`{{meteo_commentaire}}`), ce qui a été **fait depuis le point précédent** (`{{fait_depuis}}` :
 éléments terminés, nouveaux, annulés, échéances déplacées ; « Premier point : rien à comparer. » pour le premier), puis
 l’avancement, les retards, les éléments bloqués, les **écarts** (`{{ecarts}}` : dates qui ont bougé depuis la dernière
-référence, totaux prévu, engagé et réalisé du budget au jour du point), les risques ouverts, les décisions attendues et les
+référence, totaux prévu, commandé et payé du budget au jour du point), les risques ouverts, les décisions attendues et les
 prochaines échéances (prochaine action, prochaine réunion). C’est un brouillon neutre, à adapter comme les autres.
 
 Ces quatre valeurs sont calculées par le logiciel à partir des points enregistrés, jamais saisies ici ; sans point, elles

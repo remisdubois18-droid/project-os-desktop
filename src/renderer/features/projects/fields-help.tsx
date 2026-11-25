@@ -170,12 +170,12 @@ function EchellesExemple() {
         (« Écrire la cause… »), pas dans un champ de la méthode.
       </p>
       <p className="small">
-        L’exemple affiche un avertissement quand le total engagé (ou réalisé) atteint 90 % du total prévu. Exemple : 10 000 € prévus → avertissement
+        L’exemple affiche un avertissement quand le total commandé (ou payé) atteint 90 % du total prévu. Exemple : 10 000 € prévus → avertissement
         dès 9 000 € commandés. Au-delà du prévu, l’écart est signalé comme un dépassement.
       </p>
       <p className="small">
         Le cycle d’achat d’exemple suit quatre états : <strong>Demandée → Commandée → Réceptionnée → Payée</strong>, avec « Annulée » possible tant
-        que la ligne n’est pas payée. « Commander » exige le montant engagé ; « Payer » exige le montant réalisé.
+        que la ligne n’est pas payée. « Commander » exige le montant commandé ; « Payer » exige le montant payé.
       </p>
     </section>
   );
@@ -214,8 +214,8 @@ export function FieldsHelp({ type, method }: { type?: ObjectTypeDef | undefined;
   }
   if (budgetCfg) {
     if (budgetCfg.plannedField) roleOf.set(budgetCfg.plannedField, 'prévu');
-    if (budgetCfg.committedField) roleOf.set(budgetCfg.committedField, 'engagé');
-    if (budgetCfg.actualField) roleOf.set(budgetCfg.actualField, 'réalisé');
+    if (budgetCfg.committedField) roleOf.set(budgetCfg.committedField, 'commandé');
+    if (budgetCfg.actualField) roleOf.set(budgetCfg.actualField, 'payé');
     if (budgetCfg.categoryField) roleOf.set(budgetCfg.categoryField, 'catégorie budgétaire');
   }
 
@@ -248,8 +248,8 @@ export function FieldsHelp({ type, method }: { type?: ObjectTypeDef | undefined;
               <h4>Montants budgétaires</h4>
               <ul className="plain-list small">
                 {budgetCfg.plannedField && <li>Prévu : champ « {fieldLabel(budgetCfg.plannedField)} ».</li>}
-                {budgetCfg.committedField && <li>Engagé : champ « {fieldLabel(budgetCfg.committedField)} ».</li>}
-                {budgetCfg.actualField && <li>Réalisé : champ « {fieldLabel(budgetCfg.actualField)} ».</li>}
+                {budgetCfg.committedField && <li>Commandé : champ « {fieldLabel(budgetCfg.committedField)} ».</li>}
+                {budgetCfg.actualField && <li>Payé : champ « {fieldLabel(budgetCfg.actualField)} ».</li>}
               </ul>
               {budget?.warningRatio !== undefined && (
                 <p className="small">Seuil d’alerte de votre méthode : {Math.round(budget.warningRatio * 100)} % du prévu.</p>

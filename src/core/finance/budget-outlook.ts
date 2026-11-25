@@ -250,7 +250,7 @@ export interface BudgetOutlookInput {
   cfgs: BudgetTypeConfig[];
   /** Toutes les lignes (les annulées portent `excluded`). */
   lines: BudgetLine[];
-  /** Totaux prévu, engagé, réalisé de `computeBudget`. */
+  /** Totaux prévu, commandé, payé de `computeBudget`. */
   totals: BudgetAmounts;
   hasPlanned: boolean;
   envelope: { label: string; value: number | null } | null;
@@ -333,28 +333,28 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const over = counted.filter((l) => l[key] !== null && (isCommit ? (l.committed ?? 0) > (l.planned ?? 0) : (l.actual ?? 0) > (l.committed ?? 0))).length;
     const parts = [
       isCommit
-        ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − engagé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
-        : `Montant commandé pas encore payé : pour chaque ligne, engagé − réalisé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
+        ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − commandé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
+        : `Montant commandé pas encore payé : pour chaque ligne, commandé − payé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
     ];
     if (over) {
       parts.push(
         isCommit
-          ? `${plural(over, 'ligne engagée au-delà du prévu, ramenée à 0', 'lignes engagées au-delà du prévu, ramenées à 0')} (le dépassement d’une ligne ne se compense pas avec une autre)`
-          : `${plural(over, 'ligne dont le réalisé dépasse l’engagé, ramenée à 0', 'lignes dont le réalisé dépasse l’engagé, ramenées à 0')} (non compensé par une autre ligne)`,
+          ? `${plural(over, 'ligne commandée au-delà du prévu, ramenée à 0', 'lignes commandées au-delà du prévu, ramenées à 0')} (le dépassement d’une ligne ne se compense pas avec une autre)`
+          : `${plural(over, 'ligne dont le payé dépasse le commandé, ramenée à 0', 'lignes dont le payé dépasse le commandé, ramenées à 0')} (non compensé par une autre ligne)`,
       );
     }
     if (notMeasured) {
       parts.push(
         plural(
           notMeasured,
-          `ligne dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptée`,
-          `lignes dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptées`,
+          `ligne dont le type ne suit pas à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'}, non comptée`,
+          `lignes dont le type ne suit pas à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'}, non comptées`,
         ),
       );
     }
     parts.push(...excl);
     return value === null
-      ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'} : non calculé.`
+      ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'} : non calculé.`
       : `${parts.join(' ; ')} = ${money(value)}.`;
   };
   explanations.push({ key: 'to_commit', label: 'Reste à commander', value: totals.toCommit, text: restText('toCommit') });
