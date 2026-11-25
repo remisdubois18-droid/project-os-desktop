@@ -179,3 +179,19 @@ describe('relance 1 — Studio (CH-216)', () => {
     expect(plain(studio(method({ overrunCauseField: 'disparu' })))).toContain('Ancien champ de cause : « disparu » (ignoré)');
   });
 });
+
+describe('partie 11 — mots rendus (D-271, réponse 9) : onglet Budget, Studio, aide « Comprendre les champs »', () => {
+  const FORBIDDEN = /(?<![\p{L}_])(engagé|engagée|engagés|engagées|reste à engager|réalisé|réalisés)(?![\p{L}_])/iu;
+  const offending = (html: string) => plain(html).replace(/réalisés? valorisés?/giu, '').match(FORBIDDEN)?.[0] ?? null;
+
+  it('aucun « engagé » ni « réalisé » pour un montant du budget', async () => {
+    const { HelpPage } = await import('../../src/renderer/features/help/HelpPage');
+    const d = method();
+    const budget = render(d, [item('B-1', F), item('B-2', { montant_engage: 50 }), item('B-3', { montant_prevu: 10, montant_engage: 900, montant_realise: 950 })]).html;
+    const studio = renderToStaticMarkup(createElement(ModulesEditor, { def: d, issues: [], onChange: () => undefined, onNavigate: () => undefined }));
+    const help = renderToStaticMarkup(createElement(HelpPage, { initialPanel: 'champs' }));
+    expect([offending(budget), offending(studio), offending(help)]).toEqual([null, null, null]);
+    expect(plain(studio)).toContain('Montant commandé');
+    expect(plain(help)).toContain('Montant payé');
+  });
+});
