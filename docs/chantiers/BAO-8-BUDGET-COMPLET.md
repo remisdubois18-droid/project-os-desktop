@@ -1367,6 +1367,8 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   calculé (400 € à 6 000 / 6 400 ; 100 € à 6 000 / 6 100), et les essais portent les deux lectures. Demande : corriger l'exemple dans la
   fiche (et le dire au propriétaire si la coordination le juge utile). Rien n'est tranché par la session.
 
+  *Fait par la coordination (2026-11-25) : erreur de calcul reconnue et dite au propriétaire ; note ajoutée à la ligne D-271 et à
+  la relance 3 (lire 6 100 € pour un dépassement de 100 €) ; règle inchangée.* *(Orchestrateur, D-271.)*
 - **BAO-8-D24** (2026-11-25, étape 4d, non bloquante) : le libellé du droit `finance.exportBudget` au catalogue
   (`src/core/access/catalog.ts`, « Exporter le budget (exige aussi « Lire le budget ») ») ne dit pas que l'export **avec** l'historique
   des dépassements (`overrunHistory`) exige aussi « Lire l'historique » du projet. Le contrôle est fait (l'export lit `history.list`
@@ -3811,6 +3813,8 @@ réponse 17. **Le constat vaut sur `b11ceae01`** : chaque numéro de ligne cité
   commandé au geste **et** dépassement calculé = somme gardée, au centime (`roundAmount`) — l'outil **retire la marque** « dépassement
   disparu ». Le geste vaut alors de nouveau **pleinement** et la règle ordinaire s'applique : rien ne revient s'il baisse, l'alerte
   revient s'il grandit. Tout autre montant sous la marque : `lapsed` vrai, alerte, comme la relance 2 (avoir puis 300 € : réponse 15).
+  *Correction de la coordination (demande BAO-8-D23) : l'exemple de la question 18 portait une erreur de calcul (6 000 / 6 400 laisse
+  400 € de dépassement, pas 100 €) ; lire 6 100 € au lieu de 6 400 € dans cet exemple ; la règle ne dépend pas du chiffre.* *(Orchestrateur, D-271.)*
   **Seul** le retour aux montants exacts **du geste** est reconnu (D-271, réponse 18) : avoir partiel à 6 400 € (100 €, pas d'alerte, il
   baisse), puis erreur 7 000 € (marque) corrigée à 6 000 € : la ligne revient à 6 000 / 6 400, qui ne sont pas les montants du geste
   (6 000 / 6 500) → marque gardée, **alerte de 100 €**, à marquer « vu » de nouveau. *(Orchestrateur, moment A, D-271.)*
