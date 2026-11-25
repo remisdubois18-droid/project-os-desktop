@@ -46,7 +46,7 @@ export function baselineGapLines(c: Pick<BaselineComparison, 'baseline' | 'chang
  */
 export function budgetGapLine(b: ReportBudgetTotals, reportDate: string, authorPartial = false): string {
   const cur = b.currency ? ` ${b.currency}` : '';
-  return `Budget au ${formatDateFr(reportDate)}${authorPartial ? ' (lignes que lisait l’auteur du point)' : ''} : prévu ${formatAmount(b.planned)}${cur}, engagé ${formatAmount(b.committed)}${cur}, réalisé ${formatAmount(b.actual)}${cur}`;
+  return `Budget au ${formatDateFr(reportDate)}${authorPartial ? ' (lignes que lisait l’auteur du point)' : ''} : prévu ${formatAmount(b.planned)}${cur}, commandé ${formatAmount(b.committed)}${cur}, payé ${formatAmount(b.actual)}${cur}`;
 }
 
 export interface ReportValuesInput {

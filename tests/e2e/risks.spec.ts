@@ -178,10 +178,10 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('10000');
-  await dialog.getByLabel('Montant engagé').fill('12500');
+  await dialog.getByLabel('Montant commandé').fill('12500');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (engagé)');
+  await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (commandé)');
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.getByRole('tab', { name: 'Charge', exact: true })).toHaveAttribute('aria-selected', 'true');
 
@@ -193,7 +193,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   const budgetCard = page.locator('[data-cockpit="budget"]');
   await expect(budgetCard.locator('[data-measure="planned"]')).toHaveText(/10\s000\s€/);
   await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500\s€/);
-  await expect(budgetCard).toContainText('B-1 « Serveurs » : engagé');
+  await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
   await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
   await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveAttribute('aria-selected', 'true');

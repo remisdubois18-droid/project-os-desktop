@@ -3,8 +3,9 @@
  * vocabulaire. Valeurs écrites À LA MAIN d'après les exemples chiffrés de la fiche (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`,
  * « Résultats attendus de l'étape 4 ») :
  * - coût final estimé = valeur saisie, sinon commandé > 0, sinon montant du devis, sinon prévu ; jamais moins que le payé ;
- * - payé au-delà du commandé (vide compté 0) : dépassement, coût calculé (payé − commandé) ou saisi, alerte
- *   `kind: 'paid_overrun'` tant que la cause est vide ;
+ * - payé au-delà du commandé (vide compté 0) : dépassement, coût calculé (payé − commandé) ou saisi ; recalé par la
+ *   relance 1 (D-271) : alerte toujours, cause facultative par défaut (`paid_overrun_optional`, « dépassement de N € »),
+ *   anciens champs lus en repli et tolérés orphelins (détails : `bao8-depassement-outil.test.ts`) ;
  * - « Reste à commander » et « coût final estimé » ; aucun mot « atterrissage ».
  */
 import { describe, expect, it } from 'vitest';
@@ -77,24 +78,14 @@ describe('4a — la méthode d’essai et les clés nouvelles', () => {
     expect(resolveFinanceConfig(method()).issues).toEqual([]);
   });
 
-  it('mauvais type de champ refusé, avec le chemin', () => {
+  it('mauvais type de champ refusé, avec le chemin ; les deux anciennes clés du dépassement tolérées (D-271, r3)', () => {
     const def = method({ ...FULL, quoteAmountField: 'note', forecastField: 'cause_dep', overrunCostField: 'note', overrunCauseField: 'devis' });
-    expect(resolveFinanceConfig(def).issues.map((i) => i.path)).toEqual([
-      'modules.finance.budget.types.0.quoteAmountField',
-      'modules.finance.budget.types.0.forecastField',
-      'modules.finance.budget.types.0.overrunCostField',
-      'modules.finance.budget.types.0.overrunCauseField',
-    ]);
+    expect(resolveFinanceConfig(def).issues.map((i) => i.path)).toEqual(['modules.finance.budget.types.0.quoteAmountField', 'modules.finance.budget.types.0.forecastField']);
   });
 
-  it('type qui ne suit pas le payé : les deux clés du dépassement refusées', () => {
-    const def = method(FULL, ['actualField']);
-    expect(resolveFinanceConfig(def).issues.map((i) => i.path)).toEqual(['modules.finance.budget.types.0.overrunCostField', 'modules.finance.budget.types.0.overrunCauseField']);
-  });
-
-  it('type qui ne suit pas le commandé : les deux clés du dépassement refusées', () => {
-    const def = method(FULL, ['committedField']);
-    expect(resolveFinanceConfig(def).issues.map((i) => i.path)).toEqual(['modules.finance.budget.types.0.overrunCostField', 'modules.finance.budget.types.0.overrunCauseField']);
+  it('type qui ne suit pas le payé, ou pas le commandé : les deux anciennes clés tolérées (D-271, r3)', () => {
+    expect(resolveFinanceConfig(method(FULL, ['actualField'])).issues).toEqual([]);
+    expect(resolveFinanceConfig(method(FULL, ['committedField'])).issues).toEqual([]);
   });
 
   it('quotesReceivedField refusée (clé inconnue, D-270 réponse 9)', () => {
@@ -166,20 +157,20 @@ describe('4a — coût final estimé d’une ligne (exemples de la fiche)', () =
   });
 });
 
-describe('4a — dépassement à expliquer', () => {
-  it('commandé 6 000, payé 6 500 → dépassement calculé 500 €, non expliqué, alerte kind paid_overrun', () => {
+describe('4a — dépassement du payé (recalé par la relance 1, D-271)', () => {
+  it('commandé 6 000, payé 6 500 → dépassement calculé 500 €, non expliqué, alerte facultative kind paid_overrun_optional', () => {
     const s = run(method(), [item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'demande', 'Licences')]);
     const l = s.lines[0]!;
-    expect(l.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false });
+    expect(l.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false });
     expect(s.alerts).toEqual([
-      { level: 'warning', itemId: 'id-B-3', kind: 'paid_overrun', message: `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (coût ${money(500)})` },
+      { level: 'warning', itemId: 'id-B-3', kind: 'paid_overrun_optional', message: `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}` },
     ]);
   });
 
-  it('coût saisi 450 € : retenu, et c’est lui qui est dans le message (pas le calcul)', () => {
+  it('coût saisi 450 € (ancien champ, lu en repli) : retenu ; le message dit le dépassement calculé (mutation 7 de 4a inversée, D-271)', () => {
     const s = run(method(), [item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500, cout_dep: 450 }, 'demande', 'Licences')]);
-    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 450, entered: true, explained: false });
-    expect(s.alerts.map((a) => a.message)).toEqual([`B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (coût ${money(450)})`]);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ computed: 500, cost: 450, entered: true, explained: false, costSource: 'method' });
+    expect(s.alerts.map((a) => a.message)).toEqual([`B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}`]);
   });
 
   it('le coût du dépassement n’entre dans aucun total et ne change pas le coût final estimé', () => {
@@ -187,13 +178,13 @@ describe('4a — dépassement à expliquer', () => {
     expect([s.totals.actual, s.outlook!.totals.forecast, s.lines[0]!.forecast]).toEqual([6500, 6500, 6500]);
   });
 
-  it('cause vide ou faite d’espaces : alerte ; cause écrite : plus d’alerte, dépassement montré', () => {
+  it('cause vide ou faite d’espaces : alerte ; ancienne cause écrite sans somme gardée : montrée, alerte gardée (D-271, réponse 8)', () => {
     const f = { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 };
-    expect(run(method(), [item('B-3', { ...f, cause_dep: '' })]).alerts.map((a) => a.kind)).toEqual(['paid_overrun']);
-    expect(run(method(), [item('B-3', { ...f, cause_dep: '   \n ' })]).alerts.map((a) => a.kind)).toEqual(['paid_overrun']);
+    expect(run(method(), [item('B-3', { ...f, cause_dep: '' })]).alerts.map((a) => a.kind)).toEqual(['paid_overrun_optional']);
+    expect(run(method(), [item('B-3', { ...f, cause_dep: '   \n ' })]).alerts.map((a) => a.kind)).toEqual(['paid_overrun_optional']);
     const s = run(method(), [item('B-3', { ...f, cause_dep: 'Supplément de licences' })]);
-    expect(s.alerts).toEqual([]);
-    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: true });
+    expect(s.alerts.map((a) => a.kind)).toEqual(['paid_overrun_optional']);
+    expect(s.lines[0]!.paidOverrun).toMatchObject({ computed: 500, cost: 500, entered: false, explained: true, causeText: 'Supplément de licences', causeSource: 'method' });
   });
 
   it('payé sans commande (commandé 0 ou vide, payé 500) : coût final 500, dépassement 500 à expliquer', () => {
@@ -201,15 +192,15 @@ describe('4a — dépassement à expliquer', () => {
       const s = run(method(), [item('B-4', { montant_realise: 500, ...(engage === undefined ? {} : { montant_engage: engage }) })]);
       const l = s.lines[0]!;
       expect([l.forecast, l.paidOverrun?.cost, l.paidOverrun?.explained]).toEqual([500, 500, false]);
-      expect(s.alerts.filter((a) => a.kind === 'paid_overrun').map((a) => a.itemId)).toEqual(['id-B-4']);
+      expect(s.alerts.filter((a) => a.kind === 'paid_overrun_optional').map((a) => a.itemId)).toEqual(['id-B-4']);
     }
   });
 
-  it('type sans champ de cause : dépassement montré sur la ligne, mais aucune alerte (la cause ne pourrait jamais être écrite)', () => {
+  it('type sans champ de cause : dépassement montré sur la ligne ET alerte (D-271, réponse 1 : « dans tous les cas il faut une alerte »)', () => {
     const def = method({ quoteAmountField: 'devis', overrunCostField: 'cout_dep' });
     const s = run(def, [item('B-9', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 })]);
-    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false });
-    expect(s.alerts).toEqual([]);
+    expect(s.lines[0]!.paidOverrun).toEqual({ computed: 500, cost: 500, entered: false, explained: false, required: false, seen: false, causeText: null, causeSource: null, costSource: 'computed', treatedFor: null, returned: false });
+    expect(s.alerts.map((a) => [a.kind, a.itemId])).toEqual([['paid_overrun_optional', 'id-B-9']]);
   });
 
   it('payé égal au commandé : aucun dépassement', () => {
@@ -237,15 +228,15 @@ describe('4a — dépassement à expliquer', () => {
     expect(alertes.rows.map((r) => r[0])).toEqual(['Dépassement', 'Dépassement', 'Prévision : attention']);
   });
 
-  it('export du budget : l’alerte se nomme « Dépassement à expliquer »', () => {
-    const s = run(method(), [item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 })]);
+  it('export du budget : l’alerte se nomme « Dépassement à expliquer » (cause obligatoire)', () => {
+    const s = run(method({ ...FULL, overrunCauseRequired: true }), [item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 })]);
     const doc = budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' }).doc;
     const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes'))!;
     expect(alertes.rows.map((r) => r[0])).toEqual(['Dépassement à expliquer']);
   });
 
-  it('export du tableau de bord (CH-170) : « Dépassement à expliquer » par kind ; titre piégé : « Seuil d’alerte » inchangé', () => {
-    const s = run(method(), [
+  it('export du tableau de bord (CH-170, CH-213) : « Dépassement à expliquer » par kind ; titre piégé : « Seuil d’alerte » inchangé', () => {
+    const s = run(method({ ...FULL, overrunCauseRequired: true }), [
       item('B-3', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 }, 'demande', 'Licences'),
       item('B-8', { montant_prevu: 100, montant_engage: 50, montant_realise: 0 }, 'demande', 'Ligne — dépassement à expliquer (coût 1 €)'),
       item('B-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement à expliquer'),
@@ -266,22 +257,23 @@ describe('4a — dépassement à expliquer', () => {
     } as Parameters<typeof dashboardPrintDocument>[0]);
     const alertes = doc.tables.find((t) => t.heading?.startsWith('Alertes du budget'))!;
     expect(alertes.rows).toEqual([
-      ['Dépassement à expliquer', `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (coût ${money(500)})`],
-      ['Seuil d’alerte', 'B-9 « Autre — dépassement à expliquer » : montant engagé ou réalisé sans montant prévu.'],
+      ['Dépassement à expliquer', `B-3 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement à expliquer (${money(500)})`],
+      ['Seuil d’alerte', 'B-9 « Autre — dépassement à expliquer » : montant commandé ou payé sans montant prévu.'],
     ]);
   });
 });
 
 describe('4a — colonnes toujours montrées et vocabulaire', () => {
-  it('type qui ne suit pas l’engagé : colonnes « Reste à commander » et « Reste à payer » présentes (valeur « — »)', () => {
+  it('type qui ne suit pas le commandé : colonnes « Reste à commander » et « Reste à payer » présentes (valeur « — »)', () => {
     const def = method({}, ['committedField']);
     const s = run(def, [item('B-1', { montant_prevu: 100, montant_realise: 40 })]);
     expect(outlookColumns(s).map((c) => c.label)).toEqual(['Coût final estimé', 'Reste à commander', 'Reste à payer', 'Écart au coût final estimé']);
     const doc = budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' }).doc;
     const lignes = doc.tables.find((t) => t.heading?.startsWith('Lignes'))!;
-    expect(lignes.columns).toEqual(expect.arrayContaining(['Montant prévu', 'Montant engagé', 'Montant réalisé', 'Reste à commander', 'Reste à payer']));
+    // Partie 11 (D-271, réponse 9) : le libellé par défaut d'un montant non suivi dit « commandé ».
+    expect(lignes.columns).toEqual(expect.arrayContaining(['Montant prévu', 'Montant commandé', 'Montant payé', 'Reste à commander', 'Reste à payer']));
     const col = (name: string) => lignes.rows[0]![lignes.columns.indexOf(name)];
-    expect([col('Montant engagé'), col('Reste à commander')]).toEqual(['—', '—']);
+    expect([col('Montant commandé'), col('Reste à commander')]).toEqual(['—', '—']);
   });
 
   it('aucun mot « atterrissage » dans les textes rendus (explications, alertes, export)', () => {
@@ -295,11 +287,12 @@ describe('4a — colonnes toujours montrées et vocabulaire', () => {
 });
 
 describe('4a — méthode d’exemple', () => {
-  it('trois champs ajoutés et désignés ; le commandé comprend le payé', () => {
+  it('montant du devis ajouté et désigné ; anciens champs du dépassement retirés (D-271) ; le commandé comprend le payé', () => {
     const keys = RECOMMENDED_BUDGET_TYPE.fields.map((f) => [f.key, f.type]);
-    expect(keys).toEqual(expect.arrayContaining([['montant_devis', 'number'], ['cout_depassement', 'number'], ['cause_depassement', 'longtext']]));
+    expect(keys).toEqual(expect.arrayContaining([['montant_devis', 'number']]));
+    expect(keys.map(([k]) => k)).not.toContain('cout_depassement');
     const cfg = recommendedFinanceBlock(null).budget!.types[0]!;
-    expect([cfg.quoteAmountField, cfg.overrunCostField, cfg.overrunCauseField, cfg.forecastField]).toEqual(['montant_devis', 'cout_depassement', 'cause_depassement', undefined]);
+    expect([cfg.quoteAmountField, cfg.overrunCostField, cfg.overrunCauseField, cfg.forecastField]).toEqual(['montant_devis', undefined, undefined, undefined]);
     expect(RECOMMENDED_BUDGET_TYPE.fields.find((f) => f.key === 'montant_engage')!.description).toBe('Somme commandée, déjà payée comprise. Exemple : bon de commande de 1 200 € signé, dont 400 € déjà payés : 1 200 €.');
     expect(resolveFinanceConfig(withRecommendedFinance({ ...simpleMethod, key: 'x', version: '1.0.0' })).issues).toEqual([]);
   });

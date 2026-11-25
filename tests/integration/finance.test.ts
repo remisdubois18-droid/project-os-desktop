@@ -49,8 +49,8 @@ describe('budget et achats (UC-18)', () => {
     expect(s.totals.committed).toBe(12500);
     expect(s.variances.committed).toBe(500);
     expect(s.alerts.map((a) => a.message)).toEqual([
-      'Seuil d’alerte atteint : le total engagé (12 500 €) atteint 96 % du prévu (seuil : 90 %).',
-      'B-1 « Serveurs » : engagé 12 500 € supérieur au prévu 10 000 €.',
+      'Seuil d’alerte atteint : le total commandé (12 500 €) atteint 96 % du prévu (seuil : 90 %).',
+      'B-1 « Serveurs » : commandé 12 500 € supérieur au prévu 10 000 €.',
     ]);
     expect(s.byState.map((g) => [g.label, g.count])).toEqual([
       ['Demandée', 1],
@@ -61,7 +61,7 @@ describe('budget et achats (UC-18)', () => {
     await app.call('items.transition', { id: b2.id, rev: b2.rev, to: 'annulee', comment: 'Licences mutualisées' });
     s = await budget();
     expect(s.totals).toEqual({ planned: 10000, committed: 12500, actual: 0 });
-    expect(s.alerts[0]!.message).toBe('Dépassement : le total engagé (12 500 €) dépasse le total prévu (10 000 €) de 2 500 €.');
+    expect(s.alerts[0]!.message).toBe('Dépassement : le total commandé (12 500 €) dépasse le total prévu (10 000 €) de 2 500 €.');
     expect(s.explanations.find((e) => e.key === 'planned')!.text).toContain('1 ligne annulée exclue');
     expect(s.lines.find((l) => l.id === b2.id)).toMatchObject({ excluded: true, stateLabel: 'Annulée' });
 
@@ -89,7 +89,7 @@ describe('budget et achats (UC-18)', () => {
     expect((await app.call('finance.budget', { projectId: simple })).configured).toBe(false);
     expect((await app.call('finance.workload', { projectId: simple })).configured).toBe(false);
     expect((await app.call('finance.validateConfig', { block: { budget: { types: [{ typeKey: 'x' }] } } })).issues[0]!.message).toBe(
-      'Le type « x » doit désigner au moins un montant (prévu, engagé ou réalisé).',
+      'Le type « x » doit désigner au moins un montant (prévu, commandé ou payé).',
     );
   });
 });

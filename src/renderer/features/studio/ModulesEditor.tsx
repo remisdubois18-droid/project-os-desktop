@@ -373,8 +373,8 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 <div key={i} className="studio-grid studio-module-row" id={fid(...tb)}>
                   <TypeSelect id={fid(...tb, 'typeKey')} label="Type des lignes" value={cfg.typeKey} def={def} trait="cost" onChange={(k) => setBudgetType(i, newBudgetTypeConfig(def, k))} />
                   <FieldSelect id={fid(...tb, 'plannedField')} label="Montant prévu" value={cfg.plannedField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'plannedField', k))} />
-                  <FieldSelect id={fid(...tb, 'committedField')} label="Montant engagé" value={cfg.committedField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'committedField', k))} />
-                  <FieldSelect id={fid(...tb, 'actualField')} label="Montant réalisé" value={cfg.actualField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'actualField', k))} />
+                  <FieldSelect id={fid(...tb, 'committedField')} label="Montant commandé" value={cfg.committedField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'committedField', k))} />
+                  <FieldSelect id={fid(...tb, 'actualField')} label="Montant payé" value={cfg.actualField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'actualField', k))} />
                   <FieldSelect id={fid(...tb, 'categoryField')} label="Catégorie (liste)" value={cfg.categoryField} fields={f(cfg.typeKey, ['enum'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'categoryField', k))} />
                   {/* BAO-8 : date de la ligne (année de la prévision) et nature (liste), facultatives. */}
                   <FieldSelect id={fid(...tb, 'dateField')} label="Date de la ligne" value={cfg.dateField} fields={f(cfg.typeKey, ['date'])} optional="(date ou échéance du type)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'dateField', k))} />
@@ -382,8 +382,24 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   {/* BAO-8, étape 4 (CH-177) : montant du devis, coût final estimé saisi, coût et cause du dépassement, facultatifs. */}
                   <FieldSelect id={fid(...tb, 'quoteAmountField')} label="Montant du devis" value={cfg.quoteAmountField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'quoteAmountField', k))} />
                   <FieldSelect id={fid(...tb, 'forecastField')} label="Coût final estimé saisi" value={cfg.forecastField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'forecastField', k))} />
-                  <FieldSelect id={fid(...tb, 'overrunCostField')} label="Coût du dépassement" value={cfg.overrunCostField} fields={f(cfg.typeKey, ['number'])} optional="(calculé)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'overrunCostField', k))} />
-                  <FieldSelect id={fid(...tb, 'overrunCauseField')} label="Cause du dépassement" value={cfg.overrunCauseField} fields={f(cfg.typeKey, ['longtext'])} optional="(non suivie)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'overrunCauseField', k))} />
+                  {/* BAO-8, relance 1 de 4a (D-271, CH-216) : la cause et le coût du dépassement s'écrivent dans l'outil (onglet Budget) ;
+                      la méthode dit seulement si la cause est obligatoire. Anciens champs désignés montrés, lus en repli, gardés à la réédition. */}
+                  <label className="checkbox studio-check">
+                    <input type="checkbox" id={fid(...tb, 'overrunCauseRequired')} checked={cfg.overrunCauseRequired === true} onChange={(e) => setBudgetType(i, withOptional(cfg, 'overrunCauseRequired', e.target.checked || undefined))} />
+                    Cause du dépassement obligatoire
+                  </label>
+                  {(['overrunCauseField', 'overrunCostField'] as const).map((key) => {
+                    const value = cfg[key];
+                    if (!value) return null;
+                    const want = key === 'overrunCauseField' ? 'longtext' : 'number';
+                    const field = def.objectTypes.find((t) => t.key === cfg.typeKey)?.fields.find((x) => x.key === value);
+                    const ignored = !field || field.type !== want || !(cfg.committedField && cfg.actualField);
+                    return (
+                      <p key={key} className="small muted" id={fid(...tb, key)} data-studio-old={key}>
+                        {key === 'overrunCauseField' ? 'Ancien champ de cause' : 'Ancien champ de coût'} : « {field?.label ?? value} » {ignored ? '(ignoré)' : '(lu en repli)'}
+                      </p>
+                    );
+                  })}
                   {budget.types.length > 1 && (
                     <Button size="sm" variant="danger" onClick={() => setPart('budget', { ...budget, types: budget.types.filter((_, j) => j !== i) })}>
                       Retirer ce type

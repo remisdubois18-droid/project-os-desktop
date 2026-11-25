@@ -3,8 +3,12 @@
  * liste blanche (`classValuesOf`) : le montant du devis, le coût final estimé saisi et le coût du dépassement partent
  * **avec** la classe « montants » (comme les trois montants existants, et sont donc relevés par IA-ANON) ; la cause du
  * dépassement, champ `longtext`, part avec la classe « textes longs ». Un champ `number` hors du bloc budget ne part pas.
+ * Relance 1 de 4a (D-271, m6) : les données de l'outil (cause, coût, « vu », somme gardée) ne partent JAMAIS (ce ne sont pas
+ * des champs du type) ; l'ancien champ de cause (texte long) part avec « textes longs » ; un ancien champ de coût orphelin
+ * encore `number` (type qui ne suit plus commandé et payé) part en « montants ». Les libellés de l'exemple sont ceux de D-271.
  */
 import { describe, expect, it } from 'vitest';
+import { BUDGET_LINE_TOOL_FIELDS } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
@@ -39,8 +43,8 @@ describe('BAO-8 4a — classes des montants nouveaux (CH-176)', () => {
     const values = classValuesOf(method(true), 'ligne_budgetaire', fields);
     expect(values.filter((v) => v.key === 'project.amounts')).toEqual<ClassValue[]>([
       { key: 'project.amounts', label: 'Montant prévu', value: '10000 €' },
-      { key: 'project.amounts', label: 'Montant engagé', value: '6000 €' },
-      { key: 'project.amounts', label: 'Montant réalisé', value: '6500 €' },
+      { key: 'project.amounts', label: 'Montant commandé', value: '6000 €' },
+      { key: 'project.amounts', label: 'Montant payé', value: '6500 €' },
       { key: 'project.amounts', label: 'Coût final estimé saisi', value: '9500 €' },
       { key: 'project.amounts', label: 'Montant du devis', value: '9000 €' },
       { key: 'project.amounts', label: 'Coût du dépassement', value: '450 €' },
@@ -50,6 +54,23 @@ describe('BAO-8 4a — classes des montants nouveaux (CH-176)', () => {
 
   it('non désignés : les champs `number` hors du bloc budget ne partent dans aucune classe', () => {
     const values = classValuesOf(method(false), 'ligne_budgetaire', fields);
-    expect(values.filter((v) => v.key === 'project.amounts').map((v) => v.label)).toEqual(['Montant prévu', 'Montant engagé', 'Montant réalisé']);
+    expect(values.filter((v) => v.key === 'project.amounts').map((v) => v.label)).toEqual(['Montant prévu', 'Montant commandé', 'Montant payé']);
+  });
+
+  it('données de l’outil : jamais envoyées, quelle que soit la classe (cause, coût, « vu », somme gardée)', () => {
+    const T = BUDGET_LINE_TOOL_FIELDS;
+    const withTool = { ...fields, [T.cause]: 'Cause-outil-ZK42', [T.cost]: 87123, [T.seen]: true, [T.treated]: 76543 };
+    const sent = JSON.stringify(classValuesOf(method(true), 'ligne_budgetaire', withTool));
+    for (const secret of ['ZK42', '87123', '76543', ...Object.values(T)]) expect(sent, secret).not.toContain(secret);
+    // L'ancien champ de cause, lui, part en « textes longs » (valeur de la ligne, sous son droit et selon les classes).
+    expect(sent).toContain('Supplément de licences');
+  });
+
+  it('ancien champ de coût orphelin encore `number` (type qui ne suit plus le payé) : part en « montants »', () => {
+    const def = method(true);
+    const cfg = (def.modules!.finance as { budget: { types: Record<string, unknown>[] } }).budget.types[0]!;
+    delete cfg.actualField;
+    const values = classValuesOf(def, 'ligne_budgetaire', fields);
+    expect(values.filter((v) => v.key === 'project.amounts').map((v) => v.label)).toContain('Coût du dépassement');
   });
 });

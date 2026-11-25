@@ -18,6 +18,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
+// BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire.
+import { budgetToolFields } from '../../../core/finance/budget-outlook';
 
 interface MigrationRow {
   id: string;
@@ -263,7 +265,7 @@ export class ProjectMigrationService {
       for (const item of items) {
         const fromType = findType(from, item.typeKey)!;
         const toType = findType(to, item.typeKey)!;
-        const { values, dropped } = migrateFieldValues(fromType.fields, toType.fields, item.fields, item.title);
+        const { values, dropped } = migrateFieldValues([...fromType.fields, ...budgetToolFields(from, item.typeKey)], [...toType.fields, ...budgetToolFields(to, item.typeKey)], item.fields, item.title);
         const { state } = migrateState(from, to, item, mappings);
         const phase = item.phase && to.phases.some((p) => p.key === item.phase) ? item.phase : null;
         const changes = [

@@ -7,6 +7,7 @@
  * (étape 1, puis étape 4 : règles du propriétaire de D-269 et D-270 pour le coût final estimé et le dépassement).
  */
 import type { FieldValues } from '../contracts/entities';
+import { BUDGET_LINE_TOOL_FIELDS } from '../contracts/api/finance';
 import type {
   BudgetAmounts,
   BudgetExplanation,
@@ -20,7 +21,7 @@ import type {
   BudgetSummary,
   BudgetTypeConfig,
 } from '../contracts/api/finance';
-import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
 import { plural } from '../domain/text';
@@ -42,8 +43,11 @@ export interface BudgetLineOutlook {
   forecastEntered: number | null;
   estimateSource: 'entered' | 'committed' | 'quote' | 'planned' | 'actual' | null;
   forecastRaised: boolean;
-  paidOverrun: { computed: number; cost: number; entered: boolean; explained: boolean } | null;
+  paidOverrun: BudgetPaidOverrun | null;
 }
+
+/** Dépassement du payé au-delà du commandé d'une ligne (forme du contrat, `BudgetLine.paidOverrun`). */
+export type BudgetPaidOverrun = NonNullable<BudgetLine['paidOverrun']>;
 
 /** Paramètres d'une ligne (un seul objet : l'étape 3 y ajoutera ses entrées). */
 export interface LineOutlookInput {
@@ -73,31 +77,125 @@ const numberIn = (fields: FieldValues, key: string | undefined): number | null =
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 };
 
+/* ------------------------------------------------------------------ Relance 1 de 4a (D-271) : données de l'outil */
+
+const TOOL = BUDGET_LINE_TOOL_FIELDS;
+
+/** Libellés et types des quatre clés de l'outil (une seule liste, lue par l'écran, l'export, l'historique et les essais). */
+const TOOL_FIELD_DEFS: FieldDef[] = [
+  { key: TOOL.cause, label: 'Cause du dépassement', type: 'longtext' },
+  { key: TOOL.cost, label: 'Coût du dépassement', type: 'number' },
+  { key: TOOL.seen, label: 'Dépassement vu', type: 'boolean' },
+  { key: TOOL.treated, label: 'Dépassement traité pour', type: 'number' },
+];
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /**
- * Étape 4 (D-270, réponses 2, 5 et 12) : dépassement du payé au-delà du commandé (vide compté 0), pour un type qui suit les
- * deux. Coût = valeur saisie (`overrunCostField`) sinon payé − commandé ; cause écrite (non vide, hors espaces) : expliqué.
- * Partagé avec le portefeuille (une seule façon de compter, CH-12).
+ * Définitions des données de l'outil d'une ligne (D-271, point 1 de la fiche) : les quatre clés pour un type nommé par un
+ * `typeKey` de la partie budget du bloc Finance **lue telle qu'écrite** (sans le contrôle croisé : une ligne qui porte déjà
+ * ces clés doit rester lisible) ; une liste vide pour tout autre type. Ne lève jamais : un bloc mal formé (entré par le relais
+ * ou le rejeu) donne une liste vide, une entrée mal formée est ignorée. Une clé que le type déclare déjà (méthode refusée par
+ * le contrôle) n'est pas redonnée.
  */
-export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null): BudgetLineOutlook['paidOverrun'] {
+export function budgetToolFields(def: MethodDefinition | undefined, typeKey: string): FieldDef[] {
+  const finance = isRecord(def?.modules) ? def.modules.finance : undefined;
+  const budget = isRecord(finance) ? finance.budget : undefined;
+  const types = isRecord(budget) ? budget.types : undefined;
+  if (!Array.isArray(types)) return [];
+  if (!types.some((t) => isRecord(t) && typeof t.typeKey === 'string' && t.typeKey === typeKey)) return [];
+  const declared = new Set((def?.objectTypes ?? []).find((t) => t.key === typeKey)?.fields.map((f) => f.key) ?? []);
+  return TOOL_FIELD_DEFS.filter((f) => !declared.has(f.key)).map((f) => ({ ...f }));
+}
+
+/** Champ ancien (`overrunCauseField`, `overrunCostField`) lu seulement s'il existe encore avec le bon type (sinon ignoré, r3). */
+function oldField(type: ObjectTypeDef | undefined, key: string | undefined, want: FieldDef['type']): string | undefined {
+  if (!key) return undefined;
+  return type?.fields.some((f) => f.key === key && f.type === want) ? key : undefined;
+}
+
+const textIn = (fields: FieldValues, key: string | undefined): string | null => {
+  if (!key) return null;
+  const v = fields[key];
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+};
+
+/**
+ * Étape 4 (D-270) puis relance 1 (D-271) : dépassement du payé au-delà du commandé (vide compté 0), pour un type qui suit
+ * les deux. Coût = coût de l'outil, sinon ancien champ, sinon payé − commandé. Cause = cause de l'outil, sinon ancien champ
+ * (lu et montré ; sans somme gardée, il ne compte pas comme traité). Partagé avec le portefeuille (CH-12).
+ */
+export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null, type?: ObjectTypeDef): BudgetLineOutlook['paidOverrun'] {
   if (!cfg.committedField || !cfg.actualField || actual === null || actual <= (committed ?? 0)) return null;
   const computed = roundAmount(actual - (committed ?? 0));
-  const entered = numberIn(fields, cfg.overrunCostField);
-  const cause = cfg.overrunCauseField ? fields[cfg.overrunCauseField] : undefined;
-  return { computed, cost: entered ?? computed, entered: entered !== null, explained: typeof cause === 'string' && cause.trim() !== '' };
+  const toolCost = numberIn(fields, TOOL.cost);
+  const methodCost = numberIn(fields, oldField(type, cfg.overrunCostField, 'number'));
+  const toolCause = textIn(fields, TOOL.cause);
+  const methodCause = textIn(fields, oldField(type, cfg.overrunCauseField, 'longtext'));
+  const required = cfg.overrunCauseRequired === true;
+  const seen = !required && fields[TOOL.seen] === true;
+  const treatedFor = numberIn(fields, TOOL.treated);
+  const gesture = treatedFor !== null && (toolCause !== null || seen);
+  return {
+    computed,
+    cost: toolCost ?? methodCost ?? computed,
+    entered: toolCost !== null || methodCost !== null,
+    explained: (toolCause ?? methodCause) !== null,
+    required,
+    seen,
+    causeText: toolCause ?? methodCause,
+    causeSource: toolCause !== null ? 'tool' : methodCause !== null ? 'method' : null,
+    costSource: toolCost !== null ? 'tool' : methodCost !== null ? 'method' : 'computed',
+    treatedFor,
+    returned: gesture && computed > treatedFor,
+  };
+}
+
+/** Le dépassement est-il traité : geste de l'outil (cause de l'outil, ou « vu » qui vaut) avec une somme gardée au moins égale. */
+export function paidOverrunTreated(paid: BudgetPaidOverrun): boolean {
+  return paid.treatedFor !== null && (paid.causeSource === 'tool' || paid.seen) && paid.computed <= paid.treatedFor;
 }
 
 /**
- * Le dépassement d'une ligne est-il « à expliquer » (alerte) ? Seulement si le type désigne un champ de cause (sinon la
- * cause ne pourrait jamais être écrite, et une méthode sans clé nouvelle garde ses alertes à l'identique : choix de la
- * session, question au propriétaire dans la fiche) et que la cause est vide. Partagé avec le portefeuille.
+ * Sorte de l'alerte d'un dépassement (D-271, réponses 1 et 2) : toujours une alerte tant qu'il n'est pas traité ;
+ * `paid_overrun` si la cause est obligatoire, `paid_overrun_optional` sinon ; `null` sans alerte. Partagé avec le portefeuille.
  */
-export function paidOverrunToExplain(cfg: BudgetTypeConfig | undefined, paid: BudgetLineOutlook['paidOverrun'] | undefined): boolean {
-  return !!paid && !paid.explained && !!cfg?.overrunCauseField;
+export function paidOverrunAlertKind(paid: BudgetLineOutlook['paidOverrun'] | undefined): 'paid_overrun' | 'paid_overrun_optional' | null {
+  if (!paid || paidOverrunTreated(paid)) return null;
+  return paid.required ? 'paid_overrun' : 'paid_overrun_optional';
 }
 
-/** Message de l'alerte « dépassement à expliquer » (montant : coût retenu), partagé avec le portefeuille (même texte). */
-export function paidOverrunMessage(l: { ref: string; title: string; committed: number | null; actual: number | null }, cost: number, money: (n: number) => string): string {
-  return `${l.ref} « ${l.title} » : payé ${money(l.actual ?? 0)} au-delà du commandé ${money(l.committed ?? 0)} — dépassement à expliquer (coût ${money(cost)})`;
+/** Message de l'alerte (montant : dépassement calculé du moment), partagé avec le portefeuille (même texte). */
+export function paidOverrunMessage(l: { ref: string; title: string; committed: number | null; actual: number | null }, paid: Pick<BudgetPaidOverrun, 'computed' | 'required'>, money: (n: number) => string): string {
+  const head = `${l.ref} « ${l.title} » : payé ${money(l.actual ?? 0)} au-delà du commandé ${money(l.committed ?? 0)}`;
+  return paid.required ? `${head} — dépassement à expliquer (${money(paid.computed)})` : `${head} — dépassement de ${money(paid.computed)}`;
+}
+
+/**
+ * Dépassement d'un élément relu (boîte de dialogue de l'onglet Budget, après `items.get`) : mêmes montants et même aide que
+ * `computeBudget` (aucun second calcul) ; `null` si l'élément n'est pas une ligne d'un type budgétaire valide ou sans dépassement.
+ */
+export function itemPaidOverrun(def: MethodDefinition, cfgs: readonly BudgetTypeConfig[], item: { typeKey: string; fields: FieldValues }): BudgetLineOutlook['paidOverrun'] {
+  const cfg = cfgs.find((c) => c.typeKey === item.typeKey);
+  if (!cfg) return null;
+  return linePaidOverrun(cfg, item.fields, numberIn(item.fields, cfg.committedField), numberIn(item.fields, cfg.actualField), findType(def, item.typeKey));
+}
+
+/** Geste de la boîte de dialogue : écrire la cause (coût facultatif), ou marquer « vu » (cause facultative seulement). */
+export type PaidOverrunGesture = { kind: 'cause'; cause: string; cost: number | null } | { kind: 'seen' };
+
+/**
+ * Valeurs à écrire par `items.update` pour un geste (une seule façon de garder la somme : le dépassement calculé du
+ * moment). Lève si la cause est vide ou si « vu » est demandé pour une cause obligatoire (jamais proposé par l'écran).
+ */
+export function paidOverrunGesture(paid: BudgetPaidOverrun, gesture: PaidOverrunGesture): FieldValues {
+  if (gesture.kind === 'seen') {
+    if (paid.required) throw new Error('La cause de ce dépassement est obligatoire : « vu » ne vaut pas.');
+    return { [TOOL.seen]: true, [TOOL.treated]: paid.computed };
+  }
+  const cause = gesture.cause.trim();
+  if (!cause) throw new Error('La cause du dépassement est vide.');
+  return { [TOOL.cause]: cause, [TOOL.cost]: gesture.cost, [TOOL.treated]: paid.computed } as FieldValues;
 }
 
 /**
@@ -142,7 +240,7 @@ export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
     forecastEntered,
     estimateSource: estimate.estimateSource,
     forecastRaised: estimate.forecastRaised,
-    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual),
+    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual, p.type),
   };
 }
 
@@ -152,7 +250,7 @@ export interface BudgetOutlookInput {
   cfgs: BudgetTypeConfig[];
   /** Toutes les lignes (les annulées portent `excluded`). */
   lines: BudgetLine[];
-  /** Totaux prévu, engagé, réalisé de `computeBudget`. */
+  /** Totaux prévu, commandé, payé de `computeBudget`. */
   totals: BudgetAmounts;
   hasPlanned: boolean;
   envelope: { label: string; value: number | null } | null;
@@ -235,28 +333,28 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const over = counted.filter((l) => l[key] !== null && (isCommit ? (l.committed ?? 0) > (l.planned ?? 0) : (l.actual ?? 0) > (l.committed ?? 0))).length;
     const parts = [
       isCommit
-        ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − engagé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
-        : `Montant commandé pas encore payé : pour chaque ligne, engagé − réalisé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
+        ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − commandé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
+        : `Montant commandé pas encore payé : pour chaque ligne, commandé − payé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
     ];
     if (over) {
       parts.push(
         isCommit
-          ? `${plural(over, 'ligne engagée au-delà du prévu, ramenée à 0', 'lignes engagées au-delà du prévu, ramenées à 0')} (le dépassement d’une ligne ne se compense pas avec une autre)`
-          : `${plural(over, 'ligne dont le réalisé dépasse l’engagé, ramenée à 0', 'lignes dont le réalisé dépasse l’engagé, ramenées à 0')} (non compensé par une autre ligne)`,
+          ? `${plural(over, 'ligne commandée au-delà du prévu, ramenée à 0', 'lignes commandées au-delà du prévu, ramenées à 0')} (le dépassement d’une ligne ne se compense pas avec une autre)`
+          : `${plural(over, 'ligne dont le payé dépasse le commandé, ramenée à 0', 'lignes dont le payé dépasse le commandé, ramenées à 0')} (non compensé par une autre ligne)`,
       );
     }
     if (notMeasured) {
       parts.push(
         plural(
           notMeasured,
-          `ligne dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptée`,
-          `lignes dont le type ne suit pas à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'}, non comptées`,
+          `ligne dont le type ne suit pas à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'}, non comptée`,
+          `lignes dont le type ne suit pas à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'}, non comptées`,
         ),
       );
     }
     parts.push(...excl);
     return value === null
-      ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et l’engagé' : 'l’engagé et le réalisé'} : non calculé.`
+      ? `Aucun type de ligne ne suit à la fois ${isCommit ? 'le prévu et le commandé' : 'le commandé et le payé'} : non calculé.`
       : `${parts.join(' ; ')} = ${money(value)}.`;
   };
   explanations.push({ key: 'to_commit', label: 'Reste à commander', value: totals.toCommit, text: restText('toCommit') });

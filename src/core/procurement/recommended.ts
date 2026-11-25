@@ -57,7 +57,7 @@ const budgetRef = (refType: string): FieldDef => ({
   label: 'Ligne budgétaire',
   type: 'reference',
   refType,
-  description: 'Ligne du budget du projet que cette pièce engage ou réalise. Ses montants saisis ne sont jamais remplacés.',
+  description: 'Ligne du budget du projet que cette pièce commande ou facture. Ses montants saisis ne sont jamais remplacés.',
 });
 
 export function recommendedSupplierType(): ObjectTypeDef {

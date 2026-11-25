@@ -202,22 +202,22 @@ const REASON_TEXT: Record<EarnedValueExclusionReason, { task: [string, string]; 
   cancelled: {
     task: ['tâche annulée', 'tâches annulées'],
     line: ['ligne budgétaire annulée', 'lignes budgétaires annulées'],
-    actual: ['réalisé annulé', 'réalisés annulés'],
+    actual: ['réalisé valorisé annulé', 'réalisés valorisés annulés'],
   },
   noCost: {
     task: ['tâche sans coût budgété', 'tâches sans coût budgété'],
     line: ['ligne budgétaire sans montant', 'lignes budgétaires sans montant'],
-    actual: ['réalisé sans montant', 'réalisés sans montant'],
+    actual: ['réalisé valorisé sans montant', 'réalisés valorisés sans montant'],
   },
   undated: {
     task: ['tâche sans date', 'tâches sans date'],
     line: ['ligne budgétaire sans date', 'lignes budgétaires sans date'],
-    actual: ['réalisé sans date d’une tâche comptée', 'réalisés sans date de tâches comptées'],
+    actual: ['réalisé valorisé sans date d’une tâche comptée', 'réalisés valorisés sans date de tâches comptées'],
   },
   noProgress: {
     task: ['tâche sans avancement connu (état inconnu, aucun reste à faire)', 'tâches sans avancement connu (état inconnu, aucun reste à faire)'],
     line: ['ligne sans avancement connu', 'lignes sans avancement connu'],
-    actual: ['réalisé sans avancement', 'réalisés sans avancement'],
+    actual: ['réalisé valorisé sans avancement', 'réalisés valorisés sans avancement'],
   },
 };
 
@@ -431,10 +431,11 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       const counted = roundAmount(e.counted);
       const undated = roundAmount(e.undated);
       const late = roundAmount(e.late);
+      const spent = e.kind === 'line' ? 'payé' : 'réalisé valorisé';
       const parts = [
-        counted !== 0 ? `réalisé compté au coût réel : ${formatAmount(counted)}` : null,
-        undated !== 0 ? (e.kind === 'actual' ? `${formatAmount(undated)}, non compté` : `réalisé sans date, non compté : ${formatAmount(undated)}`) : null,
-        late !== 0 ? `réalisé daté après le ${date}, non compté : ${formatAmount(late)}` : null,
+        counted !== 0 ? `${spent} compté au coût réel : ${formatAmount(counted)}` : null,
+        undated !== 0 ? (e.kind === 'actual' ? `${formatAmount(undated)}, non compté` : `${spent} sans date, non compté : ${formatAmount(undated)}`) : null,
+        late !== 0 ? `${spent} daté après le ${date}, non compté : ${formatAmount(late)}` : null,
       ].filter((x): x is string => x !== null);
       return {
         kind: e.kind,
@@ -464,11 +465,11 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'actualCost',
-      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le réalisé des lignes budgétaires datées jusqu’à cette date${
+      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le payé des lignes budgétaires datées jusqu’à cette date${
         excludedSpentRounded !== 0
-          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
+          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
           : ''
-      } ; un réalisé sans date n’est pas compté.`,
+      } ; un réalisé valorisé ou un payé sans date n’est pas compté.`,
     },
     { key: 'costVariance', text: `Écart de coût : ${formatAmount(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
     { key: 'scheduleVariance', text: `Écart de délai : ${formatAmount(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },
