@@ -75,6 +75,9 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await dialog.getByRole('button', { name: 'Approuver' }).click();
   await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  // Demande BAO-8-D22 (coordination) : attendre la fin de la transition (boîte du commentaire fermée) avant de fermer la fenêtre ;
+  // sinon deux boutons « Annuler » coexistent, selon le rythme de la machine.
+  await expect(dialog.getByLabel('Commentaire pour « Approuver »')).toBeHidden();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(changeRow).toContainText('Approuvée');
 
