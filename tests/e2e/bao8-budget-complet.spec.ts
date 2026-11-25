@@ -184,7 +184,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   const cell = (ref: string, col: string) => rows.find((r) => r[0] === ref)![rows[head]!.indexOf(col)];
   expect([cell('B-4', 'Coût final estimé'), cell('B-4', 'Origine du coût final estimé')]).toEqual(['9000', 'Devis']);
   expect([cell('B-2', 'Coût final estimé'), cell('B-2', 'Dépassement du commandé'), cell('B-2', 'Coût du dépassement'), cell('B-2', 'Origine du coût du dépassement')]).toEqual(['750', 'Dépassement à expliquer (50 €)', '50', 'Calculé']);
-  expect(rows.find((r) => r[1]?.startsWith('B-2 « Maintenance » : payé'))?.[0]).toBe('Dépassement à expliquer');
+  expect(rows.find((r) => r[1]?.startsWith('B-2 « Maintenance » : payé') && r[1].includes('au-delà du commandé'))?.[0]).toBe('Dépassement à expliquer');
 
   // Encart « Budget » du tableau de bord : l'alerte, puis plus d'alerte une fois la cause écrite sur la ligne.
   await ongletProjet(page, 'Tableau de bord');
