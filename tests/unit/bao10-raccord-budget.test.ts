@@ -33,6 +33,7 @@ describe('procurementBudgetFeed', () => {
   const supprimee = item('facture', { ligne_budgetaire: l1.id, montant: 1 }, 'en_cours', { deletedAt: '2026-01-01T00:00:00Z' });
   const items = [l1, l2, lGone, action, bc1, bc2, bcAnnulee, fa1, faVide, dv, sansLigne, ligneSupprimee, ligneEtrangere, supprimee];
 
+  // D-271, réponses 9 et 10 : « commandé » et « facturé … dont payé : non connu » (alignement de la coordination, P-6 à BAO-10).
   it('engagé (commandes) et réalisé (factures) par ligne liée, avec leurs sources', () => {
     const spy = vi.spyOn(finance, 'computeBudget');
     const feed = procurementBudgetFeed(def, state, items);
@@ -48,14 +49,14 @@ describe('procurementBudgetFeed', () => {
           { itemId: bc2.id, ref: bc2.ref, kind: 'order', amount: 100.5 },
           { itemId: fa1.id, ref: fa1.ref, kind: 'invoice', amount: 300 },
         ],
-        explanation: 'Engagé selon les pièces : 2 commandes non annulées liées ; réalisé selon les pièces : 1 facture non annulée liée ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+        explanation: 'Commandé selon les pièces : 2 commandes non annulées liées ; facturé selon les pièces : 300 € (1 facture non annulée liée), dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
       },
       {
         lineId: l2.id,
         committed: 0,
         actual: 0,
         sources: [{ itemId: faVide.id, ref: faVide.ref, kind: 'invoice', amount: 0 }],
-        explanation: 'Engagé selon les pièces : 0 commande non annulée liée ; réalisé selon les pièces : 1 facture non annulée liée ; champ lu : « Montant » ; 1 pièce sans montant comptée pour 0. Montants saisis de la ligne inchangés.',
+        explanation: 'Commandé selon les pièces : 0 commande non annulée liée ; facturé selon les pièces : 0 € (1 facture non annulée liée), dont payé : non connu ; champ lu : « Montant » ; 1 pièce sans montant comptée pour 0. Montants saisis de la ligne inchangés.',
       },
     ]);
     expect(feed.unattached.map((s) => s.itemId)).toEqual([sansLigne.id, ligneSupprimee.id, ligneEtrangere.id]);

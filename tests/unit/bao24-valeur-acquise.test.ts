@@ -265,6 +265,7 @@ describe('BAO-24 — situations du projet', () => {
   });
 });
 
+// D-271, réponse 11 (lecture de la coordination) : « réalisé valorisé » pour une tâche, « payé » pour une ligne (alignement de la coordination, P-6 à BAO-24).
 describe('BAO-24 — éléments écartés, avec leur raison', () => {
   it('annulée, sans date, sans coût, sans avancement : hors de VP, VA et BAC ; réalisé daté compté au coût réel', () => {
     const tasks: EarnedValueTaskInput[] = [
@@ -306,19 +307,19 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     expect(r.excluded).toEqual([
       expect.objectContaining({ kind: 'actual', reason: 'undated', count: 1, countedActual: 0, uncountedActual: 90 }),
     ]);
-    expect(r.excluded[0]!.text).toBe('1 réalisé sans date d’une tâche comptée : 90, non compté.');
+    expect(r.excluded[0]!.text).toBe('1 réalisé valorisé sans date d’une tâche comptée : 90, non compté.');
   });
 
   it('m1 : réalisé sans date de 0 € ou de +50 puis −50 : la raison « sans date » reste dite, avec « montant net nul »', () => {
     const zero: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 0 }] };
     const a = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [zero, T2] });
     expect(a.actualCost).toBe(4300);
-    expect(a.excluded[0]!.text).toBe('1 réalisé sans date d’une tâche comptée : montant net nul, non compté.');
+    expect(a.excluded[0]!.text).toBe('1 réalisé valorisé sans date d’une tâche comptée : montant net nul, non compté.');
     const net: EarnedValueTaskInput = { ...T1, actuals: [...T1.actuals, { date: null, amount: 50 }, { date: null, amount: -50 }] };
     const b = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [net, T2] });
     expect(b.actualCost).toBe(4300);
     expect(b.excluded[0]).toMatchObject({ count: 2, countedActual: 0, uncountedActual: 0 });
-    expect(b.excluded[0]!.text).toBe('2 réalisés sans date de tâches comptées : montant net nul, non compté.');
+    expect(b.excluded[0]!.text).toBe('2 réalisés valorisés sans date de tâches comptées : montant net nul, non compté.');
   });
 
   it('m2 : réalisés sans date de plusieurs tâches comptées : pluriel accordé', () => {
@@ -326,7 +327,7 @@ describe('BAO-24 — éléments écartés, avec leur raison', () => {
     const t2: EarnedValueTaskInput = { ...T2, actuals: [...T2.actuals, { date: null, amount: 10 }] };
     const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [t1, t2] });
     expect(r.actualCost).toBe(4300);
-    expect(r.excluded[0]!.text).toBe('2 réalisés sans date de tâches comptées : 100, non compté.');
+    expect(r.excluded[0]!.text).toBe('2 réalisés valorisés sans date de tâches comptées : 100, non compté.');
   });
 
   it('m3 : une seule formule « sans date » pour la tâche sans date et pour la raison du coût réel', () => {
@@ -397,9 +398,9 @@ describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté c
       expect.objectContaining({ kind: 'task', reason: 'cancelled', count: 1, countedActual: 500, uncountedActual: 0 }),
     ]);
     const t = plain(r.excluded[0]!.text);
-    expect(t).toBe('1 tâche annulée : hors de la valeur acquise ; réalisé compté au coût réel : 500.');
+    expect(t).toBe('1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500.');
     expect(t).not.toContain('non compté');
-    expect(text(r, 'actualCost')).toContain('dont 500 de réalisé d’éléments écartés de la valeur acquise');
+    expect(text(r, 'actualCost')).toContain('dont 500 de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise');
     expect(text(r, 'cpi')).toContain('compte aussi l’argent dépensé sur des éléments écartés');
   });
 
@@ -407,7 +408,7 @@ describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté c
     const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3('2026-04-05')] });
     expect(r.actualCost).toBe(4300);
     expect(r.excluded[0]).toMatchObject({ countedActual: 0, uncountedActual: 500 });
-    expect(plain(r.excluded[0]!.text)).toContain('réalisé daté après le 31/03/2026, non compté : 500');
+    expect(plain(r.excluded[0]!.text)).toContain('réalisé valorisé daté après le 31/03/2026, non compté : 500');
     expect(text(r, 'actualCost')).not.toContain('dont');
     expect(text(r, 'cpi')).not.toContain('éléments écartés');
   });
@@ -416,7 +417,7 @@ describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté c
     const r = computeEarnedValue({ ...caseOf('2026-03-31'), tasks: [T1, T2, T3(null)] });
     expect(r.actualCost).toBe(4300);
     expect(r.excluded[0]).toMatchObject({ countedActual: 0, uncountedActual: 500 });
-    expect(plain(r.excluded[0]!.text)).toContain('réalisé sans date, non compté : 500');
+    expect(plain(r.excluded[0]!.text)).toContain('réalisé valorisé sans date, non compté : 500');
   });
 
   it('ligne annulée datée du 10/01 (prévu 300, réalisé 300) : CR + 300 ; VP, VA et BAC inchangées', () => {
