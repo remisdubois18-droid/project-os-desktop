@@ -176,9 +176,9 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
     expect(ex('forecast').text).toContain('1 ligne sans aucun montant comptée pour 0');
     expect(ex('forecast').text).toContain('1 ligne annulée exclue');
     expect(ex('forecast').text).toContain(`= ${money(1650)}.`);
-    expect(ex('to_commit').text).toContain('2 lignes engagées au-delà du prévu, ramenées à 0');
+    expect(ex('to_commit').text).toContain('2 lignes commandées au-delà du prévu, ramenées à 0');
     expect(ex('to_pay').value).toBe(700);
-    expect(ex('to_pay').text).toContain('1 ligne dont le réalisé dépasse l’engagé, ramenée à 0');
+    expect(ex('to_pay').text).toContain('1 ligne dont le payé dépasse le commandé, ramenée à 0');
     expect(ex('forecast_variance').value).toBe(-150);
   });
 
@@ -187,7 +187,8 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
     // Valeurs écrites à la main (cas A à E) : les mêmes avec ou sans nature désignée.
     for (const x of [s, sans]) {
       expect(x.totals).toEqual({ planned: 1500, committed: 1600, actual: 950 });
-      expect(x.alerts.map((a) => [a.level, a.itemId ?? null])).toEqual([['danger', null], ['danger', 'id-B-2'], ['danger', 'id-B-2'], ['warning', 'id-B-3']]);
+      // Relance 1 de 4a (D-271, réponse 1) : B-2, payé au-delà du commandé, est toujours en alerte (sans champ de cause).
+      expect(x.alerts.map((a) => [a.level, a.itemId ?? null])).toEqual([['danger', null], ['danger', 'id-B-2'], ['danger', 'id-B-2'], ['warning', 'id-B-2'], ['warning', 'id-B-3']]);
     }
     expect(sans.alerts).toEqual(s.alerts);
     expect(sans.explanations).toEqual(s.explanations);
@@ -216,7 +217,7 @@ describe('BAO-8 — deux types, date désignée', () => {
       ['Fonctionnement', 1, 750],
       ['Sans nature', 3, 400],
     ]);
-    expect(s.outlook!.explanations.find((e) => e.key === 'to_commit')!.text).toContain('1 ligne dont le type ne suit pas à la fois le prévu et l’engagé, non comptée');
+    expect(s.outlook!.explanations.find((e) => e.key === 'to_commit')!.text).toContain('1 ligne dont le type ne suit pas à la fois le prévu et le commandé, non comptée');
   });
 
   it('seules des lignes de frais : restes à 0 si un autre type les mesure, null si aucun type ne les mesure', () => {

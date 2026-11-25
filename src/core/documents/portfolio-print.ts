@@ -77,7 +77,7 @@ export function portfolioPrintDocument({ overview, rows, footer }: PortfolioPrin
     },
     {
       heading: 'Détails par projet',
-      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget engagé', 'Budget réalisé', 'Dépassement', 'Dernière activité'],
+      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget commandé', 'Budget payé', 'Dépassement', 'Dernière activité'],
       rows: rows.map(detailRow),
     },
     {

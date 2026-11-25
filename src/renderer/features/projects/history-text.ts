@@ -5,6 +5,8 @@ import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
+// BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
+import { budgetToolFields } from '../../../core/finance/budget-outlook';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 
@@ -167,11 +169,12 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
   const summary = moduleSummary(ev);
   if (summary) return summary;
   const wf = findWorkflow(method.definition, typeKey);
-  const label = (field: string) => (field === 'title' ? 'Titre' : type?.fields.find((f) => `fields.${f.key}` === field)?.label ?? field);
+  const defs = [...(type?.fields ?? []), ...budgetToolFields(method.definition, typeKey)];
+  const label = (field: string) => (field === 'title' ? 'Titre' : defs.find((f) => `fields.${f.key}` === field)?.label ?? field);
   const value = (field: string, v: unknown) => {
     if (v === null || v === undefined || v === '') return '(vide)';
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
-    const def = type?.fields.find((f) => `fields.${f.key}` === field);
+    const def = defs.find((f) => `fields.${f.key}` === field);
     return displayValue(def, v as FieldValue) || String(v);
   };
   switch (ev.action) {
@@ -263,7 +266,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
       subject,
       detail: ev.changes
         .map((c) => {
-          const f = type?.fields.find((x) => `fields.${x.key}` === c.field);
+          const f = [...(type?.fields ?? []), ...(item ? budgetToolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field);
           const label = c.field === 'title' ? 'Titre' : f?.label ?? c.field;
           const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : displayValue(f, v as FieldValue) || String(v));
           return `${label} : ${show(c.before)} → ${show(c.after)}`;

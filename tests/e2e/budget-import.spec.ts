@@ -131,7 +131,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('15 734,56'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('14 900'));
   await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('8 100'));
-  await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : engagé');
+  await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : commandé');
   await expect(page.locator('[data-finance="lignes"] tr')).toHaveCount(5); // en-tête + 4 lignes : aucune ligne dupliquée
   await shot(page, 'p4a-04-budget-second-export');
 

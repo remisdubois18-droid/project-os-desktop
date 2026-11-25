@@ -122,7 +122,7 @@ describe('D12 — `finance.budget` d’un lecteur partiel : recalculé sur les s
     expect(s.lines.map((l) => l.title)).toEqual(['Licences', 'Matériel']);
     expect(s.byCategory.map((g) => g.label)).toEqual(['Matériel', 'Logiciel']);
     expect(s.outlook!.byYear.map((g) => g.label)).toEqual(['2026', '2027']);
-    expect(s.alerts.some((a) => a.itemId === null && /Dépassement : le total engagé \(8\s277\s€\)/.test(a.message))).toBe(true);
+    expect(s.alerts.some((a) => a.itemId === null && /Dépassement : le total commandé \(8\s277\s€\)/.test(a.message))).toBe(true);
   }, 60_000);
 
   it('par objet : chaque champ nommé par la demande ne compte que « Licences »', async () => {

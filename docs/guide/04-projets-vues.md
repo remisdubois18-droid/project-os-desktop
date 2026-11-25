@@ -56,7 +56,7 @@ change le statut de la version enregistrée, et la fiche le dit.
 
 Sur les fiches qui ont des champs de risque ou de budget, le lien **Comprendre les champs** ouvre une aide hors ligne
 par-dessus la fiche (votre saisie et le focus sont conservés) : elle nomme le rôle de chaque champ **dans votre
-méthode** (probabilité, impact, criticité ; prévu, engagé, réalisé…), avec les libellés et options réels, puis un
+méthode** (probabilité, impact, criticité ; prévu, commandé, payé…), avec les libellés et options réels, puis un
 exemple générique de cotation et de seuils — marqué « Exemple », car il ne vaut pas pour toutes les méthodes. La
 même aide est accessible depuis l’entrée **Aide** du menu, onglet **Comprendre les champs**.
 

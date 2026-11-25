@@ -21,6 +21,8 @@ import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
+// BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
+import { budgetToolFields } from '../../../core/finance/budget-outlook';
 
 interface ItemRow {
   id: string;
@@ -148,9 +150,10 @@ export class ItemService {
 
   private readItem(row: ItemRow, definition?: MethodDefinition): Item {
     const item = toItem(row);
-    const type = definition ? findType(definition, item.typeKey) : this.context(item.projectId, item.typeKey).type;
+    const ctx = definition ? { def: definition, type: findType(definition, item.typeKey) } : this.context(item.projectId, item.typeKey);
+    const { def, type } = ctx;
     if (!type) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
-    const issues = applyFieldPatch(type.fields, {}, item.fields).issues;
+    const issues = applyFieldPatch([...type.fields, ...budgetToolFields(def, type.key)], {}, item.fields).issues;
     if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.', { entityId: item.id, issues });
     return item;
   }
@@ -312,9 +315,10 @@ export class ItemService {
       this.s.projects.assertWritable(project);
       const title = params.title === undefined ? current.title : params.title.trim();
       const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
-      const patched = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
+      const defs = [...type.fields, ...budgetToolFields(def, type.key)];
+      const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
-      const values = applyFormulas(type.fields, patched.values, title);
+      const values = applyFormulas(defs, patched.values, title);
       if (!title || (!this.s.callInfo().replayed && isBlankText(title))) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);

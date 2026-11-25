@@ -1334,6 +1334,26 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   CH-214 ; (2) `tests/integration/baselines-cost.test.ts` retire aussi `overrunCostField` et `overrunCauseField` : vert ; la
   relance le rejoue sans le modifier.* *(Orchestrateur, D-271.)*
 
+- **BAO-8-D20** (2026-11-24, relance 1 de 4a, non bloquante) : une ligne qui porte des données de l'outil
+  (`BUDGET_LINE_TOOL_FIELDS`) sous une méthode dont le bloc Finance entré par le relais est mal formé (`budget.types` qui n'est pas une
+  liste) est refusée par `readItem` (`WORKSPACE_INVALID`), et avec elle la liste du projet. Proposition : décider si `budgetToolFields`
+  doit aussi déclarer les quatre clés quand le bloc est illisible mais que la ligne les porte, ou si le refus est voulu.
+
+- **BAO-8-D21** (2026-11-25, relance 1 de 4a, partie 11, D-271 réponses 9 à 11) : trois essais de chantiers actifs citent les mots
+  anciens et rougissent (CH-214 ne les couvre pas ; non modifiés) : `tests/unit/bao-7-depuis.test.ts` (ligne d'écart du point de suivi,
+  CH-225 : « prévu …, commandé …, payé … ») ; `tests/unit/bao10-raccord-budget.test.ts` (explication du raccord, CH-229 : « Commandé
+  selon les pièces … ; facturé selon les pièces : 300 € (1 facture non annulée liée), dont payé : non connu ») ;
+  `tests/unit/bao24-valeur-acquise.test.ts`, six essais (CH-230 : « réalisé valorisé … » pour une tâche, « payé … » pour une ligne).
+  Demande : que leurs titulaires (BAO-7, BAO-10, BAO-24) alignent ces attentes, ou que la coordination les ouvre à CH-214.
+
+- **BAO-8-D22** (2026-11-25, relance 1 de 4a) : `tests/e2e/fin-b1-cout-references.spec.ts` (FIN-B1, hors CH-214) passe à `473e867f3`,
+  et échoue seul, à chaque rejeu, depuis le commit `9d9d890` de cette relance (il était passé une fois dans un lot, sur `08521ce`) :
+  l. 78, `dialog.getByRole('button', { name: 'Annuler' })` trouve deux boutons (celui de la boîte de commentaire de transition, encore
+  affichée tant que `items.transition` n'a pas répondu, et celui du pied). La transition elle-même réussit (vérifié par l'API et par une
+  capture d'écran : « Approuvée »). Lecture de la session : l'essai clique « Annuler » sans attendre la fin de la transition ; la cause
+  exacte du changement de délai n'est pas trouvée. Demande : examen par le titulaire de l'essai (attente de la fermeture de la boîte de
+  commentaire), ou par la relecture de cette relance si elle trouve un lien avec `items.ts`.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -2139,6 +2159,160 @@ ouverte. *(Session BAO-8, 4a, fin.)*
   `procurementCurrency`) ; forme cible de l'étape 4 de BAO-10, essai du raccord et mutation (31) recalés. R4 : les conséquences des
   réponses 10 et 11 sont dites « lecture de la coordination, dite au propriétaire (D-271) ». R5 : annonce P-6 de CH-227 écrite aussi à
   AP. Annonces complétées aux journaux de BAO-10 et BAO-24. R2 (clôture de COORD-FUITES-D268) est faite par la coordination. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-24 — session BAO-8, relance 1 de 4a (D-271), points 1 à 10 : livrés sur la branche, pas intégrés
+
+Partie de la tête `473e867f3` de `claude/scr-integration` (avance rapide de la branche, aucun conflit).
+
+**Liste CH-214, écrite avant toute modification d'un essai hors de BAO-8** (complétée au fil des rejeux ; chaque entrée est un rejeu
+rouge à cause de cette relance) :
+
+- `tests/unit/finance.test.ts` l. 137 (E, clos) : message de 4a « … — dépassement à expliquer (coût 250 €) » → forme facultative
+  « … — dépassement de 250 € » (connu de la fiche).
+- `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156 (U, clos) : titre et attentes de l'aide de l'exemple (« Montant engagé »,
+  « Montant réalisé » → « Montant commandé », « Montant payé » ; CH-216 (a), connu de la fiche).
+- `tests/e2e/finance.spec.ts` l. 83, `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts` l. 132, 159, 185 et 243 (E, BAO-6 :
+  clos) : libellés de la méthode d'exemple « Montant engagé », « Montant réalisé » → « Montant commandé », « Montant payé » (rejeu rouge
+  du 2026-11-25 : `locator.fill` sans champ « Montant engagé » ; connus de la fiche).
+
+**UC** : UC-18 (dépassement du payé, cause, « vu », mots de l'exemple), UC-15 (encart et export du tableau de bord), UC-21 (alerte
+au portefeuille), UC-14 en raccord (migration), UC-37 en raccord (historique). Aucun UC clos.
+
+**Fait, point par point (fiche, « Étape 4a, relance 1 »)**
+
+- Point 1 : `BUDGET_LINE_TOOL_FIELDS` (contrat) ; `budgetToolFields(def, typeKey)` dans `budget-outlook.ts` (quatre `FieldDef`, bloc lu
+  tel qu'écrit, ne lève jamais, ne redonne pas une clé déjà déclarée par le type) ; refus d'une méthode dont un type budgétaire déclare
+  une clé réservée (`config.ts`).
+- Point 2 (CH-211) : `readItem` et `update` de `items.ts` lisent et contrôlent avec champs du type + `budgetToolFields` ; rien d'autre.
+- Point 3 : `overrunCauseRequired` (schéma et contrat) ; `linePaidOverrun` réécrite (cause et coût de l'outil, anciens champs en repli,
+  `required`, `seen`, `causeText`, `causeSource`, `costSource`, `treatedFor`, `returned`) ; `paidOverrunAlertKind` (alerte toujours,
+  `paid_overrun` obligatoire, `paid_overrun_optional` facultative) ; message au dépassement calculé ; `paidOverrunGesture` (geste =
+  valeurs + somme gardée, une seule façon) ; `itemPaidOverrun` (relecture d'une ligne par la boîte, même aide). Retour à la hausse, rien
+  à la baisse ; geste sans somme gardée ou ancienne cause sans somme : non traité (réponse 8).
+- Point 4 : anciennes clés tolérées même orphelines (plus aucun refus dans `config.ts`), lues seulement si le champ existe avec le bon
+  type ; exemple (`recommended.ts`) sans `cout_depassement`, `cause_depassement` ni leurs clés.
+- Point 5 : table commune appliquée à `recommended.ts` (8 remplacements, une occurrence chacun).
+- Écran : `BudgetOverrunDialog.tsx` (nouveau : état, coût et origine, cause ou ancienne cause avec l'info-bulle, « Écrire la cause… »,
+  « Marquer vu », boîte relue par `items.get`, refus de version dit puis relecture) ; `BudgetTab.tsx` l'emploie ; boutons montrés si
+  projet modifiable et aperçu `items.update` à `yes` **ou `partial`** (choix de la session : un droit limité au type des lignes donne
+  `partial` ; un refus du serveur est dit dans la boîte). Aucune classe CSS `finance-overrun-` n'a eu besoin d'une règle dans
+  `finance.css` (non modifié).
+- Export (`budget-export.ts`) : colonnes « Cause du dépassement », « Coût du dépassement » (cellule montant), « Origine du coût du
+  dépassement », « Dépassement vu » ; « — » sur une ligne annulée (m1) ; `paidOverrunAlertLabel` partagé (« Dépassement à expliquer »,
+  « Dépassement du commandé »).
+- CH-212 : `indicators.ts`, ligne légère `{ kind, computed, required }`, message par `paidOverrunMessage`. CH-213 :
+  `dashboard-print.ts` l. 196 par `paidOverrunAlertLabel`. CH-215 : `migration.ts` (plan) et `project-migration.ts` (exécution).
+  CH-216 : Studio (listes retirées, case « Cause du dépassement obligatoire », lignes « lu en repli » / « (ignoré) ») ; aide de
+  l'exemple (`fields-help.tsx`, (a) et (b)). CH-218 : `history-text.ts` et `journal-labels.ts`.
+- Contrat `finance.ts` : ajouts du point 10 et commentaires dits (l. 40-43, `paidOverrun`, `kind`, `toCommit`).
+- Guide 06 : « ## Budget », paragraphe du dépassement, « Exporter le budget », « ## Au tableau de bord ».
+
+**Fichiers** : `src/core/contracts/api/finance.ts`, `src/core/finance/{budget-outlook,budget,budget-export,config,recommended}.ts`,
+`src/core/portfolio/indicators.ts`, `src/core/documents/dashboard-print.ts`, `src/core/domain/migration.ts`,
+`src/backend/modules/core/{items,project-migration}.ts`, `src/renderer/features/finance/{BudgetTab,BudgetOverrunDialog}.tsx`,
+`src/renderer/features/studio/ModulesEditor.tsx`, `src/renderer/features/projects/{fields-help.tsx,history-text.ts}`,
+`src/renderer/features/history/journal-labels.ts`, `docs/guide/06-risques-budget.md`. Essais nouveaux :
+`tests/unit/bao8-depassement-outil.test.ts`, `tests/unit/bao8-mots-budget.test.ts`,
+`tests/integration/bao8-depassement-outil-equipe.test.ts`, `tests/unit-web/bao8-depassement-outil-ecran.test.ts`,
+`tests/e2e/bao8-depassement-outil.spec.ts`. Recalés (BAO-8) : `bao8-cout-final`, `bao8-prevision`, `bao8-depassement-equipe`,
+`bao8-montants-ia`, `bao8-depassement-ecran`, `bao8-budget-complet.spec`. CH-214 : liste ci-dessus.
+
+**Commandes et résultats réels**
+
+- Rouge d'abord : `npx vitest run tests/unit/bao8-depassement-outil.test.ts` avant le code : « 33 failed | 2 passed (35) » (sortie gardée
+  dans le bloc-notes de la session). Les autres essais nouveaux ont été écrits après le code : leur rouge est prouvé par les mutations.
+- Verts : `bao8-depassement-outil` 37/37 ; `bao8-mots-budget` 3/3 ; `bao8-cout-final` 31/31 ; `bao8-prevision` 23/23 ; `finance` 22/22 ;
+  `bao8-depassement-outil-equipe` 12/12 ; `bao8-depassement-equipe` 7/7 ; `bao8-montants-ia` 4/4 ; `bao8-depassement-ecran` 6/6 ;
+  `bao8-depassement-outil-ecran` 12/12 ; `ux-comprendre-les-champs` 14/14 ; rejoués un par un et verts : `bao2-historique`,
+  `gantt-liens-historique-portefeuille`, `code-journal-libelles`, `w4-1-journal-detail-libelles`, `portfolio-bench` (3 passés,
+  3 ignorés par conception), `portfolio` (unit et intégration), les onze `bao-16-*`, `bao8-classeur-egalite`, `sm06-changement-version`,
+  `migration-traits`, `coord-d268-relance3-migration`, `coord-d268-relance4-migration`, les quatre `copies-*` (point ouvert du point 9 :
+  verts, aucune demande), `acces-fuites-listes`, `acces-fuites-balayage-complet`, `aud-3-trous`, `baselines-cost` (sans changement).
+- Suite complète `npx vitest run` (une fois) : « 8 failed | 1968 passed | 5 skipped » fichiers. Sans rapport avec la relance : six
+  fichiers du composant OneNote (`one-wasm-*`, `documents-one`, `formats-*` : composant non construit sur cette machine) et
+  `ui-sombre-clair-identique` (lit l'historique git : clone superficiel). Lié : `v2-1-nom-court` (le mot « clé » dans un commentaire
+  ajouté au Studio) : corrigé, vert.
+- `npm run typecheck`, `npm run lint:boundaries` (« conformes ») ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` :
+  « aucun chevauchement trouvé ».
+- e2e (`node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`) : `bao8-depassement-outil` et
+  `bao8-budget-complet` verts ; CH-214 rouges d'abord (`finance`, `risks`, `bao-6-graphiques` : `locator.fill` sans « Montant
+  engagé »), puis verts ; 19 autres e2e qui emploient le budget d'exemple (portefeuille, tableau de bord, marchés, ressources, export,
+  références, Studio, formulaires…) : « 23 passed ».
+- Mutations (chacune appliquée dans la copie de travail, essai rejoué, fichier rendu par `git checkout`) : (1) à (23) toutes **tuées**,
+  dont (7) en deux formes (refusée, lue), (10) en unitaire et par l'API, (11) en deux formes (par le texte, sans `kind`), (13) dans une
+  copie jetée de `access/service.ts`, (16) au plan et à l'exécution, (17) à la fiche et au Journal. Deux survivaient au premier tour
+  (7b : clé orpheline lue ; 11a : alerte reconnue par le texte dans l'export du budget) : deux cas ajoutés à l'essai unitaire, puis tuées.
+
+**Limites et points ouverts**
+
+- Une ligne qui porte des données de l'outil, sous une méthode dont le bloc Finance est mal formé (`types` qui n'est pas une liste,
+  entré par le relais), ne se relit plus (`WORKSPACE_INVALID`) : `budgetToolFields` rend alors une liste vide, comme la fiche le veut.
+  L'essai d'intégration de m1 n'a pas pu être rejoué (une version publiée ne se modifie pas en base : garde `IMMUTABLE`) ; m1 est
+  prouvé au niveau de `budgetToolFields` (unitaire et mutation 21). Voir « Demandes au coordinateur ».
+- IA : l'essai reste au niveau de la liste blanche (`classValuesOf`), le cas « classes décochées » n'est pas rejoué par le paquet de
+  contexte (règle inchangée, déjà couverte par les essais de la zone `providers`).
+- Un lecteur partiel n'ouvre pas la page du projet (« La vue partielle n'est pas encore disponible sur ce poste ») : l'e2e le constate.
+
+### 2026-11-25 — session BAO-8, relance 1 de 4a, partie 11 (« Mots de l'outil ») : liste CH-214 (e), écrite avant de modifier
+
+Rejeu du 2026-11-25 après les changements de mots (sortie gardée dans le bloc-notes de la session), essais rouges à cause de cette
+partie seulement :
+
+- `tests/unit/finance.test.ts` l. 75, 121, 129, 130, 134, 135, 141 (E, clos) ; `tests/integration/finance.test.ts` l. 52, 53, 64, 92 (E).
+- `tests/integration/imports-saved-mappings.test.ts` l. 120, 146 (H, clos) ; la l. 202 (colonne « Engagé » d'un fichier importé) est une
+  donnée d'entrée : non touchée.
+- `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 216-217 (U, clos ; les l. 80-81 sont la méthode d'essai, donnée d'entrée).
+- `tests/integration/coord-d268-relance2-budget.test.ts` l. 125, `tests/integration/coord-d268-relance4-budget.test.ts` l. 134 et 146,
+  `tests/integration/coord-d268-relance5-budget.test.ts` l. 214, 230 et 245 (COORD-FUITES-D268, clos, zone COORD).
+- e2e : `tests/e2e/finance.spec.ts` l. 96, 98, 100, 113 et 159, `tests/e2e/risks.spec.ts` l. 184 et 196, `tests/e2e/budget-import.spec.ts`
+  l. 134 (rejoués après la construction ; les lignes qui rougissent sont confirmées au rejeu).
+- Essais `bao8-*` (recalés par la session, hors CH-214) : `bao8-cout-final`, `bao8-prevision`, `bao8-budget-complet.spec`.
+- Chantiers **actifs**, non modifiés (demande BAO-8-D21) : `tests/unit/bao-7-depuis.test.ts` (1 rouge), `tests/unit/bao10-raccord-budget.test.ts`
+  (1 rouge), `tests/unit/bao24-valeur-acquise.test.ts` (6 rouges).
+- Verts sans changement : `bao-6-graphiques` (unit-web), `ux-portefeuille-priorites`, `ap-t15-data-classes`, `bao4-ra-regles`,
+  `portfolio-bench`, `bao-16-portefeuille` (unit et intégration), `baselines-cost`, `bao8-export` (unit et intégration),
+  `bao8-depassement-equipe`, les écrans `bao8-*`.
+
+### 2026-11-25 — session BAO-8, relance 1 de 4a, partie 11 (« Mots de l'outil », D-271 réponses 9 à 11) : livrée sur la branche, pas intégrée
+
+**Fait** (les mots seulement, rien d'autre ; noms techniques inchangés) :
+
+- Fichiers de BAO-8 : `budget.ts` (`MEASURE_NAME`, message « montant commandé ou payé sans montant prévu »), `budget-outlook.ts`
+  (explications des restes : « prévu − commandé », « commandé − payé », « ligne commandée au-delà du prévu », « le payé dépasse le
+  commandé », « le prévu et le commandé », « le commandé et le payé » ; commentaire des totaux), `budget-export.ts` et `BudgetTab.tsx`
+  (« Dépassement (commandé, payé) ») ; `config.ts` l. 88-89 et 146 (exception accordée, mots seulement).
+- CH-220 `ModulesEditor.tsx` (« Montant commandé », « Montant payé ») ; CH-221 `fields-help.tsx` (seuil, conditions des transitions,
+  badges « commandé » et « payé », « Commandé : champ… », « Payé : champ… ») ; CH-222 `indicators.ts` (`MEASURE_FR`, message, valeur
+  « prévu … · commandé … · payé … », règle « Projets dont le commandé ou le payé dépasse le prévu ») ; CH-223 `IndicatorsPanel.tsx` ;
+  CH-224 `portfolio-print.ts` (« Budget commandé », « Budget payé ») ; CH-225 `report-values.ts` et guide 15 l. 289 ; CH-226
+  `BaselinesTab.tsx` (« Total commandé », « Total payé ») ; CH-227 `data-classes.ts` et guide 12 l. 580 et 747 ; CH-228 guide 04 l. 59 ;
+  CH-229 `budget-feed.ts` (« Commandé selon les pièces … ; facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont
+  payé : non connu », devise par `procurementCurrency`, montant `actual` inchangé) et `procurement/recommended.ts` l. 60 (« commande ou
+  facture ») ; CH-230 `earned-value.ts` (« réalisé valorisé » pour une tâche et pour un réalisé sans date d'une tâche comptée, « payé »
+  pour une ligne, coût réel « plus le payé des lignes budgétaires », phrases mixtes de la fiche) ; guide 06 l. 111.
+- Essais : nouveau `tests/unit/bao8-mots-outil.test.ts` (rendu, valeur acquise, raccord des pièces, balayage des sources et des guides) ;
+  part unit-web ajoutée à `tests/unit-web/bao8-depassement-outil-ecran.test.ts` (onglet Budget, Studio, aide). CH-214 (e) : liste
+  écrite ci-dessus avant de modifier, puis attentes alignées. `bao8-cout-final`, `bao8-prevision`, `bao8-budget-complet.spec` recalés.
+
+**Commandes et résultats réels**
+
+- Rouge d'abord : `npx vitest run tests/unit/bao8-mots-outil.test.ts` avant les changements : « 9 failed (9) » (sortie gardée) ; après :
+  « 9 passed (9) ». Part unit-web : 13/13 ; rouge prouvé par deux mutations (rôle du Studio, mots de l'aide).
+- Rejeu CH-214 après alignement : `finance` (unit 22/22, intégration 7/7), `imports-saved-mappings` 7/7, `ux-comprendre-les-champs` 14/14,
+  `coord-d268-relance2-budget` 10/10, `coord-d268-relance4-budget` 6/6, `coord-d268-relance5-budget` 11/11, `bao8-cout-final` 31/31,
+  `bao8-prevision` 23/23.
+- e2e (après `node scripts/build.mjs`) : 16 e2e du budget, du portefeuille, des références, des marchés, du Studio et de la météo :
+  rouges attendus (`finance`, `risks`, `budget-import`, `bao8-budget-complet`), alignés puis verts (« 6 passed » au rejeu) ; les autres
+  verts. `fin-b1-cout-references` rouge : voir demande BAO-8-D22.
+- Mutations (24) à (34) : toutes tuées ((25) aussi par `portfolio-bench`, (30) par `finance.test.ts`, (31) en quatre formes) ; (31c)
+  survivait au premier tour (commandes et factures de même total dans l'essai) : montant changé, puis tuée.
+- `npm run typecheck`, `npm run lint:boundaries` : conformes. Suite complète `npx vitest run` (rejouée après le remplacement de la
+  machine) : « 10 failed | 1967 passed | 5 skipped » fichiers ; rouges sans rapport : six fichiers du composant OneNote (non construit
+  ici), `ui-sombre-clair-identique` (clone superficiel) ; rouges attendus de chantiers actifs : `bao-7-depuis`, `bao10-raccord-budget`,
+  `bao24-valeur-acquise` (BAO-8-D21). Aucun autre.
+
+**Limites** : `fin-b1-cout-references.spec.ts` rouge depuis `9d9d890` (demande BAO-8-D22) ; les trois essais de chantiers actifs (BAO-7, BAO-10, BAO-24) restent rouges, non modifiés (demande BAO-8-D21). La
+valeur acquise n'est montrée nulle part (étape 2 de BAO-24 non faite) : seul le texte est vérifié.
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 

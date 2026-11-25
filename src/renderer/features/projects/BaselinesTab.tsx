@@ -74,7 +74,7 @@ function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCapture
   if (!budget) return null;
   const money = (v: number | null, currency: string | undefined) => (v === null || currency === undefined ? 'non configuré' : `${formatAmount(v)} ${currency}`);
   const delta = (d: number | undefined, currency: string | undefined) => (d === undefined || d === 0 || !currency ? '' : `${d > 0 ? '+' : '−'}${formatAmount(Math.abs(d))} ${currency}`);
-  const rows = (['planned', 'committed', 'actual'] as const).map((m) => ({ key: m, label: m === 'planned' ? 'Total prévu' : m === 'committed' ? 'Total engagé' : 'Total réalisé' }));
+  const rows = (['planned', 'committed', 'actual'] as const).map((m) => ({ key: m, label: m === 'planned' ? 'Total prévu' : m === 'committed' ? 'Total commandé' : 'Total payé' }));
   const envelopeLabel = budget.current?.envelope?.label ?? budget.baseline?.envelope?.label ?? null;
   const change = (m: string) => budget.changes.find((c) => c.measure === m);
   return (

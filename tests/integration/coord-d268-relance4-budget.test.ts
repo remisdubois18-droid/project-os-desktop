@@ -131,7 +131,7 @@ describe('m6 — totaux d’un point créé par un lecteur partiel : dits « lig
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, engagé 500 €, réalisé 100 €$/);
+    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, commandé 500 €, payé 100 €$/);
     for (const text of await exportsOf(w, created.id, 'partiel')) expect(text).toContain(MENTION);
   }, 60_000);
 
@@ -143,7 +143,7 @@ describe('m6 — totaux d’un point créé par un lecteur partiel : dits « lig
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, engagé 8\s277 €, réalisé 433 €$/);
+    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, commandé 8\s277 €, payé 433 €$/);
     for (const text of await exportsOf(w, created.id, 'complet')) expect(text).not.toContain(MENTION);
   }, 60_000);
 });

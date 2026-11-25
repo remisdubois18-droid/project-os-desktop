@@ -37,11 +37,24 @@ export interface BudgetTypeConfig {
   quoteAmountField?: string | undefined;
   /** BAO-8, étape 4 (D-269, D-270) : champ `number` « Coût final estimé saisi » ; une valeur saisie l'emporte (jamais moins que le payé). */
   forecastField?: string | undefined;
-  /** BAO-8, étape 4 (D-270) : champ `number` « Coût du dépassement » (payé au-delà du commandé) ; vide : calculé. Type qui suit commandé et payé. */
+  /** BAO-8, étape 4 (D-270) : champ `number` « Coût du dépassement » ; ancien, lu en repli (D-271) tant que le coût de l'outil est vide. */
   overrunCostField?: string | undefined;
-  /** BAO-8, étape 4 (D-270) : champ `longtext` « Cause du dépassement » ; vide : alerte « dépassement à expliquer ». */
+  /** BAO-8, étape 4 (D-270) : champ `longtext` « Cause du dépassement » ; ancien, lu en repli (D-271) tant que la cause de l'outil est vide. */
   overrunCauseField?: string | undefined;
+  /** BAO-8, relance 1 de 4a (D-271) : « Cause du dépassement obligatoire » ; absente : facultative. */
+  overrunCauseRequired?: boolean | undefined;
 }
+
+/**
+ * BAO-8, relance 1 de 4a (D-271) : clés des données de l'outil portées par `Item.fields` d'une ligne d'un type budgétaire
+ * (cause, coût saisi, marque « vu », somme gardée), lues et écrites sous le seul droit de la ligne ; jamais des champs de la méthode.
+ */
+export const BUDGET_LINE_TOOL_FIELDS = {
+  cause: 'outil_depassement_cause',
+  cost: 'outil_depassement_cout',
+  seen: 'outil_depassement_vu',
+  treated: 'outil_depassement_traite',
+} as const;
 
 export interface BudgetConfig {
   types: BudgetTypeConfig[];
@@ -134,11 +147,26 @@ export interface BudgetLine {
   forecastRaised?: boolean;
   /**
    * BAO-8, étape 4 : dépassement du payé au-delà du commandé (vide compté 0), à côté de `overruns` (dépassement du prévu) ;
-   * `computed` = payé − commandé, `cost` = valeur saisie sinon `computed`, `explained` = cause écrite. Jamais le texte de la
-   * cause. `null` sans dépassement ou si le type ne suit pas à la fois le commandé et le payé. N'entre dans aucun total.
+   * `computed` = payé − commandé, `cost` = coût saisi (outil, sinon ancien champ) sinon `computed`, `entered` = coût saisi,
+   * `explained` = cause écrite (outil ou ancien champ). Relance 1 de 4a (D-271) : `causeText` (rendu avec la ligne, sous son
+   * droit), `causeSource`, `costSource`, `required` (cause obligatoire), `seen` (marque « vu » qui vaut : cause facultative),
+   * `treatedFor` (somme gardée au dernier geste), `returned` (dépassement plus grand que la somme gardée : alerte revenue).
+   * `null` sans dépassement ou si le type ne suit pas à la fois le commandé et le payé. N'entre dans aucun total.
    */
-  paidOverrun?: { computed: number; cost: number; entered: boolean; explained: boolean } | null;
-  /** Reste à engager (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
+  paidOverrun?: {
+    computed: number;
+    cost: number;
+    entered: boolean;
+    explained: boolean;
+    required: boolean;
+    seen: boolean;
+    causeText: string | null;
+    causeSource: 'tool' | 'method' | null;
+    costSource: 'tool' | 'method' | 'computed';
+    treatedFor: number | null;
+    returned: boolean;
+  } | null;
+  /** Reste à commander (prévu − engagé, ≥ 0) et reste à payer (engagé − réalisé, ≥ 0) ; `null` si non configurés. */
   toCommit?: number | null;
   toPay?: number | null;
   /** Écart au coût final estimé : prévu − coût final estimé (négatif : dépassement attendu) ; `null` sans prévu configuré. */
@@ -248,8 +276,11 @@ export interface BudgetAlert {
   level: 'danger' | 'warning';
   message: string;
   itemId: string | null;
-  /** BAO-8, étape 4 : `paid_overrun` = « dépassement à expliquer » ; seule façon de la reconnaître (jamais par son texte). */
-  kind?: 'paid_overrun';
+  /**
+   * BAO-8, étape 4 et relance 1 (D-271) : `paid_overrun` = payé au-delà du commandé, cause obligatoire (« dépassement à
+   * expliquer ») ; `paid_overrun_optional` = cause facultative (« dépassement de N € »). Seule façon de les reconnaître (jamais par le texte).
+   */
+  kind?: 'paid_overrun' | 'paid_overrun_optional';
 }
 
 export interface BudgetExplanation {
