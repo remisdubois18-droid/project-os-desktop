@@ -5,6 +5,8 @@
  * (`permissionFor('risks.register')` rend `'yes'`) ; le droit est relu au clic, juste avant l'envoi : un droit retiré
  * entre-temps ne fait partir ni la demande des risques ni un appel refusé (piège D-257). Le serveur relit tout sous les
  * droits du compte : l'écran n'envoie que des choix.
+ * Étape 4d (D-271, réponse 14) : l'historique des dépassements (`overrunHistory`) n'est demandé que si l'aperçu du droit
+ * `history.list`, relu au clic, est acquis sans condition (`'yes'`) ; sinon le fichier porte l'état présent seulement.
  */
 import { useState } from 'react';
 import type { ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
@@ -19,6 +21,7 @@ export const BUDGET_EXPORT_NOTES = [
   'Une seule feuille ou un seul document, par blocs : chiffres, prévision, alertes, par année, par nature, par catégorie, par état, lignes et explications.',
   'Dans le classeur Excel, un montant est un nombre au format de la devise du budget : Excel peut l’additionner.',
   'Le fichier ne contient que les lignes et les risques que votre compte lit.',
+  'Le tableau « Dépassements » liste les dépassements passés et présents de ces lignes, avec leurs causes et qui les a traités, seulement si votre compte lit l’historique du projet ; sinon, l’état présent seulement.',
   'Le total du coût des ressources y figure seulement si votre compte lit les taux des personnes (jamais une personne ni un taux) : transmettez alors le fichier en connaissance de cause.',
 ];
 
@@ -35,14 +38,18 @@ export interface BudgetExportDeps {
   call: typeof call;
 }
 
-/** Envoi de l'export : la demande des risques n'est faite que si elle est cochée et que le compte lit le registre au clic. */
+/**
+ * Envoi de l'export : la demande des risques n'est faite que si elle est cochée et que le compte lit le registre au clic ;
+ * celle de l'historique des dépassements, que si le compte lit l'historique sans condition au clic.
+ */
 export async function sendBudgetExport(
   projectId: string,
   args: { format: ScreenExportFormat; targetPath: string; overwrite: boolean; withRisks: boolean },
   deps: BudgetExportDeps = { permissionFor, call },
 ) {
   const risks = args.withRisks && (await deps.permissionFor('risks.register', projectId)) === 'yes';
-  return deps.call('finance.exportBudget', { projectId, format: args.format, targetPath: args.targetPath, overwrite: args.overwrite, ...(risks ? { risks: true } : {}) });
+  const overrunHistory = (await deps.permissionFor('history.list', projectId)) === 'yes';
+  return deps.call('finance.exportBudget', { projectId, format: args.format, targetPath: args.targetPath, overwrite: args.overwrite, ...(risks ? { risks: true } : {}), ...(overrunHistory ? { overrunHistory: true } : {}) });
 }
 
 export function BudgetExportButton({ projectId, projectName, projectCode }: { projectId: string; projectName: string; projectCode: string | null }) {
