@@ -107,7 +107,7 @@ describe('relance 1 — écriture et relecture des clés de l’outil (CH-211)',
     const w = await world();
     expect(kinds(await budget(w))).toEqual([['paid_overrun_optional', w.licences.id], ['paid_overrun_optional', w.frais.id]]);
     const updated = await writeCause(w, { [T.seen]: true });
-    expect(TOOL_KEYS.map((k) => updated.fields[k])).toEqual([CAUSE, 450, true, 500, undefined]);
+    expect(TOOL_KEYS.map((k) => updated.fields[k])).toEqual([CAUSE, 450, true, 500, undefined, undefined]);
     expect(((await w.a.call('items.get', { id: w.licences.id })) as Item).fields).toMatchObject({ [T.cause]: CAUSE, [T.cost]: 450, [T.seen]: true, [T.treated]: 500 });
     const listed = ((await w.a.call('items.list', { projectId: w.projectId })) as Item[]).find((i) => i.id === w.licences.id)!;
     expect(listed.fields[T.cause]).toBe(CAUSE);
@@ -166,7 +166,7 @@ describe('relance 1 — droit de la ligne (règle des fuites, D-267)', () => {
     const code = await w.a.call('items.update', { id: w.licences.id, rev: w.licences.rev, fields: { [T.seen]: true, [T.treated]: 500 } } as never).catch((e: { code: string }) => e.code);
     expect(code).toBe('FORBIDDEN');
     const cur = (await w.a.call('items.get', { id: w.licences.id })) as Item;
-    expect(TOOL_KEYS.map((k) => cur.fields[k])).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(TOOL_KEYS.map((k) => cur.fields[k])).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
   }, 60_000);
 
   it('m2 : lecteur partiel → « lignes dont la valeur saisie est relevée au payé » comptée sur ses seules lignes', async () => {
@@ -195,7 +195,7 @@ describe('relance 1 — migration de version (CH-215)', () => {
     const rev = (await w.a.call('projects.get', { id: w.projectId })).project.rev;
     await w.a.call('projects.migrate', { id: w.projectId, rev, toVersion: '1.1.0' });
     const after = (await w.a.call('items.get', { id: w.licences.id })) as Item;
-    expect(TOOL_KEYS.map((k) => after.fields[k])).toEqual([CAUSE, 450, true, 500, undefined]);
+    expect(TOOL_KEYS.map((k) => after.fields[k])).toEqual([CAUSE, 450, true, 500, undefined, undefined]);
   }, 60_000);
 
   it('vers une version où le type n’est plus budgétaire : les clés inscrites dans les pertes du plan', async () => {
@@ -522,7 +522,7 @@ describe('relance 2 — demande BAO-8-D20 : ligne sous un bloc Finance mal form�
       );
       const p = await signedCall(kit.paul.app, 'projects.create', { name: 'Projet relais budget', code: 'RLB', methodKey: def.key });
       const line = await signedCall(kit.paul.app, 'items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_engage: 6000, montant_realise: 6500 } });
-      const tool = { [T.cause]: 'Cause relayée', [T.cost]: 450, [T.seen]: true, [T.treated]: 500, [T.gone]: true };
+      const tool = { [T.cause]: 'Cause relayée', [T.cost]: 450, [T.seen]: true, [T.treated]: 500, [T.gone]: true, [T.committed]: 6000 };
       paulDb.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ ...line.fields, ...tool }), line.id);
       await signedCall(kit.paul.app, 'projectfile.createSigner', {});
       const dep = await signedCall(kit.paul.app, 'projectfile.deposit', { projectId: p.id, plain: true });
@@ -532,7 +532,7 @@ describe('relance 2 — demande BAO-8-D20 : ligne sous un bloc Finance mal form�
       expect(taken.projectId).toBe(p.id);
       const m = kit.marie.app;
       const listed = ((await signedCall(m, 'items.list', { projectId: p.id })) as Item[]).find((i) => i.id === line.id)!;
-      expect(TOOL_KEYS.map((k) => listed.fields[k])).toEqual(['Cause relayée', 450, true, 500, true]);
+      expect(TOOL_KEYS.map((k) => listed.fields[k])).toEqual(['Cause relayée', 450, true, 500, true, 6000]);
       const got = (await signedCall(m, 'items.get', { id: line.id })) as Item;
       expect(got.fields[T.cause]).toBe('Cause relayée');
       const refused = await signedCall(m, 'items.update', { id: got.id, rev: got.rev, fields: { [T.cost]: 10 } }).then(() => 'ok', (e: { code: string }) => e.code);
@@ -547,4 +547,157 @@ describe('relance 2 — demande BAO-8-D20 : ligne sous un bloc Finance mal form�
       kit.env.cleanup();
     }
   }, 300_000);
+});
+
+/* ------------------------------------------------------------------ Relance 3 de 4a (D-271, réponses 17 et 18 ; m1 ; R3, R4) */
+
+/** « vu » posé par l'API comme la boîte de la relance 3 : somme gardée 500 € et commandé au geste 6 000 €. */
+const markSeen3 = (w: World) => upd(w, { [T.seen]: true, [T.treated]: 500, [T.committed]: 6000 });
+const allEvents = (w: World) => w.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
+const lastUpdate = async (w: World) => (await itemEvents(w)).sort((a, b) => b.seq - a.seq)[0]!;
+const changesOf = (e: HistoryEvent) => e.changes.map((c) => [c.field, c.before, c.after]).sort();
+const portfolioAlerts = async (w: World) => ((await w.a.call('portfolio.overview', { today: TODAY })).rows.find((r) => r.projectId === w.projectId)!.budget as { value: { alerts: string[] } }).value.alerts;
+/** Import d'un fichier « Référence ; Montant engagé » sur la ligne « Licences » (appelant interne d'`items.update`). */
+async function importCommitted(w: World, ref: string, amount: number, name = 'commandes.csv') {
+  const file = join(w.env.root, name);
+  writeFileSync(file, `Référence;Montant engagé\n${ref};${amount}\n`, 'utf8');
+  const settings = { mapping: ['ref', 'field:montant_engage'], delimiter: ';' as const, encoding: 'utf-8' as const };
+  const params = { target: { projectId: w.projectId }, sourcePath: file, typeKey: 'ligne_budgetaire', settings };
+  const preview = (await w.a.call('imports.preview', params as never)) as { fingerprint: string };
+  return (await w.a.call('imports.execute', { ...params, fingerprint: preview.fingerprint } as never)) as { id: string };
+}
+/** Compte qui lit les lignes et peut importer, mais ne peut pas modifier une ligne : l'import atteint `items.update` sans la porte de l'API. */
+const READ_AND_IMPORT: AccessPermission[] = [group('projects'), group('finance'), group('imports'), { grant: { kind: 'group', group: 'imports', nature: 'write' }, scope: WS }, readType('ligne_budgetaire'), readType('frais')];
+
+describe('relance 3 — réponse 17 : retour exact aux montants du geste, par l’API (CH-233 étendu)', () => {
+  it('items.update écrit et relit le commandé au geste ; valeur négative refusée', async () => {
+    const w = await world();
+    const seen = await markSeen3(w);
+    expect(TOOL_KEYS.map((k) => seen.fields[k])).toEqual([undefined, undefined, true, 500, undefined, 6000]);
+    expect(await code(w.a.call('items.update', { id: seen.id, rev: seen.rev, fields: { [T.committed]: -1 } } as never))).toBe('VALIDATION');
+    expect((await budget(w)).lines.find((l) => l.id === w.licences.id)!.paidOverrun).toMatchObject({ committedCounted: 6000, treatedFor: 500, seen: true });
+  });
+
+  it('exemple 17 : 7 000 € (marque posée), 6 000 € (marque retirée), 6 400 € (rien), 6 800 € (alerte de 800 €) ; chaque écriture dans l’événement de sa modification, sans écriture de plus', async () => {
+    const w = await world();
+    const seen = await markSeen3(w);
+    let n = allEvents(w);
+    const wrong = await upd(w, { montant_engage: 7000 });
+    expect([wrong.rev, wrong.fields[T.gone], allEvents(w)]).toEqual([seen.rev + 1, true, n + 1]);
+    expect(changesOf(await lastUpdate(w))).toEqual([
+      ['fields.montant_engage', 6000, 7000],
+      [`fields.${T.gone}`, null, true],
+      ['fields.reste_a_engager', 4000, 3000],
+    ]);
+    n = allEvents(w);
+    const fixed = await upd(w, { montant_engage: 6000 });
+    expect([fixed.rev, allEvents(w)]).toEqual([wrong.rev + 1, n + 1]);
+    expect(Object.prototype.hasOwnProperty.call(fixed.fields, T.gone)).toBe(false);
+    const stored = JSON.parse(w.a.requireSession().db.get<{ fields: string }>('SELECT fields FROM items WHERE id = ?', fixed.id)!.fields) as Record<string, unknown>;
+    expect(Object.keys(stored)).not.toContain(T.gone);
+    expect(TOOL_KEYS.map((k) => fixed.fields[k])).toEqual([undefined, undefined, true, 500, undefined, 6000]);
+    expect(changesOf(await lastUpdate(w))).toEqual([
+      ['fields.montant_engage', 7000, 6000],
+      [`fields.${T.gone}`, true, null],
+      ['fields.reste_a_engager', 3000, 4000],
+    ]);
+    const method = (await w.a.call('methods.get', { key: w.def.key, version: w.def.version } as never)) as MethodVersionRecord;
+    const type = findType(method.definition, 'ligne_budgetaire');
+    const texts = (await itemEvents(w)).sort((a, b) => a.seq - b.seq).map((e) => describeItemEvent(e, type, method, 'ligne_budgetaire'));
+    expect(texts.at(-2)).toContain('Dépassement disparu : (vide) → Oui');
+    expect(texts.at(-1)).toContain('Dépassement disparu : Oui → (vide)');
+    expect(texts.join('\n')).toContain('Commandé au geste : (vide) → ');
+    expect(texts.join('\n')).not.toContain('outil_depassement');
+    let s = await budget(w);
+    expect(licenceAlert(s)).toEqual([]);
+    expect(s.lines.find((l) => l.id === w.licences.id)!.paidOverrun).toMatchObject({ computed: 500, lapsed: false, seen: true, treatedFor: 500 });
+    expect((await portfolioAlerts(w))).toEqual(s.alerts.map((a) => a.message));
+    await upd(w, { montant_realise: 6400 });
+    s = await budget(w);
+    expect(licenceAlert(s)).toEqual([]);
+    expect(await portfolioAlerts(w)).toEqual(s.alerts.map((a) => a.message));
+    await upd(w, { montant_realise: 6800 });
+    s = await budget(w);
+    const ref = s.lines.find((l) => l.id === w.licences.id)!.ref;
+    expect(licenceAlert(s)).toEqual([['paid_overrun_optional', msg(ref, 800, 6000, 6800)]]);
+    expect(s.lines.find((l) => l.id === w.licences.id)!.paidOverrun).toMatchObject({ returned: true, lapsed: false, treatedFor: 500 });
+    expect(await portfolioAlerts(w)).toEqual(s.alerts.map((a) => a.message));
+  });
+
+  it('la lecture ne retire jamais la marque : ligne marquée aux montants du geste (écrite en base), budget, liste et portefeuille lus → marque gardée, alerte, aucun événement', async () => {
+    const w = await world();
+    const seen = await markSeen3(w);
+    w.a.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ ...seen.fields, [T.gone]: true }), seen.id);
+    const n = allEvents(w);
+    const s = await budget(w);
+    await w.a.call('items.list', { projectId: w.projectId });
+    await portfolioAlerts(w);
+    expect(licenceAlert(s).map(([k]) => k)).toEqual(['paid_overrun_optional']);
+    const after = await cur(w);
+    expect([after.rev, after.fields[T.gone], allEvents(w)]).toEqual([seen.rev, true, n]);
+    // Un correctif qui ne change ni le payé ni le commandé ne la retire pas non plus (70).
+    expect((await upd(w, { montant_prevu: 12000 })).fields[T.gone]).toBe(true);
+  });
+
+  it('réponse 18 : avoir partiel (6 100 €), erreur 7 000 €, corrigée à 6 000 € → marque gardée, alerte de 100 € ; ligne d’avant la relance 3 (sans commandé gardé) : marque gardée', async () => {
+    const w = await world();
+    await markSeen3(w);
+    await upd(w, { montant_realise: 6100 });
+    await upd(w, { montant_engage: 7000 });
+    const fixed = await upd(w, { montant_engage: 6000 });
+    expect(fixed.fields[T.gone]).toBe(true);
+    const s = await budget(w);
+    const ref = s.lines.find((l) => l.id === w.licences.id)!.ref;
+    expect(licenceAlert(s)).toEqual([['paid_overrun_optional', msg(ref, 100, 6000, 6100)]]);
+    const w2 = await world();
+    await markSeen(w2);
+    await upd(w2, { montant_engage: 7000 });
+    expect((await upd(w2, { montant_engage: 6000 })).fields[T.gone]).toBe(true);
+    expect(licenceAlert(await budget(w2)).map(([k]) => k)).toEqual(['paid_overrun_optional']);
+  });
+
+  it('R4 : import qui relève le commandé à 7 000 € (marque dans l’événement de l’import), puis annulation du lot : commandé remis à 6 000 €, marque retirée, pas d’alerte', async () => {
+    const w = await world();
+    const seen = await markSeen3(w);
+    const done = await importCommitted(w, seen.ref, 7000);
+    const raised = await cur(w);
+    expect([raised.fields.montant_engage, raised.fields[T.gone]]).toEqual([7000, true]);
+    const importEvent = await lastUpdate(w);
+    expect(changesOf(importEvent).map((c) => c[0])).toContain(`fields.${T.gone}`);
+    expect(importEvent.correlationId).toBe(done.id);
+    const n = allEvents(w);
+    await w.a.call('imports.revert', { id: done.id, reason: 'Erreur de saisie dans le fichier' } as never);
+    expect((await itemEvents(w)).length).toBe(3);
+    expect(allEvents(w)).toBeGreaterThan(n);
+    const back = await cur(w);
+    expect(back.fields.montant_engage).toBe(6000);
+    expect(Object.prototype.hasOwnProperty.call(back.fields, T.gone)).toBe(false);
+    expect(changesOf(await lastUpdate(w))).toContainEqual([`fields.${T.gone}`, true, null]);
+    expect(licenceAlert(await budget(w))).toEqual([]);
+  });
+});
+
+describe('relance 3 — m1 et R3 : contrôle du service, par un appelant interne (import), sans la porte de l’API', () => {
+  it('m1 : compte qui lit la ligne sans l’écrire, import qui relève le commandé au-delà du payé : ni modification, ni marque, rev inchangé', async () => {
+    const w = await world();
+    const seen = await markSeen3(w);
+    await member(w, 'Importeur', READ_AND_IMPORT);
+    expect(((await cur(w)).fields)[T.seen]).toBe(true);
+    const result = await importCommitted(w, seen.ref, 7000).then(() => 'ok', (e: { code: string }) => e.code);
+    const after = await cur(w);
+    expect([after.rev, after.fields.montant_engage, after.fields[T.gone]]).toEqual([seen.rev, 6000, undefined]);
+    expect(result).not.toBe('ok');
+  }, 60_000);
+
+  it('R3 : marque posée, puis commandé remis à 6 000 € par l’import du même compte : ni modification, ni retrait, rev inchangé', async () => {
+    const w = await world();
+    await markSeen3(w);
+    const wrong = await upd(w, { montant_engage: 7000 });
+    expect(wrong.fields[T.gone]).toBe(true);
+    await member(w, 'Importeur', READ_AND_IMPORT);
+    const result = await importCommitted(w, wrong.ref, 6000).then(() => 'ok', (e: { code: string }) => e.code);
+    const after = await cur(w);
+    expect([after.rev, after.fields.montant_engage, after.fields[T.gone]]).toEqual([wrong.rev, 7000, true]);
+    expect(result).not.toBe('ok');
+  }, 60_000);
 });

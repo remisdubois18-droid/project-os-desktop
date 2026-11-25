@@ -320,8 +320,8 @@ export class ItemService {
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const computed = applyFormulas(defs, patched.values, title);
-      // BAO-8, relance 2 de 4a (CH-233) : marque « dépassement disparu » posée par l'outil dans la même opération.
-      const values = params.fields ? { ...computed, ...paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) } : computed;
+      // BAO-8, relances 2 et 3 de 4a (CH-233) : marque « dépassement disparu » posée ou retirée par l'outil dans la même opération.
+      const values = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
       if (!title || (!this.s.callInfo().replayed && isBlankText(title))) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
