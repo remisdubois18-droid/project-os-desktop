@@ -178,7 +178,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('10000');
-  await dialog.getByLabel('Montant engagé').fill('12500');
+  await dialog.getByLabel('Montant commandé').fill('12500');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (engagé)');

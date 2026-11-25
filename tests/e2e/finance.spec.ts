@@ -80,7 +80,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Catégorie').selectOption({ label: category });
     await dialog.getByLabel('Montant prévu').fill(planned);
-    if (committed) await dialog.getByLabel('Montant engagé').fill(committed);
+    if (committed) await dialog.getByLabel('Montant commandé').fill(committed);
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
   };

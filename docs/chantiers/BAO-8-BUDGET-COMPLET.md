@@ -2151,6 +2151,9 @@ rouge à cause de cette relance) :
   « … — dépassement de 250 € » (connu de la fiche).
 - `tests/unit-web/ux-comprendre-les-champs.test.ts` l. 151-156 (U, clos) : titre et attentes de l'aide de l'exemple (« Montant engagé »,
   « Montant réalisé » → « Montant commandé », « Montant payé » ; CH-216 (a), connu de la fiche).
+- `tests/e2e/finance.spec.ts` l. 83, `tests/e2e/risks.spec.ts` l. 181, `tests/e2e/bao-6-graphiques.spec.ts` l. 132, 159, 185 et 243 (E, BAO-6 :
+  clos) : libellés de la méthode d'exemple « Montant engagé », « Montant réalisé » → « Montant commandé », « Montant payé » (rejeu rouge
+  du 2026-11-25 : `locator.fill` sans champ « Montant engagé » ; connus de la fiche).
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
