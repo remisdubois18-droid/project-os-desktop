@@ -198,7 +198,41 @@ Ancienne méthode qui désignait un champ « Cause du dépassement » : la cause
 montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais l’alerte reste une fois, jusqu’à ce que vous
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relances 1 et 2 de l’étape 4a).
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relances 1 à 3 de l’étape 4a).
+
+### Dépassements
+
+Sous les alertes de l’onglet « Budget », la section **« Dépassements »** liste les dépassements du payé au-delà du commandé
+des lignes du budget **que votre compte lit**, par référence de ligne puis par date.
+
+- **Repliée** (à chaque ouverture de l’onglet) : l’état présent seulement — les lignes en dépassement aujourd’hui, avec
+  « présent : à expliquer », « de 300 € », « expliqué », « vu » ou « revenue ».
+- **« Afficher les dépassements passés »** relit l’historique de chaque ligne et montre chaque dépassement, passé ou
+  présent : sa date d’apparition, le payé et le commandé à ce moment, chaque cause écrite, chaque « vu » et chaque coût saisi
+  avec sa date et **qui l’a fait**, puis sa disparition et sa raison (« commande relevée », « payé baissé ») ou « présent ».
+  Exemple : « dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par
+  Compte A, disparu le 10/04/2026 (commande relevée) ; dépassement apparu le 02/05/2026 (payé 7 300 €, commandé 7 000 €),
+  cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué ». Toutes les causes successives restent listées.
+- Un dépassement ne prend fin que par la marque « Dépassement disparu ». Une ligne annulée puis rétablie, supprimée puis
+  restaurée, ou un dépassement jamais traité qui disparaît puis revient, restent **le même dépassement**, avec une étape
+  (« ligne annulée du … au … », « supprimée du … au … », « sans dépassement du … au … »). Un retour exact aux montants de
+  la cause ou du « vu » aussi : « disparu du … au …, revenu aux montants du geste ».
+- **Rien n’est écrit ni gardé** par cette section : tout est relu dans l’historique, à chaque ouverture.
+
+**Sans le droit de lire l’historique** du projet (ou avec ce droit sous condition, par exemple sur certains types
+seulement), votre compte voit l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont des
+données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré : votre
+compte ne lit pas l’historique de ce projet. ». Une ligne que votre compte ne lit pas n’apparaît nulle part, ni dans un
+nombre.
+
+Le **même contenu** est dans l’export du budget (tableau « Dépassements », après les lignes : une ligne par geste, montants
+en nombres, dates en dates) ; sans le droit de lire l’historique, l’état présent seulement et la même phrase.
+
+Limites : une ligne **supprimée**, ou dont le type n’est plus budgétaire, sort de cette section ; ses dépassements restent
+dans l’historique de la ligne et dans le Journal, et une ligne restaurée y revient. Le commandé et le payé sont lus avec
+les champs de la version actuelle de la méthode : après un changement de version qui a changé ces champs, les dépassements
+d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son historique a un départ « non connu ».
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 4d).
 
 ### Par année et par nature
 
