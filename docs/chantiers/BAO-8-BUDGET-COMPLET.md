@@ -2452,6 +2452,14 @@ entiers). Inscriptions au § 8 de `docs/CONTRACTS.md` (point 10) laissées à la
   sous la marque) ; mutations (63) à (67) ; contrats ; aucun passage nouveau, aucune annonce P-6. Section 4d : la session fait d'abord la
   relance 3, l'envoie, puis 4d ; reconstruction, essai et mutation (68) du retour exact ; dépendances de 4d et de 4b complétées. *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-25 — coordination, moment A de D-271 : relance 3, retour exact recalé (tête `b4f7f3b81`)
+
+- Choix de la coordination, pour tenir ensemble les réponses 6, 15 et 17 : au retour exact aux montants du geste, l'outil retire la
+  marque « dépassement disparu » par le même chemin que la pose (CH-233 étendu, même opération, sous le droit de celui qui modifie) ; la
+  règle ordinaire s'applique ensuite (rien ne revient s'il baisse) ; la lecture « à dire au propriétaire » n'a plus lieu ; pas
+  d'info-bulle ; `exactReturn` retiré du contrat ; essai (7 000 → 6 000, puis 6 400, puis 6 800) et mutations (67), (69) à (71) ; 4d
+  recalée ; annonce P-6 complétée au journal de BAO-2. *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -3604,27 +3612,38 @@ réponse 17. **Le constat vaut sur `b11ceae01`** : chaque numéro de ligne cité
   des définitions (l. 90-96) ; elle suit tout ce qui lit cette liste (clés réservées, lecture et écriture CH-211, CH-231, migration
   CH-215, historique CH-218 et CH-232, essais qui parcourent la constante). Le payé du geste n'est pas gardé : il vaut commandé au geste +
   somme gardée. *(Orchestrateur, moment A, D-271.)*
-- **Règle, sans état caché** (lue à la lecture, rien n'est écrit) : sous la marque, le geste **vaut de nouveau** si les montants sont
-  **exactement** ceux du geste : commandé compté = commandé au geste **et** dépassement calculé = somme gardée (au centime, `roundAmount`) ;
-  alors `lapsed` est faux, le dépassement est « déjà vu » (ou « expliqué »), **pas d'alerte**. Tout autre montant sous la marque : `lapsed`
-  vrai, alerte, comme la relance 2 (avoir puis 300 € : réponse 15). *(Orchestrateur, moment A, D-271.)*
-- **La marque reste** sur la ligne et dans l'historique (réponse 12 : rien n'est effacé) ; seul le geste suivant la retire, comme
-  aujourd'hui. Conséquence, lecture de la coordination dite au propriétaire : après un retour exact, tout écart ultérieur, même une
-  baisse (payé 6 400 €, soit 400 €), donne une alerte, parce que le dépassement a disparu une fois et que ses montants ne sont plus ceux
-  du geste (« tout autre montant […] donne une alerte ») ; la règle « rien ne revient s'il baisse » vaut pour un dépassement qui n'a
-  jamais disparu. *(Orchestrateur, moment A, D-271.)*
-- **Écran et export** : un retour exact est montré comme un dépassement traité (« Dépassement vu », « Dépassement expliqué ») ; une
-  info-bulle dit « disparu puis revenu aux montants du geste (erreur corrigée) » ; nouvelle donnée `exactReturn` (point 4). *(Orchestrateur, moment A, D-271.)*
-- **Lignes d'avant cette relance** (geste sans commandé gardé) : **choix prudent de la coordination** : aucun retour exact n'est reconnu
-  sous la marque (`lapsed` reste vrai) : alerte, une fois, jusqu'à un geste qui garde le commandé ; rien n'est deviné. Seuls des postes
+- **Règle — choix de la coordination, pour tenir ensemble les réponses 6, 15 et 17** (remplace, le 2026-11-25, la règle lue à la lecture
+  écrite d'abord, qui faisait revenir l'alerte quand le dépassement baissait après un retour exact, contraire à « rien ne revient s'il
+  baisse ») : quand une modification du payé ou du commandé ramène la ligne **exactement** aux montants du geste — commandé compté =
+  commandé au geste **et** dépassement calculé = somme gardée, au centime (`roundAmount`) — l'outil **retire la marque** « dépassement
+  disparu ». Le geste vaut alors de nouveau **pleinement** et la règle ordinaire s'applique : rien ne revient s'il baisse, l'alerte
+  revient s'il grandit. Tout autre montant sous la marque : `lapsed` vrai, alerte, comme la relance 2 (avoir puis 300 € : réponse 15). *(Orchestrateur, moment A, D-271.)*
+- **Où et comment** : même chemin que la pose (CH-233) : `items.update`, après le calcul des formules, **dans la même opération** que la
+  modification (même transaction, même écriture, même événement d'historique), **sous le droit de celui qui modifie la ligne** ; jamais à
+  la lecture ni en tâche de fond. Mêmes conditions que la pose : le correctif n'envoie pas lui-même la clé de la marque ; il change le payé
+  ou le commandé (m5) ; le geste est lu sur les valeurs brutes après le correctif (m6), avec un commandé au geste gardé. La clé est
+  **retirée** des valeurs (pas écrite à `null`) : aujourd'hui `items.ts` l. 324 fusionne le résultat de l'aide (`{ ...computed, ...marque }`),
+  ce qui garderait un `null` ; l'aide rend donc les valeurs à écrire (marque ajoutée ou retirée) et `items.ts` les prend telles quelles
+  (CH-233 étendu, même ligne). *(Orchestrateur, moment A, D-271.)*
+- **Rien n'est effacé** (réponse 12) : la pose (« Dépassement disparu : (vide) → Oui ») et le retrait (« Oui → (vide) ») restent dans
+  l'historique de la ligne et le Journal, chacun dans l'événement de la modification qui l'a causé. La lecture « à dire au propriétaire »
+  écrite d'abord (une baisse après un retour exact donnait une alerte) **n'a plus lieu**. *(Orchestrateur, moment A, D-271.)*
+- **Écran et export** : après un retour exact, la ligne est un dépassement traité ordinaire (« Dépassement vu », « Dépassement
+  expliqué ») ; **aucune info-bulle** de plus (plus rien sur la ligne ne le distingue : la disparition et le retour se lisent dans
+  l'historique et dans l'espace des dépassements de 4d). La donnée `exactReturn` proposée d'abord n'est plus utile. *(Orchestrateur, moment A, D-271.)*
+- **Lignes d'avant cette relance** (geste sans commandé gardé) : **choix prudent de la coordination** : aucun retour exact n'est reconnu,
+  la marque n'est pas retirée (`lapsed` reste vrai) : alerte, une fois, jusqu'à un geste qui garde le commandé ; rien n'est deviné. Seuls des postes
   d'essai sont concernés (les relances 1 et 2 ne sont pas sorties dans une version distribuée). *(Orchestrateur, moment A, D-271.)*
 - **Espace des dépassements (étape 4d)** : un retour exact ne crée **pas** de dépassement nouveau : un seul dépassement, avec l'étape
-  « disparu du 10/04/2026 au 12/04/2026, revenu aux montants du « vu » (erreur corrigée) ». Section 4d recalée (reconstruction, essai,
+  « disparu du 10/04/2026 au 12/04/2026, revenu aux montants du « vu » (erreur corrigée) », lue dans l'historique par la pose puis le
+  retrait de la marque. Section 4d recalée (reconstruction, essai,
   mutation (68)). *(Orchestrateur, moment A, D-271.)*
-- **Code** (fichiers de BAO-8) : `budget-outlook.ts` (définition, `linePaidOverrun`, `paidOverrunGesture` qui écrit le commandé au geste,
-  remis à jour à chaque geste) ; `budget-export.ts` (info-bulle ou mention) ; guide 06 (exception de BAO-8) : une phrase « Si les
-  montants reviennent exactement à ceux du « vu » ou de la cause (erreur de saisie corrigée), c'est le même dépassement, déjà vu : pas
-  d'alerte ; tout autre montant donne une alerte. » `paidOverrunGoneMark` et `items.ts` ne changent pas. *(Orchestrateur, moment A, D-271.)*
+- **Code** : fichiers de BAO-8 : `budget-outlook.ts` (définition ; `paidOverrunGesture` qui écrit le commandé au geste, remis à jour à
+  chaque geste ; `paidOverrunGoneMark` qui rend les valeurs à écrire, marque posée ou retirée ; `linePaidOverrun` inchangé : `lapsed` =
+  marque posée) ; guide 06 (exception de BAO-8) : une phrase « Si les montants reviennent exactement à ceux du « vu » ou de la cause
+  (erreur de saisie corrigée), c'est le même dépassement, déjà vu : la marque « dépassement disparu » est retirée, pas d'alerte, et
+  l'historique garde la disparition et le retour ; tout autre montant donne une alerte. » ; hors de BAO-8 : `items.ts` l. 324 (CH-233
+  étendu : valeurs rendues par l'aide prises telles quelles), annonce P-6 complétée à BAO-2. *(Orchestrateur, moment A, D-271.)*
 
 ### 2. Essais manquants de la relance 2 (relecture de niveau 3 ; le code livré est juste)
 
@@ -3644,32 +3663,39 @@ réponse 17. **Le constat vaut sur `b11ceae01`** : chaque numéro de ligne cité
 ### 3. Essais de la réponse 17 et mutations
 
 - **Unitaires** (`tests/unit/bao8-depassement-outil.test.ts`) : exemple de la réponse 17 (« vu » pour 500 € à 6 000 / 6 500 ; commandé
-  7 000 € : marque ; commandé 6 000 € : pas d'alerte, `exactReturn` vrai, marque toujours là) ; retour à 6 000 € avec un payé de 6 501 € :
-  alerte ; après un retour exact, payé 6 400 € : alerte (point 1) ; avoir puis 300 € (réponse 15) : alerte inchangée ; geste sans commandé
+  7 000 € : marque posée ; commandé 6 000 € : marque **retirée** par l'aide, pas d'alerte ; puis payé 6 400 € : pas d'alerte (il baisse) ;
+  puis payé 6 800 € : alerte de 800 €, « revenue : traitée pour 500 € ») ; retour à 6 000 € avec un payé de 6 501 € : marque gardée,
+  alerte ; correctif sans changement du payé ni du commandé : rien ; clé envoyée dans le correctif : elle l'emporte ; avoir puis 300 €
+  (réponse 15) : alerte inchangée ; geste sans commandé
   gardé sous la marque, montants exacts : alerte (choix prudent) ; le geste écrit le commandé compté (vide → 0) ; égalité budget ↔
   portefeuille du retour exact. *(Orchestrateur, moment A, D-271.)*
 - **Intégration** (`tests/integration/bao8-depassement-outil-equipe.test.ts`) : parcours de la réponse 17 par l'API (`items.update`
-  7 000 €, puis 6 000 €) : pas d'alerte au budget ni au portefeuille, la marque et les deux changements sont dans l'historique ; plus les
-  cas m1 du point 2. *(Orchestrateur, moment A, D-271.)*
+  7 000 €, puis 6 000 €, puis payé 6 400 €, puis 6 800 €) : marque posée puis retirée, chacune dans l'événement de sa modification
+  (« (vide) → Oui », puis « Oui → (vide) ») et sans écriture de plus ; pas d'alerte au budget ni au portefeuille avant 6 800 € ; alerte de
+  800 € ensuite ; la clé est absente des champs après le retrait (pas `null`) ; un compte qui ne peut pas modifier la ligne : refus, ni
+  modification ni retrait ; plus les cas m1 du point 2. *(Orchestrateur, moment A, D-271.)*
 - **Mutations nommées** (suite) : (63) retour exact ignoré (alerte de 500 €) ; (64) retour reconnu sur le seul commandé (payé 6 501 € sans
   alerte) ; (65) retour reconnu pour un geste sans commandé gardé ; (66) commandé au geste non écrit, ou non remis à jour, par
-  `paidOverrunGesture` ; (67) marque retirée par le retour exact (elle doit rester) ; plus celles de m1 à m3 (point 2). *(Orchestrateur, moment A, D-271.)*
+  `paidOverrunGesture` ; (67) marque gardée au retour exact (payé 6 400 € donne une alerte) ; (69) retrait écrit dans un second
+  événement ou une seconde écriture, ou à la lecture ; (70) retrait par un correctif qui ne change ni le payé ni le commandé ; (71) marque
+  écrite à `null` au lieu d'être retirée ; plus celles de m1 à m3 (point 2). *(Orchestrateur, moment A, D-271.)*
 
 ### 4. Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
 
 - Déjà ajoutés par la relance 2 (à inscrire) : `BUDGET_LINE_TOOL_FIELDS.gone`, `BudgetLine.paidOverrun.lapsed`. *(Orchestrateur, moment A, D-271.)*
 - Ajoutés par la relance 3 : `BUDGET_LINE_TOOL_FIELDS.committed = 'outil_depassement_commande'` (commandé compté au moment du geste) ;
-  `BudgetLine.paidOverrun.committedCounted: number` (commandé compté du moment, vide = 0, pour le geste) et `exactReturn: boolean` (marque
-  posée, mais montants exactement ceux du geste : le geste vaut de nouveau). Commentaire du bloc complété. Aucune méthode d'API
+  `BudgetLine.paidOverrun.committedCounted: number` (commandé compté du moment, vide = 0, pour le geste). Commentaire du bloc complété ;
+  `exactReturn`, proposé d'abord, n'est pas ajouté (la marque est retirée à l'écriture). Aucune méthode d'API
   nouvelle. *(Orchestrateur, moment A, D-271.)*
 
 ### 5. Fichiers, passages, règles, dépendances
 
-- **Fichiers** : ceux de BAO-8 seulement (`budget-outlook.ts`, `budget-export.ts`, `BudgetOverrun*.tsx` si l'info-bulle y est, essais
-  `bao8-*`) ; contrat `finance.ts` (BAO-8 seul titulaire) ; guide 06 (exception de BAO-8, paragraphe du dépassement). *(Orchestrateur, moment A, D-271.)*
-- **Aucun passage nouveau** : `items.ts` (CH-231, CH-233), la migration, l'historique et le Journal lisent la liste unique des
-  définitions et prennent la sixième clé sans changement de leur code ; aucun fichier d'un autre titulaire n'est touché ; aucune annonce
-  P-6 nécessaire. Le numéro CH-234 n'est pas pris. *(Orchestrateur, moment A, D-271.)*
+- **Fichiers** : ceux de BAO-8 (`budget-outlook.ts`, essais `bao8-*`) ; contrat `finance.ts` (BAO-8 seul titulaire) ; guide 06
+  (exception de BAO-8, paragraphe du dépassement) ; `items.ts` l. 324 par CH-233 étendu. *(Orchestrateur, moment A, D-271.)*
+- **Aucun passage nouveau** : **CH-233 est étendu** à la même ligne de `items.ts` (l. 324 : les valeurs à écrire sont celles que rend
+  l'aide, marque posée ou retirée ; rien d'autre ; **annonce P-6 complétée** au journal de BAO-2) ; la lecture (CH-231), la migration,
+  l'historique et le Journal lisent la liste unique des définitions et prennent la sixième clé sans changement de leur code. Le numéro
+  CH-234 n'est pas pris. *(Orchestrateur, moment A, D-271.)*
 - **Choix de la session gardé** : « sa trace reste dans l'historique de la ligne » au lieu de « sa cause reste… » (journal de la
   relance 2) ; la coordination l'accepte. *(Orchestrateur, moment A, D-271.)*
 - Mêmes règles que les relances 1 et 2 ; aucun rôle ni droit changé ; aucune décision métier (un cas non écrit va en question au
@@ -3755,8 +3781,9 @@ Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est c
   **nouveau**, que **par la marque** « dépassement disparu » (relance 2, point 3 ; réponse 16) ; une annulation, une suppression ou une
   disparition sans marque (donnée d'avant la relance 2, migration) s'affichent comme une **étape du même dépassement** (« ligne annulée
   du 12/04/2026 au 13/04/2026 », « supprimée du … au … », « sans dépassement du … au … ») ; une marque suivie d'un **retour exact**
-  aux montants du geste (relance 3, réponse 17) ne crée pas non plus de dépassement nouveau : étape « disparu du … au …, revenu aux
-  montants du « vu » (erreur corrigée) » du même dépassement ; un dépassement nouveau commence au premier état sous la marque dont les
+  aux montants du geste (relance 3, réponse 17 : la marque est alors retirée par l'outil) ne crée pas non plus de dépassement nouveau :
+  étape « disparu du … au …, revenu aux montants du « vu » (erreur corrigée) » du même dépassement, lue par la pose puis le retrait de la
+  marque ; un dépassement nouveau commence au premier état sous la marque dont les
   montants ne sont pas ceux du geste, comme `linePaidOverrun` le dit (`lapsed`) ; les gestes sont les changements des clés de
   l'outil pendant le dépassement ; mêmes règles que `linePaidOverrun` (aucun second calcul du dépassement : l'aide de la relance 1 est
   appelée sur les valeurs reconstruites). Les champs du commandé et du payé sont ceux de la version **actuelle** de la méthode. *(Orchestrateur, moment A, D-271.)*
