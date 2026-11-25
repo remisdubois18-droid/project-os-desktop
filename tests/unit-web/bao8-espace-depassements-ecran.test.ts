@@ -210,6 +210,7 @@ describe('4d — dans l’onglet Budget', () => {
     const src = fs.readFileSync('src/renderer/features/finance/BudgetOverrunSection.tsx', 'utf8');
     expect(src).toContain("permissionFor('history.list', projectId)");
     expect(src).toContain("decisionFor('history.list', projectId)");
+    expect(src).toContain('gatedOverrunHistory(');
     expect(src).not.toMatch(/\bcall\('history\.list'/);
     expect(src).not.toContain('localStorage');
   });

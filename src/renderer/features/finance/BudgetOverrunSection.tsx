@@ -18,7 +18,7 @@ import type { BudgetSummary } from '../../../core/contracts/api/finance';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { paidOverrunLabel } from '../../../core/finance/budget-export';
-import { BUDGET_OVERRUN_METHOD_NOTE, BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, readOverrunHistory, type BudgetOverrunEpisode } from '../../../core/finance/budget-overruns';
+import { BUDGET_OVERRUN_METHOD_NOTE, BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, gatedOverrunHistory, type BudgetOverrunEpisode } from '../../../core/finance/budget-overruns';
 import { formatAmount } from '../../../core/finance/format';
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -36,7 +36,7 @@ export interface OverrunHistoryDeps {
 /**
  * Historique des lignes du budget, par ligne ; `null` sans lecture. Section fermée : aucun appel (pas même l'aperçu). Section
  * ouverte : l'aperçu du droit `history.list` d'abord ; `history.list` n'est appelé que s'il est acquis sans condition, pour le
- * compte de cet aperçu, une ligne du budget après l'autre.
+ * compte de cet aperçu, une ligne du budget après l'autre (garde du noyau : `gatedOverrunHistory`).
  */
 export async function loadOverrunHistory(
   open: boolean,
@@ -44,10 +44,13 @@ export async function loadOverrunHistory(
   lines: readonly { id: string }[],
   deps: OverrunHistoryDeps = { decisionFor, callFor },
 ): Promise<ReadonlyMap<string, HistoryEvent[]> | null> {
-  if (!open) return null;
-  const decision = await deps.decisionFor('history.list', projectId);
-  if (decision.permission !== 'yes') return null;
-  return readOverrunHistory((q) => deps.callFor(decision.account, 'history.list', q), projectId, lines);
+  return gatedOverrunHistory(
+    open,
+    () => deps.decisionFor('history.list', projectId),
+    (account, q) => deps.callFor(account, 'history.list', q),
+    projectId,
+    lines,
+  );
 }
 
 export interface BudgetOverrunViewProps {

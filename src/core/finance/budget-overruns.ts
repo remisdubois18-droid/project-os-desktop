@@ -327,6 +327,25 @@ export async function readOverrunHistory(
   return out;
 }
 
+/**
+ * Lecture de l'historique par l'écran, sous l'aperçu des droits : section fermée, **aucun appel** (pas même l'aperçu) ; section
+ * ouverte, l'aperçu du droit de lire l'historique d'abord (`decide`, lu sans trace), puis `history.list` **seulement** s'il est
+ * acquis sans condition (`'yes'` ; jamais `'partial'`), pour le compte de cet aperçu. `null` : rien n'a été lu (état présent
+ * seulement). Aucun appel qui pourrait être refusé, donc aucun refus inscrit.
+ */
+export async function gatedOverrunHistory<A>(
+  open: boolean,
+  decide: () => Promise<{ permission: 'yes' | 'no' | 'partial'; account: A }>,
+  list: (account: A, params: { projectId: string; entityId: string; kinds: ['item']; limit: number; beforeSeq?: number }) => Promise<HistoryEvent[]>,
+  projectId: string,
+  lines: readonly { id: string }[],
+): Promise<Map<string, HistoryEvent[]> | null> {
+  if (!open) return null;
+  const decision = await decide();
+  if (decision.permission !== 'yes') return null;
+  return readOverrunHistory((q) => list(decision.account, q), projectId, lines);
+}
+
 /* ------------------------------------------------------------------ Textes (écran et export) */
 
 /** Jour local (AAAA-MM-JJ) d'un horodatage d'événement ; `null` s'il ne se relit pas. */
