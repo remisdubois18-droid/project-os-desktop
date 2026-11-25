@@ -878,3 +878,7 @@ sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demand
   `update` (après le calcul des formules, l. 321) ; l'aide `paidOverrunGoneMark` y reçoit aussi les valeurs d'avant (`current.fields`) et
   ne pose la marque que si le correctif change le payé ou le commandé ; `transition`, `delete` et `restore` ne la posent jamais. Rien
   d'autre. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-25 — **annonce P-6 complétée (D-271, relance 3 de 4a, ORCH)** : le passage **CH-233** garde la même ligne de `update`
+  (l. 324) ; les valeurs écrites y deviennent celles que rend l'aide de BAO-8 : marque « dépassement disparu » posée comme avant, ou
+  **retirée** (clé ôtée des valeurs) quand une modification du payé ou du commandé ramène la ligne exactement aux montants du geste ;
+  même transaction, même écriture, même événement, même contrôle des droits. Rien d'autre, aucune ligne de vos passages. *(Orchestrateur, moment A, D-271.)*
