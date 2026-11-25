@@ -150,7 +150,7 @@ describe('partie 11 — raccord des pièces (D-271, réponse 10 ; CH-229)', () =
     const items = [
       l,
       item({ ligne_budgetaire: l.id, montant: 900 }, 'en_cours', 'commande'),
-      item({ ligne_budgetaire: l.id, montant: 600 }, 'en_cours', 'commande'),
+      item({ ligne_budgetaire: l.id, montant: 700 }, 'en_cours', 'commande'), // commandé 1 600 ≠ facturé 1 500 (mutation 31c)
       item({ ligne_budgetaire: l.id, montant: 1000 }, 'en_cours', 'facture'),
       item({ ligne_budgetaire: l.id, montant: 500 }, 'en_cours', 'facture'),
     ];
