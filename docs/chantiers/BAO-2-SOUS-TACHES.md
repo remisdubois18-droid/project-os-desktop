@@ -868,3 +868,9 @@ sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demand
   libellés et des valeurs des clés de l'outil sur `budgetToolFieldDef` quand la version actuelle ne fait plus du type un type budgétaire ;
   rien d'autre, aucune ligne de vos passages. Les essais `tests/unit-web/bao2-historique.test.ts` et ceux de la lecture des éléments sont
   rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-25 — **annonce P-6 (D-271, réponse 15, moment A, ORCH)** : passage borné **CH-233** de BAO-8 (relance 2 de 4a, point 3) sur
+  `src/backend/modules/core/items.ts`, `update` seulement : après le calcul des formules (l. 321), les valeurs écrites reçoivent la marque
+  `outil_depassement_disparu` (« dépassement disparu ») rendue par une aide pure de BAO-8, `paidOverrunGoneMark`, quand la modification
+  fait disparaître un dépassement traité ; même transaction, même écriture, même événement d'historique, même contrôle des droits ; ni
+  `create`, ni `transition`, ni le contrat `Item`, ni la méthode `items.update` ; aucune ligne de vos passages. Les essais de
+  `items.update` et de la lecture des éléments sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
