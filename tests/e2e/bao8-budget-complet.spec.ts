@@ -133,7 +133,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await expect(prevision.locator('[data-finance="prevision-to_commit"]')).toContainText('Reste à commander');
   await expect(prevision.locator('[data-finance="prevision-to_commit"]')).toContainText(eur('10 400'));
   await expect(prevision.locator('[data-finance="prevision-to_pay"]')).toContainText(eur('700'));
-  await expect(prevision.locator('[data-finance="prevision-to_pay"]')).toContainText('1 ligne dont le réalisé dépasse l’engagé, ramenée à 0');
+  await expect(prevision.locator('[data-finance="prevision-to_pay"]')).toContainText('1 ligne dont le payé dépasse le commandé, ramenée à 0');
   await expect(prevision.locator('[data-finance="prevision-forecast_variance"]')).toContainText(eur('850'));
   await expect(prevision).toContainText('Coût final estimé d’une ligne : la valeur saisie, sinon le montant commandé');
   const outlookAlerts = page.locator('[data-finance="prevision-alertes"]');

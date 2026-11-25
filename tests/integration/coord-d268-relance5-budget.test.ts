@@ -211,7 +211,7 @@ describe('m1 (relecture r4) — la portée gardée avec un point suit ce que son
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, engagé 500 €, réalisé 100 €$/);
+    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, commandé 500 €, payé 100 €$/);
     for (const text of await exportsOf(w, created.id, 'partiel')) expect(text).toContain(MENTION);
     // La portée gardée n'est pas « tout le projet » : les types des éléments que l'auteur lisait.
     const stored = w.app.requireSession().db.get<{ snapshot: string }>('SELECT snapshot FROM progress_reports WHERE id = ?', created.id)!;
@@ -227,7 +227,7 @@ describe('m1 (relecture r4) — la portée gardée avec un point suit ce que son
     expect((JSON.parse(stored.snapshot) as { scope: unknown }).scope).toBeNull();
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
-    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, engagé 8\s277 €, réalisé 433 €$/);
+    expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, commandé 8\s277 €, payé 433 €$/);
     for (const text of await exportsOf(w, created.id, 'complet')) expect(text).not.toContain(MENTION);
   }, 60_000);
 });
@@ -242,7 +242,7 @@ describe('m5 (relecture r4) — point d’ancienne forme (portée inconnue) : pa
     // Ancienne forme : le tableau des éléments seul, sans portée.
     db.run('UPDATE progress_reports SET snapshot = ? WHERE id = ?', JSON.stringify(items), created.id);
     const line = async () => (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps![0]!;
-    expect(await line()).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, engagé 8\s277 €, réalisé 433 €$/);
+    expect(await line()).toMatch(/^Budget au 01\/06\/2026 : prévu 3\s000 €, commandé 8\s277 €, payé 433 €$/);
     // Portée connue et partielle (forme actuelle) : mention.
     db.run('UPDATE progress_reports SET snapshot = ? WHERE id = ?', JSON.stringify({ scope: ['ligne_budgetaire'], items }), created.id);
     expect(await line()).toContain(MENTION);
