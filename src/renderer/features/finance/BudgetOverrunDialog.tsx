@@ -9,6 +9,8 @@
  * `paidOverrunGesture` : aucun second calcul) et écrit par `items.update` avec ce `rev`. Une ligne changée entre-temps : refus
  * de version, dit dans la boîte, qui relit la ligne. Un refus du serveur est dit ; rien de la saisie n'est perdu. Rien n'est bloqué.
  * Les boutons ne sont montrés que si le projet est modifiable et si l'aperçu des droits (lu sans trace) accorde `items.update`.
+ * Relance 2 (D-271, réponses 13 et 15) : pour un dépassement nouveau (marque « dépassement disparu »), la boîte s'ouvre vide
+ * (la cause d'avant reste dans l'historique) ; le geste remet la marque à vide (aide du noyau `paidOverrunGesture`).
  */
 import { useEffect, useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
@@ -192,6 +194,11 @@ export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: 
           <li data-finance="boite-depassement-calcule">Dépassement calculé (payé − commandé) : {paid ? money(paid.computed) : line.paidOverrun ? money(line.paidOverrun.computed) : '—'}</li>
         </ul>
         {line.paidOverrun?.causeSource === 'method' && <p className="small muted">Cause lue dans un ancien champ de la méthode : confirmez-la ou réécrivez-la ici.</p>}
+        {line.paidOverrun?.lapsed && line.paidOverrun.treatedFor !== null && (
+          <p className="small muted" data-finance="boite-depassement-nouveau">
+            Nouveau dépassement : le précédent, traité pour {money(line.paidOverrun.treatedFor)}, a disparu. Sa cause, son coût et sa marque « vu » restent dans l’historique de la ligne.
+          </p>
+        )}
         <FormField label="Cause du dépassement" htmlFor="finance-overrun-cause" required>
           <textarea id="finance-overrun-cause" rows={4} value={cause} onChange={(e) => setCause(e.target.value)} />
         </FormField>
