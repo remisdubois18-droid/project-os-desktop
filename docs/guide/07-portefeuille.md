@@ -28,8 +28,8 @@ Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au
 ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
 projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
 cette marque ne change pas le filtre « Dépassement de budget », et un compte qui ne lit pas tous les éléments du projet
-ne la voit pas ici, même pour ses lignes : il lit l’alerte dans l’onglet **Budget** du projet. Pas encore intégré ni
-vérifié sur le produit assemblé ; Windows non vérifié.
+ne la voit pas ici, même pour ses lignes : il lit l’alerte dans l’onglet **Budget** du projet. Intégré au produit
+assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié.
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 

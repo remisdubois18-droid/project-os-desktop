@@ -455,13 +455,17 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
    garde (passage (iii)), une règle de plus que la fiche ne décrivait pas : au rejeu, la section est retirée **seulement si
    l'édition d'origine la proposait vide** (`params.sections`) et si le texte retenu ne la porte plus ; jamais sur une simple
    absence. Aucune ligne hors des passages (i) à (iv) n'est touchée ; détail et essais au journal de la relance 1.
+   **Accordée (2026-11-26, moment C)** : règle relue au niveau 3 (mutation S6f tuée : une simple absence ne retire rien ; à révision
+   divergente, `CONFLICT`) ; elle reste dans le passage (iii). *(Orchestrateur, moment C, D-272.)*
 10. **SR-D11 — texte SR-D5 complété** (session, relance 1 ; **en attente**) : ligne à verser au § 8 de `docs/CONTRACTS.md`,
-    écrite au journal de la relance 1.
+    écrite au journal de la relance 1. **Versée** au § 8 de `docs/CONTRACTS.md` (2026-11-26, moment C), texte relu exact. *(Orchestrateur, moment C, D-272.)*
 11. **SR-D12 — titre et libellés sur plusieurs lignes** (session, relance 1 ; **pour information**) : un titre de sondage, un
     libellé de question ou d'option peut porter un saut de ligne (`labelSchema` et le titre ne retirent que les espaces de
     bord ; zone SONDAGES). La règle « Lignes en retrait » leur est appliquée dans le texte du compte rendu, pour tenir
     l'attendu « aucune ligne de la section ne commence sans retrait par autre chose que ce que le code écrit ». Les schémas ne
     sont pas touchés ; à la coordination de dire s'ils doivent refuser un saut de ligne.
+    **Acceptée (2026-11-26, moment C)** : l'extension tient l'attendu, couverte par essai et sonde. Refuser un saut de ligne dans
+    le titre et les libellés au schéma (zone SONDAGES) reste une proposition hors tranche, notée pour SONDAGES. *(Orchestrateur, moment C, D-272.)*
 
 ## Questions au propriétaire
 
