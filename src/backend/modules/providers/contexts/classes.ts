@@ -19,7 +19,8 @@
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
-import { validateFinanceConfig } from '../../../../core/finance';
+import type { BudgetTypeConfig } from '../../../../core/contracts/api/finance';
+import { plannedSplitEntries, validateFinanceConfig } from '../../../../core/finance';
 import { classNouns, DATA_CLASS_KEYS, dataClass, LONG_TEXT_MAX, PERSON_MAX, type DataClassKey } from '../../../../core/providers/data-classes';
 import { CONTEXT_MAX_CHARS, type ContextPack } from '../context-pack';
 
@@ -54,13 +55,13 @@ const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField', 'forecas
 const zero = (): Record<DataClassKey, number> => ({ 'project.long-text': 0, 'project.people': 0, 'project.amounts': 0 });
 
 /** Champs de montant du type, désignés par le bloc budget de la méthode, et devise ; rien si le bloc est illisible. */
-function amountFields(method: MethodDefinition, typeKey: string): { keys: string[]; currency: string | null } {
+function amountFields(method: MethodDefinition, typeKey: string): { keys: string[]; currency: string | null; cfg: BudgetTypeConfig | null } {
   const block = method.modules?.finance;
-  if (block === undefined) return { keys: [], currency: null };
+  if (block === undefined) return { keys: [], currency: null, cfg: null };
   const { config } = validateFinanceConfig(block);
   const cfg = config?.budget?.types.find((t) => t.typeKey === typeKey);
-  if (!cfg) return { keys: [], currency: null };
-  return { keys: AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency: config?.budget?.currency ?? null };
+  if (!cfg) return { keys: [], currency: null, cfg: null };
+  return { keys: AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency: config?.budget?.currency ?? null, cfg };
 }
 
 export function classValuesOf(method: MethodDefinition, typeKey: string, fields: FieldValues): ClassValue[] {
@@ -81,6 +82,14 @@ export function classValuesOf(method: MethodDefinition, typeKey: string, fields:
     const value = fields[fieldKey];
     if (!f || f.type !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) continue;
     out.push({ key: 'project.amounts', label: f.label, value: `${value}${amounts.currency ? ` ${amounts.currency}` : ''}` });
+  }
+  // BAO-8, sous-étape 4c-1 (CH-178) : répartition prévue (champ `text`), une valeur « montants » par entrée lisible, jamais la
+  // liste entière (IA-ANON relève le nombre de chaque valeur) ; une liste illisible n'envoie rien.
+  const split = amounts.cfg?.plannedSplitField ? type.fields.find((x) => x.key === amounts.cfg!.plannedSplitField) : undefined;
+  if (amounts.cfg && split && split.type === 'text') {
+    for (const e of plannedSplitEntries(type, amounts.cfg, fields)) {
+      out.push({ key: 'project.amounts', label: `${split.label} ${e.year}`, value: `${e.amount}${amounts.currency ? ` ${amounts.currency}` : ''}` });
+    }
   }
   return out;
 }

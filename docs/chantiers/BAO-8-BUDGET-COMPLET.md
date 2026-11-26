@@ -1956,6 +1956,19 @@ réponse (une seule ligne change si la réponse est autre). *(Orchestrateur, mom
     vu ou expliqué n'a pas de marque, et le filtre « Dépassement de budget » ne change pas. *(Orchestrateur, moment A, D-271.)*
     *Répondue (D-271, réponse 21) : « Les deux (Recommandé) » — la proposition appliquée devient la règle.* *(Orchestrateur, D-271.)*
 
+Questions nouvelles de la session 4c-1 (D-271 ; numéros à recaler par la coordination si une autre session en ajoute). Proposition
+appliquée en attendant la réponse, dans `src/core/finance/budget-years.ts` seulement (rien n'est encore branché sur le budget). *(Session BAO-8, 4c-1.)*
+
+24. **Écriture des montants de la « Répartition prévue ».** La fiche ne dit que « 2026 : 8000 ; 2027 : 1000 ». Proposition appliquée :
+    lisibles aussi « 8 000 » (espaces des milliers), « 8 000,50 » ou « 999.5 » (virgule ou point décimal), et le retour à la ligne comme
+    séparateur ; **illisibles** (tout le prévu « Non réparti », « répartition illisible ») : « 8000 € » (devise écrite), « -8000 »,
+    « 8 00 », une année à deux chiffres. Autre choix : accepter aussi la devise écrite (« 8 000 € »). *(Session BAO-8, 4c-1.)*
+25. **Répartition sur une ligne d'une seule année, ou sans date.** Proposition appliquée : sur une ligne d'une seule année, la
+    répartition est lue (seule son année est lisible) mais « Non réparti » est sans objet (`null`, comme le dit le contrat) ; une
+    répartition sur une ligne **sans date** est illisible (aucune année à vérifier) ; une « Fin de la ligne » sans date de début n'est
+    pas retenue (aucune année connue, dit). Exemple : ligne de 2026, prévu 10 000 €, « 2026 : 10000 » → prévu de 2026 : 10 000 €.
+    Autre choix : ignorer la répartition d'une ligne d'une seule année. *(Session BAO-8, 4c-1.)*
+
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
@@ -3375,6 +3388,59 @@ et « Serveurs ») : 6 000 + 2 840 = 8 840 €, aucune alerte à 18 000 € (le 
 **Demandes** : BAO-8-D27 (commentaire périmé de `access/service.ts` ; mots de la rangée d'export et de la pastille ; type du noyau
 `ResourcesOutlookInput` ; état de l'écran entre deux avis ; phrases réécrites du guide). **Questions au propriétaire** : aucune
 nouvelle (la règle est décidée : D-269, D-270 ; les mots viennent de la fiche).
+
+### 2026-11-26 — session BAO-8, sous-étape 4c-1 (D-269, D-270, D-271) : calcul et configuration des années, livrés sur `claude/bao-8-annees`, pas intégrés
+
+Départ : tête `b5f8164bd` de `claude/scr-integration` (contrat de 4c écrit par la coordination, `7c8e67df`, **non modifié**). Machine :
+`node_modules`, Electron (`node_modules/electron/dist/electron`), `build/one`, `build/access` présents ; Bubblewrap 0.9.0. **UC** : UC-18
+(rien de clos). Aucun rôle ni droit changé, contrôle d'accès non touché, aucune dépendance nouvelle, aucune donnée gardée nouvelle.
+
+- **Fait** :
+  - `src/core/finance/budget-years.ts` (**nouveau**, calcul pur) : années de la ligne (`lineSpan`, `budgetLineSpan` : date de la ligne
+    → fin ; sans fin, ou fin avant le début, une seule année ; année lue sur la chaîne, jamais par `Date`) ; lecture de la répartition
+    « année : montant » (`readPlannedSplit` : illisible pour année non numérique, montant négatif ou mal écrit, année hors de la ligne,
+    année répétée) ; prévu par année et « Non réparti » (`plannedByYear` : jamais négatif, jamais partagé à parts égales, écart dit
+    `plannedSplitExcess` quand la répartition dépasse le prévu ; centimes exacts) ; payé et commandé par année (`realByYear` : commande à
+    l'année de sa `date`, facture au payé de l'année de sa `paidDate` même hors de la ligne, facture sans date de paiement nulle part,
+    reste non daté dans l'année d'une ligne d'une seule année sinon en « année non connue », pièces datées supérieures : écart
+    `datedOverLine`, reste 0) ; `lineYearsOutlook` (les huit champs 4c de `BudgetLine`, prêt pour 4c-2) ; `plannedSplitEntries` (entrées
+    lisibles, pour l'IA).
+  - `src/core/finance/config.ts` (partagé, ajout) : clés `endDateField` et `plannedSplitField` au schéma ; contrôles « Fin de la ligne »
+    (champ `date`) et « Répartition prévue » (champ `text`).
+  - `src/core/finance/recommended.ts` (partagé, ajout) : champs « Fin de la ligne » (`fin_ligne`, `date`) et « Répartition prévue »
+    (`repartition_prevue`, `text`) du type `ligne_budgetaire`, désignés dans `recommendedFinanceBlock`.
+  - `src/core/finance/index.ts` (R4) : une ligne, `export * from './budget-years';`.
+  - **CH-178** (`src/backend/modules/providers/contexts/classes.ts`, `amountFields` et `classValuesOf` seulement) : la répartition part
+    avec la classe « montants », une valeur par entrée lisible (« Répartition prévue 2026 » : « 8000 € ») ; liste illisible ou champ non
+    désigné : rien. Annonce P-6 : passage annoncé par la coordination aux journaux d'IA-REF et à la fiche d'AP (moment A) ; rien d'autre
+    dans ce fichier.
+  - **CH-177** (`src/renderer/features/studio/ModulesEditor.tsx`) : deux `FieldSelect` « Fin de la ligne » (champs `date`, « (une seule
+    année) ») et « Répartition prévue » (champs `text`, « (aucune) ») après « Coût final estimé saisi ».
+  - Essais : `tests/unit/bao8-annees.test.ts` (42 essais, valeurs à la main, fuseau forcé à UTC−3) et
+    `tests/unit-web/bao8-annees-studio.test.ts` (3 essais, Studio).
+- **Commandes et résultats réels** :
+  - rouge d'abord : `npx vitest run tests/unit/bao8-annees.test.ts` avant `budget-years.ts` → « Test Files 1 failed », `lineSpan` absent ;
+    Studio, `ModulesEditor.tsx` remis à la tête → « Tests 3 failed (3) » ; puis verts : 42 sur 42 et 3 sur 3.
+  - mutations (chacune sur le fichier, essai rejoué, fichier rétabli et comparé à sa copie) : **toutes tuées** — c1 (prévu à parts
+    égales) 1 échec ; c2 (facture à sa date de facture) 6 ; c3 (facture sans date de paiement comptée payée, en « année non connue »)
+    1 ; c4 (réel d'une ligne d'une seule année en « année non connue ») 2 ; c5 (année par `new Date(…).getFullYear()`) 2 ; c6
+    (« Non réparti » négatif) 2 ; c7 (répartition classée « textes longs ») 3 et c7b (répartition non envoyée) 3 ; c8 (facturé compté
+    payé à sa date) 3 ; c9 (facture sans date de paiement ajoutée au commandé de son année) 2.
+  - essais qui lisent la méthode d'exemple, le Studio, les classes IA et le module Finance (inventaires de la relance 1 de 4a compris,
+    hors e2e) : 87 fichiers, 1 293 réussis, 4 sautés, 0 échec ; puis 140 autres fichiers (`example-methods`, `withRecommended*`,
+    `finance`, mots de la méthode) : 139 réussis, 1 sauté, 2 088 essais réussis, 2 « expected fail », 35 sautés, 0 échec ; unit-web
+    Studio et outil de 4a : 3 fichiers, 39 réussis. Essais qui lisent les fiches de chantier (`docs/chantiers`), sur cette fiche à jour : 37 fichiers,
+    856 réussis, 1 sauté, 0 échec. **Aucun essai non attribué n'a rougi** avec les deux champs nouveaux : aucune demande.
+  - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `node scripts/controle/check-overlaps.mjs --statique
+    --chantier BAO-8` : « aucun chevauchement trouvé ».
+  - e2e : aucun lancé (aucun écran du budget changé ; e2e des années prévus en 4c-2).
+- **Limites (4c-1 seule, R4)** : « Fin de la ligne » et « Répartition prévue » se désignent au Studio et se saisissent sur la ligne
+  mais **n'ont aucun effet sur le budget** (ni rangée, ni montant, ni alerte) tant que 4c-2 n'est pas intégrée ; l'explication
+  « Ventilation par année » dit encore « une dépense sur deux ans se saisit en deux lignes » (`budget-outlook.ts`) ; la répartition
+  part déjà à l'IA avec la classe « montants » (CH-178). Aucune pièce datée n'arrive au budget (CH-179, 4c-3). L'essai d'équipe (un
+  compte qui ne lit pas la ligne ne reçoit rien de ses années) est celui de 4c-2. Suite vitest complète non lancée.
+- **Questions** : 24 (écriture des montants de la répartition) et 25 (ligne d'une seule année ou sans date), propositions appliquées
+  dans le seul calcul pur. **Demandes** : aucune. *(Session BAO-8, 4c-1.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 

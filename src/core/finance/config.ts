@@ -31,6 +31,9 @@ export const BudgetTypeConfigSchema = z.strictObject({
   overrunCauseField: keySchema.optional(),
   // BAO-8, relance 1 de 4a (D-271) : « Cause du dépassement obligatoire » ; absente : facultative.
   overrunCauseRequired: z.boolean().optional(),
+  // BAO-8, sous-étape 4c-1 (D-269, D-270) : fin de la ligne (champ `date`) et répartition prévue (champ `text`), facultatives.
+  endDateField: keySchema.optional(),
+  plannedSplitField: keySchema.optional(),
 });
 
 export const BudgetConfigSchema = z.strictObject({
@@ -93,6 +96,9 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     // BAO-8, étape 4 : montant du devis et coût final estimé saisi.
     check(type, cfg.quoteAmountField, ['number'], `${p}.quoteAmountField`, 'Montant du devis', issues);
     check(type, cfg.forecastField, ['number'], `${p}.forecastField`, 'Coût final estimé saisi', issues);
+    // BAO-8, sous-étape 4c-1 : fin de la ligne et répartition prévue.
+    check(type, cfg.endDateField, ['date'], `${p}.endDateField`, 'Fin de la ligne', issues);
+    check(type, cfg.plannedSplitField, ['text'], `${p}.plannedSplitField`, 'Répartition prévue', issues);
     // Relance 1 de 4a (D-271) : `overrunCostField` et `overrunCauseField` (anciennes) ne sont plus contrôlées, une clé orpheline
     // est tolérée et ignorée ; un champ de la méthode ne peut pas porter une clé réservée aux données de l'outil.
     const reserved = new Set<string>(Object.values(BUDGET_LINE_TOOL_FIELDS));
