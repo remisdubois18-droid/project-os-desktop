@@ -622,3 +622,8 @@ est à revoir.
   `src/backend/modules/providers/contexts/classes.ts`, dans `classValuesOf` (l. 66-86) seulement : une valeur de classe « montants » par
   entrée lisible de la répartition prévue d'une ligne (`plannedSplitField`, champ `text`), à côté de `AMOUNT_FIELDS` (l. 52) ; aucune
   règle de classe changée ; livré par la sous-étape 4c-1 de BAO-8. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-26 — **annonce P-6 (D-271, moment A, reprise de 4c de BAO-8, recalée après relecture, ORCH)** : passage borné **CH-178**
+  **élargi** sur `80dc92e2b` à `src/backend/modules/providers/contexts/classes.ts` l. 52-86 : `AMOUNT_FIELDS` (l. 52), `amountFields`
+  (l. 56-64, qui relit la configuration du bloc budget) et `classValuesOf` (l. 66-86) ; même objet qu'avant (la répartition prévue part
+  avec la classe « montants », une valeur par entrée lisible) ; aucune règle de classe changée, rien d'autre dans ce fichier ; livré par
+  la sous-étape 4c-1 de BAO-8. *(Orchestrateur, moment A, D-271.)*
