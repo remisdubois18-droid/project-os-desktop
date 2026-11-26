@@ -16,7 +16,7 @@ import { borderPoint, diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeB
 import type { DiagramColor, DiagramModel, DiagramNode } from './model';
 
 /** Palette fixe de l'export (fond clair) : fond, trait. Le texte est toujours sombre. */
-const PALETTE: Readonly<Record<DiagramColor, { fill: string; stroke: string }>> = {
+export const PALETTE: Readonly<Record<DiagramColor, { fill: string; stroke: string }>> = {
   neutral: { fill: '#f4f5f7', stroke: '#5f6b7a' },
   blue: { fill: '#dbeafe', stroke: '#1d4ed8' },
   green: { fill: '#dcfce7', stroke: '#15803d' },
@@ -34,16 +34,16 @@ const LINE_HEIGHT = 16;
 const CHAR_W = 7;
 const MARGIN = 24;
 
-const num = (v: number) => String(Math.round(v * 100) / 100);
+export const num = (v: number) => String(Math.round(v * 100) / 100);
 
 /** Seule écriture d'un attribut : nom fixe (du code), valeur échappée, guillemets doubles. */
-function attrs(values: Record<string, string | number>): string {
+export function attrs(values: Record<string, string | number>): string {
   let out = '';
   for (const [name, value] of Object.entries(values)) out += ` ${name}="${escapeXml(typeof value === 'number' ? num(value) : value)}"`;
   return out;
 }
 
-const el = (tag: string, a: Record<string, string | number>, inner?: string) => (inner === undefined ? `<${tag}${attrs(a)}/>` : `<${tag}${attrs(a)}>${inner}</${tag}>`);
+export const el = (tag: string, a: Record<string, string | number>, inner?: string) => (inner === undefined ? `<${tag}${attrs(a)}/>` : `<${tag}${attrs(a)}>${inner}</${tag}>`);
 
 /** Libellé affiché : un nœud sans texte se lit « (sans titre) ». */
 export function displayLabel(text: string): string {
@@ -91,7 +91,7 @@ export function wrapLabel(text: string, maxChars: number, maxLines: number): str
   return kept;
 }
 
-function textBlock(lines: readonly string[], cx: number, cy: number, extra: Record<string, string | number> = {}): string {
+export function textBlock(lines: readonly string[], cx: number, cy: number, extra: Record<string, string | number> = {}): string {
   const first = cy - ((lines.length - 1) * LINE_HEIGHT) / 2;
   const spans = lines.map((line, k) => el('tspan', { x: cx, y: first + k * LINE_HEIGHT }, escapeXml(line))).join('');
   return el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-size': FONT_SIZE, fill: INK, ...extra }, spans);
