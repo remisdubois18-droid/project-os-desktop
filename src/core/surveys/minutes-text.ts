@@ -12,6 +12,9 @@
  *   réels sont montrés, avec le nombre de réponses (« le compte rendu montre la réalité »).
  * - Les options les plus choisies sont dites « les plus choisies », toutes nommées à égalité : le texte ne dit jamais qu'une
  *   option est retenue (aucune décision n'est tirée d'un sondage).
+ * - **Un texte ou un nom ne fabrique jamais une ligne** (relance 1, B1 ; réponse du propriétaire : « Lignes en retrait ») : dans
+ *   tout ce qui vient d'une saisie (texte, nom du répondant, titre, libellé), une suite de sauts de ligne devient un seul retour
+ *   à la ligne suivi de quatre espaces ; aucun mot n'est retiré. Une ligne écrite sans retrait vient donc toujours du code.
  */
 import type { FieldValue } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
@@ -39,14 +42,21 @@ export type SurveyMinutesInput =
 
 const identity = <T,>(list: readonly T[]): T[] => [...list];
 
+/** Retrait d'une ligne de suite : quatre espaces, gardés tels quels par les exports (`pre-wrap`, `xml:space="preserve"`). */
+export const MINUTES_CONTINUATION_INDENT = '    ';
+/** Une suite de sauts de ligne, avec les espaces seuls entre eux (CR LF, LF, CR, U+000B, U+000C, U+0085, U+2028, U+2029). */
+const LINE_BREAK_RUN = /[\n\r\u000B\u000C\u0085\u2028\u2029](?:[\s\u0085]*[\n\r\u000B\u000C\u0085\u2028\u2029])?/g;
+/** Texte saisi, prêt pour une ligne du compte rendu : ses lignes de suite passent en retrait, aucun mot n'est retiré. */
+const indented = (typed: string): string => typed.replace(LINE_BREAK_RUN, `\n${MINUTES_CONTINUATION_INDENT}`);
+
 /** Lignes d'une table de synthèse (hors colonne « Question ») : « Indicateur : valeur (part) » ; une phrase seule reste seule. */
 function figureLines(rows: readonly string[][]): string[] {
-  return rows.map(([, indicator = '', value = '', share = '']) => (value === '' && share === '' ? indicator : `- ${indicator} : ${value}${share ? ` (${share})` : ''}`));
+  return rows.map(([, indicator = '', value = '', share = '']) => (value === '' && share === '' ? indicator : `- ${indented(indicator)} : ${value}${share ? ` (${share})` : ''}`));
 }
 
 function topLine(q: QuestionSummary): string[] {
   if (q.kind !== 'choice' || q.top.length === 0) return [];
-  const labels = q.options.filter((o) => q.top.includes(o.key)).map((o) => o.label);
+  const labels = q.options.filter((o) => q.top.includes(o.key)).map((o) => indented(o.label));
   return [labels.length === 1 ? `- Option la plus choisie : ${labels[0]}` : `- Options les plus choisies, à égalité : ${labels.join(', ')}`];
 }
 
@@ -56,7 +66,7 @@ export function surveyMinutesText(input: SurveyMinutesInput): string {
     throw new Error('Un sondage anonyme n’entre dans un compte rendu que par sa synthèse : aucune réponse, aucun nom.');
   }
   const { summary } = input;
-  const name = `Sondage « ${input.title} » (${SURVEY_MODE_LABELS[input.mode].toLowerCase()})`;
+  const name = `Sondage « ${indented(input.title)} » (${SURVEY_MODE_LABELS[input.mode].toLowerCase()})`;
   // Sous le seuil ou avant la clôture : la phrase du noyau seule, sans date ni nombre.
   if (summary.status !== 'ok') return `${name}\n${summaryTable(summary).rows[0]![0]}`;
 
@@ -68,14 +78,14 @@ export function surveyMinutesText(input: SurveyMinutesInput): string {
   const named = input.mode === 'named' ? responsesTable(input.questions, input.responses) : null;
   const blocks = summary.questions.map((q, index) => {
     const one: SurveySummary = { ...summary, questions: [q] };
-    const lines = [q.label, ...figureLines(summaryTable(one).rows.slice(1)), ...topLine(q)];
+    const lines = [indented(q.label), ...figureLines(summaryTable(one).rows.slice(1)), ...topLine(q)];
     if (q.kind === 'texts') {
       if (named && input.mode === 'named') {
         // La synthèse suit l'ordre des questions ; la clé est revérifiée (deux questions peuvent porter le même libellé).
         const at = (input.questions[index]?.field.key === q.key ? index : input.questions.findIndex((x) => x.field.key === q.key)) + 1;
-        if (at > 0) for (const row of named.rows) if (row[at]) lines.push(`- ${row[0]} : ${row[at]}`);
+        if (at > 0) for (const row of named.rows) if (row[at]) lines.push(`- ${indented(row[0] ?? '')} : ${indented(row[at])}`);
       } else {
-        for (const [, text] of commentsTable(one, identity).rows) lines.push(`- ${text}`);
+        for (const [, text] of commentsTable(one, identity).rows) lines.push(`- ${indented(text ?? '')}`);
       }
     }
     return lines.join('\n');
