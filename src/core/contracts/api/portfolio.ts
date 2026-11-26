@@ -91,6 +91,14 @@ export interface PortfolioBudget {
   overrun: boolean;
   /** Messages d'alerte du module Finance (dépassements, seuil). */
   alerts: string[];
+  /**
+   * BAO-8 (CH-172 ; D-271, réponse 21) : sorte de l'alerte du dépassement du payé au-delà du commandé, la plus forte parmi les
+   * lignes comptées du projet — `paid_overrun` (cause obligatoire, « Dépassement à expliquer ») l'emporte sur
+   * `paid_overrun_optional` (facultative, « Dépassement du commandé ») ; `null` sans alerte (aucun dépassement, ou tous vus
+   * ou expliqués). Jamais tirée du texte d'une alerte ; `overrun` n'en dépend pas. Remise à `null`, avec `alerts` vidées, pour
+   * un compte qui ne lit pas tous les éléments du projet (CH-171). Absente d'une réponse d'avant ce champ : aucune marque.
+   */
+  paidOverrunKind?: 'paid_overrun' | 'paid_overrun_optional' | null;
 }
 
 export interface PortfolioActivity {

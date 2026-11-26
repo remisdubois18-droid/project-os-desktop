@@ -11,6 +11,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
+import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
@@ -246,7 +247,7 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
             <SourceLink
               projectId={row.projectId}
               tab={row.tabs.budget}
-              label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''} — ouvrir le budget du projet ${row.name}`}
+              label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''}${paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ? `, ${paidOverrunAlertLabel(b.paidOverrunKind ?? undefined)!.toLowerCase()}` : ''} — ouvrir le budget du projet ${row.name}`}
               title={b.alerts.join('\n') || undefined}
               testId="budget"
             >
@@ -256,6 +257,8 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
                 <span>Payé {money(b.actual, b.currency)}</span>
               </span>
               {b.overrun && <span className="portfolio-flag portfolio-flag-danger">Dépassement</span>}
+              {/* CH-169 (D-271, réponse 21) : marque des deux sortes, d'après `paidOverrunKind` seulement — jamais d'après le texte ni le nombre des alertes. */}
+              {paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) && <span className="portfolio-flag portfolio-flag-warning">{paidOverrunAlertLabel(b.paidOverrunKind ?? undefined)}</span>}
             </SourceLink>
           )}
         />
