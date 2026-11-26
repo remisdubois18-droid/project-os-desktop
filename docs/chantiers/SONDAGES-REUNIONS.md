@@ -1134,7 +1134,17 @@ Sortie réelle de chaque passage (essai lancé seul, un vitest à la fois) :
   `sondages-relance3`, `sondages-synthese`, `sondages-urne`, `sondages-reunion`, `meetings`, `c1-compte-rendu-choix`,
   `w3-3-reunion-assistee`, `meetings-invite`) → `18 passed (3.4m)`, aucun sauté, aucune retentative. Onglets du projet ouverts par
   `ongletProjet` seulement (garde `onglets-projet-garde.test.ts` verte).
-- **Suite complète, un seul vitest** : en cours au moment de ce commit ; le résultat réel est écrit au commit suivant.
+- **Suite complète, un seul vitest** : `npx vitest run` → `Test Files 1 failed | 1990 passed | 5 skipped (1996) · Tests 1 failed |
+  22574 passed | 2 expected fail | 129 skipped (22706)`, durée 1 987,58 s. **Un rouge**, hors de la relance :
+  `tests/unit-web/ui-sombre-clair-identique.test.ts` › « la base est lisible (historique git présent) » — `fatal: invalid object
+  name '990da057'`. Cause relevée sur la machine : la copie du dépôt est **partielle** (`git rev-parse --is-shallow-repository` →
+  `true`, 50 commits ; `git cat-file -t 990da057` → objet absent) ; l'essai lit une feuille de style dans ce commit ancien. Ni
+  `src/renderer/styles.css` ni cet essai ne sont touchés par la relance (`git diff dd59752 --stat` : rien pour eux). L'historique
+  n'a pas été approfondi et l'essai n'a pas été rejoué : **il reste rouge sur cette machine**, non prouvé vert ici. Les 87 autres
+  essais de ce fichier sont verts. Aucun autre rouge : les trois inventaires (SR-D3, SR-D4, SR-D6), les garanties d'anonymat
+  (`sondages-anonymat`, `sondages-synthese`, `sondages-export`, `sondages-droits`), les essais de l'onglet « Sondages » et les
+  essais des réunions (`meetings*.test.ts`, `c1-*.test.ts`, `collaboration-l7-preuve.test.ts`, `conn-m365-piece.test.ts`,
+  `meetings-guests.test.ts`, `meetings-copies.test.ts`) n'apparaissent pas dans les échecs.
 
 #### Texte pour le journal des contrats (SR-D5 complété, Demande SR-D11 ; à verser par la coordination au § 8 de `docs/CONTRACTS.md`)
 
@@ -1156,5 +1166,7 @@ Sortie réelle de chaque passage (essai lancé seul, un vitest à la fois) :
   assemblé ; essais d'écran en rendu statique ; en équipe, un poste d'une version antérieure remet encore le brouillon aux
   invités (dit au guide).
 - **Demandes au coordinateur, en attente** : SR-D10, SR-D11, SR-D12 (section « Demandes au coordinateur »).
+- **À signaler à la coordination** : l'essai `ui-sombre-clair-identique` exige l'historique complet du dépôt ; sur une machine à
+  copie partielle il est rouge, quelle que soit la branche.
 - **Questions au propriétaire** : aucune nouvelle.
 - La relance n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions`.
