@@ -50,16 +50,16 @@ describe('BAO-8 — envoi de l’export du budget', () => {
     }
   });
 
-  it('étape 4d : `overrunHistory: true` seulement si l’aperçu du droit history.list, relu au clic, est « yes »', async () => {
-    const yes = deps('no', 'yes');
-    await sendBudgetExport('p1', args(false), yes.d);
-    expect((yes.sent[0] as { params: object }).params).toEqual({ projectId: 'p1', format: 'xlsx', targetPath: '/tmp/b.xlsx', overwrite: false, overrunHistory: true });
-    for (const h of ['no', 'partial'] as const) {
-      const x = deps('yes', h);
-      await sendBudgetExport('p1', args(true), x.d);
-      expect(x.sent).toHaveLength(1);
-      expect((x.sent[0] as { params: object }).params).not.toHaveProperty('overrunHistory');
+  it('étape 4d, relance 1 (réponse 20) : `overrunHistory: true` si l’aperçu du droit history.list, relu au clic, est « yes » ou « partial » ; jamais à « no »', async () => {
+    for (const h of ['yes', 'partial'] as const) {
+      const x = deps('no', h);
+      await sendBudgetExport('p1', args(false), x.d);
+      expect((x.sent[0] as { params: object }).params, h).toEqual({ projectId: 'p1', format: 'xlsx', targetPath: '/tmp/b.xlsx', overwrite: false, overrunHistory: true });
     }
+    const x = deps('yes', 'no');
+    await sendBudgetExport('p1', args(true), x.d);
+    expect(x.sent).toHaveLength(1);
+    expect((x.sent[0] as { params: object }).params).not.toHaveProperty('overrunHistory');
   });
 
   it('la boîte dit les cellules typées et le filtre des droits', () => {

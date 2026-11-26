@@ -1,25 +1,33 @@
 /**
- * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — espace des dépassements sous les droits, sur l'API réelle,
- * projet en équipe. Règle des fuites (D-267) :
+ * BAO-8, étape 4d et sa relance 1 (D-271, réponses 14 et 20 ; UC-18, UC-37, UC-08) — espace des dépassements sous les
+ * droits, sur l'API réelle, projet en équipe. Règle des fuites (D-267) :
  * (1) un compte qui ne lit pas une ligne n'en reçoit rien, ni à l'écran (données de la section) ni à l'export : ni la ligne,
- *     ni ses gestes, ni un nombre ou une phrase qui la suppose ; son fichier égale celui d'un projet sans cette ligne ;
- * (2) un compte qui lit le budget sans l'historique : l'état présent seulement, la phrase, aucun appel `history.list`
- *     (aucun refus inscrit) ; export avec `overrunHistory: true` demandé quand même : refus, jamais un geste passé ;
+ *     ni ses gestes, ni un nombre ou une phrase qui la suppose, **aucun appel pour elle** ; son fichier égale celui d'un
+ *     projet sans cette ligne ;
+ * (2) un compte qui lit le budget sans l'historique (aperçu `no`) : l'état présent seulement, la phrase, aucun appel
+ *     `history.list` (aucun refus inscrit) ; export avec `overrunHistory: true` demandé quand même : refus tracés (au plus un
+ *     par ligne et par minute), fichier écrit à l'état présent, jamais un geste passé ;
  * (3) un lecteur partiel qui lit l'historique du projet : ses seuls dépassements, égaux à ceux d'un projet qui ne
  *     contiendrait que ses lignes ;
- * (4) un droit d'historique sous condition (aperçu `partial`) : comme (2) ;
- * (5) un compte qui lit tout : l'exemple de la réponse 14 complet, à l'écran et dans le classeur.
+ * (4) relance 1 (réponse 20), lecture **ligne par ligne, sans `projectId`**, sous un aperçu `yes` ou `partial` : lecteur par
+ *     type et lecteur par élément voient le passé de leurs lignes, à l'écran comme à l'export ; une ligne lue dont le compte
+ *     ne lit pas l'historique reste à l'état présent avec la phrase de la ligne (+1 refus inscrit à la première lecture, +0 à
+ *     une relecture immédiate), les autres lignes sont lues, l'export ne casse pas ;
+ * (5) un compte qui lit tout : l'exemple de la réponse 14 complet, à l'écran et dans le classeur, égal à la lecture avec
+ *     `projectId` ;
+ * (6) D25 (c) : export sans `overrunHistory` — « n'est pas dans ce fichier » pour un compte qui lit l'historique (`yes` ou
+ *     `partial`), la phrase du compte sans historique sinon.
  * L'écran est joué par la garde de lecture du noyau qu'il appelle (`gatedOverrunHistory`), l'aperçu des droits venant
  * d'`access.myPermissions` (même lecture que `decisionFor` de l'écran : `always` ou `granted` → oui, `partial`, sinon non).
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { paidOverrunLabel } from '../../src/core/finance/budget-export';
-import { BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, gatedOverrunHistory, type BudgetOverrunSection } from '../../src/core/finance/budget-overruns';
+import { BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_NOT_IN_FILE, BUDGET_OVERRUN_NO_HISTORY, budgetOverrunEpisodeText, budgetOverrunSection, gatedOverrunHistory, type BudgetOverrunSection } from '../../src/core/finance/budget-overruns';
 import { formatAmount } from '../../src/core/finance/format';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
@@ -106,7 +114,7 @@ function overrunBlock(cells: string[][]) {
   return from < 0 ? [] : cells.slice(from, to < 0 ? undefined : to).filter((r) => r.some((c) => c !== ''));
 }
 
-/** L'écran, joué par sa garde de lecture : aperçu des droits (`access.myPermissions`), puis `history.list` seulement à `yes`. */
+/** L'écran, joué par sa garde de lecture : aperçu des droits (`access.myPermissions`), puis `history.list` ligne par ligne, sauf à `no`. */
 async function screen(w: World): Promise<{ section: BudgetOverrunSection; summary: BudgetSummary; permission: string; listCalls: Record<string, unknown>[]; texts: string[] }> {
   const summary = await budget(w);
   const mine = await w.a.call('access.myPermissions', { projectId: w.projectId });
@@ -117,10 +125,9 @@ async function screen(w: World): Promise<{ section: BudgetOverrunSection; summar
     true,
     async () => ({ permission: permission as 'yes' | 'no' | 'partial', account: undefined }),
     async (_account, params) => {
-      listCalls.push(params);
+      listCalls.push({ ...params });
       return (await w.a.call('history.list', params)) as HistoryEvent[];
     },
-    w.projectId,
     summary.lines,
   );
   const section = budgetOverrunSection(w.def, summary, history);
@@ -165,7 +172,7 @@ describe('4d — (5) compte qui lit tout : l’exemple de la réponse 14, à l�
     const before = denials(w);
     const s = await screen(w);
     expect(s.permission).toBe('yes');
-    expect(s.listCalls.map((c) => [c.entityId, c.kinds, c.limit, c.projectId])).toEqual(s.summary.lines.map((l) => [l.id, ['item'], 1000, w.projectId]));
+    expect(s.listCalls).toEqual(s.summary.lines.map((l) => ({ entityId: l.id, kinds: ['item'], limit: 1000 })));
     const day = new Intl.DateTimeFormat('fr-FR').format(new Date());
     const ref = s.summary.lines.find((l) => l.title === 'Licences')!.ref;
     const fRef = s.summary.lines.find((l) => l.title === 'Frais')!.ref;
@@ -190,17 +197,33 @@ describe('4d — (5) compte qui lit tout : l’exemple de la réponse 14, à l�
     expect(denials(w)).toBe(before);
   }, 120_000);
 
-  it('sans `overrunHistory` : état présent seulement et la phrase, même pour un compte qui lit l’historique', async () => {
+  it('(vii) lecture sans `projectId` égale à la lecture avec `projectId` : aucun événement de moins, ligne par ligne', async () => {
     const w = await prepared();
     await select(w, await account(w, 'Lecteur complet', FULL));
+    const lines = (await budget(w)).lines;
+    expect(lines).toHaveLength(2);
+    for (const l of lines) {
+      const without = (await w.a.call('history.list', { entityId: l.id, kinds: ['item'], limit: 1000 } as never)) as HistoryEvent[];
+      const withProject = (await w.a.call('history.list', { projectId: w.projectId, entityId: l.id, kinds: ['item'], limit: 1000 } as never)) as HistoryEvent[];
+      expect(without.length).toBeGreaterThan(0);
+      expect(without).toEqual(withProject);
+    }
+  }, 120_000);
+
+  it('(85) sans `overrunHistory`, compte qui lit l’historique : état présent seulement et « n’est pas dans ce fichier » — jamais la phrase du compte sans historique', async () => {
+    const w = await prepared();
+    await select(w, await account(w, 'Lecteur complet', FULL));
+    const before = denials(w);
     const cells = await exportCells(w, undefined);
     const block = overrunBlock(cells);
     expect(block[0]![0]).toBe('Dépassements (2)');
-    expect(block.flat()).toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(block.flat()).toContain(BUDGET_OVERRUN_NOT_IN_FILE);
+    expect(block.flat()).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
     const all = JSON.stringify(block);
     expect(all).not.toContain('Compte A');
     expect(all).not.toContain('commande relevée');
     expect(all).toContain(SECRET); /* cause présente de la ligne lue : état présent */
+    expect(denials(w)).toBe(before);
   }, 120_000);
 });
 
@@ -212,19 +235,24 @@ describe('4d — (1) compte qui ne lit pas la ligne « Licences » : rien, ni so
     const s = await screen(w);
     expect(s.permission).toBe('yes');
     expect(s.summary.lines.map((l) => l.title)).toEqual(['Frais']);
-    expect(s.listCalls.map((c) => c.entityId)).toEqual([w.frais.id]);
+    expect(s.listCalls).toEqual([{ entityId: w.frais.id, kinds: ['item'], limit: 1000 }]);
     expect(s.section.episodes).toHaveLength(1);
+    expect([s.section.refused, s.section.loose]).toEqual([[], []]);
     expect(s.section.episodes[0]).toMatchObject({ lineId: w.frais.id, present: true, gestures: [] });
     const all = JSON.stringify(s.section) + s.texts.join('\n');
     for (const leak of ['QZ71', 'Licences', w.licences!.id, w.licences!.ref, 'Compte A', 'Compte B', ...TOOL_KEYS]) expect(all, leak).not.toContain(leak);
     expect(denials(w)).toBe(before);
   }, 120_000);
 
-  it('export avec l’historique : document égal à celui d’un projet sans cette ligne', async () => {
+  it('(77) export avec l’historique : document égal à celui d’un projet sans cette ligne ; le serveur ne lit l’historique que des lignes de finance.budget', async () => {
     const w = await prepared();
     await select(w, await account(w, 'Frais seul', FRAIS_HISTORY));
     const before = denials(w);
+    const spy = vi.spyOn(w.a, 'call');
     const withHidden = await exportCells(w, true);
+    const read = spy.mock.calls.filter((c) => c[0] === 'history.list').map((c) => c[1] as Record<string, unknown>);
+    spy.mockRestore();
+    expect(read).toEqual([{ entityId: w.frais.id, kinds: ['item'], limit: 1000 }]);
     expect(denials(w)).toBe(before);
     const all = JSON.stringify(withHidden);
     for (const leak of ['QZ71', 'Licences', w.licences!.ref, 'Compte A', 'Compte B', '6 500', '7 300', ...TOOL_KEYS]) expect(all, leak).not.toContain(leak);
@@ -244,6 +272,8 @@ describe('4d — (1) compte qui ne lit pas la ligne « Licences » : rien, ni so
     const before = denials(w);
     const events = await w.a.call('history.list', { projectId: w.projectId, entityId: w.licences!.id, kinds: ['item'], limit: 1000 } as never).then((r) => r as HistoryEvent[], () => [] as HistoryEvent[]);
     expect(events).toEqual([]);
+    /* Relance 1 : la forme que la section emploie (sans `projectId`) rend la même liste vide, sans trace. */
+    expect(await w.a.call('history.list', { entityId: w.licences!.id, kinds: ['item'], limit: 1000 } as never)).toEqual([]);
     expect(denials(w)).toBe(before);
   }, 120_000);
 });
@@ -267,7 +297,7 @@ describe('4d — (2) compte qui lit le budget sans l’historique : l’état pr
     for (const past of ['Compte A', 'Compte B', 'commande relevée', 'apparu le']) expect(all, past).not.toContain(past);
   }, 120_000);
 
-  it('export sans `overrunHistory` (ce que le bouton envoie) : état présent et la phrase ; avec `overrunHistory: true` demandé quand même : refus, rien d’écrit, jamais un geste passé', async () => {
+  it('(iv, vi) export sans `overrunHistory` (ce que le bouton envoie) : état présent et la phrase du compte, aucun refus ; forcé avec `overrunHistory: true` : refus tracés (un par ligne lue, puis aucun dans la minute), fichier écrit à l’état présent, jamais un geste passé', async () => {
     const w = await prepared();
     await select(w, await account(w, 'Sans historique', NO_HISTORY));
     const before = denials(w);
@@ -275,21 +305,18 @@ describe('4d — (2) compte qui lit le budget sans l’historique : l’état pr
     expect(denials(w)).toBe(before);
     expect(block[0]![0]).toBe('Dépassements (2)');
     expect(block.flat()).toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(block.flat()).not.toContain(BUDGET_OVERRUN_NOT_IN_FILE);
     for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(JSON.stringify(block), past).not.toContain(past);
-    const target = join(w.env.root, 'force.xlsx');
-    const forced = await w.a.call('finance.exportBudget', { projectId: w.projectId, format: 'xlsx', targetPath: target, overrunHistory: true } as never).then(
-      (r) => ({ ok: true as const, path: (r as { path: string }).path }),
-      (e: { code: string; message: string }) => ({ ok: false as const, code: e.code, text: JSON.stringify(e) }),
-    );
-    if (forced.ok) {
-      const cells = cellsOf(forced.path).map((r) => r.map((c) => norm(String(c ?? ''))));
-      for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(JSON.stringify(cells), past).not.toContain(past);
-    } else {
-      expect(forced.code).toBe('FORBIDDEN');
-      for (const leak of ['QZ71', 'Compte A', 'Compte B']) expect(forced.text, leak).not.toContain(leak);
-      const { existsSync } = await import('node:fs');
-      expect(existsSync(target)).toBe(false);
-    }
+    const forced = overrunBlock(await exportCells(w, true));
+    expect(denials(w)).toBe(before + 2);
+    expect(forced[0]![0]).toBe('Dépassements (2)');
+    const rows = forced.slice(2);
+    expect(rows.map((r) => [r[1], r[2], r[10], r[11]]).sort()).toEqual([['Frais', '—', '—', '—'], ['Licences', '—', '—', '—']]);
+    expect(rows.every((r) => r[13]!.endsWith(BUDGET_OVERRUN_LINE_NO_HISTORY))).toBe(true);
+    for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(JSON.stringify(forced), past).not.toContain(past);
+    const again = overrunBlock(await exportCells(w, true));
+    expect(denials(w)).toBe(before + 2);
+    expect(again).toEqual(forced);
   }, 120_000);
 });
 
@@ -318,21 +345,140 @@ describe('4d — (3) lecteur partiel qui lit l’historique du projet : ses seul
   }, 180_000);
 });
 
-describe('4d — (4) droit d’historique sous condition (aperçu « partial ») : comme un compte sans historique', () => {
+/* ------------------------------------------------------------------ Relance 1 de 4d (réponse 20) */
+
+/** Lecteur par type : les lignes budgétaires et (lecture « par nature ») leur historique ; rien des frais. Aperçu `partial`. */
+const BY_TYPE = [group('projects'), group('finance'), readType('ligne_budgetaire'), capability('finance.exportBudget')];
+/** Lecteur par élément : une ligne et son historique. */
+const byObject = (objectId: string): AccessPermission[] => [group('projects'), group('finance'), capability('finance.exportBudget'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } }];
+/** Lit les deux lignes (liste et fiche, par type), l'historique des seuls frais : « Licences » est lue sans son historique. */
+const MIXED = [...NO_HISTORY, capOnType('history.list', 'frais')];
+
+const day = () => new Intl.DateTimeFormat('fr-FR').format(new Date());
+const licencesTexts = (ref: string) => [
+  `${ref} « Licences » — dépassement apparu le ${day()} (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le ${day()} par Compte A, disparu le ${day()} (commande relevée)`,
+  `${ref} « Licences » — dépassement apparu le ${day()} (payé 7 300 €, commandé 7 000 €), cause « ${SECRET} » le ${day()} par Compte B, présent : expliqué`,
+];
+const licencesRows = (ref: string) => [
+  [ref, 'Vu', '—', '500', 'Compte A', 'commande relevée'],
+  [ref, 'Cause écrite', SECRET, '300', 'Compte B', 'présent : expliqué'],
+];
+const pick = (block: string[][]) => block.slice(2).map((r) => [r[0], r[6], r[7], r[9], r[10], r[13]]);
+
+describe('4d, relance 1 — (i, ii, iii) lecteur par type, lecteur par élément : le passé de leurs lignes, rien des autres', () => {
   it.each([
-    ['historique accordé sur un seul type', CONDITIONAL],
-    ['lecture par nature des types (historique de ces seuls objets)', BY_NATURE],
-  ])('%s : aucun appel history.list, aucun refus inscrit, état présent seulement et la phrase', async (_name, permissions) => {
+    ['(i) lecteur par type (lignes budgétaires et leur historique, sans les frais)', (_w: World) => BY_TYPE],
+    ['(ii) lecteur par élément (la ligne « Licences » et son historique)', (w: World) => byObject(w.licences!.id)],
+  ])('%s : aperçu « partial », un appel pour sa ligne seule, sans projectId ; dépassements passés avec leurs auteurs ; aucun refus inscrit ; (vi) export forcé : comme l’écran', async (_name, permissions) => {
     const w = await prepared();
-    await select(w, await account(w, 'Historique sous condition', permissions));
+    await select(w, await account(w, 'Lecteur partiel', permissions(w)));
     const before = denials(w);
     const s = await screen(w);
     expect(s.permission).toBe('partial');
-    expect(s.listCalls).toEqual([]);
-    expect(denials(w)).toBe(before);
-    expect([s.section.history, s.section.notice]).toEqual([false, BUDGET_OVERRUN_NO_HISTORY]);
-    expect(s.section.episodes.every((e) => !e.historyRead && e.gestures.length === 0 && e.appearedAt === null)).toBe(true);
+    expect(s.summary.lines.map((l) => l.title)).toEqual(['Licences']);
+    expect(s.listCalls).toEqual([{ entityId: w.licences!.id, kinds: ['item'], limit: 1000 }]);
+    const ref = s.summary.lines[0]!.ref;
+    expect(s.texts).toEqual(licencesTexts(ref));
+    expect([s.section.history, s.section.notice, s.section.refused]).toEqual([true, null, []]);
     const all = JSON.stringify(s.section) + s.texts.join('\n');
-    for (const past of ['Compte A', 'Compte B', 'commande relevée', 'apparu le']) expect(all, past).not.toContain(past);
+    for (const leak of ['« Frais »', w.frais.id, w.frais.ref, '"title":"Frais"']) expect(all, leak).not.toContain(leak);
+    expect(denials(w)).toBe(before);
+    /* (vi, 76) export forcé : le même contenu ; l'export ne casse pas ; aucun appel avec projectId ni pour une autre ligne. */
+    const spy = vi.spyOn(w.a, 'call');
+    const cells = await exportCells(w, true);
+    const read = spy.mock.calls.filter((c) => c[0] === 'history.list').map((c) => c[1] as Record<string, unknown>);
+    spy.mockRestore();
+    expect(read).toEqual([{ entityId: w.licences!.id, kinds: ['item'], limit: 1000 }]);
+    const block = overrunBlock(cells);
+    expect(block[0]![0]).toBe('Dépassements (2)');
+    expect(pick(block).sort()).toEqual(licencesRows(ref).sort());
+    expect(block.flat().some((c) => c.includes(BUDGET_OVERRUN_LINE_NO_HISTORY) || c === BUDGET_OVERRUN_NO_HISTORY)).toBe(false);
+    for (const leak of ['« Frais »', w.frais.ref]) expect(JSON.stringify(cells), leak).not.toContain(leak);
+    expect(cells.some((r) => r[1] === 'Frais')).toBe(false);
+    expect(denials(w)).toBe(before);
+    /* (85) sans `overrunHistory`, aperçu « partial » : « n’est pas dans ce fichier ». */
+    const plain = overrunBlock(await exportCells(w, undefined));
+    expect(plain.flat()).toContain(BUDGET_OVERRUN_NOT_IN_FILE);
+    expect(plain.flat()).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(JSON.stringify(plain)).not.toContain('Compte A');
+  }, 180_000);
+
+  it('lecture « par nature » des deux types (aperçu « partial ») : le passé des deux lignes, aucun refus inscrit', async () => {
+    const w = await prepared();
+    await select(w, await account(w, 'Par nature', BY_NATURE));
+    const before = denials(w);
+    const s = await screen(w);
+    expect(s.permission).toBe('partial');
+    expect(s.listCalls.map((c) => c.entityId).sort()).toEqual([w.frais.id, w.licences!.id].sort());
+    expect(s.section.refused).toEqual([]);
+    expect(s.section.episodes.map((e) => [e.title, e.historyRead]).sort()).toEqual([['Frais', true], ['Licences', true], ['Licences', true]]);
+    expect(s.texts.join('\n')).toContain('par Compte A');
+    expect(denials(w)).toBe(before);
+  }, 120_000);
+});
+
+describe('4d, relance 1 — (v) ligne lue dont le compte ne lit pas l’historique : état présent et la phrase de la ligne', () => {
+  const check = (block: string[][]) => {
+    const rows = block.slice(2);
+    const lic = rows.filter((r) => r[1] === 'Licences');
+    const fra = rows.filter((r) => r[1] === 'Frais');
+    /* « Licences » : état présent (cause de la ligne lue), ni date, ni auteur, la phrase de la ligne. */
+    expect(lic.map((r) => [r[2], r[6], r[7], r[10], r[11], r[12], r[13]])).toEqual([['—', 'Cause écrite', SECRET, '—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`]]);
+    /* « Frais » : historique lu (date d'apparition), sans la phrase (84). */
+    expect(fra.map((r) => [/^\d+$/.test(r[2]!), r[13]])).toEqual([[true, 'présent : de 50 €']]);
+    for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(JSON.stringify(block), past).not.toContain(past);
+    expect(block.flat()).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+  };
+
+  it('écran : la ligne refusée à l’état présent avec sa phrase, l’autre ligne lue ; +1 refus inscrit à la première lecture, +0 à la relecture immédiate (écran puis export)', async () => {
+    const w = await prepared();
+    await select(w, await account(w, 'Historique des frais seuls', MIXED));
+    const before = denials(w);
+    const s = await screen(w);
+    expect(s.permission).toBe('partial');
+    expect(s.listCalls.map((c) => c.entityId).sort()).toEqual([w.frais.id, w.licences!.id].sort());
+    expect(s.listCalls.every((c) => !('projectId' in c))).toBe(true);
+    expect(denials(w)).toBe(before + 1);
+    expect(s.section.refused.map((r) => r.title)).toEqual(['Licences']);
+    expect(s.section.notice).toBeNull();
+    expect(s.section.episodes.map((e) => [e.title, e.historyRead, e.present, !!e.appearedAt, e.gestures.length]).sort()).toEqual([['Frais', true, true, true, 0], ['Licences', false, true, false, 0]]);
+    expect(s.texts.find((t) => t.includes('Licences'))).toMatch(/— dépassement présent : expliqué$/);
+    const all = JSON.stringify(s.section) + s.texts.join('\n');
+    for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(all, past).not.toContain(past);
+    /* Relecture immédiate de l'écran, puis export, dans la même minute : aucun refus de plus. */
+    const s2 = await screen(w);
+    expect(s2.section).toEqual(s.section);
+    expect(denials(w)).toBe(before + 1);
+    const block = overrunBlock(await exportCells(w, true));
+    expect(denials(w)).toBe(before + 1);
+    expect(block[0]![0]).toBe('Dépassements (2)');
+    check(block);
+  }, 180_000);
+
+  it('(m1, 82) export d’abord : il ne casse pas, inscrit exactement un refus (la ligne lue sans historique), puis aucun dans la minute ; passé des seules lignes à historique lu', async () => {
+    const w = await prepared();
+    await select(w, await adminOf(w));
+    await upd(w, w.frais.id, { [T.seen]: true, [T.treated]: 50, [T.committed]: 100 });
+    await select(w, await account(w, 'Historique des frais seuls', MIXED));
+    const before = denials(w);
+    const block = overrunBlock(await exportCells(w, true));
+    expect(denials(w)).toBe(before + 1);
+    const rows = block.slice(2);
+    /* Dates : cellules date du classeur (numéro de jour), jamais « — ». */
+    expect(rows.filter((r) => r[1] === 'Frais').map((r) => [/^\d+$/.test(r[2]!), r[6], r[9], r[10], /^\d+$/.test(r[11]!)])).toEqual([[true, 'Vu', '50', 'Admin', true]]);
+    expect(rows.filter((r) => r[1] === 'Licences').map((r) => [r[2], r[10], r[11], r[13]])).toEqual([['—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`]]);
+    for (const past of ['Compte A', 'Compte B', 'commande relevée']) expect(JSON.stringify(block), past).not.toContain(past);
+    expect(overrunBlock(await exportCells(w, true))).toEqual(block);
+    expect(denials(w)).toBe(before + 1);
+  }, 180_000);
+
+  it('historique accordé sur le type « frais », lecture par nature des deux types : rien n’est refusé (la lecture par nature donne l’historique de ses objets)', async () => {
+    const w = await prepared();
+    await select(w, await account(w, 'Historique sous condition', CONDITIONAL));
+    const before = denials(w);
+    const s = await screen(w);
+    expect(s.permission).toBe('partial');
+    expect(s.section.refused).toEqual([]);
+    expect(denials(w)).toBe(before);
   }, 120_000);
 });

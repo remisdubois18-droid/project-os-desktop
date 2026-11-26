@@ -102,6 +102,11 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await expect(entry.locator('[data-overrun-present="non"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 6\\s500\\s€, commandé 6\\s000\\s€\\), « vu » pour 500\\s€ le ${DAY} par .+, disparu le ${DAY} \\(commande relevée\\)`));
   await expect(entry.locator('[data-overrun-present="oui"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 7\\s300\\s€, commandé 7\\s000\\s€\\), cause « Frais de port » le ${DAY} par .+, présent : expliqué`));
   await expect(section.getByRole('button', { name: 'Masquer les dépassements passés' })).toBeVisible();
+  // Relance 1 (m4) : « Actualiser » relit tout ; le contenu reste le même.
+  await section.getByRole('button', { name: 'Actualiser' }).click();
+  await expect(entry.locator('[data-overrun-present="non"]')).toContainText('disparu le');
+  await expect(section.getByRole('heading')).toHaveText('Dépassements (2)');
+  await expect(section.getByRole('button', { name: 'Actualiser' })).toBeEnabled();
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao8-espace-depassements', { hideNotifications: true });
 

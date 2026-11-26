@@ -217,22 +217,38 @@ des lignes du budget **que votre compte lit**, par référence de ligne puis par
   restaurée, ou un dépassement jamais traité qui disparaît puis revient, restent **le même dépassement**, avec une étape
   (« ligne annulée du … au … », « supprimée du … au … », « sans dépassement du … au … »). Un retour exact aux montants de
   la cause ou du « vu » aussi : « disparu du … au …, revenu aux montants du geste ».
-- **Rien n’est écrit ni gardé** par cette section : tout est relu dans l’historique, à chaque ouverture.
+- Un coût saisi seul, une somme gardée changée seule, une cause ou un « vu » remis à vide sont listés aussi (« coût
+  saisi », « somme gardée », « geste retiré »). Une marque « Dépassement disparu » retirée à la main (sans geste ni
+  changement de montant) est listée avec sa date et son auteur : « marque « dépassement disparu » retirée le … par … ».
+- Une cause ou un « vu » écrits **avant** qu’un dépassement existe sont rattachés au dépassement qui suit (« écrite le …
+  avant le dépassement, par … ») ; si aucun dépassement ne suit, ils sont listés sous la ligne : « geste sans dépassement ».
+- **Rien n’est écrit** par cette section : tout est relu dans l’historique. Il est lu à l’ouverture de la section, puis
+  seulement pour la ligne qui change ; **« Actualiser »** relit tout. Fermer la section, changer de compte ou changer les
+  rôles vide ce qui avait été lu.
 
-**Sans le droit de lire l’historique** du projet (ou avec ce droit sous condition, par exemple sur certains types
-seulement), votre compte voit l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont des
-données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré : votre
-compte ne lit pas l’historique de ce projet. ». Une ligne que votre compte ne lit pas n’apparaît nulle part, ni dans un
-nombre.
+**Selon les droits de votre compte** :
+
+- il lit l’historique du projet : les dépassements passés de toutes les lignes qu’il lit ;
+- il lit l’historique de certaines lignes seulement (par type d’élément, ou élément par élément) : les dépassements
+  passés **de ces lignes-là** ; une ligne qu’il lit sans lire son historique reste à l’état présent, avec la phrase
+  « Historique de cette ligne non lu par votre compte. ». Pour une telle ligne, la demande est refusée par l’outil et ce
+  refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ;
+- il ne lit aucun historique : l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont
+  des données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré :
+  votre compte ne lit pas l’historique de ce projet. » ; rien n’est demandé, donc rien n’est inscrit au Journal.
+
+Une ligne que votre compte ne lit pas n’apparaît nulle part, ni dans un nombre.
 
 Le **même contenu** est dans l’export du budget (tableau « Dépassements », après les lignes : une ligne par geste, montants
-en nombres, dates en dates) ; sans le droit de lire l’historique, l’état présent seulement et la même phrase.
+en nombres, dates en dates), ligne par ligne selon les mêmes droits ; une ligne dont l’historique n’est pas lu y porte
+l’état présent et la phrase de la ligne. Un fichier demandé sans l’historique par un compte qui le lit dit
+« L’historique des dépassements n’est pas dans ce fichier. ».
 
 Limites : une ligne **supprimée**, ou dont le type n’est plus budgétaire, sort de cette section ; ses dépassements restent
 dans l’historique de la ligne et dans le Journal, et une ligne restaurée y revient. Le commandé et le payé sont lus avec
 les champs de la version actuelle de la méthode : après un changement de version qui a changé ces champs, les dépassements
 d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son historique a un départ « non connu ».
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 4d).
+Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 4d et sa relance 1).
 
 ### Par année et par nature
 
