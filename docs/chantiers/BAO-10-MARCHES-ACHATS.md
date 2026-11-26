@@ -607,3 +607,7 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
 
 2026-11-25 — **Annonce d'ORCH (P-6) : attentes d'un essai de ce chantier alignées par la coordination à l'intégration** (D-271, réponses 9 à 11 ; demande BAO-8-D21) : `tests/unit/bao10-raccord-budget.test.ts` (les deux explications du premier cas) ; l'explication du raccord dit désormais « Commandé selon les pièces … ; facturé selon les pièces : N € (… facture(s) non annulée(s) liée(s)), dont payé : non connu » (passage CH-229 de BAO-8). Seules ces attentes changent (mots), aucun calcul ni aucun autre essai. *(Orchestrateur, D-271.)*
+- 2026-11-26 — **information (D-271, moment A, reprise de 4c de BAO-8, ORCH)** : la sous-étape 4c-1 de BAO-8 écrit au contrat de BAO-8
+  (`src/core/contracts/api/finance.ts`) la forme des sources datées attendues de votre étape 4 (`BudgetExtra.lines[].sources[]` :
+  `kind`, `amount`, `date`, `paidDate`, demande BAO-8-D15) ; elle ne touche aucun de vos fichiers. Le branchement des pièces datées au
+  budget (CH-179) vient après votre étape 4, par un moment A à part. *(Orchestrateur, moment A, D-271.)*
