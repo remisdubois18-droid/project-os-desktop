@@ -605,3 +605,47 @@ aide pure de l'étape 3, écrite avec son essai) ; `src/core/surveys/index.ts` (
   retiré ; N3 nom de l'auteur retiré ; N4 une seule option nommée à égalité ; N5 ordre des textes refait ; N6 nombre de réponses
   retiré ; N7 date de clôture écrite sous le seuil. `respondents.ts` : P1 tous les participants proposés ; P2 compte ignoré ;
   P3 comparaison de noms sans la règle unique.
+
+### 2026-11-26 — étape 3 (panneau « Sondages de la réunion ») — faite
+
+**UC** : UC-30 en partie.
+
+**Fichiers** : `src/renderer/features/surveys/MeetingSurveysPanel.tsx` (nouveau) ; `src/renderer/features/surveys/index.tsx` (une
+entrée `meetingPanels`, clé `surveys-meeting`, `order: 40`) ; `src/renderer/features/surveys/surveys.css` (styles du panneau,
+jetons seulement) ; `tests/unit-web/sondages-reunion.test.ts` (nouveau) ; `tests/unit/sondages-presents.test.ts` et
+`src/core/surveys/respondents.ts` (déjà livrés avec l'étape 2). **Aucun fichier `features/meetings/**` touché.**
+Le panneau porte déjà l'écran de l'étape 4 (bouton, aperçu, avertissement) ; pour cela les deux constantes
+`SURVEYS_SECTION_KEY` / `SURVEYS_SECTION_TITLE` du passage borné de `src/core/meetings/minutes.ts` sont posées dans ce commit
+(après `EMPTY_SECTION`, **l. 26 → l. 27-29**, même contenu que la fiche) ; le service des réunions n'est touché qu'à l'étape 4.
+
+**Numéros relus** : panneaux existants à 10 (`recordings`), 20 (`providers`), 30 (`connectors-m365`) et **35 (`mailsend-minutes`,
+BAO-9, déjà rangé)** ; le nôtre à 40 vient donc en dernier (essai `bao9-panneau-reunion.test.ts` inchangé et vert).
+
+**Ce qui est construit** [résultat vérifié par les essais d'écran ; le parcours réel est l'étape 5] :
+- liste des sondages de la réunion (`callIfAllowed('survey.list', { projectId, meetingId })`) ; « Nouveau sondage pour cette
+  réunion » (modèles neutres, mode, seuil, `AnonymityNotice` pour un anonyme) ; bouton vers l'onglet « Sondages » ;
+- nominatif : présents (`attendance: 'present'`, lus par `callIfAllowed('meetings.get')`) avec « a répondu / pas encore »
+  (`presentRespondents`), **seulement** avec le droit `survey.responses` ; saisie par `AnswerForm`, compte relié transmis en
+  `respondentAccountId` tant que le nom saisi reste celui du présent, doublon par `sendWithDuplicateChoice` ;
+- anonyme : aucune liste, aucun nom, aucun nombre dans la carte (pas même le nombre de bulletins : la ligne de liste du contrat
+  n'en porte pas, l'onglet « Sondages » le montre sur le poste de l'urne) ;
+- le panneau ne montre rien à qui ne lit pas les sondages du projet.
+
+**Limites** :
+- les fenêtres « Nouveau sondage » et « Saisir une réponse » de `SurveysTab.tsx` ne sont pas exportées, et ce fichier n'est pas
+  attribué : le panneau a ses propres fenêtres, bâties sur les mêmes aides (`SURVEY_TEMPLATES`, `fromTemplate`, `AnswerForm`,
+  `checkAnswers`, `sendWithDuplicateChoice`, `AnonymityNotice`, textes de `messages.ts`). **Demande SR-D8** : à l'intégration,
+  exporter `NewSurveyDialog` et `EntryForm` de `SurveysTab.tsx` (titulaire SONDAGES) pour n'en garder qu'une forme ;
+- le bouton « Ouvrir l’onglet « Sondages » » ouvre l'onglet, pas le sondage choisi (la sélection est un état interne de
+  `SurveysTab.tsx`) ;
+- la création depuis le panneau est masquée quand la réunion est annulée (`ctx.editable` faux) : choix d'écran, à relire.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/unit-web/sondages-reunion.test.ts` → `Test Files 1 failed (1)` (fichier du panneau absent) ;
+- vert : même commande → `Tests 15 passed (15)` ; `npm run typecheck` vert ; `npm run lint:boundaries` : « conformes » ;
+- voisins, un seul vitest : `npx vitest run tests/unit-web tests/unit/sondages-style.test.ts tests/unit/onglets-projet-garde.test.ts`
+  → `Test Files 407 passed (407) · Tests 4166 passed (4166)`.
+- **Mutations (9, toutes tuées)** : V1 liste des présents pour un anonyme ; V2 liste sans le droit de lire les réponses ; V3 bouton
+  pour un sondage ouvert ; V4 bouton nominatif sans le droit de lire les réponses ; V5 réponses transmises pour un anonyme ;
+  V6 lecture par appel direct ; V7 relecture après `CONFLICT` retirée ; V8 texte déjà présent dans la section écrasé ; V9 ordre
+  du panneau.
