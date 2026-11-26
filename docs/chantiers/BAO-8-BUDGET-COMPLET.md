@@ -1843,6 +1843,7 @@ réponse (une seule ligne change si la réponse est autre). *(Orchestrateur, mom
     distincts : « Dépassement du commandé » pour Alpha, « Dépassement à expliquer » pour Bêta (les mots de l'export du budget). Autre
     choix : une marque pour la **seule** sorte obligatoire (Bêta) ; Alpha garde l'info-bulle seulement. Dans les deux cas, un dépassement
     vu ou expliqué n'a pas de marque, et le filtre « Dépassement de budget » ne change pas. *(Orchestrateur, moment A, D-271.)*
+    *Répondue (D-271, réponse 21) : « Les deux (Recommandé) » — la proposition appliquée devient la règle.* *(Orchestrateur, D-271.)*
 
 ## Journal
 
