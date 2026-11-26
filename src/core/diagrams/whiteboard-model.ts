@@ -1,0 +1,318 @@
+/**
+ * Modèle d'un tableau blanc du produit (chantier TABLEAU-BLANC, étape TB-1) : formes, notes, textes, flèches entre deux
+ * éléments et tracés à main levée. **Non branché** : ce fichier n'est exporté ni par `index.ts` ni par le contrat des
+ * documents ; le modèle des schémas (`model.ts`) ne le connaît pas encore (branchement : étape TB-3, au tour du contrat).
+ *
+ * Format du produit, `schemaVersion: 2`, `kind: 'whiteboard'` ; mêmes identifiants, mêmes libellés bornés, mêmes couleurs
+ * (liste fermée de jetons) et même `itemId` facultatif que le modèle des schémas, dont les bornes sont réemployées
+ * (`DIAGRAM_LIMITS`). Une seule liste nouvelle : `strokes` (tracés), dont les points sont une suite plate de nombres
+ * `[x0, y0, x1, y1, …]`.
+ *
+ * Un fichier de tableau blanc est une **entrée non fiable** (autre poste, copie de travail modifiée hors de l'application) :
+ * - la taille en octets est contrôlée **avant** tout décodage et toute analyse JSON (`parseWhiteboardBytes`) ;
+ * - le nombre d'éléments, de flèches, de tracés, de points par tracé et de points en tout est contrôlé **avant** l'analyse
+ *   de chaque élément : une liste géante est refusée sans qu'un seul point soit lu ;
+ * - puis `zod` strict partout (clé inconnue refusée), nombres finis, bornés et arrondis au dixième, identifiants par motif,
+ *   couleur, forme et épaisseur dans des listes fermées, texte sans caractère de contrôle (une note admet `\n` seul) ;
+ * - enfin la structure : identifiants uniques, flèche entre deux éléments présents et distincts, tâche désignée par une
+ *   note seulement.
+ * Tout refus est une `PosError('VALIDATION')` en français ; rien n'est corrigé en silence.
+ *
+ * Fonctions pures : aucune entrée-sortie, aucun accès au poste.
+ */
+import { z } from 'zod';
+import { PosError } from '../contracts/errors';
+import { DIAGRAM_COLORS, DIAGRAM_ID_PATTERN, DIAGRAM_LIMITS } from './model';
+
+/** Version du format d'un tableau blanc. La carte d'idées et la procédure restent en version 1 (`model.ts`). */
+export const WHITEBOARD_SCHEMA_VERSION = 2;
+export const WHITEBOARD_KIND = 'whiteboard';
+
+/** Formes propres au tableau blanc (`DIAGRAM_SHAPES` ne change pas) : rectangle, ellipse, losange, note, texte. */
+export const WHITEBOARD_SHAPES = ['rect', 'ellipse', 'diamond', 'note', 'text'] as const;
+export type WhiteboardShape = (typeof WHITEBOARD_SHAPES)[number];
+/** Épaisseur d'un tracé : liste fermée (fin, moyen, épais), jamais un nombre du fichier. */
+export const WHITEBOARD_STROKE_WIDTHS = ['thin', 'medium', 'thick'] as const;
+export type WhiteboardStrokeWidth = (typeof WHITEBOARD_STROKE_WIDTHS)[number];
+
+/**
+ * Bornes propres au tableau blanc (choix réversibles) ; celles des éléments, des flèches, des libellés, des positions, des
+ * tailles et du fichier sont celles des schémas (`DIAGRAM_LIMITS`).
+ */
+export const WHITEBOARD_LIMITS = {
+  strokes: 2_000,
+  /** Points d'un tracé rangé (après simplification). */
+  pointsPerStroke: 5_000,
+  /** Points de tous les tracés d'un tableau blanc. */
+  totalPoints: 100_000,
+  /** Texte d'une note : signes (sauts de ligne compris ; un caractère hors du plan de base compte pour un). */
+  noteChars: 2_000,
+  noteLines: 30,
+  /** Points bruts admis par la simplification (`whiteboard-simplify.ts`) : son pire cas est quadratique. */
+  rawPoints: 10_000,
+} as const;
+
+/** Identifiant d'une tâche reliée : même forme que dans le modèle des schémas (`model.ts`, motif non exporté). */
+const ITEM_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+/** Caractères de contrôle (sauts de ligne compris) et séparateurs de ligne Unicode : jamais dans un libellé (règle de `model.ts`). */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+/** Les mêmes, saut de ligne simple excepté : jamais dans une note. */
+const NOTE_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+
+const strict = (what: string) => ({
+  error: (issue: { code?: string; keys?: readonly string[] }) => {
+    if (issue.code === 'unrecognized_keys') return `${what} : champ inconnu « ${(issue.keys ?? []).join(' », « ')} ».`;
+    if (issue.code === 'invalid_type') return `${what} : forme inattendue.`;
+    return undefined;
+  },
+});
+
+const id = (what: string) => z.string({ error: `${what} : identifiant attendu.` }).regex(DIAGRAM_ID_PATTERN, `${what} : identifiant invalide (lettres sans accent, chiffres, « _ » ou « - », 40 signes au plus).`);
+const coord = (what: string) =>
+  z
+    .number({ error: `${what} : nombre attendu.` })
+    .refine((v) => Number.isFinite(v) && Math.abs(v) <= DIAGRAM_LIMITS.coord, `${what} : position hors des bornes (entre -${DIAGRAM_LIMITS.coord} et ${DIAGRAM_LIMITS.coord}).`);
+const size = (what: string) =>
+  z
+    .number({ error: `${what} : nombre attendu.` })
+    .refine((v) => Number.isFinite(v) && v >= DIAGRAM_LIMITS.minSize && v <= DIAGRAM_LIMITS.maxSize, `${what} : taille hors des bornes (entre ${DIAGRAM_LIMITS.minSize} et ${DIAGRAM_LIMITS.maxSize}).`);
+
+/** Libellé sur une ligne (forme, texte, flèche) : la règle des schémas, inchangée. Premier défaut, ou `null`. */
+function labelProblem(what: string, text: string): string | null {
+  if (text.length > DIAGRAM_LIMITS.labelChars) return `${what} : libellé de plus de ${DIAGRAM_LIMITS.labelChars} caractères.`;
+  if (CONTROL.test(text)) return `${what} : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.`;
+  return null;
+}
+
+/**
+ * Texte d'une note (réponse D-263 : retours à la ligne admis) : premier défaut, ou `null`. Séparateur `\n` seul ; `\r`,
+ * séparateurs Unicode, tabulation et tout autre caractère de contrôle refusés ; 30 lignes et 2 000 signes au plus ; aucune
+ * ligne vide en tête ni en fin (l'écran les retire avant d'enregistrer ; le noyau ne retire rien). Une note vide est admise.
+ */
+export function noteTextProblem(text: string): string | null {
+  const tooLong = `Note : texte de plus de ${WHITEBOARD_LIMITS.noteChars} signes.`;
+  // Un texte géant est refusé à sa longueur (deux unités au plus par signe), sans être parcouru.
+  if (text.length > 2 * WHITEBOARD_LIMITS.noteChars) return tooLong;
+  if (text.includes('\r')) return 'Note : retour chariot refusé (seul le saut de ligne simple sépare les lignes).';
+  if (/[\u2028\u2029]/.test(text)) return 'Note : séparateur de ligne Unicode refusé (seul le saut de ligne simple sépare les lignes).';
+  if (text.includes('\t')) return 'Note : tabulation refusée.';
+  if (NOTE_CONTROL.test(text)) return 'Note : caractère de contrôle refusé.';
+  if (Array.from(text).length > WHITEBOARD_LIMITS.noteChars) return tooLong;
+  const lines = text.split('\n');
+  if (lines.length > WHITEBOARD_LIMITS.noteLines) return `Note : plus de ${WHITEBOARD_LIMITS.noteLines} lignes.`;
+  if (lines.length > 1 && (lines[0] === '' || lines[lines.length - 1] === '')) return 'Note : ligne vide en tête ou en fin.';
+  return null;
+}
+
+const nodeSchema = z
+  .strictObject(
+    {
+      id: id('Élément'),
+      /** Forme, texte : une ligne (règle des schémas). Note : plusieurs lignes (`noteTextProblem`). */
+      label: z.string({ error: 'Élément : texte attendu.' }),
+      shape: z.enum(WHITEBOARD_SHAPES, { error: 'Élément : forme inconnue (rectangle, ellipse, losange, note ou texte attendu).' }),
+      color: z.enum(DIAGRAM_COLORS, { error: 'Élément : couleur inconnue (liste fermée).' }).optional(),
+      x: coord('Élément'),
+      y: coord('Élément'),
+      w: size('Élément').optional(),
+      h: size('Élément').optional(),
+      /** Tâche existante désignée par une note. Seul l'identifiant est rangé, jamais le titre de la tâche. */
+      itemId: z.string({ error: 'Élément : identifiant de tâche attendu.' }).regex(ITEM_ID_PATTERN, 'Élément : identifiant de tâche invalide.').optional(),
+    },
+    strict('Élément'),
+  )
+  .superRefine((node, ctx) => {
+    const problem = node.shape === 'note' ? noteTextProblem(node.label) : labelProblem('Élément', node.label);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['label'] });
+  });
+
+const edgeSchema = z.strictObject(
+  {
+    from: id('Flèche (départ)'),
+    to: id('Flèche (arrivée)'),
+    label: z
+      .string({ error: 'Flèche : texte attendu.' })
+      .superRefine((text, ctx) => {
+        const problem = labelProblem('Flèche', text);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+      })
+      .optional(),
+  },
+  strict('Flèche'),
+);
+
+/** Nom d'un tracé dans un message : son identifiant s'il a la forme attendue, sinon rien (jamais une valeur libre du fichier). */
+const strokeName = (strokeId: unknown) => (typeof strokeId === 'string' && DIAGRAM_ID_PATTERN.test(strokeId) ? `Tracé « ${strokeId} »` : 'Tracé');
+
+/** Vrai si la coordonnée est arrondie au dixième (ce que rend `roundCoord` de `whiteboard-simplify.ts`). */
+const isRounded = (v: number) => Math.round(v * 10) / 10 === v;
+
+/** Premier défaut des points d'un tracé, ou `null`. Une seule passe, sans récursion (une valeur imbriquée n'est pas visitée). */
+function pointsProblem(points: readonly unknown[], name: string): string | null {
+  for (let k = 0; k < points.length; k++) {
+    const v = points[k];
+    const at = `${name} : point ${Math.floor(k / 2) + 1}`;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return `${at} : nombre fini attendu.`;
+    if (Math.abs(v) > DIAGRAM_LIMITS.coord) return `${at} : position hors des bornes (entre -${DIAGRAM_LIMITS.coord} et ${DIAGRAM_LIMITS.coord}).`;
+    if (!isRounded(v)) return `${at} : position non arrondie au dixième.`;
+  }
+  if (points.length % 2 !== 0) return `${name} : nombre impair de coordonnées (un point est une abscisse et une ordonnée).`;
+  if (points.length < 4) return `${name} : deux points au moins.`;
+  return null;
+}
+
+const strokeSchema = z
+  .strictObject(
+    {
+      id: id('Tracé'),
+      color: z.enum(DIAGRAM_COLORS, { error: 'Tracé : couleur inconnue (liste fermée).' }),
+      width: z.enum(WHITEBOARD_STROKE_WIDTHS, { error: 'Tracé : épaisseur inconnue (fin, moyen ou épais attendu).' }),
+      /** Suite plate `[x0, y0, x1, y1, …]` ; chaque nombre est contrôlé par `pointsProblem` (une passe, un seul refus). */
+      points: z.array(z.unknown(), { error: 'Tracé : liste de points attendue.' }),
+      /** Pointe de flèche au bout du tracé (flèche libre). */
+      arrow: z.boolean({ error: 'Tracé : pointe de flèche, vrai ou faux attendu.' }).optional(),
+    },
+    strict('Tracé'),
+  )
+  .superRefine((stroke, ctx) => {
+    const problem = pointsProblem(stroke.points, strokeName(stroke.id));
+    if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['points'] });
+  })
+  .transform((stroke) => stroke as Omit<typeof stroke, 'points'> & { points: number[] });
+
+const shapeSchema = z.strictObject(
+  {
+    schemaVersion: z.literal(WHITEBOARD_SCHEMA_VERSION, { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
+    kind: z.literal(WHITEBOARD_KIND, { error: 'Sorte de schéma inconnue (tableau blanc attendu).' }),
+    nodes: z.array(nodeSchema, { error: 'Tableau blanc : liste d’éléments attendue.' }).max(DIAGRAM_LIMITS.nodes, `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`),
+    edges: z.array(edgeSchema, { error: 'Tableau blanc : liste de flèches attendue.' }).max(DIAGRAM_LIMITS.edges, `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`),
+    strokes: z.array(strokeSchema, { error: 'Tableau blanc : liste de tracés attendue.' }).max(WHITEBOARD_LIMITS.strokes, `Tableau blanc : plus de ${WHITEBOARD_LIMITS.strokes} tracés.`),
+  },
+  strict('Tableau blanc'),
+);
+
+type Shape = z.infer<typeof shapeSchema>;
+
+/** Première incohérence de structure, ou `null`. */
+function structureProblem(m: Shape): string | null {
+  const nodes = new Set<string>();
+  for (const n of m.nodes) {
+    if (nodes.has(n.id)) return `Élément « ${n.id} » en double.`;
+    nodes.add(n.id);
+    if (n.itemId !== undefined && n.shape !== 'note') return `Élément « ${n.id} » : seule une note peut désigner une tâche.`;
+  }
+  const strokes = new Set<string>();
+  for (const s of m.strokes) {
+    if (strokes.has(s.id)) return `Tracé « ${s.id} » en double.`;
+    if (nodes.has(s.id)) return `Tracé « ${s.id} » : identifiant déjà porté par un élément.`;
+    strokes.add(s.id);
+  }
+  const pairs = new Set<string>();
+  for (const e of m.edges) {
+    if (!nodes.has(e.from)) return `Flèche vers un élément absent « ${e.from} ».`;
+    if (!nodes.has(e.to)) return `Flèche vers un élément absent « ${e.to} ».`;
+    if (e.from === e.to) return `Une flèche relie l’élément « ${e.from} » à lui-même.`;
+    const key = `${e.from}\u0000${e.to}`;
+    if (pairs.has(key)) return `Flèche en double entre « ${e.from} » et « ${e.to} ».`;
+    pairs.add(key);
+  }
+  return null;
+}
+
+/**
+ * Contrôle des nombres **avant** l'analyse des éléments : une liste géante est refusée sans que chaque élément soit lu, et
+ * le nombre de points (par tracé, puis en tout) est lu sur la longueur des listes, sans lire un seul point.
+ */
+function countProblem(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'Tableau blanc : forme inattendue.';
+  const v = value as Record<string, unknown>;
+  if (Array.isArray(v['nodes']) && v['nodes'].length > DIAGRAM_LIMITS.nodes) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`;
+  if (Array.isArray(v['edges']) && v['edges'].length > DIAGRAM_LIMITS.edges) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`;
+  const strokes: unknown = v['strokes'];
+  if (!Array.isArray(strokes)) return null;
+  if (strokes.length > WHITEBOARD_LIMITS.strokes) return `Tableau blanc : plus de ${WHITEBOARD_LIMITS.strokes} tracés.`;
+  let numbers = 0;
+  for (const stroke of strokes as unknown[]) {
+    if (typeof stroke !== 'object' || stroke === null || Array.isArray(stroke)) continue;
+    const s = stroke as { id?: unknown; points?: unknown };
+    const points = s.points;
+    if (!Array.isArray(points)) continue;
+    if (points.length > 2 * WHITEBOARD_LIMITS.pointsPerStroke) return `${strokeName(s.id)} : plus de ${WHITEBOARD_LIMITS.pointsPerStroke} points.`;
+    numbers += points.length;
+    if (numbers > 2 * WHITEBOARD_LIMITS.totalPoints) return `Tableau blanc : plus de ${WHITEBOARD_LIMITS.totalPoints} points en tout.`;
+  }
+  return null;
+}
+
+/** Schéma `zod` d'un tableau blanc : bornes de nombre d'abord, forme stricte ensuite, structure enfin. */
+export const whiteboardModelSchema = z
+  .unknown()
+  .superRefine((value, ctx) => {
+    const problem = countProblem(value);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem, fatal: true });
+  })
+  .pipe(shapeSchema)
+  .superRefine((value, ctx) => {
+    const problem = structureProblem(value);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
+
+export type WhiteboardModel = Shape;
+export type WhiteboardNode = WhiteboardModel['nodes'][number];
+export type WhiteboardEdge = WhiteboardModel['edges'][number];
+export type WhiteboardStroke = WhiteboardModel['strokes'][number];
+
+const refusal = (detail: string, issues?: { path: string; message: string }[]) => new PosError('VALIDATION', `Schéma refusé : ${detail}`, issues ? { issues } : undefined);
+
+/** Format plus récent que celui de ce poste : même règle que les schémas (`model.ts`), contrôlée avant la forme stricte. */
+function newerFormatIn(value: unknown): number | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const v = (value as { schemaVersion?: unknown }).schemaVersion;
+  return typeof v === 'number' && Number.isInteger(v) && v > WHITEBOARD_SCHEMA_VERSION ? v : null;
+}
+
+/** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
+export function checkWhiteboard(value: unknown): WhiteboardModel {
+  const newer = newerFormatIn(value);
+  if (newer !== null) {
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+  }
+  const parsed = whiteboardModelSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
+  throw refusal(issues[0]?.message ?? 'forme inattendue.', issues);
+}
+
+const tooBig = () => refusal(`le fichier dépasse ${DIAGRAM_LIMITS.maxBytes / 1024 / 1024} Mio.`);
+
+/**
+ * Lit les octets d'un fichier de tableau blanc. La taille est contrôlée **avant** tout décodage et toute analyse ; un texte
+ * qui n'est pas de l'UTF-8 ou du JSON est refusé ; le contenu est ensuite validé en entier (`checkWhiteboard`).
+ */
+export function parseWhiteboardBytes(bytes: Uint8Array): WhiteboardModel {
+  if (bytes.byteLength > DIAGRAM_LIMITS.maxBytes) throw tooBig();
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    // Texte non UTF-8, JSON mal formé ou imbriqué au point d'épuiser la pile de l'analyseur : même refus, rien n'est lu.
+    throw refusal('le fichier n’est pas un schéma lisible (JSON attendu).');
+  }
+  return checkWhiteboard(value);
+}
+
+/**
+ * Valide puis écrit un tableau blanc en octets (JSON, UTF-8). Les clés sortent dans l'ordre du format, quelle que soit la
+ * valeur reçue ; la taille est contrôlée avant de rendre les octets.
+ */
+export function encodeWhiteboard(value: unknown): { model: WhiteboardModel; bytes: Uint8Array } {
+  const model = checkWhiteboard(value);
+  const bytes = new TextEncoder().encode(JSON.stringify(model));
+  if (bytes.byteLength > DIAGRAM_LIMITS.maxBytes) throw tooBig();
+  return { model, bytes };
+}
+
+/** Tableau blanc vide : aucun élément, aucune flèche, aucun tracé. */
+export function emptyWhiteboard(): WhiteboardModel {
+  return checkWhiteboard({ schemaVersion: WHITEBOARD_SCHEMA_VERSION, kind: WHITEBOARD_KIND, nodes: [], edges: [], strokes: [] });
+}

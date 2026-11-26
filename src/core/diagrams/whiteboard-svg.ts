@@ -1,0 +1,276 @@
+/**
+ * Écrivain SVG pur d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-2) : formes, notes, textes, flèches entre deux
+ * éléments, tracés à main levée en `<polyline>`, et cadre du dessin. **Non branché** : `index.ts` ne l'exporte pas ;
+ * `diagramSvg` ne le connaît pas encore (renvoi : étape TB-3).
+ *
+ * Sûreté — les règles de `svg-writer.ts`, dont les aides sont réemployées sans recopie (`attrs`, `el`, `num`, `textBlock`,
+ * `PALETTE`, `wrapLabel`, `escapeXml`) :
+ * - tout texte passe par `escapeXml` ; tout attribut est écrit par `attrs` (nom fixe du code, valeur échappée, guillemets
+ *   doubles) ;
+ * - aucun `<script>`, aucun `foreignObject`, aucun `href`, aucune feuille de style, aucun `url(…)` ; les pointes de flèche
+ *   sont des polygones ;
+ * - couleurs tirées de la palette fixe par jeton, épaisseurs d'une table du code : aucune valeur du fichier n'entre dans
+ *   un style ;
+ * - l'attribut `points` d'un tracé n'est fait **que de nombres formatés par le code** (`num`) : une valeur qui n'est pas un
+ *   nombre fini n'est jamais écrite, même depuis un modèle non validé ;
+ * - ni l'identifiant d'une tâche reliée (`itemId`), ni un titre de tâche, ni un identifiant d'élément ne sont écrits.
+ * L'appelant passe un modèle validé (`checkWhiteboard`) ; l'écrivain ne revalide pas.
+ */
+import { escapeXml } from '../documents/xml';
+import { plural } from '../domain/text';
+import { borderPoint, type Box } from './geometry';
+import { attrs, el, num, PALETTE, textBlock, wrapLabel, type DiagramSvg, type DiagramSvgOptions } from './svg-writer';
+import type { WhiteboardEdge, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
+
+/** Taille par défaut d'un élément selon sa forme (points du dessin). */
+export const WHITEBOARD_DEFAULT_SIZE: Readonly<Record<WhiteboardShape, { w: number; h: number }>> = {
+  rect: { w: 180, h: 80 },
+  ellipse: { w: 180, h: 100 },
+  diamond: { w: 180, h: 110 },
+  note: { w: 200, h: 140 },
+  text: { w: 200, h: 32 },
+};
+
+/** Épaisseur dessinée d'un tracé, par jeton. */
+export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number>> = { thin: 1.5, medium: 3, thick: 6 };
+
+/**
+ * Mesures du texte : les valeurs de `svg-writer.ts` (`LINE_HEIGHT`, `CHAR_W`, `MARGIN`, non exportées ; le passage de TB-2
+ * ne porte que sur cinq aides — demande TB-D9). Un essai garde que le pas des lignes est celui de `textBlock`.
+ */
+const LINE_HEIGHT = 16;
+const CHAR_W = 7;
+const MARGIN = 24;
+const LINK = PALETTE.neutral.stroke;
+const NOTE_PADDING = 10;
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Rectangle d'un élément (`x`, `y` : coin haut gauche). */
+export function whiteboardNodeBox(node: Pick<WhiteboardNode, 'shape' | 'x' | 'y' | 'w' | 'h'>): Box {
+  const d = WHITEBOARD_DEFAULT_SIZE[node.shape];
+  return { x: node.x, y: node.y, w: node.w ?? d.w, h: node.h ?? d.h };
+}
+
+/** Point du bord d'un élément sur la demi-droite qui part de son centre vers `(tx, ty)` : ellipse, losange ou rectangle. */
+function edgePoint(box: Box, shape: WhiteboardShape, tx: number, ty: number): Point {
+  if (shape !== 'ellipse') return borderPoint(box, tx, ty, shape === 'diamond');
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const dx = tx - cx;
+  const dy = ty - cy;
+  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  const k = 1 / Math.hypot(dx / (box.w / 2), dy / (box.h / 2));
+  return { x: cx + dx * k, y: cy + dy * k };
+}
+
+/** Lignes d'un libellé de flèche (deux au plus) ; aucune pour un libellé absent ou fait d'espaces. */
+function edgeLabelLines(edge: WhiteboardEdge): string[] {
+  const text = edge.label?.trim();
+  return text ? wrapLabel(text, 28, 2) : [];
+}
+
+interface Link {
+  from: Point;
+  to: Point;
+  lines: string[];
+  /** Fond du libellé, centré sur le milieu de la flèche. */
+  labelBox?: Box;
+}
+
+/** Tracé d'une flèche entre deux éléments : du bord au bord, et la place de son libellé. Une flèche vers un élément absent n'a pas de tracé. */
+function links(model: WhiteboardModel): Link[] {
+  const byId = new Map(model.nodes.map((n) => [n.id, n]));
+  const out: Link[] = [];
+  for (const e of model.edges) {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) continue;
+    const boxA = whiteboardNodeBox(a);
+    const boxB = whiteboardNodeBox(b);
+    const from = edgePoint(boxA, a.shape, boxB.x + boxB.w / 2, boxB.y + boxB.h / 2);
+    const to = edgePoint(boxB, b.shape, boxA.x + boxA.w / 2, boxA.y + boxA.h / 2);
+    const lines = edgeLabelLines(e);
+    const link: Link = { from, to, lines };
+    if (lines.length > 0) {
+      let longest = 0;
+      for (const line of lines) longest = Math.max(longest, Array.from(line).length);
+      const w = longest * CHAR_W + 10;
+      const h = lines.length * LINE_HEIGHT + 4;
+      link.labelBox = { x: (from.x + to.x) / 2 - w / 2, y: (from.y + to.y) / 2 - h / 2, w, h };
+    }
+    out.push(link);
+  }
+  return out;
+}
+
+/** Vrai pour une coordonnée dessinable. Un modèle validé n'en porte pas d'autre ; un modèle non validé n'écrit rien d'autre. */
+const drawable = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * Cadre du dessin : tous les éléments, tous les points des tracés et le libellé des flèches. Tableau blanc vide : cadre
+ * minimal (celui d'un schéma vide).
+ */
+export function whiteboardBounds(model: WhiteboardModel): Box {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  const cover = (b: Box) => {
+    left = Math.min(left, b.x);
+    top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.w);
+    bottom = Math.max(bottom, b.y + b.h);
+  };
+  for (const n of model.nodes) cover(whiteboardNodeBox(n));
+  for (const link of links(model)) if (link.labelBox) cover(link.labelBox);
+  for (const s of model.strokes) {
+    for (let k = 0; k + 1 < s.points.length; k += 2) {
+      const x = s.points[k];
+      const y = s.points[k + 1];
+      if (!drawable(x) || !drawable(y)) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (left === Infinity) return { x: 0, y: 0, w: 200, h: 80 };
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** Pointe de flèche : triangle plein au bout `to`, tourné dans le sens `from` → `to`. Rien si les deux points sont confondus. */
+function arrowHead(from: Point, to: Point, color: string, size: number): string {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return '';
+  const ux = dx / len;
+  const uy = dy / len;
+  const bx = to.x - ux * size;
+  const by = to.y - uy * size;
+  const px = -uy * (size / 2);
+  const py = ux * (size / 2);
+  return el('polygon', { points: `${num(to.x)},${num(to.y)} ${num(bx + px)},${num(by + py)} ${num(bx - px)},${num(by - py)}`, fill: color });
+}
+
+/** Lignes dessinées d'une note : chaque ligne du texte, coupée à la largeur ; au-delà de la hauteur, la suite devient « … ». */
+function noteLines(text: string, maxChars: number, maxLines: number): string[] {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const wrapped = wrapLabel(line, maxChars, maxLines + 1);
+    if (wrapped.length === 0) out.push('');
+    else for (const w of wrapped) out.push(w);
+    if (out.length > maxLines) break;
+  }
+  if (out.length <= maxLines) return out;
+  const kept = out.slice(0, maxLines);
+  kept[maxLines - 1] = `${Array.from(kept[maxLines - 1]!).slice(0, Math.max(1, Math.floor(maxChars) - 1)).join('')}…`;
+  return kept;
+}
+
+function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
+  const b = at(whiteboardNodeBox(node));
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const colors = PALETTE[node.color ?? (node.shape === 'note' ? 'yellow' : 'neutral')];
+  const paint = { fill: colors.fill, stroke: colors.stroke, 'stroke-width': 1.5 };
+  const blank = node.label.trim() === '';
+  const fit = (height: number) => Math.max(1, Math.floor(height / LINE_HEIGHT));
+
+  if (node.shape === 'text') {
+    // Texte libre : aucun cadre ; la couleur choisie est celle du texte.
+    if (blank) return el('g', {});
+    const lines = wrapLabel(node.label.trim(), b.w / CHAR_W, fit(b.h));
+    return el('g', {}, textBlock(lines, b.x, cy, { 'text-anchor': 'start', ...(node.color !== undefined ? { fill: colors.stroke } : {}) }));
+  }
+  if (node.shape === 'note') {
+    const outline = el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, ...paint });
+    const text = blank ? '' : textBlock(noteLines(node.label, (b.w - 2 * NOTE_PADDING) / CHAR_W, fit(b.h - 2 * NOTE_PADDING)), b.x + NOTE_PADDING, cy, { 'text-anchor': 'start' });
+    // Note reliée à une tâche : une pastille, sans identifiant ni titre.
+    const linked = node.itemId !== undefined ? el('circle', { cx: b.x + b.w - 8, cy: b.y + 8, r: 4, fill: colors.stroke }) : '';
+    return el('g', {}, outline + text + linked);
+  }
+  let outline: string;
+  let textWidth = b.w - 16;
+  if (node.shape === 'diamond') {
+    outline = el('polygon', { points: `${num(cx)},${num(b.y)} ${num(b.x + b.w)},${num(cy)} ${num(cx)},${num(b.y + b.h)} ${num(b.x)},${num(cy)}`, ...paint });
+    textWidth = b.w * 0.6;
+  } else if (node.shape === 'ellipse') {
+    outline = el('ellipse', { cx, cy, rx: b.w / 2, ry: b.h / 2, ...paint });
+    textWidth = b.w * 0.7;
+  } else {
+    outline = el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, ...paint });
+  }
+  const text = blank ? '' : textBlock(wrapLabel(node.label.trim(), textWidth / CHAR_W, fit(b.h - 8)), cx, cy);
+  return el('g', {}, outline + text);
+}
+
+function linkSvg(link: Link, shift: (p: Point) => Point): string {
+  const from = shift(link.from);
+  const to = shift(link.to);
+  let out = el('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: LINK, 'stroke-width': 1.5 }) + arrowHead(from, to, LINK, 9);
+  if (link.labelBox) {
+    const corner = shift(link.labelBox);
+    out += el('rect', { x: corner.x, y: corner.y, width: link.labelBox.w, height: link.labelBox.h, fill: '#ffffff', stroke: 'none' });
+    out += textBlock(link.lines, corner.x + link.labelBox.w / 2, corner.y + link.labelBox.h / 2, { 'font-size': 12 });
+  }
+  return out;
+}
+
+function strokeSvg(stroke: WhiteboardStroke, shift: (p: Point) => Point): string {
+  const pairs: string[] = [];
+  const kept: Point[] = [];
+  for (let k = 0; k + 1 < stroke.points.length; k += 2) {
+    const x = stroke.points[k];
+    const y = stroke.points[k + 1];
+    if (!drawable(x) || !drawable(y)) continue;
+    const p = shift({ x, y });
+    kept.push(p);
+    pairs.push(`${num(p.x)},${num(p.y)}`);
+  }
+  if (pairs.length < 2) return '';
+  const color = PALETTE[stroke.color].stroke;
+  const px = WHITEBOARD_STROKE_PX[stroke.width];
+  let out = el('polyline', { points: pairs.join(' '), fill: 'none', stroke: color, 'stroke-width': px, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  if (stroke.arrow === true) {
+    // La pointe suit le dernier segment qui a une longueur.
+    const tip = kept[kept.length - 1]!;
+    for (let k = kept.length - 2; k >= 0; k--) {
+      const head = arrowHead(kept[k]!, tip, color, 8 + 2 * px);
+      if (head === '') continue;
+      out += head;
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Dessine un tableau blanc validé. Document SVG autonome, fond blanc, dimensions en pixels. Ordre : flèches, éléments (dans
+ * l'ordre du modèle), puis tracés par-dessus (on annote au crayon ce qui est déjà posé).
+ */
+export function whiteboardSvg(model: WhiteboardModel, options: DiagramSvgOptions = {}): DiagramSvg {
+  const bounds = whiteboardBounds(model);
+  const width = Math.ceil(bounds.w + 2 * MARGIN);
+  const height = Math.ceil(bounds.h + 2 * MARGIN);
+  const ox = MARGIN - bounds.x;
+  const oy = MARGIN - bounds.y;
+  const at = (b: Box): Box => ({ x: b.x + ox, y: b.y + oy, w: b.w, h: b.h });
+  const shift = (p: Point): Point => ({ x: p.x + ox, y: p.y + oy });
+
+  const parts: string[] = [];
+  parts.push(el('title', {}, escapeXml(options.title?.trim() || 'Tableau blanc')));
+  const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}.`;
+  parts.push(el('desc', {}, escapeXml(summary)));
+  parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
+  for (const link of links(model)) parts.push(linkSvg(link, shift));
+  for (const n of model.nodes) parts.push(nodeSvg(n, at));
+  for (const s of model.strokes) parts.push(strokeSvg(s, shift));
+
+  const svg = `<svg${attrs({ xmlns: 'http://www.w3.org/2000/svg', viewBox: `0 0 ${num(width)} ${num(height)}`, width, height, role: 'img' })}>${parts.join('')}</svg>`;
+  return { svg, width, height };
+}
