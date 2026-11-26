@@ -79,12 +79,21 @@ describe('TB-1 — simplification d’un tracé', () => {
     expect(() => simplifyPoints(line(10_001), 1)).toThrowError(/plus de 10000 points/);
   });
 
-  it('pire cas (zigzag de 10 000 points, aucun retiré) : fini sans épuiser la pile, en temps borné', () => {
+  it('pire cas (zigzag de 10 000 points, aucun retiré) : fini sans épuiser la pile, tous les points rendus', () => {
+    // Aucune mesure de durée (relance 1, R-TB4) : rendre les 10 000 points prouve la fin et la pile explicite.
     const zigzag = Array.from({ length: 20_000 }, (_, k) => (k % 2 === 0 ? k / 2 : (k >> 1) % 2 === 0 ? 0 : 50));
-    const start = Date.now();
-    const out = simplifyPoints(zigzag, 1);
-    expect(out).toHaveLength(20_000);
-    expect(Date.now() - start).toBeLessThan(5000);
+    expect(simplifyPoints(zigzag, 1)).toEqual(zigzag);
+  });
+
+  it('entrée bornée aux positions du modèle, avant l’arrondi : ±100 000 admis, au-delà refusé (relance 1, m4)', () => {
+    expect(simplifyPoints([-100_000, 100_000, 100_000, -100_000], 1)).toEqual([-100_000, 100_000, 100_000, -100_000]);
+    expect(() => simplifyPoints([0, 0, 1e6, 1e6], 1)).toThrowError(/^Tracé refusé : point 2 : position hors des bornes \(entre -100000 et 100000\)\.$/);
+    // Une valeur finie mais démesurée ne donne jamais `Infinity` dans le calcul des distances : elle est refusée avant.
+    expect(() => simplifyPoints([0, 0, 1e308, 1e308, 5, 5], 1)).toThrowError(/point 2 : position hors des bornes/);
+    expect(() => simplifyPoints([0, 0, 5, -1e308], 1)).toThrowError(/point 2 : position hors des bornes/);
+    // Avant l'arrondi : 100 000,04 s'arrondirait à 100 000, mais c'est l'entrée qui est contrôlée.
+    expect(() => simplifyPoints([0, 0, 100_000.04, 0], 1)).toThrowError(/point 2 : position hors des bornes/);
+    expect(() => simplifyPoints([-100_000.04, 0, 5, 5], 1)).toThrowError(/point 1 : position hors des bornes/);
   });
 
   it('spirale serrée de 5 000 points : nettement moins de points, mêmes bouts', () => {

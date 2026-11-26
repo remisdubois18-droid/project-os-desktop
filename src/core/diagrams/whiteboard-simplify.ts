@@ -7,6 +7,7 @@
  * l'appelant coupe un tracé plus long avant de simplifier.
  */
 import { PosError } from '../contracts/errors';
+import { DIAGRAM_LIMITS } from './model';
 import { WHITEBOARD_LIMITS } from './whiteboard-model';
 
 /** Écart au plus, en points du dessin, entre le tracé rangé et le tracé dessiné (choix réversible). */
@@ -38,7 +39,8 @@ function segmentDistance2(pts: readonly number[], p: number, a: number, b: numbe
 /**
  * Simplifie une suite plate `[x0, y0, x1, y1, …]` : un point n'est gardé que s'il s'écarte de plus de `tolerance` du segment
  * qui joint ses voisins gardés ; les deux bouts restent. Le résultat est arrondi au dixième, sans deux points consécutifs
- * identiques, avec deux points au moins. L'entrée n'est pas modifiée.
+ * identiques, avec deux points au moins. L'entrée n'est pas modifiée. Chaque valeur reçue est un nombre fini dans les bornes
+ * des positions du modèle (`DIAGRAM_LIMITS.coord`), sinon refus nommé.
  */
 export function simplifyPoints(points: readonly number[], tolerance: number = WHITEBOARD_SIMPLIFY_TOLERANCE): number[] {
   if (!Number.isFinite(tolerance) || tolerance < 0) throw refusal('tolérance de simplification invalide (nombre positif ou nul attendu).');
@@ -49,6 +51,8 @@ export function simplifyPoints(points: readonly number[], tolerance: number = WH
   for (let k = 0; k < points.length; k++) {
     const v = points[k];
     if (typeof v !== 'number' || !Number.isFinite(v)) throw refusal(`point ${Math.floor(k / 2) + 1} : nombre fini attendu.`);
+    // Borne des positions du modèle, contrôlée sur l'entrée (avant l'arrondi) : le calcul des distances reste fini.
+    if (Math.abs(v) > DIAGRAM_LIMITS.coord) throw refusal(`point ${Math.floor(k / 2) + 1} : position hors des bornes (entre -${DIAGRAM_LIMITS.coord} et ${DIAGRAM_LIMITS.coord}).`);
   }
 
   const keep = new Uint8Array(n);

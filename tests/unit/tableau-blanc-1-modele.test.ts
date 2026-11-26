@@ -238,6 +238,20 @@ describe('TB-1 — format plus récent', () => {
     }
   });
 
+  it('version 2,5 (non entière) : refus ordinaire de version, sans l’avis « format plus récent » (relance 1, m3)', () => {
+    try {
+      checkWhiteboard({ schemaVersion: 2.5, kind: 'whiteboard', nodes: [], edges: [], strokes: [] });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(PosError);
+      expect((error as PosError).code).toBe('VALIDATION');
+      expect((error as PosError).message).toBe('Schéma refusé : Version de format inconnue : un tableau blanc s’écrit en version 2.');
+      expect((error as PosError).message).not.toMatch(/plus récente/);
+      expect(newerDiagramFormat((error as PosError).details)).toBeNull();
+      expect((error as PosError).details).not.toHaveProperty('newerFormat');
+    }
+  });
+
   it('un refus ordinaire ne porte pas `newerFormat`', () => {
     try {
       checkWhiteboard(board([node(), node()]));
@@ -266,6 +280,20 @@ describe('TB-1 — lecture des octets', () => {
     ['2 000 000 de crochets dans les points', `{"schemaVersion":2,"kind":"whiteboard","nodes":[],"edges":[],"strokes":[{"id":"t1","color":"red","width":"thin","points":${'['.repeat(2_000_000)}`],
   ])('%s : refus nommé, rien n’est lu', (_name, content) => {
     expect(() => parseWhiteboardBytes(typeof content === 'string' ? bytes(content) : content)).toThrowError(/^Schéma refusé : le fichier n’est pas un schéma lisible \(JSON attendu\)\.$/);
+  });
+
+  it('JSON bien formé dont un libellé porte l’octet 0xFF : refusé, jamais lu « au mieux » (décodage UTF-8 strict ; relance 1, m2)', () => {
+    const text = JSON.stringify(board([node({ label: 'A\u0001B' })]));
+    const content = bytes(text);
+    const at = content.indexOf(0x5c); // la barre de `\u0001`, seule barre oblique inverse du texte
+    expect(text.slice(at, at + 6)).toBe('\\u0001');
+    // `"A\xffB"` en octets : les six octets de `\u0001` remplacés par le seul octet 0xFF.
+    const hostile = new Uint8Array([...content.subarray(0, at), 0xff, ...content.subarray(at + 6)]);
+    expect(Array.from(hostile.subarray(at - 2, at + 3))).toEqual([0x22, 0x41, 0xff, 0x42, 0x22]);
+    expect(() => parseWhiteboardBytes(hostile)).toThrowError(/^Schéma refusé : le fichier n’est pas un schéma lisible \(JSON attendu\)\.$/);
+    // Le même fichier, l'octet remplacé par une lettre : lu. Seul l'octet hors UTF-8 fait le refus.
+    const sane = Uint8Array.from(hostile, (v) => (v === 0xff ? 0x43 : v));
+    expect(parseWhiteboardBytes(sane).nodes[0]!.label).toBe('ACB');
   });
 
   it('points imbriqués (listes dans la liste) : refusés sans épuiser la pile', () => {
