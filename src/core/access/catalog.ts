@@ -474,7 +474,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'finance.capacities': r('Lire les capacités du projet', 'finance', project()),
   'finance.setCapacity': w('Modifier une capacité du projet', 'finance', project()),
   // --- BAO-8
-  'finance.exportBudget': r('Exporter le budget (exige aussi « Lire le budget »)', 'finance', project()),
+  'finance.exportBudget': r('Exporter le budget (exige aussi « Lire le budget » ; avec l’historique des dépassements, « Lire l’historique » des lignes)', 'finance', project()),
   // --- fin BAO-8
   /* Chantier BAO-10 — Marchés et achats : lectures seules, groupe « Budget et charge » (après les blocs de BAO-8 et BAO-24). */
   'procurement.config': r('Lire la configuration des marchés et achats', 'finance', project()),
