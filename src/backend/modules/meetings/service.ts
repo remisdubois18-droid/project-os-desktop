@@ -1436,9 +1436,10 @@ export class MeetingService {
         this.s.actor.name,
       );
       const existing = this.draft(meetingId);
-      // Section réservée des sondages (SONDAGES-REUNIONS, accord SR-D1) : posée par un geste, elle est remise telle quelle en fin.
+      // Section réservée des sondages (SONDAGES-REUNIONS, accord SR-D1) : posée par un geste, elle est remise telle quelle en fin,
+      // sauf si son texte a été vidé (relance 1, SR-D9 : vider la section la retire).
       const surveysSection = existing?.sections.find((x) => x.key === SURVEYS_SECTION_KEY);
-      if (surveysSection) sections.push(surveysSection);
+      if (surveysSection && surveysSection.body.trim() !== '') sections.push(surveysSection);
       if (existing) {
         this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
         this.s.db.run(
@@ -1504,9 +1505,15 @@ export class MeetingService {
       const addSurveys = absent.includes(SURVEYS_SECTION_KEY);
       const unknown = absent.filter((k) => k !== SURVEYS_SECTION_KEY);
       if (unknown.length) throw new PosError('VALIDATION', `Section inconnue : ${unknown.join(', ')}.`);
-      if (addSurveys && draft.rev !== params.rev) {
+      // Relance 1 (SR-D9) : proposée vide alors qu'elle est absente, il n'y a rien à ajouter — effet déjà tenu, pas un `CONFLICT`.
+      if (addSurveys && draft.rev !== params.rev && bodies.get(SURVEYS_SECTION_KEY)!.trim() !== '') {
         throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
       }
+      // Relance 1 (SR-D9) : vider la section « Sondages » la retire. Au rejeu, le texte retenu par l'origine ne la porte plus :
+      // elle n'est retirée ici que si l'édition d'origine la proposait vide (geste explicite, jamais déduit d'une simple absence).
+      const surveysEmptiedAtOrigin =
+        this.s.callInfo().replayed && params.mergedSections !== undefined && !bodies.has(SURVEYS_SECTION_KEY) && params.sections.some((s) => s.key === SURVEYS_SECTION_KEY && s.body.trim() === '');
+      const keepsSurveys = (s: MinutesSection): boolean => s.key !== SURVEYS_SECTION_KEY || (s.body.trim() !== '' && !surveysEmptiedAtOrigin);
       let sections: MinutesSection[];
       let merged: { baseRev: number; ontoRev: number } | null = null;
       if (draft.rev === params.rev) {
@@ -1516,7 +1523,7 @@ export class MeetingService {
         // Rejeu : jamais une nouvelle fusion — le texte transporté se pose tel quel quand la révision
         // concorde ; divergée, il ne s'applique que si le brouillon porte déjà ce contenu (même effet
         // obtenu autrement), sinon `CONFLICT` — présenté au poste, jamais d'écrasement silencieux.
-        const replayed = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+        const replayed = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s)).filter(keepsSurveys);
         if (JSON.stringify(replayed) !== JSON.stringify(draft.sections)) {
           throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
         }
@@ -1553,6 +1560,7 @@ export class MeetingService {
         sections = draft.sections.map((s) => ({ ...s, body: mergedBody.get(s.key) ?? s.body }));
         merged = { baseRev, ontoRev: draft.rev };
       }
+      sections = sections.filter(keepsSurveys);
       if (JSON.stringify(sections) === JSON.stringify(draft.sections)) return draft;
       this.rememberMinutesBase(params.meetingId, draft.rev, draft.sections);
       this.s.db.run(
@@ -1664,16 +1672,17 @@ export class MeetingService {
       attachments: this.attachments(meetingId),
       produced: this.produced(c),
       // Q-1 : la copie d'un invité ne porte jamais de transcription — un brouillon qui reprend du texte parlé ou un résumé
-      // n'est pas remis (les versions publiées le sont, inchangées).
-      minutesDraft: draft && this.draftCarriesSpoken(meetingId, draft) ? null : draft,
+      // n'est pas remis (les versions publiées le sont, inchangées). Même règle pour la section « Sondages » (réponse du
+      // propriétaire, D-272 : « Rien avant la publication ») : tant qu'elle porte un texte, le brouillon n'est pas remis.
+      minutesDraft: draft && this.draftWithheldFromGuest(meetingId, draft) ? null : draft,
       minutesVersions: this.versions(meetingId),
       computedAt: this.s.now(),
     });
   }
 
-  private draftCarriesSpoken(meetingId: string, draft: MinutesDraft): boolean {
+  private draftWithheldFromGuest(meetingId: string, draft: MinutesDraft): boolean {
     if (this.choiceRow(meetingId)?.drafted_spoken === 1) return true;
-    return draft.sections.some((x) => (x.key === SPOKEN_SECTION_KEY || x.key === AI_SUMMARY_SECTION_KEY) && x.body.trim() !== '');
+    return draft.sections.some((x) => (x.key === SPOKEN_SECTION_KEY || x.key === AI_SUMMARY_SECTION_KEY || x.key === SURVEYS_SECTION_KEY) && x.body.trim() !== '');
   }
 
   /**
