@@ -532,16 +532,36 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   au tour du contrat ; ordre avec BAO-16-D4).
 - **TB-D7** — à SAV : export anonymisé d'un tableau blanc qui porte des images (les retirer, ou le dire à l'écran de
   sauvegarde et au guide) ; en attendant, limite écrite au guide.
-- **TB-D8** (session, 2026-11-26) — à l'étape TB-3, dans le passage déjà prévu sur `src/core/diagrams/model.ts` : exporter
-  les aides privées `strict`, `id`, `label`, `coord`, `size`, `refusal` et les motifs `ITEM_ID_PATTERN` et `CONTROL`, pour que
-  `whiteboard-model.ts` les importe au lieu de les réécrire (TB-1 les a réécrites à l'identique, faute de passage). Sans
-  effet sur le contenu admis.
+- **TB-D8** (session, 2026-11-26 ; texte corrigé à la relance 1, m5) — à l'étape TB-3 : partager les aides privées de
+  `src/core/diagrams/model.ts` que `whiteboard-model.ts` a réécrites à l'identique, faute de passage : `strict`, `id`, `coord`,
+  `size`, `refusal`, `newerFormatIn`, `tooBig` et les motifs `ITEM_ID_PATTERN` et `CONTROL`. **`label` n'en fait pas partie** :
+  `whiteboard-model.ts` ne l'a pas recopiée mais réécrite en `labelProblem` (l. 81-85 : mêmes deux messages, rendus en texte
+  parce que la règle d'un élément dépend de sa forme — une note suit `noteTextProblem`) ; à TB-3, soit `label` est bâtie sur une
+  aide commune qui rend le message, soit les deux écritures restent et l'essai de parité `tableau-blanc-r1-parite` les garde.
+  Lieu (réponse de la coordination, point 10 de la relance 1) : un fichier interne non réexporté de la zone SCHEMAS, pas un
+  export de `model.ts`. Sans effet sur le contenu admis.
 - **TB-D9** (session, 2026-11-26) — zone SCHEMAS, `src/core/diagrams/svg-writer.ts` : exporter aussi les mesures `LINE_HEIGHT`
   (l. 32), `CHAR_W` (l. 34) et `MARGIN` (l. 35), que `whiteboard-svg.ts` a dû réécrire en constantes locales (le passage de
   TB-2 ne porte que sur cinq aides) ; le mot `export` seul, à poser en TB-3 avec le renvoi de `diagramSvg`.
 - **TB-D5, complément** (session, 2026-11-26) — relevé fait (journal TB-1) : l'union casse 107 lignes de types, dont
   `ProcedureControls.tsx` et six fichiers d'essais `schemas-*` absents de la liste des passages ; proposition d'un type
   d'union à part, `DiagramModel` restant étroit (journal TB-1).
+- **TB-D5, second complément** (session, relance 1, 2026-11-26) — voie « union à part » essayée sur copie locale (journal de la
+  relance 1) : 5 erreurs de types si les quatre points d'entrée qui renvoient sont élargis, 18 s'ils ne le sont pas, contre 107
+  pour l'union directe ; les lignes attendues par la relecture sont corrigées au journal. Reste à écrire dans les passages de
+  TB-3 : `diagram-store.ts` l. 58 et le type de sortie du contrat, `model-ops.ts` l. 36, `emptyDiagram` (`model.ts` l. 283),
+  `tests/unit/schemas-t1-ecrivains.test.ts` l. 229.
+- **TB-D10** (session, relance 1, 2026-11-26) — **temps de dessin restant après B1.** La borne de la relance tient son cas
+  (1 900 notes de largeur 20 : 21,95 s → 2,38 s, mesuré), mais le pire cas de taille trouvé (2 000 notes de 123 lignes de 12 ou
+  13 signes) demande encore **4,2 à 5,7 s** de calcul synchrone à `whiteboardSvg` : pour une note haute, la borne
+  `(L + 1) × (maxLines + 1)` dépasse les 2 000 signes de la note, donc rien n'est tronqué, et `wrapLabel` (`svg-writer.ts`
+  l. 68-85) recopie le reste du mot à chaque coupe (`signs(candidate)`, `splitSigns`). Proposition, non tranchée : rendre
+  `wrapLabel` linéaire (travail sur la liste des signes, sortie identique, gardée par l'empreinte de l'essai TB-2) dans un
+  passage de la zone SCHEMAS à TB-3 ; ou, sans passage, couper les mots longs dans `noteLines` avant `wrapLabel`. Sans effet
+  tant que rien n'est branché.
+- **TB-D11** (session, relance 1, 2026-11-26) — **côté du dessin.** Le pire cas de taille mesure 200 159 × 202 048 points (un
+  tracé à un coin, des notes à l'autre : positions à ±100 000) ; `DIAGRAM_PNG_LIMITS.maxSide` vaut 16 384. À traiter avec la
+  taille de 34 Mio à TB-3 et TB-6 (PNG, impression) : la relance 1 ne fait que le mesurer.
 
 ## Questions au propriétaire
 
@@ -919,3 +939,184 @@ vides gardées, P5 tracés oubliés, P6 sens de la flèche inversé.
 - Le PDF et le PNG d'un tableau blanc ne sont pas éprouvés (ils passent par l'impression et la fenêtre, TB-3 et TB-6).
 
 **Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5 (relevé fait), TB-D8, TB-D9.
+
+### 2026-11-26 — relance 1 de TB-1 et TB-2 (D-272) : B1, m1 à m6, parité CH-12, second relevé TB-D5
+
+**UC** : aucun UC clos (rien n'est branché, rien n'est exporté par `index.ts`) ; prépare UC-27 et UC-16 (TB-D3). Pas de TB-3.
+
+**Base et machine** [résultat vérifié] — `git log -1` au départ : `dd59752` (tête de `claude/orch-sauvegarde`), branche
+`claude/tableau-blanc`, arbre propre. Script de l'environnement : `node_modules` présent (320 entrées, Node 22.23.5) ;
+`node scripts/ensure-electron.mjs` → « Binaire d'Electron déjà prêt » ; `build/one/linux-x64` et `build/access` (deux `.jar`)
+présents ; `bwrap --version` → « bubblewrap 0.9.0 ».
+
+**Fichiers** (tous attribués par la relance) — modifiés : `src/core/diagrams/whiteboard-svg.ts`,
+`src/core/diagrams/whiteboard-simplify.ts`, `tests/unit/tableau-blanc-1-modele.test.ts`,
+`tests/unit/tableau-blanc-1-simplifier.test.ts`, `tests/fixtures/tableau-blanc/models.ts`, cette fiche (journal, demandes TB-D8
+corrigée, TB-D5 second complément, TB-D10, TB-D11) ; nouveaux : `tests/unit/tableau-blanc-r1-notes.test.ts`,
+`tests/unit/tableau-blanc-r1-parite.test.ts`, `tests/unit/tableau-blanc-r1-taille.test.ts`. `whiteboard-model.ts` : non modifié
+(m2 et m3 n'ajoutent que des essais). `git diff dd59752 --quiet -- model.ts svg-writer.ts index.ts` : inchangés ; aucun fichier
+de `src` hors `whiteboard-*` ne contient « whiteboard ». Poussé en trois fois (B1 ; essais m2 à m4 et parité ; taille), puis ce journal.
+
+**Point 1 — B1, dessin d'une note borné** [résultat vérifié]
+- Fait dans `noteLines` (`whiteboard-svg.ts`) : chaque ligne du texte a ses suites d'espaces réduites à une espace, puis est
+  tronquée à `(L + 1) × (maxLines + 1)` signes (`Array.from`), `L = max(4, ⌊maxChars⌋)` ; la suite de la fonction et le « … »
+  final sont inchangés ; le texte rangé n'est pas touché. Raison écrite en tête de la fonction : `maxLines` lignes portent au
+  plus `maxLines × (L + 1) + 1` signes (une espace de tête comprise), moins que la borne dès que `L ≥ 4` ; le mot tronqué tombe
+  donc toujours après la dernière ligne gardée.
+- Rouge d'abord, `npx vitest run tests/unit/tableau-blanc-r1-notes` avant la correction : « Test Files 1 failed (1) · Tests
+  7 failed | 20 passed (27) » ; les sept rouges sont ceux de la sonde, par exemple « AssertionError: expected 2000 to be 620 »
+  (cas de la relecture réduit à 20 notes), « expected 2000 to be less than or equal to 566 », « expected 1802 to be less than
+  or equal to 136 », « expected [ 1507 ] to deeply equal [ 8 ] ». Les vingt verts d'avant sont les comparaisons au dessin
+  d'avant (l'ancien code est égal à lui-même). Après : « Tests 27 passed (27) ».
+- (a) Sonde : `vi.mock` de `svg-writer` qui garde `wrapLabel` tel quel et relève le nombre de signes reçus à chaque appel ; cas
+  de la relecture (2 000 « x », `w: 20`, `h: 2000`) réduit à 20 notes : 20 appels de 620 signes exactement ; cinq autres formes
+  de note sous leur borne ; `ab` + 1 500 espaces + `cd ef` : un appel de 8 signes.
+- (b) Dessin identique à celui d'une copie de l'ancienne `noteLines` (gardée dans l'essai) : 17 cas nommés (largeur 20, les
+  deux suites d'espaces de la relance, espaces en tête et en fin, mots longs, signes hors du plan de base, texte à la borne),
+  quatre dessins écrits à la main, et un balayage sans hasard de 1 120 dessins (14 textes engendrés par une suite écrite dans
+  l'essai × 10 largeurs × 8 hauteurs), dont plus de 200 passent par la troncature (compté par l'essai).
+- Durée, mesurée hors essai (script jetable, non rangé) sur le cas complet de la relecture — 1 900 notes, fichier de
+  3 937 290 octets : `whiteboardSvg` **21 952 ms avant, 2 380 ms après**, SVG de 9 201 825 octets des deux côtés
+  (`encodeWhiteboard` : 55 et 64 ms). La relecture avait mesuré 25,7 s sur sa machine.
+- **Limite** : la borne ne lève pas tout le coût. Voir la demande TB-D10 (4,2 à 5,7 s sur le pire cas de taille).
+
+**Point 2 — m1, taille du SVG** [résultat vérifié ; borne mesurée, non démontrée]
+- Aucune ligne de note n'est coupée. Constante commentée `WHITEBOARD_SVG_MAX_BYTES = 34 × 1024 × 1024` dans
+  `whiteboard-svg.ts` (exportée par ce fichier seulement) ; rien ne refuse un SVG plus grand.
+- Pire cas trouvé (`worstCaseSvgWhiteboard`, `tests/fixtures/tableau-blanc/models.ts`), fichier admis de 4 194 292 octets
+  (12 de moins que 4 Mio) : 2 000 notes hautes de 2 000, remplies de « & », 1 468 à lignes de 13 signes et 532 à lignes de
+  12 (toutes dessinent 123 lignes) ; 10 000 flèches à libellé de 56 « & » ; un tracé au coin opposé, pour des coordonnées
+  longues partout. **SVG : 34 795 616 octets = 33,18 Mio**, arrondi à 34.
+- Mesures qui y ont mené (script jetable, octets UTF-8 du SVG) : cas de la relecture (2 000 notes de 2 000 « & » en
+  `w: 2000`) 21 048 102 octets = 20,07 Mio ; 2 000 notes de 123 lignes de 16 signes 30 783 858 (29,36 Mio) ; avec 10 000
+  flèches à libellé, lignes de 12 signes 33 478 863 (31,93 Mio), de 13 signes 34 297 071 (32,71 Mio), de 14 signes 33 433 999 ;
+  coordonnées longues aux deux bouts des flèches et mélange 12/13 : 34 795 616. Les tracés et les pastilles de tâche rendent
+  moins d'octets écrits par octet rangé que le texte d'une note (2 000 tracés à la place de texte : 32 348 867 à 32 938 763
+  selon le cas) : ils n'entrent pas dans le pire cas.
+- Ce que la borne ne couvre pas : le titre donné par l'appelant (`options.title`, non borné par le modèle) ; un modèle validé
+  mais non écrit (un modèle de plus de 4 Mio passe `checkWhiteboard` et n'est refusé qu'à l'écriture) ; un arrangement
+  meilleur que je n'aurais pas trouvé (marge restante : 855 968 octets).
+- Rouge d'abord, `npx vitest run tests/unit/tableau-blanc-r1-taille` avant la constante : « Tests 2 failed | 1 passed (3) »
+  (« expected undefined to be 35651584 », « TypeError: expected value must be number or bigint, received "undefined" ») — rouge
+  de constante absente ; la preuve que l'essai mord est la mutation R2. Après : « Tests 3 passed (3) », environ 4,8 s (délai
+  d'essai du dépôt : 20 s ; aucun délai propre, aucune durée mesurée par l'essai).
+- **Renvoi à TB-3 et TB-6** : effet d'un SVG de 34 Mio, et d'un dessin de 200 159 × 202 048 points, sur le PNG
+  (`DIAGRAM_PNG_LIMITS.maxSide` : 16 384) et sur l'impression — demande TB-D11.
+
+**Point 3 — m2** [résultat vérifié] — essai ajouté (`tableau-blanc-1-modele`) : JSON bien formé d'un tableau blanc dont le
+libellé vaut `"A\xffB"` en octets (les octets autour sont contrôlés par l'essai), refus « le fichier n'est pas un schéma
+lisible » ; le même fichier avec une lettre à la place de l'octet est lu. Vert avec le code livré (c'est un trou d'essai, pas
+un défaut) : le rouge est celui de la mutation R3.
+
+**Point 4 — m3** [résultat vérifié] — essai ajouté : `schemaVersion: 2.5` → « Schéma refusé : Version de format inconnue : un
+tableau blanc s'écrit en version 2. », sans « plus récente », sans `details.newerFormat`. Vert avec le code livré ; rouge par R4.
+
+**Point 5 — m4** [résultat vérifié] — `simplifyPoints` refuse toute valeur dont la valeur absolue dépasse
+`DIAGRAM_LIMITS.coord`, sur l'entrée et avant l'arrondi, par le `refusal` existant (« Tracé refusé : point N : position hors
+des bornes (entre -100000 et 100000). »). Rouge d'abord, `npx vitest run tests/unit/tableau-blanc-1-modele
+tests/unit/tableau-blanc-1-simplifier` : « Test Files 1 failed | 1 passed (2) · Tests 1 failed | 112 passed (113) »,
+« AssertionError: expected [Function] to throw an error » ; après : « Tests 113 passed (113) ». Cas : ±100 000 admis ;
+`[0,0,1e6,1e6]`, `[0,0,1e308,1e308,5,5]`, `-1e308`, 100 000,04 et −100 000,04 refusés.
+
+**Point 6 — m5** [résultat vérifié pour (a)]
+- (a) En-tête de `whiteboard-svg.ts` restreint aux seuls points. **Écart avec le constat de la relecture**, observé en appelant
+  l'écrivain sur des modèles non validés (les cinq formes) : une taille en chaîne, un libellé qui n'est pas un texte et une
+  couleur hors liste lèvent bien une erreur (« Invalid array length », « node.label.trim is not a function », « Cannot read
+  properties of undefined »), mais une **position** en chaîne ne lève rien : elle donne un document absurde (`width="NaN"`, la
+  chaîne échappée dans `x="&quot;/&gt;&lt;script&gt;…"`), sans balise ni attribut ajouté. L'en-tête dit ce qui est observé.
+- (b) Demande TB-D8 réécrite : `label` retirée de la liste et expliquée (`labelProblem`), `newerFormatIn` et `tooBig` ajoutées.
+
+**Point 7 — parité CH-12** [résultat vérifié] — `tests/unit/tableau-blanc-r1-parite.test.ts`, vert dès l'écriture (les deux
+côtés sont égaux aujourd'hui ; le rouge est celui de R6 et R7) : « Tests 34 passed (34) ».
+- Messages : 22 défauts présentés à `checkDiagram` (nœud d'une carte d'idées) et à `checkWhiteboard` (rectangle) —
+  identifiant hostile, trop long ou non textuel ; position `NaN`, infinie, en chaîne, hors borne ; taille hors borne ou non
+  finie ; caractère de contrôle, saut de ligne, séparateur Unicode, 301 caractères, libellé non textuel ; identifiant de tâche
+  hostile, avec espace, de 65 signes, non textuel ; couleur hors liste ; champ inconnu — même message une fois « Schéma
+  refusé : Nœud » / « Schéma refusé : Élément » retiré, **et** égal au texte écrit à la main dans l'essai. Cinq défauts de
+  flèche de même (« Lien » / « Flèche »).
+- Écarts voulus, nommés par l'essai : (1) note — « Note : caractère de contrôle refusé. », saut de ligne admis, borne de
+  2 000 signes au lieu de 300 caractères (D-263) ; (2) refus de structure — « Élément « a » en double. » contre « Nœud « a » en
+  double. » (le tableau blanc parle d'éléments et de flèches). Non comparés, parce que sans équivalent : messages de version
+  (« un tableau blanc s'écrit en version 2 »), de sorte, de forme (« rectangle, ellipse, losange, note ou texte attendu »), des
+  tracés et de « seule une note peut désigner une tâche ».
+- Mesures : `MARGIN` par le cadre et le coin du premier élément ; `CHAR_W` et `LINE_HEIGHT` par le fond du libellé d'une
+  flèche (206 × 36 pour deux lignes dont la plus longue a 28 signes), le trait, la pointe et les trois `<text>` écrits à
+  l'identique des deux côtés ; `CHAR_W` par la coupe d'un libellé de 300 signes pour chaque largeur de 20 à 2 000 ;
+  `LINE_HEIGHT` par le nombre de lignes dessinées pour chaque hauteur de 20 à 2 000. **Écart à la lettre de la fiche** :
+  `LINE_HEIGHT` est lu sur un **rectangle**, pas sur une note — la note retire `NOTE_PADDING`, qui n'a pas d'équivalent dans
+  `svg-writer.ts` ; les trois mesures sont toutes lisibles par un cas rendu.
+
+**Point 8 — m6** : sorties réelles de vitest gardées ci-dessus pour chaque rouge de cette relance.
+
+**Point 9 — TB-D5, second relevé** [résultat vérifié] — copie locale **non poussée**, remise à l'état poussé ensuite
+(`git checkout --` des quatre fichiers ; `git status --short` : rien ; `git diff --quiet` : code 0). Les deux `tsc` lancés
+séparément (`npx tsc -p tsconfig.node.json`, puis `-p tsconfig.web.json`).
+- Essai : dans `model.ts`, `AnyDiagramModel = DiagramModel | WhiteboardModel` ; `checkDiagram`, `parseDiagramBytes`,
+  `encodeDiagram` et le type de `diagramModelSchema` rendent l'union ; `DiagramModel` et `DIAGRAM_KINDS` inchangés.
+- **Variante A** — les quatre points d'entrée qui renvoient acceptent l'union et renvoient sur `kind === 'whiteboard'`
+  (`diagramSvg`, `outlineEntries`, `diagramOutline`, `diagramBounds`) : projet « node » **3 erreurs**, projet « web »
+  **2 erreurs** — `src/backend/modules/documents/diagram-store.ts` l. 58 (le champ `model` du résultat, typé par le contrat) ;
+  `src/core/diagrams/model.ts` l. 283 (`emptyDiagram` rend le résultat de `checkDiagram` ; l. 287 de la copie d'essai, vue par
+  les deux projets) ; `tests/unit/schemas-t1-ecrivains.test.ts` l. 229 (`diagramToVsdxGraph` reçoit l'union) ;
+  `src/renderer/features/diagrams/model-ops.ts` l. 36.
+- **Variante B** — les points d'entrée gardés étroits : « node » **14 erreurs**, « web » **4** — les mêmes, plus
+  `service.ts` l. 3239 et 3684 (`diagramOutline(encoded.model)`), `src/core/documents/print-html.ts` l. 176 et 178 (vues par
+  les deux projets), `tests/unit/schemas-t1-ecrivains.test.ts` l. 76, 96, 104, 106, 175, 190, et
+  `tests/unit/tableau-blanc-r1-parite.test.ts` l. 115 (l'essai de cette relance).
+- **Lignes attendues par la relecture, corrigées** : `service.ts` l. 3237 et 3682, `diagram-store.ts` l. 49 et `print-html.ts`
+  l. 174 sont les lignes d'**appel** ; l'erreur tombe là où l'union est consommée (l. 3239, 3684, 58, 176 et 178), et
+  seulement en variante B pour `service.ts` et `print-html.ts`. `model-ops.ts` l. 36 : confirmée. `documents.ts` l. 844 et
+  855 (`content: diagramModelSchema`) : **aucune erreur** dans les deux variantes — le type du contenu s'élargit sans bruit,
+  le service recevant `content: unknown`.
+- Ce que le relevé ne dit pas : il ne compte que les erreurs de types. En variante A, `print-html.ts` l. 174-178 et
+  `service.ts` l. 3237-3239 et 3682-3684 compilent **sans qu'une ligne y soit relue** ; les branches qui lisent `kind` sur un
+  `DiagramModel` étroit restent protégées par le compilateur (c'est l'intérêt de la voie), mais toute branche écrite sur
+  l'union devra nommer le tableau blanc. Essai de types seulement : rien n'a été exécuté sur cette copie.
+
+**Point 10** — rien à faire (réponse de la coordination pour TB-3) ; repris dans le texte de TB-D8.
+
+**Point 11 — R-TB4** [résultat vérifié] — `tests/unit/tableau-blanc-1-simplifier.test.ts` : la borne de durée
+(`toBeLessThan(5000)`) et l'horloge sont **retirées** ; l'essai du zigzag exige maintenant que les 10 000 points soient rendus
+tels quels (`toEqual(zigzag)`), ce qui prouve la fin et la pile explicite. Pas de compte d'opérations : il aurait fallu une
+sonde dans le produit. Plus aucune mesure de durée dans les essais `tableau-blanc-*` (`grep -n "Date.now\|performance.now"
+tests/unit/tableau-blanc-*.test.ts` : aucune ligne).
+
+**Mutations** [résultat vérifié] — une à la fois, par script, source rétablie après chacune (`git status --short` vide à la
+fin), un seul vitest à la fois. Toutes tuées :
+- R1 troncature retirée → `tableau-blanc-r1-notes` : « Tests 6 failed | 21 passed (27) », « expected 2000 to be 620 » (sonde).
+- R1b largeur `⌊maxChars⌋` au lieu de `L` → « 8 failed | 19 passed (27) », dont « le dessin est celui d'avant la borne >
+  largeur 20, mot de 2 000 signes, haute » (comparaison à l'ancienne sortie) et la sonde (« expected 124 to be 620 »).
+- R1c (ajoutée) suites d'espaces non réduites → « 7 failed | 20 passed (27) », « expected [ 208 ] to deeply equal [ 8 ] ».
+- R2 chaque ligne d'une note écrite deux fois → `tableau-blanc-r1-taille` : « 1 failed | 2 passed (3) », « expected 61036436
+  to be less than or equal to 35651584 ».
+- R2b (ajoutée) le même doublement sur le seul chemin d'une note coupée par sa hauteur : **survit à l'essai de taille** (le
+  pire cas remplit ses 123 lignes sans être coupé) ; tuée par `tableau-blanc-r1-notes` : « 13 failed | 14 passed (27) ».
+- R3 `{ fatal: true }` retiré → `tableau-blanc-1-modele` : « 1 failed | 94 passed (95) », essai de l'octet 0xFF.
+- R4 `Number.isInteger` retiré → « 1 failed | 94 passed (95) », essai de la version 2,5.
+- R5 garde de m4 retirée → `tableau-blanc-1-simplifier` : « 1 failed | 17 passed (18) ».
+- R6 un message de `checkWhiteboard` changé, cinq fois (identifiant, position, taille, libellé, identifiant de tâche) →
+  `tableau-blanc-r1-parite` : 3, 2, 2, 4 et 3 essais rouges sur 34 ; R6f (ajoutée) motif de l'identifiant de tâche élargi à
+  65 signes (la règle, pas le message) : 1 rouge.
+- R7 chacune des trois mesures, une à une → `tableau-blanc-r1-parite` : `LINE_HEIGHT` 17 : 3 rouges ; `CHAR_W` 8 : 2 ;
+  `MARGIN` 25 : 4 (« expected [ 230, 110 ] to deeply equal [ 228, 108 ] ») ; et deux écarts fins ajoutés : `LINE_HEIGHT`
+  16,001 : 1 rouge (« hauteur 40 ») ; `CHAR_W` 7,001 : 2.
+
+**Vérifications finales** [résultat vérifié]
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. », code 0.
+- `npx vitest run tests/unit/tableau-blanc-` : « Test Files 7 passed (7) · Tests 229 passed (229) ».
+- `npx vitest run tests/unit/schemas- tests/unit-web/schemas- tests/integration/schemas- tests/unit/tableau-blanc-
+  tests/unit/onglets-projet-garde` : « Test Files 29 passed (29) · Tests 496 passed (496) ».
+- Non lancés : `npm test` en entier, `node scripts/build.mjs`, tout e2e, `npm run licenses` (aucun fichier livré dans le produit
+  assemblé n'a changé de comportement branché ; aucune dépendance ajoutée). **Aucune preuve sur le produit assemblé** : rien
+  n'est branché.
+
+**Limites.**
+- Temps de dessin : borné pour le cas de B1, pas pour toute entrée admise (TB-D10).
+- Taille : 34 Mio est une mesure sur le pire cas trouvé, pas un maximum démontré ; l'essai de taille dure près de 5 s.
+- L'essai de parité compare une carte d'idées et un rectangle ; la procédure (`shape`, couloirs) n'y est pas présentée : ses
+  messages viennent des mêmes aides de `model.ts`, mais ce n'est pas éprouvé ici.
+- La sonde de B1 passe par `vi.mock` du module `svg-writer` : si `noteLines` cessait d'appeler `wrapLabel` par cet import
+  (TB-3 déplace les aides), l'essai « cas de la relecture » deviendrait rouge (20 appels attendus), ce qui est voulu.
+
+**Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5 (deux relevés faits), TB-D8, TB-D9,
+TB-D10, TB-D11.
