@@ -3,7 +3,8 @@
  * d'extension `meetingPanels` : aucun fichier des réunions n'est touché.
  *
  * - sondages rattachés à la réunion, « Nouveau sondage pour cette réunion » (modèles neutres) ; ouvrir, tenir l'urne, recopier
- *   et clore restent dans l'onglet « Sondages » : rien n'y est réécrit ici ;
+ *   et clore restent dans l'onglet « Sondages » : rien n'y est réécrit ici. Les fenêtres « Nouveau sondage » et « Saisir une
+ *   réponse » sont celles de l'onglet (`NewSurveyDialog`, `EntryForm` : une seule forme, relance 1) ;
  * - **sondage nominatif** : les participants présents sont proposés comme répondants ; « a répondu / pas encore » n'est montré
  *   qu'à qui peut lire les réponses une à une ;
  * - **sondage anonyme** : aucun nom, aucune liste de présents, aucun décompte — rien ne rapproche des présents et des bulletins ;
@@ -13,21 +14,14 @@
  *
  * Droits : toute lecture passe par `callIfAllowed` (jamais un appel « pour voir », qui inscrirait un refus au Journal).
  */
-import { useContext, useId, useState, type FormEvent } from 'react';
+import { useContext, useState } from 'react';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import type { Survey, SurveyListEntry, SurveyResponse } from '../../../core/contracts/api/surveys';
 import { toIsoDate } from '../../../core/domain/dates';
-import { sameName } from '../../../core/domain/workcal-resolve';
 import { SURVEYS_SECTION_KEY } from '../../../core/meetings/minutes';
 import {
-  SURVEY_MIN_THRESHOLD,
   SURVEY_MODE_LABELS,
-  SURVEY_MODES,
   SURVEY_STATE_LABELS,
-  SURVEY_TEMPLATES,
-  checkAnswers,
-  effectiveThreshold,
-  fromTemplate,
   presentRespondents,
   surveyMinutesText,
   type NamedMinutesResponse,
@@ -42,10 +36,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import type { MeetingPanelContext } from '../types';
-import { AnonymityNotice } from './AnonymityNotice';
-import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
-import { sendWithDuplicateChoice } from './duplicate';
-import { NAMED_ENTRY_NOTE, SEND_CANCELLED, THRESHOLD_HINT } from './messages';
+import { EntryForm, NewSurveyDialog } from './SurveysTab';
 
 export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synthèse d’un sondage se font dans l’onglet « Sondages » du projet.';
 export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, et rien n’indique qui s’est exprimé. L’urne, la recopie d’un bulletin et la clôture se font dans l’onglet « Sondages ».';
@@ -53,9 +44,12 @@ export const NO_DRAFT_NOTE = 'Pour ajouter la synthèse de ce sondage au compte 
 export const NO_PRESENT_NOTE = 'Aucun participant n’est noté présent à cette réunion : la saisie d’une réponse reste possible sous un nom libre.';
 export const UNREADABLE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est ajouté.';
 
-/** Avertissement de l'aperçu : où part le compte rendu, dès le brouillon, et ce que le texte emporte. */
+/**
+ * Avertissement de l'aperçu : où part le compte rendu et ce que le texte emporte. Réponse du propriétaire (D-272) : « Rien avant
+ * la publication » — tant que la section « Sondages » est dans le brouillon, les invités ne reçoivent pas le brouillon.
+ */
 export const minutesWarning = (mode: SurveyMode): string =>
-  `Ce texte entrera dans le compte rendu de la réunion. Le compte rendu est remis tel quel aux invités de la réunion dès le brouillon ; une fois publié, il sort aussi en Word, en page web et par courriel. Les textes des commentaires en font partie, ${
+  `Ce texte entrera dans le compte rendu de la réunion. Tant que la section « Sondages » est dans le brouillon, les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word, en page web et par courriel. Les textes des commentaires en font partie, ${
     mode === 'named' ? 'avec le nom de leur auteur' : 'sans nom (un commentaire peut tout de même révéler son auteur par ce qu’il dit)'
   }. Vous pourrez corriger ce texte dans le brouillon avant de publier.`;
 
@@ -208,160 +202,34 @@ function LoadedCard({
 
 /* ------------------------------------------------------------------ fenêtres */
 
-/** « Nouveau sondage pour cette réunion » : un modèle neutre, un mode ; le brouillon se règle ensuite dans l'onglet « Sondages ». */
-function NewMeetingSurveyDialog({ projectId, meetingId, onClose, onCreated }: { projectId: string; meetingId: string; onClose: () => void; onCreated: (s: Survey) => void }) {
-  const id = useId();
-  const [template, setTemplate] = useState<string>(SURVEY_TEMPLATES[0]!.key);
-  const [mode, setMode] = useState<SurveyMode>('named');
-  const [threshold, setThreshold] = useState<number>(SURVEY_MIN_THRESHOLD);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const create = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      onCreated(await call('survey.create', { projectId, meetingId, mode, questionnaire: fromTemplate(template), ...(mode === 'anonymous' ? { threshold: effectiveThreshold(threshold) } : {}) }));
-    } catch (e) {
-      setError(toApiError(e));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      title="Nouveau sondage pour cette réunion"
-      onClose={onClose}
-      wide
-      footer={
-        <>
-          <Button variant="primary" disabled={busy} onClick={() => void create()}>
-            Créer le brouillon
-          </Button>
-          <Button onClick={onClose}>Ne rien créer</Button>
-        </>
-      }
-    >
-      <fieldset className="survey-templates" data-survey="modeles">
-        <legend>Modèle de départ</legend>
-        {SURVEY_TEMPLATES.map((t) => (
-          <label key={t.key} className="survey-template">
-            <input type="radio" name={`${id}-template`} value={t.key} checked={template === t.key} onChange={() => setTemplate(t.key)} data-autofocus={t.key === SURVEY_TEMPLATES[0]!.key || undefined} />
-            <span>
-              <strong>{t.label}</strong>
-              <span className="small muted"> — {t.description}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="survey-modes" data-survey="modes">
-        <legend>Mode</legend>
-        {SURVEY_MODES.map((m) => (
-          <label key={m} className="checkbox">
-            <input type="radio" name={`${id}-mode`} value={m} checked={mode === m} onChange={() => setMode(m)} />
-            {SURVEY_MODE_LABELS[m]}
-          </label>
-        ))}
-        <p className="small muted">Nominatif : chaque réponse porte le nom du répondant, et les participants présents sont proposés. Anonyme : aucun nom, réponses par l’urne, synthèse après la clôture seulement.</p>
-      </fieldset>
-      {mode === 'anonymous' && (
-        <>
-          <div className="form-field">
-            <label htmlFor={`${id}-threshold`}>Seuil d’anonymat</label>
-            <input id={`${id}-threshold`} type="number" min={SURVEY_MIN_THRESHOLD} step={1} value={threshold} aria-describedby={`${id}-threshold-hint`} onChange={(e) => setThreshold(Number(e.target.value) || SURVEY_MIN_THRESHOLD)} />
-            <div className="hint" id={`${id}-threshold-hint`}>
-              {THRESHOLD_HINT}
-            </div>
-          </div>
-          <AnonymityNotice />
-        </>
-      )}
-      <p className="small muted" role="note">
-        {TAB_NOTE}
-      </p>
-      <ErrorBanner error={error} />
-    </Modal>
-  );
+/**
+ * « Nouveau sondage pour cette réunion » : la fenêtre de l'onglet « Sondages » (une seule forme, règle CH-12), avec la réunion,
+ * son titre et une phrase de note.
+ */
+export function MeetingNewSurveyDialog({ projectId, meetingId, onClose, onCreated }: { projectId: string; meetingId: string; onClose: () => void; onCreated: (s: Survey) => void }) {
+  return <NewSurveyDialog projectId={projectId} meetingId={meetingId} title="Nouveau sondage pour cette réunion" note={TAB_NOTE} onClose={onClose} onCreated={onCreated} />;
 }
 
-/** Saisie d'une réponse nominative, un présent proposé : son compte relié est transmis tant que le nom reste le sien. */
-function PresentEntryDialog({ projectId, surveyId, present, onClose }: { projectId: string; surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
-  const id = useId();
-  const toast = useToast();
+/**
+ * Saisie d'une réponse nominative : le formulaire de l'onglet « Sondages » (une seule forme), avec le présent proposé au
+ * départ. Son compte relié n'est transmis que si le nom saisi reste le sien (règle tenue par le formulaire).
+ */
+export function MeetingEntryBody({ survey, present, onRecorded }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void }) {
+  return <EntryForm survey={survey} start={present ? { name: present.name, accountId: present.accountId } : null} onRecorded={onRecorded} />;
+}
+
+function MeetingEntryDialog({ projectId, surveyId, present, onClose }: { projectId: string; surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
   const detail = useQuery(() => callIfAllowed('survey.get', { id: surveyId }, projectId), [surveyId]);
-  const [name, setName] = useState(present?.name ?? '');
-  const [values, setValues] = useState<Answers>({});
-  const [issues, setIssues] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
   const survey = detail.data ?? null;
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy || !survey) return;
-    const checked = checkAnswers(survey.questions, values);
-    if (checked.issues.length) {
-      setIssues(issuesByPath(checked.issues));
-      setError('Certaines réponses sont à compléter ou à corriger.');
-      return;
-    }
-    if (name.trim() === '') return setError('Le nom du répondant est obligatoire.');
-    // Le compte relié du présent n'est transmis que si le nom saisi est resté le sien.
-    const accountId = present && present.accountId !== null && sameName(present.name, name) ? present.accountId : null;
-    setBusy(true);
-    setError(null);
-    setCancelled(false);
-    try {
-      const sent = await sendWithDuplicateChoice((onDuplicate) =>
-        call('survey.answer', { surveyId: survey.id, respondentName: name, ...(accountId ? { respondentAccountId: accountId } : {}), answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
-      );
-      if (sent === null) {
-        setCancelled(true);
-        return;
-      }
-      toast.success('Réponse enregistrée');
-      onClose();
-    } catch (err) {
-      const api = toApiError(err);
-      setIssues(issuesByPath(api.details));
-      setError(api.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <Modal title="Saisir une réponse" onClose={onClose} wide>
+    <Modal title="Saisir une réponse" onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien enregistrer</Button>}>
       {detail.loading && detail.data === undefined ? (
         <Spinner />
-      ) : !survey ? (
+      ) : !survey || survey.mode !== 'named' ? (
+        // Jamais un bulletin anonyme depuis une réunion : la recopie se fait dans l'onglet « Sondages ».
         <p className="small muted">Ce sondage ne vous est pas lisible.</p>
       ) : (
-        <form className="survey-entry" autoComplete="off" noValidate onSubmit={(e) => void submit(e)} data-survey="saisie-reunion">
-          <p className="small muted" role="note">
-            {NAMED_ENTRY_NOTE}
-          </p>
-          <div className="form-field">
-            <label htmlFor={`${id}-name`}>Nom du répondant</label>
-            <input id={`${id}-name`} type="text" autoComplete="off" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} data-autofocus={present ? undefined : true} />
-          </div>
-          <AnswerForm idPrefix={`${id}-q`} questions={survey.questions} layout={survey.layout} values={values} onChange={setValues} issues={issues} disabled={busy} />
-          {error && (
-            <p className="banner banner-error" role="alert">
-              {error}
-            </p>
-          )}
-          {cancelled && (
-            <p className="small muted" role="status" data-survey="envoi-annule">
-              {SEND_CANCELLED}
-            </p>
-          )}
-          <p className="survey-actions">
-            <Button variant="primary" type="submit" disabled={busy}>
-              Enregistrer cette réponse
-            </Button>
-            <Button onClick={onClose}>Ne rien enregistrer</Button>
-          </p>
-        </form>
+        <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} />
       )}
     </Modal>
   );
@@ -510,7 +378,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
         {TAB_NOTE}
       </p>
       {dialog?.kind === 'new' && (
-        <NewMeetingSurveyDialog
+        <MeetingNewSurveyDialog
           projectId={projectId}
           meetingId={meetingId}
           onClose={() => setDialog(null)}
@@ -520,7 +388,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
           }}
         />
       )}
-      {dialog?.kind === 'entry' && <PresentEntryDialog projectId={projectId} surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'entry' && <MeetingEntryDialog projectId={projectId} surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'add' && <AddToMinutesDialog projectId={projectId} meetingId={meetingId} surveyId={dialog.surveyId} onClose={() => setDialog(null)} />}
     </section>
   );

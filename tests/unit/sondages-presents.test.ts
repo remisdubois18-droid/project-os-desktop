@@ -3,7 +3,7 @@
  * présents d'une réunion, a déjà une réponse. Rapprochement par le compte relié, sinon par la règle unique des noms (`sameName`).
  */
 import { describe, expect, it } from 'vitest';
-import { presentRespondents } from '../../src/core/surveys';
+import { presentRespondents, respondentAccountFor } from '../../src/core/surveys';
 
 const P = (name: string, attendance: 'unknown' | 'present' | 'excused' | 'absent', accountId: string | null = null) => ({ name, attendance, accountId });
 const R = (respondentName: string, respondentAccountId: string | null = null) => ({ respondentName, respondentAccountId });
@@ -34,5 +34,28 @@ describe('SONDAGES-REUNIONS — présents proposés comme répondants', () => {
 
   it('un nom vide ne rapproche rien', () => {
     expect(presentRespondents([P('', 'present')], [R('')])).toEqual([{ name: '', accountId: null, answered: false }]);
+  });
+});
+
+describe('SONDAGES-REUNIONS, relance 1 — compte relié transmis à la saisie', () => {
+  const bo = { name: 'Bo Présent', accountId: 'acc-bo' };
+
+  it('transmis tant que le nom saisi reste celui du présent (règle unique des noms)', () => {
+    expect(respondentAccountFor(bo, 'Bo Présent')).toBe('acc-bo');
+    expect(respondentAccountFor(bo, '  Bo Présent ')).toBe('acc-bo');
+  });
+
+  it('jamais transmis quand le nom saisi a changé : la réponse d’une autre personne ne porte pas le compte du présent', () => {
+    expect(respondentAccountFor(bo, 'Ana Présente')).toBeNull();
+    expect(respondentAccountFor(bo, 'Bo')).toBeNull();
+    expect(respondentAccountFor(bo, 'bo présent')).toBeNull();
+    expect(respondentAccountFor(bo, '')).toBeNull();
+  });
+
+  it('sans présent de départ, ou présent sans compte : aucun compte', () => {
+    expect(respondentAccountFor(null, 'Bo Présent')).toBeNull();
+    expect(respondentAccountFor(undefined, 'Bo Présent')).toBeNull();
+    expect(respondentAccountFor({ name: 'Bo Présent', accountId: null }, 'Bo Présent')).toBeNull();
+    expect(respondentAccountFor({ name: '', accountId: 'acc-vide' }, '')).toBeNull();
   });
 });

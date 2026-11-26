@@ -27,7 +27,8 @@
  *   (`survey.create { meetingId }`), lisible par l'appelant ; tout autre cas reçoit un seul refus, au même message. `meetingId`
  *   n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue), et le filtre
  *   `survey.list { meetingId }` ne s'applique qu'à une réunion lisible (sinon liste vide, sans refus). `survey.copy` ne garde pas
- *   le lien. Rien de cela ne touche un bulletin.
+ *   le lien. Rien de cela ne touche un bulletin. « Lisible » (relance 1, D-272) : la décision de lecture de l'objet (`items.get`)
+ *   **et** celle de `meetings.get` admettent l'appelant ; une seule des deux ne suffit pas.
  */
 import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
