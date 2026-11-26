@@ -441,3 +441,5 @@ Annonce P-6 : la session COORD-FUITES-D268 (relance 3, m3, passage borné CH-191
 (fichier de SEC, `SEC-2c`) : seulement le repli du port `access.historyModuleRule` (l. 836 et 862 ou voisines), désormais
 **fermé** (`CLOSED_HISTORY_MODULE_RULE`, fichier commun `src/core/access/history-module-rule.ts`) : sans règle inscrite, le Journal
 ne rend aucun événement soumis à la règle. Aucun rôle ni aucun droit changé. *(Orchestrateur, D-268.)*
+
+2026-11-26 — **Annonce d'ORCH (P-6) : passage borné CH-171 de BAO-8** (seconde moitié du portefeuille, reprise D-271) pour `src/backend/modules/access/service.ts`, **l. 2391 seulement** (sur `77a8e639d`), dans `filterPortfolioOverview` : le champ nouveau `paidOverrunKind` du budget d'une ligne du portefeuille remis à `null` à côté de `alerts: []`, pour un compte qui ne lit pas tous les éléments du projet ; aucune règle ni décision d'accès changée, aucune autre ligne. *(Orchestrateur, moment A, D-271.)*
