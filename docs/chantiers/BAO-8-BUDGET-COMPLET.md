@@ -1046,6 +1046,9 @@ CH-172), pour qu'elle soit lançable dès maintenant. Arbre lu : branche `moment
 cité y a été vérifié. COORD-FUITES-D268 est clos (moment C fait) : la condition d'origine est levée. *(Orchestrateur, moment A, D-271.)*
 Recalée le 2026-11-26 sur `7432db641` (relance 1 de 4d intégrée, fusionnée dans `moment-a-bao8-4bc` par `integ-g64`) : aucun fichier
 cité dans cette section n'a changé ; les numéros de ligne restent justes. *(Orchestrateur, moment A, D-271.)*
+Recalée le 2026-11-26 sur `80dc92e2b` après la relecture de niveau 3 de la reprise (« conforme avec réserves », aucune fuite) : réponse
+21 du propriétaire écrite (les deux sortes) ; `portfolio-bench.test.ts` ajouté à CH-236 (R1). Le contrat `portfolio.ts` (CH-172) reste
+écrit par la session de cette partie, seule à le toucher. *(Orchestrateur, moment A, D-271.)*
 
 - **Niveau 3, effort élevé** (CH-171 touche un filtre d'accès). **UC** : UC-21 (indicateurs du portefeuille), UC-18 en raccord. *(Orchestrateur, moment A, D-271.)*
 - **Constat** : *(Orchestrateur, moment A, D-271.)*
@@ -1072,12 +1075,13 @@ cité dans cette section n'a changé ; les numéros de ligne restent justes. *(O
     parmi les lignes comptées du projet (obligatoire l'emporte sur facultative), `null` sans alerte ; il **remplace** le booléen
     `paidOverrunToExplain`, jamais livré. *(Orchestrateur, moment A, D-271.)*
   - **Calcul (CH-180)** : `budgetIndicator` en tire `paidOverrunKind` des `BudgetLineLite.paidOverrun` (jamais du texte d'une alerte) ;
-    `overrun` et l'ordre des alertes inchangés ; égalité de `portfolio-bench.test.ts` gardée. *(Orchestrateur, moment A, D-271.)*
+    `overrun` et l'ordre des alertes inchangés ; égalité de `tests/integration/portfolio-bench.test.ts` gardée, son oracle recalé
+    par CH-236 (ci-dessous). *(Orchestrateur, moment A, D-271.)*
   - **Marque visible (CH-169)** : à côté de « Dépassement » (l. 258), une marque de classe `portfolio-flag-warning` selon
-    `b.paidOverrunKind` ; mention dans le libellé lu (l. 249). **Quelle sorte donne la marque : question 23 au propriétaire.**
-    Proposition de la coordination, appliquée en attendant la réponse : **les deux sortes**, mots de l'export du budget (`paidOverrunAlertLabel`) :
-    « Dépassement à expliquer » (`paid_overrun`), « Dépassement du commandé » (`paid_overrun_optional`) ; si la réponse est « seulement
-    la sorte obligatoire », seule la condition de la marque change (une ligne). Le filtre « Dépassement de budget » ne change pas. *(Orchestrateur, moment A, D-271.)*
+    `b.paidOverrunKind` ; mention dans le libellé lu (l. 249). **Règle du propriétaire (D-271, réponse 21, question 23 : « Les deux »)** :
+    **les deux sortes** portent une marque, mots de l'export du budget (`paidOverrunAlertLabel`) : « Dépassement à expliquer »
+    (`paid_overrun`), « Dépassement du commandé » (`paid_overrun_optional`) ; un dépassement déjà vu ou expliqué ne porte pas de
+    marque. Le filtre « Dépassement de budget » ne change pas. *(Orchestrateur, moment A, D-271.)*
   - **Filtre (CH-171), choix prudent de la coordination** : `paidOverrunKind` remis à `null` dans la même ligne que `alerts: []`
     (`access/service.ts` l. 2391), pour un compte qui ne lit pas tous les éléments du projet. La fuite que CH-171 devait fermer est
     déjà fermée en amont (calcul sur les éléments lus) ; ce qui reste est la cohérence avec les alertes vidées : sans elle, la marque
@@ -1103,6 +1107,13 @@ cité dans cette section n'a changé ; les numéros de ligne restent justes. *(O
     `tests/unit-web/ux-portefeuille-priorites.test.ts` (U, clos), `tests/integration/coord-d268-relance3-portefeuille.test.ts`
     (COORD), `tests/integration/sec2a-portefeuille-totaux.test.ts` (SEC-2a, clos) ; liste écrite au journal **avant** de les
     modifier ; `tests/unit/bao-16-portefeuille-document.test.ts` (BAO-16, actif) : demande au coordinateur, sans le modifier. *(Orchestrateur, moment A, D-271.)*
+    Ajout du 2026-11-26 (relecture de niveau 3 de la reprise, R1) : **`tests/integration/portfolio-bench.test.ts`** (EC-19, COORD,
+    CH-65) rougira **à coup sûr** : son oracle `oracleBudget` (l. 172-188 sur `80dc92e2b`) rend un `PortfolioBudget` sans le champ
+    nouveau, comparé par `toEqual` à `computeProjectRow` (l. 258). Seule modification permise : dans `oracleBudget`, ajouter
+    `paidOverrunKind`, tiré du `kind` des alertes de `computeBudget(...)` (`b.alerts`, déjà calculé l. 177) — `'paid_overrun'` si une
+    alerte porte ce `kind`, sinon `'paid_overrun_optional'` si une alerte porte celui-là, sinon `null` —, **jamais** de `BudgetLineLite`
+    ni de `budgetIndicator` : l'oracle reste un calcul à part, et l'égalité prouve la sorte. Toujours présent, `null` sans alerte, comme
+    dans `budgetIndicator`. Rien d'autre dans ce fichier. Titulaires de CH-236 : F, U, COORD (EC-19 et COORD-D268), SEC-2a, BAO-8. *(Orchestrateur, moment A, D-271.)*
   - Essais `bao8-*` de BAO-8 (nouveau `tests/integration/bao8-portefeuille-marque.test.ts`, `tests/unit-web/bao8-portefeuille-marque.test.ts`). *(Orchestrateur, moment A, D-271.)*
 - **Essais attendus (rouges d'abord)** : `paidOverrunKind` selon les sortes (une ligne facultative non vue : `paid_overrun_optional` ;
   une obligatoire et une facultative : `paid_overrun` ; vue ou expliquée : `null` ; marque posée puis dépassement nouveau : la sorte ;
@@ -1113,7 +1124,7 @@ cité dans cette section n'a changé ; les numéros de ligne restent justes. *(O
   (p3) `paidOverrunKind` non remis à `null` par le filtre (CH-171) ; (p4) marque pour un dépassement vu ou expliqué ; (p5) `overrun`
   rendu vrai par l'alerte `warning` ; (p6) marque d'après `alerts.length`. *(Orchestrateur, moment A, D-271.)*
 - **Dépendances** : relance 1 de 4a intégrée (CH-212) ; COORD-FUITES-D268 clos. Aucun fichier commun avec la relance 1 de 4d, 4b ni 4c
-  (tableau « Ordre et lancements en parallèle ») ; la marque elle-même attend la question 23 seulement pour sa condition. *(Orchestrateur, moment A, D-271.)*
+  (tableau « Ordre et lancements en parallèle ») ; question 23 répondue (D-271, réponse 21 : les deux sortes). *(Orchestrateur, moment A, D-271.)*
 
 #### Sous-étape 4b — budget complet et alerte réservée au droit des taux
 
@@ -1161,6 +1172,9 @@ fuite) ; la condition de départ de 4b est remplie. Depuis `77a8e639d`, parmi le
 bloc « Coût des ressources ») et le guide 06 (la section « Coût des ressources au budget » passe de la l. 273 à la l. 289, recalée
 ci-dessous) ; `budget-outlook.ts`, le contrat `finance.ts`, `finance/index.ts` et `access/service.ts` n'ont pas changé. Ses deux réserves
 sont ajoutées à 4b (même titulaire, mêmes fichiers) : point « Réserves de la relance 1 de 4d » ci-dessous. *(Orchestrateur, moment A, D-271.)*
+Recalée le 2026-11-26 sur `80dc92e2b` après la relecture de niveau 3 de la reprise (« conforme avec réserves », aucune fuite) : R2
+(contrat écrit par la coordination avant le lancement), R5 (textes exacts, tueur de (b6), essai d'écran, `complete` sans prévu) ; les
+numéros de ligne cités restent justes sur cette tête. *(Orchestrateur, moment A, D-271.)*
 
 - **Niveau 3, effort élevé** (inchangé : le budget complet et son alerte se calculent avec les taux des personnes). **UC** : UC-18. *(Orchestrateur, moment A, D-271.)*
 - **Constat** : *(Orchestrateur, moment A, D-271.)*
@@ -1178,7 +1192,9 @@ sont ajoutées à 4b (même titulaire, mêmes fichiers) : point « Réserves de 
   - **D24 et le libellé « des lignes »** : faits par la relance 1 de 4d (CH-234, `src/core/access/catalog.ts` l. 477) ; **4b n'y touche
     pas** : ni `catalog.ts`, ni le bouton d'export, ni `overrunHistory`. *(Orchestrateur, moment A, D-271.)*
 - **Ce que D-271 change pour 4b** : les mots seulement — « commandé », « payé », « Reste à commander » dans tout texte nouveau (balayage
-  de `tests/unit/bao8-mots-outil.test.ts`, qui fait rougir un mot ancien) ; l'alerte de 4b n'est **pas** une alerte de dépassement payé :
+  de `tests/unit/bao8-mots-outil.test.ts`, qui fait rougir un mot ancien ; correction du 2026-11-26, R5 : ce balayage ne lit **pas** les
+  textes des ressources, `withResourcesOutlook` n'y est pas appelé ; les textes de 4b sont gardés par les égalités exactes de
+  `bao8-ressources`, point « Textes exacts » ci-dessous) ; l'alerte de 4b n'est **pas** une alerte de dépassement payé :
   ni `kind`, ni sorte `paid_overrun`, ni marque, ni somme gardée ; elle ne va ni dans `summary.alerts`, ni au portefeuille, ni au tableau de
   bord. Rien de l'historique n'est touché (réponse 12). *(Orchestrateur, moment A, D-271.)*
 - **Ce qui reste à faire** (règles de D-269 et D-270, inchangées) : *(Orchestrateur, moment A, D-271.)*
@@ -1192,6 +1208,26 @@ sont ajoutées à 4b (même titulaire, mêmes fichiers) : point « Réserves de 
     propriétaire » retirée (la règle est décidée : D-269 et D-270, budget complet = somme des coûts finaux estimés + coût prévu des
     ressources, alerte au-delà de l'enveloppe montrée aux seuls comptes qui ont le droit des taux) ; écran (`BudgetOutlookResources.tsx`) et export (bloc « Coût des
     ressources ») montrent l'alerte ; guide 06, section « Coût des ressources au budget » (l. 289 sur `7432db641`). *(Orchestrateur, moment A, D-271.)*
+- **Textes exacts** (R5 ; proposition de la coordination pour les mots, à reprendre mot pour mot ; la règle, elle, est décidée) : *(Orchestrateur, moment A, D-271.)*
+  - alerte, `level: 'warning'`, sur le modèle des deux alertes de prévision (`budget-outlook.ts` l. 503-515), avec l'apostrophe ’ du
+    code : « Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe » (18 000 €) de 1 000 €. » —
+    « Enveloppe » est le libellé du champ de l'enveloppe (`summary.envelope.label`) ; *(Orchestrateur, moment A, D-271.)*
+  - explication `budget_complete` (libellé inchangé, « Budget complet (lignes + ressources) ») : « Somme des coûts finaux estimés des
+    lignes + coût prévu des ressources : 15 000 € + 4 000 € = 19 000 €. Les coûts finaux estimés ne comptent que les lignes du budget
+    que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des
+    lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes,
+    il est compté deux fois ici. » (la phrase « Règle proposée en attendant la décision du propriétaire. » disparaît) ; *(Orchestrateur, moment A, D-271.)*
+  - ces deux textes sont exigés **en entier** (`toBe`, espaces normalisés comme aujourd'hui) dans `tests/unit/bao8-ressources.test.ts` ;
+    l'écran (`tests/unit-web/bao8-ressources-ecran.test.ts`) et l'export (`tests/integration/bao8-ressources.test.ts`) les montrent ;
+    **tueur de (b6)** : l'égalité exacte de l'alerte dans `tests/unit/bao8-ressources.test.ts` (un mot ancien la fait rougir). *(Orchestrateur, moment A, D-271.)*
+- **`complete` quand aucun type ne suit le prévu** (R5) : aujourd'hui `null`, avec l'explication « Aucun type de ligne ne suit le
+  montant prévu : budget complet non calculé. » (`budget-outlook.ts` l. 633 et 661 ; essai `tests/unit/bao8-ressources.test.ts`
+  l. 135-140). **Proposition de la coordination** (lecture de la règle D-269 et D-270, qui ne parle pas du prévu) : `complete` est
+  calculé dès l'état `shown`, même sans prévu, puisque la somme des coûts finaux estimés est toujours un nombre
+  (`BudgetOutlookAmounts.forecast`, « une ligne sans aucun montant compte 0 ») ; `null` seulement hors de l'état `shown` ; l'essai
+  l. 135-140 devient « aucun type ne suit le prévu : budget complet = somme des coûts finaux estimés + coût » ; la phrase « non
+  calculé » n'a plus lieu d'être. Autre choix : garder `null` sans prévu, comme aujourd'hui. Le choix est fixé dans le commentaire du
+  contrat écrit par la coordination avant le lancement (point « Contrat » ci-dessous) ; 4b suit ce commentaire. *(Orchestrateur, moment A, D-271.)*
 - **Réserves de la relance 1 de 4d, faites par 4b** (relecture de niveau 3 du 2026-11-26 sur `7432db641`, « conforme avec réserves »,
   aucune fuite) : *(Orchestrateur, moment A, D-271.)*
   - **m1 — essai manquant : la relecture d'une ligne part avec le compte de la lecture gardée.** Le code le fait déjà :
@@ -1219,17 +1255,22 @@ sont ajoutées à 4b (même titulaire, mêmes fichiers) : point « Réserves de 
     toute autre erreur l'arrête ; absent : l'état présent seulement. L'écran le demande si l'aperçu du droit de lire l'historique est
     « oui » ou « selon l'élément » (`yes` ou `partial`), jamais à « non ». » Répond à la demande BAO-8-D26 (e) : le commentaire est
     attribué à 4b. *(Orchestrateur, moment A, D-271.)*
-  - **Ordre dans 4b** : m1 en premier (un fichier d'essai que personne d'autre n'écrit) ; m2 part avec le commit du contrat de 4b, à la
-    fin, pour tenir la règle du tableau « Ordre et lancements en parallèle » (le contrat n'est écrit par 4b qu'après l'intégration du
-    commit du contrat de 4c-1, si 4c-1 tourne en même temps) ; si 4c-1 ne tourne pas, m2 peut partir dès le début. *(Orchestrateur, moment A, D-271.)*
+    Recalé le 2026-11-26 (R2, choix de la coordination) : ce commentaire est **écrit par la coordination** avant le lancement de 4b,
+    avec les ajouts de 4b et de 4c au contrat ; 4b ne le modifie pas, il vérifie seulement qu'il est en place. *(Orchestrateur, moment A, D-271.)*
+  - **Ordre dans 4b** (recalé le 2026-11-26, R2) : m1 en premier (un fichier d'essai que personne d'autre n'écrit) ; m2 n'est plus fait
+    par 4b (écrit par la coordination avant le lancement). *(Orchestrateur, moment A, D-271.)*
 - **Fichiers attribués** : `src/core/finance/budget-outlook.ts` (`resourcesOutlook`, `withResourcesOutlook`, rien d'autre) ;
   `src/core/finance/budget-export.ts` (bloc « Coût des ressources » seulement) ; `src/renderer/features/finance/BudgetOutlookResources.tsx` ;
   essais `bao8-ressources` (unitaire, intégration, e2e) et `bao8-classeur-egalite` ; cette fiche ; guide 06, section « Coût des
-  ressources au budget » (exception de BAO-8). **Contrat** `finance.ts` (BAO-8 seul titulaire) : `BudgetOutlookResources.alerts?:
-  BudgetOutlookAlert[]` et le commentaire de `complete` (l. 259) ; rien d'autre. **Aucun passage nouveau** ; `finance/index.ts` et
-  `access/service.ts` ne changent pas. *(Orchestrateur, moment A, D-271.)*
+  ressources au budget » (exception de BAO-8). **Contrat** `finance.ts` : **non attribué à 4b** (R2, choix de la coordination, règle de
+  `CLAUDE.md` : stabiliser les contrats partagés avant de déléguer, un seul responsable à la fois) : la coordination y écrit, avant le
+  lancement, `BudgetOutlookResources.alerts?: BudgetOutlookAlert[]`, le commentaire de `complete` (l. 259, sens nouveau) et le
+  commentaire m2 ; 4b ne modifie pas ce fichier ; un besoin nouveau va en demande au coordinateur. **Aucun passage nouveau** ;
+  `finance/index.ts` et `access/service.ts` ne changent pas. Ajout du 2026-11-26 (R5) : `tests/unit-web/bao8-ressources-ecran.test.ts`
+  (écran de la section, alerte et explication). *(Orchestrateur, moment A, D-271.)*
   Ajouts du 2026-11-26 (réserves m1 et m2) : `tests/unit-web/bao8-espace-depassements-ecran.test.ts` (un essai nouveau, rien d'autre) ;
-  au contrat `finance.ts`, le commentaire au-dessus de `finance.exportBudget` (l. 460-463, texte seul). `BudgetOverrunSection.tsx`
+  au contrat `finance.ts`, le commentaire au-dessus de `finance.exportBudget` (l. 460-463, texte seul) — retiré le même jour (R2) :
+  écrit par la coordination. `BudgetOverrunSection.tsx`
   n'est **pas** attribué : il ne change pas (si l'essai de m1 rougit sur le code d'aujourd'hui, la session s'arrête et le dit au
   coordinateur). Toujours aucun passage nouveau : les deux fichiers sont à BAO-8. *(Orchestrateur, moment A, D-271.)*
 - **Essais attendus (rouges d'abord)** : ceux de la section d'origine, recalés sur le code d'aujourd'hui : unitaires (15 000 + 4 000 =
@@ -1241,12 +1282,19 @@ sont ajoutées à 4b (même titulaire, mêmes fichiers) : point « Réserves de 
   bord, point d'avancement et portefeuille égaux avec et sans taux) ; **lecteur partiel avec le droit des taux** : budget complet égal
   à celui d'un projet qui n'aurait que ses lignes lues (somme de leurs coûts finaux) ; e2e `bao8-ressources` ; balayage des mots
   (`bao8-mots-outil`) vert avec le texte nouveau. *(Orchestrateur, moment A, D-271.)*
+  Recalé le 2026-11-26 (R5) : `bao8-mots-outil` ne lit pas les textes des ressources : il reste vert sans rien prouver pour 4b ; la
+  preuve des mots est l'égalité exacte des deux textes (point « Textes exacts ») ; écran : `tests/unit-web/bao8-ressources-ecran.test.ts`
+  montre l'alerte et l'explication nouvelle pour un compte à l'état `shown`, aucune alerte dans les autres états ; essai « aucun type
+  ne suit le prévu » selon le choix fixé au contrat. *(Orchestrateur, moment A, D-271.)*
 - **Mutations** (lettre b) : (b1) `complete` calculé sur le prévu ; (b2) alerte posée dans `outlook.alerts` ou `summary.alerts` ; (b3)
   alerte hors de l'état `shown` ; (b4) `alerts` absent seulement sans dépassement ; (b5) budget complet d'un lecteur partiel sur toutes
   les lignes ; (b6) un mot ancien (« engagé ») dans le texte de l'alerte. *(Orchestrateur, moment A, D-271.)*
   Ajout du 2026-11-26 (m1) : (b7) appel non épinglé à `BudgetOverrunSection.tsx` l. 222 : `read.account` remplacé par `undefined` (compte
   global du moment) ou par le compte courant du poste ; l'essai de m1 doit rougir. m2 est un texte : aucune mutation, vérifié par la
   relecture. *(Orchestrateur, moment A, D-271.)*
+  Ajout du 2026-11-26 (R5) : tueur de (b6) : l'égalité exacte de l'alerte (`tests/unit/bao8-ressources.test.ts`) ; (b8) `complete`
+  remis à `null` quand aucun type ne suit le prévu (si la proposition est gardée ; sinon, mutation inverse : `complete` calculé sans
+  prévu). *(Orchestrateur, moment A, D-271.)*
 - **Dépendances** : après la relance 1 de 4d intégrée (mêmes fichiers : `budget-outlook.ts`, `budget-export.ts`, contrat, guide 06) ;
   avant 4c-2 (mêmes fichiers). En parallèle possible avec 4c-1 et la seconde moitié du portefeuille (tableau « Ordre et lancements en
   parallèle »). *(Orchestrateur, moment A, D-271.)*
@@ -1303,6 +1351,9 @@ coupée en trois parties pour tourner au plus tôt (4c-1 n'attend pas la relance
 Recalée le 2026-11-26 sur `7432db641` (relance 1 de 4d intégrée) : parmi les fichiers cités ici, seuls `src/core/finance/budget-export.ts`
 (sans numéro de ligne cité) et le guide 06 ont changé ; la section « Par année et par nature » passe de la l. 237 à la l. 253, recalée
 ci-dessous. *(Orchestrateur, moment A, D-271.)*
+Recalée le 2026-11-26 sur `80dc92e2b` après la relecture de niveau 3 de la reprise (« conforme avec réserves », aucune fuite) : R2
+(contrat écrit par la coordination avant le lancement), R3 (facture sans date de paiement), R4 (`index.ts`, CH-178 élargi, limite de
+4c-1 seule, arrêt sur un essai non attribué) ; les numéros de ligne cités restent justes sur cette tête. *(Orchestrateur, moment A, D-271.)*
 
 - **Niveau 1, Opus 5.5, effort moyen** (inchangé : dates et sommes par année sur des champs de la ligne, aucun taux). **UC** : UC-18. *(Orchestrateur, moment A, D-271.)*
 - **Constat** : *(Orchestrateur, moment A, D-271.)*
@@ -1318,8 +1369,9 @@ ci-dessous. *(Orchestrateur, moment A, D-271.)*
     l. 52 ; `classValuesOf` l. 66-86) ; Studio : les choix de champs du budget sont à `src/renderer/features/studio/ModulesEditor.tsx`
     l. 375-384 (« Montant du devis », « Coût final estimé saisi » de 4a, l. 383-384). *(Orchestrateur, moment A, D-271.)*
 - **Ce que D-271 change pour 4c** : les mots — « commandé », « payé », « Reste à commander » ; « Non réparti », « année non connue » ;
-  facturé ne vaut jamais payé (réponse 10) : une facture sans date de paiement reste dans le **commandé** de son année, jamais dans le
-  payé (D-270, réponse 6, inchangée) ; rien n'est effacé de l'historique (une répartition réécrite garde l'ancienne valeur, réponse 12).
+  facturé ne vaut jamais payé (réponse 10) : une facture sans date de paiement n'entre dans aucun payé par année ; elle n'ajoute rien au
+  commandé par année, qui vient des seules commandes (D-270, réponse 6, inchangée : pas dans le payé ; recalé le 2026-11-26, R3 : la
+  phrase d'avant, « reste dans le commandé de son année », était une précision non décidée) ; rien n'est effacé de l'historique (une répartition réécrite garde l'ancienne valeur, réponse 12).
   Le dépassement, sa cause, sa marque et l'espace des dépassements ne sont pas touchés par 4c. *(Orchestrateur, moment A, D-271.)*
 - **Avant et après la date de paiement (BAO-8-D15), sans rien inventer** : *(Orchestrateur, moment A, D-271.)*
   - **avant** (ce que 4c livre) : prévu par année d'après la répartition saisie (`plannedSplitField`), « Non réparti » pour le reste ;
@@ -1329,8 +1381,9 @@ ci-dessous. *(Orchestrateur, moment A, D-271.)*
     paiements des factures. » ; *(Orchestrateur, moment A, D-271.)*
   - **après** l'étape 4 de BAO-10 (date de commande, `paidDate` des factures) **et** le branchement CH-179 (lecture du budget avec
     `extra`, `src/backend/modules/finance/service.ts` ; filtre des sources, `src/backend/modules/access/service.ts`), tous deux hors
-    de BAO-8 : les commandes vont à l'année de leur date ; une facture va au payé de l'année de sa date de paiement ; sans date de
-    paiement, au commandé de son année. **Ordre à noter** : D-272 met l'étape 4 de BAO-10 après la fin de l'étape 4 de BAO-8 ; le
+    de BAO-8 : les commandes vont à l'année de leur date ; une facture va au payé de l'année de sa date de paiement ; une facture
+    sans date de paiement n'entre dans aucun payé par année et n'ajoute rien au commandé par année, qui vient des seules commandes
+    (recalé le 2026-11-26, R3). **Ordre à noter** : D-272 met l'étape 4 de BAO-10 après la fin de l'étape 4 de BAO-8 ; le
     branchement daté (CH-179) n'est donc **pas** dans l'étape 4 de BAO-8 : il vient après l'étape 4 de BAO-10, par un moment A à part
     (4c-3). *(Orchestrateur, moment A, D-271.)*
 - **Découpage proposé par la coordination** (pour lancer au plus tôt) : *(Orchestrateur, moment A, D-271.)*
@@ -1341,6 +1394,23 @@ ci-dessous. *(Orchestrateur, moment A, D-271.)*
     « Répartition prévue » de l'exemple) ; contrat `finance.ts` (ajouts 4c de la liste « Contrats » : `BudgetTypeConfig`, `BudgetLine`,
     `BudgetOutlookGroup.kind`, forme des sources de `BudgetExtra` et `BudgetLinkedAmounts`) ; **CH-177** (Studio, deux `FieldSelect`
     après l. 384) ; **CH-178** (`classValuesOf`, l. 66-86 : la répartition part avec la classe « montants »). *(Orchestrateur, moment A, D-271.)*
+    Recalé le 2026-11-26 après la relecture de niveau 3 de la reprise : *(Orchestrateur, moment A, D-271.)*
+    - **contrat (R2, choix de la coordination)** : les ajouts de 4c à `src/core/contracts/api/finance.ts` (l. 23-212 sur `80dc92e2b`)
+      sont **écrits par la coordination avant le lancement**, avec ceux de 4b ; 4c-1 (et ensuite 4c-2) ne modifient pas ce fichier ; un
+      besoin nouveau va en demande au coordinateur ; *(Orchestrateur, moment A, D-271.)*
+    - **`src/core/finance/index.ts` attribué (R4)** : une ligne ajoutée, `export * from './budget-years';`, rien d'autre (fichier
+      partagé, ajout annoncé au journal) ; *(Orchestrateur, moment A, D-271.)*
+    - **CH-178 élargi (R4)** à `src/backend/modules/providers/contexts/classes.ts` l. 52-86 : `AMOUNT_FIELDS` (l. 52), `amountFields`
+      (l. 56-64, qui relit la configuration du bloc budget par `validateFinanceConfig`) et `classValuesOf` (l. 66-86) ; la répartition
+      est lue dans la configuration du type comme les autres champs de montant, puis découpée en une valeur par entrée lisible ;
+      rien d'autre dans ce fichier ; annonces P-6 de l'élargissement écrites au journal d'IA-REF et à la fiche d'AP ; *(Orchestrateur, moment A, D-271.)*
+    - **limite de 4c-1 seule (R4)** : tant que 4c-2 n'est pas intégrée, « Fin de la ligne » et « Répartition prévue » se désignent au
+      Studio et se saisissent sur la ligne, mais **n'ont aucun effet sur le budget** (ni rangée, ni montant, ni alerte) ; l'explication
+      « Ventilation par année » dit encore « une dépense sur deux ans se saisit en deux lignes » (`src/core/finance/budget-outlook.ts`
+      l. 490) jusqu'à 4c-2 ; la répartition part déjà à l'IA avec la classe « montants » (CH-178). Limite à écrire au journal de 4c-1 et
+      au guide seulement par 4c-2 ; *(Orchestrateur, moment A, D-271.)*
+    - **méthode d'exemple (R4)** : `recommended.ts` nourrit les méthodes d'exemple des essais ; si un essai **non attribué** à BAO-8
+      rougit à cause des deux champs nouveaux, la session **s'arrête** et écrit une demande au coordinateur, sans modifier cet essai. *(Orchestrateur, moment A, D-271.)*
   - **4c-2 — branchement à l'écran et à l'export** : `src/core/finance/budget.ts` (lecture de la fin, de la répartition et de `extra`
     daté), `src/core/finance/budget-outlook.ts` (groupes par année, rangées « Non réparti » et « année non connue », l'explication l. 490
     réécrite), `src/core/finance/budget-export.ts`, `src/renderer/features/finance/BudgetOutlook*.tsx` et `BudgetTab.tsx` ; guide 06,
@@ -1353,14 +1423,20 @@ ci-dessous. *(Orchestrateur, moment A, D-271.)*
 - **Essais attendus (rouges d'abord)** : ceux de la section d'origine, recalés sur les mots de D-271 (unitaires `bao8-annees` : ligne
   2026-2027 sans répartition, avec « 2026 : 8000 ; 2027 : 1000 », répartition au-delà du prévu, illisible, fin avant début ; ligne d'une
   année sans pièce ; ligne sur deux ans sans pièce « 6 000 € payés, année non connue » ; `extra` daté écrit à la main : l'exemple 6 000 /
-  2 000 / 1 000, facture sans date de paiement dans le commandé, jamais dans le payé, date de paiement hors des années de la ligne,
+  2 000 / 1 000 (recalé le 2026-11-26, R3, ci-dessous), date de paiement hors des années de la ligne,
   commande datée de 5 000 € sur 8 000 € commandés, pièces supérieures aux montants de la ligne) ; **intégration en équipe** (4c-2) : un
   compte qui ne lit pas la ligne ne reçoit ni ses montants par année, ni sa répartition, ni la rangée de son année (`finance.budget` et
   export) ; lecteur partiel : rangées égales à celles d'un projet qui n'aurait que ses lignes ; classe « montants » de la répartition
   dans les deux sens ; e2e (4c-2) ; balayage des mots vert. *(Orchestrateur, moment A, D-271.)*
+  **Exemple d'origine repris (R3)** : commande de 6 000 € du 2026-03-10, facture de 2 000 € du 2026-12-20 payée le 2027-01-10,
+  facture de 1 000 € pas encore payée ; ligne sur 2026-2027 qui porte commandé 6 000 €, payé 3 000 € → **2026 : commandé 6 000 € ;
+  2027 : payé 2 000 € ; année non connue : payé 1 000 €** (le payé de la ligne non couvert par une facture datée : 3 000 − 2 000).
+  L'essai vérifie aussi que la facture non payée n'entre dans aucun payé par année et n'ajoute rien au commandé : 2026 reste à
+  6 000 € de commandé (pas 7 000 €), et aucun commandé n'apparaît en 2027 ni en « année non connue ». *(Orchestrateur, moment A, D-271.)*
 - **Mutations** (lettre c) : (c1) prévu partagé à parts égales ; (c2) facture comptée à sa date de facture ; (c3) facture sans date de
   paiement comptée payée ; (c4) réel d'une ligne d'une seule année mis en « année non connue » ; (c5) année lue en UTC ; (c6) « Non
   réparti » négatif ; (c7) `plannedSplitField` non classé « montants » ; (c8) « facturé » compté comme « payé » dans une année. *(Orchestrateur, moment A, D-271.)*
+  Ajout du 2026-11-26 (R3) : (c9) facture sans date de paiement ajoutée au commandé de son année (2026 : 7 000 € au lieu de 6 000 €). *(Orchestrateur, moment A, D-271.)*
 - **Dépendances** : 4c-1 peut tourner **en même temps que 4b**, et même dès maintenant, pendant la relance 1 de 4d (aucun fichier
   commun avec elle), sur une branche à part ;
   4c-2 après 4b intégrée (mêmes fichiers) ; 4c-3 après l'étape 4 de BAO-10 (voir le tableau « Ordre et lancements en parallèle »). *(Orchestrateur, moment A, D-271.)*
@@ -1416,7 +1492,8 @@ un fichier n'est écrit que par une session à la fois ; deux sessions de BAO-8 
 | `src/core/finance/budget-years.ts` (nouveau) | — | — | oui | lu | — |
 | `src/core/finance/budget-overruns.ts` | oui | — | — | — | — |
 | `src/core/finance/config.ts`, `recommended.ts` | — | — | oui | — | — |
-| `src/core/contracts/api/finance.ts` (BAO-8 seul titulaire) | — | oui (`BudgetOutlookResources`) | oui (types de 4c) | — | — |
+| `src/core/contracts/api/finance.ts` (BAO-8 seul titulaire) | — | — (écrit par la coordination avant le lancement, R2 du 2026-11-26) | — (idem) | — | — |
+| `src/core/finance/index.ts` (une ligne, R4 du 2026-11-26) | — | — | oui | — | — |
 | `src/backend/modules/finance/budget-export.ts` | oui | — | — | — | — |
 | `src/renderer/features/finance/BudgetOutlookResources.tsx` | — | oui | — | — | — |
 | `src/renderer/features/finance/BudgetOutlook*.tsx` (autres), `BudgetTab.tsx` | — | — | — | oui | — |
@@ -1435,8 +1512,9 @@ un fichier n'est écrit que par une session à la fois ; deux sessions de BAO-8 
 - **Après l'intégration de la relance 1 de 4d** : **4b** (communs avec elle : `budget-export.ts`, guide 06). 4b peut tourner **en même
   temps que 4c-1 et le portefeuille**. Seul fichier commun à 4b et 4c-1 : le contrat `finance.ts`, dans des interfaces distinctes
   (`BudgetOutlookResources` pour 4b ; `BudgetTypeConfig`, `BudgetLine`, `BudgetOutlookGroup`, `BudgetExtra`, `BudgetLinkedAmounts`
-  pour 4c-1) ; même titulaire (BAO-8). Choix de la coordination : 4c-1 écrit ses ajouts au contrat dans un premier commit, que la
-  coordination intègre **avant** que 4b ne touche le contrat (4b ne l'écrit qu'à la fin) ; si ce n'est pas possible, 4b part après 4c-1. *(Orchestrateur, moment A, D-271.)*
+  pour 4c-1) ; même titulaire (BAO-8). ~~Choix de la coordination : 4c-1 écrit ses ajouts au contrat dans un premier commit, que la
+  coordination intègre avant que 4b ne touche le contrat ; si ce n'est pas possible, 4b part après 4c-1.~~ Remplacé le 2026-11-26 (R2,
+  ci-dessous) : la coordination écrit le contrat avant les lancements. *(Orchestrateur, moment A, D-271.)*
 - **Après 4b intégrée** : **4c-2** (communs avec 4b : `budget-outlook.ts`, `budget-export.ts`, guide 06). *(Orchestrateur, moment A, D-271.)*
 - **Après l'étape 4 de BAO-10** (date de paiement, BAO-8-D15) : **4c-3** (CH-179), par un moment A à part. *(Orchestrateur, moment A, D-271.)*
 - **Niveaux** : 4b et portefeuille au niveau 3 ; 4c-1 et 4c-2 au niveau 1. *(Orchestrateur, moment A, D-271.)*
@@ -1445,8 +1523,17 @@ un fichier n'est écrit que par une session à la fois ; deux sessions de BAO-8 
 - **Recalage du 2026-11-26 sur `7432db641`** : la colonne « Relance 1 de 4d » est **intégrée** ; 4b peut partir. Ses réserves m1 et m2
   ajoutent à 4b deux fichiers : `tests/unit-web/bao8-espace-depassements-ecran.test.ts` (écrit par aucune autre partie) et le
   commentaire de `finance.exportBudget` dans le contrat `finance.ts` (l. 460-463, dans `financeParams`, loin des interfaces de 4c-1,
-  l. 23-212) ; m2 part avec le commit du contrat de 4b, sous la même règle. Rien ne change donc aux lancements en parallèle : 4b, 4c-1 et
-  la seconde moitié du portefeuille peuvent tourner en même temps. *(Orchestrateur, moment A, D-271.)*
+  l. 23-212) ; m2 part avec le commit du contrat de 4b, sous la même règle (remplacé le même jour par R2, ci-dessous : m2 est écrit
+  par la coordination). Rien ne change donc aux lancements en parallèle : 4b, 4c-1 et la seconde moitié du portefeuille peuvent
+  tourner en même temps. *(Orchestrateur, moment A, D-271.)*
+- **Contrat `finance.ts` (R2, choix de la coordination, 2026-11-26)** — règle de `CLAUDE.md` : stabiliser les contrats partagés avant
+  de déléguer, un seul responsable à la fois. **La coordination écrit elle-même, avant les lancements, toutes les additions de 4b et
+  de 4c au contrat `src/core/contracts/api/finance.ts`, et le commentaire m2** ; ni 4b, ni 4c-1, ni 4c-2 ne modifient ce fichier (un
+  besoin nouveau va en demande). La colonne « `finance.ts` » du tableau passe donc à « — » pour 4b et 4c-1 ; le contrat n'est plus un
+  fichier commun : 4b, 4c-1 et la seconde moitié du portefeuille n'ont **aucun** fichier commun. La seconde moitié du portefeuille
+  garde son contrat `src/core/contracts/api/portfolio.ts` (CH-172), écrit par sa session, seule à le toucher. Autres fichiers
+  ajoutés le même jour : `src/core/finance/index.ts` (4c-1, une ligne), `tests/unit-web/bao8-ressources-ecran.test.ts` (4b),
+  `tests/integration/portfolio-bench.test.ts` (portefeuille, CH-236) ; aucun n'est commun à deux parties. *(Orchestrateur, moment A, D-271.)*
 
 ### Contrats (à inscrire par la coordination au § 8 de `docs/CONTRACTS.md`)
 
@@ -1466,11 +1553,15 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   - `BudgetOutlook` : commentaire l. 202 réécrit ; *(Orchestrateur, moment A, D-269 et D-270.)*
   - `BudgetAlert` : `kind?: 'paid_overrun'` (l'alerte de dépassement reste une alerte de ligne ordinaire, `warning`, avec
     `itemId`), seule façon de la reconnaître (jamais par son texte). *(Orchestrateur, moment A, D-269 et D-270.)*
-- `src/core/contracts/api/portfolio.ts` (F, clos ; COORD), passage CH-172, par la relance de la seconde moitié (après le moment C de
-  COORD-FUITES-D268) : `PortfolioBudget.paidOverrunToExplain?: boolean` (une ligne comptée du projet est « dépassement à expliquer » ;
-  remis à `false` par le filtre pour un lecteur partiel, CH-171). *(Orchestrateur, moment A, D-269 et D-270.)*
+- `src/core/contracts/api/portfolio.ts` (F, clos ; COORD), passage CH-172, par la session de la seconde moitié du portefeuille (seule à
+  toucher ce fichier) : `PortfolioBudget.paidOverrunKind?: 'paid_overrun' | 'paid_overrun_optional' | null` (sorte la plus forte des
+  lignes comptées du projet, `null` sans alerte ; remis à `null` par le filtre pour un lecteur partiel, CH-171), dans `PortfolioBudget`
+  (l. 85-94 sur `80dc92e2b`) ; il remplace le booléen `paidOverrunToExplain`, jamais livré (recalé le 2026-11-26, D-271, réponse 21). *(Orchestrateur, moment A, D-271.)*
 - `finance.ts`, 4b : `BudgetOutlookResources.alerts?: BudgetOutlookAlert[]` (seulement à l'état `shown`) ; `complete` = somme des coûts
   finaux estimés + coût prévu des ressources (commentaire l. 195 réécrit ; **sens changé**, à dire au journal § 8). *(Orchestrateur, moment A, D-269 et D-270.)*
+  Recalé le 2026-11-26 : le commentaire de `complete` est l. 259 sur `80dc92e2b` ; R2 : les ajouts de 4b et de 4c à `finance.ts` et le
+  commentaire m2 (l. 460-463) sont écrits **par la coordination avant les lancements** (texte exact remis au coordinateur le
+  2026-11-26 ; le contrat écrit fait foi). *(Orchestrateur, moment A, D-271.)*
 - `finance.ts`, 4c : *(Orchestrateur, moment A, D-269.)*
   - `BudgetTypeConfig.endDateField?: string` (`date`) ; *(Orchestrateur, moment A, D-269.)*
   - `BudgetTypeConfig.plannedSplitField?: string` (champ `text` de la ligne, « Répartition prévue », liste « année : montant ») ;
@@ -1699,6 +1790,7 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   contrat d'API).
   *Suite (2026-11-26) : (e) attribué à 4b, réserve m2 de la relance 1 de 4d (commentaire du contrat, texte seul ; section « Sous-étape
   4b (reprise D-271, moment A, ORCH) »). Les points (a) à (d) et (f) ne sont pas traités par cette reprise.* *(Orchestrateur, moment A, D-271.)*
+  *Recalé le même jour (R2) : (e) est écrit par la coordination avant le lancement de 4b, avec les ajouts au contrat.* *(Orchestrateur, moment A, D-271.)*
 
 ## Questions au propriétaire
 
@@ -3123,6 +3215,16 @@ d'autre) ; `docs/guide/06-risques-budget.md` (sous-section « Dépassements »).
   réserves m1 (essai du magasin : la relecture d'une ligne part avec le compte de la lecture gardée ; mutation (b7) « appel non
   épinglé ») et m2 (commentaire du contrat au-dessus de `finance.exportBudget`, texte seul ; réponse à BAO-8-D26 (e)) ajoutées à 4b ;
   guide 06 recalé (l. 289 et l. 253) ; lancements en parallèle inchangés. *(Orchestrateur, moment A, D-271.)*
+- Relecture de niveau 3 de la reprise (« conforme avec réserves », aucune fuite ; tête `80dc92e2b`, avance rapide, réponse 21 du
+  propriétaire comprise) : R1 (`portfolio-bench.test.ts` dans CH-236, `oracleBudget` seulement, sorte tirée du `kind` des alertes de
+  `computeBudget` ; SEC-2a parmi les titulaires) ; R2 (choix de la coordination : contrat `finance.ts` de 4b et de 4c, et commentaire
+  m2, écrits par la coordination avant les lancements ; ni 4b ni 4c ne le modifient) ; R3 (une facture sans date de paiement n'entre
+  dans aucun payé par année et n'ajoute rien au commandé par année ; exemple d'origine repris ; mutation (c9)) ; R4 (`index.ts`
+  attribué à 4c-1 ; CH-178 élargi à `classes.ts` l. 52-86 ; limite de 4c-1 seule ; arrêt sur un essai non attribué) ; R5 (textes
+  exacts de l'alerte et de l'explication, tueur de (b6), essai d'écran nommé, `complete` sans prévu : proposition, mutation (b8)) ;
+  R6 (question 23 dite répondue ; liste « Contrats » recalée ; « Conditionné à CH-171 » retiré au registre). Lancements en parallèle :
+  4b, 4c-1 et la seconde moitié du portefeuille n'ont plus aucun fichier commun. Annonces P-6 écrites : SEC (CH-236), IA-REF et AP
+  (CH-178 élargi). *(Orchestrateur, moment A, D-271.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
