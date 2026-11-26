@@ -14,6 +14,7 @@
  *   (`budgetOverrunSection`), la même que l'export.
  */
 import { useState } from 'react';
+import './budget-overruns.css';
 import type { BudgetSummary } from '../../../core/contracts/api/finance';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
