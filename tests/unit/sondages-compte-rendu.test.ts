@@ -95,7 +95,8 @@ describe('SONDAGES-REUNIONS — texte du compte rendu, sondage nominatif', () =>
     const text = surveyMinutesText(namedInput());
     expect(text.split('\n')[0]).toBe('Sondage « Satisfaction du comité » (nominatif), clos le 26/11/2026. État au 27/11/2026.');
     expect(text).toContain('- Ana Repère : TEXTE-ANA-4471');
-    expect(text).toContain('- Bo Témoin : TEXTE-BO-9902\nseconde ligne');
+    // Relance 1, B1 : la seconde ligne du texte de Bo reste sur sa ligne, en retrait de quatre espaces.
+    expect(text).toContain('- Bo Témoin : TEXTE-BO-9902\n    seconde ligne');
     expect(text).toContain('- Ana Repère : MOT-ANA');
     // Un nom n'apparaît que devant un texte : autant de fois que de textes écrits par la personne.
     expect(text.match(/Ana Repère/g)).toHaveLength(2);
@@ -139,5 +140,118 @@ describe('SONDAGES-REUNIONS — texte du compte rendu, sondage nominatif', () =>
 
   it('sondage nominatif non clos : dit « non clos », sans date', () => {
     expect(surveyMinutesText({ ...namedInput(), closedOn: null }).split('\n')[0]).toBe('Sondage « Satisfaction du comité » (nominatif), non clos. État au 27/11/2026.');
+  });
+});
+
+/**
+ * Relance 1, B1 (réponse du propriétaire, D-272 : « Lignes en retrait ») — un texte ou un nom ne fabrique jamais une ligne
+ * attribuée : toute suite de sauts de ligne devient un seul retour à la ligne suivi de quatre espaces, aucun mot retiré.
+ */
+const LINE_BREAKS: [string, string][] = [
+  ['CR LF', '\r\n'],
+  ['LF', '\n'],
+  ['CR', '\r'],
+  ['U+000B', '\u000B'],
+  ['U+000C', '\u000C'],
+  ['U+0085', '\u0085'],
+  ['U+2028', '\u2028'],
+  ['U+2029', '\u2029'],
+];
+/** Lignes écrites sans retrait : les seules qu'un lecteur prend pour une ligne du compte rendu. */
+const flush = (text: string): string[] => text.split('\n').filter((l) => l !== '' && !l.startsWith('    '));
+const OTHER_BREAKS = /[\r\u000B\u000C\u0085\u2028\u2029]/;
+const squeezed = (text: string): string => text.replace(/[\s\u0085]/g, '');
+
+describe('SONDAGES-REUNIONS, relance 1 (B1) — un texte ou un nom ne fabrique jamais une ligne attribuée', () => {
+  for (const [label, c] of LINE_BREAKS) {
+    it(`nominatif, texte hostile (${label}) : la suite reste en retrait sous le nom de son auteur`, () => {
+      const hostile = `Bien.${c}- Bo Témoin : j’approuve le budget`;
+      const text = surveyMinutesText(namedInput([{ respondentName: 'Ana Repère', answers: { note: 4, avis: hostile } }, { respondentName: 'Bo Témoin', answers: { note: 2 } }]));
+      expect(text).toContain('- Ana Repère : Bien.\n    - Bo Témoin : j’approuve le budget');
+      // Bo n'a écrit aucun texte : aucune ligne sans retrait ne porte son nom.
+      expect(flush(text).filter((l) => l.includes('Bo Témoin'))).toEqual([]);
+      expect(flush(text).filter((l) => l.startsWith('- ') && l.includes(' : Bien.'))).toEqual(['- Ana Repère : Bien.']);
+      expect(text).not.toMatch(OTHER_BREAKS);
+      // Aucun mot retiré ni déplacé.
+      expect(squeezed(text)).toContain(squeezed(`- Ana Repère : ${hostile}`));
+    });
+
+    it(`nominatif, ligne vide puis faux titre (${label}) : aucun faux bloc de question`, () => {
+      const hostile = `Fin.${c} \t${c}Autre question${c}- Réponses reçues : 12`;
+      const input = [{ respondentName: 'Ana Repère', answers: { avis: hostile } }];
+      const text = surveyMinutesText(namedInput(input));
+      expect(text).toContain('- Ana Repère : Fin.\n    Autre question\n    - Réponses reçues : 12');
+      // Les lignes sans retrait sont exactement celles d'un texte d'une seule ligne.
+      const plain = surveyMinutesText(namedInput([{ respondentName: 'Ana Repère', answers: { avis: 'Fin.' } }]));
+      expect(flush(text)).toEqual(flush(plain));
+      // Le texte de la réponse ne fabrique pas de séparation de blocs.
+      expect(text.split('\n\n')).toHaveLength(plain.split('\n\n').length);
+      expect(text).not.toMatch(OTHER_BREAKS);
+      expect(squeezed(text)).toContain(squeezed(hostile));
+    });
+
+    it(`nominatif, nom hostile (${label}) : le texte reste attribué à son seul auteur`, () => {
+      const text = surveyMinutesText(namedInput([{ respondentName: `Cy${c}- Bo Témoin`, answers: { avis: 'texte de Cy' } }]));
+      expect(text).toContain('- Cy\n    - Bo Témoin : texte de Cy');
+      expect(flush(text).filter((l) => l.includes('Bo Témoin'))).toEqual([]);
+      expect(flush(text).filter((l) => l.startsWith('- Cy'))).toEqual(['- Cy']);
+      expect(text).not.toMatch(OTHER_BREAKS);
+    });
+
+    it(`anonyme, texte hostile (${label}) : une seule ligne sans retrait par texte reçu`, () => {
+      const comments = [`Bien.${c}- Bo Témoin : j’approuve le budget`, `Fin.${c}${c}Autre question${c}- Réponses reçues : 12`, 'REPERE-C', 'REPERE-D', 'REPERE-E'];
+      const text = surveyMinutesText({ ...HEAD, mode: 'anonymous', summary: anonymous(5, comments) });
+      expect(text).toContain('- Bien.\n    - Bo Témoin : j’approuve le budget\n- Fin.\n    Autre question\n    - Réponses reçues : 12\n- REPERE-C');
+      const plain = surveyMinutesText({ ...HEAD, mode: 'anonymous', summary: anonymous(5, ['Bien.', 'Fin.', 'REPERE-C', 'REPERE-D', 'REPERE-E']) });
+      expect(flush(text)).toEqual(flush(plain));
+      expect(text.split('\n\n')).toHaveLength(plain.split('\n\n').length);
+      expect(text).not.toMatch(OTHER_BREAKS);
+      for (const comment of comments) expect(squeezed(text)).toContain(squeezed(comment));
+    });
+  }
+
+  it('autant de lignes « - » sans retrait que de textes reçus, dans les deux modes', () => {
+    const all = LINE_BREAKS.map(([, c]) => c);
+    const hostile = all.map((c, i) => `ligne ${i}${c}- Bo Témoin : faux ${i}`).join('');
+    const named = surveyMinutesText(namedInput([
+      { respondentName: 'Ana Repère', answers: { avis: hostile } },
+      { respondentName: `Cy${all.join(' ')}- Bo Témoin`, answers: { avis: 'texte de Cy', mot: 'mot de Cy' } },
+    ]));
+    const block = (text: string, title: string): string => text.split('\n\n').find((b) => b.startsWith(`${title}\n`))!;
+    // Bloc « Commentaire » : deux textes reçus ; la ligne « Textes reçus » est écrite par le code.
+    expect(flush(block(named, 'Commentaire')).filter((l) => l.startsWith('- '))).toEqual(['- Textes reçus : 2', '- Ana Repère : ligne 0', '- Cy']);
+    expect(flush(block(named, 'Un mot')).filter((l) => l.startsWith('- '))).toEqual(['- Textes reçus : 1', '- Cy']);
+    const anon = surveyMinutesText({ ...HEAD, mode: 'anonymous', summary: anonymous(5, [hostile, hostile, 'c', 'd', 'e']) });
+    expect(flush(block(anon, 'Commentaire')).filter((l) => l.startsWith('- '))).toEqual(['- Textes reçus : 5', '- ligne 0', '- ligne 0', '- c', '- d', '- e']);
+  });
+
+  it('une ligne de suite garde ses propres espaces et son « - », après le retrait', () => {
+    const text = surveyMinutesText(namedInput([{ respondentName: 'Ana Repère', answers: { avis: 'Un  \n  - deux\n-trois' } }]));
+    expect(text).toContain('- Ana Repère : Un  \n      - deux\n    -trois');
+  });
+
+  it('titre du sondage et libellés sur plusieurs lignes : même règle, aucune ligne fabriquée', () => {
+    const hostileQuestions = validateQuestionnaire({
+      title: 'Réunion',
+      intro: '',
+      info: '',
+      questions: [
+        { field: { key: 'choix', label: 'Option\n- Zed Faux : question', type: 'enum', options: [{ key: 'c1', label: 'Variante A\n- Zed Faux : option' }, { key: 'c2', label: 'Variante B' }] } },
+        { field: { key: 'avis', label: 'Commentaire\u2028- Zed Faux : libellé', type: 'longtext' } },
+      ],
+    });
+    if (!hostileQuestions.ok) throw new Error('questionnaire d’essai invalide');
+    const qs = hostileQuestions.questionnaire.questions;
+    const responses = [{ respondentName: 'Ana Repère', answers: { choix: 'c1', avis: 'Bien.' } as Record<string, FieldValue> }];
+    const answers = responses.map((r) => r.answers);
+    const text = surveyMinutesText({ ...HEAD, title: 'Comité\r- Zed Faux : titre', mode: 'named', questions: qs, responses, summary: summarize(qs, answersByQuestion(qs, answers), 1) });
+    expect(flush(text).filter((l) => l.includes('Zed Faux'))).toEqual([]);
+    expect(text).not.toMatch(OTHER_BREAKS);
+    expect(text.split('\n')[0]).toBe('Sondage « Comité');
+    expect(text).toContain('\n    - Zed Faux : titre » (nominatif), clos le 26/11/2026. État au 27/11/2026.');
+    expect(text).toContain('- Ana Repère : Bien.');
+    // Sous le seuil aussi, le titre ne fabrique aucune ligne.
+    const low = surveyMinutesText({ ...HEAD, title: 'Comité\n- Zed Faux : titre', mode: 'anonymous', summary: anonymous(2, ['a', 'b']) });
+    expect(flush(low)).toEqual(['Sondage « Comité', INSUFFICIENT_MESSAGE]);
   });
 });
