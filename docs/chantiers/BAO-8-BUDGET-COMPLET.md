@@ -1792,6 +1792,25 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   4b (reprise D-271, moment A, ORCH) »). Les points (a) à (d) et (f) ne sont pas traités par cette reprise.* *(Orchestrateur, moment A, D-271.)*
   *Recalé le même jour (R2) : (e) est écrit par la coordination avant le lancement de 4b, avec les ajouts au contrat.* *(Orchestrateur, moment A, D-271.)*
 
+- **BAO-8-D27** (2026-11-26, sous-étape 4b ; lectures de la session à confirmer ou corriger, rien de métier tranché) :
+  (a) **commentaire périmé hors de mes fichiers** : `src/backend/modules/access/service.ts`, au-dessus de `budgetOfReadLines` et dans
+  la fonction (« seul le budget complet est refait … avec le prévu des lignes lues », « budget complet refait avec le prévu des lignes
+  lues ») : depuis 4b, il est refait avec la somme des **coûts finaux estimés** des lignes lues et l'enveloppe du résumé recalculé. Le
+  code de ce fichier est juste et n'a pas changé (essai du lecteur partiel, mutation (b5)) ; seul le texte est à aligner, par la
+  coordination ; (b) **mots non fixés par la fiche**, choisis par la session : dans l'export, la rangée de l'alerte s'appelle « Alerte
+  du budget complet » (colonne « Montant » : « — », colonne « Explication » : le texte exact de l'alerte), placée après « Budget
+  complet (lignes + ressources) » ; à l'écran, la pastille de l'alerte dit « Budget complet » ; sans dépassement, la section ne montre
+  aucune phrase « aucune alerte » (une telle phrase n'existerait qu'à l'état « montré », donc sans fuite ; non ajoutée faute de
+  demande) ; (c) **type du noyau, pas du contrat d'API** : `ResourcesOutlookInput` (`budget-outlook.ts`) perd `planned` et reçoit
+  `forecast: number` et `envelope?: { label, value } | null` ; `withResourcesOutlook(summary, cost, opts)` garde sa signature (les deux
+  appelants, `finance/index.ts` et `access/service.ts`, ne changent pas) ; à inscrire au § 8 de `docs/CONTRACTS.md` si la coordination
+  le juge utile ; (d) **m1, ce que l'écran montre entre les deux avis** : le magasin garde une erreur (`error` non nul, code rendu par
+  `toApiError` : `INTERNAL` avec le poste d'essai) jusqu'à l'avis de compte, qui la vide ; la section montrerait donc un bandeau
+  d'erreur pendant cet intervalle. Rien n'est changé (fiche : « elle l'écrit en limite au journal, sans rien changer d'autre ») ;
+  (e) **guide 06** : dans la section « Coût des ressources au budget », trois phrases existantes sont réécrites (puce « Budget
+  complet », fin du paragraphe du lecteur partiel, dernière phrase d'état), ce que la fiche de 4b demande (« explication réécrite »,
+  « phrase retirée ») ; aucune autre section du guide n'est touchée.
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -3225,6 +3244,137 @@ d'autre) ; `docs/guide/06-risques-budget.md` (sous-section « Dépassements »).
   R6 (question 23 dite répondue ; liste « Contrats » recalée ; « Conditionné à CH-171 » retiré au registre). Lancements en parallèle :
   4b, 4c-1 et la seconde moitié du portefeuille n'ont plus aucun fichier commun. Annonces P-6 écrites : SEC (CH-236), IA-REF et AP
   (CH-178 élargi). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-26 — session BAO-8 : sous-étape 4b (reprise D-271) — budget complet et alerte réservée au droit des taux, m1 — livrée sur `claude/bao-8-budget-complet`, pas intégrée
+
+**Départ** : tête de `claude/scr-integration` `b5f8164bd` (déjà dans la copie ; la branche distante `claude/bao-8-budget-complet`
+était en retard, premier push en avance rapide, sans fusion). **Machine** : `node_modules` (320 paquets), Electron
+(`node_modules/electron/dist`), `build/one`, `build/access` et `/usr/bin/bwrap` présents, préparés par le script de l'environnement.
+Le clone était superficiel et la base `990da057` illisible ; récupérée par `git fetch --deepen=2000 origin claude/scr-integration`
+(`git cat-file -t 990da057` → `commit`). Ni 4c, ni le portefeuille. **UC** : UC-18 ; aucun UC clos. **Contrat** : `finance.ts` non
+modifié ; vérifié en place : `BudgetOutlookResources.alerts`, le commentaire de `complete` (calculé dès l'état `shown`, même sans
+prévu) et le commentaire m2 au-dessus de `finance.exportBudget` (« … si l'aperçu … est « oui » ou « selon l'élément » (`yes` ou
+`partial`), jamais à « non » »).
+
+**Fait, point par point** (section « Sous-étape 4b (reprise D-271, moment A, ORCH) »)
+
+1. **m1 (en premier)** — essai nouveau du magasin dans `tests/unit-web/bao8-espace-depassements-ecran.test.ts`, bloc « 4d, relance 1 —
+   relectures bornées… », titre « (m1 de 4b) … » : Marie (aperçu « oui ») ouvre la section, trois lignes lues ; le poste passe à Paul
+   (aperçu « oui ») ; l'avis `item` de `id-LB-3` arrive avant l'avis de compte → un seul appel `{ account: 'marie', id: 'id-LB-3' }`,
+   refusé par le poste d'essai ; l'historique gardé de LB-3 est le même objet qu'avant ; l'aperçu n'est pas redemandé ; puis l'avis
+   `access_account` : tout est vidé, trois appels `paul`, aucune erreur à la fin. `BudgetOverrunSection.tsx` n'est pas modifié.
+   Vert sur le code d'aujourd'hui (24 essais du fichier). Entre les deux avis, le magasin garde une erreur : limite, demande D27 (d).
+2. **m2** — non fait par 4b (écrit par la coordination, `7c8e67df`) ; vérifié en place seulement.
+3. **`complete`** — `resourcesOutlook` : `complete` = `forecast` (somme des coûts finaux estimés des lignes comptées,
+   `outlook.totals.forecast`) + coût prévu des ressources, à l'état `shown`, même quand aucun type ne suit le prévu (choix fixé au
+   contrat) ; `null` dans tout autre état. `withResourcesOutlook` passe `summary.outlook.totals.forecast` et `summary.envelope`
+   (aucune lecture nouvelle) ; sa signature ne change pas, donc ni `finance/index.ts` ni `access/service.ts`.
+4. **Alerte** — « Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe » (18 000 €) de 1 000 €. »,
+   `level: 'warning'`, sans `kind` ni `itemId`, dans `outlook.resources.alerts` : liste présente (vide sans dépassement) à l'état
+   `shown` ; champ **absent** dans les cinq autres états ; égal : aucune ; enveloppe vide ou méthode sans enveloppe : aucune.
+   `summary.alerts` et `outlook.alerts` ne sont jamais touchés.
+5. **Explication `budget_complete`** — texte exact de la fiche (« Somme des coûts finaux estimés des lignes + coût prévu des
+   ressources : … ») ; la phrase « Règle proposée en attendant la décision du propriétaire. » et la phrase « non calculé » ont disparu.
+6. **Écran** — `BudgetOutlookResources.tsx` : liste `data-finance="cout-ressources-alertes"` sous les chiffres, seulement à l'état
+   « montré » et s'il y a une alerte (`resourcesAlerts` : une liste reçue dans un autre état n'est jamais rendue). Ni `BudgetTab.tsx`
+   ni `BudgetOutlookSection.tsx` ne lisent `resources.alerts`.
+7. **Export** — `src/core/finance/budget-export.ts`, bloc « Coût des ressources » seulement : une rangée « Alerte du budget complet »
+   par alerte, après « Budget complet (lignes + ressources) » ; le bloc « Alertes » est inchangé.
+8. **Guide 06** — section « Coût des ressources au budget » : budget complet sur les coûts finaux estimés, alerte, qui la lit, où
+   elle n'est pas ; mention « pas encore intégré ».
+
+**Fichiers** : `src/core/finance/budget-outlook.ts` (`ResourcesOutlookInput`, `resourcesOutlook`, `withResourcesOutlook`, rien
+d'autre), `src/core/finance/budget-export.ts` (2 lignes dans le bloc « Coût des ressources »),
+`src/renderer/features/finance/BudgetOutlookResources.tsx`, `tests/unit/bao8-ressources.test.ts`,
+`tests/unit-web/bao8-ressources-ecran.test.ts`, `tests/unit-web/bao8-espace-depassements-ecran.test.ts` (un essai),
+`tests/integration/bao8-ressources.test.ts`, `tests/e2e/bao8-ressources.spec.ts`, `docs/guide/06-risques-budget.md` (la section
+attribuée), cette fiche. Non touchés : contrat `finance.ts`, `access/service.ts`, `finance/index.ts`, `catalog.ts`,
+`BudgetOverrunSection.tsx`, `BudgetTab.tsx`, `bao8-classeur-egalite` (rejoué, vert, sans changement), `.github/`, `DECISIONS`,
+`STATUS`, registre, `CONTRACTS`. Aucune dépendance nouvelle. Commits : `d0a4f8a41` (m1), `a06e3416d` (calcul, export, écran, essais
+unitaires et d'écran), `c9ebf4039` (intégration), `c522042b7` (guide, e2e), puis ce journal ; un push après chaque partie.
+
+**Essais rouges d'abord** (sorties gardées dans le dossier de travail de la session, hors dépôt ; décomptes recopiés ici)
+
+- `npx vitest run tests/unit/bao8-ressources.test.ts`, avant le code : `Tests 14 failed | 13 passed (27)` (dont les sept essais
+  nouveaux du bloc « 4b », l'explication exacte, « aucun type ne suit le prévu », le bloc d'export). L'essai « `hidden`, `no_rate`,
+  `no_load`, `not_configured`, `unavailable` : ni montant ni alerte » était vert dès le départ (il garde un comportement à conserver ;
+  sa preuve est la mutation (b3)).
+- `npx vitest run tests/unit-web/bao8-ressources-ecran.test.ts`, calcul écrit mais écran pas encore : `Tests 1 failed | 9 passed (10)`
+  (l'alerte n'est pas rendue).
+- `npx vitest run tests/integration/bao8-ressources.test.ts`, écrit après le code puis **rejoué sur le code d'avant 4b** (les trois
+  fichiers source remis à `d0a4f8a41` le temps de la commande, puis rétablis) : `Tests 5 failed | 17 passed (22)`.
+- e2e : application reconstruite sur le code d'avant 4b, `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao8-ressources.spec.ts` : `1 failed` (`expect(locator).toHaveCount(expected)` : attendu 1, reçu 0, sur
+  `[data-finance="cout-ressources-alertes"] li`).
+- m1 : vert d'emblée, comme la fiche le prévoit ; sa preuve est la mutation (b7).
+
+**Essais verts** (commandes réellement lancées, un seul vitest à la fois)
+
+- `npx vitest run tests/unit/bao8- tests/unit-web/bao8- tests/integration/bao8- tests/unit-web/ui-sombre-clair-identique.test.ts` :
+  `Test Files 22 passed (22)`, `Tests 503 passed (503)` — dont `bao8-ressources` unitaire 27, écran 10, intégration 22,
+  `bao8-espace-depassements-ecran` 24, `bao8-classeur-egalite`, `bao8-mots-outil`, et `ui-sombre-clair-identique` (**vert**, base
+  `990da057` lisible).
+- `npx vitest run tests/integration/acces-fuites-balayage-complet.test.ts tests/integration/acces-fuites-listes.test.ts
+  tests/integration/coord-d268-relance4-budget.test.ts tests/unit/bao8-mots-outil.test.ts` (les essais hors `bao8-` qui lisent le coût
+  des ressources) : `Test Files 4 passed (4)`, `Tests 29 passed (29)`.
+- `node scripts/build.mjs` (code 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-ressources.spec.ts` :
+  `1 passed`.
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « Verdict : aucun chevauchement trouvé ».
+
+**Ce que l'essai de non-fuite prouve** (`tests/integration/bao8-ressources.test.ts`, bloc « sous-étape 4b », vrai serveur) : le même
+projet (enveloppe 18 000 € ; coûts finaux estimés 9 000 + 6 000 = 15 000 €, total prévu 12 000 €) lu trois fois — sans taux ; taux
+210 et 105 €/j (2 100 €, budget complet 17 100 €) ; taux 355 et 305 €/j (4 060 €, budget complet 19 060 €). Pour l'observateur (lit
+`resources.project`, pas les taux), le responsable limité au projet (pas de droit des taux sur l'espace) et un compte sans
+`resources.project` : les trois réponses de `finance.budget` égales (`toEqual`), les trois classeurs égaux hors pied de production,
+aucun `access.denied` de plus, aucun des nombres 19 060, 17 100, 4 060, 2 100, 2 840, 1 680, 1 220, 1 060 ni « Budget complet
+au-delà » ni « Alerte du budget complet » dans la réponse ou le classeur ; les trois comptes reçoivent le même `outlook.resources`.
+Pour l'administrateur et le responsable de projet de l'espace : `no_rate` sans `alerts`, puis 17 100 € et liste vide, puis 19 060 €
+et l'alerte exacte, lue aussi dans le classeur. Pour tous : `summary.alerts`, `outlook.alerts` et tout le résumé hors
+`outlook.resources` égaux dans les trois lectures. Tableau de bord (export), point d'avancement (cliché, totaux, écarts) et rangée
+du portefeuille : égaux dans les trois lectures, même pour l'administrateur. Lecteur partiel avec le droit des taux (lit « Matériel »
+et « Serveurs ») : 6 000 + 2 840 = 8 840 €, aucune alerte à 18 000 € (le projet entier dépasserait), alerte « (8 840 €) … de 840 € »
+à 8 000 € ; `outlook.resources` égal à celui d'un projet qui n'aurait que ces éléments. Mode individuel : l'exemple de la fiche,
+15 000 + 4 000 = 19 000 €, alerte exacte.
+
+**Mutations** (chacune appliquée seule, `npx vitest run` sur les trois fichiers `bao8-ressources`, fichier rétabli ; 59 essais)
+
+| Mutation | Résultat |
+|---|---|
+| (b1) `complete` sur le total prévu | tuée : 11 échecs (unitaire, intégration) |
+| (b2) alerte recopiée dans `outlook.alerts` | tuée : 4 échecs (unitaire, intégration) |
+| (b2) alerte recopiée dans `summary.alerts` | tuée : 4 échecs (unitaire, intégration) |
+| (b3) alerte calculée hors de l'état `shown` | tuée : 3 échecs (unitaire, intégration) |
+| (b3 bis) `alerts: []` présent hors de l'état `shown` | tuée : 3 échecs (unitaire, intégration) |
+| (b4) `alerts` présent seulement s'il y a un dépassement | tuée : 7 échecs (unitaire, intégration) |
+| (b5) budget complet d'un lecteur partiel sur toutes les lignes (mutation posée dans `access/service.ts` le temps de l'essai, fichier rétabli, non modifié) | tuée : 2 échecs (intégration) |
+| (b6) mot ancien « engagé » dans le texte de l'alerte | tuée : 7 échecs (égalité exacte unitaire ; écran ; intégration) |
+| (b7) appel non épinglé, `read.account` → `undefined` (`BudgetOverrunSection.tsx` l. 222, fichier rétabli) | tuée : l'essai m1 rougit (`account: undefined` au lieu de `'marie'`) |
+| (b7) appel au compte courant du poste (aperçu relu) | tuée : l'essai m1 rougit (`account: 'paul'`), et l'essai (80) |
+| (b8) `complete` remis à `null` quand aucun type ne suit le prévu | tuée : 1 échec (unitaire) |
+| (b9, ajoutée) `>` → `>=` (alerte à égalité) | tuée : 2 échecs (unitaire, écran) |
+| (b10, ajoutée) l'écran rend une liste d'alertes hors de l'état « montré » | tuée : 1 échec (écran) |
+| (b11, ajoutée) l'export recopie l'alerte au bloc « Alertes » | tuée : 1 échec (unitaire) |
+| (b12, ajoutée) enveloppe non transmise | tuée : 8 échecs |
+
+**Limites**
+
+- Pas intégré, pas vérifié sur le produit assemblé ; pas de relecture indépendante de niveau 3 (à la coordination).
+- L'essai e2e ne joue qu'un compte sans le droit des taux (rôle de lecture `projects`, `items`, `finance`) ; les autres profils sans
+  droit sont joués en intégration.
+- Le tableau de bord, le point d'avancement et le portefeuille sont comparés sous le compte administrateur seulement (le compte qui
+  aurait le plus à y voir) ; ils ne lisent pas `outlook.resources` (le gestionnaire ne l'ajoute que pour `finance.budget` et
+  `finance.exportBudget`), ce que l'essai « budget lu au sein d'une autre opération » garde déjà.
+- `bao8-mots-outil` reste vert sans rien prouver pour 4b (il ne lit pas les textes des ressources, comme le dit la fiche) : la preuve
+  des mots est l'égalité exacte des deux textes.
+- L'export PDF du bloc n'est pas essayé à part : le PDF et le classeur partent du même document (`budgetExportDocument`), essayé.
+- m1 : entre l'avis de la ligne et l'avis de compte, le magasin garde une erreur (demande D27 (d)) ; rien n'est changé.
+- Les sorties rouges et vertes complètes ne sont pas dans le dépôt (dossier de travail de la session) ; les décomptes ci-dessus en
+  sont recopiés.
+
+**Demandes** : BAO-8-D27 (commentaire périmé de `access/service.ts` ; mots de la rangée d'export et de la pastille ; type du noyau
+`ResourcesOutlookInput` ; état de l'écran entre deux avis ; phrases réécrites du guide). **Questions au propriétaire** : aucune
+nouvelle (la règle est décidée : D-269, D-270 ; les mots viennent de la fiche).
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 

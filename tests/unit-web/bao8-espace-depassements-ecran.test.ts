@@ -430,6 +430,39 @@ describe('4d, relance 1 — relectures bornées de l’historique (m4) et histor
     expect([...(x.store.state().past as Map<string, unknown>).keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
   });
 
+  it('(m1 de 4b) Marie a la section ouverte ; le poste passe à Paul et l’avis de la ligne LB-3 arrive AVANT l’avis de compte : la relecture part avec le compte de la lecture gardée (Marie), elle est refusée, rien de lu sous Paul n’entre dans l’historique de Marie ; à l’avis de compte, tout est vidé et relu sous Paul', async () => {
+    /* Paul lit aussi l'historique (aperçu « oui ») : un appel non épinglé réussirait, et se verrait. */
+    const x = post({ rights: { marie: 'yes', paul: 'yes' } });
+    await x.store.setLines(LINES);
+    await x.store.setOpen(true);
+    expect(x.calls.splice(0)).toEqual(LINES.map((l) => ({ account: 'marie', id: l.id })));
+    const kept = x.store.state().past as Map<string, HistoryEvent[] | null>;
+    const keptLb3 = kept.get('id-LB-3');
+    expect(keptLb3!.length).toBe(5);
+    /* Le poste passe à Paul ; l'avis de la ligne arrive d'abord. */
+    x.account = 'paul';
+    await x.store.notices([notice('item', 'id-LB-3')]);
+    /* Un seul appel, épinglé à Marie, donc refusé par le poste (compte changé). */
+    expect(x.calls.splice(0)).toEqual([{ account: 'marie', id: 'id-LB-3' }]);
+    expect(x.asked).toBe(1);
+    /* Rien de relu n'est entré dans l'historique gardé : les mêmes événements, lus sous Marie. */
+    const after = x.store.state().past as Map<string, HistoryEvent[] | null> | undefined;
+    if (after) {
+      expect([...after.keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+      expect(after.get('id-LB-3')).toBe(keptLb3);
+    }
+    /* Puis l'avis de compte : tout est vidé, puis relu sous Paul (trois appels), sans erreur à la fin. */
+    const switching = x.store.notices([notice('access_account', 'paul', 'access.account_selected')]);
+    expect(x.store.state().past).toBeUndefined();
+    await switching;
+    expect(x.calls.splice(0)).toEqual(LINES.map((l) => ({ account: 'paul', id: l.id })));
+    expect(x.asked).toBe(2);
+    expect(x.store.state().error).toBeNull();
+    const paul = x.store.state().past as Map<string, HistoryEvent[] | null>;
+    expect([...paul.keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    expect(paul.get('id-LB-3')).not.toBe(keptLb3);
+  });
+
   it('(86) une erreur qui n’est pas un refus d’accès est montrée, jamais prise pour « ligne non lue »', async () => {
     const x = post();
     const store = new OverrunHistoryStore('p', () => undefined, {
