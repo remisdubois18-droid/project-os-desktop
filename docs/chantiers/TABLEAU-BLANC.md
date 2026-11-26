@@ -583,6 +583,13 @@ nommé et dit au guide).
 - Propre à ce chantier : `Expression_Besoin` ne revient pas ; aucune règle Exempleville dans le noyau ; aucun paquet Excalidraw
   ni tldraw ; la garde `schemas-t2-garde-paquets` reste verte.
 
+## Lancement (D-272, ORCH)
+
+- Lancé le 2026-11-26 pour les étapes **TB-1 et TB-2 seulement** (niveau 3, Fable 5.2), comme D-263 le prévoit : TB-1 et TB-2
+  avant le tour du contrat des documents ; TB-3 et TB-7 à son tour (après BAO-16, BAO-13 étape 2, BAO-14 étape 4 et CH-131) ;
+  les étapes suivantes ne sont pas dans cette session. Contrôle des chevauchements refait le 2026-11-26 (`check-overlaps
+  --statique --chantier TABLEAU-BLANC` : aucun chevauchement) ; la session relit les numéros de ligne de cette fiche sur sa base. *(Orchestrateur, D-272.)*
+
 ## Journal
 
 À tenir par la session.
