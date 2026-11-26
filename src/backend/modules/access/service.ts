@@ -2388,7 +2388,7 @@ export class AccessService {
           row.nextMilestone.applicable && milestone?.item && !reads.item(milestone.item.id)
             ? { ...row.nextMilestone, value: { ...milestone, label: `Jalon porté par un ${NEUTRAL_ELEMENT}`, date: null, late: false, item: null } }
             : row.nextMilestone,
-        budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [] } } : row.budget,
+        budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [], paidOverrunKind: null } } : row.budget,
       };
     });
     return { ...overview, rows };

@@ -1811,6 +1811,13 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   complet », fin du paragraphe du lecteur partiel, dernière phrase d'état), ce que la fiche de 4b demande (« explication réécrite »,
   « phrase retirée ») ; aucune autre section du guide n'est touchée.
 
+- **BAO-8-PF1** (2026-11-26, seconde moitié du portefeuille, non bloquante) : (a) inscrire au § 8 de `docs/CONTRACTS.md` le champ
+  `PortfolioBudget.paidOverrunKind` (CH-172), tel qu'écrit dans `src/core/contracts/api/portfolio.ts` ; (b) CH-169 : une ligne
+  d'import ajoutée en tête de `src/renderer/features/portfolio/IndicatorsPanel.tsx` (`paidOverrunAlertLabel`), hors de la borne
+  l. 245-259 — à accepter ou à faire autrement ; (c) l'export du portefeuille (`portfolio-print.ts`, BAO-16) ne dit pas la sorte :
+  à décider par la coordination s'il faut le demander à BAO-16 ; (d) le guide 07 dit « Pas encore intégré ni vérifié sur le produit
+  assemblé » : phrase à recaler au moment C, avec `docs/STATUS.md`. *(Session BAO-8, seconde moitié du portefeuille.)*
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -3441,6 +3448,97 @@ Départ : tête `b5f8164bd` de `claude/scr-integration` (contrat de 4c écrit pa
   compte qui ne lit pas la ligne ne reçoit rien de ses années) est celui de 4c-2. Suite vitest complète non lancée.
 - **Questions** : 24 (écriture des montants de la répartition) et 25 (ligne d'une seule année ou sans date), propositions appliquées
   dans le seul calcul pur. **Demandes** : aucune. *(Session BAO-8, 4c-1.)*
+
+### 2026-11-26 — session BAO-8, seconde moitié du portefeuille (D-271, réponse 21) : livrée sur `claude/bao-8-portefeuille`, pas intégrée
+
+**Liste CH-236, écrite avant de modifier ces essais.** Rejeu de tous les essais qui nomment le portefeuille (162 fichiers de
+`tests/unit`, `tests/unit-web`, `tests/integration`), après les passages CH-172, CH-180, CH-171 et CH-169 : 2 essais rouges, tous
+deux à cause de la seule forme d'un `toEqual` (le champ nouveau `paidOverrunKind: null`), 1 808 verts. *(Session BAO-8, seconde moitié du portefeuille.)*
+
+- `tests/integration/portfolio-bench.test.ts` (EC-19, COORD), essai « computeProjectRow identique à la composition des modules » :
+  l'oracle `oracleBudget` rend un `PortfolioBudget` sans le champ. Modification prévue, celle de la fiche et elle seule : dans
+  `oracleBudget`, `paidOverrunKind` tiré du `kind` des alertes de `computeBudget` (`b.alerts`). *(Session BAO-8, seconde moitié du portefeuille.)*
+- `tests/integration/coord-d268-relance3-portefeuille.test.ts` (COORD), essai « lecteur de « Licences » seule : budget 2 000 / 500 /
+  100, `overrun` faux, aucune alerte ; export « Non » » (l. 195) : l'objet attendu n'a pas le champ. Modification prévue :
+  `paidOverrunKind: null` ajouté à cet objet attendu, rien d'autre. *(Session BAO-8, seconde moitié du portefeuille.)*
+- Restés verts, **non modifiés** : `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`,
+  `tests/unit-web/ux-portefeuille-priorites.test.ts`, `tests/integration/sec2a-portefeuille-totaux.test.ts`,
+  `tests/unit/bao-16-portefeuille-document.test.ts` (BAO-16 : aucune demande à faire). *(Session BAO-8, seconde moitié du portefeuille.)*
+
+**Compte rendu de fin.** Départ : `b5f8164bd` (tête de `claude/scr-integration`). Commits : `d52b300` (passages, essais nouveaux,
+guide, liste CH-236), `715981e` (CH-236, e2e), puis ce journal. Rien n'est intégré ni vérifié sur le produit assemblé par la
+coordination : tout ce qui suit est vérifié **sur cette branche**, sous Linux. *(Session BAO-8, seconde moitié du portefeuille.)*
+
+- **UC** : UC-21 (indicateurs du portefeuille) ; UC-18 en raccord (même aide que le budget, aucun second calcul). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Machine** : `node_modules` (320 entrées), Electron (`node_modules/electron/dist`), `build/one` (`linux-x64`, `win32-x64`),
+  `build/access` (`project-os-access.jar`, `jackcess-5.0.3.jar`) et Bubblewrap (`/usr/bin/bwrap`) présents au départ, préparés par le
+  script de l'environnement. `tests/unit-web/ui-sombre-clair-identique.test.ts` n'est pas touché (aucune feuille de style modifiée). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Décision appliquée (confirmée)** : D-271, réponse 21, « Les deux » — les deux sortes portent une marque ; un dépassement déjà vu
+  ou expliqué n'en porte pas. **Choix de la coordination appliqué tel quel** : CH-171 (lecteur partiel sans marque). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Fait, point par point** : *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-172, contrat** — `src/core/contracts/api/portfolio.ts` : `PortfolioBudget.paidOverrunKind?: 'paid_overrun' |
+    'paid_overrun_optional' | null`, avec son commentaire ; rien d'autre. *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-180, calcul** — `src/core/portfolio/indicators.ts`, `budgetIndicator` : `paidOverrunKind` lu sur le `kind` des
+    `BudgetLineLite.paidOverrun` (obligatoire l'emporte, `null` sans alerte, champ toujours présent) ; `overrun`, les totaux et
+    l'ordre des alertes ne changent pas. *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-171, filtre** — `src/backend/modules/access/service.ts`, la seule ligne permise : `paidOverrunKind: null` à côté de
+    `alerts: []`, pour un compte qui ne lit pas tous les éléments du projet. Aucun rôle, aucun droit, aucune autre ligne. *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-169, écran** — `src/renderer/features/portfolio/IndicatorsPanel.tsx` : marque `portfolio-flag portfolio-flag-warning`
+    après « Dépassement », mots de `paidOverrunAlertLabel` (« Dépassement à expliquer », « Dépassement du commandé ») ; libellé lu
+    complété (« …, dépassement à expliquer — ouvrir le budget du projet … », le mot de la marque en minuscules : lecture de la
+    session). **Écart à la borne, annoncé** : une ligne d'import ajoutée en tête du fichier (`paidOverrunAlertLabel` de
+    `core/finance/budget-export`), hors des l. 245-259 — demande BAO-8-PF1. Aucune feuille de style touchée. *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-235, guide** — `docs/guide/07-portefeuille.md`, section « Indicateurs » : un paragraphe (les deux sortes, les mots, la
+    plus forte, le filtre inchangé, le lecteur partiel), suivi de « Pas encore intégré ni vérifié sur le produit assemblé ; Windows
+    non vérifié. ». *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **CH-236** — les deux modifications de la liste ci-dessus, et elles seules : `oracleBudget` de
+    `tests/integration/portfolio-bench.test.ts` (sorte lue sur le `kind` de `b.alerts`) ; l'objet attendu de
+    `tests/integration/coord-d268-relance3-portefeuille.test.ts` l. 195. *(Session BAO-8, seconde moitié du portefeuille.)*
+  - **Essais nouveaux** : `tests/integration/bao8-portefeuille-marque.test.ts` (13 essais, API réelle),
+    `tests/unit-web/bao8-portefeuille-marque.test.ts` (7 essais, rendu de l'écran), `tests/e2e/bao8-portefeuille-marque.spec.ts`
+    (1 parcours ; ajout de la session, la fiche ne le demandait pas ; chemin `tests/e2e/bao8-*.spec.ts` attribué à BAO-8). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Rouge d'abord** (avant tout code ; `npx vitest run` des deux fichiers nouveaux) : `Test Files 2 failed (2)`, `Tests 18 failed |
+  2 passed (20)` — intégration : 13 rouges sur 13 (« expected undefined to be 'paid_overrun_optional' », « … to be null », objet
+  attendu avec `paidOverrunKind: null` absent) ; écran : 5 rouges sur 7 (marque absente) ; les 2 verts d'emblée sont l'essai des
+  mots de `paidOverrunAlertLabel` et celui du filtre « Dépassement de budget » (comportements déjà en place, gardés). Un essai
+  d'écran était rouge aussi pour une raison d'essai (espaces de `formatAmount` dans le libellé attendu) : attente corrigée avec
+  `formatAmount`, rien d'autre. *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Vert ensuite** : les deux fichiers nouveaux, `Tests 20 passed (20)`. Rejeu final des 162 fichiers qui nomment le portefeuille
+  (`tests/unit`, `tests/unit-web`, `tests/integration`) : `Test Files 161 passed | 1 skipped (162)`, `Tests 1810 passed | 1 expected
+  fail | 8 skipped (1819)` (sautés et échec attendu : déjà là avant cette partie, non touchés). La suite entière (1 990 fichiers
+  d'essai) n'a **pas** été rejouée. *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Mutations** (chacune posée seule, puis retirée ; quatre fichiers rejoués : les deux nouveaux, `portfolio-bench`,
+  `coord-d268-relance3-portefeuille`) — toutes tuées : *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p1) sorte tirée du texte des alertes : 1 rouge (« titre piégé ») ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p2) facultative l'emporte : 2 rouges (« une obligatoire et une facultative », « lecteur de tout le projet ») ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p3) `paidOverrunKind` non remis à `null` par le filtre : 1 rouge (« ligne lue en dépassement : paidOverrunKind null et alerts vides ») ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p4) marque pour un dépassement vu ou expliqué — au calcul (`computeProjectRow`) : 3 rouges (« retour exact », « obligatoire
+    expliquée », « vue ») ; à l'écran (sorte absente lue comme facultative) : 2 rouges ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p5) `overrun` vrai dès qu'il y a une alerte : 1 rouge (« overrun reste faux ») ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - (p6) marque d'après `alerts.length` — à l'écran : 2 rouges (« aucune sorte », « sorte sans aucune alerte ») ; au calcul : 2
+    rouges (« titre piégé », et l'égalité de `portfolio-bench`). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **E2e** (`node scripts/build.mjs` : « Build terminé », puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao8-portefeuille-marque.spec.ts tests/e2e/portfolio.spec.ts --trace off`) : `2 passed`. Le parcours nouveau reprend
+  l'exemple du propriétaire : Alpha (cause facultative) porte « Dépassement du commandé », Bêta (obligatoire) « Dépassement à
+  expliquer » ; le filtre « Dépassement de budget » ne retient ni l'un ni l'autre ; après « Marquer vu » dans l'onglet Budget
+  d'Alpha, sa marque disparaît, celle de Bêta reste. Premier passage rouge pour une raison d'essai (le filtre est une case à cocher,
+  pas un bouton) : sélecteur corrigé, aucune retentative ni tolérance. *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Contrôles de fin** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « Verdict : aucun chevauchement trouvé ». *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Règle des fuites (D-267), ce qui est prouvé** : pour un lecteur partiel, la ligne du portefeuille est **égale** (`toEqual` sur
+  la ligne entière) que la ligne qu'il ne lit pas dépasse sans être vue, soit expliquée, dépasse davantage ou ne dépasse plus, avec
+  une cause facultative comme obligatoire ; ni « Licences », ni la cause, ni `paid_overrun` dans sa réponse ; aucun `access.denied`
+  inscrit en plus. Pour une ligne **qu'il lit** en dépassement : `paidOverrunKind` à `null` et `alerts` vides (coût dit par la fiche :
+  il lit l'alerte dans l'onglet Budget). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Limites** : *(Session BAO-8, seconde moitié du portefeuille.)*
+  - l'export du portefeuille (`src/core/documents/portfolio-print.ts`, BAO-16) et le tableau de bord ne montrent pas la marque
+    (hors de cette partie, dit par la fiche) ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - le jeu de `portfolio-bench` ne contient pas de projet aux deux sortes mêlées : son égalité tue (p6) au calcul, pas (p1) ni
+    (p2), que tuent les essais `bao8-portefeuille-marque` ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - l'écran est prouvé par un rendu statique et par un e2e sous Linux ; Windows non vérifié ; aucun essai e2e en équipe (le
+    lecteur partiel est prouvé par l'API réelle, pas à l'écran) ; *(Session BAO-8, seconde moitié du portefeuille.)*
+  - `docs/CONTRACTS.md`, `docs/STATUS.md` et le registre ne sont pas touchés : à la coordination (demande BAO-8-PF1). *(Session BAO-8, seconde moitié du portefeuille.)*
+- **Questions au propriétaire** : aucune question nouvelle. *(Session BAO-8, seconde moitié du portefeuille.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
