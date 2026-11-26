@@ -318,6 +318,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   survey_defs: {
     id: ID,
     project_id: ID,
+    meeting_id: ID,
     title: libre('titre du sondage, saisi'),
     intro: libre('texte d’introduction, saisi'),
     info: libre('texte d’information des répondants, saisi'),
