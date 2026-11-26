@@ -2,16 +2,19 @@
  * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — section « Dépassements » de l'onglet Budget, rendue
  * (`react-dom/server`) à partir du vrai calcul (`computeBudget`) et d'événements écrits à la main :
  * - repliée : l'état présent (lu sur le budget) et « Afficher les dépassements passés » ; **aucun appel** `history.list` ;
- * - l'historique n'est lu que si l'aperçu du droit `history.list` est `yes` (jamais `partial`, jamais `no`) : sinon aucun
- *   appel (donc aucun refus inscrit), l'état présent seulement et la phrase ;
- * - ouverte : chaque dépassement de chaque ligne du budget, par référence puis par date, avec ses gestes et leurs auteurs.
+ * - l'historique n'est lu que si l'aperçu du droit `history.list` n'est pas `no` (relance 1, réponse 20 : `yes` ou
+ *   `partial` → lecture ligne par ligne, sans `projectId`) ; à `no` : aucun appel, l'état présent seulement et la phrase ;
+ * - ouverte : chaque dépassement de chaque ligne du budget, par référence puis par date, avec ses gestes et leurs auteurs ;
+ *   une ligne dont l'historique est refusé reste à l'état présent, avec la phrase de la ligne ;
+ * - relance 1 (m4) : nombre d'appels du magasin de la section (`OverrunHistoryStore`) — ouverture, budget relu, ligne
+ *   modifiée, « Actualiser », avis `access_denial` — et historique vidé au changement de compte.
  * Seuls `useQuery` et l'appel au serveur sont remplacés.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BUDGET_LINE_TOOL_FIELDS } from '../../src/core/contracts/api/finance';
-import type { FieldValues, HistoryEvent, Item } from '../../src/core/contracts/entities';
+import type { ChangeNotice, FieldValues, HistoryEvent, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
 let current: unknown = null;
@@ -22,10 +25,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
 const T = BUDGET_LINE_TOOL_FIELDS;
-const { BUDGET_OVERRUN_NO_HISTORY, computeBudget, resolveFinanceConfig, withRecommendedFinance } = await import('../../src/core/finance');
+const { BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_NO_HISTORY, computeBudget, resolveFinanceConfig, withRecommendedFinance } = await import('../../src/core/finance');
 const { simpleMethod_1_3_0: simpleMethod } = await import('../../src/core/methods/builtin');
 const { BudgetTab } = await import('../../src/renderer/features/finance/BudgetTab');
-const { BudgetOverrunView, OVERRUN_SHOW_PAST, OVERRUN_HIDE_PAST, loadOverrunHistory } = await import('../../src/renderer/features/finance/BudgetOverrunSection');
+const { BudgetOverrunView, OVERRUN_SHOW_PAST, OVERRUN_HIDE_PAST, OVERRUN_REFRESH, OverrunHistoryStore, loadOverrunHistory, overrunHistoryReset } = await import('../../src/renderer/features/finance/BudgetOverrunSection');
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao8.espace.ecran', version: '1.0.0' });
 function item(ref: string, fields: FieldValues, title = 'Licences', state = 'demande'): Item {
@@ -91,23 +94,23 @@ describe('4d — lecture de l’historique seulement à l’ouverture et sous un
     expect([x.asked, x.calls]).toEqual([[], []]);
   });
 
-  it('(52, 53) ouverte, aperçu « no » ou « partial » : aucun appel history.list, rien de lu', async () => {
-    for (const p of ['no', 'partial'] as const) {
-      const x = deps(p);
-      expect(await loadOverrunHistory(true, 'p', lines, x.d)).toBeNull();
-      expect(x.asked).toEqual(['history.list']);
-      expect(x.calls).toEqual([]);
-    }
+  it('(52) ouverte, aperçu « no » : aucun appel history.list, rien de lu', async () => {
+    const x = deps('no');
+    expect(await loadOverrunHistory(true, 'p', lines, x.d)).toBeNull();
+    expect(x.asked).toEqual(['history.list']);
+    expect(x.calls).toEqual([]);
   });
 
-  it('ouverte, aperçu « yes » : un appel par ligne du budget, pour le compte de l’aperçu, genre item, limite 1 000', async () => {
-    const x = deps('yes');
-    const out = await loadOverrunHistory(true, 'p', lines, x.d);
-    expect(x.calls).toEqual([
-      { account: 'compte-1', method: 'history.list', params: { projectId: 'p', entityId: 'id-LB-3', kinds: ['item'], limit: 1000 } },
-      { account: 'compte-1', method: 'history.list', params: { projectId: 'p', entityId: 'id-LB-10', kinds: ['item'], limit: 1000 } },
-    ]);
-    expect([...out!.keys()]).toEqual(['id-LB-3', 'id-LB-10']);
+  it('(81, 82b) ouverte, aperçu « yes » ou « partial » : un appel par ligne du budget, sans projectId, pour le compte de l’aperçu, genre item, limite 1 000', async () => {
+    for (const p of ['yes', 'partial'] as const) {
+      const x = deps(p);
+      const out = await loadOverrunHistory(true, 'p', lines, x.d);
+      expect(x.calls, p).toEqual([
+        { account: 'compte-1', method: 'history.list', params: { entityId: 'id-LB-3', kinds: ['item'], limit: 1000 } },
+        { account: 'compte-1', method: 'history.list', params: { entityId: 'id-LB-10', kinds: ['item'], limit: 1000 } },
+      ]);
+      expect([...out!.keys()]).toEqual(['id-LB-3', 'id-LB-10']);
+    }
   });
 });
 
@@ -138,8 +141,18 @@ describe('4d — section « Dépassements »', () => {
     expect(text).not.toContain('version actuelle de la méthode');
   });
 
-  it('(54) compte sans historique (« no ») ou sous condition (« partial ») : état présent seulement, la phrase, aucun bouton — même si des événements étaient donnés', () => {
-    for (const right of ['no', 'partial'] as const) {
+  it('(81) aperçu « partial » (réponse 20) : bouton « Afficher les dépassements passés », aucune phrase de compte ; ouverte, l’historique lu est montré', () => {
+    const closed = view({ right: 'partial' });
+    expect(closed).toContain('data-finance="depassements-passes"');
+    expect(plain(closed)).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(plain(closed)).not.toContain('apparu le');
+    const opened = plain(view({ right: 'partial', open: true, past: history() }));
+    expect(opened).toContain('« vu » pour 500 € le 03/03/2026 par Compte A');
+    expect(opened).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+  });
+
+  it('(54) compte sans historique (« no ») : état présent seulement, la phrase, aucun bouton — même si des événements étaient donnés', () => {
+    for (const right of ['no'] as const) {
       for (const open of [false, true]) {
         const html = view({ right, open, past: history() });
         const text = plain(html);
@@ -209,8 +222,13 @@ describe('4d — dans l’onglet Budget', () => {
     expect(at('depassements')).toBeLessThan(at('lignes'));
     expect(plain(html)).toContain(OVERRUN_SHOW_PAST);
     expect(plain(html)).not.toContain('apparu le');
-    permission = 'partial';
+    permission = 'no';
     expect(plain(renderToStaticMarkup(createElement(BudgetTab, { ctx })))).toContain(BUDGET_OVERRUN_NO_HISTORY);
+    permission = 'partial';
+    const partial = plain(renderToStaticMarkup(createElement(BudgetTab, { ctx })));
+    expect(partial).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(partial).toContain(OVERRUN_SHOW_PAST);
+    permission = 'yes';
   });
 
   it('source : le droit lu par la section est history.list, par l’aperçu (permissionFor, decisionFor), jamais par un appel d’essai', async () => {
@@ -222,5 +240,208 @@ describe('4d — dans l’onglet Budget', () => {
     expect(src).toContain('gatedOverrunHistory(');
     expect(src).not.toMatch(/\bcall\('history\.list'/);
     expect(src).not.toContain('localStorage');
+    /* B1 : les règles de la section sont dans leur feuille, importée par la section. */
+    expect(src).toContain("import './budget-overruns.css';");
+    const css = fs.readFileSync('src/renderer/features/finance/budget-overruns.css', 'utf8');
+    for (const cls of ['.finance-overrun-list', '.finance-overrun-past', '.finance-overrun-actions']) expect(css).toContain(cls);
+    expect(fs.readFileSync('src/renderer/features/finance/finance.css', 'utf8')).not.toContain('finance-overrun-');
+  });
+});
+
+describe('4d, relance 1 — vue : ligne à historique non lu, geste sans dépassement, « Actualiser »', () => {
+  it('(84) ligne refusée (`null`) : état présent et la phrase SUR cette ligne seule ; l’autre ligne garde son passé ; aucune phrase de compte', () => {
+    const past = new Map<string, HistoryEvent[] | null>([['id-LB-3', null], ['id-LB-10', history().get('id-LB-10')!], ['id-LB-2', null]]);
+    const html = view({ right: 'partial', open: true, past });
+    const item3 = plain(html.slice(html.indexOf('data-overrun-ref="LB-3"'), html.indexOf('data-overrun-ref="LB-10"')));
+    const item10 = plain(html.slice(html.indexOf('data-overrun-ref="LB-10"')).split('</li>')[0]!);
+    expect(item3).toContain(`dépassement présent : expliqué . ${BUDGET_OVERRUN_LINE_NO_HISTORY}`);
+    expect(item3).not.toContain('apparu le');
+    expect(item3).not.toContain('Compte A');
+    expect(item10).toContain('dépassement apparu le 01/02/2026');
+    expect(item10).not.toContain(BUDGET_OVERRUN_LINE_NO_HISTORY);
+    /* Ligne refusée sans dépassement présent : listée avec la seule phrase (son passé n'est pas dit absent). */
+    const item2 = plain(html.slice(html.indexOf('data-overrun-ref="LB-2"')).split('</li>')[0]!);
+    expect(item2).toContain(`« Sans dépassement » — ${BUDGET_OVERRUN_LINE_NO_HISTORY}`);
+    expect(plain(html)).not.toContain(BUDGET_OVERRUN_NO_HISTORY);
+    expect(plain(html)).toContain('Dépassements (2)');
+    expect((html.match(/data-overrun-line-refused/g) ?? []).length).toBe(2);
+  });
+
+  it('(79) geste sans dépassement : listé sous sa ligne, avec son auteur', () => {
+    const only = computeBudget(def, resolveFinanceConfig(def), [item('LB-2', { montant_prevu: 100, montant_engage: 100, montant_realise: 50, [T.cause]: 'Port', [T.treated]: 10, [T.committed]: 100 }, 'Sans dépassement')], {});
+    const past = new Map<string, HistoryEvent[]>([
+      ['id-LB-2', [ev('id-LB-2', '2026-03-01', 'A', 'created', {}, { state: 'demande', fields: { montant_prevu: 100, montant_engage: 100, montant_realise: 50 } }), ev('id-LB-2', '2026-03-02', 'Compte B', 'updated', { [T.cause]: [null, 'Port'], [T.treated]: [null, 10], [T.committed]: [null, 100] })]],
+    ]);
+    const text = plain(view({ summary: only, open: true, past }));
+    expect(text).toContain('LB-2 « Sans dépassement » — geste sans dépassement : cause « Port » le 02/03/2026 par Compte B');
+    expect(text).toContain('Dépassements (0)');
+  });
+
+  it('« Actualiser » : montré section ouverte seulement', () => {
+    expect(OVERRUN_REFRESH).toBe('Actualiser');
+    expect(view({ open: true, past: history(), onRefresh: () => undefined })).toContain('data-finance="depassements-actualiser"');
+    expect(view({ open: false, onRefresh: () => undefined })).not.toContain('data-finance="depassements-actualiser"');
+    expect(view({ right: 'no', open: true, past: history(), onRefresh: () => undefined })).not.toContain('data-finance="depassements-actualiser"');
+  });
+});
+
+describe('4d, relance 1 — relectures bornées de l’historique (m4) et historique lié au compte (R1)', () => {
+  const LINES = [{ id: 'id-LB-3' }, { id: 'id-LB-10' }, { id: 'id-LB-2' }];
+  const notice = (entityKind: string, entityId = 'x', action = 'updated'): ChangeNotice => ({ entityKind, entityId, projectId: 'p', action }) as ChangeNotice;
+  /** Poste d'essai : compte courant, aperçu par compte, lignes refusées par compte ; le noyau émet un avis `access_denial` au premier refus d'une ligne (pas aux suivants dans la minute). */
+  function post(opts: { rights?: Record<string, 'yes' | 'no' | 'partial'>; refused?: Record<string, string[]> } = {}) {
+    const rights = opts.rights ?? { marie: 'yes' };
+    const x = {
+      account: 'marie',
+      calls: [] as { account: unknown; id: string }[],
+      asked: 0,
+      redraws: 0,
+      waits: [] as Promise<void>[],
+      store: null as unknown as InstanceType<typeof OverrunHistoryStore>,
+      ids: () => x.calls.splice(0).map((c) => c.id),
+      settle: async () => {
+        while (x.waits.length > 0) await x.waits.shift();
+      },
+    };
+    const traced = new Set<string>();
+    x.store = new OverrunHistoryStore('p', () => void (x.redraws += 1), {
+      decisionFor: async () => {
+        x.asked += 1;
+        return { permission: rights[x.account] ?? 'no', account: x.account };
+      },
+      callFor: (async (account: unknown, _method: string, params: { entityId: string }) => {
+        x.calls.push({ account, id: params.entityId });
+        if (account !== x.account) throw Object.assign(new Error('compte changé'), { code: 'CONFLICT' });
+        if ((opts.refused?.[x.account] ?? []).includes(params.entityId)) {
+          const key = `${x.account}|${params.entityId}`;
+          if (!traced.has(key)) {
+            traced.add(key);
+            x.waits.push(x.store.notices([notice('access_denial', 'refus', 'access.denied')]));
+          }
+          throw Object.assign(new Error('refus'), { code: 'FORBIDDEN' });
+        }
+        return history().get(params.entityId) ?? [];
+      }) as never,
+    });
+    return x;
+  }
+
+  it('(80) nombre d’appels : ouverture → un par ligne ; budget relu sans changement → zéro ; une ligne modifiée → elle seule ; « Actualiser » → un par ligne ; fermer puis rouvrir → un par ligne', async () => {
+    const x = post();
+    await x.store.setLines(LINES);
+    expect(x.ids()).toEqual([]);
+    await x.store.setOpen(true);
+    expect(x.ids()).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    expect(x.asked).toBe(1);
+    /* Budget relu sans changement de ligne (mêmes lignes, objets nouveaux) : rien. */
+    await x.store.setLines(LINES.map((l) => ({ ...l })));
+    await x.store.setLines(LINES.map((l) => ({ ...l })));
+    expect(x.ids()).toEqual([]);
+    /* Avis d'un élément hors budget, d'un autre genre : rien. */
+    await x.store.notices([notice('item', 'id-AUTRE'), notice('project', 'p'), notice('document', 'id-LB-3')]);
+    expect(x.ids()).toEqual([]);
+    /* Une ligne modifiée : les seuls appels de cette ligne, puis le budget relu : rien de plus. */
+    await x.store.notices([notice('item', 'id-LB-10'), notice('item', 'id-LB-10')]);
+    await x.store.setLines(LINES.map((l) => ({ ...l })));
+    expect(x.ids()).toEqual(['id-LB-10']);
+    expect(x.asked).toBe(1);
+    /* « Actualiser » : tout. */
+    await x.store.refresh();
+    expect(x.ids()).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    /* Fermer : aucun appel, rien de gardé ; rouvrir : tout. */
+    await x.store.setOpen(false);
+    expect(x.ids()).toEqual([]);
+    expect(x.store.state()).toMatchObject({ open: false, past: undefined });
+    await x.store.notices([notice('item', 'id-LB-10')]);
+    await x.store.setLines(LINES.map((l) => ({ ...l })));
+    expect(x.ids()).toEqual([]);
+    await x.store.setOpen(true);
+    expect(x.ids()).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    expect([...(x.store.state().past as Map<string, unknown>).keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+  });
+
+  it('ligne nouvelle au budget : elle seule est lue ; ligne sortie du budget : tout est vidé puis relu, et elle n’est plus gardée', async () => {
+    const x = post();
+    await x.store.setLines(LINES.slice(0, 2));
+    await x.store.setOpen(true);
+    expect(x.ids()).toEqual(['id-LB-3', 'id-LB-10']);
+    await x.store.setLines(LINES);
+    expect(x.ids()).toEqual(['id-LB-2']);
+    await x.store.setLines(LINES.slice(1));
+    expect(x.ids()).toEqual(['id-LB-10', 'id-LB-2']);
+    expect([...(x.store.state().past as Map<string, unknown>).keys()]).toEqual(['id-LB-10', 'id-LB-2']);
+  });
+
+  it('(88) compte avec une ligne refusée (lue sans historique) : ouverture → un appel par ligne, pas deux ; l’avis access_denial du refus ne vide ni ne relance rien', async () => {
+    const x = post({ rights: { marie: 'partial' }, refused: { marie: ['id-LB-3'] } });
+    await x.store.setLines(LINES);
+    await x.store.setOpen(true);
+    await x.settle();
+    expect(x.ids()).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    const past = x.store.state().past as Map<string, HistoryEvent[] | null>;
+    expect(past.get('id-LB-3')).toBeNull();
+    expect(past.get('id-LB-10')!.length).toBe(1);
+    expect(overrunHistoryReset([notice('access_denial')])).toBe(false);
+    for (const kind of ['access_account', 'access_role', 'access_assignment', 'workspace']) expect(overrunHistoryReset([notice(kind)]), kind).toBe(true);
+    /* Vue : la ligne refusée à l'état présent, avec sa phrase. */
+    const text = plain(view({ right: 'partial', ...x.store.state() }));
+    expect(text).toContain(`LB-3 « Licences » — dépassement présent : expliqué . ${BUDGET_OVERRUN_LINE_NO_HISTORY}`);
+    expect(text).not.toContain('Compte A');
+  });
+
+  it('(87) Marie (historique lu) ouvre la section ; le poste passe à Paul (sans historique) : l’historique gardé est vidé aussitôt, Paul ne voit rien de ce que Marie avait lu', async () => {
+    const x = post({ rights: { marie: 'yes', paul: 'no' } });
+    await x.store.setLines(LINES);
+    await x.store.setOpen(true);
+    const marie = plain(view({ right: 'yes', ...x.store.state() }));
+    for (const seen of ['apparu le 01/03/2026', 'par Compte A', 'par Compte B', 'commande relevée']) expect(marie, seen).toContain(seen);
+    x.ids();
+    /* Changement de compte sur le poste : avis `access_account` (action `access.account_selected`). */
+    x.account = 'paul';
+    const switching = x.store.notices([notice('access_account', 'paul', 'access.account_selected')]);
+    /* Dès l'avis, avant toute relecture : plus rien de gardé. */
+    expect(x.store.state().past).toBeUndefined();
+    for (const right of ['yes', 'no', undefined] as const) {
+      const now = plain(view({ right, ...x.store.state() }));
+      for (const past of ['apparu le', 'Compte A', 'Compte B', 'commande relevée', '/2026']) expect(now, `${right} ${past}`).not.toContain(past);
+    }
+    await switching;
+    /* Relu sous Paul : aperçu « no », aucun appel history.list ; état présent et la phrase. */
+    expect(x.ids()).toEqual([]);
+    expect(x.store.state()).toMatchObject({ open: true, past: null });
+    for (const right of ['yes', 'no'] as const) {
+      const paul = plain(view({ right, ...x.store.state() }));
+      for (const past of ['apparu le', 'Compte A', 'Compte B', 'commande relevée', '/2026']) expect(paul, `${right} ${past}`).not.toContain(past);
+      expect(paul).toContain('LB-3 « Licences » — dépassement présent : expliqué');
+    }
+    expect(plain(view({ right: 'no', ...x.store.state() }))).toContain(BUDGET_OVERRUN_NO_HISTORY);
+  });
+
+  it('(87) changement de rôles (avis access_role) section ouverte : vidé puis relu sous l’aperçu nouveau ; une lecture lancée sous l’ancien compte n’est jamais retenue', async () => {
+    const x = post({ rights: { marie: 'yes', paul: 'yes' } });
+    await x.store.setLines(LINES);
+    const opening = x.store.setOpen(true);
+    /* Le compte change pendant la lecture : la lecture en cours (épinglée à Marie) est abandonnée, tout est relu pour Paul. */
+    x.account = 'paul';
+    await x.store.notices([notice('access_role')]);
+    await opening;
+    expect(x.calls.filter((c) => c.account === 'paul').map((c) => c.id)).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    expect(x.store.state().error).toBeNull();
+    expect([...(x.store.state().past as Map<string, unknown>).keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+  });
+
+  it('(86) une erreur qui n’est pas un refus d’accès est montrée, jamais prise pour « ligne non lue »', async () => {
+    const x = post();
+    const store = new OverrunHistoryStore('p', () => undefined, {
+      decisionFor: async () => ({ permission: 'yes', account: 'marie' }),
+      callFor: (async () => {
+        throw Object.assign(new Error('panne'), { code: 'INTERNAL' });
+      }) as never,
+    });
+    void x;
+    await store.setLines(LINES);
+    await store.setOpen(true);
+    expect(store.state().error).not.toBeNull();
+    expect(store.state().past).toBeUndefined();
   });
 });
