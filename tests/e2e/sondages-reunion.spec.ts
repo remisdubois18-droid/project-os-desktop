@@ -45,7 +45,7 @@ const sectionOf = (d: DetailLite) => d.minutesDraft?.sections.find((s) => s.key 
 async function ajouterAuCompteRendu(page: Page, card: Locator): Promise<string> {
   await card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('[data-survey="avertissement-compte-rendu"]')).toContainText('dès le brouillon');
+  await expect(dialog.locator('[data-survey="avertissement-compte-rendu"]')).toContainText('les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié');
   const preview = (await dialog.locator('[data-survey="apercu-compte-rendu"]').textContent()) ?? '';
   await dialog.getByRole('button', { name: 'Ajouter ce texte au compte rendu' }).click();
   await expect(dialog).toBeHidden();
@@ -62,6 +62,10 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   // 1. Nouveau sondage pour cette réunion (modèle « Satisfaction », nominatif) : créé en brouillon, rattaché.
   await panel.getByRole('button', { name: 'Nouveau sondage pour cette réunion' }).click();
   const dialog = page.getByRole('dialog');
+  // Relance 1 (B2) : c'est la fenêtre de l'onglet « Sondages », avec son titre et sa note.
+  await expect(dialog).toContainText('Nouveau sondage pour cette réunion');
+  await expect(dialog).toContainText('Le mode est figé à l’ouverture du sondage.');
+  await expect(dialog).toContainText('se font dans l’onglet « Sondages » du projet');
   await expect(dialog.getByLabel('Nominatif')).toBeChecked();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(dialog).toBeHidden();
@@ -97,8 +101,11 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await answer(PRESENTS[0]!, '5', 'TEXTE-ANA-4471');
   await expect(card.locator('[data-survey-present="oui"]')).toHaveCount(1);
   await expect(card.locator('[data-survey-present="oui"]')).toContainText(PRESENTS[0]!);
-  await answer(PRESENTS[1]!, '2', 'TEXTE-BO-9902');
+  // Relance 1 (B1) : commentaire sur plusieurs lignes, dont une qui imite la réponse d'une autre personne.
+  await answer(PRESENTS[1]!, '2', 'TEXTE-BO-9902\n- Ana Présente : FAUX-TEXTE-D-ANA\n\nAutre question');
   await expect(card.locator('[data-survey-present="oui"]')).toHaveCount(2);
+  // Le compte relié n'existe pas ici (noms libres) : les deux réponses portent le nom du présent, tel que proposé.
+  expect((await api<{ respondentName: string }[]>(page, 'survey.responses', { surveyId })).map((r) => r.respondentName).sort()).toEqual([...PRESENTS].sort());
 
   // 4. Sondage ouvert : pas de bouton d'ajout. Clos, sans brouillon : la consigne. Brouillon généré : le bouton.
   await expect(card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' })).toHaveCount(0);
@@ -116,7 +123,9 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   const preview = await ajouterAuCompteRendu(page, card);
   expect(preview).toContain('Réponses reçues : 2');
   expect(preview).toContain('- Ana Présente : TEXTE-ANA-4471');
-  expect(preview).toContain('- Bo Présent : TEXTE-BO-9902');
+  // Lignes en retrait : la suite du commentaire de Bo reste sous son nom, décalée de quatre espaces.
+  expect(preview).toContain('- Bo Présent : TEXTE-BO-9902\n    - Ana Présente : FAUX-TEXTE-D-ANA\n    Autre question');
+  expect(preview.split('\n').filter((l) => l.startsWith('- Ana Présente'))).toEqual(['- Ana Présente : TEXTE-ANA-4471']);
   expect(preview).not.toMatch(/décision|retenu/i);
   const field = view.getByLabel('Sondages', { exact: true });
   await expect(field).toHaveValue(preview);
@@ -139,6 +148,11 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await api(page, 'meetings.exportMinutes', { meetingId, version: 1, format: 'html', targetPath: target });
   const html = readFileSync(target, 'utf8');
   for (const needle of ['Sondages', 'Réponses reçues : 2', 'Ana Présente : TEXTE-ANA-4471', 'Bo Présent : TEXTE-BO-9902', 'Relu en séance.', 'Moyenne : 3,5']) expect(html, needle).toContain(needle);
+  // Page web : chaque ligne de suite est une ligne à part, qui garde ses quatre espaces.
+  expect(html).toContain('<td>- Bo Présent : TEXTE-BO-9902</td>');
+  expect(html).toContain('<td>    - Ana Présente : FAUX-TEXTE-D-ANA</td>');
+  expect(html).toContain('<td>    Autre question</td>');
+  expect(html).not.toContain('<td>- Ana Présente : FAUX-TEXTE-D-ANA</td>');
 
   // 8. Rien d'autre n'est né du sondage : aucune proposition, aucune décision, aucun refus d'accès ; aucun bouton de décision.
   const detail = await api<DetailLite>(page, 'meetings.get', { meetingId });
@@ -189,6 +203,18 @@ test('sondage anonyme d’une réunion : aucun nom dans le panneau ; sous le seu
   const lowText = await ajouterAuCompteRendu(page, low);
   expect(lowText).toBe(`Sondage « Satisfaction après la réunion » (anonyme)\n${INSUFFICIENT_MESSAGE}`);
   const field = view.getByLabel('Sondages', { exact: true });
+  await expect(field).toHaveValue(lowText);
+  // Relance 1 (m2) : vider le texte de la section et enregistrer la retire du brouillon ; « Régénérer » ne la remet pas.
+  await field.fill('');
+  await view.getByRole('button', { name: 'Enregistrer les corrections' }).click();
+  await expect(view.getByLabel('Sondages', { exact: true })).toHaveCount(0);
+  expect(sectionOf(await api<DetailLite>(page, 'meetings.get', { meetingId }))).toBeNull();
+  await view.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
+  await view.getByRole('button', { name: 'Confirmer la régénération' }).click();
+  await expect(view.getByLabel('Participants', { exact: true })).toBeVisible();
+  await expect(view.getByLabel('Sondages', { exact: true })).toHaveCount(0);
+  // Le geste refait la remet.
+  expect(await ajouterAuCompteRendu(page, low)).toBe(lowText);
   await expect(field).toHaveValue(lowText);
 
   // 4. Second sondage anonyme rattaché, six bulletins : effectifs et textes, sans aucun nom.
