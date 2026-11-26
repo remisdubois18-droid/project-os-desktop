@@ -11,8 +11,12 @@
  *   sont des polygones ;
  * - couleurs tirées de la palette fixe par jeton, épaisseurs d'une table du code : aucune valeur du fichier n'entre dans
  *   un style ;
- * - l'attribut `points` d'un tracé n'est fait **que de nombres formatés par le code** (`num`) : une valeur qui n'est pas un
- *   nombre fini n'est jamais écrite, même depuis un modèle non validé ;
+ * - l'attribut `points` d'un tracé n'est fait **que de nombres formatés par le code** (`num`) : dans la liste `points`, une
+ *   valeur qui n'est pas un nombre fini n'est jamais écrite, même si le modèle n'a pas été validé. Cette garde ne vaut que
+ *   pour les points : le reste d'un modèle non validé n'est pas protégé de même. Observé (relance 1) : une taille en
+ *   chaîne, un libellé qui n'est pas un texte ou une couleur hors liste font lever une erreur ; une position en chaîne
+ *   donne un document absurde (`NaN`, la chaîne échappée dans un attribut) — jamais une balise, toute valeur d'attribut
+ *   passant par `attrs` ;
  * - ni l'identifiant d'une tâche reliée (`itemId`), ni un titre de tâche, ni un identifiant d'élément ne sont écrits.
  * L'appelant passe un modèle validé (`checkWhiteboard`) ; l'écrivain ne revalide pas.
  */
@@ -157,10 +161,28 @@ function arrowHead(from: Point, to: Point, color: string, size: number): string 
   return el('polygon', { points: `${num(to.x)},${num(to.y)} ${num(bx + px)},${num(by + py)} ${num(bx - px)},${num(by - py)}`, fill: color });
 }
 
-/** Lignes dessinées d'une note : chaque ligne du texte, coupée à la largeur ; au-delà de la hauteur, la suite devient « … ». */
+/**
+ * Lignes dessinées d'une note : chaque ligne du texte, coupée à la largeur ; au-delà de la hauteur, la suite devient « … ».
+ *
+ * Calcul borné (relance 1, B1 : un fichier venu d'un autre poste peut porter 2 000 notes de 2 000 signes sans espace) :
+ * `wrapLabel` coupe tout ce qu'il reçoit avant d'appliquer sa limite de lignes. Chaque ligne du texte lui est donc passée
+ * (i) ses suites d'espaces réduites à une espace (`wrapLabel` ignore les mots vides : le dessin ne change pas), puis
+ * (ii) tronquée à `(L + 1) × (maxLines + 1)` signes, `L` étant la largeur **effective** de `wrapLabel` (4 au moins, même
+ * pour une note de largeur 20 dont `maxChars` est nul). Ces signes remplissent toujours plus de `maxLines` lignes
+ * (`maxLines` lignes en portent au plus `maxLines × (L + 1) + 1`) : les `maxLines` premières lignes et le « … » final sont
+ * ceux du texte entier. Seul le dessin est borné ; le texte rangé n'est pas touché.
+ */
 function noteLines(text: string, maxChars: number, maxLines: number): string[] {
+  const width = Math.max(4, Math.floor(maxChars));
+  const cap = (width + 1) * (maxLines + 1);
   const out: string[] = [];
-  for (const line of text.split('\n')) {
+  for (const raw of text.split('\n')) {
+    let line = raw.replace(/ {2,}/g, ' ');
+    // Une chaîne de `cap` unités au plus porte `cap` signes au plus : seule une ligne plus longue est comptée en signes.
+    if (line.length > cap) {
+      const signs = Array.from(line);
+      if (signs.length > cap) line = signs.slice(0, cap).join('');
+    }
     const wrapped = wrapLabel(line, maxChars, maxLines + 1);
     if (wrapped.length === 0) out.push('');
     else for (const w of wrapped) out.push(w);
