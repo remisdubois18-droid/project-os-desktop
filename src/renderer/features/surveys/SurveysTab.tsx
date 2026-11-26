@@ -18,6 +18,7 @@ import {
   checkAnswers,
   effectiveThreshold,
   fromTemplate,
+  respondentAccountFor,
   type SurveyMode,
 } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -59,7 +60,24 @@ import { openUrn } from './Urn';
 const isSurveyNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'survey' || x.entityKind.startsWith('access_') || x.entityKind === 'project');
 
 /** « Nouveau sondage » : un modèle neutre, un mode ; le questionnaire se règle ensuite dans le brouillon. */
-function NewSurveyDialog({ projectId, onClose, onCreated }: { projectId: string; onClose: () => void; onCreated: (s: Survey) => void }) {
+export function NewSurveyDialog({
+  projectId,
+  onClose,
+  onCreated,
+  meetingId,
+  title,
+  note,
+}: {
+  projectId: string;
+  onClose: () => void;
+  onCreated: (s: Survey) => void;
+  /** Facultatif (panneau d'une réunion) : réunion à laquelle le sondage est rattaché à sa création. */
+  meetingId?: string;
+  /** Facultatif : titre de la fenêtre. */
+  title?: string;
+  /** Facultatif : une phrase de note, en fin de fenêtre. */
+  note?: string;
+}) {
   const id = useId();
   const [template, setTemplate] = useState<string>(SURVEY_TEMPLATES[0]!.key);
   const [mode, setMode] = useState<SurveyMode>('named');
@@ -70,7 +88,7 @@ function NewSurveyDialog({ projectId, onClose, onCreated }: { projectId: string;
     setBusy(true);
     setError(null);
     try {
-      onCreated(await call('survey.create', { projectId, mode, questionnaire: fromTemplate(template), ...(mode === 'anonymous' ? { threshold: effectiveThreshold(threshold) } : {}) }));
+      onCreated(await call('survey.create', { projectId, ...(meetingId ? { meetingId } : {}), mode, questionnaire: fromTemplate(template), ...(mode === 'anonymous' ? { threshold: effectiveThreshold(threshold) } : {}) }));
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);
@@ -78,7 +96,7 @@ function NewSurveyDialog({ projectId, onClose, onCreated }: { projectId: string;
   };
   return (
     <Modal
-      title="Nouveau sondage"
+      title={title ?? 'Nouveau sondage'}
       onClose={onClose}
       wide
       footer={
@@ -123,6 +141,11 @@ function NewSurveyDialog({ projectId, onClose, onCreated }: { projectId: string;
           </div>
           <AnonymityNotice />
         </>
+      )}
+      {note && (
+        <p className="small muted" role="note">
+          {note}
+        </p>
       )}
       <ErrorBanner error={error} />
     </Modal>
@@ -174,12 +197,21 @@ function UrnCodeDialog({ onClose, onChosen }: { onClose: () => void; onChosen: (
 }
 
 /** Saisie d'une réponse par le chef de projet : nominative (avec le nom), ou bulletin anonyme recopié (sans aucun nom). */
-function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => void }) {
+export function EntryForm({
+  survey,
+  onRecorded,
+  start,
+}: {
+  survey: Survey;
+  onRecorded: () => void;
+  /** Facultatif (panneau d'une réunion) : nom proposé au départ et compte relié de cette personne. */
+  start?: { name: string; accountId: string | null } | null;
+}) {
   const id = useId();
   const toast = useToast();
   const anonymous = survey.mode === 'anonymous';
   const [turn, setTurn] = useState(0);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(start?.name ?? '');
   const [values, setValues] = useState<Answers>({});
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -187,7 +219,7 @@ function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => v
   const [cancelled, setCancelled] = useState(false);
 
   const reset = () => {
-    setName('');
+    setName(start?.name ?? '');
     setValues({});
     setIssues({});
     setError(null);
@@ -212,7 +244,11 @@ function EntryForm({ survey, onRecorded }: { survey: Survey; onRecorded: () => v
         toast.success('Bulletin enregistré');
       } else {
         // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
-        const sent = await sendWithDuplicateChoice((onDuplicate) => call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }));
+        // Compte relié du répondant proposé au départ : transmis seulement si le nom saisi est resté le sien.
+        const accountId = respondentAccountFor(start, name);
+        const sent = await sendWithDuplicateChoice((onDuplicate) =>
+          call('survey.answer', { surveyId: survey.id, respondentName: name, ...(accountId ? { respondentAccountId: accountId } : {}), answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
+        );
         if (sent === null) {
           // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
           setCancelled(true);
