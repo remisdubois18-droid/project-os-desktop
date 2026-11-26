@@ -449,6 +449,20 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
 8. **SR-D9 — section « Sondages » vidée et copie des invités** (coordination, après la relecture de niveau 3) : **accordée**
    (2026-11-26) : passages (i) à (iv) de la relance 1 sur `meetings/service.ts` (la coordination est responsable des réunions). *(Orchestrateur, moment A, D-272.)*
 
+9. **SR-D10 — relire la règle du rejeu ajoutée pour le point 4** (session, relance 1 ; **en attente**). La ligne (ii) seule ne
+   retire pas la section sur un poste qui rejoue : le texte retenu transporté (`mergedSections`) ne porte plus la clé, et le rejeu
+   ne touche que les clés transportées. Pour tenir l'attendu « retirée des deux côtés », la session a écrit, à l'endroit de la
+   garde (passage (iii)), une règle de plus que la fiche ne décrivait pas : au rejeu, la section est retirée **seulement si
+   l'édition d'origine la proposait vide** (`params.sections`) et si le texte retenu ne la porte plus ; jamais sur une simple
+   absence. Aucune ligne hors des passages (i) à (iv) n'est touchée ; détail et essais au journal de la relance 1.
+10. **SR-D11 — texte SR-D5 complété** (session, relance 1 ; **en attente**) : ligne à verser au § 8 de `docs/CONTRACTS.md`,
+    écrite au journal de la relance 1.
+11. **SR-D12 — titre et libellés sur plusieurs lignes** (session, relance 1 ; **pour information**) : un titre de sondage, un
+    libellé de question ou d'option peut porter un saut de ligne (`labelSchema` et le titre ne retirent que les espaces de
+    bord ; zone SONDAGES). La règle « Lignes en retrait » leur est appliquée dans le texte du compte rendu, pour tenir
+    l'attendu « aucune ligne de la section ne commence sans retrait par autre chose que ce que le code écrit ». Les schémas ne
+    sont pas touchés ; à la coordination de dire s'ils doivent refuser un saut de ligne.
+
 ## Questions au propriétaire
 
 ### Répondues le 2026-11-20 (D-263)
@@ -931,3 +945,216 @@ est prouvé par l'essai d'intégration, pas par le parcours ; espace individuel 
 - **Non fait, hors mission** : tranche 7, rappel « sondage à clore », PDF du compte rendu, parcours en équipe.
 - La tranche n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions` ; `docs/DECISIONS.md`, `docs/STATUS.md`,
   le registre et `docs/CONTRACTS.md` ne sont pas touchés.
+
+### 2026-11-26 — relance 1 (relecture de niveau 3, D-272) — faite
+
+**UC** : UC-30 et UC-32 en partie. **Aucun UC n'est clos.** Base : tête de `claude/orch-sauvegarde` (`dd597528d`), déjà dans la
+copie ; trois commits poussés sur `claude/sondages-reunions` en avance rapide (`a568e62`, puis m1, puis B2 et guide), un
+quatrième pour ce journal.
+
+**Machine** [résultat vérifié] : `node_modules` (320 entrées), `node_modules/electron/dist`, `build/one`, `build/access` et
+`/usr/bin/bwrap` présents au départ ; rien n'a été installé.
+
+**Décisions confirmées appliquées** : réponses du propriétaire du 2026-11-26 (D-272), mot pour mot — « Lignes en retrait »
+(point 1) et « Rien avant la publication » (point 8) ; accords SR-D7, SR-D8, SR-D9 de la coordination.
+
+#### Point 1 — B1, lignes en retrait — fait
+
+- **Fichiers** : `src/core/surveys/minutes-text.ts` ; `tests/unit/sondages-compte-rendu.test.ts` ;
+  `tests/integration/sondages-reunion-compte-rendu.test.ts`.
+- **Construit** [résultat vérifié] : dans un texte **et dans un nom**, toute suite de sauts de ligne (`\r\n`, `\n`, `\r`, U+000B,
+  U+000C, U+0085, U+2028, U+2029, avec les espaces seuls entre eux) devient un seul retour à la ligne suivi de quatre espaces
+  (`MINUTES_CONTINUATION_INDENT`) ; aucun mot retiré ; une ligne de suite garde ses propres espaces et son « - » après le
+  retrait. Chaque texte reçu produit une seule ligne sans retrait qui commence par « - ».
+- **Au-delà de la lettre de la fiche, pour tenir son attendu** (proposition, à relire ; Demande SR-D12) : la même règle est
+  appliquée au **titre** du sondage et aux **libellés** de question et d'option, qui admettent eux aussi un saut de ligne.
+- **Lecture littérale gardée** : une suite de sauts de ligne placée en fin de texte donne une dernière ligne faite des seuls
+  quatre espaces ; les exports ne reprennent pas une ligne blanche (`minutes-print.ts` l. 12, `minutes-docx.ts` l. 19, non touchés).
+- **Exports** [résultat vérifié par l'essai d'intégration] : page web, une cellule par ligne, retrait gardé (`white-space:
+  pre-wrap`) ; Word, un paragraphe par ligne, retrait gardé (`xml:space="preserve"`) ; les lignes de la section y sont
+  retrouvées à l'identique, dans l'ordre. L'attendu existant de l'essai unitaire (texte sur deux lignes, l. 30 et 98) a changé
+  avec B1, comme prévu (R-SR4).
+- **Rouge d'abord** : `npx vitest run tests/unit/sondages-compte-rendu.test.ts` → `Tests 36 failed | 8 passed (44)` (les 32 cas
+  hostiles, l'attendu de l'l. 98, le décompte, les espaces d'une ligne de suite, le titre et les libellés). **Vert** : même
+  commande → `Test Files 1 passed (1) · Tests 44 passed (44)`. L'essai d'intégration des exports a été écrit après le noyau : il
+  n'a pas de rouge propre, il est rouge sous la mutation S1 (ci-dessous).
+- **Défaut d'outillage rencontré** : à l'écriture de l'essai, les séquences d'échappement U+2028 et U+2029 ont été posées
+  comme caractères réels dans le fichier (erreur de lecture du fichier par vitest) ; remises en échappements avant le premier
+  passage rouge.
+
+#### Point 2 — B2, une seule forme des fenêtres (SR-D8) — fait
+
+- **Fichiers** : `src/renderer/features/surveys/SurveysTab.tsx` (passage borné) ; `src/renderer/features/surveys/MeetingSurveysPanel.tsx` ;
+  `src/core/surveys/respondents.ts` ; `tests/unit/sondages-presents.test.ts` ; `tests/unit-web/sondages-reunion.test.ts`.
+- **`SurveysTab.tsx`, changements** : mot `export` devant `NewSurveyDialog` (l. 63) et `EntryForm` (l. 200) ; propriétés
+  facultatives `meetingId`, `title`, `note` de la première et leur emploi (réunion transmise à `survey.create` seulement si elle
+  est donnée, titre, phrase de note en fin de fenêtre) ; propriété facultative `start` de la seconde (nom **et** compte relié de
+  départ, en un seul objet) et son emploi (nom de départ, `reset()` qui le remet, compte transmis à `survey.answer`). **Une ligne
+  d'import prolongée** (`respondentAccountFor`, de `core/surveys`) : elle fait partie de l'emploi. Rien d'autre.
+- **Écart de forme à relire** : la fiche parle « d'un nom et d'un compte relié de départ facultatifs » ; ils sont portés par
+  **une** propriété `start: { name, accountId }`, pour qu'un compte ne puisse pas être donné sans son nom.
+- **Règle du compte relié** : aide pure `respondentAccountFor(start, nomSaisi)` (`respondents.ts`) — le compte n'est transmis que
+  si le nom saisi est resté celui du présent (`sameName`) ; ni `SurveysTab.tsx` ni le panneau ne refont cette règle.
+- **Panneau** : `NewMeetingSurveyDialog` et `PresentEntryDialog` supprimés ; `MeetingNewSurveyDialog` rend `NewSurveyDialog`
+  (réunion, titre « Nouveau sondage pour cette réunion », note) ; `MeetingEntryBody` rend `EntryForm` dans la fenêtre du
+  panneau, qui charge le sondage. La phrase « Le mode est figé à l'ouverture du sondage » est de nouveau montrée. Le panneau
+  n'écrit plus lui-même que `meetings.saveMinutesDraft`.
+- **Ce qui change à l'écran du panneau** (limites) : la phrase propre au panneau « les participants présents sont proposés »
+  n'est plus dans la fenêtre de création (c'est la fenêtre de l'onglet) ; le bouton « Ne rien enregistrer » est au pied de la
+  fenêtre ; la fenêtre de saisie refuse d'afficher un sondage qui ne serait pas nominatif (jamais un bulletin depuis une réunion).
+- **Onglet « Sondages » inchangé** [résultat vérifié] : `tests/unit-web/sondages-ecrans.test.ts` vert **sans modification** ; les
+  parcours `sondages-creer`, `sondages-fichier`, `sondages-relance1`, `sondages-relance3`, `sondages-synthese`, `sondages-urne`
+  verts sans modification (ci-dessous).
+- **Rouge d'abord** : `npx vitest run tests/unit/sondages-presents.test.ts tests/unit-web/sondages-reunion.test.ts` →
+  `Test Files 2 failed (2) · Tests 8 failed | 18 passed (26)` (« respondentAccountFor is not a function », composants non
+  exportés, copies encore présentes). **Vert** : avec `tests/unit-web/sondages-ecrans.test.ts` → `Test Files 3 passed (3) · Tests
+  59 passed (59)` (après avoir monté l'essai de `EntryForm` sous `ToastProvider` : « ToastProvider manquant » au premier passage).
+- **Limite des essais d'écran** : rendu statique seulement (aucun DOM d'essai dans le dépôt) ; le clic et l'envoi sont prouvés
+  par le parcours e2e, la règle du compte par l'aide pure et une garde de source. **Le parcours e2e n'a pas de présent à compte
+  relié** (espace individuel) : la transmission réelle d'un compte relié depuis le panneau n'est pas prouvée sur le produit assemblé.
+
+#### Point 3 — m1, « lit la réunion » : les deux décisions — fait
+
+- **Fichiers** : `src/backend/modules/surveys/service.ts` (`canReadMeeting`, l. 259-280) ; `src/core/contracts/api/surveys.ts`
+  (commentaire de tête, « lisible » = les deux décisions) ; `tests/integration/sondages-reunion.test.ts`.
+- **Construit** [résultat vérifié] : la réunion est lisible seulement si la décision de lecture d'`items.get` **et** celle de
+  `meetings.get`, prises à blanc sur la même cible par `checkServiceWrite`, admettent l'appelant. Le mécanisme le permet tel
+  quel (la décision à blanc accepte toute règle de lecture du catalogue) : **le contrôle d'accès n'est pas touché**, aucun rôle
+  ni droit changé.
+- **Essais, deux rôles** : « objets sans réunions » (groupes `projects` et `items`) et « réunions sans objets » (groupes
+  `projects` et `meetings`) ; l'essai vérifie d'abord que le rôle lit bien une seule des deux lectures, puis : `meetingId` à
+  `null` (`survey.get`, `survey.list`), liste filtrée vide, refus `VALIDATION` identique à celui d'un identifiant inconnu,
+  copie sans lien, **aucun `access.denied` inscrit**.
+- **Rouge d'abord** : `npx vitest run tests/integration/sondages-reunion.test.ts` → `Tests 1 failed | 8 passed (9)` (rôle « objets
+  sans réunions » : `expected '01a2182a-…' to be null`). **Vert** : `Test Files 1 passed (1) · Tests 9 passed (9)`.
+
+#### Point 4 — m2, vider la section la retire (SR-D9) — fait, avec une règle de rejeu à relire (SR-D10)
+
+- **Fichier** : `src/backend/modules/meetings/service.ts`, passages relus sur la base (numéros après mes ajouts) :
+  (i) `generateMinutes`, l. 1442 — la section n'est remise que si son texte n'est pas vide ;
+  (ii) `saveMinutesDraft`, **une ligne**, l. 1563 (`sections = sections.filter(keepsSurveys)`), après le calcul de `sections` et
+  avant la comparaison, commune aux branches concordante et de fusion ;
+  (iii) garde, l. 1509 — une clé `_sondages` absente et proposée vide n'est plus un `CONFLICT` ; l. 1512-1516, deux constantes
+  locales (`surveysEmptiedAtOrigin`, `keepsSurveys`) ; branche du rejeu, l. 1526 (`.filter(keepsSurveys)`).
+  `publishMinutes`, `minutes-print.ts`, `minutes-docx.ts`, `projectfile/select.ts` : non touchés.
+- **Règle ajoutée, que la fiche ne décrivait pas (Demande SR-D10)** : la ligne (ii) seule ne retire rien sur un poste qui
+  rejoue (le texte retenu transporté ne porte plus la clé, et le rejeu ne touche que les clés transportées) : l'essai à deux
+  postes restait rouge. Au rejeu, la section est donc retirée **quand l'édition d'origine la proposait vide** (`params.sections`,
+  transporté par l'opération) **et** que le texte retenu ne la porte plus. Une simple absence ne retire rien (essai et mutation
+  S6f). À révision divergente, le même calcul rend un `CONFLICT` visible si le poste porte encore un texte.
+- **Essais** [résultat vérifié] : un poste — vider (espaces seuls), section retirée, reste du brouillon intact ; proposée vide
+  alors qu'absente : rien écrit, à révision concordante comme dépassée ; « Régénérer » ne la remet pas ; brouillon d'une version
+  antérieure portant la section vide (posé en base par l'essai) : « Régénérer » ne la remet pas, un autre enregistrement la
+  retire ; fusion (vidée depuis la révision d'avant un autre geste) ; publication et exports HTML et Word sans titre « Sondages ».
+  Deux postes et un point réels (`world()`) — (1) A vide, le point et le poste de Nina rejouent à révision concordante : même
+  révision et mêmes sections partout, sans la section ; (2) A vide pendant que Nina corrige le texte : le point suit A ; chez
+  Nina `sync.syncNow` rend `refused: 1, receivedFailed: 1`, l'opération refusée est `meetings.saveMinutesDraft` en `CONFLICT`, et
+  **son texte reste sur son poste**.
+- **Limite, dite sans détour** : dans le cas (2), les postes **ne convergent pas d'eux-mêmes** — A et le point sont sans la
+  section, le poste de Nina garde son texte et un conflit lisible ; c'est le comportement livré d'un conflit du brouillon
+  partagé (`collaboration-l7-preuve.test.ts` l. 299-322, section « faits »), non modifié ici. L'attendu « le texte de B reste ou
+  un `CONFLICT` visible, jamais une perte muette » est tenu ; « les deux postes convergent » n'est tenu que pour le cas (1).
+  L'ordre inverse (Nina pousse la première) n'a pas d'essai : par lecture du code, le texte de Nina reste au point et A reçoit
+  le conflit — **hypothèse, non vérifiée par une commande**.
+- **Rouge d'abord** (points 4 et 8 ensemble) : `npx vitest run tests/integration/sondages-reunion-compte-rendu.test.ts` →
+  `Tests 4 failed | 9 passed (13)` (m2 un poste, m2 deux postes, point 8, invitée (c)). **Vert** : `Test Files 1 passed (1) ·
+  Tests 13 passed (13)` (après correction de l'essai du point 8 lui-même : le brouillon remis à un invité n'a pas tous les
+  champs du brouillon du poste, la comparaison porte sur la révision et les sections).
+
+#### Point 5 — m3, essais manquants — fait
+
+- (a) compte du présent quand le nom saisi a changé : essai de l'aide pure (`sondages-presents.test.ts`) et garde de source ;
+- (b) refus « autre projet » au rejeu : **opération forgée dans le montage à deux postes et un point** (`world()`) — la forme
+  d'une création honnête est lue dans `sync_ops` du poste A, sa réunion remplacée par celle d'un autre projet connue du poste
+  qui rejoue, puis rejouée par `capture.replay` sur le second poste : `ok: false`, `VALIDATION`, message unique, rien créé ;
+  témoin : la même opération non forgée passe. Le montage le permettait : pas de repli au niveau du service, pas de demande ;
+- (c) cas de B1 : point 1 ; (d) deux rôles de m1 : point 3.
+
+#### Points 6, 7 et 9 — rien à faire, rien fait
+
+#### Point 8 — copie des invités : rien avant la publication — fait
+
+- **Fichiers** : `src/backend/modules/meetings/service.ts`, passage (iv) : l. 1677 et l'aide renommée `draftWithheldFromGuest`
+  (l. 1683-1686, ex-`draftCarriesSpoken`, seul appelant l. 1677 ; l'aide du même nom de `projectfile/select.ts` n'est pas
+  touchée) ; `MeetingSurveysPanel.tsx` (`minutesWarning`) ; `docs/guide/09-reunions-enregistrements.md` ; essais d'intégration et
+  d'écran.
+- **Construit** [résultat vérifié] : le brouillon n'est pas remis à un invité (`minutesDraft: null`) tant qu'il porte une section
+  `_sondages` au texte non vide, dans les deux modes ; remis de nouveau quand la section est retirée ; les versions publiées sont
+  remises comme avant, section comprise. Sur deux postes et un point : avant la publication, le repère d'un sondage anonyme
+  n'est dans **aucune table** ni **aucun fichier** du poste de l'invitée ; après, seulement dans `sync_copy_documents`.
+- **Essai existant de la copie des invités** : aucun essai existant n'attendait le brouillon avec une section `_sondages` — les
+  essais (a) et (b) du repère publient avant de synchroniser et restent verts **sans modification** ; `meetings-guests.test.ts` et
+  `meetings-copies.test.ts` verts sans modification (suite complète ci-dessous).
+- **Texte de l'avertissement** : celui de la fiche, mot pour mot, suite inchangée. L'essai d'écran et le texte ont été changés
+  dans le même passage : pas de rouge propre, l'essai est rouge sous la mutation « S8-texte ».
+- **Parcours e2e** : `ajouterAuCompteRendu` attend la nouvelle phrase.
+
+#### Mutations (lettre S) — toutes tuées, une d'abord survivante
+
+Sortie réelle de chaque passage (essai lancé seul, un vitest à la fois) :
+
+| Mutation | Fichier muté | Résultat |
+|---|---|---|
+| S1 retour à la ligne nu dans un texte nominatif | `minutes-text.ts` | tuée (unitaire : essais « texte hostile » et « ligne vide puis faux titre » rouges, et l'attendu de l'l. 98 ; intégration des exports : `1 failed \| 12 passed`) |
+| S1 (anonyme) texte anonyme non traité | `minutes-text.ts` | tuée (8 essais « anonyme, texte hostile ») |
+| S1 (retrait) quatre espaces retirés | `minutes-text.ts` | tuée |
+| S2 `\r` non traité | `minutes-text.ts` | tuée (cas « CR LF » et « CR ») |
+| S2 U+2028 non traité | `minutes-text.ts` | tuée (4 cas U+2028 et le cas du libellé) |
+| S2b nom non traité | `minutes-text.ts` | tuée (8 cas « nom hostile ») |
+| S3 le panneau rend sa propre fenêtre | `MeetingSurveysPanel.tsx` | tuée (`1 failed \| 25 passed`) |
+| S3b réunion non transmise à la création | `SurveysTab.tsx` | tuée (garde de source) |
+| S4 compte transmis malgré un nom changé | `respondents.ts` | tuée (`1 failed \| 25 passed`) |
+| S4b le formulaire transmet le compte sans l'aide | `SurveysTab.tsx` | tuée (garde de source) |
+| S4c `reset()` ne remet pas le nom de départ | `SurveysTab.tsx` | tuée (garde de source) |
+| S5 décision de `meetings.get` non prise | `surveys/service.ts` | tuée (rôle « objets sans réunions ») |
+| S5b décision de l'objet non prise | `surveys/service.ts` | tuée (rôle « réunions sans objets ») |
+| S6 section vide remise au « Régénérer » | `meetings/service.ts` | tuée (`1 failed \| 12 passed`) |
+| S6b section vide gardée à l'enregistrement | `meetings/service.ts` | tuée (`2 failed \| 11 passed`) |
+| S6c retrait non rejoué à révision concordante | `meetings/service.ts` | tuée (deux postes) |
+| S6d retrait non rejoué à révision divergente | `meetings/service.ts` | tuée (deux postes) |
+| S6e garde : vide et absente redevient un `CONFLICT` | `meetings/service.ts` | tuée (un poste) |
+| S6f retrait déduit d'une simple absence | `meetings/service.ts` | **d'abord survivante** (`13 passed`) ; essai du rejeu complété (opération sans la section : la section reste ; opération qui la propose vide : elle part) ; **tuée** (`1 failed \| 12 passed`) |
+| S7 refus « autre projet » au rejeu retiré | `surveys/service.ts` | tuée (opération forgée, `1 failed \| 8 passed`) |
+| S8 brouillon remis à l'invité malgré la section | `meetings/service.ts` | tuée (`2 failed \| 11 passed`) |
+| S8 (texte) ancien avertissement | `MeetingSurveysPanel.tsx` | tuée |
+
+#### Vérifications d'ensemble
+
+- `npm run typecheck` : vert (aucune sortie d'erreur) ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Gardes du guide et des écrans, un seul vitest : `npx vitest run tests/unit-web/c2-procedure.test.ts tests/unit-web/t10-recherche-textes.test.ts
+  tests/unit-web/ux-aide-etats.test.ts tests/unit/onglets-projet-garde.test.ts tests/unit-web/sondages-reunion.test.ts
+  tests/unit-web/sondages-ecrans.test.ts` → `Test Files 6 passed (6) · Tests 75 passed (75)`.
+- `node scripts/build.mjs` → « Build terminé : dist/ (78 paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt) ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-reunion.spec.ts --trace off` → `2 passed (26.9s)`. Le
+  parcours prouve en plus, sur le produit assemblé : la fenêtre de création du panneau porte « Le mode est figé à l’ouverture
+  du sondage. » ; un commentaire sur plusieurs lignes, dont une qui imite la réponse d'une autre personne, sort en retrait dans
+  l'aperçu, le brouillon et la page web (`<td>    - Ana Présente : FAUX-TEXTE-D-ANA</td>`) ; vider la section et enregistrer la
+  retire de l'écran et du brouillon, « Régénérer » ne la remet pas, le geste refait la remet.
+- Voisins sur le même produit construit, une seule commande (`sondages-creer`, `sondages-fichier`, `sondages-relance1`,
+  `sondages-relance3`, `sondages-synthese`, `sondages-urne`, `sondages-reunion`, `meetings`, `c1-compte-rendu-choix`,
+  `w3-3-reunion-assistee`, `meetings-invite`) → `18 passed (3.4m)`, aucun sauté, aucune retentative. Onglets du projet ouverts par
+  `ongletProjet` seulement (garde `onglets-projet-garde.test.ts` verte).
+- **Suite complète, un seul vitest** : en cours au moment de ce commit ; le résultat réel est écrit au commit suivant.
+
+#### Texte pour le journal des contrats (SR-D5 complété, Demande SR-D11 ; à verser par la coordination au § 8 de `docs/CONTRACTS.md`)
+
+> | 2026-11-26 | `src/core/contracts/api/surveys.ts` (commentaire de tête seulement, aucun schéma changé) ; `src/core/surveys/minutes-text.ts` (`MINUTES_CONTINUATION_INDENT`) ; `src/core/surveys/respondents.ts` (`respondentAccountFor`) ; `src/backend/modules/meetings/service.ts` (passages bornés (i) à (iv), SR-D9) (chantier SONDAGES-REUNIONS, relance 1 ; UC-30 et UC-32 en partie ; D-272 ; SR-D7, SR-D8, SR-D9) | **Sondage d'une réunion, relance 1.** « Lisible » : la réunion n'est lisible que si la décision de lecture de l'objet (`items.get`) **et** celle de `meetings.get`, prises à blanc sur la même cible, admettent l'appelant ; sinon, comme avant, `meetingId` à `null`, liste filtrée vide, refus unique `VALIDATION`, aucun refus inscrit. **Texte du compte rendu** : dans un texte, un nom, un titre ou un libellé, toute suite de sauts de ligne devient un retour à la ligne suivi de quatre espaces (réponse du propriétaire : « Lignes en retrait ») ; une ligne écrite sans retrait vient toujours du code. **Section réservée `_sondages`** : vidée, elle est retirée du brouillon par `meetings.saveMinutesDraft` (à l'origine et au rejeu, quand l'édition d'origine la proposait vide) et n'est pas remise par `meetings.generateMinutes` ; absente et proposée vide : rien, pas de `CONFLICT`. **Copie d'un invité** : le brouillon n'est pas remis tant qu'il porte une section `_sondages` au texte non vide (réponse du propriétaire : « Rien avant la publication ») ; les versions publiées sont remises inchangées. Aucune méthode nouvelle, aucun schéma changé, aucun droit ni rôle changé ; aucun bulletin n'est lu. |
+
+#### Bilan de la relance 1
+
+- **Fait et vérifié** : points 1, 2, 3, 4, 5 et 8 ; points 6, 7 et 9 sans objet. Mutations S1 à S8 et leurs variantes : toutes
+  tuées, S6f après complément de l'essai.
+- **Garanties d'anonymat livrées** (`sondages-anonymat`, `sondages-synthese`, `sondages-export`, `sondages-droits`) : fichiers
+  **non modifiés** ; résultat dans la suite complète ci-dessus.
+- **Non touchés** : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`, les trois essais
+  d'inventaire ; aucune dépendance nouvelle ; aucune variable d'environnement d'essai lue par le produit ; aucune exécution GitHub.
+- **Propositions de la session, à relire** : règle du rejeu de la section vidée (SR-D10) ; règle des lignes en retrait étendue
+  au titre et aux libellés (SR-D12) ; propriété `start` unique de `EntryForm` ; aide `draftCarriesSpoken` renommée
+  `draftWithheldFromGuest`.
+- **Limites** : après un conflit sur la section (vidée d'un côté, corrigée de l'autre), les postes ne convergent pas seuls ;
+  ordre inverse de ce conflit non essayé ; transmission d'un compte relié depuis le panneau non prouvée sur le produit
+  assemblé ; essais d'écran en rendu statique ; en équipe, un poste d'une version antérieure remet encore le brouillon aux
+  invités (dit au guide).
+- **Demandes au coordinateur, en attente** : SR-D10, SR-D11, SR-D12 (section « Demandes au coordinateur »).
+- **Questions au propriétaire** : aucune nouvelle.
+- La relance n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions`.
