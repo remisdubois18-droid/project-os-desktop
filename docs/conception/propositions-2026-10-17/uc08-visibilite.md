@@ -1423,3 +1423,5 @@ Source : `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-65
 ## Annonce de la coordination — 2026-11-18 (D-253)
 
 pour information : CONN-M365, AP-T15, PLAN-PDF et RES-PERS ajoutent les entrées de leurs méthodes nouvelles à `src/core/access/catalog.ts`, en blocs nommés, **sans groupe nouveau** dans `ACCESS_GROUPS` ; aucun ne touche la grille des droits, en pause.
+
+2026-11-26 — **Annonce d'ORCH (P-6) : passage borné CH-234 de BAO-8** (étape 4d, relance 1 ; demande BAO-8-D24) pour `src/core/access/catalog.ts` **l. 477 seulement**, dans le bloc `// --- BAO-8` (file de `catalog.ts`) : le libellé de `'finance.exportBudget'` devient « Exporter le budget (exige aussi « Lire le budget » ; avec l'historique des dépassements, « Lire l'historique » du projet) ». **Texte seulement** : ni méthode, ni groupe, ni règle, ni droit changés ; aucune ligne de vos blocs. L'attente de `tests/integration/coord-d268-refus-projet.test.ts` l. 64 (zone COORD) est alignée sous ce passage. *(Orchestrateur, moment A, D-271.)*
