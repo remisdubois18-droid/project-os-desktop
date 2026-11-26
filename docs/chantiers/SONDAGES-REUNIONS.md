@@ -723,3 +723,62 @@ avertissement, relecture après `CONFLICT`) est dans `MeetingSurveysPanel.tsx`, 
 **Texte pour le journal des contrats (SR-D5, `docs/CONTRACTS.md` § 8, à verser par la coordination)** :
 
 > | 2026-11-26 | `src/core/contracts/api/surveys.ts` (`survey.create { meetingId? }`, `survey.list { meetingId? }`, `Survey.meetingId` et `SurveyListEntry.meetingId` : `string \| null`) ; `src/core/contracts/api/meetings.ts` (une ligne de commentaire sous `meetings.saveMinutesDraft`, aucun schéma changé) ; `src/core/meetings/minutes.ts` (`SURVEYS_SECTION_KEY = '_sondages'`, `SURVEYS_SECTION_TITLE = 'Sondages'`) ; migration `surveys.0002_meeting` (chantier SONDAGES-REUNIONS ; UC-30 et UC-32 en partie ; D-263, D-272 ; zone `surveys` prêtée par SONDAGES, SR-D2 ; passages bornés des réunions accordés par la coordination, SR-D1) | **Sondage d'une réunion.** Un sondage peut naître rattaché à une réunion du même projet, lisible par l'appelant ; tout autre cas reçoit un seul refus `VALIDATION`, au même message. `meetingId` n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue) ; `survey.list { meetingId }` rend une liste vide pour une réunion non lisible, sans refus inscrit. `survey.copy` ne garde pas le lien. **Section réservée `_sondages` du brouillon du compte rendu** : seule clé que `meetings.saveMinutesDraft` admet absente du brouillon, à révision concordante seulement (ajoutée en fin, `kind: 'free'`) ; sinon `CONFLICT` ; `meetings.generateMinutes` la remet telle quelle. Aucune méthode nouvelle, aucun droit changé ; aucune méthode n'écrit une décision ni une proposition ; aucun bulletin n'est lu. |
+
+### 2026-11-26 — étape 5 (parcours sur le produit assemblé et guide) — faite
+
+**UC** : UC-30 et UC-32 en partie, prouvés sur le produit construit. **Aucun UC n'est clos** par cette tranche.
+
+**Fichiers** : `tests/e2e/sondages-reunion.spec.ts` (nouveau, deux parcours) ; `docs/guide/09-reunions-enregistrements.md`
+(sous-section « Sondage d’une réunion » ajoutée **à la fin du fichier**, après la dernière ligne de « Réponse par fichier » —
+l. 658 sur la base, la fiche disait l. 648 ; aucune phrase existante modifiée) ; `MeetingSurveysPanel.tsx` (correction ci-dessous)
+et son essai d'écran.
+
+**Défaut trouvé par le parcours, corrigé** : le bouton « Ouvrir l’onglet « Sondages » » naviguait vers `tab: 'surveys'` ; la clé
+d'un onglet de module est `tab:surveys` (`ProjectPage.tsx` l. 148-149). Les essais d'écran ne le voyaient pas ; une garde de
+source a été ajoutée à `tests/unit-web/sondages-reunion.test.ts` (16 essais verts).
+
+**Commandes et résultats** (après `node scripts/build.mjs` → « Build terminé : dist/ (78 paquets regroupés…) ») :
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-reunion.spec.ts --trace off` : premier passage
+  `1 failed, 1 passed` (le défaut ci-dessus, parcours nominatif, dernière étape) ; après correction et nouvelle construction :
+  `2 passed (9.3s)` ;
+- voisins sur le même produit construit, une seule commande : `sondages-creer`, `sondages-fichier`, `sondages-relance1`,
+  `sondages-relance3`, `sondages-synthese`, `sondages-urne`, `sondages-reunion`, `meetings`, `c1-compte-rendu-choix`,
+  `w3-3-reunion-assistee`, `meetings-invite` → `18 passed (3.5m)`, aucun sauté, aucune retentative ;
+- `npm run typecheck` vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+
+**Ce que les parcours prouvent** [résultat vérifié] :
+- nominatif : panneau dans l'écran de la réunion (onglet « Réunions » ouvert par `ongletProjet`), sondage créé depuis le
+  panneau et rattaché, deux présents proposés (pas l'excusé), réponses saisies sous leur nom, « a répondu » mis à jour,
+  bouton absent tant que le sondage est ouvert, consigne sans brouillon, aperçu et avertissement, section « Sondages » du
+  brouillon égale à l'aperçu, correction, « Régénérer » qui la garde, publication, export HTML lu (« Réponses reçues : 2 »,
+  « Ana Présente : TEXTE-ANA-4471 », « Moyenne : 3,5 ») ; aucune proposition, aucune décision, aucun `access.denied` ;
+- anonyme : avertissement d'anonymat avant la création, aucun nom ni nombre dans le panneau, sous le seuil la seule phrase
+  dans le compte rendu, au-dessus effectifs et textes sans aucun nom ; le repère du sondage sous le seuil est absent de
+  l'export ; jamais de bouton « Proposer comme décision ».
+
+**Limites des parcours** : ouvrir et clore un sondage, et déposer les bulletins anonymes, y sont faits par l'API (ces gestes
+appartiennent à l'onglet « Sondages », déjà couverts par `sondages-creer`, `sondages-urne` et `sondages-synthese`) ; l'export
+est lu par `meetings.exportMinutes` avec un chemin (la fenêtre d'enregistrement du système n'est pas pilotée) ; l'export Word
+est prouvé par l'essai d'intégration, pas par le parcours ; espace individuel seulement (aucun parcours en équipe, comme prévu).
+
+### Bilan de la tranche (2026-11-26)
+
+- **Décisions confirmées appliquées** : D-263 (bouton, textes tels quels avec le nom si nominatif, résultat seul sans bouton
+  de décision, nominatif de moins de 5 réponses montré tel quel) ; décision ORCH sur `meetingId` (`null`, refus unique) ;
+  accords SR-D1 et SR-D2 (D-272).
+- **Résultats vérifiés** : étapes 1 à 5, sorties ci-dessus ; 33 mutations demandées, toutes tuées (8 + 10 + 9 + 6), dont une
+  d'abord survivante qui a fait compléter l'essai du rejeu.
+- **Propositions de la session, à relire** : rejeu d'une création rattachée à une réunion absente du poste admis sans
+  jugement ; pas de champ « nombre de réponses » séparé dans l'entrée du texte ; création masquée quand la réunion est
+  annulée ; fenêtres propres au panneau.
+- **Points ouverts (non tranchés ici)** : `_sondages` et la règle de `draftCarriesSpoken` (relecture de niveau 3, section
+  « Anonymat ») ; O-2 (présents ou tous les participants) et O-5 (clos seulement) appliqués comme écrits.
+- **Demandes au coordinateur, en attente** : SR-D3 (empreinte de `surveys.0002_meeting`), SR-D4 (`survey_defs.meeting_id` à
+  l'inventaire de l'export anonymisé), SR-D5 (texte du journal des contrats, écrit à l'étape 4), SR-D6
+  (`sondages-module.test.ts` l. 58, liste des migrations), SR-D7 (une ligne dans `modules/surveys/index.ts`, hors liste des
+  fichiers attribués), SR-D8 (exporter `NewSurveyDialog` et `EntryForm` de `SurveysTab.tsx` pour n'en garder qu'une forme).
+  **Tant que SR-D3, SR-D4 et SR-D6 ne sont pas faites, trois essais d'inventaire restent rouges sur cette branche.**
+- **Questions au propriétaire** : aucune nouvelle.
+- **Non fait, hors mission** : tranche 7, rappel « sondage à clore », PDF du compte rendu, parcours en équipe.
+- La tranche n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions` ; `docs/DECISIONS.md`, `docs/STATUS.md`,
+  le registre et `docs/CONTRACTS.md` ne sont pas touchés.
