@@ -202,7 +202,11 @@ export interface BudgetLine {
   endYear?: number | null;
   /** Prévu par année lu dans la répartition (`plannedSplitField`), années croissantes ; vide sans répartition lisible. */
   plannedByYear?: { year: number; amount: number }[];
-  /** « Non réparti » : prévu d'une ligne sur plusieurs années non couvert par sa répartition, jamais négatif ; `null` pour une ligne d'une seule année ou si le type ne suit pas le prévu. */
+  /**
+   * « Non réparti » : prévu non couvert par la répartition, jamais négatif ; pour une ligne sur plusieurs années, et aussi pour une
+   * ligne d'une seule année ou sans date dont la répartition est lisible (D-271, réponses 23 et 24) ; `null` pour une ligne d'une
+   * seule année sans répartition, une ligne sans date sans répartition lisible, ou si le type ne suit pas le prévu.
+   */
   plannedUnallocated?: number | null;
   /** `unreadable` : répartition illisible (tout le prévu « Non réparti ») ; `over_planned` : répartition supérieure au prévu (« Non réparti » à 0, écart dit). */
   plannedSplitIssue?: 'unreadable' | 'over_planned' | null;
@@ -264,8 +268,9 @@ export interface BudgetOutlookGroup extends BudgetOutlookAmounts {
   /**
    * BAO-8, sous-étape 4c (D-269, D-270) : genre d'une rangée « Par année » — `year` : une année civile ; `unallocated` :
    * « Non réparti » (prévu des lignes sur plusieurs années non couvert par leur répartition) ; `unknown_year` : « année non
-   * connue » (payé et commandé des lignes sur plusieurs années non couverts par une pièce datée). Absent : rangée par nature,
-   * rangée « Sans année » (ligne sans date, inchangée), ou résumé d'avant 4c.
+   * connue » (payé et commandé des lignes sur plusieurs années, ou sans date avec une répartition lisible, non couverts par une
+   * pièce datée). Absent : rangée par nature, rangée « Sans année » (ligne sans date et sans répartition lisible, inchangée), ou
+   * résumé d'avant 4c.
    */
   kind?: 'year' | 'unallocated' | 'unknown_year';
 }
