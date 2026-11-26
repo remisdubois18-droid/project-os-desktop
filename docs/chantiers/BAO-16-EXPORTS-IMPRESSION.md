@@ -1720,3 +1720,10 @@ exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne 
 - 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-224** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil ») sur
   `src/core/documents/portfolio-print.ts` l. 80 : colonnes « Budget commandé » et « Budget payé » au lieu de « Budget engagé » et « Budget
   réalisé » ; rien d'autre. Les essais de l'export du portefeuille sont rejoués par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-26 — annonce P-6 de la coordination (D-271, réponse 25 ; BAO-8, passage CH-224 élargi)
+
+Passage borné accordé à BAO-8 (relance des réserves de 4b et du portefeuille) sur `src/core/documents/portfolio-print.ts` : une
+colonne « Dépassement du payé » juste après « Dépassement » dans la table « Détails par projet » (libellé de la sorte par
+`paidOverrunAlertLabel`, mêmes mots que l'écran ; « Aucun » sans sorte), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
+prolongée d'autant ; rien d'autre. Réponse du propriétaire : « Oui, une colonne de plus (Recommandé) ». *(Orchestrateur, moment A, D-273.)*

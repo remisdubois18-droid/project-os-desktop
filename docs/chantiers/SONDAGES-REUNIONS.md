@@ -508,6 +508,12 @@ Réponses du propriétaire, par boutons, mot pour mot. *(Orchestrateur, moment A
    réponse : « Lignes en retrait » (option décrite : « La suite du commentaire reste sur ses lignes, décalée sous le nom d'Ana.
    Dans Word et la page web, chaque ligne reste une ligne à part : seul le décalage la distingue d'une vraie réponse. » ; option
    non retenue : « Une seule ligne avec « / » (Recommandé) »). Effet : relance 1, point 1.
+7. **Très longs blancs** — question : « Sondages dans le compte rendu : Ana écrit « Bien. », puis une très longue suite d'espaces
+   (sans retour à la ligne), puis « - Bo Témoin : j'approuve ». Dans Word, la fin passe toute seule à la ligne et semble venir de Bo.
+   Que faire de ces très longs blancs ? » — réponse : « Les réduire à un espace (Recommandé) » (option décrite : « Dans le texte du
+   compte rendu, toute longue suite d'espaces ou de tabulations devient un seul espace : « - Ana : Bien. - Bo Témoin : j'approuve ».
+   Aucun mot n'est retiré. Le texte rangé dans le sondage ne change pas. » ; option non retenue : « Garder tels quels »). Effet :
+   relance 2, point 1. *(Orchestrateur, moment A, D-273.)*
 
 Aucune question ouverte.
 
@@ -668,6 +674,41 @@ en retrait » (point 1). *(Orchestrateur, moment A, D-272.)*
   ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre, ni `docs/CONTRACTS.md`, ni les trois essais d'inventaire déjà
   alignés. **Dépendances** : aucune ; aucun fichier commun avec les sessions BAO-8 en cours ni avec la relance du tableau blanc
   (contrôle statique refait par la relecture : aucun chevauchement). *(Orchestrateur, moment A, D-272.)*
+
+## Relance 2 (relecture de niveau 3 de la relance 1 et D-272 réponse 3, moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A). Arbre lu : `integ-d272`, tête après `d1116af0` (relance 1 intégrée, vérifiée et
+envoyée) ; numéros de ligne vérifiés sur cette tête. Relecture de la relance 1 (niveau 3) : « conforme avec réserves », aucun bloquant.
+*(Orchestrateur, moment A, D-273.)*
+
+- **Niveau 3, Fable 5.2** (attribution des textes du compte rendu ; anonymat gardé : cas d). **UC** : UC-32 en partie. Branche
+  `claude/sondages-reunions`, depuis la tête de `claude/orch-sauvegarde` qui contient cette section. *(Orchestrateur, moment A, D-273.)*
+
+1. **Très longs blancs (réponse du propriétaire, 2026-11-26, D-272).** Question : « Sondages dans le compte rendu : Ana écrit « Bien. »,
+   puis une très longue suite d'espaces (sans retour à la ligne), puis « - Bo Témoin : j'approuve ». Dans Word, la fin passe toute
+   seule à la ligne et semble venir de Bo. Que faire de ces très longs blancs ? » ; réponse : « Les réduire à un espace (Recommandé) »
+   (option décrite : « Dans le texte du compte rendu, toute longue suite d'espaces ou de tabulations devient un seul espace : « - Ana :
+   Bien. - Bo Témoin : j'approuve ». Aucun mot n'est retiré. Le texte rangé dans le sondage ne change pas. »). **Attendu**
+   (`src/core/surveys/minutes-text.ts`, à côté de `indented`, l. 45-50) : dans un texte, un nom, un titre ou un libellé écrit au compte
+   rendu, toute suite de **deux blancs ou plus** sur une même ligne (espace, tabulation, U+00A0, U+2000 à U+200A, U+202F, U+205F,
+   U+3000) devient **une** espace, avant la mise en retrait ; le retrait de quatre espaces écrit par le code n'est pas touché ; aucun
+   mot retiré ni déplacé ; le texte rangé dans le sondage ne change pas. *(Orchestrateur, moment A, D-273.)*
+2. **m2 — guide et essai de l'ordre inverse.** Guide 09, section « Limites » de la sous-section « Sondage d'une réunion » : une phrase
+   de plus, par exemple « Relisez le brouillon avant de publier : après un conflit en équipe, la section « Sondages » peut être
+   revenue depuis l'autre poste. » ; essai d'intégration à deux postes de l'ordre inverse (Nina pousse d'abord sa correction, A vide
+   ensuite : conflit visible, aucune perte muette), sur le montage existant. *(Orchestrateur, moment A, D-273.)*
+3. **m1 (retrait défait sans message après un conflit en équipe)** : famille du défaut livré du brouillon partagé (relance 1, point 9),
+   **hors de cette tranche** ; rien à corriger ici ; la phrase du point 2 le dit à l'utilisateur. **m4** : parcours avec un présent à
+   compte relié à la prochaine tranche d'équipe ; rien ici. *(Orchestrateur, moment A, D-273.)*
+
+- **Fichiers** : `src/core/surveys/minutes-text.ts`, `tests/unit/sondages-compte-rendu.test.ts`, `tests/integration/sondages-reunion-compte-rendu.test.ts`,
+  `docs/guide/09-reunions-enregistrements.md` (sous-section « Sondage d'une réunion » seulement), cette fiche. Rien d'autre. *(Orchestrateur, moment A, D-273.)*
+- **Essais** : unitaire, deux modes, texte, nom, titre et libellé avec chacun de ces blancs (seul, en suite de 2 et de 200, mêlés,
+  en tête et en fin de ligne, à côté d'un saut de ligne) ; intégration : dans l'export Word et l'export HTML, le cas de la question
+  ne laisse plus de suite de blancs. **Mutations** : (S9) réduction retirée ; (S10) tabulation non réduite ; (S11) réduction appliquée
+  au retrait du code (retrait perdu). Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
+- **Règles** : celles de la section « Règles de la session » ; garanties d'anonymat livrées vertes **sans modification** ; un seul
+  vitest à la fois ; ni tolérance ni retentative. **Dépendances** : aucune ; aucun fichier commun avec les autres sessions de D-273. *(Orchestrateur, moment A, D-273.)*
 
 ## Journal
 

@@ -5203,3 +5203,110 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
 - **Dépendances** : après 4d intégrée (`24cff6225`) ; **avant 4b et 4c** (mêmes fichiers d'écran et d'export). *(Orchestrateur, moment A, D-271.)*
 - Fin : journal (UC, fichiers, commandes et décomptes, limites, demandes), `npm run typecheck`, `npm run lint:boundaries`,
   `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8`, et le rejeu de `ui-sombre-clair-identique` sur une base lisible. *(Orchestrateur, moment A, D-271.)*
+
+## Sous-étape 4c-1, relance 1, puis 4c-2 (relecture de 4c-1 et D-271 réponses 22 à 24, moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A). Arbre lu : `integ-d272`, tête après `d1116af0` (4b, 4c-1 et la seconde moitié du
+portefeuille intégrées et vérifiées, `292eea0e`) ; numéros de ligne vérifiés sur cette tête. Relecture de 4c-1 (niveau 1) : « conforme
+avec réserves », aucun bloquant, 8 mutations tuées. *(Orchestrateur, moment A, D-273.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** (dates et sommes par année sur des champs de la ligne ; aucun taux ; le branchement de 4c-2 suit
+  le droit de lecture des lignes, déjà en place). **UC** : UC-18. Branche `claude/bao-8-annees`, depuis la tête de `claude/orch-sauvegarde`
+  qui contient cette section. **D'abord la relance 1 de 4c-1 (points 1 à 5), poussée ; puis 4c-2 (point 6).** *(Orchestrateur, moment A, D-273.)*
+- **Contrat** : les commentaires de `plannedUnallocated` et de `BudgetOutlookGroup.kind` sont **recalés par la coordination** sur les
+  réponses 23 et 24 (`src/core/contracts/api/finance.ts`, aucun type changé, § 8 de `docs/CONTRACTS.md`) ; la session ne modifie pas ce
+  fichier (un besoin nouveau va en demande). *(Orchestrateur, moment A, D-273.)*
+
+1. **Réponse 22 et m1 — écriture des montants de la répartition** (`budget-years.ts` l. 60, `AMOUNT`). Réponse du propriétaire : « Oui,
+   accepter « € » (Recommandé) » : « 2026 : 8 000 € » est lu 8 000 € pour 2026 (le signe, avec ou sans espace avant, est ignoré ; un
+   seul signe, en fin de montant). Constat de la relecture (m1) : « 8.000 » et « 8,000 » sont lus **8 €** sans aucun signal. **Choix
+   de la coordination** (prudent : jamais une valeur fausse en silence, réversible) : la partie décimale a **une ou deux** chiffres au
+   plus ; « 8.000 » et « 8,000 » deviennent « répartition illisible » (tout le prévu en « Non réparti », signal montré à 4c-2).
+   *(Orchestrateur, moment A, D-273.)*
+2. **Réponse 23 — ligne sans date de début.** Réponse : « Lire la répartition (Recommandé) » (« 2026 : 6 000 ; 2027 : 4 000 », prévu
+   10 000 € → 2026 : 6 000 €, 2027 : 4 000 € ; les années viennent de la répartition elle-même). **Attendu** : sur une ligne sans date
+   de début, une répartition aux montants lisibles est lue, sans contrôle d'appartenance des années (il n'y en a pas à vérifier) ;
+   « Non réparti » = prévu − répartition, jamais négatif ; une répartition supérieure au prévu : `over_planned` ; le payé et le
+   commandé non couverts par une pièce datée vont en « année non connue » (`null`), comme pour une ligne sur plusieurs années ; sans
+   répartition lisible, la ligne reste « Sans année », inchangée. La « Fin de la ligne » sans date de début reste non retenue
+   (proposition de la session, non contredite). *(Orchestrateur, moment A, D-273.)*
+3. **Réponse 24 et m2 (a) — ligne d'une seule année partiellement répartie.** Réponse : « 2026 : 4 000 € et Non réparti : 6 000 € »
+   (la répartition est lue telle quelle, le reste va en « Non réparti », comme pour une ligne sur plusieurs années). **Attendu**
+   (`plannedByYear`, l. 104-109) : dès qu'une répartition est lisible, `plannedUnallocated` = prévu − répartition, jamais négatif,
+   quelle que soit la durée de la ligne ; une ligne d'une seule année **sans** répartition garde `plannedUnallocated: null` (tout son
+   prévu dans son année, à 4c-2). Rien du prévu ne disparaît : prévu = somme de `plannedByYear` + « Non réparti » (+ l'écart dit
+   pour `over_planned`), essai d'égalité sur tous les cas. *(Orchestrateur, moment A, D-273.)*
+4. **m2 (c) — montants négatifs.** Un prévu saisi négatif sans répartition donne aujourd'hui un « Non réparti » négatif (l. 104-105) :
+   **borné à 0** comme le dit le contrat (« jamais négatif ») ; une pièce de montant négatif (un avoir) garde son signe dans le payé
+   ou le commandé de son année (un avoir réduit le payé de son année ; aucune somme n'est inventée) : règle écrite au guide par 4c-2.
+   m2 (b) est réglé par le point 2. *(Orchestrateur, moment A, D-273.)*
+5. **m3 — texte de la question 24 et de la question 25** (fiche, l. 1941 et suivantes) : dire que les règles de lecture décident aussi
+   de ce qui part à l'IA par la classe « montants » (CH-178 : une liste illisible n'envoie rien). Rien d'autre à changer à CH-178.
+   *(Orchestrateur, moment A, D-273.)*
+6. **4c-2 — branchement à l'écran et à l'export**, tel qu'écrit dans « Sous-étape 4c (reprise D-271, moment A, ORCH) », partie 4c-2
+   (fichiers, essais d'intégration en équipe, e2e, balayage des mots), recalé : rangées « Non réparti » (lignes d'une seule année à
+   répartition lisible comprises), « année non connue » (lignes sans date à répartition lisible comprises), « Sans année » (ligne sans
+   date et sans répartition lisible) ; signal « répartition illisible » et écart `over_planned` montrés sur la ligne ; la phrase de
+   `budget-outlook.ts` « une dépense sur deux ans se saisit en deux lignes » réécrite ; guide 06, section « Par année et par nature » :
+   règles des points 1 à 4 et limite « aucune pièce datée n'arrive encore au budget (4c-3, après l'étape 4 de BAO-10) ». 4b est
+   intégrée : les fichiers communs (`budget-outlook.ts`, `budget-export.ts`, guide 06) se modifient sur cette tête. *(Orchestrateur, moment A, D-273.)*
+
+- **Fichiers** : relance 1 : `src/core/finance/budget-years.ts`, `tests/unit/bao8-annees*.test.ts`, `tests/unit-web/bao8-annees*.test.ts`,
+  cette fiche ; 4c-2 : ceux de la partie 4c-2 (`src/core/finance/budget.ts`, `budget-outlook.ts`, `budget-export.ts`,
+  `src/renderer/features/finance/BudgetOutlook*.tsx`, `BudgetTab.tsx`, guide 06 section « Par année et par nature », essais
+  `tests/**/bao8-annees*`, e2e `tests/e2e/bao8-annees*.spec.ts`). Ni `finance.ts`, ni `access/service.ts`, ni les fichiers de la
+  relance des réserves de 4b et du portefeuille (section suivante, autre session, en même temps). *(Orchestrateur, moment A, D-273.)*
+- **Mutations** (lettre c, suite) : (c10) « € » refusé ; (c11) « 8.000 » lu 8 ; (c12) répartition d'une ligne sans date dite illisible ;
+  (c13) reste d'une ligne d'une seule année partiellement répartie perdu (`null`) ; (c14) « Non réparti » négatif pour un prévu négatif ;
+  (c15) à 4c-2 : rangée d'une ligne non lue comptée pour un lecteur partiel. Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
+- **Règles** : celles de « Règles de la session (étape 4, toutes sous-étapes) » ; un seul vitest à la fois ; ni tolérance ni
+  retentative ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; inventaires
+  de la méthode d'exemple rejoués. **Dépendances** : aucune ; 4c-3 après l'étape 4 de BAO-10. *(Orchestrateur, moment A, D-273.)*
+
+## Réserves de 4b et de la seconde moitié du portefeuille, et marque à l'export du portefeuille (D-271 réponse 25, moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A). Arbre lu : `integ-d272`, tête après `d1116af0` ; numéros de ligne vérifiés sur cette tête.
+Relectures de niveau 3 : 4b « conforme avec réserves » (aucune fuite ; sonde de la relecture verte pour un lecteur partiel sans le droit
+des taux) ; seconde moitié du portefeuille « conforme avec réserves » (aucune fuite). *(Orchestrateur, moment A, D-273.)*
+
+- **Niveau 3, Fable 5.2** (essais de non-fuite du droit des taux, filtre d'un lecteur partiel, export : cas d). **UC** : UC-18, UC-21.
+  Branche `claude/bao-8-portefeuille`, depuis la tête de `claude/orch-sauvegarde` qui contient cette section. *(Orchestrateur, moment A, D-273.)*
+
+1. **4b, m1 — essai de non-fuite d'un lecteur partiel** (`tests/integration/bao8-ressources.test.ts` l. 514, liste `WITHOUT`) : ajouter
+   un lecteur partiel sans le droit des taux (lit « Matériel » et « Serveurs »), enveloppe 8 000 €, trois lectures (sans taux,
+   7 680 €, 8 840 €) ; le même sans `resources.project` ; un compte avec `resources.setRate` mais sans `resources.project` ; et un compte
+   avec les deux droits qui ne lit aucune ligne du budget : réponses et classeurs égaux, aucun refus inscrit. *(Orchestrateur, moment A, D-273.)*
+2. **4b, m2** (`tests/unit-web/bao8-espace-depassements-ecran.test.ts` l. 454-458) : affirmer explicitement l'un des deux états (pas
+   d'assertion sous `if`). **4b, m3** (`tests/unit-web/bao8-ressources-ecran.test.ts` l. 83) : retirer « avec son rôle d'alerte » du
+   titre. *(Orchestrateur, moment A, D-273.)*
+3. **4b, m4 et D27 (a) — commentaires périmés** de `src/backend/modules/access/service.ts` l. 2173-2174 et l. 2193 (« avec le prévu
+   des lignes lues ») : **texte seul**, réécrit sur « la somme des coûts finaux estimés des lignes lues et le coût prévu des
+   ressources » ; **passage borné accordé** (commentaires seulement ; aucune ligne de code, aucun droit). *(Orchestrateur, moment A, D-273.)*
+4. **Portefeuille, m1** (`src/core/portfolio/indicators.ts` l. 365) : tester `kind === 'paid_overrun_optional'` au lieu de « toute
+   sorte autre que l'obligatoire » ; **m2** (`IndicatorsPanel.tsx` l. 250 et 261) : une constante locale au lieu de quatre appels ;
+   le libellé lu en minuscules, lecture de la session, **ratifié** ; **m4** (`tests/integration/bao8-portefeuille-marque.test.ts`) :
+   ligne annulée en dépassement non vu (sorte `null`), lecteur de tout le projet par portée « projet » (`access/service.ts` l. 2376),
+   lecteur partiel qui lit une ligne à cause obligatoire, export sans mot de la marque avant le point 5 puis avec. Passages CH-180 et
+   CH-169 (déjà accordés). *(Orchestrateur, moment A, D-273.)*
+5. **Réponse 25 — marque à l'export du portefeuille.** Question : « … L'export du portefeuille (Excel ou PDF) dit seulement
+   « Dépassement : Oui / Non » … Faut-il ajouter la marque à l'export ? » ; réponse : « Oui, une colonne de plus (Recommandé) »
+   (option décrite : « Une colonne « Dépassement du payé », avec les mêmes mots que l'écran : Alpha « Dépassement du commandé ». La
+   colonne « Dépassement » reste. Travail confié au chantier des exports. »). **Attendu** : dans `src/core/documents/portfolio-print.ts`,
+   table « Détails par projet », une colonne **« Dépassement du payé »** juste après « Dépassement » (l. 58 et l. 76) : `paidOverrunAlertLabel`
+   de la sorte (mêmes mots que l'écran, CH-12), « Aucun » quand la sorte est `null`, la valeur d'absence habituelle quand l'indicateur
+   du budget n'est pas disponible ; un lecteur partiel lit « Aucun » (sorte remise à `null`, CH-171) ; PDF et `.xlsx` (mêmes tables).
+   **Passage** : CH-224 élargi (`portfolio-print.ts`, ces deux endroits seulement ; titulaire BAO-16) ; l'essai `tests/unit/bao-16-portefeuille-document.test.ts`
+   aligné sur la colonne nouvelle (attente prolongée, jamais affaiblie) ; annonce P-6 au journal de `BAO-16-EXPORTS-IMPRESSION.md`,
+   écrite par la coordination. Le chantier des exports (BAO-16, titulaire du fichier, sans session en cours) reçoit la colonne par ce
+   passage borné, comme pour CH-224 : il n'écrit rien lui-même. Guide 07 : une phrase. *(Orchestrateur, moment A, D-273.)*
+
+- **Fichiers** : les essais cités, `src/backend/modules/access/service.ts` (commentaires l. 2173-2174 et 2193 seulement),
+  `src/core/portfolio/indicators.ts` (l. 365), `src/renderer/features/portfolio/IndicatorsPanel.tsx` (l. 250-261), `src/core/documents/portfolio-print.ts`
+  (deux endroits), `tests/unit/bao-16-portefeuille-document.test.ts`, `tests/integration/bao8-portefeuille-marque.test.ts`, guide 07,
+  cette fiche (journal). Aucun fichier de la section précédente (autre session, en même temps). *(Orchestrateur, moment A, D-273.)*
+- **Mutations** (lettre p, suite) : (p7) lecteur partiel sans le droit des taux qui reçoit l'alerte ; (p8) troisième sorte rendue
+  comme facultative ; (p9) colonne de l'export avec le texte de la sorte au lieu du libellé ; (p10) sorte non remise à `null` dans
+  l'export d'un lecteur partiel ; (p11) ligne annulée comptée. Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
+- **Règles** : celles de « Règles de la session (étape 4, toutes sous-étapes) » ; règle des fuites (D-267) stricte ; aucun rôle ni
+  droit changé ; un seul vitest à la fois ; ni tolérance ni retentative ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  <fichiers>` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-273.)*
