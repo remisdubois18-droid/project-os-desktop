@@ -73,6 +73,18 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
     },
     { key: 'fournisseur', label: 'Fournisseur', type: 'text', description: 'Qui fournit le bien ou le service. Exemple : « Fournitures Durand ».' },
     { key: 'date_commande', label: 'Date de commande', type: 'date', description: 'Date où la commande est passée. Exemple : « 12/10/2026 ».' },
+    {
+      key: 'fin_ligne',
+      label: 'Fin de la ligne',
+      type: 'date',
+      description: 'Dernier jour de la dépense quand elle couvre plusieurs années ; vide : une seule année. Exemple : maintenance de 2026 à 2027, « 31/12/2027 ».',
+    },
+    {
+      key: 'repartition_prevue',
+      label: 'Répartition prévue',
+      type: 'text',
+      description: 'Facultatif : montant prévu par année, « année : montant » séparés par « ; ». Le reste du prévu est « Non réparti ». Exemple : « 2026 : 8000 ; 2027 : 1000 ».',
+    },
     { key: 'responsable', label: 'Responsable', type: 'person', description: 'Personne qui suit la dépense. Exemple : « Alex Durand ».' },
     {
       key: 'description',
@@ -125,6 +137,8 @@ export function recommendedFinanceBlock(actionTypeKey: string | null): FinanceCo
           categoryField: 'categorie',
           natureField: 'nature',
           quoteAmountField: 'montant_devis',
+          endDateField: 'fin_ligne',
+          plannedSplitField: 'repartition_prevue',
         },
       ],
       currency: '€',

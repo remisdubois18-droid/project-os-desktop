@@ -382,6 +382,9 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   {/* BAO-8, étape 4 (CH-177) : montant du devis, coût final estimé saisi, coût et cause du dépassement, facultatifs. */}
                   <FieldSelect id={fid(...tb, 'quoteAmountField')} label="Montant du devis" value={cfg.quoteAmountField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'quoteAmountField', k))} />
                   <FieldSelect id={fid(...tb, 'forecastField')} label="Coût final estimé saisi" value={cfg.forecastField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'forecastField', k))} />
+                  {/* BAO-8, sous-étape 4c-1 (CH-177) : fin de la ligne (plusieurs années) et répartition prévue « année : montant », facultatives. */}
+                  <FieldSelect id={fid(...tb, 'endDateField')} label="Fin de la ligne" value={cfg.endDateField} fields={f(cfg.typeKey, ['date'])} optional="(une seule année)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'endDateField', k))} />
+                  <FieldSelect id={fid(...tb, 'plannedSplitField')} label="Répartition prévue" value={cfg.plannedSplitField} fields={f(cfg.typeKey, ['text'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'plannedSplitField', k))} />
                   {/* BAO-8, relance 1 de 4a (D-271, CH-216) : la cause et le coût du dépassement s'écrivent dans l'outil (onglet Budget) ;
                       la méthode dit seulement si la cause est obligatoire. Anciens champs désignés montrés, lus en repli, gardés à la réédition. */}
                   <label className="checkbox studio-check">
