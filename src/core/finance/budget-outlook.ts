@@ -532,8 +532,10 @@ export interface ResourcesOutlookInput {
   unavailable?: boolean;
   /** Devise du budget (celle du coût : `budgetCurrencyOf`). */
   currency: string;
-  /** Total prévu des lignes ; `null` : aucun type ne suit le prévu. */
-  planned: number | null;
+  /** Sous-étape 4b : somme des coûts finaux estimés des lignes comptées (`outlook.totals.forecast`) ; toujours un nombre. */
+  forecast: number;
+  /** Sous-étape 4b : enveloppe du projet (`summary.envelope`, aucune lecture nouvelle) ; absente ou vide : aucune alerte. */
+  envelope?: { label: string; value: number | null } | null;
 }
 
 /** Phrase du réalisé valorisé tant qu'aucune source ne le rend (demande BAO-8-D8 à BAO-4). */
@@ -577,6 +579,11 @@ export function resourceCostForBudget(r: { rateAccess: boolean; configured: bool
  * Coût prévu = `total` (éléments terminés compris, R-a3) ; coût restant = `remaining`. Sans droit, sans charge configurée,
  * sans charge ou sans aucun taux : aucun montant (`null`), jamais 0. Le budget complet est montré à part : rien d'autre
  * du budget ne change (ni totaux, ni coût final estimé, ni alertes).
+ *
+ * Sous-étape 4b (D-269, D-270) : budget complet = somme des coûts finaux estimés des lignes + coût prévu des ressources,
+ * calculé à l'état `shown` seulement (même quand aucun type ne suit le prévu). Son alerte « au-delà de l'enveloppe » se
+ * calcule avec les taux : elle n'existe **que** dans `alerts` de ce bloc, à l'état `shown` (liste, vide sans dépassement) ;
+ * dans tout autre état le champ est absent, pour qu'un compte sans le droit reçoive la même réponse quel que soit le coût.
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
   const money = (n: number) => `${formatAmount(n)} ${p.currency}`;
@@ -630,7 +637,15 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
   const remaining = amounts(c.remaining);
   const load = (n: number) => `${formatAmount(n)} ${c.unit}`;
   const unrated = (a: BudgetResourceAmounts) => (a.unratedLoad > 0 ? `, dont ${load(a.unratedLoad)} sans taux appliqué, qui n’entrent dans aucun coût` : '');
-  const complete = p.planned === null ? null : roundAmount(p.planned + total.cost);
+  const complete = roundAmount(p.forecast + total.cost);
+  const alerts: BudgetOutlookAlert[] = [];
+  const envelope = p.envelope;
+  if (envelope && envelope.value !== null && complete > envelope.value) {
+    alerts.push({
+      level: 'warning',
+      message: `Budget complet au-delà de l’enveloppe : le budget complet (${money(complete)}) dépasse « ${envelope.label} » (${money(envelope.value)}) de ${money(roundAmount(complete - envelope.value))}.`,
+    });
+  }
   return {
     status: 'shown',
     message: `Coût prévu des ressources : ${money(total.cost)} ; coût restant : ${money(remaining.cost)}.`,
@@ -638,6 +653,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
     total,
     remaining,
     complete,
+    alerts,
     valuedActual,
     explanations: [
       {
@@ -656,10 +672,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
         key: 'budget_complete',
         label: 'Budget complet (lignes + ressources)',
         value: complete,
-        text:
-          complete === null
-            ? 'Aucun type de ligne ne suit le montant prévu : budget complet non calculé.'
-            : `Total prévu des lignes + coût prévu des ressources : ${money(p.planned!)} + ${money(total.cost)} = ${money(complete)}. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici. Règle proposée en attendant la décision du propriétaire.`,
+        text: `Somme des coûts finaux estimés des lignes + coût prévu des ressources : ${money(p.forecast)} + ${money(total.cost)} = ${money(complete)}. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.`,
       },
       valuedExplanation,
     ],
@@ -668,10 +681,12 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
 
 /**
  * Résumé du budget avec le coût des ressources (`outlook.resources`) : copie, où **seul** ce champ est ajouté. Budget non
- * configuré (aucune prévision) : rendu tel quel.
+ * configuré (aucune prévision) : rendu tel quel. Sous-étape 4b : le budget complet part du coût final estimé du résumé reçu
+ * (`outlook.totals.forecast` : pour un lecteur partiel, celui de ses seules lignes lues) et de son enveloppe ; l'alerte du
+ * budget complet reste dans `outlook.resources` — `summary.alerts` et `outlook.alerts` ne sont jamais touchés.
  */
 export function withResourcesOutlook(summary: BudgetSummary, cost: ResourceCostTotals | null, opts: { unavailable?: boolean } = {}): BudgetSummary {
   if (!summary.configured || !summary.outlook) return summary;
-  const planned = summary.measures.some((m) => m.key === 'planned' && m.available) ? summary.totals.planned : null;
-  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, unavailable: opts.unavailable === true, currency: summary.currency, planned }) } };
+  const envelope = summary.envelope ? { label: summary.envelope.label, value: summary.envelope.value } : null;
+  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, unavailable: opts.unavailable === true, currency: summary.currency, forecast: summary.outlook.totals.forecast, envelope }) } };
 }
