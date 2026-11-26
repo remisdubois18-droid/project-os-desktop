@@ -718,6 +718,37 @@ relecture : 190 notes du cas cité en 2,54 s ; pire cas aux bornes d'environ 20 
   aucune dépendance nouvelle ; ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre, ni `docs/CONTRACTS.md`.
   **Dépendances** : aucune ; aucun fichier commun avec les sessions BAO-8 en cours (4b, 4c-1, portefeuille). *(Orchestrateur, moment A, D-272.)*
 
+## Relance 2 de TB-1 et TB-2 (relecture de niveau 3 de la relance 1, TB-D10, moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A). Arbre lu : `integ-d272`, tête après `d1116af0` (relance 1 intégrée, vérifiée et
+envoyée) ; numéros de ligne vérifiés sur cette tête. Relecture de la relance 1 (niveau 3) : « conforme avec réserves », aucun bloquant ;
+TB-D10 accordée comme condition d'entrée de TB-3. Cette relance la remplit ; **TB-3 n'est pas dans cette session**. *(Orchestrateur, moment A, D-273.)*
+
+- **Niveau 3, Fable 5.2** (borne de calcul contre un fichier venu d'un autre poste : sécurité, cas d). **UC** : aucun UC clos (rien
+  n'est branché). Branche `claude/tableau-blanc`, depuis la tête de `claude/orch-sauvegarde` qui contient cette section. *(Orchestrateur, moment A, D-273.)*
+
+1. **TB-D10 — temps de dessin d'une note linéaire, sans passage.** Constat (relecture de niveau 3, mesuré) : pour une largeur qui donne
+   `L = 15` (note de `w: 125`, `h: 2000`, 2 000 « x »), la borne de la relance 1 ne tronque presque rien et `wrapLabel` reste
+   quadratique : 475 notes en 1,73 s, environ 7 s pour 1 900 notes (extrapolé). **Attendu** : dans `noteLines`
+   (`src/core/diagrams/whiteboard-svg.ts` l. 187-206), avant `wrapLabel`, tout mot de plus de `L` signes est découpé en tronçons de `L`
+   signes séparés par une espace (le dernier tronçon garde le reste) ; aucune ligne de `svg-writer.ts` n'est touchée. **Sortie identique**
+   à aujourd'hui pour toute note admise, prouvée par le différentiel existant de `tableau-blanc-r1-notes` étendu au cas `L = 15` et aux
+   largeurs de 4 à 60 ; si une seule sortie diffère, la session **s'arrête**, garde le code d'aujourd'hui et écrit une demande. **Sonde**
+   déterministe : aucun mot reçu par `wrapLabel` ne dépasse `L` signes. Mesures avant et après (cas cité de la relance 1 et cas `L = 15`,
+   1 900 notes) **au journal** seulement. *(Orchestrateur, moment A, D-273.)*
+2. **m-2 — durée de l'essai de taille** (`tests/unit/tableau-blanc-r1-taille.test.ts` l. 35-42) : après le point 1, mesurer sa durée
+   (au journal) ; s'il dépasse encore 10 s sur la machine, réduire le cas sans perdre la borne prouvée (par exemple mesurer une note du
+   pire cas et la multiplier, en le disant dans l'essai). *(Orchestrateur, moment A, D-273.)*
+3. **m-3** : commentaire de `whiteboard-svg.ts` l. 45, « 33,19 Mio » → « 33,18 Mio ». *(Orchestrateur, moment A, D-273.)*
+4. **TB-D11** reste ouverte (moments A de TB-3 et de TB-6) ; rien ici. *(Orchestrateur, moment A, D-273.)*
+
+- **Fichiers** : `src/core/diagrams/whiteboard-svg.ts`, `tests/unit/tableau-blanc-*.test.ts`, `tests/fixtures/tableau-blanc/**`, cette
+  fiche. Aucun passage (ni `model.ts`, ni `svg-writer.ts`, ni `index.ts`). *(Orchestrateur, moment A, D-273.)*
+- **Mutations** (lettre R, suite) : (R8) découpage retiré (tué par la sonde) ; (R9) tronçons de `L + 1` signes (tué par le différentiel) ;
+  (R10) dernier tronçon perdu (tué par le différentiel). Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
+- **Règles** : celles de « Règles de la session » ; un seul vitest à la fois ; ni tolérance ni retentative ; aucune mesure de durée dans
+  un essai. **Dépendances** : aucune ; aucun fichier commun avec les autres sessions de D-273. *(Orchestrateur, moment A, D-273.)*
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
