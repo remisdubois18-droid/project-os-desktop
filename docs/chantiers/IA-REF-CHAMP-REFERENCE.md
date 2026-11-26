@@ -618,3 +618,7 @@ est à revoir.
   classe « Montants » : « les montants prévu, commandé et payé des lignes budgétaires… ») et `docs/guide/12-connecteurs-assistants.md`
   l. 580 (même phrase) et l. 747 (exemple : « le reste à commander : prévu moins commandé ») ; les mots seulement, aucune règle de classe
   changée. Les essais de l'IA qui donnent « le reste à engager » comme texte d'entrée ne changent pas. *(Orchestrateur, moment A, D-271.)*
+- 2026-11-26 — **annonce P-6 (D-271, moment A, reprise de 4c de BAO-8, ORCH)** : passage borné **CH-178**, recalé sur `77a8e639d` :
+  `src/backend/modules/providers/contexts/classes.ts`, dans `classValuesOf` (l. 66-86) seulement : une valeur de classe « montants » par
+  entrée lisible de la répartition prévue d'une ligne (`plannedSplitField`, champ `text`), à côté de `AMOUNT_FIELDS` (l. 52) ; aucune
+  règle de classe changée ; livré par la sous-étape 4c-1 de BAO-8. *(Orchestrateur, moment A, D-271.)*
