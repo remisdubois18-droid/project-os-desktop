@@ -75,4 +75,14 @@ export const surveysMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'surveys.0002_meeting',
+    description: 'Sondages : réunion à laquelle un sondage est rattaché (chantier SONDAGES-REUNIONS) ; rien sur les bulletins',
+    up(db) {
+      db.exec(`
+        ALTER TABLE survey_defs ADD COLUMN meeting_id TEXT;
+        CREATE INDEX survey_defs_meeting ON survey_defs (meeting_id);
+      `);
+    },
+  },
 ];
