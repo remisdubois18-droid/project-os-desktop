@@ -1970,11 +1970,17 @@ appliquée en attendant la réponse, dans `src/core/finance/budget-years.ts` seu
     lisibles aussi « 8 000 » (espaces des milliers), « 8 000,50 » ou « 999.5 » (virgule ou point décimal), et le retour à la ligne comme
     séparateur ; **illisibles** (tout le prévu « Non réparti », « répartition illisible ») : « 8000 € » (devise écrite), « -8000 »,
     « 8 00 », une année à deux chiffres. Autre choix : accepter aussi la devise écrite (« 8 000 € »). *(Session BAO-8, 4c-1.)*
+    **Répondue le 2026-11-26 (D-271, réponse 22)** : « Oui, accepter « € » (Recommandé) » — « 2026 : 8 000 € » est lu comme 8 000 € pour 2026, le
+    signe est ignoré ; la proposition appliquée est à recaler (le reste de la lecture inchangé). *(Orchestrateur, D-271.)*
 25. **Répartition sur une ligne d'une seule année, ou sans date.** Proposition appliquée : sur une ligne d'une seule année, la
     répartition est lue (seule son année est lisible) mais « Non réparti » est sans objet (`null`, comme le dit le contrat) ; une
     répartition sur une ligne **sans date** est illisible (aucune année à vérifier) ; une « Fin de la ligne » sans date de début n'est
     pas retenue (aucune année connue, dit). Exemple : ligne de 2026, prévu 10 000 €, « 2026 : 10000 » → prévu de 2026 : 10 000 €.
     Autre choix : ignorer la répartition d'une ligne d'une seule année. *(Session BAO-8, 4c-1.)*
+    **Répondue le 2026-11-26 (D-271, réponse 23)**, pour la ligne **sans date de début** : « Lire la répartition (Recommandé) » — exemple
+    « 2026 : 6 000 ; 2027 : 4 000 », prévu 10 000 € : prévu de 2026 6 000 €, de 2027 4 000 € ; les années viennent de la répartition
+    elle-même ; la proposition appliquée (« illisible ») est à recaler. La ligne d'une seule année et la « Fin » sans début gardent la
+    proposition appliquée (non contredite). *(Orchestrateur, D-271.)*
 
 ## Journal
 
