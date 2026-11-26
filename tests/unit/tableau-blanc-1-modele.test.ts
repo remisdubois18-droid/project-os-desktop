@@ -278,6 +278,13 @@ describe('TB-1 — lecture des octets', () => {
     expect(() => parseWhiteboardBytes(bytes('{"schemaVersion":2,"kind":"whiteboard","nodes":[],"edges":[],"strokes":[],"strokes":"x"}'))).toThrowError(/liste de tracés attendue/);
   });
 
+  it('écriture : un tableau blanc valide mais de plus de 4 Mio une fois écrit est refusé', () => {
+    // 600 notes de 2 000 signes sur quatre octets : chaque borne est tenue, le fichier ferait 4,8 Mo.
+    const nodes = Array.from({ length: 600 }, (_, k) => node({ id: `e${k}`, shape: 'note', label: '😀'.repeat(2000) }));
+    expect(checkWhiteboard(board(nodes)).nodes).toHaveLength(600);
+    expect(() => encodeWhiteboard(board(nodes))).toThrowError(/^Schéma refusé : le fichier dépasse 4 Mio\.$/);
+  });
+
   it('écriture : un modèle refusé n’est pas écrit', () => {
     expect(() => encodeWhiteboard(board([node(), node()]))).toThrowError(/en double/);
   });

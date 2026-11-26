@@ -1,6 +1,7 @@
 # TABLEAU-BLANC — Tableau blanc maison : formes, notes, texte, flèches, crayon et images, rangé comme un schéma
 
-> **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**.
+> **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**. Étapes TB-1 et TB-2 faites et poussées
+> le 2026-11-26 (journal) ; rien n'est branché, TB-3 attend le tour du contrat.
 
 > **Décision du propriétaire (2026-11-19, D-256, réponse par bouton, mot pour mot)** — à la question « Tableau blanc
 > (Excalidraw : licences et failles) » : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne
@@ -535,6 +536,9 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   les aides privées `strict`, `id`, `label`, `coord`, `size`, `refusal` et les motifs `ITEM_ID_PATTERN` et `CONTROL`, pour que
   `whiteboard-model.ts` les importe au lieu de les réécrire (TB-1 les a réécrites à l'identique, faute de passage). Sans
   effet sur le contenu admis.
+- **TB-D9** (session, 2026-11-26) — zone SCHEMAS, `src/core/diagrams/svg-writer.ts` : exporter aussi les mesures `LINE_HEIGHT`
+  (l. 32), `CHAR_W` (l. 34) et `MARGIN` (l. 35), que `whiteboard-svg.ts` a dû réécrire en constantes locales (le passage de
+  TB-2 ne porte que sur cinq aides) ; le mot `export` seul, à poser en TB-3 avec le renvoi de `diagramSvg`.
 - **TB-D5, complément** (session, 2026-11-26) — relevé fait (journal TB-1) : l'union casse 107 lignes de types, dont
   `ProcedureControls.tsx` et six fichiers d'essais `schemas-*` absents de la liste des passages ; proposition d'un type
   d'union à part, `DiagramModel` restant étroit (journal TB-1).
@@ -611,8 +615,7 @@ nommé et dit au guide).
 - **Numéros de ligne de la fiche relus sur la base** [résultat vérifié] : `model.ts` (l. 20, 28-39, 47, 50, 54, 58, 60, 62,
   73-77, 101-102, 118-127, 121, 132, 152, 172, 185-191, 198-208, 223-233, 239, 253-263, 269-274, 282-289), `svg-writer.ts`
   (l. 19, 37, 40, 46, 49, 63, 94, 167, 177-179), `geometry.ts` (l. 17-18, 30, 66), `src/core/documents/xml.ts` l. 176 : **aucun
-  n'a bougé**. Seul écart : `outline.ts`, `outlineEntries` est l. 110 et `diagramOutline` l. 115 comme écrit ; le renvoi
-  « procédure par défaut » cité « l. 111 » est bien l. 111. Les autres fichiers cités (écran, service, contrat) ne sont pas
+  n'a bougé** ; `outline.ts` l. 110, 111 et 115 de même. Les autres fichiers cités (écran, service, contrat) ne sont pas
   touchés par TB-1 et TB-2 : non relus ici.
 
 ### 2026-11-26 — TB-1 : modèle pur du tableau blanc, non branché
@@ -665,7 +668,7 @@ nommé et dit au guide).
 modèle : « Test Files 3 failed (3) », chacun par « Error: Cannot find module '../../src/core/diagrams/whiteboard-model' ».
 Le rouge est celui d'un module absent, pas d'un comportement faux : la preuve que les essais mordent est dans les mutations.
 
-**Verts** [résultat vérifié] — même commande : « Test Files 3 passed (3) · Tests 135 passed (135) ». Cas de la fiche couverts
+**Verts** [résultat vérifié] — même commande : « Test Files 3 passed (3) · Tests 135 passed (135) » (136 après l'essai d'écriture au-delà de 4 Mio, ajouté pendant TB-2). Cas de la fiche couverts
 un à un : modèles valides et aller-retour par les octets ; ordre des clés à l'octet ; 5 000 points acceptés, 5 001 refusés ;
 100 000 acceptés, 100 001 refusés ; total au-delà de la borne refusé **sans lire un seul point** (listes espionnées par
 `Proxy` : zéro lecture d'indice) ; `NaN`, `Infinity`, nombre en chaîne, point impair, clé inconnue, `__proto__` (élément,
@@ -718,9 +721,112 @@ projet « web » : 76 erreurs. Fichiers et lignes :
   accordé sur `model.ts` en TB-1 : `strict`, `id`, `coord`, `size`, les motifs `ITEM_ID_PATTERN` et `CONTROL`, `refusal`,
   `newerFormatIn`, `tooBig` (demande TB-D8 ci-dessous). Ce ne sont pas des aides partagées au sens de CH-12 (aucune n'est
   exportée), mais ce sont deux écritures d'une même règle.
-- La borne de 4 Mio à l'écriture n'est pas éprouvée par un tableau blanc qui la dépasse : les autres bornes rendent ce cas
-  inatteignable (2 000 notes de 2 000 signes sur 4 octets font au plus 16 Mo… mais 2 000 éléments de 2 000 signes d'un
-  octet restent sous 4 Mio ; le cas des signes sur plusieurs octets **peut** dépasser 4 Mio et est alors refusé par
-  `encodeWhiteboard`, code repris de `encodeDiagram`, sans essai propre).
+- Un tableau blanc dont chaque borne est tenue peut dépasser 4 Mio une fois écrit (600 notes de 2 000 signes sur quatre
+  octets) : `encodeWhiteboard` le refuse alors (« le fichier dépasse 4 Mio », essai ajouté avec TB-2) ; l'écran de TB-5 devra
+  dire ce refus.
 - L'essai « pire cas » de la simplification porte une borne de temps (5 s pour 10 000 points en zigzag) : large, mais c'est
   une mesure de durée.
+
+### 2026-11-26 — TB-2 : écrivains purs du tableau blanc, non branchés
+
+**UC** : aucun UC clos (écrivains non branchés) ; prépare UC-27 (plan = texte de recherche, exports).
+
+**Fichiers.** Nouveaux, attribués : `src/core/diagrams/whiteboard-svg.ts`, `src/core/diagrams/whiteboard-outline.ts`,
+`tests/unit/tableau-blanc-2-ecrivains.test.ts`. **Passage borné** (zone SCHEMAS, accordé par la fiche) :
+`src/core/diagrams/svg-writer.ts`, le mot `export` devant `PALETTE` (l. 19), `num` (l. 37), `attrs` (l. 40), `el` (l. 46) et
+`textBlock` (l. 94) — cinq lignes, rien d'autre (`git diff --stat` : « 5 insertions(+), 5 deletions(-) »). Modifié aussi :
+`tests/unit/tableau-blanc-1-modele.test.ts` (un essai ajouté, voir limites de TB-1). `index.ts` non touché.
+**Effet du passage à connaître** [résultat vérifié] : `index.ts` fait `export * from './svg-writer'` ; les cinq aides
+deviennent donc visibles depuis `src/core/diagrams` (`npm run typecheck` : code 0, aucun conflit de nom). Aucune forme admise
+ne change ; l'écrivain des schémas écrit comme avant, **à l'octet** : empreinte SHA-256 de trois dessins (carte d'exemple
+titrée, procédure d'exemple, carte hostile ; 9 686 caractères) relevée **avant** le passage sur `98ec9185f`
+(`c7e2f05f…1b74b8`) et gardée par un essai.
+
+**Ce qui est écrit [proposition de la fiche appliquée ; choix de dessin réversibles].**
+- `whiteboardSvg(model, { title? })` → `{ svg, width, height }` (mêmes types que `diagramSvg`). Balises : `svg`, `title`,
+  `desc`, `rect`, `ellipse`, `polygon`, `polyline`, `line`, `circle`, `g`, `text`, `tspan` — aucune autre. Ordre : flèches,
+  éléments dans l'ordre du modèle, **tracés par-dessus**.
+- Rectangle (`rect`), ellipse (`ellipse`), losange (`polygon`), note (`rect`, jaune si aucune couleur n'est choisie, texte
+  aligné à gauche, pastille si elle désigne une tâche), texte libre (aucun cadre, couleur choisie = couleur du texte).
+  Un élément sans texte n'écrit **aucun** `<text>` (un rectangle vide est un dessin légitime ; le plan, lui, dit « (sans
+  titre) »).
+- Note : chaque ligne du texte donne une ou plusieurs lignes `<tspan>` (coupe par `wrapLabel`, ligne par ligne) ; ligne vide
+  au milieu gardée ; au-delà de la hauteur de la note, la suite devient « … ».
+- Flèche entre deux éléments : `line` du bord au bord (`borderPoint` réemployé pour rectangle et losange ; bord d'ellipse
+  écrit ici) et pointe en `polygon` ; libellé sur fond blanc.
+- Tracé : `<polyline>` dont `points` n'est fait que de nombres passés par `num` ; une valeur qui n'est pas un nombre fini
+  n'est **jamais écrite**, même depuis un modèle non validé (essai avec une chaîne `"/><script>…` rangée parmi les points) ;
+  épaisseur d'une table du code (1,5 ; 3 ; 6), couleur de la palette ; tracé fléché : pointe dans la couleur du tracé, tournée
+  selon le dernier segment qui a une longueur.
+- Cadre (`whiteboardBounds`, `whiteboardNodeBox`, tailles par défaut `WHITEBOARD_DEFAULT_SIZE`) : éléments, points des tracés
+  **et libellés des flèches** (sans quoi un libellé plus large que deux éléments étroits serait coupé) ; tableau vide : cadre
+  minimal de 200 × 80, comme un schéma vide.
+- Plan (`whiteboardOutlineEntries`, `whiteboardOutline`, `whiteboardReadingOrder`) : « Rectangle : … », « Ellipse : … »,
+  « Losange : … », « Note : … » (lignes suivantes en retrait, lignes vides passées), « Texte : … », triés par ordonnée puis
+  abscisse du coin haut gauche (à égalité, ordre du modèle) ; « Flèches : » puis « « A » → « B » (libellé) », une note y est
+  citée par sa première ligne suivie de « … » ; puis « N tracés à main levée, sans équivalent textuel » ; tableau vide :
+  « Tableau blanc vide ». Ni titre ni identifiant de tâche, ni identifiant d'élément dans le texte.
+- **Écart à la lettre de la fiche** : elle écrit « N tracé(s) à main levée » ; le noyau accorde les nombres par `plural()`
+  (`src/core/domain/text.ts` l. 42, « jamais de pluriel entre parenthèses ») : « 1 tracé », « 3 tracés ». L'écrivain des
+  schémas, lui, écrit encore « nœud(s) » dans son `<desc>` (non touché).
+
+**Réemploi (CH-12)** : `escapeXml` (`src/core/documents/xml.ts`), `displayLabel`, `wrapLabel`, `PALETTE`, `num`, `attrs`,
+`el`, `textBlock` (`svg-writer.ts`), `borderPoint` et le type `Box` (`geometry.ts`), le type `OutlineEntry` (`outline.ts`),
+`plural` (`src/core/domain/text.ts`). **Non réemployé, faute d'export** (demande TB-D9) : les mesures `LINE_HEIGHT` (16),
+`CHAR_W` (7) et `MARGIN` (24), réécrites en constantes locales (un essai garde que le pas des lignes d'une note est celui de
+`textBlock`) ; `arrowHead` et `linkSvg`, non repris tels quels parce que la pointe d'un tracé prend la couleur et la taille du
+tracé et que le bord d'une ellipse n'existe pas dans `geometry.ts` — une pointe paramétrée est écrite dans `whiteboard-svg.ts`.
+
+**Essais rouges d'abord** [résultat vérifié] — `npx vitest run tests/unit/tableau-blanc-2` avant d'écrire les écrivains :
+« Test Files 1 failed (1) », import de `whiteboard-outline` introuvable (rouge de module absent, comme TB-1). Premier passage
+après écriture : 25 passés, 1 rouge — **défaut de l'essai**, pas du code : la grammaire cherchait `onload=` dans tout le
+document et le trouvait dans un libellé hostile correctement échappé ; l'essai ne regarde plus que les balises.
+
+**Verts** [résultat vérifié] — même commande : « Test Files 1 passed (1) · Tests 26 passed (26) ». Grammaire stricte : chaque
+balise contre une liste fermée, chaque attribut contre une liste fermée **et** la forme exacte de sa valeur (nombres à deux
+décimales au plus, paires de nombres pour `points`, couleurs de la palette, `viewBox`, `xmlns`) ; aucun `<script>`,
+`foreignObject`, `image`, `use`, `style`, `href`, `src`, `on…=`, `url(`, `data:`, apostrophe d'attribut, `NaN` ; libellés
+hostiles (neuf textes, sur les cinq formes, les notes sur deux lignes, les flèches et le titre) rendus en texte ; un document
+entier comparé à l'octet à des valeurs posées à la main ; bornes (100 000 points, 2 000 éléments, 1 999 flèches : SVG de moins
+de 4 Mio).
+
+**Mutations** [résultat vérifié] — une à la fois, source rétablie après chacune ; **19 sur 19 tuées**, dont deux **après
+renforcement des essais** (dit ici parce que le premier passage les laissait vivre) : W6 « bord d'ellipse pris pour un
+rectangle » survivait (les deux éléments étaient presque alignés : l'écart restait sous la tolérance de l'essai) — l'essai
+place maintenant l'ellipse en diagonale ; W12 « tracés dessinés sous les éléments » survivait (aucun essai ne lisait
+l'ordre) — l'essai lit l'ordre des balises. Les autres : W1 point non numérique écrit, W2 titre non échappé, W3 identifiant
+de tâche écrit, W4 cadre sans les tracés, W5 cadre sans les libellés, W7 pointe hors de la couleur du tracé, W8 note trop
+longue sans « … », W9 épaisseur changée, W10 note sans couleur en gris, W11 texte écrit pour un élément vide, W13 pointe de
+flèche absente ; plan : P1 ordre de lecture inversé, P2 identifiant de tâche écrit, P3 pluriel entre parenthèses, P4 lignes
+vides gardées, P5 tracés oubliés, P6 sens de la flèche inversé.
+
+**Autres vérifications** [résultat vérifié]
+- `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npm run licenses` :
+  code 0.
+- `npx vitest run tests/unit/schemas- tests/unit-web/schemas- tests/integration/schemas- tests/unit/tableau-blanc-
+  tests/unit/onglets-projet-garde` : « Test Files 26 passed (26) · Tests 429 passed (429) » — les 21 fichiers `schemas-*`
+  (garde `schemas-t2-garde-paquets` comprise), les 4 fichiers `tableau-blanc-*` (162 essais), la garde des onglets.
+- `node scripts/build.mjs` : code 0 (« Build terminé : dist/ (78 paquets regroupés…) »).
+- Produit assemblé, parce que `svg-writer.ts` y est livré : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/schemas-t4-exports.spec.ts tests/e2e/schemas-t2-carte.spec.ts tests/e2e/schemas-t3-procedure.spec.ts --trace off`
+  → « 4 passed (31.9s) » (carte et export SVG, procédure et exports SVG et `.vsdx`, exports PNG et PDF). Cela prouve que le
+  passage n'a rien cassé des schémas ; cela **ne prouve rien du tableau blanc**, que le produit assemblé ne contient pas :
+  `grep -rlE 'whiteboardSvg|checkWhiteboard|Tableau blanc vide' dist` → aucun fichier.
+- Non lancés : `npm test` en entier, les e2e `schemas-t2-carte-reliee` et `schemas-t2b-tache` (ils ne passent pas par
+  l'écrivain SVG), tout e2e du tableau blanc (aucun parcours n'existe avant TB-5).
+
+**Limites.**
+- Rien n'est branché : ni `diagramSvg`, ni `outlineEntries`, ni `diagramBounds`, ni l'impression, ni l'écran ne renvoient
+  vers ces écrivains (TB-3). **TB-1 et TB-2 ne closent aucun cas d'usage** : aucune preuve d'intégration sur le produit
+  assemblé n'est possible à ce stade.
+- La largeur du texte est estimée (7 points par signe, comme `svg-writer.ts`) : aucun moteur de rendu dans le noyau ; un
+  texte en capitales larges peut dépasser un peu de sa forme, comme dans les schémas. Rendu réel à regarder en TB-6 (PDF, PNG).
+- Le texte d'une note est centré en hauteur et aligné à gauche ; l'écran de TB-4 devra dessiner de même (« l'export dessine
+  ce que l'écran montre ») : tailles par défaut et cadre sont exportés de `whiteboard-svg.ts` pour cela.
+- Aucun ordre d'empilement choisi par la personne (pas de champ pour cela dans le modèle) : l'ordre est celui des listes,
+  tracés au-dessus. À revoir en TB-4 si le besoin apparaît (ce serait un changement de la forme arrêtée en TB-1).
+- Le plan trie par le coin haut gauche, sans regrouper par rangées : deux éléments posés à peu près à la même hauteur se
+  lisent du plus haut au plus bas, pas de gauche à droite.
+- Le PDF et le PNG d'un tableau blanc ne sont pas éprouvés (ils passent par l'impression et la fenêtre, TB-3 et TB-6).
+
+**Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5 (relevé fait), TB-D8, TB-D9.
