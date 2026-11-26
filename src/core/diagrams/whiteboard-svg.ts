@@ -39,8 +39,19 @@ export const WHITEBOARD_DEFAULT_SIZE: Readonly<Record<WhiteboardShape, { w: numb
 export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number>> = { thin: 1.5, medium: 3, thick: 6 };
 
 /**
+ * Taille au plus du SVG d'un tableau blanc admis (modèle validé, fichier de 4 Mio au plus), en octets UTF-8, sans titre
+ * donné par l'appelant. Borne **mesurée, non démontrée** (relance 1, m1) : le pire cas trouvé aux bornes du modèle — 2 000
+ * notes de 123 lignes remplies de « & », 10 000 flèches à libellé de deux lignes, coordonnées longues — écrit
+ * 34 795 616 octets (33,19 Mio), arrondis au Mio supérieur ; l'essai `tableau-blanc-r1-taille` le garde. Aucune ligne de
+ * note n'est coupée pour tenir une borne plus basse (réponse D-263 : retours à la ligne admis). Rien ne refuse un SVG plus
+ * grand : cette constante dit à l'appelant (image PNG, impression : étapes TB-3 et TB-6) la taille à laquelle s'attendre.
+ */
+export const WHITEBOARD_SVG_MAX_BYTES = 34 * 1024 * 1024;
+
+/**
  * Mesures du texte : les valeurs de `svg-writer.ts` (`LINE_HEIGHT`, `CHAR_W`, `MARGIN`, non exportées ; le passage de TB-2
- * ne porte que sur cinq aides — demande TB-D9). Un essai garde que le pas des lignes est celui de `textBlock`.
+ * ne porte que sur cinq aides — demande TB-D9). L'essai `tableau-blanc-r1-parite` garde l'égalité de chacune avec celle de
+ * `svg-writer.ts`, par un dessin rendu des deux côtés.
  */
 const LINE_HEIGHT = 16;
 const CHAR_W = 7;
