@@ -1527,3 +1527,11 @@ Chaque question a une proposition prudente, **appliquée en attendant** la répo
   rendre `definition` obligatoire pour `survey.open`, `survey.close` et `survey.remove` ; (2) le champ de lecture nouveau
   `Survey.uncountedRaw` (non demandé mot pour mot : c'est la façon retenue de « distinguer par la présence de lignes
   brutes »).
+
+### 2026-11-26 — annonce P-6 de la coordination (D-272, SONDAGES-REUNIONS, demande SR-D8)
+
+Passage borné accordé à SONDAGES-REUNIONS (zone `surveys` prêtée pour la tranche, SR-D2) sur
+`src/renderer/features/surveys/SurveysTab.tsx` : mot `export` devant `NewSurveyDialog` et `EntryForm`, propriétés facultatives
+(réunion, titre, note ; nom et compte relié de départ) et leur emploi, pour que le panneau de la réunion n'en garde qu'une
+forme (règle CH-12) ; sans ces propriétés, l'onglet « Sondages » se comporte exactement comme aujourd'hui, ses essais verts sans
+modification. Relance 1 de SONDAGES-REUNIONS, point 2 ; la zone revient à SONDAGES à l'intégration. *(Orchestrateur, moment A, D-272.)*
