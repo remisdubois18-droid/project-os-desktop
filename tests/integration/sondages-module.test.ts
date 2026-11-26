@@ -54,9 +54,9 @@ async function opened(app: BackendApp, projectId: string, mode: 'named' | 'anony
 }
 
 describe('SONDAGES — module inscrit', () => {
-  it('migration unique `surveys.0001_init`, quatre tables, tables de bulletins propres au poste', async () => {
+  it('migrations `surveys.0001_init` puis `surveys.0002_meeting` (SONDAGES-REUNIONS), quatre tables, tables de bulletins propres au poste', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'surveys')!;
-    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init']);
+    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init', 'surveys.0002_meeting']);
     expect(mod.replication).toMatchObject({
       replicatedTables: ['survey_defs', 'survey_responses'],
       stationTables: ['survey_ballot_answers', 'survey_ballot_counts'],

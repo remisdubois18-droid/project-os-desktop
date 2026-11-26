@@ -375,6 +375,7 @@ const INTEGRATED: Record<string, string> = {
   'workcal.0005_leave_requests': 'bd6f4e94e77f6a954393c6742bb6a429d2f582e14419ce84d163661d261934fd',
   // SONDAGES (2026-11-19, D-258) : sondages, réponses et décomptes, quatre tables créées vides (DDL seul, aucune lecture).
   'surveys.0001_init': 'eef21cac13f95e93d8b9fdb94e00a3d60c8755e6cc9bda70d7fb5a01d2d12e05',
+  'surveys.0002_meeting': '110b059148a9155ba45e19101da9a5dc3a181a50627941a36b3d4c4d05b749b6',
   // BAO-7 (2026-11-19, D-259) : rapports d'avancement (`progress_reports`), table créée vide (DDL seul, aucune lecture).
   'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
