@@ -30,7 +30,7 @@ import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { paidOverrunAlertKind } from './budget-outlook';
-import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, overrunActor, overrunDay, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
+import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { formatAmount, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -319,10 +319,34 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       const lineOf = new Map(s.lines.map((l) => [l.id, l]));
       const at = (v: string | null): Cell => day(overrunDay(v));
       const rows: Cell[][] = [];
+      // Relance 1 de 4d (réponse 20) : ligne lue dont l'historique est refusé au compte — état présent et la phrase de CETTE ligne.
+      const refused = new Set(ov.refused.map((r) => r.lineId));
+      const said = new Set<string>();
+      const none = (n: number): Cell[] => Array.from({ length: n }, () => text(null));
+      /** Lignes du tableau propres à une ligne du budget, après ses dépassements : gestes sans dépassement (m3), phrase de la ligne refusée sans dépassement présent. */
+      const closeLine = (lineId: string | null) => {
+        for (const x of lineId === null ? ov.loose : ov.loose.filter((y) => y.lineId === lineId)) {
+          if (!lineOf.has(x.lineId) || said.has(`g${x.lineId}`)) continue;
+          said.add(`g${x.lineId}`);
+          for (const g of x.gestures) rows.push([text(x.ref), text(x.title), ...none(4), text(overrunGestureLabel(g)), text(g.cause), money(g.cost), money(g.treatedFor), text(overrunActor(g.by)), at(g.at), text(null), text(BUDGET_OVERRUN_LOOSE)]);
+        }
+        for (const r of lineId === null ? ov.refused : ov.refused.filter((y) => y.lineId === lineId)) {
+          if (!lineOf.has(r.lineId) || said.has(r.lineId)) continue;
+          said.add(r.lineId);
+          rows.push([text(r.ref), text(r.title), ...none(11), text(BUDGET_OVERRUN_LINE_NO_HISTORY)]);
+        }
+      };
+      let last: string | null = null;
       for (const ep of ov.episodes) {
         const l = lineOf.get(ep.lineId);
         if (!l) continue;
+        if (last !== null && last !== ep.lineId) closeLine(last);
+        last = ep.lineId;
         const end = overrunEndCells(ep, ep.present ? paidOverrunLabel(l, plain) : null);
+        if (!ep.historyRead && refused.has(ep.lineId)) {
+          end.reason = [end.reason, BUDGET_OVERRUN_LINE_NO_HISTORY].filter((x) => x !== '').join(' ; ');
+          said.add(ep.lineId);
+        }
         const tail = [at(end.goneAt), text(end.reason)];
         if (!ep.historyRead) {
           // État présent seulement : cause, coût saisi, « vu » et somme gardée de la ligne lue ; ni date ni auteur.
@@ -333,8 +357,10 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         }
         const head = [text(ep.ref), text(ep.title), at(ep.appearedAt), money(ep.paidAtAppearance), money(ep.committedAtAppearance), money(ep.highest)];
         if (ep.gestures.length === 0) rows.push([...head, text(null), text(null), text(null), text(null), text(null), text(null), ...tail]);
-        for (const g of ep.gestures) rows.push([...head, text(BUDGET_OVERRUN_GESTURE_LABEL[g.kind]), text(g.cause), money(g.cost), money(g.treatedFor), text(overrunActor(g.by)), at(g.at), ...tail]);
+        for (const g of ep.gestures) rows.push([...head, text(overrunGestureLabel(g)), text(g.cause), money(g.cost), money(g.treatedFor), text(overrunActor(g.by)), at(g.at), ...tail]);
       }
+      if (last !== null) closeLine(last);
+      closeLine(null);
       blocks.push({ heading: counted('Dépassements', ov.episodes.filter((e) => lineOf.has(e.lineId)).length), columns: OVERRUN_HISTORY_COLUMNS, rows });
       if (ov.notice) blocks.push({ heading: 'Dépassements — historique', columns: ['Message'], rows: [[text(ov.notice)]] });
     }

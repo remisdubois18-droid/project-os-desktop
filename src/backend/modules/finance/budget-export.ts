@@ -6,9 +6,14 @@
  * - lectures **par l'API, sous les droits du compte** (`ctx.app.call`) : `projects.get`, `finance.budget`, et seulement
  *   si `risks` est demandé, `risks.register` (tous les risques, un appel par type de risque) ; jamais `computeBudget` en
  *   direct ni `items.list` sans filtre : le fichier ne contient que ce que le compte lit ;
- * - étape 4d (D-271, réponse 14) : tableau « Dépassements ». Seulement si `overrunHistory` est demandé, l'historique de
- *   chaque ligne **rendue par `finance.budget`** est lu par `history.list`, toujours par l'API et sous les droits du compte
- *   (un refus arrête l'export, rien n'est écrit) ; sinon, l'état présent seulement et la phrase. Aucun filtre d'accès ici ;
+ * - étape 4d (D-271, réponses 14 et 20) : tableau « Dépassements ». Seulement si `overrunHistory` est demandé, l'historique
+ *   de chaque ligne **rendue par `finance.budget`** (jamais une autre) est lu par `history.list`, **ligne par ligne et sans
+ *   `projectId`**, toujours par l'API et sous les droits du compte : le refus d'une ligne lue dont le compte ne lit pas
+ *   l'historique est attrapé pour cette ligne (état présent et la phrase de la ligne ; le refus reste inscrit par le noyau,
+ *   au plus un par ligne et par minute) et **l'export ne casse pas** ; toute autre erreur arrête l'export. Sans
+ *   `overrunHistory` : l'état présent seulement et une phrase — « n'est pas dans ce fichier » si l'aperçu des droits du
+ *   compte (`access.myPermissions`, toujours permis, sans trace) dit qu'il lit l'historique (`yes` ou `partial`, D25 c),
+ *   sinon celle du compte qui ne le lit pas. Aucun filtre d'accès ici ;
  * - un seul document (`budgetExportDocument`, noyau) : PDF par le port d'impression du module (BAO-8-D1, CH-159) puis
  *   contrôle `%PDF-` ; classeur par la brique commune `printWorkbook` avec l'option des cellules typées (CH-160), mis en
  *   archive par `ZipWriter` ; écriture par `writeExportFile`. Rien n'est écrit dans l'espace ; aucun événement.
@@ -21,7 +26,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { printWorkbook } from '../../../core/documents/print-workbook';
 import { budgetExportDocument } from '../../../core/finance/budget-export';
-import { budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
+import { BUDGET_OVERRUN_NOT_IN_FILE, budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ModuleContext } from '../types';
@@ -29,6 +34,15 @@ import type { ModuleContext } from '../types';
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive. */
 const FIRST_PART = '[Content_Types].xml';
 const FAILURE = 'Le fichier du budget n’a pas pu être écrit à cet emplacement.';
+
+/** Aperçu des droits du compte, lu par l'API (toujours permis, sans trace) : lit-il l'historique du projet, en entier ou selon l'élément ? */
+async function readsHistory(ctx: ModuleContext, projectId: string): Promise<boolean> {
+  const status = await ctx.app.call('access.status');
+  if (!status.team) return true;
+  const mine = await ctx.app.call('access.myPermissions', { projectId });
+  const decision = mine.capabilities.find((c) => c.method === 'history.list')?.decision;
+  return decision === 'always' || decision === 'granted' || decision === 'partial';
+}
 
 export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exportBudget'>): Promise<ApiResult<'finance.exportBudget'>> {
   const session = ctx.requireSession();
@@ -53,9 +67,9 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
       if (t.typeKey !== first.typeKey) risks.push(await ctx.app.call('risks.register', { projectId: p.projectId, typeKey: t.typeKey, scope: 'all' }));
     }
   }
-  // Étape 4d : dépassements des seules lignes du budget lu ; historique lu seulement s'il est demandé (droit vérifié par l'API).
-  const history = p.overrunHistory ? await readOverrunHistory((q) => ctx.app.call('history.list', q), p.projectId, summary.lines) : null;
-  const overruns = budgetOverrunSection(detail.method.definition, summary, history);
+  // Étape 4d : dépassements des seules lignes du budget lu ; historique lu seulement s'il est demandé, ligne par ligne (droit vérifié par l'API).
+  const history = p.overrunHistory ? await readOverrunHistory((q) => ctx.app.call('history.list', q), summary.lines) : null;
+  const overruns = budgetOverrunSection(detail.method.definition, summary, history, history === null && (await readsHistory(ctx, p.projectId)) ? { notice: BUDGET_OVERRUN_NOT_IN_FILE } : {});
   const now = new Date();
   const { doc, typed } = budgetExportDocument({
     summary,
