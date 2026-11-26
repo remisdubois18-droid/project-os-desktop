@@ -571,3 +571,37 @@ simplement sans réunion dans l'onglet « Sondages ». Rien n'a été ajouté au
   `['surveys.0001_init', 'surveys.0002_meeting']` (et son titre). La même liste est déjà prouvée par
   `sondages-reunion.test.ts`.
 - **SR-D7 (nouvelle)** — acter l'écart d'une ligne dans `src/backend/modules/surveys/index.ts` (ci-dessus).
+
+### 2026-11-26 — étape 2 (texte de la synthèse pour le compte rendu) — faite
+
+**UC** : UC-32 en partie (le texte seulement ; l'écriture dans le brouillon est l'étape 4).
+
+**Fichiers** : `src/core/surveys/minutes-text.ts` (nouveau, `surveyMinutesText`) ; `src/core/surveys/respondents.ts` (nouveau,
+aide pure de l'étape 3, écrite avec son essai) ; `src/core/surveys/index.ts` (deux lignes `export *`) ;
+`tests/unit/sondages-compte-rendu.test.ts`, `tests/unit/sondages-presents.test.ts` (nouveaux).
+
+**Ce qui est construit** [résultat vérifié] :
+- entrée en union discriminée par le mode ; l'entrée d'un anonyme n'a ni `responses` ni `questions` : refus à la compilation
+  (`@ts-expect-error` de l'essai, vérifié par `npm run typecheck`) et à l'exécution (exception) ;
+- chiffres : lignes de `summaryTable` ; textes anonymes : `commentsTable` avec une source de mélange identité (ordre de la
+  synthèse figée) ; textes nominatifs : `responsesTable`, « Nom : texte » ; options les plus choisies nommées, à égalité toutes ;
+- sous le seuil ou avant la clôture : nom du sondage puis la phrase du noyau, sans date ni nombre ; question `withheld` : sa
+  phrase seule ; nominatif de 2 réponses : chiffres réels et « Réponses reçues : 2 » ; aucune mention « vote / décision ».
+
+**Écarts à la fiche, à relire** :
+- la fiche cite « nombre de réponses » comme champ d'entrée : il n'y a **pas** de champ séparé, le nombre vient de
+  `summary.responses` (un champ séparé pourrait porter le nombre de bulletins d'un anonyme sous le seuil) ;
+- « texte égal à la phrase attendue » : le texte est `Sondage « titre » (anonyme)` puis la phrase du noyau (il faut dire de quel
+  sondage il s'agit quand la section en porte plusieurs) ; l'essai exige l'égalité stricte de ce texte entier ;
+- dates : la fonction reçoit des jours (`closedOn`, `asOf`) ; l'appelant choisit le jour (point O-4 : « État au … ») ;
+- la ligne « Textes reçus : N » de `summaryTable` est gardée dans le texte, suivie des textes.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/unit/sondages-compte-rendu.test.ts tests/unit/sondages-presents.test.ts` →
+  `Tests 13 failed (13)` (« surveyMinutesText is not a function », « presentRespondents is not a function ») ;
+- vert : même commande → `Test Files 2 passed (2) · Tests 13 passed (13)` ; `npm run typecheck` vert ; `npm run lint:boundaries` :
+  « conformes ».
+- **Mutations (10, toutes tuées)** — `minutes-text.ts` : N1 phrase seule retirée ; N2 refus d'une entrée anonyme avec réponses
+  retiré ; N3 nom de l'auteur retiré ; N4 une seule option nommée à égalité ; N5 ordre des textes refait ; N6 nombre de réponses
+  retiré ; N7 date de clôture écrite sous le seuil. `respondents.ts` : P1 tous les participants proposés ; P2 compte ignoré ;
+  P3 comparaison de noms sans la règle unique.
