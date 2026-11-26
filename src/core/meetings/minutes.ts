@@ -24,6 +24,9 @@ import {
 } from './spoken';
 
 export const EMPTY_SECTION = 'Aucun élément.';
+/** Section réservée des sondages (chantier SONDAGES-REUNIONS, accord SR-D1) : elle n'existe que par le geste « Ajouter la synthèse au compte rendu ». */
+export const SURVEYS_SECTION_KEY = '_sondages';
+export const SURVEYS_SECTION_TITLE = 'Sondages';
 
 export interface MinutesInput {
   method: MethodDefinition;
