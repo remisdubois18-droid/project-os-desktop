@@ -4,6 +4,7 @@
  * méthode du projet.
  */
 import type { FeatureModule } from '../types';
+import { MeetingSurveysPanel } from './MeetingSurveysPanel';
 import { SurveysTab } from './SurveysTab';
 import './surveys.css';
 
@@ -20,4 +21,6 @@ export const surveysFeature: FeatureModule = {
       render: (ctx) => <SurveysTab ctx={ctx} />,
     },
   ],
+  // Chantier SONDAGES-REUNIONS : panneau « Sondages de la réunion », après les panneaux existants (10, 20, 30, 35).
+  meetingPanels: [{ key: 'surveys-meeting', order: 40, render: (ctx) => <MeetingSurveysPanel ctx={ctx} /> }],
 };
