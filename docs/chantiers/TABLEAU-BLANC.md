@@ -608,6 +608,10 @@ Relecture indépendante de la livraison (`ea2e1e0e5` et `9219ad284`, base `98ec9
 injection trouvée dans l'écriture SVG ; passage de `svg-writer.ts` exactement celui de TB-2 ; 8 mutations de la fiche rejouées,
 toutes tuées. La livraison est intégrée telle quelle (rien n'est branché) ; cette relance lève B1 et les mineurs **avant TB-3**.
 Arbre lu : `integ-d272` (tête `63daf2b5f`) ; numéros de ligne vérifiés sur cette tête. *(Orchestrateur, moment A, D-272.)*
+Recalée le 2026-11-26 après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections ») :
+B-TB1 (point 1 : largeur effective de `wrapLabel`, suites d'espaces, sonde obligatoire), B-TB2 (point 2 : aucune coupe de
+lignes par note), R-TB1 à R-TB5 (points 5, 7, 9 et essai de durée existant) ; constats de la consigne reproduits (mesures de la
+relecture : 190 notes du cas cité en 2,54 s ; pire cas aux bornes d'environ 20 Mio). *(Orchestrateur, moment A, D-272.)*
 
 - **Niveau 3, Fable 5.2** (borne de calcul contre un fichier venu d'un autre poste : sécurité, cas d). **UC** : aucun UC clos
   (rien n'est branché) ; prépare UC-27 et UC-16 (TB-D3). Pars de la tête de `claude/orch-sauvegarde` qui contient cette section ;
@@ -621,20 +625,24 @@ Arbre lu : `integ-d272` (tête `63daf2b5f`) ; numéros de ligne vérifiés sur c
    (`whiteboard-svg.ts` l. 161-173) passe chaque ligne entière du texte à `wrapLabel` (`svg-writer.ts` l. 63-92), qui la coupe
    toute avant d'appliquer la limite de lignes et recopie le reste du mot à chaque coupe ; un fichier de 3,94 Mo (1 900 notes de
    2 000 « x » sans espace, `w: 20`, `h: 2000`), admis par `encodeWhiteboard` en 61 ms, demande 25,7 s de calcul synchrone à
-   `whiteboardSvg`. **Attendu** : avant `wrapLabel`, chaque ligne est tronquée à `(⌊largeur⌋ + 1) × (maxLines + 1)` signes au
-   plus (comptés par `Array.from`, comme l. 171), et la boucle s'arrête dès que `maxLines` est dépassé (c'est déjà le cas) ; le
-   « … » final reste garanti. Le texte rangé n'est pas touché (seul le dessin est borné). **Essais** (déterministes, sans mesure de
-   durée) : (a) le cas mesuré ci-dessus, réduit à ce qu'un essai supporte, avec une **sonde** du nombre de signes reçus par
-   `wrapLabel` par appel (exporte `noteLines` depuis `whiteboard-svg.ts` pour l'essai, ou mesure par le SVG rendu : au choix de
-   la session, écrit au journal), qui ne dépasse jamais la borne ; (b) une note longue garde son « … » et ses premières lignes
-   identiques à aujourd'hui. Une mesure de durée du cas complet, avant et après, va **au journal** seulement (pas dans un
-   essai : ni tolérance ni retentative). *(Orchestrateur, moment A, D-272.)*
-2. **m1 — taille du SVG.** Après B1, la session mesure la taille du SVG du pire cas qu'elle trouve aux bornes du modèle (notes,
-   textes, rectangles, tracés, flèches) et l'écrit au journal. **Choix de la coordination** (technique, réversible) : le SVG d'un
-   tableau blanc valide ne dépasse pas **8 Mio** (deux fois la borne du fichier, 4 Mio) ; si le pire cas mesuré la dépasse, la
-   session borne le nombre de lignes dessinées par note (constante du fichier, les lignes au-delà remplacées par le « … »
-   existant) au plus grand nombre qui tient la borne, et l'écrit au journal et dans l'en-tête du fichier. Essai déterministe de
-   taille sur ce pire cas. *(Orchestrateur, moment A, D-272.)*
+   `whiteboardSvg`. **Attendu** (recalé, B-TB1) : dans `noteLines`, avant `wrapLabel`, (i) les suites d'espaces de la ligne sont réduites à une
+   espace (`wrapLabel` ignore déjà les mots vides : la sortie ne change pas), puis (ii) la ligne est tronquée à
+   `(L + 1) × (maxLines + 1)` signes au plus (comptés par `Array.from`, comme l. 171), où `L = max(4, ⌊maxChars⌋)` est la largeur
+   **effective** de `wrapLabel` (une note de `w: 20` a `maxChars` nul mais des lignes de 4 signes) ; la boucle s'arrête dès que
+   `maxLines` est dépassé (déjà le cas) ; le « … » final reste garanti. Le texte rangé n'est pas touché (seul le dessin est borné).
+   **Essais** (déterministes, sans mesure de durée) : (a) **sonde obligatoire** du nombre de signes reçus par `wrapLabel` à chaque
+   appel, par `vi.mock` de `./svg-writer` (la mesure par le SVG rendu seul n'est pas admise : le SVG est le même avec ou sans
+   troncature), sur le cas cité réduit à ce qu'un essai supporte : jamais au-delà de la borne ; (b) **sortie identique** à celle
+   d'une copie de l'ancienne `noteLines` gardée dans l'essai, sur un jeu qui comprend une note de largeur 20, des suites
+   d'espaces (dont `ab` + 1 500 espaces + `cd ef`, et `ab` + 20 espaces + `cd` sur une ligne permise) et des mots longs. Une
+   mesure de durée du cas complet, avant et après, va **au journal** seulement (ni tolérance ni retentative). *(Orchestrateur, moment A, D-272.)*
+2. **m1 — taille du SVG (recalé, B-TB2 ; choix de la coordination, technique et réversible).** Mesure de la relecture : le pire
+   cas aux bornes (2 000 notes de 2 000 « & » en `w: 2000`, fichier admis de 4 140 963 octets) donne environ 20 Mio de SVG ;
+   tenir une borne de 8 Mio couperait toute note à 2 lignes, contre la réponse D-263 « Oui, retours à la ligne ». **Aucune
+   ligne n'est coupée** au-delà de ce que fait déjà la hauteur de la note. La session mesure le pire cas qu'elle trouve aux bornes
+   du modèle (notes, textes, rectangles, tracés, flèches), déclare la borne mesurée, arrondie au Mio supérieur, en constante
+   commentée de `whiteboard-svg.ts`, et la garde par un essai déterministe de taille sur ce pire cas ; l'effet d'un SVG de cette
+   taille sur le PNG et l'impression est renvoyé à TB-3 et TB-6 (écrit au journal). *(Orchestrateur, moment A, D-272.)*
 3. **m2 — décodage UTF-8 strict gardé par un essai.** Retirer `{ fatal: true }` (`whiteboard-model.ts` l. 296) laisse aujourd'hui
    tous les essais verts. Ajouter un cas : JSON par ailleurs valide dont un libellé porte l'octet `0xFF` (`"A\xffB"` en octets),
    refus attendu. *(Orchestrateur, moment A, D-272.)*
@@ -642,8 +650,8 @@ Arbre lu : `integ-d272` (tête `63daf2b5f`) ; numéros de ligne vérifiés sur c
    `schemaVersion: 2.5` : refus, **sans** l'avis « format plus récent ». *(Orchestrateur, moment A, D-272.)*
 5. **m4 — `simplifyPoints` borné à l'entrée.** `simplifyPoints([0,0,1e308,1e308,5,5])` rend `Infinity` (calcul de distance,
    `whiteboard-simplify.ts` l. 16-19 et l. 49-52), et `[0,0,1e6,1e6]` passe alors que le modèle le refusera. Attendu : la boucle
-   l. 49-52 refuse aussi toute valeur dont la valeur absolue dépasse la borne des coordonnées du modèle (`DIAGRAM_LIMITS.coord`,
-   ou la borne du tableau blanc si elle en diffère : la session dit laquelle), par le `refusal` existant ; essai et mutation.
+   l. 49-52 refuse aussi toute valeur dont la valeur absolue dépasse `DIAGRAM_LIMITS.coord` (100 000, la borne qu'emploie
+   `whiteboard-model.ts` l. 74), contrôlée **sur l'entrée, avant l'arrondi**, par le `refusal` existant ; essai et mutation (R-TB3).
    *(Orchestrateur, moment A, D-272.)*
 6. **m5 — exactitude des textes.** (a) En-tête de `whiteboard-svg.ts` l. 14-15 : restreindre « même depuis un modèle non
    validé » aux seuls points (un modèle non validé à positions en chaînes lève une erreur, sans injection) ; (b) demande TB-D8 :
@@ -653,24 +661,31 @@ Arbre lu : `integ-d272` (tête `63daf2b5f`) ; numéros de ligne vérifiés sur c
    `svg-writer.ts` sont une **dette acceptable jusqu'à TB-3** (aucun passage accordé, rien de branché ; TB-D8 et TB-D9 sont le
    premier geste de TB-3). Pour qu'elles ne dérivent pas d'ici là : un essai de parité qui présente le même défaut à
    `checkDiagram` (`model.ts`) et à `checkWhiteboard` (identifiant hostile, position non finie ou hors borne, taille hors borne,
-   caractère de contrôle dans un libellé, identifiant de tâche hostile) et exige **le même message** ; un écart voulu est écrit au
-   journal avec sa raison et l'essai le nomme. Et un essai qui exige l'égalité des trois mesures locales de `whiteboard-svg.ts`
-   avec celles que rend le SVG de `svg-writer.ts` (pas des lignes, déjà gardé ; largeur d'un signe et marge, par un cas
-   rendu des deux côtés). *(Orchestrateur, moment A, D-272.)*
+   caractère de contrôle dans un libellé, identifiant de tâche hostile) et exige **le même message une fois le préfixe d'objet retiré** (« Nœud : » / « Élément : »), sur une forme autre qu'une
+   note ; l'écart de la note (« Note : caractère de contrôle refusé. ») est nommé dans l'essai (R-TB1) ; tout autre écart voulu est
+   écrit au journal avec sa raison et l'essai le nomme. Et un essai qui exige l'égalité de **chacune** des trois mesures locales de `whiteboard-svg.ts`
+   (`LINE_HEIGHT`, `CHAR_W`, `MARGIN`) avec celles de `svg-writer.ts`, par un cas rendu des deux côtés : `LINE_HEIGHT` par le
+   nombre de lignes dessinées d'une note de hauteur donnée ou la hauteur du fond d'un libellé de flèche (il ne sert pas au pas des
+   lignes, qui vient de `textBlock`), `CHAR_W` par la coupe d'un libellé, `MARGIN` par la position du premier élément (R-TB2) ;
+   si un cas rendu ne permet pas de lire une mesure, la session le dit au journal. *(Orchestrateur, moment A, D-272.)*
 8. **m6** — « sortie gardée » des rouges de TB-1 et TB-2 : acceptée telle quelle (le journal dit la nature du rouge) ; pour
    cette relance, garde la sortie réelle (les lignes de vitest) de chaque rouge. *(Orchestrateur, moment A, D-272.)*
 9. **TB-D5, second relevé (préparation de TB-3, rien de poussé hors fichiers attribués).** Sur une copie locale **non poussée**,
-   essaie la voie proposée par la session (type d'union à part, `DiagramModel` restant étroit) et relève les erreurs de
-   `npm run typecheck` par fichier, avec les lignes (la relecture attend `service.ts` l. 3237 et 3682, `diagram-store.ts` l. 49,
+   essaie la voie proposée par la session (type d'union à part, `DiagramModel` restant étroit) et relève les erreurs par fichier par les **deux `tsc` séparés**, comme en TB-1
+   (`npm run typecheck` s'arrête au premier projet en erreur, R-TB5), avec les lignes (la relecture attend `service.ts` l. 3237 et 3682, `diagram-store.ts` l. 49,
    `print-html.ts` l. 174, `model-ops.ts` l. 36, `documents.ts` l. 844 et 855 : à confirmer ou corriger) ; écris le relevé au
    journal ; ta copie locale est remise à l'état poussé avant la fin. *(Orchestrateur, moment A, D-272.)*
 10. **TB-D8 et TB-D9 (réponse de la coordination, pour TB-3)** : premier geste de TB-3, avant l'union ; les aides ne sont **pas**
    exportées par `model.ts` sous leurs noms génériques (`index.ts` fait `export * from './model'`) : elles iront dans un fichier
    interne non réexporté de la zone SCHEMAS, à fixer par le moment A de TB-3. Rien à faire dans cette relance. *(Orchestrateur, moment A, D-272.)*
+11. **Essai de durée existant (R-TB4).** `tests/unit/tableau-blanc-1-simplifier.test.ts` l. 87 borne une durée
+   (`toBeLessThan(5000)`) : remplacée par un compte d'opérations (par exemple le nombre de distances calculées, borné en
+   fonction du nombre de points), ou retirée si le reste de l'essai suffit à prouver la fin sans épuiser la pile ; dit au journal. *(Orchestrateur, moment A, D-272.)*
 
-- **Mutations** (lettre R, chacune tuée, sortie au journal) : (R1) troncature de B1 retirée ; (R2) borne de m1 retirée (si une
-  borne est posée) ; (R3) `{ fatal: true }` retiré ; (R4) `Number.isInteger` retiré ; (R5) garde de m4 retirée ; (R6) un message
-  de `checkWhiteboard` changé (parité) ; (R7) une mesure locale de `whiteboard-svg.ts` changée. *(Orchestrateur, moment A, D-272.)*
+- **Mutations** (lettre R, chacune tuée, sortie au journal) : (R1) troncature de B1 retirée (tuée par la sonde) ; (R1b) largeur prise
+  à `⌊maxChars⌋` au lieu de `L` (tuée par la comparaison à l'ancienne sortie) ; (R2) chaque ligne d'une note écrite deux fois
+  (tuée par l'essai de taille) ; (R3) `{ fatal: true }` retiré ; (R4) `Number.isInteger` retiré ; (R5) garde de m4 retirée ; (R6) un message
+  de `checkWhiteboard` changé (parité) ; (R7) chacune des trois mesures locales de `whiteboard-svg.ts` changée, une à une. *(Orchestrateur, moment A, D-272.)*
 - **Règles** : celles de la section « Règles de la session » ci-dessus ; un seul vitest à la fois ; ni tolérance ni retentative ;
   aucune dépendance nouvelle ; ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre, ni `docs/CONTRACTS.md`.
   **Dépendances** : aucune ; aucun fichier commun avec les sessions BAO-8 en cours (4b, 4c-1, portefeuille). *(Orchestrateur, moment A, D-272.)*

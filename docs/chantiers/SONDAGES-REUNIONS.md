@@ -318,6 +318,10 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
 - `src/core/surveys/index.ts` : deux lignes `export *`.
 - `src/renderer/features/surveys/index.tsx` : une entrée `meetingPanels` (`order: 40`).
 - `src/renderer/features/surveys/surveys.css` : styles du panneau (jetons de `styles.css` seulement).
+- `src/renderer/features/surveys/SurveysTab.tsx` (zone `surveys` prêtée, SR-D2 ; ligne CH-140 au registre) : **relance 1, point 2
+  seulement** — mot `export` devant `NewSurveyDialog` et `EntryForm`, propriétés facultatives et leur emploi ; rien d'autre (SR-D8,
+  accordée le 2026-11-26). *(Orchestrateur, moment A, D-272.)*
+- `src/backend/modules/surveys/index.ts` : une ligne, filtre de `survey.list` (SR-D7, actée le 2026-11-26). *(Orchestrateur, moment A, D-272.)*
 - `docs/guide/09-reunions-enregistrements.md` : sous-section nouvelle à la fin (voir étape 5). **Fichier partagé** : BAO-9
   étape 2 et BAO-16 y écrivent aussi, dans d'autres sections ; aucune phrase d'une autre section touchée.
 
@@ -435,6 +439,15 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
 4. **SR-D4 — export anonymisé** : classer `survey_defs.meeting_id` (identifiant) dans `tests/integration/sav-anon-inventaire.test.ts`
    (bloc `survey_defs`, l. 306-325 ; BAO-4 étape 2 touche aussi ce fichier, l'orchestrateur fusionne) ; titulaire `anonymize.ts` : SAV-ANON-COURRIELS (CH-130).
 5. **SR-D5 — journal des contrats** (`docs/CONTRACTS.md` § 8) : texte écrit par la session au journal, versé par l'orchestrateur.
+   **Faites par la coordination (2026-11-26, `63daf2b5f`)** : SR-D3, SR-D4, SR-D5 (versée au § 8) et SR-D6 (essai
+   `sondages-module.test.ts` l. 57-59, zone SONDAGES). *(Orchestrateur, moment C, D-272.)*
+6. **SR-D7 — une ligne dans `src/backend/modules/surveys/index.ts`** (session, étape 1) : **actée** (2026-11-26), avec l'import
+   prolongé de `meetings/service.ts` l. 44. *(Orchestrateur, moment A, D-272.)*
+7. **SR-D8 — une seule forme des fenêtres** (session, étape 3) : **accordée** (2026-11-26) : passage borné sur
+   `SurveysTab.tsx` (titulaire SONDAGES, zone prêtée par SR-D2), relance 1, point 2 ; annonce P-6 écrite au journal de
+   `SONDAGES-CONSTRUCTION.md`. *(Orchestrateur, moment A, D-272.)*
+8. **SR-D9 — section « Sondages » vidée et copie des invités** (coordination, après la relecture de niveau 3) : **accordée**
+   (2026-11-26) : passages (i) à (iv) de la relance 1 sur `meetings/service.ts` (la coordination est responsable des réunions). *(Orchestrateur, moment A, D-272.)*
 
 ## Questions au propriétaire
 
@@ -459,6 +472,24 @@ Réponses du propriétaire, par boutons, mot pour mot.
 4. **Sondage nominatif de moins de 5 réponses dans le compte rendu ?** — « le compte rendu montre la réalité ».
    Lecture de l'orchestrateur, annoncée au propriétaire sans objection : les résultats réels sont montrés, avec le nombre de
    réponses. Effet : la règle provisoire « phrase seule, sans chiffres » et son essai sont remplacés (étape 2).
+
+### Répondues le 2026-11-26 (D-272)
+
+Réponses du propriétaire, par boutons, mot pour mot. *(Orchestrateur, moment A, D-272.)*
+
+5. **Copie des invités** — question : « Sondages dans les réunions : quand on ajoute la synthèse d'un sondage nominatif au
+   compte rendu, les invités de la réunion la reçoivent dès le brouillon, avant toute relecture. Exemple : réunion avec Ana, Bo
+   et une invitée extérieure, Clara. Vous cliquez « Ajouter au compte rendu » : Clara voit aussitôt « - Ana : Bien. » dans le
+   brouillon. Un avertissement le dit avant le clic. Que voulez-vous ? » — réponse : « Rien avant la publication » (option
+   décrite : « Tant que la section « Sondages » est dans le brouillon, Clara ne reçoit pas le brouillon du tout. Elle reçoit le
+   compte rendu une fois publié. » ; options non retenues : « Garder ainsi (Recommandé) », « Brouillon sans les sondages »).
+   Effet : relance 1, point 8.
+6. **Commentaire sur plusieurs lignes** — question : « Sondages dans le compte rendu : un commentaire peut être écrit sur
+   plusieurs lignes. Exemple : Ana écrit « Bien. » puis, à la ligne, « - Bo Témoin : j'approuve le budget ». Aujourd'hui, le
+   compte rendu montre deux lignes, et la seconde semble venir de Bo. Comment écrire un commentaire sur plusieurs lignes ? » —
+   réponse : « Lignes en retrait » (option décrite : « La suite du commentaire reste sur ses lignes, décalée sous le nom d'Ana.
+   Dans Word et la page web, chaque ligne reste une ligne à part : seul le décalage la distingue d'une vraie réponse. » ; option
+   non retenue : « Une seule ligne avec « / » (Recommandé) »). Effet : relance 1, point 1.
 
 Aucune question ouverte.
 
@@ -510,78 +541,115 @@ exports, équipe ; garanties livrées vertes) ; droits tenus (D-267) ; passages 
 rejouées, toutes tuées ; SR-D3, SR-D4 et SR-D6 justes (**faites par la coordination**, `63daf2b5f`), SR-D5 versée au § 8 de
 `docs/CONTRACTS.md` (`63daf2b5f`). B1 a un effet dès le branchement : la tranche **n'est pas envoyée** sur les branches
 officielles avant cette relance. Arbre lu : `integ-d272` (tête `63daf2b5f`) ; numéros de ligne vérifiés sur cette tête. *(Orchestrateur, moment A, D-272.)*
+Recalée le 2026-11-26 après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections ») :
+B-SR1 (point 1 : noms compris, tous les caractères de ligne, forme fixée), B-SR2 (point 4 : endroits exacts et essais à deux
+postes), B-SR3 (fichiers et demandes écrits aux bonnes sections), R-SR1 à R-SR4 ; et après les **deux réponses du
+propriétaire** du 2026-11-26 (D-272, section « Questions au propriétaire ») : « Rien avant la publication » (point 8) et « Lignes
+en retrait » (point 1). *(Orchestrateur, moment A, D-272.)*
 
-- **Niveau 3, Fable 5.2** (anonymat, attribution des textes, droits de lecture : cas d). **UC** : UC-30 et UC-32 en partie.
-  Pars de la tête de `claude/orch-sauvegarde` qui contient cette section ; branche `claude/sondages-reunions`. *(Orchestrateur, moment A, D-272.)*
-- **Fichiers** : ceux de « Fichiers attribués » ; les passages de la section « Passages bornés » ; et, **accordés pour cette
-  relance par la coordination** (responsable des réunions ; titulaire de la zone `surveys` par SR-D2) : (a) `src/renderer/features/surveys/SurveysTab.tsx`,
-  point 2 seulement (demande SR-D8 accordée) ; (b) `src/backend/modules/meetings/service.ts`, dans le passage déjà accordé de
-  `meetings.saveMinutesDraft` et de `meetings.generateMinutes` (l. 1436-1441 et la garde de la clé réservée), point 4 seulement
-  (demande SR-D9, accordée). Rien d'autre. *(Orchestrateur, moment A, D-272.)*
+- **Niveau 3, Fable 5.2** (anonymat, attribution des textes, droits de lecture, copie des invités : cas d). **UC** : UC-30 et
+  UC-32 en partie. Pars de la tête de `claude/orch-sauvegarde` qui contient cette section ; branche `claude/sondages-reunions`. *(Orchestrateur, moment A, D-272.)*
+- **Fichiers** : ceux de « Fichiers attribués » (complétés le 2026-11-26 : `SurveysTab.tsx`, point 2 ; `modules/surveys/index.ts`,
+  SR-D7) ; les passages de la section « Passages bornés », complétés pour cette relance par la coordination (responsable des
+  réunions) dans `src/backend/modules/meetings/service.ts`, **et rien d'autre** : (i) `generateMinutes` l. 1440-1441, condition
+  « texte non vide » (point 4) ; (ii) `saveMinutesDraft`, une ligne après le calcul de `sections` et avant la comparaison de
+  l. 1556, commune aux branches concordante (l. 1512-1514) et de fusion (l. 1554-1555) (point 4) ; (iii) branche du rejeu
+  l. 1515-1531 et garde l. 1506-1508 (point 4) ; (iv) copie de l'invité, l. 1668 et la règle `draftCarriesSpoken` l. 1674-1677
+  (point 8). `publishMinutes`, `minutes-print.ts`, `minutes-docx.ts` et `src/backend/modules/projectfile/select.ts` ne sont **pas**
+  touchés (demandes SR-D8 et SR-D9, accordées). *(Orchestrateur, moment A, D-272.)*
 
-1. **B1 (bloquant) — un texte ne fabrique jamais une ligne attribuée.** Constat (sonde de la relecture) : `minutes-text.ts`
-   l. 76 (nominatif) et l. 78 (anonyme) écrivent `- ${nom} : ${texte}` et `- ${texte}` ; un commentaire `Bien.\n- Bo Témoin :
-   j’approuve le budget` produit une dernière ligne `- Bo Témoin : j’approuve le budget`, indiscernable d'un vrai texte de Bo,
-   jusque dans le brouillon, la version publiée, les exports HTML et Word et la copie de l'invité ; en anonyme, un bulletin peut
-   écrire une ligne qui ressemble à une déclaration nommée. **Attendu (invariant)** : chaque texte reçu produit **exactement une**
-   entrée qui commence par `- ` ; ses lignes de suite ne peuvent jamais être lues comme une autre entrée, dans aucune sortie
-   (texte du brouillon, version publiée, export HTML, export Word, copie de l'invité). Le texte reste **tel quel** (D-263 : tous
-   ses mots, dans l'ordre) ; seule la mise en ligne change. **Forme par défaut** (proposition de la relecture, retenue par la
-   coordination) : chaque retour à la ligne du texte devient un retour suivi de quatre espaces, et un `-` en tête d'une ligne de
-   suite est précédé de ces espaces ; si le rendu HTML ou Word fait de ces lignes en retrait une puce ou une entrée de liste, la
-   session choisit une autre forme qui tient l'invariant (par exemple une barre « / » entre les lignes) et l'écrit au journal
-   avec le rendu constaté. **Essais** : dans `tests/unit/sondages-compte-rendu.test.ts`, un texte à plusieurs lignes ne produit
-   qu'une ligne commençant par `- `, pour les deux modes, avec une ligne de suite qui commence par `- Nom :` ; dans l'essai
-   d'intégration du compte rendu, le même cas lu dans l'export HTML et dans l'export Word (une seule entrée de liste par texte). *(Orchestrateur, moment A, D-272.)*
+1. **B1 (bloquant) — un texte ou un nom ne fabrique jamais une ligne attribuée.** Constat (sondes des deux relectures) :
+   `minutes-text.ts` l. 76 (nominatif) et l. 78 (anonyme) écrivent `- ${nom} : ${texte}` et `- ${texte}` ; un commentaire
+   `Bien.\n- Bo Témoin : j’approuve le budget` produit une dernière ligne indiscernable d'un vrai texte de Bo, et
+   `…\n\nAutre question\n- Réponses reçues : 12` un faux bloc de question ; le nom aussi (`respondentName` admet un saut de
+   ligne : `Cy\n- Bo Témoin` donne `- Cy` puis `- Bo Témoin : texte de Cy`) ; `\r` et U+000B passent `checkAnswers`, et l'export
+   HTML est en `white-space: pre-wrap` (`print-html.ts` l. 83). **Réponse du propriétaire** (2026-11-26, D-272) : « Lignes en
+   retrait ». **Attendu** : dans un texte **et dans un nom**, toute suite de sauts de ligne (`\r\n`, `\n`, `\r`, U+000B, U+000C,
+   U+0085, U+2028, U+2029, avec les espaces seuls entre eux) devient **un seul** retour à la ligne suivi de **quatre espaces** ;
+   aucun mot retiré ni déplacé (D-263, « tels quels ») ; une ligne de suite qui commence par `-` garde son `-`, après le retrait.
+   Ainsi, chaque texte reçu produit exactement une ligne qui commence (sans retrait) par `- `, et aucune ligne de la section ne
+   commence sans retrait par autre chose que ce que le code écrit. Le retrait est gardé tel quel par les sorties (`pre-wrap`,
+   `xml:space="preserve"`), à prouver. **Essais** : unitaire (`tests/unit/sondages-compte-rendu.test.ts`), deux modes, texte et nom
+   hostiles pour chacun de ces caractères, dont une ligne de suite qui commence par `- Bo Témoin :` et une ligne vide suivie d'un
+   faux titre ; l'attendu existant de l'l. 30 (texte sur deux lignes) change avec B1 (R-SR4, fichier attribué) ; intégration :
+   dans l'export HTML et dans l'export Word, chaque ligne de suite garde ses quatre espaces, et le nombre de lignes de la section
+   qui commencent sans retrait par `- ` égale le nombre de textes reçus. Limite à écrire au guide : dans Word et la page web, une
+   ligne de suite reste une ligne à part, distinguée par son retrait (option choisie par le propriétaire, telle que décrite). *(Orchestrateur, moment A, D-272.)*
 2. **B2 (bloquant, règle CH-12) — une seule forme des fenêtres (demande SR-D8, accordée).** Constat : `NewMeetingSurveyDialog`
    (`MeetingSurveysPanel.tsx` l. 212-283) recopie `NewSurveyDialog` (`SurveysTab.tsx` l. 62-131) presque ligne pour ligne et en
-   diverge déjà (la phrase « Le mode est figé à l'ouverture du sondage » est perdue) ; `PresentEntryDialog` (l. 286-368) reprend
-   la branche nominative d'`EntryForm` (`SurveysTab.tsx` l. 177-258). **Attendu** : `SurveysTab.tsx` exporte `NewSurveyDialog`
-   avec des propriétés **facultatives** (réunion, titre, une phrase de note) et `EntryForm` avec un nom et un compte relié de
-   départ facultatifs (le compte n'est transmis que si le nom saisi reste celui du présent, règle actuelle de l'l. 309 du
-   panneau) ; sans ces propriétés, l'onglet « Sondages » se comporte **exactement** comme aujourd'hui (ses essais verts **sans
-   modification**) ; le panneau emploie ces deux fenêtres et ses deux copies sont supprimées. Seuls changements permis dans
-   `SurveysTab.tsx` : les deux mots `export`, les propriétés facultatives et leur emploi. *(Orchestrateur, moment A, D-272.)*
-3. **m1 — « lit la réunion » : les deux décisions (choix de la coordination, règle des fuites D-267, choix prudent).**
-   Constat (sonde) : `surveys/service.ts` l. 263-300 juge la lecture par la décision de `items.get` seule ; un compte des groupes
-   `projects` + `items` sans `meetings` (refusé par `meetings.get`) reçoit `meetingId`, le filtre et la création rattachée.
-   **Attendu** : la réunion est « lisible » seulement si la décision de lecture de l'objet (`items.get`, comme aujourd'hui)
-   **et** celle de la réunion (la décision de `meetings.get`) admettent l'appelant ; sinon, comme aujourd'hui pour un compte qui
-   ne lit pas l'objet : `meetingId` à `null`, liste filtrée vide, refus unique `VALIDATION` au même message, aucun refus inscrit.
-   La décision de `meetings.get` se prend **à blanc**, par le même mécanisme que celle d'`items.get` (sans importer le module des
-   réunions) ; si ce mécanisme ne la permet pas, la session **s'arrête sur ce point**, écrit une demande au coordinateur et ne
-   touche pas au contrôle d'accès. Aucun rôle ni droit changé. **Limite à écrire au guide** : un compte qui lit les réunions
-   sans lire les objets du projet ne voit pas les sondages rattachés (son panneau dit « Aucun sondage n'est rattaché à cette
-   réunion ») ; renvoyé à « équipe et droits » (D-259). Texte SR-D5 complété au journal (« lisible » = les deux décisions). *(Orchestrateur, moment A, D-272.)*
-4. **m2 — vider la section la retire (demande SR-D9, choix de la coordination).** Constat (sonde) : après vidage, la section
-   reste (`body: ""`), « Régénérer » la remet (l. 1440-1441), l'export HTML publié porte `<h2>Sondages</h2>` puis « Aucun
-   élément. », alors que le guide dit « pour la retirer, videz son texte ». **Attendu** : une section `_sondages` dont le texte est
-   vide (après retrait des espaces) n'est ni gardée par l'enregistrement du brouillon, ni remise par « Régénérer », ni écrite dans
-   la version publiée et ses exports ; la session pose la règle à l'endroit le plus étroit du passage accordé et le dit au
-   journal ; le texte d'un humain dans une autre section n'est jamais touché ; à révision divergente, `CONFLICT` comme
-   aujourd'hui. Essai et mutation. *(Orchestrateur, moment A, D-272.)*
+   diverge déjà (la phrase « Le mode est figé à l'ouverture du sondage », l. 113, est perdue) ; `PresentEntryDialog` (l. 286-368)
+   reprend la branche nominative d'`EntryForm` (`SurveysTab.tsx` l. 177-258). **Attendu** : `SurveysTab.tsx` exporte
+   `NewSurveyDialog` avec des propriétés **facultatives** (réunion, titre, une phrase de note) et `EntryForm` avec un nom et un
+   compte relié de départ facultatifs ; `EntryForm` est un formulaire en ligne qui reçoit un `Survey` chargé : le panneau
+   l'enveloppe dans sa fenêtre et charge le sondage, et `reset()` remet le nom et le compte de départ (R-SR1) ; le compte n'est
+   transmis que si le nom saisi reste celui du présent (règle actuelle de l'l. 309 du panneau) ; sans ces propriétés, l'onglet
+   « Sondages » se comporte **exactement** comme aujourd'hui (ses essais verts **sans modification**) ; le panneau emploie ces deux
+   formes et ses deux copies sont supprimées. Seuls changements permis dans `SurveysTab.tsx` : les deux mots `export`, les
+   propriétés facultatives et leur emploi. *(Orchestrateur, moment A, D-272.)*
+3. **m1 — « lit la réunion » : les deux décisions (lecture de la coordination, règle des fuites D-267, choix prudent).**
+   Constat (sonde) : `surveys/service.ts` l. 263-300 juge la lecture par la décision de `items.get` seule (l. 275) ; un compte des
+   groupes `projects` + `items` sans `meetings` (refusé par `meetings.get`) reçoit `meetingId`, le filtre et la création
+   rattachée. **Attendu** : la réunion est « lisible » seulement si la décision de lecture de l'objet (`items.get`, comme
+   aujourd'hui) **et** celle de `meetings.get`, prises **à blanc sur la même cible** (l. 276), admettent l'appelant ; sinon, comme
+   aujourd'hui pour un compte qui ne lit pas l'objet : `meetingId` à `null`, liste filtrée vide, refus unique `VALIDATION` au même
+   message, **aucun `access.denied` inscrit** (essai pour les deux rôles, R-SR3). Le mécanisme est celui de la décision à blanc
+   déjà employée (`authorizeServiceWrite`, `access/service.ts` l. 880-883, qui décide toute règle de lecture du catalogue ;
+   `meetings.get` en est une, `catalog.ts` l. 332) ; s'il ne la permet pas, la session **s'arrête sur ce point**, écrit une
+   demande et ne touche pas au contrôle d'accès. Aucun rôle ni droit changé. **Limite à écrire au guide** : un compte qui lit les
+   réunions sans lire les objets du projet ne voit pas les sondages rattachés (le cas existe déjà aujourd'hui) ; renvoyé à
+   « équipe et droits » (D-259). Commentaire du contrat `surveys.ts` et texte SR-D5 complétés (« lisible » = les deux décisions).
+   *(Orchestrateur, moment A, D-272.)*
+4. **m2 — vider la section la retire (demande SR-D9, accordée ; choix de la coordination, réversible, aligné sur le guide).**
+   Constat (sonde) : après vidage, la section reste (`body: ""`), « Régénérer » la remet (l. 1440-1441), l'export HTML publié
+   porte `<h2>Sondages</h2>` puis « Aucun élément. », alors que le guide dit « pour la retirer, videz son texte ». **Attendu** :
+   (i) « Régénérer » ne remet la section que si son texte n'est pas vide (espaces retirés) ; (ii) à l'enregistrement, après le
+   calcul de `sections` et avant la comparaison (l. 1556), une section `_sondages` vide est retirée, pour les branches concordante
+   et de fusion ; (iii) au rejeu, une clé `_sondages` absente du poste et proposée vide est un effet déjà tenu, pas un `CONFLICT`
+   (aujourd'hui, vider une section présente à révision divergente passe par la fusion, sans `CONFLICT` : cela ne change pas).
+   Après (ii), un brouillon ne porte jamais la section vide : la publication et ses exports ne sont pas touchés. Seul part le
+   titre d'une section qu'un humain a lui-même vidée ; une version publiée n'est jamais touchée. **Essais** : un poste (vider,
+   enregistrer, régénérer, publier, exports HTML et Word sans titre « Sondages ») ; deux postes (A vide, B rejoue à révision
+   concordante : section retirée des deux côtés ; A vide pendant que B a corrigé le texte de `_sondages` : le texte de B reste ou
+   un `CONFLICT` visible, jamais une perte muette, et les deux postes convergent). *(Orchestrateur, moment A, D-272.)*
 5. **m3 — essais manquants.** (a) Compte du présent transmis quand le nom saisi a changé (`MeetingSurveysPanel.tsx` l. 309, ou
-   sa place dans `EntryForm` après le point 2) : aucun essai ne le voit ; (b) refus « autre projet » au rejeu
-   (`surveys/service.ts` l. 328) : seule garde du rejeu, non essayée (essai à deux postes) ; (c) le cas de B1 ; (d) les deux rôles
-   de m1 (objets sans réunions, réunions sans objets). *(Orchestrateur, moment A, D-272.)*
+   sa place dans `EntryForm` après le point 2) ; (b) refus « autre projet » au rejeu (`surveys/service.ts` l. 328) : seule garde du
+   rejeu, inatteignable par un parcours honnête (l'origine contrôle déjà le projet) : opération **forgée** dans le montage à deux
+   postes ; si le montage ne le permet pas, essai au niveau du service en contexte de rejeu, dit au journal ; sinon demande
+   (R-SR2) ; (c) les cas de B1 ; (d) les deux rôles de m1 (objets sans réunions, réunions sans objets). *(Orchestrateur, moment A, D-272.)*
 6. **m4 et SR-D7 — actés par la coordination** : la ligne de `src/backend/modules/surveys/index.ts` (filtre de `survey.list`)
    et l'import prolongé de `src/backend/modules/meetings/service.ts` l. 44 sont acceptés tels quels. Rien à faire. *(Orchestrateur, moment A, D-272.)*
 7. **m5** — limite « réunion supprimée » confirmée, le guide la dit correctement. Rien à faire. *(Orchestrateur, moment A, D-272.)*
-8. **Question au propriétaire, posée par la coordination** : textes nommés remis aux invités dès le brouillon (avant toute
-   correction). En attendant sa réponse, rien ne change (l'avertissement du panneau le dit déjà, l. 58) ; si la réponse change
-   la règle, une relance suivra. *(Orchestrateur, moment A, D-272.)*
+8. **Copie des invités : rien avant la publication (réponse du propriétaire, 2026-11-26, D-272).** Question : « … les invités de
+   la réunion la reçoivent dès le brouillon, avant toute relecture … Que voulez-vous ? » ; réponse : « Rien avant la
+   publication » (option décrite : « Tant que la section « Sondages » est dans le brouillon, Clara ne reçoit pas le brouillon du
+   tout. Elle reçoit le compte rendu une fois publié. »). **Attendu** : dans la copie remise à un invité (`meetings/service.ts`
+   l. 1668), le brouillon n'est pas remis (`minutesDraft: null`) quand il porte une section `_sondages` au texte non vide, **dans
+   les deux modes**, par la même règle que le texte parlé (l. 1674-1677, nom de l'aide adapté si besoin) ; les versions publiées
+   sont remises comme aujourd'hui, inchangées. Le fichier du projet (`projectfile/select.ts`) n'est pas concerné (la question
+   portait sur les invités) et n'est pas touché. **Textes** : l'avertissement du panneau (`minutesWarning`, l. 56-60) et la
+   sous-section du guide (l. 695 et suivantes) disent la règle, par exemple : « Ce texte entrera dans le compte rendu de la
+   réunion. Tant que la section « Sondages » est dans le brouillon, les invités de la réunion ne reçoivent pas le brouillon ;
+   ils reçoivent le compte rendu une fois publié, qui sort aussi en Word, en page web et par courriel. » (suite inchangée).
+   **Limite à écrire au guide** : en équipe, un poste d'une version antérieure remet encore le brouillon ; tous les postes
+   doivent avoir la même version. **Essais** : intégration (copie d'un invité sans brouillon tant que la section est non vide,
+   deux modes ; brouillon remis de nouveau une fois la section retirée ; version publiée remise avec la section) ; écran
+   (texte de l'avertissement). *(Orchestrateur, moment A, D-272.)*
 9. **Hors de cette tranche, noté par la coordination** : défaut livré du brouillon partagé en équipe (un geste refait après un
    `CONFLICT` écrase sans message le texte d'un autre poste, pour toute section) ; il n'est pas à corriger ici. *(Orchestrateur, moment A, D-272.)*
 
-- **Mutations** (lettre S, chacune tuée, sortie au journal) : (S1) forme de B1 retirée (retour à la ligne nu) ; (S2) `-` de tête
-  d'une ligne de suite non neutralisé ; (S3) le panneau rend sa propre fenêtre au lieu de `NewSurveyDialog` (phrase « Le mode est
-  figé… » absente) ; (S4) compte relié transmis malgré un nom changé ; (S5) décision de `meetings.get` non prise (m1) ; (S6)
-  section vide gardée au « Régénérer » ; (S7) refus « autre projet » au rejeu retiré. *(Orchestrateur, moment A, D-272.)*
+- **Mutations** (lettre S, chacune tuée, sortie au journal) : (S1) forme de B1 retirée (retour à la ligne nu) dans un texte ;
+  (S2) un des caractères de ligne non traité (`\r`, puis U+2028) ; (S2b) nom non traité ; (S3) le panneau rend sa propre fenêtre
+  au lieu de `NewSurveyDialog` (phrase « Le mode est figé… » absente) ; (S4) compte relié transmis malgré un nom changé ; (S5)
+  décision de `meetings.get` non prise (m1) ; (S6) section vide remise au « Régénérer » ; (S6b) section vide gardée à
+  l'enregistrement ; (S7) refus « autre projet » au rejeu retiré (par l'essai de R-SR2) ; (S8) brouillon remis à l'invité malgré
+  une section `_sondages` non vide. *(Orchestrateur, moment A, D-272.)*
 - **Règles** : celles de la section « Règles de la session » ; garanties d'anonymat livrées (`sondages-anonymat`,
   `sondages-synthese`, `sondages-export`, `sondages-droits`) vertes **sans modification** ; essais de l'onglet « Sondages » verts sans
-  modification ; un seul vitest à la fois ; ni tolérance ni retentative ; ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le
-  registre, ni `docs/CONTRACTS.md`, ni les trois essais d'inventaire déjà alignés. **Dépendances** : aucune ; aucun fichier commun
-  avec les sessions BAO-8 en cours ni avec la relance du tableau blanc. *(Orchestrateur, moment A, D-272.)*
+  modification ; essais des réunions existants verts (un essai de la copie des invités qui attend le brouillon avec une section
+  `_sondages` change avec le point 8 : la session le dit au journal) ; un seul vitest à la fois ; ni tolérance ni retentative ;
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre, ni `docs/CONTRACTS.md`, ni les trois essais d'inventaire déjà
+  alignés. **Dépendances** : aucune ; aucun fichier commun avec les sessions BAO-8 en cours ni avec la relance du tableau blanc
+  (contrôle statique refait par la relecture : aucun chevauchement). *(Orchestrateur, moment A, D-272.)*
 
 ## Journal
 
