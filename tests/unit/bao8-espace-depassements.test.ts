@@ -15,6 +15,8 @@ import { BUDGET_LINE_TOOL_FIELDS, type BudgetLine, type BudgetSummary } from '..
 import type { FieldValues, HistoryEvent, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
+  BUDGET_OVERRUN_LINE_NO_HISTORY,
+  BUDGET_OVERRUN_NOT_IN_FILE,
   BUDGET_OVERRUN_NO_HISTORY,
   budgetExportDocument,
   budgetOverrunEpisodeText,
@@ -23,6 +25,7 @@ import {
   budgetOverrunSection,
   computeBudget,
   formatAmount,
+  gatedOverrunHistory,
   paidOverrunLabel,
   readOverrunHistory,
   resolveFinanceConfig,
@@ -371,28 +374,196 @@ describe('4d — données de la section (budgetOverrunSection)', () => {
   });
 });
 
-describe('4d — lecture de l’historique page après page (readOverrunHistory)', () => {
-  it('un appel par ligne du budget, kinds item, limite 1 000, page suivante par beforeSeq tant qu’une page est pleine', async () => {
+describe('4d, relance 1 — lecture ligne par ligne, sans projectId (readOverrunHistory ; réponse 20)', () => {
+  type Q = { entityId: string; kinds: ['item']; limit: number; beforeSeq?: number };
+  const page = (n: number, from: number, id: string) => Array.from({ length: n }, (_, k) => ({ ...upd('2026-03-03', 'A', {}, id), seq: from - k }));
+  const refusal = (code: string) => Object.assign(new Error('refus'), { code });
+
+  it('(76, 82b) un appel par ligne du budget, sans projectId, kinds item, limite 1 000, page suivante par beforeSeq tant qu’une page est pleine', async () => {
     const calls: Record<string, unknown>[] = [];
-    const page = (n: number, from: number, id: string) => Array.from({ length: n }, (_, k) => ({ ...upd('2026-03-03', 'A', {}, id), seq: from - k }));
-    const list = async (p: { projectId: string; entityId: string; kinds: ['item']; limit: number; beforeSeq?: number }) => {
+    const list = async (p: Q) => {
       calls.push(p);
       if (p.entityId === 'id-LB-3') return p.beforeSeq === undefined ? page(1000, 5000, p.entityId) : page(3, p.beforeSeq - 1, p.entityId);
       return page(2, 10, p.entityId);
     };
-    const out = await readOverrunHistory(list, 'p', [{ id: 'id-LB-3' }, { id: 'id-LB-10' }]);
+    const out = await readOverrunHistory(list, [{ id: 'id-LB-3' }, { id: 'id-LB-10' }]);
     expect(calls).toEqual([
-      { projectId: 'p', entityId: 'id-LB-3', kinds: ['item'], limit: 1000 },
-      { projectId: 'p', entityId: 'id-LB-3', kinds: ['item'], limit: 1000, beforeSeq: 4001 },
-      { projectId: 'p', entityId: 'id-LB-10', kinds: ['item'], limit: 1000 },
+      { entityId: 'id-LB-3', kinds: ['item'], limit: 1000 },
+      { entityId: 'id-LB-3', kinds: ['item'], limit: 1000, beforeSeq: 4001 },
+      { entityId: 'id-LB-10', kinds: ['item'], limit: 1000 },
     ]);
+    expect(calls.every((c) => !('projectId' in c))).toBe(true);
     expect([out.get('id-LB-3')!.length, out.get('id-LB-10')!.length]).toEqual([1003, 2]);
   });
 
   it('aucune ligne : aucun appel', async () => {
     let n = 0;
-    const out = await readOverrunHistory(async () => (n++, []), 'p', []);
+    const out = await readOverrunHistory(async () => (n++, []), []);
     expect([n, out.size]).toEqual([0, 0]);
+  });
+
+  it('(82) refus FORBIDDEN d’une ligne : attrapé pour cette ligne seule (entrée `null`), les autres lignes sont lues, un seul appel pour la ligne refusée', async () => {
+    const calls: string[] = [];
+    const out = await readOverrunHistory(
+      async (p: Q) => {
+        calls.push(p.entityId);
+        if (p.entityId === 'id-LB-3') throw refusal('FORBIDDEN');
+        return page(2, 10, p.entityId);
+      },
+      [{ id: 'id-LB-3' }, { id: 'id-LB-10' }, { id: 'id-LB-11' }],
+    );
+    expect(calls).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-11']);
+    expect(out.get('id-LB-3')).toBeNull();
+    expect([out.get('id-LB-10')!.length, out.get('id-LB-11')!.length]).toEqual([2, 2]);
+  });
+
+  it('(86) toute autre erreur remonte (jamais cachée en « ligne non lue »)', async () => {
+    for (const code of ['VALIDATION', 'INTERNAL', 'CONFLICT', undefined]) {
+      const failing = readOverrunHistory(
+        async () => {
+          throw code === undefined ? new Error('panne') : refusal(code);
+        },
+        [{ id: 'id-LB-3' }],
+      );
+      await expect(failing, String(code)).rejects.toThrow();
+    }
+  });
+
+  it('(81) garde de l’écran : aperçu « yes » ou « partial » → lecture ligne par ligne ; « no » ou section fermée → aucun appel', async () => {
+    for (const [open, permission, expected] of [[true, 'yes', 2], [true, 'partial', 2], [true, 'no', 0], [false, 'yes', 0], [false, 'partial', 0]] as const) {
+      const calls: unknown[] = [];
+      const out = await gatedOverrunHistory(
+        open,
+        async () => ({ permission, account: 'c1' }),
+        async (account, q) => {
+          calls.push([account, q]);
+          return [];
+        },
+        [{ id: 'id-LB-3' }, { id: 'id-LB-10' }],
+      );
+      expect(calls.length, `${open} ${permission}`).toBe(expected);
+      expect(out === null, `${open} ${permission}`).toBe(expected === 0);
+      if (expected) expect(calls[0]).toEqual(['c1', { entityId: 'id-LB-3', kinds: ['item'], limit: 1000 }]);
+    }
+  });
+});
+
+describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors dépassement (m3), ligne à historique non lu (réponse 20)', () => {
+  it('(78) marque retirée sans geste ni changement de montant : le dépassement d’avant reprend ; le retrait est un geste, avec sa date et son auteur ; l’étape garde « disparu du … au … »', () => {
+    const { eps, texts } = episodes([
+      created('2026-03-01', 'Compte A', F0),
+      upd('2026-03-03', 'Compte A', SEEN),
+      upd('2026-04-10', 'Compte C', { montant_engage: [6000, 7000], [T.gone]: [null, true] }),
+      upd('2026-04-12', 'Zoé', { [T.gone]: [true, null] }),
+    ]);
+    expect(eps).toHaveLength(1);
+    expect(eps[0]).toMatchObject({ endedAt: null, endReason: null });
+    expect(eps[0]!.gestures).toEqual([
+      { at: '2026-03-03T10:00:00.000Z', by: 'Compte A', kind: 'seen', cause: null, cost: null, treatedFor: 500 },
+      { at: '2026-04-12T10:00:00.000Z', by: 'Zoé', kind: 'mark_removed', cause: null, cost: null, treatedFor: null },
+    ]);
+    expect(eps[0]!.steps[0]).toEqual({ kind: 'mark_removed', from: '2026-04-10T10:00:00.000Z', to: '2026-04-12T10:00:00.000Z' });
+    expect(texts[0]).toContain('disparu du 10/04/2026 au 12/04/2026, marque « dépassement disparu » retirée le 12/04/2026 par Zoé');
+  });
+
+  it('(78) export : une ligne de geste « Marque retirée », avec son auteur et sa date', () => {
+    const events = [created('2026-03-01', 'Compte A', F0), upd('2026-04-10', 'Compte C', { montant_realise: [6500, 6000], [T.gone]: [null, true] }), upd('2026-04-12', 'Zoé', { [T.gone]: [true, null] })];
+    const summary = summaryOf([item('LB-3', today(events).fields)]);
+    const overruns = budgetOverrunSection(def, summary, new Map([['id-LB-3', events]]));
+    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
+    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
+    expect(rows.map((r) => [r[0], r[6], r[10], r[11]])).toEqual([['LB-3', 'Marque retirée', 'Zoé', '12/04/2026']]);
+  });
+
+  it('(79) geste écrit hors dépassement, puis dépassement : rattaché au dépassement qui suit, « écrit le … avant le dépassement » ; la ligne dit « revenue : traitée pour 10 € »', () => {
+    const { line, eps, texts } = episodes([
+      created('2026-03-01', 'A', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 5000 }),
+      upd('2026-03-02', 'B', { [T.cause]: [null, 'Port'], [T.treated]: [null, 10], [T.committed]: [null, 6000] }),
+      upd('2026-03-05', 'C', { montant_realise: [5000, 6400] }),
+    ]);
+    expect(norm(paidOverrunLabel(line, money) ?? '')).toMatch(/revenue.*traitée pour 10 €/);
+    expect(eps).toHaveLength(1);
+    expect(eps[0]).toMatchObject({ appearedAt: '2026-03-05T10:00:00.000Z', paidAtAppearance: 6400, committedAtAppearance: 6000, highest: 400, present: true });
+    expect(eps[0]!.gestures).toEqual([{ at: '2026-03-02T10:00:00.000Z', by: 'B', kind: 'cause', cause: 'Port', cost: null, treatedFor: 10, beforeOverrun: true }]);
+    expect(texts[0]).toContain('dépassement apparu le 05/03/2026 (payé 6 400 €, commandé 6 000 €), cause « Port » écrite le 02/03/2026 avant le dépassement, par B, présent : ');
+  });
+
+  it('(79) geste écrit à la création, sans dépassement, puis dépassement : rattaché de même', () => {
+    const { eps } = episodes([created('2026-03-01', 'A', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 5000, [T.cause]: 'Port', [T.treated]: 10, [T.committed]: 6000 }), upd('2026-03-05', 'C', { montant_realise: [5000, 6400] })]);
+    expect(eps[0]!.gestures.map((g) => [g.kind, g.by, g.at.slice(0, 10), g.beforeOverrun])).toEqual([['cause', 'A', '2026-03-01', true]]);
+  });
+
+  it('(79) geste hors dépassement qu’aucun dépassement ne suit : listé à part sous la ligne, « geste sans dépassement » ; rien n’est perdu', () => {
+    const events = [created('2026-03-01', 'A', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 5000 }), upd('2026-03-02', 'B', { [T.cause]: [null, 'Port'], [T.treated]: [null, 10], [T.committed]: [null, 6000] })];
+    const line = lineOf(events);
+    const replay = budgetOverrunReplay(def, cfgs, line, events);
+    expect(replay.episodes).toEqual([]);
+    expect(replay.loose).toEqual([{ at: '2026-03-02T10:00:00.000Z', by: 'B', kind: 'cause', cause: 'Port', cost: null, treatedFor: 10 }]);
+    const summary = summaryOf([item('LB-3', today(events).fields)]);
+    const section = budgetOverrunSection(def, summary, new Map([['id-LB-3', events]]));
+    expect(section.episodes).toEqual([]);
+    expect(section.loose).toEqual([{ lineId: 'id-LB-3', ref: 'LB-3', title: 'Licences', gestures: replay.loose }]);
+    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns: section });
+    const t = d.tables.find((x) => (x.heading ?? '').startsWith('Dépassements ('))!;
+    expect(t.heading).toBe('Dépassements (0)');
+    expect(t.rows.map((r) => r.map(norm))).toEqual([['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Port', '—', '10 €', 'B', '02/03/2026', '—', 'geste sans dépassement']]);
+  });
+
+  it('un geste sous la marque, sans dépassement nouveau, puis dépassement nouveau : rattaché au nouveau, jamais perdu', () => {
+    const { eps } = episodes([
+      created('2026-03-01', 'A', F0),
+      upd('2026-04-10', 'C', { montant_engage: [6000, 7000], [T.gone]: [null, true] }),
+      upd('2026-04-11', 'B', { [T.cost]: [null, 42] }),
+      upd('2026-05-02', 'C', { montant_realise: [6500, 7300] }),
+    ]);
+    expect(eps).toHaveLength(2);
+    expect(eps.flatMap((e) => e.gestures).map((g) => [g.kind, g.by, g.cost])).toEqual([['cost', 'B', 42]]);
+    expect(eps[1]!.gestures[0]).toMatchObject({ beforeOverrun: true });
+  });
+
+  const A = () => example14();
+  const two = () => summaryOf([item('LB-3', today(A()).fields), item('LB-10', F0, 'demande', 'Serveurs'), item('LB-2', { montant_prevu: 100, montant_engage: 100, montant_realise: 50 }, 'demande', 'Sans dépassement')]);
+
+  it('(83, 84) ligne lue dont l’historique est refusé (`null`) : état présent seulement, la phrase de CETTE ligne ; les autres lignes sont lues normalement ; aucune phrase générale', () => {
+    const section = budgetOverrunSection(def, two(), new Map<string, HistoryEvent[] | null>([['id-LB-3', null], ['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]], ['id-LB-2', null]]));
+    expect([section.history, section.notice]).toEqual([true, null]);
+    expect(section.refused).toEqual([{ lineId: 'id-LB-2', ref: 'LB-2', title: 'Sans dépassement' }, { lineId: 'id-LB-3', ref: 'LB-3', title: 'Licences' }]);
+    expect(section.episodes.map((e) => [e.ref, e.historyRead, e.present, e.appearedAt, e.gestures.length])).toEqual([['LB-3', false, true, null, 0], ['LB-10', true, true, '2026-02-01T10:00:00.000Z', 0]]);
+    expect(BUDGET_OVERRUN_LINE_NO_HISTORY).toBe('Historique de cette ligne non lu par votre compte.');
+    expect(BUDGET_OVERRUN_LINE_NO_HISTORY).not.toMatch(/LB-|Licences|Serveurs/);
+  });
+
+  it('(83) des événements glissés pour une ligne refusée ne peuvent pas exister : l’entrée est `null`, rien de passé n’en sort à l’export ; la phrase est sur la seule ligne refusée', () => {
+    const summary = two();
+    const overruns = budgetOverrunSection(def, summary, new Map<string, HistoryEvent[] | null>([['id-LB-3', null], ['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]], ['id-LB-2', []]]));
+    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
+    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
+    expect(rows).toEqual([
+      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300 €', '—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`],
+      ['LB-10', 'Serveurs', '01/02/2026', '6 500 €', '6 000 €', '500 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500 €'],
+    ]);
+    expect(JSON.stringify(d)).not.toContain('Compte A');
+    expect(d.tables.some((t) => (t.heading ?? '').startsWith('Dépassements — historique'))).toBe(false);
+  });
+
+  it('ligne refusée sans dépassement présent : une ligne du tableau avec la seule phrase (le passé n’est pas dit absent)', () => {
+    const summary = two();
+    const overruns = budgetOverrunSection(def, summary, new Map<string, HistoryEvent[] | null>([['id-LB-3', A()], ['id-LB-10', []], ['id-LB-2', null]]));
+    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
+    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
+    expect(rows.find((r) => r[0] === 'LB-2')).toEqual(['LB-2', 'Sans dépassement', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', BUDGET_OVERRUN_LINE_NO_HISTORY]);
+  });
+
+  it('(85) phrase du fichier sans historique : celle du compte qui ne le lit pas par défaut ; « n’est pas dans ce fichier » si le compte le lit et ne l’a pas demandé', () => {
+    expect(budgetOverrunSection(def, two(), null).notice).toBe(BUDGET_OVERRUN_NO_HISTORY);
+    expect(budgetOverrunSection(def, two(), null, { notice: BUDGET_OVERRUN_NOT_IN_FILE }).notice).toBe('L’historique des dépassements n’est pas dans ce fichier.');
+    expect(budgetOverrunSection(def, two(), new Map(), { notice: BUDGET_OVERRUN_NOT_IN_FILE }).notice).toBeNull();
+  });
+
+  it('ligne du budget absente de l’historique reçu (pas encore lue) : état présent seulement, sans phrase', () => {
+    const section = budgetOverrunSection(def, two(), new Map<string, HistoryEvent[] | null>([['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]]]));
+    expect(section.refused).toEqual([]);
+    expect(section.episodes.map((e) => [e.ref, e.historyRead])).toEqual([['LB-3', false], ['LB-10', true]]);
   });
 });
 
