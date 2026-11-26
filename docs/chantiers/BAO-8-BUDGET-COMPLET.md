@@ -4242,7 +4242,8 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
 ### 7. D24 : libellé du droit d'export (passage CH-234)
 
 - `src/core/access/catalog.ts` l. 477 : libellé « Exporter le budget (exige aussi « Lire le budget » ; avec l'historique des
-  dépassements, « Lire l'historique » du projet) », **texte seulement** : ni méthode, ni groupe, ni règle, ni droit changés. Passage
+  dépassements, « Lire l'historique » des lignes) » (« des lignes » plutôt que « du projet » : lecture ligne par ligne, réponse 20 ;
+  choix de la coordination), **texte seulement** : ni méthode, ni groupe, ni règle, ni droit changés. Passage
   **CH-234** (numéro vérifié libre au registre et dans les branches le 2026-11-26), zone COORD, file de `catalog.ts` (UC08, SD, AP,
   actifs) : **annonces P-6 écrites** à leurs fiches. *(Orchestrateur, moment A, D-271.)*
 - Essai qui cite ce libellé : `tests/integration/coord-d268-refus-projet.test.ts` l. 64 (COORD-FUITES-D268, clos, zone COORD), aligné
