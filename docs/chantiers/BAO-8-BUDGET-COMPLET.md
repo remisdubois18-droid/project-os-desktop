@@ -2665,6 +2665,15 @@ produit assemblé de la branche d'intégration.
   (c) ; mutations (76) à (85). Journal de 4d corrigé par des notes (m5) ; note de la réponse 19 à D23. Annonces P-6 écrites aux fiches
   d'UC08, SD et AP (CH-234). *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-26 — coordination, moment A de D-271 : relance 1 de 4d recalée après sa relecture de niveau 3 (« non conforme » pour B1 ; tête `3713c2015`)
+
+- B1 : une ligne lue dont le compte ne lit pas l'historique donne un refus tracé, pas une liste vide. Aucune décision à blanc par
+  élément n'est exposée (cherchée : `access.myPermissions`, `access.effective`, `decisionFor`, onglet d'historique d'un élément,
+  `checkServiceWrite`) ; choix 2 de la coordination : l'aide attrape `FORBIDDEN` ligne par ligne, la ligne est montrée à l'état présent
+  avec sa phrase, l'export ne casse jamais ; limite dite : un refus inscrit par ligne lue sans historique, à chaque lecture. Constat,
+  points 2 et 6, essai (v) et mutations (82), (82b), (86) recalés. R1 : historique de l'écran vidé à tout changement de compte, d'aperçu
+  ou de ligne, mutation (87) ; R2 à R6 faits. Mutations de la relance : (76) à (87), avec (82b). *(Orchestrateur, moment A, D-271.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -4155,16 +4164,26 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   à chaque budget relu (`src/renderer/features/finance/BudgetOverrunSection.tsx` l. 137-141 : dépendance `summary`). *(Orchestrateur, moment A, D-271.)*
 - **Lecture ligne par ligne (réponse 20)** : l'aperçu des droits n'existe que pour un projet (`decisionFor(method, projectId)`,
   `src/renderer/components/permissions.ts` l. 59-67) ; aucun aperçu par élément. Pour `history.list({ entityId })` d'un élément que le
-  compte ne lit pas de façon prouvée, l'appel passe et rend une liste vide, **sans trace** (`src/backend/modules/access/service.ts`
-  l. 1288-1292) ; le filtre par événement ne rend que les événements des éléments lus (l. 2809-2855), tels quels (`OBJECT_CONTENT_EVENTS`,
-  l. 423-424). Avec `projectId`, la cible est le projet : un compte « sous condition » est refusé, avec une trace (sonde du relecteur). *(Orchestrateur, moment A, D-271.)*
+  compte **ne lit pas** de façon prouvée, l'appel passe et rend une liste vide, **sans trace** (`src/backend/modules/access/service.ts`
+  l. 1287-1292 : seulement sous `elementRule && … && !proven()`) ; **correction de la relecture (B1)** : pour une ligne **lue** dont le
+  compte ne lit pas l'historique, ce passage ne vaut pas : refus ordinaire, **une trace** (`recordDenial`, puis `FORBIDDEN`,
+  l. 1315-1316) ; sondes du relecteur : compte qui lit « Licences » avec l'historique des seuls frais, lecteur par élément avec une autre
+  ligne lue, compte sans historique : `FORBIDDEN` et une trace par ligne. Le filtre par événement ne rend que les événements des
+  éléments lus (l. 2809-2855), tels quels (`OBJECT_CONTENT_EVENTS`, l. 423-424). Avec `projectId`, la cible est le projet : un compte
+  « sous condition » est refusé, avec une trace. *(Orchestrateur, moment A, D-271.)*
+- **Décision à blanc par élément, cherchée (choix 1 de la coordination) : il n'en existe pas d'exposée.** `access.myPermissions` et
+  `access.effective` ne prennent qu'un projet (`src/core/contracts/api/access.ts` l. 509-511), et leurs raisons sont du texte
+  (`AccessGrantReason.scopeText`, l. 146-154) ; `decisionFor` du renderer est par projet ; l'onglet d'historique d'un élément passe par
+  `callIfAllowed('history.list', { entityId }, projectId)`, à l'échelle du projet (`src/renderer/features/projects/ItemEditor.tsx`
+  l. 138) ; la décision à blanc du serveur (`checkServiceWrite`, `src/backend/workspace/session.ts` l. 428) ne vaut que pour les
+  écritures d'une opération de service. On prend donc le **choix 2** (point 6). *(Orchestrateur, moment A, D-271.)*
 - **D24** : `src/core/access/catalog.ts` l. 477, `'finance.exportBudget': r('Exporter le budget (exige aussi « Lire le budget »)', …)` ;
   le libellé entre dans les messages de refus (`neutralReadMessage`, `access/service.ts` l. 237-238) ; un seul essai le cite :
   `tests/integration/coord-d268-refus-projet.test.ts` l. 64 (COORD-FUITES-D268, clos : zone COORD). *(Orchestrateur, moment A, D-271.)*
 
 ### 1. B1 (bloquant) : les règles de la section dans une feuille nouvelle
 
-- Retirer de `finance.css` les trois règles des l. 35-37 (retour exact à la base pour ce fichier) et les mettre, telles quelles, dans une
+- Retirer de `finance.css` les trois règles des l. 35-37 (retrait des trois règles ajoutées par 4d, rien d'autre) et les mettre, telles quelles, dans une
   feuille **nouvelle** `src/renderer/features/finance/budget-overruns.css`, importée par `BudgetOverrunSection.tsx` (`import
   './budget-overruns.css';`). Rien d'autre dans `finance.css`. L'essai `ui-sombre-clair-identique` n'est **pas** touché (UI-SOMBRE). *(Orchestrateur, moment A, D-271.)*
 - Feuille attribuée à BAO-8 (liste de la fiche et registre, `BAO8.boite-a-outils`) ; elle n'emploie que des variables de couleur
@@ -4181,11 +4200,12 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   passés des lignes dont il lit l'historique, **à l'écran comme à l'export** (même contenu, étape 4d) ; la lecture se fait donc ligne par
   ligne **sans** `projectId` (point 6). L'essai de m1 est écrit pour ce comportement final. *(Orchestrateur, moment A, D-271.)*
 - **Essai** (`bao8-espace-depassements-droits`) : export avec `overrunHistory: true` par (a) un compte à historique sous condition : le
-  fichier contient les dépassements passés des **seules** lignes dont il lit l'historique, rien des autres (document égal à celui d'un
-  projet sans les autres lignes) ; aucun refus inscrit ; (b) un compte sans historique : refus, ou fichier à l'état présent seulement
-  (listes vides sans trace en lecture ligne par ligne) ; **jamais un geste passé**. *(Orchestrateur, moment A, D-271.)*
-- **Mutations à tuer** : (76) l'export lit `history.list` **avec** `projectId` (le compte sous condition est refusé) ; (77) l'export lit
-  l'historique d'une ligne absente de `finance.budget`. *(Orchestrateur, moment A, D-271.)*
+  fichier contient le passé des **seules lignes à historique lu** ; les autres lignes lues sont à l'état présent avec la phrase de ligne,
+  **aucun geste passé d'elles** (relecture R2) ; un refus inscrit par ligne lue sans historique (point 6, limite) ; l'export **ne casse
+  pas** ; (b) un compte sans historique : des refus tracés, un par ligne (légitimes : il a demandé ce qu'il ne lit pas), fichier écrit à
+  l'état présent seulement ; **jamais un geste passé**. *(Orchestrateur, moment A, D-271.)*
+- **Mutations à tuer** : (76) l'export lit `history.list` **avec** `projectId` (le compte sous condition est refusé en entier) ; (77)
+  l'export lit l'historique d'une ligne absente de `finance.budget`. *(Orchestrateur, moment A, D-271.)*
 
 ### 3. m2 et D25 (a) : marque retirée à la main, avec son auteur
 
@@ -4193,14 +4213,14 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   possible par l'API seulement) reste lu comme aujourd'hui (le dépassement d'avant reprend, comme `linePaidOverrun`, D25 (a) acceptée) ;
   l'espace l'affiche **comme un geste** : « Marque « dépassement disparu » retirée » avec la date et l'auteur (`actorName`) de son
   événement, dans la liste des gestes du dépassement qui reprend ; l'étape garde « disparu du … au … ». Export : une ligne de geste
-  « Marque retirée ». *(Orchestrateur, moment A, D-271.)*
+  « Marque retirée ». **Choix de la coordination** (D25 (a) et ces textes, non décidés par le propriétaire). *(Orchestrateur, moment A, D-271.)*
 - Essai unitaire (`bao8-espace-depassements`) et mutation (78) : retrait à la main montré sans auteur. *(Orchestrateur, moment A, D-271.)*
 
 ### 4. m3 : geste écrit hors dépassement (proposition de la coordination)
 
 - Un geste écrit alors qu'aucun dépassement n'est ouvert (ligne à 6 000 / 5 000, cause écrite avec une somme gardée de 10 €, puis payé
   6 400 €) est **rattaché au dépassement qui suit**, avec la mention « écrit le … avant le dépassement » ; s'il n'en suit aucun, il est
-  listé à part, sous la ligne, « geste sans dépassement ». Rien n'est perdu (réponse 12). *(Orchestrateur, moment A, D-271.)*
+  listé à part, sous la ligne, « geste sans dépassement » (texte, choix de la coordination). Rien n'est perdu (réponse 12). *(Orchestrateur, moment A, D-271.)*
 - Essai unitaire de l'exemple (la ligne dit « revenue : traitée pour 10 € » ; l'espace montre le geste de 10 € sous le dépassement de
   400 €) et mutation (79) : geste hors dépassement perdu. *(Orchestrateur, moment A, D-271.)*
 
@@ -4208,7 +4228,13 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
 
 - L'historique est relu **à l'ouverture** de la section, puis **seulement pour la ligne qui change** : un avis de changement d'un élément
   (`ChangeNotice` d'une ligne du budget) relit l'historique de cette seule ligne ; un budget relu sans changement de ligne ne relit rien ;
-  un bouton « Actualiser » relit tout. `BudgetOverrunSection.tsx` : la requête de l'historique ne dépend plus de `summary` (l. 137-141). *(Orchestrateur, moment A, D-271.)*
+  un bouton « Actualiser » (texte, choix de la coordination) relit tout. `BudgetOverrunSection.tsx` : la requête de l'historique ne
+  dépend plus de `summary` (l. 137-141). *(Orchestrateur, moment A, D-271.)*
+- **L'historique gardé par l'écran est lié au compte et à l'aperçu** (relecture R1) : tout avis `access_*` ou `workspace`, tout changement
+  de compte sur le poste, et toute ligne sortie de `finance.budget` le **vident** (et le dépassement de cette ligne n'est plus montré) ; il
+  est relu ensuite sous le compte et l'aperçu nouveaux. Essai d'écran : Marie (historique lu) ouvre la section ; le poste passe à Paul
+  (sans historique) : Paul ne voit **rien** de ce que Marie avait lu (ni geste, ni date, ni auteur) ; mutation (87) : historique gardé
+  après un changement de compte. *(Orchestrateur, moment A, D-271.)*
 - Essai d'écran du **nombre d'appels** : ouverture → un appel (une page) par ligne lue ; budget relu sans changement → zéro ; une ligne
   modifiée → les seuls appels de cette ligne ; « Actualiser » → un par ligne ; fermer puis rouvrir → un par ligne ; mutation (80) :
   relecture de tout à chaque budget relu. *(Orchestrateur, moment A, D-271.)*
@@ -4218,23 +4244,31 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
 - **Mode de lecture, ligne par ligne** (écran et export, une seule aide, `readOverrunHistory`) : pour chaque ligne rendue par
   `finance.budget` (donc lue par le compte), `history.list({ entityId, kinds: ['item'], limit: 1000 })` **sans `projectId`**, page après
   page par `beforeSeq`. *(Orchestrateur, moment A, D-271.)*
-- **Aperçu** : il n'existe que pour le projet. Écran : aperçu `no` → aucun appel, état présent et la phrase ; aperçu `yes` **ou `partial`**
-  → lecture ligne par ligne. Ce que rend le filtre réel : les événements des lignes dont le compte lit l'historique (lecteur par type :
-  les lignes de ce type ; lecteur par élément : ces éléments), **une liste vide, sans trace**, pour une ligne lue dont il ne lit pas
-  l'historique (`access/service.ts` l. 1288-1292). Une ligne à liste vide est montrée à l'état présent avec « Historique de cette ligne
-  non lu par votre compte. » (son propre droit, rien d'une autre ligne). **Aucune trace de refus créée par l'écran** : aucun appel avec
-  `projectId` sous un aperçu `partial`, aucun appel sous `no`. *(Orchestrateur, moment A, D-271.)*
+- **Aperçu et refus (choix 2 de la coordination, relecture B1 ; aucun contrôle d'accès changé : une règle de fonctionnement des refus
+  n'est pas une fuite, D-267)** : l'aperçu n'existe que pour le projet. Écran : aperçu `no` → aucun appel, état présent et la phrase ;
+  aperçu `yes` **ou `partial`** → lecture ligne par ligne. Ce que rend le filtre réel : les événements des lignes dont le compte lit
+  l'historique (lecteur par type : les lignes de ce type ; lecteur par élément : ces éléments) ; pour une ligne lue dont il ne lit pas
+  l'historique, un **refus** (`FORBIDDEN`, une trace au Journal). L'aide (`readOverrunHistory`, écran et serveur) **attrape ce refus ligne
+  par ligne** (seulement `FORBIDDEN` ; toute autre erreur remonte) et montre la ligne à l'état présent avec « Historique de cette ligne
+  non lu par votre compte. » (texte, choix de la coordination ; son propre droit, rien d'une autre ligne) ; **l'export ne casse jamais**
+  pour ce refus (les lignes refusées à l'état présent). **Limite dite franchement** : **un refus inscrit au Journal par ligne lue sans
+  historique, à chaque lecture** (ouverture de la section, « Actualiser », export) ; aucun appel sous `no`, aucun appel avec `projectId`. *(Orchestrateur, moment A, D-271.)*
 - **Export** : le bouton demande `overrunHistory` sous un aperçu `yes` ou `partial` ; le serveur lit de même, ligne par ligne, par l'API,
-  sous les droits du compte. Un compte sans historique qui force la demande : refus, ou état présent seulement ; jamais un geste passé (essai (b) du point 2). *(Orchestrateur, moment A, D-271.)*
-- **Charge** : un appel (souvent une page) par ligne lue, à l'ouverture seulement (point 5), et à l'export. *(Orchestrateur, moment A, D-271.)*
+  sous les droits du compte. Un compte sans historique qui force la demande reçoit des refus tracés, un par ligne (légitimes), et un
+  fichier à l'état présent ; jamais un geste passé (essai (b) du point 2). *(Orchestrateur, moment A, D-271.)*
+- **Charge** : un appel (souvent une page) par ligne lue, à l'ouverture seulement (point 5), et à l'export ; et autant de refus inscrits
+  que de lignes lues sans historique (limite ci-dessus). *(Orchestrateur, moment A, D-271.)*
 - **Essais de droits** (`bao8-espace-depassements-droits`, projet en équipe) : (i) **lecteur par type** (lignes budgétaires et leur
   historique, sans les frais) : dépassements passés de ses lignes, rien des frais ; (ii) **lecteur par élément** (une ligne et son
   historique) : celle-là seule ; (iii) **ligne non lue** : ni ligne, ni geste, ni nombre, aucun appel pour elle ; (iv) **compte sans
-  historique** : aperçu `no`, aucun appel, état présent ; (v) **ligne lue sans historique** : état présent et la phrase de la ligne, aucun
-  refus inscrit (nombre d'`access_denial` inchangé) ; (vi) **export forcé** par (i), (ii) et (iv) : (i) et (ii) comme l'écran, (iv) refus ou état présent seulement, jamais un geste passé ;
+  historique** : aperçu `no`, aucun appel, état présent ; (v) **ligne lue sans historique** : état présent et la phrase de la ligne ;
+  **exactement un** refus inscrit par ligne lue sans historique et par lecture (nombre d'`access_denial` compté par l'essai) ; les autres
+  lignes lues normalement ; aucun geste passé de la ligne refusée ; (vi) **export forcé** par (i), (ii) et (iv) : (i) et (ii) comme
+  l'écran (l'export ne casse pas), (iv) refus tracés un par ligne et fichier à l'état présent, jamais un geste passé ;
   (vii) compte qui lit tout : résultat égal à la lecture avec `projectId` (aucun événement de moins). *(Orchestrateur, moment A, D-271.)*
-- **Mutations** : (81) aperçu `partial` traité comme `no` (rien de passé pour le lecteur par type) ; (82) appel avec `projectId` sous
-  `partial` (refus inscrit) ; (83) événements d'une ligne dont le compte ne lit pas l'historique montrés (filtre contourné dans une copie
+- **Mutations** : (81) aperçu `partial` traité comme `no` (rien de passé pour le lecteur par type) ; (82) refus d'une ligne non
+  attrapé (la lecture ou l'export s'arrête à la première ligne sans historique) ; (82b) appel avec `projectId` sous `partial` (toutes les
+  lignes refusées) ; (86) toute erreur attrapée comme un refus (une autre erreur cachée) ; (83) événements d'une ligne dont le compte ne lit pas l'historique montrés (filtre contourné dans une copie
   jetée du lecteur) ; (84) phrase de ligne qui nomme une autre ligne. *(Orchestrateur, moment A, D-271.)*
 - La mutation (53) de 4d (« `partial` traité comme `yes` ») et l'essai (4) de 4d (aucun appel sous `partial`) sont **remplacés** par ce
   point (réponse 20). *(Orchestrateur, moment A, D-271.)*
@@ -4248,13 +4282,15 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   actifs) : **annonces P-6 écrites** à leurs fiches. *(Orchestrateur, moment A, D-271.)*
 - Essai qui cite ce libellé : `tests/integration/coord-d268-refus-projet.test.ts` l. 64 (COORD-FUITES-D268, clos, zone COORD), aligné
   sous CH-234 ; les messages de refus qui reprennent le libellé suivent (même essai). *(Orchestrateur, moment A, D-271.)*
+- **Qui écrit** (relecture R3) : la session de cette relance écrit `catalog.ts` l. 477 et l'attente de `coord-d268-refus-projet.test.ts`
+  l. 64, sous CH-234 ; ces deux fichiers sont ajoutés à ses fichiers pour ce passage seulement. *(Orchestrateur, moment A, D-271.)*
 
 ### 8. D25 (b) et (c)
 
-- **(b) acceptée** : un coût saisi seul (« Coût saisi »), une somme gardée changée seule (« Somme gardée ») et une cause ou un « vu »
+- **(b) acceptée, choix de la coordination** (D25 (b), non décidé par le propriétaire) : un coût saisi seul (« Coût saisi »), une somme gardée changée seule (« Somme gardée ») et une cause ou un « vu »
   remis à vide (« Geste retiré ») sont listés comme gestes, avec date et auteur (réponse 12 : rien n'est effacé). *(Orchestrateur, moment A, D-271.)*
-- **(c) choix de la coordination** : l'export demandé **sans** `overrunHistory` par un compte qui lit l'historique (appel direct de
-  l'API) écrit, dans ce seul cas, « L'historique des dépassements n'est pas dans ce fichier. » au lieu de « votre compte ne lit pas
+- **(c) choix de la coordination** : l'export demandé **sans** `overrunHistory` par un compte qui lit l'historique — aperçu `yes` **ou
+  `partial`** (relecture R5) ; appel direct de l'API — écrit, dans ce seul cas, « L'historique des dépassements n'est pas dans ce fichier. » au lieu de « votre compte ne lit pas
   l'historique de ce projet » ; le serveur le sait par l'aperçu de ses propres droits (`access.myPermissions`, lu par l'API, toujours
   permis, sans trace) ; essai et mutation (85) : phrase de compte sans historique écrite pour un compte qui le lit. *(Orchestrateur, moment A, D-271.)*
 
