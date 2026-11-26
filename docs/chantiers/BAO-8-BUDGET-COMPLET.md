@@ -1981,6 +1981,10 @@ appliquée en attendant la réponse, dans `src/core/finance/budget-years.ts` seu
     « 2026 : 6 000 ; 2027 : 4 000 », prévu 10 000 € : prévu de 2026 6 000 €, de 2027 4 000 € ; les années viennent de la répartition
     elle-même ; la proposition appliquée (« illisible ») est à recaler. La ligne d'une seule année et la « Fin » sans début gardent la
     proposition appliquée (non contredite). *(Orchestrateur, D-271.)*
+    **Suite (2026-11-26, D-271, réponse 24)**, ligne d'**une seule année** partiellement répartie (relecture de 4c-1, m2 a) : « 2026 :
+    4 000 € et Non réparti : 6 000 € » — la répartition est lue telle quelle, le reste va en « Non réparti », comme pour une ligne sur
+    plusieurs années (le commentaire de `plannedUnallocated` au contrat, « `null` pour une ligne d'une seule année », est à recaler par la
+    coordination). *(Orchestrateur, D-271.)*
 
 ## Journal
 
