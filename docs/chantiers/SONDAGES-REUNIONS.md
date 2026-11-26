@@ -12,12 +12,13 @@ session ; **[O]** point ouvert.
      `integ-g54` (2026-11-20) ; D-260 (`docs/DECISIONS.md` l. 268) : « relances 4 et 5 de SONDAGES intégrés » ; registre,
      ligne `UC22.sondages` (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` l. 878) : « intégré pour les étapes livrées
      (D-260) ; étapes suivantes à lancer : tranche 5 (réunions et compte rendu) et tranche 7 ». **Rempli.**
-  2. **Accord écrit du responsable des réunions** pour les passages bornés de l'étape 4 (Demande SR-D1). **Non rempli.**
+  2. **Accord écrit du responsable des réunions** pour les passages bornés de l'étape 4 (Demande SR-D1). **Rempli (D-272,
+     2026-11-26)** : accord de la coordination, voir « Demandes au coordinateur ». *(Orchestrateur, D-272.)*
      Sans lui, l'étape 4 suit la voie de repli (aucun fichier des réunions touché) ; les étapes 1, 2, 3 et 5 n'en
      dépendent pas.
   3. **Titulaire du contrat `surveys.ts` et de la zone `surveys` pour la durée de la tranche** confirmé par la coordination
      (Demande SR-D2). [V] La zone est au chantier SONDAGES, encore « actif » au registre (l. 430), sans session en cours.
-     **Non rempli.**
+     **Rempli (D-272, 2026-11-26)** : transfert accordé pour la durée de la tranche, voir « Demandes au coordinateur ». *(Orchestrateur, D-272.)*
   4. **Lancée seule sur les fichiers des réunions** : l'étude le demande (« Tranche à lancer seule, après accord du
      responsable des réunions », `docs/conception/SONDAGES_2026-11-18.md` l. 434-435). [V] Aucune étape de la vague D-262 ne
      touche `features/meetings/**`, `core/meetings/**` ni `modules/meetings/**` (voir « Risques de chevauchement »).
@@ -419,10 +420,16 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
 
 1. **SR-D1 — accord écrit du responsable des réunions** (COORD, K et U étant clos) pour les trois passages bornés de l'étape 4
    (`minutes.ts`, `service.ts`, une ligne de commentaire dans `meetings.ts`). Sans accord : voie de repli, limites au guide.
+   **Accordée (D-272, 2026-11-26)** : la coordination, responsable des réunions (zone COORD, K et U clos), accorde les trois
+   passages bornés tels qu'écrits ci-dessus, et rien d'autre ; aucune session en cours ne touche les fichiers des réunions ; la
+   session relit les numéros de ligne sur sa base et, s'ils ont bougé, garde le même contenu borné et le dit au journal. *(Orchestrateur, D-272.)*
 2. **SR-D2 — zone et contrat `surveys` pour la tranche** : transfert de SONDAGES (actif, sans session) à SONDAGES-REUNIONS
    pour `surveys.ts`, `modules/surveys/{migrations,service}.ts`, `features/surveys/{index.tsx,surveys.css}`,
    `core/surveys/index.ts` ; nouvelles lignes du registre proposées : `UC32.sondage-compte-rendu` et
    `UC30.sondage-reunion` (responsable SONDAGES-REUNIONS).
+   **Accordée (D-272, 2026-11-26)** : zone et contrat `surveys` transférés de SONDAGES (actif, sans session) à SONDAGES-REUNIONS
+   pour la durée de la tranche ; retour à SONDAGES à l'intégration ; lignes de fonction inscrites au registre. SR-D3, SR-D4 et
+   SR-D5 seront faites par la coordination à l'intégration, d'après le journal de la session. *(Orchestrateur, D-272.)*
 3. **SR-D3 — empreinte de `surveys.0002_meeting`** dans `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`, après
    `'surveys.0001_init'` (l. 371) ; ligne exacte relevée par `MIGRATIONS_FINGERPRINTS_OUT` et écrite au journal.
 4. **SR-D4 — export anonymisé** : classer `survey_defs.meeting_id` (identifiant) dans `tests/integration/sav-anon-inventaire.test.ts`
