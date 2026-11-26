@@ -257,8 +257,10 @@ export class SurveyService {
   /* ------------------------------------------------------------------ réunion (chantier SONDAGES-REUNIONS) */
 
   /**
-   * L'appelant lit-il cette réunion ? Décision de lecture d'`items.get` **à blanc** (sans trace au Journal), sur le précédent
-   * `canRead` des listes à cocher ; décision qui échoue : non. Jamais d'exception ni de message transmis.
+   * L'appelant lit-il cette réunion ? **Deux** décisions de lecture, prises **à blanc** (sans trace au Journal) sur la même
+   * cible, sur le précédent `canRead` des listes à cocher : celle de l'objet (`items.get`) **et** celle de `meetings.get`
+   * (relance 1, règle des fuites D-267 : lire les objets du projet sans lire les réunions ne suffit pas, et inversement).
+   * Décision qui échoue : non. Jamais d'exception ni de message transmis.
    */
   private canReadMeeting(meetingId: string, projectId: string, card: { type_key: string; title: string; state: string | null; fields: string | null }): boolean {
     try {
@@ -269,12 +271,9 @@ export class SurveyService {
         fields = {};
       }
       const operation = { kind: 'survey' as never, operationId: this.s.callInfo().operationId ?? newId(), accountId: this.s.actor.id, accountName: this.s.actor.name };
-      return this.s.checkServiceWrite({
-        operation,
-        action: 'update',
-        method: 'items.get',
-        target: { projectId, typeKey: card.type_key, objectId: meetingId, subject: { title: card.title, state: card.state, fields: fields as never } },
-      }).allowed;
+      const target = { projectId, typeKey: card.type_key, objectId: meetingId, subject: { title: card.title, state: card.state, fields: fields as never } };
+      const reads = (method: 'items.get' | 'meetings.get'): boolean => this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
+      return reads('items.get') && reads('meetings.get');
     } catch {
       return false;
     }
