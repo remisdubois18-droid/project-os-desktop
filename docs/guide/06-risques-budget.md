@@ -198,7 +198,7 @@ Ancienne méthode qui désignait un champ « Cause du dépassement » : la cause
 montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais l’alerte reste une fois, jusqu’à ce que vous
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, relances 1 à 3 de l’étape 4a).
+Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, relances 1 à 3 de l’étape 4a).
 
 ### Dépassements
 
@@ -248,7 +248,7 @@ Limites : une ligne **supprimée**, ou dont le type n’est plus budgétaire, so
 dans l’historique de la ligne et dans le Journal, et une ligne restaurée y revient. Le commandé et le payé sont lus avec
 les champs de la version actuelle de la méthode : après un changement de version qui a changé ces champs, les dépassements
 d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son historique a un départ « non connu ».
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 4d et sa relance 1).
+Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 4d et sa relance 1).
 
 ### Par année et par nature
 
@@ -259,7 +259,7 @@ est dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît
 nature (Studio, « Nature (liste) ») ; la méthode d’exemple propose « Investissement » et « Fonctionnement », options
 modifiables. Comme les totaux et les ventilations par catégorie et par état, ces tableaux ne comptent, pour un compte
 d’équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte lit.
-Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 1).
+Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 1).
 
 ### Exporter le budget
 
@@ -284,7 +284,7 @@ payer côte à côte (toujours présents, « — » quand la méthode ne les sui
 colonnes **Dépassement du commandé** (son état), **Cause du dépassement**, **Coût du dépassement** (un nombre au format
 de la devise dans le classeur), **Origine du coût du dépassement** (saisi dans l’outil, ancien champ, calculé) et
 **Dépassement vu** (« Oui » ou « — ») ; une ligne annulée y écrit « — ». L’alerte est nommée « Dépassement à
-expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) ; il n’y a pas d’enveloppe par année. Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 2).
+expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) ; il n’y a pas d’enveloppe par année. Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 2).
 
 ### Coût des ressources au budget
 
@@ -331,7 +331,7 @@ Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette
 
 L’export du budget reprend ce bloc tel que votre compte le lit. Si votre compte lit les taux, le fichier contient donc le
 total du coût des ressources : transmettez-le en connaissance de cause. Le coût des ressources n’a pas d’année (aucune
-ventilation par année). Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 3 ; budget complet
+ventilation par année). Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 3 ; budget complet
 sur les coûts finaux estimés et son alerte : sous-étape 4b).
 
 ## Charge et capacité

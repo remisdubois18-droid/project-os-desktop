@@ -559,9 +559,17 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   `wrapLabel` linéaire (travail sur la liste des signes, sortie identique, gardée par l'empreinte de l'essai TB-2) dans un
   passage de la zone SCHEMAS à TB-3 ; ou, sans passage, couper les mots longs dans `noteLines` avant `wrapLabel`. Sans effet
   tant que rien n'est branché.
+  **Réponse de la coordination (2026-11-26, moment C)** : accordée comme **condition d'entrée de TB-3** (avant tout branchement de
+  `whiteboardSvg`), par la voie sans passage (mots de plus de `L` signes découpés en tronçons de `L` dans `noteLines`, gardée par
+  le différentiel existant et une sonde « aucun mot reçu par `wrapLabel` ne dépasse `L` signes ») ; la relecture de niveau 3 a
+  trouvé un pire cas en temps plus lourd que celui du journal (largeur donnant `L = 15`, environ 7 s pour 1 900 notes, par
+  extrapolation) : à nommer dans le moment A de TB-3, avec la durée de l'essai de taille (5,6 à 6,4 s) et le chiffre du
+  commentaire de `whiteboard-svg.ts` l. 45 (33,18 Mio). *(Orchestrateur, moment C, D-272.)*
 - **TB-D11** (session, relance 1, 2026-11-26) — **côté du dessin.** Le pire cas de taille mesure 200 159 × 202 048 points (un
   tracé à un coin, des notes à l'autre : positions à ±100 000) ; `DIAGRAM_PNG_LIMITS.maxSide` vaut 16 384. À traiter avec la
   taille de 34 Mio à TB-3 et TB-6 (PNG, impression) : la relance 1 ne fait que le mesurer.
+  **Réponse de la coordination (2026-11-26, moment C)** : ouverte, à trancher aux moments A de TB-3 et de TB-6 (réemploi de
+  `DIAGRAM_PNG_LIMITS` plutôt qu'un mécanisme nouveau). *(Orchestrateur, moment C, D-272.)*
 
 ## Questions au propriétaire
 
