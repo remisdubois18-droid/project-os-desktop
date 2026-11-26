@@ -24,6 +24,13 @@ sur 12 ») et **Réinitialiser** rend la liste entière. Le détail complet (mé
 dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet** ; la recherche
 et les filtres s’y appliquent aussi.
 
+Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu
+ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
+projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
+cette marque ne change pas le filtre « Dépassement de budget », et un compte qui ne lit pas tous les éléments du projet
+ne la voit pas ici, même pour ses lignes : il lit l’alerte dans l’onglet **Budget** du projet. Pas encore intégré ni
+vérifié sur le produit assemblé ; Windows non vérifié.
+
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 
 **Graphique d’avancement.** Entre la barre de recherche et la synthèse, des barres horizontales montrent la part
