@@ -531,6 +531,13 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   au tour du contrat ; ordre avec BAO-16-D4).
 - **TB-D7** — à SAV : export anonymisé d'un tableau blanc qui porte des images (les retirer, ou le dire à l'écran de
   sauvegarde et au guide) ; en attendant, limite écrite au guide.
+- **TB-D8** (session, 2026-11-26) — à l'étape TB-3, dans le passage déjà prévu sur `src/core/diagrams/model.ts` : exporter
+  les aides privées `strict`, `id`, `label`, `coord`, `size`, `refusal` et les motifs `ITEM_ID_PATTERN` et `CONTROL`, pour que
+  `whiteboard-model.ts` les importe au lieu de les réécrire (TB-1 les a réécrites à l'identique, faute de passage). Sans
+  effet sur le contenu admis.
+- **TB-D5, complément** (session, 2026-11-26) — relevé fait (journal TB-1) : l'union casse 107 lignes de types, dont
+  `ProcedureControls.tsx` et six fichiers d'essais `schemas-*` absents de la liste des passages ; proposition d'un type
+  d'union à part, `DiagramModel` restant étroit (journal TB-1).
 
 ## Questions au propriétaire
 
@@ -592,4 +599,128 @@ nommé et dit au guide).
 
 ## Journal
 
-À tenir par la session.
+### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
+
+- **Base** [résultat vérifié] : `git rev-parse HEAD origin/claude/scr-integration` → `98ec9185f` deux fois ; branche
+  `claude/tableau-blanc`.
+- **Machine** [résultat vérifié] : `node_modules` présent (Node 22.23.5, `zod` 4.6.7) ; `node scripts/ensure-electron.mjs` →
+  « Binaire d'Electron déjà prêt » ; `build/one/linux-x64` et `build/access` (deux `.jar`) présents ; `bwrap --version` →
+  « bubblewrap 0.9.0 ».
+- **Contrôle** [résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` →
+  « Verdict : aucun chevauchement trouvé » ; `git log --all --oneline -S"whiteboard" -- src` → aucune ligne.
+- **Numéros de ligne de la fiche relus sur la base** [résultat vérifié] : `model.ts` (l. 20, 28-39, 47, 50, 54, 58, 60, 62,
+  73-77, 101-102, 118-127, 121, 132, 152, 172, 185-191, 198-208, 223-233, 239, 253-263, 269-274, 282-289), `svg-writer.ts`
+  (l. 19, 37, 40, 46, 49, 63, 94, 167, 177-179), `geometry.ts` (l. 17-18, 30, 66), `src/core/documents/xml.ts` l. 176 : **aucun
+  n'a bougé**. Seul écart : `outline.ts`, `outlineEntries` est l. 110 et `diagramOutline` l. 115 comme écrit ; le renvoi
+  « procédure par défaut » cité « l. 111 » est bien l. 111. Les autres fichiers cités (écran, service, contrat) ne sont pas
+  touchés par TB-1 et TB-2 : non relus ici.
+
+### 2026-11-26 — TB-1 : modèle pur du tableau blanc, non branché
+
+**UC** : aucun UC clos (modèle non branché, aucun écran, aucun rangement) ; prépare UC-27 et UC-16 (TB-D3, toujours ouvert).
+
+**Fichiers (tous nouveaux, tous attribués).** `src/core/diagrams/whiteboard-model.ts`, `src/core/diagrams/whiteboard-simplify.ts`,
+`tests/unit/tableau-blanc-1-modele.test.ts`, `tests/unit/tableau-blanc-1-note-lignes.test.ts`,
+`tests/unit/tableau-blanc-1-simplifier.test.ts`, `tests/fixtures/tableau-blanc/models.ts`. Aucun fichier existant modifié ;
+`src/core/diagrams/index.ts` non touché (un essai garde que l'index n'exporte rien du tableau blanc et que
+`DIAGRAM_SHAPES` et `DIAGRAM_KINDS` n'ont pas changé).
+
+**Forme arrêtée [proposition de la fiche appliquée ; chaque choix est réversible].**
+- Racine stricte : `{ schemaVersion: 2, kind: 'whiteboard', nodes, edges, strokes }`, les trois listes **obligatoires** (octets
+  écrits toujours dans le même ordre). Aucun `lanes`, aucun `images` (TB-7) : clé inconnue refusée.
+- Élément (`nodes`) : `{ id, label, shape, color?, x, y, w?, h?, itemId? }` ; `shape` **obligatoire**, dans
+  `WHITEBOARD_SHAPES = ['rect', 'ellipse', 'diamond', 'note', 'text']` ; ni `parent` ni `lane`. Identifiants, couleurs,
+  positions (±100 000), tailles (20 à 2 000), libellé (300 caractères, aucun caractère de contrôle) : bornes et listes de
+  `model.ts` réemployées (`DIAGRAM_LIMITS`, `DIAGRAM_COLORS`, `DIAGRAM_ID_PATTERN`).
+- Flèche (`edges`) : `{ from, to, label? }` entre deux **éléments** présents et distincts ; pas de doublon dans le même sens
+  (deux sens opposés admis) ; une flèche ne vise jamais un tracé.
+- Tracé (`strokes`) : `{ id, color, width, points, arrow? }` ; `color` **obligatoire** ; `width` dans
+  `['thin', 'medium', 'thick']` ; `points` = suite plate `[x0, y0, x1, y1, …]`, deux points au moins, nombre pair, chaque
+  nombre fini, dans ±100 000 et **arrondi au dixième** (refus nommé sinon : le noyau n'arrondit rien en silence ; c'est la
+  simplification qui arrondit). Un identifiant de tracé ne peut pas être celui d'un élément (un seul espace de noms : la
+  sélection et la gomme de TB-4 désignent un objet par son seul identifiant).
+- Bornes (`WHITEBOARD_LIMITS`) : 2 000 tracés, 5 000 points par tracé, 100 000 points en tout, contrôlés **sur la longueur des
+  listes, avant l'analyse des éléments** ; note : 2 000 signes (sauts de ligne compris, un caractère hors du plan de base
+  compte pour un) et 30 lignes ; 10 000 points bruts au plus à l'entrée de la simplification (son pire cas est quadratique :
+  borne ajoutée par la session, non écrite dans la fiche). Mesuré : 100 000 points aux valeurs les plus longues
+  (« -99999.9 ») pèsent moins de 2 Mio.
+- Note : `\n` seul ; `\r`, `U+2028`, `U+2029`, tabulation et tout autre caractère de contrôle refusés, chacun avec son message ;
+  ligne vide en tête ou en fin **refusée** (jamais retirée par le noyau) ; note vide et ligne vide **au milieu** admises ; une
+  ligne faite d'espaces n'est pas « vide » (rien n'est rogné). La règle est exportée (`noteTextProblem`) pour que l'écran de
+  TB-5 la réemploie.
+- Tâche reliée : `itemId` admis **sur une note seulement** (refus de structure « seule une note peut désigner une tâche ») ;
+  même motif d'identifiant que `model.ts`.
+- Format plus récent : `schemaVersion` entier supérieur à 2 → refus `VALIDATION` avec `details.newerFormat`, avant la forme
+  stricte (même règle et même message que `model.ts` l. 239) ; lu par `newerDiagramFormat` (essai).
+- Lecture et écriture : `parseWhiteboardBytes` (4 Mio contrôlés avant tout décodage, UTF-8 strict, JSON), `encodeWhiteboard`,
+  `emptyWhiteboard` (aucun élément : un tableau blanc vide n'a pas de « nœud de départ »), `checkWhiteboard`,
+  `whiteboardModelSchema`. Refus préfixés « Schéma refusé : », comme `checkDiagram` (l'écran et les essais de SCHEMAS s'y
+  attendent).
+- Simplification (`whiteboard-simplify.ts`) : `simplifyPoints(points, tolérance = 1)`, Ramer-Douglas-Peucker itératif (pile
+  explicite), distance au **segment**, point à la tolérance exacte retiré, puis arrondi au dixième (`roundCoord`), points
+  consécutifs identiques retirés, deux points au moins ; entrée non modifiée ; refus nommés (impair, moins de deux points,
+  nombre non fini, tolérance invalide, plus de 10 000 points).
+
+**Essais rouges d'abord** [résultat vérifié] — `npx vitest run tests/unit/tableau-blanc-1-*.test.ts` avant d'écrire le
+modèle : « Test Files 3 failed (3) », chacun par « Error: Cannot find module '../../src/core/diagrams/whiteboard-model' ».
+Le rouge est celui d'un module absent, pas d'un comportement faux : la preuve que les essais mordent est dans les mutations.
+
+**Verts** [résultat vérifié] — même commande : « Test Files 3 passed (3) · Tests 135 passed (135) ». Cas de la fiche couverts
+un à un : modèles valides et aller-retour par les octets ; ordre des clés à l'octet ; 5 000 points acceptés, 5 001 refusés ;
+100 000 acceptés, 100 001 refusés ; total au-delà de la borne refusé **sans lire un seul point** (listes espionnées par
+`Proxy` : zéro lecture d'indice) ; `NaN`, `Infinity`, nombre en chaîne, point impair, clé inconnue, `__proto__` (élément,
+tracé, racine), couleur ou épaisseur hors liste, libellé avec contrôle, `<script>` gardé en texte, 2 000 000 de crochets (à la
+racine et dans `points`) ; note : 30 et 31 lignes, 2 000 et 2 001 signes, `\r`, `\r\n`, `U+2028`, `U+2029`, tabulation nommés, saut de
+ligne refusé dans rectangle, ellipse, losange, texte, flèche, carte d'idées et procédure, `<script>` sur deux lignes gardé en
+texte ; simplification aux valeurs écrites à la main.
+
+**Mutations** [résultat vérifié] — une à la fois, source rétablie après chacune, **15 sur 15 tuées** : M1 total des points non
+contrôlé (2 essais rouges) ; M2 points par tracé non contrôlés avant l'analyse (2) ; M3 arrondi non exigé (1) ; M4 flèche vers
+soi-même (1) ; M5 31 lignes admises (1) ; M6 retour chariot non nommé (2) ; M7 saut de ligne admis dans une forme (4) ; M8
+tâche reliée à une forme (2) ; M9 nombre non fini admis (2) ; M10 taille non contrôlée avant décodage (1) ; M11 format plus
+récent non marqué (1) ; M12 point à la tolérance gardé (2) ; M13 distance à la droite et non au segment (1) ; M14 entrée de la
+simplification non bornée (1) ; M15 doublons après arrondi gardés (1).
+
+**Autres vérifications** [résultat vérifié] — `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières
+d'architecture : conformes. » ; `npm run licenses` : code 0 ; `npx vitest run tests/unit/schemas- tests/unit/tableau-blanc-1
+tests/unit/onglets-projet-garde` : « Test Files 12 passed (12) · Tests 290 passed (290) » (les 8 fichiers `schemas-*` de
+`tests/unit/`, garde des paquets comprise).
+
+**Relevé pour TB-3 (demande TB-D5)** [résultat vérifié] — sur une copie locale **non poussée** de `model.ts` (deux lignes :
+`DIAGRAM_KINDS` avec `'whiteboard'` ; `DiagramModel = Shape | WhiteboardModel`), `npx tsc -p tsconfig.node.json` puis
+`npx tsc -p tsconfig.web.json` (lancés séparément : `npm run typecheck` s'arrête au premier projet en erreur), puis
+`git checkout -- src/core/diagrams/model.ts` (`git diff --quiet` : arbre suivi inchangé). Projet « node » : 31 erreurs ;
+projet « web » : 76 erreurs. Fichiers et lignes :
+- `src/core/diagrams/model.ts` l. 213 (`DiagramLane`) ; `geometry.ts` l. 19, 50, 54 ; `outline.ts` l. 28, 29, 31, 93, 102 ;
+  `svg-writer.ts` l. 195 ; `vsdx.ts` l. 16, 18, 24 ;
+- `src/backend/modules/documents/diagram-export.ts` l. 90 (`KIND_LABEL` indexé par la sorte) ;
+- `src/renderer/features/diagrams/kinds.ts` l. 17 ; `model-ops.ts` l. 52, 84, 92, 94, 109, 137, 139, 204-206, 226, 229, 234,
+  236, 237 ; **`ProcedureControls.tsx` l. 26** ; `src/renderer/components/diagram/flow.ts` l. 78-79 ; `layout.ts` l. 40, 48, 68 ;
+- essais : `tests/unit/schemas-r1-impression-signes.test.ts` l. 50 ; `tests/unit/schemas-t1-ecrivains.test.ts` l. 68, 126,
+  168 ; `tests/unit-web/schemas-r2-ouverture.test.ts` l. 80 ; `schemas-t2-disposition.test.ts` l. 23, 71, 75, 76 ;
+  `schemas-t2-operations.test.ts` l. 64, 78, 164, 165, 168, 169, 171, 172 ; `schemas-t2b-suite.test.ts` l. 78.
+- **Hors de la liste des passages de TB-3** : `ProcedureControls.tsx` et les six fichiers d'essais `schemas-*` ci-dessus ;
+  `model-ops.ts`, `flow.ts` et `layout.ts` y sont « seulement si », or l'union les casse d'office (28 erreurs dans
+  `model-ops.ts`). Ce relevé ne compte que les erreurs de types ; il ne dit rien des branches « procédure par défaut » qui
+  compilent (le piège de la section « Rangement » reste entier).
+- **Proposition de la session** [proposition, à trancher par la coordination, TB-D5] : ne pas élargir `DiagramModel`. Garder
+  `DiagramModel` = carte et procédure (type inchangé, aucun des fichiers ci-dessus ne casse) et ajouter un type d'union à
+  part (par exemple `AnyDiagramModel = DiagramModel | WhiteboardModel`) rendu par `checkDiagram` et accepté seulement par les
+  points d'entrée qui renvoient (`diagramSvg`, `outlineEntries`, `diagramOutline`, `diagramBounds`, l'export) ; les
+  opérations de la carte et de la procédure gardent leur type étroit, et le compilateur interdit alors qu'un tableau blanc
+  atteigne une branche « procédure ». Non essayé ici (hors TB-1).
+
+**Limites.**
+- Rien n'est branché : aucun écran, aucun rangement, aucun export ne connaît ce modèle ; `checkDiagram` refuse toujours un
+  tableau blanc (« version plus récente », essai). Aucune preuve sur le produit assemblé à ce stade, et aucun e2e (aucun
+  parcours n'existe).
+- Aides privées de `model.ts` **réécrites à l'identique** dans `whiteboard-model.ts`, faute d'export et faute de passage
+  accordé sur `model.ts` en TB-1 : `strict`, `id`, `coord`, `size`, les motifs `ITEM_ID_PATTERN` et `CONTROL`, `refusal`,
+  `newerFormatIn`, `tooBig` (demande TB-D8 ci-dessous). Ce ne sont pas des aides partagées au sens de CH-12 (aucune n'est
+  exportée), mais ce sont deux écritures d'une même règle.
+- La borne de 4 Mio à l'écriture n'est pas éprouvée par un tableau blanc qui la dépasse : les autres bornes rendent ce cas
+  inatteignable (2 000 notes de 2 000 signes sur 4 octets font au plus 16 Mo… mais 2 000 éléments de 2 000 signes d'un
+  octet restent sous 4 Mio ; le cas des signes sur plusieurs octets **peut** dépasser 4 Mio et est alors refusé par
+  `encodeWhiteboard`, code repris de `encodeDiagram`, sans essai propre).
+- L'essai « pire cas » de la simplification porte une borne de temps (5 s pour 10 000 points en zigzag) : large, mais c'est
+  une mesure de durée.
