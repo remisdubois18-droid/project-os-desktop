@@ -184,6 +184,8 @@ function oracleBudget(def: MethodDefinition, items: Item[], project: Project): I
     actual: has('actual') ? b.totals.actual : null,
     overrun,
     alerts: b.alerts.map((a) => a.message),
+    // CH-236 (BAO-8, D-271) : sorte lue sur le `kind` des alertes de `computeBudget` — calcul à part de `budgetIndicator`.
+    paidOverrunKind: b.alerts.some((a) => a.kind === 'paid_overrun') ? 'paid_overrun' : b.alerts.some((a) => a.kind === 'paid_overrun_optional') ? 'paid_overrun_optional' : null,
   });
 }
 
