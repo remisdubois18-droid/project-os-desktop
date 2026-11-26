@@ -3226,6 +3226,22 @@ d'autre) ; `docs/guide/06-risques-budget.md` (sous-section « Dépassements »).
   4b, 4c-1 et la seconde moitié du portefeuille n'ont plus aucun fichier commun. Annonces P-6 écrites : SEC (CH-236), IA-REF et AP
   (CH-178 élargi). *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-26 — session BAO-8, seconde moitié du portefeuille (D-271, réponse 21) : en cours sur `claude/bao-8-portefeuille`, pas intégrée
+
+**Liste CH-236, écrite avant de modifier ces essais.** Rejeu de tous les essais qui nomment le portefeuille (162 fichiers de
+`tests/unit`, `tests/unit-web`, `tests/integration`), après les passages CH-172, CH-180, CH-171 et CH-169 : 2 essais rouges, tous
+deux à cause de la seule forme d'un `toEqual` (le champ nouveau `paidOverrunKind: null`), 1 808 verts. *(Session BAO-8, seconde moitié du portefeuille.)*
+
+- `tests/integration/portfolio-bench.test.ts` (EC-19, COORD), essai « computeProjectRow identique à la composition des modules » :
+  l'oracle `oracleBudget` rend un `PortfolioBudget` sans le champ. Modification prévue, celle de la fiche et elle seule : dans
+  `oracleBudget`, `paidOverrunKind` tiré du `kind` des alertes de `computeBudget` (`b.alerts`). *(Session BAO-8, seconde moitié du portefeuille.)*
+- `tests/integration/coord-d268-relance3-portefeuille.test.ts` (COORD), essai « lecteur de « Licences » seule : budget 2 000 / 500 /
+  100, `overrun` faux, aucune alerte ; export « Non » » (l. 195) : l'objet attendu n'a pas le champ. Modification prévue :
+  `paidOverrunKind: null` ajouté à cet objet attendu, rien d'autre. *(Session BAO-8, seconde moitié du portefeuille.)*
+- Restés verts, **non modifiés** : `tests/unit/portfolio.test.ts`, `tests/integration/portfolio.test.ts`,
+  `tests/unit-web/ux-portefeuille-priorites.test.ts`, `tests/integration/sec2a-portefeuille-totaux.test.ts`,
+  `tests/unit/bao-16-portefeuille-document.test.ts` (BAO-16 : aucune demande à faire). *(Session BAO-8, seconde moitié du portefeuille.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
