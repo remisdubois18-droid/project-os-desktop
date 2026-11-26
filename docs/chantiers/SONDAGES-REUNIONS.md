@@ -1138,7 +1138,7 @@ Sortie réelle de chaque passage (essai lancé seul, un vitest à la fois) :
   22574 passed | 2 expected fail | 129 skipped (22706)`, durée 1 987,58 s. **Un rouge**, hors de la relance :
   `tests/unit-web/ui-sombre-clair-identique.test.ts` › « la base est lisible (historique git présent) » — `fatal: invalid object
   name '990da057'`. Cause relevée sur la machine : la copie du dépôt est **partielle** (`git rev-parse --is-shallow-repository` →
-  `true`, 50 commits ; `git cat-file -t 990da057` → objet absent) ; l'essai lit une feuille de style dans ce commit ancien. Ni
+  `true`, 120 commits ; `git cat-file -t 990da057` → « Not a valid object name ») ; l'essai lit une feuille de style dans ce commit ancien. Ni
   `src/renderer/styles.css` ni cet essai ne sont touchés par la relance (`git diff dd59752 --stat` : rien pour eux). L'historique
   n'a pas été approfondi et l'essai n'a pas été rejoué : **il reste rouge sur cette machine**, non prouvé vert ici. Les 87 autres
   essais de ce fichier sont verts. Aucun autre rouge : les trois inventaires (SR-D3, SR-D4, SR-D6), les garanties d'anonymat
