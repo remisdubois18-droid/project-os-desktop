@@ -41,7 +41,7 @@ import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendee
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
-import { buildMinutes, spokenClassification, type MinutesInput } from '../../../core/meetings/minutes';
+import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -1436,6 +1436,9 @@ export class MeetingService {
         this.s.actor.name,
       );
       const existing = this.draft(meetingId);
+      // Section réservée des sondages (SONDAGES-REUNIONS, accord SR-D1) : posée par un geste, elle est remise telle quelle en fin.
+      const surveysSection = existing?.sections.find((x) => x.key === SURVEYS_SECTION_KEY);
+      if (surveysSection) sections.push(surveysSection);
       if (existing) {
         this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
         this.s.db.run(
@@ -1494,12 +1497,21 @@ export class MeetingService {
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
       // Corps proposés : le texte fusionné transporté par l'opération (`mergedSections`) sinon l'édition.
       const bodies = new Map((params.mergedSections ?? params.sections).map((s) => [s.key, s.body]));
-      const unknown = [...bodies.keys()].filter((k) => !draft.sections.some((s) => s.key === k));
+      const absent = [...bodies.keys()].filter((k) => !draft.sections.some((s) => s.key === k));
+      // Section réservée des sondages (chantier SONDAGES-REUNIONS, accord SR-D1) : absente du brouillon, elle n'est admise
+      // qu'à révision concordante, et ajoutée alors en fin de brouillon ; sinon refus `CONFLICT` — ni la fusion ni un rejeu
+      // à révision divergente ne l'ajoutent jamais.
+      const addSurveys = absent.includes(SURVEYS_SECTION_KEY);
+      const unknown = absent.filter((k) => k !== SURVEYS_SECTION_KEY);
       if (unknown.length) throw new PosError('VALIDATION', `Section inconnue : ${unknown.join(', ')}.`);
+      if (addSurveys && draft.rev !== params.rev) {
+        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
+      }
       let sections: MinutesSection[];
       let merged: { baseRev: number; ontoRev: number } | null = null;
       if (draft.rev === params.rev) {
         sections = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+        if (addSurveys) sections.push({ key: SURVEYS_SECTION_KEY, kind: 'free', title: SURVEYS_SECTION_TITLE, body: bodies.get(SURVEYS_SECTION_KEY)!.replace(/\s+$/u, '') });
       } else if (this.s.callInfo().replayed) {
         // Rejeu : jamais une nouvelle fusion — le texte transporté se pose tel quel quand la révision
         // concorde ; divergée, il ne s'applique que si le brouillon porte déjà ce contenu (même effet

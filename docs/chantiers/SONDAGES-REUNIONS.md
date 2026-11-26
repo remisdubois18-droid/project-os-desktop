@@ -504,4 +504,281 @@ Aucune question ouverte.
 
 ## Journal
 
-*(à tenir par la session)*
+### 2026-11-26 — étape 0 (départ)
+
+- **Machine** [résultat vérifié] : `node_modules` (320 entrées), `node_modules/electron/dist`, `build/one`, `build/access` et
+  `/usr/bin/bwrap` présents ; branche `claude/sondages-reunions` à la tête de `claude/scr-integration` (`98ec9185f`).
+- **CTRL-5 refait** [résultat vérifié] : `git fetch --all --prune` ; 514 branches distantes non intégrées lues par `git grep`
+  (`meetingId|meeting_id` dans les trois dossiers des sondages ; `survey|sondage` dans les trois dossiers des réunions) :
+  aucune trace. `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES-REUNIONS` : « Verdict : aucun
+  chevauchement trouvé » (15 informations `ATTRIBUTION_DOUBLE` avec SONDAGES, attendues : zone prêtée, SR-D2).
+- **Numéros de ligne relus sur la base** (contenu inchangé, lignes déplacées) : `tests/unit/migrations-frozen.test.ts`
+  `'surveys.0001_init'` l. 377 (fiche : 371) et essai de complétude vers l. 480 ; `tests/integration/sav-anon-inventaire.test.ts`
+  bloc `survey_defs` l. 318-337 (fiche : 306-325) ; `src/backend/modules/surveys/service.ts` `results()` l. 330-341 (inchangé
+  avant mes ajouts) ; les autres numéros sont relus à l'étape qui les emploie.
+
+### 2026-11-26 — étape 1 (rattacher un sondage à une réunion) — faite
+
+**UC** : UC-30 en partie (aucun UC clos).
+
+**Fichiers** : `src/core/contracts/api/surveys.ts` (principe en tête ; `Survey.meetingId` ; `'meetingId'` au `Pick` de
+`SurveyListEntry` ; `meetingId` facultatif de `survey.list` et `survey.create`) ; `src/backend/modules/surveys/migrations.ts`
+(`surveys.0002_meeting` en fin de liste, `0001` intouchée) ; `src/backend/modules/surveys/service.ts` (`MEETING_REFUSED`,
+`canReadMeeting`, `readableMeeting`, `visibleMeeting`, `checkedMeeting` ; colonne lue dans `toSurvey` et `list` ; filtre de
+`list` ; `insert` reçoit la réunion ; `copy` passe `null`) ; `tests/integration/sondages-reunion.test.ts` (nouveau).
+
+**Écart à la liste des fichiers, à relire par la coordination** : `src/backend/modules/surveys/index.ts`, **une ligne**
+(`'survey.list': (p) => svc().list(p.projectId, p.meetingId)`). Ce fichier est dans la zone `surveys` prêtée (SR-D2) mais
+n'est pas cité dans « Fichiers attribués » ; sans cette ligne le filtre du contrat n'atteint pas le service. Rien d'autre n'y
+est touché.
+
+**Ce qui est construit** [résultat vérifié par les essais ci-dessous] :
+- création rattachée : réunion du même projet, de trait `meeting`, non supprimée, lisible par l'appelant (décision de lecture
+  d'`items.get` à blanc, précédent `canRead` des listes à cocher, sans importer le module des réunions) ; sinon **un seul refus**
+  `VALIDATION`, même message et mêmes détails pour les cinq cas, qui ne recopie aucune valeur reçue ;
+- lecture : `meetingId` rendu seulement à qui lit la réunion, `null` sinon (illisible, supprimée, inconnue, autre projet) ;
+  `survey.list { meetingId }` : liste vide pour une réunion non lisible, aucun `access.denied` inscrit ;
+- rejeu : seulement « même projet » ; **choix d'implémentation à relire** : au rejeu, une réunion absente du poste n'est pas
+  jugée (le poste d'origine l'a contrôlée), pour ne pas faire diverger les postes ;
+- `survey.copy` : sans lien ; l'événement `survey.created` ne dit rien de la réunion ; aucune table de bulletins touchée.
+
+**Limite** : la fiche dit « le lien reste, l'écran dit “réunion supprimée” ». Le lien reste bien en base, mais comme
+`meetingId` vaut `null` pour une réunion supprimée (décision ORCH), aucun écran ne peut le dire : le sondage apparaît
+simplement sans réunion dans l'onglet « Sondages ». Rien n'a été ajouté au contrat pour le dire.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/integration/sondages-reunion.test.ts` → `Tests 6 failed (6)` (« Paramètres
+  invalides. » : `meetingId` inconnu du contrat ; migration absente) ;
+- vert : même commande → `Test Files 1 passed (1) · Tests 6 passed (6)` ;
+- `npm run typecheck` : vert (aucune sortie d'erreur) ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+- suites voisines, un seul vitest : `npx vitest run tests/unit tests/unit-web tests/integration/sondages tests/integration/sav-anon
+  tests/integration/f3b-garde-inventaire.test.ts` → `Tests 3 failed | 13283 passed | 48 skipped (13334)` ; les trois rouges
+  sont les inventaires attendus (SR-D3, SR-D4, SR-D6 ci-dessous), aucun autre.
+- **Mutations (8, toutes tuées)** sur `service.ts`, essai `sondages-reunion.test.ts` : M1 réunion supprimée admise (3 essais
+  rouges) ; M2 lecture non contrôlée (1) ; M3 rejeu jugé comme l'origine (1, essai à deux postes) ; M4 filtre sans contrôle de
+  lecture (2) ; M5 copie qui garde le lien (2) ; M6 trait `meeting` non exigé (1) ; M7 autre projet admis (1) ; M8 `meetingId`
+  rendu sans contrôle (3).
+
+**Demandes (texte exact pour la coordination)** :
+- **SR-D3** — `tests/unit/migrations-frozen.test.ts`, dans `INTEGRATED`, après `'surveys.0001_init'` (l. 377) :
+  `'surveys.0002_meeting': '110b059148a9155ba45e19101da9a5dc3a181a50627941a36b3d4c4d05b749b6',` (relevé par
+  `MIGRATIONS_FINGERPRINTS_OUT` ; empreinte « lectures » identique, donc aucune lecture ; empreinte « sources » relevée :
+  `4dc12aa493259c5c7d3046b6bc07923d8864c9c23a80c378d69cb358986c6bbf`, à n'inscrire que si la liste des sources l'exige).
+- **SR-D4** — `tests/integration/sav-anon-inventaire.test.ts`, bloc `survey_defs` (l. 318-337) : ajouter `meeting_id: ID,`
+  (identifiant d'un élément du projet, aucun texte saisi).
+- **SR-D6 (nouvelle)** — `tests/integration/sondages-module.test.ts` l. 58 (zone SONDAGES, non attribuée ici) : l'essai
+  « migration unique `surveys.0001_init` » attend `['surveys.0001_init']` ; à passer à
+  `['surveys.0001_init', 'surveys.0002_meeting']` (et son titre). La même liste est déjà prouvée par
+  `sondages-reunion.test.ts`.
+- **SR-D7 (nouvelle)** — acter l'écart d'une ligne dans `src/backend/modules/surveys/index.ts` (ci-dessus).
+
+### 2026-11-26 — étape 2 (texte de la synthèse pour le compte rendu) — faite
+
+**UC** : UC-32 en partie (le texte seulement ; l'écriture dans le brouillon est l'étape 4).
+
+**Fichiers** : `src/core/surveys/minutes-text.ts` (nouveau, `surveyMinutesText`) ; `src/core/surveys/respondents.ts` (nouveau,
+aide pure de l'étape 3, écrite avec son essai) ; `src/core/surveys/index.ts` (deux lignes `export *`) ;
+`tests/unit/sondages-compte-rendu.test.ts`, `tests/unit/sondages-presents.test.ts` (nouveaux).
+
+**Ce qui est construit** [résultat vérifié] :
+- entrée en union discriminée par le mode ; l'entrée d'un anonyme n'a ni `responses` ni `questions` : refus à la compilation
+  (`@ts-expect-error` de l'essai, vérifié par `npm run typecheck`) et à l'exécution (exception) ;
+- chiffres : lignes de `summaryTable` ; textes anonymes : `commentsTable` avec une source de mélange identité (ordre de la
+  synthèse figée) ; textes nominatifs : `responsesTable`, « Nom : texte » ; options les plus choisies nommées, à égalité toutes ;
+- sous le seuil ou avant la clôture : nom du sondage puis la phrase du noyau, sans date ni nombre ; question `withheld` : sa
+  phrase seule ; nominatif de 2 réponses : chiffres réels et « Réponses reçues : 2 » ; aucune mention « vote / décision ».
+
+**Écarts à la fiche, à relire** :
+- la fiche cite « nombre de réponses » comme champ d'entrée : il n'y a **pas** de champ séparé, le nombre vient de
+  `summary.responses` (un champ séparé pourrait porter le nombre de bulletins d'un anonyme sous le seuil) ;
+- « texte égal à la phrase attendue » : le texte est `Sondage « titre » (anonyme)` puis la phrase du noyau (il faut dire de quel
+  sondage il s'agit quand la section en porte plusieurs) ; l'essai exige l'égalité stricte de ce texte entier ;
+- dates : la fonction reçoit des jours (`closedOn`, `asOf`) ; l'appelant choisit le jour (point O-4 : « État au … ») ;
+- la ligne « Textes reçus : N » de `summaryTable` est gardée dans le texte, suivie des textes.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/unit/sondages-compte-rendu.test.ts tests/unit/sondages-presents.test.ts` →
+  `Tests 13 failed (13)` (« surveyMinutesText is not a function », « presentRespondents is not a function ») ;
+- vert : même commande → `Test Files 2 passed (2) · Tests 13 passed (13)` ; `npm run typecheck` vert ; `npm run lint:boundaries` :
+  « conformes ».
+- **Mutations (10, toutes tuées)** — `minutes-text.ts` : N1 phrase seule retirée ; N2 refus d'une entrée anonyme avec réponses
+  retiré ; N3 nom de l'auteur retiré ; N4 une seule option nommée à égalité ; N5 ordre des textes refait ; N6 nombre de réponses
+  retiré ; N7 date de clôture écrite sous le seuil. `respondents.ts` : P1 tous les participants proposés ; P2 compte ignoré ;
+  P3 comparaison de noms sans la règle unique.
+
+### 2026-11-26 — étape 3 (panneau « Sondages de la réunion ») — faite
+
+**UC** : UC-30 en partie.
+
+**Fichiers** : `src/renderer/features/surveys/MeetingSurveysPanel.tsx` (nouveau) ; `src/renderer/features/surveys/index.tsx` (une
+entrée `meetingPanels`, clé `surveys-meeting`, `order: 40`) ; `src/renderer/features/surveys/surveys.css` (styles du panneau,
+jetons seulement) ; `tests/unit-web/sondages-reunion.test.ts` (nouveau) ; `tests/unit/sondages-presents.test.ts` et
+`src/core/surveys/respondents.ts` (déjà livrés avec l'étape 2). **Aucun fichier `features/meetings/**` touché.**
+Le panneau porte déjà l'écran de l'étape 4 (bouton, aperçu, avertissement) ; pour cela les deux constantes
+`SURVEYS_SECTION_KEY` / `SURVEYS_SECTION_TITLE` du passage borné de `src/core/meetings/minutes.ts` sont posées dans ce commit
+(après `EMPTY_SECTION`, **l. 26 → l. 27-29**, même contenu que la fiche) ; le service des réunions n'est touché qu'à l'étape 4.
+
+**Numéros relus** : panneaux existants à 10 (`recordings`), 20 (`providers`), 30 (`connectors-m365`) et **35 (`mailsend-minutes`,
+BAO-9, déjà rangé)** ; le nôtre à 40 vient donc en dernier (essai `bao9-panneau-reunion.test.ts` inchangé et vert).
+
+**Ce qui est construit** [résultat vérifié par les essais d'écran ; le parcours réel est l'étape 5] :
+- liste des sondages de la réunion (`callIfAllowed('survey.list', { projectId, meetingId })`) ; « Nouveau sondage pour cette
+  réunion » (modèles neutres, mode, seuil, `AnonymityNotice` pour un anonyme) ; bouton vers l'onglet « Sondages » ;
+- nominatif : présents (`attendance: 'present'`, lus par `callIfAllowed('meetings.get')`) avec « a répondu / pas encore »
+  (`presentRespondents`), **seulement** avec le droit `survey.responses` ; saisie par `AnswerForm`, compte relié transmis en
+  `respondentAccountId` tant que le nom saisi reste celui du présent, doublon par `sendWithDuplicateChoice` ;
+- anonyme : aucune liste, aucun nom, aucun nombre dans la carte (pas même le nombre de bulletins : la ligne de liste du contrat
+  n'en porte pas, l'onglet « Sondages » le montre sur le poste de l'urne) ;
+- le panneau ne montre rien à qui ne lit pas les sondages du projet.
+
+**Limites** :
+- les fenêtres « Nouveau sondage » et « Saisir une réponse » de `SurveysTab.tsx` ne sont pas exportées, et ce fichier n'est pas
+  attribué : le panneau a ses propres fenêtres, bâties sur les mêmes aides (`SURVEY_TEMPLATES`, `fromTemplate`, `AnswerForm`,
+  `checkAnswers`, `sendWithDuplicateChoice`, `AnonymityNotice`, textes de `messages.ts`). **Demande SR-D8** : à l'intégration,
+  exporter `NewSurveyDialog` et `EntryForm` de `SurveysTab.tsx` (titulaire SONDAGES) pour n'en garder qu'une forme ;
+- le bouton « Ouvrir l’onglet « Sondages » » ouvre l'onglet, pas le sondage choisi (la sélection est un état interne de
+  `SurveysTab.tsx`) ;
+- la création depuis le panneau est masquée quand la réunion est annulée (`ctx.editable` faux) : choix d'écran, à relire.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/unit-web/sondages-reunion.test.ts` → `Test Files 1 failed (1)` (fichier du panneau absent) ;
+- vert : même commande → `Tests 15 passed (15)` ; `npm run typecheck` vert ; `npm run lint:boundaries` : « conformes » ;
+- voisins, un seul vitest : `npx vitest run tests/unit-web tests/unit/sondages-style.test.ts tests/unit/onglets-projet-garde.test.ts`
+  → `Test Files 407 passed (407) · Tests 4166 passed (4166)`.
+- **Mutations (9, toutes tuées)** : V1 liste des présents pour un anonyme ; V2 liste sans le droit de lire les réponses ; V3 bouton
+  pour un sondage ouvert ; V4 bouton nominatif sans le droit de lire les réponses ; V5 réponses transmises pour un anonyme ;
+  V6 lecture par appel direct ; V7 relecture après `CONFLICT` retirée ; V8 texte déjà présent dans la section écrasé ; V9 ordre
+  du panneau.
+
+### 2026-11-26 — étape 4 (section « Sondages » du brouillon, voie proposée, accord SR-D1) — faite
+
+**UC** : UC-32 en partie (la synthèse entre dans le brouillon par un geste et reste corrigeable avant publication).
+
+**Passages bornés sur les fichiers des réunions — numéros relus sur la base `98ec9185f`** :
+- `src/core/meetings/minutes.ts` : `EMPTY_SECTION` l. 26 (comme la fiche) ; deux constantes et leur commentaire ajoutés
+  l. 27-29 (commit de l'étape 3). `buildMinutes` non modifié.
+- `src/backend/modules/meetings/service.ts` :
+  - **l. 44, ligne d'import existante prolongée** (`SURVEYS_SECTION_KEY`, `SURVEYS_SECTION_TITLE` ajoutés à l'import de
+    `core/meetings/minutes`) : la fiche ne la cite pas, le passage ne peut pas s'en passer ; rien d'autre dans les imports ;
+  - `saveMinutesDraft`, contrôle des sections inconnues **l. 1497-1498 (comme la fiche)** : la clé absente `_sondages` est
+    séparée des clés inconnues ; refus `CONFLICT` « Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez. »
+    quand `draft.rev !== params.rev` ; branche l. 1502 : la section est ajoutée en fin (`kind: 'free'`, titre « Sondages »).
+    La constante locale `unknown` est gardée, précédée de `absent` ; le message « Section inconnue : … » est inchangé ;
+  - `generateMinutes`, après la lecture du brouillon existant **l. 1438 (comme la fiche)** : la section `_sondages` du brouillon
+    existant est remise telle quelle en fin des sections régénérées. Rien d'autre.
+- `src/core/contracts/api/meetings.ts` : **une ligne de commentaire** à la fin du commentaire de `meetings.saveMinutesDraft`
+  (l. 462-467 de la base, ligne ajoutée l. 467) ; aucun schéma changé.
+- **Non touchés** : `src/renderer/features/meetings/**`, `fingerprint.ts`, `merge.ts`, `minutes-print.ts`, `minutes-docx.ts`,
+  `guest.ts`, `minutes-export.ts`, le catalogue des droits, `recovery-fields.ts`.
+
+**Autres fichiers** : `tests/integration/sondages-reunion-compte-rendu.test.ts` (nouveau) ; l'écran (bouton, aperçu,
+avertissement, relecture après `CONFLICT`) est dans `MeetingSurveysPanel.tsx`, livré et essayé à l'étape 3.
+
+**Ce qui est construit** [résultat vérifié par les essais ci-dessous] :
+- bouton « Ajouter la synthèse au compte rendu » : sondage clos, brouillon existant, droit `meetings.saveMinutesDraft`,
+  réunion modifiable ; nominatif : droit `survey.responses` en plus ; aperçu du texte exact et avertissement avant l'envoi ;
+- écriture par la méthode existante `meetings.saveMinutesDraft`, section réservée `_sondages` ; le texte s'ajoute à la suite
+  de ce que la section porte déjà ; `CONFLICT` : le panneau relit le brouillon et refait le geste une fois ;
+- section corrigeable, gardée au « Régénérer », publiée, présente dans les exports HTML et Word ;
+- aucune proposition ni décision écrite ; `meetings.checkProposal` et `meetings.createProposal` ne sont pas appelés.
+
+**Anonymat — essai du repère** (deux postes et un point réels, invitée qui ne lit pas le projet) :
+- (a) sondage clos sous le seuil, et question sous le seuil : repère introuvable dans **toutes les tables** des deux postes et
+  du point (`tablesWith` : `[]` trois fois) et dans **tous les fichiers** de l'essai (bases, journaux, exports HTML et Word) ;
+- (b) au-dessus du seuil : repère présent dans la section, seul sur sa ligne (« - repère »), sans aucun nom de compte ni de
+  participant dans la section ; tables qui le portent, et aucune autre : `survey_defs` (colonne `results` seule), `sync_ops`
+  (méthodes `survey.recordClosing` et `meetings.saveMinutesDraft` seulement), `sync_authority_log` du point (mêmes
+  opérations), `meeting_minutes_drafts`, `meeting_minutes`, et `sync_copy_documents` sur le poste de l'invitée (copie de
+  réunion) ; jamais `events` ni une table de bulletins.
+- **Fait à relire (niveau 3)** : les bases de fusion du brouillon ne sont pas une table (mémoire du service,
+  `rememberMinutesBase`) ; la table des versions s'appelle `meeting_minutes`. L'opération `meetings.saveMinutesDraft` porte le
+  texte du brouillon dans le journal de la synchronisation : c'est le comportement livré de cette méthode pour toute section.
+- **Point ouvert de la fiche, non tranché ici** : la section `_sondages` n'est pas ajoutée à `draftCarriesSpoken` ; le
+  brouillon qui la porte est donc remis à l'invité (prouvé par l'essai (b) : `sync_copy_documents`). Pour un sondage
+  nominatif, les textes nommés partent ainsi à l'invité dès le brouillon ; l'avertissement de l'aperçu et le guide le disent.
+  La relecture de niveau 3 juge s'il faut suivre la règle de `draftCarriesSpoken`.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/integration/sondages-reunion-compte-rendu.test.ts` → `Tests 8 failed (8)`
+  (« Section inconnue : _sondages. ») ;
+- vert : même commande → `Test Files 1 passed (1) · Tests 8 passed (8)` (après deux corrections de l'essai lui-même : noms
+  réels des tables du compte rendu et du journal du point ; donnée régénérée visible dans le brouillon) ;
+- `npm run typecheck` vert ; `npm run lint:boundaries` : « conformes » ;
+- **Mutations (6, toutes tuées)** — `meetings/service.ts` : R1 refus `CONFLICT` retiré (la fusion ajouterait la clé) ; R2 toute
+  clé commençant par `_` admise ; R3 section perdue au « Régénérer » ; R4 section ajoutée en tête ; R5 clé admise au rejeu à
+  révision divergente. `minutes-text.ts` : R6 repère écrit sous le seuil. **R5 a d'abord survécu** : l'essai ne couvrait pas un
+  rejeu sur une révision divergée *sans différence de contenu* (le rejeu concluait « contenu déjà présent » et la section
+  aurait été perdue sans le dire) ; l'essai a été complété (poste D), R5 est tuée.
+- **Suite complète, un seul vitest** : `npx vitest run` → `Test Files 4 failed | 1980 passed | 5 skipped (1989) · Tests 4 failed |
+  22237 passed | 2 expected fail | 129 skipped (22372)`, durée 2 354 s. Les quatre rouges : les trois inventaires attendus
+  (`migrations-frozen` SR-D3, `sav-anon-inventaire` SR-D4, `sondages-module` SR-D6) et `tests/unit-web/c2-procedure.test.ts`,
+  rouge **par ma faute** : la sous-section du guide (écrite pendant ce passage) citait entre « » deux textes qui ne sont pas des
+  textes d'écran. Guide corrigé ; rejoué : `npx vitest run tests/unit-web/c2-procedure.test.ts tests/unit-web/t10-recherche-textes.test.ts
+  tests/unit-web/ux-aide-etats.test.ts tests/unit/check-boundaries.test.ts tests/unit/onglets-projet-garde.test.ts` et les trois
+  essais du chantier → `Test Files 8 passed (8) · Tests 98 passed (98)`.
+- **Essais des réunions existants, sans changement** : compris dans la suite complète et verts (`tests/integration/meetings*.test.ts`,
+  `c1-*.test.ts`, `collaboration-l7-preuve.test.ts`, `conn-m365-piece.test.ts` ; aucun n'apparaît dans les rouges). Les garanties
+  d'anonymat livrées (`sondages-synthese`, `sondages-anonymat`, `sondages-export`, `sondages-droits`) sont vertes, fichiers non modifiés.
+
+**Texte pour le journal des contrats (SR-D5, `docs/CONTRACTS.md` § 8, à verser par la coordination)** :
+
+> | 2026-11-26 | `src/core/contracts/api/surveys.ts` (`survey.create { meetingId? }`, `survey.list { meetingId? }`, `Survey.meetingId` et `SurveyListEntry.meetingId` : `string \| null`) ; `src/core/contracts/api/meetings.ts` (une ligne de commentaire sous `meetings.saveMinutesDraft`, aucun schéma changé) ; `src/core/meetings/minutes.ts` (`SURVEYS_SECTION_KEY = '_sondages'`, `SURVEYS_SECTION_TITLE = 'Sondages'`) ; migration `surveys.0002_meeting` (chantier SONDAGES-REUNIONS ; UC-30 et UC-32 en partie ; D-263, D-272 ; zone `surveys` prêtée par SONDAGES, SR-D2 ; passages bornés des réunions accordés par la coordination, SR-D1) | **Sondage d'une réunion.** Un sondage peut naître rattaché à une réunion du même projet, lisible par l'appelant ; tout autre cas reçoit un seul refus `VALIDATION`, au même message. `meetingId` n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue) ; `survey.list { meetingId }` rend une liste vide pour une réunion non lisible, sans refus inscrit. `survey.copy` ne garde pas le lien. **Section réservée `_sondages` du brouillon du compte rendu** : seule clé que `meetings.saveMinutesDraft` admet absente du brouillon, à révision concordante seulement (ajoutée en fin, `kind: 'free'`) ; sinon `CONFLICT` ; `meetings.generateMinutes` la remet telle quelle. Aucune méthode nouvelle, aucun droit changé ; aucune méthode n'écrit une décision ni une proposition ; aucun bulletin n'est lu. |
+
+### 2026-11-26 — étape 5 (parcours sur le produit assemblé et guide) — faite
+
+**UC** : UC-30 et UC-32 en partie, prouvés sur le produit construit. **Aucun UC n'est clos** par cette tranche.
+
+**Fichiers** : `tests/e2e/sondages-reunion.spec.ts` (nouveau, deux parcours) ; `docs/guide/09-reunions-enregistrements.md`
+(sous-section « Sondage d’une réunion » ajoutée **à la fin du fichier**, après la dernière ligne de « Réponse par fichier » —
+l. 658 sur la base, la fiche disait l. 648 ; aucune phrase existante modifiée) ; `MeetingSurveysPanel.tsx` (correction ci-dessous)
+et son essai d'écran.
+
+**Défaut trouvé par le parcours, corrigé** : le bouton « Ouvrir l’onglet « Sondages » » naviguait vers `tab: 'surveys'` ; la clé
+d'un onglet de module est `tab:surveys` (`ProjectPage.tsx` l. 148-149). Les essais d'écran ne le voyaient pas ; une garde de
+source a été ajoutée à `tests/unit-web/sondages-reunion.test.ts` (16 essais verts).
+
+**Commandes et résultats** (après `node scripts/build.mjs` → « Build terminé : dist/ (78 paquets regroupés…) ») :
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-reunion.spec.ts --trace off` : premier passage
+  `1 failed, 1 passed` (le défaut ci-dessus, parcours nominatif, dernière étape) ; après correction et nouvelle construction :
+  `2 passed (9.3s)` ;
+- voisins sur le même produit construit, une seule commande : `sondages-creer`, `sondages-fichier`, `sondages-relance1`,
+  `sondages-relance3`, `sondages-synthese`, `sondages-urne`, `sondages-reunion`, `meetings`, `c1-compte-rendu-choix`,
+  `w3-3-reunion-assistee`, `meetings-invite` → `18 passed (3.5m)`, aucun sauté, aucune retentative ;
+- `npm run typecheck` vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+
+**Ce que les parcours prouvent** [résultat vérifié] :
+- nominatif : panneau dans l'écran de la réunion (onglet « Réunions » ouvert par `ongletProjet`), sondage créé depuis le
+  panneau et rattaché, deux présents proposés (pas l'excusé), réponses saisies sous leur nom, « a répondu » mis à jour,
+  bouton absent tant que le sondage est ouvert, consigne sans brouillon, aperçu et avertissement, section « Sondages » du
+  brouillon égale à l'aperçu, correction, « Régénérer » qui la garde, publication, export HTML lu (« Réponses reçues : 2 »,
+  « Ana Présente : TEXTE-ANA-4471 », « Moyenne : 3,5 ») ; aucune proposition, aucune décision, aucun `access.denied` ;
+- anonyme : avertissement d'anonymat avant la création, aucun nom ni nombre dans le panneau, sous le seuil la seule phrase
+  dans le compte rendu, au-dessus effectifs et textes sans aucun nom ; le repère du sondage sous le seuil est absent de
+  l'export ; jamais de bouton « Proposer comme décision ».
+
+**Limites des parcours** : ouvrir et clore un sondage, et déposer les bulletins anonymes, y sont faits par l'API (ces gestes
+appartiennent à l'onglet « Sondages », déjà couverts par `sondages-creer`, `sondages-urne` et `sondages-synthese`) ; l'export
+est lu par `meetings.exportMinutes` avec un chemin (la fenêtre d'enregistrement du système n'est pas pilotée) ; l'export Word
+est prouvé par l'essai d'intégration, pas par le parcours ; espace individuel seulement (aucun parcours en équipe, comme prévu).
+
+### Bilan de la tranche (2026-11-26)
+
+- **Décisions confirmées appliquées** : D-263 (bouton, textes tels quels avec le nom si nominatif, résultat seul sans bouton
+  de décision, nominatif de moins de 5 réponses montré tel quel) ; décision ORCH sur `meetingId` (`null`, refus unique) ;
+  accords SR-D1 et SR-D2 (D-272).
+- **Résultats vérifiés** : étapes 1 à 5, sorties ci-dessus ; 33 mutations demandées, toutes tuées (8 + 10 + 9 + 6), dont une
+  d'abord survivante qui a fait compléter l'essai du rejeu.
+- **Propositions de la session, à relire** : rejeu d'une création rattachée à une réunion absente du poste admis sans
+  jugement ; pas de champ « nombre de réponses » séparé dans l'entrée du texte ; création masquée quand la réunion est
+  annulée ; fenêtres propres au panneau.
+- **Points ouverts (non tranchés ici)** : `_sondages` et la règle de `draftCarriesSpoken` (relecture de niveau 3, section
+  « Anonymat ») ; O-2 (présents ou tous les participants) et O-5 (clos seulement) appliqués comme écrits.
+- **Demandes au coordinateur, en attente** : SR-D3 (empreinte de `surveys.0002_meeting`), SR-D4 (`survey_defs.meeting_id` à
+  l'inventaire de l'export anonymisé), SR-D5 (texte du journal des contrats, écrit à l'étape 4), SR-D6
+  (`sondages-module.test.ts` l. 58, liste des migrations), SR-D7 (une ligne dans `modules/surveys/index.ts`, hors liste des
+  fichiers attribués), SR-D8 (exporter `NewSurveyDialog` et `EntryForm` de `SurveysTab.tsx` pour n'en garder qu'une forme).
+  **Tant que SR-D3, SR-D4 et SR-D6 ne sont pas faites, trois essais d'inventaire restent rouges sur cette branche.**
+- **Questions au propriétaire** : aucune nouvelle.
+- **Non fait, hors mission** : tranche 7, rappel « sondage à clore », PDF du compte rendu, parcours en équipe.
+- La tranche n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions` ; `docs/DECISIONS.md`, `docs/STATUS.md`,
+  le registre et `docs/CONTRACTS.md` ne sont pas touchés.

@@ -22,7 +22,12 @@
  *   par qui peut modifier le projet ; elle n'écrit rien. Elle est refusée pour un sondage anonyme ;
  * - réponse par fichier (`exportForm`, `readForm`, `writeResponseFile`, `importResponse`) : sondages nominatifs seulement ; refusée
  *   pour un sondage anonyme (celui qui reçoit un fichier sait qui l'envoie) ;
- * - un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision.
+ * - un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision ;
+ * - **sondage d'une réunion** (chantier SONDAGES-REUNIONS, D-263) : un sondage peut naître rattaché à une réunion du même projet
+ *   (`survey.create { meetingId }`), lisible par l'appelant ; tout autre cas reçoit un seul refus, au même message. `meetingId`
+ *   n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue), et le filtre
+ *   `survey.list { meetingId }` ne s'applique qu'à une réunion lisible (sinon liste vide, sans refus). `survey.copy` ne garde pas
+ *   le lien. Rien de cela ne touche un bulletin.
  */
 import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
@@ -106,10 +111,12 @@ export interface Survey {
   updatedBy: string;
   openedAt: Timestamp | null;
   closedAt: Timestamp | null;
+  /** Réunion à laquelle le sondage est rattaché, **seulement pour qui lit cette réunion** ; `null` sinon (ou sans réunion). */
+  meetingId: string | null;
 }
 
 /** Ligne de la liste des sondages d'un projet : aucun nombre de réponses (la liste ne dit rien d'une urne). */
-export type SurveyListEntry = Pick<Survey, 'id' | 'projectId' | 'rev' | 'title' | 'mode' | 'state' | 'updatedAt' | 'openedAt' | 'closedAt'> & { questionCount: number };
+export type SurveyListEntry = Pick<Survey, 'id' | 'projectId' | 'rev' | 'title' | 'mode' | 'state' | 'updatedAt' | 'openedAt' | 'closedAt' | 'meetingId'> & { questionCount: number };
 
 /** Réponse nominative. */
 export interface SurveyResponse {
@@ -136,11 +143,11 @@ export function surveyDefinition(s: Pick<Survey, 'title' | 'intro' | 'info' | 'q
 }
 
 export const surveyParams = {
-  'survey.list': z.strictObject({ projectId: idSchema }),
+  'survey.list': z.strictObject({ projectId: idSchema, meetingId: idSchema.optional() }),
   'survey.get': z.strictObject({ id: idSchema }),
   'survey.results': z.strictObject({ id: idSchema }),
   'survey.responses': z.strictObject({ surveyId: idSchema }),
-  'survey.create': z.strictObject({ projectId: idSchema, mode: z.enum(SURVEY_MODES), threshold: threshold.optional(), questionnaire: QuestionnaireSchema }),
+  'survey.create': z.strictObject({ projectId: idSchema, mode: z.enum(SURVEY_MODES), threshold: threshold.optional(), questionnaire: QuestionnaireSchema, meetingId: idSchema.optional() }),
   'survey.update': z.strictObject({ id: idSchema, rev: revSchema, mode: z.enum(SURVEY_MODES).optional(), threshold: threshold.optional(), questionnaire: QuestionnaireSchema.optional() }),
   'survey.copy': z.strictObject({ id: idSchema }),
   // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée à l'origine, reprise telle quelle au rejeu.

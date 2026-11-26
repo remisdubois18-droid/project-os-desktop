@@ -4,3 +4,5 @@ export * from './results';
 export * from './export';
 export * from './file';
 export * from './templates';
+export * from './minutes-text';
+export * from './respondents';

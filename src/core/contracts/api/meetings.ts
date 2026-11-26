@@ -464,6 +464,7 @@ export const meetingsParams = {
    * de l'édition quand elle diffère de `rev` (base de la fusion, faite au poste qui enregistre). `mergedSections`
    * n'est jamais envoyé par l'appelant : le service y écrit le texte fusionné retenu — l'opération le transporte
    * alors et le rejeu le pose tel quel, sans refaire de fusion.
+   * Section réservée `_sondages` (SONDAGES-REUNIONS) : seule clé admise absente du brouillon, à révision concordante seulement (ajoutée en fin) ; sinon `CONFLICT`.
    */
   'meetings.saveMinutesDraft': z.strictObject({
     meetingId: idSchema,

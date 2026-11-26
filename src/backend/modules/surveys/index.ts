@@ -47,7 +47,7 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
     }
   };
   return {
-    'survey.list': (p) => svc().list(p.projectId),
+    'survey.list': (p) => svc().list(p.projectId, p.meetingId),
     'survey.get': async (p) => svc().get(p.id, await station()),
     'survey.results': (p) => svc().results(p.id),
     'survey.responses': (p) => svc().responses(p.surveyId),
