@@ -7,6 +7,10 @@
  *
  *   Serveurs : à faire, 8 j, Marie (450 €/j) → 3 600 €     Recette : terminée, 4 j, Paul (300 €/j) → 1 200 €
  *   coût prévu 4 800 € ; coût restant 3 600 € ; ligne « Licences » prévue 2 000 € → budget complet 6 800 €
+ *
+ * Sous-étape 4b (D-269, D-270, D-271) : enveloppe du projet 6 000 € → alerte « Budget complet au-delà de l’enveloppe »
+ * (6 800 € dépasse de 800 €), lue dans la section et dans le classeur par le compte qui lit les taux ; le compte sans le
+ * droit des taux lit « non montré (droit) » et aucune alerte, ni à l'écran ni dans son fichier.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -68,6 +72,11 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   const recette = await mk('action', 'Recette', { responsable: 'Paul Petit', charge: 4 });
   await api(page, 'items.transition', { id: recette.id, rev: recette.rev, to: 'terminee' });
   await mk('ligne_budgetaire', 'Licences', { montant_prevu: 2000 });
+  // 4b : enveloppe du projet 6 000 € (au-dessus des lignes seules, en dessous du budget complet).
+  const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+  await api(page, 'projects.update', { id: projectId, rev: detail.project.rev, fields: { enveloppe_budgetaire: 6000 } });
+  const ALERT = /Budget complet au-delà de l’enveloppe : le budget complet \(6\s800\s€\) dépasse « Enveloppe budgétaire » \(6\s000\s€\) de 800\s€\./;
+  const alerts = page.locator('[data-finance="cout-ressources-alertes"]');
 
   // Sans taux : non calculé, jamais 0.
   await ongletProjet(page, 'Budget');
@@ -76,6 +85,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await expect(section).toContainText('Coût des ressources non calculé (aucun taux).');
   await expect(section).not.toContainText('€');
   await expect(section.locator('[data-finance="realise-valorise"]')).toHaveText('Réalisé valorisé non relié dans cette version.');
+  await expect(alerts).toHaveCount(0);
 
   // Avec les taux : totaux seulement.
   await api(page, 'resources.setRate', { personId: marie, amount: 450, currency: '€', unit: 'j' });
@@ -88,6 +98,12 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await expect(section.locator('[data-finance="cout-ressources-resources_remaining"] .finance-kpi-value')).toHaveText(/^3\s600\s€$/);
   await expect(section.locator('[data-finance="cout-ressources-budget_complete"] .finance-kpi-value')).toHaveText(/^6\s800\s€$/);
   await expect(section).not.toContainText(/Marie|Paul|450|reste à faire/i);
+  // 4b : l'alerte du budget complet, dans la section seulement ; l'explication nouvelle (coûts finaux estimés).
+  await expect(alerts.locator('li')).toHaveCount(1);
+  await expect(alerts).toContainText(ALERT);
+  await expect(section.locator('[data-finance="cout-ressources-budget_complete"]')).toContainText(/Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 2\s000\s€ \+ 4\s800\s€ = 6\s800\s€\./);
+  await expect(page.locator('[data-finance="alertes"]')).not.toContainText('Budget complet');
+  await expect(page.locator('[data-finance="prevision-alertes"]')).not.toContainText('Budget complet');
   // Les chiffres des lignes et la prévision ne changent pas : coût final estimé = prévu des lignes (rien de commandé).
   await expect(page.locator('[data-finance="prevision-forecast"] .finance-kpi-value')).toHaveText(/^2\s000\s€$/);
   await section.scrollIntoViewIfNeeded();
@@ -117,6 +133,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
     ['Budget complet (lignes + ressources)', 6800],
   ]);
   expect(JSON.stringify(rows)).not.toMatch(/Marie|Paul/);
+  expect(String(rows.find((r) => r[0] === 'Alerte du budget complet')?.at(-1))).toMatch(ALERT);
 
   // Compte d'équipe : lit le budget et les ressources du projet, pas les taux → non montré, aucun montant, aucun refus.
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
@@ -136,6 +153,10 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await expect(section).toHaveAttribute('data-finance-resources', 'hidden');
   await expect(section).toContainText('Coût des ressources non montré (droit).');
   await expect(section).not.toContainText('€');
+  await expect(alerts).toHaveCount(0);
+  await expect(section).not.toContainText(/Budget complet/);
+  await expect(page.locator('[data-finance="alertes"]')).not.toContainText('Budget complet');
+  await expect(page.locator('[data-finance="prevision-alertes"]')).not.toContainText('Budget complet');
   await expect(page.locator('.finance').first()).not.toContainText(/4\s800|3\s600|6\s800/);
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao8-05-cout-ressources-non-montre');
@@ -150,6 +171,6 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   expect(await deniedSince(page, seq)).toEqual([]);
   const text = JSON.stringify(rowsOf(limited));
   expect(text).toContain('Coût des ressources non montré (droit)');
-  expect(text).not.toMatch(/4\s?800|3\s?600|6\s?800|Marie|Paul/);
+  expect(text).not.toMatch(/4\s?800|3\s?600|6\s?800|Marie|Paul|Budget complet au-delà|Alerte du budget complet/);
   await app.close();
 });

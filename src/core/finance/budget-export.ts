@@ -253,6 +253,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
                 [text('Coût prévu des ressources'), money(res.total?.cost), text(rExplain('resources_cost'))],
                 [text('Coût restant des ressources'), money(res.remaining?.cost), text(rExplain('resources_remaining'))],
                 [text('Budget complet (lignes + ressources)'), money(res.complete), text(rExplain('budget_complete'))],
+                // Sous-étape 4b : alerte du budget complet, écrite ici seulement (elle se calcule avec les taux : jamais au bloc « Alertes »).
+                ...(res.alerts ?? []).map((a) => [text('Alerte du budget complet'), text(null), text(a.message)]),
               ]
             : [[text('Coût des ressources'), text(null), text(`${res.message} ${rExplain('resources_cost') ?? ''}`.trim())]]),
           [text('Réalisé valorisé'), money(res.valuedActual.value), text(rExplain('valued_actual') ?? res.valuedActual.message)],

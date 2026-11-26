@@ -294,21 +294,32 @@ d’une personne, jamais un taux, jamais le coût d’un élément.
 - **Coût prévu des ressources** : charge des éléments × part × taux de chaque personne, éléments **terminés compris**,
   annulés exclus (le même calcul que l’onglet des ressources).
 - **Coût restant des ressources** : le même calcul sur les seuls éléments non terminés.
-- **Budget complet (lignes + ressources)** : total prévu des lignes + coût prévu des ressources. Il est montré **à part** :
-  les totaux des lignes, le coût final estimé, les alertes et le portefeuille ne changent pas. Si des lignes du budget comptent
-  déjà le coût de personnes, ce coût est compté deux fois dans ce total. Règle appliquée en attendant la décision du
-  propriétaire.
+- **Budget complet (lignes + ressources)** : somme des **coûts finaux estimés** des lignes + coût prévu des ressources
+  (et non plus le total prévu des lignes). Exemple : 15 000 € de coûts finaux estimés + 4 000 € de ressources = 19 000 €.
+  Une ligne dont le payé dépasse le commandé y compte pour son coût final estimé, qui n’est jamais moins que son payé. Il
+  est calculé même quand aucun type de ligne ne suit le montant prévu. Il est montré **à part** : les totaux des lignes, le
+  coût final estimé, les alertes du budget et le portefeuille ne changent pas. Si des lignes du budget comptent déjà le coût
+  de personnes, ce coût est compté deux fois dans ce total.
+- **Alerte « Budget complet au-delà de l’enveloppe »** : quand le budget complet dépasse l’enveloppe du projet, la section
+  le dit, par exemple « le budget complet (19 000 €) dépasse « Enveloppe » (18 000 €) de 1 000 € ». À égalité, ou si
+  l’enveloppe du projet n’est pas renseignée, il n’y a pas d’alerte. Cette alerte se calcule avec les taux des personnes :
+  elle est lue **dans cette section seulement** et dans le bloc « Coût des ressources » de l’export (ligne « Alerte du
+  budget complet »). Elle n’est ni dans les alertes du budget, ni dans les alertes de prévision, ni au tableau de bord, ni
+  au point d’avancement, ni au portefeuille. Ce n’est pas un dépassement du payé : elle n’a ni cause à saisir ni « vu ».
 
 Le taux d’une personne est une donnée personnelle, et un coût divisé par une charge le donne. Ces montants ne sont donc
 montrés qu’à un compte qui lit les ressources du projet **et** les taux des personnes (droit « Lire et modifier les taux
 des personnes, lire les coûts des ressources », sur l’espace). Tout autre compte lit « **Coût des ressources non montré
 (droit).** », sans aucun montant ; aucun refus n’est inscrit au Journal. Ce compte lit cette phrase dans tous les cas :
-elle ne dit ni s’il existe des taux, ni s’il y a de la charge, ni si la méthode configure la charge.
+elle ne dit ni s’il existe des taux, ni s’il y a de la charge, ni si la méthode configure la charge. Ce compte ne lit
+pas non plus l’alerte du budget complet, ni à l’écran ni dans l’export : sa réponse est la même que le budget complet
+dépasse l’enveloppe ou non.
 
 Si votre compte ne lit qu’une partie des éléments du projet : tout le budget est calculé sur ce que votre compte lit.
 Le total prévu, les autres totaux, les ventilations, les alertes et la prévision ne comptent que les lignes du budget
 que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Le budget complet
-additionne ces deux montants ; l’explication de l’écran le dit. Rien n’indique s’il existe d’autres lignes.
+additionne les coûts finaux estimés de ces lignes et ce coût, et son alerte compare ce total à l’enveloppe du projet ;
+l’explication de l’écran le dit. Rien n’indique s’il existe d’autres lignes.
 
 Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
 du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
@@ -320,7 +331,8 @@ Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette
 
 L’export du budget reprend ce bloc tel que votre compte le lit. Si votre compte lit les taux, le fichier contient donc le
 total du coût des ressources : transmettez-le en connaissance de cause. Le coût des ressources n’a pas d’année (aucune
-ventilation par année). Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 3).
+ventilation par année). Pas encore intégré ni vérifié sur le produit assemblé (chantier BAO-8, étape 3 ; budget complet
+sur les coûts finaux estimés et son alerte : sous-étape 4b).
 
 ## Charge et capacité
 

@@ -8,6 +8,12 @@
  *   coût prévu 4 800 € (12 j) ; coût restant 3 600 € (8 j) ; ligne « Licences » prévue 2 000 € → budget complet 6 800 €
  *
  * (Nombres choisis pour qu'aucun total ne contienne l'écriture d'un taux : l'essai cherche « 450 », « 300 » et « 1200 ».)
+ *
+ * Sous-étape 4b (D-269, D-270, D-271 ; règle des fuites D-267) — dernier bloc : budget complet = somme des coûts finaux
+ * estimés + coût prévu des ressources ; alerte « Budget complet au-delà de l’enveloppe » lue par les seuls comptes qui lisent
+ * les ressources du projet et les taux. **Essai de non-fuite** : le même projet lu sans taux, avec des taux qui laissent le
+ * budget complet sous l'enveloppe, avec des taux qui le font dépasser — un compte sans l'un des deux droits reçoit trois
+ * réponses égales et trois classeurs égaux.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -198,7 +204,7 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
 
   // COORD-FUITES-D268, relance 2, D12 (passage CH-182) : le budget d'un lecteur partiel est recalculé sur les seules lignes lues ;
   // le total prévu ne compte donc plus la ligne cachée (avant : 3 000 € et 6 600 €), et l'explication le dit.
-  it('lecteur partiel (relance 1, m3) : le total prévu ne compte que les lignes lues, le coût seulement les éléments lus — comme le dit l’explication', async () => {
+  it('lecteur partiel (relance 1, m3 ; 4b) : les coûts finaux estimés ne comptent que les lignes lues, le coût seulement les éléments lus — comme le dit l’explication', async () => {
     const t = await team();
     // Ligne du budget que le compte ne lit pas : 1 000 € ; lignes du projet 3 000 €, dont 2 000 € lus.
     await t.a.call('items.create', { projectId: t.alpha.id, typeKey: 'ligne_budgetaire', title: 'Matériel', fields: { montant_prevu: 1000 } } as never);
@@ -212,7 +218,7 @@ describe('BAO-8 étape 3 — `finance.budget` : coût des ressources en totaux',
     const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
     expect(text('resources_cost')).toContain('Ce coût ne compte que les éléments que votre compte lit.');
     expect(text('resources_cost')).not.toContain('total du projet seulement');
-    expect(text('budget_complete')).toContain('2 000 € + 3 600 € = 5 600 €. Le total prévu ne compte que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit.');
+    expect(text('budget_complete')).toContain('2 000 € + 3 600 € = 5 600 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit.');
     // Rien du projet entier (3 000 €, 6 600 €), ni la ligne cachée.
     expect(JSON.stringify(s)).not.toMatch(/3\s?000|6\s?600|Matériel/);
   }, 60_000);
@@ -415,3 +421,228 @@ describe('BAO-8 étape 3 — export du budget', () => {
     expect(denials(t.a)).toBe(before);
   }, 60_000);
 });
+
+/**
+ * Sous-étape 4b — nombres écrits à la main (enveloppe du projet : 18 000 €) :
+ *
+ *   Licences : prévu 10 000 €, commandé 9 000 €                → coût final estimé  9 000 €
+ *   Matériel : prévu  2 000 €, commandé 5 000 €, payé 6 000 €  → coût final estimé  6 000 € (son payé)
+ *   somme des coûts finaux estimés 15 000 € (total prévu 12 000 €)
+ *   Serveurs : à faire, 8 j, Marie ; Recette : terminée, 4 j, Paul
+ *   lecture 1 : aucun taux                                      → coût non calculé
+ *   lecture 2 : Marie 210 €/j, Paul 105 €/j → 1 680 + 420 = 2 100 € → budget complet 17 100 € : sous l'enveloppe
+ *   lecture 3 : Marie 355 €/j, Paul 305 €/j → 2 840 + 1 220 = 4 060 € → budget complet 19 060 € : dépasse de 1 060 €
+ *
+ * (Taux choisis pour qu'aucun montant des ressources ne s'écrive comme un montant des lignes : l'essai cherche ces nombres.
+ * L'exemple de la fiche, 15 000 + 4 000 = 19 000, est rejoué tel quel en mode individuel.)
+ */
+describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit des taux (non-fuite, D-267)', () => {
+  const ALERT_19000 = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 000 €.';
+  const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (19 060 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 060 €.';
+  const norm = (t: string) => t.replace(/\s/g, ' ');
+  const RATE_STAGES: ([number, number] | null)[] = [null, [210, 105], [355, 305]];
+  const rowsOf = (file: string) => {
+    const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
+    return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells);
+  };
+  /** Classeur hors date de production : la ligne de pied (« Produit par … le … à … ») est retirée. */
+  const sheetOf = (file: string) => rowsOf(file).filter((r) => !r.some((c) => /^Produit par /.test(String(c ?? ''))));
+
+  async function world4b(envelope: number | null = 18000) {
+    env?.cleanup();
+    env = testEnv();
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    await a.call('methods.importDefinition', { definition: METHOD });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: METHOD.key, fields: envelope === null ? {} : { enveloppe_budgetaire: envelope } });
+    const marie = (await a.call('people.add', { name: 'Marie Durand' })).people.find((p) => p.name === 'Marie Durand')!.id;
+    const paul = (await a.call('people.add', { name: 'Paul Petit' })).people.find((p) => p.name === 'Paul Petit')!.id;
+    const serveurs = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Marie Durand', charge: 8 } });
+    const recette = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul Petit', charge: 4 } });
+    await a.call('items.transition', { id: recette.id, rev: recette.rev, to: 'terminee' });
+    const licences = await a.call('items.create', { projectId: alpha.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 10000, montant_engage: 9000 } } as never);
+    const materiel = await a.call('items.create', { projectId: alpha.id, typeKey: 'ligne_budgetaire', title: 'Matériel', fields: { montant_prevu: 2000, montant_engage: 5000, montant_realise: 6000 } } as never);
+    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
+    const as = (accountId: string) => a.call('access.selectAccount', { accountId });
+    const account = async (name: string, role: Role, scope: Scope = WS) => {
+      await as(admin.id);
+      const acc = await a.call('access.createAccount', { name });
+      const r = await a.call('access.createRole', { name: `Rôle de ${name}`, ...role });
+      await a.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
+      return acc.id;
+    };
+    /** Taux posés par l'administrateur (ils sont sur l'espace) ; `null` : aucun taux encore. */
+    const setRates = async (stage: [number, number] | null) => {
+      if (!stage) return;
+      await as(admin.id);
+      await a.call('resources.setRate', { personId: marie, amount: stage[0], currency: '€', unit: 'j' });
+      await a.call('resources.setRate', { personId: paul, amount: stage[1], currency: '€', unit: 'j' });
+    };
+    return { a, alpha, admin, as, account, setRates, serveurs, recette, licences, materiel };
+  }
+  type W = Awaited<ReturnType<typeof world4b>>;
+  let file = 0;
+  const exported = async (w: W) => sheetOf((await w.a.call('finance.exportBudget', { projectId: w.alpha.id, format: 'xlsx', targetPath: join(env!.root, `b${++file}.xlsx`) })).path);
+  const BUDGET_SEUL: Role = { permissions: [group('projects'), group('items'), capability('finance.budget'), capability('finance.exportBudget')] };
+
+  it('mode individuel : 15 000 + 4 000 = 19 000, alerte dans `outlook.resources.alerts` seulement ; `summary.alerts` et `outlook.alerts` inchangés', async () => {
+    env?.cleanup();
+    env = testEnv();
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    await a.call('methods.importDefinition', { definition: METHOD });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: METHOD.key, fields: { enveloppe_budgetaire: 18000 } });
+    const marie = (await a.call('people.add', { name: 'Marie Durand' })).people.find((p) => p.name === 'Marie Durand')!.id;
+    await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Marie Durand', charge: 8 } });
+    await a.call('items.create', { projectId: alpha.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 10000, montant_engage: 9000 } } as never);
+    await a.call('items.create', { projectId: alpha.id, typeKey: 'ligne_budgetaire', title: 'Matériel', fields: { montant_prevu: 2000, montant_engage: 5000, montant_realise: 6000 } } as never);
+    const without = await a.call('finance.budget', { projectId: alpha.id });
+    expect(without.outlook!.resources!.status).toBe('no_rate');
+    expect('alerts' in without.outlook!.resources!).toBe(false);
+    expect(without.totals.planned).toBe(12000);
+    expect(without.outlook!.totals.forecast).toBe(15000);
+    await a.call('resources.setRate', { personId: marie, amount: 500, currency: '€', unit: 'j' });
+    const s = await a.call('finance.budget', { projectId: alpha.id });
+    const r = s.outlook!.resources!;
+    expect([r.status, r.total!.cost, r.complete]).toEqual(['shown', 4000, 19000]);
+    expect(r.alerts!.map((x) => ({ ...x, message: norm(x.message) }))).toEqual([{ level: 'warning', message: ALERT_19000 }]);
+    expect(s.alerts).toEqual(without.alerts);
+    expect(s.outlook!.alerts).toEqual(without.outlook!.alerts);
+    expect(JSON.stringify([s.alerts, s.outlook!.alerts])).not.toMatch(/Budget complet/);
+  }, 60_000);
+
+  it('non-fuite : sans `resources.setRate` (observateur, responsable limité au projet) ou sans `resources.project` — trois réponses de `finance.budget` égales, trois classeurs égaux, aucun refus inscrit ; avec le droit : l’alerte à la troisième lecture seulement', async () => {
+    const w = await world4b();
+    const accounts = {
+      sam: await w.account('Sam Lecteur', { fromPreset: 'observateur' }),
+      lea: await w.account('Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: w.alpha.id }),
+      seul: await w.account('Budget Seul', BUDGET_SEUL),
+      rose: await w.account('Rose Pilote', { fromPreset: 'responsable-projet' }),
+      admin: w.admin.id,
+    };
+    type Name = keyof typeof accounts;
+    const WITHOUT: Name[] = ['sam', 'lea', 'seul'];
+    const WITH: Name[] = ['rose', 'admin'];
+    const read: Record<string, { budget: BudgetSummary; sheet: unknown[][] }[]> = {};
+    for (const stage of RATE_STAGES) {
+      await w.setRates(stage);
+      for (const name of [...WITHOUT, ...WITH]) {
+        await w.as(accounts[name]);
+        const before = denials(w.a);
+        const b = await w.a.call('finance.budget', { projectId: w.alpha.id });
+        const sheet = await exported(w);
+        expect(denials(w.a), `${name} : aucun refus inscrit`).toBe(before);
+        (read[name] ??= []).push({ budget: b, sheet });
+      }
+    }
+    /* Comptes sans le droit : rien ne distingue les trois lectures. */
+    for (const name of WITHOUT) {
+      const [r1, r2, r3] = read[name]!;
+      expect(r2!.budget, name).toEqual(r1!.budget);
+      expect(r3!.budget, name).toEqual(r1!.budget);
+      expect(r2!.sheet, name).toEqual(r1!.sheet);
+      expect(r3!.sheet, name).toEqual(r1!.sheet);
+      for (const r of [r1!, r2!, r3!]) {
+        expectHiddenResources(r.budget);
+        expect('alerts' in r.budget.outlook!.resources!, name).toBe(false);
+        // Ni le budget complet, ni son alerte, ni un coût, ni un taux — dans la réponse comme dans le classeur.
+        const text = norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet));
+        expect(text, name).not.toMatch(/Budget complet au-delà|Alerte du budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100|2 ?840|1 ?680|1 ?220|1 ?060)(?!\d)/);
+        expect(text, name).toContain('Coût des ressources non montré (droit)');
+      }
+    }
+    /* Comptes avec les deux droits : non calculé, puis 17 100 € sans alerte, puis 19 060 € avec l'alerte. */
+    for (const name of WITH) {
+      const [r1, r2, r3] = read[name]!.map((r) => r.budget.outlook!.resources!);
+      expect([r1!.status, r1!.complete, 'alerts' in r1!], name).toEqual(['no_rate', null, false]);
+      expect([r2!.status, r2!.total!.cost, r2!.complete, r2!.alerts], name).toEqual(['shown', 2100, 17100, []]);
+      expect([r3!.status, r3!.total!.cost, r3!.complete], name).toEqual(['shown', 4060, 19060]);
+      expect(r3!.alerts!.map((x) => ({ ...x, message: norm(x.message) })), name).toEqual([{ level: 'warning', message: ALERT }]);
+      const sheets = read[name]!.map((r) => norm(JSON.stringify(r.sheet)));
+      expect(sheets[0], name).not.toMatch(/Budget complet au-delà/);
+      expect(sheets[1], name).not.toMatch(/Budget complet au-delà/);
+      expect(sheets[2], name).toContain(ALERT);
+      expect(read[name]![2]!.sheet.find((row) => row[0] === 'Alerte du budget complet')!.map((c) => norm(String(c ?? ''))).at(-1)).toBe(ALERT);
+      expect(sheets[2], name).toContain('Somme des coûts finaux estimés des lignes + coût prévu des ressources : 15 000 € + 4 060 € = 19 060 €.');
+    }
+    /* Pour tous les comptes : `summary.alerts` et `outlook.alerts` égaux dans les trois lectures, jamais l'alerte du budget complet. */
+    for (const name of [...WITHOUT, ...WITH]) {
+      const [r1, r2, r3] = read[name]!.map((r) => r.budget);
+      for (const r of [r2!, r3!]) {
+        expect(r.alerts, name).toEqual(r1!.alerts);
+        expect(r.outlook!.alerts, name).toEqual(r1!.outlook!.alerts);
+        const { resources: _r, ...outlook } = r.outlook!;
+        const { resources: _r1, ...outlook1 } = r1!.outlook!;
+        expect({ ...r, outlook }, name).toEqual({ ...r1!, outlook: outlook1 });
+      }
+      expect(JSON.stringify(read[name]!.map((r) => [r.budget.alerts, r.budget.outlook!.alerts])), name).not.toMatch(/Budget complet/);
+    }
+    /* Les comptes sans le droit reçoivent tous le même `outlook.resources`, quel que soit le droit qui manque. */
+    for (const name of WITHOUT) expect(read[name]![2]!.budget.outlook!.resources, name).toEqual(read.sam![0]!.budget.outlook!.resources);
+  }, 240_000);
+
+  it('tableau de bord, point d’avancement et portefeuille : égaux sans taux, sous l’enveloppe et au-delà — même pour l’administrateur', async () => {
+    const w = await world4b();
+    const TODAY = '2026-11-26';
+    const seen: { dashboard: unknown; portfolio: unknown; report: unknown; latest: unknown }[] = [];
+    let n = 0;
+    for (const stage of RATE_STAGES) {
+      await w.setRates(stage);
+      await w.as(w.admin.id);
+      const dash = await (w.a.call('documents.exportDashboard', { projectId: w.alpha.id, today: TODAY, sections: ['budget'], format: 'xlsx', targetPath: join(env!.root, `tdb${++n}.xlsx`) } as never) as Promise<{ path: string }>);
+      const row = (await w.a.call('portfolio.overview', { today: TODAY })).rows.find((r) => r.projectId === w.alpha.id)!;
+      const created = await w.a.call('report.create', { projectId: w.alpha.id, reportDate: `2026-11-2${n}`, weather: 'good', weatherNote: '' } as never);
+      const report = await w.a.call('report.get', { id: created.id });
+      const latest = await w.a.call('report.latest', { projectId: w.alpha.id, sections: ['budget'] });
+      seen.push({ dashboard: sheetOf(dash.path), portfolio: { budget: row.budget, dependencyConflicts: row.dependencyConflicts }, report: { snapshot: report.snapshot, budget: report.budget, baselineId: report.baselineId }, latest: (latest!.context.gaps ?? []).map((g) => g.replace(/\d{2}\/\d{2}\/\d{4}/, 'JJ/MM/AAAA')) });
+    }
+    expect(seen[0]!.report).toMatchObject({ budget: { planned: 12000, committed: 14000, actual: 6000 } });
+    for (const k of ['dashboard', 'portfolio', 'report', 'latest'] as const) {
+      expect(seen[1]![k], k).toEqual(seen[0]![k]);
+      expect(seen[2]![k], k).toEqual(seen[0]![k]);
+    }
+    expect(norm(JSON.stringify(seen))).not.toMatch(/Budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100)(?!\d)/);
+    expect((seen[0]!.latest as string[]).map(norm)).toEqual(['Budget au JJ/MM/AAAA : prévu 12 000 €, commandé 14 000 €, payé 6 000 €']);
+    // Contre-épreuve : au même moment, le budget lu par l'administrateur porte bien l'alerte.
+    expect((await w.a.call('finance.budget', { projectId: w.alpha.id })).outlook!.resources!.alerts).toHaveLength(1);
+  }, 120_000);
+
+  it('lecteur partiel avec le droit des taux : budget complet égal à celui d’un projet qui n’aurait que ses lignes lues (6 000 + 2 840 = 8 840 €), jamais celui du projet entier', async () => {
+    /* Enveloppe 18 000 : le projet entier (19 060) dépasse, les lignes lues (8 840) non → aucune alerte pour ce compte. */
+    for (const [envelope, alerts] of [
+      [18000, []],
+      [8000, ['Budget complet au-delà de l’enveloppe : le budget complet (8 840 €) dépasse « Enveloppe budgétaire » (8 000 €) de 840 €.']],
+    ] as [number, string[]][]) {
+      const w = await world4b(envelope);
+      await w.setRates([355, 305]);
+      const basile = await w.account('Basile Partiel', { permissions: [group('projects'), group('finance'), group('access'), capability('resources.setRate'), object(w.serveurs.id), object(w.materiel.id)] });
+      await w.as(basile);
+      const before = denials(w.a);
+      const s = await w.a.call('finance.budget', { projectId: w.alpha.id });
+      expect(s.lines.map((l) => l.title)).toEqual(['Matériel']);
+      expect(s.outlook!.totals.forecast).toBe(6000);
+      const r = s.outlook!.resources!;
+      expect([r.status, r.total!.cost, r.complete]).toEqual(['shown', 2840, 8840]);
+      expect(r.alerts!.map((x) => norm(x.message)), String(envelope)).toEqual(alerts);
+      expect(norm(r.explanations.find((e) => e.key === 'budget_complete')!.text)).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 6 000 € \+ 2 840 € = 8 840 €\./);
+      // Rien du projet entier : ni 19 060, ni 15 000, ni 4 060, ni 1 220, ni la ligne et l'action cachées.
+      expect(norm(JSON.stringify({ ...s, lines: [] }))).not.toMatch(/(?<!\d)(19 ?060|15 ?000|4 ?060|1 ?220)(?!\d)/);
+      expect(JSON.stringify(s)).not.toMatch(/Licences|Recette/);
+      expect(denials(w.a)).toBe(before);
+      // Même réponse qu'un projet qui n'aurait que la ligne et l'action lues (lu par l'administrateur, sans filtre).
+      await w.as(w.admin.id);
+      for (const it of [w.licences, w.recette]) await w.a.call('items.delete', { id: it.id, rev: (await w.a.call('items.get', { id: it.id })).rev });
+      const alone = (await w.a.call('finance.budget', { projectId: w.alpha.id })).outlook!.resources!;
+      expect(alone).toEqual(r);
+    }
+  }, 120_000);
+});
+
+/** Compte sans le droit (4b) : état `hidden`, aucun montant des ressources ; les totaux des lignes, eux, sont lus. */
+function expectHiddenResources(s: BudgetSummary) {
+  const r = s.outlook!.resources!;
+  expect(r.status).toBe('hidden');
+  expect(r.message).toMatch(/^Coût des ressources non montré \(droit\)/);
+  expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+  for (const n of NAMES) expect(JSON.stringify(s), n).not.toContain(n);
+}
