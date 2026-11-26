@@ -502,7 +502,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
             Nouveau sondage pour cette réunion
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => nav?.navigate({ kind: 'project', projectId, tab: 'surveys' })} data-survey="vers-onglet">
+        <Button size="sm" variant="ghost" onClick={() => nav?.navigate({ kind: 'project', projectId, tab: 'tab:surveys' })} data-survey="vers-onglet">
           Ouvrir l’onglet « Sondages »
         </Button>
       </p>

@@ -207,6 +207,11 @@ describe('SONDAGES-REUNIONS — gardes de source du panneau', () => {
     for (const forbidden of ['castBallot', 'checkUrn', 'recordClosing', 'checkProposal', 'createProposal', 'Proposer comme décision', 'process.env', 'localStorage']) expect(code, forbidden).not.toContain(forbidden);
   });
 
+  it('le bouton vers l’onglet « Sondages » emploie la clé d’un onglet de module (`tab:surveys`)', () => {
+    expect(code).toContain("navigate({ kind: 'project', projectId, tab: 'tab:surveys' })");
+    expect(surveysFeature.projectTabs![0]!.key).toBe('surveys');
+  });
+
   it('réemploi : formulaire, doublon de nom, avertissement d’anonymat, texte du noyau, aide des présents', () => {
     for (const needle of ['AnswerForm', 'sendWithDuplicateChoice', 'AnonymityNotice', 'surveyMinutesText', 'presentRespondents', 'SURVEY_TEMPLATES', 'SURVEYS_SECTION_KEY']) expect(code, needle).toContain(needle);
   });
