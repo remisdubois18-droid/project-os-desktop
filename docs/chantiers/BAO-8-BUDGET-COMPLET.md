@@ -2670,9 +2670,17 @@ produit assemblé de la branche d'intégration.
 - B1 : une ligne lue dont le compte ne lit pas l'historique donne un refus tracé, pas une liste vide. Aucune décision à blanc par
   élément n'est exposée (cherchée : `access.myPermissions`, `access.effective`, `decisionFor`, onglet d'historique d'un élément,
   `checkServiceWrite`) ; choix 2 de la coordination : l'aide attrape `FORBIDDEN` ligne par ligne, la ligne est montrée à l'état présent
-  avec sa phrase, l'export ne casse jamais ; limite dite : un refus inscrit par ligne lue sans historique, à chaque lecture. Constat,
+  avec sa phrase, l'export ne casse jamais ; limite dite : un refus inscrit par ligne lue sans historique, à chaque lecture (recalé
+  ensuite : au plus un par ligne et par minute, entrée suivante). Constat,
   points 2 et 6, essai (v) et mutations (82), (82b), (86) recalés. R1 : historique de l'écran vidé à tout changement de compte, d'aperçu
   ou de ligne, mutation (87) ; R2 à R6 faits. Mutations de la relance : (76) à (87), avec (82b). *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-26 — coordination, moment A de D-271 : contre-relecture de la relance 1 de 4d (« conforme avec réserves », B1 levé ; tête `a2c4106ad`)
+
+- R-A : « au plus un refus inscrit par ligne lue sans historique et par minute ; la première lecture en inscrit exactement un » (refus identique non réinscrit pendant 60 secondes) remplace « un refus par ligne et par lecture » aux
+  points 2 et 6, à l'essai (v) (+1 puis +0) et au registre. R-B : l'avis `access_denial` ne vide plus l'historique gardé par l'écran ;
+  essai « un appel par ligne, pas deux », mutation (88). Écart voulu avec la règle d'abstention de l'écran dit, avec sa raison ; bruit au
+  Journal renvoyé à « équipe et droits » (D-259). *(Orchestrateur, moment A, D-271.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
@@ -4201,8 +4209,9 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   ligne **sans** `projectId` (point 6). L'essai de m1 est écrit pour ce comportement final. *(Orchestrateur, moment A, D-271.)*
 - **Essai** (`bao8-espace-depassements-droits`) : export avec `overrunHistory: true` par (a) un compte à historique sous condition : le
   fichier contient le passé des **seules lignes à historique lu** ; les autres lignes lues sont à l'état présent avec la phrase de ligne,
-  **aucun geste passé d'elles** (relecture R2) ; un refus inscrit par ligne lue sans historique (point 6, limite) ; l'export **ne casse
-  pas** ; (b) un compte sans historique : des refus tracés, un par ligne (légitimes : il a demandé ce qu'il ne lit pas), fichier écrit à
+  **aucun geste passé d'elles** (relecture R2) ; au plus un refus inscrit par ligne lue sans historique et par minute ; la première lecture en inscrit exactement un (point 6, limite) ;
+  l'export **ne casse pas** ; (b) un compte sans historique : des refus tracés, au plus un par ligne et par minute (légitimes : il a
+  demandé ce qu'il ne lit pas), fichier écrit à
   l'état présent seulement ; **jamais un geste passé**. *(Orchestrateur, moment A, D-271.)*
 - **Mutations à tuer** : (76) l'export lit `history.list` **avec** `projectId` (le compte sous condition est refusé en entier) ; (77)
   l'export lit l'historique d'une ligne absente de `finance.budget`. *(Orchestrateur, moment A, D-271.)*
@@ -4230,14 +4239,18 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   (`ChangeNotice` d'une ligne du budget) relit l'historique de cette seule ligne ; un budget relu sans changement de ligne ne relit rien ;
   un bouton « Actualiser » (texte, choix de la coordination) relit tout. `BudgetOverrunSection.tsx` : la requête de l'historique ne
   dépend plus de `summary` (l. 137-141). *(Orchestrateur, moment A, D-271.)*
-- **L'historique gardé par l'écran est lié au compte et à l'aperçu** (relecture R1) : tout avis `access_*` ou `workspace`, tout changement
-  de compte sur le poste, et toute ligne sortie de `finance.budget` le **vident** (et le dépassement de cette ligne n'est plus montré) ; il
+- **L'historique gardé par l'écran est lié au compte et à l'aperçu** (relecture R1) : tout avis `access_*` **sauf `access_denial`**, ou
+  `workspace`, tout changement de compte sur le poste (relecture R-B : chaque refus inscrit émet lui-même un avis `access_denial`,
+  `recordDenial` → `record`, `src/backend/workspace/session.ts` l. 467 ; un refus ne change aucun droit, et le vider ferait relire la
+  section sans fin ; changement de compte et changements de rôles restent couverts), et toute ligne sortie de `finance.budget` le **vident** (et le dépassement de cette ligne n'est plus montré) ; il
   est relu ensuite sous le compte et l'aperçu nouveaux. Essai d'écran : Marie (historique lu) ouvre la section ; le poste passe à Paul
   (sans historique) : Paul ne voit **rien** de ce que Marie avait lu (ni geste, ni date, ni auteur) ; mutation (87) : historique gardé
   après un changement de compte. *(Orchestrateur, moment A, D-271.)*
 - Essai d'écran du **nombre d'appels** : ouverture → un appel (une page) par ligne lue ; budget relu sans changement → zéro ; une ligne
-  modifiée → les seuls appels de cette ligne ; « Actualiser » → un par ligne ; fermer puis rouvrir → un par ligne ; mutation (80) :
-  relecture de tout à chaque budget relu. *(Orchestrateur, moment A, D-271.)*
+  modifiée → les seuls appels de cette ligne ; « Actualiser » → un par ligne ; fermer puis rouvrir → un par ligne ; compte avec une
+  ligne refusée (lue sans historique) : ouverture → un appel par ligne, **pas deux** (l'avis `access_denial` du refus ne relance pas la
+  lecture) ; mutation (80) : relecture de tout à chaque budget relu ; mutation (88) : avis `access_denial` qui vide l'historique (la
+  ligne refusée est relue). *(Orchestrateur, moment A, D-271.)*
 
 ### 6. Réponse 20 (D25 d) : dépassements passés des lignes dont le compte lit l'historique
 
@@ -4251,20 +4264,27 @@ numéro de ligne cité y a été vérifié. *(Orchestrateur, moment A, D-271.)*
   l'historique, un **refus** (`FORBIDDEN`, une trace au Journal). L'aide (`readOverrunHistory`, écran et serveur) **attrape ce refus ligne
   par ligne** (seulement `FORBIDDEN` ; toute autre erreur remonte) et montre la ligne à l'état présent avec « Historique de cette ligne
   non lu par votre compte. » (texte, choix de la coordination ; son propre droit, rien d'une autre ligne) ; **l'export ne casse jamais**
-  pour ce refus (les lignes refusées à l'état présent). **Limite dite franchement** : **un refus inscrit au Journal par ligne lue sans
-  historique, à chaque lecture** (ouverture de la section, « Actualiser », export) ; aucun appel sous `no`, aucun appel avec `projectId`. *(Orchestrateur, moment A, D-271.)*
+  pour ce refus (les lignes refusées à l'état présent). **Limite dite franchement** : **au plus un refus inscrit par ligne lue sans historique et par minute ; la première lecture en inscrit exactement un** (un refus identique — même compte, même méthode, même ligne — n'est pas réinscrit
+  pendant 60 secondes : `DENIAL_REPEAT_MS`, `src/backend/modules/access/service.ts` l. 183 ; `recordDenial` l. 1400-1404) ; aucun appel
+  sous `no`, aucun appel avec `projectId`. *(Orchestrateur, moment A, D-271.)*
+- **Écart voulu avec la règle de l'écran** : `src/renderer/components/permissions.ts` (l. 8-10 et l. 90) demande de s'abstenir plutôt que
+  d'inscrire un refus quand le droit est partiel ; cette lecture s'en écarte en connaissance de cause : la réponse 20 du propriétaire
+  demande le passé des lignes dont le compte lit l'historique, aucune décision à blanc par élément n'existe pour s'en abstenir ligne
+  par ligne, et les refus inscrits sont légitimes et ne viennent que d'une demande de l'utilisateur (ouvrir la section, « Actualiser »,
+  exporter) ; le bruit au Journal est renvoyé au sujet « équipe et droits » (D-259). *(Orchestrateur, moment A, D-271.)*
 - **Export** : le bouton demande `overrunHistory` sous un aperçu `yes` ou `partial` ; le serveur lit de même, ligne par ligne, par l'API,
-  sous les droits du compte. Un compte sans historique qui force la demande reçoit des refus tracés, un par ligne (légitimes), et un
-  fichier à l'état présent ; jamais un geste passé (essai (b) du point 2). *(Orchestrateur, moment A, D-271.)*
-- **Charge** : un appel (souvent une page) par ligne lue, à l'ouverture seulement (point 5), et à l'export ; et autant de refus inscrits
-  que de lignes lues sans historique (limite ci-dessus). *(Orchestrateur, moment A, D-271.)*
+  sous les droits du compte. Un compte sans historique qui force la demande reçoit des refus tracés, au plus un par ligne et par minute
+  (légitimes), et un fichier à l'état présent ; jamais un geste passé (essai (b) du point 2). *(Orchestrateur, moment A, D-271.)*
+- **Charge** : un appel (souvent une page) par ligne lue, à l'ouverture seulement (point 5), et à l'export ; et, par minute, au plus
+  autant de refus inscrits que de lignes lues sans historique (limite ci-dessus). *(Orchestrateur, moment A, D-271.)*
 - **Essais de droits** (`bao8-espace-depassements-droits`, projet en équipe) : (i) **lecteur par type** (lignes budgétaires et leur
   historique, sans les frais) : dépassements passés de ses lignes, rien des frais ; (ii) **lecteur par élément** (une ligne et son
   historique) : celle-là seule ; (iii) **ligne non lue** : ni ligne, ni geste, ni nombre, aucun appel pour elle ; (iv) **compte sans
   historique** : aperçu `no`, aucun appel, état présent ; (v) **ligne lue sans historique** : état présent et la phrase de la ligne ;
-  **exactement un** refus inscrit par ligne lue sans historique et par lecture (nombre d'`access_denial` compté par l'essai) ; les autres
+  nombre d'`access_denial` compté par l'essai : **+1** par ligne lue sans historique à la première lecture, **+0** à une relecture
+  immédiate (écran puis export, dans la même minute) ; les autres
   lignes lues normalement ; aucun geste passé de la ligne refusée ; (vi) **export forcé** par (i), (ii) et (iv) : (i) et (ii) comme
-  l'écran (l'export ne casse pas), (iv) refus tracés un par ligne et fichier à l'état présent, jamais un geste passé ;
+  l'écran (l'export ne casse pas), (iv) refus tracés, au plus un par ligne et par minute, et fichier à l'état présent, jamais un geste passé ;
   (vii) compte qui lit tout : résultat égal à la lecture avec `projectId` (aucun événement de moins). *(Orchestrateur, moment A, D-271.)*
 - **Mutations** : (81) aperçu `partial` traité comme `no` (rien de passé pour le lecteur par type) ; (82) refus d'une ligne non
   attrapé (la lecture ou l'export s'arrête à la première ligne sans historique) ; (82b) appel avec `projectId` sous `partial` (toutes les
