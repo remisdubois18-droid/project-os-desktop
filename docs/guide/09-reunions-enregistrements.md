@@ -656,3 +656,58 @@ Limites :
 - un fichier n’est refusé au second import que tant que sa réponse est dans le sondage : si vous retirez ou remplacez cette
   réponse, le même fichier peut être importé de nouveau ;
 - un double clic sur un fichier de questionnaire ne l’ouvre pas dans l’application : passez par le bouton.
+
+### Sondage d’une réunion
+
+Dans l’écran d’une réunion, le panneau **Sondages de la réunion** rattache un sondage à cette réunion et porte sa synthèse dans
+le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
+
+1. **Nouveau sondage pour cette réunion** : choisissez un modèle et un mode (nominatif ou anonyme). Le sondage est créé en
+   brouillon, rattaché à la réunion. Le questionnaire se règle, s’ouvre et se clôt dans l’onglet **Sondages** du projet
+   (bouton **Ouvrir l’onglet « Sondages »**) : rien de cela n’est refait dans le panneau.
+2. **Sondage nominatif ouvert** : les participants notés **présents** sont proposés. Pour chacun, le panneau dit « a répondu »
+   ou « pas encore », et **Saisir sa réponse** ouvre le questionnaire sous son nom ; **Saisir une réponse sous un autre nom**
+   reste possible. Cette liste n’est montrée qu’à qui peut lire les réponses une à une, c’est-à-dire à qui peut modifier le
+   projet.
+3. **Sondage anonyme** : le panneau ne montre **aucun nom**, aucune liste de présents et aucun décompte. Rien ne rapproche la
+   liste des présents et les bulletins ; l’urne, la recopie d’un bulletin et la clôture se font dans l’onglet **Sondages**,
+   sur le poste de l’urne.
+4. **Sondage clos** : **Ajouter la synthèse au compte rendu**. Le bouton n’existe que si le brouillon du compte rendu a été
+   généré et si vous pouvez l’enregistrer ; pour un sondage nominatif, il faut aussi pouvoir lire les réponses une à une. Une
+   fenêtre montre le **texte exact** qui sera ajouté, avec un avertissement ; rien n’est écrit tant que vous n’avez pas
+   confirmé. Le texte entre dans une section **Sondages**, à la fin du brouillon ; vous le corrigez ensuite comme toute autre
+   section, avant de publier.
+
+Ce que le texte contient :
+
+- le nombre de réponses reçues, puis, par question, les effectifs, les parts, la moyenne et les options les plus choisies ;
+- **sondage nominatif** : chaque commentaire tel qu’il a été écrit, **avec le nom de son auteur**. Les notes et les choix
+  restent des effectifs, sans nom. Les résultats réels sont montrés quel que soit le nombre de réponses ;
+- **sondage anonyme** : chaque commentaire tel qu’il a été écrit, **sans nom**, et seulement à partir de 5 réponses (ou du
+  seuil du sondage), pour le sondage comme pour chaque question. En dessous, le compte rendu porte une seule phrase et aucun
+  chiffre.
+
+Le compte rendu donne le résultat ; il n’écrit **aucune décision** ni aucune proposition. Une décision reste à saisir par une
+personne.
+
+Limites :
+
+- **le compte rendu sort plus loin que l’onglet « Sondages »**. Dès le brouillon, il est remis tel quel aux invités de la
+  réunion ; une fois publié, il sort aussi en Word, en page web, par courriel et avec le fichier du projet. Les textes des
+  commentaires en font partie — avec le nom de leur auteur pour un sondage nominatif. Relisez l’aperçu avant de confirmer ;
+- un commentaire anonyme peut révéler son auteur par ce qu’il dit, et une réponse unanime dit ce que chacun a répondu : les
+  limites de l’anonymat écrites plus haut valent aussi dans le compte rendu ;
+- le texte ajouté est une **photo** : sa première ligne porte la date de l’ajout, et il ne suit pas le sondage. Si un sondage nominatif
+  est rouvert puis clos de nouveau, ajoutez sa synthèse une seconde fois et retirez l’ancienne à la main ;
+- ajouter deux fois la même synthèse l’écrit deux fois : retirez le doublon dans le brouillon ;
+- **Régénérer à partir de la réunion** garde la section « Sondages » telle quelle, corrections comprises ; pour la retirer,
+  videz son texte ;
+- si le brouillon a été modifié par quelqu’un d’autre entre l’aperçu et la confirmation, le panneau le relit et refait
+  l’ajout une fois ; s’il change encore, un message vous demande de recommencer ;
+- un sondage ne se rattache à une réunion qu’à sa création, depuis ce panneau ; la copie d’un sondage n’est rattachée à
+  aucune réunion ;
+- qui ne peut pas lire la réunion voit le sondage dans l’onglet « Sondages », sans rien savoir de la réunion ; si la réunion
+  est supprimée, le sondage reste dans l’onglet « Sondages », sans mention de la réunion ;
+- le panneau ouvre l’onglet « Sondages », pas directement le sondage choisi ;
+- aucun rappel de sondage à clore, aucun export PDF du compte rendu, aucune réponse d’un compte depuis un autre poste : ces
+  fonctions ne font pas partie de cette version.
