@@ -9,6 +9,7 @@ import type { Survey, SurveyListEntry } from '../../src/core/contracts/api/surve
 import { INSUFFICIENT_MESSAGE, anonymousSummary, answersByQuestion, fromTemplate, summarize, validateQuestionnaire } from '../../src/core/surveys';
 import panelSource from '../../src/renderer/features/surveys/MeetingSurveysPanel.tsx?raw';
 import indexSource from '../../src/renderer/features/surveys/index.tsx?raw';
+import tabSource from '../../src/renderer/features/surveys/SurveysTab.tsx?raw';
 
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
@@ -19,6 +20,9 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
 }));
 
 const panel = await import('../../src/renderer/features/surveys/MeetingSurveysPanel');
+const tab = await import('../../src/renderer/features/surveys/SurveysTab');
+const messages = await import('../../src/renderer/features/surveys/messages');
+const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { surveysFeature } = await import('../../src/renderer/features/surveys');
 const { meetingPanels } = await import('../../src/renderer/features/registry');
 
@@ -124,10 +128,14 @@ describe('SONDAGES-REUNIONS — bouton « Ajouter la synthèse au compte rendu �
     for (const html of [ready, noDraft]) expect(html).not.toMatch(/Proposer comme décision|décision/i);
   });
 
-  it('avertissement de l’aperçu : invités dès le brouillon, Word, page web, courriel, textes des commentaires ; nom de l’auteur pour un nominatif', () => {
+  it('avertissement de l’aperçu (relance 1, point 8) : rien aux invités avant la publication ; Word, page web, courriel, textes des commentaires ; nom de l’auteur pour un nominatif', () => {
     for (const mode of ['named', 'anonymous'] as const) {
       const text = panel.minutesWarning(mode);
-      for (const needle of ['dès le brouillon', 'invités', 'Word', 'page web', 'courriel', 'commentaires', 'corriger']) expect(text, `${mode} ${needle}`).toContain(needle);
+      expect(text.startsWith('Ce texte entrera dans le compte rendu de la réunion. Tant que la section « Sondages » est dans le brouillon, les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word, en page web et par courriel.'), mode).toBe(true);
+      for (const needle of ['commentaires', 'corriger']) expect(text, `${mode} ${needle}`).toContain(needle);
+      // L'ancienne règle (« remis tel quel aux invités dès le brouillon ») n'est plus dite.
+      expect(text, mode).not.toContain('dès le brouillon');
+      expect(text, mode).not.toContain('remis tel quel');
     }
     expect(panel.minutesWarning('named')).toContain('avec le nom de leur auteur');
     expect(panel.minutesWarning('anonymous')).toContain('sans nom');
@@ -192,9 +200,10 @@ describe('SONDAGES-REUNIONS — gardes de source du panneau', () => {
       expect(code, method).toContain(`callIfAllowed('${method}'`);
       expect(code, method).not.toMatch(new RegExp(`(?<!callIfAllowed)\\bcall\\('${method.replace('.', '\\.')}'`));
     }
-    // Les seules écritures : créer un sondage rattaché, poser une réponse nominative, enregistrer le brouillon.
+    // La seule écriture du panneau lui-même : enregistrer le brouillon. Créer un sondage et poser une réponse passent par les
+    // formes de l'onglet « Sondages » (relance 1, B2).
     const direct = [...code.matchAll(/(?<![A-Za-z])call\('([a-zA-Z.]+)'/g)].map((m) => m[1]).sort();
-    expect([...new Set(direct)]).toEqual(['meetings.saveMinutesDraft', 'survey.answer', 'survey.create']);
+    expect([...new Set(direct)]).toEqual(['meetings.saveMinutesDraft']);
     // Le rendu statique n'a déclenché aucun appel.
     expect(calls).toEqual([]);
   });
@@ -213,6 +222,64 @@ describe('SONDAGES-REUNIONS — gardes de source du panneau', () => {
   });
 
   it('réemploi : formulaire, doublon de nom, avertissement d’anonymat, texte du noyau, aide des présents', () => {
-    for (const needle of ['AnswerForm', 'sendWithDuplicateChoice', 'AnonymityNotice', 'surveyMinutesText', 'presentRespondents', 'SURVEY_TEMPLATES', 'SURVEYS_SECTION_KEY']) expect(code, needle).toContain(needle);
+    for (const needle of ['NewSurveyDialog', 'EntryForm', 'surveyMinutesText', 'presentRespondents', 'SURVEYS_SECTION_KEY']) expect(code, needle).toContain(needle);
+  });
+});
+
+describe('SONDAGES-REUNIONS, relance 1 (B2) — une seule forme des fenêtres', () => {
+  const q = validateQuestionnaire(fromTemplate('satisfaction'));
+  if (!q.ok) throw new Error('modèle invalide');
+  const loaded = { ...entry({}), intro: '', info: '', questions: q.questionnaire.questions, layout: null, threshold: 5, urn: 'none', responses: null, uncounted: null, uncountedRaw: false, closingUndone: false, station: null, createdAt: '', createdBy: '', updatedBy: '' } as unknown as Survey;
+  const FROZEN = 'Le mode est figé à l’ouverture du sondage.';
+
+  it('« Nouveau sondage pour cette réunion » est la fenêtre de l’onglet « Sondages » : même contenu, plus le titre et la note', () => {
+    const own = renderToStaticMarkup(createElement(panel.MeetingNewSurveyDialog, { projectId: 'p1', meetingId: 'm1', onClose: noop, onCreated: noop }));
+    const shared = renderToStaticMarkup(createElement(tab.NewSurveyDialog, { projectId: 'p1', onClose: noop, onCreated: noop }));
+    expect(shared).toContain(FROZEN);
+    expect(own).toContain(FROZEN);
+    expect(own).toContain('Nouveau sondage pour cette réunion');
+    expect(own).toContain(panel.TAB_NOTE);
+    // Sans les propriétés facultatives : la fenêtre de l'onglet, sans note, sous son titre.
+    expect(shared).not.toContain(panel.TAB_NOTE);
+    expect(shared).not.toContain('pour cette réunion');
+    // Aux identifiants générés près, la fenêtre du panneau est celle de l'onglet avec son titre et sa note.
+    const flat = (html: string) => html.replace(/(id|for|name|aria-labelledby|aria-describedby)="[^"]*"/g, '$1').replace(/style="[^"]*"/g, '');
+    const withoutExtras = flat(own).replace('Nouveau sondage pour cette réunion', 'Nouveau sondage').replace(`<p class="small muted" role="note">${panel.TAB_NOTE}</p>`, '');
+    expect(withoutExtras).toBe(flat(shared));
+  });
+
+  it('« Saisir une réponse » est le formulaire de l’onglet « Sondages », avec le nom du présent au départ', () => {
+    const within = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(ToastProvider, null, node));
+    const own = within(createElement(panel.MeetingEntryBody, { survey: loaded, present: PRESENTS[1]!, onRecorded: noop }));
+    const shared = within(createElement(tab.EntryForm, { survey: loaded, onRecorded: noop }));
+    expect(own).toContain('value="Bo Présent"');
+    expect(shared).toContain('value=""');
+    expect(shared).not.toContain('Bo Présent');
+    for (const html of [own, shared]) {
+      expect(html).toContain('data-survey="saisie"');
+      expect(html).toContain(messages.NAMED_ENTRY_NOTE);
+      expect(html).toContain('Enregistrer cette réponse');
+    }
+    // Sous un autre nom : formulaire vide, exactement celui de l'onglet.
+    const flat = (html: string) => html.replace(/(id|for|name|aria-labelledby|aria-describedby)="[^"]*"/g, '$1');
+    expect(flat(within(createElement(panel.MeetingEntryBody, { survey: loaded, present: null, onRecorded: noop })))).toBe(flat(shared));
+  });
+
+  it('gardes de source : le panneau n’a plus ses copies ; l’onglet n’a gagné que deux `export` et des propriétés facultatives', () => {
+    for (const gone of ['NewMeetingSurveyDialog', 'PresentEntryDialog', 'SURVEY_TEMPLATES', 'fromTemplate', 'checkAnswers', 'sendWithDuplicateChoice', "call('survey.create'", "call('survey.answer'", 'AnswerForm']) expect(code, gone).not.toContain(gone);
+    expect(code).toMatch(/import \{[^}]*\bEntryForm\b[^}]*\bNewSurveyDialog\b[^}]*\} from '\.\/SurveysTab'/);
+    const tabCode = stripComments(tabSource);
+    expect(tabCode).toContain('export function NewSurveyDialog(');
+    expect(tabCode).toContain('export function EntryForm(');
+    // Le compte relié du présent n'est transmis que par l'aide pure du noyau, sur le nom saisi.
+    expect(tabCode).toContain('respondentAccountFor(start, name)');
+    expect(tabCode).toMatch(/call\('survey\.answer', \{ surveyId: survey\.id, respondentName: name, \.\.\.\(accountId \? \{ respondentAccountId: accountId \} : \{\}\), answers: checked\.values/);
+    // `reset()` remet le nom de départ (vide dans l'onglet).
+    expect(tabCode).toContain("setName(start?.name ?? '');");
+    // La création rattachée ne part que si une réunion est donnée.
+    expect(tabCode).toContain('...(meetingId ? { meetingId } : {})');
+    // L'onglet lui-même n'emploie aucune des propriétés facultatives.
+    expect(tabCode).toContain('<EntryForm survey={survey} onRecorded={() => detail.reload()} />');
+    expect(tabCode).not.toMatch(/<NewSurveyDialog[^>]*(meetingId|title|note)=/);
   });
 });

@@ -13,6 +13,15 @@ export interface PresentRespondent {
   answered: boolean;
 }
 
+/**
+ * Compte relié à transmettre avec une réponse saisie à partir d'un répondant proposé (`start`) : le sien, **seulement si le nom
+ * saisi est resté le sien** (règle unique des noms) ; sinon aucun — la réponse d'une autre personne ne porte jamais ce compte.
+ */
+export function respondentAccountFor(start: { name: string; accountId: string | null } | null | undefined, typedName: string): string | null {
+  if (!start || start.accountId === null || start.name.trim() === '') return null;
+  return sameName(start.name, typedName) ? start.accountId : null;
+}
+
 export function presentRespondents(
   participants: readonly { name: string; attendance: string; accountId?: string | null }[],
   responses: readonly { respondentName: string; respondentAccountId?: string | null }[],
