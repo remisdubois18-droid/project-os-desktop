@@ -866,3 +866,7 @@ lancées.
   cette raison voulue : il n'est pas modifié par BAO-8 (demande au coordinateur). *(Orchestrateur, moment A, D-271.)*
 
 2026-11-25 — **Annonce d'ORCH (P-6) : attentes d'un essai de ce chantier alignées par la coordination à l'intégration** (D-271, réponses 9 à 11 ; demande BAO-8-D21) : `tests/unit/bao-7-depuis.test.ts` (l. 94) ; la ligne d'écart du budget d'un point de suivi dit désormais « prévu …, commandé …, payé … » (passage CH-225 de BAO-8). Seules ces attentes changent (mots), aucun calcul ni aucun autre essai. *(Orchestrateur, D-271.)*
+- 2026-11-26 — **annonce P-6 (D-271, moment A, reprise de la seconde moitié du portefeuille de BAO-8, ORCH)** : passage borné **CH-169**
+  de BAO-8 sur `src/renderer/features/portfolio/IndicatorsPanel.tsx`, cellule du budget seulement (l. 245-259 sur `77a8e639d`) : une
+  marque « Dépassement à expliquer » ou « Dépassement du commandé » (classe `portfolio-flag-warning`) d'après `PortfolioBudget.paidOverrunKind`,
+  et la même mention dans le libellé lu (l. 249) ; rien d'autre, aucune ligne de votre colonne « Météo ». *(Orchestrateur, moment A, D-271.)*
