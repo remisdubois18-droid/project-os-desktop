@@ -43,6 +43,14 @@ export interface BudgetTypeConfig {
   overrunCauseField?: string | undefined;
   /** BAO-8, relance 1 de 4a (D-271) : « Cause du dépassement obligatoire » ; absente : facultative. */
   overrunCauseRequired?: boolean | undefined;
+  /** BAO-8, sous-étape 4c (D-269, D-270) : champ `date` « Fin de la ligne » ; la ligne couvre les années civiles de sa date à sa fin ; absent, vide ou avant le début : une seule année. */
+  endDateField?: string | undefined;
+  /**
+   * BAO-8, sous-étape 4c (D-269, D-270) : champ `text` « Répartition prévue » de la ligne, liste « année : montant » (ex.
+   * « 2026 : 8000 ; 2027 : 1000 »), facultative et modifiable, lue sous le seul droit de la ligne ; le prévu non couvert va
+   * dans « Non réparti » ; une liste illisible n'est pas devinée.
+   */
+  plannedSplitField?: string | undefined;
 }
 
 /**
@@ -185,18 +193,57 @@ export interface BudgetLine {
   forecastVariance?: number | null;
   /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
   linked?: BudgetLinkedAmounts;
+  /*
+   * BAO-8, sous-étape 4c (D-269, D-270) : plusieurs années, répartition prévue, réel par année ; remplis par `computeBudget`
+   * à partir de la sous-étape 4c-2, absents avant. Aucun n'entre dans les totaux de la ligne ni du projet.
+   */
+  /** Fin de la ligne (`endDateField`, AAAA-MM-JJ) et son année civile ; `null` sans fin ou fin avant le début (une seule année). */
+  endDate?: string | null;
+  endYear?: number | null;
+  /** Prévu par année lu dans la répartition (`plannedSplitField`), années croissantes ; vide sans répartition lisible. */
+  plannedByYear?: { year: number; amount: number }[];
+  /** « Non réparti » : prévu d'une ligne sur plusieurs années non couvert par sa répartition, jamais négatif ; `null` pour une ligne d'une seule année ou si le type ne suit pas le prévu. */
+  plannedUnallocated?: number | null;
+  /** `unreadable` : répartition illisible (tout le prévu « Non réparti ») ; `over_planned` : répartition supérieure au prévu (« Non réparti » à 0, écart dit). */
+  plannedSplitIssue?: 'unreadable' | 'over_planned' | null;
+  /**
+   * Payé et commandé par année ; `year: null` = « année non connue ». Une commande compte à l'année de sa `date`, une facture
+   * au payé de l'année de sa `paidDate` (même hors des années de la ligne) ; une facture sans date de paiement n'entre dans
+   * aucun payé par année et n'ajoute rien au commandé par année, qui vient des seules commandes. Le reste non couvert par une
+   * pièce datée va dans l'année de la ligne si elle n'a qu'une année, sinon en « année non connue ».
+   */
+  actualByYear?: { year: number | null; amount: number }[];
+  committedByYear?: { year: number | null; amount: number }[];
+  /** Pièces datées supérieures au payé ou au commandé saisis sur la ligne : montrées à leurs années, écart dit, reste non daté à 0. */
+  datedOverLine?: boolean;
+}
+
+/**
+ * BAO-8, sous-étape 4c (D-269, D-270 ; forme demandée à BAO-10, demande BAO-8-D15) : pièce liée à une ligne (paramètre
+ * `extra`). Seul `itemId` est obligatoire ; une pièce sans `date` ni `paidDate` n'est pas datée (comme avant 4c).
+ * `kind` : commande ou facture ; `amount` : montant de la pièce ; `date` : date de la commande (AAAA-MM-JJ), qui donne
+ * l'année de son commandé (pour une facture, l'année vient de `paidDate` seulement) ; `paidDate` : date de paiement d'une
+ * facture (AAAA-MM-JJ), qui donne l'année de son payé, même hors des années de la ligne ; `null` : facture pas encore
+ * payée — elle n'entre dans aucun payé par année et n'ajoute rien au commandé par année, qui vient des seules commandes.
+ */
+export interface BudgetLinkedSource {
+  itemId: string;
+  kind?: 'order' | 'invoice';
+  amount?: number;
+  date?: string | null;
+  paidDate?: string | null;
 }
 
 /** BAO-8 (demande BAO-10-1) : montants d'une ligne venus d'ailleurs (pièces liées), montrés à côté de la ligne. */
 export interface BudgetLinkedAmounts {
   committed: number | null;
   actual: number | null;
-  sources: { itemId: string }[];
+  sources: BudgetLinkedSource[];
 }
 
 /** BAO-8 (demande BAO-10-1) : dernier paramètre facultatif de `computeBudget`, clé = identifiant de la ligne. */
 export interface BudgetExtra {
-  lines?: Record<string, { committed?: number; actual?: number; sources: { itemId: string }[] }>;
+  lines?: Record<string, { committed?: number; actual?: number; sources: BudgetLinkedSource[] }>;
 }
 
 /** BAO-8 : montants de prévision d'un ensemble de lignes non annulées (projet, année ou nature). */
@@ -214,6 +261,13 @@ export interface BudgetOutlookGroup extends BudgetOutlookAmounts {
   label: string;
   count: number;
   totals: BudgetAmounts;
+  /**
+   * BAO-8, sous-étape 4c (D-269, D-270) : genre d'une rangée « Par année » — `year` : une année civile ; `unallocated` :
+   * « Non réparti » (prévu des lignes sur plusieurs années non couvert par leur répartition) ; `unknown_year` : « année non
+   * connue » (payé et commandé des lignes sur plusieurs années non couverts par une pièce datée). Absent : rangée par nature,
+   * rangée « Sans année » (ligne sans date, inchangée), ou résumé d'avant 4c.
+   */
+  kind?: 'year' | 'unallocated' | 'unknown_year';
 }
 
 /** BAO-8 : alerte de prévision, au niveau du projet seulement (jamais d'élément cité). */
@@ -256,8 +310,22 @@ export interface BudgetOutlookResources {
   total: BudgetResourceAmounts | null;
   /** Coût restant des ressources : éléments non terminés seulement. */
   remaining: BudgetResourceAmounts | null;
-  /** Budget complet = total prévu des lignes + coût prévu des ressources, montré à part ; `null` s'il n'est pas calculé. */
+  /**
+   * Budget complet (D-269, D-270 ; BAO-8, sous-étape 4b) = somme des coûts finaux estimés des lignes comptées
+   * (`BudgetOutlook.totals.forecast`, sur les lignes du budget que le compte lit) + coût prévu des ressources (`total.cost`),
+   * montré à part. Sens changé à la sous-étape 4b (avant : total prévu des lignes + coût prévu des ressources). Calculé à
+   * l'état `shown`, même quand aucun type ne suit le prévu (la somme des coûts finaux estimés est toujours un nombre) ;
+   * `null` hors de l'état `shown`.
+   */
   complete: number | null;
+  /**
+   * BAO-8, sous-étape 4b (D-269, D-270) : alertes du budget complet, au niveau du projet (aucun élément cité) : « Budget
+   * complet au-delà de l’enveloppe » quand `complete` dépasse l'enveloppe du projet (`BudgetSummary.envelope`) ; égal ou
+   * enveloppe vide : aucune. Présent (liste, vide sans dépassement) à l'état `shown` seulement ; absent dans tous les autres
+   * états, pour qu'un compte sans le droit des ressources ou des taux reçoive la même réponse quel que soit le coût. Jamais
+   * recopiées dans `BudgetOutlook.alerts` ni dans `BudgetSummary.alerts`.
+   */
+  alerts?: BudgetOutlookAlert[];
   /** Réalisé valorisé (temps passés × taux) : `null` tant qu'aucune source ne le rend (demande BAO-8-D8). */
   valuedActual: { value: number | null; message: string };
   explanations: BudgetExplanation[];
@@ -457,10 +525,12 @@ export const financeParams = {
    * tous les risques) **sous les droits du compte** : le fichier ne contient que ce que le compte lit. Un seul document
    * pour les deux formats ; dans le classeur, un montant est un nombre au format de la devise du budget, une date une date,
    * un texte reste du texte (D-267, réponse 2). Lecture seule : rien n'est écrit dans l'espace ; jamais captée.
-   * Étape 4d (D-271, réponse 14) : tableau « Dépassements » ; `overrunHistory` vrai : le serveur relit aussi l'historique de
-   * chaque ligne du budget (`history.list`, **sous les droits du compte**) pour y écrire les dépassements passés, leurs
-   * gestes et leurs dates ; absent : l'état présent seulement. L'écran ne le demande que si l'aperçu du droit de lire
-   * l'historique est acquis sans condition.
+   * Étape 4d (D-271, réponses 14 et 20) : tableau « Dépassements » ; `overrunHistory` vrai : le serveur relit aussi
+   * l'historique de chaque ligne rendue par `finance.budget`, ligne par ligne (`history.list`, **sous les droits du compte**),
+   * pour y écrire les dépassements passés, leurs gestes et leurs dates ; une ligne dont le compte ne lit pas l'historique
+   * reste à l'état présent, avec sa phrase, et l'export continue ; toute autre erreur l'arrête ; absent : l'état présent
+   * seulement. L'écran le demande si l'aperçu du droit de lire l'historique est « oui » ou « selon l'élément » (`yes` ou
+   * `partial`), jamais à « non ».
    */
   'finance.exportBudget': z.strictObject({
     projectId: idSchema,
