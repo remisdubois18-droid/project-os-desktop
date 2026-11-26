@@ -649,3 +649,77 @@ BAO-9, déjà rangé)** ; le nôtre à 40 vient donc en dernier (essai `bao9-pan
   pour un sondage ouvert ; V4 bouton nominatif sans le droit de lire les réponses ; V5 réponses transmises pour un anonyme ;
   V6 lecture par appel direct ; V7 relecture après `CONFLICT` retirée ; V8 texte déjà présent dans la section écrasé ; V9 ordre
   du panneau.
+
+### 2026-11-26 — étape 4 (section « Sondages » du brouillon, voie proposée, accord SR-D1) — faite
+
+**UC** : UC-32 en partie (la synthèse entre dans le brouillon par un geste et reste corrigeable avant publication).
+
+**Passages bornés sur les fichiers des réunions — numéros relus sur la base `98ec9185f`** :
+- `src/core/meetings/minutes.ts` : `EMPTY_SECTION` l. 26 (comme la fiche) ; deux constantes et leur commentaire ajoutés
+  l. 27-29 (commit de l'étape 3). `buildMinutes` non modifié.
+- `src/backend/modules/meetings/service.ts` :
+  - **l. 44, ligne d'import existante prolongée** (`SURVEYS_SECTION_KEY`, `SURVEYS_SECTION_TITLE` ajoutés à l'import de
+    `core/meetings/minutes`) : la fiche ne la cite pas, le passage ne peut pas s'en passer ; rien d'autre dans les imports ;
+  - `saveMinutesDraft`, contrôle des sections inconnues **l. 1497-1498 (comme la fiche)** : la clé absente `_sondages` est
+    séparée des clés inconnues ; refus `CONFLICT` « Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez. »
+    quand `draft.rev !== params.rev` ; branche l. 1502 : la section est ajoutée en fin (`kind: 'free'`, titre « Sondages »).
+    La constante locale `unknown` est gardée, précédée de `absent` ; le message « Section inconnue : … » est inchangé ;
+  - `generateMinutes`, après la lecture du brouillon existant **l. 1438 (comme la fiche)** : la section `_sondages` du brouillon
+    existant est remise telle quelle en fin des sections régénérées. Rien d'autre.
+- `src/core/contracts/api/meetings.ts` : **une ligne de commentaire** à la fin du commentaire de `meetings.saveMinutesDraft`
+  (l. 462-467 de la base, ligne ajoutée l. 467) ; aucun schéma changé.
+- **Non touchés** : `src/renderer/features/meetings/**`, `fingerprint.ts`, `merge.ts`, `minutes-print.ts`, `minutes-docx.ts`,
+  `guest.ts`, `minutes-export.ts`, le catalogue des droits, `recovery-fields.ts`.
+
+**Autres fichiers** : `tests/integration/sondages-reunion-compte-rendu.test.ts` (nouveau) ; l'écran (bouton, aperçu,
+avertissement, relecture après `CONFLICT`) est dans `MeetingSurveysPanel.tsx`, livré et essayé à l'étape 3.
+
+**Ce qui est construit** [résultat vérifié par les essais ci-dessous] :
+- bouton « Ajouter la synthèse au compte rendu » : sondage clos, brouillon existant, droit `meetings.saveMinutesDraft`,
+  réunion modifiable ; nominatif : droit `survey.responses` en plus ; aperçu du texte exact et avertissement avant l'envoi ;
+- écriture par la méthode existante `meetings.saveMinutesDraft`, section réservée `_sondages` ; le texte s'ajoute à la suite
+  de ce que la section porte déjà ; `CONFLICT` : le panneau relit le brouillon et refait le geste une fois ;
+- section corrigeable, gardée au « Régénérer », publiée, présente dans les exports HTML et Word ;
+- aucune proposition ni décision écrite ; `meetings.checkProposal` et `meetings.createProposal` ne sont pas appelés.
+
+**Anonymat — essai du repère** (deux postes et un point réels, invitée qui ne lit pas le projet) :
+- (a) sondage clos sous le seuil, et question sous le seuil : repère introuvable dans **toutes les tables** des deux postes et
+  du point (`tablesWith` : `[]` trois fois) et dans **tous les fichiers** de l'essai (bases, journaux, exports HTML et Word) ;
+- (b) au-dessus du seuil : repère présent dans la section, seul sur sa ligne (« - repère »), sans aucun nom de compte ni de
+  participant dans la section ; tables qui le portent, et aucune autre : `survey_defs` (colonne `results` seule), `sync_ops`
+  (méthodes `survey.recordClosing` et `meetings.saveMinutesDraft` seulement), `sync_authority_log` du point (mêmes
+  opérations), `meeting_minutes_drafts`, `meeting_minutes`, et `sync_copy_documents` sur le poste de l'invitée (copie de
+  réunion) ; jamais `events` ni une table de bulletins.
+- **Fait à relire (niveau 3)** : les bases de fusion du brouillon ne sont pas une table (mémoire du service,
+  `rememberMinutesBase`) ; la table des versions s'appelle `meeting_minutes`. L'opération `meetings.saveMinutesDraft` porte le
+  texte du brouillon dans le journal de la synchronisation : c'est le comportement livré de cette méthode pour toute section.
+- **Point ouvert de la fiche, non tranché ici** : la section `_sondages` n'est pas ajoutée à `draftCarriesSpoken` ; le
+  brouillon qui la porte est donc remis à l'invité (prouvé par l'essai (b) : `sync_copy_documents`). Pour un sondage
+  nominatif, les textes nommés partent ainsi à l'invité dès le brouillon ; l'avertissement de l'aperçu et le guide le disent.
+  La relecture de niveau 3 juge s'il faut suivre la règle de `draftCarriesSpoken`.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/integration/sondages-reunion-compte-rendu.test.ts` → `Tests 8 failed (8)`
+  (« Section inconnue : _sondages. ») ;
+- vert : même commande → `Test Files 1 passed (1) · Tests 8 passed (8)` (après deux corrections de l'essai lui-même : noms
+  réels des tables du compte rendu et du journal du point ; donnée régénérée visible dans le brouillon) ;
+- `npm run typecheck` vert ; `npm run lint:boundaries` : « conformes » ;
+- **Mutations (6, toutes tuées)** — `meetings/service.ts` : R1 refus `CONFLICT` retiré (la fusion ajouterait la clé) ; R2 toute
+  clé commençant par `_` admise ; R3 section perdue au « Régénérer » ; R4 section ajoutée en tête ; R5 clé admise au rejeu à
+  révision divergente. `minutes-text.ts` : R6 repère écrit sous le seuil. **R5 a d'abord survécu** : l'essai ne couvrait pas un
+  rejeu sur une révision divergée *sans différence de contenu* (le rejeu concluait « contenu déjà présent » et la section
+  aurait été perdue sans le dire) ; l'essai a été complété (poste D), R5 est tuée.
+- **Suite complète, un seul vitest** : `npx vitest run` → `Test Files 4 failed | 1980 passed | 5 skipped (1989) · Tests 4 failed |
+  22237 passed | 2 expected fail | 129 skipped (22372)`, durée 2 354 s. Les quatre rouges : les trois inventaires attendus
+  (`migrations-frozen` SR-D3, `sav-anon-inventaire` SR-D4, `sondages-module` SR-D6) et `tests/unit-web/c2-procedure.test.ts`,
+  rouge **par ma faute** : la sous-section du guide (écrite pendant ce passage) citait entre « » deux textes qui ne sont pas des
+  textes d'écran. Guide corrigé ; rejoué : `npx vitest run tests/unit-web/c2-procedure.test.ts tests/unit-web/t10-recherche-textes.test.ts
+  tests/unit-web/ux-aide-etats.test.ts tests/unit/check-boundaries.test.ts tests/unit/onglets-projet-garde.test.ts` et les trois
+  essais du chantier → `Test Files 8 passed (8) · Tests 98 passed (98)`.
+- **Essais des réunions existants, sans changement** : compris dans la suite complète et verts (`tests/integration/meetings*.test.ts`,
+  `c1-*.test.ts`, `collaboration-l7-preuve.test.ts`, `conn-m365-piece.test.ts` ; aucun n'apparaît dans les rouges). Les garanties
+  d'anonymat livrées (`sondages-synthese`, `sondages-anonymat`, `sondages-export`, `sondages-droits`) sont vertes, fichiers non modifiés.
+
+**Texte pour le journal des contrats (SR-D5, `docs/CONTRACTS.md` § 8, à verser par la coordination)** :
+
+> | 2026-11-26 | `src/core/contracts/api/surveys.ts` (`survey.create { meetingId? }`, `survey.list { meetingId? }`, `Survey.meetingId` et `SurveyListEntry.meetingId` : `string \| null`) ; `src/core/contracts/api/meetings.ts` (une ligne de commentaire sous `meetings.saveMinutesDraft`, aucun schéma changé) ; `src/core/meetings/minutes.ts` (`SURVEYS_SECTION_KEY = '_sondages'`, `SURVEYS_SECTION_TITLE = 'Sondages'`) ; migration `surveys.0002_meeting` (chantier SONDAGES-REUNIONS ; UC-30 et UC-32 en partie ; D-263, D-272 ; zone `surveys` prêtée par SONDAGES, SR-D2 ; passages bornés des réunions accordés par la coordination, SR-D1) | **Sondage d'une réunion.** Un sondage peut naître rattaché à une réunion du même projet, lisible par l'appelant ; tout autre cas reçoit un seul refus `VALIDATION`, au même message. `meetingId` n'est rendu qu'à qui lit la réunion (`null` sinon : lecture refusée, réunion supprimée ou inconnue) ; `survey.list { meetingId }` rend une liste vide pour une réunion non lisible, sans refus inscrit. `survey.copy` ne garde pas le lien. **Section réservée `_sondages` du brouillon du compte rendu** : seule clé que `meetings.saveMinutesDraft` admet absente du brouillon, à révision concordante seulement (ajoutée en fin, `kind: 'free'`) ; sinon `CONFLICT` ; `meetings.generateMinutes` la remet telle quelle. Aucune méthode nouvelle, aucun droit changé ; aucune méthode n'écrit une décision ni une proposition ; aucun bulletin n'est lu. |
