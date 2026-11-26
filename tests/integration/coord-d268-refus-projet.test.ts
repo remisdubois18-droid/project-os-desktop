@@ -61,7 +61,7 @@ const CALLS = (projectId: string, dir: string): [string, unknown][] => [
 ];
 const LABELS: Record<string, string> = {
   'finance.budget': 'Lire le budget',
-  'finance.exportBudget': 'Exporter le budget (exige aussi « Lire le budget »)',
+  'finance.exportBudget': 'Exporter le budget (exige aussi « Lire le budget » ; avec l’historique des dépassements, « Lire l’historique » des lignes)',
   'finance.setCapacity': 'Modifier une capacité du projet',
 };
 
