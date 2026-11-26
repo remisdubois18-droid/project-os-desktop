@@ -504,4 +504,70 @@ Aucune question ouverte.
 
 ## Journal
 
-*(à tenir par la session)*
+### 2026-11-26 — étape 0 (départ)
+
+- **Machine** [résultat vérifié] : `node_modules` (320 entrées), `node_modules/electron/dist`, `build/one`, `build/access` et
+  `/usr/bin/bwrap` présents ; branche `claude/sondages-reunions` à la tête de `claude/scr-integration` (`98ec9185f`).
+- **CTRL-5 refait** [résultat vérifié] : `git fetch --all --prune` ; 514 branches distantes non intégrées lues par `git grep`
+  (`meetingId|meeting_id` dans les trois dossiers des sondages ; `survey|sondage` dans les trois dossiers des réunions) :
+  aucune trace. `node scripts/controle/check-overlaps.mjs --statique --chantier SONDAGES-REUNIONS` : « Verdict : aucun
+  chevauchement trouvé » (15 informations `ATTRIBUTION_DOUBLE` avec SONDAGES, attendues : zone prêtée, SR-D2).
+- **Numéros de ligne relus sur la base** (contenu inchangé, lignes déplacées) : `tests/unit/migrations-frozen.test.ts`
+  `'surveys.0001_init'` l. 377 (fiche : 371) et essai de complétude vers l. 480 ; `tests/integration/sav-anon-inventaire.test.ts`
+  bloc `survey_defs` l. 318-337 (fiche : 306-325) ; `src/backend/modules/surveys/service.ts` `results()` l. 330-341 (inchangé
+  avant mes ajouts) ; les autres numéros sont relus à l'étape qui les emploie.
+
+### 2026-11-26 — étape 1 (rattacher un sondage à une réunion) — faite
+
+**UC** : UC-30 en partie (aucun UC clos).
+
+**Fichiers** : `src/core/contracts/api/surveys.ts` (principe en tête ; `Survey.meetingId` ; `'meetingId'` au `Pick` de
+`SurveyListEntry` ; `meetingId` facultatif de `survey.list` et `survey.create`) ; `src/backend/modules/surveys/migrations.ts`
+(`surveys.0002_meeting` en fin de liste, `0001` intouchée) ; `src/backend/modules/surveys/service.ts` (`MEETING_REFUSED`,
+`canReadMeeting`, `readableMeeting`, `visibleMeeting`, `checkedMeeting` ; colonne lue dans `toSurvey` et `list` ; filtre de
+`list` ; `insert` reçoit la réunion ; `copy` passe `null`) ; `tests/integration/sondages-reunion.test.ts` (nouveau).
+
+**Écart à la liste des fichiers, à relire par la coordination** : `src/backend/modules/surveys/index.ts`, **une ligne**
+(`'survey.list': (p) => svc().list(p.projectId, p.meetingId)`). Ce fichier est dans la zone `surveys` prêtée (SR-D2) mais
+n'est pas cité dans « Fichiers attribués » ; sans cette ligne le filtre du contrat n'atteint pas le service. Rien d'autre n'y
+est touché.
+
+**Ce qui est construit** [résultat vérifié par les essais ci-dessous] :
+- création rattachée : réunion du même projet, de trait `meeting`, non supprimée, lisible par l'appelant (décision de lecture
+  d'`items.get` à blanc, précédent `canRead` des listes à cocher, sans importer le module des réunions) ; sinon **un seul refus**
+  `VALIDATION`, même message et mêmes détails pour les cinq cas, qui ne recopie aucune valeur reçue ;
+- lecture : `meetingId` rendu seulement à qui lit la réunion, `null` sinon (illisible, supprimée, inconnue, autre projet) ;
+  `survey.list { meetingId }` : liste vide pour une réunion non lisible, aucun `access.denied` inscrit ;
+- rejeu : seulement « même projet » ; **choix d'implémentation à relire** : au rejeu, une réunion absente du poste n'est pas
+  jugée (le poste d'origine l'a contrôlée), pour ne pas faire diverger les postes ;
+- `survey.copy` : sans lien ; l'événement `survey.created` ne dit rien de la réunion ; aucune table de bulletins touchée.
+
+**Limite** : la fiche dit « le lien reste, l'écran dit “réunion supprimée” ». Le lien reste bien en base, mais comme
+`meetingId` vaut `null` pour une réunion supprimée (décision ORCH), aucun écran ne peut le dire : le sondage apparaît
+simplement sans réunion dans l'onglet « Sondages ». Rien n'a été ajouté au contrat pour le dire.
+
+**Commandes et résultats** :
+- rouge d'abord : `npx vitest run tests/integration/sondages-reunion.test.ts` → `Tests 6 failed (6)` (« Paramètres
+  invalides. » : `meetingId` inconnu du contrat ; migration absente) ;
+- vert : même commande → `Test Files 1 passed (1) · Tests 6 passed (6)` ;
+- `npm run typecheck` : vert (aucune sortie d'erreur) ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+- suites voisines, un seul vitest : `npx vitest run tests/unit tests/unit-web tests/integration/sondages tests/integration/sav-anon
+  tests/integration/f3b-garde-inventaire.test.ts` → `Tests 3 failed | 13283 passed | 48 skipped (13334)` ; les trois rouges
+  sont les inventaires attendus (SR-D3, SR-D4, SR-D6 ci-dessous), aucun autre.
+- **Mutations (8, toutes tuées)** sur `service.ts`, essai `sondages-reunion.test.ts` : M1 réunion supprimée admise (3 essais
+  rouges) ; M2 lecture non contrôlée (1) ; M3 rejeu jugé comme l'origine (1, essai à deux postes) ; M4 filtre sans contrôle de
+  lecture (2) ; M5 copie qui garde le lien (2) ; M6 trait `meeting` non exigé (1) ; M7 autre projet admis (1) ; M8 `meetingId`
+  rendu sans contrôle (3).
+
+**Demandes (texte exact pour la coordination)** :
+- **SR-D3** — `tests/unit/migrations-frozen.test.ts`, dans `INTEGRATED`, après `'surveys.0001_init'` (l. 377) :
+  `'surveys.0002_meeting': '110b059148a9155ba45e19101da9a5dc3a181a50627941a36b3d4c4d05b749b6',` (relevé par
+  `MIGRATIONS_FINGERPRINTS_OUT` ; empreinte « lectures » identique, donc aucune lecture ; empreinte « sources » relevée :
+  `4dc12aa493259c5c7d3046b6bc07923d8864c9c23a80c378d69cb358986c6bbf`, à n'inscrire que si la liste des sources l'exige).
+- **SR-D4** — `tests/integration/sav-anon-inventaire.test.ts`, bloc `survey_defs` (l. 318-337) : ajouter `meeting_id: ID,`
+  (identifiant d'un élément du projet, aucun texte saisi).
+- **SR-D6 (nouvelle)** — `tests/integration/sondages-module.test.ts` l. 58 (zone SONDAGES, non attribuée ici) : l'essai
+  « migration unique `surveys.0001_init` » attend `['surveys.0001_init']` ; à passer à
+  `['surveys.0001_init', 'surveys.0002_meeting']` (et son titre). La même liste est déjà prouvée par
+  `sondages-reunion.test.ts`.
+- **SR-D7 (nouvelle)** — acter l'écart d'une ligne dans `src/backend/modules/surveys/index.ts` (ci-dessus).

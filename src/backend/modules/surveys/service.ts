@@ -36,6 +36,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
 import { SURVEY_MAX_RESPONSES, surveyParams, type Survey, type SurveyDefinition, type SurveyListEntry, type SurveyResponse, type SurveyUrn } from '../../../core/contracts/api/surveys';
 import type { FormLayoutDef } from '../../../core/contracts/method';
+import { newId } from '../../../core/domain/ids';
+import { findType } from '../../../core/domain/method-model';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import {
   NOT_CLOSED_MESSAGE,
@@ -63,6 +65,8 @@ const ANONYMOUS_NO_NAMED = 'Ce sondage est anonyme : une réponse y entre par l�
 const NO_FILE_ANONYMOUS = 'Ce sondage est anonyme : la réponse par fichier n’existe pas pour lui (celui qui reçoit un fichier sait qui l’envoie).';
 const ALREADY_IMPORTED = 'Ce fichier de réponse a déjà été importé dans ce sondage.';
 const UNCOUNTED_AT_OPEN = 'Ce poste tient encore des bulletins d’une ouverture précédente de ce sondage, qui n’a pas été retenue. Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.';
+/** Refus unique du rattachement à une réunion : même phrase pour tous les cas, aucune valeur reçue, rien de la réunion. */
+const MEETING_REFUSED = 'Ce sondage ne peut pas être rattaché à cette réunion. Rouvrez la réunion puis recommencez.';
 const NAMED_NO_BALLOT = 'Ce sondage est nominatif : une réponse y porte le nom du répondant.';
 
 /** Borne des identifiants aléatoires des lignes de bulletin (2^48, maximum de `randomInt`). */
@@ -89,6 +93,7 @@ interface DefRow {
   created_by: string;
   updated_at: string;
   updated_by: string;
+  meeting_id: string | null;
 }
 
 interface ResponseRow {
@@ -245,7 +250,86 @@ export class SurveyService {
       updatedBy: row.updated_by,
       openedAt: row.opened_at,
       closedAt: row.closed_at,
+      meetingId: this.visibleMeeting(row.meeting_id, row.project_id),
     };
+  }
+
+  /* ------------------------------------------------------------------ réunion (chantier SONDAGES-REUNIONS) */
+
+  /**
+   * L'appelant lit-il cette réunion ? Décision de lecture d'`items.get` **à blanc** (sans trace au Journal), sur le précédent
+   * `canRead` des listes à cocher ; décision qui échoue : non. Jamais d'exception ni de message transmis.
+   */
+  private canReadMeeting(meetingId: string, projectId: string, card: { type_key: string; title: string; state: string | null; fields: string | null }): boolean {
+    try {
+      let fields: unknown = {};
+      try {
+        fields = card.fields === null ? {} : JSON.parse(card.fields);
+      } catch {
+        fields = {};
+      }
+      const operation = { kind: 'survey' as never, operationId: this.s.callInfo().operationId ?? newId(), accountId: this.s.actor.id, accountName: this.s.actor.name };
+      return this.s.checkServiceWrite({
+        operation,
+        action: 'update',
+        method: 'items.get',
+        target: { projectId, typeKey: card.type_key, objectId: meetingId, subject: { title: card.title, state: card.state, fields: fields as never } },
+      }).allowed;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * La réunion `meetingId` est-elle une réunion **de ce projet, non supprimée, lisible par l'appelant** ? Une seule réponse
+   * (oui ou non) pour tous les cas de « non » : identifiant inconnu, autre projet, objet qui n'est pas une réunion, réunion
+   * supprimée, réunion illisible. Mêmes lectures que le module des réunions (élément, méthode du projet, trait `meeting`), sans l'importer.
+   */
+  private readableMeeting(meetingId: string, project: Project): boolean {
+    const card = this.s.db.get<{ project_id: string; type_key: string; title: string; state: string | null; fields: string | null; deleted_at: string | null }>(
+      'SELECT project_id, type_key, title, state, fields, deleted_at FROM items WHERE id = ?',
+      meetingId,
+    );
+    if (!card || card.project_id !== project.id || card.deleted_at) return false;
+    let isMeeting = false;
+    try {
+      isMeeting = findType(this.s.projects.methodOf(project), card.type_key)?.traits.includes('meeting') === true;
+    } catch {
+      isMeeting = false;
+    }
+    return isMeeting && this.canReadMeeting(meetingId, project.id, card);
+  }
+
+  /** Identifiant de la réunion d'un sondage, **seulement** si l'appelant la lit ; `null` sinon (décision de la coordination). */
+  private visibleMeeting(meetingId: string | null, projectId: string, seen?: Map<string, boolean>): string | null {
+    if (meetingId === null || meetingId === undefined) return null;
+    let ok = seen?.get(meetingId);
+    if (ok === undefined) {
+      try {
+        ok = this.readableMeeting(meetingId, this.s.projects.get(projectId));
+      } catch {
+        ok = false;
+      }
+      seen?.set(meetingId, ok);
+    }
+    return ok ? meetingId : null;
+  }
+
+  /**
+   * Réunion d'un sondage à créer. À l'origine : réunion du même projet, non supprimée, lisible par l'appelant, sinon **un seul
+   * refus** (`MEETING_REFUSED`). Au rejeu : seulement « même projet » — la réunion a pu être supprimée entre-temps, le lien
+   * reste ; une réunion absente de ce poste n'est pas jugée (le poste d'origine l'a contrôlée).
+   */
+  private checkedMeeting(meetingId: string | undefined, project: Project): string | null {
+    if (meetingId === undefined) return null;
+    const refused = () => new PosError('VALIDATION', MEETING_REFUSED, [{ path: 'meetingId', message: MEETING_REFUSED }]);
+    if (this.replayed) {
+      const card = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', meetingId);
+      if (card && card.project_id !== project.id) throw refused();
+      return meetingId;
+    }
+    if (!this.readableMeeting(meetingId, project)) throw refused();
+    return meetingId;
   }
 
   private writableProject(projectId: string): Project {
@@ -315,11 +399,31 @@ export class SurveyService {
 
   /* ------------------------------------------------------------------ lectures */
 
-  list(projectId: string): SurveyListEntry[] {
-    this.s.projects.get(projectId);
-    return this.s.db
-      .all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? ORDER BY created_at DESC, id', projectId)
-      .map((r) => ({ id: r.id, projectId: r.project_id, rev: Number(r.rev), title: r.title, mode: r.mode, state: r.state, updatedAt: r.updated_at, openedAt: r.opened_at, closedAt: r.closed_at, questionCount: this.questionsOf(r).length }));
+  /**
+   * Sondages d'un projet. `meetingId` : seulement ceux de cette réunion, **si l'appelant la lit** ; sinon une liste vide, sans
+   * refus (rien ne distingue une réunion illisible d'une réunion inconnue). Chaque ligne ne dit sa réunion qu'à qui la lit.
+   */
+  list(projectId: string, meetingId?: string): SurveyListEntry[] {
+    const project = this.s.projects.get(projectId);
+    if (meetingId !== undefined && !this.readableMeeting(meetingId, project)) return [];
+    const seen = new Map<string, boolean>();
+    const rows =
+      meetingId === undefined
+        ? this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? ORDER BY created_at DESC, id', projectId)
+        : this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? AND meeting_id = ? ORDER BY created_at DESC, id', projectId, meetingId);
+    return rows.map((r) => ({
+      id: r.id,
+      projectId: r.project_id,
+      rev: Number(r.rev),
+      title: r.title,
+      mode: r.mode,
+      state: r.state,
+      updatedAt: r.updated_at,
+      openedAt: r.opened_at,
+      closedAt: r.closed_at,
+      meetingId: this.visibleMeeting(r.meeting_id, r.project_id, seen),
+      questionCount: this.questionsOf(r).length,
+    }));
   }
 
   get(id: string, station: string | null): Survey {
@@ -356,11 +460,12 @@ export class SurveyService {
     return this.write(() => {
       const project = this.writableProject(p.projectId);
       const q = this.checkedQuestionnaire(p.questionnaire);
-      return this.insert(project.id, q, p.mode, p.threshold ?? SURVEY_MIN_THRESHOLD, station);
+      const meetingId = this.checkedMeeting(p.meetingId, project);
+      return this.insert(project.id, q, p.mode, p.threshold ?? SURVEY_MIN_THRESHOLD, station, meetingId);
     });
   }
 
-  private insert(projectId: string, q: Questionnaire, mode: SurveyMode, threshold: number, station: string | null): Survey {
+  private insert(projectId: string, q: Questionnaire, mode: SurveyMode, threshold: number, station: string | null, meetingId: string | null): Survey {
     const id = this.s.newEntityId();
     // Clé du formulaire des fichiers de réponse (sondage nominatif) : tirée **à la création** du sondage, jamais à l'ouverture.
     // Deux postes qui ouvrent le même brouillon en même temps partent ainsi de la même clé (relance 2) ; ce n'est jamais
@@ -369,9 +474,9 @@ export class SurveyService {
     const now = this.s.now();
     const who = this.s.actor.name;
     this.s.db.run(
-      `INSERT INTO survey_defs (id, project_id, title, intro, info, questions, layout, mode, threshold, state, rev, form_key, created_at, created_by, updated_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?, ?)`,
-      id, projectId, q.title, q.intro, q.info, JSON.stringify(q.questions), q.layout ? JSON.stringify(q.layout) : null, mode, threshold, formKey, now, who, now, who,
+      `INSERT INTO survey_defs (id, project_id, title, intro, info, questions, layout, mode, threshold, state, rev, form_key, created_at, created_by, updated_at, updated_by, meeting_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?, ?, ?)`,
+      id, projectId, q.title, q.intro, q.info, JSON.stringify(q.questions), q.layout ? JSON.stringify(q.layout) : null, mode, threshold, formKey, now, who, now, who, meetingId,
     );
     this.record({ id, project_id: projectId, title: q.title }, 'created', `Sondage créé : « ${q.title} »`);
     return this.toSurvey(this.row(id), station);
@@ -422,7 +527,7 @@ export class SurveyService {
     });
   }
 
-  /** Copie en brouillon : même questionnaire, même mode, même seuil ; aucune réponse, aucun résultat. */
+  /** Copie en brouillon : même questionnaire, même mode, même seuil ; aucune réponse, aucun résultat, **aucune réunion** (le lien n'est pas copié). */
   copy(id: string, station: string | null): Survey {
     return this.write(() => {
       const row = this.row(id);
@@ -435,7 +540,7 @@ export class SurveyService {
         questions: this.questionsOf(row),
         ...(row.layout ? { layout: JSON.parse(row.layout) } : {}),
       });
-      return this.insert(row.project_id, q, row.mode, Number(row.threshold), station);
+      return this.insert(row.project_id, q, row.mode, Number(row.threshold), station, null);
     });
   }
 
