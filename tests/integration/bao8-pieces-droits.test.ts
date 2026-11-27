@@ -111,8 +111,12 @@ const ROLES = {
   sansSecrete: (w: World) => [group('projects'), group('finance'), ...objects(w.licences, w.materiel, w.ids.commande, w.ids.ouverte, w.commandeMateriel)],
   /** Lecteur partiel : la ligne « Licences » et la facture ouverte seulement. */
   partiel: (w: World) => [group('projects'), group('finance'), ...objects(w.licences, w.ids.ouverte)],
-  /** Lit lignes et pièces, mais pas « Lire les marchés et achats » (`procurement.summary`). */
-  sansAchats: () => [group('projects'), group('items'), capability('finance.budget'), capability('finance.exportBudget')],
+  /**
+   * Lit chaque ligne et chaque pièce (une à une), mais pas « Lire les marchés et achats » (`procurement.summary`). Lectures par
+   * objet : un lecteur sans condition de tout l'espace sort du filtre des vues de modules avant `budgetOfReadLines` (limite
+   * écrite au journal de la fiche, demande au coordinateur).
+   */
+  sansAchats: (w: World) => [group('projects'), capability('finance.budget'), capability('finance.exportBudget'), ...objects(w.licences, w.materiel, w.ids.commande, w.ids.secrete, w.ids.ouverte, w.commandeMateriel)],
   /** Lecteur complet, non administrateur. */
   complet: () => [group('projects'), group('items'), group('finance')],
 } satisfies Record<string, (w: World) => AccessPermission[]>;
@@ -192,7 +196,7 @@ describe('BAO-8 4c-3 — filtre du budget : une pièce non lue ne sort pas (rép
   it('lignes et pièces lues sans « Lire les marchés et achats » : aucune pièce, aucun montant des pièces', async () => {
     const w = await world(ALL, true);
     const answer = await handFed(w);
-    await member(w, 'Basile', ROLES.sansAchats());
+    await member(w, 'Basile', ROLES.sansAchats(w));
     const before = denials(w);
     const out = filtered(w, answer);
     const text = w.stable(out);
