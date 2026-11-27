@@ -3795,6 +3795,7 @@ changé, contrôle d'accès non modifié (`access/service.ts` touché seulement 
 - **Commit C1 sur votre contrat** (`src/core/contracts/api/finance.ts`, types et commentaires seuls) : `BudgetLinkedAmounts.paid?`,
   `paidUnknownCount?`, `explanation?` (et par ligne de `BudgetExtra.lines`) ; types de la valeur acquise (`EarnedValueSummary` et voisins,
   agrégats seuls). Le commit C2 (`gap?` de la ligne) viendra avant 4c-3. *(Orchestrateur, moment A, D-274.)*
+- **Commit C2 écrit** (même jour) : `BudgetLinkedAmounts.gap?` (écart saisi − pièces, `null` si égal ou non connu ; jamais d'alerte, réponse 5). *(Orchestrateur, moment A, D-274.)*
 - **Réponse 75 du propriétaire** (D-274, réponse 5) : « Écart sur la ligne seulement » — l'écart avec les pièces se montre sous la ligne,
   sans alerte du projet. *(Orchestrateur, moment A, D-274.)*
 - **CH-179 recalé** (4c-3) : `project-budget.ts` (corps de `projectBudget`) et `access/service.ts` (`budgetOfReadLines` seule) ; « accepté »
