@@ -1,0 +1,176 @@
+/**
+ * Opérations d'édition d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-4), **pures** : aucun import de React ni de la
+ * brique d'affichage. Même contrat que les opérations des schémas (`model-ops.ts`) : chaque geste rend un modèle neuf
+ * **revalidé par le noyau** (`checkWhiteboard`), l'élément à sélectionner ensuite et la phrase annoncée au lecteur d'écran ;
+ * un geste impossible ne change rien et dit pourquoi, avec la phrase du noyau. Le modèle reçu n'est jamais modifié.
+ *
+ * Mémoire : `checkWhiteboard` rend une copie neuve ; elle sert **à valider seulement**. L'opération rend `next`, copie
+ * superficielle où les éléments, flèches et tracés non touchés restent les mêmes objets : la pile d'annulation partage les
+ * listes de points entre ses états (essai `tableau-blanc-4-annulation`).
+ *
+ * Identifiants : l'appelant donne l'identifiant d'un élément ou d'un tracé nouveau ; le noyau refuse un identifiant en
+ * double ou déjà porté (éléments et tracés partagent l'espace des identifiants). L'aide « premier identifiant libre »
+ * (`freeId` de `model-ops.ts`) est privée : demande TB-D17 de la fiche, sans recopie en attendant.
+ */
+import { PosError } from '../../../core/contracts/errors';
+import { checkWhiteboard, displayLabel, type DiagramColor, type WhiteboardEdge, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { cleanLabel } from './model-ops';
+
+export type WhiteboardOpResult = { ok: true; model: WhiteboardModel; selected: string | null; message: string } | { ok: false; message: string };
+
+/** États gardés pour l'annulation : même valeur voulue que `UNDO_MAX` de l'éditeur des schémas (`DiagramEditor.tsx`). */
+export const WHITEBOARD_UNDO_MAX = 50;
+
+/** Pile d'annulation après un geste : `base` (le modèle d'avant) en haut, 50 états au plus ; la pile reçue n'est pas modifiée. */
+export function pushUndo(stack: readonly WhiteboardModel[], base: WhiteboardModel): WhiteboardModel[] {
+  return [...stack.slice(-(WHITEBOARD_UNDO_MAX - 1)), base];
+}
+
+const refuse = (message: string): WhiteboardOpResult => ({ ok: false, message });
+
+/** Revalide le modèle modifié par le noyau (validation seule) et rend `next` lui-même ; la règle enfreinte est dite. */
+function finish(next: WhiteboardModel, selected: string | null, message: string): WhiteboardOpResult {
+  try {
+    checkWhiteboard(next);
+  } catch (e) {
+    return refuse(PosError.is(e) ? e.message.replace(/^Schéma refusé : /, '') : 'Ce changement n’est pas possible.');
+  }
+  return { ok: true, model: next, selected, message };
+}
+
+/** Nom d'un élément dans une phrase : sa première ligne. */
+const q = (node: Pick<WhiteboardNode, 'label'>) => `« ${displayLabel(node.label.split('\n')[0] ?? '')} »`;
+const find = (model: WhiteboardModel, id: string) => model.nodes.find((n) => n.id === id);
+const withNode = (model: WhiteboardModel, id: string, change: (n: WhiteboardNode) => WhiteboardNode): WhiteboardModel => ({ ...model, nodes: model.nodes.map((n) => (n.id === id ? change(n) : n)) });
+const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
+  const copy = { ...value };
+  delete copy[key];
+  return copy;
+};
+
+/**
+ * Texte d'une note tel que l'écran le range : lignes vides (ou faites d'espaces) des deux bouts retirées. Rien d'autre :
+ * retour chariot, tabulation, contrôle et bornes restent jugés par le noyau (`noteTextProblem`), qui les refuse en le disant.
+ */
+export function cleanNoteText(text: string): string {
+  const lines = text.split('\n');
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === '') start++;
+  while (end > start && lines[end - 1]!.trim() === '') end--;
+  return lines.slice(start, end).join('\n');
+}
+
+/** Texte d'un élément selon sa forme : note sur plusieurs lignes, sinon une ligne (`cleanLabel` des schémas). */
+const textFor = (shape: WhiteboardShape, text: string) => (shape === 'note' ? cleanNoteText(text) : cleanLabel(text));
+
+/** Position d'un geste : arrondie à l'unité ; une valeur non finie est refusée ; les bornes sont celles du noyau. */
+const spot = (v: number) => (Number.isFinite(v) ? Math.round(v) : null);
+
+/** Ajoute une forme, une note ou un texte à `(x, y)` (coin haut gauche), à la taille par défaut de sa forme. */
+export function addElement(model: WhiteboardModel, id: string, shape: WhiteboardShape, x: number, y: number, text = ''): WhiteboardOpResult {
+  const px = spot(x);
+  const py = spot(y);
+  if (px === null || py === null) return refuse('Position non valide.');
+  const node: WhiteboardNode = { id, label: textFor(shape, text), shape, x: px, y: py };
+  return finish({ ...model, nodes: [...model.nodes, node] }, id, `${q(node)} ajouté.`);
+}
+
+export function renameElement(model: WhiteboardModel, id: string, text: string): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  const label = textFor(node.shape, text);
+  if (label === node.label) return refuse('Texte inchangé.');
+  return finish(withNode(model, id, (n) => ({ ...n, label })), id, `${q(node)} renommé en ${q({ label })}.`);
+}
+
+/** Supprime un élément et les flèches qui le touchent ; les tracés ne changent pas. */
+export function removeElement(model: WhiteboardModel, id: string): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  const edges = model.edges.filter((e) => e.from !== id && e.to !== id);
+  const next: WhiteboardModel = { ...model, nodes: model.nodes.filter((n) => n.id !== id), edges: edges.length === model.edges.length ? model.edges : edges };
+  return finish(next, null, `${q(node)} supprimé.`);
+}
+
+/** Pose un élément à une position (fin d'un glisser). */
+export function placeElement(model: WhiteboardModel, id: string, x: number, y: number): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  const px = spot(x);
+  const py = spot(y);
+  if (px === null || py === null) return refuse('Position non valide.');
+  return finish(withNode(model, id, (n) => ({ ...n, x: px, y: py })), id, `${q(node)} déplacé.`);
+}
+
+/** Déplace un élément d'un pas (clavier, TB-5). */
+export function moveElement(model: WhiteboardModel, id: string, dx: number, dy: number): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  const where = dx > 0 ? 'vers la droite' : dx < 0 ? 'vers la gauche' : dy > 0 ? 'vers le bas' : 'vers le haut';
+  const r = placeElement(model, id, node.x + dx, node.y + dy);
+  return r.ok ? { ...r, message: `${q(node)} déplacé ${where}.` } : r;
+}
+
+/** Nouveau cadre d'un élément (fin d'un redimensionnement : la position peut changer avec la taille). */
+export function resizeElement(model: WhiteboardModel, id: string, box: { x: number; y: number; w: number; h: number }): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  const [x, y, w, h] = [spot(box.x), spot(box.y), spot(box.w), spot(box.h)];
+  if (x === null || y === null || w === null || h === null) return refuse('Taille non valide.');
+  return finish(withNode(model, id, (n) => ({ ...n, x, y, w, h })), id, `${q(node)} redimensionné.`);
+}
+
+export function setElementColor(model: WhiteboardModel, id: string, color: DiagramColor | null): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  return finish(withNode(model, id, (n) => (color === null ? without(n, 'color') : { ...n, color })), id, `Couleur de ${q(node)} changée.`);
+}
+
+/** Relie une note à une tâche existante (seul l'identifiant est rangé), ou la délie (`null`) ; une forme est refusée par le noyau. */
+export function setNoteItem(model: WhiteboardModel, id: string, itemId: string | null): WhiteboardOpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Élément introuvable.');
+  return finish(withNode(model, id, (n) => (itemId === null ? without(n, 'itemId') : { ...n, itemId })), id, itemId === null ? `${q(node)} n’est plus reliée à une tâche.` : `${q(node)} reliée à une tâche.`);
+}
+
+/** Flèche d'un élément vers un autre. */
+export function linkElements(model: WhiteboardModel, from: string, to: string, label?: string): WhiteboardOpResult {
+  const a = find(model, from);
+  const b = find(model, to);
+  if (!a || !b) return refuse('Élément introuvable.');
+  if (from === to) return refuse('Un élément ne se relie pas à lui-même.');
+  if (model.edges.some((e) => e.from === from && e.to === to)) return refuse(`${q(a)} et ${q(b)} sont déjà reliés.`);
+  const text = label === undefined ? '' : cleanLabel(label);
+  const edge: WhiteboardEdge = text ? { from, to, label: text } : { from, to };
+  return finish({ ...model, edges: [...model.edges, edge] }, from, `${q(a)} relié à ${q(b)}.`);
+}
+
+export function unlinkElements(model: WhiteboardModel, from: string, to: string): WhiteboardOpResult {
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucune flèche entre ces deux éléments.');
+  const a = find(model, from);
+  const b = find(model, to);
+  return finish({ ...model, edges: model.edges.filter((e) => !(e.from === from && e.to === to)) }, from, `Flèche retirée entre ${q(a ?? { label: '' })} et ${q(b ?? { label: '' })}.`);
+}
+
+export function setArrowLabel(model: WhiteboardModel, from: string, to: string, label: string): WhiteboardOpResult {
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucune flèche entre ces deux éléments.');
+  const text = cleanLabel(label);
+  return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? (text ? { from, to, label: text } : { from, to }) : e)) }, from, text ? `Libellé de la flèche : « ${text} ».` : 'Libellé de la flèche retiré.');
+}
+
+/**
+ * Ajoute un tracé à main levée. Les points viennent du crayon (`components/diagram/whiteboard-ink-points.ts` : simplifiés,
+ * arrondis, coupés aux bornes d'un tracé) ; le noyau juge le reste (nombre de tracés, total des points, arrondi) : un
+ * tracé qui ferait dépasser une borne est refusé avec sa phrase, jamais rangé.
+ */
+export function addStroke(model: WhiteboardModel, id: string, points: readonly number[], color: DiagramColor, width: WhiteboardStrokeWidth, arrow = false): WhiteboardOpResult {
+  const stroke: WhiteboardStroke = { id, color, width, points: [...points], ...(arrow ? { arrow: true } : {}) };
+  return finish({ ...model, strokes: [...model.strokes, stroke] }, null, arrow ? 'Flèche libre tracée.' : 'Tracé ajouté.');
+}
+
+/** Gomme : retire un tracé entier. */
+export function eraseStroke(model: WhiteboardModel, strokeId: string): WhiteboardOpResult {
+  if (!model.strokes.some((s) => s.id === strokeId)) return refuse('Tracé introuvable.');
+  return finish({ ...model, strokes: model.strokes.filter((s) => s.id !== strokeId) }, null, 'Tracé effacé.');
+}
