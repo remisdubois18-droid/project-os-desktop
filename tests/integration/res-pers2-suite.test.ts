@@ -102,7 +102,11 @@ describe('RES-PERS2 — droits : la liste est tenue aussi par les responsables d
     const z = (await a.call('people.add', { name: 'Zoé Chef' })).people.find((p) => p.name === 'Zoé Chef')!;
     expect(z.accountId).toBe(zoe.id);
     expect((await a.call('people.setAccount', { id: z.id, accountId: null })).people.find((p) => p.id === z.id)!.accountId).toBeNull();
+    // EQUIPE-DROITS 5a (D-274, réponse 10) : Zoé ne se relie pas elle-même ; l'Administrateur le fait, puis rend la main à Zoé.
+    await expect(a.call('people.setAccount', { id: z.id, accountId: zoe.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await a.call('access.selectAccount', { accountId: admin.id });
     expect((await a.call('people.setAccount', { id: z.id, accountId: zoe.id })).people.find((p) => p.id === z.id)!.accountId).toBe(zoe.id);
+    await a.call('access.selectAccount', { accountId: zoe.id });
     // Fusion : jamais sans confirmation, même avec le droit.
     await expect(a.call('people.merge', { keep: 'Ana Presta', absorb: 'A. Presta' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(count(a, 'people_aliases')).toBe(0);

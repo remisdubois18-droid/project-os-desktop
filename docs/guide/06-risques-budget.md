@@ -579,7 +579,9 @@ Si cette écriture était une personne inscrite avant la fusion, défaire ne la 
 équipe, **le nom d’un compte fait foi** : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas ; une personne inscrite sous le nom d’un compte lui
 est liée ; une personne liée ne prend pas un autre nom que celui de son compte. **Lier** une personne à un compte d’un autre nom est une fusion (elle prend
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
-lien et propose de reprendre l’ancien nom, ce qui défait cette fusion.
+lien et propose de reprendre l’ancien nom, ce qui défait cette fusion. En équipe, **on ne se relie pas soi-même** à une personne de la liste, même
+Administrateur : votre propre compte ne vous est pas proposé (ni accepté par le serveur), demandez-le à un autre chef de projet ou à l’administrateur ;
+vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : livrée sur la branche du chantier, pas encore intégrée.)*
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
