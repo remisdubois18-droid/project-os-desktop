@@ -5,3 +5,8 @@ export * from './svg-writer';
 export * from './outline';
 export * from './vsdx';
 export * from './png';
+// Tableau blanc (chantier TABLEAU-BLANC, TB-3). `model-rules.ts` et `svg-parts.ts` sont internes : jamais réexportés ici.
+export * from './whiteboard-model';
+export * from './whiteboard-simplify';
+export * from './whiteboard-svg';
+export * from './whiteboard-outline';

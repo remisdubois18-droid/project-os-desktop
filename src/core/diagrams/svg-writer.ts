@@ -12,90 +12,12 @@
  * L'appelant passe un modèle validé (`checkDiagram`) ; l'écrivain ne revalide pas (le service et l'impression le font).
  */
 import { escapeXml } from '../documents/xml';
-import { borderPoint, diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeBox, shapeOf, type Box } from './geometry';
-import type { DiagramColor, DiagramModel, DiagramNode } from './model';
+import { diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeBox, shapeOf, type Box } from './geometry';
+import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
+import { attrs, borderPoint, CHAR_W, displayLabel, el, LINE, LINE_HEIGHT, MARGIN, num, PALETTE, signs, textBlock, wrapLabel } from './svg-parts';
+import { whiteboardSvg } from './whiteboard-svg';
 
-/** Palette fixe de l'export (fond clair) : fond, trait. Le texte est toujours sombre. */
-export const PALETTE: Readonly<Record<DiagramColor, { fill: string; stroke: string }>> = {
-  neutral: { fill: '#f4f5f7', stroke: '#5f6b7a' },
-  blue: { fill: '#dbeafe', stroke: '#1d4ed8' },
-  green: { fill: '#dcfce7', stroke: '#15803d' },
-  yellow: { fill: '#fef9c3', stroke: '#a16207' },
-  orange: { fill: '#ffedd5', stroke: '#c2410c' },
-  red: { fill: '#fee2e2', stroke: '#b91c1c' },
-  purple: { fill: '#f3e8ff', stroke: '#7e22ce' },
-};
-const INK = '#111111';
-const LINE = '#5f6b7a';
-const FONT = 'Segoe UI, Liberation Sans, Arial, sans-serif';
-const FONT_SIZE = 13;
-const LINE_HEIGHT = 16;
-/** Largeur moyenne d'un caractère à cette taille (estimation : aucun moteur de rendu dans le noyau). */
-const CHAR_W = 7;
-const MARGIN = 24;
-
-export const num = (v: number) => String(Math.round(v * 100) / 100);
-
-/** Seule écriture d'un attribut : nom fixe (du code), valeur échappée, guillemets doubles. */
-export function attrs(values: Record<string, string | number>): string {
-  let out = '';
-  for (const [name, value] of Object.entries(values)) out += ` ${name}="${escapeXml(typeof value === 'number' ? num(value) : value)}"`;
-  return out;
-}
-
-export const el = (tag: string, a: Record<string, string | number>, inner?: string) => (inner === undefined ? `<${tag}${attrs(a)}/>` : `<${tag}${attrs(a)}>${inner}</${tag}>`);
-
-/** Libellé affiché : un nœud sans texte se lit « (sans titre) ». */
-export function displayLabel(text: string): string {
-  const t = text.trim();
-  return t === '' ? '(sans titre)' : t;
-}
-
-/** Nombre de signes d'un texte (un caractère hors du plan de base compte pour un, pas pour deux unités UTF-16). */
-const signs = (text: string): number => Array.from(text).length;
-/** Début et suite d'un texte coupé après `n` signes : un caractère n'est jamais coupé en deux. */
-function splitSigns(text: string, n: number): [string, string] {
-  const all = Array.from(text);
-  return [all.slice(0, n).join(''), all.slice(n).join('')];
-}
-
-/** Coupe un libellé en lignes d'au plus `maxChars` signes, `maxLines` lignes ; la suite est remplacée par « … ». */
-export function wrapLabel(text: string, maxChars: number, maxLines: number): string[] {
-  const width = Math.max(4, Math.floor(maxChars));
-  const limit = Math.max(1, Math.floor(maxLines));
-  const lines: string[] = [];
-  let current = '';
-  for (const raw of text.split(' ')) {
-    let word = raw;
-    while (word !== '') {
-      const candidate = current ? `${current} ${word}` : word;
-      if (signs(candidate) <= width) {
-        current = candidate;
-        break;
-      }
-      if (current) {
-        lines.push(current);
-        current = '';
-        continue;
-      }
-      // Mot plus long que la ligne : coupé entre deux signes.
-      const [head, rest] = splitSigns(word, width);
-      lines.push(head);
-      word = rest;
-    }
-  }
-  if (current) lines.push(current);
-  if (lines.length <= limit) return lines;
-  const kept = lines.slice(0, limit);
-  kept[limit - 1] = `${splitSigns(kept[limit - 1]!, width - 1)[0]}…`;
-  return kept;
-}
-
-export function textBlock(lines: readonly string[], cx: number, cy: number, extra: Record<string, string | number> = {}): string {
-  const first = cy - ((lines.length - 1) * LINE_HEIGHT) / 2;
-  const spans = lines.map((line, k) => el('tspan', { x: cx, y: first + k * LINE_HEIGHT }, escapeXml(line))).join('');
-  return el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-size': FONT_SIZE, fill: INK, ...extra }, spans);
-}
+export { displayLabel, wrapLabel } from './svg-parts';
 
 function nodeSvg(model: DiagramModel, node: DiagramNode, at: (b: Box) => Box): string {
   const b = at(nodeBox(model, node));
@@ -163,8 +85,12 @@ export interface DiagramSvgOptions {
   title?: string;
 }
 
-/** Dessine un schéma validé. Document SVG autonome, fond blanc, dimensions en pixels. */
-export function diagramSvg(model: DiagramModel, options: DiagramSvgOptions = {}): DiagramSvg {
+/**
+ * Dessine un schéma validé. Document SVG autonome, fond blanc, dimensions en pixels. Un tableau blanc est renvoyé à son
+ * propre écrivain (`whiteboardSvg`) ; il n'atteint jamais le dessin de la procédure.
+ */
+export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = {}): DiagramSvg {
+  if (model.kind === 'whiteboard') return whiteboardSvg(model, options);
   const bands = laneBands(model);
   const bounds = diagramBounds(model, bands);
   const width = Math.ceil(bounds.w + 2 * MARGIN);

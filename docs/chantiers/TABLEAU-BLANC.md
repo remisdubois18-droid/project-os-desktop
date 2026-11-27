@@ -1,7 +1,8 @@
 # TABLEAU-BLANC — Tableau blanc maison : formes, notes, texte, flèches, crayon et images, rangé comme un schéma
 
 > **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**. Étapes TB-1 et TB-2 faites et poussées
-> le 2026-11-26 (journal) ; rien n'est branché, TB-3 attend le tour du contrat.
+> le 2026-11-26 (journal) ; relances 1 et 2 faites. **TB-3 faite et poussée le 2026-11-27 (journal)** : le tableau blanc est branché
+> dans le modèle des schémas (rangé, relu, exporté par le service ; lecture seule à l'écran) ; TB-4 à TB-6 restent à lancer.
 
 > **Décision du propriétaire (2026-11-19, D-256, réponse par bouton, mot pour mot)** — à la question « Tableau blanc
 > (Excalidraw : licences et failles) » : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne
@@ -570,6 +571,26 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   taille de 34 Mio à TB-3 et TB-6 (PNG, impression) : la relance 1 ne fait que le mesurer.
   **Réponse de la coordination (2026-11-26, moment C)** : ouverte, à trancher aux moments A de TB-3 et de TB-6 (réemploi de
   `DIAGRAM_PNG_LIMITS` plutôt qu'un mécanisme nouveau). *(Orchestrateur, moment C, D-272.)*
+- **TB-D12** (session TB-3, 2026-11-27) — **ligne au journal § 8 de `docs/CONTRACTS.md`.** La section de lancement de TB-3
+  demande à la session d'écrire cette ligne ; la consigne commune de la vague D-274 lui interdit de toucher
+  `docs/CONTRACTS.md`. Choix le plus prudent : fichier non touché. Le texte proposé est au journal de TB-3 (« Ligne
+  proposée… ») ; à recopier ou à amender par la coordination à l'intégration.
+- **TB-D13** (session TB-3, 2026-11-27) — **essai d'écran sans navigateur.** La suite ne prend que `*.test.ts`
+  (`tests/helpers/config-essais.mts` l. 10) et n'a aucun environnement de navigateur : `tableau-blanc-3-lecture-seule` est
+  un `.test.ts` qui joue le composant réel `DiagramEditor` par un moteur de crochets (précédent :
+  `cal-l-integration-ecrans`). Si la coordination veut un rendu par React dans un navigateur, c'est soit une dépendance
+  d'essai nouvelle (licence à relire), soit l'e2e de TB-5 ; à dire au moment A de TB-5.
+- **TB-D14** (session TB-3, 2026-11-27) — **annonces P-6.** Recopier aux journaux de `SCHEMAS-CONSTRUCTION.md` et de
+  `BAO-16-EXPORTS-IMPRESSION.md` la liste « Passages » du journal de TB-3 (pour BAO-16 : seuls l'import, un commentaire et
+  le type `PrintDiagramFigure.model` de `print-html.ts` changent ; figure « graphique » non touchée).
+- **TB-D15** (session TB-3, 2026-11-27) — **exports à l'écran d'un tableau blanc en lecture seule.** L'état intermédiaire
+  n'offre aucun bouton d'export (rien n'a été ajouté aux passages) : jusqu'à TB-5, un tableau blanc arrivé d'un autre poste
+  se lit (plan) mais ne s'exporte pas depuis l'écran. À trancher au moment A de TB-5 (réemploi d'`ExportActions`, `.vsdx`
+  non proposé).
+- **TB-D16** (session TB-3, 2026-11-27) — **mutation T8 de la fiche.** `-3-anonymise` ne tue pas « renvoi de
+  `outlineEntries` retiré » seul : le texte rangé vient de `diagramOutline`, qui a son propre renvoi (exigé par le point 2
+  de l'attendu). `-3-format` et `-3-rangement` la tuent ; `-3-anonymise` tue le retrait des deux renvois. Si la
+  coordination préfère un seul renvoi (dans `outlineEntries`, `diagramOutline` passant par lui), c'est une ligne à retirer.
 
 ## Questions au propriétaire
 
@@ -1524,3 +1545,284 @@ fin), commande `npx vitest run tests/unit/tableau-blanc-r1-notes tests/unit/tabl
 
 **Demandes** : aucune nouvelle. **Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5,
 TB-D8, TB-D9, TB-D11 ; TB-D10 : remplie par cette relance, à constater par la coordination.
+
+### 2026-11-27 — TB-3 (D-274) : le tableau blanc branché
+
+**UC** : aucun UC clos. TB-3 prépare UC-27 et UC-16 (TB-D3 reste ouverte) : le tableau blanc est rangé, relu, versionné et
+exporté par le service, mais l'écran ne fait que le montrer en lecture seule ; le parcours sur le produit assemblé est celui
+de TB-5.
+
+**Base et machine** [résultat vérifié] — `git rev-parse HEAD origin/claude/orch-sauvegarde` au départ : `01b5dab13` deux fois,
+branche `claude/tableau-blanc`, arbre propre ; la tête distante de la branche (`9f394e6b7`, relance 2) en est un ancêtre
+(`git merge-base --is-ancestor` : code 0) : le push est une avance rapide, aucune fusion. Script de l'environnement :
+`node_modules` présent (320 entrées, Node 22.23.5) ; `node scripts/ensure-electron.mjs` → « Binaire d'Electron déjà prêt » ;
+`build/one` (`linux-x64`, `win32-x64`) et `build/access` (deux `.jar`) présents ; `bwrap --version` → « bubblewrap 0.9.0 ».
+Clone superficiel au départ (`git cat-file -t 990da057` → « Not a valid object name ») : `git fetch --deepen=2000 origin
+claude/orch-sauvegarde`, puis `990da057` lisible (« commit »), comme `961c5dc1` (lecteur v1 figé).
+`node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` au début : « Verdict : aucun chevauchement
+trouvé » (attributions doubles CH-141 listées, attendues).
+
+**Recalage des numéros de ligne de la section « TB-3, lancement » sur `01b5dab13`** [résultat vérifié, `sed -n` et `git show`]
+- **Ont bougé** :
+  - `src/core/contracts/api/documents.ts` (BAO-14 étape 4 intégrée) : type de résultat de `documents.readDiagram` l. 1199 →
+    **l. 1221** ; commentaire de `documents.createDiagram` l. 832-836 → **l. 838-843** ; `content: diagramModelSchema`
+    l. 844 et 855 → **l. 850 et 861** ; l'import l. 25 n'a pas bougé.
+  - `src/renderer/features/diagrams/DiagramEditor.tsx` : états près des l. 71-76 → **l. 70-78** (`loadError` l. 72) ; garde
+    l. 107-109 → **l. 107-109 exact pour `setLoaded` (l. 108) et `setModel` (l. 109)**, `if (!current) return` l. 107 ; rendu
+    l. 340 (`if (loadError)`) inchangé.
+  - `src/core/diagrams/whiteboard-svg.ts` (relance 2, 30 lignes de plus) : `noteLines` l. 186-205 → **l. 214-234** ; l'import
+    de `borderPoint` (l. 25) et la ligne qui plantait dans le cycle (l. 59, `const LINK = PALETTE.neutral.stroke`) n'ont pas
+    bougé (ajouts faits plus bas).
+- **N'ont pas bougé** (relus un à un) : `model.ts` (toutes les lignes citées ; fichier identique à `961c5dc1`, vérifié par
+  `diff`), `svg-writer.ts` l. 14-16, 18-98, 167, `geometry.ts` l. 88, `outline.ts` l. 9-11, 110, 115, `whiteboard-model.ts`
+  l. 81-85 et 114, `whiteboard-outline.ts` l. 11, `print-html.ts` l. 16, 36, 52, `diagram-store.ts` l. 16 et 28,
+  `diagram-export.ts` l. 39 et 84, `model-ops.ts` l. 36, `png-export.ts` l. 7 et 32, `chart-svg.ts` l. 28
+  (`src/core/documents/chart-svg.ts`, qui n'importe que `wrapLabel`), `schemas-t1-modele` l. 59 et 62,
+  `schemas-t0-print-figures` l. 53, `schemas-t1-ecrivains` l. 104 et 229, `tableau-blanc-1-modele` l. 63,
+  `tableau-blanc-2-ecrivains` l. 9 et 272-274, `tableau-blanc-r2-notes` l. 19, `scripts/controle/overlaps-lib.mjs`
+  l. 688-690, e2e `schemas-t2-carte-reliee` l. 330 et 340.
+- **Écart de texte, sans effet** : `schemas-r2-ouverture` est dans `tests/unit-web/` (la fiche le cite sans dossier).
+
+**Fait, point par point** (« Attendu » de la section de lancement)
+
+1. **Premier geste : `model-rules.ts`, `svg-parts.ts`, imports B1** [résultat vérifié]
+   - `src/core/diagrams/model-rules.ts` (nouveau, interne) : `DIAGRAM_LIMITS`, `DIAGRAM_COLORS` (et `DiagramColor`),
+     `DIAGRAM_ID_PATTERN`, `ITEM_ID_PATTERN`, `CONTROL`, `strict`, `id`, `coord`, `size`, `labelProblem`, `refusal`, `tooBig`,
+     `newerFormatIn(value, latest)`. Il n'importe que `zod` et `PosError`. `model.ts` réexporte par leur nom les trois
+     constantes et le type ; `label` de `model.ts` et `labelProblem`, `strict`, `id`, `coord`, `size`, `refusal`, `tooBig`,
+     `newerFormatIn`, `ITEM_ID_PATTERN` et `CONTROL` de `whiteboard-model.ts` (copies de TB-1) ont disparu.
+   - `src/core/diagrams/svg-parts.ts` (nouveau, interne) : `PALETTE`, `INK`, `LINE`, `FONT`, `FONT_SIZE`, `LINE_HEIGHT`,
+     `CHAR_W`, `MARGIN`, `num`, `attrs`, `el`, `signs`, `splitSigns`, `displayLabel`, `wrapLabel`, `textBlock` et
+     `borderPoint` (déplacé de `geometry.ts`, qui le réexporte par son nom). `svg-writer.ts` ne réexporte que `displayLabel` et
+     `wrapLabel` ; les trois mesures locales de `whiteboard-svg.ts` (TB-D9) ont disparu.
+   - Imports des `whiteboard-*.ts` : valeurs de `model-rules`, `svg-parts`, des autres `whiteboard-*` et de modules hors du
+     dossier seulement ; `./geometry` (`Box`), `./svg-writer` (`DiagramSvg`, `DiagramSvgOptions`) et `./outline`
+     (`OutlineEntry`) en `import type` séparés.
+   - Sans changement de comportement hors R9 : empreinte TB-2 des dessins `c7e2f05f…1b74b8` (9 686 signes) inchangée ;
+     octets de quatre schémas écrits par `encodeDiagram` (4 901 octets, SHA-256 `1b7f4719…4bf976`) et plans (790 signes,
+     `71e460c3…c62752`) relevés sur `01b5dab13` **avant** tout changement (script jetable hors dépôt), retrouvés après,
+     et gardés par `tableau-blanc-3-format`.
+2. **Aiguillage sur `kind === 'whiteboard'`** [résultat vérifié] — une seule aide privée de `model.ts`, `presentsWhiteboard`
+   (objet dont `kind` vaut exactement `whiteboard`), décide dans `checkDiagram` et `diagramModelSchema` ; `diagramSvg`,
+   `outlineEntries` et `diagramOutline` portent chacun un renvoi explicite en tête. `diagramModelSchema` est
+   `z.unknown().transform(...)` : il fait lire la valeur par le schéma de la sorte et reporte chaque défaut tel quel (message,
+   chemin, code) ; pas de `z.union`. `checkDiagram`, `parseDiagramBytes` et `encodeDiagram` rendent `AnyDiagramModel` ;
+   `emptyDiagram` passe par le contrôle étroit (`checkNarrow`, privé). « Sorte de schéma inconnue (carte d’idées, procédure ou
+   tableau blanc attendu). » `DIAGRAM_SCHEMA_VERSION` (1), `DIAGRAM_KINDS`, `DIAGRAM_SHAPES`, `DiagramModel` et
+   `newerDiagramFormat` inchangés ; types ajoutés `AnyDiagramModel` et `AnyDiagramKind`.
+   **TB-D4 appliquée** : carte, procédure ou sorte inconnue en version 2 → « plus récent », `newerFormat: 2` (comme avant) ;
+   tableau blanc en version 1 → « Version de format inconnue : un tableau blanc s’écrit en version 2. », sans marque ;
+   tableau blanc en version 3 → « plus récent (format 3 ; ce poste lit le format 2) », `newerFormat: 3`.
+3. **Service** [résultat vérifié] — `diagram-store.ts` : deux types. `diagram-export.ts` : libellé « Tableau blanc »
+   (sous-titre du PDF) ; `.vsdx` refusé après la relecture validée et avant toute écriture : « Un tableau blanc ne s’exporte
+   pas en .vsdx : exportez-le en SVG, en PNG ou en PDF. Rien n’a été écrit. » (`VALIDATION`). SVG, PDF et PNG par le chemin
+   commun, depuis la version rangée ; le plan du tableau blanc est le texte de recherche (`content_text`). `service.ts` non
+   touché.
+4. **État intermédiaire de l'écran** [résultat vérifié] — `DiagramEditor.tsx` : un état `whiteboard` (titre, version, plan),
+   la garde au chargement avant `setLoaded` et `setModel`, et son rendu avant celui de l'éditeur : titre, « Tableau blanc ·
+   version N · lecture seule », la phrase « Ce schéma est un tableau blanc : ce poste ne modifie pas encore les tableaux
+   blancs. Il est ouvert en lecture seule ; rien ne sera enregistré ici. Son plan est ci-dessous. », le plan (`outline` de
+   `documents.readDiagram`, ligne à ligne, en texte) et « Retour aux schémas ». Ce n'est pas `loadError`. `model-ops.ts` :
+   refus « Opération réservée à la carte et à la procédure. » ; `png-export.ts` : type du paramètre.
+5. **Index** [résultat vérifié] — quatre lignes `export * from './whiteboard-…'` ; ni `model-rules` ni `svg-parts`.
+
+**Fichiers** — `git diff --stat 01b5dab13` : 34 fichiers avant ce journal (code et essais : commit `2bdf2bc9d`).
+- Attribués, modifiés : `src/core/diagrams/whiteboard-model.ts`, `whiteboard-svg.ts`, `whiteboard-outline.ts`,
+  `whiteboard-simplify.ts` ; `tests/unit/tableau-blanc-1-modele.test.ts`, `-2-ecrivains`, `-r1-notes`, `-r2-notes` ; cette fiche.
+- Attribués, nouveaux : `tests/unit/tableau-blanc-3-chargement.test.ts`, `-3-format`, `-3-libelles` ;
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` ; `tests/integration/tableau-blanc-3-rangement.test.ts`,
+  `-3-deux-postes`, `-3-anonymise`, `-3-reprise` ; `tests/fixtures/tableau-blanc/lecteur-v1.ts` (copie de
+  `git show 961c5dc1:src/core/diagrams/model.ts`, chemin d'un import et trois lignes d'en-tête exceptés).
+- **Passages (annonces P-6, à recopier par la coordination aux journaux de `SCHEMAS-CONSTRUCTION.md` et de
+  `BAO-16-EXPORTS-IMPRESSION.md`)** — rien d'autre que ce qui suit :
+  - SCHEMAS, nouveaux par passage (CH-256) : `src/core/diagrams/model-rules.ts`, `src/core/diagrams/svg-parts.ts`.
+  - SCHEMAS, `src/core/diagrams/model.ts` : commentaire de tête ; imports ; `DIAGRAM_LIMITS`, `DIAGRAM_COLORS`,
+    `DiagramColor`, `DIAGRAM_ID_PATTERN` réexportés par leur nom depuis `model-rules.ts` ; aides privées retirées ; libellés
+    par la règle commune (aide privée `labelText`) ; message « Sorte de schéma inconnue » ; schéma étroit rendu privé
+    (`narrowModelSchema`) et `diagramModelSchema` par aiguillage ; types `AnyDiagramModel`, `AnyDiagramKind` ;
+    `checkNarrow` privé, `checkDiagram` par aiguillage ; types rendus de `parseDiagramBytes` et `encodeDiagram` ;
+    `emptyDiagram` par le contrôle étroit.
+  - SCHEMAS, `src/core/diagrams/svg-writer.ts` : imports ; pièces déplacées vers `svg-parts.ts`, réexport de `displayLabel`
+    et `wrapLabel` ; type et renvoi de `diagramSvg`. `geometry.ts` : `borderPoint` déplacé, réexporté par son nom.
+    `outline.ts` : imports ; type et renvoi de `outlineEntries` et de `diagramOutline`. `index.ts` : quatre lignes (et un
+    commentaire).
+  - SCHEMAS, service : `src/backend/modules/documents/diagram-store.ts` (deux types) ; `diagram-export.ts` (libellé, refus
+    `.vsdx`).
+  - SCHEMAS, écran : `src/renderer/features/diagrams/DiagramEditor.tsx` (état, garde, rendu), `model-ops.ts` (refus dans
+    `finish`), `png-export.ts` (import et type du paramètre).
+  - COORD (CH-131) : `src/core/contracts/api/documents.ts` — import l. 25 (`type AnyDiagramModel` remplace
+    `type DiagramModel`), type du résultat de `documents.readDiagram` l. 1221, commentaire de `documents.createDiagram`
+    l. 838-843 ; `src/core/documents/print-html.ts` — import l. 16, commentaire l. 36, type l. 52 ; aucune ligne de rendu,
+    `PRINT_CSP` inchangée (pour BAO-16 : la figure « graphique » et `chartSvg` ne sont pas touchés).
+  - Essais d'autres responsables : `tests/unit/schemas-t1-modele.test.ts` l. 62 et `schemas-t0-print-figures.test.ts`
+    l. 53 (`'whiteboard'` → `'bpmn'`) ; `schemas-t1-ecrivains.test.ts` l. 104 et 229 (modèle relu rétréci par une garde de
+    sorte, deux lignes et un commentaire chacune).
+- **Non touchés** (`git diff --stat 01b5dab13` ne les cite pas) : `service.ts`, `recovery-fields.ts`, `catalog.ts`,
+  `index.html`, `ExportActions.tsx`, `NewDiagramDialog.tsx`, `kinds.ts`, `chart-svg.ts`, `documents-exports.ts`,
+  `vsdx.ts`, `layout.ts`, `flow.ts`, `package.json`, `schemas-t2-garde-paquets`, `schemas-r2-format-png`,
+  `docs/CONTRACTS.md` (voir TB-D12), `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `.github/`.
+
+**Essais rouges d'abord** [résultat vérifié] — les huit fichiers `tableau-blanc-3-*` écrits avant tout code, puis
+`npx vitest run tests/unit/tableau-blanc-3- tests/unit-web/tableau-blanc-3- tests/integration/tableau-blanc-3-` sur
+`01b5dab13` : « Test Files 8 failed (8) · Tests 121 failed | 99 passed (220) ». Lignes réelles :
+- `-3-chargement` (18 rouges sur 20) : « Error: Cannot find module '/src/core/diagrams/model-rules' imported from
+  …/tableau-blanc-3-chargement.test.ts » ; « expected [ 'geometry', 'index', 'model', …(8) ] to deeply equal [ 'geometry',
+  'index', 'model', …(10) ] » ; garde statique : « expected [ Array(1) ] to deeply equal [] » (trois fichiers), « expected
+  [ …(2) ] to deeply equal [] » (`whiteboard-svg`) ; « whiteboard-model : WHITEBOARD_SCHEMA_VERSION: expected undefined to
+  be 2 ».
+- `-3-format` (22 rouges sur 53) : « PosError: Schéma refusé : écrit par une version plus récente de l’application (format 2 ;
+  ce poste lit le format 1). » (portes communes) ; « expected [ { path: 'kind', …(2) }, …(7) ] to deeply equal [ { path:
+  'schemaVersion', …(2) } ] » (messages du contrat) ; « expected [ 'DIAGRAM_SCHEMA_VERSION', …(43) ] to include
+  'checkWhiteboard' ».
+- `-3-libelles` (66 rouges sur 127) : « expected 'Schéma refusé : Nœud : libellé de plus de 300 caractères.' to be '' »
+  (300 signes hors du plan de base, carte et procédure) ; tous les cas du tableau blanc : « expected 'Schéma refusé : écrit
+  par une version…' to be 'Schéma refusé : Élément : libellé de …' ».
+- `-3-lecture-seule` (2 rouges sur 3) : « expected '<div class="diagrams-root" data-testi…' to contain
+  'data-testid="diagram-whiteboard-reado…' » (l'éditeur de la carte recevait le tableau blanc).
+- `-3-rangement` (10 rouges sur 10), `-3-deux-postes` (1 sur 1), `-3-anonymise` (1 sur 1) : « PosError: Paramètres
+  invalides. » (le contrat refusait le tableau blanc).
+- `-3-reprise` : **vert dès avant** pour quatre cas sur cinq, et c'est attendu — cet essai joue un poste d'avant le tableau
+  blanc, que le code de `01b5dab13` était encore ; le cinquième cas était rouge par une faute de l'essai (la copie de
+  travail remplacée n'était pas relevée : `documents.syncExternal` manquait), corrigée avant tout code : « Test Files 1
+  passed (1) · Tests 5 passed (5) » sur `01b5dab13`. Il reste vert après, le poste ancien étant joué par le lecteur figé.
+
+**Essais verts** [résultat vérifié] — après le code, `npx vitest run tests/unit/schemas- tests/unit-web/schemas-
+tests/integration/schemas- tests/unit/tableau-blanc- tests/unit-web/tableau-blanc- tests/integration/tableau-blanc-` :
+d'abord « Test Files 2 failed | 35 passed (37) · Tests 2 failed | 733 passed (735) » — deux fautes d'essai, corrigées :
+(a) `-3-format` exigeait le même **code** `zod` pour « libellé de 301 caractères » : il passe de `too_big` à `custom`
+(règle commune), le message et le chemin sont les mêmes — cas sorti du tableau et écrit à part, les deux codes nommés ;
+(b) `-3-rangement` cherchait « href= » et « url( » dans tout le SVG, alors que les libellés hostiles les portent **en
+texte** : la recherche porte maintenant sur les balises. Puis : voir « Vérifications finales ».
+- `-3-chargement` : 13 modules importés chacun en premier après `vi.resetModules()` ; garde statique des quatre
+  `whiteboard-*.ts` (et un contrôle de la garde elle-même) ; garde calculée sur `Object.keys` de `model-rules`, de
+  `svg-parts` et de l'index — seuls sortent `DIAGRAM_COLORS`, `DIAGRAM_ID_PATTERN`, `DIAGRAM_LIMITS`, `borderPoint`,
+  `displayLabel`, `wrapLabel`, et ce sont les mêmes valeurs ; les quatre fichiers du tableau blanc sortent en entier.
+- `-3-format` : octets, dessins et plans à l'octet ; portes communes ; aiguillage tenu à la seule valeur `whiteboard`
+  (`'Whiteboard'`, tableau, objet, `undefined`… suivent la règle des schémas) ; TB-D4 ; lecteur v1 figé (`newerFormat: 2`
+  par `checkDiagram`, `parseDiagramBytes`, `encodeDiagram` ; carte écrite aujourd'hui relue par lui) ; messages du contrat :
+  22 défauts de carte ou de procédure comparés au schéma v1 figé (message, chemin, code), 10 défauts de tableau blanc
+  comparés à `whiteboardModelSchema`, chemin préfixé dans un objet du contrat ; PNG.
+- `-3-libelles` : 9 porteurs de libellé (nœud, lien, étape, couloir ; rectangle, ellipse, losange, texte, flèche).
+- `-3-rangement` : 10 cas (créer, relire, version avec `baseVersion`, version ancienne, dix refus nommés par les deux
+  méthodes sans écriture, `CONFLICT`, projet clos puis archivé, SVG, SVG d'une version ancienne aux libellés hostiles, PDF,
+  `.vsdx`, PNG, PDF au-delà de 20 Mio).
+- `-3-deux-postes`, `-3-anonymise` (note, texte et libellé de flèche), `-3-reprise`, `-3-lecture-seule`.
+
+**Mutations** [résultat vérifié] — une à la fois, par script, fichier rétabli par `git checkout --` après chacune
+(`git status --short` vide à la fin). Toutes tuées :
+- T1 renvoi de `diagramSvg` retiré → `-3-format` : « Tests 1 failed | 52 passed (53) » (« dessiné par `diagramSvg` »).
+- T2 `z.union([…])` → `schemas-t0-contrat` et `-3-format` : « Test Files 2 failed (2) · Tests 22 failed | 57 passed (79) ».
+- T3 seuil commun 2 → `schemas-t1-modele` (« version 2 (format plus récent, relance 2) », l. 59) et `-3-format` :
+  « Test Files 2 failed (2) · Tests 3 failed | 119 passed (122) ».
+- T4 refus `.vsdx` retiré → `-3-rangement` : « Tests 1 failed | 9 passed (10) ».
+- T5 `whiteboard-model.ts` importe de nouveau `./model` → `-3-chargement` : « Tests 14 failed | 8 passed (22) » (les
+  modules ne se chargent plus, et la garde statique).
+- T6 `num` réexporté par l'index → `-3-chargement` : « Tests 1 failed | 21 passed (22) » (garde calculée).
+- T7 garde de lecture seule retirée → `-3-lecture-seule` : « Tests 2 failed | 1 passed (3) ».
+- T8 renvoi de `outlineEntries` retiré → `-3-format` et `-3-rangement` (plan du PDF) : « Test Files 2 failed | 1 passed (3)
+  · Tests 2 failed | 62 passed (64) ». **`-3-anonymise` ne la tue pas** (écart avec la fiche, dit ici) : le texte rangé vient
+  de `diagramOutline`, qui porte son propre renvoi. Les **deux** renvois du plan retirés (T8c) : « Test Files 3 failed (3) ·
+  Tests 5 failed | 59 passed (64) », dont `-3-anonymise`. Le renvoi de `diagramOutline` retiré **seul** (T8b, de mon fait) :
+  « Tests 54 passed (54) » — mutant équivalent : sans lui, `diagramOutline` passe par `outlineEntries` (qui renvoie) et écrit
+  les mêmes lignes ; le renvoi est gardé parce que la fiche exige un renvoi explicite dans chaque porte, jamais une branche
+  par défaut.
+- T9 `labelProblem` compté en unités UTF-16 → `-3-libelles` : « Tests 18 failed | 109 passed (127) ».
+- T10 sonde de `r2-notes` laissée sur `svg-writer` → `r2-notes` : « Tests 11 failed | 4 passed (15) » (« expected [] to have
+  a length of 20 but got +0 » : aucun appel relevé) ; les deux sondes laissées : « Tests 19 failed | 34 passed (53) ».
+- T11 `whiteboard-outline.ts` importe `displayLabel` de `./svg-writer` → garde statique de `-3-chargement` : « Tests 1
+  failed | 21 passed (22) ».
+
+**Ligne proposée pour le journal § 8 de `docs/CONTRACTS.md`** (non écrite par la session : demande TB-D12)
+
+> | 2026-11-27 | `src/core/contracts/api/documents.ts` (type du résultat de `documents.readDiagram` : `content:
+> AnyDiagramModel` ; commentaire de `documents.createDiagram` ; aucune méthode, aucun droit, aucune ligne de
+> `recovery-fields.ts`), `src/core/documents/print-html.ts` (`PrintDiagramFigure.model: AnyDiagramModel` ; aucune ligne de
+> rendu, `PRINT_CSP` inchangée), `src/core/diagrams/{model,model-rules,whiteboard-model}.ts` (chantier TABLEAU-BLANC, étape
+> TB-3 ; prépare UC-27 et UC-16 ; D-262, D-272, D-274 ; CH-131, CH-141, CH-256) | **Contenu admis élargi : le tableau blanc,
+> troisième sorte de schéma.** `diagramModelSchema` (contenu de `documents.createDiagram` et de
+> `documents.saveDiagramVersion`) admet, par aiguillage sur `kind === 'whiteboard'`, un tableau blanc en `schemaVersion: 2`
+> (formes, notes sur plusieurs lignes, textes, flèches, tracés bornés) ; la carte et la procédure restent en
+> `schemaVersion: 1`, écrites à l'octet comme avant. « Plus récent » se juge par sorte (carte, procédure ou sorte inconnue
+> au-delà de 1 ; tableau blanc au-delà de 2). `documents.readDiagram` rend `content: AnyDiagramModel` (`DiagramModel |
+> WhiteboardModel`, à distinguer par `kind`). La figure imprimée admet un tableau blanc. **Libellés comptés en signes**
+> (R9) : la borne de 300 vaut en signes (`Array.from`) pour la carte, la procédure et le tableau blanc ; un libellé de 300
+> caractères hors du plan de base (600 unités UTF-16), refusé avant, est admis. `documents.exportDiagram` refuse `vsdx` pour
+> un tableau blanc (« Un tableau blanc ne s’exporte pas en .vsdx… ») ; SVG, PDF et PNG par les chemins existants.
+> Compatibilité : un poste d'avant lit un tableau blanc comme « écrit par une version plus récente » (`newerFormat: 2`) et
+> refuse un appel rejoué qui en porte un (« Version de format inconnue ») : en équipe, tous les postes doivent être à jour. |
+
+**Limites** (R14 ; à reprendre au guide en TB-5)
+- **Aucune preuve sur le produit assemblé pour le tableau blanc** : les e2e lancés prouvent la non-régression des schémas.
+  L'écran de lecture seule est prouvé par un rendu du composant réel hors navigateur (voir « Propositions »), pas par un e2e.
+- **Rien n'est modifiable avant TB-5**, et l'écran de lecture seule **n'offre aucun export** (`ExportActions` n'y est pas
+  rendu, pour ne rien ajouter aux passages) : les exports d'un tableau blanc existent par le service (prouvés par l'API),
+  pas encore à l'écran. Aucun tableau blanc ne peut être créé depuis l'écran (`NewDiagramDialog`, `kinds.ts` : TB-5).
+- **Impression** : un tableau blanc dont le SVG dépasse 20 Mio ne s'imprime pas (« Impression impossible : le document
+  dépasse 20 Mio. Réduisez le contenu, puis recommencez. », prouvé sur le pire cas de taille, 34 795 616 octets) ; le SVG
+  reste exporté. L'impression réelle d'un tableau blanc (imprimeur d'Electron) n'est pas essayée : imprimeur de substitution.
+- **PNG** : pour le plus grand cadre possible (202 048 × 202 048), `pngScaleFor` rend 1/25 ; lisibilité et mémoire de la
+  fenêtre non prouvées avant TB-6. Mesuré par la porte commune : pire cas de taille dessiné en 1 259 ms (une passe, suite
+  d'essais en cours sur la machine).
+- **`.vsdx`** : jamais pour un tableau blanc.
+- **En équipe** : tous les postes doivent être à jour. Un poste ancien lit un tableau blanc comme « plus récent » (lecture
+  seule) et refuse un appel repris qui en porte un. `-3-reprise` joue ce poste avec le lecteur v1 figé monté à la place de
+  `model.ts` dans le produit ; **la mécanique de reprise elle-même n'y est pas rejouée** (elle appelle les mêmes méthodes
+  par le même contrat). `-3-deux-postes` ne met en jeu que deux postes à jour.
+- **Libellés** : 300 signes au noyau ; l'écran (`cleanLabel`) coupe à 300 unités, plus strict. Vérifié hors essai : une carte
+  au libellé de 300 signes hors du plan de base s'exporte en `.vsdx` sans demi-caractère (constaté : aucun substitut isolé dans l'archive, « … » présent ;
+  la cause n'a pas été cherchée plus loin).
+- **Détail de refus changé** (non exposé : le répartiteur ne rend que le chemin et le message) : le code `zod` du défaut
+  « libellé de plus de 300 caractères » passe de `too_big` à `custom` ; un libellé à la fois trop long et porteur d'un
+  caractère de contrôle rend un seul défaut (le premier) au lieu de deux. Gardé par `-3-format`.
+- Un document peut changer de sorte d'une version à l'autre (carte, puis tableau blanc) : comme entre carte et procédure
+  avant TB-3 ; constaté par `-3-rangement`, non décidé ici.
+
+**Propositions de la session** (choix prudents sur des cas non écrits ; réversibles)
+- **Essai d'écran en `.test.ts`, par un moteur de crochets** [proposition appliquée] : la fiche nomme
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.tsx`, mais la suite ne prend que `*.test.ts`
+  (`tests/helpers/config-essais.mts` l. 10) et aucun environnement de navigateur n'est installé (ni `jsdom`, ni
+  `happy-dom`, ni `@testing-library`). Écrit en `.test.ts` : le composant réel `DiagramEditor` est appelé avec un petit
+  moteur de crochets (précédent : `cal-l-integration-ecrans`), son chargement réel tourne sur un client simulé, puis son
+  résultat est rendu par `renderToStaticMarkup`. Voir TB-D13.
+- **`docs/CONTRACTS.md` non touché** [proposition appliquée] : la fiche l'attribue (une ligne), la consigne commune de la
+  vague l'interdit ; choix le plus prudent, la ligne est proposée ci-dessus (TB-D12).
+- **Aide privée `labelText` dans `model.ts`** [proposition appliquée] : `model-rules.ts` porte la seule règle
+  (`labelProblem`) ; `model.ts` et `whiteboard-model.ts` l'appellent chacun depuis un `superRefine` de cinq lignes (la liste
+  des exports de `model-rules.ts` écrite par la fiche n'a pas été élargie d'une aide `zod`).
+- **Refus `.vsdx` placé après la relecture validée** [proposition appliquée] : la sorte n'est connue qu'une fois le fichier
+  relu ; la destination est contrôlée avant, comme pour les autres formats, et rien n'est écrit.
+
+**Vérifications finales** [résultat vérifié]
+- `npm run typecheck` : code 0 (les deux `tsc`). Relevé en cours de route, voie appliquée : `tsc -p tsconfig.node.json` →
+  2 erreurs de fond, toutes deux dans `schemas-t1-ecrivains` (l. 104 et 229), comme l'annonçait la coordination (plus les
+  imports attendus de `tableau-blanc-2-ecrivains`) ; `tsc -p tsconfig.web.json` → aucune erreur dans `src` (la garde de
+  l'écran était déjà écrite ; une seule erreur, dans mon essai : `setImmediate` inconnu du projet web, remplacé).
+- `npm run lint:boundaries` : « Frontières d’architecture : conformes. » (code 0).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC`, à la fin : « Verdict : aucun chevauchement
+  trouvé ».
+- `npx vitest run tests/unit/schemas- tests/unit-web/schemas- tests/integration/schemas- tests/unit/tableau-blanc-
+  tests/unit-web/tableau-blanc- tests/integration/tableau-blanc- tests/unit-web/ui-sombre-clair-identique
+  tests/unit/onglets-projet-garde` : « Test Files 39 passed (39) · Tests 832 passed (832) » (19,8 s) — les 21 fichiers
+  `schemas-*`, les 16 `tableau-blanc-*` (8 d'avant, 8 de TB-3), et les deux gardes.
+- `npm test` (suite entière, sur le commit `2bdf2bc9d`) : « Test Files 2022 passed | 5 skipped (2027) · Tests 23299 passed |
+  2 expected fail | 129 skipped (23430) », code 0, 2 362 s.
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) », code 0. Puis, sur ce produit assemblé,
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/schemas-t2-carte-reliee.spec.ts
+  tests/e2e/schemas-t3-procedure.spec.ts tests/e2e/schemas-t4-exports.spec.ts` : « 6 passed (35.0s) », code 0 — dont
+  « format plus récent : la version écrite par une application plus récente n’est jamais masquée » (carte en version 2,
+  l. 330 et 340). **Ces e2e prouvent la non-régression des schémas, pas le tableau blanc.**
+- `npm run licenses` : code 0 (aucune dépendance ajoutée). `grep -n "Date.now\|performance.now"` sur les essais
+  `tableau-blanc-3-*` : aucune ligne (aucune mesure de durée dans un essai).
+- Un seul vitest à la fois ; ni tolérance ni retentative ; aucun `git stash` ; aucune exécution GitHub.
+- Incident d'écriture, corrigé avant tout essai vert : dans `model-rules.ts` et `tableau-blanc-3-libelles`, les échappements
+  ` ` et ` ` avaient été écrits en caractères réels (l'expression régulière `CONTROL` ne se lisait plus) ; rétablis
+  en échappements, puis recherche de tout caractère de contrôle en clair dans les fichiers touchés : aucun autre.
+
+**Poussé** — code et essais : `2bdf2bc9d` (avance rapide depuis `9f394e6b7`, sans fusion) ; ce journal : commit suivant.
+Les numéros de ligne internes de cette fiche cités par la section de lancement (l. 452-453, 469-470) sont décalés d'une
+ligne (en-tête « État de la fiche » allongé).
+
+**Demandes** : TB-D12 (ligne § 8), TB-D13 (essai d'écran sans navigateur), TB-D14 (annonces P-6), TB-D15 (exports à l'écran
+en lecture seule), TB-D16 (mutation T8). **Questions au propriétaire** : aucune nouvelle (aucune règle métier nouvelle).
+**Points ouverts** : TB-D3 (rattachement aux UC) ; TB-D11 côté fenêtre (PNG réduit, SVG de 34 Mio : TB-6) ; TB-D2, TB-D4,
+TB-D5, TB-D8, TB-D9 : appliquées par cette étape, à constater par la coordination au moment C.

@@ -1,7 +1,9 @@
 /**
  * Modèle d'un tableau blanc du produit (chantier TABLEAU-BLANC, étape TB-1) : formes, notes, textes, flèches entre deux
- * éléments et tracés à main levée. **Non branché** : ce fichier n'est exporté ni par `index.ts` ni par le contrat des
- * documents ; le modèle des schémas (`model.ts`) ne le connaît pas encore (branchement : étape TB-3, au tour du contrat).
+ * éléments et tracés à main levée. **Branché** (étape TB-3) : `index.ts` l'exporte, et les portes de `model.ts`
+ * (`checkDiagram`, `diagramModelSchema`, lecture, écriture) y renvoient pour `kind === 'whiteboard'`. Pour que ce renvoi ne
+ * fasse pas un cycle de chargement, ce fichier n'importe aucune valeur de `model.ts` : les règles communes viennent de
+ * `model-rules.ts`.
  *
  * Format du produit, `schemaVersion: 2`, `kind: 'whiteboard'` ; mêmes identifiants, mêmes libellés bornés, mêmes couleurs
  * (liste fermée de jetons) et même `itemId` facultatif que le modèle des schémas, dont les bornes sont réemployées
@@ -22,7 +24,7 @@
  */
 import { z } from 'zod';
 import { PosError } from '../contracts/errors';
-import { DIAGRAM_COLORS, DIAGRAM_ID_PATTERN, DIAGRAM_LIMITS } from './model';
+import { coord, DIAGRAM_COLORS, DIAGRAM_ID_PATTERN, DIAGRAM_LIMITS, id, ITEM_ID_PATTERN, labelProblem, newerFormatIn, refusal, size, strict, tooBig } from './model-rules';
 
 /** Version du format d'un tableau blanc. La carte d'idées et la procédure restent en version 1 (`model.ts`). */
 export const WHITEBOARD_SCHEMA_VERSION = 2;
@@ -52,37 +54,8 @@ export const WHITEBOARD_LIMITS = {
   rawPoints: 10_000,
 } as const;
 
-/** Identifiant d'une tâche reliée : même forme que dans le modèle des schémas (`model.ts`, motif non exporté). */
-const ITEM_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
-/** Caractères de contrôle (sauts de ligne compris) et séparateurs de ligne Unicode : jamais dans un libellé (règle de `model.ts`). */
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
-/** Les mêmes, saut de ligne simple excepté : jamais dans une note. */
+/** Caractères de contrôle et séparateurs Unicode, saut de ligne simple excepté : jamais dans une note (`CONTROL` de `model-rules.ts`, moins `\n`). */
 const NOTE_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
-
-const strict = (what: string) => ({
-  error: (issue: { code?: string; keys?: readonly string[] }) => {
-    if (issue.code === 'unrecognized_keys') return `${what} : champ inconnu « ${(issue.keys ?? []).join(' », « ')} ».`;
-    if (issue.code === 'invalid_type') return `${what} : forme inattendue.`;
-    return undefined;
-  },
-});
-
-const id = (what: string) => z.string({ error: `${what} : identifiant attendu.` }).regex(DIAGRAM_ID_PATTERN, `${what} : identifiant invalide (lettres sans accent, chiffres, « _ » ou « - », 40 signes au plus).`);
-const coord = (what: string) =>
-  z
-    .number({ error: `${what} : nombre attendu.` })
-    .refine((v) => Number.isFinite(v) && Math.abs(v) <= DIAGRAM_LIMITS.coord, `${what} : position hors des bornes (entre -${DIAGRAM_LIMITS.coord} et ${DIAGRAM_LIMITS.coord}).`);
-const size = (what: string) =>
-  z
-    .number({ error: `${what} : nombre attendu.` })
-    .refine((v) => Number.isFinite(v) && v >= DIAGRAM_LIMITS.minSize && v <= DIAGRAM_LIMITS.maxSize, `${what} : taille hors des bornes (entre ${DIAGRAM_LIMITS.minSize} et ${DIAGRAM_LIMITS.maxSize}).`);
-
-/** Libellé sur une ligne (forme, texte, flèche) : la règle des schémas, inchangée. Premier défaut, ou `null`. */
-function labelProblem(what: string, text: string): string | null {
-  if (text.length > DIAGRAM_LIMITS.labelChars) return `${what} : libellé de plus de ${DIAGRAM_LIMITS.labelChars} caractères.`;
-  if (CONTROL.test(text)) return `${what} : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.`;
-  return null;
-}
 
 /**
  * Texte d'une note (réponse D-263 : retours à la ligne admis) : premier défaut, ou `null`. Séparateur `\n` seul ; `\r`,
@@ -108,7 +81,7 @@ const nodeSchema = z
   .strictObject(
     {
       id: id('Élément'),
-      /** Forme, texte : une ligne (règle des schémas). Note : plusieurs lignes (`noteTextProblem`). */
+      /** Forme, texte : une ligne (règle commune `labelProblem`, comptée en signes). Note : plusieurs lignes (`noteTextProblem`). */
       label: z.string({ error: 'Élément : texte attendu.' }),
       shape: z.enum(WHITEBOARD_SHAPES, { error: 'Élément : forme inconnue (rectangle, ellipse, losange, note ou texte attendu).' }),
       color: z.enum(DIAGRAM_COLORS, { error: 'Élément : couleur inconnue (liste fermée).' }).optional(),
@@ -262,18 +235,10 @@ export type WhiteboardNode = WhiteboardModel['nodes'][number];
 export type WhiteboardEdge = WhiteboardModel['edges'][number];
 export type WhiteboardStroke = WhiteboardModel['strokes'][number];
 
-const refusal = (detail: string, issues?: { path: string; message: string }[]) => new PosError('VALIDATION', `Schéma refusé : ${detail}`, issues ? { issues } : undefined);
-
-/** Format plus récent que celui de ce poste : même règle que les schémas (`model.ts`), contrôlée avant la forme stricte. */
-function newerFormatIn(value: unknown): number | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const v = (value as { schemaVersion?: unknown }).schemaVersion;
-  return typeof v === 'number' && Number.isInteger(v) && v > WHITEBOARD_SCHEMA_VERSION ? v : null;
-}
-
 /** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 export function checkWhiteboard(value: unknown): WhiteboardModel {
-  const newer = newerFormatIn(value);
+  // Format plus récent que celui de ce poste : même règle que les schémas, jugée ici au-delà de la version du tableau blanc.
+  const newer = newerFormatIn(value, WHITEBOARD_SCHEMA_VERSION);
   if (newer !== null) {
     throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
@@ -282,8 +247,6 @@ export function checkWhiteboard(value: unknown): WhiteboardModel {
   const issues = parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
   throw refusal(issues[0]?.message ?? 'forme inattendue.', issues);
 }
-
-const tooBig = () => refusal(`le fichier dépasse ${DIAGRAM_LIMITS.maxBytes / 1024 / 1024} Mio.`);
 
 /**
  * Lit les octets d'un fichier de tableau blanc. La taille est contrôlée **avant** tout décodage et toute analyse ; un texte

@@ -33,7 +33,10 @@ const refuse = (message: string): OpResult => ({ ok: false, message });
 /** Revalide le modèle modifié : la borne ou la règle enfreinte est dite avec la phrase du noyau. */
 function finish(next: DiagramModel, selected: string | null, message: string): OpResult {
   try {
-    return { ok: true, model: checkDiagram(next), selected, message };
+    const checked = checkDiagram(next);
+    // TABLEAU-BLANC (TB-3) : ces opérations ne valent que pour la carte et la procédure ; un tableau blanc n'y entre jamais.
+    if (checked.kind === 'whiteboard') return refuse('Opération réservée à la carte et à la procédure.');
+    return { ok: true, model: checked, selected, message };
   } catch (e) {
     return refuse(PosError.is(e) ? e.message.replace(/^Schéma refusé : /, '') : 'Ce changement n’est pas possible.');
   }
