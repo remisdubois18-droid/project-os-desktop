@@ -28,13 +28,20 @@ export const span = (s: { start: string; end: string }): string => (s.start === 
 export const workdays = (n: number): string => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
 export const followersText = (list: readonly { ref: string; after: { start: string; end: string } }[]): string =>
   `Repousse aussi : ${list.map((f) => `${f.ref} (${span(f.after)})`).join(', ')}.`;
+export const followerMention = (ref: string, mention: string): string => `${ref} : ${mention}`;
 export const checkLabel = (ref: string): string => `Appliquer la proposition pour ${ref}`;
 export const applied = (refs: readonly string[]): string =>
   `${refs.length} ${refs.length > 1 ? 'éléments repoussés' : 'élément repoussé'} : ${refs.join(', ')}. ${AFTER_APPLY}`;
 export const changedSince = (ref: string): string => `${ref} a changé depuis la proposition : rien n’est écrit. Proposez un nouveau lissage.`;
-export const readOnlySentence = (copy: boolean, writable: boolean): string =>
+/**
+ * Phrase quand le compte ne peut rien appliquer (D-274, m3 et m4) : aucune proposition n'est calculée ni montrée. `permission` : droit
+ * `items.update` lu sans trace ; « partiel » ne suffit pas (rien n'est proposé sur un élément que le compte ne peut pas modifier, D-267).
+ */
+export const readOnlySentence = (copy: boolean, writable: boolean, permission: 'yes' | 'partial' | 'no'): string =>
   copy
-    ? 'Copie partielle : le lissage se lit, il ne s’applique pas.'
+    ? 'Copie partielle : le lissage ne propose rien.'
     : !writable
-      ? 'Ce projet n’est pas modifiable : le lissage se lit, il ne s’applique pas.'
-      : 'Votre compte ne peut pas modifier les éléments de ce projet : le lissage se lit, il ne s’applique pas.';
+      ? 'Ce projet n’est pas modifiable : le lissage ne propose rien.'
+      : permission === 'partial'
+        ? 'Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.'
+        : 'Votre compte ne peut pas modifier les éléments de ce projet : le lissage ne propose rien.';

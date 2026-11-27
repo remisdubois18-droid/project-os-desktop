@@ -1,0 +1,107 @@
+/**
+ * Propositions d'un lissage (BAO-26, étape 4 et sa relance 1, D-274) : tableaux « Dans les marges » puis « Repoussent la fin du projet », surcharges
+ * qui restent, bouton « Appliquer les propositions cochées ». Rendu seul, sans lecture ni écriture.
+ *
+ * Droits (m4) : sans `can` (droit `items.update` entier, hors copie et projet clos), **rien** n'est rendu — ni ligne, ni case, ni bouton.
+ */
+import { LEVEL_MAX, type LevelingResult, type LevelProposal } from '../../../core/leveling/leveling';
+import { EXCLUSION_WORDS, LEVEL_STARTED_NOTE, MARGIN_WORDS, levelBounded } from '../../../core/leveling/messages';
+import { Button } from '../../components/ui';
+import * as M from './leveling-messages';
+
+function ProposalRows({ list, checked, toggle, disabled }: { list: readonly LevelProposal[]; checked: ReadonlySet<string>; toggle: (id: string) => void; disabled: boolean }) {
+  return (
+    <div className="table-wrap">
+      <table className="table complements-leveling-table">
+        <thead>
+          <tr>
+            <th scope="col">{M.COL_APPLY}</th>
+            <th scope="col">{M.COL_ITEM}</th>
+            <th scope="col">{M.COL_BEFORE}</th>
+            <th scope="col">{M.COL_AFTER}</th>
+            <th scope="col">{M.COL_REASON}</th>
+            <th scope="col">{M.COL_MARGIN}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((p) => (
+            <tr key={p.id} data-leveling-item={p.ref} data-margin={p.margin}>
+              <td>
+                <input type="checkbox" checked={checked.has(p.id)} onChange={() => toggle(p.id)} disabled={disabled} aria-label={M.checkLabel(p.ref)} />
+              </td>
+              <th scope="row">
+                <span className="ref">{p.ref}</span> {p.title}
+                {p.started && <span className="muted small complements-leveling-note" data-leveling="commencee">{LEVEL_STARTED_NOTE}</span>}
+                {p.mention && <span className="muted small complements-leveling-note" data-leveling="mention">{p.mention}</span>}
+                {p.followers.length > 0 && <span className="muted small complements-leveling-followers">{M.followersText(p.followers)}</span>}
+                {p.followers
+                  .filter((f) => f.mention)
+                  .map((f) => (
+                    <span key={f.id} className="muted small complements-leveling-note" data-leveling="mention">
+                      {M.followerMention(f.ref, f.mention!)}
+                    </span>
+                  ))}
+              </th>
+              <td>{M.span(p.before)}</td>
+              <td>
+                {M.span(p.after)} <span className="muted small">(+ {M.workdays(p.days)})</span>
+              </td>
+              <td>{p.reason}</td>
+              <td>{MARGIN_WORDS[p.margin]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export interface LevelingProposalsProps {
+  can: boolean;
+  result: Extract<LevelingResult, { status: 'ok' }>;
+  checked: ReadonlySet<string>;
+  toggle: (id: string) => void;
+  busy: boolean;
+  onApply: () => void;
+}
+
+export function LevelingProposals({ can, result, checked, toggle, busy, onApply }: LevelingProposalsProps) {
+  if (!can) return null;
+  const inMargins = result.proposals.filter((p) => p.margin !== 'end');
+  const pushesEnd = result.proposals.filter((p) => p.margin === 'end');
+  return (
+    <>
+      {result.bounded && <p role="note">{levelBounded(LEVEL_MAX)}</p>}
+      {inMargins.length > 0 && (
+        <>
+          <h3>{M.IN_MARGINS_TITLE}</h3>
+          <ProposalRows list={inMargins} checked={checked} toggle={toggle} disabled={busy} />
+        </>
+      )}
+      {pushesEnd.length > 0 && (
+        <>
+          <h3>{M.END_TITLE}</h3>
+          <ProposalRows list={pushesEnd} checked={checked} toggle={toggle} disabled={busy} />
+        </>
+      )}
+      {result.remaining.length > 0 && (
+        <div data-leveling="restantes">
+          <h3>{M.REMAINING_TITLE}</h3>
+          <ul className="finance-alerts">
+            {result.remaining.map((o) => (
+              <li key={`${o.resource}:${o.period}`} className="finance-alert-danger">
+                {o.text}
+                {o.kept.length > 0 && <> — {o.kept.map((k) => `${k.ref} : ${EXCLUSION_WORDS[k.reason]}`).join(' ; ')}</>}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {result.proposals.length > 0 && (
+        <Button onClick={onApply} disabled={busy || checked.size === 0}>
+          {busy ? M.WORKING : M.APPLY}
+        </Button>
+      )}
+    </>
+  );
+}

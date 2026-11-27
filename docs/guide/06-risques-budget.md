@@ -404,8 +404,10 @@ employée. Cochez ce que vous acceptez, puis **Appliquer les propositions coché
 Les règles, écrites aussi à l’écran :
 
 - Le lissage propose seulement de repousser des éléments ; il n’avance jamais une date et n’applique rien de lui-même.
-- Il ne propose jamais un élément terminé ou annulé, un jalon, un élément d’un autre projet, un élément sans début ou sans fin, un élément déjà commencé, ni un
-  élément qui a des sous-éléments.
+- Il ne propose jamais un élément terminé ou annulé, un jalon, un élément d’un autre projet, un élément sans début ou sans fin, ni un élément qui a des
+  sous-éléments.
+- Un élément déjà commencé (début avant aujourd’hui, ou état de la catégorie « en cours ») n’est proposé que dans sa marge libre : aucune tâche qui suit ne
+  bouge et la fin du projet non plus ; une tâche qui suit déjà commencée, ou un jalon, n’est jamais repoussée.
 - Il cherche d’abord dans la marge libre de l’élément (aucune autre tâche ne bouge), puis dans sa marge totale (les tâches qui suivent sont repoussées juste
   assez, la fin du projet ne bouge pas).
 - Au-delà, la proposition repousse la fin du projet : elle est montrée à part et décochée ; vous choisissez.
@@ -414,14 +416,23 @@ Les règles, écrites aussi à l’écran :
 
 Parmi les éléments d’une période en surcharge, le moins critique (la plus grande marge totale du Gantt) est essayé d’abord, et repoussé du plus petit nombre de
 jours de travail qui fait tenir la période ; un repoussement n’est retenu que s’il ne crée ni n’aggrave une autre surcharge. Une surcharge qu’aucun repoussement ne
-résout est dite sous « Surcharges qui restent », avec, pour chaque élément de la période qui ne peut pas bouger, sa raison (« jalon », « déjà commencé »…). Un
+résout est dite sous « Surcharges qui restent », avec, pour chaque élément de la période qui ne peut pas bouger, sa raison (« jalon », « a des sous-éléments »…). Un
 lissage déplace au plus 50 éléments (suivantes comprises) ; au-delà, appliquez puis proposez de nouveau. Les liens de dépendance doivent être lus par votre compte :
-sinon, aucun lissage n’est proposé. Sur une copie partielle, un projet clos ou sans le droit de modifier les éléments, le lissage se lit et ne s’applique pas.
+sinon, aucun lissage n’est proposé. Le lissage ne propose rien sur un élément que votre compte ne peut pas modifier : sur une copie partielle, un projet clos, ou sans le droit de modifier
+les éléments du projet, aucune proposition n’est calculée ni montrée, seule une phrase dit pourquoi ; si votre compte ne peut modifier que certains éléments,
+la phrase est : « Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien. »
+
+Une tâche déjà commencée est repoussée sans changer sa durée en jours de travail, et seulement tant qu’elle reste dans sa marge libre : la ligne de la
+proposition le dit (« Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet. »). Si elle ne peut pas bouger ainsi,
+elle est dite sous « Surcharges qui restent » (« aucun jour où le repousser sans créer une autre surcharge »). Un élément pris dans une boucle de dépendances
+n’est pas proposé, et il est hors du calcul de la fin du projet : cette fin peut alors être sous-estimée, et une proposition qui la dépasserait est classée
+« repousse la fin du projet », donc décochée.
 
 Limites : le lissage porte sur un projet ; la capacité partagée du portefeuille n’est pas lissée. Il n’existe pas d’écriture groupée de plusieurs éléments : si
 une écriture échoue en cours, la phrase dit ce qui est écrit et « Annuler » remet cette partie. Un élément suivi par une tâche d’un autre projet, ou par une tâche sans
 dates, n’est jamais repoussé (le lien ne pourrait pas être vérifié). Les jours de travail sont ceux que lit votre compte : si vous ne lisez pas les jours d’une
-personne, ceux de l’équipe servent au calcul, et l’onglet « Charge » (compté par le logiciel avec tous les jours) peut alors différer légèrement après application.
+personne, ceux de l’équipe servent au calcul, la ligne le dit (« Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre
+compte. »), et l’onglet « Charge » (compté par le logiciel avec tous les jours) peut alors différer légèrement après application.
 
 ## Ressources : taux, affectations et coût
 
