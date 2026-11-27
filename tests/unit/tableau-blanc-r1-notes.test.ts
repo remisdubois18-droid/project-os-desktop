@@ -4,6 +4,9 @@
  * effective de `wrapLabel` ; les suites d'espaces sont réduites à une espace avant la coupe. Le dessin reste, au signe près,
  * celui d'avant la borne (copie de l'ancienne `noteLines` gardée ici).
  *
+ * Relance 2 (TB-D10) : le même différentiel, étendu au cas `L = 15` de la relecture, aux largeurs effectives de 4 à 60 et à
+ * des signes hors du plan de base, garde que le découpage des mots longs (avant `wrapLabel`) ne change aucun dessin.
+ *
  * Aucune mesure de durée : la sonde compte les signes reçus par `wrapLabel` (le SVG rendu ne dit rien de la troncature).
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -162,5 +165,69 @@ describe('TB relance 1, B1 — le dessin est celui d’avant la borne', () => {
     expect(checked).toBe(14 * 10 * 8);
     // Le balayage passe bien par la troncature (sans quoi il ne prouverait rien de la borne).
     expect(truncated).toBeGreaterThan(200);
+  });
+});
+
+describe('TB relance 2, TB-D10 — le dessin est celui d’avant le découpage des mots longs', () => {
+  const cases: [string, string, number, number][] = [
+    ['cas de la relecture : L = 15, mot de 2 000 signes, haute', 'x'.repeat(2000), 125, 2000],
+    ['L = 15, mot de 2 000 signes, basse', 'x'.repeat(2000), 125, 20],
+    ['L = 15, mot de 2L + 1 signes', 'abcdefghijklmnopqrstuvwxyz01234', 125, 140],
+    ['L = 15, mot de 2L signes après un mot court', `ab ${'c'.repeat(30)} de`, 125, 140],
+    ['L = 15, mot de L + 1 signes entre deux mots', `ab ${'c'.repeat(16)} de`, 125, 140],
+    ['L = 15, hors du plan de base : 2 000 signes de deux unités', '😀'.repeat(2000), 125, 2000],
+    ['L = 15, hors du plan de base mêlé : mot de 2L + 1 signes', `é${'🧩'.repeat(15)}a${'😀'.repeat(14)} fin`, 125, 140],
+    ['L = 4, hors du plan de base : mot de 2L + 1 signes', '🧩'.repeat(9), 48, 140],
+    ['largeur non entière (maxChars = 15,57), mot long', `mot ${'k'.repeat(1000)} fin`, 129, 2000],
+    ['mots longs sur plusieurs lignes du texte', `${'a'.repeat(47)}\n\n${'b'.repeat(46)} c\n${'d'.repeat(45)}`, 125, 500],
+  ];
+
+  it.each(cases)('%s', (_name, label, w, h) => {
+    expect(drawn(label, w, h)).toEqual(expected(label, w, h));
+  });
+
+  it('balayage déterministe : largeurs effectives de 4 à 60, mots autour des multiples de L, signes hors du plan de base', () => {
+    let checked = 0;
+    let chunked = 0;
+    const seen = new Set<number>();
+    for (let L = 4; L <= 60; L++) {
+      // Textes bâtis sur L : mots de L, L + 1, 2L − 1, 2L, 2L + 1, 3L, 3L + 1 signes, seuls ou entourés de mots courts.
+      const word = (n: number, alphabet = 'abcdefghijklmnopqrstuvwxyz') => Array.from({ length: n }, (_, k) => alphabet[(k * 7 + n) % alphabet.length]!).join('');
+      const astral = (n: number) => Array.from({ length: n }, (_, k) => ['😀', '🧩', 'é', 'z'][(k + n) % 4]!).join('');
+      const texts = [
+        word(L),
+        word(L + 1),
+        word(2 * L - 1),
+        word(2 * L),
+        word(2 * L + 1),
+        word(3 * L),
+        word(3 * L + 1),
+        `ab ${word(2 * L + 1)}`,
+        `${word(2 * L + 1)} cd`,
+        `ab ${word(L + 1)} cd ${word(3 * L - 1)} ef`,
+        `${word(L - 1)} ${word(L + 2)}  ${word(L)} ${word(1)}`,
+        ` ${word(2 * L + 1)}   ${word(2 * L + 1)} `.trimEnd() + 'z',
+        astral(2 * L + 1),
+        `a ${astral(3 * L + 2)} ${astral(L)} b`,
+        `${word(2 * L + 1)}\n${astral(L + 1)}\n\n${word(5 * L + 3)} fin`,
+        word(Math.min(1990, 40 * L + 7)),
+      ];
+      // Largeur de note qui donne exactement L signes, et une largeur intermédiaire (maxChars non entier) ; L = 4 : aussi 20.
+      const widths = L === 4 ? [20, 48, 51] : [20 + 7 * L, 23 + 7 * L];
+      for (const w of widths) {
+        seen.add(Math.max(4, Math.floor(maxCharsOf(w))));
+        for (const h of [20, 36, 52, 68, 140, 2000]) {
+          for (const label of texts) {
+            expect(drawn(label, w, h), `L ${L}, largeur ${w}, hauteur ${h}, texte ${JSON.stringify(label.slice(0, 60))}`).toEqual(expected(label, w, h));
+            checked++;
+            if (label.split(/[ \n]/).some((part) => Array.from(part).length > L)) chunked++;
+          }
+        }
+      }
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: 57 }, (_, k) => k + 4));
+    expect(checked).toBe((3 + 56 * 2) * 6 * 16);
+    // Le balayage passe bien par le découpage (sans quoi il ne prouverait rien).
+    expect(chunked).toBeGreaterThan(10_000);
   });
 });
