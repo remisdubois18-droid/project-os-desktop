@@ -6,7 +6,7 @@
   lecture : les jalons d'étape ne sont jamais déplacés (question 3).
 - **Préalables** : étapes 1 et 2 : aucun. Étape 3 (report au planning) : **GANTT-LIENS intégré** (plan de décalage des
   successeurs et aides du Gantt). Étape 4 (report au budget) : **BAO-8 intégré** (refonte du budget pendant la vague).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (report au planning ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (report au budget, attend BAO-8) ; **étape 3 poussée le 2026-11-20 (vague D-262), à intégrer** ; reste l'étape 4
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (report au planning ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (report au budget, attend BAO-8) ; **étape 3 poussée le 2026-11-20 (vague D-262), à intégrer** ; reste l'étape 4 ; **étape 4 poussée le 2026-11-27 (vague D-274), à intégrer**
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen, confirmé par la coordination** (relecture du moment A).
   Raison : calculs purs et écrans ; aucune méthode d'API nouvelle ; les écritures passent par `items.update`,
   `items.create`, `items.delete`, `links.create` et `links.delete`, déjà contrôlées ; les dates réelles sont tirées à
@@ -354,6 +354,8 @@ demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur,
    permise ne la donne. En attendant, l'onglet montre les montants **sans devise** (`ChangesTab.tsx` l. 164). Demande :
    autoriser cette seule lecture (devise) avant l'étape 4, ou la laisser à l'étape 4. `formatAmount`
    (`src/core/finance/format.ts`, mise en forme seule, importée depuis l'étape 1) est gardé : à confirmer.
+   — **Réglée à l'étape 4 (D-274)** : devise lue par `budgetCurrencyOf(resolveFinanceConfig(def))` dans
+   `src/renderer/features/changes/report-budget.ts`, montrée à l'onglet et à l'aperçu.
 
 5. **CH-12, aides communes du décalage (étape 3, relance 1 ; zone de GANTT-LIENS, intégré, sans session).** Trois copies
    faites par BAO-15 faute d'export, à remplacer par une aide commune ; BAO-15 n'a touché aucun de ces fichiers :
@@ -366,6 +368,11 @@ demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur,
      … » de `gantt-shift.ts` l. 118.
    Demande : extraire cette boucle et cette phrase en une aide commune du Gantt (par exemple `shiftWritesOf(steps, ctx)`
    et `daysNote(mentions)`), exporter `shifted`, puis faire importer ces aides par BAO-15.
+
+6. **Guide 05, phrase devenue fausse (étape 4).** La puce existante « Les montants du cumul sont affichés **sans devise**
+   pour l'instant … » de « ### Impacts, report et dates réelles » ne vaut plus (devise montrée depuis l'étape 4). La
+   consigne R8 interdit de modifier une ligne existante : une puce « **Devise** » ajoutée à la fin le dit. Demande :
+   retirer l'ancienne puce à l'intégration.
 
 ## Questions au propriétaire
 
@@ -691,3 +698,86 @@ CH-12 restent jusqu'à la demande 5. Pas d'intégration sur le produit assemblé
 ### 2026-11-27 — annonce de la coordination (D-274)
 
 Guide 05 : BAO-14 étape 4 ajoute son point au plus tard juste après la l. 226 (fin de « ## La recette ») et rien après ; la sous-section de BAO-15 (l. 230) n'est pas touchée. *(Orchestrateur, moment A, D-274.)*
+
+### Étape 4 (2026-11-27, vague D-274) — report d'une demande approuvée au budget
+
+Partie de la tête de `claude/orch-sauvegarde` (`8fc894b6b`). UC servis : UC-19 (report d'un changement approuvé), UC-18 (une ligne
+budgétaire nouvelle). Aucun contrat changé ; aucune méthode d'API, table, migration, permission, rôle ni dépendance nouvelle ; aucun fichier de
+`src/core/finance/**`, `src/backend/modules/finance/**`, `src/renderer/features/finance/**` ni des contrats touché.
+
+- **Machine** : `node_modules` présent (320 entrées), Electron prêt (`node_modules/electron/dist`), `build/one` et `build/access` présents,
+  Bubblewrap `/usr/bin/bwrap`. Clone superficiel : `git fetch --deepen=2000 origin claude/orch-sauvegarde`, puis `990da057` lisible (« commit »).
+- **Contrôle des chevauchements** au début et à la fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-15` →
+  « **Verdict : aucun chevauchement trouvé** » (deux fois).
+- **Noyau** `src/core/changes/report-budget.ts` (pur ; export ajouté dans `index.ts`) : `budgetReportAmount` (approuvée et impact positif,
+  sinon `not_approved`, `unset`, `unrated`, `zero`, `negative` ; un montant décimal est accepté) ; `budgetLineTypes(def, financeState)` (types
+  de `modules.finance.budget.types` qui désignent un `plannedField`, champs obligatoires demandés : `required`, ni calculés ni le prévu) ;
+  `budgetLineTitle` (« Changement <réf.> : <titre> », borné à 500) ; `missingAsked` ; `budgetLineParams` (prévu = impact, plus les seuls champs
+  demandés et remplis : ni commandé, ni payé, ni devis, ni répartition, ni fin de la ligne, aucune date inventée). Le noyau reçoit l'état de
+  la configuration du budget ; il n'importe pas `resolveFinanceConfig`.
+- **Écran, sans React** `src/renderer/features/changes/report-budget.ts` : **seul fichier du chantier qui lit la configuration du budget**
+  (`resolveFinanceConfig`, `budgetCurrencyOf`, `formatAmount`, en lecture) : `budgetReportSetup` (devise, types, clés des types budgétaires),
+  `budgetPreviewOf` (ne lit que la demande et la méthode, D-267 : aucun appel, vérifié par l'essai d'écran), `loadBudgetReportRights`
+  (`items.create` **et** `links.create` « oui » pour le bouton ; `links.delete` et `items.delete` pour « Annuler » ; lus sans trace),
+  `applyBudgetReport` (`items.create` puis trace `changes.reported`), `undoBudgetReport` (`items.delete` avec le `rev` de la création, puis
+  `links.delete` seulement si la ligne est partie **et** si le droit est lu), `budgetTraces` / `planningTraces`, phrases.
+- **Écran** `src/renderer/features/changes/BudgetReportSection.tsx` (section « Report au budget », insérée par `ChangesTab.tsx` après le report
+  au planning) : liste des demandes approuvées avec leur montant dans la devise ; phrase pour un impact nul, négatif (« montré, jamais
+  reporté »), vide ou non réglé ; **Aperçu du report au budget** (type choisi s'il y en a plusieurs, titre, « Montant prévu : 1 000 € », champs
+  obligatoires avec `FieldInput`, confirmation fermée tant qu'il en manque) ; **Confirmer le report au budget** ; message « Ligne budgétaire
+  créée : prévu 1 000 €. » ; un seul **Annuler**. Phrase « Le budget de la méthode ne suit pas le prévu : rien à reporter. » sans budget ou
+  sans `plannedField`.
+- **Onglet** `ChangesTab.tsx` : montants dans la devise du budget (`budgetReportSetup(def).currency`, demande 4 réglée). **Report au planning**
+  `ReportSection.tsx` : « Déjà reportée » ne compte plus les traces vers une ligne budgétaire (`planningTraces`). `config.ts` : commentaire
+  mis à jour (le type de ligne vient de la configuration du budget).
+- **Choix de la session (cas rares non écrits, propositions prudentes)** : (a) le genre `changes.reported` sert aux deux reports ; une trace
+  vers un élément **non lu** (corbeille, droit) compte pour les deux et refuse le second report (prudence) ; (b) « Annuler » d'une ligne
+  modifiée depuis le report : `items.delete` avec le `rev` de la création, refusé par le serveur, la ligne et sa trace sont gardées et c'est
+  dit ; (c) sans `items.delete`, « Annuler » n'appelle rien et dit « Ligne … gardée : votre compte ne peut pas supprimer d'élément. » ; une
+  ligne gardée garde sa trace ; (d) une permission `partial` (selon le type) sur `items.create` ne donne pas le bouton (même prudence que
+  `callIfAllowed`).
+- **Essai `changements-config.test.ts` resserré (R8)** — ancienne attente : aucun fichier de `src/core/changes` ni de
+  `src/renderer/features/changes` ne contient `finance/config`, `budgetTypeKey` ni `resolveFinanceConfig` ; nouvelle attente : `budgetTypeKey`
+  nulle part, et `finance/config` / `resolveFinanceConfig` dans **le seul** `src/renderer/features/changes/report-budget.ts` (aperçu du report au
+  budget et devise de l'onglet). L'essai a fait renommer `budgetTypeKeys` en `lineTypeKeys`.
+- **Essais** : `tests/unit/changements-report-budget.test.ts` (8, valeurs à la main) ; `tests/integration/changements-report-budget.test.ts`
+  (4 : impact 1 000 € → ligne prévue 1 000, aucun autre montant, trace, `finance.budget` la montre, enveloppe 10 000 et ligne « Licences »
+  2 000 inchangées (même `rev`), demande inchangée, « Annuler » → corbeille, lien retiré, restaurable ; −500 €, 0 € et demande non approuvée :
+  rien ; second report refusé et traces du budget et du planning distinguées ; équipe : sans `items.create` pas de bouton, sans `links.delete`
+  ligne à la corbeille et trace gardée, **zéro `access.denied`**) ; `tests/unit-web/changements-report-budget.test.ts` (6 : bouton, devise
+  « CHF », phrases, droits, projet non modifiable, budget sans prévu, trace, aperçu sans aucun appel, choix du type, champ obligatoire) ;
+  `tests/e2e/changements-report-budget.spec.ts` (1 : approbation à la main, devise à l'onglet, économie montrée sans bouton, aperçu, rien
+  écrit avant confirmation, ligne créée et relue par `finance.budget`, « Annuler » (corbeille, trace retirée), report refait, ligne vue dans
+  l'onglet **Budget**, trace et refus après relance, trace du budget sans effet sur le report au planning ; captures
+  `bao15-05-apercu-report-budget`, `bao15-06-budget-ligne-reportee`). `tests/e2e/changements.spec.ts` l. 92-93 : coût attendu `+2 500 €` au
+  lieu de `+2 500` (devise maintenant montrée).
+- **Fichier partagé** : `docs/guide/05-phases-jalons.md`, deux puces ajoutées **à la fin** de « ### Impacts, report et dates réelles »
+  (« Report au budget », « Devise »), aucune ligne existante modifiée (la puce « sans devise » devenue fausse : demande 6).
+
+**Commandes exécutées et décomptes recopiés de la sortie.**
+- Rouges d'abord : `npx vitest run tests/unit/changements-report-budget.test.ts tests/unit/changements-config.test.ts
+  tests/integration/changements-report-budget.test.ts tests/unit-web/changements-report-budget.test.ts` → « Test Files 4 failed (4) »,
+  « Tests 1 failed | 6 passed (7) » (« Cannot find module '../../src/core/changes/report-budget' » pour le noyau et l'intégration, « Cannot find
+  module '/src/renderer/features/changes/BudgetReportSection' » pour l'écran, et l'attente resserrée de `changements-config` en échec). Puis
+  après le code : 1 échec révélé (`budgetTypeKeys` attrapé par l'essai de configuration, « expected [ …(3) ] to deeply equal [] »), renommé ;
+  puis « Test Files 4 passed (4) », « Tests 25 passed (25) ».
+- Mutations demandées, chacune restaurée ensuite (les trois fichiers d'essai de l'étape) : (r1) impact négatif reporté → « Tests 3 failed |
+  15 passed (18) » ; (r2) enveloppe modifiée (mise à jour du projet ajoutée à la création) → « 3 failed | 15 passed (18) » ; (r3) demande non
+  approuvée reportée → « 2 failed | 16 passed (18) » ; (r4) « Annuler » sans `links.delete` (garde retirée) → « 1 failed | 17 passed (18) » ;
+  (r5) commandé rempli à l'impact → « 3 failed | 15 passed (18) ». Après restauration : « Tests 18 passed (18) ». 5 mutations tuées.
+- `npm run typecheck` → réussi (aucune erreur) ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+  un seul vitest sur 44 fichiers (les 18 `changements-*`, `capture-declarations`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+  `migrations-frozen`, `aud-2-references`, `onglets-projet-garde` et tous les essais qui lisent `docs/guide`) → « Test Files 44 passed (44) »,
+  « Tests 580 passed | 1 skipped (581) » ; `npx vitest run tests/unit-web/ui-sombre-clair-identique.test.ts` → « Tests 88 passed (88) ».
+- `node scripts/build.mjs` → réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/changements-report-budget.spec.ts` →
+  « 1 passed » ; rejoués : `changements-report-budget`, `changements`, `changements-fins`, `changements-report-planning`, `baselines`,
+  `bao8-budget-complet`, `fin-b1-cout-references`, `w3-1-parcours-sans-ia` → premier passage « 1 failed | 6 passed » (`changements.spec.ts`
+  l. 92 : reçu « +2 500 € », attendu « +2 500 » : effet voulu de la devise), attente corrigée, reconstruit, puis « **13 passed (2.6m)** ».
+
+**Limites.** « Annuler » n'est offert que tant que la page qui a fait le report reste ouverte (comme l'étape 3, question 6) ; mettre la ligne à
+la corbeille à la main ne retire pas la trace, et une trace vers une ligne non lue refuse un nouveau report (choix (a)). Deux postes peuvent
+reporter la même demande avant synchronisation. La trace est posée après la ligne : un échec est dit (la ligne est créée sans elle). Le Journal
+lit le genre `changes.reported` « lien » (limite déjà acceptée). Aucune intégration sur le produit assemblé (réservée à l'orchestrateur).
+
+**Demandes et questions.** Demande 4 réglée ; demande 6 ajoutée (puce « sans devise » du guide à retirer) ; questions 1, 2, 6 et 7 et demande 5
+inchangées, propositions appliquées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, `docs/CONTRACTS.md`.

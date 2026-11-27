@@ -3,3 +3,4 @@ export * from './config';
 export * from './impacts';
 export * from './actual-ends';
 export * from './report-plan';
+export * from './report-budget';
