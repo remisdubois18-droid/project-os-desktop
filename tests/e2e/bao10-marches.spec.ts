@@ -111,6 +111,8 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await dialog.getByLabel('Titre').fill('Facture de pièces');
   await dialog.getByLabel('Commande facturée').selectOption({ index: 1 });
   await dialog.getByLabel('Montant').fill('500');
+  // Étape 4 : date de paiement saisie (D-270) ; la facture compte toujours dans le facturé du marché.
+  await dialog.getByLabel('Date de paiement').fill('2026-11-02');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
@@ -121,6 +123,8 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card.locator('[data-procurement="reste"]')).toContainText(eur('50'));
   await expect(card.locator('[data-procurement="pieces-marche"]')).toContainText('Avenant de révision');
   await expect(card.locator('[data-procurement="pieces-marche"]')).toContainText('Facture de pièces');
+  await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Facture de pièces' })).toContainText('Payée le 02/11/2026');
+  await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Commande de pièces' })).not.toContainText('Payée');
   const alerts = page.locator('[data-procurement="alertes"]');
   await expect(alerts).toContainText(/consommé 950\s€, soit 95 % du plafond \(seuil d’alerte : 90 %\)/);
   await expect(alerts).not.toContainText('sans commande');
@@ -220,6 +224,8 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await insert.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(insert.getByLabel('Montant initial')).toHaveValue('montant_initial');
   await expect(insert.getByLabel('Plafond', { exact: true })).toHaveValue('plafond');
+  // Étape 4 : un choix « Date de paiement » par type de facture du bloc, réglé par l'exemple.
+  await expect(insert.getByLabel('Date de paiement : Facture')).toHaveValue('date_paiement');
   await expect(insert).toContainText('Aucun seuil : aucune alerte de seuil.');
   await insert.getByLabel('Libellé du seuil').fill('Seuil saisi par l’organisation');
   await insert.getByLabel('Montant', { exact: true }).fill('40000');
@@ -237,5 +243,6 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   const record = await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: draft.key, version: draft.version });
   expect(record.definition.modules!.procurement).toMatchObject({ warningRatio: 0.9, thresholds: [{ label: 'Seuil saisi par l’organisation', amount: 40000 }] });
   expect(record.definition.objectTypes.map((t) => t.key)).toEqual(expect.arrayContaining(['marche', 'avenant', 'devis', 'commande', 'facture', 'fournisseur']));
+  expect((record.definition.modules!.procurement as { pieces: { typeKey: string; paymentDateField?: string }[] }).pieces.find((x) => x.typeKey === 'facture')!.paymentDateField).toBe('date_paiement');
   await app.close();
 });

@@ -7,10 +7,16 @@
  * n'engage rien) ; une ligne est retenue si le champ `budgetLineField` vise un objet non supprimé du type `refType` de ce
  * champ (type validé par la configuration comme ligne budgétaire de `modules.finance`) ; sinon la pièce est « liée à
  * aucune ligne ». Calcul à la lecture : aucune valeur saisie d'une ligne n'est lue ni remplacée.
+ *
+ * Étape 4 (D-270, réponses 3 et 6 ; D-271, réponse 10 ; demande BAO-8-D15) : chaque source porte la date de la pièce
+ * (`dateField`) et, pour une facture, sa date de paiement (`paymentDateField`) ; `null` si vide, illisible ou non désignée.
+ * « Dont payé » = somme des factures liées qui ont une date de paiement ; une facture d'un type qui ne désigne pas la date
+ * de paiement n'est jamais dite payée (`paidUnknownCount`) : facturé ne vaut jamais payé.
  */
 import type { Item } from '../contracts/entities';
 import type { BudgetExtra, ProcurementBudgetFeed, ProcurementConfigState, ProcurementFeedLine, ProcurementFeedSource } from '../contracts/api/procurement';
 import type { MethodDefinition } from '../contracts/method';
+import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatAmount, roundAmount } from '../finance/format';
@@ -23,7 +29,7 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   const live = items.filter((i) => !i.deletedAt);
   const byId = new Map(live.map((i) => [i.id, i]));
   const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
-  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; labels: Set<string> }>();
+  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; labels: Set<string> }>();
   const unattached: ProcurementFeedSource[] = [];
 
   for (const i of live) {
@@ -33,7 +39,16 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const type = findType(def, i.typeKey);
     const raw = i.fields[cfg.amountField];
     const amount = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    const source: ProcurementFeedSource = { itemId: i.id, ref: i.ref, kind: cfg.kind as ProcurementFeedSource['kind'], amount: amount ?? 0 };
+    const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
+    const paid = cfg.kind === 'invoice' && cfg.paymentDateField ? i.fields[cfg.paymentDateField] : undefined;
+    const source: ProcurementFeedSource = {
+      itemId: i.id,
+      ref: i.ref,
+      kind: cfg.kind as ProcurementFeedSource['kind'],
+      amount: amount ?? 0,
+      date: isIsoDate(d) ? d : null,
+      paidDate: isIsoDate(paid) ? paid : null,
+    };
     const lineField = cfg.budgetLineField ? type?.fields.find((f) => f.key === cfg.budgetLineField) : undefined;
     const target = lineField ? i.fields[lineField.key] : undefined;
     const line = typeof target === 'string' ? byId.get(target) : undefined;
@@ -41,9 +56,10 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       unattached.push(source);
       continue;
     }
-    const entry = lines.get(line.id) ?? { sources: [], empty: 0, labels: new Set<string>() };
+    const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, labels: new Set<string>() };
     entry.sources.push(source);
     if (amount === null) entry.empty++;
+    if (cfg.kind === 'invoice' && !cfg.paymentDateField) entry.unknown++;
     entry.labels.add(type?.fields.find((f) => f.key === cfg.amountField)?.label ?? 'Montant');
     lines.set(line.id, entry);
   }
@@ -54,22 +70,40 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const invoices = sources.filter((s) => s.kind === 'invoice');
     const committed = orders.reduce((a, s) => roundAmount(a + s.amount), 0);
     const actual = invoices.reduce((a, s) => roundAmount(a + s.amount), 0);
+    const paid = invoices.filter((s) => s.paidDate).reduce((a, s) => roundAmount(a + s.amount), 0);
+    // Toutes inconnues : « non connu » ; aucune : le montant payé ; entre les deux : le montant, puis le nombre d'inconnues.
+    const paidText =
+      invoices.length > 0 && e.unknown === invoices.length
+        ? 'non connu'
+        : `${formatAmount(paid)} ${currency}${e.unknown ? ` ; ${plural(e.unknown, 'facture d’un type sans date de paiement', 'factures d’un type sans date de paiement')}` : ''}`;
     const parts = [
       `Commandé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
-      `facturé selon les pièces : ${formatAmount(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : non connu`,
+      `facturé selon les pièces : ${formatAmount(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
       `champ lu : « ${[...e.labels].join(' / ')} »`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
-    return { lineId, committed, actual, sources, explanation: `${parts.join(' ; ')}. Montants saisis de la ligne inchangés.` };
+    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, sources, explanation: `${parts.join(' ; ')}. Montants saisis de la ligne inchangés.` };
   });
   out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   return { configured: true, lines: out, unattached };
 }
 
-/** Conversion sans perte de montant vers le paramètre `extra` de `computeBudget` (Demande 1 à BAO-8). */
+/**
+ * Conversion sans perte de montant vers le paramètre `extra` de `computeBudget` (Demande 1 à BAO-8 ; étape 4 : part payée,
+ * explication et sources datées). La référence d'une pièce n'est pas transmise (le budget la désigne par son identifiant).
+ */
 export function toBudgetExtra(feed: ProcurementBudgetFeed): BudgetExtra {
   const lines: NonNullable<BudgetExtra['lines']> = {};
-  for (const l of feed.lines) lines[l.lineId] = { committed: l.committed, actual: l.actual, sources: l.sources.map((s) => ({ itemId: s.itemId })) };
+  for (const l of feed.lines) {
+    lines[l.lineId] = {
+      committed: l.committed,
+      actual: l.actual,
+      paid: l.paid ?? 0,
+      paidUnknownCount: l.paidUnknownCount ?? 0,
+      explanation: l.explanation,
+      sources: l.sources.map((s) => ({ itemId: s.itemId, kind: s.kind, amount: s.amount, date: s.date ?? null, paidDate: s.paidDate ?? null })),
+    };
+  }
   return { lines };
 }

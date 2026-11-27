@@ -134,7 +134,7 @@ export function recommendedAmendmentType(): ObjectTypeDef {
   };
 }
 
-function pieceType(key: string, label: string, plural: string, prefix: string, extra: FieldDef[], budgetType: string | null): ObjectTypeDef {
+function pieceType(key: string, label: string, plural: string, prefix: string, extra: FieldDef[], budgetType: string | null, dated: FieldDef[] = []): ObjectTypeDef {
   return {
     key,
     label,
@@ -142,7 +142,7 @@ function pieceType(key: string, label: string, plural: string, prefix: string, e
     refPrefix: prefix,
     traits: [],
     workflow: RECOMMENDED_PIECE_WORKFLOW.key,
-    fields: [contractRef(), ...extra, supplierField(), amount('Montant', 0), dateField('date_piece', 'Date'), ...(budgetType ? [budgetRef(budgetType)] : [])],
+    fields: [contractRef(), ...extra, supplierField(), amount('Montant', 0), dateField('date_piece', 'Date'), ...dated, ...(budgetType ? [budgetRef(budgetType)] : [])],
     roles: { date: 'date_piece' },
   };
 }
@@ -178,7 +178,7 @@ export function recommendedProcurementBlock(budgetType: string | null): Procurem
       },
     ],
     amendments: [{ typeKey: 'avenant', contractField: 'marche', amountField: 'montant', dateField: 'date_avenant' }],
-    pieces: [piece('devis', 'quote', {}), piece('commande', 'order', { quoteField: 'devis' }), piece('facture', 'invoice', { orderField: 'commande' })],
+    pieces: [piece('devis', 'quote', {}), piece('commande', 'order', { quoteField: 'devis' }), piece('facture', 'invoice', { orderField: 'commande', paymentDateField: 'date_paiement' })],
     suppliers: [{ typeKey: 'fournisseur' }],
     thresholds: [],
   };
@@ -214,7 +214,10 @@ export function withRecommendedProcurement(def: MethodDefinition): MethodDefinit
     recommendedAmendmentType(),
     pieceType('devis', 'Devis', 'Devis', 'DV', [], null),
     pieceType('commande', 'Commande', 'Commandes', 'BC', [{ key: 'devis', label: 'Devis suivi', type: 'reference', refType: 'devis', description: 'Devis que cette commande accepte.' }], budgetType),
-    pieceType('facture', 'Facture', 'Factures', 'FA', [{ key: 'commande', label: 'Commande facturée', type: 'reference', refType: 'commande', description: 'Commande que cette facture règle.' }], budgetType),
+    pieceType('facture', 'Facture', 'Factures', 'FA', [{ key: 'commande', label: 'Commande facturée', type: 'reference', refType: 'commande', description: 'Commande que cette facture règle.' }], budgetType, [
+      // Étape 4 (D-270, réponses 3 et 6) : une facture compte dans le payé de l'année de cette date ; vide : non payée.
+      { ...dateField('date_paiement', 'Date de paiement'), description: 'Date à laquelle la facture a été payée. Écrivez-la une fois la facture payée.' },
+    ]),
   ];
   for (const t of types) {
     if (out.objectTypes.some((x) => x.key === t.key)) continue;

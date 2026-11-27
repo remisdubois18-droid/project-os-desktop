@@ -14,7 +14,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { formatAmount } from '../../../core/finance/format';
-import { piecesWithoutReadableContract } from '../../../core/procurement';
+import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -67,12 +67,16 @@ function Figure({ label, value, currency, how, testId }: { label: string; value:
   );
 }
 
-function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractRow; s: ProcurementSummary; ctx: ProjectContext; writable: boolean; notice: string | null }) {
+export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractRow; s: ProcurementSummary; ctx: ProjectContext; writable: boolean; notice: string | null }) {
   const how = (k: string) => c.explanations.find((e) => e.key === k);
   const amendments = s.amendments.filter((a) => a.contractId === c.id);
   const pieces = s.pieces.filter((p) => p.contractId === c.id);
   const alerts = s.alerts.filter((a) => a.itemId === c.id);
   const def = ctx.method.definition;
+  const payable = payableInvoiceTypes(def);
+  // Remarque d'une pièce : sans commande liée, devis non suivi, et (étape 4) mention de paiement d'une facture.
+  const pieceNote = (p: (typeof pieces)[number]) =>
+    [p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
   return (
     <section className={`finance-block procurement-contract ${alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} data-procurement="marche" data-item-ref={c.ref} aria-labelledby={`procurement-${c.id}`}>
       <h2 id={`procurement-${c.id}`}>
@@ -153,7 +157,7 @@ function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractR
               </tr>
             </thead>
             <tbody>
-              {[...amendments.map((a) => ({ ...a, nature: 'Avenant', note: '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '' }))].map((r) => (
+              {[...amendments.map((a) => ({ ...a, nature: 'Avenant', note: '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))].map((r) => (
                 <tr key={r.id} data-item-ref={r.ref} className={r.excluded ? 'finance-excluded' : undefined}>
                   <td className="ref">{r.ref}</td>
                   <td>{r.nature}</td>
