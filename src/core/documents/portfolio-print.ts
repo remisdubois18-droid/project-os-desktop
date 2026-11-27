@@ -15,6 +15,7 @@ import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../contr
 import type { ProjectStatus } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
+import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { formatAmount } from '../finance/format';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintDocument, PrintTable } from './print-html';
@@ -56,6 +57,7 @@ function detailRow(r: PortfolioProjectRow): string[] {
     budget('committed'),
     budget('actual'),
     cell(r.budget, (b) => (b.overrun ? 'Oui' : 'Non')),
+    cell(r.budget, (b) => paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ?? NO_VALUE),
     r.lastActivity ? `${formatDateFr(r.lastActivity.at.slice(0, 10))} · ${r.lastActivity.summary}` : NO_VALUE,
   ];
 }
@@ -77,7 +79,7 @@ export function portfolioPrintDocument({ overview, rows, footer }: PortfolioPrin
     },
     {
       heading: 'Détails par projet',
-      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget commandé', 'Budget payé', 'Dépassement', 'Dernière activité'],
+      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget commandé', 'Budget payé', 'Dépassement', 'Dépassement du payé', 'Dernière activité'],
       rows: rows.map(detailRow),
     },
     {

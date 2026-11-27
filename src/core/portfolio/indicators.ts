@@ -362,7 +362,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
     overrun,
     alerts: alerts.map((a) => a.message),
     // CH-180 (D-271, réponse 21) : sorte la plus forte des lignes comptées, lue sur leur `kind` — jamais sur le texte d'une alerte.
-    paidOverrunKind: lines.some((l) => l.paidOverrun?.kind === 'paid_overrun') ? 'paid_overrun' : lines.some((l) => l.paidOverrun) ? 'paid_overrun_optional' : null,
+    paidOverrunKind: lines.some((l) => l.paidOverrun?.kind === 'paid_overrun') ? 'paid_overrun' : lines.some((l) => l.paidOverrun?.kind === 'paid_overrun_optional') ? 'paid_overrun_optional' : null,
   });
 }
 

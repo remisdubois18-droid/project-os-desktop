@@ -80,7 +80,7 @@ describe('BAO-8, sous-étape 4b — écran : alerte du budget complet et explica
   const EXPLAIN =
     'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000 € + 5 400 € = 7 400 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.';
 
-  it('état `shown`, enveloppe 7 000 € : l’alerte est lue dans la section, avec son rôle d’alerte ; l’explication nouvelle est montrée', () => {
+  it('état `shown`, enveloppe 7 000 € : l’alerte est lue dans la section ; l’explication nouvelle est montrée', () => {
     const out = html(withResourcesOutlook(summary(7000), cost(RATE)));
     expect(out).toContain('data-finance-resources="shown"');
     expect(out).toContain('data-finance="cout-ressources-alertes"');
