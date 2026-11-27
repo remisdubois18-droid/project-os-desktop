@@ -28,7 +28,7 @@ import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
-import { NO_ASSIGNMENTS, personIdResolver, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { NO_ASSIGNMENTS, personIdResolver, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -115,6 +115,11 @@ export class ResourcesService {
     return out;
   }
 
+  /** Taux par personne d'aujourd'hui, à plat (forme des aides pures). */
+  private static storedOf(rates: ReadonlyMap<string, readonly RateRow[]>): StoredRate[] {
+    return [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit })));
+  }
+
   private static toPersonRate(personId: string, rows: readonly RateRow[]): PersonRate {
     return {
       personId,
@@ -159,6 +164,24 @@ export class ResourcesService {
     return this.may('resources.project', { projectId }) ? this.workloadAssignments(projectId) : NO_ASSIGNMENTS;
   }
 
+  /**
+   * Lecteur interne des taux enregistrés (clé `RESOURCE_RATES_SERVICE`, D-274, S1-D1), pour le réalisé valorisé (BAO-4, source S1).
+   * Taux : la résolution de ce module (`resolver`), **pour les taux seulement** (absorbée → gardée ; retirée : absente), par la même lecture
+   * que l'API (`rateRows`, `ratesByPerson`). Personnes des temps : `resolvePerson` rend une personne de la liste d'aujourd'hui, sinon
+   * `null` — jamais l'empreinte (règle D4 : les temps d'une personne absorbée suivent par le port de la fusion, ou restent sans taux).
+   * **Aucun contrôle de droit** ici, aucun refus inscrit, aucun événement, rien d'écrit : seul le consommateur filtre. Erreur : `null`.
+   */
+  storedRates(): StoredRatesView | null {
+    try {
+      const dir = this.directory();
+      const rates = ResourcesService.storedOf(this.ratesByPerson(this.resolver(dir)));
+      const listed = new Set(dir.people.map((p) => p.id));
+      return { rates, resolvePerson: (personId) => (listed.has(personId) ? personId : null) };
+    } catch {
+      return null;
+    }
+  }
+
   /* ------------------------------------------------------------------------------------------ Lectures de l'API */
 
   private static resourceItem(def: MethodDefinition, state: FinanceConfigState, it: Item, parts: readonly { personId: string | null; percent: number }[], names: ReadonlyMap<string, string>): ResourceItem {
@@ -180,8 +203,7 @@ export class ResourcesService {
 
   /** Coût d'un projet sur des éléments donnés : aide pure ; **à ne rendre qu'avec le droit du taux**. */
   private costOf(def: MethodDefinition, state: FinanceConfigState, items: readonly Item[], dir: PeopleDirectory, parts: CostParts, rates: ReadonlyMap<string, readonly RateRow[]>) {
-    const stored: StoredRate[] = [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit })));
-    return computeResourceCost(def, state, items, { people: dir, parts, rates: stored });
+    return computeResourceCost(def, state, items, { people: dir, parts, rates: ResourcesService.storedOf(rates) });
   }
 
   project(projectId: string): ProjectResources {

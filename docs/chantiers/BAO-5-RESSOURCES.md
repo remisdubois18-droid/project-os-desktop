@@ -996,3 +996,65 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   - Les deux essais de BAO-4 restent rouges jusqu'à l'intégration (D10, à la coordination).
 
   **Décisions encore ouvertes** : questions 1 à 8 ; demandes D1 à D12, inchangées. Aucune demande nouvelle.
+
+- 2026-11-27 — **S1-D1, partie 1 : lecteur interne des taux et son consommateur, livrés sur la branche `claude/bao-5-lecteur-taux`**
+  (partie de `a851eeaa8`, tête de `claude/orch-sauvegarde`). **UC** : UC-15, UC-18 ; **aucun UC clos** (intégration et vérification
+  sur le produit assemblé : orchestrateur). Consigne appliquée dans l'ordre décisions de la coordination → corrections de la relecture
+  → texte (correction 1 retenue : aucun changement de règle pour les temps).
+  - **Fait** (vérifié) :
+    1. `src/core/resources/index.ts` l. 66-83 : contrat du lancement, juste après `NO_ASSIGNMENTS_SOURCE`, avec le commentaire de la
+       correction 2 (`resolvePerson` : personne de la liste d'aujourd'hui → elle-même, sinon `null`).
+    2. `src/backend/modules/resources/index.ts` : inscription dans `onSessionOpen` (l. 45), à côté de `RESOURCE_ASSIGNMENTS_SERVICE` ;
+       commentaire du module (l. 10-12) et de `onSessionOpen` : lecteur interne, sans droit.
+    3. `src/backend/modules/resources/service.ts` : `storedRates()` (l. 167-183) réemploie `resolver(this.directory())` **pour les
+       taux seulement**, par `ratesByPerson` (donc `rateRows`) ; aucune décision d'accès, aucun refus, aucun événement, aucune
+       écriture ; toute erreur → `null`. Mise à plat des taux sortie en `storedOf` (l. 118-121), employée aussi par `costOf` (la
+       même ligne y était : une seule écriture, CH-12).
+    4. Passage CH-271, `src/backend/modules/timesheets/service.ts` : l. 46 (import `NO_RATES_SOURCE`, `RESOURCE_RATES_SERVICE`,
+       `type ResourceRatesSource` ; `type StoredRate` retiré), l. 168-179 (constante privée, interface et repli retirés), l. 321-324
+       devenues l. 309-311 (`.stored()` rend la vue ; `rates` et `resolvePerson` pris dans la vue ; `listed` retiré). Rien d'autre.
+    5. Ni contrat d'API, ni `access/**`, ni catalogue, ni écran.
+  - **Comportement** : aucun changement de règle pour les temps (correction 1) : un temps resté sous l'identifiant d'une personne
+    absorbée (projet clos ou archivé, D4 point 3) reste sans taux, comme celui d'une personne retirée ; la vue de `resolvePerson` rend
+    la même chose que l'ancienne liste de BAO-4. Les taux sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`).
+  - **Essais** : `tests/integration/bao5-lecteur-taux.test.ts` (neuf, 5 essais : inscrit et retrouvé, sans module → `NO_RATES_SOURCE` ;
+    Claire absorbée : son taux vise Paul, lu **avant** toute écriture de BAO-5 qui suit la fusion, la ligne étant vérifiée encore sous
+    Claire ; personne retirée : aucun taux, la ligne reste ; aucun refus ni événement sous un compte observateur limité à un projet,
+    même vue seul et en équipe ; table renommée → `null`). `tests/integration/bao4-realise-valorise.test.ts` : **attentes changées
+    volontairement** — ancien : faux lecteur sous `RATES_KEY` (l. 24, 36-38), rempli par `resources.project` ; nouveau : le vrai
+    lecteur, `readRates` gardé pour le seul calcul de référence ; ancien l. 211-216 « aucun lecteur des taux inscrit » → nouveau
+    « application sans module `resources` : `null` » (`BACKEND_MODULES.filter((m) => m.id !== 'resources')`). **Ajouts** (4) : vrai
+    lecteur, Paul 500 € par j × 2 j → 1 000 € ; personne retirée : temps sans taux, avec le vrai lecteur **et** avec le vrai lecteur
+    enveloppé qui ajoute un taux sous l'identifiant retiré ; projet à la corbeille → `null` ; projet clôturé avant la fusion : le temps
+    de Claire sans taux (`unratedQuantity` 1), avant et après une écriture de BAO-5 (taux d'Hugo), Paul à 1 000 €.
+  - **Écart au texte de la correction 5, dit ici** : « Claire et Paul avec un taux » donne à Paul **deux** taux après la fusion
+    (`chooseRate` : aucun appliqué) ; ses temps seraient sans taux et la mutation « vue par l'empreinte » survivrait. L'essai donne donc
+    à Claire une **affectation** (empreinte connue de BAO-5) sans taux, et à Paul seul un taux de 500 €.
+  - **Commandes et sorties réelles** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` au début : « Verdict : aucun chevauchement trouvé » (à
+      examiner : `FICHIER_HORS_ATTRIBUTION` et `FICHIER_PARTAGE` pour `timesheets/service.ts`, passage CH-271 ; `UC_PARTAGE` UC-18 et
+      UC-21, connus).
+    - Rouge : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts tests/integration/bao4-realise-valorise.test.ts` avant le
+      code → code 1, « Tests 15 failed | 4 passed (19) » (passent déjà : les trois essais « `null` » sans source et la corbeille,
+      qui rendaient `null` faute de lecteur ; premier échec : « expected undefined not to be undefined », `NO_RATES_SOURCE` absent).
+    - Vert : même commande → code 0, « Tests 19 passed (19) ».
+    - Mutations (fichier copié, muté, rejoué, rétabli, `cmp` vérifié ; une à la fois), toutes tuées : M1 lecteur non inscrit →
+      14 échecs ; M2 résolution des taux remplacée par l'identité → 2 (« Claire absorbée », « personne retirée ») ; M3 personne
+      retirée gardée sous son identifiant → 1 (« personne retirée ») ; M4 `resolvePerson` de la vue par l'empreinte (`resolver`) →
+      2 (« Claire absorbée », « projet clôturé avant la fusion ») ; M5 S1 qui ignore `resolvePerson` (identité) → 1 (« personne
+      retirée… même si un lecteur rendait un taux », lecteur enveloppé). **Limite de M5** : avec le vrai lecteur seul, M5 est
+      équivalente (les clés des taux sont toujours des personnes de la liste) ; seule l'enveloppe la distingue.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers` → code 0, « Test Files 50 passed
+      (50) », « Tests 519 passed | 1 expected fail (520) » (l'échec attendu : D8). `npx vitest run tests/integration/sav-anon-vague.test.ts
+      tests/integration/sav-anon-inventaire.test.ts` (lisent `resources_rates`) → « Tests 16 passed (16) ».
+  - **Limites** : (1) la source arrondit jour par jour (relecture S1, m3) : BAO-24 devra sommer les jours ou accepter un écart au
+    centime ; (2) le lecteur rend les taux d'aujourd'hui (question 1) : le réalisé valorisé d'un projet clos change si un taux change ;
+    (3) propre au poste comme le module : un projet ouvert sur un autre poste n'a aucun taux, donc tous ses temps « sans taux » ;
+    (4) aucun e2e joué (aucun écran ni méthode touchés), aucun essai sous Windows, suites complètes non jouées.
+  - **Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md`, ORCH l'inscrit)** :
+    > 2026-11-27 | `src/core/resources/index.ts` (ajout : `RESOURCE_RATES_SERVICE`, `StoredRatesView`, `ResourceRatesSource`,
+    > `NO_RATES_SOURCE` — lecteur interne des taux enregistrés, sans droit, inscrit par `resources` ; consommateur : source S1 de
+    > BAO-4) | BAO-5, S1-D1 (D-274).
+  - **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
