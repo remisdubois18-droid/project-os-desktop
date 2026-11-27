@@ -2072,6 +2072,67 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes ».
   - **Limite** : la variante de méthode de l'essai (décisions qui portent une charge) n'existe que dans l'essai ; la méthode d'exemple
     n'a qu'un type à charge. **Demande** : E3-D1.
+- 2026-11-27 — **Étape 3, partie 2 (écran) : panneau « Mes temps de la semaine, tous projets » dans « Mon travail »** (UC-18 ; UC-15 en
+  non-régression seulement ; aucun UC clos).
+  - **Fait, point par point (section « Attendu »)** :
+    1. *Lecture* : semaine du jour local ; `projects.list({ status: ['active'] })`, copies rendues retirées, puis un `timesheets.week`
+       par projet ; projet sans charge configurée : compté (« N projets ne suivent pas les temps »).
+    2. *Seulement ce que le compte lit* : `NOT_FOUND` omis sans nom ni compte ; autre erreur comptée sans détail ; totaux sur les seules
+       cases rendues ; phrase fixe R3-6 sous le titre.
+    3. *Grille* : un groupe de lignes par projet ; totaux par ligne, par projet et par jour, **par unité** (« 7 h · 0,5 j ») ; dépliées
+       par défaut : en charge (`inCharge`) ou déjà un temps ; « Autres éléments (N) » et « Terminés et annulés (N) » repliés.
+    4. *Saisie* : `projectWritable` et droit acquis sans condition (`readProjectRights(['timesheets.set'])`, puis `entryAccess`) ; jours
+       visés désactivés, motif d'un refus rendu ; **aucun geste de visa** ; jour non travaillé signalé par **un seul** `workcal.get`
+       (`loadCalendarsByProject`).
+    5. *Enregistrer* : un `timesheets.set` par projet, cases changées seulement, `expectedPersonId`, sous le compte lu ; compte rendu
+       par projet ; brouillon gardé pour les seuls projets en échec, en mémoire de l'écran seulement ; note existante signalée (✎ et
+       texte), retrait d'une note dit avant l'envoi ; aucune note saisie ici.
+    6. *Aucun refus inscrit* : lectures toujours permises seulement (essai du faux noyau : liste fermée des méthodes appelées ; essai
+       d'intégration de la partie 1).
+    7. *Aucun rôle ni droit changé*, aucune méthode nouvelle, aucun inventaire touché.
+    8. *Compte sans personne rattachée* : une phrase, aucune grille, rien de créé.
+    9. *Clavier* (flèches d'un projet à l'autre, `nextEnabledRow`), en-têtes de lignes et de colonnes, groupe nommé par le projet,
+       français, jetons de `styles.css` seulement.
+  - **Choix de la session (propositions prudentes, non écrites dans la fiche)** : (a) les projets sont rangés **par nom** dans la
+    grille — l'ordre de `projects.list` suit la dernière modification et changerait à chaque saisie (vu au premier e2e : « 0 j · 0 h »
+    au lieu de « 0 h · 0 j ») ; (b) une ligne qui porte un temps de la semaine est toujours dépliée, même terminée ou annulée (les
+    totaux la comptent) ; (c) un projet **non lu pour une erreur** fait rendre le panneau (la phrase « N projets n'ont pas pu être lus
+    (erreur) » doit pouvoir être dite) ; (d) une fois déplié ou la semaine changée, le panneau reste rendu même si la semaine montrée
+    n'a « rien à dire » (sinon les flèches de semaine disparaîtraient avec lui) ; (e) le panneau ne rend rien pendant son premier
+    chargement, ni sur une erreur de chargement tant que la personne ne l'a pas touché ; (f) ordre 50 parmi les panneaux de l'espace
+    (avant celui des extensions, 100).
+  - **Fichiers** : nouveaux `src/renderer/features/timesheets/week-all.ts` (modèle, chargement, enregistrement), `WeekAllProjects.tsx`
+    (garde de route), `WeekAllLoader.tsx` (chargement, gestes), `WeekAllView.tsx` (vue sans appel) ; `index.tsx` (`modulePanels`) ;
+    `timesheets.css` (5 règles, jetons seulement) ; `model.ts` reçoit `calendarOf`, `DAY_SHORT` et `NO_PERSON_TEAM`, **déplacés** de
+    `TimesheetTab.tsx` sans changement (partagés par l'onglet et le panneau, CH-12) ; essais nouveaux
+    `tests/unit-web/bao4-semaine-tous-modele.test.ts` (18), `tests/unit-web/bao4-semaine-tous-rendu.test.ts` (14),
+    `tests/e2e/bao4-semaine-tous.spec.ts` (2). **Aucun fichier** de `my-work/**`, ni `features/types.ts`, ni `features/registry.ts`, ni
+    `module-panels.tsx`, ni `ProjectsPage.tsx`.
+  - **Rouges d'abord** (sortie gardée) : `npx vitest run tests/unit-web/bao4-semaine-tous` avant le code : « Test Files 2 failed (2) »
+    (modules absents : `week-all`, `WeekAllProjects`). Après le code : 30 verts du premier coup, donc **la preuve de ces essais est la
+    mutation** ; deux attentes d'ordre corrigées après le tri par nom ; un essai ajouté ensuite (jour non travaillé), prouvé par mutation.
+  - **Mutations (toutes tuées ; fichier muté puis rétabli d'une copie)** : M1 totaux toutes unités confondues → « un projet en h et
+    deux en j » ; M2 saisie offerte sans le droit acquis (`permission: 'yes'`) → « équipe : … `partial` = non » ; M3 `timesheets.setFor`,
+    puis un `personId` ajouté → « jamais `setFor`, jamais de personne » ; M4 `NOT_FOUND` compté → « omis sans nom ni compte » ; M5 jour
+    verrouillé envoyé → « un jour verrouillé par un visa n'est jamais envoyé », et case non désactivée → « jour visé : cases
+    désactivées » ; M6 copie rendue gardée → « copie rendue : retirée avant toute lecture » ; M7 rendu sur toute route → « sur
+    Projets… rien de rendu » ; M8 brouillons tous vidés après un échec, puis arrêt au premier échec → « échec d'un projet » ; M9 :
+    partie 1 ; M10 `useQuery` avant la garde, puis un `call` avant la garde → « sur Projets… aucun chargement, aucun appel » et « sans
+    `NavigationContext` » ; M11 un `workcal.get` par projet → « un seul `workcal.get` » ; en plus, signalement du jour non travaillé
+    retiré → « jour non travaillé ». **Précision sur M2** : `readProjectRights` écarte déjà `partial` (fichier d'une autre zone) ; la
+    mutation possible dans la zone est « offrir la saisie sans le droit », éprouvée avec un aperçu des droits qui rend `partial`.
+  - **Précision sur M10** : sans environnement d'écran dans les essais (`react-dom/server` seulement), « aucun appel hors de la route »
+    est prouvé ainsi : le composant intérieur (seul à charger) est remplacé par un témoin jamais monté hors de « Mon travail », et
+    `useQuery`, `call`, `callFor` sont des témoins jamais appelés par le composant extérieur. Les effets React du composant extérieur
+    ne tournent pas en rendu statique : il n'en a aucun (lecture du code), et l'e2e voit le panneau absent de « Projets ».
+  - **e2e** (`node scripts/build.mjs` : code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao4-semaine-tous.spec.ts`) : « 2 passed (7.2s) » — saisie en « h » et en « j », totaux par unité, clavier, mêmes cases
+    dans l'onglet « Temps » de chaque projet, jour visé verrouillé, panneau absent de « Projets » et d'un projet, échec du seul projet
+    clôturé entre la lecture et l'envoi ; en équipe, un compte ne voit ni le nom, ni les éléments, ni les temps d'un projet qu'il ne lit
+    pas. « Clôturé entre la lecture et l'envoi » : la clôture et le clic sur « Enregistrer la semaine » sont faits dans le même geste
+    de l'essai, avant que l'écran ait relu.
+  - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ; `npx vitest run
+    tests/unit-web/bao4-semaine-tous` : « Tests 32 passed (32) ».
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 

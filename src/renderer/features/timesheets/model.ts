@@ -3,7 +3,11 @@
  * grille, les cases à enregistrer (seulement celles qui changent), les totaux affichés. Le serveur décide et calcule tout le reste.
  */
 import type { TimesheetCell, TimesheetSummaryRow, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { roundAmount } from '../../../core/finance/format';
+import { workloadDaysResolver } from '../../../core/finance/workload';
+import { personResolver } from '../../../core/people';
 import { cleanNote, isOneLine, otherUnitText, TIME_NOTE_MAX, TIME_QUANTITY_MAX } from '../../../core/timesheets';
 
 /** Ce que la personne a tapé, par case (`élément|jour`) ; une case absente garde la valeur enregistrée. */
@@ -197,4 +201,17 @@ export function personLine(p: { actual: number; planned?: number | undefined }, 
 /** « sur 6 prévus pour moi », « sur 1 prévu pour moi » : même accord que `personLine` (pluriel à partir de 2). */
 export function minePlannedText(planned: number, format: (n: number) => string): string {
   return `sur ${format(planned)} ${planned >= 2 ? 'prévus' : 'prévu'} pour moi`;
+}
+
+/* Étape 3 (D-274) — partagé par l'onglet « Temps » et la feuille de la semaine tous projets (déplacé de `TimesheetTab.tsx`, inchangé). */
+
+export const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+export const NO_PERSON_TEAM =
+  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis l’onglet « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
+
+/** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
+export function calendarOf(calendars: WorkcalCalendars | null, week: Pick<TimesheetWeek, 'person' | 'personAliases'>): WorkCalendar | null {
+  if (!calendars || !week.person) return null;
+  const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, accountId: null, aliases: week.personAliases }] });
+  return workloadDaysResolver({ calendars }, people)(week.person.name).calendar;
 }

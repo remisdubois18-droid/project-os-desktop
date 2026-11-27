@@ -41,3 +41,9 @@
 .timesheets-review caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
 .timesheets-refuse { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .timesheets-refuse input { min-width: 260px; flex: 1 1 260px; }
+/* Étape 3 — feuille de la semaine tous projets (panneau de « Mon travail ») : un groupe de lignes par projet, nommé par le projet. */
+.timesheets-week-all { margin-top: 14px; }
+.timesheets-week-all .timesheets-toolbar { margin-top: 8px; }
+.timesheets-project th { background: var(--surface-2); border-top: 2px solid var(--border); font-weight: 650; text-align: left; }
+.timesheets-project-total th, .timesheets-project-total td { font-weight: 600; border-top: 1px solid var(--border); }
+.timesheets-week-all-notes p { margin: 2px 0; padding: 4px 10px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }
