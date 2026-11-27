@@ -11,7 +11,7 @@
 - **UC** : UC-18 (charge : estimation, nivellement ; « aucun seuil de charge imposé », R-12) ; UC-16 (calendrier et frise : même
   élément, même identifiant dans toutes les vues) ; UC-09 (jalons composés dans le Studio) ; UC-15 (prochain jalon au tableau de
   bord). D'après `docs/USE_CASES.md` l. 22, 33, 34, 36.
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 (estimation à trois points) et 2 (jalons ponctuels) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 3 intégrée (D-262) ; étape 4 (lissage de la charge) livrée sur `claude/bao-26-lissage` le 2026-11-27 (D-273), à intégrer
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 (estimation à trois points) et 2 (jalons ponctuels) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 3 intégrée (D-262) ; étape 4 (lissage de la charge) livrée sur `claude/bao-26-lissage` le 2026-11-27 (D-273), intégrée ; relance 1 de l'étape 4 (D-274) livrée sur la même branche le 2026-11-27, à intégrer
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19)**, pour les deux
   sessions. Raison : passages bornés dans des écrans de la coordination, gestes souris et clavier annulables, et (étape 4) un
   calcul de nivellement sur la charge, les marges et les calendriers. Aucun sujet de sécurité ni de donnée personnelle.
@@ -297,7 +297,7 @@
 4. **Lissage : un élément déjà commencé peut-il être repoussé ?** (règle non écrite à la fiche ; étape 4, 2026-11-27) Proposition
    appliquée en attendant (choix prudent) : non — un élément dont le début est avant le jour de l'écran n'est jamais proposé (raison
    « déjà commencé ») ; de même, un élément suivi par une tâche d'un autre projet ou sans dates, ou dont le repoussement pousserait un
-   jalon, n'est pas repoussé (le lien ne serait pas vérifié). Proposé à l'écran et au guide ; à confirmer ou à élargir.
+   jalon, n'est pas repoussé (le lien ne serait pas vérifié). Proposé à l'écran et au guide ; à confirmer ou à élargir. **Répondue** (D-274, réponse 7) : une tâche commencée n'est proposée que dans sa marge libre ; appliqué à la relance 1 de l'étape 4.
 
 ## Journal
 
@@ -689,3 +689,86 @@ journal) : `bao26-nivellement.test.ts` l. 172-195 (A-2 commencée) et l. 296-301
 journal ; M7 et M8 de la relecture tuées aussi. *(Orchestrateur, moment A, D-274.)*
 
 **Dépendances** : aucune ; en même temps que les sessions D-274 en cours (aucun fichier commun). *(Orchestrateur, moment A, D-274.)*
+
+## Relance 1 de l'étape 4 — journal de la session (2026-11-27, D-274)
+
+Branche `claude/bao-26-lissage`, partie de la tête de `claude/orch-sauvegarde` (`857448d`). UC servi : UC-18.
+
+**Machine (vérifiée au début)** : `node_modules` présent (320 entrées), Electron prêt (`node_modules/electron/dist`), `build/one` (`linux-x64`, `win32-x64`),
+`build/access` (`project-os-access.jar`, `jackcess-5.0.3.jar`…), Bubblewrap à `/usr/bin/bwrap`. Clone superficiel : `git fetch --deepen=2000 origin
+claude/orch-sauvegarde` fait, `990da057` lisible (`git cat-file -t` : `commit`). `check-overlaps --statique --chantier BAO-26` au début : « Verdict : aucun
+chevauchement trouvé » (avertissements UC_PARTAGE UC-16 et UC-18 seulement, connus).
+
+**Numéros de ligne relus** : la règle de surcharge de `workload.ts` est bien l. 573 (`judged !== null && load > judged + 1e-9`) ; `exclusion()` `started`
+l. 268, suivantes l. 320-321, `over` l. 232-235 de `leveling.ts` : conformes à la consigne ; phrases du guide l. 407-408 et l. 419 : conformes.
+
+**Fait, point par point (« Attendu » de la relance).**
+1. *Tâche déjà commencée (réponse 7)* : la ligne `started` de `exclusion()` a disparu (et la raison `started` de `LevelExclusion` / `EXCLUSION_WORDS`, qui
+   ne sert plus). « Commencée » = début (d'avant le lissage) avant le jour de l'écran **ou** état de catégorie `active` (ensemble `started`, calculé une
+   fois). Dans `trial`, une commencée est refusée (`'stop'`) si la marge n'est pas `'free'` ou si `finish` est `null` ; une commencée sans marge libre
+   utile est dite `no_room` sous « Surcharges qui restent ». `LevelProposal.started` ; la ligne affiche `LEVEL_STARTED_NOTE` (« Déjà commencée :
+   repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet. »). La durée est gardée en jours de travail (même `shiftWorkdays`).
+   **La question 4 de l'étape 4 (« déjà commencé » exclu, proposition prudente) est remplacée par la réponse 7 du propriétaire (D-274).**
+2. *m1* : une suivante commencée (même règle, ensemble `started`) ou jalon n'est jamais repoussée (`'stop'`) ; essais M7 et M8 écrits à la main.
+3. *m2* : boucle de liens (éléments de la boucle non proposés, B-1 proposée), suivante sans charge sur les jours de Dan (absent le jeudi 11 : repoussée au
+   vendredi 12), lien vers un autre projet (jamais repoussé), calendrier propre (Claire du lundi au jeudi : 4 de ses jours au lieu de 5).
+4. *m3* : la permission entière (`yes`, `partial`, `no`) est passée à l'écran ; « partiel » : « Votre compte ne peut modifier que certains éléments de
+   ce projet : le lissage ne propose rien. » (`readOnlySentence(copy, writable, permission)`, `leveling-access.ts` `levelingAccess`).
+5. *m4* : sans droit entier, copie ou projet clos : le bouton « Proposer un lissage » n'est pas rendu, `propose()` ne calcule rien, et
+   `LevelingProposals` (rendu extrait de `LevelingTab.tsx`) ne rend **rien** (ni ligne, ni case, ni bouton) ; seule la phrase. Droit pas encore lu :
+   rien, sans phrase. Phrases (choix prudent, même forme que celle de la consigne) : « Copie partielle : le lissage ne propose rien. », « Ce projet
+   n’est pas modifiable : le lissage ne propose rien. », « Votre compte ne peut pas modifier les éléments de ce projet : le lissage ne propose rien. ».
+6. *m5* : `LevelTask.mention`, `LevelMove.mention` (donc `LevelProposal` et chaque suivante ; pour une suivante, celle rendue par `planSuccessorShift`,
+   `ShiftTask.mention`) ; `levelTasksOf(..., mentionOf)`. L'écran lit `workcal.people` par `decisionFor` et la personne de l'écran par
+   `readScreenScope` (lectures existantes, comme `loadDueDays` et le Gantt) ; règle `levelMentionOf` = `dueDaysFrom(...).ok` (pas de recopie de la règle
+   D-136 Q2). Phrase `LEVEL_TEAM_MENTION` : « Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre compte. ».
+7. *m6 et m7 au guide* : section « Lisser la charge » de `docs/guide/06-risques-budget.md` (seule section touchée) : règle de « commencée » (nouvelle
+   règle de `LEVEL_RULES`, aussi à l'écran), boucles de liens (`LEVEL_GUIDE_LOOPS`), mention, phrases de lecture seule ; remplacées : la règle qui
+   disait « un élément déjà commencé » (l. 407-408), « le lissage se lit et ne s’applique pas » (l. 419), et l'exemple de raison « déjà commencé »
+   (devenu « a des sous-éléments »).
+8. *m8, passage CH-261* : `src/core/finance/workload.ts` : `export function isOverload(load, capacity)` ajoutée (avant `computeWorkloadDetailed`) et
+   employée à la l. 573 (`const overload = isOverload(load, judged);`) ; rien d'autre dans ce fichier. `leveling.ts` l'importe :
+   `over = isOverload(roundAmount(l), capacityOf(...))`. La copie de `hasWorkloadBlock` reste (consigne).
+
+**Fichiers** : `src/core/leveling/leveling.ts`, `src/core/leveling/messages.ts`, `src/renderer/features/complements/LevelingTab.tsx`,
+`leveling-messages.ts`, `leveling-access.ts` (nouveau), `LevelingProposals.tsx` (nouveau, dans `complements/**` attribué), `tests/unit/bao26-nivellement.test.ts`,
+`tests/unit-web/bao26-lissage.test.ts`, `docs/guide/06-risques-budget.md` (section du lissage seulement), cette fiche ; passage CH-261 sur
+`src/core/finance/workload.ts`. `complements.css` non touché. Aucune méthode d'API, table, migration, inventaire, droit ni rôle.
+
+**Commandes exécutées (sorties réelles).**
+- Rouge d'abord : `npx vitest run tests/unit/bao26-nivellement.test.ts` avec les essais nouveaux et les attentes adaptées (A-2 commencée l. 172-195,
+  règles du guide l. 296-301) : « Tests 9 failed | 21 passed (30) ». `tests/unit-web/bao26-lissage.test.ts` (attentes l. 64-65 adaptées, essais
+  nouveaux) : modules `leveling-access` / `LevelingProposals` absents → « Test Files 1 failed (1) / Tests no tests ».
+- Erreur **de mon attendu** (témoin sans jour de l'écran) : j'attendais A-1 dans sa marge totale ; le produit fait d'abord la passe « marge libre »
+  (A-1 de 2 jours, réduite), puis B-1 dans sa marge totale (12 jours, du 17 au 22 mars, recompté à la main : S2 et S3 pleines) : attendu corrigé.
+- Vert : `bao26-nivellement` « Tests 30 passed (30) » ; `bao26-lissage` « Tests 11 passed (11) ».
+- Mutations (chacune appliquée puis retirée, sur les deux fichiers d'essai) : n1 commencée admise dans la marge totale — tuée (2 échecs) ; n2 commencée
+  qui repousse une suivante — tuée (3) ; n3 catégorie `active` ignorée — tuée (2) ; n4a propositions rendues sans droit (`if (!can) return null`
+  retiré) — tuée (1) ; n4b droit partiel accepté — tuée (1) ; n5a mention absente du noyau — tuée (1) ; n5b mention absente de l'écran — tuée (1) ;
+  n6 `isOverload` avec `>=` — tuée (17) ; M7 suivante commencée acceptée — tuée (1) ; M8 suivante jalon acceptée — tuée (1). Survivante :
+  `|| finish === null` retiré de la garde des commencées — **équivalente** : `criticalPath` ne rend `finish` nul que si aucune tâche n'est planifiée,
+  et l'élément est alors déjà exclu (« hors du calcul des marges ») ; la garde est gardée comme la consigne la demande.
+- `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Essais de la charge (un vitest) : `tests/unit/{bao4-charge-reste,bao5-charge,cal-charge-jours,cal-charge-pret,finance,res-pers-charge}`,
+  `tests/integration/{finance,bao4-charge,cal-charge-serveur,coord-d268-charge,cal-charge-fuites}` et les deux `bao26` : « Test Files 13 passed (13) /
+  Tests 185 passed (185) ». Voisins : `tests/unit/bao26-*`, essais qui lisent le guide, `onglets-projet-garde` : « Test Files 19 passed (19) / Tests
+  234 passed (234) » ; `tests/unit-web/bao26-*`, `ui-sombre-clair-identique`, essais du registre et des onglets : « Test Files 12 passed (12) / Tests
+  177 passed (177) ».
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao26-lissage.spec.ts
+  tests/e2e/finance.spec.ts tests/e2e/cal-charge-jours.spec.ts tests/e2e/bao5-ressources.spec.ts tests/e2e/onglets-plus.spec.ts
+  tests/e2e/coord-d268-onglets.spec.ts` : « 11 passed (38.2s) » (e2e `bao26-lissage` rejoué sans changement).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26` à la fin : « Verdict : aucun chevauchement trouvé » (UC_PARTAGE UC-16 et
+  UC-18 seulement, connus).
+
+**Limites.**
+- Les droits partiels, la copie et le projet clos sont essayés en unit-web (`levelingAccess`, rendu de `LevelingProposals`), pas par un e2e en équipe ;
+  la mention des jours de l'équipe de même (`levelMentionOf`), pas par un e2e avec un compte sans `workcal.people`.
+- La règle `isOverload` est aussi recopiée dans `src/core/portfolio/workload.ts` l. 247 : hors passage, non touchée (réunion future par la coordination).
+- La garde `finish === null` des commencées n'est pas tuable par le calcul réel (voir mutation survivante).
+- Le reste des limites de l'étape 4 est inchangé (portefeuille non lissé, pas d'écriture groupée atomique, « Annuler » oublié à la relance, heuristique
+  gloutonne). Essais sous Linux seulement, jamais par une personne ; suites complètes `tests/unit` et `tests/unit-web` non rejouées.
+
+**Choix prudents écrits comme propositions** : les trois phrases de lecture seule autres que « partiel » (même forme que la phrase de la consigne) ;
+droit pas encore lu : rien n'est montré, sans phrase.
+**Demandes au coordinateur** : aucune. **Questions au propriétaire** : aucune nouvelle ; la question 4 est close par la réponse 7 (D-274).
+
