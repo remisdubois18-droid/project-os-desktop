@@ -14,7 +14,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
-import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
+import { MergeDialog, mergeSelfOf, teamAccountsOf, useCanMerge, usePeopleRight } from './merge-dialog';
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
@@ -271,7 +271,7 @@ export function PeopleList() {
 
   const team = access.data?.team === true;
   const currentAccount = team ? (access.data?.currentAccount?.id ?? null) : null;
-  const accounts: Accounts = useMemo(() => (team ? (access.data?.selectableAccounts ?? []).filter((a) => a.name.trim() !== '').map((a) => ({ id: a.id, name: a.name })) : []), [team, access.data]);
+  const accounts: Accounts = useMemo(() => teamAccountsOf(access.data), [access.data]);
   const people = list.data?.people ?? [];
   // Comptes actifs qui ne sont pas (encore) une personne de la liste : proposés d'office dans les champs, affichés ici en lecture.
   const bare = accounts.filter((a) => !people.some((p) => p.accountId === a.id || sameName(p.name, a.name))).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -451,6 +451,7 @@ export function PeopleList() {
             setKeep('');
             setAbsorb('');
           }}
+          self={mergeSelfOf(access.data, list.data)}
         />
       )}
     </div>
