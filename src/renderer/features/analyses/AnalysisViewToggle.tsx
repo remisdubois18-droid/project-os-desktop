@@ -77,8 +77,11 @@ export function viewFor(prefs: { accountKey: string | null; entries: readonly { 
   return { ...stored, ...sessionChoices.get(prefs?.accountKey ?? '') };
 }
 
+type Prefs = NonNullable<Awaited<ReturnType<typeof callIfAllowed<'ui.getPreferences'>>>>;
+const isPreferences = (v: unknown): v is Prefs => typeof v === 'object' && v !== null && Array.isArray((v as { entries?: unknown }).entries);
+
 export interface AnalysisViewState {
-  /** Vrai une fois la préférence lue (ou sa lecture abandonnée faute de droit) : la bascule ne montre jamais un faux état. */
+  /** Vrai une fois la préférence lue (ou sa lecture en échec) : la bascule ne montre jamais un faux état. */
   ready: boolean;
   view: ResolvedAnalysesView;
   /** Phrase dite près de la bascule : choix gardé pour la session seulement, ou échec d'écriture. */
@@ -93,13 +96,14 @@ export function useAnalysisView(): AnalysisViewState {
     [],
     (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
-  const prefs = q.data ?? null;
-  const loaded = q.data !== undefined;
+  // Réponse réelle de `ui.getPreferences` seulement (lecture toujours permise, catalogue `always`) ; `null` : rien de lu.
+  const prefs = isPreferences(q.data) ? q.data : null;
   const key = prefs?.accountKey ?? null;
   const [, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const view = viewFor(prefs);
-  const sessionOnly = loaded && preferenceTarget(prefs) === null;
+  const ready = prefs !== null || q.error !== null;
+  const sessionOnly = ready && preferenceTarget(prefs) === null;
   const reload = q.reload;
 
   const apply = useCallback(
@@ -116,7 +120,6 @@ export function useAnalysisView(): AnalysisViewState {
   const setMatrixDrawing = useCallback((d: MatrixDrawing) => apply({ matrixDrawing: d }, (doc) => withMatrixDrawing(doc, d)), [apply]);
   const notice = failed ? VIEW_SAVE_FAILED : sessionOnly ? VIEW_SESSION_ONLY : null;
   const viewKey = `${view.ishikawa}|${view.decision_matrix}|${view.matrixDrawing}`;
-  const ready = loaded || q.error !== null;
   return useMemo(() => ({ ready, view, notice, setView, setMatrixDrawing }), [ready, viewKey, notice, setView, setMatrixDrawing]);
 }
 
