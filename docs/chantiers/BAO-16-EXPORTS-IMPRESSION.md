@@ -1729,6 +1729,12 @@ colonne « Dépassement du payé » juste après « Dépassement » dans la tabl
 recalé le 2026-11-27 après la relecture du moment A), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
 prolongée d'autant ; rien d'autre. Réponse du propriétaire : « Oui, une colonne de plus (Recommandé) ». *(Orchestrateur, moment A, D-273.)*
 
+### 2026-11-27 — annonce de la coordination (P-6, D-274, budget)
+
+- **CH-254** : `tests/integration/bao-16-tableau-de-bord.test.ts` rougira peut-être par BAO-10 étape 4 (champ « Date de paiement » de la
+  méthode d'exemple) ; la coordination l'aligne au moment C de BAO-10, vous n'avez rien à faire. Réponse 75 : aucune alerte nouvelle,
+  donc aucun changement pour `dashboard-print.ts`. *(Orchestrateur, moment A, D-274.)*
+
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
 La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
