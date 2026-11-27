@@ -962,6 +962,12 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   rien d'autre dans le contrat. Reste à la coordination : la ligne § 8 de `docs/CONTRACTS.md` (texte de la fiche : « 2026-11-27 |
   `src/core/contracts/api/timesheets.ts` (étape 3) : `TimesheetWeekRow.inCharge` facultatif (la personne affichée est en charge de
   l'élément) | BAO-4 | ajout compatible »), et la fusion à la main si elle l'avait écrit ailleurs entre-temps.
+- **E3-D2 — renvoi au chapitre 1 du guide (étape 3, 2026-11-27)** : une ligne dans « L'écran d'arrivée : « Mon travail » »
+  (`docs/guide/01-*.md`, hors de la zone du chantier) : « Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et
+  saisit vos temps de la semaine sur tous vos projets : voir « Temps passés », chapitre 6. » Non écrite ici (demande, pas un passage).
+- **E3-D3 — annonces et registre à inscrire par la coordination (rappel de la fiche)** : ligne `BAO4.semaine-tous-projets` ; note dans la
+  preuve de `ERGO.mon-travail` et de `UC38.panneaux-modules` ; journal de la fiche PIL ; à l'intégration, jouer aussi les essais
+  `module-panels` (joués ici : verts, voir le journal).
 
 ## Questions au propriétaire
 
@@ -2133,6 +2139,36 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     de l'essai, avant que l'écran ait relu.
   - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ; `npx vitest run
     tests/unit-web/bao4-semaine-tous` : « Tests 32 passed (32) ».
+- 2026-11-27 — **Étape 3, partie 3 : guide, non-régression, clôture de la session** (aucun UC clos ; rien n'est annoncé « intégré » :
+  l'intégration sur le produit assemblé revient à l'orchestrateur).
+  - **Guide** : sous-section « Dans Mon travail : la semaine de tous vos projets » dans « Temps passés » du chapitre 6 (ce que le bloc
+    montre, ce qu'il ne fait pas, ses limites : après les encarts, ni déplacé ni masqué par « Personnaliser », replié à chaque
+    ouverture, brouillon non gardé, notes et visa hors du bloc, temps propres au poste) ; dans les limites de la section, « il n'y a
+    pas de feuille de temps commune à tous les projets » remplacé par le renvoi à ce bloc. Aucune autre section touchée.
+  - **Non-régression, commandes et résultats réels** : `npx vitest run tests/unit-web bao4- res-pers module-panel mon-travail my-work
+    bao8-mots-outil cal-mots-depart recovery-fields-inventory tests/unit/access.test.ts migrations-frozen onglets-projet-garde
+    f3b-garde-inventaire` : « Test Files 440 passed (440) ; Tests 4764 passed | 1 skipped (4765) » (l'essai passé est d'avant) ;
+    `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`
+    sur `bao4-fusion`, `bao4-note-visa`, `bao4-semaine-tous`, `bao4-temps`, `bao4-visa-equipe`, `mt-semaine-encart`, `pil-mon-travail`,
+    `res-pers-personnes`, `sav4-bandeau`, `ux-mon-travail-liste` : « 24 passed (2.2m) » (construction faite avant l'ajout au guide :
+    seul le texte de l'Aide diffère).
+  - **Suite vitest complète : non terminée.** Lancée une fois (`npx vitest run`), elle a été arrêtée par la limite de 30 minutes de
+    la machine sans avoir rendu son bilan ; aucun résultat n'en est tiré. La non-régression ci-dessus la remplace en partie seulement.
+  - **Limites de l'étape 3** : (1) le panneau est après les encarts, ni déplacé ni masqué par « Personnaliser », état replié non
+    mémorisé (choix de la fiche) ; (2) brouillon non enregistré perdu en changeant de semaine, d'écran, de compte, ou en fermant
+    l'application ; après l'échec d'un projet **clôturé**, ce projet sort de la feuille à la relecture : sa saisie n'a plus de case où
+    s'afficher (le message du serveur reste dit) ; (3) pas d'atomicité entre projets ; (4) notes non saisies ici ; (5) thème sombre non
+    photographié pour le panneau (jetons de `styles.css` seulement, lu dans le code) ; lecteur d'écran non essayé avec un outil
+    d'assistance (en-têtes et libellés vérifiés dans le rendu) ; (6) mesure à 20 projets faite côté serveur seulement (26 à 33 ms), pas
+    à l'écran ; (7) le panneau relit toute la semaine après chaque écriture validée de l'espace pendant que « Mon travail » est
+    affiché (règle par défaut de `useQuery`) ; (8) en espace individuel sans personne au nom du profil : une phrase, la saisie se fait
+    dans l'onglet « Temps » ; (9) sujets renvoyés à « équipe et droits », inchangés : rattachement d'une personne à un compte (question
+    6, D10), rôles « Valideur » déjà copiés (question 10), qui vise (question 18), responsable à deux comptes ; (10) aucun essai sous
+    Windows ; (11) « aucun effet hors de la route » : voir la précision sur M10 de la partie 2.
+  - **Demandes** : D4-D1 (projet donné à une fusion), E3-D1 (ligne § 8 du contrat ; l'ajout `inCharge` n'était pas écrit), E3-D2
+    (renvoi au chapitre 1 du guide), E3-D3 (registre et annonces). **Questions au propriétaire** : aucune nouvelle.
+  - **Décisions encore ouvertes** : aucune de la session ; les propositions prudentes de la session (D4 : identifiants exigés par le
+    port, projet introuvable traité comme non modifiable ; étape 3 : choix (a) à (f) de la partie 2) attendent la relecture du moment C.
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 
