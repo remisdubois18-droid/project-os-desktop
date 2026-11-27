@@ -442,6 +442,19 @@ supprimer non lu (1) ; liens lus par un appel direct (2) ; un seul groupe de lig
 - `tests/unit-web` entier n'a pas été relancé (seuls les fichiers BAO-14 y sont modifiés) ; les échecs connus du lecteur OneNote
   (composant `build/one` absent du conteneur) ne sont pas touchés.
 
+### 2026-11-27 — moment C de l'étape 4 (coordination, D-274)
+
+Relecture indépendante de niveau 3 : « conforme avec réserves », aucun bloquant ; cinq mutations rejouées et tuées ; sonde de non-fuite
+(« Lou », qui ne lit que le type document) sans fuite. La partie serveur est intégrée ; **la tranche reste incomplète, comme le dit le
+journal** : pas de bouton « Procès-verbal », pas d'e2e, pas de guide (UC-25 non prouvé sur le produit assemblé). *(Orchestrateur, moment C, D-274.)*
+- **Pour la relance** : (M1, CH-12) `campaignRestriction` (`proces-verbal.ts` l. 38-55) réécrit la règle d'appartenance à une campagne
+  de `qualityOverview` (`campaigns.ts` l. 150-185) : une seule fonction exportée par `campaigns.ts`, appelée par les deux ; (M2) au guide :
+  après la version 2 du modèle (BAO-13), générer un nouveau procès-verbal ; (M5) `ListRestriction` déclaré trois fois, à dériver du
+  schéma du contrat. *(Orchestrateur, moment C, D-274.)*
+- **Demandes 5, 6, 7** : réponses de la coordination à écrire avec la relance (point d'entrée du bouton, guide 05, liste vide par
+  type). *(Orchestrateur, moment C, D-274.)*
+- **Annonces P-6** (M7) : écrites par la coordination aux journaux de BAO-13 et de BAO-15 et à la fiche SD au moment de la relance. *(Orchestrateur, moment C, D-274.)*
+
 ## Étape 4, lancement (moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. Demande du propriétaire du 2026-11-27

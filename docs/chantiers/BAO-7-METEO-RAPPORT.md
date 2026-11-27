@@ -882,6 +882,16 @@ lancées.
   marque « Dépassement à expliquer » ou « Dépassement du commandé » (classe `portfolio-flag-warning`) d'après `PortfolioBudget.paidOverrunKind`,
   et la même mention dans le libellé lu (l. 249) ; rien d'autre, aucune ligne de votre colonne « Météo ». *(Orchestrateur, moment A, D-271.)*
 
+### 2026-11-27 — moment C des étapes 2 b et 3 (coordination, D-274)
+
+Relecture indépendante de niveau 3 : « conforme avec réserves », aucun bloquant ; six mutations rejouées et tuées ; sonde de non-fuite
+(un compte qui lit le portefeuille et Beta, et seulement les actions d'Alpha, voit « — » pour Alpha). *(Orchestrateur, moment C, D-274.)*
+- **BAO-7-D15 accepté** : `PortfolioWeather.tsx` dans `features/portfolio/` (les frontières interdisent `portfolio` → `reports`) ;
+  inscrit au registre, titulaire BAO-7. *(Orchestrateur, moment C, D-274.)*
+- **Pour une relance** : (R1) relire la météo sur les avis `access_*` et `workspace` (règle de `features/reports/data.ts` l. 32), avec un
+  essai ; (R2) la pastille recopie `WeatherTag` (`Weather.tsx` l. 8-17) : déplacement de `WeatherTag` dans `src/renderer/components/`
+  par un passage, puis emploi des deux côtés ; guide 07 : « 2 000 » à dériver de `REPORT_PROJECTS_MAX`. *(Orchestrateur, moment C, D-274.)*
+
 ## Étapes 2 b et 3, lancement (moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. Demande du propriétaire du 2026-11-27,
