@@ -882,6 +882,89 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
     Le bloc présent mais invalide compte encore comme « présent » pour l'affichage d'un brouillon importé (inchangé depuis R-1).
   - Demandes nouvelles : aucune. Questions nouvelles au propriétaire : aucune.
   - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, README.
+- 2026-11-27 — **Étape 3 : dossier d'opportunité, retour sur investissement et export PDF** (vague D-274, session BAO-22). Partie de la tête de
+  `claude/orch-sauvegarde` (`791f7ec09`, commit D1 de la coordination compris : `PRINT_MODULES` contient `analyses`, CH-238).
+  - **Branche** : `claude/bao-22-analyse` (consigne de la session) ; la fiche (« Dépendances ») nomme `claude/bao-22-dossier` : écart dit ici,
+    rien poussé ailleurs. Premier push refusé (branche distante plus ancienne) ; copie superficielle, donc « unrelated histories » à la fusion :
+    historique approfondi (`git fetch --deepen=400`), puis `git merge --no-edit FETCH_HEAD` → « Already up to date » (la branche distante, `2150f9a0c`,
+    était un ancêtre de `791f7ec09`) ; push en avance rapide, sans réécriture. Cinq commits poussés, un par partie.
+  - **Machine** (vérifiée) : `node_modules` présent, Electron (`node_modules/electron/dist`), `build/one` (linux-x64, win32-x64), `build/access`
+    (jar et licences), Bubblewrap (`/usr/bin/bwrap`). Aucune installation faite.
+  - UC : rattachement inchangé (UC-17, UC-18, UC-19) ; aucun UC clos.
+  - **Fait, point par point (section « Étape 3, lancement »)** :
+    - sorte `opportunity` livrée (`model.ts` : `DELIVERED_KINDS`, schéma choisi par sorte, contenu vide) ; **aucune migration** (sorte déjà au `CHECK`) ;
+    - schéma strict et bornes (`opportunity.ts`) : quatre sections de 4 000 signes (vides admises), matrice citée (`matrixId` ou `null`), devise
+      obligatoire (10 signes, « € » proposé à la création), investissement, gains et coûts de 0 à 1 000 000 000 au centime, durée de 1 à 30 ans (nombre
+      d'années), taux de 0 à 100 % ou `null` ; clé inconnue refusée (« rubrique inconnue ») ; 64 Kio par le contrôle commun ;
+    - calcul pur (`roi.ts`) : gain net, pour cent (« sans objet » si investissement + coûts = 0), délai au mois (cumul × 12 en centimes entiers, `>=`),
+      valeur actuelle nette seulement avec un taux ; définitions et exemple dans `ROI_DEFINITIONS`, une seule source pour l'écran, le PDF et le guide ;
+    - **aucune reprise du budget** : ni l'écran ni le serveur n'appellent `finance.*` (essais d'intégration, d'écran et e2e ci-dessous) ;
+    - matrice citée : contrôlée **à l'origine** (`service.ts`, `checkCitedMatrix` : une `decision_matrix` de ce projet, archivée admise ; jamais au
+      rejeu, la matrice a pu ne pas encore arriver) ;
+    - `analysis.exportPdf` (`export-pdf.ts`) : destination par `prepareExportTarget` **avant toute lecture**, puis `analysis.get`, `projects.get`, la
+      matrice citée par `analysis.get`, tous par `ctx.app.call` (droits du compte) ; autre sorte refusée (« Seul un dossier d'opportunité s'exporte en
+      PDF ; cette analyse est une SWOT. ») ; matrice absente ou archivée : une phrase dans le PDF ; dossier archivé : sous-titre « archivée » ;
+      `printHtml` puis `ctx.print.htmlToPdf` (A4 portrait), contrôle `%PDF-`, `writeExportFile` ; résultat `{ path, tables, sha256, replaced }` ;
+    - document imprimable pur (`opportunity-print.ts`) : sections en tables d'une colonne, synthèse, cumul par année, définitions, classement de la
+      matrice citée par `scoreDecisionMatrix` avec la phrase de l'aide ; aucun bloc nouveau de `PrintDocument`, `print-html.ts` lu seulement ;
+    - écran : `OpportunityContent.tsx` (sections, matrice citée lue par `callIfAllowed` via `loadCitableMatrices`, montants tapés, résultat, tableau
+      du cumul, définitions et exemple), `OpportunityExport.tsx` (bouton « Exporter en PDF… » montré si `permissionFor('analysis.exportPdf')` rend
+      `yes`, désactivé tant qu'une saisie n'est pas enregistrée, offert aussi en lecture seule : c'est une lecture), branchés dans `editors.tsx`.
+  - **Fichiers** : nouveaux `src/core/analyses/{opportunity,roi,opportunity-print}.ts`, `src/backend/modules/analyses/export-pdf.ts`,
+    `src/renderer/features/analyses/{OpportunityContent,OpportunityExport}.tsx`, `tests/unit/bao22-roi.test.ts`,
+    `tests/integration/bao22-dossier-pdf.test.ts`, `tests/unit-web/bao22-dossier-ecran.test.ts` (`.test.ts` : la configuration n'inclut pas `.test.tsx`),
+    `tests/e2e/bao22-dossier.spec.ts` ; modifiés `src/core/analyses/model.ts`, `src/core/contracts/api/analyses.ts` (`api/index.ts` inchangé),
+    `src/backend/modules/analyses/{index,service}.ts`, `src/renderer/features/analyses/{editors.tsx,analyses-text.ts,data.ts,analyses.css}`,
+    `tests/integration/bao22-analyses.test.ts` (l. 105 liste des méthodes avec `analysis.exportPdf` ; l. 143 retournée : le dossier se crée),
+    `tests/unit-web/bao22-droits.test.ts` (l. 124 retournée), `tests/unit-web/bao22-matrice-ecran.test.ts` (l. 112 retournée), cette fiche.
+    **Fichiers partagés (ajouts seuls)** : `src/core/access/catalog.ts`, une ligne `'analysis.exportPdf': r('Exporter un dossier d’opportunité en PDF',
+    'projects', project())` après `'analysis.restore'`, dans le bloc BAO-22 ; `docs/guide/06-risques-budget.md`, section « Analyses du projet »
+    seulement (puce « Dossier d'opportunité », bornes, droits, limites ; la phrase « vient dans une étape suivante », de ma section, remplacée).
+    Non touchés : `print-gate.ts`, son essai, `backend-app.ts`, `print-html.ts`, `documents*.ts`, `src/core/finance/**` (lu), `recovery-fields.ts`.
+  - **Essais rouges d'abord** (sortie gardée) :
+    - `npx vitest run tests/unit/bao22-roi.test.ts` : « Error: Cannot find module '../../src/core/analyses/roi' » — **Test Files 1 failed, Tests no tests** ;
+    - `npx vitest run tests/integration/bao22-dossier-pdf.test.ts` : « Cannot find module '../../src/core/analyses/opportunity-print' » — **Test Files
+      1 failed, Tests no tests** ;
+    - `tests/unit-web/bao22-dossier-ecran.test.ts` rejoué sur l'écran de la tête (`git checkout HEAD -- src/renderer/features/analyses`, puis mes fichiers
+      remis) : **Tests 7 failed | 4 passed (11)** (« expected … to contain 'Contexte et enjeux' », « canExportOpportunityPdf is not a function »…). Un des
+      rouges venait de la garde elle-même (le commentaire « `finance.*` » d'un fichier nouveau) : garde resserrée sur un nom de méthode
+      (`/['"`]finance\.[a-zA-Z]/`), dit ici ;
+    - e2e : premier passage **1 failed** (journal des appels vide : le pont de l'interface est gelé par `contextBridge`) ; l'espion enveloppe désormais le
+      gestionnaire du canal `pos:invoke` côté principal (essai seulement). Pas de rouge e2e contre le produit d'avant (limite).
+  - **Verts** :
+    - `npx vitest run tests/unit/bao22-roi.test.ts` : **Tests 19 passed (19)** ; `tests/integration/bao22-dossier-pdf.test.ts` : **Tests 16 passed (16)**
+      (avec l'essai de l'export anonymisé : dossier citant « Bernadette », colonnes de nom en « Personne N », nom absent du fichier → **aucune demande**
+      sur `anonymize.ts`) ; `tests/unit-web/bao22-dossier-ecran.test.ts` : **Tests 11 passed (11)** ; tous les `bao22-*` (unit, unit-web, intégration,
+      `bao22-deux-postes` compris) : **Test Files 14 passed (14), Tests 150 passed (150)** (avant l'essai anonymisé).
+    - `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts
+      tests/e2e/bao22-dossier.spec.ts` : **5 passed** (dossier saisi, résultat et exemple à l'écran, enregistré, relancé et relu, PDF réel `%PDF-`, A4
+      portrait relu par `pdfjs-dist`, aucun `finance.*` reçu par le principal avant et après la relance, `analysis.update` et `analysis.exportPdf` vus).
+    - `npx vitest run tests/unit tests/unit-web tests/integration` : **Test Files 1 failed | 2001 passed | 5 skipped (2007) ; Tests 1 failed | 22883 passed |
+      2 expected fail | 129 skipped (23015)**. Le rouge : `tests/integration/w4-1-journal-genres-ecran.test.ts` (« document_review: Visa d’un document »
+      dans `ENTITY_KIND_LABELS` de `audit.ts`, absent de `KIND_LABELS` de `JournalPage.tsx`) : vient du commit de coordination `de2393fcb` (D2 de
+      BAO-21), sans lien ; aucun des trois fichiers en cause n'est modifié par cette étape (`git diff 791f7ec09 HEAD` vide sur eux). Inventaires compris
+      dans cette suite, verts : `presets-sans-assistant`, `connectors-portees`, `f1a-classement-tables`, `f3b-garde-inventaire`,
+      `recovery-fields-inventory`, `sync-dossier-recuperation`, `onglets-projet-garde`. Lecteur OneNote : verts ici (`build/one` préparé).
+    - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+      `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` : « Verdict : aucun chevauchement trouvé ». `node docs/guide/verifier-guide.mjs` :
+      sortie 1, avertissements seulement sur des captures d'autres e2e non rejoués (`e01-risques-matrice`, `e03-budget`…), aucun sur ma section.
+  - **Mutations tuées (8)**, chacune seule, fichier remis ensuite (script dans le dossier de travail, arbre propre après) : m1 délai vu à l'année
+    (`m === 11 &&`) : bao22-roi **2 failed** ; m2 taux par défaut à 0 : **1 failed** (« taux absent ») ; m3 `>` au lieu de `>=` : **4 failed** ; m4 contrôle
+    de la sorte retiré de l'export : bao22-dossier-pdf **1 failed** ; m5 lecture (`analysis.get`) avant la destination : **1 failed** ; m6 pour cent calculé
+    quand investissement + coûts = 0 : bao22-roi **1 failed** ; m7 bouton PDF montré sans le droit : bao22-dossier-ecran **2 failed** ; m8 contrôle de la
+    matrice citée retiré : bao22-dossier-pdf **1 failed**.
+  - **Propositions appliquées (cas non écrits, choix prudents, réversibles)** : délai « sans objet » quand investissement et coûts sont nuls (rien à
+    rembourser, comme le pour cent) ; devise « € » proposée à la création, modifiable ; montants bornés à un milliard au centime (sommes exactes en
+    centimes) ; taux au centième de pour cent ; matrice archivée admise comme citation (le PDF le dit), refusée si ce n'est pas une matrice du projet ;
+    bouton PDF offert aussi en lecture seule (c'est une lecture) mais désactivé tant qu'une saisie n'est pas enregistrée (le PDF reprend la version
+    enregistrée) ; les valeurs actualisées : flux de l'année n au terme de l'année n, investissement à l'instant 0.
+  - **Limites** : D7 vaut aussi pour un dossier (archivage refusé au point resté sur le poste) ; textes du dossier gardés dans l'historique du projet à
+    chaque modification (question n° 105 ouverte, rien changé) ; aucune reprise du budget (montants tapés) ; aucun graphique dans le PDF (tableau du
+    cumul seulement) ; une matrice citée qui n'est pas encore arrivée sur un poste est dite « n'est plus dans ce projet » dans un PDF fait sur ce poste ;
+    pas d'e2e rouge contre le produit d'avant.
+  - Demandes nouvelles : aucune. Questions nouvelles au propriétaire : aucune.
+  - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`, README ; relecture indépendante (échappement,
+    absence de tout appel `finance.*`).
 
 ## Étape 3, lancement (moment A, ORCH)
 
