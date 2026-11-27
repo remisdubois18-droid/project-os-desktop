@@ -375,6 +375,59 @@ facultatifs nouveaux) ; la session en écrit le texte au journal de cette fiche,
 - BAO-8 étape 3 attend cette étape (R-a3 change les totaux de `cost.ts`). BAO-26 étape 4 (nivellement) attend aussi toutes les
   étapes de BAO-4 et de BAO-5 (CH-143). *(Orchestrateur, moment A, D-267.)*
 
+## Lecteur interne des taux pour le réalisé valorisé (S1-D1), lancement (moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : lecteur interne entre deux modules ; aucun droit, aucune méthode, aucun écran nouveau.
+  Branche `claude/bao-5-lecteur-taux`, partie de `551fa52bf` (branche `claude/orch-sauvegarde`). **UC** : UC-15, UC-18. *(Orchestrateur, moment A, D-274.)*
+- **Origine** : demande S1-D1 de la source S1 (fiche BAO-4, « Source S1 du réalisé valorisé ») **accordée** par la coordination avec un
+  ajustement (relecture S1, m4 et m5) : le lecteur rend aussi la résolution des personnes de BAO-5, pour que la valeur acquise compte les
+  mêmes personnes que les coûts de BAO-5 (CH-12). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Contrat, texte exact**, dans `src/core/resources/index.ts`, juste après `NO_ASSIGNMENTS_SOURCE` :
+   ```ts
+   /**
+    * D-274, S1-D1 — lecteur interne des **taux enregistrés**, pour le réalisé valorisé (BAO-4, source S1 ; BAO-24 étape 2a). Le module
+    * `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; aucune méthode de l'API ni aucun écran ne l'expose. **Aucun contrôle
+    * de droit ici** : seul le consommateur filtre. `rates` : les taux d'aujourd'hui, chaque `personId` déjà résolu (personne absorbée →
+    * personne gardée ; personne retirée : absente) ; `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps.
+    * Jamais d'erreur : `null`.
+    */
+   export const RESOURCE_RATES_SERVICE = 'resources.rates';
+   export interface StoredRatesView {
+     readonly rates: readonly StoredRate[];
+     readonly resolvePerson: (personId: string) => string | null;
+   }
+   export interface ResourceRatesSource {
+     stored(): StoredRatesView | null;
+   }
+   export const NO_RATES_SOURCE: ResourceRatesSource = { stored: () => null };
+   ```
+2. `src/backend/modules/resources/index.ts` : inscription dans `onSessionOpen`, à côté de `RESOURCE_ASSIGNMENTS_SERVICE` ; le commentaire
+   du module dit que ce lecteur des taux est interne et sans droit.
+3. `src/backend/modules/resources/service.ts` : méthode `storedRates(): StoredRatesView | null`, qui réemploie `resolver(this.directory())`
+   et les lectures des taux déjà présentes (`rateRows`, `ratesByPerson`) : aucune seconde résolution (CH-12) ; aucune décision d'accès,
+   aucun refus inscrit, aucun événement ; toute erreur → `null`.
+4. **Consommateur** (passage CH-271, fichier de BAO-4) : `src/backend/modules/timesheets/service.ts`, l. 168-179 (constante privée,
+   interface et repli retirés, remplacés par l'import de `src/core/resources`) et l. 321-323 (`resolvePerson` de la vue à la place de la
+   liste des personnes). Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos,
+   archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne
+   retirée n'a toujours aucun taux.
+5. Rien d'autre : ni contrat d'API, ni `access/**`, ni catalogue, ni écran.
+
+**Fichiers** : `src/core/resources/index.ts`, `src/backend/modules/resources/{index,service}.ts`, passage CH-271 ci-dessus, essais
+`tests/integration/bao5-lecteur-taux.test.ts` (nouveau) et `tests/integration/bao4-realise-valorise.test.ts` (ajouts), cette fiche et la
+fiche BAO-4 (journal seulement). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : lecteur inscrit et retrouvé par sa clé ; Paul à 500 € par jour, 2 jours sur un élément → 1 000 € par la source
+S1 **avec le vrai lecteur** (aucun faux) ; Claire absorbée par Paul : ses taux visent Paul ; personne retirée : aucun taux (relecture S1,
+m1) ; projet à la corbeille → `null` (relecture S1, m2) ; projet clos avec un temps de Claire absorbée → au taux de Paul ; aucun
+`access.denied` et aucun événement de plus ; erreur de lecture → `null` ; poste seul et équipe donnent la même vue. **Mutations** : lecteur
+non inscrit ; résolution remplacée par l'identité ; personne retirée gardée ; S1 qui garde sa liste des personnes. Chacune tuée. Rejouer
+`bao4-*`, `bao5-*`, `res-pers*`. *(Orchestrateur, moment A, D-274.)*
+
+**Limite à écrire** (relecture S1, m3) : la source arrondit jour par jour ; BAO-24 devra sommer les jours ou accepter un écart au centime. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
