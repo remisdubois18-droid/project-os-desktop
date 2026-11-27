@@ -227,21 +227,22 @@ describe('uc08-HIST : l’historique suit la lecture de chaque élément', () =>
     const hv = await w.a.call('history.list', { projectId: w.p.id, limit: 1000 });
     expect(JSON.stringify(hv)).not.toMatch(/Projet caché|Ancien nom secret/);
     const denials = hv.filter((e) => e.entityKind === 'access_denial');
-    const xs = denials.find((e) => (e.data as { accountId?: unknown }).accountId === w.ids['Xs']);
-    expect((xs!.data as { message?: unknown }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
+    // Attente changée par EQUIPE-DROITS 1a (fuite n° 13) : Vp ne lit pas la liste des accès de « Travaux » — le refus de Xs ne lui
+    // est plus rendu (avant : rendu, motif neutre) ; le sien reste, motif neutre.
+    expect(denials.find((e) => (e.data as { accountId?: unknown }).accountId === w.ids['Xs'])).toBeUndefined();
     const own = denials.find((e) => (e.data as { accountId?: unknown }).accountId === w.ids['Vp']);
     expect((own!.data as { message?: unknown }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
     for (const id of ['evt-nomme', 'evt-nomme-ancien']) {
       expect(hv.find((e) => e.id === id)).toMatchObject({ changes: [], data: { summary: 'Événement « noted » : détail non présenté (il nomme un projet que ce compte ne lit pas)' } });
     }
-    // Lecteur de tout : les noms ne sont pas neutres pour lui (il lit « Projet caché ») ; les motifs des refus d'autres
-    // comptes le restent, raccourci compris (relecture HIST3, NM4).
+    // Lecteur de tout : les noms ne sont pas neutres pour lui (il lit « Projet caché »). Attente changée par EQUIPE-DROITS 1a
+    // (fuite n° 13) : il ne lit pas la liste des accès — aucun refus d'un autre compte ne lui est rendu, raccourci compris (avant :
+    // au moins deux refus, motifs neutres ; relecture HIST3, NM4).
     await w.as('Tout');
     const ht = await w.a.call('history.list', { projectId: w.p.id, limit: 1000 });
     expect(JSON.stringify(ht.filter((e) => e.id === 'evt-nomme'))).toContain('Projet caché');
     const motifs = ht.filter((e) => e.entityKind === 'access_denial').map((e) => (e.data as { message?: unknown }).message);
-    expect(motifs.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(motifs)).toEqual(new Set(['Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.']));
+    expect(motifs).toEqual([]);
   }, 60_000);
 
   it('Ges (gestionnaire délégué : groupe « Comptes et droits » sur l’espace, historique) : aucun événement hors projet — il n’administre pas l’espace (relecture HIST3, NM2)', async () => {
