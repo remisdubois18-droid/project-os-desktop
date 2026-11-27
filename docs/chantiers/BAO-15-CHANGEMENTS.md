@@ -272,6 +272,69 @@ ajoutées aux deux registres. BAO-14 : même point d'insertion du guide 05, ordr
 de la date réelle est dans `src/core/changes/actual-ends.ts` ; s'ils en ont besoin, ils l'importent (demande à la
 coordination), sans copie. BAO-2 (sous-tâches) peut changer ce qu'est un élément « terminé » : à vérifier à l'intégration.
 
+## Étape 4, lancement (moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 (« prête avec corrections », corrections faites). Arbre lu :
+`claude/orch-sauvegarde`, tête `b379be875`. Demande du propriétaire du 2026-11-27 : le report d'un changement au budget.
+*(Orchestrateur, moment A, D-274.)*
+
+- **Recalage à la tête de lancement** : depuis `b379be875`, aucun de vos fichiers, ni `cost.ts`, ni l'essai `changements-config.test.ts`, ni le guide 05 n'a bougé. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** (écritures `items.create`, `links.create`, `items.delete`, `links.delete`, déjà contrôlées ; aucun
+  droit, aucune méthode nouvelle, aucun taux). **UC** : UC-19, UC-18. Branche `claude/bao-15-changements`, depuis la tête de
+  `claude/orch-sauvegarde` qui contient cette section. *(Orchestrateur, moment A, D-274.)*
+- **Préalable « BAO-8 intégré » (l. 8)** : tenu pour ce qui vous sert (`resolveFinanceConfig` et `finance.budget`, intégrés et stables ; les
+  sessions BAO-8 en cours ne touchent ni `src/core/finance/config.ts` ni vos fichiers). *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié** : bloc `modules.changes` sans `budgetTypeKey` (`src/core/changes/config.ts` l. 22, 42, 69) ; onglet sans devise
+(`ChangesTab.tsx` l. 163-165, demande 4) ; `tests/unit/changements-config.test.ts` interdit `finance/config` et `resolveFinanceConfig`
+dans vos dossiers ; devise par `budgetCurrencyOf` (`src/core/resources/cost.ts` l. 98-101) ; modèle d'écriture et d'annulation : étape 3
+(`report.ts`, `ReportSection.tsx`). *(Orchestrateur, moment A, D-274.)*
+
+**Contrat** : aucun changé (ni méthode, ni clé de bloc ; schéma strict inchangé). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (résultat 10, l. 96-101 ; question 2 = n° 87, proposition prudente appliquée en attendant ; D-271 réponse 9) *(Orchestrateur, moment A, D-274.)*
+1. Demande **approuvée** (catégorie `done`), impact sur le coût **positif** : bouton « Reporter au budget » ; aperçu d'une ligne nouvelle,
+   **prévu = impact**, champs obligatoires du type demandés. **Choix de la coordination** (R7) : titre « Changement <réf.> : <titre de la
+   demande> » ; aucun autre montant rempli (ni commandé, ni payé, ni devis, ni « Répartition prévue », ni « Fin de la ligne ») ; date de la
+   ligne **vide** sauf si le champ est obligatoire (aucune date inventée ; D-265). *(Orchestrateur, moment A, D-274.)*
+2. **Choix de la coordination** (R7) : type de ligne = le seul de `modules.finance.budget.types` ; s'il y en a plusieurs, la personne
+   choisit dans l'aperçu ; sans budget configuré ou sans `plannedField` : pas de bouton, phrase « Le budget de la méthode ne suit pas le
+   prévu : rien à reporter. ». *(Orchestrateur, moment A, D-274.)*
+3. Création par `items.create`, lien `changes.reported` ; message « Ligne budgétaire créée : prévu 1 000 € » ; « Annuler » = `items.delete`
+   (corbeille, restaurable ; l'historique garde tout, D-271 réponse 12) et `links.delete` ; second report refusé tant que le lien existe.
+   *(Orchestrateur, moment A, D-274.)*
+4. L'enveloppe et les autres lignes ne changent jamais ; impact négatif ou nul : montré, jamais reporté, avec une phrase. *(Orchestrateur, moment A, D-274.)*
+5. Bouton seulement si `items.create` sur le type **et** `links.create` sont permis (`permissionFor`) ; sans `links.delete` : même règle et
+   même phrase qu'à l'étape 3 (question 7, proposition appliquée). *(Orchestrateur, moment A, D-274.)*
+6. **Demande 4 réglée** : devise du budget par `budgetCurrencyOf(resolveFinanceConfig(def))`, à l'onglet et à l'aperçu.
+   *(Orchestrateur, moment A, D-274.)*
+
+**Règle des fuites (D-267)** : l'aperçu ne lit que la demande (lue par le compte) et la méthode ; il ne lit pas le budget.
+*(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** : `src/core/changes/**`, `src/renderer/features/changes/**`, `tests/{unit,unit-web,integration}/changements-*`,
+`tests/e2e/changements-report-budget.spec.ts`, cette fiche ; **guide 05 (R8)** : ajouts **à la fin** de votre sous-section « ### Impacts,
+report et dates réelles » (l. 230), aucune autre ligne ; imports en lecture : `resolveFinanceConfig`, `budgetCurrencyOf`, `formatAmount`.
+Jamais `src/core/finance/**`, `src/backend/modules/finance/**`, `src/renderer/features/finance/**`, les contrats. *(Orchestrateur, moment A, D-274.)*
+
+**Essai `changements-config.test.ts` (R8)** : l'attente « aucun `finance/config` ni `resolveFinanceConfig` » est **resserrée, pas
+retirée** : seuls les fichiers de l'aperçu du report au budget (nommés dans l'essai) et de la devise de l'onglet peuvent importer
+`resolveFinanceConfig` ; `budgetTypeKey` reste refusé partout ; la modification est dite au journal avec l'ancienne et la nouvelle attente.
+*(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : `tests/integration/changements-report-budget.test.ts` (impact 1 000 € : ligne créée, prévu 1 000, enveloppe
+et autres lignes inchangées, montrée par `finance.budget` ; annuler : corbeille, lien retiré ; impact −500 € : rien ; demande non
+approuvée : rien ; second report refusé ; compte sans `items.create` sur le type : pas de bouton, aucun refus inscrit) ; unit-web de
+l'aperçu (choix du type, devise) ; e2e `changements-report-budget.spec.ts`. Rejoués : `baselines.spec.ts`, `changements-*`,
+`bao8-budget-complet.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (r1) impact négatif reporté ; (r2) enveloppe modifiée ; (r3) demande non approuvée reportée ; (r4) « Annuler » sans
+`links.delete` ; (r5) commandé rempli à l'impact. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances** : aucune ; maintenant, en même temps que 4c-2, les réserves du portefeuille et BAO-10 étape 4. Questions 1, 2, 6, 7 et
+demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 1. **CH-12, règle « approuvée » (zone COORD)** : la copie privée `approvedChanges` de

@@ -307,6 +307,110 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
 - Fournisseur entrepreneur individuel : son nom (titre de l'objet) reste en clair dans l'export anonymisé ; limite à
   écrire au guide et au journal.
 
+## Étape 4, lancement (moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 (« prête avec corrections », corrections faites). Arbre lu :
+`claude/orch-sauvegarde`, tête `b379be875` ; numéros de ligne vérifiés sur cette tête. Demande du propriétaire du 2026-11-27 : les
+suites du budget. *(Orchestrateur, moment A, D-274.)*
+
+- **Recalage à la tête de lancement** : depuis `b379be875`, aucun de vos fichiers ni des essais cités n'a bougé ; seul le guide 06 a reçu des ajouts (« Par année et par nature » l. 253 inchangée, « Marchés et achats » passée à la l. 759). Le commit C1 est sur la base de votre branche. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** (calcul pur et écran de vos fichiers ; aucun droit, aucun taux, aucune table). **UC** : UC-18,
+  UC-08 (lecture filtrée inchangée). Branche `claude/bao-10-marches-achats`, depuis la tête de `claude/orch-sauvegarde` qui contient
+  cette section et le commit C1 de la coordination. *(Orchestrateur, moment A, D-274.)*
+- **Ce que devient l'étape 4 (choix de la coordination, Demande 1 (c))** : BAO-8 est actif ; le **branchement** dans la lecture du
+  budget, l'affichage dans l'onglet Budget et le filtre des droits sont confiés à **BAO-8, sous-étape 4c-3** (CH-179), après vous.
+  Votre étape 4 ne fait que vos fichiers : date de paiement (BAO-8-D15), pièces datées dans le raccord, « dont payé » en montant.
+  Aucun fichier de BAO-8 n'est touché. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié** *(Orchestrateur, moment A, D-274.)*
+- Contrat avant C1 : `ProcurementPieceTypeConfig` l. 63-80 sans date de paiement ; `ProcurementPieceRow` l. 180-203 sans `paidDate` ;
+  `ProcurementFeedSource` l. 253-258 (`itemId`, `ref`, `kind`, `amount`) ; copie de `BudgetExtra` l. 283-286. *(Orchestrateur, moment A, D-274.)*
+- `procurementBudgetFeed` (`src/core/procurement/budget-feed.ts` l. 19-68) : source l. 36 ; explication l. 57-63, dont l. 59 « …, dont
+  payé : non connu » (CH-229) ; `toBudgetExtra` l. 71-75 ne transmet que `itemId` (l. 73) ; appelées par vos essais seulement.
+  *(Orchestrateur, moment A, D-274.)*
+- Schéma strict des pièces `config.ts` l. 37-47 ; contrôle des champs `date` l. 155 ; lignes de pièces `compute.ts` l. 186-215 (date
+  l. 200 et 212) ; exemple `recommended.ts` l. 145, 157-166, 217 ; onglet `ProcurementTab.tsx` l. 156 ; Studio
+  `ProcurementStudioInsert.tsx` l. 19-24 (marché seulement). *(Orchestrateur, moment A, D-274.)*
+- La phrase « dont payé : non connu » est figée aussi hors de vos fichiers : `tests/unit/bao8-mots-outil.test.ts` l. 157-163 (BAO-8) ;
+  la méthode d'exemple sert à `tests/integration/bao-16-tableau-de-bord.test.ts` (BAO-16, l. 566-606). *(Orchestrateur, moment A, D-274.)*
+
+**Contrat (commit C1 de la coordination ; vous ne modifiez ni `procurement.ts` ni `finance.ts`)** : `paymentDateField?` (facture),
+`ProcurementPieceRow.paidDate?`, `ProcurementFeedSource.date?` et `paidDate?`, `ProcurementFeedLine.paid?` et `paidUnknownCount?`,
+`BudgetExtra` réexporté de `finance.ts` (qui accepte `paid`, `paidUnknownCount`, `explanation` par ligne). Facultatifs au commit C1 :
+**vous les remplissez toujours** ; la coordination les rend obligatoires à votre moment C. Un besoin nouveau va en demande.
+*(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (D-270, réponses 3 et 6 ; D-271, réponses 9 et 10, mot pour mot dans `docs/DECISIONS.md`) *(Orchestrateur, moment A, D-274.)*
+1. **Date de paiement** : `paymentDateField` admis sur une facture seulement ; sur une commande ou un devis, problème « Date de
+   paiement : seule une facture est payée. » au chemin `modules.procurement.pieces.N.paymentDateField` ; contrôlé comme `dateField`
+   (l. 155) ; ajouté au schéma l. 37-47. *(Orchestrateur, moment A, D-274.)*
+2. **Résumé et onglet** : `paidDate` lu comme `date` (`isIsoDate`, sinon `null`) ; mention « Payée le JJ/MM/AAAA » ; « Non payée » pour
+   une facture d'un type qui désigne le champ sans l'avoir rempli ; rien pour un type qui ne le désigne pas. Montants et alertes du
+   marché **inchangés** (une facture compte toujours dans le facturé du marché). *(Orchestrateur, moment A, D-274.)*
+3. **Raccord** : chaque source porte `date` et, pour une facture, `paidDate` ; `paid` = somme des factures liées non annulées qui ont
+   une date de paiement ; `paidUnknownCount` = factures liées non annulées d'un type qui ne désigne pas `paymentDateField`. Mots
+   (réponse 10 : facturé ne vaut jamais payé), l. 59 :
+   - `paidUnknownCount` = 0 : « facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : 1 000 € » ;
+   - `paidUnknownCount` = nombre de factures : « …, dont payé : non connu » (inchangé) ;
+   - entre les deux (**choix de la coordination**, prudent : jamais une facture dite payée sans date) : « …, dont payé : 1 000 € ;
+     1 facture d'un type sans date de paiement ».
+   `committed`, `actual` (facturé) et l'ordre des sources inchangés. *(Orchestrateur, moment A, D-274.)*
+4. **`toBudgetExtra`** : par ligne `committed`, `actual`, `paid`, `paidUnknownCount`, `explanation` ; par source `itemId`, `kind`,
+   `amount`, `date`, `paidDate`. Sans appel à `computeBudget` ni import de `src/core/finance/budget*.ts`. *(Orchestrateur, moment A, D-274.)*
+5. **Exemple et Studio** (**choix de la coordination**) : un champ « Date de paiement » (`date_paiement`, `date`) sur le seul type
+   « Facture » de l'exemple (l. 217) et `paymentDateField: 'date_paiement'` ; une méthode qui a déjà appliqué l'exemple n'est pas
+   changée (dit au guide) ; dans `ProcurementStudioInsert.tsx`, un choix « Date de paiement » par type de facture du bloc
+   (`fieldsOfType`, importé) ; rien dans `module-blocks.ts` ni `ModulesEditor.tsx`. *(Orchestrateur, moment A, D-274.)*
+6. **Date de paiement à venir** (**choix de la coordination**, signalé) : comptée telle qu'elle est saisie ; le guide dit « Écrivez la
+   date de paiement une fois la facture payée. ». *(Orchestrateur, moment A, D-274.)*
+7. **Question 75** (votre question 1) : **réponse du propriétaire** (D-274, réponse 5) : « Écart sur la ligne seulement » — l'écart avec
+   les pièces est montré sous la ligne du budget, sans alerte du projet ; il est construit par BAO-8 en 4c-3. Elle ne change rien à votre
+   étape (rien n'est écrasé, aucun total du budget ne change, rien n'est montré dans l'onglet Budget avant 4c-3). *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** *(Orchestrateur, moment A, D-274.)*
+- Modifiables : `src/core/procurement/budget-feed.ts`, `config.ts`, `compute.ts`, `recommended.ts`,
+  `src/renderer/features/procurement/ProcurementTab.tsx`, `ProcurementStudioInsert.tsx`, `tests/{unit,unit-web,integration}/bao10-*`,
+  `tests/e2e/bao10-*.spec.ts`, cette fiche. *(Orchestrateur, moment A, D-274.)*
+- **Guide 06 (R12)** : ajouts seuls dans votre section « ## Marchés et achats » (l. 759 et suivantes ; l. 699 à la tête `b379be875`), aucune ligne existante d'une
+  autre section modifiée ; la sous-étape 4c-2 de BAO-8 ajoute en même temps dans « Par année et par nature » (l. 253) : la coordination
+  fusionne. *(Orchestrateur, moment A, D-274.)*
+- **Essais d'autres chantiers (R6)** : `tests/unit/bao8-mots-outil.test.ts` l. 157-163 (BAO-8) et
+  `tests/integration/bao-16-tableau-de-bord.test.ts` (BAO-16) rougiront peut-être pour une raison voulue (phrase « dont payé », champ
+  nouveau de l'exemple) : **vous ne les modifiez pas** ; listez au journal chaque attente rougie avec la sortie ; la coordination les
+  aligne au moment C, annonce P-6 au journal de BAO-8 et de BAO-16. *(Orchestrateur, moment A, D-274.)*
+- Jamais : `src/core/contracts/api/*.ts`, `src/core/finance/**`, `src/backend/modules/finance/**`, `access/service.ts`,
+  `src/renderer/features/finance/**`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord (sortie gardée)** *(Orchestrateur, moment A, D-274.)*
+- `bao10-config.test.ts` : `paymentDateField` sur une facture (admis), sur une commande et un devis (problème au bon chemin), vers un
+  champ `text` (refusé), vers un champ absent (refusé). *(Orchestrateur, moment A, D-274.)*
+- `bao10-raccord-budget.test.ts` (valeurs à la main) : commande 6 000 € du 2026-03-10, facture 2 000 € du 2026-12-20 payée le
+  2027-01-10, facture 1 000 € sans date de paiement, même ligne → `committed` 6 000, `actual` 3 000, `paid` 2 000, `paidUnknownCount` 0,
+  « … facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € » ; sans `paymentDateField` →
+  `paid` 0, `paidUnknownCount` 2, « dont payé : non connu » ; types mêlés (« ; 1 facture d'un type sans date de paiement ») ; facture
+  annulée payée (absente partout) ; date illisible (`null`) ; avoir de −200 € payé (gardé avec son signe) ; `toBudgetExtra` en `toEqual`
+  exact ; chaîne sans `computeBudget` (qui réduit encore les sources, `budget.ts` l. 122, jusqu'à 4c-3) : `realByYear` sur les sources de
+  `toBudgetExtra`, ligne 2026-2027, commandé 6 000 et payé 3 000 saisis → 2026 : commandé 6 000 ; 2027 : payé 2 000 ; année non
+  connue : payé 1 000. *(Orchestrateur, moment A, D-274.)*
+- `bao10-module.test.ts` : `procurement.summary` rend `paidDate` ; compte qui ne lit pas une facture : sa ligne absente (filtre existant),
+  aucune date d'elle nulle part. Unit-web : mentions de l'onglet, choix du Studio sur une facture seulement. E2e `bao10-marches.spec.ts`
+  prolongé. Inventaires de la méthode d'exemple rejoués ; un essai non attribué rougi : arrêt et demande. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (m1) facture sans date de paiement dans `paid` ; (m2) `paymentDateField` admis sur une commande ; (m3) `paidDate` lue
+dans `dateField` ; (m4) « dont payé : 0 € » au lieu de « non connu » ; (m5) facture annulée dans `paid` ; (m6) `toBudgetExtra` sans
+`paidDate` ; (m7) `paidUnknownCount` compté sur les factures d'un type qui désigne le champ. Chacune tuée, sortie au journal.
+*(Orchestrateur, moment A, D-274.)*
+
+**Règles** : celles de « Règles de la session (communes aux chantiers de D-259) » ; un seul vitest à la fois ; ni tolérance ni
+retentative ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ;
+`check-overlaps --statique --chantier BAO-10` au début et à la fin. **Limite au guide et au journal** : en équipe, un poste d'une
+version antérieure lit un bloc qui porte `paymentDateField` comme « configuration invalide » (schéma strict) : mêmes versions sur
+tous les postes. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances** : commit C1 ; rien d'autre. En même temps que 4c-2, les réserves du portefeuille et BAO-15 étape 4. Après vous :
+BAO-8 4c-3. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 1. **À BAO-8 (son étape 1) — paramètre `extra` de `computeBudget`** (retenue par la coordination au moment A) :
@@ -562,6 +666,15 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   de `computeBudget` la date des commandes et la date de paiement des factures ; demande BAO-8-D15 (d'abord numérotée D11, renumérotée :
   D11 à D14 sont des demandes de la relance 1 de l'étape 3 de BAO-8) recopiée dans « Demandes reçues » (P-9). Aucun fichier de BAO-10
   n'est modifié par BAO-8 ; la question 1 de cette fiche (pièces à côté de la saisie) reste ouverte. *(Orchestrateur, moment A, D-269 et D-270.)*
+
+### 2026-11-27 — annonce de la coordination (P-6, D-274, budget)
+
+- **Commit C1 sur votre contrat** (`src/core/contracts/api/procurement.ts`) : `paymentDateField?`, `ProcurementPieceRow.paidDate?`,
+  `ProcurementFeedSource.date?` et `paidDate?`, `ProcurementFeedLine.paid?` et `paidUnknownCount?` ; la copie de `BudgetExtra` devient un
+  réexport de `finance.ts` (CH-12). Journal des contrats, § 8, même date. *(Orchestrateur, moment A, D-274.)*
+- **Après votre étape 4** : BAO-8, sous-étape 4c-3 (CH-179), lira `procurementBudgetFeed` et `toBudgetExtra` sans les modifier. *(Orchestrateur, moment A, D-274.)*
+- **CH-254** : les attentes rougies de `tests/unit/bao8-mots-outil.test.ts` et de `tests/integration/bao-16-tableau-de-bord.test.ts` sont
+  alignées par la coordination à votre moment C, jamais par vous. *(Orchestrateur, moment A, D-274.)*
 
 ## Bilan de session (2026-11-19)
 
