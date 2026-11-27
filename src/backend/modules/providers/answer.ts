@@ -9,6 +9,7 @@
  * - Toute autre clé que `answer` et `sources` est ignorée (`proposals` comprise : aucune proposition en v1).
  * - Aucun message du fournisseur n'est recopié dans un texte à garder.
  */
+import { CONTROL_CHARS } from '../../../core/domain/text';
 import { AssistantError, extractJsonObject } from '../../../core/providers';
 import type { ContextEntry } from './contexts/types';
 
@@ -46,10 +47,20 @@ export interface ReadAnswer {
 
 export type ReadAnswerResult = { ok: true; answer: ReadAnswer } | { ok: false; error: AssistantError };
 
+/** `CONTROL_CHARS` sans changer son sens, avec le drapeau global (la constante partagée n'en porte pas). */
+const CONTROLS = new RegExp(CONTROL_CHARS.source, 'g');
+/**
+ * Exception admise à CH-12 pour un texte long (Q1, D-274) : le retrait des marques de direction U+202A à U+202E et
+ * U+2066 à U+2069, qui existait déjà, est gardé tel quel (R8, tranché par la coordination le 2026-11-27). Aucun autre
+ * signe d'écriture n'est retiré (U+00AD, liants, U+200E, U+200F restent).
+ */
+const DIRECTION_MARKS = /[\u202A-\u202E\u2066-\u2069]/g;
+
 const plain = (s: string) =>
   s
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/g, '');
+    .replace(CONTROLS, (c) => (c === '\t' || c === '\n' ? c : c === '\u2028' || c === '\u2029' ? '\n' : ''))
+    .replace(DIRECTION_MARKS, '');
 
 const asRef = (v: unknown): string | null => {
   const raw = typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { ref?: unknown }).ref === 'string' ? (v as { ref: string }).ref : null;
