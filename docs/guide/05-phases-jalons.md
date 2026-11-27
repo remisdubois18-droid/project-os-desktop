@@ -252,7 +252,6 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
 - **Limite d’ordre** : « dernier » passage = l’heure la plus tardive inscrite dans l’historique, celle de l’ordinateur où
   le statut a été changé (une modification venue d’un autre poste garde son heure d’origine). Si les horloges de deux
   postes diffèrent, l’ordre suit ces heures.
-- Les montants du cumul sont affichés **sans devise** pour l’instant (la devise vient du réglage du budget, lu plus tard).
 - **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
   sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
   (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de
@@ -283,7 +282,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   projet ; si le budget de la méthode ne suit pas le prévu, la page dit « Le budget de la méthode ne suit pas le prévu :
   rien à reporter. ».
 - **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
-  (« € » si le budget n’en règle pas) ; la phrase « sans devise pour l’instant » ci-dessus ne vaut plus.
+  (« € » si le budget n’en règle pas).
 
 ## Clôturer, archiver, rouvrir
 
