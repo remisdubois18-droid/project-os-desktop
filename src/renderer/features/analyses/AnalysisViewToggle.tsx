@@ -78,6 +78,8 @@ export function viewFor(prefs: { accountKey: string | null; entries: readonly { 
 }
 
 export interface AnalysisViewState {
+  /** Vrai une fois la préférence lue (ou sa lecture abandonnée faute de droit) : la bascule ne montre jamais un faux état. */
+  ready: boolean;
   view: ResolvedAnalysesView;
   /** Phrase dite près de la bascule : choix gardé pour la session seulement, ou échec d'écriture. */
   notice: string | null;
@@ -114,18 +116,23 @@ export function useAnalysisView(): AnalysisViewState {
   const setMatrixDrawing = useCallback((d: MatrixDrawing) => apply({ matrixDrawing: d }, (doc) => withMatrixDrawing(doc, d)), [apply]);
   const notice = failed ? VIEW_SAVE_FAILED : sessionOnly ? VIEW_SESSION_ONLY : null;
   const viewKey = `${view.ishikawa}|${view.decision_matrix}|${view.matrixDrawing}`;
-  return useMemo(() => ({ view, notice, setView, setMatrixDrawing }), [viewKey, notice, setView, setMatrixDrawing]);
+  const ready = loaded || q.error !== null;
+  return useMemo(() => ({ ready, view, notice, setView, setMatrixDrawing }), [ready, viewKey, notice, setView, setMatrixDrawing]);
 }
 
 const KIND_NAMES: Record<DrawableKind, string> = { ishikawa: 'de l’Ishikawa', decision_matrix: 'de la matrice de décision' };
 
 interface ToggleProps {
   kind: DrawableKind;
-  state: Pick<AnalysisViewState, 'view' | 'notice' | 'setView' | 'setMatrixDrawing'>;
+  state: AnalysisViewState;
 }
 
-/** Boutons à bascule (`aria-pressed`), utilisables au clavier ; « Barres / Grille » seulement pour la matrice dessinée. */
+/**
+ * Boutons à bascule (`aria-pressed`), utilisables au clavier ; « Barres / Grille » seulement pour la matrice dessinée. Montrée
+ * une fois la préférence lue : avant, la vue choisie dans la session (ou le tableau) s'affiche sans bascule.
+ */
 export function AnalysisViewToggle({ kind, state }: ToggleProps) {
+  if (!state.ready) return null;
   const current = state.view[kind];
   const press = (v: AnalysisView) => () => void state.setView(kind, v);
   const draw = (d: MatrixDrawing) => () => void state.setMatrixDrawing(d);
