@@ -555,6 +555,11 @@ Après une fusion confirmée :
 - les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
   de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
 - dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
+- les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du même élément et du même jour
+  sont additionnés), avec deux exceptions : dans un projet **clôturé, archivé ou supprimé**, rien n’est réécrit ; et, en équipe, rien ne suit quand la
+  personne gardée est celle de **votre propre compte**. Dans ces deux cas, ces temps restent comptés sans nom, comme ceux d’une personne retirée de la
+  liste. **Défaire la fusion ne les rend pas.** Un responsable d’un seul projet qui tient la liste fusionne pour tout l’espace : les temps suivent
+  aussi dans les projets qu’il ne lit pas, sans que rien lui en soit montré (voir « Temps passés »).
 
 Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
 Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
@@ -738,14 +743,61 @@ les autres postes comme tout élément) ; le bouton n’est offert qu’à un co
 rien garder : l’élément revient dans la liste tant que sa fin reste passée. **Limite** : un compte qui ne lit qu’une partie des éléments du projet
 ne voit pas cette section.
 
+### Dans Mon travail : la semaine de tous vos projets
+
+L’écran **Mon travail** montre, après ses encarts, le bloc **Mes temps de la semaine, tous projets** : vos propres temps de la semaine en cours,
+sur tous les projets actifs que vous lisez et dont la méthode configure la charge. Seuls vos temps saisis sur ce poste, dans les projets que vous
+pouvez lire, sont montrés.
+
+Le bloc est **replié** : il donne le total de la semaine et le bouton **Saisir mes temps de la semaine**. Déplié, il montre une seule grille :
+
+- un **groupe de lignes par projet** (rangés par nom), avec son unité ; dans chaque projet, les éléments **dont vous avez la charge** et ceux qui
+  **portent déjà un temps** de la semaine ; les autres éléments que vous lisez sont dans **Autres éléments**, et les terminés ou annulés sans temps
+  dans **Terminés et annulés** : dépliez ces groupes pour y saisir ;
+- une colonne par jour, du lundi au dimanche ; « Semaine précédente », « Semaine suivante » et « Aller à la semaine du » changent de semaine ;
+- un total par élément, par projet et par jour. Les **unités ne sont ni converties ni additionnées** : avec un projet en heures et un autre en
+  jours, le total du jour se lit « 7 h · 0,5 j ».
+
+**Enregistrer la semaine** enregistre **projet par projet**, vos temps seulement. Si un projet ne peut pas être enregistré (clôturé entre-temps,
+droit retiré), les autres le sont quand même : le bloc dit lesquels sont enregistrés, lesquels ne le sont pas et pourquoi, et garde à l’écran la
+saisie du projet non enregistré tant qu’il reste affiché.
+
+Ce que le bloc ne fait pas, et ses limites :
+
+- il ne montre rien d’un projet ou d’un élément que vous ne lisez pas : ni son nom, ni ses temps dans un total ;
+- la saisie n’est offerte dans un projet que s’il se modifie encore et si l’un de vos rôles porte, sans condition, le droit « Saisir ses propres
+  temps passés » dans ce projet ; sinon ses lignes se lisent, avec la raison ;
+- vous ne saisissez que **vos** temps : pour une autre personne, un responsable passe par l’onglet « Temps » du projet ;
+- **rien ne se vise ici** : personne n’approuve ses propres heures. Un jour couvert par un visa est verrouillé et le bloc le dit ; une période
+  refusée affiche son motif ; viser, refuser ou retirer un visa se fait dans l’onglet « Temps » du projet, par un autre compte ;
+- les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
+  avant l’envoi ; pour écrire une note, passez par l’onglet « Temps » du projet ;
+- un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
+- un compte **rattaché à aucune personne** de la liste des personnes ne peut pas saisir : le bloc le dit une fois, et ne crée aucune personne ;
+- les cases **non enregistrées** ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail », changez de
+  compte ou fermez l’application ;
+- le bloc est placé **après les encarts** de « Mon travail » ; « Personnaliser » ne le déplace pas et ne le masque pas ; il se replie à chaque
+  ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif lu qui suive les temps, ou aucun droit de saisir nulle
+  part et aucun temps de la semaine) ;
+- les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont
+  seulement comptés (« N projets ne suivent pas les temps ») ;
+- comme tous les temps, ceux du bloc sont **propres à ce poste**.
+
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
 (un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
 « Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
 le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
-(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
-d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
-liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
+(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
+d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
+jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
+sauf dans un projet clôturé, archivé ou supprimé — rien n’y est réécrit, aucun visa n’y bouge, et rouvrir le projet ensuite ne rattrape rien — et, en
+équipe, sauf si la personne gardée est celle du compte qui fusionne : ces temps restent alors comptés sous « personne retirée de la liste », de même
+qu’un temps saisi dans une autre unité le même jour sur le même élément (jamais converti) ; défaire la fusion ne rend pas les temps, la personne ou
+un responsable corrige la grille au besoin ; un compte qui tient la liste peut encore fusionner vers une personne sans compte puis lier son propre
+compte à cette personne, et lire alors ces temps comme les siens (sujet « équipe et droits », non réglé) ; un projet donné à un autre poste (prêt)
+n’est pas traité à part : les temps y suivent comme dans un projet actif ; une personne liée à deux comptes n’est pas reconnue ; les affectations de
+l’onglet « Ressources » suivent une fusion autrement (à la lecture, par le nom), sans ces exceptions ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 
 ## Au tableau de bord
 
