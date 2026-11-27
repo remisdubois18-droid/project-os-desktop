@@ -61,6 +61,11 @@ export interface TimesheetWeekRow {
   typeKey: string;
   status: SummaryStatus;
   cells: TimesheetCell[];
+  /**
+   * Étape 3 (D-274) : la personne affichée est en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
+   * personnes : même règle que la réestimation). Absent sinon. Sert à l'ordre et au dépliage de la grille ; aucun droit n'en dépend.
+   */
+  inCharge?: true;
 }
 
 /** Grille de la semaine d'**une** personne dans un projet. */
