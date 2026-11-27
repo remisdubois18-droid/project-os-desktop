@@ -109,8 +109,8 @@ describe('matrice de décision à l’écran', () => {
     ).toEqual({ criteria: [{ id: 'c1', label: 'Coût', weight: 3, direction: 'higher_worse' }], options: [{ id: 'o1', label: 'A', scores: { c1: 2 } }] });
   });
 
-  it('la matrice est offerte à la création ; le dossier d’opportunité ne l’est pas encore', () => {
-    expect(creatableKinds().map((k) => k.kind)).toEqual(['swot', 'pareto', 'ishikawa', 'decision_matrix']);
+  it('la matrice est offerte à la création ; le dossier d’opportunité aussi (étape 3)', () => {
+    expect(creatableKinds().map((k) => k.kind)).toEqual(['swot', 'pareto', 'ishikawa', 'decision_matrix', 'opportunity']);
   });
 
   it('garde de source : le score vient de `scoreDecisionMatrix` (aide de BAO-17) ; aucun calcul, aucun `call(`', () => {

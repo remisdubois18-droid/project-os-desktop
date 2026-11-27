@@ -102,7 +102,8 @@ describe('cycle de vie d’une SWOT', () => {
 
   it('jamais de suppression : aucune méthode, la ligne reste après archivage', async () => {
     const methods = Object.keys((await import('../../src/core/contracts/api')).API_MODULE_PARAMS.analysis!);
-    expect(methods.sort()).toEqual(['analysis.archive', 'analysis.create', 'analysis.get', 'analysis.list', 'analysis.restore', 'analysis.update']);
+    // Étape 3 : `analysis.exportPdf` (lecture) s'ajoute ; toujours aucune suppression.
+    expect(methods.sort()).toEqual(['analysis.archive', 'analysis.create', 'analysis.exportPdf', 'analysis.get', 'analysis.list', 'analysis.restore', 'analysis.update']);
     const a = await app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'Gardée' });
     await app.call('analysis.archive', { projectId: alpha, id: a.id });
     const db = app.requireSession().db;
@@ -140,9 +141,10 @@ describe('cycle de vie d’une SWOT', () => {
     expect(await msg(app.call('analysis.create', { projectId: alpha, kind: 'swot', title: 'T', data: { ...SWOT, autre: [] } }))).toBe(
       'SWOT : case inconnue (autre) ; quatre cases seulement (forces, faiblesses, opportunités, menaces).',
     );
-    expect(await msg(app.call('analysis.create', { projectId: alpha, kind: 'opportunity', title: 'T' }))).toBe('L’analyse « Dossier d’opportunité » n’est pas encore disponible dans cette version.');
+    // Étape 3 : le dossier d'opportunité est livré, il se crée (contenu vide de sa sorte).
+    expect((await app.call('analysis.create', { projectId: alpha, kind: 'opportunity', title: 'T' })).kind).toBe('opportunity');
     expect((await failure(app.call('analysis.create', { projectId: alpha, kind: 'decision' as never, title: 'T' }))).code).toBe('VALIDATION');
-    expect(await app.call('analysis.list', { projectId: alpha, includeArchived: true })).toEqual([]);
+    expect((await app.call('analysis.list', { projectId: alpha, includeArchived: true })).map((r) => r.kind)).toEqual(['opportunity']);
   });
 
   it('une analyse d’un autre projet n’est ni lue ni modifiée par ce chemin', async () => {
