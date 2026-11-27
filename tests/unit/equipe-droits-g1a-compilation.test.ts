@@ -295,12 +295,12 @@ const TARGETS: readonly [string, CallTarget][] = [
   ['Bêta/entité sans type', { projectId: BETA, objectId: 'entite-beta' }],
 ];
 
-function stateWith(permissions: readonly AccessPermission[], roleId = 'role-essai'): AccessState {
+function stateWith(permissions: readonly AccessPermission[], roleId = 'role-essai', on: 'Alpha' | 'espace' = 'Alpha'): AccessState {
   const role: AccessRole = { id: roleId, name: roleId, description: '', permissions: permissions.map((p) => structuredClone(p)), fromPreset: null, createdAt: '', rev: 1 };
   return {
     accounts: [{ id: ACCOUNT.id, name: ACCOUNT.name, active: true, note: '', createdAt: '', createdBy: '', rev: 1 }],
     roles: [role],
-    assignments: [{ id: 'asg-alpha', accountId: ACCOUNT.id, roleId, scope: { kind: 'project', projectId: ALPHA }, createdAt: '', createdBy: '' }],
+    assignments: [{ id: 'asg-alpha', accountId: ACCOUNT.id, roleId, scope: on === 'Alpha' ? { kind: 'project', projectId: ALPHA } : { kind: 'workspace' }, createdAt: '', createdBy: '' }],
   };
 }
 
@@ -383,6 +383,18 @@ describe('G1a : jamais plus que le partage simple (comparé par `decide`)', () =
     expect(missing(got, WRITE)).toEqual([]);
     expect([...got].filter((x) => x.includes('@ Bêta') && RULES.get(x.split(' @ ')[0]!)!.status !== 'always')).toEqual([]);
     expect([...got].filter((x) => RULES.get(x.split(' @ ')[0]!)!.nature === 'admin' && RULES.get(x.split(' @ ')[0]!)!.status !== 'always')).toEqual([]);
+  });
+
+  it('(m7) les permissions compilées portent leur projet : attribuées sur tout l’espace, elles n’ouvrent rien sur Bêta ni sur l’espace', () => {
+    // Grilles resserrées (tout au projet) et non resserrées (type par type).
+    for (const g of [ALL_VIEW, ALL_MAX, grid({ actions: 'edit', risques: 'view', reunions: 'view', ia: 'edit' }), grid({ ...ALL_MAX.cells, autres: 'view' })]) {
+      const got = allowed(stateWith(compileGrid(g, ALPHA, ALL_TYPES), 'role-essai', 'espace'));
+      const outside = [...got].filter((x) => !x.includes('@ Alpha') && RULES.get(x.split(' @ ')[0]!)!.status !== 'always');
+      // Seules restent, sur l'espace, les lectures à `anyScope` que Lecture sur Alpha accorde aussi.
+      expect(outside.filter((x) => !x.endsWith('@ espace') || !READ.has(x))).toEqual([]);
+      expect(missing(got, g === ALL_VIEW ? READ : WRITE)).toEqual([]);
+      expect(got.size).toBeGreaterThan(0);
+    }
   });
 
   it('chaque grille d’une ligne au plus haut reste ⊆ Modification, et ⊆ Lecture tant qu’elle est sur Voir', () => {
