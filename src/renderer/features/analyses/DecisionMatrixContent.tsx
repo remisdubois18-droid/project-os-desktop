@@ -7,7 +7,7 @@
  * **La matrice est une aide, jamais une décision** : l'écran le dit à côté du score ; aucune option n'est « retenue » ni mise en
  * avant ; aucun bouton « Décider » ; rien n'est écrit dans le registre des décisions. Aucun appel au noyau depuis ce contenu.
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { scoreDecisionMatrix, type MatrixScoreResult } from '../../../core/analyses/decision-matrix';
 import {
   MATRIX_CRITERIA_MAX,
@@ -25,6 +25,9 @@ import { plural } from '../../../core/domain/text';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { MATRIX_AID_NOTE, MATRIX_EMPTY, MATRIX_MISSING_NOTE, MATRIX_NOT_A_DECISION, MATRIX_RULE_NOTE, nextMatrixId, scoreText } from './analyses-text';
+import { AnalysisViewToggle, useAnalysisView } from './AnalysisViewToggle';
+import { MatrixBars } from './MatrixBars';
+import { MATRIX_DRAWING_INVALID, MatrixGrid, validatedMatrix } from './MatrixGrid';
 
 interface Props {
   data: DecisionMatrixData;
@@ -69,9 +72,18 @@ export function DecisionMatrixContent({ data, editable, onChange }: Props) {
     setOption(oi, { ...o, scores });
   };
   const empty = data.criteria.length === 0 && data.options.length === 0;
+  // Vue dessinée (ANALYSES-DESSIN) : depuis le contenu validé seulement ; chaque dessin remplace en lecture le tableau qu'il montre.
+  const viewState = useAnalysisView();
+  const drawn = viewState.view.decision_matrix === 'drawing' ? viewState.view.matrixDrawing : null;
+  const valid = useMemo(() => (drawn === null ? null : validatedMatrix(data)), [drawn, data]);
+  const invalidDrawing = drawn !== null && valid === null ? <p className="muted" role="status" data-matrice="dessin-refuse">{MATRIX_DRAWING_INVALID}</p> : null;
+  const grid = drawn === 'grid' && valid !== null && valid.criteria.length > 0 && valid.options.length > 0 ? <MatrixGrid data={valid} /> : null;
+  const bars = drawn === 'bars' && valid !== null ? <MatrixBars result={scoreDecisionMatrix(valid)} labelOf={(id) => { const i = valid.options.findIndex((o) => o.id === id); return valid.options[i]?.label || `Option ${i + 1}`; }} /> : null;
 
   return (
     <div className="analyses-matrix" data-analyses="matrice">
+      <AnalysisViewToggle kind="decision_matrix" state={viewState} />
+      {invalidDrawing}
       {empty && <p className="muted">{MATRIX_EMPTY}</p>}
       {editable && (
         <section className="analyses-matrix-edit" aria-label="Critères">
@@ -126,7 +138,7 @@ export function DecisionMatrixContent({ data, editable, onChange }: Props) {
           </p>
         </section>
       )}
-      {data.criteria.length > 0 && data.options.length > 0 && (
+      {data.criteria.length > 0 && data.options.length > 0 && (editable || grid === null) && (
         <div className="table-wrap">
           <table className="analyses-table" data-matrice="notes">
             <caption>{`Notes de ${MATRIX_SCORE_BOUNDS.min} à ${MATRIX_SCORE_BOUNDS.max}, par option et par critère`}</caption>
@@ -171,12 +183,13 @@ export function DecisionMatrixContent({ data, editable, onChange }: Props) {
           </table>
         </div>
       )}
-      {data.options.length > 0 && <MatrixResult data={data} result={result} />}
+      {grid}
+      {data.options.length > 0 && <MatrixResult data={data} result={result} bars={bars} />}
     </div>
   );
 }
 
-function MatrixResult({ data, result }: { data: DecisionMatrixData; result: MatrixScoreResult | null }) {
+function MatrixResult({ data, result, bars }: { data: DecisionMatrixData; result: MatrixScoreResult | null; bars: ReactNode }) {
   if (result === null) {
     return (
       <section className="analyses-matrix-result" data-matrice="resultat">
@@ -195,7 +208,7 @@ function MatrixResult({ data, result }: { data: DecisionMatrixData; result: Matr
       <p className="analyses-matrix-aid" role="note" data-matrice="aide">
         <strong>{MATRIX_AID_NOTE}</strong> {MATRIX_NOT_A_DECISION}
       </p>
-      <div className="table-wrap">
+      {bars ?? <div className="table-wrap">
         <table className="analyses-table" data-matrice="score">
           <caption>Score pondéré et rang proposé</caption>
           <thead>
@@ -221,7 +234,7 @@ function MatrixResult({ data, result }: { data: DecisionMatrixData; result: Matr
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       <p className="small muted">{MATRIX_RULE_NOTE}</p>
       <p className="small muted">{MATRIX_MISSING_NOTE}</p>
     </section>

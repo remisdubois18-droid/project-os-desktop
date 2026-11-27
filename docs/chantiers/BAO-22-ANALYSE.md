@@ -987,6 +987,21 @@ reconstitue d'après les commits et la relecture indépendante de niveau 3 (« c
 - **Mineurs pour une relance** : `OPPORTUNITY_MATRIX_AID` (`opportunity-print.ts` l. 37) recopie la phrase de l'écran de la matrice
   au lieu de l'importer (CH-12) ; contrôle « le chemin est un dossier » avant `prepareExportTarget` à comparer à `budget-export.ts`. *(Orchestrateur, moment C, D-274.)*
 
+### 2026-11-27 — annonce d'ANALYSES-DESSIN (P-6, CH-257)
+
+- Branche `claude/analyses-dessin`. **Fichiers nouveaux** dans vos dossiers : `src/core/analyses/view-preference.ts`, `drawing-label.ts`,
+  `ishikawa-drawing.ts` ; `src/renderer/features/analyses/AnalysisViewToggle.tsx`, `IshikawaDrawing.tsx`, `MatrixBars.tsx`, `MatrixGrid.tsx`,
+  `analyses-dessin.css`. *(Session ANALYSES-DESSIN.)*
+- **Passages bornés** : `IshikawaContent.tsx` (import ; appel de `useAnalysisView`, de la bascule en haut du contenu, et du dessin : en lecture à la
+  place du tableau, en saisie sous le formulaire) ; `DecisionMatrixContent.tsx` (import ; appel de la bascule ; grille à la place du tableau des notes
+  en lecture, en plus en saisie ; barres passées à `MatrixResult` par une propriété `bars`, qui prennent la place du tableau du score). Aucun calcul
+  de score nouveau (barres : `scoreDecisionMatrix` ; grille : `detail[].value` de `weightedScores`, avec `MATRIX_SCORE_OPTIONS`). Le dessin lit le
+  contenu passé par `cleanIshikawa` / `cleanMatrix` puis par vos schémas stricts. *(Session ANALYSES-DESSIN.)*
+- **Effet sur vos essais** : tous verts (`bao22-*` unité, unit-web, intégration ; e2e `bao22-analyses` et `bao22-dossier` rejoués : 5/5). Vos
+  assertions « aucun bouton » en lecture (`bao22-pareto-ecran`, `bao22-matrice-ecran` l. 44, `bao22-droits` l. 145) restent vraies dans le rendu
+  statique parce que la bascule n'est montrée qu'une fois la préférence lue ; dans le produit, la lecture seule porte deux boutons d'**affichage**.
+  Demande AD-D3 (fiche ANALYSES-DESSIN) : préciser ces assertions en « aucun bouton d'édition ». *(Session ANALYSES-DESSIN.)*
+
 ## Étape 3, lancement (moment A, ORCH)
 
 **Constat vérifié** (tête `b379be875`, lecture seule)
