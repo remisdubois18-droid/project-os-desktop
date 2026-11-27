@@ -425,6 +425,13 @@ pas, message dit ; sans `envelopeField`, champ vide, compte sans `projects.updat
    consigne R8 interdit de modifier une ligne existante : une puce « **Devise** » ajoutée à la fin le dit. Demande :
    retirer l'ancienne puce à l'intégration.
 
+7. **Guide 05, phrase devenue fausse (relance 1 de l'étape 4).** Dans la puce existante « **Report au budget** » de
+   « ### Impacts, report et dates réelles », la phrase « L'enveloppe et les autres lignes ne changent jamais. » ne vaut
+   plus (D-274, réponse 14). La consigne R8 interdit de modifier une ligne existante : trois puces ajoutées à la fin le
+   disent (« L'enveloppe monte avec le report », « Quand seule la ligne est créée », « Annuler le report et
+   l'enveloppe »). Demande : remplacer cette phrase par « Les autres lignes ne changent jamais ; l'enveloppe monte du même
+   montant (voir plus bas). » à l'intégration.
+
 ## Questions au propriétaire
 
 1. **Impacts réglés dans la méthode fournie « par phases » ?** Elle a déjà les champs d'impact, mais aucune méthode fournie
@@ -434,6 +441,7 @@ pas, message dit ; sans `envelopeField`, champ vide, compte sans `projects.updat
 2. **Report au budget : ligne nouvelle ou hausse de l'enveloppe ?** — **Proposition prudente appliquée en attendant** :
    une ligne budgétaire nouvelle, montant prévu = impact, annulable ; l'enveloppe ne change jamais ; un impact négatif
    (économie) est montré mais pas reporté.
+   — **Close (D-274, réponse 14 : « Oui, l'enveloppe monte aussi »)** : appliquée à la relance 1 de l'étape 4 (journal).
 3. **Le report au planning repousse-t-il aussi la date prévue des jalons d'étape ?** — **Proposition prudente appliquée en
    attendant** : non ; les jalons restent en lecture (comme dans le Gantt) ; la personne les replanifie elle-même.
 4. **« Date réelle de fin » : déduite ou saisie ?** — **Proposition prudente appliquée en attendant** : déduite de
@@ -832,3 +840,78 @@ lit le genre `changes.reported` « lien » (limite déjà acceptée). Aucune int
 
 **Demandes et questions.** Demande 4 réglée ; demande 6 ajoutée (puce « sans devise » du guide à retirer) ; questions 1, 2, 6 et 7 et demande 5
 inchangées, propositions appliquées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, `docs/CONTRACTS.md`.
+
+### Relance 1 de l'étape 4 (2026-11-27, vague D-274) — l'enveloppe monte aussi
+
+Partie de la tête de `claude/orch-sauvegarde` (`9994934de`). UC servis : UC-19, UC-18. Décision appliquée : D-274, réponse 14 (« Oui,
+l'enveloppe monte aussi ») ; question 2 close. Aucun contrat, méthode d'API, droit, rôle, table, migration ni dépendance nouveau ; aucun fichier
+de `src/core/finance/**`, `src/backend/**` ni des contrats touché.
+
+- **Machine** : `node_modules` présent (320 entrées), Electron prêt (`node_modules/electron/dist`), `build/one` et `build/access` présents,
+  Bubblewrap `/usr/bin/bwrap`. Clone superficiel : `990da057` illisible (« Not a valid object name »), puis
+  `git fetch --deepen=2000 origin claude/orch-sauvegarde` → « commit ».
+- **Contrôle des chevauchements** au début et à la fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-15` →
+  « **Verdict : aucun chevauchement trouvé** » (deux fois, sortie 0).
+- **Noyau** `src/core/changes/report-budget.ts` : `EnvelopeRaise` et `envelopeRaiseOf(field, value, amount, canUpdate)` (pur, la valeur est
+  reçue) : `raise` (avant, après = avant + montant, arrondi au centime) ; `no_field` (budget sans `envelopeField`) ; `empty` (champ vide ou non
+  numérique : jamais 0 + impact ; une enveloppe saisie à 0 est relevée) ; `no_right` ; `nothing` (montant nul ou négatif).
+- **Écran sans React** `src/renderer/features/changes/report-budget.ts` (seul fichier qui lit la configuration du budget, inchangé à ce titre :
+  l'essai `changements-config.test.ts` n'a pas eu à être resserré) : `budgetReportSetup` rend aussi `envelopeField` ; `budgetPreviewOf(def,
+  row, { value, rev, canRaise })` reçoit la seule valeur du champ d'enveloppe et le `rev` de la fiche déjà chargée (`envelopeValueOf`, aucun
+  appel, D-267) et rend `envelope` et `projectRev` ; `envelopePreviewSentence` (« Enveloppe : 10 000 € → 11 000 € » ou la phrase du cas
+  prudent) ; `loadBudgetReportRights` lit aussi `projects.update` (`envelope`), **hors** de `report` (le bouton) ; `applyBudgetReport` relève
+  d'abord l'enveloppe par `projects.update` (ce champ seul, `rev` de l'aperçu ; `CONFLICT` hors changement de compte → `stale`, « La fiche du
+  projet a changé : rouvrez l'aperçu. », rien écrit), puis la ligne, puis la trace ; `BudgetReportUndo` = `{ projectId, line | null, linkId,
+  envelope: { field, before, after } | null }` ; `undoBudgetReport` : ligne, trace, puis enveloppe relue par `projects.get` et remise
+  **seulement si** elle vaut encore la valeur relevée (`restored`, `changed`, `no_right` sans appel, `kept`, `failed`) ; `budgetDoneSentence`
+  (« … ; enveloppe relevée à 11 000 €. ») et `budgetUndoSentence(r, ref, currency)` disent l'issue.
+- **Écran** `BudgetReportSection.tsx` : ligne « Enveloppe » dans l'aperçu (`data-budget-enveloppe`) ; message après le report (avec la phrase du
+  cas prudent quand seule la ligne est créée ; création de la ligne refusée après la hausse : « Enveloppe relevée à …, mais la ligne n'a pas été
+  créée (…) », « Annuler » offert pour l'enveloppe) ; note de la règle mise à jour.
+- **Choix de la session (cas rares non écrits, propositions prudentes)** : (a) ordre des écritures : l'enveloppe **d'abord**, pour qu'un `rev`
+  périmé n'écrive rien (sinon une ligne et sa trace resteraient, et la trace refuserait de rouvrir l'aperçu) ; (b) une ligne gardée à
+  l'annulation (changée depuis, ou sans `items.delete`) garde **aussi** l'enveloppe relevée (« L'enveloppe reste relevée, comme la ligne. »),
+  pour ne pas défaire la moitié d'une seule action ; (c) la valeur relevée est arrondie au centime (0,1 + 0,2 → 0,3) ; (d) le droit
+  `projects.update` est lu avec `permissionFor` (`partial` ne relève pas, même prudence que l'étape 4) ; (e) `projects.get` n'est appelé à
+  l'annulation que si `projects.update` est lu permis.
+- **Attentes changées volontairement** :
+  - `tests/integration/changements-report-budget.test.ts` : ancienne « `after.envelope` égale `before.envelope`, valeur 10 000 » → nouvelle
+    « 11 000 après le report, 10 000 après Annuler » ; `applyBudgetReport` appelé avec `envelope` et `projectRev` (aide `report`) ;
+    `undoBudgetReport` rend aussi `envelope` (`{ status: 'restored', value: 10000 }`, `null` sans hausse) ; `loadBudgetReportRights` rend
+    aussi `envelope` ; `budgetPreviewOf` reçoit `{ value, rev, canRaise }`. Trois essais ajoutés : enveloppe changée à 12 000 puis « Annuler »
+    (non touchée, phrase) et « Annuler » sans `projects.update` (gardée, phrase) ; `rev` périmé (rien écrit) ; sans `envelopeField` et champ
+    vide (ligne seule, phrases, zéro `access.denied`).
+  - `tests/e2e/changements-report-budget.spec.ts` : en-tête ; ancienne « enveloppe 10 000 après le report » (l. 93) → 11 000 ; message
+    « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 €. » ; « Annuler » → « … Trace du report retirée. Enveloppe remise à
+    10 000 €. » et 10 000 relu (l. 106-108) ; aperçu « Enveloppe : 10 000 € → 11 000 € » aux deux reports ; 11 000 relu après le second.
+  - `tests/unit-web/changements-report-budget.test.ts` : ancienne « l'enveloppe et les autres lignes ne changent pas » → « l'enveloppe du projet
+    est relevée du même montant » et « les autres lignes ne changent pas » ; contexte avec `rev` et `fields` du projet ; nouvelle signature de
+    `budgetPreviewOf` ; ajouts : ligne « Enveloppe » (CHF), trois cas prudents, aucun appel, `projectRev`.
+  - `tests/unit/changements-report-budget.test.ts` : six essais de `envelopeRaiseOf` ajoutés (valeurs à la main).
+- **Fichier partagé** : `docs/guide/05-phases-jalons.md`, trois puces ajoutées **à la fin** de « ### Impacts, report et dates réelles », aucune
+  ligne existante modifiée (la phrase devenue fausse : demande 7).
+
+**Commandes exécutées et décomptes recopiés de la sortie.**
+- Rouges d'abord : `npx vitest run tests/unit/changements-report-budget.test.ts tests/integration/changements-report-budget.test.ts
+  tests/unit-web/changements-report-budget.test.ts tests/unit/changements-config.test.ts` → « Test Files 3 failed | 1 passed (4) », « Tests 15
+  failed | 21 passed (36) ». Après le code : 1 échec de l'essai lui-même (lecture de `finance.budget` sous le compte « Max », sans ce droit :
+  remplacée par la relecture du champ par `projects.get`), puis « Test Files 4 passed (4) », « Tests 36 passed (36) ».
+- Mutations (mêmes quatre fichiers, chacune restaurée) : (e1) enveloppe relevée sans le droit → « Tests 3 failed | 33 passed (36) » ; (e2) champ
+  vide pris pour 0 → « 3 failed | 33 passed » ; (e3) « Annuler » qui écrase une enveloppe changée → « 1 failed | 35 passed » ; (e4) enveloppe
+  relevée pour un impact négatif → « 1 failed | 35 passed » ; (e5) aperçu qui lit le budget (`finance.budget` appelé dans `budgetPreviewOf`) →
+  « 2 failed | 34 passed ». 5 mutations tuées.
+- `npm run typecheck` → réussi (aucune erreur) ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ; un seul vitest sur 42
+  fichiers (les `changements-*`, les essais qui lisent `docs/guide`, `capture-declarations`, `recovery-fields-inventory`, `f3b-garde-inventaire`,
+  `migrations-frozen`, `aud-2-references`, `onglets-projet-garde`) → « Test Files 42 passed (42) », « Tests 571 passed | 1 skipped (572) » ;
+  `npx vitest run tests/unit-web/ui-sombre-clair-identique.test.ts` → « Tests 90 passed (90) ».
+- `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/changements-report-budget.spec.ts`
+  → « 1 passed » ; rejoués ensemble : `changements-report-budget`, `changements`, `changements-fins`, `changements-report-planning`, `baselines`,
+  `bao8-budget-complet` → « **7 passed (32.1s)** ».
+
+**Limites.** « Annuler » n'est offert que tant que la page qui a fait le report reste ouverte (comme avant). Les écritures ne sont pas atomiques
+vues du serveur (trois appels) : un échec en cours est dit et « Annuler » couvre la partie écrite ; deux postes peuvent relever l'enveloppe pour la
+même demande avant synchronisation. Une modification de la fiche du projet entre l'ouverture de l'aperçu et la confirmation (même d'un autre
+champ) fait refuser le report (`rev`) : il faut rouvrir l'aperçu. Aucune intégration sur le produit assemblé (réservée à l'orchestrateur).
+
+**Demandes et questions.** Question 2 close (D-274, réponse 14) ; demande 7 ajoutée (phrase du guide devenue fausse) ; questions 1, 6 et 7,
+demandes 5 et 6 inchangées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, `docs/CONTRACTS.md`.
