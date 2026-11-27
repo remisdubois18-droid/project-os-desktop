@@ -13,7 +13,7 @@ import { PosError } from '../contracts/errors';
 import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
-import { checkDiagram, diagramSvg, outlineEntries, type DiagramModel } from '../diagrams';
+import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 
@@ -33,7 +33,8 @@ export interface PrintDocument {
   footer: string;
   orientation?: 'portrait' | 'landscape';
   /**
-   * SCHEMAS (ajout) : figures placées après les tables. Chaque figure est un **modèle de schéma** (`DiagramModel`), jamais
+   * SCHEMAS (ajout) : figures placées après les tables. Chaque figure est un **modèle de schéma** (`AnyDiagramModel` : carte
+   * d'idées, procédure ou, TABLEAU-BLANC TB-3, tableau blanc), jamais
    * du SVG : `printHtml` revalide le modèle (une marque de type disparaît à l'exécution) et appelle lui-même l'écrivain SVG
    * du noyau ; le plan textuel du schéma suit la figure (impression accessible). Absent ou vide : document inchangé à l'octet.
    */
@@ -49,7 +50,7 @@ export type PrintFigure = PrintDiagramFigure | PrintChartFigure;
 export interface PrintDiagramFigure {
   kind?: undefined;
   heading?: string;
-  model: DiagramModel;
+  model: AnyDiagramModel;
 }
 export interface PrintChartFigure {
   kind: 'chart';

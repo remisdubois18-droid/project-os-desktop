@@ -1,6 +1,7 @@
 /**
  * Plan textuel d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-2) : l'équivalent lisible par un lecteur d'écran, écrit
- * par le produit depuis son modèle. **Non branché** (`index.ts` ne l'exporte pas ; renvoi depuis `outline.ts` : étape TB-3).
+ * par le produit depuis son modèle. **Branché** (étape TB-3) : `index.ts` l'exporte, `outlineEntries` et `diagramOutline`
+ * (`outline.ts`) y renvoient pour un tableau blanc ; aucune valeur n'est importée d'`outline.ts` en retour (type seul).
  *
  * Textes des formes, des notes et des textes dans l'ordre de lecture (de haut en bas, puis de gauche à droite) ; flèches
  * « A → B » ; puis le nombre de tracés à main levée, qui n'ont pas d'équivalent textuel. Comme le plan des schémas, il ne
@@ -8,7 +9,7 @@
  */
 import { plural } from '../domain/text';
 import type { OutlineEntry } from './outline';
-import { displayLabel } from './svg-writer';
+import { displayLabel } from './svg-parts';
 import type { WhiteboardModel, WhiteboardNode, WhiteboardShape } from './whiteboard-model';
 
 const SHAPE_LABEL: Readonly<Record<WhiteboardShape, string>> = { rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte' };
