@@ -29,6 +29,7 @@ import { formatDateFr } from '../domain/dates';
 import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
+import { linkedPiecesText } from './budget';
 import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { formatAmount, roundAmount } from './format';
@@ -38,6 +39,8 @@ export const BUDGET_EXPORT_NO_VALUE = '—';
 
 /** Raison écrite d'un montant que la méthode ne suit pas (jamais une colonne cachée ni 0 : D-269). */
 export const BUDGET_NOT_TRACKED = 'Non suivi par la méthode';
+/** Sous-étape 4c-3 : colonnes des pièces d'achat liées du tableau « Lignes » (présentes seulement si une ligne en porte). */
+export const LINKED_PIECES_COLUMNS = ['Pièces d’achat', 'Écart avec les pièces'];
 
 /**
  * Colonnes de prévision montrées, choisies une seule fois pour les tableaux par année et par nature (`key`) et pour les
@@ -293,6 +296,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
     const plain = (n: number) => `${formatAmount(n)} ${currency}`;
+    // Sous-étape 4c-3 (D-274) : pièces d'achat liées, seulement si une ligne rendue en porte ; mêmes mots qu'à l'écran, jamais une alerte.
+    const showPieces = s.lines.some((l) => l.linked);
     // Relance 1 de 4a (D-271, m1, m7) : état, cause, coût (cellule montant), origine du coût et « vu » ; « — » sur une ligne annulée.
     const overrunCells = (l: BudgetLine): Cell[] => {
       const p = l.excluded ? null : l.paidOverrun;
@@ -301,7 +306,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     };
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte'],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
@@ -319,6 +324,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
             ? 'Exclue des totaux (annulée)'
             : [plannedSplitSignal(l, plain), l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null].filter((x) => x !== null).join(' ; ') || null,
         ),
+        ...(showPieces ? [text(linkedPiecesText(l, plain)?.explanation ?? null), text(linkedPiecesText(l, plain)?.gap ?? null)] : []),
       ]),
     });
 

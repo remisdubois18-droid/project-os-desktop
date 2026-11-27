@@ -285,9 +285,32 @@ d’une ligne sans date à répartition lisible, vont en « **Année non connue*
 La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
 commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
 rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
-**Limite** : aucune pièce d’achat datée n’arrive encore au budget ; le réel par année des pièces viendra des dates des
-commandes et des paiements des factures (après l’étape 4 du chantier des achats). Livré sur la branche du chantier BAO-8
-(sous-étape 4c-2), essayé sous Linux ; pas encore intégré au produit assemblé ; Windows non vérifié.
+Livré sur la branche du chantier BAO-8 (sous-étape 4c-2), essayé sous Linux ; pas encore intégré au produit assemblé ;
+Windows non vérifié.
+
+**Pièces d’achat liées à une ligne.** Quand la méthode a aussi le module « Marchés et achats », les commandes et les
+factures non annulées dont le champ « Ligne budgétaire » désigne une ligne sont lues avec le budget :
+
+- **par année** : une commande compte au commandé de l’année de sa date ; une facture compte au payé de l’année de sa
+  **date de paiement** ; une facture sans date de paiement n’entre dans aucun payé par année et n’ajoute rien au commandé
+  par année (facturé ne vaut jamais payé). Le reste du montant saisi sur la ligne, non couvert par une pièce datée, reste
+  dans l’année de la ligne si elle n’en a qu’une, sinon en « Année non connue ». Exemple : ligne 2026–2027, commandé 6 000 €
+  et payé 3 000 € saisis ; commande de 6 000 € du 10/03/2026, facture de 2 000 € payée le 10/01/2027, facture de 1 000 €
+  non payée → 2026 : commandé 6 000 € ; 2027 : payé 2 000 € ; Année non connue : payé 1 000 € ;
+- si les pièces datées dépassent le montant saisi, elles restent à leurs années et rien n’est ajouté en « Année non
+  connue » ; un montant saisi négatif (un avoir) sans pièce datée garde son signe ;
+- **sous la ligne**, l’onglet Budget et l’export écrivent l’explication des pièces (nombre de commandes, facturé, « dont
+  payé ») et, si le montant saisi diffère des pièces, « Écart avec les pièces : commandé saisi 6 000 €, commandes liées
+  5 000 € » (même forme pour le payé ; rien quand le payé des pièces n’est pas connu). L’écart est dit **sur la ligne
+  seulement** : aucune alerte du projet, rien au tableau de bord, aucun total modifié ; les montants saisis ne sont jamais
+  remplacés ;
+- **en équipe**, un compte ne reçoit que les pièces qu’il lit, et aucune s’il n’a pas « Lire les marchés et achats » : le
+  budget, ses rangées par année, l’explication et l’écart sont alors ceux du même projet sans les autres pièces.
+  Limite connue : un compte qui lit sans condition tous les éléments de l’espace mais n’a pas « Lire les marchés et
+  achats » reçoit encore les pièces dans le budget (il les lit déjà une à une) ; correction demandée à la coordination.
+
+Livré sur la branche du chantier BAO-8 (sous-étape 4c-3), essayé sous Linux ; pas encore intégré au produit assemblé ;
+Windows non vérifié.
 
 ### Exporter le budget
 
@@ -895,7 +918,8 @@ chaque pièce et la date de paiement de chaque facture. Facturé ne vaut jamais 
 les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture lié ne désigne la date de
 paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de paiement. L’écart avec les
 pièces sera montré sous la ligne du budget, sans alerte du projet ; l’affichage dans l’onglet Budget vient avec une
-prochaine version du budget.
+prochaine version du budget. Cet affichage est livré sur la branche du chantier BAO-8 (sous-étape 4c-3, pas encore
+intégrée au produit assemblé) : voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
 
 **Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
 un compte ne voit que les marchés, avenants, pièces et fournisseurs qu’il a le droit de lire : un fournisseur ou un devis

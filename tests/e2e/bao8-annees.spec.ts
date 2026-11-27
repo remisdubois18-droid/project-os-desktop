@@ -84,7 +84,7 @@ test('plusieurs années : fin et répartition saisies sur la ligne, rangées par
   await expect(years.nth(3)).toContainText('Année non connue');
   await expect(years.nth(3)).toContainText(eur('6 000'));
   await expect(years.nth(3)).toContainText(eur('3 000'));
-  await expect(page.locator('[data-finance="par-annee"]')).toContainText('le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures');
+  await expect(page.locator('[data-finance="par-annee"]')).toContainText('les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année');
   await expect(page.locator('[data-finance="par-annee"]')).not.toContainText('deux lignes');
 
   const line1 = page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]');

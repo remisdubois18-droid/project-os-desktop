@@ -7,12 +7,15 @@
  * (`BudgetExportButton.tsx`). BAO-8, étape 3 : section « Coût des ressources », totaux seulement (`BudgetOutlookResources.tsx`).
  * Relance 1 de 4a (D-271) : état du dépassement du payé, cause, coût et gestes de l'outil sur la ligne (`BudgetOverrunDialog.tsx`).
  * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
+ * Sous-étape 4c-3 (D-274) : sous une ligne qui a des pièces d'achat liées, l'explication du module des achats et l'écart avec les montants saisis.
  */
+import { Fragment } from 'react';
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
+import { linkedPiecesText } from '../../../core/finance/budget';
 import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { permissionFor } from '../../components/permissions';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
@@ -141,6 +144,10 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const showYear = hasLineDates(s);
   // Sous-étape 4c-2 : signal de la répartition (« Répartition illisible », écart d'une répartition supérieure au prévu), sur la ligne non annulée.
   const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatAmount(n)} ${s.currency}`));
+  // Sous-étape 4c-3 (D-274, réponse 5) : sous la ligne, l'explication des pièces d'achat liées et l'écart avec les montants saisis ; jamais une alerte.
+  const pieces = (l: (typeof s.lines)[number]) => linkedPiecesText(l, (n) => `${formatAmount(n)} ${s.currency}`);
+  // Colonnes du tableau « Lignes » (la rangée des pièces s'étend sous la ligne, après la référence).
+  const lineColumnCount = 4 + (showYear ? 1 : 0) + (o?.natureConfigured ? 1 : 0) + lineAmounts.length + lineCols.length + (o ? 1 : 0) + 1;
 
   return (
     <div className="finance">
@@ -238,7 +245,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
               </thead>
               <tbody>
                 {s.lines.map((l) => (
-                  <tr key={l.id} data-item-ref={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
+                  <Fragment key={l.id}>
+                  <tr data-item-ref={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
                     <td className="ref">{l.ref}</td>
                     <td>
                       <button type="button" className="link-button" onClick={() => ctx.openItem(l.id)}>
@@ -283,6 +291,24 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {!splitSignal(l) && (l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
                     </td>
                   </tr>
+                  {(pieces(l)?.explanation || pieces(l)?.gap) && (
+                    <tr data-pieces-of={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
+                      <td />
+                      <td colSpan={lineColumnCount - 1}>
+                        {pieces(l)!.explanation && (
+                          <p className="small muted finance-how" data-finance="pieces">
+                            {pieces(l)!.explanation}
+                          </p>
+                        )}
+                        {pieces(l)!.gap && (
+                          <p className="small" data-finance="ecart-pieces">
+                            {pieces(l)!.gap}
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
