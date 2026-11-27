@@ -1818,6 +1818,35 @@ fusion ni réécriture.
 seulement. **Points ouverts** : aucun appelant ne passe encore par `stripInvisibleChars` ni `firstInvisibleChar` (lots C, D, G,
 A, B, E à venir) ; lots C à E et inscription au registre (CH-243 à CH-249) : coordination.
 
+### 2026-11-27 — session BAO-16, lot C du nettoyage des textes (D-274, CH-244) — sur `claude/bao-16-nettoyage-c`
+
+Départ : `01b5dab13` (tête de `claude/orch-sauvegarde`). **UC** : UC-32 (texte d'un assistant) ; aucun UC clos. Lots D (autre
+branche), G, A, B, E : non faits ici. `backup/**` non touché.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), Electron présent dans `node_modules/.bin`, `build/access` présent,
+`/usr/bin/bwrap` présent ; `build/one` non listé en détail (aucun essai de ce lot n'en dépend).
+
+**Fichiers modifiés** : `src/backend/modules/providers/answer.ts` (l. 50-65 : `plain` seulement + un import) ;
+`tests/unit/bao-16-reponse-controles.test.ts` (nouveau, 16 essais) ; cette fiche ; `docs/chantiers/AP-0-PLAN.md` (annonce P-6).
+
+**Changement** : `plain` lit `CONTROL_CHARS` (version à drapeau `g`, même `source`). `\r\n?` → `\n` ; tabulation et `\n` gardés ;
+U+2028 et U+2029 → `\n` ; tout autre contrôle (C0, DEL, C1) retiré. R8 : retrait de U+202A à U+202E et U+2066 à U+2069 gardé,
+réécrit en `\uXXXX`, nommé en commentaire (`DIRECTION_MARKS`) comme exception admise à CH-12. U+00AD, liants, U+200E, U+200F, U+2060 :
+inchangés (témoins). Aucun caractère invisible brut dans la source (un essai le contrôle).
+
+**Essais rouges d'abord** : `npx vitest run tests/unit/bao-16-reponse-controles.test.ts` → « Tests 5 failed | 11 passed (16) »
+(C1 ×2, U+2028, U+2029, lecture de `CONTROL_CHARS`). Puis vert : « Tests 16 passed (16) ».
+
+**Mutations (chacune tuée, `answer.ts` remis après chacune)** : (1) `stripInvisibleChars` à la place des contrôles seuls : 5 rouges
+(dont les témoins U+00AD, U+200E/U+200F, U+2060) ; (2) U+2028/U+2029 retirés au lieu de devenir `\n` : 2 rouges.
+
+**Rejeu** : `npx vitest run providers- c1- tests/unit/ap- providers-secret-confinement bao-16-reponse` → « Test Files 32 passed
+(32), Tests 369 passed (369) » ; `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « conformes » ;
+`npm run lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Limites** : suite complète et e2e non rejoués ; l'essai du rejeu d'opération (B2) ne s'applique pas : `plain` est pure, sans
+refus nouveau. Point ouvert : aucun nouveau. *(Session BAO-16, lot C.)*
+
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
 La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
