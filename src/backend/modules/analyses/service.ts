@@ -22,6 +22,7 @@ import {
   type AnalysisData,
   type AnalysisKind,
 } from '../../../core/analyses/model';
+import { OPPORTUNITY_MATRIX_PROBLEM, type OpportunityData } from '../../../core/analyses/opportunity';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface Row {
@@ -110,10 +111,21 @@ export class AnalysesService {
     return t.title;
   }
 
-  private checkedData(kind: AnalysisKind, raw: unknown): AnalysisData {
+  private checkedData(projectId: string, kind: AnalysisKind, raw: unknown): AnalysisData {
     const v = parseAnalysisData(kind, raw);
     if (!v.ok) throw new PosError('VALIDATION', v.message, [{ path: v.path ? `data.${v.path}` : 'data', message: v.message }]);
+    if (kind === 'opportunity') this.checkCitedMatrix(projectId, v.data as OpportunityData);
     return v.data;
+  }
+
+  /**
+   * Étape 3 : la matrice citée par un dossier d'opportunité est une matrice de décision **de ce projet** (archivée admise :
+   * le PDF le dit). Contrôlé à l'origine seulement : au rejeu, la matrice a pu ne pas encore arriver sur ce poste.
+   */
+  private checkCitedMatrix(projectId: string, data: OpportunityData): void {
+    if (data.matrixId === null || this.replayed) return;
+    const cited = this.s.db.get<{ kind: string }>('SELECT kind FROM analyses WHERE id = ? AND project_id = ?', data.matrixId, projectId);
+    if (cited?.kind !== 'decision_matrix') throw new PosError('VALIDATION', OPPORTUNITY_MATRIX_PROBLEM, [{ path: 'data.matrixId', message: OPPORTUNITY_MATRIX_PROBLEM }]);
   }
 
   /**
@@ -157,7 +169,7 @@ export class AnalysesService {
       this.writableProject(projectId);
       if (!isDeliveredKind(kind)) throw new PosError('VALIDATION', undeliveredKindMessage(kind), [{ path: 'kind', message: undeliveredKindMessage(kind) }]);
       const title = this.checkedTitle(rawTitle);
-      const data = this.checkedData(kind, rawData === undefined ? emptyAnalysisData(kind) : rawData);
+      const data = this.checkedData(projectId, kind, rawData === undefined ? emptyAnalysisData(kind) : rawData);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM analyses WHERE project_id = ?', projectId)?.n ?? 0);
       // Borne contrôlée à l'origine seulement : au rejeu, deux postes ont pu créer chacun la dernière place.
       if (n >= ANALYSES_PER_PROJECT_MAX && !this.replayed) throw new PosError('VALIDATION', `Un projet porte au plus ${ANALYSES_PER_PROJECT_MAX} analyses, archivées comprises.`);
@@ -190,7 +202,7 @@ export class AnalysesService {
         throw new PosError('VALIDATION', isAnalysisKind(before.kind) ? undeliveredKindMessage(before.kind) : 'Sorte d’analyse inconnue.');
       }
       const title = this.checkedTitle(rawTitle);
-      const data = this.checkedData(before.kind, rawData);
+      const data = this.checkedData(projectId, before.kind, rawData);
       const dataText = JSON.stringify(data);
       const changes: { field: string; before: unknown; after: unknown }[] = [];
       if (title !== before.title) changes.push({ field: 'title', before: before.title, after: title });
