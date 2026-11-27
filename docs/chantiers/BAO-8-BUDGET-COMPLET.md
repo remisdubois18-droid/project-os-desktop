@@ -3603,6 +3603,68 @@ présents ; Bubblewrap 0.9.0 ; clone superficiel approfondi (`git fetch --deepen
 - **Limites** : toujours rien de branché sur le budget (4c-2, ci-dessous) ; e2e non lancés (aucun écran changé) ; suite vitest
   complète non lancée. **Demandes** : aucune. *(Session BAO-8, relance 1 de 4c-1.)*
 
+### 2026-11-27 — session BAO-8, sous-étape 4c-2 (D-271 ; recalage D-273, B1.1, B1.2, R1.7) : branchement à l'écran et à l'export, livré sur `claude/bao-8-annees`, pas intégré
+
+Départ : relance 1 de 4c-1 poussée (`b39ddf3e4`). **UC** : UC-18 (rien de clos : réel daté des pièces en 4c-3). Aucun rôle ni droit
+changé, contrôle d'accès non modifié (`access/service.ts` touché seulement le temps de la mutation c15, rétabli et comparé), contrat
+`finance.ts` non modifié, aucune dépendance nouvelle. *(Session BAO-8, 4c-2.)*
+
+- **Fait** : *(Session BAO-8, 4c-2.)*
+  - `src/core/finance/budget.ts` : chaque ligne reçoit les huit champs 4c (`lineYearsOutlook`) ; les pièces d'`extra` (si un jour
+    elles portent des dates) sont rangées à leurs années ; la ligne ne rend toujours que l'identifiant des pièces (`linked.sources`).
+  - `src/core/finance/budget-outlook.ts` : rangées « Par année » refaites (B1.1) — années croissantes (même hors de la ligne), puis
+    « Non réparti » (`kind: 'unallocated'`), « Année non connue » (`unknown_year`), « Sans année » (sans `kind`) ; les rangées
+    d'année portent `kind: 'year'`. La ligne entière (compte, coût final estimé, restes, écart, commandé et payé non datés) est dans
+    la rangée qui la porte (`budgetLineYearRow` : son année si une seule ; « Année non connue » si plusieurs, ou sans date avec une
+    répartition lisible ; « Sans année » sinon) ; les rangées nées de la seule répartition ne portent que du prévu. Aides
+    partagées écran/export (CH-12) : `plannedSplitSignal` (« Répartition illisible », « Répartition supérieure au prévu de … »),
+    `plannedSplitExcessOf`, `budgetLineYearsText` (« 2026–2027 »). Explication « Ventilation par année » réécrite (plus de « une
+    dépense sur deux ans se saisit en deux lignes » ; règle, nombre de lignes illisibles ou dépassées, phrase « le réel par année
+    des pièces d'achat viendra des dates des commandes et des paiements des factures »).
+  - `src/core/finance/budget-export.ts` : « Par année » prend les nouvelles rangées (années en nombres, « Non réparti » et « Année
+    non connue » en texte) ; tableau des lignes : colonne « Fin de la ligne » (date) seulement si une ligne en porte une ; signal de
+    la répartition dans « Alerte » (joint au dépassement par « ; »).
+  - `src/renderer/features/finance/BudgetTab.tsx` : colonne « Année » écrit « 2026–2027 » pour une ligne sur plusieurs années ;
+    signal de la répartition dans la colonne « Alerte » (`data-finance="repartition"`, style d'avertissement existant).
+    `BudgetOutlook*.tsx` : rien à changer (ils rendent `byYear` tel quel).
+  - Guide 06, « Par année et par nature » : règles des points 1 à 4 (écriture des montants, « € », deux décimales, illisibles,
+    « Non réparti », une seule année, sans date, prévu négatif ; ligne entière dans la rangée qui la porte ; égalité des colonnes)
+    et limite « aucune pièce datée n'arrive encore au budget » ; la phrase des deux lignes retirée. Rien sur les avoirs (R1.5).
+  - Essais nouveaux : `tests/unit/bao8-annees-budget.test.ts` (18), `tests/unit-web/bao8-annees-ecran.test.ts` (4),
+    `tests/integration/bao8-annees-equipe.test.ts` (3, vrai serveur), `tests/e2e/bao8-annees.spec.ts` (1).
+- **B1.2 — essais existants** : liste dressée avant toute modification : **aucun** essai `bao8-prevision*`, `bao8-export*`,
+  `bao8-budget-complet` n'a rougi au branchement ; aucun n'a été modifié. `tests/integration/coord-d268-relance2-budget.test.ts`
+  (zone COORD) a rougi une fois (4 échecs) **à cause de mon premier texte d'explication**, qui citait l'exemple « 2026 : 8 000 € ;
+  2027 : 1 000 € » : sa sonde de fuite cherche « 2027 » ; texte corrigé (« liste « année : montant » »), l'essai COORD repasse vert
+  sans modification, aucune demande. *(Session BAO-8, 4c-2.)*
+- **Commandes et résultats réels** : *(Session BAO-8, 4c-2.)*
+  - rouge d'abord (essais écrits, puis `budget.ts`, `budget-outlook.ts`, `budget-export.ts`, `BudgetTab.tsx` remis à leur version
+    de `b39ddf3e4` le temps du passage, rétablis ensuite) : `bao8-annees-budget` « 14 failed | 4 passed (18) » ;
+    `bao8-annees-ecran` « 4 failed (4) » ; `bao8-annees-equipe` « 2 failed | 1 passed (3) » (témoin et lecteur partiel). Verts
+    ensuite : 18/18, 4/4, 3/3. L'e2e n'a pas été joué en rouge (il aurait fallu reconstruire l'application sur l'ancien code).
+  - mutations (fichier modifié, essais rejoués, fichier rétabli et comparé par `cmp`), **toutes tuées** : **c15** (rangées
+    « Par année » du projet entier rendues au lecteur partiel, dans `budgetOfReadLines`) 2 échecs ; r1 (reste du prévu non mis dans
+    la rangée qui porte la ligne) 5 ; r2 (ligne sur plusieurs années rangée dans son année de début) 9 ; r3 (champs 4c non
+    branchés dans `computeBudget`) 15 ; r4 (signal « Répartition illisible » perdu) 2 ; r5 (pièces datées mises dans la rangée qui
+    porte la ligne) 1. Une première écriture de r3 (`({} as never) && …`) ne changeait rien (0 échec) : réécrite, puis tuée.
+  - e2e après `node scripts/build.mjs` (0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-annees.spec.ts` →
+    1 passed ; puis `bao8-budget-complet`, `bao8-export-budget`, `bao8-depassement-outil` (2), `bao8-espace-depassements`,
+    `bao8-ressources` → 6 passed.
+  - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `node scripts/controle/check-overlaps.mjs --statique
+    --chantier BAO-8` : « aucun chevauchement trouvé ».
+  - balayage vitest large (353 fichiers qui lisent la finance, le budget, le guide, les fiches ou la méthode d’exemple) : en cours au moment de ce commit, résultat ajouté au commit suivant.
+- **Propositions (cas rares non écrits, choix prudent appliqué)** : *(Session BAO-8, 4c-2.)*
+  - répartition supérieure au prévu : pour garder l'égalité des colonnes (B1.1, R1.4 « prévu = somme des années − écart »), l'écart
+    est **retiré de la rangée qui porte la ligne** (ex. ligne 2026-2027 de 8 500 € répartie 8 000 + 1 000 : « Année non connue »
+    porte −500 € de prévu) ; le signal est sur la ligne ;
+  - pièces datées supérieures aux montants de la ligne (`datedOverLine`, inatteignable avant 4c-3) : de même, l'écart est retiré de
+    la rangée qui porte la ligne, qui peut donc devenir négative ; à revoir avec 4c-3 si « jamais négatif » doit l'emporter sur
+    l'égalité.
+- **Limites** : aucune pièce datée n'arrive au budget (4c-3, CH-179 : le filtre des sources que le compte ne lit pas reste à faire
+  avant tout branchement d'`extra` daté) ; « fin avant le début » n'est pas signalé à l'écran (le contrat n'a pas de champ pour
+  cela) ; une rangée née de la seule répartition affiche 0 ligne ; Windows non vérifié ; suite vitest complète non lancée.
+  **Demandes** : aucune. **Questions au propriétaire** : aucune. *(Session BAO-8, 4c-2.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
