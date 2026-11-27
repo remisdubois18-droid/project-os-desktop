@@ -8,7 +8,10 @@
  * `core/leveling/leveling.ts` ; les écritures sont celles du Gantt (`planMove`, `writeShift`, `undoChange` : `items.update` avec `rev`, l'annulation
  * relit chaque élément et ne remet que ce qui porte encore la valeur écrite).
  *
- * Droits : copie ou projet non modifiable : aucune lecture de droit, le lissage se lit ; sinon `items.update` lu sans trace (`decisionFor`).
+ * Droits (relance 1, D-274, m3 et m4) : copie ou projet non modifiable : aucune lecture de droit ; sinon `items.update` lu sans trace (`decisionFor`),
+ * permission entière gardée (`yes`, `partial`, `no`). Sans droit entier, **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton) :
+ * seule la phrase qui dit pourquoi (`levelingAccess`). Mention des jours de l'équipe (m5) : droit `workcal.people` lu par `decisionFor`, règle
+ * `levelMentionOf`.
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeNotice, Item } from '../../../core/contracts/entities';
@@ -18,14 +21,15 @@ import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDaysResolver } from '../../../core/finance/workload';
-import { LEVEL_MAX, levelTasksOf, proposeLeveling, type LevelingResult, type LevelProposal } from '../../../core/leveling/leveling';
-import { EXCLUSION_WORDS, LEVEL_NO_CALENDAR, LEVEL_NO_OVERLOAD, LEVEL_NOT_CONFIGURED, LEVEL_RULES, MARGIN_WORDS, levelBounded } from '../../../core/leveling/messages';
+import { levelTasksOf, proposeLeveling, type LevelingResult } from '../../../core/leveling/leveling';
+import { LEVEL_NO_CALENDAR, LEVEL_NO_OVERLOAD, LEVEL_NOT_CONFIGURED, LEVEL_RULES } from '../../../core/leveling/messages';
 import { assigneeOf } from '../../../core/reminders/work';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { callIfAllowed, decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { readScreenScope } from '../projects/views/use-current-person';
 import { isCopy } from '../projects/copy-text';
 import * as G from '../projects/gantt/gantt-messages';
 import { buildGanttModel, isMilestoneType } from '../projects/gantt/gantt-model';
@@ -33,61 +37,30 @@ import { accessChanged } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
 import { planRefresh } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
+import { levelingAccess, levelMentionOf, type ItemsUpdatePermission, type LevelDaysRead } from './leveling-access';
 import * as M from './leveling-messages';
+import { LevelingProposals } from './LevelingProposals';
 import { keepLevelingMessage, readLevelingMessage, type LevelingMessage } from './leveling-undo';
 import { levelingWrites } from './leveling-writes';
 
-/** Jours lus par le compte pour ce projet : calendrier de l'équipe et calendriers de la charge ; `null` : non lus. */
-async function loadLevelDays(projectId: string) {
+/**
+ * Jours lus par le compte pour ce projet : calendrier de l'équipe et calendriers de la charge ; `null` : non lus. Et ce qu'il faut pour la mention
+ * (m5) : droit `workcal.people` (sans trace) et personne de l'écran, comme les échéances (`loadDueDays`) et le Gantt.
+ */
+async function loadLevelDays(projectId: string): Promise<{ team: WorkCalendar; calendars: LevelDaysRead['calendars']; read: LevelDaysRead } | null> {
   try {
     const get = await decisionFor('workcal.get');
     if (get.permission !== 'yes') return null;
+    const people = await decisionFor('workcal.people');
     const calendars = await loadCalendarsFor(get.account, projectId);
-    return { team: calendarFor(null, calendars).calendar, calendars };
+    const scope = await readScreenScope();
+    return { team: calendarFor(null, calendars).calendar, calendars, read: { calendars, readsPeople: people.permission === 'yes', me: scope.me ?? '' } };
   } catch {
     return null;
   }
 }
 
 type Message = LevelingMessage;
-
-function ProposalRows({ list, checked, toggle, disabled }: { list: readonly LevelProposal[]; checked: ReadonlySet<string>; toggle: (id: string) => void; disabled: boolean }) {
-  return (
-    <div className="table-wrap">
-      <table className="table complements-leveling-table">
-        <thead>
-          <tr>
-            <th scope="col">{M.COL_APPLY}</th>
-            <th scope="col">{M.COL_ITEM}</th>
-            <th scope="col">{M.COL_BEFORE}</th>
-            <th scope="col">{M.COL_AFTER}</th>
-            <th scope="col">{M.COL_REASON}</th>
-            <th scope="col">{M.COL_MARGIN}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((p) => (
-            <tr key={p.id} data-leveling-item={p.ref} data-margin={p.margin}>
-              <td>
-                <input type="checkbox" checked={checked.has(p.id)} onChange={() => toggle(p.id)} disabled={disabled} aria-label={M.checkLabel(p.ref)} />
-              </td>
-              <th scope="row">
-                <span className="ref">{p.ref}</span> {p.title}
-                {p.followers.length > 0 && <span className="muted small complements-leveling-followers">{M.followersText(p.followers)}</span>}
-              </th>
-              <td>{M.span(p.before)}</td>
-              <td>
-                {M.span(p.after)} <span className="muted small">(+ {M.workdays(p.days)})</span>
-              </td>
-              <td>{p.reason}</td>
-              <td>{MARGIN_WORDS[p.margin]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -98,13 +71,13 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], concerns);
   const days = useQuery(() => loadLevelDays(projectId), [projectId], planRefresh(projectId));
   const links = useQuery(() => callIfAllowed('links.list', { projectId, kind: 'depends_on', includeIncoming: true }, projectId), [projectId], concerns);
-  const rights = useQuery<boolean>(
-    () => (copy || !writable ? Promise.resolve(false) : decisionFor('items.update', projectId).then((d) => d.permission === 'yes')),
+  const rights = useQuery<ItemsUpdatePermission>(
+    () => (copy || !writable ? Promise.resolve('no' as const) : decisionFor('items.update', projectId).then((d) => d.permission)),
     [projectId, copy, writable],
     accessChanged,
   );
-  const can = !copy && writable && rights.data === true;
-  const refusal = copy || !writable || rights.data === false ? M.readOnlySentence(copy, writable) : null;
+  const access = levelingAccess(copy, writable, rights.data);
+  const can = access.can;
 
   const [result, setResult] = useState<LevelingResult | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -143,13 +116,14 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const who = assigneeOf(def, item);
     return who && resolver ? resolver(who).calendar : null;
   };
+  const mentionOf = (item: Item): string | null => (days.data ? levelMentionOf(assigneeOf(def, item), days.data.read, today) : null);
 
   const propose = () => {
     const w = workload.data;
-    if (!w || !days.data || !resolver || links.data === null || links.data === undefined) return;
+    if (!can || !w || !days.data || !resolver || links.data === null || links.data === undefined) return;
     const items = ctx.items.map((i) => currentItem(i.id) ?? i);
     const model = buildGanttModel({ def, viewItems: items, kept: items, projectItems: items, links: links.data, phases: null });
-    const tasks = levelTasksOf(def, items, resolveFinanceConfig(def).config?.workload, (k) => isMilestoneType(def, k), calendarOf);
+    const tasks = levelTasksOf(def, items, resolveFinanceConfig(def).config?.workload, (k) => isMilestoneType(def, k), calendarOf, mentionOf);
     const r = proposeLeveling({ workload: w, tasks, links: model.cpmLinks, calendar: days.data.team, days: resolver, today });
     setResult(r);
     setChecked(new Set(r.status === 'ok' ? r.proposals.filter((p) => p.margin !== 'end').map((p) => p.id) : []));
@@ -213,8 +187,6 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   if (!workload.data) return <Spinner />;
   const w = workload.data;
   const ready = !!days.data && links.data !== undefined && links.data !== null;
-  const inMargins = result?.status === 'ok' ? result.proposals.filter((p) => p.margin !== 'end') : [];
-  const pushesEnd = result?.status === 'ok' ? result.proposals.filter((p) => p.margin === 'end') : [];
   const statusText =
     result === null
       ? null
@@ -241,46 +213,18 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
         {!w.configured && <p className="muted">{LEVEL_NOT_CONFIGURED}</p>}
         {w.configured && days.data === null && <p className="muted">{LEVEL_NO_CALENDAR}</p>}
         {w.configured && links.data === null && <p className="muted">{M.LINKS_UNREAD}</p>}
-        {refusal && <p className="muted small" data-leveling="lecture-seule">{refusal}</p>}
-        <Button onClick={propose} disabled={!w.configured || !ready || busy}>
-          {M.PROPOSE}
-        </Button>
+        {access.sentence && <p className="muted small" data-leveling="lecture-seule">{access.sentence}</p>}
+        {can && (
+          <Button onClick={propose} disabled={!w.configured || !ready || busy}>
+            {M.PROPOSE}
+          </Button>
+        )}
       </section>
-      {result && (
+      {can && result && (
         <section className="finance-block" aria-labelledby="leveling-proposals-title" data-leveling="propositions">
           <h2 id="leveling-proposals-title">Propositions</h2>
           {statusText && <p data-leveling="statut">{statusText}</p>}
-          {result.status === 'ok' && result.bounded && <p role="note">{levelBounded(LEVEL_MAX)}</p>}
-          {inMargins.length > 0 && (
-            <>
-              <h3>{M.IN_MARGINS_TITLE}</h3>
-              <ProposalRows list={inMargins} checked={checked} toggle={toggle} disabled={busy} />
-            </>
-          )}
-          {pushesEnd.length > 0 && (
-            <>
-              <h3>{M.END_TITLE}</h3>
-              <ProposalRows list={pushesEnd} checked={checked} toggle={toggle} disabled={busy} />
-            </>
-          )}
-          {result.status === 'ok' && result.remaining.length > 0 && (
-            <div data-leveling="restantes">
-              <h3>{M.REMAINING_TITLE}</h3>
-              <ul className="finance-alerts">
-                {result.remaining.map((o) => (
-                  <li key={`${o.resource}:${o.period}`} className="finance-alert-danger">
-                    {o.text}
-                    {o.kept.length > 0 && <> — {o.kept.map((k) => `${k.ref} : ${EXCLUSION_WORDS[k.reason]}`).join(' ; ')}</>}.
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {result.status === 'ok' && result.proposals.length > 0 && (
-            <Button onClick={apply} disabled={!can || busy || checked.size === 0}>
-              {busy ? M.WORKING : M.APPLY}
-            </Button>
-          )}
+          {result.status === 'ok' && <LevelingProposals can={can} result={result} checked={checked} toggle={toggle} busy={busy} onApply={apply} />}
         </section>
       )}
       <div className="complements-leveling-bar">

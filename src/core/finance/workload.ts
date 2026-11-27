@@ -421,6 +421,11 @@ export function capacitiesByPerson(capacities: Record<string, number>, resolver:
   return { applied, notes };
 }
 
+/** Surcharge d'une période (CH-261, une seule règle) : la charge dépasse la capacité ; une capacité absente n'est jamais dépassée. */
+export function isOverload(load: number, capacity: number | null): boolean {
+  return capacity !== null && load > capacity + 1e-9;
+}
+
 /**
  * Comme `computeWorkload`, avec le nombre d'éléments répartis en jours du calendrier (la charge partagée l'additionne pour sa phrase).
  *
@@ -570,7 +575,7 @@ export function computeWorkloadDetailed(
         const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
         if (isReduced) reduced = true;
         const judged = isReduced ? periodCapacity! : capacity;
-        const overload = judged !== null && load > judged + 1e-9;
+        const overload = isOverload(load, judged);
         if (overload) {
           alerts.push({
             resource: name,

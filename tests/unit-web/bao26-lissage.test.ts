@@ -3,12 +3,17 @@
  * rôles (`debut`, `echeance` de la Méthode simple), jours de travail de son calendrier ; un élément changé depuis la proposition : rien d'écrit.
  * Et les phrases du message et de la lecture seule. Dates écrites à la main (mars 2027, lundi à vendredi).
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import type { LevelProposal } from '../../src/core/leveling/leveling';
 import { simpleMethod_1_3_0 as def } from '../../src/core/methods/builtin';
+import { LEVEL_STARTED_NOTE, LEVEL_TEAM_MENTION } from '../../src/core/leveling/messages';
+import { levelingAccess, levelMentionOf } from '../../src/renderer/features/complements/leveling-access';
 import { applied, readOnlySentence } from '../../src/renderer/features/complements/leveling-messages';
+import { LevelingProposals } from '../../src/renderer/features/complements/LevelingProposals';
 import { levelingWrites } from '../../src/renderer/features/complements/leveling-writes';
 
 const team = calendarFor(null, { team: null, people: [], project: null }).calendar;
@@ -26,13 +31,15 @@ const proposal = (ref: string, days: number, before: [string, string], after: [s
   period: '2027-03-01',
   reason: '',
   followers,
+  mention: null,
+  started: false,
 });
 
 describe('écritures d’un lissage', () => {
   const items = new Map([item('A-1', '2027-03-01', '2027-03-03'), item('A-2', '2027-03-04', '2027-03-04'), item('A-3', '2027-03-01', '2027-03-05')].map((i) => [i.id, i]));
   const current = (id: string) => items.get(id);
   const p1 = proposal('A-1', 5, ['2027-03-01', '2027-03-03'], ['2027-03-08', '2027-03-10'], [
-    { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' } },
+    { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' }, mention: null },
   ]);
   const p3 = proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10']);
 
@@ -61,7 +68,63 @@ describe('écritures d’un lissage', () => {
   it('phrases : message d’application et lecture seule', () => {
     expect(applied(['A-2'])).toBe('1 élément repoussé : A-2. La charge est recalculée dans l’onglet « Charge ».');
     expect(applied(['A-2', 'A-4'])).toBe('2 éléments repoussés : A-2, A-4. La charge est recalculée dans l’onglet « Charge ».');
-    expect(readOnlySentence(true, true)).toBe('Copie partielle : le lissage se lit, il ne s’applique pas.');
-    expect(readOnlySentence(false, false)).toBe('Ce projet n’est pas modifiable : le lissage se lit, il ne s’applique pas.');
+    // m3, m4 (D-274) : sans droit entier, le lissage ne propose rien.
+    expect(readOnlySentence(true, true, 'yes')).toBe('Copie partielle : le lissage ne propose rien.');
+    expect(readOnlySentence(false, false, 'yes')).toBe('Ce projet n’est pas modifiable : le lissage ne propose rien.');
+    expect(readOnlySentence(false, true, 'partial')).toBe('Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.');
+    expect(readOnlySentence(false, true, 'no')).toBe('Votre compte ne peut pas modifier les éléments de ce projet : le lissage ne propose rien.');
+  });
+});
+
+describe('droits du lissage (m3, m4) : rien n’est proposé sur un élément que le compte ne peut pas modifier', () => {
+  it('droit entier seulement ; partiel, absent, copie, projet clos : aucune proposition, la phrase', () => {
+    expect(levelingAccess(false, true, 'yes')).toEqual({ can: true, sentence: null });
+    expect(levelingAccess(false, true, 'partial')).toEqual({ can: false, sentence: 'Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.' });
+    expect(levelingAccess(false, true, 'no')).toEqual({ can: false, sentence: 'Votre compte ne peut pas modifier les éléments de ce projet : le lissage ne propose rien.' });
+    expect(levelingAccess(true, true, 'yes')).toEqual({ can: false, sentence: 'Copie partielle : le lissage ne propose rien.' });
+    expect(levelingAccess(false, false, 'yes')).toEqual({ can: false, sentence: 'Ce projet n’est pas modifiable : le lissage ne propose rien.' });
+    // Droit pas encore lu : rien, et aucune phrase encore.
+    expect(levelingAccess(false, true, undefined)).toEqual({ can: false, sentence: null });
+  });
+  const result = { status: 'ok' as const, before: 1, proposals: [proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10'])], remaining: [], bounded: false };
+  const render = (can: boolean, r = result) =>
+    renderToStaticMarkup(createElement(LevelingProposals, { can, result: r, checked: new Set(['id-A-3']), toggle: () => undefined, busy: false, onApply: () => undefined }));
+  it('sans droit : ni ligne, ni case, ni bouton', () => {
+    const html = render(false);
+    expect(html).toBe('');
+  });
+  it('avec le droit : la ligne, sa case cochée et « Appliquer les propositions cochées »', () => {
+    const html = render(true);
+    expect(html).toContain('data-leveling-item="A-3"');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('Appliquer les propositions cochées');
+  });
+  it('la ligne d’une commencée le dit ; la mention des jours de l’équipe est sur la ligne (élément et suivante)', () => {
+    const p = { ...proposal('A-1', 2, ['2027-03-02', '2027-03-12'], ['2027-03-04', '2027-03-16']), started: true, mention: LEVEL_TEAM_MENTION };
+    const html = render(true, { ...result, proposals: [p] });
+    expect(html).toContain(LEVEL_STARTED_NOTE);
+    expect(html).toContain('Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre compte.');
+    const f = proposal('A-1', 5, ['2027-03-01', '2027-03-03'], ['2027-03-08', '2027-03-10'], [
+      { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' }, mention: LEVEL_TEAM_MENTION },
+    ]);
+    const html2 = render(true, { ...result, proposals: [f] });
+    expect(html2).toContain('A-2 : Calculé sur les jours de l’équipe');
+    expect(render(true)).not.toContain('Calculé sur les jours de l’équipe');
+    expect(render(true)).not.toContain('Déjà commencée');
+  });
+});
+
+describe('mention des jours de l’équipe (m5) : droit `workcal.people`', () => {
+  const calendars = { team: null, people: [{ name: 'Eve', rhythm: null, off: [], worked: [], rhythms: [], account: null }], project: null };
+  it('sans le droit : la mention pour une autre personne sans jours lus ; jamais pour soi, ni pour une personne dont les jours sont lus, ni sans responsable', () => {
+    const read = { calendars, readsPeople: false, me: 'Claire' };
+    expect(levelMentionOf('Dan', read, '2027-03-05')).toBe(LEVEL_TEAM_MENTION);
+    expect(levelMentionOf('Claire', read, '2027-03-05')).toBeNull();
+    expect(levelMentionOf('Eve', read, '2027-03-05')).toBeNull();
+    expect(levelMentionOf(null, read, '2027-03-05')).toBeNull();
+    expect(levelMentionOf('', read, '2027-03-05')).toBeNull();
+  });
+  it('avec le droit : aucune mention', () => {
+    expect(levelMentionOf('Dan', { calendars, readsPeople: true, me: 'Claire' }, '2027-03-05')).toBeNull();
   });
 });
