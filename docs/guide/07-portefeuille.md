@@ -58,7 +58,10 @@ portent sur tous les projets retenus par le filtre du portefeuille (le fichier l
 indicateur sans objet pour la méthode d’un projet est écrit « Sans objet » avec la raison, une valeur absente « — »,
 jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
 valeurs sont recalculées au moment de l’export, sous les droits de votre compte : un projet que vous ne lisez pas n’est
-jamais dans le fichier. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
+jamais dans le fichier. Dans « Détails par projet », la colonne « Dépassement du payé », après « Dépassement », reprend
+la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque, donc
+aussi pour un compte qui ne lit pas tous les éléments du projet (livré sur la branche `claude/bao-8-portefeuille`, pas
+encore intégré ni vérifié sur le produit assemblé ; Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
 « Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
 dossier de l’espace.
 

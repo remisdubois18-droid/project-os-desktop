@@ -21,6 +21,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import { PosError } from '../../src/core/contracts/errors';
+import { ratesReadable, resourcesReadable } from '../../src/core/finance';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -636,6 +637,87 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
       expect(alone).toEqual(r);
     }
   }, 120_000);
+
+  /*
+   * Réserve m1 de 4b (D-273 ; règle des fuites D-267) — enveloppe 8 000 €, comptes qui ne lisent que « Matériel » (coût final
+   * estimé 6 000 €) et « Serveurs » (8 j, Marie) ; trois lectures : aucun taux ; Marie 210 €/j → 1 680 € → 7 680 € (sous
+   * l'enveloppe) ; Marie 355 €/j → 2 840 € → 8 840 € (dépasse de 840 €). Sans le droit des taux, ou sans `resources.project`,
+   * rien ne distingue les trois lectures. Un compte aux deux droits qui ne lit aucune ligne du budget lit le coût de l'élément
+   * qu'il lit, et le budget complet d'un projet sans ligne — jamais 8 840 € ni 19 060 €.
+   */
+  it('non-fuite d’un lecteur partiel (m1, enveloppe 8 000 €) : sans `resources.setRate`, sans `resources.project`, ou avec le droit des taux sans `resources.project` — trois réponses égales, trois classeurs égaux, aucun refus inscrit ; les deux droits sans aucune ligne lue : budget complet d’un projet sans ligne', async () => {
+    const w = await world4b(8000);
+    const READS = [object(w.serveurs.id), object(w.materiel.id)];
+    const BUDGET_ONLY = [group('projects'), capability('finance.budget'), capability('finance.exportBudget')];
+    const accounts = {
+      pia: await w.account('Pia Partielle', { permissions: [group('projects'), group('finance'), group('access'), ...READS] }),
+      noe: await w.account('Noé Sans Ressources', { permissions: [...BUDGET_ONLY, group('access'), ...READS] }),
+      tom: await w.account('Tom Taux Seuls', { permissions: [...BUDGET_ONLY, group('access'), capability('resources.setRate'), ...READS] }),
+      zoe: await w.account('Zoé Sans Ligne', { permissions: [group('projects'), group('finance'), group('access'), capability('resources.setRate'), object(w.serveurs.id)] }),
+    };
+    type Name = keyof typeof accounts;
+    const WITHOUT: Name[] = ['pia', 'noe', 'tom'];
+    /* Contre-épreuve des droits : chaque compte a bien le droit dit, et lui seul. */
+    const rights: Record<string, [boolean, boolean]> = {};
+    for (const name of Object.keys(accounts) as Name[]) {
+      await w.as(accounts[name]);
+      rights[name] = [resourcesReadable(await w.a.call('access.myPermissions', { projectId: w.alpha.id })), ratesReadable(await w.a.call('access.myPermissions'))];
+    }
+    expect(rights).toEqual({ pia: [true, false], noe: [false, false], tom: [false, true], zoe: [true, true] });
+
+    const read: Record<string, { budget: BudgetSummary; sheet: unknown[][] }[]> = {};
+    for (const stage of RATE_STAGES) {
+      await w.setRates(stage);
+      for (const name of Object.keys(accounts) as Name[]) {
+        await w.as(accounts[name]);
+        const before = denials(w.a);
+        const b = await w.a.call('finance.budget', { projectId: w.alpha.id });
+        const sheet = await exported(w);
+        expect(denials(w.a), `${name} : aucun refus inscrit`).toBe(before);
+        (read[name] ??= []).push({ budget: b, sheet });
+      }
+    }
+    /* Lecteurs partiels sans l'un des deux droits : rien ne distingue les trois lectures. */
+    for (const name of WITHOUT) {
+      const [r1, r2, r3] = read[name]!;
+      expect(r2!.budget, name).toEqual(r1!.budget);
+      expect(r3!.budget, name).toEqual(r1!.budget);
+      expect(r2!.sheet, name).toEqual(r1!.sheet);
+      expect(r3!.sheet, name).toEqual(r1!.sheet);
+      for (const r of [r1!, r2!, r3!]) {
+        expect(r.budget.lines.map((l) => l.title), name).toEqual(['Matériel']);
+        expect(r.budget.outlook!.totals.forecast, name).toBe(6000);
+        expectHiddenResources(r.budget);
+        expect('alerts' in r.budget.outlook!.resources!, name).toBe(false);
+        // (« 840 » n'est pas cherché après un point : millisecondes d'une heure.)
+        // Ni budget complet (du compte comme du projet entier), ni alerte, ni dépassement, ni coût, ni taux, ni ligne ou action cachée.
+        const text = norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet));
+        expect(text, name).not.toMatch(/Budget complet au-delà|Alerte du budget complet|(?<!\d)(19 ?060|17 ?100|15 ?000|4 ?060|2 ?100|2 ?840|1 ?680|1 ?220|1 ?060|7 ?680|8 ?840|(?<!\.)840)(?!\d)/);
+        expect(text, name).not.toMatch(/Licences|Recette/);
+        expect(text, name).toContain('Coût des ressources non montré (droit)');
+      }
+    }
+    /* Tous reçoivent le même `outlook.resources`, quel que soit le droit qui manque. */
+    for (const name of WITHOUT) expect(read[name]![2]!.budget.outlook!.resources, name).toEqual(read.pia![0]!.budget.outlook!.resources);
+
+    /* Les deux droits, aucune ligne du budget lue : coût de « Serveurs » seul, budget complet d'un projet sans ligne. */
+    const [z1, z2, z3] = read.zoe!;
+    for (const r of [z1!, z2!, z3!]) expect(r.budget.lines, 'zoe').toEqual([]);
+    const [c1, c2, c3] = read.zoe!.map((r) => r.budget.outlook!.resources!);
+    expect([c1!.status, c1!.complete, 'alerts' in c1!]).toEqual(['no_rate', null, false]);
+    expect([c2!.status, c2!.total!.cost, c2!.complete, c2!.alerts]).toEqual(['shown', 1680, 1680, []]);
+    expect([c3!.status, c3!.total!.cost, c3!.complete, c3!.alerts]).toEqual(['shown', 2840, 2840, []]);
+    expect(norm(c3!.explanations.find((e) => e.key === 'budget_complete')!.text)).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 0 € \+ 2 840 € = 2 840 €\./);
+    const all = norm(JSON.stringify(read.zoe));
+    expect(all).not.toMatch(/Budget complet au-delà|(?<!\d)(19 ?060|17 ?100|15 ?000|4 ?060|2 ?100|1 ?220|1 ?060|7 ?680|8 ?840)(?!\d)/);
+    expect(all).not.toMatch(/Licences|Matériel|Recette/);
+    /* Même réponse et même classeur, à chaque lecture, qu'un projet qui n'aurait aucune ligne (ni l'action cachée), lu par l'administrateur. */
+    await w.as(w.admin.id);
+    for (const it of [w.licences, w.materiel, w.recette]) await w.a.call('items.delete', { id: it.id, rev: (await w.a.call('items.get', { id: it.id })).rev });
+    const alone = await w.a.call('finance.budget', { projectId: w.alpha.id });
+    expect(z3!.budget).toEqual(alone);
+    expect(z3!.sheet).toEqual(await exported(w));
+  }, 240_000);
 });
 
 /** Compte sans le droit (4b) : état `hidden`, aucun montant des ressources ; les totaux des lignes, eux, sont lus. */
