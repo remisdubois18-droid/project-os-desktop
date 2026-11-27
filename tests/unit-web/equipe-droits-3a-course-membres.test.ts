@@ -18,6 +18,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChangeNotice } from '../../src/core/contracts/entities';
+import membersSource from '../../src/renderer/features/access/MembersPage.tsx?raw';
 
 interface Captured {
   fetcher: () => Promise<unknown>;
@@ -128,5 +129,11 @@ describe('course des onglets de « Membres et rôles » (n° 28)', () => {
     expect(journal).toEqual([]);
     expect(guarded).toEqual([]);
     expect(pinned.every((p) => p === 'A')).toBe(true);
+  });
+
+  it('le parent passe à chaque onglet le compte qu’il a lu dans le statut (sans DOM : garde de la source)', () => {
+    const body = membersSource.slice(membersSource.indexOf('export function MembersPage('));
+    expect(body).toMatch(/const account = s \? accountOfStatus\(s\) : undefined;/);
+    for (const tab of ['AccountsTab', 'RolesTab catalog=\\{catalog\\.data\\}', 'AssignmentsTab', 'PreviewTab']) expect(body).toMatch(new RegExp(`<${tab} account=\\{account\\} />`));
   });
 });
