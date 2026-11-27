@@ -28,6 +28,8 @@ export const againToast = (names: readonly [string, string]): string => `La fusi
 /** Compte sans le droit de lire la liste : l'écran s'abstient d'appeler (aucun refus inscrit au Journal) et le dit. */
 export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la liste des personnes.';
 /** Dit sous le champ de renommage : renommer ne pose aucun alias. */
+/** EQUIPE-DROITS 5a (D-274, réponse 10) : le texte du refus du serveur (`people.setAccount`), mot pour mot. */
+export const SELF_LINK_NOTE = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
 export const RENAME_NOTE = 'Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.';
 
 export const proposalText = (p: MergeProposal): string => `« ${p.names[0]} » et « ${p.names[1]} » : écritures voisines (${closeReasonText(p.reason)}).`;

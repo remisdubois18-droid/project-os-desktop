@@ -229,7 +229,12 @@ describe('RES-PERS : en équipe', () => {
     expect(names(await a.call('people.list'))).toEqual([['Sophie Roy', ['S. Roy']]]);
     expect((await a.call('people.list')).people[0]!.accountId).toBe(other.id);
     // Lier une personne sans compte à un compte d'un autre nom : c'est une fusion, confirmée (relance 1, B2) ; elle prend le nom du compte, son ancien nom devient un alias.
+    // EQUIPE-DROITS 5a (D-274, réponse 10) : on ne se relie pas soi-même — le lien au compte de Marc Petit est fait par une autre responsable, Paule.
     const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people.filter((p) => p.name === 'M. Petit');
+    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
+    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: paule.id });
     await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id })).rejects.toMatchObject({ code: 'VALIDATION' });
     const set = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true });
     expect(names(set)).toEqual([['Marc Petit', ['M. Petit']], ['Sophie Roy', ['S. Roy']]]);
