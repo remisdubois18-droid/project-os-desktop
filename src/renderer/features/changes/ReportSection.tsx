@@ -24,7 +24,8 @@ import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, loadReportRights } from './load';
-import { applyReport, reportedTargets, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
+import { budgetReportSetup, planningTraces } from './report-budget';
+import { applyReport, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le délai est positif peut être reportée : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) de ce nombre de jours de travail de sa personne en charge (sinon de l’équipe), puis ses successeurs juste assez, comme dans le Gantt. Rien n’est avancé ; les jalons d’étape ne bougent pas ; l’état de la demande et les références ne changent pas. Un seul « Annuler » remet tout.';
@@ -186,6 +187,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const loading = reported.data === undefined || deps.data === undefined || rights.data === undefined || team.data === undefined || affects === undefined;
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const refOf = (id: string) => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
+  const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
   const open = (change: ChangeRow) =>
     setPreview(
@@ -279,7 +281,8 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
         <ul className="changes-report-list">
           {approved.map((row) => {
             const n = reportDays(true, row.delay);
-            const done = reportedTargets(reported.data, row.id);
+            // Traces du planning seules : une trace vers une ligne budgétaire est celle du report au budget (étape 4).
+            const done = planningTraces(reported.data, row.id, ctx.items, budgetKeys);
             return (
               <li key={row.id} data-report={row.ref}>
                 <span className="ref">{row.ref}</span> {row.title} — {n.ok ? `+${days(n.days)}` : <span className="small muted">{REPORT_REFUSAL[n.status]}</span>}
