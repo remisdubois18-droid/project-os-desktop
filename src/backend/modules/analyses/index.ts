@@ -10,10 +10,14 @@
  * Relance D-264, étape R-1 : `hasProjectData` dit si le projet a des analyses (archivées comprises), pour que l'onglet reste
  * visible sur une méthode qui ne le propose pas (EC-21) ; `validateMethodBlock` contrôle le bloc `modules.analyses` (`{}`
  * seulement, `core/analyses/config.ts`).
+ *
+ * Étape 3 : `analysis.exportPdf` (lecture) imprime un dossier d'opportunité en PDF par le port d'impression du module
+ * (`export-pdf.ts`) ; aucun appel `finance.*`.
  */
 import { validateAnalysesBlock } from '../../../core/analyses/config';
 import type { AnalysesApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { exportOpportunityPdf } from './export-pdf';
 import { analysesMigrations } from './migrations';
 import { AnalysesService } from './service';
 
@@ -26,6 +30,7 @@ function createAnalysesHandlers(ctx: ModuleContext): Handlers<keyof AnalysesApi 
     'analysis.update': (p) => a().update(p.projectId, p.id, p.rev, p.title, p.data),
     'analysis.archive': (p) => a().archive(p.projectId, p.id, p.rev),
     'analysis.restore': (p) => a().restore(p.projectId, p.id, p.rev),
+    'analysis.exportPdf': (p) => exportOpportunityPdf(ctx, p),
   };
 }
 
