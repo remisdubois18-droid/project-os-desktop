@@ -145,4 +145,34 @@ describe('BAO-4 : temps passés, deux postes', () => {
     // B lit le réglage de son poste : « Pas de validation ».
     expect(await b.call('timesheets.reviewSettings', { projectId })).toMatchObject({ mode: 'none' });
   }, 180_000);
+  it('D4 (D-274) : une fusion faite sur A déplace les temps de A seulement — rien au point ni sur B (liste et temps de B inchangés) ; la ligne locale `people.merge` ne garde ni jour, ni quantité, ni note, ni élément', async () => {
+    const { a, b, p, projectId } = await montageTemps();
+    const item = await a.call('items.create', { projectId, typeKey: 'action', title: 'Migration', fields: { charge: 10 } });
+    await settle(a, b);
+    const person = async (x: typeof a, name: string) => (await x.call('people.add', { name })).people.find((q) => q.name === name)!.id;
+    const [claire, hugo] = [await person(a, 'Claire'), await person(a, 'Hugo')];
+    await a.call('timesheets.setFor', { projectId, personId: claire, entries: [{ itemId: item.id, day: MON, quantity: 3.25, note: 'Note Zéphyrin' }] });
+    // B a sa propre liste et ses propres temps (propres au poste).
+    const bruno = await person(b, 'Bruno');
+    await b.call('timesheets.setFor', { projectId, personId: bruno, entries: [{ itemId: item.id, day: TUE, quantity: 1 }] });
+    const onB = () => ({ people: rows(b, 'SELECT id, name FROM people ORDER BY name'), aliases: rows(b, 'SELECT * FROM people_aliases'), entries: rows(b, 'SELECT person_id, day, quantity FROM timesheets_entries') });
+    const before = onB();
+
+    await a.call('people.merge', { keep: 'Hugo', absorb: 'Claire', confirmed: true });
+    expect(rows(a, 'SELECT person_id, day, quantity, note FROM timesheets_entries')).toEqual([{ person_id: hugo, day: MON, quantity: 3.25, note: 'Note Zéphyrin' }]);
+    // La ligne locale de la fusion : ses deux noms (constat D12, inchangé), rien des temps.
+    const merges = rows<{ state: string; reason: string | null; params: string | null }>(a, "SELECT state, reason, params FROM sync_ops WHERE method = 'people.merge'");
+    expect(merges.map((m) => [m.state, m.reason])).toEqual([['local', 'declared']]);
+    expect(JSON.parse(merges[0]!.params!)).toEqual({ keep: 'Hugo', absorb: 'Claire', confirmed: true });
+    for (const secret of [MON, '3.25', 'Zéphyrin', item.id]) expect(merges[0]!.params, secret).not.toContain(secret);
+
+    await settle(a, b);
+    expect(onB()).toEqual(before);
+    expect(before.entries).toEqual([{ person_id: bruno, day: TUE, quantity: 1 }]);
+    expect(count(p, 'timesheets_entries')).toBe(0);
+    expect(count(p, 'people')).toBe(0);
+    expect(count(p, 'people_aliases')).toBe(0);
+    for (const x of [b, p]) expect(rows(x, "SELECT method FROM sync_ops WHERE method LIKE 'people.%' AND method <> 'people.add'")).toEqual([]);
+    expect(rows(p, "SELECT method FROM sync_ops WHERE method LIKE 'people.%'")).toEqual([]);
+  }, 180_000);
 });

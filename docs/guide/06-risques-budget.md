@@ -495,6 +495,11 @@ Après une fusion confirmée :
 - les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
   de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
 - dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
+- les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du même élément et du même jour
+  sont additionnés), avec deux exceptions : dans un projet **clôturé, archivé ou supprimé**, rien n’est réécrit ; et, en équipe, rien ne suit quand la
+  personne gardée est celle de **votre propre compte**. Dans ces deux cas, ces temps restent comptés sans nom, comme ceux d’une personne retirée de la
+  liste. **Défaire la fusion ne les rend pas.** Un responsable d’un seul projet qui tient la liste fusionne pour tout l’espace : les temps suivent
+  aussi dans les projets qu’il ne lit pas, sans que rien lui en soit montré (voir « Temps passés »).
 
 Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
 Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
@@ -684,8 +689,15 @@ différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes
 « Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
 le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
-d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
-liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
+d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
+jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
+sauf dans un projet clôturé, archivé ou supprimé — rien n’y est réécrit, aucun visa n’y bouge, et rouvrir le projet ensuite ne rattrape rien — et, en
+équipe, sauf si la personne gardée est celle du compte qui fusionne : ces temps restent alors comptés sous « personne retirée de la liste », de même
+qu’un temps saisi dans une autre unité le même jour sur le même élément (jamais converti) ; défaire la fusion ne rend pas les temps, la personne ou
+un responsable corrige la grille au besoin ; un compte qui tient la liste peut encore fusionner vers une personne sans compte puis lier son propre
+compte à cette personne, et lire alors ces temps comme les siens (sujet « équipe et droits », non réglé) ; un projet donné à un autre poste (prêt)
+n’est pas traité à part : les temps y suivent comme dans un projet actif ; une personne liée à deux comptes n’est pas reconnue ; les affectations de
+l’onglet « Ressources » suivent une fusion autrement (à la lecture, par le nom), sans ces exceptions ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 
 ## Au tableau de bord
 
