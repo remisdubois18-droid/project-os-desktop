@@ -5630,7 +5630,7 @@ des taux) ; seconde moitié du portefeuille « conforme avec réserves » (aucun
 
 ## Sous-étape 4c-3 — réel daté des pièces, lancement (moment A, ORCH)
 
-Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 ; **en attente** de ses préalables. Arbre lu :
+Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 ; **lancée le 2026-11-27** (préalables tenus dans `c3ccf8624` : 4c-2, BAO-10 étape 4, réserves du portefeuille, C2 ; la session recale les numéros de ligne au début). Arbre lu :
 `claude/orch-sauvegarde`, tête `b379be875` ; numéros de ligne **à recaler au lancement** sur la tête qui contient 4c-2, les réserves du
 portefeuille et l'étape 4 de BAO-10. *(Orchestrateur, moment A, D-274.)*
 
