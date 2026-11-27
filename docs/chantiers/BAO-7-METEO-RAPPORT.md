@@ -1180,3 +1180,56 @@ D'après le moment C (relecture de niveau 3, « conforme avec réserves », aucu
 
 **Mutations** : (r1) avis `access_*` ignoré ; (r2) balisage recopié gardé dans `PortfolioWeather.tsx` (un essai d'identité du rendu
 avec `WeatherTag` le voit) ; (r3) `workspace` ignoré. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+## Journal de la relance 1 des étapes 2 b et 3 (session D-274, 2026-11-27)
+
+Branche `claude/bao-7-meteo-rapport`, partie de la tête de `claude/orch-sauvegarde` à `aec09a30c` (étapes 2 b et 3 intégrées).
+**Machine** : `node_modules` présent (320 paquets), Electron présent (`node_modules/electron/dist`), `build/one` (linux-x64,
+win32-x64) et `build/access` présents, Bubblewrap `/usr/bin/bwrap`. Clone superficiel : `git fetch --deepen=2000 origin
+claude/orch-sauvegarde`, puis base `990da057` lisible (`git cat-file -t` : `commit`). Contrôle des chevauchements
+(`node scripts/controle/check-overlaps.mjs --statique --chantier BAO-7`) au début et à la fin : « aucun chevauchement trouvé ».
+
+- **UC servis** : UC-21 (météo au portefeuille). Aucun UC clos. Aucun droit, aucune méthode, aucun contrat changé.
+- **Fait, point par point** :
+  1. **R1** — `src/renderer/features/portfolio/PortfolioWeather.tsx`, `concernsWeather` : la lecture se relance aussi sur les avis
+     `access_*` et `workspace` (même règle que `features/reports/data.ts`), en plus des avis `report` et `project`. Après un
+     retrait de droit, la météo d'un projet que le serveur ne rend plus disparaît (« — »), même si les rangées affichées restent
+     les mêmes (D-267).
+  2. **R2 (CH-12)** — `WeatherTag` **déplacé** (`git mv`) de `features/reports/Weather.tsx` vers
+     `src/renderer/components/weather-tag.tsx` (passage CH-268 ; seuls changent les chemins d'import du noyau et l'en-tête) ;
+     `features/reports/Weather.tsx` ne fait plus que le réexporter (`ReportsTab.tsx`, `ReportsCockpitCard.tsx` inchangés) ;
+     `PortfolioWeatherCell` emploie `<WeatherTag level={w.weather} />` au lieu du balisage recopié (import `WEATHER_DISPLAY`
+     retiré). Classes CSS et `data-weather` identiques ; CSS `.weather-tag*` resté dans `features/reports/reports.css`.
+  3. **Guide 07** (paragraphe « Météo ») : « 2 000 » dit d'où il vient — « la borne d'une lecture de la météo,
+     `REPORT_PROJECTS_MAX` dans le logiciel » ; le nombre ne change pas.
+- **Fichiers** : `src/renderer/components/weather-tag.tsx` (nouveau, déplacé), `src/renderer/features/reports/Weather.tsx`
+  (réexport), `src/renderer/features/portfolio/PortfolioWeather.tsx`, `docs/guide/07-portefeuille.md`,
+  `tests/unit-web/bao-7-portefeuille-relance1.test.ts` (nouveau, 8 essais), cette fiche. `IndicatorsPanel.tsx`, `src/backend/**`,
+  contrats : non touchés. Essais existants de la pastille (`bao-7-meteo-ecrans`, `bao-7-portefeuille`) non modifiés.
+- **Essai** (sans jsdom : `useQuery` remplacé par un double qui garde la lecture et son filtre d'avis ; l'essai rejoue ce que fait
+  le vrai crochet) : avis `access_assignment`, `access_role`, `workspace` (mêmes rangées) → une nouvelle lecture sur les mêmes
+  projets ; serveur qui ne rend plus le projet A après `access_assignment` → cellule A « — » sans pastille, B garde la sienne ; avis
+  `item` sans relecture, `report` et `project` toujours ; rendu de la cellule = `renderToStaticMarkup(WeatherTag)` pour les trois
+  niveaux ; `Weather.tsx` réexporte le même composant sans le redéfinir ; `PortfolioWeather.tsx` importe `WeatherTag`, contient
+  `<WeatherTag level={w.weather} />`, aucun balisage de pastille ni `WEATHER_DISPLAY`.
+- **Rouge d'abord** : (1) `npx vitest run tests/unit-web/bao-7-portefeuille-relance1.test.ts` : « Error: Cannot find module
+  '/src/renderer/components/weather-tag' », `Tests no tests` ; (2) après le seul déplacement de la pastille : `Tests 5 failed |
+  3 passed (8)` (les trois avis « expected false to be true », la météo retirée encore là « not to contain 'data-weather' », le
+  portefeuille sans import de `WeatherTag`). L'essai d'identité du rendu passait déjà (balisage recopié identique) : c'est la garde de
+  source qui tue r2.
+- **Vert** : même fichier `Tests 8 passed (8)`. Rejeu en un seul vitest de `tests/unit-web/bao-7-*`, `tests/unit/bao-7-*`,
+  `tests/integration/bao-7-*`, `bao8-portefeuille-marque`, `ux-portefeuille-priorites`, `ui-sombre-couleurs`,
+  `ui-sombre-clair-identique`, `cal-charge-pret`, `cal-mots-depart`, `onglets-projet-garde` : `Test Files 23 passed (23)`,
+  `Tests 533 passed (533)`. Essais qui lisent le guide (23 fichiers de `tests/unit*` citant `docs/guide`) : `Test Files 23 passed
+  (23)`, `Tests 271 passed (271)`. `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d’architecture :
+  conformes. ». `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-portefeuille.spec.ts
+  tests/e2e/bao-7-meteo.spec.ts tests/e2e/bao-7-rapport.spec.ts tests/e2e/bao8-portefeuille-marque.spec.ts
+  tests/e2e/bao-16-portefeuille.spec.ts` : `5 passed (26.6s)`.
+- **Mutations tuées (3)** : (r1) `startsWith('access_')` retiré : `Tests 3 failed` ; (r2) balisage recopié remis dans
+  `PortfolioWeather.tsx` (avec `WEATHER_DISPLAY`, sans `WeatherTag`) : `Tests 1 failed` ; (r3) `workspace` retiré : `Tests 1 failed`.
+  Fichier restauré après chacune (`diff` vide avec la copie gardée).
+- **Limites** : la relecture après un changement de droits n'est vérifiée qu'à l'écran par un double du crochet (pas en e2e : aucun
+  parcours ne retire un droit pendant que le portefeuille est ouvert). Suite complète non relancée. Windows non vérifié.
+- **Proposition (cas non écrit)** : le guide nomme la constante `REPORT_PROJECTS_MAX` entre accents graves ; si le guide ne doit
+  nommer aucun identifiant du code, garder seulement « la borne d'une lecture de la météo fixée par le logiciel ».
+- **Demandes / questions** : aucune nouvelle.
