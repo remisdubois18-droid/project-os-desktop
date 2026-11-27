@@ -4,9 +4,9 @@
  * est rendu par les composants de l'application, le texte de l'extension seulement comme texte. Logique pure, utilisée
  * par le courtier (à `ui.render`), par le backend (à chaque lecture) et par l'interface (revalidation avant rendu).
  *
- * Textes : caractères de contrôle (sauf saut de ligne dans un paragraphe), marques et isolats bidirectionnels,
- * séparateurs de ligne et de paragraphe, caractères invisibles de largeur nulle et indicateur d'ordre des octets
- * **refusés** (aucun retrait silencieux) ; forme normalisée NFC exigée (ADRN8-5).
+ * Textes : tout caractère invisible ou trompeur est **refusé** (aucun retrait silencieux), selon la liste unique du noyau
+ * (`hasInvisibleChar`, `src/core/domain/text.ts`) et les précisions de `panelTextProblem` ci-dessous (saut de ligne permis
+ * dans un paragraphe, retour chariot jamais, emoji composés admis) ; forme normalisée NFC exigée (ADRN8-5).
  */
 import { z } from 'zod';
 import { firstInvisibleChar } from '../domain/text';

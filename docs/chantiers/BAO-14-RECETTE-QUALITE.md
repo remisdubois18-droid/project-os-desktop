@@ -781,7 +781,7 @@ UC-16 et UC-11 : compteurs inchangés, désormais calculés par la règle commun
    `decisionFor('documents.generate', projet)` rend « oui » (« partiel » le cache) et si le projet s'écrit ; le droit n'est lu que si
    les deux autres conditions tiennent. Au clic, `openProcesVerbal` : `documents.listTemplates` puis `documents.getTemplate` du modèle
    proposé, par `callIfAllowed` ; `generateDocument(pvDialogProps(…))` avec les listes calculées sur `ctx.items` (ce que le compte lit,
-   D-267). Lecture refusée ou en échec : une phrase (`role="alert"`), la fenêtre ne s'ouvre pas. Aucun rôle ni droit changé.
+   D-267). Lecture refusée (droit de lire les modèles non acquis) : la fenêtre s'ouvre sans modèle imposé, avec les listes restreintes ; lecture en échec : une phrase (`role="alert"`), la fenêtre ne s'ouvre pas *(rectifié par l'orchestrateur à l'intégration, relecture du moment C, mineur 1)*. Aucun rôle ni droit changé.
 4. **M1 (CH-12)** — fait. `campaigns.ts` exporte `campaignMembership(def, config, items)` → `(campagneId) => { executions, tests,
    anomalies, reserves }` (tri fait une fois), `refField` et `byRef` ; `qualityOverview` et `campaignRestriction` l'appellent ;
    `traceability.ts` reprend `refField` et `byRef` (ses deux copies retirées) : `ref` et le tri ne sont écrits qu'une fois.
@@ -840,3 +840,13 @@ non numérique : 5 en échec (égalité, ordre, portée, garde) ; (p4) `generate
 
 **Points ouverts** : M5 (après BAO-13 étape 2) ; les deux propositions ci-dessus (copie partielle sans `generateDocument` ; réserves
 sans champ de campagne → liste vide) à confirmer au moment C ; demande 7 déjà acceptée.
+
+## Relance 1 de l'étape 4 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 1) : « conforme avec réserves », aucune fuite, aucun procès-verbal validé à la place d'un humain ;
+  mutations p1 à p4 tuées ; 101 essais `bao14-*` rejoués verts.
+- Mineur 1 : phrase du journal rectifiée (une lecture refusée ouvre la fenêtre sans modèle imposé). Mineur 2 (garde de source par
+  chaînes) : limite connue, la relecture reste nécessaire.
+- Cas rares confirmés au plus prudent : aucune génération depuis une copie partielle (`generateDocument` absent) ; réserves sans champ
+  de campagne : liste vide dans le procès-verbal, jamais toutes les réserves du projet.
+- M5 attend BAO-13 étape 2. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

@@ -2434,3 +2434,13 @@ valeur reçue est gardée telle quelle. *(Orchestrateur, moment A, D-274.)*
 **Question au propriétaire** : aucune. Les choix visibles découlent de D-267 et des décisions Q1 et Q2 de la coordination ci-dessus.
 Les autres sont techniques et pris dans le sens prudent : rien n'est refusé de ce qui est déjà gardé ou reçu, rien n'est caché de ce
 qui est déjà déposé. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-27 — lot G, relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 3 tenu par Opus 5.5) : « conforme avec réserves », aucune fuite, aucune liste locale, mutations M1 à M5
+  tuées ; 28, 71, 215 et 101 essais rejoués verts.
+- **BAO-16-D14 accordée** et faite à l'intégration : le commentaire de tête de `src/core/extensions/panel.ts` renvoie à la liste unique
+  (`hasInvisibleChar`) et à `panelTextProblem`.
+- m1 : le guide 11 dit aussi que la valeur tapée dans un champ texte d'un panneau suit la même règle. m2 : `docs/guide/11-extensions.md`
+  acté (demandé par la section du lot). m3 (lettres hors du plan de base dans `safeName`) : sans changement, l'identifiant ASCII reste
+  affiché. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
