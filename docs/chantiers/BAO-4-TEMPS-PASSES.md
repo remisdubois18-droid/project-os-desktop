@@ -2906,3 +2906,14 @@ La méthode du service est nouvelle chez BAO-4. Elle réutilise `valueActuals` e
 - personne fusionnée : temps rattachés à la personne gardée ;
 - sans module : `NO_VALUED_SOURCE`.
 - La somme des `byItem` est égale à `valueActuals(...).total.cost` sur le même jeu (essai d'égalité).
+
+## Source S1 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante : « conforme avec réserves », aucun bloquant, aucune fuite ; mutations tuées sauf deux (m1, m2).
+- **S1-D1 accordée** avec un ajustement : le lecteur des taux de BAO-5 rend aussi la résolution des personnes de BAO-5
+  (`personIdResolver`), il est inscrit dans `onSessionOpen`, ne contrôle aucun droit, n'est exposé par aucune méthode ni aucun écran et
+  rend `null` en cas d'erreur. Préalable de BAO-24 étape 2a. Tant qu'il manque, la source rend toujours `null` dans le produit assemblé.
+- S1-D2 fait (ligne du registre corrigée) ; S1-D3 : numéros exacts sur la tête.
+- À reprendre avec S1-D1 : essai « personne retirée = aucun taux » (m1), essai « projet à la corbeille → `null` » (m2), arrondi par jour
+  à connaître de BAO-24 (m3 : sommer les jours ou accepter un écart au centime), m4 réglé par la résolution de BAO-5.
+- (b) à (e) : choix prudents de la session gardés. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

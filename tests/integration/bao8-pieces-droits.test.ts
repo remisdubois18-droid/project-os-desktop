@@ -113,14 +113,12 @@ const ROLES = {
   sansSecrete: (w: World) => [group('projects'), group('finance'), ...objects(w.licences, w.materiel, w.ids.commande, w.ids.ouverte, w.commandeMateriel)],
   /** Lecteur partiel : la ligne « Licences » et la facture ouverte seulement. */
   partiel: (w: World) => [group('projects'), group('finance'), ...objects(w.licences, w.ids.ouverte)],
-  /**
-   * Lit chaque ligne et chaque pièce (une à une), mais pas « Lire les marchés et achats » (`procurement.summary`). Lectures par
-   * objet : un lecteur sans condition de tout l'espace sort du filtre des vues de modules avant `budgetOfReadLines` (limite
-   * écrite au journal de la fiche, demande au coordinateur).
-   */
+  /** Lit chaque ligne et chaque pièce (une à une), mais pas « Lire les marchés et achats » (`procurement.summary`). */
   sansAchats: (w: World) => [group('projects'), capability('finance.budget'), capability('finance.exportBudget'), ...objects(w.licences, w.materiel, w.ids.commande, w.ids.secrete, w.ids.ouverte, w.commandeMateriel)],
   /** Lecteur complet, non administrateur. */
   complet: () => [group('projects'), group('items'), group('finance')],
+  /** BAO-8-D28 : lit tout l'espace (groupe des éléments) et le budget, mais pas « Lire les marchés et achats ». */
+  toutSansAchats: () => [group('projects'), group('items'), capability('finance.budget'), capability('finance.exportBudget')],
 } satisfies Record<string, (w: World) => AccessPermission[]>;
 
 const budget = (w: World): Promise<BudgetSummary> => w.app.call('finance.budget', { projectId: w.projectId });
@@ -317,6 +315,25 @@ describe('BAO-8 4c-3 — `finance.budget` et son export : pièces lues seulement
       ['Non réparti', 0, 10000, 0, 0],
       ['Année non connue', 1, 0, 6000, 3000],
     ]);
+    expect(full.stable(a)).toBe(bare.stable(b));
+    expectNothingOf(full.stable(a), SECRET);
+    const [fa, fb] = [await exported(full), await exported(bare)];
+    expect(fa[0]).toBe(fb[0]);
+    expect(fa[1]).toBe(fb[1]);
+    for (const text of fa) expectNothingOf(text, SECRET);
+    expect(denials(full)).toBe(before);
+  }, 180_000);
+
+  it('lecteur de tout l’espace sans « Lire les marchés et achats » (BAO-8-D28) : aucune pièce, comme dans le projet sans aucune pièce', async () => {
+    const full = await world(ALL);
+    const bare = await world([]);
+    await member(full, 'Paul', ROLES.toutSansAchats());
+    await member(bare, 'Paul', ROLES.toutSansAchats());
+    const before = denials(full);
+    const a = await budget(full);
+    const b = await budget(bare);
+    expect(sourceIds(a)).toEqual([]);
+    expect(line(a, 'Licences').linked).toBeUndefined();
     expect(full.stable(a)).toBe(bare.stable(b));
     expectNothingOf(full.stable(a), SECRET);
     const [fa, fb] = [await exported(full), await exported(bare)];

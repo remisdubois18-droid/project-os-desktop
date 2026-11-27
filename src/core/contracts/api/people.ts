@@ -82,6 +82,7 @@ export const peopleParams = {
    *   `confirmed: true` exigé ; sans lui, rien n'est écrit.
    * - Délier (`null`) : le lien seul est retiré ; avec `restoreName` (une autre écriture de la personne), la personne reprend ce nom,
    *   cette écriture cesse d'être un alias et le nom quitté n'en devient pas un — ce que le lien avait fait est défait.
+   * - En équipe, relier une personne au compte de l'appelant est refusé (`FORBIDDEN`, D-274 réponse 10) ; délier reste permis.
    */
   'people.setAccount': z.strictObject({
     id: idSchema,

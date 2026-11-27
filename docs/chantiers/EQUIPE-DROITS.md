@@ -393,7 +393,7 @@ gardée). *(Orchestrateur, moment A, D-274.)*
 - G-Q3 : faut-il des profils tout faits (anciens « neuf modèles ») ? Recommandé : non, deux raccourcis et « copier les droits de ».
 - G-Q4 : la fiche du projet est-elle toujours visible d'un accès personnalisé ? Recommandé : oui.
 
-- **Q-5a-1 (ouverte) — fusionner un nom dans sa propre personne.** Constat vérifié (sonde jetable, retirée après usage) : Marc, Contributeur de
+- **Q-5a-1 (tranchée par la coordination, D-274, par analogie avec la réponse 10 ; réversible) — fusionner un nom dans sa propre personne.** Décision : en équipe, une fusion dont la personne gardée est (ou devient) celle du compte qui fusionne est refusée (`FORBIDDEN`) ; un autre chef de projet ou l'administrateur la confirme. Passage à venir (étape 5b) sur `people/**` et les essais 8 a et 8 b de `bao4-fusion.test.ts`, avec l'accord du titulaire BAO-4. Constat d'origine : Constat vérifié (sonde jetable, retirée après usage) : Marc, Contributeur de
   Beta, dont la personne « Marc » est liée à son compte, fusionne « Claire » dans « Marc ». Ses temps et ses notes ne suivent pas (garde
   `ownPerson` de BAO-4 D4, essayée ici). Mais l'alias « Claire » fait de Marc la personne **en charge** des éléments dont le champ de ressource
   dit « Claire » : dans Beta, il reçoit « réestimer » (`canReestimate` passe de faux à vrai) et « son prévu » (`minePlanned` : 10) sur un élément
@@ -620,3 +620,7 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   - **Limites** : aucun e2e ne parcourt le choix « Compte lié à … » à l'écran (le rendu est prouvé par `react-dom/server`, la règle par le
     serveur) ; reste de la fusion vers sa propre personne (Q-5a-1) ; le commentaire du contrat ne dit pas encore le refus (C-5a-1) ; rien
     n'est intégré au produit assemblé. *(EQUIPE-DROITS, étape 5a.)*
+- 2026-11-27 — **étape 5a, relecture et intégration** (moment C, niveau 3 tenu par Opus 5.5) : « conforme avec réserves », aucune fuite,
+  mutations tuées. C-5a-1 fait (commentaire de `people.setAccount` dans le contrat) ; C-5a-2 connu du titulaire BAO-4 par la fiche ; C-5a-3 :
+  `FICHIER_HORS_ATTRIBUTION` reste un point « à examiner », comme les autres passages nommés de cette fiche (CH-269). Commentaire orphelin
+  de `people-messages.ts` remis à sa place. Q-5a-1 tranchée (voir plus haut). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
