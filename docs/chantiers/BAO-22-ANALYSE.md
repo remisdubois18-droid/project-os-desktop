@@ -972,6 +972,21 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
   `src/core/analyses/` et `src/renderer/features/analyses/`, et un appel (plus l'import) dans `IshikawaContent.tsx` et
   `DecisionMatrixContent.tsx` (CH-257). Jamais en même temps que vous. *(Orchestrateur, moment A, D-274.)*
 
+### 2026-11-27 — étape 3, journal écrit par la coordination (moment C, D-274)
+
+La session n'a pas écrit son journal dans la fiche (branche `claude/bao-22-analyse`, tête `733795e5b`, quatre commits). La coordination le
+reconstitue d'après les commits et la relecture indépendante de niveau 3 (« conforme avec réserves », aucun bloquant). *(Orchestrateur, moment C, D-274.)*
+- **Fait** : sorte `opportunity` (schéma strict, bornes en français) ; calcul pur `roi.ts` en centimes ; `analysis.exportPdf`
+  (destination contrôlée avant toute lecture, A4 portrait, contrôle `%PDF-`) ; une ligne au catalogue dans le bloc BAO-22, même règle
+  que `analysis.get` ; bouton par `permissionFor` ; guide 06 (trois blocs sous « Analyses du projet »). *(Orchestrateur, moment C, D-274.)*
+- **Rejoué par la relecture** : typecheck, frontières et chevauchements conformes ; 6 fichiers, 80 essais ; 6 voisins, 50 essais ;
+  mutations m2 à m6 tuées (m1 non rejouée). L'e2e `bao22-dossier.spec.ts` n'a aucune preuve écrite : il est joué par la vérification
+  complète de l'intégration. *(Orchestrateur, moment C, D-274.)*
+- **Choix de la session dits au guide** (propositions, réversibles) : montant de 0 à 1 000 000 000 au centime, devise de 10 signes ;
+  délai « sans objet » quand investissement et coûts sont nuls. *(Orchestrateur, moment C, D-274.)*
+- **Mineurs pour une relance** : `OPPORTUNITY_MATRIX_AID` (`opportunity-print.ts` l. 37) recopie la phrase de l'écran de la matrice
+  au lieu de l'importer (CH-12) ; contrôle « le chemin est un dossier » avant `prepareExportTarget` à comparer à `budget-export.ts`. *(Orchestrateur, moment C, D-274.)*
+
 ## Étape 3, lancement (moment A, ORCH)
 
 **Constat vérifié** (tête `b379be875`, lecture seule)

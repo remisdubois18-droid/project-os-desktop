@@ -195,7 +195,7 @@ export interface ProcurementPieceRow {
   amount: number | null;
   date: string | null;
   /** Facture : date de paiement (`paymentDateField`, AAAA-MM-JJ) ; `null` si vide, illisible, non désignée, ou pour une autre nature. */
-  paidDate?: string | null;
+  paidDate: string | null;
   /** Marché lié (retenu) ; null si aucun, supprimé ou d'un type hors du bloc. */
   contractId: string | null;
   /** Ligne budgétaire liée (retenue) ; null sinon. */
@@ -263,9 +263,9 @@ export interface ProcurementFeedSource {
   kind: Exclude<PieceKind, 'quote'>;
   amount: number;
   /** Date de la pièce (`dateField`, AAAA-MM-JJ) ; `null` sans date lisible. Pour une commande, elle donne l'année de son commandé. */
-  date?: string | null;
+  date: string | null;
   /** Facture : date de paiement ; `null` : pas encore payée, ou type sans `paymentDateField`. Toujours `null` pour une commande. */
-  paidDate?: string | null;
+  paidDate: string | null;
 }
 
 export interface ProcurementFeedLine {
@@ -276,12 +276,12 @@ export interface ProcurementFeedLine {
   /** Somme des factures non annulées liées. */
   actual: number;
   /** Somme des factures non annulées liées qui ont une date de paiement (« dont payé ») ; 0 si aucune. */
-  paid?: number;
+  paid: number;
   /**
    * Factures non annulées liées d'un type qui ne désigne pas `paymentDateField` : on ne sait pas si elles sont payées. Égal au nombre
    * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
    */
-  paidUnknownCount?: number;
+  paidUnknownCount: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;

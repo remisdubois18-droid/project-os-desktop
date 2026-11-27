@@ -157,11 +157,13 @@ describe('partie 11 — raccord des pièces (D-271, réponse 10 ; CH-229)', () =
     return procurementBudgetFeed(def, resolveProcurementConfig(def), items).lines[0]!;
   };
 
-  it('« Commandé selon les pièces » et « facturé selon les pièces : 1 500 € (…), dont payé : non connu » ; montant compté inchangé', () => {
+  // CH-254 (D-274, moment C de BAO-10 étape 4, alignement de la coordination) : la méthode d'exemple désigne maintenant la date de paiement des
+  // factures ; aucune des deux factures n'en a, donc « dont payé : 0 € » (et non plus « non connu », réservé à un type sans ce champ).
+  it('« Commandé selon les pièces » et « facturé selon les pièces : 1 500 € (…), dont payé : 0 € » ; montant compté inchangé', () => {
     const line = run('€');
     expect(line.explanation).toContain('Commandé selon les pièces : 2 commandes non annulées liées');
-    expect(line.explanation).toMatch(/facturé selon les pièces : 1\s500 € \(2 factures non annulées liées\), dont payé : non connu/);
-    expect(line.explanation).not.toMatch(/réalisé selon|payé selon|payé : \d/);
+    expect(line.explanation).toMatch(/facturé selon les pièces : 1\s500 € \(2 factures non annulées liées\), dont payé : 0 €/);
+    expect(line.explanation).not.toMatch(/réalisé selon|payé selon/);
     expect(line.actual).toBe(1500);
     expect(run('EUR').explanation).toMatch(/1\s500 EUR \(2 factures/);
   });
