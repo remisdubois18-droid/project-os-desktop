@@ -866,6 +866,28 @@ débordent pas de la ligne. Un total qui mêle plusieurs lignes (charge, portefe
 place pour un lecteur partiel (`filterModuleView`, `service.ts` l. 1722 ; `filterPortfolioOverview`, l. 2353) ; G1b les rejoue
 avec un compte à grille (essais existants `acces-fuites-*`, `coord-d268-*`, `t7-*-lecture-partielle`, `t11-*-lecture-partielle`).
 
+**Recalage de la tranche G1a (2026-11-27, tête `a851eeaa8`)** [V pour les comptes ; le classement fait foi dans
+`src/core/access/domains.ts`, `GRID_CAPABILITY_PLACES`, et dans l'instantané de `tests/unit/equipe-droits-g1a-compilation.test.ts`] :
+- **675 capacités** (666 au moment de G-0) : 279 hors grille **par règle** (95 toujours permises, 116 d'administration, 68 à
+  cible espace sans `anyScope`) et **396 classées une à une** : 339 sur une ligne ou une famille (E : 71 ; L : 3 ; K : 3 ;
+  capacités nommées des lignes : 262), **15 au socle** (41 au § 3.3 : le socle ne garde qu'une lecture qui ne rend aucune
+  donnée d'un sujet — projets, méthodes, modèles, convertisseurs ; les autres lectures à `anyScope` vont sur une ligne ou hors
+  grille) et **42 hors grille nommées** (12 au § 3.3 : s'y ajoutent `resources.person`, `people.*`, `search.run`, le
+  portefeuille, les réglages de la synchronisation et du compte Microsoft 365 du poste, `methods.archivedDrafts`,
+  `report.latestByProject`, les fichiers de sondage reçus, les extensions).
+- Visa d'un document (`docReview.*`, à la tête depuis G-0) : lectures sur Voir, écritures sur Valider de `documents` (décision
+  de la coordination, moment A).
+- Les exports d'une vue, d'un tableau en colonnes, de la frise et du tableau de bord passent dans la famille E (ils mêlent les
+  éléments de toutes les lignes) ; `recordingShares.publishProposals` et `providers.localEngine` vont sur `ia` et
+  `enregistrements`.
+- **Resserrement niveau par niveau** [P, G1a] : la famille E d'un niveau est compilée sur le projet dès que les dix lignes
+  d'éléments sont **au moins** à ce niveau (toutes au même niveau : la règle 6 ci-dessus) ; sinon type par type. Sans cela,
+  monter une seule ligne au-dessus des autres retirerait les capacités E sans type (`board.get`…) et « chaque niveau compile
+  le précédent » serait faux. Ce n'est jamais plus que type par type sur des lignes toutes ouvertes à ce niveau.
+- Capacité nommée d'une ligne d'éléments à cible d'élément ou mêlée (entité, chemin) : seulement sur les types de cette
+  ligne ; capacité nommée d'une ligne de module à cible d'élément seule : seulement sur les types que la grille ouvre (lire :
+  Voir ; écrire : Modifier) ; ligne d'éléments sans type dans la méthode : rien.
+
 ### 3.4 Ce que la grille ne fait pas en v1 (ancien § 2.2.7, recalé) [P]
 
 - **IA sur une partie d'un projet** [D REV-DR-9] : `providers.*` et l'extraction sur un projet restent refusés au compte qui ne voit
