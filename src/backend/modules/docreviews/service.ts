@@ -17,7 +17,8 @@
  * seul circuit ouvert par document, motif, cause, source et bornes des textes. Rien n'est calculé d'après l'état du poste qui rejoue.
  *
  * Données des événements (forme fixée ; règle des fuites, D-267) : référence et titre du document, identifiant du circuit, version,
- * relecteur(s), visa, motif, cause, source. **Aucun autre élément n'y est cité** : le filtre de l'historique rendrait sinon
+ * relecteur(s), visa, motif, cause, source, et un résumé en français (`summary`, comme les commentaires : la fiche de l'élément
+ * montre cette ligne au lieu d'une clé technique). **Aucun autre élément n'y est cité** : le filtre de l'historique rendrait sinon
  * l'événement neutre pour un lecteur partiel, ou exigerait la lecture de tout le projet.
  */
 import { PosError } from '../../../core/contracts/errors';
@@ -36,6 +37,7 @@ import {
   homonymMessage,
   isActiveAccountName,
   normalizeReviewText,
+  reviewEventSummary,
   type CircuitFacts,
   type CircuitState,
   type ReviewAccount,
@@ -212,14 +214,14 @@ export class DocReviewService {
     };
   }
 
-  private record(d: { item: Item; project: Project }, action: string, c: Pick<CircuitRow, 'id' | 'version'>, more: Record<string, unknown> = {}): void {
+  private record(d: { item: Item; project: Project }, action: string, c: Pick<CircuitRow, 'id' | 'version'>, summary: string, more: Record<string, unknown> = {}): void {
     this.s.record({
       projectId: d.project.id,
       entityKind: 'document_review',
       // L'élément document, jamais le circuit : le filtre de l'historique décide par la lecture de cet élément.
       entityId: d.item.id,
       action: `docReview.${action}`,
-      data: { ref: d.item.ref, title: d.item.title, circuitId: c.id, version: Number(c.version), ...more },
+      data: { ref: d.item.ref, title: d.item.title, summary, circuitId: c.id, version: Number(c.version), ...more },
     });
   }
 
@@ -263,7 +265,10 @@ export class DocReviewService {
           this.s.newEntityId(), id, d.project.id, position, r.accountId, r.name,
         );
       });
-      this.record(d, 'opened', { id, version: input.version }, { ...(dueOn === null ? {} : { dueOn }), reviewers: reviewers.map((r) => ({ accountId: r.accountId, name: r.name })) });
+      this.record(d, 'opened', { id, version: input.version }, reviewEventSummary({ action: 'opened', version: input.version, reviewers: reviewers.length, dueOn }), {
+        ...(dueOn === null ? {} : { dueOn }),
+        reviewers: reviewers.map((r) => ({ accountId: r.accountId, name: r.name })),
+      });
       return this.thread(d.item.id);
     });
   }
@@ -300,7 +305,8 @@ export class DocReviewService {
       this.pass(guardGive(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
       const reason = this.reasonOf(input.verdict, input.reason);
       this.write(reviewer, input.verdict, reason, false, null, null);
-      this.record(d, 'visaGiven', circuit, this.visaData(reviewer, input.verdict, reason, false, null));
+      const summary = reviewEventSummary({ action: 'visaGiven', version: Number(circuit.version), name: reviewer.reviewer_name, verdict: input.verdict, reason, source: null });
+      this.record(d, 'visaGiven', circuit, summary, this.visaData(reviewer, input.verdict, reason, false, null));
       return this.thread(d.item.id);
     });
   }
@@ -319,7 +325,8 @@ export class DocReviewService {
       }
       const reason = this.reasonOf(input.verdict, input.reason);
       this.write(reviewer, input.verdict, reason, true, source, null);
-      this.record(d, 'visaInscribed', circuit, this.visaData(reviewer, input.verdict, reason, true, source));
+      const summary = reviewEventSummary({ action: 'visaInscribed', version: Number(circuit.version), name: reviewer.reviewer_name, verdict: input.verdict, reason, source });
+      this.record(d, 'visaInscribed', circuit, summary, this.visaData(reviewer, input.verdict, reason, true, source));
       return this.thread(d.item.id);
     });
   }
@@ -343,7 +350,8 @@ export class DocReviewService {
         throw new PosError('VALIDATION', 'Rien n’est changé : le visa et son motif sont ceux déjà en place.');
       }
       this.write(reviewer, input.verdict, reason, inscribed, source, cause);
-      this.record(d, 'visaChanged', circuit, {
+      const summary = reviewEventSummary({ action: 'visaChanged', version: Number(circuit.version), name: reviewer.reviewer_name, inscribed, before: reviewer.verdict, verdict: input.verdict, reason, cause, source });
+      this.record(d, 'visaChanged', circuit, summary, {
         ...this.visaData(reviewer, input.verdict, reason, inscribed, source),
         // L'ancien visa, pour une trace en cas de désaccord ; l'auteur et la date sont ceux de l'événement.
         before: { verdict: reviewer.verdict, ...(reviewer.reason === null ? {} : { reason: reviewer.reason }) },
@@ -359,7 +367,7 @@ export class DocReviewService {
       const d = this.writable(circuit.document_id);
       this.pass(guardEnd(circuitFacts(circuit)));
       this.s.db.run('UPDATE doc_review_circuits SET state = ?, ended_by_actor_id = ?, ended_at = ?, rev = rev + 1 WHERE id = ?', state, this.s.actor.id, this.s.now(), circuit.id);
-      this.record(d, state, circuit);
+      this.record(d, state, circuit, reviewEventSummary({ action: state, version: Number(circuit.version) }));
       return this.thread(d.item.id);
     });
   }

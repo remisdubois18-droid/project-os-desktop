@@ -20,6 +20,7 @@ import {
   guardEnd,
   guardGive,
   guardInscribe,
+  reviewEventSummary,
   versionNotice,
   visaLine,
   type ReviewAccount,
@@ -215,6 +216,27 @@ describe('version', () => {
     expect(versionNotice(2, 2)).toBeNull();
     expect(versionNotice(2, 3)).toBe('Ces visas portent sur la version 2 ; la version 3 n’est pas visée.');
     expect(versionNotice(2, null)).toBeNull();
+  });
+});
+
+describe('résumé d’un événement de visa (ligne lisible de l’historique de l’élément, sans clé technique)', () => {
+  it('ouverture, visa posé, visa reçu inscrit, fin de circuit', () => {
+    expect(reviewEventSummary({ action: 'opened', version: 2, reviewers: 3, dueOn: '2027-03-12' })).toBe('Circuit de visa ouvert sur la version 2 : 3 relecteurs, visas souhaités pour le 12/03/2027');
+    expect(reviewEventSummary({ action: 'opened', version: 1, reviewers: 1, dueOn: null })).toBe('Circuit de visa ouvert sur la version 1 : 1 relecteur');
+    expect(reviewEventSummary({ action: 'visaGiven', version: 2, name: 'Lucie', verdict: 'favorable', reason: null, source: null })).toBe('Visa posé (version 2) : Favorable');
+    expect(reviewEventSummary({ action: 'visaGiven', version: 2, name: 'Lucie', verdict: 'unfavorable', reason: 'Budget absent', source: null })).toBe('Visa posé (version 2) : Défavorable — motif : Budget absent');
+    expect(reviewEventSummary({ action: 'visaInscribed', version: 2, name: 'Maître Durand', verdict: 'favorable', reason: null, source: 'courriel du 3 mars' })).toBe('Visa reçu de Maître Durand inscrit (version 2) : Favorable — source : courriel du 3 mars');
+    expect(reviewEventSummary({ action: 'closed', version: 2 })).toBe('Circuit de visa clos (version 2)');
+    expect(reviewEventSummary({ action: 'withdrawn', version: 2 })).toBe('Circuit de visa retiré (version 2)');
+  });
+
+  it('changement : l’ancien visa, le nouveau et la cause sont dans la ligne', () => {
+    expect(reviewEventSummary({ action: 'visaChanged', version: 2, name: 'Lucie', inscribed: false, before: 'unfavorable', verdict: 'favorable', reason: null, cause: 'Budget ajouté', source: null })).toBe(
+      'Visa changé (version 2) : Défavorable → Favorable — cause : Budget ajouté',
+    );
+    expect(reviewEventSummary({ action: 'visaChanged', version: 2, name: 'Maître Durand', inscribed: true, before: 'favorable', verdict: 'favorable_with_reserves', reason: 'Clause 4', cause: 'Second courriel', source: 'courriel du 9 mars' })).toBe(
+      'Visa reçu de Maître Durand changé (version 2) : Favorable → Favorable avec réserves — motif : Clause 4 — cause : Second courriel — source : courriel du 9 mars',
+    );
   });
 });
 

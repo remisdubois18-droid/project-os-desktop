@@ -250,6 +250,36 @@ export function visaLine(v: VisaLineInput): string {
   return `${head}, ${who} le ${v.date}, source : ${v.source ?? 'non dite'}`;
 }
 
+/** Fait d'un événement du circuit, pour son résumé. */
+export type ReviewEventFacts =
+  | { action: 'opened'; version: number; reviewers: number; dueOn: string | null }
+  | { action: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null }
+  | { action: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null }
+  | { action: 'closed' | 'withdrawn'; version: number };
+
+/**
+ * Résumé en français d'un événement du circuit (`data.summary`) : la ligne que montre l'historique de la fiche de l'élément, sans
+ * clé technique. L'auteur et la date sont ceux de l'événement. Un changement dit l'ancien visa, le nouveau et la cause. Le nom du
+ * relecteur n'y est écrit que pour un visa reçu (l'auteur de l'événement n'est alors pas le relecteur). Aucun identifiant.
+ */
+export function reviewEventSummary(e: ReviewEventFacts): string {
+  const on = `(version ${e.version})`;
+  switch (e.action) {
+    case 'opened':
+      return `Circuit de visa ouvert sur la version ${e.version} : ${plural(e.reviewers, 'relecteur', 'relecteurs')}${e.dueOn ? `, visas souhaités pour le ${e.dueOn.split('-').reverse().join('/')}` : ''}`;
+    case 'visaGiven':
+      return `Visa posé ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}`;
+    case 'visaInscribed':
+      return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}`;
+    case 'visaChanged':
+      return `Visa ${e.inscribed ? `reçu de ${e.name} ` : ''}changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.inscribed && e.source ? ` — source : ${e.source}` : ''}`;
+    case 'closed':
+      return `Circuit de visa clos ${on}`;
+    case 'withdrawn':
+      return `Circuit de visa retiré ${on}`;
+  }
+}
+
 /** Limite dite à l'écran et au guide sur un poste seul. */
 export const SOLO_LIMIT_MESSAGE =
   'Sur un poste seul, aucun relecteur n’a de compte : chaque visa est un visa reçu, inscrit sous le profil de ce poste avec sa source. Le logiciel ne peut pas prouver que le relecteur a lui-même donné son visa.';

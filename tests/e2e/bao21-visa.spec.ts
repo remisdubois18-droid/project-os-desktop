@@ -174,6 +174,11 @@ test('visas : ouvrir un circuit, inscrire un visa reçu, viser, changer avec cau
   await page.keyboard.press('Escape');
   dialog = await openDocumentSheet(page);
   panel = dialog.getByTestId('visa-panel');
+  // L'historique de la fiche montre chaque geste en clair, avec l'ancien visa, le nouveau et la cause (aucune clé technique).
+  const history = dialog.locator('.history-list');
+  await expect(history).toContainText('Visa changé (version 1) : Favorable avec réserves → Favorable — cause : Précision reçue par courriel');
+  await expect(history).toContainText('Visa reçu de Maître Durand inscrit (version 1) : Défavorable — motif : Clause 4 refusée — source : courriel du 3 mars');
+  await expect(history).not.toContainText('docReview.');
   await panel.getByTestId('visa-close').click();
   await expect(panel.getByTestId('visa-end-confirm')).toContainText('Le document ne change pas d’état');
   await panel.getByTestId('visa-end-submit').click();
