@@ -348,6 +348,12 @@ export interface GenerationReport {
     values: { key: string; label: string; kind: 'field' | 'slot' }[];
     source?: { projectId: string; documentId: string };
   };
+  /**
+   * Génération restreinte (BAO-14 étape 4, UC-25, additif) : pour chaque type restreint par `restrictLists`, son libellé et le
+   * **nombre** d'éléments écrits dans les listes de ce type. Jamais un identifiant, un titre ni une référence : les identifiants
+   * retenus sont rangés par le serveur sous une clé interne de la version, retirée de toute réponse. Absent sans restriction.
+   */
+  restricted?: { typeKey: string; label: string; rows: number }[];
 }
 
 export interface DocumentVersion {
@@ -1091,6 +1097,22 @@ export const documentsParams = {
         fields: z.array(z.string().regex(KEY_PATTERN).max(120)).max(200).optional(),
         slots: z.array(slotName).max(200).optional(),
       })
+      .optional(),
+    /**
+     * Restriction des listes (BAO-14 étape 4, UC-25 : procès-verbal d'une campagne). Chaque liste du modèle qui porte un type
+     * donné ne garde que ces identifiants, parmi les éléments vivants de ce type du projet, dans l'ordre des références ; un
+     * identifiant inconnu, d'un autre type, d'un autre projet ou supprimé est ignoré sans le dire ; une liste vide d'un type
+     * (rôle sans élément) ou zéro ligne restante : liste vide, dite au compte rendu (`restricted`). Au plus 20 types, aucun en
+     * double, `EXPORT_IDS_MAX` identifiants en tout. Absent : génération identique. Avec `documentId` : refus `VALIDATION`
+     * (une génération restreinte crée toujours un nouveau document) ; une régénération réapplique la restriction rangée avec la
+     * dernière version générée. La lecture des éléments reste décidée **par type** (`assertReadsEveryUsedItem`, inchangé).
+     */
+    restrictLists: z
+      .array(z.strictObject({ typeKey: z.string().regex(KEY_PATTERN).max(120), itemIds: z.array(idSchema).max(EXPORT_IDS_MAX) }))
+      .min(1)
+      .max(20, 'Une génération restreinte porte sur 20 types au plus.')
+      .refine((l) => new Set(l.map((r) => r.typeKey)).size === l.length, 'Un type ne figure qu’une fois dans la restriction des listes.')
+      .refine((l) => l.reduce((n, r) => n + r.itemIds.length, 0) <= EXPORT_IDS_MAX, `Une génération restreinte porte sur ${EXPORT_IDS_MAX.toLocaleString('fr-FR')} éléments au plus.`)
       .optional(),
   }),
   /** Importe un fichier existant comme document géré (sans modèle). */

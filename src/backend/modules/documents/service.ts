@@ -48,6 +48,7 @@ import { templateServes, type Serving } from '../../../core/documents/template-s
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildRenderModel,
+  listItems,
   parseColumn,
   parseDocumentValue,
   parseSource,
@@ -237,6 +238,44 @@ const projectDeletedAt = (project: object): string | null => {
 };
 
 type CarryOverParam = NonNullable<z.infer<(typeof documentsParams)['documents.generate']>['carryOver']>;
+
+/* BAO-14 étape 4 (UC-25 ; CH-131, CH-250, CH-251) : restriction des listes d'une génération. */
+type ListRestriction = { typeKey: string; itemIds: string[] };
+
+/**
+ * Clé interne du compte rendu rangé avec une version générée sous restriction : identifiants des **lignes écrites** par type
+ * (jamais la liste reçue). Relue par la régénération et les écarts ; retirée de toute réponse (`publicReport`), jamais rendue.
+ */
+export const RESTRICTION_REPORT_KEY = 'bao14RestrictedRows';
+
+/** Restriction rangée dans un compte rendu (JSON de la colonne `report`), ou `null` (absente ou mal formée : aucune). */
+function storedRestriction(report: string | null): ListRestriction[] | null {
+  const raw = parseJson<Record<string, unknown> | null>(report, null)?.[RESTRICTION_REPORT_KEY];
+  if (!Array.isArray(raw)) return null;
+  const out: ListRestriction[] = [];
+  for (const r of raw as unknown[]) {
+    const x = r as { typeKey?: unknown; itemIds?: unknown };
+    if (typeof x?.typeKey !== 'string' || !Array.isArray(x.itemIds) || !x.itemIds.every((id) => typeof id === 'string')) return null;
+    out.push({ typeKey: x.typeKey, itemIds: x.itemIds as string[] });
+  }
+  return out;
+}
+
+const restrictionMap = (r: readonly ListRestriction[] | null | undefined): Map<string, Set<string>> | undefined => (r ? new Map(r.map((x) => [x.typeKey, new Set(x.itemIds)])) : undefined);
+
+/** Identifiants des lignes écrites dans les listes d'un type (ordre des listes du modèle, puis des références ; sans doublon). */
+function writtenIds(bindings: readonly Binding[], ctx: DataContext, typeKey: string): string[] {
+  const out = new Set<string>();
+  for (const b of bindings) if (b.kind === 'list' && b.typeKey === typeKey && findType(ctx.def, typeKey)) for (const it of listItems(b, ctx)) out.add(it.id);
+  return [...out];
+}
+
+/** Compte rendu tel que rendu par une réponse : sans la clé interne de la restriction. */
+function publicReport(report: GenerationReport | null): GenerationReport | null {
+  if (!report || !(RESTRICTION_REPORT_KEY in report)) return report;
+  const { [RESTRICTION_REPORT_KEY]: _kept, ...rest } = report as GenerationReport & Record<string, unknown>;
+  return rest as GenerationReport;
+}
 
 /** Version décidée par le geste local, avant toute écriture : de quoi publier son fichier, écrire sa ligne et la journaliser. */
 interface VersionPlan {
@@ -2299,7 +2338,7 @@ export class DocumentService {
 
   /* ============================================================ Données de référence */
 
-  private dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null): DataContext {
+  private dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null, restrict?: ReadonlyMap<string, ReadonlySet<string>>): DataContext {
     return {
       def,
       project,
@@ -2308,6 +2347,7 @@ export class DocumentService {
       docType,
       items: this.s.items.list({ projectId: project.id }),
       generation: { date: toIsoDate(new Date(this.s.now())), author: this.s.actor.name, version },
+      ...(restrict ? { restrict } : {}),
     };
   }
 
@@ -2698,7 +2738,7 @@ export class DocumentService {
       size: Number(r.size),
       sha256: r.sha256,
       templateVersionId: r.template_version_id,
-      report: parseJson<GenerationReport | null>(r.report, null),
+      report: publicReport(parseJson<GenerationReport | null>(r.report, null)),
       stateAtCreation: r.state_at_creation,
       note: r.note,
       createdAt: r.created_at,
@@ -2964,7 +3004,7 @@ export class DocumentService {
     return { version: v.version, fileName: v.fileName, paragraphs };
   }
 
-  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined; carryOver?: CarryOverParam | undefined }): {
+  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined; carryOver?: CarryOverParam | undefined; restrictLists?: ListRestriction[] | undefined }): {
     document: DocumentDetail;
     version: DocumentVersion;
     report: GenerationReport;
@@ -2976,6 +3016,8 @@ export class DocumentService {
     // présente mais illisible : génération refusée.
     // UC08-REGEN (tranche REGEN) : la lecture de chaque élément repris est décidée avant toute écriture, donc avant cette
     // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
+    // Restriction des listes (BAO-14 étape 4) : toujours un nouveau document ; une régénération reprend la restriction rangée.
+    if (p.restrictLists && p.documentId) throw new PosError('VALIDATION', 'Une génération restreinte crée toujours un nouveau document.');
     // Reprise (B3) : décidée et vérifiée avant toute écriture ; le serveur refait le calcul, le client n'envoie que des clés.
     const carry = p.carryOver ? this.prepareCarryOver(p, p.carryOver) : null;
     let readsChecked = false;
@@ -3040,7 +3082,15 @@ export class DocumentService {
         const version = next;
         const bindings = parseJson<Binding[]>(tv.bindings, []);
         const slots = parseJson<TemplateSlot[]>(tv.slots, []);
-        const ctx = this.dataContext(project, def, type, item, version);
+        // Restriction : reçue (nouveau document) ou rangée avec la dernière version générée (régénération), jamais élargie.
+        let restriction: ListRestriction[] | null = p.restrictLists ?? null;
+        let restrictedFrom: number | null = null;
+        if (!restriction && p.documentId) {
+          const last = this.versionRows(item.id).filter((r) => r.source === 'generated').pop();
+          restriction = last ? storedRestriction(last.report) : null;
+          if (restriction) restrictedFrom = Number(last!.version);
+        }
+        const ctx = this.dataContext(project, def, type, item, version, restrictionMap(restriction));
         const built = buildRenderModel(bindings, ctx);
         // UC08-REGEN : création (document créé dans cette transaction, annulé avec elle) ou régénération dont les
         // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
@@ -3063,6 +3113,17 @@ export class DocumentService {
           report.carryOver = carry.trace;
           report.notices = [...(report.notices ?? []), carryOverSentence(carry.trace)];
         }
+        // Rangés : identifiants des lignes écrites, par type restreint (au plus le nombre de lignes du document).
+        const kept = restriction ? restriction.map((r) => ({ typeKey: r.typeKey, itemIds: writtenIds(bindings, ctx, r.typeKey) })) : null;
+        if (kept) {
+          report.restricted = kept.map((r) => ({ typeKey: r.typeKey, label: findType(def, r.typeKey)?.label ?? r.typeKey, rows: r.itemIds.length }));
+          const notes: string[] = [];
+          if (restrictedFrom !== null) notes.push(`Listes limitées comme à la version ${restrictedFrom} : seuls les éléments alors retenus sont repris.`);
+          for (const b of bindings) {
+            if (b.kind === 'list' && kept.some((r) => r.typeKey === b.typeKey) && (built.rows[b.slot]?.length ?? 0) === 0) notes.push(`La liste « ${b.label || b.slot} » est limitée et ne contient aucune ligne.`);
+          }
+          if (notes.length) report.notices = [...(report.notices ?? []), ...notes];
+        }
         plans.push({
           id: this.s.newEntityId(),
           number: version,
@@ -3074,7 +3135,7 @@ export class DocumentService {
           templateVersionId: tv.id,
           bindings,
           referenceValues: built.values,
-          report,
+          report: kept ? ({ ...report, [RESTRICTION_REPORT_KEY]: kept } as GenerationReport) : report,
           text: readBack.text,
           state: item.state,
           note: null,
@@ -4772,7 +4833,8 @@ export class DocumentService {
     }
     const bindings = parseJson<Binding[]>(base.bindings, []);
     const generated = parseJson<ReferenceValues>(base.reference_values, {});
-    const current = buildRenderModel(bindings, this.dataContext(c.project, c.def, c.type, c.item, Number(target.version)));
+    // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
+    const current = buildRenderModel(bindings, this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report))));
     return { report: { ...head, baseVersion: Number(base.version), divergences: this.compare(c, bindings, generated, current, controls), unavailable: null }, fileRefusal: null };
   }
 
