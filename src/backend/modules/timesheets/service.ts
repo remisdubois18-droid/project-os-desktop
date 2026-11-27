@@ -38,6 +38,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -640,17 +641,28 @@ export class TimesheetsService {
   }
 
   /**
-   * Port de la liste des personnes (`TIMESHEETS_PEOPLE_SERVICE`) : après une fusion confirmée, les temps de la personne absorbée suivent
-   * la personne gardée. Deux temps du même élément et du même jour : additionnés s'ils sont de la même unité, sinon celui de la personne
-   * absorbée reste à son identifiant (compté sous « personne retirée », jamais converti). R-b : un temps déplacé garde sa note ; deux temps
-   * additionnés joignent leurs notes par « ; » (celle de la personne gardée d'abord), tronquées à 500 caractères. Dans la transaction de
-   * l'appelant ; aucun événement (la liste des personnes n'en inscrit pas).
+   * Port de la liste des personnes (`TIMESHEETS_PEOPLE_SERVICE`), appelé par `people.merge` dans sa transaction (demande D4, D-274) : après
+   * une fusion confirmée, les temps de la personne absorbée suivent la personne gardée. Deux temps du même élément et du même jour :
+   * additionnés s'ils sont de la même unité, sinon celui de la personne absorbée reste à son identifiant (compté sous « personne retirée »,
+   * jamais converti). R-b : un temps déplacé garde sa note ; deux temps additionnés joignent leurs notes par « ; » (celle de la personne
+   * gardée d'abord), tronquées à 500 caractères. `updated_at` et `updated_by` ne sont pas réécrits : une fusion n'est pas une saisie.
+   *
+   * **Projets qui ne se modifient plus** (clôturé, archivé, à la corbeille : `projectWriteRefusal`, la règle d'`assertWritable`) : aucune
+   * ligne n'y est écrite — ni temps, ni visa ; les temps de la personne absorbée y restent sous son identifiant. L'état est lu sans lever
+   * d'erreur (le port ne refuse jamais une fusion pour un projet clos). Aucun rattrapage à la réouverture.
+   *
+   * Aucun droit contrôlé ici (c'est `people.merge` qui est décidée), aucun événement (la liste des personnes n'en inscrit pas).
    */
   personMerged(absorbedId: string, keepId: string): number {
+    if (typeof absorbedId !== 'string' || absorbedId === '' || typeof keepId !== 'string' || keepId === '') {
+      throw new Error('Temps passés : une fusion désigne deux personnes de la liste par leur identifiant.');
+    }
     if (absorbedId === keepId) return 0;
-    this.mergeVisas(absorbedId, keepId);
+    const open = this.mergeableProjects(absorbedId, keepId);
+    this.mergeVisas(absorbedId, keepId, open);
     let moved = 0;
-    for (const e of this.s.db.all<NotedRow>('SELECT item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
+    for (const e of this.s.db.all<NotedRow & { project_id: string }>('SELECT project_id, item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
+      if (!open.has(e.project_id)) continue;
       const kept = this.s.db.get<{ quantity: number; unit: string; note: string | null }>('SELECT quantity, unit, note FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, keepId, e.day);
       if (!kept) {
         this.s.db.run('UPDATE timesheets_entries SET person_id = ? WHERE item_id = ? AND person_id = ? AND day = ?', keepId, e.item_id, absorbedId, e.day);
@@ -668,6 +680,23 @@ export class TimesheetsService {
       moved += 1;
     }
     return moved;
+  }
+
+  /**
+   * Projets où une fusion peut écrire, parmi ceux où l'une des deux personnes a un temps ou un visa : ceux qui se modifient
+   * (`projectWriteRefusal` nul). Lecture seule, sans erreur : un projet clôturé, archivé, à la corbeille ou introuvable n'y est pas.
+   */
+  private mergeableProjects(absorbedId: string, keepId: string): Set<string> {
+    const rows = this.s.db.all<{ id: string; status: Project['status']; deleted_at: string | null }>(
+      `SELECT id, status, deleted_at FROM projects WHERE id IN (
+         SELECT project_id FROM timesheets_entries WHERE person_id IN (?, ?)
+         UNION SELECT project_id FROM timesheets_visas WHERE person_id IN (?, ?))`,
+      absorbedId,
+      keepId,
+      absorbedId,
+      keepId,
+    );
+    return new Set(rows.filter((p) => projectWriteRefusal({ status: p.status, deletedAt: p.deleted_at }) === null).map((p) => p.id));
   }
 
   /**
@@ -903,12 +932,13 @@ export class TimesheetsService {
   }
 
   /**
-   * Fusion (B3, m8) : les visas suivent la personne gardée. Un visa ou un refus dont la période **reçoit** des temps de l'autre personne
-   * (dans le même projet) est retiré ; puis un visa de la personne absorbée qui chevauche un visa restant de la personne gardée est retiré
-   * (celui de la personne gardée reste). Aucun événement (la fusion n'en inscrit pas).
+   * Fusion (B3, m8) : les visas suivent la personne gardée, **dans les projets qui se modifient seulement** (`open` ; demande D4 : dans un
+   * projet clôturé, archivé ou à la corbeille, aucun visa n'est levé, déplacé ni retiré). Un visa ou un refus dont la période **reçoit**
+   * des temps de l'autre personne (dans le même projet) est retiré ; puis un visa de la personne absorbée qui chevauche un visa restant de
+   * la personne gardée est retiré (celui de la personne gardée reste). Aucun événement (la fusion n'en inscrit pas).
    */
-  private mergeVisas(absorbedId: string, keepId: string): void {
-    const all = (personId: string) => this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE person_id = ?`, personId);
+  private mergeVisas(absorbedId: string, keepId: string, open: ReadonlySet<string>): void {
+    const all = (personId: string) => this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE person_id = ?`, personId).filter((v) => open.has(v.project_id));
     const has = (projectId: string, personId: string, v: VisaRow) =>
       this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ?', projectId, personId, v.period_start, v.period_end)!.n > 0;
     const drop = (v: VisaRow) =>
