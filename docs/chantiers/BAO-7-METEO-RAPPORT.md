@@ -1003,3 +1003,77 @@ modifié, aucun fichier de `src/core/finance/**` ni `src/core/portfolio/**` touc
 commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-7` au début de chaque étape et à la fin.
 *(Orchestrateur, moment A, D-274.)*
 ```
+
+## Journal des étapes 2 b et 3 (session D-274, 2026-11-27)
+
+Branche `claude/bao-7-meteo-rapport`, partie de la tête de `claude/orch-sauvegarde` à `791f7ec09` (réserves du portefeuille de
+BAO-8 comprises). **Machine** : `node_modules` présent (320 paquets), Electron présent (`node_modules/electron/dist`), `build/one`
+(linux-x64, win32-x64) et `build/access` présents, Bubblewrap `/usr/bin/bwrap` ; clone superficiel approfondi par
+`git fetch --deepen=2000 origin claude/orch-sauvegarde` (base `990da057` lisible). Contrôle des chevauchements
+(`node scripts/controle/check-overlaps.mjs --statique --chantier BAO-7`) au début : « aucun chevauchement trouvé ».
+Remarque : `origin/claude/orch-sauvegarde` a avancé pendant la session (`08babbf39`) ; la session reste partie de `791f7ec09`,
+comme demandé.
+
+### Étape 2 b — rapport en PDF (2026-11-27)
+
+- **UC servis** : UC-15 (rapport d'un point d'avancement), UC-29 en partie (dossier de comité en PDF). Aucun UC clos.
+- **Fait, point par point** :
+  1. Noyau pur `src/core/reports/print.ts` : `reportPrintDocument(subject, blocks, footer)` → `PrintDocument` A4 portrait, depuis
+     **les mêmes blocs** que le Word (`renderedBlocks`) : un tableau d'une colonne « Contenu » par partie (intertitre = titre du
+     tableau ; paragraphes avant le premier intertitre : tableau sans titre), une ligne par paragraphe, puce préfixée « • » (même
+     règle que `toLibraryBlocks`). Objet vide : titre « Rapport d’avancement » (proposition : cas rare, le Word n'a alors pas de
+     titre). Exporté par `src/core/reports/index.ts`. Aucune ligne de `print-html.ts` changée.
+  2. `report.exportPdf({ projectId, reportId, targetPath, overwrite, sections })` : contrat après `report.exportDeck` (paramètres et
+     résultat `ReportExport`) ; service `exportPdf` à côté de `exportDeck` : destination R-41 avant toute lecture
+     (`prepareExportTarget`, `.pdf`), `reportContext` (règles des fuites inchangées : `readsStoredBudget`, `contextOf` non touchés),
+     `reportTemplate` (copie du projet sinon texte fourni), `printHtml`, `this.print.htmlToPdf` (portrait, A4), contrôle `%PDF-`,
+     écriture par `written`. Le port est passé au service par `index.ts` (`new ReportService(s, ctx.app, ctx.print)`, troisième
+     paramètre du constructeur). Sans imprimeur : `UNSUPPORTED` du port, affiché par la bannière d'erreur de l'onglet. Droit :
+     `r('Exporter le rapport d’un point d’avancement (PDF)', 'projects', project())`, bloc BAO-7 de `catalog.ts`, après
+     `report.exportDeck`. `recovery-fields.ts` : aucune ligne (lecture, écrit hors de l'espace).
+  3. Écran `ReportsTab.tsx` : « Exporter en PDF » entre « Exporter en Word » et « Exporter le diaporama », même fenêtre
+     d'enregistrement (filtre « Document PDF »), mêmes sections permises (`permittedSections`) ; les trois exports partagent une
+     table `EXPORT_KINDS` (aucun comportement de Word ni du diaporama changé). Guide 15, section « Rapport d’avancement ou de
+     comité » : une phrase « Exporter en PDF » ; la limite « le PDF du rapport viendra avec l’impression commune » est retirée et
+     la limite des jours de retard vaut pour les deux fichiers.
+- **Fichiers** : `src/core/reports/print.ts` (nouveau), `src/core/reports/index.ts` (une ligne d'export),
+  `src/core/contracts/api/reports.ts`, `src/backend/modules/reports/service.ts` (import du port, de `printHtml`/`printedBy`, de
+  `reportPrintDocument` ; paramètre `print` du constructeur ; méthode `exportPdf`), `src/backend/modules/reports/index.ts`,
+  `src/core/access/catalog.ts` (une ligne), `src/renderer/features/reports/ReportsTab.tsx`, `docs/guide/15-communications.md`,
+  `tests/unit/bao-7-pdf.test.ts` (nouveau, 3 essais), `tests/integration/bao-7-pdf.test.ts` (nouveau, 8 essais),
+  `tests/e2e/bao-7-rapport.spec.ts` (export PDF ajouté au parcours), cette fiche. `print-gate.ts`, son essai, `backend-app.ts`,
+  `documents.ts`, `print-html.ts`, `documents-exports.ts` : non touchés.
+- **Rouge d'abord** : `npx vitest run tests/unit/bao-7-pdf.test.ts` : `Tests 3 failed (3)`, « TypeError: reportPrintDocument is not
+  a function ». `npx vitest run tests/integration/bao-7-pdf.test.ts` (première version, 7 essais) : `Tests 6 failed | 1 passed (7)`,
+  « PosError: Opération inconnue : report.exportPdf. » (l'essai « sans imprimeur » passait déjà par hasard : l'opération inconnue
+  rend aussi `UNSUPPORTED`).
+- **Vert** : `npx vitest run tests/integration/bao-7-pdf.test.ts tests/unit/bao-7-pdf.test.ts` : `Tests 11 passed (11)` (après
+  l'ajout de l'essai « élément supprimé », voir mutation 2). Rejeu en un seul vitest de `tests/unit/bao-7-*.test.ts`,
+  `tests/unit-web/bao-7-*`, `tests/integration/bao-7-*.test.ts`, `coord-d268-relance2-budget`, `coord-d268-relance4-budget`,
+  `coord-d268-relance5-budget`, `tests/unit/print-gate.test.ts` (non modifié), `tests/unit/access.test.ts`,
+  `presets-sans-assistant`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `recovery-fields-ecrans` : `Test Files 23 passed
+  (23)`, `Tests 198 passed (198)`. Gardes du contrat et du catalogue (`api-guard`, `capture-precablage`, `api-recheck-access`,
+  `capture-declarations`, `collab-doc-contrats`, `connectors-usage-guard-catalogue`, `connectors-portees`) : `Test Files 7 passed
+  (7)`, `Tests 65 passed (65)`. `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d’architecture :
+  conformes. ». `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-rapport.spec.ts` :
+  `1 passed (4.9s)` — fichier écrit par l'imprimeur réel, commence par `%PDF-`, page plus haute que large (portrait), texte relu par
+  pdf.js (`pdfjs-dist`, déjà présent, comme `bao8-export-budget.spec.ts`). Premier passage e2e rouge : pdf.js rend « — » et « ’ » des
+  polices du système en blancs ou « ʼ » ; seuls des textes sans ces signes sont comparés (dit dans l'essai).
+- **Ce que vérifient les essais** : texte du document imprimable = texte du Word, dans l'ordre (unitaire, et intégration : chaque
+  ligne du `.docx` du même point se retrouve dans le HTML, dans l'ordre) ; intertitres, puces « • » ; `<`, `&`, `"` du commentaire
+  échappés par `printHtml` ; copie du projet du texte imprimée ; élément que le lecteur ne lit pas absent (deux comptes : décision
+  absente du PDF de B ; élément du cliché supprimé ensuite absent) ; point créé par un lecteur complet relu par un lecteur partiel
+  (« Licences » seule) : aucune ligne « Budget au », rien de la ligne cachée, témoin administrateur avec la ligne ; R-41 : refus
+  dans l'espace et fichier existant sans `overwrite` refusés **sans aucune autre lecture** (seuls les deux appels de l'essai passent
+  par `app.call`), rien d'imprimé, remplacement avec `overwrite` ; sans imprimeur `UNSUPPORTED`, rien d'écrit ; sortie sans `%PDF-`
+  refusée, rien d'écrit ; aucun refus inscrit.
+- **Mutations tuées (5)** : (1) PDF rendu depuis d'autres blocs que ceux du Word (`rendered.blocks.slice(2)`) : 2 rouges ; (2) élément
+  illisible gardé (`readableSnapshot` retiré dans `contextOf`) : **survivait d'abord** (le filtre par types du lecteur masque le cas
+  deux comptes ; un droit par objet ne convient pas, la liste accordée rend la liste entière, règle existante D23) — essai ajouté
+  « élément supprimé après le point », puis 1 rouge ; (3) contrôle `%PDF-` retiré : 1 rouge ; (4) destination contrôlée après la
+  lecture : 1 rouge ; (5) `reports` retiré de `PRINT_MODULES` sur la copie de travail : `Tests 7 failed` (annulée ; `git diff` de
+  `print-gate.ts` vide).
+- **Limites** : le PDF n'a pas de graphique (hors mission, BAO-16-D4) ; chaque tableau porte l'en-tête « Contenu » (forme demandée,
+  comme le compte rendu) ; le texte réel du PDF n'est relu qu'en e2e (pdf.js), les essais d'intégration relisent le HTML envoyé au
+  port. Suite complète non relancée (seulement les essais touchés et les gardes ci-dessus).
+- **Demandes / questions** : aucune nouvelle. BAO-7-D3 faite (PDF du rapport, méthode du module `reports`, CH-238).

@@ -4,7 +4,8 @@
  * côté les retards et l'avancement du tableau de bord. Boutons absents sans droit (`readProjectRights`, sans trace).
  * Étape 2 : « Préparer le rapport » ouvre l'onglet « Communications » (le texte « Rapport d'avancement ou de comité » s'y
  * choisit ; ouverture directe sur ce texte : Demande BAO-7-D6) ; « Exporter en Word » écrit le fichier du rapport du point au
- * chemin choisi (`report.exportWord`, sections lues seulement si permises). Étape 4 : « Exporter le diaporama » écrit la
+ * chemin choisi (`report.exportWord`, sections lues seulement si permises) ; étape 2 b : « Exporter en PDF », même texte
+ * (`report.exportPdf`, application de bureau seulement : ailleurs, l'erreur `UNSUPPORTED` est dite). Étape 4 : « Exporter le diaporama » écrit la
  * présentation neutre de comité (`report.exportDeck`, mêmes données).
  */
 import { useId, useState } from 'react';
@@ -21,6 +22,14 @@ import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../compo
 import type { ProjectContext } from '../types';
 import { concernsReports, useReportRights } from './data';
 import { WeatherTag } from './Weather';
+
+/** Fichiers du rapport d'un point : Word (étape 2), PDF (étape 2 b, même texte que le Word), diaporama (étape 4). */
+type ExportKind = 'word' | 'pdf' | 'deck';
+const EXPORT_KINDS = {
+  word: { method: 'report.exportWord', title: 'Enregistrer le rapport', stem: 'Rapport', fallback: 'Rapport', extension: 'docx', filter: { name: 'Document Word (DOCX)', extensions: ['docx'] }, done: 'Rapport' },
+  pdf: { method: 'report.exportPdf', title: 'Enregistrer le rapport en PDF', stem: 'Rapport', fallback: 'Rapport', extension: 'pdf', filter: { name: 'Document PDF', extensions: ['pdf'] }, done: 'Rapport' },
+  deck: { method: 'report.exportDeck', title: 'Enregistrer le diaporama', stem: 'Comité', fallback: 'Comite', extension: 'pptx', filter: { name: 'Présentation PowerPoint (PPTX)', extensions: ['pptx'] }, done: 'Diaporama' },
+} as const satisfies Record<ExportKind, { method: 'report.exportWord' | 'report.exportPdf' | 'report.exportDeck'; [k: string]: unknown }>;
 
 interface Draft {
   reportDate: string;
@@ -134,20 +143,20 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     return out;
   };
   const [exportError, setExportError] = useState<ApiError | null>(null);
-  /** Fichier du rapport d'un point (Word ou diaporama), au chemin choisi dans la fenêtre du système. */
-  const exportFile = async (r: ProgressReportSummary, kind: 'word' | 'deck') => {
+  /** Fichier du rapport d'un point (Word, PDF ou diaporama), au chemin choisi dans la fenêtre du système. */
+  const exportFile = async (r: ProgressReportSummary, kind: ExportKind) => {
     setExportError(null);
-    const word = kind === 'word';
+    const k = EXPORT_KINDS[kind];
     try {
       const target = await call('shell.chooseSaveTarget', {
-        title: `${word ? 'Enregistrer le rapport' : 'Enregistrer le diaporama'} du point du ${formatDateFr(r.reportDate)}`,
-        defaultPath: `${portableFileName(`${word ? 'Rapport' : 'Comité'} ${ctx.project.name} ${r.reportDate}`, word ? 'Rapport' : 'Comite', 120)}.${word ? 'docx' : 'pptx'}`,
-        filters: [word ? { name: 'Document Word (DOCX)', extensions: ['docx'] } : { name: 'Présentation PowerPoint (PPTX)', extensions: ['pptx'] }],
+        title: `${k.title} du point du ${formatDateFr(r.reportDate)}`,
+        defaultPath: `${portableFileName(`${k.stem} ${ctx.project.name} ${r.reportDate}`, k.fallback, 120)}.${k.extension}`,
+        filters: [{ name: k.filter.name, extensions: [...k.filter.extensions] }],
       });
       if (!target) return;
       const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections() };
-      const done = await call(word ? 'report.exportWord' : 'report.exportDeck', params);
-      toast.success(`${word ? 'Rapport' : 'Diaporama'} enregistré : ${done.written.path}`);
+      const done = await call(k.method, params);
+      toast.success(`${k.done} enregistré : ${done.written.path}`);
     } catch (e) {
       setExportError(e as ApiError);
     }
@@ -218,6 +227,9 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     )}
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'word')} aria-label={`Exporter en Word le rapport du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter en Word
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'pdf')} aria-label={`Exporter en PDF le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                      Exporter en PDF
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'deck')} aria-label={`Exporter le diaporama de comité du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter le diaporama
