@@ -34,3 +34,9 @@
 .analyses-matrix, .analyses-matrix-edit, .analyses-matrix-result { display: grid; gap: 10px; }
 .analyses-matrix-edit select { font: inherit; }
 .analyses-matrix-aid { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.analyses-dossier, .analyses-dossier-roi { display: grid; gap: 10px; }
+.analyses-dossier textarea { width: 100%; font: inherit; resize: vertical; }
+.analyses-text { white-space: pre-wrap; margin: 0; }
+.analyses-dossier-result { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.analyses-dossier-result dt { font-weight: 650; }
+.analyses-dossier-result dd { margin: 0; font-variant-numeric: tabular-nums; }
