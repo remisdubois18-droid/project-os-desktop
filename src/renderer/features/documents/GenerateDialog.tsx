@@ -14,7 +14,28 @@ import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationF
 import { MOTS } from './mots-modeles';
 import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
 
-export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }: { ctx: ProjectContext; documentId?: string; templateId?: string | null; onClose: () => void; onDone: (id: string) => void }) {
+/**
+ * `restrictLists` (BAO-14 étape 4, facultatif) : restriction des listes envoyée telle quelle à `documents.generate` pour un
+ * nouveau document (jamais avec `documentId`), et ses phrases (`restrictNotes`), dites sous le modèle.
+ */
+export function GenerateDialog({
+  ctx,
+  documentId,
+  templateId,
+  onClose,
+  onDone,
+  restrictLists,
+  restrictNotes,
+}: {
+  ctx: ProjectContext;
+  documentId?: string;
+  templateId?: string | null;
+  onClose: () => void;
+  onDone: (id: string) => void;
+  restrictLists?: { typeKey: string; itemIds: string[] }[];
+  restrictNotes?: string[];
+}) {
+  const restriction = !documentId && restrictLists ? restrictLists : undefined;
   // Modèles qui servent le projet : ceux de sa méthode, puis ceux de sa méthode d'origine s'il a été passé à une copie (SM-19, STU-5 b).
   const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey]);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
@@ -151,6 +172,7 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
             ...(documentId ? { documentId } : { title, ...(fields && Object.keys(fields).length ? { fields } : {}) }),
             ...(version ? { templateVersion: Number(version) } : {}),
             ...(carryOver ? { carryOver } : {}),
+            ...(restriction ? { restrictLists: restriction } : {}),
           }),
         (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}`,
         (e) => {
@@ -200,6 +222,12 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
               {originLine(template)}
             </p>
           )}
+          {restriction &&
+            (restrictNotes ?? []).map((n) => (
+              <p key={n} className="muted small" data-generate-restriction>
+                {n}
+              </p>
+            ))}
         </FormField>
         {published.length > 1 && (
           <FormField label="Version du modèle" htmlFor="documents-generate-version" hint="Une version antérieure reste utilisable, par exemple pour un projet resté sur une ancienne version de méthode.">
