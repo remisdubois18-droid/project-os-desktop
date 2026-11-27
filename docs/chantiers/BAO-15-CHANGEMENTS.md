@@ -915,3 +915,14 @@ champ) fait refuser le report (`rev`) : il faut rouvrir l'aperçu. Aucune intég
 
 **Demandes et questions.** Question 2 close (D-274, réponse 14) ; demande 7 ajoutée (phrase du guide devenue fausse) ; questions 1, 6 et 7,
 demandes 5 et 6 inchangées. Non fait (réservé à l'orchestrateur) : registre, STATUS, DECISIONS, `docs/CONTRACTS.md`.
+
+## Relance 1 de l'étape 4 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 3 tenu par Opus 5.5) : « conforme avec réserves », aucune fuite ; mutations e1 à e5 tuées.
+- **Demande 7** appliquée : guide 05, « Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). » ;
+  limite des deux postes écrite au guide (mineur 5).
+- Mineur 1 : `isStale` emploie `isAccountChanged` de `src/renderer/api/client.ts` (plus de copie du test).
+- **(b) tranchée au plus prudent** par la coordination : une ligne gardée par « Annuler » (changée depuis le report) garde aussi
+  l'enveloppe relevée (une seule action, défaite en entier ou pas du tout). Pas de question au propriétaire.
+- Restent pour une prochaine relance : essais des chemins « ligne refusée après la hausse » et « la valeur seule fait foi » (mineur 2,
+  comportement juste vérifié par la sonde du relecteur), `envelopeValueOf` essayée hors e2e (mineur 4). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

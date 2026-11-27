@@ -1725,7 +1725,9 @@ export class AccessService {
    * cause d'un échec, `neutralSyncCause`).
    */
   private filterModuleView(method: string, result: unknown, account: AccessAccount | null): unknown {
-    if (this.readsEveryItem(account, null)) return result;
+    // BAO-8-D28 (D-274) : `finance.budget` passe toujours par `budgetOfReadLines`, même pour qui lit tout l'espace, pour que
+    // les pièces d'achat (part payée, décompte, écart) restent refusées sans « Lire les marchés et achats ».
+    if (method !== 'finance.budget' && this.readsEveryItem(account, null)) return result;
     const keep = <E>(list: readonly E[], id: (e: E) => string, reads: ItemReader) => list.filter((e) => reads.item(id(e)));
     switch (method) {
       case 'risks.register': {

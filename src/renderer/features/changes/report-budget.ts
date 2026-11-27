@@ -27,6 +27,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { budgetCurrencyOf } from '../../../core/resources/cost';
+import { isAccountChanged } from '../../api/client';
 import { permissionFor } from '../../components/permissions';
 import { REPORTED_LINK } from './load';
 
@@ -171,9 +172,8 @@ export interface BudgetReportOutcome {
 
 const why = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'échec inattendu.');
 const codeOf = (e: unknown): unknown => (e as { code?: unknown } | null)?.code;
-const reasonOf = (e: unknown): unknown => ((e as { details?: { reason?: unknown } } | null)?.details ?? {}).reason;
 /** Refus d'un `rev` périmé (et non d'un changement de compte, qui a sa propre phrase). */
-const isStale = (e: unknown) => codeOf(e) === 'CONFLICT' && reasonOf(e) !== 'account_changed';
+const isStale = (e: unknown) => codeOf(e) === 'CONFLICT' && !isAccountChanged(e);
 
 /**
  * Relève l'enveloppe (si `envelope`), puis crée la ligne, puis sa trace. Un `rev` du projet périmé : rien n'est écrit. Ne lève jamais.
