@@ -73,6 +73,11 @@ export interface ProcurementPieceTypeConfig {
   supplierField?: string | undefined;
   /** Champ `date` (facultatif). */
   dateField?: string | undefined;
+  /**
+   * Facture seulement : champ `date` de la date de paiement (facultatif ; D-270, réponses 3 et 6 ; demande BAO-8-D15). Vide,
+   * illisible ou non désigné : la facture n'est pas dite payée (« facturé » ne vaut jamais « payé », D-271 réponse 10).
+   */
+  paymentDateField?: string | undefined;
   /** Commande seulement : champ `reference` vers un type de devis du bloc (le devis suivi par cette commande). */
   quoteField?: string | undefined;
   /** Facture seulement : champ `reference` vers un type de commande du bloc (la commande facturée). */
@@ -189,6 +194,8 @@ export interface ProcurementPieceRow {
   excluded: boolean;
   amount: number | null;
   date: string | null;
+  /** Facture : date de paiement (`paymentDateField`, AAAA-MM-JJ) ; `null` si vide, illisible, non désignée, ou pour une autre nature. */
+  paidDate?: string | null;
   /** Marché lié (retenu) ; null si aucun, supprimé ou d'un type hors du bloc. */
   contractId: string | null;
   /** Ligne budgétaire liée (retenue) ; null sinon. */
@@ -255,6 +262,10 @@ export interface ProcurementFeedSource {
   ref: string;
   kind: Exclude<PieceKind, 'quote'>;
   amount: number;
+  /** Date de la pièce (`dateField`, AAAA-MM-JJ) ; `null` sans date lisible. Pour une commande, elle donne l'année de son commandé. */
+  date?: string | null;
+  /** Facture : date de paiement ; `null` : pas encore payée, ou type sans `paymentDateField`. Toujours `null` pour une commande. */
+  paidDate?: string | null;
 }
 
 export interface ProcurementFeedLine {
@@ -264,6 +275,13 @@ export interface ProcurementFeedLine {
   committed: number;
   /** Somme des factures non annulées liées. */
   actual: number;
+  /** Somme des factures non annulées liées qui ont une date de paiement (« dont payé ») ; 0 si aucune. */
+  paid?: number;
+  /**
+   * Factures non annulées liées d'un type qui ne désigne pas `paymentDateField` : on ne sait pas si elles sont payées. Égal au nombre
+   * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
+   */
+  paidUnknownCount?: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;
@@ -280,10 +298,8 @@ export interface ProcurementBudgetFeed {
   unattached: ProcurementFeedSource[];
 }
 
-/** Forme du paramètre `extra` de `computeBudget` demandée à BAO-8 (Demande 1). */
-export interface BudgetExtra {
-  lines?: Record<string, { committed?: number; actual?: number; sources: { itemId: string }[] }>;
-}
+/** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */
+export type { BudgetExtra } from './finance';
 
 /* ------------------------------------------------------------------ Méthodes */
 
