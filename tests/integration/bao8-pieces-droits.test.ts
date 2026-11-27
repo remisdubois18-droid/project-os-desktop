@@ -23,7 +23,9 @@ import type { BudgetSummary, FinanceConfig } from '../../src/core/contracts/api/
 import type { Actor, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeBudget, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { procurementBudgetFeed, resolveProcurementConfig, toBudgetExtra, withRecommendedProcurement } from '../../src/core/procurement';
+import { zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -121,6 +123,7 @@ const ROLES = {
   complet: () => [group('projects'), group('items'), group('finance')],
 } satisfies Record<string, (w: World) => AccessPermission[]>;
 
+const budget = (w: World): Promise<BudgetSummary> => w.app.call('finance.budget', { projectId: w.projectId });
 const denials = (w: World) => w.app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 const profileOf = (app: BackendApp): Actor => (app as unknown as { profile: () => Actor }).profile();
 const line = (s: BudgetSummary, title: string) => s.lines.find((l) => l.title === title)!;
@@ -217,4 +220,119 @@ describe('BAO-8 4c-3 — filtre du budget : une pièce non lue ne sort pas (rép
     expect(filtered(w, answer)).toEqual(answer);
     expect(denials(w)).toBe(before);
   }, 60_000);
+});
+
+/* ------------------------------------------------------------------ vrais appels (à partir du branchement) */
+
+const sheetRows = (file: string) => {
+  const entries = zipEntries(file);
+  const sheet = entries.find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
+  const styles = entries.find((e) => e.name === 'xl/styles.xml')!.data.toString('utf8');
+  return readSheet(sheet, [], dateStyles(styles), false).records.map((r) => r.cells);
+};
+/** Classeur et PDF du budget sous le compte courant, identifiants remplacés par leurs noms. */
+async function exported(w: World): Promise<[string, string]> {
+  const x = await w.app.call('finance.exportBudget', { projectId: w.projectId, format: 'xlsx', targetPath: join(w.env.root, 'budget.xlsx'), overwrite: true } as never);
+  await w.app.call('finance.exportBudget', { projectId: w.projectId, format: 'pdf', targetPath: join(w.env.root, 'budget.pdf'), overwrite: true } as never);
+  return [w.stable(sheetRows(x.path)), w.stable(w.printer.calls[w.printer.calls.length - 1]!.html)];
+}
+const yearRows = (s: BudgetSummary) => s.outlook!.byYear.map((g) => [g.label, g.count, g.totals.planned, g.totals.committed, g.totals.actual]);
+
+describe('BAO-8 4c-3 — `finance.budget` et son export : pièces lues seulement (D-267)', () => {
+  it('témoin, mode individuel : commande en 2026, facture payée en 2027, facture non payée en « Année non connue »', async () => {
+    const w = await world(ALL);
+    const s = await budget(w);
+    expect(yearRows(s)).toEqual([
+      // La ligne, sur deux années, reste comptée dans « Année non connue » (règle de 4c-2, inchangée) ; ses montants suivent les pièces datées.
+      ['2026', 0, 0, 6000, 0],
+      ['2027', 0, 0, 0, 2000],
+      ['Non réparti', 0, 10000, 0, 0],
+      ['Année non connue', 1, 0, 0, 1000],
+    ]);
+    expect(s.totals).toEqual({ planned: 10000, committed: 6000, actual: 3000 });
+    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000 });
+    expect(sourceIds(s)).toEqual(sorted([w.ids.commande, w.ids.secrete, w.ids.ouverte]));
+    const [sheet] = await exported(w);
+    expect(sheet).toMatch(/"2027"[^\]]*2000/);
+  }, 60_000);
+
+  it('compte qui lit toutes les lignes mais pas la facture de 2 000 € : réponse et export égaux à ceux du même projet sans cette facture', async () => {
+    const withSecret = await world(ALL, true);
+    const without = await world(['commande', 'ouverte'], true);
+    await member(withSecret, 'Basile', ROLES.sansSecrete(withSecret));
+    await member(without, 'Basile', ROLES.sansSecrete(without));
+    const before = denials(withSecret);
+    const a = await budget(withSecret);
+    const b = await budget(without);
+    // La réponse n'est pas vide de pièces : la commande et la facture ouverte y sont.
+    expect(sourceIds(a)).toEqual(sorted([withSecret.ids.commande, withSecret.ids.ouverte, withSecret.commandeMateriel]));
+    expect(line(a, 'Licences').linked).toMatchObject({ committed: 6000, actual: 1000 });
+    expect(line(a, 'Licences').actualByYear).toEqual([{ year: null, amount: 3000 }]);
+    expect(withSecret.stable(a)).toBe(without.stable(b));
+    expectNothingOf(withSecret.stable(a), SECRET);
+    const [fa, fb] = [await exported(withSecret), await exported(without)];
+    expect(fa[0]).toContain('Licences');
+    expect(fa[0]).toBe(fb[0]);
+    expect(fa[1]).toBe(fb[1]);
+    for (const text of fa) expectNothingOf(text, SECRET);
+    expect(denials(withSecret)).toBe(before);
+  }, 180_000);
+
+  it('lecteur partiel (la ligne et la facture ouverte) : elle seule, comme dans le projet qui n’a que cette ligne et cette facture', async () => {
+    const full = await world(ALL, true);
+    const alone = await world(['ouverte'], false);
+    await member(full, 'Basile', ROLES.partiel(full));
+    await member(alone, 'Basile', ROLES.partiel(alone));
+    const before = denials(full);
+    const a = await budget(full);
+    const b = await budget(alone);
+    expect(a.lines.map((l) => l.title)).toEqual(['Licences']);
+    expect(sourceIds(a)).toEqual([full.ids.ouverte]);
+    expect(line(a, 'Licences').linked).toMatchObject({ committed: 0, actual: 1000 });
+    expect(full.stable(a)).toBe(alone.stable(b));
+    expectNothingOf(full.stable(a), [...SECRET, ...MATERIEL]);
+    const [fa, fb] = [await exported(full), await exported(alone)];
+    expect(fa[0]).toBe(fb[0]);
+    expect(fa[1]).toBe(fb[1]);
+    for (const text of fa) expectNothingOf(text, [...SECRET, ...MATERIEL]);
+    expect(denials(full)).toBe(before);
+  }, 180_000);
+
+  it('lignes et pièces lues sans « Lire les marchés et achats » : aucune pièce, comme dans le projet sans aucune pièce', async () => {
+    const full = await world(ALL);
+    const bare = await world([]);
+    await member(full, 'Basile', ROLES.sansAchats(full));
+    await member(bare, 'Basile', ROLES.sansAchats(bare));
+    const before = denials(full);
+    const a = await budget(full);
+    const b = await budget(bare);
+    expect(sourceIds(a)).toEqual([]);
+    expect(line(a, 'Licences').linked).toBeUndefined();
+    expect(yearRows(a)).toEqual([
+      ['Non réparti', 0, 10000, 0, 0],
+      ['Année non connue', 1, 0, 6000, 3000],
+    ]);
+    expect(full.stable(a)).toBe(bare.stable(b));
+    expectNothingOf(full.stable(a), SECRET);
+    const [fa, fb] = [await exported(full), await exported(bare)];
+    expect(fa[0]).toBe(fb[0]);
+    expect(fa[1]).toBe(fb[1]);
+    for (const text of fa) expectNothingOf(text, SECRET);
+    expect(denials(full)).toBe(before);
+  }, 180_000);
+
+  it('lecteur complet (non administrateur) : toutes les pièces, réponse égale à celle du mode individuel', async () => {
+    const w = await world(ALL);
+    const solo = w.stable(await budget(w));
+    await member(w, 'Claire', ROLES.complet());
+    const before = denials(w);
+    const s = await budget(w);
+    expect(sourceIds(s)).toEqual(sorted([w.ids.commande, w.ids.secrete, w.ids.ouverte]));
+    expect(line(s, 'Licences').actualByYear).toEqual([{ year: 2027, amount: 2000 }, { year: null, amount: 1000 }]);
+    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000 });
+    expect(w.stable({ ...s, outlook: { ...s.outlook, resources: undefined } })).toBe(w.stable({ ...JSON.parse(solo), outlook: { ...JSON.parse(solo).outlook, resources: undefined } }));
+    // Classeur relu : la rangée 2027 porte les 2 000 € payés (le coût des ressources, non lu par ce compte, n'y est pas : pas d'égalité au mode individuel).
+    expect((await exported(w))[0]).toMatch(/\["2027","0","0","0","2000"/);
+    expect(denials(w)).toBe(before);
+  }, 180_000);
 });
