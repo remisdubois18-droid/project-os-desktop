@@ -246,6 +246,12 @@ export interface DataContext {
   /** Objets non supprimés du projet. */
   items: Item[];
   generation: { date: string; author: string; version: number | null };
+  /**
+   * Restriction des listes (BAO-14 étape 4) : par type, les seuls identifiants qu'une liste de ce type peut garder. Absente
+   * (ou type absent de la carte) : liste complète, comme avant. Ne touche que les listes, jamais les valeurs simples ni le
+   * texte d'une référence.
+   */
+  restrict?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 }
 
 export interface ResolvedValue {
@@ -341,7 +347,7 @@ export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDe
   return present(stateText(ctx.def, item), item.state, `${label} de ${where}`, item.id);
 }
 
-/** Objets d'une liste, dans l'ordre des références, selon le filtre. */
+/** Objets d'une liste, dans l'ordre des références, selon le filtre (et la restriction de son type, s'il y en a une). */
 export function listItems(b: ListBinding, ctx: DataContext): Item[] {
   const matches = (it: Item) => {
     if (b.filter === 'all') return true;
@@ -350,7 +356,8 @@ export function listItems(b: ListBinding, ctx: DataContext): Item[] {
     return b.filter === 'open' ? open : !open;
   };
   const seq = (ref: string) => Number(ref.slice(ref.lastIndexOf('-') + 1)) || 0;
-  return ctx.items.filter((i) => i.typeKey === b.typeKey && !i.deletedAt && matches(i)).sort((a, z) => seq(a.ref) - seq(z.ref));
+  const kept = ctx.restrict?.get(b.typeKey);
+  return ctx.items.filter((i) => i.typeKey === b.typeKey && !i.deletedAt && (!kept || kept.has(i.id)) && matches(i)).sort((a, z) => seq(a.ref) - seq(z.ref));
 }
 
 export const LIST_FILTER_LABELS: Record<ListFilter, string> = { all: 'tous', open: 'ouverts', closed: 'terminés ou annulés' };

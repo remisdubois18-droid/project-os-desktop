@@ -103,3 +103,45 @@ export function methodeRecette(key = 'test.recette', bloc: unknown = BLOC_RECETT
   if (bloc !== null) def.modules = { ...(def.modules ?? {}), quality: structuredClone(bloc) };
   return def;
 }
+
+/**
+ * Étape 4 (procès-verbal) : la méthode de recette dont le type « Document » reçoit les champs que la personne remplit dans
+ * le formulaire de génération (décision, date de la décision, signataires de type « personne », réserves en texte).
+ */
+export function methodePV(key = 'test.recette'): MethodDefinition {
+  const def = methodeRecette(key);
+  def.objectTypes
+    .find((t) => t.key === 'document')!
+    .fields.push(
+      { key: 'decision', label: 'Décision', type: 'text' },
+      { key: 'date_decision', label: 'Date de la décision', type: 'date' },
+      { key: 'signataires', label: 'Signataires', type: 'person' },
+      { key: 'reserves_texte', label: 'Réserves', type: 'longtext' },
+    );
+  return def;
+}
+
+/** Correspondances du procès-verbal générique (`generique.pv_recette` v1) : vérifications = exécutions. */
+export const PV_BINDINGS = [
+  { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' },
+  { slot: 'objet', kind: 'scalar', source: 'doc.title', label: 'Document — Titre' },
+  { slot: 'version_recettee', kind: 'scalar', source: 'doc.ref', label: 'Document — Référence' },
+  { slot: 'periode', kind: 'scalar', source: 'generation.date', label: 'Date de génération' },
+  { slot: 'participants', kind: 'scalar', source: 'generation.author', label: 'Auteur de la génération' },
+  { slot: 'reserves', kind: 'scalar', source: 'doc.fields.reserves_texte', label: 'Document — Réserves' },
+  { slot: 'decision', kind: 'scalar', source: 'doc.fields.decision', label: 'Document — Décision' },
+  { slot: 'date_decision', kind: 'scalar', source: 'doc.fields.date_decision', label: 'Document — Date de la décision' },
+  { slot: 'signataires', kind: 'scalar', source: 'doc.fields.signataires', label: 'Document — Signataires' },
+  {
+    slot: 'verifications',
+    kind: 'list',
+    typeKey: 'execution',
+    label: 'Exécutions',
+    filter: 'all',
+    columns: [
+      { column: 'ref', source: 'ref', label: 'Réf.' },
+      { column: 'titre', source: 'title', label: 'Titre' },
+      { column: 'statut', source: 'state', label: 'Statut' },
+    ],
+  },
+] as const;
