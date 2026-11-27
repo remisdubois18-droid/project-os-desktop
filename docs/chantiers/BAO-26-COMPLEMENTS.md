@@ -11,7 +11,7 @@
 - **UC** : UC-18 (charge : estimation, nivellement ; « aucun seuil de charge imposé », R-12) ; UC-16 (calendrier et frise : même
   élément, même identifiant dans toutes les vues) ; UC-09 (jalons composés dans le Studio) ; UC-15 (prochain jalon au tableau de
   bord). D'après `docs/USE_CASES.md` l. 22, 33, 34, 36.
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 (estimation à trois points) et 2 (jalons ponctuels) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (glisser une date dans le calendrier ; GANTT-LIENS est intégré dans l'assemblage D-260) et étape 4 (nivellement, seconde session, après BAO-5, BAO-4 et GANTT-LIENS)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 (estimation à trois points) et 2 (jalons ponctuels) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 3 intégrée (D-262) ; étape 4 (lissage de la charge) livrée sur `claude/bao-26-lissage` le 2026-11-27 (D-273), à intégrer
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19)**, pour les deux
   sessions. Raison : passages bornés dans des écrans de la coordination, gestes souris et clavier annulables, et (étape 4) un
   calcul de nivellement sur la charge, les marges et les calendriers. Aucun sujet de sécurité ni de donnée personnelle.
@@ -294,6 +294,10 @@
    propose (une seule action annulable), jamais de lui-même.
 3. **Lissage de la charge : peut-il proposer de repousser la fin du projet ?** Proposition appliquée en attendant : il propose
    d'abord dans les marges ; ce qui repousse la fin est montré à part, décoché, et la personne choisit.
+4. **Lissage : un élément déjà commencé peut-il être repoussé ?** (règle non écrite à la fiche ; étape 4, 2026-11-27) Proposition
+   appliquée en attendant (choix prudent) : non — un élément dont le début est avant le jour de l'écran n'est jamais proposé (raison
+   « déjà commencé ») ; de même, un élément suivi par une tâche d'un autre projet ou sans dates, ou dont le repoussement pousserait un
+   jalon, n'est pas repoussé (le lien ne serait pas vérifié). Proposé à l'écran et au guide ; à confirmer ou à élargir.
 
 ## Journal
 
@@ -517,3 +521,98 @@ gestionnaires des cases, ceux des pastilles et la zone du message ne partageraie
 **Limites.** La phrase des liens non lus est couverte par l'essai pur de `successorsReport`, pas par un e2e en équipe sans `links.list`.
 Pour un type à rôles `date` et `due`, une suivante déjà en retard avant le geste sera annoncée après un geste sur la date seule (la période
 de planning n'a pas changé) : c'est l'état réel des liens, non une conséquence du geste. Suites complètes non rejouées.
+
+## Étape 4 (2026-11-27, vague D-273) — lissage (nivellement) de la charge, seconde session
+
+Branche `claude/bao-26-lissage`, partie de la tête de `claude/orch-sauvegarde` (`b379be8`). Seule l'étape 4 est faite. `workload.ts`,
+`critical-path.ts`, `successor-shift.ts`, `link-timing.ts`, `projects/gantt/**` et `features/finance/**` : **lus et importés, jamais modifiés**.
+
+**Machine (vérifiée au début)** : `node_modules` présent (320 entrées), binaire d'Electron prêt (`node_modules/electron/dist`), `build/one`
+(`linux-x64`, `win32-x64`) et `build/access` (`project-os-access.jar`…) présents, Bubblewrap à `/usr/bin/bwrap`.
+
+**Numéros de ligne relus sur la base** : la surcharge de `workload.ts` citée l. 485-500 est aujourd'hui l. 573-583 (même contenu) ; la règle de
+l'onglet Charge (`features/finance/index.tsx` l. 13-35) est l. 13-36 ; « Charge et capacité » du guide 06 (l. 58-86) est l. 337-365 ; `registry.ts`
+porte déjà `complementsFeature` (étape 1), non touché.
+
+**UC servis** : UC-18 (charge : nivellement proposé, jamais imposé ; R-12 aucun seuil imposé : seules les capacités saisies servent).
+
+**Fait, point par point (fiche, « Résultats attendus », étape 4).**
+1. *Aide pure* `src/core/leveling/leveling.ts` (`proposeLeveling`, `levelTasksOf`, `LEVEL_MAX` = 50, `LEVEL_HORIZON` = 130 jours de travail) et
+   `src/core/leveling/messages.ts` (règles, mots des marges et des raisons). Entrée : la charge (`computeWorkloadDetailed(...).summary`, telle que
+   `finance.workload` la rend), les éléments, les liens, le calendrier de l'équipe, celui de la personne responsable de chaque élément, le résolveur
+   `workloadDaysResolver` (calendrier de chaque ressource, capacité d'une période réduite) ; marges par `criticalPath` ; suivantes par
+   `planSuccessorShift` ; nouvelle répartition par `distributeLoadDetailed` ; décalage par `shiftWorkdays` (durée gardée en jours de travail de
+   **son** calendrier). Aucune horloge (le jour de l'écran est un paramètre), aucune exception, ordres fixés (résultat stable). Charge des éléments qui
+   ne bougent pas : lue dans la charge, jamais recomptée.
+   Règles : seulement repousser ; jamais terminé, annulé, jalon (`isMilestoneType` du Gantt, passé par l'écran), sans début ou sans fin, déjà commencé
+   (question 4), parent (BAO-2 : feuilles seules), charge sur d'autres dates que le planning ; d'abord marge libre (passe 1a), puis marge totale
+   (passe 1b, suivantes repoussées, fin inchangée), puis à part « repousse la fin du projet » (passe 2, calculée après les autres, décochée,
+   question 3) ; « la moins critique d'abord » = plus grande marge totale, puis référence ; le plus petit repoussement qui fait tenir la période,
+   sinon celui qui la réduit le plus ; jamais une surcharge créée ou aggravée ailleurs ; borne de 50 éléments déplacés (suivantes comprises).
+2. *Essai* `tests/unit/bao26-nivellement.test.ts` (15 essais), valeurs écrites à la main (mars-avril 2027) : deux tâches en surcharge la même
+   semaine (la moins critique repoussée dans sa marge libre, au lundi 8, durée gardée) ; ordre « la moins critique » quand les deux ont de la marge ;
+   marge libre avant marge totale ; marge totale avec la suivante repoussée ; aucune marge : « repousse la fin du projet » à part ; terminé, annulé,
+   jalon, commencé, parent, sans début jamais proposés (raisons dites) ; suivante terminée : refus ; demi-journées (vendredi matin) ; capacité réduite
+   (absence du lundi au mercredi : capacité 2 j) ; surcharge impossible dite ; « aucun jour où le repousser » ; borne (6 tâches, `max` 2) ; stable
+   (deux appels et ordre inversé : égaux) ; jours de l'équipe non lus, charge non configurée ; règles de l'écran présentes au guide mot pour mot.
+   Chaque proposition est recomptée par `computeWorkloadDetailed` sur les dates écrites : plus de surcharge.
+3. *Écran* : onglet **« Lissage »** du module `complements` (`projectTabs`, groupe pilotage, ordre 32 ; disponible avec un bloc de charge, même règle
+   que l'onglet Charge, recopiée en trois lignes dans `complements/index.tsx` car non exportée) — la fiche dit « un panneau du module » : un onglet est
+   le seul emplacement de projet du contrat `features/types.ts` pour un panneau. Fichiers : `LevelingTab.tsx` (bouton « Proposer un lissage »,
+   tableau « Dans les marges » puis « Repoussent la fin du projet (décochées…) » : élément et suivantes, avant, après, raison, marge, case ;
+   « Surcharges qui restent » ; « Appliquer les propositions cochées » ; zone `aria-live` et « Annuler »), `leveling-writes.ts` (écritures :
+   `planMove` du Gantt sur l'élément le plus récent ; rien d'écrit si un élément a changé depuis la proposition), `leveling-messages.ts`,
+   `leveling-undo.ts` (message et annulation gardés par projet : **défaut trouvé par l'e2e**, « Annuler » disparaissait après un passage par l'onglet
+   Charge), `complements.css`. Lectures existantes seulement : `finance.workload`, `links.list` (`callIfAllowed`), `workcal.get` (sous
+   `decisionFor`, comme `loadTeamCalendar`), droit `items.update` par `decisionFor` (copie, projet clos : aucune lecture de droit). Écriture : une
+   par élément (`writeShift` : `items.update` avec `rev`), une seule annulation (`{ kind: 'shift' }`, `undoChange`) ; échec en cours : la phrase
+   de GANTT-LIENS (`shiftStopped`) dit ce qui est écrit et « Annuler » garde cette partie. Aucune méthode d'API, table, migration, ni inventaire touché.
+4. *E2E* `tests/e2e/bao26-lissage.spec.ts` (jour réel, calendrier posé par l'essai) : proposer → A-2 « dans sa marge libre » cochée, A-4
+   « repousse la fin du projet » décochée, rien d'écrit → appliquer → A-2 seule écrite, onglet Charge « Surcharges (1) » (Eve) → « Annuler » →
+   « Surcharges (2) » → proposer, cocher A-4, appliquer → « 2 éléments repoussés : A-2, A-4 » → onglet Charge « Surcharges (0) » → relance : dates
+   gardées, « Surcharges (0) », nouveau lissage « rien à lisser ».
+5. *Essai unit-web* `tests/unit-web/bao26-lissage.test.ts` (5) : cochées seulement, élément puis suivantes, clés réelles et valeurs d'avant ;
+   élément changé depuis : rien d'écrit ; calendrier qui ne redonne pas la date montrée : rien d'écrit ; phrases.
+6. *Guide* (partagé, ajout seul) : `docs/guide/06-risques-budget.md`, sous-section nouvelle « ### Lisser la charge » à la fin de « Charge et
+   capacité », avant « Ressources : taux, affectations et coût » ; aucune phrase d'une autre section touchée (la section « Par année et par nature »
+   de BAO-8 n'est pas touchée).
+
+**Commandes exécutées (sorties réelles).**
+- Rouge d'abord : `npx vitest run tests/unit/bao26-nivellement.test.ts` avec `src/core/leveling` retiré → « Test Files 1 failed (1) / Tests no
+  tests ». Premier passage avec le code : « Tests 1 failed | 11 passed (12) » — erreur **de mon attendu** (le lundi de Pâques, 29 mars 2027, est
+  férié : la capacité de la semaine est 0,8 j, le produit avait raison) ; attendu corrigé, puis « 12 passed », puis 15 avec les essais ajoutés.
+  `tests/unit-web/bao26-lissage.test.ts` : module retiré → « Cannot find module … / Tests no tests » ; avec le code « 5 passed (5) ».
+- Mutations tuées (aide pure, 7 sur 8) : la plus critique d'abord (1 échec, après ajout d'un essai : elle survivait d'abord) ; commencé non
+  exclu (1) ; capacité réduite ignorée (2) ; suivante non repoussable acceptée (1) ; marge totale sans passer par la libre (1, après ajout d'un
+  essai : elle survivait d'abord) ; nouvelle surcharge permise (4) ; borne dépassée d'un (1). Survivante : ordre des raisons non trié (équivalente
+  ici : la charge rend déjà les contributions dans l'ordre des références). Écritures, 4 sur 4 : décochées écrites (1), suivantes oubliées (3),
+  changement depuis non vu (1), date différente écrite (1). Écran, par l'e2e : propositions « repousse la fin » cochées par défaut → « expect(locator).
+  not.toBeChecked() failed … 1 failed ».
+- `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Voisins (un vitest à la fois) : `tests/unit` — `bao26-*`, `bao8-mots-outil`, `onglets-projet-garde`, `cal-mots-depart` et les essais qui lisent
+  le guide : « Test Files 29 passed (29) / Tests 484 passed (484) » ; `tests/unit-web` — `bao26-*`, essais du registre et des onglets, `bao5-ecran` :
+  « Test Files 34 passed (34) / Tests 358 passed (358) ».
+- `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `bao26-lissage` seul d'abord « 1 failed »
+  (l'« Annuler » perdu, corrigé), puis vert ; final : `bao26-lissage`, `risks`, `cal-charge-jours`, `bao5-ressources`, `onglets-plus`,
+  `coord-d268-onglets`, `bao26-calendrier`, `bao26-trois-points` : « 13 passed (41.0s) ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26` à la fin : « Verdict : aucun chevauchement trouvé » (avertissements
+  UC_PARTAGE UC-16 et UC-18 seulement, connus). Aucune branche distante ne porte un autre lissage (`git branch -r`).
+
+**Limites.**
+- Lissage d'un projet seulement ; la capacité partagée du portefeuille n'est pas lissée (hors mission).
+- Le calcul se fait sur le poste avec les jours de travail **que lit le compte** (`workcal.get`) ; le serveur compte la charge avec tous les
+  jours. Si le compte ne lit pas les jours d'une personne, ceux de l'équipe servent : l'onglet Charge peut différer légèrement après application.
+  Les alias de la liste des personnes (RES-PERS) ne sont pas suivis pour trouver le calendrier d'une ressource (nom de la charge tel quel).
+- Un élément suivi par une tâche d'un autre projet ou sans dates n'est jamais repoussé (`planSuccessorShift` les garde toujours) ; une suivante
+  jalon refuse le repoussement (question 4).
+- Pas d'écriture groupée atomique (comme le Gantt) : un échec en cours laisse la partie écrite, dite, annulable.
+- « Annuler » est gardé dans la mémoire de la fenêtre : une relance l'oublie (comme le Gantt et le calendrier).
+- Heuristique gloutonne (une période à la fois, le moins critique d'abord) : elle ne cherche pas le lissage optimal ; les propositions qui repoussent la
+  fin sont calculées en supposant appliquées celles des marges.
+- Pas d'essai en équipe (compte sans `items.update` ou sans `links.list`) : couvert par le code et la phrase, pas par un e2e. Essais sous Linux
+  seulement, jamais par une personne. Suites complètes `tests/unit` et `tests/unit-web` non rejouées (fichiers touchés et voisins).
+
+**Demandes au coordinateur** : aucune. À accepter à l'intégration : onglet « Lissage » plutôt qu'un panneau (aucun autre emplacement de projet dans
+le contrat), et la règle `hasWorkloadBlock` recopiée en trois lignes (non exportée par `features/finance/index.tsx`, que BAO-26 ne modifie pas).
+**Questions au propriétaire** : 3 (inchangée, appliquée) et 4 (nouvelle, ci-dessus).
+

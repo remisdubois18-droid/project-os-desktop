@@ -14,7 +14,8 @@ import { calendarFor, type PersonCalendarData, type WorkcalCalendars } from '../
 import { computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance, workloadDaysResolver } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { levelTasksOf, proposeLeveling, type LevelingResult, type LevelTask } from '../../src/core/leveling/leveling';
-import { MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { LEVEL_RULES, MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { readFileSync } from 'node:fs';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao26-lissage', version: '1.0.0' });
 const state = resolveFinanceConfig(def);
@@ -288,5 +289,14 @@ describe('lissage : surcharge impossible, borne', () => {
     const days = workloadDaysResolver(undefined);
     expect(proposeLeveling({ workload: summary, tasks: [], links: [], calendar: null, days }).status).toBe('no_calendar');
     expect(proposeLeveling({ workload: { ...summary, configured: false, period: null }, tasks: [], links: [], calendar: calendarFor(null, { team: null, people: [], project: null }).calendar, days }).status).toBe('not_configured');
+  });
+});
+
+describe('guide', () => {
+  it('les règles de l’écran sont au guide (chapitre 6, « Lisser la charge »), mot pour mot', () => {
+    const guide = readFileSync('docs/guide/06-risques-budget.md', 'utf8').replace(/\s+/g, ' ');
+    const section = guide.slice(guide.indexOf('### Lisser la charge'), guide.indexOf('## Ressources : taux, affectations et coût'));
+    expect(section.length).toBeGreaterThan(100);
+    for (const rule of LEVEL_RULES) expect(section).toContain(rule);
   });
 });
