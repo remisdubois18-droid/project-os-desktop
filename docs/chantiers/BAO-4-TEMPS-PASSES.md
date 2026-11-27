@@ -947,6 +947,27 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   identifiant de compte (`PERSON_ID_COLUMN`, suffixe `account_id`) ; `sav-anon-inventaire` est vert sans changement.
 - **R9-D3 — pour information, module des personnes (aucun passage demandé)** : `people.setAccount` n'inscrit aucun événement (liste propre au
   poste, D-259). La règle C1 n'en dépend pas ; si un jour le lien d'un compte doit laisser une trace, c'est une décision du titulaire de la liste.
+- **D4-D1 — projet donné (prêté) ou copie rendue, à une fusion (session D4, 2026-11-27, D-274)**. La fiche (point 3) veut « même traitement
+  qu'un projet clos » pour un projet donné par ce poste. Constat : la seule lecture du prêt ouverte au module des temps **lève une erreur**
+  (`this.s.projects.assertLentConfirmed`, qui appelle `lentWriteGate` de `src/backend/modules/projectfile/lent-guard.ts` l. 162 : refus
+  `FORBIDDEN` et jeton de confirmation gardé en mémoire) ; la lecture sans erreur (`openGaveRelay`, même fichier) n'est pas exportée, et
+  `lint:boundaries` n'admet pas un import de `projectfile` depuis `timesheets`. **Non traité** : dans un projet donné, les temps suivent
+  comme dans un projet actif (limite écrite au guide). Demande : une lecture « ce projet est donné par ce poste » qui ne lève rien, offerte
+  par le titulaire (par exemple sur `WorkspaceSession`, à côté de `handedBack(projectId)`, l. 239), que `mergeableProjects`
+  (`timesheets/service.ts`) lirait. *Proposition* : y joindre la copie **rendue** (`session.handedBack(projectId) !== null`, lecture qui
+  existe déjà et ne lève rien) ; non branchée ici faute de montage d'essai d'un prêt dans les fichiers du chantier (rien d'ajouté sans essai).
+- **E3-D1 — `docs/CONTRACTS.md` § 8 et contrat (étape 3, 2026-11-27, D-274)**. La fiche dit l'ajout `TimesheetWeekRow.inCharge` « déjà écrit par
+  la coordination » : vérifié à `791f7ec09` et à `797d051ea` (`git show origin/claude/orch-sauvegarde:src/core/contracts/api/timesheets.ts`),
+  il **n'y était pas**. La session l'a écrit **mot pour mot** d'après la fiche (fichier attribué au chantier, seul titulaire BAO-4), sans
+  rien d'autre dans le contrat. Reste à la coordination : la ligne § 8 de `docs/CONTRACTS.md` (texte de la fiche : « 2026-11-27 |
+  `src/core/contracts/api/timesheets.ts` (étape 3) : `TimesheetWeekRow.inCharge` facultatif (la personne affichée est en charge de
+  l'élément) | BAO-4 | ajout compatible »), et la fusion à la main si elle l'avait écrit ailleurs entre-temps.
+- **E3-D2 — renvoi au chapitre 1 du guide (étape 3, 2026-11-27)** : une ligne dans « L'écran d'arrivée : « Mon travail » »
+  (`docs/guide/01-*.md`, hors de la zone du chantier) : « Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et
+  saisit vos temps de la semaine sur tous vos projets : voir « Temps passés », chapitre 6. » Non écrite ici (demande, pas un passage).
+- **E3-D3 — annonces et registre à inscrire par la coordination (rappel de la fiche)** : ligne `BAO4.semaine-tous-projets` ; note dans la
+  preuve de `ERGO.mon-travail` et de `UC38.panneaux-modules` ; journal de la fiche PIL ; à l'intégration, jouer aussi les essais
+  `module-panels` (joués ici : verts, voir le journal).
 
 ## Questions au propriétaire
 
@@ -1967,6 +1988,187 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao4-note-visa`, `bao4-temps`, `bao4-visa-equipe` :
     « 8 passed (31.7s) ». **Limites** : « rouges d'abord » sans objet pour les essais (aucun changement de code) : la preuve est la mutation
     tuée ; suite complète non jouée. Demandes : aucune.
+- 2026-11-27 (D-274) — passages CH-239 (`people/service.ts`, `merge` seulement) et CH-240 (`people-messages.ts`, `mergeConfirmText` seulement ; guide, une puce de la section « Personnes ») ; fichiers
+  de RES-PERS2 (clos) ; accordés par la coordination.
+- 2026-11-27 — **Demande D4 livrée sur la branche (temps passés d'une personne fusionnée ; UC-18)**, partie de `791f7ec09` (tête de
+  `claude/orch-sauvegarde`). Machine vérifiée avant de commencer : `node_modules` présent (320 entrées), binaire d'Electron prêt (dit par
+  `run-e2e.mjs`), `build/one` et `build/access` présents, `/usr/bin/bwrap` présent.
+  - **Fait, point par point (section « Attendu »)** :
+    1. *L'appel* : `merge` appelle `personMerged(plan.removePersonId, keepId)` après le retrait de la personne absorbée et l'alias, dans la
+       même transaction, par `this.s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => NO_TIMESHEETS_PEOPLE)` ; le port n'est
+       cherché que là ; le nombre rendu n'est ni rendu ni écrit ; une erreur du port annule toute la fusion (essai 5).
+       `NO_TIMESHEETS_PEOPLE` ajouté à `src/core/timesheets/index.ts`.
+    2. *Ce qui suit* : règles livrées du port, dans les projets modifiables seulement ; personne gardée créée, nom hors liste absorbé,
+       personne déjà retirée (essai 2) ; élément à la corbeille d'un projet actif (essai 3).
+    3. *Projet clôturé, archivé ou à la corbeille* : filtre dans `personMerged` et `mergeVisas` (`mergeableProjects` : une lecture de
+       `projects` par `projectWriteRefusal`, sans erreur ; la phrase n'est pas recopiée) ; aucune ligne écrite, aucun visa touché, aucun
+       rattrapage à la réouverture (essai 3). **Projet donné : non traité**, demande D4-D1.
+    4. *Sa propre personne, en équipe* : critère `accounts !== null && (kept?.accountId ?? linked) === this.s.actor.id` ; cas (a) à (f),
+       un essai par cas.
+    5. *Cas rares* : autre unité le même jour (essai 4) ; même unité additionnée, `updated_at` et `updated_by` non réécrits (essai 1).
+    6. *Rejeu* : rien n'est envoyé ; ligne locale `people.merge` inchangée (ses deux noms) ; aucun inventaire touché (essai à deux postes).
+    7. *Historique* : aucun événement (essais 6, 7, 10).
+    8. *Défaire* : les temps restent (essai 9) ; dit dans la fenêtre et au guide.
+    9. *Droits* : aucun rôle, droit ni ligne du catalogue changé ; réponse et historique identiques avec ou sans temps (essai 7).
+    10. *Fenêtre* : phrase fixe de la fiche, mot pour mot, en fin de `mergeConfirmText`, seulement quand `absorbListed`.
+    11. *Guide* : une puce en fin de la liste « Après une fusion confirmée » (section « Personnes ») ; dans « Temps passés », la limite
+        « restent comptés sous personne retirée » remplacée par la règle, ses exceptions et les limites du point 12.
+    12. *Limites écrites* (guide) : R1-2 (fusion vers une personne non liée puis `people.setAccount`), projet donné, autre unité, personne
+        liée à deux comptes, BAO-5 qui suit la fusion autrement.
+  - **Proposition (cas non écrit, choix le plus prudent)** : `personMerged` lève une erreur si l'un des deux identifiants est absent ou
+    vide (le port désigne deux personnes de la liste). Sans cela, la mutation M4 (appel avec `removePersonId` nul) ne se voyait dans aucun
+    résultat : `WHERE person_id = NULL` ne déplace rien. Un projet introuvable dans `projects` est traité comme non modifiable.
+  - **Fichiers** : `src/core/timesheets/index.ts` (repli, commentaire du port) ; `src/backend/modules/timesheets/service.ts`
+    (`personMerged`, `mergeableProjects` nouveau, `mergeVisas`, import de `projectWriteRefusal`) ; passage CH-239
+    `src/backend/modules/people/service.ts` (import, `merge`, une phrase d'en-tête) ; passage CH-240
+    `src/renderer/features/people/people-messages.ts` (`mergeConfirmText` et sa phrase `mergeTimesText`) et
+    `docs/guide/06-risques-budget.md` (sections « Personnes » et « Temps passés » seulement) ; essais nouveaux
+    `tests/integration/bao4-fusion.test.ts` (16 essais), `tests/unit-web/bao4-fusion-texte.test.ts` (3), `tests/e2e/bao4-fusion.spec.ts` (1) ;
+    un essai ajouté à `tests/integration/bao4-deux-postes.test.ts` ; cette fiche.
+  - **Rouges d'abord** (sortie gardée) : `npx vitest run tests/integration/bao4-fusion.test.ts` avant le code : « Tests 15 failed | 1 passed
+    (16) » (le cas 8 (b), « rien ne suit », était déjà vrai). Trois de ces rouges étaient des défauts de montage de l'essai, corrigés avant
+    le code : révision lue dans `projects.get` (essai 3) ; `history.list` de l'espace refusé à un Responsable d'un seul projet (essai 7 : seul
+    l'historique d'Alpha est demandé, et tous les événements sont comparés en base) ; `personAliases` de la semaine, qui change
+    légitimement (essai 8 a). `tests/unit-web/bao4-fusion-texte.test.ts` avant la phrase : « 1 failed | 2 passed (3) ». L'essai à deux
+    postes a été écrit après le code : sa preuve est la mutation M1.
+  - **Verts** : `bao4-fusion.test.ts` « Tests 16 passed (16) » ; `bao4-fusion-texte.test.ts` « 3 passed (3) » ;
+    `bao4-deux-postes.test.ts` « 3 passed (3) ».
+  - **Mutations (12 sur 12 tuées ; fichier muté puis rétabli d'une copie)** : M1 appel retiré → essai 1 (et 13 autres) ; M2 arguments
+    inversés → essai 1 ; M3 erreur avalée → essai 5 ; M4 appel avec `removePersonId` nul → essai 2 ; M5 exception retirée → 8 (a) et
+    8 (b) ; M6 `keptAccountId` → 8 (c) ; M7 exception hors équipe → 8 (f) ; M8 filtre des temps retiré → essai 3 ; M9 filtre des visas
+    retiré → essai 3 ; M10 nombre ajouté à la réponse → essai 7 ; M11 phrase toujours affichée → « écriture absorbée hors liste », phrase
+    jamais affichée → « personne absorbée inscrite ».
+  - **Commandes et résultats réels** (2026-11-27) : `npx vitest run bao4- res-pers bao5- sav-anon ia-anon-etape1
+    recovery-fields-inventory tests/unit/access.test.ts migrations-frozen onglets-projet-garde` : « Test Files 63 passed (63) ; Tests 828
+    passed | 1 expected fail | 1 skipped (830) » (l'échec attendu et l'essai passé sont d'avant, non modifiés) ; `npm run typecheck` : code
+    0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `node scripts/build.mjs` : code 0 ;
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-fusion.spec.ts` : « 1 passed (16.2s) ».
+  - **Limites** : suite complète non jouée ; aucun essai sous Windows ; e2e en espace individuel seulement (les cas d'équipe sont en
+    intégration) ; projet donné non traité (D4-D1) ; l'essai 7 ne lit pas l'historique de l'espace sous le compte du Responsable d'un seul
+    projet (ses droits le refusent : le demander aurait inscrit un refus) ; les essais 3, 5, 6 et 10 posent les visas directement en base
+    (qui vise n'est pas l'objet de D4) ; le cas 8 (c) et le cas 8 (f) posent le lien au compte en base (état d'un compte renommé ou d'un
+    ancien lien, sans geste d'écran qui le produise aujourd'hui).
+  - **Demandes** : D4-D1. **Questions au propriétaire** : aucune.
+- 2026-11-27 — **D4 poussée** (`7af9be0a6`). Le premier `git push` a été refusé (« tip of your current branch is behind ») et
+  `git merge FETCH_HEAD` a répondu « refusing to merge unrelated histories » : la copie de travail était **superficielle** (127 commits).
+  `git fetch --unshallow origin claude/orch-sauvegarde claude/bao-4-temps-passes` a complété l'historique : l'ancienne tête distante
+  (`d3c555810`) est un ancêtre de la branche, le push est alors passé en avance rapide (`d3c555810..7af9be0a6`). Aucune fusion, aucun
+  historique réécrit.
+- 2026-11-27 — **Étape 3, partie 1 (serveur) : `TimesheetWeekRow.inCharge`** (UC-18 ; UC-15 non touché).
+  - **Fait** : champ facultatif `inCharge?: true` dans le contrat (texte de la fiche, mot pour mot ; voir E3-D1 : il n'était pas écrit) ;
+    `week` le remplit par `inCharge(def, workload, item, person, dir)` pour la **personne affichée**. Aucune méthode nouvelle, aucun
+    droit, aucun inventaire touché.
+  - **Fichiers** : `src/core/contracts/api/timesheets.ts`, `src/backend/modules/timesheets/service.ts` (`week` seulement),
+    `tests/integration/bao4-semaine-tous.test.ts` (nouveau, 6 essais), `tests/integration/bao4-temps.test.ts` (une attente, ci-dessous).
+  - **Rouge d'abord** (sortie gardée) : `npx vitest run tests/integration/bao4-semaine-tous.test.ts` avant le code : « Tests 2 failed |
+    4 passed (6) » — l'essai `inCharge` (« expected [ 'Migration', undefined ] … to deeply equal [ 'Migration', true ] ») et un défaut de
+    l'essai lui-même (Léo lit les actions de tout l'espace, Beta compris : attente corrigée). Les trois essais de non-fuite et l'essai du
+    Journal étaient verts dès l'écriture : ils éprouvent des règles **déjà livrées** (lecture par projet et par élément, refus unique),
+    que l'étape 3 ne change pas ; ils fixent la suite d'appels du panneau. Une première sortie rouge (« Cette méthode contient des
+    erreurs ») venait de la variante de méthode de l'essai (décisions avec charge : il lui manquait une date de fin).
+  - **Vert** : « Tests 6 passed (6) ». **Essai `bao4-*` mis à jour (R3-4)**, un seul : `tests/integration/bao4-temps.test.ts`, « saisie,
+    correction, retrait » — la ligne comparée en entier gagne `inCharge: true` (Claire est la responsable de « Migration »).
+    `npx vitest run bao4-` : « Test Files 25 passed (25) ; Tests 233 passed (233) ».
+  - **Prouvé (non vérifié au moment A)** : un `NOT_FOUND` levé par `timesheets.week` pour un projet non lu n'inscrit aucun
+    `access_denial` (essai « projet non lu », compte des refus égal avant et après), et son message est celui d'un identifiant inexistant.
+  - **Mutation M9 tuée** (`inCharge` posé pour la personne du compte) : « Tests 1 failed | 5 passed (6) », essai « `inCharge` : vrai pour
+    l'élément dont la personne affichée est la ressource » ; fichier rétabli d'une copie.
+  - **Mesure à 20 projets actifs** (10 éléments chacun, espace individuel, serveur seul, sans écran) : `projects.list` + 20
+    `timesheets.week` + 1 `workcal.get` : 33 ms, puis 26 ms à la seconde passe. Aucune gêne : pas de demande.
+  - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes ».
+  - **Limite** : la variante de méthode de l'essai (décisions qui portent une charge) n'existe que dans l'essai ; la méthode d'exemple
+    n'a qu'un type à charge. **Demande** : E3-D1.
+- 2026-11-27 — **Étape 3, partie 2 (écran) : panneau « Mes temps de la semaine, tous projets » dans « Mon travail »** (UC-18 ; UC-15 en
+  non-régression seulement ; aucun UC clos).
+  - **Fait, point par point (section « Attendu »)** :
+    1. *Lecture* : semaine du jour local ; `projects.list({ status: ['active'] })`, copies rendues retirées, puis un `timesheets.week`
+       par projet ; projet sans charge configurée : compté (« N projets ne suivent pas les temps »).
+    2. *Seulement ce que le compte lit* : `NOT_FOUND` omis sans nom ni compte ; autre erreur comptée sans détail ; totaux sur les seules
+       cases rendues ; phrase fixe R3-6 sous le titre.
+    3. *Grille* : un groupe de lignes par projet ; totaux par ligne, par projet et par jour, **par unité** (« 7 h · 0,5 j ») ; dépliées
+       par défaut : en charge (`inCharge`) ou déjà un temps ; « Autres éléments (N) » et « Terminés et annulés (N) » repliés.
+    4. *Saisie* : `projectWritable` et droit acquis sans condition (`readProjectRights(['timesheets.set'])`, puis `entryAccess`) ; jours
+       visés désactivés, motif d'un refus rendu ; **aucun geste de visa** ; jour non travaillé signalé par **un seul** `workcal.get`
+       (`loadCalendarsByProject`).
+    5. *Enregistrer* : un `timesheets.set` par projet, cases changées seulement, `expectedPersonId`, sous le compte lu ; compte rendu
+       par projet ; brouillon gardé pour les seuls projets en échec, en mémoire de l'écran seulement ; note existante signalée (✎ et
+       texte), retrait d'une note dit avant l'envoi ; aucune note saisie ici.
+    6. *Aucun refus inscrit* : lectures toujours permises seulement (essai du faux noyau : liste fermée des méthodes appelées ; essai
+       d'intégration de la partie 1).
+    7. *Aucun rôle ni droit changé*, aucune méthode nouvelle, aucun inventaire touché.
+    8. *Compte sans personne rattachée* : une phrase, aucune grille, rien de créé.
+    9. *Clavier* (flèches d'un projet à l'autre, `nextEnabledRow`), en-têtes de lignes et de colonnes, groupe nommé par le projet,
+       français, jetons de `styles.css` seulement.
+  - **Choix de la session (propositions prudentes, non écrites dans la fiche)** : (a) les projets sont rangés **par nom** dans la
+    grille — l'ordre de `projects.list` suit la dernière modification et changerait à chaque saisie (vu au premier e2e : « 0 j · 0 h »
+    au lieu de « 0 h · 0 j ») ; (b) une ligne qui porte un temps de la semaine est toujours dépliée, même terminée ou annulée (les
+    totaux la comptent) ; (c) un projet **non lu pour une erreur** fait rendre le panneau (la phrase « N projets n'ont pas pu être lus
+    (erreur) » doit pouvoir être dite) ; (d) une fois déplié ou la semaine changée, le panneau reste rendu même si la semaine montrée
+    n'a « rien à dire » (sinon les flèches de semaine disparaîtraient avec lui) ; (e) le panneau ne rend rien pendant son premier
+    chargement, ni sur une erreur de chargement tant que la personne ne l'a pas touché ; (f) ordre 50 parmi les panneaux de l'espace
+    (avant celui des extensions, 100).
+  - **Fichiers** : nouveaux `src/renderer/features/timesheets/week-all.ts` (modèle, chargement, enregistrement), `WeekAllProjects.tsx`
+    (garde de route), `WeekAllLoader.tsx` (chargement, gestes), `WeekAllView.tsx` (vue sans appel) ; `index.tsx` (`modulePanels`) ;
+    `timesheets.css` (5 règles, jetons seulement) ; `model.ts` reçoit `calendarOf`, `DAY_SHORT` et `NO_PERSON_TEAM`, **déplacés** de
+    `TimesheetTab.tsx` sans changement (partagés par l'onglet et le panneau, CH-12) ; essais nouveaux
+    `tests/unit-web/bao4-semaine-tous-modele.test.ts` (18), `tests/unit-web/bao4-semaine-tous-rendu.test.ts` (14),
+    `tests/e2e/bao4-semaine-tous.spec.ts` (2). **Aucun fichier** de `my-work/**`, ni `features/types.ts`, ni `features/registry.ts`, ni
+    `module-panels.tsx`, ni `ProjectsPage.tsx`.
+  - **Rouges d'abord** (sortie gardée) : `npx vitest run tests/unit-web/bao4-semaine-tous` avant le code : « Test Files 2 failed (2) »
+    (modules absents : `week-all`, `WeekAllProjects`). Après le code : 30 verts du premier coup, donc **la preuve de ces essais est la
+    mutation** ; deux attentes d'ordre corrigées après le tri par nom ; un essai ajouté ensuite (jour non travaillé), prouvé par mutation.
+  - **Mutations (toutes tuées ; fichier muté puis rétabli d'une copie)** : M1 totaux toutes unités confondues → « un projet en h et
+    deux en j » ; M2 saisie offerte sans le droit acquis (`permission: 'yes'`) → « équipe : … `partial` = non » ; M3 `timesheets.setFor`,
+    puis un `personId` ajouté → « jamais `setFor`, jamais de personne » ; M4 `NOT_FOUND` compté → « omis sans nom ni compte » ; M5 jour
+    verrouillé envoyé → « un jour verrouillé par un visa n'est jamais envoyé », et case non désactivée → « jour visé : cases
+    désactivées » ; M6 copie rendue gardée → « copie rendue : retirée avant toute lecture » ; M7 rendu sur toute route → « sur
+    Projets… rien de rendu » ; M8 brouillons tous vidés après un échec, puis arrêt au premier échec → « échec d'un projet » ; M9 :
+    partie 1 ; M10 `useQuery` avant la garde, puis un `call` avant la garde → « sur Projets… aucun chargement, aucun appel » et « sans
+    `NavigationContext` » ; M11 un `workcal.get` par projet → « un seul `workcal.get` » ; en plus, signalement du jour non travaillé
+    retiré → « jour non travaillé ». **Précision sur M2** : `readProjectRights` écarte déjà `partial` (fichier d'une autre zone) ; la
+    mutation possible dans la zone est « offrir la saisie sans le droit », éprouvée avec un aperçu des droits qui rend `partial`.
+  - **Précision sur M10** : sans environnement d'écran dans les essais (`react-dom/server` seulement), « aucun appel hors de la route »
+    est prouvé ainsi : le composant intérieur (seul à charger) est remplacé par un témoin jamais monté hors de « Mon travail », et
+    `useQuery`, `call`, `callFor` sont des témoins jamais appelés par le composant extérieur. Les effets React du composant extérieur
+    ne tournent pas en rendu statique : il n'en a aucun (lecture du code), et l'e2e voit le panneau absent de « Projets ».
+  - **e2e** (`node scripts/build.mjs` : code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao4-semaine-tous.spec.ts`) : « 2 passed (7.2s) » — saisie en « h » et en « j », totaux par unité, clavier, mêmes cases
+    dans l'onglet « Temps » de chaque projet, jour visé verrouillé, panneau absent de « Projets » et d'un projet, échec du seul projet
+    clôturé entre la lecture et l'envoi ; en équipe, un compte ne voit ni le nom, ni les éléments, ni les temps d'un projet qu'il ne lit
+    pas. « Clôturé entre la lecture et l'envoi » : la clôture et le clic sur « Enregistrer la semaine » sont faits dans le même geste
+    de l'essai, avant que l'écran ait relu.
+  - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ; `npx vitest run
+    tests/unit-web/bao4-semaine-tous` : « Tests 32 passed (32) ».
+- 2026-11-27 — **Étape 3, partie 3 : guide, non-régression, clôture de la session** (aucun UC clos ; rien n'est annoncé « intégré » :
+  l'intégration sur le produit assemblé revient à l'orchestrateur).
+  - **Guide** : sous-section « Dans Mon travail : la semaine de tous vos projets » dans « Temps passés » du chapitre 6 (ce que le bloc
+    montre, ce qu'il ne fait pas, ses limites : après les encarts, ni déplacé ni masqué par « Personnaliser », replié à chaque
+    ouverture, brouillon non gardé, notes et visa hors du bloc, temps propres au poste) ; dans les limites de la section, « il n'y a
+    pas de feuille de temps commune à tous les projets » remplacé par le renvoi à ce bloc. Aucune autre section touchée.
+  - **Non-régression, commandes et résultats réels** : `npx vitest run tests/unit-web bao4- res-pers module-panel mon-travail my-work
+    bao8-mots-outil cal-mots-depart recovery-fields-inventory tests/unit/access.test.ts migrations-frozen onglets-projet-garde
+    f3b-garde-inventaire` : « Test Files 440 passed (440) ; Tests 4764 passed | 1 skipped (4765) » (l'essai passé est d'avant) ;
+    `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`
+    sur `bao4-fusion`, `bao4-note-visa`, `bao4-semaine-tous`, `bao4-temps`, `bao4-visa-equipe`, `mt-semaine-encart`, `pil-mon-travail`,
+    `res-pers-personnes`, `sav4-bandeau`, `ux-mon-travail-liste` : « 24 passed (2.2m) » (construction faite avant l'ajout au guide :
+    seul le texte de l'Aide diffère).
+  - **Suite vitest complète : non terminée.** Lancée une fois (`npx vitest run`), elle a été arrêtée par la limite de 30 minutes de
+    la machine sans avoir rendu son bilan ; aucun résultat n'en est tiré. La non-régression ci-dessus la remplace en partie seulement.
+  - **Limites de l'étape 3** : (1) le panneau est après les encarts, ni déplacé ni masqué par « Personnaliser », état replié non
+    mémorisé (choix de la fiche) ; (2) brouillon non enregistré perdu en changeant de semaine, d'écran, de compte, ou en fermant
+    l'application ; après l'échec d'un projet **clôturé**, ce projet sort de la feuille à la relecture : sa saisie n'a plus de case où
+    s'afficher (le message du serveur reste dit) ; (3) pas d'atomicité entre projets ; (4) notes non saisies ici ; (5) thème sombre non
+    photographié pour le panneau (jetons de `styles.css` seulement, lu dans le code) ; lecteur d'écran non essayé avec un outil
+    d'assistance (en-têtes et libellés vérifiés dans le rendu) ; (6) mesure à 20 projets faite côté serveur seulement (26 à 33 ms), pas
+    à l'écran ; (7) le panneau relit toute la semaine après chaque écriture validée de l'espace pendant que « Mon travail » est
+    affiché (règle par défaut de `useQuery`) ; (8) en espace individuel sans personne au nom du profil : une phrase, la saisie se fait
+    dans l'onglet « Temps » ; (9) sujets renvoyés à « équipe et droits », inchangés : rattachement d'une personne à un compte (question
+    6, D10), rôles « Valideur » déjà copiés (question 10), qui vise (question 18), responsable à deux comptes ; (10) aucun essai sous
+    Windows ; (11) « aucun effet hors de la route » : voir la précision sur M10 de la partie 2.
+  - **Demandes** : D4-D1 (projet donné à une fusion), E3-D1 (ligne § 8 du contrat ; l'ajout `inCharge` n'était pas écrit), E3-D2
+    (renvoi au chapitre 1 du guide), E3-D3 (registre et annonces). **Questions au propriétaire** : aucune nouvelle.
+  - **Décisions encore ouvertes** : aucune de la session ; les propositions prudentes de la session (D4 : identifiants exigés par le
+    port, projet introuvable traité comme non modifiable ; étape 3 : choix (a) à (f) de la partie 2) attendent la relecture du moment C.
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 
