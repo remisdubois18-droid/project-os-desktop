@@ -1002,7 +1002,7 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   sur le produit assemblé : orchestrateur). Consigne appliquée dans l'ordre décisions de la coordination → corrections de la relecture
   → texte (correction 1 retenue : aucun changement de règle pour les temps).
   - **Fait** (vérifié) :
-    1. `src/core/resources/index.ts` l. 66-83 : contrat du lancement, juste après `NO_ASSIGNMENTS_SOURCE`, avec le commentaire de la
+    1. `src/core/resources/index.ts` l. 67-83 : contrat du lancement, juste après `NO_ASSIGNMENTS_SOURCE`, avec le commentaire de la
        correction 2 (`resolvePerson` : personne de la liste d'aujourd'hui → elle-même, sinon `null`).
     2. `src/backend/modules/resources/index.ts` : inscription dans `onSessionOpen` (l. 45), à côté de `RESOURCE_ASSIGNMENTS_SERVICE` ;
        commentaire du module (l. 10-12) et de `onSessionOpen` : lecteur interne, sans droit.
@@ -1058,3 +1058,46 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     > `NO_RATES_SOURCE` — lecteur interne des taux enregistrés, sans droit, inscrit par `resources` ; consommateur : source S1 de
     > BAO-4) | BAO-5, S1-D1 (D-274).
   - **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
+- 2026-11-27 — **S1-D1, partie 2 : `reconcile` ne réécrit plus les affectations d'une personne absorbée dans un projet qui ne se
+  modifie plus** (décision de la coordination, cas rare au plus prudent ; même branche, commit à part). **UC** : UC-18 ; aucun UC clos.
+  Numéros de ligne de cette entrée : après la partie 2 (ceux de l'entrée précédente : après la partie 1).
+  - **Fait** (`src/backend/modules/resources/service.ts`, seul fichier de code) :
+    1. `modifiable(projectId)` (l. 132-139) : clôturé, archivé, à la corbeille ou introuvable → non, par `projectWriteRefusal`, la règle
+       d'`assertWritable` (aide commune réemployée, CH-12 ; c'est aussi celle du port de la fusion des temps, `mergeableProjects`).
+       Lecture seule, sans erreur.
+    2. `reconcile` (l. 320 et s.) : une affectation d'une personne hors liste dans un projet non modifiable est sautée (l. 326-328,
+       un appel par projet) ; elle reste sous l'identifiant absorbé. Taux et empreintes : inchangés.
+    3. **Lecture correspondante, ajoutée pour tenir la décision** (« comptées « personne retirée de la liste » ») : `partsOf`
+       (l. 141-153) résout, dans un projet non modifiable, une personne de la liste vers elle-même et toute autre vers `null`. Sans
+       cela, l'empreinte de Claire (gardée par `syncKnown` puisque son affectation reste) aurait continué de ranger sa part sous Paul
+       à l'écran, dans la charge et dans le coût, avant comme après les écritures. Effet : onglet « Ressources », charge
+       (`RESOURCE_ASSIGNMENTS_SERVICE`) et fiche ressource d'un projet clos comptent cette part « personne retirée », comme les temps.
+  - **Essai** (rouge d'abord) : `tests/integration/bao5-lecteur-taux.test.ts`, describe « partie 2 » : Alpha actif, Beta clôturé,
+    Gamma archivé, Delta à la corbeille ; Claire 40 % et Paul 30 % sur un élément de chacun ; fusion Paul ← Claire ; lecture de Beta,
+    puis taux d'Hugo (écriture de BAO-5), puis une affectation dans Alpha : Alpha → Paul 70 % ; Beta, Gamma, Delta → lignes de Claire
+    et Paul inchangées ; Beta lu : parts `[Paul 30, (retirée) 40]`, charge `[Paul 6, sans personne 4]`, avant et après.
+  - **Commandes et sorties réelles** :
+    - Rouge : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts` → code 1, « Tests 1 failed | 5 passed (6) » (« expected
+      [ [ [ …(3) ] ] ] to deeply equal [ [ [ null, null, 40 ], … ] ] » : la part de Claire lue sous Paul). Après le code, un échec
+      de l'essai lui-même (ordre des parts : `resolveParts` met la part retirée en dernier), attendu corrigé, code non touché.
+    - Vert : même commande → code 0, « Tests 6 passed (6) ».
+    - Mutations, une à la fois, fichier rétabli (`cmp`) : P1 garde de `reconcile` retirée → 1 échec (lignes de Beta, Gamma, Delta
+      réécrites sous Paul) ; P2 lecture par l'empreinte dans un projet non modifiable (`own = resolve`) → 1 échec (part lue sous
+      Paul). Toutes deux tuées.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers /portfolio cal-charge sav-anon` →
+      code 0, « Test Files 79 passed | 1 skipped (80) », « Tests 794 passed | 1 expected fail | 6 skipped (801) ».
+    - `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao5-ressources.spec.ts tests/e2e/bao4-fusion.spec.ts` → « 3 passed (18.2s) ».
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` à la fin : « Verdict : aucun chevauchement trouvé »
+      (mêmes quatre notes à examiner qu'au début).
+  - **Choix prudents dits ici** : (a) la garde est `projectWriteRefusal`, sans la garde d'un projet prêté (`assertLentConfirmed`
+    demande une confirmation de la personne, sans objet dans `reconcile`) : un projet prêté actif reste réconcilié, comme ses temps ;
+    (b) la lecture « personne retirée » ne vaut que pour un projet non modifiable.
+  - **Point ouvert (question à la coordination, aucune règle tranchée ici)** : **réouverture** d'un projet clos. Les temps n'y sont
+    pas rattrapés (D4) ; une affectation restée sous Claire, elle, redevient lue sous Paul dès la réouverture (empreinte gardée) et
+    est réécrite à la première écriture suivante du module. Faut-il la laisser « personne retirée » comme les temps ? Rien n'est fait
+    tant que ce n'est pas tranché.
+  - **Limites** : aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours ci-dessus.
+  - **Demandes** : aucune nouvelle (le point ouvert ci-dessus mis à part). Contrat : aucun changement.
