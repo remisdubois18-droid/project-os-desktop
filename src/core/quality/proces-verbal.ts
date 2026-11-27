@@ -2,8 +2,8 @@
  * Procès-verbal de recette d'une campagne (chantier BAO-14, étape 4 ; UC-25) — logique pure, sans base ni horloge.
  *
  * - `campaignRestriction` : la restriction des listes envoyée à `documents.generate` (`restrictLists`) : pour chaque rôle
- *   déclaré par `modules.quality`, les éléments de la campagne (exécutions par `executions.campaignField`, cas de test de
- *   ces exécutions, anomalies selon la portée déclarée `AnomalyScope`, réserves par `reserves.campaignField`). Un rôle sans
+ *   déclaré par `modules.quality`, les éléments de la campagne donnés par la règle commune `campaignMembership`
+ *   (`campaigns.ts`) : exécutions, cas de test de ces exécutions, anomalies selon la portée déclarée, réserves. Un rôle sans
  *   élément dans la campagne rend une liste **vide** (jamais « toute la liste du projet »).
  * - `pvTemplateChoice` : le modèle proposé (celui issu de `generique.pv_recette` s'il y en a un seul).
  * - `signatairesWarning` : un avertissement (jamais un refus) quand l'emplacement `signataires` n'est pas relié à un champ
@@ -15,7 +15,7 @@ import type { Binding } from '../contracts/api/documents';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
-import { anomalyScopeOf } from './campaigns';
+import { campaignMembership } from './campaigns';
 import type { QualityConfig } from './config';
 
 /** Clé du procès-verbal générique de la bibliothèque (BAO-13). */
@@ -26,32 +26,20 @@ export interface ListRestriction {
   itemIds: string[];
 }
 
-const ref = (item: Item, field: string | undefined): string | null => {
-  if (!field) return null;
-  const v = item.fields[field];
-  return typeof v === 'string' && v !== '' ? v : null;
-};
-
-const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-/** Restriction des listes d'un procès-verbal à la campagne donnée (ordre : exécutions, cas de test, anomalies, réserves). */
+/**
+ * Restriction des listes d'un procès-verbal à la campagne donnée (ordre : exécutions, cas de test, anomalies, réserves). Les
+ * éléments viennent de la règle commune `campaignMembership` (`campaigns.ts`, M1), la même que les compteurs de l'onglet. Chaque
+ * rôle déclaré rend une liste, vide s'il n'a aucun élément dans la campagne (réserves sans champ de campagne déclaré comprises : jamais
+ * « toute la liste du projet ») ; les cas de test ne sont listés que si les exécutions sont déclarées.
+ */
 export function campaignRestriction(def: MethodDefinition, config: QualityConfig, items: readonly Item[], campaignId: string): ListRestriction[] {
-  const live = items.filter((i) => i.deletedAt === null).sort(byRef);
-  const ofType = (key: string) => live.filter((i) => i.typeKey === key);
+  const m = campaignMembership(def, config, items)(campaignId);
+  const ids = (list: readonly Item[]) => list.map((i) => i.id);
   const out: ListRestriction[] = [];
-  const exec = config.executions;
-  const own = exec ? ofType(exec.typeKey).filter((e) => ref(e, exec.campaignField) === campaignId) : [];
-  if (exec) out.push({ typeKey: exec.typeKey, itemIds: own.map((e) => e.id) });
-  const testIds = new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
-  if (config.tests && exec) out.push({ typeKey: config.tests.typeKey, itemIds: ofType(config.tests.typeKey).filter((t) => testIds.has(t.id)).map((t) => t.id) });
-  const anomalies = config.anomalies;
-  if (anomalies) {
-    const scope = anomalyScopeOf(def, config);
-    const targets = scope === 'campaign' ? new Set(own.map((e) => e.id)) : testIds;
-    out.push({ typeKey: anomalies.typeKey, itemIds: ofType(anomalies.typeKey).filter((a) => targets.has(ref(a, anomalies.linkField) ?? '')).map((a) => a.id) });
-  }
-  const reserves = config.reserves;
-  if (reserves?.campaignField) out.push({ typeKey: reserves.typeKey, itemIds: ofType(reserves.typeKey).filter((r) => ref(r, reserves.campaignField) === campaignId).map((r) => r.id) });
+  if (config.executions) out.push({ typeKey: config.executions.typeKey, itemIds: ids(m.executions) });
+  if (config.tests && config.executions) out.push({ typeKey: config.tests.typeKey, itemIds: ids(m.tests) });
+  if (config.anomalies) out.push({ typeKey: config.anomalies.typeKey, itemIds: ids(m.anomalies) });
+  if (config.reserves) out.push({ typeKey: config.reserves.typeKey, itemIds: ids(m.reserves) });
   return out;
 }
 

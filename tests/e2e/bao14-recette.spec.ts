@@ -2,12 +2,15 @@
  * BAO-14 (UC-16, UC-20 et UC-11 en partie) — onglet « Recette » sur le produit construit : méthode avec bloc `modules.quality`,
  * campagne préparée puis annulée (corbeille, jamais une suppression définitive), réserve saisie puis levée PAR LA PERSONNE dans sa
  * fiche (aucun bouton « Lever » dans l'onglet), compteurs relus, thème sombre, et aucune requête hors du poste.
+ * Troisième parcours (UC-25, relance 1 de l'étape 4) : campagne avec une exécution, une anomalie et une réserve →
+ * « Procès-verbal » → document généré par la fenêtre de génération, listes limitées à la campagne.
  * Dates fixes lointaines (2031) : aucun essai ne dépend du jour.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { methodeRecette } from '../fixtures/bao14/methode';
+import { methodePV, methodeRecette, PV_BINDINGS } from '../fixtures/bao14/methode';
+import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -157,5 +160,83 @@ test('Matrice de traçabilité : lue à l’écran, tableau accessible, exigence
   await setTheme(page, 'dark');
   await shot(page, 'bao14-matrice-sombre');
   await setTheme(page, 'light');
+  await app.close();
+});
+
+test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génération, document généré, listes limitées à la campagne', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.getByLabel('Nom de l’espace').fill('Procès-verbal');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'PV'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Procès-verbal');
+
+  await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
+  const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie agents', methodKey: 'test.pv' })).id;
+  // Modèle issu du procès-verbal générique de la bibliothèque, relié au type Document, correspondances posées, publié.
+  const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
+  await api(page, 'documents.associateTemplate', { templateId: tpl.id, methodKey: 'test.pv', typeKey: 'document' });
+  await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: PV_BINDINGS });
+  await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
+
+  const mk = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite>(page, 'items.create', { projectId, typeKey, title, fields });
+  const c1 = await mk('campagne', 'Recette paie', { debut: '2031-10-01', fin: '2031-10-31' });
+  const c2 = await mk('campagne', 'Recette congés', { debut: '2031-09-01', fin: '2031-09-30' });
+  const t1 = await mk('cas_test', 'Calcul du net', { niveau: 'validation' });
+  const t2 = await mk('cas_test', 'Solde des congés', { niveau: 'validation' });
+  // Campagne 1 : une exécution, une anomalie (sur son cas de test), une réserve. Campagne 2 : les mêmes, ailleurs.
+  await mk('execution', 'Exécution du calcul du net', { cas_test: t1.id, campagne: c1.id });
+  await mk('anomalie', 'Arrondi faux', { cas_test: t1.id, gravite: 'majeure' });
+  await mk('reserve', 'Bulletin de décembre à revoir', { campagne: c1.id });
+  await mk('execution', 'Exécution du solde des congés', { cas_test: t2.id, campagne: c2.id });
+  await mk('anomalie', 'Solde négatif', { cas_test: t2.id, gravite: 'majeure' });
+  await mk('reserve', 'Report non repris', { campagne: c2.id });
+
+  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ongletProjet(page, 'Recette', { exact: true });
+  const tabPanel = page.locator('[data-quality="onglet"]');
+  await expect(tabPanel).toBeVisible();
+  // Un bouton par campagne.
+  await expect(tabPanel.locator('[data-quality="proces-verbal"]')).toHaveCount(2);
+  const row = tabPanel.locator(`tr[data-campaign="${c1.ref}"]`);
+  await row.getByRole('button', { name: `Procès-verbal de la campagne ${c1.ref} — Recette paie` }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Générer un document' });
+  await expect(dialog).toBeVisible();
+  // Modèle proposé d'avance (le seul issu du procès-verbal générique) ; phrase de la restriction sous le modèle.
+  await expect(dialog.getByLabel('Modèle')).toBeDisabled();
+  await expect(dialog.getByLabel('Modèle')).toHaveValue(tpl.id);
+  await expect(dialog.locator('[data-generate-restriction]').first()).toHaveText(`Listes limitées à la campagne « ${c1.ref} — Recette paie ».`);
+  await shot(page, 'bao14-pv-fenetre');
+  await dialog.getByLabel('Titre du document').fill('PV recette paie');
+  await dialog.getByRole('button', { name: 'Générer', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  // Document généré : une seule version, listes limitées à la campagne 1 (exécution de la campagne 2 absente du fichier).
+  type Doc = { item: { id: string; title: string; fields: Record<string, unknown> }; versions: { absolutePath: string; report: { restricted?: { typeKey: string; rows: number }[]; missing: { slot: string }[] } }[] };
+  const list = await api<{ item: { id: string; title: string } }[]>(page, 'documents.list', { projectId });
+  expect(list.map((d) => d.item.title)).toEqual(['PV recette paie']);
+  const doc = await api<Doc>(page, 'documents.get', { documentId: list[0]!.item.id });
+  expect(doc.versions).toHaveLength(1);
+  const xml = readPart(doc.versions[0]!.absolutePath);
+  expect(xml).toContain('Exécution du calcul du net');
+  expect(xml).not.toContain('Exécution du solde des congés');
+  // Les quatre types restreints, un nombre de lignes écrites par type (le modèle v1 n'a qu'une liste : les exécutions).
+  expect(doc.versions[0]!.report.restricted).toEqual([
+    { typeKey: 'execution', label: 'Exécution', rows: 1 },
+    { typeKey: 'cas_test', label: expect.any(String), rows: 0 },
+    { typeKey: 'anomalie', label: expect.any(String), rows: 0 },
+    { typeKey: 'reserve', label: 'Réserve', rows: 0 },
+  ]);
+  // Aucune décision écrite par le logiciel : valeurs absentes signalées.
+  expect(doc.versions[0]!.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));
+  expect(doc.item.fields.decision ?? null).toBeNull();
+
+  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  expect(outside).toEqual([]);
   await app.close();
 });
