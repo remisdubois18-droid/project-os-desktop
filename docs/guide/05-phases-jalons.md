@@ -274,7 +274,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
   Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
   budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par l’onglet **Budget**
-  comme toute autre ligne. L’enveloppe et les autres lignes ne changent jamais. Une économie (impact négatif) ou un
+  comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) ou un
   impact nul est montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
   et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
   demande est refusé tant que la trace existe ; sans le droit de retirer un lien, **Annuler** met la ligne à la
@@ -298,6 +298,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ; sans le droit de
   modifier le projet : « Enveloppe gardée : votre compte ne peut pas modifier le projet. ». Une ligne gardée (changée
   depuis le report, ou sans le droit de supprimer) garde aussi l’enveloppe relevée.
+- **Limite** : si deux postes reportent la même demande avant de s’être synchronisés, chacun relève l’enveloppe ; la
+  seconde hausse se voit à la synchronisation et se corrige à la main sur la fiche du projet.
 
 ## Clôturer, archiver, rouvrir
 

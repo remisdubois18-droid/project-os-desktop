@@ -5787,3 +5787,13 @@ partiel ; (c18) `procurement.summary` ignoré ; (c19) facture sans date de paiem
 **Règles** : celles de l'étape 4, sauf l'interdiction de `access/service.ts`, levée pour `budgetOfReadLines` seule ; règle des fuites
 stricte. **Dépendances** : 4c-2, étape 4 de BAO-10 et réserves du portefeuille intégrées ; réponse à la question 75 reçue (D-274, réponse 5) ; commit C2 (écrit, `12422bad1`) ;
 pas en même temps que BAO-24 2b. *(Orchestrateur, moment A, D-274.)*
+
+## Sous-étape 4c-3 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 3 tenu par Opus 5.5, réponse 8) : « conforme avec réserves », aucune fuite ; journal vrai sur tout ce qui
+  a été rejoué (28 et 173 essais, mutations c16 à c21 tuées).
+- **BAO-8-D28 accordée** et appliquée par la coordination à l'intégration : `filterModuleView` (`access/service.ts`) ne rend plus
+  `finance.budget` tel quel à qui lit tout l'espace ; la réponse passe par `budgetOfReadLines`. Paul, qui lit tous les éléments sans
+  « Lire les marchés et achats », ne voit plus ni « dont payé 2 000 € » ni l'écart. Essai ajouté dans
+  `tests/integration/bao8-pieces-droits.test.ts` (compte `toutSansAchats`) : rouge sans la ligne, vert avec.
+- Mineur m1 (chemin « tout gardé » couvert seulement par c16) : couvert directement par le même essai. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
