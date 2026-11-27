@@ -22,7 +22,7 @@ import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
 // SCHEMAS (ajout) : le contenu d'un schéma est le schéma `zod` du noyau ; le contrat l'importe, il ne le recopie pas.
-import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type DiagramExportFormat, type DiagramModel } from '../../diagrams';
+import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
@@ -835,9 +835,10 @@ export const documentsParams = {
       if (total > TIMELINE_PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS.toLocaleString('fr-FR')} éléments à la fois : filtrez davantage.`, path: ['groups'] });
     }),
   /**
-   * SCHEMAS (UC-16, UC-21) — **crée un schéma** (carte d'idées ou procédure) : nouveau document du projet, du type de document choisi
-   * (`typeKey`, un type de la méthode d'usage « document », comme `documents.importFile`), version 1. Le contenu est le modèle du produit
-   * (`schemaVersion: 1`, `src/core/diagrams/model.ts`) : bornes de nombre contrôlées avant l'analyse des éléments, `zod` strict (clé inconnue
+   * SCHEMAS (UC-16, UC-21) — **crée un schéma** (carte d'idées, procédure ou, TABLEAU-BLANC TB-3, tableau blanc) : nouveau document du
+   * projet, du type de document choisi (`typeKey`, un type de la méthode d'usage « document », comme `documents.importFile`), version 1. Le
+   * contenu est le modèle du produit, aiguillé par sa sorte (`kind`) : carte et procédure en `schemaVersion: 1` (`src/core/diagrams/model.ts`),
+   * tableau blanc en `schemaVersion: 2` (`whiteboard-model.ts`) ; bornes de nombre contrôlées avant l'analyse des éléments, `zod` strict (clé inconnue
    * refusée), structure contrôlée ; le service le revalide, borne ses octets (4 Mio) et l'écrit lui-même en fichier `.posschema`. Le texte de
    * recherche du document est le plan textuel du schéma (sans titre ni identifiant de tâche). Tout refus : en entier, avant toute écriture.
    * Se journalise sous `documents.recordCreation` (comme un import) ; Journal : « Schéma créé ».
@@ -1218,7 +1219,7 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.createDiagram': DocumentDetail;
   'documents.saveDiagramVersion': DocumentDetail;
   /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
-  'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: DiagramModel; outline: string };
+  'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };

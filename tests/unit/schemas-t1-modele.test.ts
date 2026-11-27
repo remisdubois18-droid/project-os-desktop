@@ -59,7 +59,7 @@ describe('SCHEMAS T1 — refus de forme', () => {
     ['version 2 (format plus récent, relance 2)', { ...sampleMindmap(), schemaVersion: 2 }, /écrit par une version plus récente de l’application/],
     ['version 0', { ...sampleMindmap(), schemaVersion: 0 }, /Version de format inconnue/],
     ['version en texte', { ...sampleMindmap(), schemaVersion: '1' }, /Version de format inconnue/],
-    ['sorte inconnue', { ...sampleMindmap(), kind: 'whiteboard' }, /Sorte de schéma inconnue/],
+    ['sorte inconnue', { ...sampleMindmap(), kind: 'bpmn' }, /Sorte de schéma inconnue/],
     ['clé inconnue à la racine', mind([node()], [], { elements: [] }), /Schéma : champ inconnu « elements »/],
     ['clé `__proto__` dans un nœud', JSON.parse('{"schemaVersion":1,"kind":"mindmap","edges":[],"nodes":[{"id":"n1","label":"A","x":0,"y":0,"__proto__":{"itemId":"x"}}]}'), /champ inconnu/],
     ['clé inconnue dans un lien', mind([node({ id: 'a' }), node({ id: 'b' })], [{ from: 'a', to: 'b', href: 'https://exemple.invalid' }]), /Lien : champ inconnu « href »/],

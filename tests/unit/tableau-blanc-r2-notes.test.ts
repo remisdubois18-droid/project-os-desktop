@@ -8,7 +8,7 @@
  * Aucune mesure de durée : la sonde lit les mots reçus par `wrapLabel` (le SVG rendu est le même avec ou sans découpage).
  * La sonde vaut pour un dessin fait de notes seulement : les autres formes passent leur libellé entier à `wrapLabel`, borné
  * par `DIAGRAM_LIMITS.labelChars` (300).
- * « Signe » : au sens de `Array.from`, comme `splitSigns` de `svg-writer.ts` (un caractère hors du plan de base compte pour un).
+ * « Signe » : au sens de `Array.from`, comme `splitSigns` de `svg-parts.ts` (un caractère hors du plan de base compte pour un).
  */
 import { describe, expect, it, vi } from 'vitest';
 import { checkWhiteboard, type WhiteboardModel } from '../../src/core/diagrams/whiteboard-model';
@@ -16,8 +16,8 @@ import { whiteboardSvg } from '../../src/core/diagrams/whiteboard-svg';
 
 /** Sonde : texte et largeur reçus par `wrapLabel`, à chaque appel. `wrapLabel` lui-même n'est pas remplacé. */
 const probe = vi.hoisted(() => ({ calls: [] as { text: string; maxChars: number }[] }));
-vi.mock('../../src/core/diagrams/svg-writer', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/diagrams/svg-writer')>();
+vi.mock('../../src/core/diagrams/svg-parts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/diagrams/svg-parts')>();
   return {
     ...actual,
     wrapLabel: (text: string, maxChars: number, maxLines: number) => {

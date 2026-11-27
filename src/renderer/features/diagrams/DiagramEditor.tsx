@@ -70,6 +70,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [model, setModel] = useState<DiagramModel | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
+  // TABLEAU-BLANC (TB-3, état intermédiaire) : tableau blanc lu, montré en lecture seule (titre, version, plan) ; jamais dans `model`.
+  const [whiteboard, setWhiteboard] = useState<{ title: string; version: number; outline: string } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [undo, setUndo] = useState<DiagramModel[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -101,10 +103,17 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setLoaded(null);
     setModel(null);
     setLoadError(null);
+    setWhiteboard(null);
     void (async () => {
       try {
         const [{ read, skipped, newerFormat }, permission] = await Promise.all([openLatestValid(call as unknown as OpenCall, documentId), permissionFor('documents.saveDiagramVersion', projectId)]);
         if (!current) return;
+        // Garde posée avant `setModel` : ce poste ne modifie pas encore les tableaux blancs (l'éditeur ci-dessous est celui de la
+        // carte et de la procédure). Lecture seule, avec le plan rendu par le service ; rien n'est enregistré d'ici.
+        if (read.content.kind === 'whiteboard') {
+          setWhiteboard({ title: read.title, version: read.version, outline: read.outline });
+          return;
+        }
         setLoaded({ title: read.title, baseVersion: read.latestVersion });
         setModel(read.content);
         setSelectedId(read.content.nodes[0]?.id ?? null);
@@ -350,6 +359,35 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           ) : (
             <p className="muted small">Aucune version récente de ce document n’est un schéma valide ; rien n’a été modifié. Les versions restent dans l’onglet « Documents ».</p>
           ))}
+      </div>
+    );
+  }
+  if (whiteboard) {
+    return (
+      <div className="diagrams-root" data-testid="diagram-whiteboard-readonly" data-diagram-kind="whiteboard" data-version={whiteboard.version}>
+        <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
+          <h2 className="diagrams-toolbar-title">{whiteboard.title}</h2>
+          <span className="muted small" data-testid="diagram-version">
+            Tableau blanc · version {whiteboard.version} · lecture seule
+          </span>
+          <span className="diagrams-toolbar-spacer" />
+          <Button onClick={onClose} data-testid="diagram-close">
+            Retour aux schémas
+          </Button>
+        </div>
+        <p className="small" role="note" data-testid="diagram-whiteboard-notice">
+          Ce schéma est un tableau blanc : ce poste ne modifie pas encore les tableaux blancs. Il est ouvert en lecture seule ; rien ne sera enregistré ici. Son plan est ci-dessous.
+        </p>
+        <section className="diagrams-panel" aria-labelledby="diagrams-whiteboard-plan-title">
+          <h3 id="diagrams-whiteboard-plan-title">Plan du tableau blanc</h3>
+          <ul className="diagrams-plan-links small" data-testid="diagram-whiteboard-plan">
+            {whiteboard.outline.split('\n').map((line, k) => (
+              <li key={k} style={{ marginLeft: Math.min(line.length - line.trimStart().length, 24) * 7 }}>
+                {line.trim()}
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     );
   }

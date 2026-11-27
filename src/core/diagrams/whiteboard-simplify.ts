@@ -7,7 +7,7 @@
  * l'appelant coupe un tracé plus long avant de simplifier.
  */
 import { PosError } from '../contracts/errors';
-import { DIAGRAM_LIMITS } from './model';
+import { DIAGRAM_LIMITS } from './model-rules';
 import { WHITEBOARD_LIMITS } from './whiteboard-model';
 
 /** Écart au plus, en points du dessin, entre le tracé rangé et le tracé dessiné (choix réversible). */

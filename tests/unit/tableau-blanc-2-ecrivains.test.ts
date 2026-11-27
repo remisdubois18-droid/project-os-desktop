@@ -1,12 +1,13 @@
 /**
- * TABLEAU-BLANC TB-2 — écrivains purs du tableau blanc, non branchés : SVG (formes, notes, textes, flèches, tracés en
+ * TABLEAU-BLANC TB-2 — écrivains purs du tableau blanc (branchés par l'index depuis TB-3) : SVG (formes, notes, textes, flèches, tracés en
  * `<polyline>`), cadre du dessin, plan textuel. Chaque balise et chaque attribut du SVG sont relevés un à un contre une
  * grammaire stricte ; l'attribut `points` n'est fait que de nombres écrits par le code.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as diagrams from '../../src/core/diagrams';
-import { attrs, diagramSvg, el, num, PALETTE, textBlock } from '../../src/core/diagrams';
+import { diagramSvg } from '../../src/core/diagrams';
+import { attrs, el, num, PALETTE, textBlock } from '../../src/core/diagrams/svg-parts';
 import { hasXml10ForbiddenChar } from '../../src/core/documents/xml';
 import { checkWhiteboard, WHITEBOARD_SHAPES, type WhiteboardModel } from '../../src/core/diagrams/whiteboard-model';
 import { whiteboardOutline, whiteboardOutlineEntries } from '../../src/core/diagrams/whiteboard-outline';
@@ -255,7 +256,7 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     assertStrictSvg(svg);
   });
 
-  it('passage sur `svg-writer.ts` : les aides sont réemployées, l’écrivain des schémas écrit comme avant', () => {
+  it('pièces communes (`svg-parts.ts`, TB-3) : les aides sont réemployées, l’écrivain des schémas écrit comme avant', () => {
     expect(num(1.005)).toBe('1');
     expect(num(12.345)).toBe('12.35');
     expect(attrs({ a: 'x"y', b: 2 })).toBe(' a="x&quot;y" b="2"');
@@ -268,8 +269,12 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     expect(createHash('sha256').update(all).digest('hex')).toBe('c7e2f05fd762391526bded88725166263720e72d98c2dd0a28e52987101b74b8');
   });
 
-  it('non branché : l’index du noyau n’exporte ni l’écrivain ni le plan du tableau blanc', () => {
-    expect(Object.keys(diagrams).filter((k) => /whiteboard/i.test(k))).toEqual([]);
+  it('branché par l’index (TB-3) : l’écrivain et le plan du tableau blanc y sont ; les pièces internes de l’écrivain n’y sont pas', () => {
+    expect(diagrams.whiteboardSvg).toBe(whiteboardSvg);
+    expect(diagrams.whiteboardBounds).toBe(whiteboardBounds);
+    expect(diagrams.whiteboardOutline).toBe(whiteboardOutline);
+    expect(diagrams.whiteboardOutlineEntries).toBe(whiteboardOutlineEntries);
+    for (const internal of ['attrs', 'el', 'num', 'PALETTE', 'textBlock']) expect(Object.keys(diagrams)).not.toContain(internal);
   });
 });
 

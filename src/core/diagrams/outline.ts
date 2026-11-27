@@ -7,8 +7,9 @@
  * Fonctions pures, itératives (un arbre de 2 000 niveaux ne creuse pas la pile).
  */
 import { shapeOf } from './geometry';
-import type { DiagramModel, DiagramNode } from './model';
-import { displayLabel } from './svg-writer';
+import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
+import { displayLabel } from './svg-parts';
+import { whiteboardOutline, whiteboardOutlineEntries } from './whiteboard-outline';
 
 export interface OutlineEntry {
   /** Niveau d'imbrication, à partir de 0. */
@@ -106,13 +107,15 @@ function procedureEntries(model: DiagramModel): OutlineEntry[] {
   return out;
 }
 
-/** Lignes du plan, avec leur niveau : l'écran en fait une liste, l'impression un texte. */
-export function outlineEntries(model: DiagramModel): OutlineEntry[] {
+/** Lignes du plan, avec leur niveau : l'écran en fait une liste, l'impression un texte. Un tableau blanc est renvoyé à son propre plan. */
+export function outlineEntries(model: AnyDiagramModel): OutlineEntry[] {
+  if (model.kind === 'whiteboard') return whiteboardOutlineEntries(model);
   return model.kind === 'mindmap' ? mindmapEntries(model) : procedureEntries(model);
 }
 
 /** Plan en texte brut : une ligne par entrée, deux espaces par niveau ; les entrées d'une carte d'idées portent un tiret. */
-export function diagramOutline(model: DiagramModel): string {
+export function diagramOutline(model: AnyDiagramModel): string {
+  if (model.kind === 'whiteboard') return whiteboardOutline(model);
   const bullet = model.kind === 'mindmap';
   return outlineEntries(model)
     .map((e) => `${'  '.repeat(e.depth)}${bullet && e.nodeId !== undefined ? '- ' : ''}${e.text}`)
