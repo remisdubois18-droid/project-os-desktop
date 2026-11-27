@@ -987,6 +987,22 @@ effet de 500 signes au plus ; matrice de décision de 20 critères et 20 options
 1 000 000 000 au centime, devise de 10 signes au plus, taux de 0 à 100 % (0 admis) ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par
 projet, archivées comprises.
 
+**Tableau ou dessin.** Une Ishikawa et une matrice de décision portent, en haut de leur contenu, deux boutons **« Tableau »** et
+**« Dessin »** (le bouton choisi est enfoncé ; utilisables au clavier, Tab puis Entrée ou Espace). Le tableau reste la vue par défaut.
+
+- **Ishikawa en dessin** : l'effet à droite, les familles au-dessus et au-dessous, leurs causes en colonne ; une image, avec son plan textuel
+  dessous. Chaque famille est reliée directement à l'effet (pas d'arête centrale au trait près). Un texte de plus de 300 signes est raccourci dans
+  le dessin (« … ») : l'écran le dit, et le texte complet reste dans le tableau.
+- **Matrice en dessin** : un second choix, **« Barres des scores »** (par défaut) ou **« Grille colorée »**. Les barres montrent le score pondéré
+  de chaque option (même calcul que le tableau ; une option incomplète montre « — », jamais 0 ; « Ce score aide à comparer ; il ne décide pas. »
+  reste écrit) ; leurs données sont sous « Voir les données du graphique ». La grille garde la note écrite dans chaque case, teintée de la moins
+  bonne (claire) à la meilleure note (foncée) **dans le sens du critère**, écrit dans l'en-tête de colonne ; une case non notée est neutre (« — »).
+- En lecture, le dessin remplace le tableau qu'il montre ; pendant la saisie, les champs restent et le dessin vient en plus, tel que
+  l'enregistrement le garderait (lignes vides retirées) ; un contenu qui serait refusé n'est pas dessiné.
+- Le choix est **le vôtre** : gardé pour votre compte (sur ce poste seulement si ce poste ne peut pas enregistrer votre disposition dans
+  l'espace), retrouvé à la prochaine ouverture, jamais dans l'analyse : les autres personnes voient la vue qu'elles ont choisie. Sans compte
+  choisi, le choix vaut pour la session et l'écran le dit ; un enregistrement impossible est dit aussi.
+
 Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
 « Projets ») ; exporter un dossier d’opportunité en PDF est une lecture (« Exporter un dossier d’opportunité en PDF », groupe « Projets »), offerte
 aussi sur un projet clos ou une copie. Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y

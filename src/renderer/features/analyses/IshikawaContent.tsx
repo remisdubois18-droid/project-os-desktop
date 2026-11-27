@@ -6,6 +6,8 @@
 import { useId } from 'react';
 import type { IshikawaData } from '../../../core/analyses/model';
 import { Button } from '../../components/ui';
+import { AnalysisViewToggle, useAnalysisView } from './AnalysisViewToggle';
+import { IshikawaDrawing } from './IshikawaDrawing';
 
 interface Props {
   data: IshikawaData;
@@ -16,14 +18,18 @@ interface Props {
 export function IshikawaContent({ data, editable, onChange }: Props) {
   const effectId = useId();
   const setFamily = (i: number, f: IshikawaData['families'][number]) => onChange({ ...data, families: data.families.map((x, k) => (k === i ? f : x)) });
+  const viewState = useAnalysisView();
+  const drawing = viewState.view.ishikawa === 'drawing';
+  const toggle = <AnalysisViewToggle kind="ishikawa" state={viewState} />;
   if (!editable) {
     return (
       <div className="analyses-ishikawa" data-analyses="ishikawa">
+        {toggle}
         <p data-ishikawa="effet">
           <strong>Effet étudié : </strong>
           {data.effect === '' ? <span className="muted">non écrit</span> : data.effect}
         </p>
-        <div className="table-wrap">
+        {drawing ? <IshikawaDrawing data={data} /> : <div className="table-wrap">
           <table className="analyses-table" data-ishikawa="tableau">
             <caption>Ishikawa : causes par famille</caption>
             <thead>
@@ -51,12 +57,13 @@ export function IshikawaContent({ data, editable, onChange }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </div>
     );
   }
   return (
     <div className="analyses-ishikawa" data-analyses="ishikawa">
+      {toggle}
       <div className="analyses-field">
         <label htmlFor={effectId}>Effet étudié</label>
         <input id={effectId} value={data.effect} maxLength={500} onChange={(e) => onChange({ ...data, effect: e.target.value })} />
@@ -89,6 +96,7 @@ export function IshikawaContent({ data, editable, onChange }: Props) {
         Ajouter une famille
       </Button>
       <p className="small muted">Les causes vides ne sont pas gardées à l’enregistrement.</p>
+      {drawing && <IshikawaDrawing data={data} />}
     </div>
   );
 }

@@ -64,6 +64,15 @@
   --chart-surface: #ffffff;
   --chart-border: #d9dde3;
   --chart-decal: rgba(255, 255, 255, 0.55);
+  /* Analyses dessinées (ANALYSES-DESSIN, AD-3) : grille colorée de la matrice, de la moins bonne (1) à la meilleure note (5)
+     dans le sens du critère ; case non notée (empty). Texte ≥ 4,5 : 1 sur chaque teinte (essai analyses-dessin-3-ecran). */
+  --analysis-cell-text: #1c2330;
+  --analysis-cell-empty: #f4f5f7;
+  --analysis-cell-1: #eef3fa;
+  --analysis-cell-2: #d9e6f6;
+  --analysis-cell-3: #c2d6f0;
+  --analysis-cell-4: #a9c4e8;
+  --analysis-cell-5: #8fb2e0;
   /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
   --paper: #ffffff;
   --paper-text: #1c2330;
@@ -188,6 +197,13 @@
   --chart-surface: #242c38;
   --chart-border: #36404f;
   --chart-decal: rgba(0, 0, 0, 0.45);
+  --analysis-cell-text: #e6e9ef;
+  --analysis-cell-empty: #1f2530;
+  --analysis-cell-1: #1c2736;
+  --analysis-cell-2: #1d3150;
+  --analysis-cell-3: #213c66;
+  --analysis-cell-4: #24477c;
+  --analysis-cell-5: #285293;
   --label-gris-bg: #2c3441; --label-gris-fg: #d5dae3; --label-gris-border: #8794a8;
   --label-bleu-bg: #1c3358; --label-bleu-fg: #c9dcfb; --label-bleu-border: #8ab4f8;
   --label-vert-bg: #173a24; --label-vert-fg: #bfe8cc; --label-vert-border: #74cc90;

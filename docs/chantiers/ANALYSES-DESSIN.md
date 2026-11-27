@@ -153,6 +153,18 @@ Celles des chantiers de D-259 (fiche BAO-22). En plus :
 - **AD-D1** : inscrire le chantier et l'attribution double (CH-257). **AD-D2** : accorder le passage sur le contrat `ui.*`
   (CH-258), avec sa ligne au journal § 8. *(Orchestrateur, moment A, D-274.)*
 
+- **AD-D3** *(session du chantier, 2026-11-27)* : `tests/unit-web/bao22-pareto-ecran.test.ts` (« Ishikawa en lecture : … aucun
+  bouton ni champ ») et `tests/unit-web/bao22-matrice-ecran.test.ts` l. 44 (`not.toMatch(/<button|<input|<select/)`) restent
+  verts parce que la bascule n'est montrée qu'**une fois la préférence lue** (rendu statique : pas encore lue). Dans le produit
+  assemblé, la lecture seule porte désormais deux boutons d'**affichage** (« Tableau », « Dessin »), aucun d'édition.
+  Proposition : que BAO-22 précise ces assertions en « aucun bouton d'édition » (par exemple en excluant `[data-vue]` et
+  `[data-dessin]`). Fichiers de BAO-22 : non touchés ici. Même cas pour `tests/unit-web/bao22-droits.test.ts` l. 145 (« éditeur de la
+  matrice sans droit d'écrire … aucun bouton »), qui a rougi pendant AD-3 tant que la bascule s'affichait sur une lecture simulée : la bascule
+  n'apparaît désormais que sur une **réponse réelle** de `ui.getPreferences` (lecture toujours permise, catalogue `always`).
+- **AD-D4** *(session du chantier, 2026-11-27)* : guide 06, paragraphe « Limites » de « Analyses du projet » : la phrase « l'Ishikawa et la
+  matrice de décision se lisent en tableaux, sans dessin » n'est plus vraie. Ajout seul tenu ici (paragraphe « Tableau ou dessin » ajouté) ;
+  proposition : la retirer ou la remplacer par « le dessin de l'Ishikawa relie chaque famille directement à l'effet » à la fusion (R-AD3).
+
 ## Questions au propriétaire
 
 Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on laisse le choix a l'utilisateur »).
@@ -163,3 +175,101 @@ Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on lais
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274) depuis le brouillon relu au niveau 3 (version 3). *(Orchestrateur, moment A, D-274.)*
 - 2026-11-27 — **lancement** : BAO-22 étape 3 intégrée dans `integ-d274a` (`49a000aa5`, relue « conforme avec réserves », vérification
   complète à suivre) ; aucune session BAO-22 ouverte ; CH-257 et CH-258 tenus ; branche `claude/analyses-dessin` depuis `claude/orch-sauvegarde`. *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **session du chantier, démarrage** : machine vérifiée (`node_modules` présent, Electron dans
+  `node_modules/electron/dist`, `build/one` et `build/access` présents, `/usr/bin/bwrap` présent) ; clone superficiel approfondi
+  (`git fetch --deepen=2000 origin claude/orch-sauvegarde`), base `990da057` lisible (`git cat-file -t` → `commit`).
+  `node scripts/controle/check-overlaps.mjs --statique --chantier ANALYSES-DESSIN` (début) → « **Verdict : aucun chevauchement
+  trouvé** » (signes CH-257 et CH-258 seulement, connus).
+- 2026-11-27 — **AD-1 fait** (préférence d'affichage, sans dessin) :
+  - contrat `ui.*` (CH-258, ajouts seuls) : `src/core/ui/layout.ts` (`ANALYSIS_VIEWS`, `MATRIX_DRAWINGS`, schéma strict
+    `AnalysesViewSchema` et type `AnalysesView`, membre de `UiDocumentSchema`, portée `analyses` dans `uiScopeSchema`, un cas
+    dans `documentFitsScope`) ; `src/core/contracts/api/ui.ts` (import du type, membre `scope: 'analyses'` de
+    `UiPreferenceEntry`). La ligne du § 8 de `docs/CONTRACTS.md` reste à la coordination (non touché ici).
+  - aide pure `src/core/analyses/view-preference.ts` : valeurs par défaut (`table`, puis `bars`), lecture de l'entrée
+    `analyses`, changements sans modification en place, cible d'écriture (`preferenceTarget` : `writesTo`, `null` sans compte).
+  - écran `src/renderer/features/analyses/AnalysisViewToggle.tsx` (+ `analyses-dessin.css`) : hook `useAnalysisView` (lecture
+    et écriture par `callIfAllowed`, file unique, relecture avant écriture, `ui.setStationPreferences` pour un poste
+    « station »), choix de la session gardé **par compte**, avis « vaut pour cette session seulement » sans compte, avis
+    d'échec ; boutons natifs à bascule (`aria-pressed`). Branché aux contenus à AD-2 et AD-3.
+  - `src/backend/modules/ui/**` : **aucun passage** — hypothèse prouvée par l'essai d'intégration (le service est générique).
+  - Essais : rouges d'abord — `tests/unit/analyses-dessin-1-preference.test.ts` et
+    `tests/integration/analyses-dessin-1-preference.test.ts` → « Cannot find module …/view-preference » (1 suite en échec
+    chacun). L'essai unit-web `tests/unit-web/analyses-dessin-1-bascule.test.ts` a été écrit **après** le composant : son
+    pouvoir est montré par les mutations M1 et M3 ci-dessous (écart à la règle « rouge d'abord », dit ici).
+    Verts : unité 7/7, intégration 5/5, unit-web 9/9 ; avec les essais voisins du contrat `ui.*` (`ui-documents`, `bao-16-*`,
+    `aud-8-trous`, `v2-6-personnaliser-*`, `ui-preferences`, `t9-marques-api`, `bao-16-tableau-de-bord`,
+    `access-ui-precisions`) : 16 fichiers, **249/249** ; puis `corr-ui-portee`, `t9-sans-effet`, `access` : **37/37**.
+  - Mutations, chacune tuée : M1 préférence de session d'un autre compte lue (clé `''` partout) → 1 échec sur 9 ; M2 clé
+    inconnue admise (`views: z.object`) → 2 échecs sur 7 ; M3 cible « station » ignorée → 1 échec sur 9 ; M4 compte absent
+    ignoré dans `preferenceTarget` → 1 échec sur 7.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+  - Limites : l'interaction réelle au clavier est vérifiée par l'e2e d'AD-3 (pas de DOM simulé dans le dépôt) ; la ligne du
+    § 8 de `docs/CONTRACTS.md` est à écrire par la coordination.
+- 2026-11-27 — **AD-2 fait** (Ishikawa dessinée) :
+  - noyau : `src/core/analyses/drawing-label.ts` (`drawingLabel`, `drawingLabelShortened` : règle de `cleanLabel`, « … » si
+    raccourci, au plus 300 unités, coupe entre deux signes) ; `src/core/analyses/ishikawa-drawing.ts` (`ishikawaModel` : effet
+    racine à droite, familles en alternance au-dessus et au-dessous, causes enfants de leur famille ; `ishikawaDrawing` :
+    `checkDiagram` → `if (checked.kind !== 'mindmap') throw` → `diagramSvg(checked)` et `diagramOutline(checked)`). Aucun
+    fichier de `src/core/diagrams/**` touché ; aucune sorte nouvelle.
+  - écran : `src/renderer/features/analyses/IshikawaDrawing.tsx` (`<img>` en `data:image/svg+xml` depuis le SVG du noyau, texte
+    de remplacement, plan textuel sous l'image, avis « texte complet dans le tableau », limite dite) ; passage borné dans
+    `IshikawaContent.tsx` (import, appel de `useAnalysisView`, de la bascule et du dessin).
+  - **Proposition (cas non écrit, choix prudent)** : en **saisie**, « Dessin » garde le formulaire et ajoute le dessin dessous ;
+    le dessin lit la saisie **nettoyée comme à l'enregistrement** (`cleanIshikawa`) puis **validée par le schéma strict de
+    BAO-22** (`ishikawaSchema`) ; un contenu refusé n'est pas dessiné (phrase dite). En lecture, le dessin remplace le tableau,
+    que la bascule rend à tout moment.
+  - **Proposition** : la bascule n'apparaît qu'une fois la préférence lue (jamais un faux état « pressé ») ; avant, la vue
+    choisie dans la session ou le tableau s'affiche. Effet sur deux essais de BAO-22 : voir AD-D3.
+  - Essais : rouges d'abord — `tests/unit/analyses-dessin-2-ishikawa.test.ts` (« Cannot find module …/ishikawa-drawing ») et
+    `tests/unit-web/analyses-dessin-2-parite.test.ts` (« Cannot find module …/drawing-label »). `tests/unit-web/
+    analyses-dessin-2-ecran.test.ts` écrit avant le branchement : rouge sur deux points (« innerHTML » trouvé dans un commentaire
+    — motif d'essai corrigé en `.innerHTML|dangerouslySetInnerHTML` ; et `bao22-pareto-ecran` cassé par la bascule en lecture,
+    corrigé par la proposition ci-dessus). Verts : AD-1 et AD-2 avec tous les essais `bao22-*` (unité et unit-web) :
+    14 fichiers, **141/141** ; voisins (`ui-petite-fenetre-css`, `ui-charte-contrastes`, `schemas-*`, `bao-6-graphiques`,
+    `changements-config`, `bao3-garde-licence`) : 20 fichiers, **271/271**.
+  - Mutations, chacune tuée : M5 contrôle non remplacé → 3 échecs sur 9 ; M6 « … » absent → 4 sur 9 ; M7 famille sur la mauvaise
+    branche → 1 sur 9 ; M8 cause rattachée à l'effet → 2 sur 9 ; M9 saisie dessinée sans nettoyage ni schéma → 2 sur 7.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « conformes ».
+  - Limites : pas d'arête centrale au trait près (dit sous le dessin) ; l'écrivain du noyau coupe aussi un libellé long sur deux
+    lignes dans sa boîte (« … » de `wrapLabel`) : le plan textuel et le tableau gardent le texte (raccourci seulement au-delà de
+    300 signes dans le plan).
+- 2026-11-27 — **AD-3 fait** (matrice dessinée, les deux formes au choix) :
+  - `src/renderer/features/analyses/MatrixBars.tsx` : `matrixBarsModel` (même forme que `scoreChartModel` : `unit: { kind: 'percent' }`,
+    `horizontal: true`, `missing` = texte du tableau « — », remarque = rang proposé ou état « Incomplète : … ») ; valeurs = scores de
+    `scoreDecisionMatrix` (aide `weightedScores`) ; enveloppe `Chart` de BAO-6 (non modifiée) ; phrase « Ce score aide à comparer ; il ne décide
+    pas. » au-dessus des barres.
+  - `src/renderer/features/analyses/MatrixGrid.tsx` : `matrixGridModel` (teinte = `detail[].value` de `weightedScores` avec
+    `MATRIX_SCORE_OPTIONS`, cinq teintes ; note écrite ; sens et poids dans l'en-tête ; « — » neutre) ; `validatedMatrix` (`cleanMatrix` puis
+    `decisionMatrixSchema`).
+  - `src/renderer/styles.css` (ajout seul, CH-258) : `--analysis-cell-text`, `--analysis-cell-empty`, `--analysis-cell-1` à `-5`, dans `:root` et
+    dans `:root[data-theme='dark']`. Contraste du texte : clair de 7,21 à 14,45 : 1, sombre de 6,35 à 12,64 : 1 (vérifié par l'essai).
+  - Passage borné dans `DecisionMatrixContent.tsx` (import, bascule, grille, propriété `bars` de `MatrixResult`).
+  - **Proposition (cas non écrit)** : en lecture, chaque dessin remplace le tableau qu'il montre (barres ↔ tableau du score ; grille ↔ tableau des
+    notes) : l'autre tableau reste, aucune information n'est perdue ; en saisie, les listes de notes restent et la grille vient en plus.
+  - Essai `tests/unit-web/analyses-dessin-3-matrice.test.ts` (essai d'unité des modèles **et** rendus ; placé en unit-web parce que les modèles vivent
+    dans les fichiers d'écran attribués, aucun fichier pur de matrice n'étant attribué au noyau). **Écrit après le code** : son pouvoir est montré
+    par les mutations ci-dessous (écart à « rouge d'abord », dit ici). Vert : 10/10.
+  - Mutations, chacune tuée : M10 option incomplète à 0 → 3 échecs sur 10 ; M11 score non lu de `weightedScores` (notes comptées) → 3 sur 10 ;
+    M12 phrase d'aide retirée → 1 sur 10 ; M13 grille, sens du critère ignoré → 2 sur 10 ; M14 note non écrite dans la case → 1 sur 10.
+  - **Rouge rencontré et corrigé** : `tests/unit-web/bao22-droits.test.ts` (« éditeur de la matrice sans droit … aucun bouton ») rougissait (1 sur
+    624) ; la bascule n'apparaît plus que sur une réponse réelle de `ui.getPreferences` (voir AD-D3).
+- 2026-11-27 — **vérifications de fin** (sorties réelles) :
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. » ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier ANALYSES-DESSIN` (fin) → « **Verdict : aucun chevauchement trouvé** », mêmes
+    signes qu'au début (UC partagés, CH-257, CH-258).
+  - vitest (un à la fois) : `analyses-dessin-*` (unité, unit-web, intégration), tous les `bao22-*` (unité, unit-web, intégration), `ui-sombre-*`,
+    `ui-frise-contraste`, `ui-charte-contrastes`, `ui-petite-fenetre-css`, `bao-6-graphiques`, `ui-documents`, `ui-preferences`, `t9-marques-api` :
+    **32 fichiers, 720/720** ; guide (`bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement`, `*guide*`) : **10 fichiers, 104/104**.
+    `ui-sombre-clair-identique` joué avec la base `990da057` lisible : vert.
+  - `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/analyses-dessin-parcours.spec.ts`
+    → **1 passed** (Ishikawa en dessin, image chargée, plan textuel, bascule au clavier Maj+Tab / Entrée / Tab / Espace ; matrice en barres puis en
+    grille ; préférence `analyses` relue par `ui.getPreferences` ; contenu et révision des analyses inchangés ; relance : choix retrouvés ; zéro
+    requête hors du poste, aucune violation de la politique de contenu, aucune erreur de console, avant et après relance).
+    `… run-e2e.mjs tests/e2e/bao22-analyses.spec.ts tests/e2e/bao22-dossier.spec.ts` → **5 passed**.
+  - Guide 06 : paragraphe « Tableau ou dessin » ajouté sous « ## Analyses du projet », avant « Droits : » (ajout seul, R-AD3 ; voir AD-D4).
+  - Annonce P-6 écrite au journal de `docs/chantiers/BAO-22-ANALYSE.md`.
+- **Limites** : e2e sombre (`ui-sombre-contrastes.spec.ts`) non joué sur ces vues (contraste vérifié par l'essai d'unité sur les jetons) ; pas de
+  DOM simulé : l'interaction au clavier est prouvée par l'e2e seulement ; le dessin de l'Ishikawa empile les causes (pas d'arête de poisson, [O] 2) ;
+  les e2e d'un poste « station » et d'un espace sans compte choisi ne sont pas joués (couverts par l'intégration et l'unit-web) ; la ligne du § 8 de
+  `docs/CONTRACTS.md` reste à la coordination. **UC** : aucun UC clos (UC-17, UC-18, UC-19 inchangés). Rien n'est annoncé « terminé » : intégration
+  et vérification complète restent à la coordination.
