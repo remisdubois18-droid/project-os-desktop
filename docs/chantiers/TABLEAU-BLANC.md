@@ -748,6 +748,13 @@ TB-D10 accordée comme condition d'entrée de TB-3. Cette relance la remplit ; *
   (R10) dernier tronçon perdu (tué par le différentiel). Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
 - **Règles** : celles de « Règles de la session » ; un seul vitest à la fois ; ni tolérance ni retentative ; aucune mesure de durée dans
   un essai. **Dépendances** : aucune ; aucun fichier commun avec les autres sessions de D-273. *(Orchestrateur, moment A, D-273.)*
+- **Recalage après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections », 2026-11-27)** :
+  `noteLines` est aux l. 186-205 ; la relecture a comparé 244 000 cas engendrés sans aucune différence de sortie (le découpage est
+  faisable sans toucher `svg-writer.ts`). (R4.1) la sonde vaut pour un dessin fait de notes seulement ; les autres formes restent
+  bornées par `labelChars` (300). (R4.2) « signes » au sens de `Array.from`, comme `splitSigns` de `svg-writer.ts` l. 57 ; un cas hors
+  du plan de base dans le différentiel étendu. (R4.3) point 2 : si la durée de l'essai de taille dépasse encore 10 s après le point 1,
+  la session **ne réduit pas** l'essai et écrit une demande. (R4.4) au moins un cas écrit à la main pour R9 et R10 (mot de `2L + 1`
+  signes). m-3 : commentaire l. 44-45. *(Orchestrateur, moment A, D-273.)*
 
 ## Journal
 

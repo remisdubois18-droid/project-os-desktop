@@ -5263,6 +5263,45 @@ avec réserves », aucun bloquant, 8 mutations tuées. *(Orchestrateur, moment A
   retentative ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ; inventaires
   de la méthode d'exemple rejoués. **Dépendances** : aucune ; 4c-3 après l'étape 4 de BAO-10. *(Orchestrateur, moment A, D-273.)*
 
+- **Recalage après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections », 2026-11-27)** — ces
+  points **complètent et, en cas d'écart, remplacent** les points 1 à 6 ci-dessus. Les choix ci-dessous sont des **choix de la
+  coordination**, techniques et réversibles, signalés au propriétaire (consigne du propriétaire du 2026-11-26 : ne plus lui poser les
+  cas rares ; trancher prudemment et le dire). *(Orchestrateur, moment A, D-273.)*
+  - **Les neuf cas de la répartition** (R1.1) : plusieurs années — sans répartition : `null` de répartition, tout le prévu en « Non
+    réparti » ; illisible : tout en « Non réparti », signal ; lisible : réparti, reste en « Non réparti ». Une seule année — sans
+    répartition : `plannedUnallocated: null`, prévu dans son année ; illisible : `null`, prévu dans son année, signal ; lisible :
+    réponse 24. Sans date — sans répartition : « Sans année », inchangé ; illisible : `null`, « Sans année », signal ; lisible : réponse
+    23. Le commentaire de `plannedSplitIssue` au contrat (« tout le prévu « Non réparti » ») est recalé par la coordination dans le même
+    sens. *(Orchestrateur, moment A, D-273.)*
+  - **Signe « € »** (R1.2) : seul « € » est accepté (même si la devise du budget est autre), en fin de montant, avec ou sans espace
+    (ordinaire, insécable, fine) ; illisibles : « € 8 000 », « 8 000 €€ », « 2026 : € », « 8 000 EUR », « −8 000 € », « 8 000,505 »,
+    « 0.125 » ; l'attente de `tests/unit/bao8-annees.test.ts` l. 103 (« 8000 € » illisible) est **inversée** par la réponse 22, à dire
+    au journal ; mutation (c10b) : signe accepté ailleurs qu'en fin. « 8.000 » reste illisible (choix de la coordination, signalé). *(Orchestrateur, moment A, D-273.)*
+  - **Ligne sans date** (R1.3) : toute année à quatre chiffres de 1900 à 2199 est admise, hors de cette plage la répartition est
+    illisible ; la distinction « Sans année » / « année non connue » se fait à 4c-2 par la présence d'une répartition lisible
+    (`realByYear` rend déjà `null` dans les deux cas) ; attentes à inverser : `bao8-annees.test.ts` l. 108-110 et l. 158-160 (réponse
+    23), dites au journal. *(Orchestrateur, moment A, D-273.)*
+  - **Égalité du prévu** (R1.4) : lisible et non dépassée : prévu = somme des années + « Non réparti » ; `over_planned` : prévu = somme
+    des années − écart, « Non réparti » 0 ; sans répartition (une année) : prévu dans son année ; prévu négatif : voir ci-dessous. Essai
+    d'égalité sur ces cas, énumérés. *(Orchestrateur, moment A, D-273.)*
+  - **Montants négatifs** (R1.5) : un prévu saisi négatif compte 0 dans « Non réparti » et dans les rangées par année, et la ligne
+    garde son prévu négatif dans ses totaux et dans la rangée qui porte son commandé et son payé non datés (le total du projet ne
+    change pas) ; un payé ou un commandé **saisi** négatif sans pièce : rangée de son année (ou « année non connue ») au montant
+    négatif, jamais `datedOverLine` sans pièce datée ; avoir : comportement d'aujourd'hui gardé par un essai et une mutation, **rien
+    au guide avant 4c-3** (aucune pièce datée n'arrive encore au budget). *(Orchestrateur, moment A, D-273.)*
+  - **Point 5** (R1.6) : les questions 24 et 25 sont aux l. 1969-1988 de cette fiche. *(Orchestrateur, moment A, D-273.)*
+  - **B1.1 — rangées « Par année » de 4c-2 (choix de la coordination)** : le compte de la ligne, son coût final estimé, son reste à
+    commander, son reste à payer et son écart restent **entiers** dans la rangée qui porte son commandé et son payé non datés (son
+    année si elle n'en a qu'une ; « année non connue » si elle en a plusieurs, ou si elle est sans date avec une répartition lisible ;
+    « Sans année » sinon) ; les rangées d'année et « Non réparti » nées de la seule répartition ne portent **que du prévu** ; pour
+    chaque colonne, total des rangées = total du projet, par un essai d'égalité. *(Orchestrateur, moment A, D-273.)*
+  - **B1.2 — essais existants de 4c-2** : la session peut prolonger (jamais affaiblir) les attentes des essais `bao8-prevision*`,
+    `bao8-export*` et `bao8-budget-complet` rougies par le branchement, avec leur liste au journal **avant** modification ; jamais les
+    fichiers d'essai de la section suivante (autre session) ; `tests/integration/coord-d268-relance2-budget.test.ts` (zone COORD) est
+    rejoué et, s'il rougit, va en demande. *(Orchestrateur, moment A, D-273.)*
+  - **c15** (R1.7) : lecteur partiel d'un projet dont la ligne non lue est seule à porter une année, un « Non réparti » et une « année
+    non connue » : réponse et classeur égaux à ceux du même projet sans cette ligne, aucun refus inscrit. *(Orchestrateur, moment A, D-273.)*
+
 ## Réserves de 4b et de la seconde moitié du portefeuille, et marque à l'export du portefeuille (D-271 réponse 25, moment A, ORCH)
 
 Préparée par la coordination (CTRL-5, moment A). Arbre lu : `integ-d272`, tête après `d1116af0` ; numéros de ligne vérifiés sur cette tête.
@@ -5310,3 +5349,23 @@ des taux) ; seconde moitié du portefeuille « conforme avec réserves » (aucun
 - **Règles** : celles de « Règles de la session (étape 4, toutes sous-étapes) » ; règle des fuites (D-267) stricte ; aucun rôle ni
   droit changé ; un seul vitest à la fois ; ni tolérance ni retentative ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
   <fichiers>` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-273.)*
+
+- **Recalage après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections », 2026-11-27)** — ces
+  points complètent et, en cas d'écart, remplacent les points 1 à 5 ci-dessus. *(Orchestrateur, moment A, D-273.)*
+  - **B2.1 — point 5** : les endroits de `portfolio-print.ts` sont `detailRow` (l. 58), la liste des colonnes de « Détails par projet »
+    (**l. 80**) et la ligne d'import de `paidOverrunAlertLabel` depuis `../finance/budget-export` ; rien d'autre (registre CH-224 et
+    annonce P-6 à BAO-16 recalés). *(Orchestrateur, moment A, D-273.)*
+  - **Valeur sans marque (choix de la coordination, signalé)** : « — » quand la sorte est `null` **ou absente**, pour tous les comptes
+    (le document n'affirme jamais « aucun » dépassement) ; `cell(r.budget, …)` donne « Sans objet (…) » quand l'indicateur du budget
+    n'est pas disponible. Rejouer **sans modification** `tests/integration/bao-16-portefeuille.test.ts`,
+    `tests/integration/coord-d268-relance3-portefeuille.test.ts` (l. 188-200, export d'un lecteur partiel) et les e2e
+    `bao-16-portefeuille.spec.ts` et `bao8-portefeuille-marque.spec.ts` ; si l'un rougit à cause de la colonne, attente prolongée,
+    dite au journal. p10 passe par `documents.exportPortfolio` sous le compte du lecteur partiel, classeur relu. *(Orchestrateur, moment A, D-273.)*
+  - **R2.1 — point 1, quatrième compte** : le compte qui a les deux droits sans lire aucune ligne du budget reçoit un coût des
+    ressources montré : attendre un budget complet égal à celui d'un projet sans ligne, jamais 19 060 € ni 8 840 € ; l'enveloppe de
+    8 000 € demande un essai voisin (par exemple `world4b(8000)`), pas la liste `WITHOUT` de l'essai à 18 000 € ; le motif des
+    nombres interdits s'étend à 7 680, 8 840 et 840. *(Orchestrateur, moment A, D-273.)*
+  - **R2.2** : l'assertion sous `if` de m2 est l. 450-453. **R2.4** : le passage de m2 sur `IndicatorsPanel.tsx` est l. 246-263
+    (fonction `render`). **R2.3** : p8 est une mutation **équivalente** (aucune entrée publique ne fabrique une troisième sorte) : la
+    dire au journal, sans essai artificiel. *(Orchestrateur, moment A, D-273.)*
+  - **R2.6** : annonce P-6 de CH-237 écrite au journal de SEC par la coordination. *(Orchestrateur, moment A, D-273.)*
