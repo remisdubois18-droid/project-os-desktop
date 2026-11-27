@@ -42,7 +42,7 @@ export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number
  * Taille au plus du SVG d'un tableau blanc admis (modèle validé, fichier de 4 Mio au plus), en octets UTF-8, sans titre
  * donné par l'appelant. Borne **mesurée, non démontrée** (relance 1, m1) : le pire cas trouvé aux bornes du modèle — 2 000
  * notes de 123 lignes remplies de « & », 10 000 flèches à libellé de deux lignes, coordonnées longues — écrit
- * 34 795 616 octets (33,19 Mio), arrondis au Mio supérieur ; l'essai `tableau-blanc-r1-taille` le garde. Aucune ligne de
+ * 34 795 616 octets (33,18 Mio), arrondis au Mio supérieur ; l'essai `tableau-blanc-r1-taille` le garde. Aucune ligne de
  * note n'est coupée pour tenir une borne plus basse (réponse D-263 : retours à la ligne admis). Rien ne refuse un SVG plus
  * grand : cette constante dit à l'appelant (image PNG, impression : étapes TB-3 et TB-6) la taille à laquelle s'attendre.
  */
@@ -173,6 +173,27 @@ function arrowHead(from: Point, to: Point, color: string, size: number): string 
 }
 
 /**
+ * Découpe tout mot de plus de `width` signes en tronçons de `width` signes séparés par une espace ; le dernier tronçon garde
+ * le reste (jamais vide). « Signe » au sens de `Array.from`, comme `splitSigns` de `svg-writer.ts` : un caractère hors du
+ * plan de base n'est jamais coupé en deux. Une ligne sans mot long est rendue telle quelle.
+ */
+function chunkLongWords(line: string, width: number): string {
+  // Un mot de `width` unités au plus porte `width` signes au plus : seul un mot plus long est compté en signes.
+  if (line.length <= width) return line;
+  let changed = false;
+  const words = line.split(' ').map((word) => {
+    if (word.length <= width) return word;
+    const signs = Array.from(word);
+    if (signs.length <= width) return word;
+    changed = true;
+    const chunks: string[] = [];
+    for (let start = 0; start < signs.length; start += width) chunks.push(signs.slice(start, start + width).join(''));
+    return chunks.join(' ');
+  });
+  return changed ? words.join(' ') : line;
+}
+
+/**
  * Lignes dessinées d'une note : chaque ligne du texte, coupée à la largeur ; au-delà de la hauteur, la suite devient « … ».
  *
  * Calcul borné (relance 1, B1 : un fichier venu d'un autre poste peut porter 2 000 notes de 2 000 signes sans espace) :
@@ -182,13 +203,20 @@ function arrowHead(from: Point, to: Point, color: string, size: number): string 
  * pour une note de largeur 20 dont `maxChars` est nul). Ces signes remplissent toujours plus de `maxLines` lignes
  * (`maxLines` lignes en portent au plus `maxLines × (L + 1) + 1`) : les `maxLines` premières lignes et le « … » final sont
  * ceux du texte entier. Seul le dessin est borné ; le texte rangé n'est pas touché.
+ *
+ * Calcul linéaire (relance 2, TB-D10) : pour couper un mot plus long que la ligne, `wrapLabel` recopie le reste du mot à
+ * chaque ligne ; la borne ci-dessus ne tronque presque rien quand `L` est moyen (`L = 15` : 1 984 signes gardés sur 2 000).
+ * Avant la troncature, (iii) tout mot de plus de `L` signes est donc découpé ici en tronçons de `L` signes séparés par une
+ * espace (`chunkLongWords`) : `wrapLabel` pose chaque tronçon seul sur sa ligne, exactement là où il aurait coupé le mot,
+ * et le dernier tronçon (le reste) accueille le mot suivant comme avant. Le dessin ne change pas (différentiel de
+ * `tableau-blanc-r1-notes`) ; `wrapLabel` ne reçoit plus aucun mot à couper (sonde de `tableau-blanc-r2-notes`).
  */
 function noteLines(text: string, maxChars: number, maxLines: number): string[] {
   const width = Math.max(4, Math.floor(maxChars));
   const cap = (width + 1) * (maxLines + 1);
   const out: string[] = [];
   for (const raw of text.split('\n')) {
-    let line = raw.replace(/ {2,}/g, ' ');
+    let line = chunkLongWords(raw.replace(/ {2,}/g, ' '), width);
     // Une chaîne de `cap` unités au plus porte `cap` signes au plus : seule une ligne plus longue est comptée en signes.
     if (line.length > cap) {
       const signs = Array.from(line);
