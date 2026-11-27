@@ -3,6 +3,7 @@
  * liste est propre au poste tant que le partage en équipe est en pause : les noms n'entrent pas dans l'historique répliqué) ; la trace
  * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Les éléments, les capacités et les jours de travail ne sont jamais
  * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
+ * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
  *
  * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge` et par `setAccount` vers un compte d'un autre
  * nom, tous deux confirmés ; `add` et `rename` n'en posent jamais (`rename` échange seulement deux écritures déjà fusionnées, en gardant
@@ -20,6 +21,7 @@ import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../c
 import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
+import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 
@@ -211,14 +213,25 @@ export class PeopleService {
         );
       }
       let keepId = plan.keep.id;
+      // Compte réellement lié à la personne gardée après la fusion (jamais `keptAccountId`, qui compte aussi un compte du même nom lié à une autre personne).
+      let keptLink = kept?.accountId ?? null;
       if (plan.create) {
         if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
         keepId = newId();
         const linked = keptAccount && !state.people.some((p) => p.accountId === keptAccount.id) ? keptAccount.id : null;
         this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', keepId, plan.keep.name, linked, this.s.now());
+        keptLink = linked;
       }
       if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
       this.addAlias(keepId!, plan.alias);
+      // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
+      // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend
+      // n'est ni rendu ni écrit (la réponse ne dit rien des temps). Exception, en équipe (règle des fuites D-267) : rien ne suit quand la
+      // personne gardée est celle du compte qui fusionne — sinon ce compte lirait en détail, comme « ses » temps, ceux d'une autre personne.
+      const ownPerson = accounts !== null && keptLink !== null && keptLink === this.s.actor.id;
+      if (plan.removePersonId !== null && !ownPerson) {
+        this.s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => NO_TIMESHEETS_PEOPLE).personMerged(plan.removePersonId, keepId!);
+      }
       return this.list();
     });
   }
