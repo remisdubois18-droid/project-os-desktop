@@ -44,3 +44,25 @@ export async function loadArchivedIds(projectId: string): Promise<Set<string> | 
   if (state === null) return null;
   return new Set([...state.cards.map((c) => c.itemId), ...state.columns.flatMap((c) => c.cardIds)]);
 }
+
+/** Matrice de décision du projet qu'un dossier d'opportunité peut citer. */
+export interface CitableMatrix {
+  id: string;
+  title: string;
+  archived: boolean;
+}
+
+/**
+ * Étape 3 : matrices de décision du projet (archivées comprises, pour nommer celle qui est citée), lues par `callIfAllowed`
+ * seulement ; `null` : le compte ne lit pas les analyses (aucun appel fait). Aucune lecture `finance.*`.
+ */
+export async function loadCitableMatrices(projectId: string): Promise<CitableMatrix[] | null> {
+  const records = await callIfAllowed('analysis.list', { projectId, includeArchived: true }, projectId);
+  if (records === null) return null;
+  return records.filter((r) => r.kind === 'decision_matrix').map((r) => ({ id: r.id, title: r.title, archived: r.archived }));
+}
+
+/** Étape 3 : le bouton « Exporter en PDF… » n'est montré que si l'aperçu des droits (sans trace) rend `yes`. */
+export async function canExportOpportunityPdf(projectId: string): Promise<boolean> {
+  return (await permissionFor('analysis.exportPdf', projectId)) === 'yes';
+}

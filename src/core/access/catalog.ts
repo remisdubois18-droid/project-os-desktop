@@ -989,6 +989,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'analysis.update': w('Modifier une analyse du projet', 'projects', project()),
   'analysis.archive': w('Archiver une analyse du projet', 'projects', project()),
   'analysis.restore': w('Restaurer une analyse archivée du projet', 'projects', project()),
+  'analysis.exportPdf': r('Exporter un dossier d’opportunité en PDF', 'projects', project()),
   // --- Fin du bloc BAO-22. ---
 
   /* ---------------------------------------------------------------- Colonnes du tableau Kanban (module `boards`, D1B) */

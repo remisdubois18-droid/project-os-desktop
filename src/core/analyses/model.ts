@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { jsonByteLength } from '../contracts/api/common';
+import { emptyOpportunity, opportunitySchema, type OpportunityData } from './opportunity';
 
 /** Sortes connues de la table (`CHECK` de la migration `analyses.0001_init`). `decision_matrix` : jamais `decision` (registre des décisions). */
 export const ANALYSIS_KINDS = ['swot', 'decision_matrix', 'pareto', 'ishikawa', 'opportunity'] as const;
@@ -15,10 +16,10 @@ export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
 
 /**
  * Sortes **livrées** (schéma et écran) : les autres sont connues de la table mais refusées par le service avec une phrase.
- * Étape 1a : SWOT ; étape 2 : Pareto et Ishikawa ; étape 1b : matrice de décision (score par l'aide de BAO-17). Le dossier
- * d'opportunité (3) attend la demande D1.
+ * Étape 1a : SWOT ; étape 2 : Pareto et Ishikawa ; étape 1b : matrice de décision (score par l'aide de BAO-17) ; étape 3 :
+ * dossier d'opportunité (schéma dans `opportunity.ts`, calcul dans `roi.ts`).
  */
-export const DELIVERED_KINDS: readonly AnalysisKind[] = ['swot', 'pareto', 'ishikawa', 'decision_matrix'];
+export const DELIVERED_KINDS: readonly AnalysisKind[] = ['swot', 'pareto', 'ishikawa', 'decision_matrix', 'opportunity'];
 
 export const ANALYSIS_KIND_LABELS: Record<AnalysisKind, string> = {
   swot: 'SWOT',
@@ -311,7 +312,7 @@ export const decisionMatrixSchema = z
 
 /* ------------------------------------------------------------------ Contenu par sorte ---------- */
 
-export type AnalysisData = SwotData | ParetoData | IshikawaData | DecisionMatrixData;
+export type AnalysisData = SwotData | ParetoData | IshikawaData | DecisionMatrixData | OpportunityData;
 
 /** Schéma strict du contenu d'une sorte livrée ; `null` pour une sorte connue mais pas encore livrée. */
 function schemaOf(kind: AnalysisKind): z.ZodType<AnalysisData> | null {
@@ -324,6 +325,8 @@ function schemaOf(kind: AnalysisKind): z.ZodType<AnalysisData> | null {
       return ishikawaSchema;
     case 'decision_matrix':
       return decisionMatrixSchema;
+    case 'opportunity':
+      return opportunitySchema;
     default:
       return null;
   }
@@ -340,6 +343,8 @@ export function emptyAnalysisData(kind: AnalysisKind): AnalysisData {
       return { effect: '', families: DEFAULT_ISHIKAWA_FAMILIES.map((label) => ({ label, causes: [] })) };
     case 'decision_matrix':
       return { criteria: [], options: [] };
+    case 'opportunity':
+      return emptyOpportunity();
     default:
       throw new Error(`Sorte d’analyse non livrée : ${kind}`);
   }
