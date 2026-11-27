@@ -247,6 +247,8 @@ une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 5a — on ne se relie pas soi-même à une personne, lancement (moment A, ORCH)
 
+Consigne relue au niveau 2 (« prête avec corrections », cinq corrections faites). *(Orchestrateur, moment A, D-274.)*
+
 > **Décision du propriétaire (D-274, réponse 10, mot pour mot)** : à « Marc, chef de projet, fusionne la personne « Claire » dans la
 > personne « Hugo » (Hugo n'a pas de compte). Puis Marc relie son propre compte à « Hugo » : il voit alors les heures et les notes de
 > Claire comme si c'étaient les siennes. Qui peut relier une personne à un compte ? » : « Pas soi-même (Recommandé) » — « Un chef de
@@ -260,21 +262,31 @@ une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
 1. `people.setAccount` refuse de relier une personne **au compte de l'acteur** (`accountId` égal au compte courant), en équipe, quel que
    soit son droit (administrateur compris) ; refus `FORBIDDEN` ou `VALIDATION` (à choisir au plus prudent, sans fuite : il ne dit rien de
    plus que le droit d'aujourd'hui), texte : « Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre
-   chef de projet ou à l'administrateur. » ; rien n'est écrit ; délier (`accountId: null`) reste permis.
+   chef de projet ou à l'administrateur. » ; rien n'est écrit ; délier (`accountId: null`) reste permis. **Compte courant** :
+   `this.s.actor.id` (déjà employé `service.ts` l. 231) ; garde dans `setAccount` après la vérification du compte (`UNKNOWN_ACCOUNT`,
+   l. 154) et **avant** le refus « déjà lié » (l. 155), pour couvrir aussi la personne déjà liée à un autre compte ; hors équipe rien ne
+   change (`NOT_TEAM`, l. 152).
 2. **Chercher tous les autres chemins** qui aboutissent au même effet (une personne qui porte déjà des temps, des notes ou des alias se
    retrouve reliée au compte de l'acteur, par lui) : `people.add` et `people.rename` (lien automatique par le nom d'un compte),
    `people.merge` vers une personne reliée à l'acteur (garde `ownPerson` de BAO-4 D4, `service.ts` l. 231 : la vérifier), `unmerge`,
-   restauration d'un ancien nom. Pour chacun : constat au journal ; si le chemin donne l'effet interdit, même refus ; sinon, essai qui le
+   restauration d'un ancien nom. Constats de la relecture : `rename` ne lie jamais (l. 99-111) ; `unmerge`, `remove`, `markDistinct` et
+   `restoreName` ne touchent pas `account_id` ; **`merge`** : quand la gardée est créée liée au compte de l'acteur (l. 218), `ownPerson`
+   (l. 231) bloque le suivi des temps de l'absorbée mais l'alias est posé (l. 229) et rien n'est dit des notes : dire ce qu'elles
+   deviennent, et un essai. Pour chacun : constat au journal ; si le chemin donne l'effet interdit, même refus ; sinon, essai qui le
    prouve. Un lien automatique sur une personne **neuve** (aucun temps, aucune note, aucun alias) reste permis (rien n'est révélé).
 3. Aucun rôle, aucune ligne du catalogue, aucun préréglage ne change ; hors équipe (poste seul), rien ne change.
-4. Écran : la fenêtre du lien ne propose pas son propre compte (ou le montre désactivé avec la phrase du point 1) ; guide du chapitre 6
-   (« Temps passés », liste des personnes) : une phrase.
+4. Écran : `src/renderer/features/people/PeopleList.tsx` (l. 102, `free` ; l. 181-196, le choix « Compte lié à … ») : la ligne reçoit
+   `currentAccount` (`access.status`, déjà lu l. 254) ; son propre compte n'est pas proposé (ou désactivé avec la phrase du point 1) ; si
+   la personne est déjà liée à l'acteur, l'option actuelle reste. Guide du chapitre 6 (« Temps passés », liste des personnes) : se délier
+   est permis ; se relier demande quelqu'un d'autre.
 
 **Fichiers** : `src/backend/modules/people/**` (passage CH-269, zone RES-PERS2 close, tenue par la coordination),
 `src/renderer/features/people/**` (fenêtre du lien seulement, s'il existe ; sinon le fichier qui la porte, nommé au journal), guide 06
 (une phrase), essais `tests/integration/equipe-droits-5a-*.test.ts`, `tests/unit-web/equipe-droits-5a-*.test.ts`, cette fiche.
-**Attente changée volontairement** : `tests/integration/res-pers2-suite.test.ts` l. 105 (Zoé relie la personne « Zoé Chef » à son propre
-compte) : réécrite pour que l'administrateur fasse le lien, l'ancienne et la nouvelle attente dites au journal. Jamais `access/**`,
+**Attentes changées volontairement** (le lien fait par un autre compte ; ancienne et nouvelle attente dites au journal) :
+`tests/integration/res-pers2-suite.test.ts` l. 105 ; `tests/integration/bao4-visa.test.ts` l. 342 et 437 (`probe` l. 335-343, fichier de
+BAO-4) ; `tests/integration/res-pers-personnes.test.ts` l. 234 et 239 ; `tests/integration/res-pers-relance1.test.ts` l. 105 et 111. Au début,
+chercher `setAccount` dans `tests/` et lister tout autre essai qui relie une personne au compte courant. Jamais `access/**`,
 `catalog.ts`, `presets.ts`, les contrats. *(Orchestrateur, moment A, D-274.)*
 
 **Essais, rouges d'abord** : Marc (Responsable d'Alpha) fusionne « Claire » dans « Hugo », puis tente de relier Hugo à son propre compte :
