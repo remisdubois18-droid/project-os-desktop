@@ -3,6 +3,7 @@
  * la notification de bureau ne changent pas (Q4, appliqué en attendant) : « Pour vous » a son propre compteur, à côté de « Cartes ».
  */
 import { unseenCount, type ActivityLine } from '../../../core/activity';
+import { VISA_LABELS } from '../../../core/doc-reviews';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
@@ -12,7 +13,7 @@ export const ACTIVITY_TITLE = 'Pour vous';
 export const ACTIVITY_EMPTY = 'Rien pour vous dans cette période.';
 export const ACTIVITY_MARK_ALL = 'Tout marquer comme vu';
 export const ACTIVITY_NEW = 'Nouveau';
-export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations et commentaires des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique que vous pouvez lire. Rien ne sort du poste ; « vu » est gardé sur ce poste, pour votre compte.`;
+export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique que vous pouvez lire. Rien ne sort du poste ; « vu » est gardé sur ce poste, pour votre compte.`;
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
 export const ACTIVITY_UNIDENTIFIED = 'Choisissez votre compte pour voir ce qui vous concerne.';
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
@@ -25,11 +26,11 @@ export function activityBadgeCount(load: ActivityLoad | null): number {
 }
 
 /**
- * « Pour vous » ne se relit que sur un avis qui peut le changer : un élément ou un commentaire (les seuls genres lus), ou les droits
+ * « Pour vous » ne se relit que sur un avis qui peut le changer : un élément, un commentaire ou un visa (les seuls genres lus), ou les droits
  * et les comptes (`access_*`, sauf un refus inscrit). Les autres avis (tableau, documents, phases…) ne relancent rien.
  */
 export function activityNoticesRelevant(notices: readonly ChangeNotice[]): boolean {
-  return notices.some((n) => n.entityKind === 'item' || n.entityKind === 'comment' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
+  return notices.some((n) => n.entityKind === 'item' || n.entityKind === 'comment' || n.entityKind === 'document_review' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
 }
 
 /** Ajout au nom accessible du bouton (après la phrase actuelle, inchangée). */
@@ -49,7 +50,20 @@ export function activitySectionTitle(total: number, unseen: number): string {
 /** Ce que dit une ligne, après le titre. */
 export function activityLineMeta(line: ActivityLine, when: string): string {
   const by = line.by ?? 'Une personne';
-  const what = line.kind === 'mention' ? `${by} vous a mentionné` : line.kind === 'assigned' ? `${by} vous a désigné` : `${by} a commenté un élément qui vous désigne`;
+  const version = line.version === undefined ? '' : ` sur la version ${line.version}`;
+  const verdict = line.verdict === undefined ? '' : ` : ${VISA_LABELS[line.verdict]}`;
+  const what =
+    line.kind === 'mention'
+      ? `${by} vous a mentionné`
+      : line.kind === 'assigned'
+        ? `${by} vous a désigné`
+        : line.kind === 'visa_request'
+          ? `${by} vous demande votre visa${version}`
+          : line.kind === 'visa_given'
+            ? `${by} a posé son visa${version}${verdict}`
+            : line.kind === 'visa_changed'
+              ? `${by} a changé son visa${version}${verdict}`
+              : `${by} a commenté un élément qui vous désigne`;
   return `${what} · ${line.projectName} · ${when}`;
 }
 
