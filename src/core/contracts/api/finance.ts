@@ -242,12 +242,18 @@ export interface BudgetLinkedSource {
 export interface BudgetLinkedAmounts {
   committed: number | null;
   actual: number | null;
+  /** D-274 (BAO-8-D15) : somme des factures liées qui ont une date de paiement (« dont payé ») ; absent avant le branchement (4c-3). */
+  paid?: number;
+  /** D-274 : factures liées d'un type sans date de paiement (payé non connu pour elles) ; absent avant le branchement. */
+  paidUnknownCount?: number;
+  /** D-274 : explication du raccord écrite par le module des achats (nombres et libellés de champs seulement, jamais un titre ni une référence). */
+  explanation?: string;
   sources: BudgetLinkedSource[];
 }
 
 /** BAO-8 (demande BAO-10-1) : dernier paramètre facultatif de `computeBudget`, clé = identifiant de la ligne. */
 export interface BudgetExtra {
-  lines?: Record<string, { committed?: number; actual?: number; sources: BudgetLinkedSource[] }>;
+  lines?: Record<string, { committed?: number; actual?: number; paid?: number; paidUnknownCount?: number; explanation?: string; sources: BudgetLinkedSource[] }>;
 }
 
 /** BAO-8 : montants de prévision d'un ensemble de lignes non annulées (projet, année ou nature). */
@@ -487,6 +493,71 @@ export interface ResourceCapacity {
   period: WorkloadPeriodKind | null;
   updatedAt: Timestamp;
   updatedBy: string;
+}
+
+/* ------------------------------------------------------------------ Valeur acquise (BAO-24, étape 2 ; agrégats seuls ; D-274) */
+
+/**
+ * `shown` : chiffres calculés ; `partial_read` : le compte ne lit pas tout le projet (« valeur acquise non calculée : lecture partielle
+ * du projet »), aucun chiffre, aucun appel refusé ; `not_configured` : budget ou charge non configurés ; `unavailable` : une lecture
+ * interne a échoué (ni droit manquant, ni montant nul), aucun chiffre.
+ */
+export type EarnedValueStatus = 'shown' | 'partial_read' | 'not_configured' | 'unavailable';
+
+/**
+ * Coût des personnes à l'état `shown` : `counted` (taux × charge et réalisé valorisé comptés) ; `no_right` : le compte n'a pas
+ * `resources.project` ou le droit des taux — **état à part, avec sa phrase, et aucun chiffre** (jamais un coût réel des seules lignes
+ * présenté comme la valeur acquise du projet) ; `no_rate` : aucun taux appliqué ; `no_load` : aucune charge. `null` hors `shown`.
+ */
+export type EarnedValuePeopleReason = 'counted' | 'no_right' | 'no_rate' | 'no_load';
+
+export interface EarnedValuePeriodSummary extends WorkloadPeriod {
+  status: 'past' | 'current' | 'future';
+  planned: number;
+  plannedCumulative: number;
+  actual: number | null;
+  actualCumulative: number | null;
+  earnedCumulative: number | null;
+}
+
+export interface EarnedValueExcludedSummary {
+  kind: 'task' | 'line' | 'actual';
+  reason: 'cancelled' | 'noCost' | 'undated' | 'noProgress';
+  count: number;
+  countedActual: number;
+  uncountedActual: number;
+  text: string;
+}
+
+/**
+ * Réponse de `finance.earnedValue` : **aucun identifiant, titre ni nom de personne, aucun taux, aucun coût par personne ou par
+ * élément**. Hors `shown`, et à `shown` avec `peopleReason: 'no_right'`, tous les montants et indices sont `null` et les listes vides ;
+ * `message` dit pourquoi.
+ */
+export interface EarnedValueSummary {
+  status: EarnedValueStatus;
+  peopleReason: EarnedValuePeopleReason | null;
+  /** Les lignes du budget (coûts directs) entrent dans le calcul : budget configuré, prévu suivi. */
+  linesCounted: boolean;
+  currency: string;
+  asOf: string;
+  periodKind: WorkloadPeriodKind;
+  calendarDays: boolean;
+  plannedValue: number | null;
+  earnedValue: number | null;
+  actualCost: number | null;
+  costVariance: number | null;
+  scheduleVariance: number | null;
+  /** `null` : non calculable (diviseur nul) ou non montré. */
+  cpi: number | null;
+  spi: number | null;
+  budgetAtCompletion: number | null;
+  /** « Projection par la valeur acquise » (budget à l'achèvement ÷ CPI) ; ne remplace jamais le coût final estimé. */
+  estimateAtCompletion: number | null;
+  periods: EarnedValuePeriodSummary[];
+  excluded: EarnedValueExcludedSummary[];
+  explanations: { key: string; text: string }[];
+  message: string | null;
 }
 
 /* ------------------------------------------------------------------ Méthodes */
