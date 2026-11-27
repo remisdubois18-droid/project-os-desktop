@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { withRecommendedFinance } from '../../src/core/finance';
@@ -78,5 +79,49 @@ describe('procurement : module en lecture (mode individuel)', () => {
     const def: MethodDefinition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), procurement: { contracts: [{ typeKey: 'inconnu', initialAmountField: 'x' }] } } };
     const r = await app.call('methods.validate', { definition: def }).catch((e: unknown) => e);
     expect(JSON.stringify(r)).toContain('modules.procurement.contracts.0.typeKey');
+  }, 60_000);
+});
+
+describe('étape 4 — date de paiement dans le résumé (D-270, réponses 3 et 6)', () => {
+  it('paidDate lu comme la date ; un compte qui ne lit pas les factures n’en apprend rien', async () => {
+    const app = await workspace();
+    const p = await app.call('projects.create', { name: 'Paiements', methodKey: await procurementMethod(app) });
+    const mc = await app.call('items.create', { projectId: p.id, typeKey: 'marche', title: 'Marché payé', fields: { montant_initial: 9000 } });
+    const ligne = await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Ligne P', fields: { montant_prevu: 9000 } });
+    const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Commande P', fields: { marche: mc.id, montant: 6000, date_piece: '2026-03-10', ligne_budgetaire: ligne.id } });
+    const fa1 = await app.call('items.create', {
+      projectId: p.id,
+      typeKey: 'facture',
+      title: 'Facture SECRET-PAYEE',
+      fields: { marche: mc.id, commande: bc.id, montant: 2000, date_piece: '2026-12-20', date_paiement: '2027-01-10', ligne_budgetaire: ligne.id },
+    });
+    const fa2 = await app.call('items.create', { projectId: p.id, typeKey: 'facture', title: 'Facture SECRET-NONPAYEE', fields: { marche: mc.id, commande: bc.id, montant: 1000, ligne_budgetaire: ligne.id } });
+
+    const s = await app.call('procurement.summary', { projectId: p.id });
+    const row = (id: string) => s.pieces.find((x) => x.id === id)!;
+    expect(row(fa1.id)).toMatchObject({ date: '2026-12-20', paidDate: '2027-01-10' });
+    expect(row(fa2.id)).toMatchObject({ date: null, paidDate: null });
+    expect(row(bc.id)).toMatchObject({ date: '2026-03-10', paidDate: null });
+    // Montants du marché inchangés : une facture compte dans le facturé, payée ou non.
+    expect(s.contracts[0]).toMatchObject({ ordered: 6000, invoiced: 3000 });
+
+    // Équipe : compte qui lit le marché et la commande, pas les factures.
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const WS = { kind: 'workspace' } as const;
+    const permissions: AccessPermission[] = [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS },
+      { grant: { kind: 'group', group: 'finance', nature: 'read' }, scope: WS },
+      ...['marche', 'commande'].map((typeKey): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } })),
+    ];
+    const acc = await app.call('access.createAccount', { name: 'Basile' });
+    const role = await app.call('access.createRole', { name: 'Lecteur sans factures', permissions });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const seen = await app.call('procurement.summary', { projectId: p.id });
+    expect(seen.pieces.map((x) => x.id)).toEqual([bc.id]);
+    const text = JSON.stringify(seen);
+    for (const secret of [fa1.id, fa1.ref, fa1.title, fa2.id, fa2.ref, fa2.title, '2027-01-10', '2026-12-20']) expect(text).not.toContain(secret);
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect(await app.call('procurement.summary', { projectId: p.id })).toEqual(s);
   }, 60_000);
 });

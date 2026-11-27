@@ -2,13 +2,29 @@
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import type { ProcurementAlert, ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
+import { formatDateFr } from '../domain/dates';
 import { validateMethodDefinition } from '../domain/method-validation';
 import { roundAmount } from '../finance/format';
-import { PROCUREMENT_MODULE_ID, validateProcurementConfig } from './config';
+import { PROCUREMENT_MODULE_ID, resolveProcurementConfig, validateProcurementConfig } from './config';
 
 /** Pièces non annulées dont le marché est absent, supprimé ou illisible pour le compte (le lien est alors vide). */
 export function piecesWithoutReadableContract(s: Pick<ProcurementSummary, 'pieces'>): ProcurementPieceRow[] {
   return s.pieces.filter((p) => p.contractId === null && !p.excluded);
+}
+
+/** Étape 4 : types de facture du bloc (valide) qui désignent une date de paiement (`paymentDateField`). */
+export function payableInvoiceTypes(def: MethodDefinition): Set<string> {
+  const pieces = resolveProcurementConfig(def).config?.pieces ?? [];
+  return new Set(pieces.filter((c) => c.kind === 'invoice' && c.paymentDateField).map((c) => c.typeKey));
+}
+
+/**
+ * Étape 4 (D-270, D-271 réponse 10) : « Payée le JJ/MM/AAAA » ; « Non payée » pour une facture d'un type qui désigne la date de
+ * paiement sans qu'elle soit remplie ; `null` (aucune mention) pour une autre nature ou un type qui ne la désigne pas.
+ */
+export function paymentMention(p: Pick<ProcurementPieceRow, 'kind' | 'typeKey' | 'paidDate'>, payable: ReadonlySet<string>): string | null {
+  if (p.kind !== 'invoice' || !payable.has(p.typeKey)) return null;
+  return p.paidDate ? `Payée le ${formatDateFr(p.paidDate)}` : 'Non payée';
 }
 
 /** Somme d'une colonne sur les marchés ouverts, arrondie au centime. */
