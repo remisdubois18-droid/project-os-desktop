@@ -445,3 +445,9 @@ ne rend aucun événement soumis à la règle. Aucun rôle ni aucun droit chang�
 2026-11-26 — **Annonce d'ORCH (P-6) : passage borné CH-171 de BAO-8** (seconde moitié du portefeuille, reprise D-271) pour `src/backend/modules/access/service.ts`, **l. 2391 seulement** (sur `77a8e639d`), dans `filterPortfolioOverview` : le champ nouveau `paidOverrunKind` du budget d'une ligne du portefeuille remis à `null` à côté de `alerts: []`, pour un compte qui ne lit pas tous les éléments du projet ; aucune règle ni décision d'accès changée, aucune autre ligne. *(Orchestrateur, moment A, D-271.)*
 
 2026-11-26 — **Annonce d'ORCH (P-6) : passage borné CH-236 de BAO-8** (seconde moitié du portefeuille, reprise D-271, recalée après relecture) : `tests/integration/sec2a-portefeuille-totaux.test.ts` (SEC-2a) peut voir ses attentes alignées sur le champ nouveau `PortfolioBudget.paidOverrunKind`, **seulement** si un rejeu le montre rouge à cause de ce champ (forme d'un `toEqual`) ; la liste des essais touchés est écrite au journal de BAO-8 avant toute modification ; aucune règle d'accès ni aucun autre essai de SEC changé. SEC-2a est inscrit parmi les titulaires de CH-236 au registre. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-27 — annonce P-6 de la coordination (D-273, BAO-8, passage CH-237)
+
+Passage borné accordé à BAO-8 (relance des réserves de 4b et du portefeuille) sur `src/backend/modules/access/service.ts` :
+**commentaires seuls** l. 2173-2174 et l. 2193 (budget d'un lecteur partiel : « la somme des coûts finaux estimés des lignes lues et le
+coût prévu des ressources ») ; aucune ligne de code, aucun droit, aucune règle. *(Orchestrateur, moment A, D-273.)*

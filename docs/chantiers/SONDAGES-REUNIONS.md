@@ -709,6 +709,23 @@ envoyée) ; numéros de ligne vérifiés sur cette tête. Relecture de la relanc
   au retrait du code (retrait perdu). Chacune tuée, sortie au journal. *(Orchestrateur, moment A, D-273.)*
 - **Règles** : celles de la section « Règles de la session » ; garanties d'anonymat livrées vertes **sans modification** ; un seul
   vitest à la fois ; ni tolérance ni retentative. **Dépendances** : aucune ; aucun fichier commun avec les autres sessions de D-273. *(Orchestrateur, moment A, D-273.)*
+- **Recalage après la relecture indépendante de cette consigne (moment A, niveau 3, « prête avec corrections », 2026-11-27)** — ces
+  points remplacent, en cas d'écart, les points 1 et 2 ci-dessus. *(Orchestrateur, moment A, D-273.)*
+  - **B3.1 — seuil (choix de la coordination, signalé ; fidèle à « toute longue suite »)** : une suite est réduite à une espace à
+    partir de **dix** caractères blancs ou invisibles de suite sur une même ligne (une suite plus courte reste telle quelle) ; les
+    essais livrés « textes tels quels » (`sondages-compte-rendu.test.ts` l. 70-80 et l. 228-231) restent **verts sans modification**. *(Orchestrateur, moment A, D-273.)*
+  - **R3.1 — ce qui compte dans une suite** : tout caractère, saut de ligne exclu, pour lequel `isBlankText` (déjà exportée par
+    `src/core/domain/text.ts` l. 51) est vraie, plus U+1680 et U+180E : la session **importe** cette aide, ne modifie pas `text.ts` et
+    n'en écrit pas de copie (CH-12 ; un autre chantier, en même temps, travaille sur les caractères invisibles : en cas de besoin,
+    demande). Mutations ajoutées : (S12) caractère sans chasse entre deux blancs non compté ; (S13) un saut de ligne avalé par la
+    réduction. *(Orchestrateur, moment A, D-273.)*
+  - **R3.2** : une phrase au guide, dans la sous-section attribuée : les très longs blancs d'un texte sont réduits à un espace dans le
+    compte rendu ; le texte rangé dans le sondage ne change pas. *(Orchestrateur, moment A, D-273.)*
+  - **R3.3 — point 2, attendu exact** (reproduit par la relecture) : texte de Nina au point et chez Nina ; chez A, `refused: 1`,
+    `receivedFailed: 1`, une entrée `CONFLICT` ; le poste d'A reste sans la section, à la même révision (limite constatée, dite dans
+    l'essai) ; si l'essai montrait une perte muette, la session s'arrête sur ce point et écrit une demande. *(Orchestrateur, moment A, D-273.)*
+  - **R3.4** : l'export Word se lit dans `word/document.xml` (`xml:space="preserve"`) ; le texte rangé (`survey.responses`) garde ses
+    200 espaces. *(Orchestrateur, moment A, D-273.)*
 
 ## Journal
 
