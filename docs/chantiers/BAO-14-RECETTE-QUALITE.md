@@ -262,6 +262,34 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
    (2 lignes : import de `qualityModule`, `qualityModule,`) et `src/renderer/features/registry.ts` (2 lignes : import de
    `qualityFeature`, `qualityFeature,`), toutes après celles de `people`.
 
+5. **Étape 4, point d'entrée de la fenêtre de génération (bloquant pour le bouton « Procès-verbal »)** : la règle de frontières
+   (`scripts/check-boundaries.mjs` l. 122-127) interdit à `features/quality` d'importer `features/documents/GenerateDialog.tsx`,
+   et la fiche dit « s'il faut l'ouvrir avec des valeurs, demande un point d'entrée ». Le bouton n'est donc **pas** dans l'onglet.
+   Proposition (au choix de la coordination) : (a) un point du contrat d'interface `ProjectContext` (`src/renderer/features/types.ts`),
+   ex. `generateDocument?(p: { templateId?: string | null; restrictLists: { typeKey: string; itemIds: string[] }[]; restrictNotes: string[] }): void`,
+   rendu par `ProjectPage` avec `GenerateDialog` ; ou (b) une exception de frontière nommée pour le renderer
+   (`features/quality/RecetteTab.tsx` → `features/documents/GenerateDialog.tsx`, nom `GenerateDialog`), sur le modèle de
+   `MODULE_IMPORT_EXCEPTIONS` (aujourd'hui réservé au backend). Le raccord côté BAO-14 est prêt : `pvDialogProps`
+   (`src/core/quality/proces-verbal.ts`) rend `templateId`, `restrictLists` et `restrictNotes` ; il reste un bouton par campagne,
+   montré seulement si `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit, plus la lecture des modèles
+   (`documents.listTemplates`, `documents.getTemplate`) par `callIfAllowed`. L'e2e du troisième parcours viendra avec lui.
+6. **Guide 05, point « Procès-verbal » (non écrit)** : le bouton n'existant pas encore (demande 5), le guide ne décrit pas un
+   geste impossible. Texte proposé, à poser juste après la l. 226 quand le bouton existera :
+   « - **Procès-verbal** : depuis une campagne, **Procès-verbal** ouvre la génération d'un document avec le modèle issu du
+   procès-verbal générique (s'il y en a un seul ; sinon choisissez-le). Les listes du document ne portent que sur la campagne :
+   ses exécutions, ses cas de test, ses anomalies et ses réserves ; une valeur absente est signalée, jamais inventée. La
+   décision, la date de la décision et les signataires se saisissent dans la fenêtre : le logiciel n'en propose aucune, même
+   s'il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ; « Régénérer » garde les éléments
+   retenus la première fois. Reliez « signataires » à un champ de type « personne » du document, sinon les noms ne sont pas
+   remplacés dans un export anonymisé (la fenêtre le rappelle). Limites : la liste des réserves de la campagne attend la
+   version 2 du modèle (BAO-13) ; un poste d'une version plus ancienne qui régénère ou compare ce document élargit la liste ;
+   un compte qui ne lit pas toutes les exécutions du projet ne génère pas le procès-verbal. »
+7. **Contrat des documents, borne `itemIds` par type (écart à la consigne, proposition)** : la consigne disait « au moins un
+   identifiant par type ». Une campagne sans réserve (ou sans anomalie) ne pourrait alors pas restreindre ce type : la liste
+   montrerait **toutes** les réserves du projet dans le procès-verbal de cette campagne. Choix appliqué, le plus prudent : une
+   liste d'identifiants **vide** est admise et rend une liste vide (dite par `restricted` et une phrase). Les autres bornes sont
+   tenues (au moins un type, 20 au plus, aucun en double, `EXPORT_IDS_MAX` en tout). À confirmer au moment C.
+
 ## Questions au propriétaire
 
 1. **Réserves d'une décision de jalon.** Une décision « validé avec réserves » garde ses réserves en texte libre (UC-20). Faut-il
@@ -550,3 +578,114 @@ l'essai sous un compte qui ne lit pas les exécutions sont **relus au niveau 3**
 (`src/core/diagrams/whiteboard-*`) : aucun fichier commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14`
 au début et à la fin. *(Orchestrateur, moment A, D-274.)*
 ```
+
+### Étape 4 (2026-11-27) — journal de la session (procès-verbal généré, jeton du contrat des documents)
+
+Partie de la tête de `claude/orch-sauvegarde` (`791f7ec09`). La branche distante `claude/bao-14-recette` portait les anciens
+commits des étapes 1 à 3 (`7e8b448f2`), déjà ancêtres de cette tête : le premier push a été refusé parce que la copie était
+superficielle (« unrelated histories ») ; après `git fetch --deepen`, `7e8b448f2` est ancêtre de `HEAD`, le push est une avance
+simple, sans fusion ni réécriture. Machine vérifiée : `node_modules` (320 paquets), Electron (`node_modules/electron/dist`),
+`build/one`, `build/access`, Bubblewrap (`/usr/bin/bwrap`) présents ; aucune installation faite.
+
+**UC** : UC-25 en partie (procès-verbal prérempli depuis les données réelles d'une campagne, valeur absente signalée) — **côté
+serveur et fenêtre seulement** ; le bouton de l'onglet attend un point d'entrée (Demande 5). Aucun UC clos.
+
+**Fait, point par point (consigne « Ce qui est demandé »)**
+1. **Contrat** — fait. `documents.generate` reçoit `restrictLists?: { typeKey; itemIds[] }[]` (1 à 20 types, sans doublon,
+   `EXPORT_IDS_MAX` identifiants en tout ; liste vide d'un type admise : Demande 7) ; `GenerationReport.restricted?: { typeKey;
+   label; rows }[]` (un nombre par type) (`src/core/contracts/api/documents.ts`, `GenerationReport` et `documents.generate`,
+   avec leurs commentaires). Avec `documentId` : refus `VALIDATION` « Une génération restreinte crée toujours un nouveau
+   document. » (`service.ts`, début de `generate`).
+2. **Restriction rangée, jamais rendue** — fait. `sources.ts` : champ facultatif `restrict` de `DataContext` et filtre de
+   `listItems` (seul changement). `service.ts` : `dataContext` reçoit la restriction ; les identifiants **des lignes écrites**
+   (`writtenIds`, jamais la liste reçue) sont rangés sous la clé interne `RESTRICTION_REPORT_KEY` du JSON `report` de la version ;
+   `publicReport` la retire à la lecture d'une version (`documents.get`, `documents.list`, réponse de `documents.generate` :
+   l'objet rendu n'a jamais la clé) ; régénération (`documentId`) : restriction de la dernière version générée réappliquée et
+   dite (`notices` : « Listes limitées comme à la version N… ») ; `divergenceReport` recalcule avec la même restriction ; liste
+   restreinte sans ligne : phrase au compte rendu. `assertReadsEveryUsedItem` et `regenerationSources` **non modifiés** (ils
+   lisent `ctx.items`, jamais `listItems` : le contrôle reste par type). Rejeu non touché : la clé voyage dans
+   `recordedVersions` (`report` déjà `z.record(…, z.unknown())`) et est retirée à la lecture sur l'autre poste par le même
+   `publicReport` ; une opération refusée ne garde rien du compte rendu (`recovery-fields.ts` l. 187-188 : `recordCreation`
+   garde titre et champs, `recordVersion` rien) — lu, non essayé à deux postes.
+3. **Écran** — fait en partie. `GenerateDialog.tsx` : props facultatives `restrictLists` et `restrictNotes`, transmises à l'appel
+   pour un nouveau document seulement, phrases dites sous le modèle ; rien d'autre (reprise « aucune » par défaut, aucune valeur
+   préremplie par la restriction). `src/core/quality/proces-verbal.ts` (pur) : `campaignRestriction` (exécutions par
+   `executions.campaignField`, **cas de test de ces exécutions** — ajout proposé, plus prudent : une liste du procès-verbal
+   reliée aux cas de test ne montre que ceux de la campagne —, anomalies selon `AnomalyScope`, réserves par
+   `reserves.campaignField` ; un rôle vide rend une liste vide), `pvTemplateChoice` (modèle dont `originRef` est
+   `generique.pv_recette`, ou commence par `generique.pv_recette ` comme « generique.pv_recette v1 », s'il y en a un seul),
+   `signatairesWarning` (avertissement, jamais un refus), `restrictionSentence`, `pvDialogProps`. **Non fait** : le bouton
+   « Procès-verbal » de l'onglet (frontière `features/quality` → `features/documents` interdite ; Demande 5).
+4. **Droits** — aucun changement ; aucun appel « pour voir » ajouté (l'onglet n'a pas changé).
+5. **Guide 05** — non écrit (Demande 6, texte proposé) : le guide ne décrit pas un bouton absent.
+
+**Fichiers modifiés** : `src/core/contracts/api/documents.ts`, `src/core/documents/sources.ts`,
+`src/backend/modules/documents/service.ts`, `src/renderer/features/documents/GenerateDialog.tsx` (passages bornés, jeton tenu) ;
+`src/core/quality/proces-verbal.ts` (nouveau) ; `tests/fixtures/bao14/methode.ts` (`methodePV`, `PV_BINDINGS`) ; essais
+`tests/unit/bao14-restriction.test.ts`, `tests/integration/bao14-proces-verbal.test.ts`, `tests/unit-web/bao14-proces-verbal.test.ts`
+(nouveaux) ; cette fiche. `recovery-fields.ts` : aucune ligne (confirmé par `recovery-fields-inventory`, vert). Aucune table,
+aucune migration, aucun droit, aucune dépendance.
+
+**Commandes et résultats (recopiés de la sortie)**
+- début : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14` : « Verdict : aucun chevauchement trouvé ».
+- rouge : `npx vitest run tests/unit/bao14-restriction.test.ts tests/integration/bao14-proces-verbal.test.ts` : unit en échec à
+  l'import (« Cannot find module '../../src/core/quality/proces-verbal' ») ; intégration « Tests 8 failed | 2 passed (10) »,
+  chaque échec « PosError: Paramètres invalides. » (`restrictLists` refusé par le schéma strict). Les deux essais verts d'avant
+  (« sans restrictLists », « bornes ») étaient attendus verts.
+- vert, même commande : « Tests 18 passed (18) » (après correction d'un essai : `documents.list` refusé au lecteur des seuls
+  documents est un refus attendu, rangé avec les réponses vérifiées).
+- unit-web : `npx vitest run tests/unit-web/bao14-proces-verbal.test.ts` : « Tests 4 passed (4) ».
+- ensemble : `npx vitest run tests/unit/bao14-*.test.ts tests/unit-web/bao14-*.test.ts tests/integration/bao14-*.test.ts
+  tests/integration/scr-p-pack.test.ts tests/unit/stu-bibliotheque.test.ts tests/unit/documents.test.ts
+  tests/integration/documents.test.ts tests/integration/b2-generation-champs.test.ts tests/integration/b3-reprise-api.test.ts
+  tests/integration/recovery-fields-inventory.test.ts tests/integration/acces-regeneration.test.ts tests/unit/guide-*.test.ts` :
+  « Test Files 23 passed (23) ; Tests 475 passed (475) ». Avant : `b3-reprise-deux-postes`, `bao13-bibliotheque`,
+  `documents-replication-deux-postes` et les mêmes : « Test Files 9 passed (9) ; Tests 180 passed (180) » ; unit-web
+  `b2-mots-modeles`, `b3-reprise-ecrans`, `b4-reprise-ecrans`, `sm19-ecrans-modele`, `b2-generer-formulaire` : « Tests 52 passed (52) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+- `node scripts/build.mjs` : sortie 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts
+  tests/e2e/documents.spec.ts tests/e2e/b2-modeles-champs.spec.ts tests/e2e/b3-reprise.spec.ts tests/e2e/documents-exemple.spec.ts` :
+  « 12 passed » ; les dix autres `tests/e2e/documents-*.spec.ts` : « 13 passed ».
+- fin : `check-overlaps --statique --chantier BAO-14` : « Verdict : aucun chevauchement trouvé » (signes UC_PARTAGE connus).
+
+**Mutations (15 tuées sur 15)**, chacune appliquée seule puis retirée (`git checkout`), essais `bao14-restriction` +
+`bao14-proces-verbal` (serveur) ou `bao14-proces-verbal` unit-web (fenêtre) :
+(1) restriction ignorée dans `listItems` (7 en échec) ; (2) identifiant d'un autre type gardé (2) ; (3) régénération qui élargit
+(1) ; (4) écarts calculés sans la restriction (1) ; (6) clé rangée sans `restrictLists` (1) ; (7) clé interne rendue par la
+lecture du document (2) ; (8) liste reçue rangée au lieu des lignes écrites (4) ; refus avec `documentId` retiré (1) ; réserve
+d'une autre campagne (2) ; portée des anomalies ignorée (1) ; rôle vide omis (1) ; plusieurs modèles : le premier proposé (1) ;
+avertissement sur tout champ (1) ; restriction envoyée avec `documentId` par la fenêtre (2) ; phrase non dite (1).
+Mutation (5) « `decision` préremplie depuis le procès-verbal précédent » : le serveur ne préremplit rien (essai « un
+procès-verbal précédent… » vert) et la fenêtre garde la reprise « aucune » par défaut (garde de source) ; sans écran
+interactif (pas d'environnement DOM dans `tests/unit-web`), la mutation de la fenêtre n'est pas jouée : à faire à l'e2e avec
+le bouton (Demande 5).
+
+**Essai sous un compte qui ne lit pas les exécutions (pour la relecture de niveau 3)** : compte « Lou » (`projects.get` et
+lecture du seul type `document`) : `items.get` d'une exécution refusé ; `documents.get` rend `restricted` (nombres) ; réponses
+ou refus de `documents.get`, `documents.list`, `documents.divergences` : aucune clé interne, aucun identifiant d'exécution ni
+de réserve. Export anonymisé (`backup.exportData`, `anonymizeOthers`) : le nom saisi dans `signataires` (champ `person`)
+n'apparaît plus dans le fichier.
+
+**Limites**
+- Bouton « Procès-verbal » absent de l'onglet ; e2e du troisième parcours non écrit (Demande 5). Le chemin est prouvé par
+  l'API réelle et par le rendu de la fenêtre, pas sur le produit assemblé par un clic.
+- R3 : un poste d'une version plus ancienne ignore la clé interne ; s'il régénère ou compare le procès-verbal, la liste
+  s'élargit (aucune garde). R4 : contrôle de lecture par type inchangé : un compte qui ne lit qu'une partie des exécutions ne
+  génère pas le procès-verbal.
+- Régénération : seuls les éléments retenus à la première génération sont repris ; une exécution ajoutée ensuite à la campagne
+  n'entre pas (dit par la phrase du compte rendu) : générer un nouveau procès-verbal.
+- Réserves de la campagne en liste : attendent `generique.pv_recette` v2 (`reserves_campagne`, BAO-13 étape 2) ; la
+  restriction par type les couvrira sans autre changement.
+- La clé interne voyage dans l'opération répliquée et dans les sauvegardes (identifiants opaques, jamais rendus par une réponse).
+- `ref` (lecture d'un champ de lien) est recopié en quatre lignes dans `proces-verbal.ts` (non exporté par `campaigns.ts`).
+
+**Texte proposé pour le § 8 de `docs/CONTRACTS.md`**
+> 2026-11-27 — BAO-14 étape 4 (jeton CH-131/CH-250/CH-251, D-274) : `documents.generate` reçoit `restrictLists?: { typeKey:
+> string; itemIds: string[] }[]` (facultatif, additif ; 1 à 20 types, sans doublon, `EXPORT_IDS_MAX` identifiants en tout ;
+> liste vide d'un type admise) : chaque liste du modèle de ce type ne garde que ces identifiants parmi les éléments vivants du
+> type, dans l'ordre des références ; un identifiant inconnu, d'un autre type, d'un autre projet ou supprimé est ignoré sans le
+> dire. Absent : génération identique. Avec `documentId` : `VALIDATION`. `GenerationReport.restricted?: { typeKey; label; rows
+> }[]` (additif, un nombre par type). Les identifiants des lignes écrites sont rangés sous une clé interne du compte rendu de la
+> version, réappliqués par la régénération et les écarts, retirés de toute réponse. `DataContext.restrict?` (noyau, additif).
+> Contrôle de lecture inchangé (par type). Jeton rendu à l'intégration (suivant : TB-3, puis BAO-13 étape 2).
+
