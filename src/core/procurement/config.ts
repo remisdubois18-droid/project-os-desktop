@@ -42,6 +42,8 @@ export const ProcurementPieceTypeSchema = z.strictObject({
   budgetLineField: keySchema.optional(),
   supplierField: keySchema.optional(),
   dateField: keySchema.optional(),
+  /** Facture seulement (étape 4, D-270) : champ `date` de la date de paiement. */
+  paymentDateField: keySchema.optional(),
   quoteField: keySchema.optional(),
   orderField: keySchema.optional(),
 });
@@ -153,6 +155,10 @@ export function crossCheckProcurementConfig(config: ProcurementConfig, def: Meth
     if (cfg.contractField) checkReference(type, cfg.contractField, contractKeys, 'un type de marché du bloc', `${p}.contractField`, 'Marché', issues);
     checkSupplier(type, cfg.supplierField, supplierKeys, `${p}.supplierField`, issues);
     check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date', issues);
+    if (cfg.paymentDateField) {
+      if (cfg.kind !== 'invoice') issues.push({ path: `${p}.paymentDateField`, message: 'Date de paiement : seule une facture est payée.' });
+      else check(type, cfg.paymentDateField, ['date'], `${p}.paymentDateField`, 'Date de paiement', issues);
+    }
     if (cfg.budgetLineField) {
       if (cfg.kind === 'quote') issues.push({ path: `${p}.budgetLineField`, message: 'Ligne budgétaire : un devis n’engage rien ; seules une commande ou une facture se rattachent au budget.' });
       else if (budgetTypes === null) {

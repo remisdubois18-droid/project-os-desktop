@@ -75,4 +75,19 @@ describe('withRecommendedProcurement', () => {
     expect(evaluateExpression(f.formula!, { date_fin: '2026-12-31', preavis_jours: 30 }, 't')).toBe('2026-12-01');
     expect(evaluateExpression(f.formula!, { date_fin: '2026-12-31' }, 't')).toBeNull();
   });
+  it('étape 4 : « Date de paiement » sur le seul type « Facture », désignée par le bloc ; méthode déjà équipée inchangée', () => {
+    const d = withRecommendedProcurement(withRecommendedFinance({ ...simpleMethod, key: 'test.a', version: '1.0.0' }));
+    for (const k of ['devis', 'commande', 'avenant', 'marche']) expect(d.objectTypes.find((t) => t.key === k)!.fields.some((f) => f.key === 'date_paiement')).toBe(false);
+    expect(d.objectTypes.find((t) => t.key === 'facture')!.fields.find((f) => f.key === 'date_paiement')).toMatchObject({ label: 'Date de paiement', type: 'date' });
+    const pieces = resolveProcurementConfig(d).config!.pieces!;
+    expect(pieces.map((p) => [p.typeKey, p.paymentDateField])).toEqual([
+      ['devis', undefined],
+      ['commande', undefined],
+      ['facture', 'date_paiement'],
+    ]);
+    // Une méthode qui a déjà appliqué l'exemple (bloc existant) n'est pas changée.
+    const old = structuredClone(d);
+    delete (old.modules!.procurement as { pieces: { paymentDateField?: string }[] }).pieces[2]!.paymentDateField;
+    expect(withRecommendedProcurement(old)).toEqual(old);
+  });
 });

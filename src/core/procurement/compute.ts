@@ -198,6 +198,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const previous = cfg.kind === 'order' ? follow(ctx, i.fields, cfg.quoteField, quoteTypes) : cfg.kind === 'invoice' ? follow(ctx, i.fields, cfg.orderField, orderTypes) : { id: null, status: 'none' as const };
       note(previous);
       const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
+      const paid = cfg.kind === 'invoice' && cfg.paymentDateField ? i.fields[cfg.paymentDateField] : undefined;
       return {
         id: i.id,
         ref: i.ref,
@@ -210,6 +211,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         excluded: st.category === 'cancelled',
         amount: num(i.fields, cfg.amountField),
         date: isIsoDate(d) ? d : null,
+        paidDate: isIsoDate(paid) ? paid : null,
         contractId: contract.id,
         budgetLineId: line.id,
         supplier: supplierOf(ctx, type, cfg.supplierField, i.fields, supplierTypes),
