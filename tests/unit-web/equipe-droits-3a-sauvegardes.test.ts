@@ -68,6 +68,8 @@ describe('cartes des sauvegardes selon le droit (SAV-8)', () => {
     expect(html).not.toContain('Créer une sauvegarde…');
     expect(html).not.toContain('Exporter les données (chiffré)…');
     expect(html).toContain(CHECK);
+    // Carte rendue telle quelle (ni cachée ni retirée) : même balise qu'avec tous les droits.
+    expect(html).toContain('<section class="card backup-card" aria-labelledby="backup-check">');
     expect(html).toContain('Vérifier une sauvegarde…');
     expect(html).toContain(AUTO_CHECK);
     const reason = html.slice(html.indexOf(REASON));
