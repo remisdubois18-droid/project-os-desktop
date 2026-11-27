@@ -35,17 +35,20 @@ import { ReplanView } from './ReplanView';
 import { lockedDays, refusalText } from './review';
 import { ReviewView } from './ReviewView';
 import {
+  calendarOf,
   cancelledVarianceText,
   cellKey,
   cellNote,
   cellText,
   closedGroupOpenByDefault,
+  DAY_SHORT,
   dayTotal,
   draftChanges,
   entryAccess,
   FOOTER_WORDS,
   minePlannedText,
   nextEnabledRow,
+  NO_PERSON_TEAM,
   otherUnitGridText,
   parseQuantity,
   personLine,
@@ -69,17 +72,6 @@ interface Loaded {
   entry: EntryPermission;
   /** R-c : réglage de la validation des temps (tout lecteur du projet) et, au viseur, les états par personne et période. */
   review: TimesheetReviewSettings;
-}
-
-const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
-const NO_PERSON_TEAM =
-  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis l’onglet « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
-
-/** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
-function calendarOf(calendars: WorkcalCalendars | null, week: TimesheetWeek): WorkCalendar | null {
-  if (!calendars || !week.person) return null;
-  const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, accountId: null, aliases: week.personAliases }] });
-  return workloadDaysResolver({ calendars }, people)(week.person.name).calendar;
 }
 
 function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSaved: () => void }) {
