@@ -624,7 +624,7 @@ le contrat), et la règle `hasWorkloadBlock` recopiée en trois lignes (non expo
 ## Relance 1 de l'étape 4, lancement (moment A, ORCH)
 
 Préparée par la coordination (CTRL-5, moment A) d'après la relecture indépendante de l'étape 4 (« conforme avec réserves », aucun
-bloquant, huit mineurs ; arbre relu `da35488df`). Base : la tête de `claude/orch-sauvegarde`, qui contient l'étape 4 intégrée.
+bloquant, huit mineurs ; arbre relu `da35488df`) ; consigne relue au niveau 2 (« prête avec corrections », quatre corrections faites). Base : la tête de `claude/orch-sauvegarde`, qui contient l'étape 4 intégrée.
 *(Orchestrateur, moment A, D-274.)*
 
 - **Niveau 1, Opus 5.5, effort moyen** : aide pure et écran de vos fichiers ; écriture déjà contrôlée (`items.update` avec `rev`) ; aucun
@@ -639,7 +639,10 @@ tâche déjà commencée n'est proposée **que dans sa marge libre** (aucune sui
    la marge totale, ni dans celle qui repousse la fin du projet. Le décalage garde sa durée en jours de travail, comme les autres. La ligne
    de la proposition le dit : « Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet. ».
    **Choix de la coordination (m7, prudent)** : une tâche est « commencée » si son début est avant le jour de l'écran **ou** si son état est
-   d'une catégorie « en cours » de la méthode (`active`, et `blocked` par prudence ; à vérifier dans le modèle des états) ; l'un ou l'autre suffit. Le guide le dit.
+   de catégorie `active` (`STATE_CATEGORIES` de `src/core/contracts/method.ts` l. 230 ; `blocked` n'est pas une catégorie mais un drapeau
+   d'état, il ne compte que pour un état de catégorie `active`) ; l'un ou l'autre suffit. Le guide le dit. **Implémentation attendue**
+   (relecture) : dans `trial`, une tâche commencée est refusée (`'stop'`) si la marge n'est pas `'free'` ou si `finish` est `null` ;
+   la ligne `started` de `exclusion()` (l. 268) disparaît, et une commencée sans marge est dite `no_room` dans les surcharges qui restent.
 2. **m1** : deux essais écrits à la main tuent M7 (suivante déjà commencée acceptée, `leveling.ts` l. 321) et M8 (suivante jalon acceptée,
    l. 320) : une suivante commencée ou jalon n'est jamais repoussée ; si le décalage en demandait une, la tâche n'est proposée que si elle
    tient dans sa marge libre, sinon pas du tout.
@@ -647,32 +650,42 @@ tâche déjà commencée n'est proposée **que dans sa marge libre** (aucune sui
    poursuivi) ; suivante sans charge sur le calendrier d'une autre personne (repoussée de ses jours à elle) ; lien vers un autre projet
    (jamais repoussé) ; calendrier propre (durée gardée en jours de travail).
 4. **m3** (**choix de la coordination**) : avec `items.update` « partiel », le lissage reste en lecture seule, avec une phrase exacte :
-   « Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien. La charge et ses surcharges restent
-   visibles dans l'onglet « Charge ». ».
+   « Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien. ». La permission entière
+   (`yes`, `partial`, `no`) est passée à l'écran : `LevelingTab.tsx` l. 100-107 la réduit aujourd'hui à un booléen. **La question 4 de
+   l'étape 4** (« déjà commencé » exclu) est remplacée par la réponse 7 : le dire au journal.
 5. **m4** (**choix de la coordination**, lecture stricte de « rien n'est proposé sur un élément non modifiable ») : quand le compte ne peut
    rien appliquer (droit absent ou partiel, copie, projet clos), **aucune proposition n'est calculée ni affichée** : ni cases, ni bouton ;
    seule la phrase qui dit pourquoi.
-6. **m5** : quand les jours de la personne ne sont pas lus, la ligne porte la mention, comme le Gantt (`ShiftTask.mention`) : « Calculé sur
+6. **m5** : quand les jours de la personne ne sont pas lus, la ligne porte la mention, sur le modèle de `ShiftTask.mention`
+   (`successor-shift.ts` l. 37 ; la phrase ci-dessous diffère de `teamFallback` du Gantt) ; l'écran sait que les jours de la personne
+   sont illisibles par le droit `workcal.people` lu par `decisionFor` (lecture existante : `workloadDaysResolver` ne le dit pas
+   aujourd'hui) ; `LevelProposal` reçoit un champ de mention dans `leveling.ts` : « Calculé sur
    les jours de l'équipe : ceux de la personne ne sont pas lisibles par votre compte. ».
-7. **m6 et m7 au guide** (section « Lisser la charge », ajouts seuls) : éléments pris dans une boucle de liens hors du chemin critique (fin du
+7. **m6 et m7 au guide** (section « Lisser la charge ») : éléments pris dans une boucle de liens hors du chemin critique (fin du
    projet peut-être sous-estimée, proposition alors classée « repousse la fin », donc décochée) ; règle de « commencée » du point 1.
 8. **m8 (CH-12)** : passage borné **CH-261** sur `src/core/finance/workload.ts` : une aide pure exportée
    `isOverload(load: number, capacity: number | null): boolean` (même règle que l. 573 : `capacity !== null && load > capacity + 1e-9`),
-   employée à la l. 573, et rien d'autre dans ce fichier ; `leveling.ts` l. 232-235 l'importe au lieu de sa copie. La copie de
+   employée à la l. 573, et rien d'autre dans ce fichier ; `leveling.ts` l. 232-235 l'importe au lieu de sa copie et appelle
+   `isOverload(roundAmount(l), cap)`. La même règle est aussi recopiée dans `src/core/portfolio/workload.ts` l. 247 : hors passage,
+   ajoutée à la réunion future des copies par la coordination. La copie de
    `hasWorkloadBlock` (`complements/index.tsx` l. 15-18) **reste** : trois autres copies existaient avant vous (`finance`, `timesheets`,
    `resources`) ; leur réunion est une demande de la coordination, faite plus tard (la session BAO-4 en cours touche `timesheets/index.tsx`).
 
 **Fichiers** : les vôtres de l'étape 4 (`src/core/leveling/**`, `src/renderer/features/complements/LevelingTab.tsx`, `leveling-*.ts`,
-`complements.css`), essais `bao26-*`, guide 06 (section « Lisser la charge », ajouts seuls), cette fiche ; passage CH-261 ci-dessus. Jamais
+`complements.css`), essais `bao26-*`, guide 06 (section « Lisser la charge » : ajouts, et remplacement des deux phrases qui disent « un
+élément déjà commencé » (l. 407-408) et « le lissage se lit et ne s'applique pas » (l. 419) ; `LEVEL_RULES` de `messages.ts` l. 9 et
+`readOnlySentence` de `leveling-messages.ts` changent avec elles), cette fiche ; passage CH-261 ci-dessus. Jamais
 `critical-path.ts`, `successor-shift.ts`, `features/finance/**`, `projects/gantt/**`, les contrats. *(Orchestrateur, moment A, D-274.)*
 
 **Essais, rouges d'abord** : `bao26-nivellement.test.ts` (points 1 à 3 et 8, valeurs à la main : tâche du 2 au 12 mars, jour de l'écran
 5 mars, marge libre de 2 jours → repoussée de 2 jours au plus ; marge libre nulle → non proposée ; état « en cours » avec début le 9 mars →
-traitée comme commencée) ; `bao26-lissage.test.ts` (unit-web, points 4 à 6) ; e2e `bao26-lissage` rejoué. Essais de la charge rejoués
+traitée comme commencée ; `finish` nul → commencée non proposée) ; **attentes adaptées volontairement** (rouges avant correction, sortie au
+journal) : `bao26-nivellement.test.ts` l. 172-195 (A-2 commencée) et l. 296-301 (règles du guide), `bao26-lissage.test.ts` l. 64-65
+(phrases de lecture seule) ; `bao26-lissage.test.ts` (unit-web, points 4 à 6) ; e2e `bao26-lissage` rejoué. Essais de la charge rejoués
 (`finance.spec.ts`, essais `workload`). *(Orchestrateur, moment A, D-274.)*
 
-**Mutations** : (n1) tâche commencée admise dans la marge totale ; (n2) tâche commencée qui repousse une suivante ; (n3) état « en cours »
-ignoré ; (n4) propositions affichées sans droit ; (n5) mention de l'équipe absente ; (n6) `isOverload` avec `>=`. Chacune tuée, sortie au
+**Mutations** : (n1) tâche commencée admise dans la marge totale ; (n2) tâche commencée qui repousse une suivante ; (n3) état de catégorie
+`active` ignoré ; (n4) propositions affichées sans droit ; (n5) mention de l'équipe absente ; (n6) `isOverload` avec `>=`. Chacune tuée, sortie au
 journal ; M7 et M8 de la relecture tuées aussi. *(Orchestrateur, moment A, D-274.)*
 
 **Dépendances** : aucune ; en même temps que les sessions D-274 en cours (aucun fichier commun). *(Orchestrateur, moment A, D-274.)*
