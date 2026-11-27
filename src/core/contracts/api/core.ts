@@ -79,6 +79,7 @@ export const HISTORY_KINDS = [
   'connector',
   'connector_sync',
   'document',
+  'document_review',
   'document_template',
   'element_pack',
   'extension',

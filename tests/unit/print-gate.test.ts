@@ -1,6 +1,6 @@
 /**
- * Port d'impression en PDF (demande L-17, `REP-20261006-1630-L-17.md`) : réservé aux modules `documents` et `finance`
- * (BAO-8-D1, CH-159 : PDF du budget), entrées
+ * Port d'impression en PDF (demande L-17, `REP-20261006-1630-L-17.md`) : réservé aux modules `documents`, `finance`
+ * (BAO-8-D1, CH-159 : PDF du budget), `analyses` et `reports` (D-274, CH-238 : dossier d'opportunité, rapport d'avancement), entrées
  * contrôlées avant l'imprimeur du processus principal, `UNSUPPORTED` sans imprimeur. L'impression réelle (fenêtre
  * cachée, session sans réseau) est essayée dans Electron : `tests/e2e/print-port.spec.ts`.
  */
@@ -24,13 +24,13 @@ async function codeOf(p: Promise<unknown>): Promise<string | undefined> {
 }
 
 describe('port d’impression en PDF', () => {
-  it('refuse tout module autre que les documents et le budget, sans appeler l’imprimeur', async () => {
+  it('refuse tout module autre que les documents, le budget, les analyses et les points d’avancement, sans appeler l’imprimeur', async () => {
     const printer = fakePrinter();
     for (const id of ['meetings', 'connectors', 'extensions', 'core', 'ui']) {
       expect(await codeOf(scopedPrintPort(printer, id).htmlToPdf(DOC, A4)), id).toBe('FORBIDDEN');
     }
     expect(printer.calls).toEqual([]);
-    await expect(scopedPrintPort(printer, 'meetings').htmlToPdf(DOC, A4)).rejects.toThrow('Seuls les modules des documents et du budget peuvent imprimer en PDF.');
+    await expect(scopedPrintPort(printer, 'meetings').htmlToPdf(DOC, A4)).rejects.toThrow('Seuls les modules des documents, du budget, des analyses et des points d’avancement peuvent imprimer en PDF.');
   });
 
   it('BAO-8-D1 : le module du budget (`finance`) imprime', async () => {
@@ -85,7 +85,7 @@ describe('port d’impression dans l’application backend', () => {
   let env: TestEnv;
   afterEach(() => env.cleanup());
 
-  it('chaque module reçoit sa vue : documents et budget impriment, les autres sont refusés ; sans imprimeur : UNSUPPORTED', async () => {
+  it('chaque module reçoit sa vue : documents, budget, analyses et points d’avancement impriment, les autres sont refusés ; sans imprimeur : UNSUPPORTED', async () => {
     env = testEnv();
     const seen = new Map<string, ModuleContext>();
     const spy = (m: BackendModule): BackendModule => ({ ...m, createHandlers: (ctx) => (seen.set(m.id, ctx), m.createHandlers?.(ctx) ?? {}) });
@@ -93,8 +93,10 @@ describe('port d’impression dans l’application backend', () => {
     env.makeApp({ modules: BACKEND_MODULES.map(spy), printer });
     expect(Array.from(await seen.get('documents')!.print.htmlToPdf(DOC, A4))).toEqual(Array.from(FAKE_PDF));
     expect(Array.from(await seen.get('finance')!.print.htmlToPdf(DOC, A4))).toEqual(Array.from(FAKE_PDF));
+    expect(Array.from(await seen.get('analyses')!.print.htmlToPdf(DOC, A4))).toEqual(Array.from(FAKE_PDF));
+    expect(Array.from(await seen.get('reports')!.print.htmlToPdf(DOC, A4))).toEqual(Array.from(FAKE_PDF));
     expect(await codeOf(seen.get('meetings')!.print.htmlToPdf(DOC, A4))).toBe('FORBIDDEN');
-    expect(printer.calls).toHaveLength(2);
+    expect(printer.calls).toHaveLength(4);
     // L'imprimeur n'est pas exposé par les options publiques de l'application.
     const app2 = env.makeApp({ modules: BACKEND_MODULES.map(spy) });
     expect(Object.keys(app2.opts)).not.toContain('printer');

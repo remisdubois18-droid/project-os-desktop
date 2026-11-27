@@ -374,7 +374,7 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
       byKey[`dec${k}`] = keep('decision', await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: `Décision SECRET-DEC-${k}`, fields: { date_decision: `2031-01-1${n}` } }), `SECRET-DEC-${k}`, `2031-01-1${n}`);
       keep('risque', await app.call('items.create', { projectId: p.id, typeKey: 'risque', title: `Risque SECRET-RISK-${k}`, fields: { probabilite: 'probable', impact: 'fort' } }), `SECRET-RISK-${k}`);
       keep('ligne_budgetaire', await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: `Ligne SECRET-BUD-${k}`, fields: { montant_prevu: 100, montant_engage: 200 } }), `SECRET-BUD-${k}`);
-      byKey[`meet${k}`] = keep('reunion', (await app.call('meetings.schedule', { projectId: p.id, title: `Réunion SECRET-REU-${k}`, date: `2026-11-2${n}` })).meeting, `SECRET-REU-${k}`, `2026-11-2${n}`);
+      byKey[`meet${k}`] = keep('reunion', (await app.call('meetings.schedule', { projectId: p.id, title: `Réunion SECRET-REU-${k}`, date: `2031-11-2${n}` })).meeting, `SECRET-REU-${k}`, `2031-11-2${n}`);
       for (const type of ['action', 'decision']) {
         const prop = await app.call('proposals.create', { projectId: p.id, sourceKind: 'manual', targetTypeKey: type, payload: { title: `Proposition SECRET-PROP-${type}-${k}` } });
         objects.push({ type, id: prop.id, ref: null, tokens: [`SECRET-PROP-${type}-${k}`] });
