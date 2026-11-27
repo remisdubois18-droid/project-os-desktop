@@ -216,7 +216,7 @@ describe('explication « Ventilation par année » réécrite', () => {
     expect(text).not.toContain('deux lignes');
     expect(text).toContain('« Non réparti »');
     expect(text).toContain('« Année non connue »');
-    expect(text).toContain('le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures');
+    expect(text).toContain('les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année');
     expect(text).toContain('Pour chaque colonne, la somme des rangées égale les totaux.');
   });
 });

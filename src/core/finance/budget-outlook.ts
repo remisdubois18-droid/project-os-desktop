@@ -576,7 +576,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     text: [
       'Chaque ligne compte pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une ligne qui a une « Fin de la ligne » couvre les années de sa date à sa fin',
       'son prévu va aux années de sa « Répartition prévue » (liste « année : montant »), le reste en « Non réparti », jamais partagé à parts égales ; sans répartition, le prévu d’une ligne d’une seule année reste dans son année et celui d’une ligne sur plusieurs années va en « Non réparti »',
-      'son commandé et son payé restent dans son année si elle n’en a qu’une, sinon en « Année non connue » ; le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures',
+      'son commandé et son payé restent dans son année si elle n’en a qu’une, sinon en « Année non connue » ; les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année',
       'sans date : « Sans année », ou les années de sa répartition si elle est lisible (commandé et payé en « Année non connue »)',
       ...(splitUnreadable ? [`${plural(splitUnreadable, 'ligne à répartition illisible, non devinée', 'lignes à répartition illisible, non devinées')}`] : []),
       ...(splitOver ? [`${plural(splitOver, 'ligne dont la répartition dépasse le prévu (écart dit sur la ligne)', 'lignes dont la répartition dépasse le prévu (écart dit sur chaque ligne)')}`] : []),
