@@ -33,6 +33,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
 import type { BackupFreshness, ScheduleFailureKind, ScheduleStatus, ScheduleView } from '../../../core/contracts/api/backup';
+import { withoutInvisibleChars } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { READ_NONBLOCK } from '../../util/bounded-file';
@@ -180,10 +181,15 @@ export function isDue(
 }
 
 /**
- * Caractères invisibles ou qui inversent l'affichage (U+202E : « …exe.png » affiché pour un nom finissant par « gnp.exe »),
- * largeur nulle, DEL : retirés du nom de l'espace avant la règle commune, qui les garde (demande D-27 à son responsable).
+ * Nom de l'espace tel qu'il entre dans le nom d'une sauvegarde programmée (lot D, D-274, CH-245). Ce nom est le rempart
+ * contre un nom trompeur (U+202E : « …exe.png » affiché pour un nom finissant par « gnp.exe »). Dans l'ordre : NFC ; chaque
+ * suite de blancs (tabulation, sauts de ligne, U+2028, U+2029, U+FEFF compris) devient une espace, sinon la règle suivante
+ * les retirerait et collerait deux mots ; puis la règle unique des noms de fichiers, `withoutInvisibleChars` de `capture.ts`
+ * (contrôles C0, DEL, marques de direction, points de code ignorables, liants des emoji compris, sélecteur de variante
+ * hors de sa place, moitiés isolées). La règle commune `portableFileName` passe ensuite. Seuls les **nouveaux** noms
+ * changent : la rotation suit l'état, et `CONTROL_OR_RESERVED` garde les noms déjà inscrits.
  */
-const INVISIBLE = /[\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+const cleanWorkspaceName = (workspaceName: string) => withoutInvisibleChars(workspaceName.normalize('NFC').replace(/\s+/g, ' '));
 
 /**
  * Nom du fichier d'une sauvegarde programmée : `<espace> <AAAA-MM-JJ HHhMMmSS> <8 derniers caractères de l'id>
@@ -194,7 +200,7 @@ const INVISIBLE = /[\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u
  * **final** rendu par la publication (« (2) » compris) : la rotation de SAV-5 s'appuie sur l'état, jamais sur ce motif.
  */
 export function scheduledFileName(workspaceName: string, workspaceId: string, at: Date): string {
-  const name = portableFileName(workspaceName.normalize('NFC').replace(INVISIBLE, ''), 'Espace', NAME_MAX);
+  const name = portableFileName(cleanWorkspaceName(workspaceName), 'Espace', NAME_MAX);
   const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}h${pad(at.getMinutes())}m${pad(at.getSeconds())}`;
   const tag = portableFileName(workspaceId.slice(-8), 'espace', 8);
   const file = `${name} ${stamp} ${tag} (programmée).${BACKUP_EXTENSION}`;

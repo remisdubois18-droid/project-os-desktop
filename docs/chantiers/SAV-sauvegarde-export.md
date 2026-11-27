@@ -880,3 +880,18 @@ suivant) :
 
 - La fonction `UC03.boutons-absents` (tranche SAV-8) est **transférée à EQUIPE-DROITS**, étape 3a (CH-265 sur `BackupPage.tsx` et `common.tsx`) : les cartes suivent la décision actuelle du droit, sans attendre le contrat de la grille. *(Orchestrateur, moment A, D-274.)*
 - Le Journal (`backup/audit.ts`) appellera la règle des lignes d'accès de l'étape 1a (CH-263). *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-27 — annonce P-6 de la session BAO-16, lot D du nettoyage des textes (D-274, CH-245)
+
+- **Passage borné fait** sur `src/backend/modules/backup/schedule.ts`, branche `claude/bao-16-nettoyage-d` : seulement le nom de
+  l'espace dans `scheduledFileName` (ancienne constante `INVISIBLE` et son commentaire, l. 182-197) et une ligne d'import
+  (`withoutInvisibleChars` de `src/core/contracts/capture.ts`, non touchée). Le nom de l'espace passe par : NFC, regroupement des
+  blancs en une espace, règle des noms de fichiers, puis `portableFileName`. Détail et preuves : journal de
+  `docs/chantiers/BAO-16-EXPORTS-IMPRESSION.md`, titre « lot D ».
+- **Rien d'autre n'est touché** : `CONTROL_OR_RESERVED` et `safeName` (garde des noms déjà inscrits), la rotation, le passage,
+  `backup/audit.ts`, l'écran des sauvegardes, les essais `backup-*` et `sav-*` (rejoués, non modifiés). Les sauvegardes déjà
+  inscrites restent tournées (essai `tests/integration/bao-16-nettoyage-d.test.ts`).
+- **Rappel (R11)** : la branche `claude/chantier-sav-sauvegarde-export` porte une version ancienne de `schedule.ts`. Toute reprise
+  de SAV part de l'assemblage, jamais de cette branche ; sinon ce passage serait perdu.
+- La note D-27 (« `portableFileName` garde U+202E, la largeur nulle et DEL ») reste vraie pour `portableFileName` ; le nom d'une
+  sauvegarde programmée n'en dépend plus (la règle des noms de fichiers passe avant).
