@@ -16,10 +16,14 @@
  *
  * Règles (fiche BAO-26, écrites à l'écran et au guide) : seulement repousser, jamais avancer ; jamais un élément terminé, annulé, un jalon, un élément
  * sans début ou sans fin, d'un autre projet (les liens externes ne sont pas suivis : un lien vers un autre projet qui ne serait plus respecté refuse le
- * repoussement), déjà commencé (début avant `today`), qui a des sous-éléments (BAO-2 : feuilles seules) ; d'abord dans la marge libre (aucune autre
- * tâche ne bouge), puis dans la marge totale (des suivantes sont repoussées, la fin du projet ne bouge pas) ; au-delà, proposé à part (« repousse la fin
- * du projet », question 3), calculé après les autres ; un repoussement n'est retenu que s'il réduit la surcharge visée sans créer ni aggraver une
- * autre surcharge ; au plus `LEVEL_MAX` éléments déplacés. Même entrée, même proposition (ordres fixés partout).
+ * repoussement), qui a des sous-éléments (BAO-2 : feuilles seules) ; d'abord dans la marge libre (aucune autre tâche ne bouge), puis dans la marge
+ * totale (des suivantes sont repoussées, la fin du projet ne bouge pas) ; au-delà, proposé à part (« repousse la fin du projet », question 3), calculé
+ * après les autres ; un repoussement n'est retenu que s'il réduit la surcharge visée sans créer ni aggraver une autre surcharge ; au plus `LEVEL_MAX`
+ * éléments déplacés. Même entrée, même proposition (ordres fixés partout).
+ *
+ * Élément déjà commencé (réponse 7 du propriétaire, D-274 : « Oui dans le cas ou cela n’impacte pas les autres taches ou la deadline du projet ») :
+ * début avant `today`, **ou** état de catégorie `active` (choix de la coordination) ; proposé **seulement dans sa marge libre** (aucune suivante
+ * repoussée, fin du projet connue et inchangée) ; une suivante commencée, comme un jalon, n'est jamais repoussée.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
@@ -32,7 +36,7 @@ import type { WorkCalendar } from '../domain/workdays';
 import { roundAmount } from '../finance/format';
 import { findType, stateCategory } from '../domain/method-model';
 import { planningSpan } from '../domain/workday-spans';
-import { distributeLoadDetailed, periodOf, workloadDateKeys, type ResourceDays } from '../finance/workload';
+import { distributeLoadDetailed, isOverload, periodOf, workloadDateKeys, type ResourceDays } from '../finance/workload';
 import { overloadReason, remainingText, type LevelExclusion, type LevelMargin } from './messages';
 
 export type { LevelExclusion, LevelMargin } from './messages';
@@ -59,6 +63,8 @@ export interface LevelTask {
   loadDates: boolean;
   /** Jours de la personne responsable ; `null` : ceux de l'équipe. */
   calendar: WorkCalendar | null;
+  /** Repli sur les jours de l'équipe faute de lire ceux de la personne : la mention de la ligne (`LEVEL_TEAM_MENTION`). */
+  mention?: string | null;
 }
 
 export interface LevelingInput {
@@ -72,7 +78,7 @@ export interface LevelingInput {
   calendar: WorkCalendar | null;
   /** Jours d'une ressource de la charge (`workloadDaysResolver`) : son calendrier et la capacité d'une période. */
   days: (resource: string | null) => Pick<ResourceDays, 'calendar' | 'capacity'>;
-  /** Jour de l'écran : un élément commencé avant ne bouge pas ; absent : aucun élément n'est dit commencé. */
+  /** Jour de l'écran : un élément commencé avant n'est proposé que dans sa marge libre ; absent : seul l'état (catégorie `active`) dit commencé. */
   today?: string | null;
   max?: number;
   horizon?: number;
@@ -86,6 +92,8 @@ export interface LevelMove {
   days: number;
   before: { start: string; end: string };
   after: { start: string; end: string };
+  /** Calculé sur les jours de l'équipe faute de lire ceux de la personne (`LEVEL_TEAM_MENTION`) ; `null` sinon. */
+  mention: string | null;
 }
 
 export interface LevelProposal extends LevelMove {
@@ -96,6 +104,8 @@ export interface LevelProposal extends LevelMove {
   reason: string;
   /** Tâches qui suivent, repoussées avec lui (marge totale ou fin repoussée). */
   followers: LevelMove[];
+  /** Élément déjà commencé, repoussé dans sa marge libre seulement (`LEVEL_STARTED_NOTE`). */
+  started: boolean;
 }
 
 export interface LevelOverload {
@@ -127,7 +137,8 @@ export type LevelingResult =
 /**
  * Éléments du lissage tirés des éléments du projet : période du planning (`planningSpan`), début et fin écrits (rôles du type), catégorie d'état,
  * sous-éléments (BAO-2), et si la charge suit ces dates (`workloadDateKeys` : champ du bloc de charge, sinon rôle). `milestoneOf` : la règle du Gantt
- * (`isMilestoneType`) ; `calendarOf` : jours de la personne responsable, `null` pour ceux de l'équipe.
+ * (`isMilestoneType`) ; `calendarOf` : jours de la personne responsable, `null` pour ceux de l'équipe ; `mentionOf` : mention de la ligne quand les
+ * jours de la personne ne sont pas lisibles par le compte.
  */
 export function levelTasksOf(
   def: MethodDefinition,
@@ -135,6 +146,7 @@ export function levelTasksOf(
   config: Pick<WorkloadConfig, 'types'> | undefined,
   milestoneOf: (typeKey: string) => boolean,
   calendarOf: (item: Item) => WorkCalendar | null,
+  mentionOf?: (item: Item) => string | null,
 ): LevelTask[] {
   const live = items.filter((i) => !i.deletedAt);
   const parents = new Set(live.flatMap((i) => (i.parentId ? [i.parentId] : [])));
@@ -158,6 +170,7 @@ export function levelTasksOf(
       parent: parents.has(i.id),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
       calendar: calendarOf(i),
+      mention: mentionOf ? mentionOf(i) : null,
     };
   });
 }
@@ -191,6 +204,10 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const dates = new Map<string, { start: string; end: string }>();
   for (const t of taskById.values()) if (isIsoDate(t.start) && isIsoDate(t.end)) dates.set(t.id, t.start <= t.end ? { start: t.start, end: t.end } : { start: t.end, end: t.start });
   const calOf = (id: string): WorkCalendar => taskById.get(id)?.calendar ?? team;
+  // Déjà commencés (réponse 7, D-274) : début d'avant le lissage avant le jour de l'écran, ou état de catégorie `active` ; l'un ou l'autre suffit.
+  const today = a.today && isIsoDate(a.today) ? a.today : null;
+  const started = new Set<string>();
+  for (const t of taskById.values()) if (t.category === 'active' || (today !== null && dates.has(t.id) && dates.get(t.id)!.start < today)) started.add(t.id);
 
   // Charge par cellule et parts de chaque élément, lues dans la charge calculée (aucun second calcul des éléments qui ne bougent pas).
   const load = new Map<string, number>();
@@ -229,10 +246,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     return a.days(resource).capacity(cap, kind, periodOfKey(period));
   };
   const loadOf = (resource: string | null, period: string) => load.get(cellKey(resource, period)) ?? 0;
-  const over = (resource: string | null, period: string, l: number): boolean => {
-    const cap = capacityOf(resource, period);
-    return cap !== null && roundAmount(l) > cap + EPS;
-  };
+  const over = (resource: string | null, period: string, l: number): boolean => isOverload(roundAmount(l), capacityOf(resource, period));
 
   /** Surcharges en cours, dans l'ordre : période, puis ressource. */
   const overloads = (): { resource: string; period: string }[] => {
@@ -265,7 +279,6 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     if (!t.bothDates || !dates.has(id)) return 'no_dates';
     if (t.parent) return 'parent';
     if (!t.loadDates) return 'load_dates';
-    if (a.today && isIsoDate(a.today) && dates.get(id)!.start < a.today) return 'started';
     if (!totalFloat.has(id)) return 'not_scheduled';
     return null;
   };
@@ -286,7 +299,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
 
   const moveOf = (id: string, days: number, after: { start: string; end: string }): LevelMove => {
     const t = taskById.get(id)!;
-    return { id, ref: t.ref, title: t.title, days, before: { ...dates.get(id)! }, after };
+    return { id, ref: t.ref, title: t.title, days, before: { ...dates.get(id)! }, after, mention: t.mention ?? null };
   };
 
   /** Essaie de repousser `id` de `k` jours de travail pour réduire la surcharge (resource, period) ; `null` si refusé. */
@@ -305,6 +318,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         milestone: t.milestone,
         category: t.category,
         calendar: t.calendar,
+        mention: t.mention ?? null,
       })),
       links: a.links,
       calendar: team,
@@ -318,13 +332,15 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       const t = taskById.get(s.id);
       // Une suivante qui ne peut pas bouger (jalon, déjà proposée, parent, charge sur d'autres dates, commencée) : refusé.
       if (!t || t.milestone || moved.has(s.id) || t.parent || (!t.loadDates && parts.has(s.id))) return 'stop';
-      if (a.today && isIsoDate(a.today) && dates.get(s.id)!.start < a.today) return 'stop';
-      followers.push(moveOf(s.id, s.days, { start: s.start, end: s.end }));
+      if (started.has(s.id)) return 'stop';
+      followers.push({ ...moveOf(s.id, s.days, { start: s.start, end: s.end }), mention: s.mention ?? t.mention ?? null });
     }
     const lastEnd = [end, ...followers.map((f) => f.after.end)].reduce((m, x) => (x > m ? x : m));
     const margin: LevelMargin = finish !== null && lastEnd > finish ? 'end' : followers.length > 0 ? 'total' : 'free';
     // Les marges croissent avec k : une marge non permise le reste pour un repoussement plus grand.
     if (!allowed.has(margin)) return 'stop';
+    // Déjà commencée (réponse 7) : marge libre seulement, et fin du projet connue ; au-delà, refusé (les marges croissent avec k).
+    if (started.has(id) && (margin !== 'free' || finish === null)) return 'stop';
     // Charge après le repoussement : parts d'avant retirées, nouvelles parts ajoutées.
     const newParts = new Map<string, Part[]>();
     const delta = new Map<string, number>();
@@ -383,7 +399,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       parts.set(m.id, t.newParts.get(m.id) ?? []);
       moved.add(m.id);
     }
-    proposals.push({ ...t.lead, margin: t.margin, resource: target.resource, period: target.period, reason: overloadReason(target.resource, labelOf(target.period), old, cap, unit), followers: t.followers });
+    proposals.push({ ...t.lead, margin: t.margin, resource: target.resource, period: target.period, reason: overloadReason(target.resource, labelOf(target.period), old, cap, unit), followers: t.followers, started: started.has(t.lead.id) });
   };
 
   /** Une passe : chaque surcharge, dans l'ordre, tant qu'un repoussement permis la réduit. */

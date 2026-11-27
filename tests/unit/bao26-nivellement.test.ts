@@ -14,7 +14,8 @@ import { calendarFor, type PersonCalendarData, type WorkcalCalendars } from '../
 import { computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance, workloadDaysResolver } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { levelTasksOf, proposeLeveling, type LevelingResult, type LevelTask } from '../../src/core/leveling/leveling';
-import { LEVEL_RULES, MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { LEVEL_GUIDE_LOOPS, LEVEL_RULES, LEVEL_STARTED_NOTE, LEVEL_TEAM_MENTION, MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { isOverload } from '../../src/core/finance/workload';
 import { readFileSync } from 'node:fs';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao26-lissage', version: '1.0.0' });
@@ -54,13 +55,14 @@ interface Run {
   today?: string;
   max?: number;
   patch?: (tasks: LevelTask[]) => LevelTask[];
+  mentionOf?: (item: Item) => string | null;
 }
 function run(r: Run): { result: LevelingResult; tasks: LevelTask[] } {
   const calendars: WorkcalCalendars = { team: null, people: r.people ?? [], project: null };
   const days = workloadDaysResolver({ calendars });
   const summary = computeWorkloadDetailed(def, state, r.items, r.capacities, { calendars }).summary;
   const team = calendarFor(null, calendars).calendar;
-  const built = levelTasksOf(def, r.items, state.config?.workload, () => false, (i) => (typeof i.fields.responsable === 'string' ? days(i.fields.responsable).calendar : null));
+  const built = levelTasksOf(def, r.items, state.config?.workload, () => false, (i) => (typeof i.fields.responsable === 'string' ? days(i.fields.responsable).calendar : null), r.mentionOf);
   const tasks = r.patch ? r.patch(built) : built;
   const result = proposeLeveling({ workload: summary, tasks, links: r.links ?? [], calendar: team, days, ...(r.today ? { today: r.today } : {}), ...(r.max ? { max: r.max } : {}) });
   return { result, tasks };
@@ -169,9 +171,11 @@ describe('lissage : marge totale, puis aucune marge', () => {
 });
 
 describe('lissage : jamais proposés', () => {
-  it('terminé, annulé, jalon, déjà commencé, sous-éléments : jamais proposés ; la surcharge restante est dite avec la raison de chacun', () => {
+  it('terminé, annulé, jalon, sous-éléments : jamais proposés ; la commencée (A-2) seulement dans sa marge libre ; la surcharge restante est dite avec la raison de chacun', () => {
     // S1 de Claire (capacité 2 j) : A-1 jalon, A-2 commencée (le 1er, jour de l'écran le 2), A-3 a un sous-élément (A-7, hors de la semaine),
     // A-4 terminée et A-5 annulée (hors de la charge) ; A-6 sans début. Charge comptée : A-1 1 + A-2 1 + A-3 1 + A-6 1 = 4 j pour 2 j.
+    // Réponse 7 (D-274) : A-2, commencée, n'a aucun lien ; sa marge libre va jusqu'à la fin du projet (A-7, vendredi 26 mars). Ses 1 j sont
+    // répartis sur 4 jours (0,25 j par jour) : repoussée de 5 jours (lundi 8 → jeudi 11), elle quitte S1 ; S1 reste à 3 j pour 2 j.
     const items = [
       t('A-1', 'Claire', 1, '2027-03-03', '2027-03-03'),
       t('A-2', 'Claire', 1, '2027-03-01', '2027-03-04'),
@@ -183,12 +187,12 @@ describe('lissage : jamais proposés', () => {
     ];
     const { result } = run({ items, capacities: { Claire: 2 }, today: '2027-03-02', patch: (ts) => ts.map((x) => (x.ref === 'A-1' ? { ...x, milestone: true } : x)) });
     const r = ok(result);
-    expect(r.proposals).toEqual([]);
+    expect(r.proposals).toHaveLength(1);
+    expect(r.proposals[0]).toMatchObject({ ref: 'A-2', days: 5, before: { start: '2027-03-01', end: '2027-03-04' }, after: { start: '2027-03-08', end: '2027-03-11' }, margin: 'free', started: true, followers: [] });
     expect(r.remaining).toHaveLength(1);
-    expect(r.remaining[0]).toMatchObject({ resource: 'Claire', period: '2027-03-01', load: 4, capacity: 2, text: 'Claire — Semaine du 01/03/2027 : 4 j pour une capacité de 2 j (dépassement de 2 j)' });
+    expect(r.remaining[0]).toMatchObject({ resource: 'Claire', period: '2027-03-01', load: 3, capacity: 2, text: 'Claire — Semaine du 01/03/2027 : 3 j pour une capacité de 2 j (dépassement de 1 j)' });
     expect(r.remaining[0]!.kept.map((k) => [k.ref, k.reason])).toEqual([
       ['A-1', 'milestone'],
-      ['A-2', 'started'],
       ['A-3', 'parent'],
       ['A-6', 'no_dates'],
     ]);
@@ -292,11 +296,173 @@ describe('lissage : surcharge impossible, borne', () => {
   });
 });
 
+describe('lissage : tâche déjà commencée (réponse 7, D-274) — seulement dans sa marge libre', () => {
+  // Jour de l'écran : vendredi 5 mars. A-1 (Claire, 9 j, mardi 2 → vendredi 12 mars, 1 j par jour) est commencée ; sa suivante A-3 (Dan) part le
+  // mercredi 17 : marge libre de 2 jours (lundi 15, mardi 16), marge totale jusqu'au 26 (fin du projet). B-1 (Claire, 4 j, 1er → 4 mars) est
+  // commencée aussi, suivie de B-2 (Dan) dès le vendredi 5 : marge libre nulle. S1 de Claire : A-1 4 j (2, 3, 4, 5) + B-1 4 j = 8 j pour 5 j.
+  const items = [
+    t('A-1', 'Claire', 9, '2027-03-02', '2027-03-12'),
+    t('A-3', 'Dan', 2, '2027-03-17', '2027-03-26'),
+    t('B-1', 'Claire', 4, '2027-03-01', '2027-03-04'),
+    t('B-2', 'Dan', 1, '2027-03-05', '2027-03-05'),
+  ];
+  const links = [link('A-1', 'A-3'), link('B-1', 'B-2')];
+  it('commencée : repoussée de 2 jours au plus (sa marge libre), jamais plus loin ; durée gardée (9 jours de travail) ; la ligne le dit', () => {
+    // Repoussée de 2 : jeudi 4 → mardi 16 ; S1 : 4, 5 → 2 j ; avec B-1, 6 j pour 5 j (réduite, pas résolue : 3 jours la résoudraient, mais A-3
+    // devrait bouger). B-1, marge libre nulle : non proposée, dite « aucun jour où le repousser ».
+    const r = ok(run({ items, links, capacities: { Claire: 5 }, today: '2027-03-05' }).result);
+    expect(r.proposals).toHaveLength(1);
+    expect(r.proposals[0]).toMatchObject({ ref: 'A-1', days: 2, before: { start: '2027-03-02', end: '2027-03-12' }, after: { start: '2027-03-04', end: '2027-03-16' }, margin: 'free', started: true, followers: [] });
+    expect(LEVEL_STARTED_NOTE).toBe('Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet.');
+    expect(r.remaining).toHaveLength(1);
+    expect(r.remaining[0]).toMatchObject({ resource: 'Claire', period: '2027-03-01', load: 6, capacity: 5 });
+    expect(r.remaining[0]!.kept.map((k) => [k.ref, k.reason])).toEqual([['B-1', 'no_room']]);
+    neverEarlier(r);
+    const after = loadAfter(items, { Claire: 5 }, r.proposals);
+    expect(cell(after, 'Claire', '2027-03-01')).toBe(6);
+    expect(cell(after, 'Claire', '2027-03-08')).toBe(5);
+    expect(cell(after, 'Claire', '2027-03-15')).toBe(2);
+  });
+  it('témoin, sans jour de l’écran ni état « en cours » : rien n’est commencé ; A-1 de même d’abord (marge libre), puis B-1 dans sa marge totale', () => {
+    // Après A-1 (S1 6 j, S2 5 j, S3 2 j), B-1 doit quitter S1 sans remplir S2 ni S3 : du mercredi 17 au lundi 22 (12 jours de travail ; S3 : 2 + 3 j,
+    // S4 : 1 j) ; B-2 est repoussée avec elle.
+    const r = ok(run({ items, links, capacities: { Claire: 5 } }).result);
+    expect(r.proposals.map((p) => [p.ref, p.days, p.margin, p.started, p.after.start, p.after.end, p.followers.map((f) => f.ref)])).toEqual([
+      ['A-1', 2, 'free', false, '2027-03-04', '2027-03-16', []],
+      ['B-1', 12, 'total', false, '2027-03-17', '2027-03-22', ['B-2']],
+    ]);
+    expect(r.remaining).toEqual([]);
+  });
+  it('état de catégorie « en cours » avec un début futur (mardi 9 mars, jour de l’écran le 5) : traitée comme commencée, jamais dans sa marge totale', () => {
+    // A-1 (Claire, 3 j, 9 → 11 mars, « en cours ») suivie de A-3 (Dan) dès le vendredi 12 : marge libre nulle, marge totale de 5 jours (fin le 26 par Z-1).
+    // B-1 (Claire, 3 j, 8 → 10 mars) suivie de B-2 (Dan, 11 → 26 mars) : aucune marge. S2 de Claire : 6 j pour 5 j. A-1 n'est pas proposée ;
+    // B-1 repousse la fin du projet (de 3 jours : 11 → 15 mars).
+    const items2 = [
+      t('A-1', 'Claire', 3, '2027-03-09', '2027-03-11', { state: 'en_cours' }),
+      t('A-3', 'Dan', 1, '2027-03-12', '2027-03-19'),
+      t('B-1', 'Claire', 3, '2027-03-08', '2027-03-10'),
+      t('B-2', 'Dan', 1, '2027-03-11', '2027-03-26'),
+    ];
+    const r = ok(run({ items: items2, links: [link('A-1', 'A-3'), link('B-1', 'B-2')], capacities: { Claire: 5 }, today: '2027-03-05' }).result);
+    expect(r.proposals.map((p) => [p.ref, p.days, p.margin, p.after.start, p.after.end])).toEqual([['B-1', 3, 'end', '2027-03-11', '2027-03-15']]);
+  });
+  it('la fin du projet inconnue (toutes les tâches dans une boucle de liens) : une commencée n’est pas proposée', () => {
+    const items2 = [t('A-1', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-2', 'Claire', 3, '2027-03-01', '2027-03-03')];
+    const r = ok(run({ items: items2, links: [link('A-1', 'A-2'), link('A-2', 'A-1')], capacities: { Claire: 5 }, today: '2027-03-02' }).result);
+    expect(r.proposals).toEqual([]);
+  });
+});
+
+describe('lissage : suivantes qui ne peuvent pas bouger (m1)', () => {
+  // A-0 (Claire, 5 j, S1) est critique : A-5 (Dan) la suit du lundi 8 au vendredi 19 (fin du projet). A-1 (Claire, 3 j, 1er → 3 mars) est suivie
+  // de A-4 (Dan, jeudi 4 mars) : marge libre nulle. Si A-4 pouvait bouger, A-1 irait dans sa marge totale (8 → 10 mars, A-4 au 11).
+  const base = (a4: Partial<Item>) => [
+    t('A-0', 'Claire', 5, '2027-03-01', '2027-03-05'),
+    t('A-1', 'Claire', 3, '2027-03-01', '2027-03-03'),
+    t('A-4', 'Dan', 1, '2027-03-04', '2027-03-04', a4),
+    t('A-5', 'Dan', 2, '2027-03-08', '2027-03-19'),
+  ];
+  const links = [link('A-0', 'A-5'), link('A-1', 'A-4')];
+  const refs = (r: Extract<LevelingResult, { status: 'ok' }>) => r.proposals.map((p) => [p.ref, p.margin, p.followers.map((f) => f.ref)]);
+  it('une suivante déjà commencée (état « en cours ») n’est jamais repoussée : A-1, sans marge libre, n’est pas proposée ; seule A-0 repousse la fin', () => {
+    const r = ok(run({ items: base({ state: 'en_cours' }), links, capacities: { Claire: 5 } }).result);
+    expect(refs(r)).toEqual([['A-0', 'end', ['A-5']]]);
+  });
+  it('une suivante commencée par sa date (le 4 mars, jour de l’écran le 5) : de même', () => {
+    // A-1 et A-0 sont commencées aussi : aucune ne repousse ses suivantes ; rien n'est proposé.
+    const r = ok(run({ items: base({}), links, capacities: { Claire: 5 }, today: '2027-03-05' }).result);
+    expect(r.proposals).toEqual([]);
+  });
+  it('une suivante jalon n’est jamais repoussée : A-1 n’est pas proposée ; seule A-0 repousse la fin', () => {
+    const r = ok(run({ items: base({}), links, capacities: { Claire: 5 }, patch: (ts) => ts.map((x) => (x.ref === 'A-4' ? { ...x, milestone: true } : x)) }).result);
+    expect(refs(r)).toEqual([['A-0', 'end', ['A-5']]]);
+  });
+  it('témoin : la même suivante, ni commencée ni jalon, est repoussée avec A-1 dans sa marge totale', () => {
+    const r = ok(run({ items: base({}), links, capacities: { Claire: 5 } }).result);
+    expect(refs(r)).toEqual([['A-1', 'total', ['A-4']]]);
+  });
+});
+
+describe('lissage : cas limites de la relecture (m2)', () => {
+  it('boucle de liens : les éléments de la boucle ne sont pas proposés, le calcul continue pour les autres', () => {
+    // A-1 ⇄ A-2 (boucle), Claire, S1 ; B-1 (Claire, 2 j, 1er → 2 mars) sans lien ; Z-1 (Dan, 26 mars) fixe la fin. S1 : 3 + 2 + 2 = 7 j pour 5 j.
+    // B-1 repoussée de 5 jours (lundi 8 → mardi 9) : S1 5 j.
+    const items = [t('A-1', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-2', 'Claire', 2, '2027-03-04', '2027-03-05'), t('B-1', 'Claire', 2, '2027-03-01', '2027-03-02'), t('Z-1', 'Dan', 1, '2027-03-26', '2027-03-26')];
+    const r = ok(run({ items, links: [link('A-1', 'A-2'), link('A-2', 'A-1')], capacities: { Claire: 5 } }).result);
+    expect(r.proposals.map((p) => [p.ref, p.days, p.after.start, p.after.end, p.margin])).toEqual([['B-1', 5, '2027-03-08', '2027-03-09', 'free']]);
+    expect(r.remaining).toEqual([]);
+  });
+  it('suivante sans charge, sur le calendrier d’une autre personne : repoussée de ses jours à elle (Dan absent le jeudi 11)', () => {
+    // Comme la marge totale : A-1 repoussée de 5 (8 → 10 mars) ; A-4 (Dan, sans charge, jeudi 4) doit partir après le 10 : le 11, Dan est absent ;
+    // ses jours après le 4 : 5, 8, 9, 10, 12 → 5 jours de travail de Dan, le vendredi 12 (avec les jours de l'équipe, ce serait le 11).
+    const dan = person('Dan', { off: [{ from: '2027-03-11', to: '2027-03-11', part: 'day' }] });
+    const items = [
+      t('A-0', 'Claire', 5, '2027-03-01', '2027-03-05'),
+      t('A-1', 'Claire', 3, '2027-03-01', '2027-03-03'),
+      action('A-4', { responsable: 'Dan', debut: '2027-03-04', echeance: '2027-03-04' }),
+      t('A-5', 'Dan', 2, '2027-03-08', '2027-03-19'),
+    ];
+    const r = ok(run({ items, links: [link('A-0', 'A-5'), link('A-1', 'A-4')], capacities: { Claire: 5 }, people: [dan] }).result);
+    expect(r.proposals).toHaveLength(1);
+    expect(r.proposals[0]).toMatchObject({ ref: 'A-1', days: 5, after: { start: '2027-03-08', end: '2027-03-10' }, margin: 'total', followers: [{ ref: 'A-4', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-12', end: '2027-03-12' } }] });
+  });
+  it('lien vers un autre projet : l’élément n’est jamais repoussé', () => {
+    // Le premier cas (A-2 repoussée dans sa marge libre), mais A-2 a une suivante dans un autre projet : A-2 n'est pas proposée ; A-1 repousse la fin.
+    const items = [t('A-1', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-2', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-3', 'Dan', 2, '2027-03-08', '2027-03-19')];
+    const r = ok(run({ items, links: [link('A-1', 'A-3'), { pred: 'id-A-2', succ: 'autre-projet-1', external: true }], capacities: { Claire: 5 } }).result);
+    expect(r.proposals.map((p) => [p.ref, p.margin])).toEqual([['A-1', 'end']]);
+  });
+  it('calendrier propre : Claire travaille du lundi au jeudi ; A-2 repoussée de 4 de ses jours (lundi 8 → mercredi 10), durée gardée (3 jours)', () => {
+    // Capacité 4 j (sa semaine pleine). A-1 (4 j, 1er → 4 mars) critique (A-3 la suit dès le lundi 8). A-2 (3 j, 1er → 3 mars). S1 : 7 j.
+    // Jours de Claire après le 3 : 4, 8, 9, 10 ; repoussée de 3 (jeudi 4 → mardi 9) : S1 5 j ; de 4 (8 → 10) : S1 4 j. Avec les jours de l'équipe,
+    // il en faudrait 5.
+    const claire = person('Claire', { rhythm: { weeks: [[1, 2, 3, 4].map((day) => ({ day, part: 'day' as const }))], anchor: null } });
+    const items = [t('A-1', 'Claire', 4, '2027-03-01', '2027-03-04'), t('A-2', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-3', 'Dan', 1, '2027-03-08', '2027-03-19')];
+    const r = ok(run({ items, links: [link('A-1', 'A-3')], capacities: { Claire: 4 }, people: [claire] }).result);
+    expect(r.proposals).toHaveLength(1);
+    expect(r.proposals[0]).toMatchObject({ ref: 'A-2', days: 4, after: { start: '2027-03-08', end: '2027-03-10' }, margin: 'free' });
+    const after = loadAfter(items, { Claire: 4 }, r.proposals, [claire]);
+    expect(after.alerts).toEqual([]);
+  });
+});
+
+describe('lissage : mention des jours de l’équipe (m5)', () => {
+  it('jours de la personne non lisibles : la proposition porte la mention ; sinon aucune', () => {
+    const items = [t('A-1', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-2', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-3', 'Dan', 2, '2027-03-08', '2027-03-19')];
+    const r = ok(run({ items, links: [link('A-1', 'A-3')], capacities: { Claire: 5 }, mentionOf: (i) => (i.ref === 'A-2' ? LEVEL_TEAM_MENTION : null) }).result);
+    expect(LEVEL_TEAM_MENTION).toBe('Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre compte.');
+    expect(r.proposals.map((p) => [p.ref, p.mention])).toEqual([['A-2', LEVEL_TEAM_MENTION]]);
+    const plain = ok(run({ items, links: [link('A-1', 'A-3')], capacities: { Claire: 5 } }).result);
+    expect(plain.proposals.map((p) => [p.ref, p.mention])).toEqual([['A-2', null]]);
+  });
+  it('une suivante dont les jours ne sont pas lisibles : la mention est sur sa ligne', () => {
+    const items = [t('A-0', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-1', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-4', 'Dan', 1, '2027-03-04', '2027-03-04'), t('A-5', 'Dan', 2, '2027-03-08', '2027-03-19')];
+    const r = ok(run({ items, links: [link('A-0', 'A-5'), link('A-1', 'A-4')], capacities: { Claire: 5 }, mentionOf: (i) => (i.ref === 'A-4' ? LEVEL_TEAM_MENTION : null) }).result);
+    expect(r.proposals[0]).toMatchObject({ ref: 'A-1', mention: null, followers: [{ ref: 'A-4', mention: LEVEL_TEAM_MENTION }] });
+  });
+});
+
+describe('surcharge : une seule règle (CH-261)', () => {
+  it('isOverload : au-delà de la capacité seulement ; capacité absente : jamais', () => {
+    expect(isOverload(5, 5)).toBe(false);
+    expect(isOverload(5.0000000001, 5)).toBe(false);
+    expect(isOverload(5.01, 5)).toBe(true);
+    expect(isOverload(0, 0)).toBe(false);
+    expect(isOverload(99, null)).toBe(false);
+  });
+});
+
 describe('guide', () => {
   it('les règles de l’écran sont au guide (chapitre 6, « Lisser la charge »), mot pour mot', () => {
     const guide = readFileSync('docs/guide/06-risques-budget.md', 'utf8').replace(/\s+/g, ' ');
     const section = guide.slice(guide.indexOf('### Lisser la charge'), guide.indexOf('## Ressources : taux, affectations et coût'));
     expect(section.length).toBeGreaterThan(100);
     for (const rule of LEVEL_RULES) expect(section).toContain(rule);
+    // Réponse 7 (D-274) et m3, m4 : les anciennes phrases ont disparu.
+    expect(section).not.toContain('un élément déjà commencé, ni');
+    expect(section).not.toContain('le lissage se lit et ne s’applique pas');
+    expect(section).toContain(LEVEL_GUIDE_LOOPS);
+    expect(section).toContain('état de la catégorie « en cours »');
+    expect(section).toContain('Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.');
   });
 });
