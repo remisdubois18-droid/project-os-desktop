@@ -1561,6 +1561,11 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
   compte. Le compte créé au passage en équipe reprend cet identifiant : ses gestes d’avant restent les siens. Mais une personne
   qui a travaillé seule sur **un autre poste** puis a reçu un compte n’est pas reconnue dans ses gestes d’avant : dans la période
   lue, ils peuvent apparaître dans son « Pour vous » comme venant d’une autre personne.
+- **Visas d’un document** : « Pour vous » montre aussi une ligne quand une autre personne vous **demande votre visa** (vous êtes
+  relecteur nommé par votre compte, le circuit est ouvert et vous n’avez pas encore visé) et quand un relecteur **pose ou change
+  son visa** sur un circuit que vous avez ouvert. La ligne ouvre la fiche du document. Un circuit clos ou retiré ne demande plus
+  rien ; un circuit dont l’ouverture est plus ancienne que la période lue ne fait pas de ligne. Voir « Visas d’un document »
+  (guide des documents).
 
 ## Mon travail : « À faire cette semaine »
 
