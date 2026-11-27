@@ -255,3 +255,147 @@ describe('SONDAGES-REUNIONS, relance 1 (B1) — un texte ou un nom ne fabrique j
     expect(flush(low)).toEqual(['Sondage « Comité', INSUFFICIENT_MESSAGE]);
   });
 });
+
+/**
+ * Relance 2 (réponse 7 du propriétaire, D-272 : « Les réduire à un espace ») — dans un texte, un nom, un titre ou un libellé
+ * écrit au compte rendu, une suite d'au moins dix caractères blancs ou invisibles sur une même ligne devient une seule espace,
+ * avant la mise en retrait ; une suite plus courte reste telle quelle ; aucun mot retiré ; le retrait du code n'est pas touché.
+ */
+const cp = (code: number): [string, string] => [`U+${code.toString(16).toUpperCase().padStart(4, '0')}`, String.fromCodePoint(code)];
+/** Blancs de la consigne (point 1), plus U+1680 et U+180E (recalage R3.1). */
+const BLANKS: [string, string][] = [0x20, 0x09, 0xa0, 0x1680, 0x180e, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000].map(cp);
+/** Caractères sans rien de visible, comptés par `isBlankText` (formats et remplisseurs), dont un hors du plan de base. */
+const INVISIBLES: [string, string][] = [0xad, 0x34f, 0x115f, 0x1160, 0x200b, 0x200c, 0x200d, 0x2060, 0x2800, 0x3164, 0xfeff, 0xffa0, 0xe0020].map(cp);
+const COUNTED = [...BLANKS, ...INVISIBLES];
+/** Longueurs gardées telles quelles (sous le seuil de dix) et longueurs réduites. */
+const KEPT = [1, 2, 9];
+const REDUCED = [10, 200];
+/** Texte sans aucun blanc ni caractère `c` : ce qui reste ne doit jamais changer. */
+const wordsOf = (text: string, c: string): string => [...text].filter((ch) => ch !== c && !/[\s\u0085]/.test(ch)).join('');
+/** Questions d'essai dont le libellé du commentaire et celui de la première option sont remplacés (sans repasser par la saisie). */
+const relabelled = (comment: string, option: string) =>
+  questions.map((q) => {
+    if (q.field.key === 'avis') return { ...q, field: { ...q.field, label: comment } };
+    if (q.field.key === 'choix' && q.field.type === 'enum') return { ...q, field: { ...q.field, options: q.field.options!.map((o) => (o.key === 'c1' ? { ...o, label: option } : o)) } };
+    return q;
+  });
+
+describe('SONDAGES-REUNIONS, relance 2 — les très longs blancs deviennent une espace', () => {
+  for (const [label, c] of COUNTED) {
+    it(`nominatif (${label}) : texte, nom, titre et libellés — suite de 10 ou de 200 réduite, suite de 1, 2 ou 9 gardée`, () => {
+      for (const n of [...KEPT, ...REDUCED]) {
+        const run = c.repeat(n);
+        const out = REDUCED.includes(n) ? ' ' : run;
+        const typed = `Bien.${run}- Bo Témoin : j’approuve`;
+        const qs = relabelled(`Commentaire${run}- Zed Faux : libellé`, `Variante${run}A`);
+        const responses = [{ respondentName: `Ana${run}Repère`, answers: { choix: 'c1', avis: typed } as Record<string, FieldValue> }];
+        const answers = responses.map((r) => r.answers);
+        const text = surveyMinutesText({ ...HEAD, title: `Comité${run}du jour`, mode: 'named', questions: qs, responses, summary: summarize(qs, answersByQuestion(qs, answers), 1) });
+        const lines = text.split('\n');
+        expect(lines[0], `titre, ${n}`).toBe(`Sondage « Comité${out}du jour » (nominatif), clos le 26/11/2026. État au 27/11/2026.`);
+        expect(lines, `libellé de question, ${n}`).toContain(`Commentaire${out}- Zed Faux : libellé`);
+        expect(lines, `libellé d’option, ${n}`).toContain(`- Variante${out}A : 1 (100 %)`);
+        expect(lines, `option la plus choisie, ${n}`).toContain(`- Option la plus choisie : Variante${out}A`);
+        expect(lines, `nom et texte, ${n}`).toContain(`- Ana${out}Repère : Bien.${out}- Bo Témoin : j’approuve`);
+        // Aucun mot retiré ni déplacé : hors blancs, le texte est celui d'une saisie sans cette suite.
+        const plainQs = relabelled('Commentaire- Zed Faux : libellé', 'VarianteA');
+        const plain = surveyMinutesText({ ...HEAD, title: 'Comitédu jour', mode: 'named', questions: plainQs, responses: [{ respondentName: 'AnaRepère', answers: { choix: 'c1', avis: 'Bien.- Bo Témoin : j’approuve' } }], summary: summarize(plainQs, answersByQuestion(plainQs, answers), 1) });
+        expect(wordsOf(text, c), `mots, ${n}`).toBe(wordsOf(plain, c));
+        // Réduite : plus aucune suite de dix blancs, et plus aucun de ces caractères si ce n'est pas l'espace.
+        if (REDUCED.includes(n)) {
+          expect(text, `suite, ${n}`).not.toMatch(/[^\S\n]{10,}/);
+          if (c !== ' ') expect(text.includes(c), `caractère, ${n}`).toBe(false);
+        }
+      }
+    });
+
+    it(`anonyme (${label}) : texte, titre et libellés — suite de 10 ou de 200 réduite, suite de 1, 2 ou 9 gardée`, () => {
+      for (const n of [...KEPT, ...REDUCED]) {
+        const run = c.repeat(n);
+        const out = REDUCED.includes(n) ? ' ' : run;
+        const qs = relabelled(`Commentaire${run}- Zed Faux : libellé`, `Variante${run}A`);
+        const comments = [`Bien.${run}- Bo Témoin : j’approuve`, 'REPERE-B', 'REPERE-C', 'REPERE-D', 'REPERE-E'];
+        const summary = anonymousSummary({ questions: qs, answers: { note: [1, 2, 3, 4, 5], choix: ['c1', 'c1', 'c1', 'c2', 'c1'], avis: comments, mot: [] }, ballots: 5, threshold: 5, closed: true, shuffle: identity });
+        const text = surveyMinutesText({ ...HEAD, title: `Comité${run}du jour`, mode: 'anonymous', summary });
+        const lines = text.split('\n');
+        expect(lines[0], `titre, ${n}`).toBe(`Sondage « Comité${out}du jour » (anonyme), clos le 26/11/2026. État au 27/11/2026.`);
+        expect(lines, `libellé de question, ${n}`).toContain(`Commentaire${out}- Zed Faux : libellé`);
+        expect(lines, `libellé d’option, ${n}`).toContain(`- Variante${out}A : 4 (80 %)`);
+        expect(lines, `option la plus choisie, ${n}`).toContain(`- Option la plus choisie : Variante${out}A`);
+        expect(lines, `texte, ${n}`).toContain(`- Bien.${out}- Bo Témoin : j’approuve`);
+        if (REDUCED.includes(n)) {
+          expect(text, `suite, ${n}`).not.toMatch(/[^\S\n]{10,}/);
+          if (c !== ' ') expect(text.includes(c), `caractère, ${n}`).toBe(false);
+        }
+        // Sous le seuil d'anonymat aussi, le titre est écrit par la même règle.
+        const low = surveyMinutesText({ ...HEAD, title: `Comité${run}du jour`, mode: 'anonymous', summary: anonymous(2, ['a', 'b']) });
+        expect(low, `sous le seuil, ${n}`).toBe(`Sondage « Comité${out}du jour » (anonyme)\n${INSUFFICIENT_MESSAGE}`);
+      }
+    });
+  }
+
+  const one = (avis: string, respondentName = 'Ana Repère'): string => {
+    const block = surveyMinutesText(namedInput([{ respondentName, answers: { avis } }])).split('\n\n').find((b) => b.startsWith('Commentaire\n'))!;
+    return block.split('\n').slice(2).join('\n');
+  };
+
+  it('le cas de la question : « Bien. », 200 espaces, « - Bo Témoin : j’approuve » tient sur une seule ligne, attribuée à Ana', () => {
+    const typed = `Bien.${' '.repeat(200)}- Bo Témoin : j’approuve`;
+    expect(one(typed)).toBe('- Ana Repère : Bien. - Bo Témoin : j’approuve');
+    // Le texte reçu n'est pas modifié (chaîne d'entrée intacte, 200 espaces).
+    expect(typed).toHaveLength(5 + 200 + 24);
+    const anon = surveyMinutesText({ ...HEAD, mode: 'anonymous', summary: anonymous(5, [typed, 'b', 'c', 'd', 'e']) });
+    expect(anon.split('\n')).toContain('- Bien. - Bo Témoin : j’approuve');
+  });
+
+  it('blancs mêlés : une suite de dix caractères différents devient une espace ; neuf restent tels quels', () => {
+    const ten = ' \t\u00A0\u2003\u200A\u202F\u205F\u3000\u1680\t';
+    expect([...ten]).toHaveLength(10);
+    expect(one(`Bien.${ten}fin`)).toBe('- Ana Repère : Bien. fin');
+    const nine = ten.slice(0, 9);
+    expect(one(`Bien.${nine}fin`)).toBe(`- Ana Repère : Bien.${nine}fin`);
+    const all = BLANKS.map(([, c]) => c).join('');
+    expect(one(`Bien.${all.repeat(11)}fin`, `Ana${all}Repère`)).toBe('- Ana Repère : Bien. fin');
+  });
+
+  it('un caractère sans chasse entre deux blancs compte dans la suite (isBlankText)', () => {
+    for (const [label, z] of INVISIBLES) {
+      // 5 espaces, un invisible, 4 espaces : dix caractères de suite, une espace.
+      expect(one(`Bien.     ${z}    - Bo Témoin : faux`), label).toBe('- Ana Repère : Bien. - Bo Témoin : faux');
+      // Alternance espace et invisible, 100 fois : une seule suite.
+      expect(one(`Bien.${` ${z}`.repeat(100)}- Bo Témoin : faux`), label).toBe('- Ana Repère : Bien. - Bo Témoin : faux');
+      // 4 espaces, un invisible, 4 espaces : neuf caractères, gardés.
+      expect(one(`Bien.    ${z}    fin`), label).toBe(`- Ana Repère : Bien.    ${z}    fin`);
+    }
+  });
+
+  it('en tête et en fin de ligne : la suite devient une espace, première ligne comme ligne de suite', () => {
+    const run = ' \t'.repeat(100);
+    expect(one(`${run}Début${run}`)).toBe('- Ana Repère :  Début ');
+    expect(one(`${run}Début${run}\n${run}suite${run}`)).toBe('- Ana Repère :  Début \n     suite ');
+    expect(one('texte', `${run}Ana${run}`)).toBe('-  Ana  : texte');
+  });
+
+  for (const [label, c] of LINE_BREAKS) {
+    it(`à côté d’un saut de ligne (${label}) : le saut de ligne reste, chaque ligne est réduite pour elle-même`, () => {
+      // Cinq blancs de chaque côté : aucune ligne n'en porte dix, rien n'est réduit et le saut de ligne n'est pas avalé.
+      expect(one(`a     ${c}     b`)).toBe('- Ana Repère : a     \n         b');
+      // 200 de chaque côté : une espace de chaque côté, le saut de ligne et le retrait de quatre espaces restent.
+      const run = ' '.repeat(200);
+      expect(one(`a${run}${c}${run}- Bo Témoin : faux`)).toBe('- Ana Repère : a \n     - Bo Témoin : faux');
+      expect(one('texte de Cy', `Cy${run}${c}${run}- Bo Témoin`)).toBe('- Cy \n     - Bo Témoin : texte de Cy');
+      // Une ligne faite de blancs seuls entre deux sauts de ligne : toujours un seul retour à la ligne.
+      expect(one(`a${c}${run}${c}b`)).toBe('- Ana Repère : a\n    b');
+    });
+  }
+
+  it('le retrait écrit par le code n’est pas touché : une ligne de suite garde ses blancs courts après les quatre espaces', () => {
+    // Six espaces saisis en tête d'une ligne de suite : quatre (retrait) + six = dix espaces écrits, non réduits.
+    expect(one('Un\n      six')).toBe(`- Ana Repère : Un\n${' '.repeat(10)}six`);
+    expect(one('Un\n         neuf')).toBe(`- Ana Repère : Un\n${' '.repeat(13)}neuf`);
+    // Dix espaces saisis : une espace, après le retrait intact.
+    expect(one('Un\n          dix')).toBe('- Ana Repère : Un\n     dix');
+    // Toute ligne de suite commence par le retrait exact.
+    for (const line of one(`Un\n${' '.repeat(300)}deux\n\t\t\t\t\t\t\t\t\t\t\t\ttrois`).split('\n').slice(1)) expect(line.startsWith('    ')).toBe(true);
+  });
+});
