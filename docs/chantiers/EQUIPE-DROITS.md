@@ -339,7 +339,10 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     2. `coord-d268-relance5-historique.test.ts` (l. 135-137) : dernière activité de Bêta pour « Sans connecteurs » :
        `project:created` au lieu de `access_assignment:access.assigned` — raison : l'attribution d'un autre compte n'est plus gardée.
   - **Commandes** [V] : `npm run typecheck` sortie 0 ; `npm run lint:boundaries` « Frontières d'architecture : conformes. » ;
-    e2e et contrôle des chevauchements de fin : **en cours**, résultats à inscrire ici (rien n'est dit vérifié avant).
+    `node scripts/build.mjs` sortie 0, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les 41 fichiers
+    `tests/e2e/*.spec.ts` qui citent ces actions ou leurs genres (`--trace off`) : « 98 passed (8.8m) », sortie 0 ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` à la fin : « aucun chevauchement trouvé »
+    (sortie 0). Non lancés : `npm run verify` entier, `ui-sombre-clair-identique` (aucun fichier d'écran touché).
   - **Limites** :
     - **Un lecteur ne voit plus par aucun écran qui est propriétaire du projet** (à dire au propriétaire). L'auteur des
       événements de création (« Marc » a créé Alpha) reste lisible : c'est le créateur, pas le propriétaire du moment.
