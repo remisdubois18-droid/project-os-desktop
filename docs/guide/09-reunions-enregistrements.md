@@ -687,6 +687,10 @@ Ce que le texte contient :
   suivante reste sur sa ligne, **décalée de quatre espaces**. Une ligne décalée appartient donc toujours au commentaire qui la
   précède, même si elle commence par un tiret ou par un nom. Aucun mot n’est retiré ; les lignes vides du commentaire ne sont
   pas reprises ;
+- **très longs blancs** : dans un commentaire, un nom, un titre ou un libellé, une suite de dix espaces, tabulations ou
+  caractères invisibles ou plus, sur une même ligne, devient **un seul espace** dans le compte rendu (dans Word, une telle
+  suite ferait passer la fin du texte à la ligne, comme la réponse d’une autre personne). Aucun mot n’est retiré ; le texte
+  rangé dans le sondage ne change pas ;
 - **sondage anonyme** : chaque commentaire tel qu’il a été écrit, **sans nom**, et seulement à partir de 5 réponses (ou du
   seuil du sondage), pour le sondage comme pour chaque question. En dessous, le compte rendu porte une seule phrase et aucun
   chiffre.
@@ -715,6 +719,9 @@ Limites :
   titre ni son texte. Un compte rendu déjà publié n’est jamais modifié ;
 - en équipe, si vous videz la section pendant qu’une autre personne corrige son texte sur un autre poste, rien n’est retiré
   sans être dit : l’un des deux postes reçoit un message de conflit et garde son texte, à reprendre à la main ;
+- relisez le brouillon avant de publier : après un conflit en équipe, la section « Sondages » peut être revenue depuis
+  l’autre poste, ou manquer sur votre poste alors que l’autre poste la porte encore. Les postes ne se remettent pas d’accord
+  seuls sur cette section : le message de conflit du journal de synchronisation le signale ;
 - si le brouillon a été modifié par quelqu’un d’autre entre l’aperçu et la confirmation, le panneau le relit et refait
   l’ajout une fois ; s’il change encore, un message vous demande de recommencer ;
 - un sondage ne se rattache à une réunion qu’à sa création, depuis ce panneau ; la copie d’un sondage n’est rattachée à
