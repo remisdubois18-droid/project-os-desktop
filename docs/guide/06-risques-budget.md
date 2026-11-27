@@ -816,8 +816,23 @@ l’exemple recommandé », puis le choix des champs du marché, le seuil d’al
 des avenants signalée, la devise et vos seuils. Les avenants, pièces et fournisseurs se règlent dans « Autres blocs
 conservés tels quels ».
 
+**Date de paiement des factures.** Le type « Facture » de l’exemple a un champ « Date de paiement ». **Écrivez la date de
+paiement une fois la facture payée.** Dans le tableau des pièces d’un marché, la colonne « Remarque » dit « Payée le
+JJ/MM/AAAA », ou « Non payée » si le champ est vide. Une date de paiement à venir est comptée telle qu’elle est saisie. Une
+facture compte toujours dans le **facturé** du marché, payée ou non : la date de paiement ne change ni les montants ni les
+alertes du marché. Au Studio, la rubrique « Marchés et achats » propose un choix « Date de paiement » (champs date) pour
+chaque type de facture du bloc ; laissé vide, aucune facture de ce type n’est dite payée, et rien n’est affiché. Une
+méthode qui a déjà appliqué l’exemple avant cette version n’est pas changée : ajoutez le champ au type « Facture » et
+choisissez-le au Studio.
+
 **Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
 montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
+Le calcul du raccord est prêt : par ligne liée, le commandé, le facturé et la part payée (« dont payé »), avec la date de
+chaque pièce et la date de paiement de chaque facture. Facturé ne vaut jamais payé : « dont payé : 1 000 € » ne compte que
+les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture lié ne désigne la date de
+paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de paiement. L’écart avec les
+pièces sera montré sous la ligne du budget, sans alerte du projet ; l’affichage dans l’onglet Budget vient avec une
+prochaine version du budget.
 
 **Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
 un compte ne voit que les marchés, avenants, pièces et fournisseurs qu’il a le droit de lire : un fournisseur ou un devis
@@ -829,6 +844,8 @@ illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet
   même pour un compte qui ne lit pas toutes les pièces (en attente d’une décision sur les agrégats).
 - Les montants des marchés et des pièces ne sont **pas encore classés comme « montants »** pour l’envoi à une IA : seuls
   ceux désignés par le budget le sont (demande en cours). Décochez l’envoi de ces types d’éléments si besoin.
+- En équipe, **mêmes versions sur tous les postes** : un poste d’une version antérieure lit un bloc qui désigne une date de
+  paiement comme « configuration invalide ».
 - L’assistant d’administration ne connaît pas le bloc « modules.procurement » ; au Studio, il figure parmi les « autres
   blocs conservés tels quels ».
 - Export anonymisé : le **contact** d’un fournisseur (champ « personne ») est pseudonymisé, mais **le nom du fournisseur**

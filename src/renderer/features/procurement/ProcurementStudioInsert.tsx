@@ -4,10 +4,11 @@
  * (`withRecommendedProcurement`) ; le formulaire règle les seuils, ratios, horizon, devise et les champs du premier type de
  * marché. Chaque changement rend un brouillon COMPLET, validé par `validateMethodDefinition` avant `apply` ; les problèmes du
  * bloc viennent de `validateProcurementConfig` (même validation que le module). Rien n'est enregistré avant « Enregistrer ».
- * Aucun seuil ni procédure n'est proposé : la méthode les saisit.
+ * Aucun seuil ni procédure n'est proposé : la méthode les saisit. Étape 4 : un choix « Date de paiement » (champs `date`) par type
+ * de facture du bloc, seulement.
  */
 import { useMemo, useState } from 'react';
-import type { ProcurementConfig, ProcurementContractTypeConfig } from '../../../core/contracts/api/procurement';
+import type { ProcurementConfig, ProcurementContractTypeConfig, ProcurementPieceTypeConfig } from '../../../core/contracts/api/procurement';
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldType, MethodDefinition } from '../../../core/contracts/method';
 import { attemptProcurementDraft, percentText, PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
@@ -99,6 +100,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                   </div>
                 </>
               )}
+              <PaymentDateChoices draft={draft} config={config!} onChange={(pieces) => setConfig({ pieces })} />
               <div className="studio-subtitle">Réglages des alertes (vides : aucune alerte de ce genre)</div>
               <div className="studio-grid">
                 <div className="studio-label">
@@ -185,6 +187,41 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
         </div>
       )}
     </details>
+  );
+}
+
+/**
+ * Étape 4 (D-270, réponses 3 et 6) : « Date de paiement » de chaque type de facture du bloc (champs `date` du type) ; vide :
+ * la facture n'est jamais dite payée. Rend la liste complète des pièces du bloc, seul le type changé diffère.
+ */
+export function PaymentDateChoices({ draft, config, onChange }: { draft: MethodDefinition; config: ProcurementConfig; onChange: (pieces: ProcurementPieceTypeConfig[]) => void }) {
+  const pieces = config.pieces ?? [];
+  const invoices = pieces.map((c, i) => ({ c, i })).filter(({ c }) => c.kind === 'invoice');
+  if (invoices.length === 0) return null;
+  const set = (i: number, value: string) => {
+    const next: Record<string, unknown> = { ...pieces[i]!, paymentDateField: value };
+    if (value === '') delete next.paymentDateField;
+    onChange(pieces.map((c, k) => (k === i ? (next as unknown as ProcurementPieceTypeConfig) : c)));
+  };
+  return (
+    <>
+      <div className="studio-subtitle">Date de paiement des factures (vide : facture jamais dite payée)</div>
+      <div className="studio-grid">
+        {invoices.map(({ c, i }) => (
+          <div className="studio-label" key={c.typeKey}>
+            <label htmlFor={`procurement-payment-${c.typeKey}`}>Date de paiement : {draft.objectTypes.find((t) => t.key === c.typeKey)?.label ?? c.typeKey}</label>
+            <select id={`procurement-payment-${c.typeKey}`} value={c.paymentDateField ?? ''} onChange={(e) => set(i, e.target.value)}>
+              <option value="">— aucune —</option>
+              {fieldsOfType(draft, c.typeKey, ['date']).map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
