@@ -22,11 +22,11 @@ afterEach(() => env.cleanup());
 const NOUVEAUX = ['generique.note_cadrage', 'generique.fiche_projet', 'generique.pv_recette', 'generique.bilan_projet'];
 
 describe('BAO-13 R1 — catalogue', () => {
-  it('trois modèles d’avant inchangés dans le même ordre, puis les quatre nouveaux en version 1', async () => {
+  it('trois modèles d’avant inchangés dans le même ordre, puis les quatre nouveaux (procès-verbal et bilan en version 2, BAO-13 étape 2)', async () => {
     const lib = await app.call('documents.library');
     expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', ...NOUVEAUX]);
     expect(lib.slice(0, 3).map((l) => l.version)).toEqual([1, 1, 1]);
-    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 1, 1]);
+    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 2, 2]);
     expect(lib[0]!.slots.map((x) => x.slot)).toEqual(['contenu', 'date', 'objet', 'projet', 'redacteur', 'reference', 'titre']);
     expect(lib.map((l) => l.name).join(' ')).not.toMatch(/expression/i);
   });
@@ -45,14 +45,15 @@ describe('BAO-13 R2-R6 — emplacements et intitulés attendus (écrits à la ma
       paragraphes: ['Identité', 'Dates', 'Objectifs', 'Budget envisagé', 'Étape en cours', 'Prochaines actions'],
     },
     'generique.pv_recette': {
-      slots: ['date_decision', 'decision', 'nom', 'objet', 'participants', 'periode', 'reserves', 'signataires', 'verifications', 'version_recettee'],
-      lists: { verifications: ['ref', 'statut', 'titre'] },
+      slots: ['date_decision', 'decision', 'nom', 'objet', 'participants', 'periode', 'reserves', 'reserves_campagne', 'signataires', 'verifications', 'version_recettee'],
+      lists: { verifications: ['ref', 'statut', 'titre'], reserves_campagne: ['ref', 'statut', 'titre'] },
       paragraphes: ['Vérifications et anomalies', 'Réserves', 'Décision', 'Visas', 'Nom, fonction, date, visa : '],
     },
     'generique.bilan_projet': {
-      slots: ['chef_projet', 'code', 'date', 'decisions', 'ecarts_couts', 'ecarts_delais', 'ecarts_perimetre', 'elements_ouverts', 'elements_termines', 'enseignements', 'livre', 'nom', 'objectifs', 'risques', 'suites'],
-      lists: { decisions: ['ref', 'statut', 'titre'], elements_ouverts: ['echeance', 'ref', 'responsable', 'statut', 'titre'], elements_termines: ['echeance', 'ref', 'responsable', 'statut', 'titre'], risques: ['ref', 'statut', 'titre'] },
-      paragraphes: ['Rappel des objectifs', 'Ce qui a été livré', 'Écarts', 'Décisions', 'Risques rencontrés', 'Enseignements', 'Suites à donner'],
+      slots: ['chef_projet', 'code', 'date', 'decisions', 'ecarts_couts', 'ecarts_delais', 'ecarts_perimetre', 'elements_ouverts', 'elements_termines', 'en_retard', 'enseignements', 'etape_actuelle', 'etapes', 'jalon_a_franchir', 'livre', 'nom', 'objectifs', 'ouverts', 'risques', 'suites', 'termines', 'totaux_du_budget'],
+      lists: { decisions: ['ref', 'statut', 'titre'], elements_ouverts: ['echeance', 'ref', 'responsable', 'statut', 'titre'], elements_termines: ['echeance', 'ref', 'responsable', 'statut', 'titre'], etapes: ['etape', 'fin_prevue', 'jalon', 'statut', 'validee_le'], risques: ['ref', 'statut', 'titre'] },
+      // Totaux du budget : un paragraphe seul, sans intitulé de section (vide pour un compte qui ne lit pas tout le budget).
+      paragraphes: ['Rappel des objectifs', 'Étapes et jalons', 'Étape actuelle : ‹etape_actuelle›', 'Jalon à franchir : ‹jalon_a_franchir›', 'Ce qui a été livré', 'Éléments en retard : ‹en_retard›', 'Éléments terminés : ‹termines›', 'Éléments ouverts : ‹ouverts›', 'Écarts', '‹totaux_du_budget›', 'Décisions', 'Risques rencontrés', 'Enseignements', 'Suites à donner'],
     },
   };
   for (const key of NOUVEAUX) {
@@ -76,7 +77,8 @@ describe('BAO-13 R2-R6 — emplacements et intitulés attendus (écrits à la ma
 async function lierTout(templateId: string, versionId: string, slots: { slot: string; kind: string; columns?: string[] }[], avecNom: boolean, reliesA: Record<string, string> = {}) {
   const bindings = slots.map((s) =>
     s.kind === 'list'
-      ? { slot: s.slot, kind: 'list', typeKey: 'action', label: 'Actions', filter: 'all', columns: s.columns!.map((c) => ({ column: c, source: c === 'ref' ? 'ref' : c === 'statut' ? 'state' : c === 'titre' ? 'title' : `fields.${c}`, label: c })) }
+      ? // Colonnes sans champ de même nom dans les actions (étapes du bilan v2) : reliées au titre.
+        { slot: s.slot, kind: 'list', typeKey: 'action', label: 'Actions', filter: 'all', columns: s.columns!.map((c) => ({ column: c, source: c === 'ref' ? 'ref' : c === 'statut' ? 'state' : c === 'titre' || !['responsable', 'echeance'].includes(c) ? 'title' : `fields.${c}`, label: c })) }
       : s.slot in reliesA
         ? { slot: s.slot, kind: 'scalar', source: reliesA[s.slot]!, label: reliesA[s.slot]! }
         : s.slot === 'nom' && avecNom
@@ -92,7 +94,8 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
   for (const key of NOUVEAUX) {
     it(`${key} : addFromLibrary, association, correspondances partielles, génération`, async () => {
       const t = await app.call('documents.addFromLibrary', { libraryKey: key });
-      expect(t).toMatchObject({ origin: 'library', originRef: `${key} v1`, methodKey: null, draftVersion: 1 });
+      const version = key === 'generique.pv_recette' || key === 'generique.bilan_projet' ? 2 : 1;
+      expect(t).toMatchObject({ origin: 'library', originRef: `${key} v${version}`, methodKey: null, draftVersion: 1 });
       const v = t.versions[0]!;
       await lierTout(t.id, v.id, v.slots as never, true);
       const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Livrable' });

@@ -191,6 +191,26 @@ procès-verbal fournit le modèle seulement : la **décision**, les **réserves*
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
 chantier recette (BAO-14), à venir : c’est cette recette qui reliera ces emplacements ; tant qu’elle n’existe pas, ils restent à relier à la main. Aucune signature électronique.
 
+*Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : fonction livrée sur la branche du chantier, pas encore
+intégrée ni vérifiée sur le produit assemblé (l’état fait foi dans `STATUS.md`).*
+
+Le **Bilan de projet** (version 2 du catalogue) reprend aussi les **étapes et jalons** du projet : la liste **Étapes du
+projet** (une ligne par étape de la méthode : étape, statut « À venir », « En cours » ou « Passée », jalon de sortie, fin
+prévue, date de validation ; filtre « ouverts » = à venir et en cours, « terminés » = passées), l’**étape actuelle** et le
+**jalon à franchir**, et trois **nombres d’éléments** (en retard, terminés, ouverts : ceux de la synthèse du projet, à la
+date de génération ; le bilan lui-même, élément « Document » du projet, compte parmi les ouverts). Ces données se relient
+par le nom (`etape_actuelle`, `jalon_a_franchir`, `en_retard`, `termines`, `ouverts`, `totaux_du_budget`) ; la liste se
+choisit dans **Éléments listés**, « Étapes du projet » (proposée seulement si la méthode a des étapes ; sur une méthode
+sans étape, une liste reliée aux étapes est signalée comme type absent). Générer un document qui reprend les étapes exige
+de **lire les étapes et jalons** du projet ; les nombres, de **lire chaque élément** du projet : sinon la génération est
+refusée, comme pour tout élément illisible. Les **totaux du budget** (« Budget : prévu …, commandé …, payé … », dans la
+devise du budget) ne sont repris que si le compte qui génère **lit tout le budget du projet** (« Lire le budget » et chaque
+ligne) : sinon le paragraphe reste vide, sans refus ni trace. Le bilan garde les chiffres du jour de sa génération, et qui
+lit le bilan les lit (comme tout document généré). Dans les écarts, un compte qui ne lit pas ces données n’en voit aucune
+valeur actuelle. Limite : la fenêtre de génération ne dit pas encore au compte qui génère que les totaux n’ont pas été
+repris. Le **Procès-verbal de recette** (version 2) ajoute la liste **reserves_campagne** (réserves de la campagne). Les
+copies déjà ajoutées gardent leur version.
+
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
 choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.

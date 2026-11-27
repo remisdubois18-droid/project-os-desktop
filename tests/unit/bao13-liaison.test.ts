@@ -14,7 +14,11 @@ const ATTENDU: Record<string, Record<string, string>> = {
   'generique.note_cadrage': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs', perimetre: 'project.fields.perimetre', enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire' },
   'generique.fiche_projet': { nom: 'project.name', code: 'project.code', methode: 'project.method', chef_projet: 'project.fields.chef_projet', date: 'generation.date', date_debut: 'project.fields.date_debut', date_fin: 'project.fields.date_fin', objectifs: 'project.fields.objectifs', enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire' },
   'generique.pv_recette': { nom: 'project.name' },
-  'generique.bilan_projet': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs' },
+  // Version 2 (BAO-13 étape 2) : étapes, nombres et totaux du budget se relient seuls par leur libellé.
+  'generique.bilan_projet': {
+    nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date', objectifs: 'project.fields.objectifs',
+    etape_actuelle: 'phases.current', jalon_a_franchir: 'phases.milestone', en_retard: 'stats.overdue', termines: 'stats.done', ouverts: 'stats.open', totaux_du_budget: 'budget.totals',
+  },
 };
 
 describe('BAO-13 R8 — liaison par le nom (méthode fournie : cycle hybride 1.0.0)', () => {

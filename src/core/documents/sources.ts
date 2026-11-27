@@ -15,13 +15,15 @@ import type {
   SourcePath,
   TemplateSlot,
 } from '../contracts/api/documents';
-import type { FieldValue, Item, Project } from '../contracts/entities';
+import type { FieldValue, Item, PhaseStatus, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
 import { xmlLineText } from './xml';
 import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow } from '../domain/method-model';
+// BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
+import { formatAmount } from '../finance/format';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Catalogue */
@@ -43,6 +45,39 @@ const GENERATION_ATTRS: { key: string; label: string }[] = [
   { key: 'version', label: 'Numéro de version du document' },
 ];
 
+/*
+ * Étapes, nombres d'éléments et totaux du budget (BAO-13 étape 2, UC-22 ; D-274, réponse 6). Données **dérivées**, rendues
+ * par le service des documents (`DataContext`) sous les droits du compte de l'appel, jamais recalculées ici :
+ * - liste réservée `@etapes` (« Étapes du projet » : `@` est impossible dans une clé de type, `KEY_PATTERN`), une ligne par
+ *   étape de la méthode, clé de ligne = clé de l'étape, aucun élément ; colonnes `label`, `status`, `milestone`,
+ *   `plannedEnd`, `exitedAt` ; filtre `open` = à venir et en cours, `closed` = passées ;
+ * - valeurs simples `phases.current`, `phases.milestone` (étape en cours et jalon de sortie de celle-ci), `stats.overdue`,
+ *   `stats.done`, `stats.open` (nombres d'éléments vivants de `computeCockpit`), `budget.totals` (phrase des totaux).
+ * Entrées ajoutées **à la fin** du catalogue (catalogue d'avant inchangé) ; étapes seulement si la méthode en a.
+ */
+export const PHASES_LIST = '@etapes';
+const PHASES_LIST_LABEL = 'Étapes du projet';
+const PHASE_COLUMNS: { key: string; label: string }[] = [
+  { key: 'label', label: 'Étape' },
+  { key: 'status', label: 'Statut de l’étape' },
+  { key: 'milestone', label: 'Jalon de sortie' },
+  { key: 'plannedEnd', label: 'Fin prévue' },
+  { key: 'exitedAt', label: 'Date de validation' },
+];
+const DERIVED_ATTRS: Record<'phases' | 'stats' | 'budget', { group: string; attrs: { key: string; label: string }[] }> = {
+  phases: { group: 'Étapes', attrs: [{ key: 'current', label: 'Étape actuelle' }, { key: 'milestone', label: 'Jalon à franchir' }] },
+  stats: { group: 'Nombre d’éléments', attrs: [{ key: 'overdue', label: 'En retard' }, { key: 'done', label: 'Terminés' }, { key: 'open', label: 'Ouverts' }] },
+  budget: { group: 'Budget', attrs: [{ key: 'totals', label: 'Totaux du budget' }] },
+};
+const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = { pending: 'À venir', active: 'En cours', passed: 'Passée' };
+const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
+const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';
+
+function derivedOptions(scope: 'phases' | 'stats' | 'budget'): SourceOption[] {
+  const { group, attrs } = DERIVED_ATTRS[scope];
+  return attrs.map((a) => ({ source: `${scope}.${a.key}`, label: `${group} — ${a.label}`, group }));
+}
+
 function itemAttrLabel(type: ObjectTypeDef, key: string): string {
   if (key === 'title') return type.titleLabel || 'Titre';
   return ITEM_ATTRS.find((a) => a.key === key)!.label;
@@ -62,8 +97,15 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     ...ITEM_ATTRS.map((a) => ({ source: `doc.${a.key}`, label: `${docType.label} — ${itemAttrLabel(docType, a.key)}`, group: docType.label })),
     ...docType.fields.map((f) => ({ source: `doc.fields.${f.key}`, label: `${docType.label} — ${f.label}`, group: docType.label })),
     ...GENERATION_ATTRS.map((a) => ({ source: `generation.${a.key}`, label: a.label, group: 'Génération' })),
+    // BAO-13 étape 2 : à la fin, après le catalogue d'avant.
+    ...(def.phases.length > 0 ? derivedOptions('phases') : []),
+    ...derivedOptions('stats'),
+    ...derivedOptions('budget'),
   ];
-  const lists = def.objectTypes.filter((t) => t.key !== docType.key).map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: itemColumnOptions(t) }));
+  const lists: ListSourceOption[] = def.objectTypes.filter((t) => t.key !== docType.key).map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: itemColumnOptions(t) }));
+  if (def.phases.length > 0) {
+    lists.push({ typeKey: PHASES_LIST, label: PHASES_LIST_LABEL, columns: PHASE_COLUMNS.map((c) => ({ source: c.key, label: c.label, group: PHASES_LIST_LABEL })) });
+  }
   return { scalars, lists };
 }
 
@@ -85,6 +127,24 @@ export function parseSource(source: SourcePath): ParsedSource | null {
   }
   if (scope === 'generation' && parts.length === 2 && GENERATION_ATTRS.some((x) => x.key === a)) return { scope, attr: a! };
   return null;
+}
+
+/**
+ * Chemin d'une donnée dérivée (BAO-13 étape 2) : `phases.*`, `stats.*`, `budget.totals` ; `null` sinon. Séparé de
+ * `parseSource`, qui ne change pas : un appelant d'avant ne prend jamais une donnée dérivée pour une donnée du projet.
+ */
+export type DerivedSource = { scope: 'phases' | 'stats' | 'budget'; attr: string };
+
+export function parseDerivedSource(source: SourcePath): DerivedSource | null {
+  const parts = source.split('.');
+  const [scope, a] = parts;
+  if (parts.length !== 2 || (scope !== 'phases' && scope !== 'stats' && scope !== 'budget')) return null;
+  return DERIVED_ATTRS[scope].attrs.some((x) => x.key === a) ? { scope, attr: a! } : null;
+}
+
+/** Colonne de la liste des étapes (`@etapes`) ; `null` si inconnue. */
+export function parsePhaseColumn(source: SourcePath): string | null {
+  return PHASE_COLUMNS.some((c) => c.key === source) ? source : null;
 }
 
 export type ParsedColumn = { attr: string } | { field: string };
@@ -124,6 +184,11 @@ export interface ValidationTarget {
 
 /** Contrôle d'une source simple dans une version de méthode ; `null` si elle est valide. */
 function checkScalarSource(b: { slot: string; source: SourcePath; label: string }, def: MethodDefinition, docType: ObjectTypeDef): BindingIssue | null {
+  const d = parseDerivedSource(b.source);
+  if (d) {
+    if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${def.key} ${def.version} ne déclare aucune étape (${b.source}).` };
+    return null;
+  }
   const p = parseSource(b.source);
   if (!p) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : source inconnue (${b.source}).` };
   if ('field' in p) {
@@ -144,7 +209,26 @@ function checkScalarSource(b: { slot: string; source: SourcePath; label: string 
   return null;
 }
 
+/** Contrôle d'une correspondance vers la liste des étapes : méthode sans étape = type absent ; colonne inconnue = erreur. */
+function checkPhasesList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDefinition): BindingIssue[] {
+  if (def.phases.length === 0) {
+    return [{ slot: b.slot, severity: 'error', message: `« ${b.slot} » : le type d’élément « ${PHASES_LIST_LABEL} » (${PHASES_LIST}) n’existe pas dans la méthode ${def.key} ${def.version}.` }];
+  }
+  const issues: BindingIssue[] = [];
+  for (const c of b.columns) {
+    if (!parsePhaseColumn(c.source)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
+  }
+  for (const col of slot?.columns ?? []) {
+    if (!b.columns.some((c) => c.column === col)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${col} » : colonne du modèle sans correspondance.` });
+  }
+  for (const c of b.columns) {
+    if (slot && !slot.columns.includes(c.column)) issues.push({ slot: b.slot, severity: 'warning', message: `« ${b.slot}.${c.column} » : correspondance sans colonne dans le modèle (ignorée).` });
+  }
+  return issues;
+}
+
 function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDefinition, docTypeKey: string): BindingIssue[] {
+  if (b.typeKey === PHASES_LIST) return checkPhasesList(b, slot, def);
   const issues: BindingIssue[] = [];
   const type = findType(def, b.typeKey);
   if (!type || type.key === docTypeKey) {
@@ -252,7 +336,47 @@ export interface DataContext {
    * texte d'une référence.
    */
   restrict?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
+  /**
+   * Données dérivées (BAO-13 étape 2), lues **à la demande** par le service sous les droits du compte de l'appel, jamais
+   * calculées ici. Absente : aucune donnée fournie (méthode sans étape, contexte qui ne les lit pas) ; la fonction rend
+   * `null` quand le compte ne les lit pas (étapes : « Lire les étapes et jalons » ; nombres : chaque élément vivant).
+   */
+  phases?: (() => PhasesData | null) | undefined;
+  counts?: (() => ItemCounts | null) | undefined;
+  /**
+   * Totaux du budget (D-274, réponse 6) : `null` quand le compte ne lit pas **tout** le budget du projet — rien n'est
+   * alors repris (texte vide, aucune valeur absente signalée : le document ne dit rien du budget ni des droits).
+   */
+  budget?: (() => BudgetTotals | null) | undefined;
 }
+
+export interface PhaseRow {
+  key: string;
+  label: string;
+  status: PhaseStatus;
+  /** Libellé du jalon de sortie de l'étape. */
+  milestone: string;
+  /** AAAA-MM-JJ, ou null. */
+  plannedEnd: string | null;
+  /** Horodatage de la validation, ou null. */
+  exitedAt: string | null;
+}
+
+export interface PhasesData {
+  rows: PhaseRow[];
+  /** Libellé de l'étape en cours, ou null. */
+  current: string | null;
+  /** Libellé du jalon de sortie de l'étape en cours, ou null. */
+  milestone: string | null;
+}
+
+export interface ItemCounts {
+  overdue: number;
+  done: number;
+  open: number;
+}
+
+export type BudgetTotals = { configured: false } | { configured: true; currency: string; amounts: { label: string; value: number }[] };
 
 export interface ResolvedValue {
   /** Texte affiché ; `null` si la valeur est absente. */
@@ -294,7 +418,36 @@ function present(text: string | null, raw: FieldValue, provenance: string, itemI
   return text === null || text.trim() === '' ? absent(emptyReason, provenance, itemId) : { text, raw, reason: null, provenance, itemId };
 }
 
+function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext): ResolvedValue {
+  if (d.scope === 'phases') {
+    const prov = `Étapes du projet ${projectLabel(ctx.project)}`;
+    if (ctx.def.phases.length === 0 || !ctx.phases) return absent(`Aucune étape dans la méthode ${ctx.def.key} ${ctx.def.version}`, prov);
+    const data = ctx.phases();
+    if (!data) return absent(PHASES_UNREAD, prov);
+    const text = d.attr === 'current' ? data.current : data.milestone;
+    return text === null ? absent('Aucune étape en cours', prov) : present(text, text, prov, null);
+  }
+  if (d.scope === 'stats') {
+    const prov = `Éléments du projet ${projectLabel(ctx.project)} au ${formatDateFr(ctx.generation.date)}`;
+    const data = ctx.counts?.() ?? null;
+    if (!data) return absent(COUNTS_UNREAD, prov);
+    const n = d.attr === 'overdue' ? data.overdue : d.attr === 'done' ? data.done : data.open;
+    return present(String(n), n, prov, null);
+  }
+  const prov = `Budget du projet ${projectLabel(ctx.project)} au ${formatDateFr(ctx.generation.date)}`;
+  if (!ctx.budget) return absent('Budget non lu', prov);
+  const b = ctx.budget();
+  // Compte qui ne lit pas tout le budget : rien n'est repris, et rien n'est dit dans le document (texte vide, jamais une
+  // valeur absente dont le motif dirait les droits du compte).
+  if (!b) return { text: '', raw: null, reason: null, provenance: source, itemId: null };
+  if (!b.configured) return absent('Budget non configuré dans la méthode du projet', prov);
+  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatAmount(a.value)} ${b.currency}`).join(', ')}`;
+  return present(text, text, prov, null);
+}
+
 export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedValue {
+  const d = parseDerivedSource(source);
+  if (d) return resolveDerived(d, source, ctx);
   const p = parseSource(source);
   if (!p) return absent('Source inconnue', source);
   if (p.scope === 'generation') {
@@ -347,6 +500,25 @@ export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDe
   return present(stateText(ctx.def, item), item.state, `${label} de ${where}`, item.id);
 }
 
+/** Cellule d'une ligne de la liste des étapes (`@etapes`). */
+export function resolvePhaseColumn(source: SourcePath, row: PhaseRow): ResolvedValue {
+  const col = parsePhaseColumn(source);
+  const where = `l’étape « ${row.label} »`;
+  if (!col) return absent('Colonne inconnue', `${source} de ${where}`);
+  const label = PHASE_COLUMNS.find((c) => c.key === col)!.label;
+  const prov = `${label} de ${where}`;
+  if (col === 'label') return present(row.label, row.label, prov, null);
+  if (col === 'status') return present(PHASE_STATUS_LABELS[row.status], row.status, prov, null);
+  if (col === 'milestone') return present(row.milestone, row.milestone, prov, null);
+  if (col === 'plannedEnd') return row.plannedEnd ? present(formatDateFr(row.plannedEnd), row.plannedEnd, prov, null) : absent('Fin non planifiée', prov);
+  return row.exitedAt ? present(formatDateFr(row.exitedAt.slice(0, 10)), row.exitedAt, prov, null) : absent('Étape non validée', prov);
+}
+
+/** Lignes de la liste des étapes selon le filtre : `open` = à venir et en cours, `closed` = passées. */
+export function phaseRows(b: ListBinding, data: PhasesData): PhaseRow[] {
+  return data.rows.filter((r) => b.filter === 'all' || (b.filter === 'open' ? r.status !== 'passed' : r.status === 'passed'));
+}
+
 /** Objets d'une liste, dans l'ordre des références, selon le filtre (et la restriction de son type, s'il y en a une). */
 export function listItems(b: ListBinding, ctx: DataContext): Item[] {
   const matches = (it: Item) => {
@@ -389,8 +561,12 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
       if (r.text === null) out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? 'Valeur absente' });
       continue;
     }
-    const type = findType(ctx.def, b.typeKey);
     const label = b.label || b.slot;
+    if (b.typeKey === PHASES_LIST) {
+      buildPhasesList(out, b, label, ctx);
+      continue;
+    }
+    const type = findType(ctx.def, b.typeKey);
     if (!type) {
       out.model.lists[b.slot] = { label, rows: [] };
       out.rows[b.slot] = [];
@@ -415,6 +591,34 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     };
   }
   return out;
+}
+
+/** Liste des étapes (BAO-13 étape 2) : une ligne par étape, clé = clé de l'étape, aucun élément (`itemId` nul). */
+function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: DataContext): void {
+  out.model.lists[b.slot] = { label, rows: [] };
+  out.rows[b.slot] = [];
+  if (ctx.def.phases.length === 0 || !ctx.phases) {
+    out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: `Type « ${b.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}` });
+    return;
+  }
+  const data = ctx.phases();
+  if (!data) {
+    out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: PHASES_UNREAD });
+    return;
+  }
+  const rows = phaseRows(b, data);
+  out.rows[b.slot] = rows.map((r) => r.key);
+  out.model.lists[b.slot]!.rows = rows.map((row) => {
+    const cells: Record<string, RenderCell> = {};
+    for (const c of b.columns) {
+      const r = resolvePhaseColumn(c.source, row);
+      const cellLabel = `${row.label} — ${c.label}`;
+      cells[c.column] = { text: r.text, label: cellLabel };
+      out.values[valueKey(b.slot, row.key, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: null, label: cellLabel, reason: r.reason };
+      if (r.text === null) out.missing.push({ slot: b.slot, rowKey: row.key, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
+    }
+    return { key: row.key, cells };
+  });
 }
 
 /**
