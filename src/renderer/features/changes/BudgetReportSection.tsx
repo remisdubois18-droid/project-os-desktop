@@ -2,11 +2,14 @@
  * Section « Report au budget » de l'onglet des changements (BAO-15, étape 4 ; UC-19, UC-18). Pour une demande approuvée dont l'impact sur le coût
  * est positif : aperçu d'une **ligne budgétaire nouvelle** (titre « Changement <réf.> : <titre> », montant prévu = impact, aucun autre montant,
  * aucune date inventée ; champs obligatoires du type demandés ; type choisi par la personne s'il y en a plusieurs) ; la personne confirme ; un seul
- * « Annuler » (ligne à la corbeille, restaurable, et trace retirée).
+ * « Annuler » (ligne à la corbeille, restaurable, trace retirée, enveloppe remise si elle n'a pas changé).
  *
- * L'enveloppe et les autres lignes ne changent jamais (question 2 au propriétaire, proposition appliquée). L'approbation reste la transition existante
- * de la demande : cette section ne la fait jamais. Le bouton n'existe que si `items.create` **et** `links.create` sont permis (lus sans trace) et si le
- * projet est modifiable. L'aperçu ne lit pas le budget (D-267) : seulement la demande et la méthode.
+ * Relance 1 (D-274, réponse 14 : « Oui, l'enveloppe monte aussi ») : l'enveloppe du projet est relevée du même montant, dans la même action ; l'aperçu
+ * le dit avant (« Enveloppe : 10 000 € → 11 000 € ») ou dit le cas prudent (pas d'enveloppe dans la méthode, enveloppe non saisie, compte sans
+ * `projects.update`). Les autres lignes ne changent jamais. L'approbation reste la transition existante de la demande : cette section ne la fait
+ * jamais. Le bouton n'existe que si `items.create` **et** `links.create` sont permis (lus sans trace) et si le projet est modifiable ;
+ * `projects.update` est lu hors de ce droit. L'aperçu ne lit pas le budget (D-267) : seulement la demande, la méthode et la valeur du champ
+ * d'enveloppe dans la fiche du projet déjà chargée.
  */
 import { useRef, useState } from 'react';
 import { budgetLineParams, budgetReportAmount, missingAsked, type BudgetRefusal } from '../../../core/changes/report-budget';
@@ -26,6 +29,8 @@ import {
   budgetReportSetup,
   budgetTraces,
   budgetUndoSentence,
+  envelopePreviewSentence,
+  envelopeValueOf,
   loadBudgetReportRights,
   money,
   undoBudgetReport,
@@ -35,7 +40,7 @@ import {
 } from './report-budget';
 
 export const BUDGET_RULE_NOTE =
-  'Une demande approuvée dont l’impact sur le coût est positif peut être reportée au budget : une ligne budgétaire nouvelle est créée, avec le montant prévu égal à l’impact et aucun autre montant ; l’enveloppe et les autres lignes ne changent pas. Une économie (impact négatif) est montrée, jamais reportée. Un seul « Annuler » met la ligne à la corbeille (restaurable).';
+  'Une demande approuvée dont l’impact sur le coût est positif peut être reportée au budget : une ligne budgétaire nouvelle est créée, avec le montant prévu égal à l’impact et aucun autre montant, et l’enveloppe du projet est relevée du même montant ; les autres lignes ne changent pas. Une économie (impact négatif) est montrée, jamais reportée. Un seul « Annuler » met la ligne à la corbeille (restaurable) et remet l’enveloppe si elle n’a pas changé depuis.';
 export const BUDGET_NOT_PLANNED = 'Le budget de la méthode ne suit pas le prévu : rien à reporter.';
 export const BUDGET_NO_RIGHTS = 'Votre compte ne peut pas créer d’élément ou poser de lien dans ce projet : le report au budget n’est pas offert.';
 export const BUDGET_READONLY = 'Ce projet n’est pas modifiable : le report au budget n’est pas offert.';
@@ -95,6 +100,7 @@ export function BudgetPreview({
           {type.label} : <strong>{params.title}</strong>
         </li>
         <li data-budget-prevu>Montant prévu : {money(preview.amount, preview.currency)}</li>
+        <li data-budget-enveloppe>{envelopePreviewSentence(preview.envelope, preview.currency)}</li>
       </ul>
       <p className="small muted">Ni commandé, ni payé, ni devis, ni date : aucun autre montant n’est rempli.</p>
       {type.asked.map((f) => (
@@ -133,7 +139,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   const setup = budgetReportSetup(def);
   const approved = rows.filter((r) => r.status === 'approved');
   const writable = projectWritable(ctx.project);
-  const can = rights.data ?? { report: false, unlink: false, remove: false };
+  const can = rights.data ?? { report: false, unlink: false, remove: false, envelope: false };
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const refOf = (id: string) => itemById.get(id)?.ref ?? '(élément non lu)';
   const blocked =
@@ -149,7 +155,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   const loading = reported.data === undefined || rights.data === undefined;
 
   const open = (row: ChangeRow) => {
-    const p = budgetPreviewOf(def, row);
+    const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, canRaise: can.envelope });
     setPreview(p);
     setTypeKey(p?.types[0]?.typeKey ?? '');
     setAnswers({});
@@ -161,10 +167,23 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await applyBudgetReport(bcall, { projectId, changeId: preview.change.id, params: budgetLineParams(projectId, preview.change, type, preview.amount, answers) });
-      const text = r.why
-        ? `Rien n’a été écrit (${r.why}).`
-        : `${budgetDoneSentence(preview.amount, preview.currency)}${r.traceWhy ? ` Trace du report non posée (${r.traceWhy}).` : ''}`;
+      const e = preview.envelope;
+      const envelope = e.kind === 'raise' ? { field: e.field, before: e.before, after: e.after } : null;
+      const r = await applyBudgetReport(bcall, {
+        projectId,
+        changeId: preview.change.id,
+        params: budgetLineParams(projectId, preview.change, type, preview.amount, answers),
+        envelope,
+        projectRev: preview.projectRev,
+      });
+      const note = e.kind === 'raise' ? '' : ` ${envelopePreviewSentence(e, preview.currency)}`;
+      const text = r.stale
+        ? r.why!
+        : r.why
+          ? r.envelopeRaised
+            ? `Enveloppe relevée à ${money(envelope!.after, preview.currency)}, mais la ligne n’a pas été créée (${r.why}).`
+            : `Rien n’a été écrit (${r.why}).`
+          : `${budgetDoneSentence(preview.amount, preview.currency, r.envelopeRaised ? envelope!.after : null)}${note}${r.traceWhy ? ` Trace du report non posée (${r.traceWhy}).` : ''}`;
       setMessage({ text, undo: r.undo });
       setPreview(null);
     } finally {
@@ -179,8 +198,8 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoBudgetReport(bcall, u, { unlink: can.unlink, remove: can.remove });
-      setMessage({ text: budgetUndoSentence(r, u.line.ref), undo: null });
+      const r = await undoBudgetReport(bcall, u, { unlink: can.unlink, remove: can.remove, envelope: can.envelope });
+      setMessage({ text: budgetUndoSentence(r, u.line?.ref ?? '', setup.currency), undo: null });
     } finally {
       busyRef.current = false;
       setBusy(false);
