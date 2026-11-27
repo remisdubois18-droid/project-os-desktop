@@ -2,7 +2,7 @@
  * Chargeur de « Pour vous » (BAO-21, étape 2 ; UC-16, UC-37, UC-42), séparé du chargeur des rappels : il ne les retarde pas et est
  * annulé à la sortie de l'espace (`cancelActivity`, comme `cancelReminders`).
  *
- * Source unique, filtrée par les droits : `history.list` (genres `item` et `comment`), appelé projet par projet sous le compte
+ * Source unique, filtrée par les droits : `history.list` (genres `item`, `comment` et, depuis l'étape 3, `document_review`), appelé projet par projet sous le compte
  * décidé, seulement si le droit est acquis (`readProjectRights`, `callFor`) — aucun refus inscrit au Journal. Le résultat est déjà
  * réduit aux éléments que le compte lit (`filterHistoryEvents`). Aucun `items.get` : titres et références viennent des événements.
  * Une lecture sautée (droit manquant, échec) est **dite**, jamais une liste vide trompeuse.
@@ -114,7 +114,7 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
       rights.ensureCurrent();
       const detail = await callFor(rights.account, 'projects.get', { id: summary.id });
       rights.ensureCurrent();
-      const events = await callFor(rights.account, 'history.list', { projectId: summary.id, kinds: ['item', 'comment'], limit: ACTIVITY_EVENTS_PER_PROJECT });
+      const events = await callFor(rights.account, 'history.list', { projectId: summary.id, kinds: ['item', 'comment', 'document_review'], limit: ACTIVITY_EVENTS_PER_PROJECT });
       inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, events });
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;
