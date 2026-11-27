@@ -32,6 +32,7 @@ import {
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { buildCommunicationContext, standardCommunication, type CommunicationTemplate, type ContextRisk } from '../../../core/communications';
+import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -45,6 +46,7 @@ import {
   reportContextValues,
   type ReportScope,
   reportDeckSlides,
+  reportPrintDocument,
   reportRecordBytes,
   reportTooLargeMessage,
   REPORT_MAX_REPLICATED_BYTES,
@@ -54,6 +56,7 @@ import {
 } from '../../../core/reports';
 import { buildDeck } from '../../../core/presentations/deck-build';
 import type { BackendApp } from '../../app/backend-app';
+import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ServiceOperationKind } from '../../workspace/call-context';
@@ -142,6 +145,8 @@ export class ReportService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly app: BackendApp,
+    /** Port d'impression du module (étape 2 b, `report.exportPdf`) ; `UNSUPPORTED` hors de l'application de bureau. */
+    private readonly print: PrintPort,
   ) {}
 
   /* ------------------------------------------------------------------ décisions à blanc */
@@ -427,6 +432,28 @@ export class ReportService {
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
     const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue: cockpit.overdue });
     return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
+  }
+
+  /**
+   * Rapport d'un point en PDF (étape 2 b) : destination R-41 contrôlée avant toute lecture ; même texte que le fichier Word
+   * (`renderedBlocks`), document imprimable de la brique commune (`reportPrintDocument` puis `printHtml`), impression par le
+   * port du module (A4 portrait), contrôle `%PDF-` avant l'écriture. Sans imprimeur : `UNSUPPORTED` (port). Rien dans l'espace.
+   */
+  async exportPdf(p: { projectId: string; reportId: string; targetPath: string; overwrite?: boolean | undefined; sections?: readonly ReportSection[] | undefined }): Promise<ReportExport> {
+    const target = prepareExportTarget(p.targetPath, {
+      workspaceDir: this.s.info.directory,
+      overwrite: p.overwrite,
+      what: 'Le rapport exporté',
+      example: 'C:\\Users\\vous\\Documents\\rapport.pdf',
+      extension: '.pdf',
+    });
+    const { project, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
+    const doc = reportPrintDocument(rendered.subject, rendered.blocks, printedBy(new Date()));
+    // Bornes du document imprimable (lignes, cellules, octets) contrôlées par `printHtml` avant tout appel au port.
+    const pdf = Buffer.from(await this.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
+    if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du rapport n’a pas produit un PDF ; rien n’a été écrit.');
+    return this.written(target, pdf, 'Le rapport n’a pas pu être écrit à cet emplacement.');
   }
 
   /* ------------------------------------------------------------------ écritures */
