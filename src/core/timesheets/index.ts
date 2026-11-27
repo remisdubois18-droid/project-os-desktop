@@ -30,14 +30,17 @@ export const TIMESHEET_REMAINING_EVENT_KIND = 'timesheet_remaining';
 
 /**
  * Port du module pour la liste des personnes (clé de `session.service`) : après une fusion confirmée, les temps de la personne absorbée
- * suivent la personne gardée. Le module `timesheets` l'inscrit à l'ouverture de l'espace ; `people.merge` l'appelle par cette clé, sans
- * importer le module (demande D4 de la fiche BAO-4 : tant qu'elle n'est pas versée, ces temps restent comptés sous « personne retirée »).
+ * suivent la personne gardée. Le module `timesheets` l'inscrit à l'ouverture de l'espace ; `people.merge` l'appelle par cette clé, dans
+ * sa transaction, sans importer le module (demande D4 de la fiche BAO-4, D-274). Dans un projet qui ne se modifie plus (clôturé, archivé,
+ * à la corbeille), rien ne suit : ces temps restent comptés sous « personne retirée de la liste ».
  */
 export const TIMESHEETS_PEOPLE_SERVICE = 'timesheets.people';
 export interface TimesheetsPeoplePort {
   /** Rattache à `keepId` les temps saisis pour `absorbedId` ; rend le nombre de temps déplacés. Dans la transaction de l'appelant. */
   personMerged(absorbedId: string, keepId: string): number;
 }
+/** Repli de `people.merge` quand le module des temps n'est pas inscrit : rien à déplacer. Jamais donné à l'ouverture de l'espace. */
+export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 0 };
 
 /** Les sept jours (lundi à dimanche) de la semaine qui contient `iso` : même semaine que la charge (`periodOf`) et le Calendrier. */
 export function weekDays(iso: string): string[] {

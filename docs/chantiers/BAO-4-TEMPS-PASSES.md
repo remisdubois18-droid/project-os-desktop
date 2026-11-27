@@ -947,6 +947,15 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   identifiant de compte (`PERSON_ID_COLUMN`, suffixe `account_id`) ; `sav-anon-inventaire` est vert sans changement.
 - **R9-D3 — pour information, module des personnes (aucun passage demandé)** : `people.setAccount` n'inscrit aucun événement (liste propre au
   poste, D-259). La règle C1 n'en dépend pas ; si un jour le lien d'un compte doit laisser une trace, c'est une décision du titulaire de la liste.
+- **D4-D1 — projet donné (prêté) ou copie rendue, à une fusion (session D4, 2026-11-27, D-274)**. La fiche (point 3) veut « même traitement
+  qu'un projet clos » pour un projet donné par ce poste. Constat : la seule lecture du prêt ouverte au module des temps **lève une erreur**
+  (`this.s.projects.assertLentConfirmed`, qui appelle `lentWriteGate` de `src/backend/modules/projectfile/lent-guard.ts` l. 162 : refus
+  `FORBIDDEN` et jeton de confirmation gardé en mémoire) ; la lecture sans erreur (`openGaveRelay`, même fichier) n'est pas exportée, et
+  `lint:boundaries` n'admet pas un import de `projectfile` depuis `timesheets`. **Non traité** : dans un projet donné, les temps suivent
+  comme dans un projet actif (limite écrite au guide). Demande : une lecture « ce projet est donné par ce poste » qui ne lève rien, offerte
+  par le titulaire (par exemple sur `WorkspaceSession`, à côté de `handedBack(projectId)`, l. 239), que `mergeableProjects`
+  (`timesheets/service.ts`) lirait. *Proposition* : y joindre la copie **rendue** (`session.handedBack(projectId) !== null`, lecture qui
+  existe déjà et ne lève rien) ; non branchée ici faute de montage d'essai d'un prêt dans les fichiers du chantier (rien d'ajouté sans essai).
 
 ## Questions au propriétaire
 
@@ -1967,6 +1976,67 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao4-note-visa`, `bao4-temps`, `bao4-visa-equipe` :
     « 8 passed (31.7s) ». **Limites** : « rouges d'abord » sans objet pour les essais (aucun changement de code) : la preuve est la mutation
     tuée ; suite complète non jouée. Demandes : aucune.
+- 2026-11-27 (D-274) — passages CH-239 (`people/service.ts`, `merge` seulement) et CH-240 (`people-messages.ts`, `mergeConfirmText` seulement ; guide, une puce de la section « Personnes ») ; fichiers
+  de RES-PERS2 (clos) ; accordés par la coordination.
+- 2026-11-27 — **Demande D4 livrée sur la branche (temps passés d'une personne fusionnée ; UC-18)**, partie de `791f7ec09` (tête de
+  `claude/orch-sauvegarde`). Machine vérifiée avant de commencer : `node_modules` présent (320 entrées), binaire d'Electron prêt (dit par
+  `run-e2e.mjs`), `build/one` et `build/access` présents, `/usr/bin/bwrap` présent.
+  - **Fait, point par point (section « Attendu »)** :
+    1. *L'appel* : `merge` appelle `personMerged(plan.removePersonId, keepId)` après le retrait de la personne absorbée et l'alias, dans la
+       même transaction, par `this.s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => NO_TIMESHEETS_PEOPLE)` ; le port n'est
+       cherché que là ; le nombre rendu n'est ni rendu ni écrit ; une erreur du port annule toute la fusion (essai 5).
+       `NO_TIMESHEETS_PEOPLE` ajouté à `src/core/timesheets/index.ts`.
+    2. *Ce qui suit* : règles livrées du port, dans les projets modifiables seulement ; personne gardée créée, nom hors liste absorbé,
+       personne déjà retirée (essai 2) ; élément à la corbeille d'un projet actif (essai 3).
+    3. *Projet clôturé, archivé ou à la corbeille* : filtre dans `personMerged` et `mergeVisas` (`mergeableProjects` : une lecture de
+       `projects` par `projectWriteRefusal`, sans erreur ; la phrase n'est pas recopiée) ; aucune ligne écrite, aucun visa touché, aucun
+       rattrapage à la réouverture (essai 3). **Projet donné : non traité**, demande D4-D1.
+    4. *Sa propre personne, en équipe* : critère `accounts !== null && (kept?.accountId ?? linked) === this.s.actor.id` ; cas (a) à (f),
+       un essai par cas.
+    5. *Cas rares* : autre unité le même jour (essai 4) ; même unité additionnée, `updated_at` et `updated_by` non réécrits (essai 1).
+    6. *Rejeu* : rien n'est envoyé ; ligne locale `people.merge` inchangée (ses deux noms) ; aucun inventaire touché (essai à deux postes).
+    7. *Historique* : aucun événement (essais 6, 7, 10).
+    8. *Défaire* : les temps restent (essai 9) ; dit dans la fenêtre et au guide.
+    9. *Droits* : aucun rôle, droit ni ligne du catalogue changé ; réponse et historique identiques avec ou sans temps (essai 7).
+    10. *Fenêtre* : phrase fixe de la fiche, mot pour mot, en fin de `mergeConfirmText`, seulement quand `absorbListed`.
+    11. *Guide* : une puce en fin de la liste « Après une fusion confirmée » (section « Personnes ») ; dans « Temps passés », la limite
+        « restent comptés sous personne retirée » remplacée par la règle, ses exceptions et les limites du point 12.
+    12. *Limites écrites* (guide) : R1-2 (fusion vers une personne non liée puis `people.setAccount`), projet donné, autre unité, personne
+        liée à deux comptes, BAO-5 qui suit la fusion autrement.
+  - **Proposition (cas non écrit, choix le plus prudent)** : `personMerged` lève une erreur si l'un des deux identifiants est absent ou
+    vide (le port désigne deux personnes de la liste). Sans cela, la mutation M4 (appel avec `removePersonId` nul) ne se voyait dans aucun
+    résultat : `WHERE person_id = NULL` ne déplace rien. Un projet introuvable dans `projects` est traité comme non modifiable.
+  - **Fichiers** : `src/core/timesheets/index.ts` (repli, commentaire du port) ; `src/backend/modules/timesheets/service.ts`
+    (`personMerged`, `mergeableProjects` nouveau, `mergeVisas`, import de `projectWriteRefusal`) ; passage CH-239
+    `src/backend/modules/people/service.ts` (import, `merge`, une phrase d'en-tête) ; passage CH-240
+    `src/renderer/features/people/people-messages.ts` (`mergeConfirmText` et sa phrase `mergeTimesText`) et
+    `docs/guide/06-risques-budget.md` (sections « Personnes » et « Temps passés » seulement) ; essais nouveaux
+    `tests/integration/bao4-fusion.test.ts` (16 essais), `tests/unit-web/bao4-fusion-texte.test.ts` (3), `tests/e2e/bao4-fusion.spec.ts` (1) ;
+    un essai ajouté à `tests/integration/bao4-deux-postes.test.ts` ; cette fiche.
+  - **Rouges d'abord** (sortie gardée) : `npx vitest run tests/integration/bao4-fusion.test.ts` avant le code : « Tests 15 failed | 1 passed
+    (16) » (le cas 8 (b), « rien ne suit », était déjà vrai). Trois de ces rouges étaient des défauts de montage de l'essai, corrigés avant
+    le code : révision lue dans `projects.get` (essai 3) ; `history.list` de l'espace refusé à un Responsable d'un seul projet (essai 7 : seul
+    l'historique d'Alpha est demandé, et tous les événements sont comparés en base) ; `personAliases` de la semaine, qui change
+    légitimement (essai 8 a). `tests/unit-web/bao4-fusion-texte.test.ts` avant la phrase : « 1 failed | 2 passed (3) ». L'essai à deux
+    postes a été écrit après le code : sa preuve est la mutation M1.
+  - **Verts** : `bao4-fusion.test.ts` « Tests 16 passed (16) » ; `bao4-fusion-texte.test.ts` « 3 passed (3) » ;
+    `bao4-deux-postes.test.ts` « 3 passed (3) ».
+  - **Mutations (12 sur 12 tuées ; fichier muté puis rétabli d'une copie)** : M1 appel retiré → essai 1 (et 13 autres) ; M2 arguments
+    inversés → essai 1 ; M3 erreur avalée → essai 5 ; M4 appel avec `removePersonId` nul → essai 2 ; M5 exception retirée → 8 (a) et
+    8 (b) ; M6 `keptAccountId` → 8 (c) ; M7 exception hors équipe → 8 (f) ; M8 filtre des temps retiré → essai 3 ; M9 filtre des visas
+    retiré → essai 3 ; M10 nombre ajouté à la réponse → essai 7 ; M11 phrase toujours affichée → « écriture absorbée hors liste », phrase
+    jamais affichée → « personne absorbée inscrite ».
+  - **Commandes et résultats réels** (2026-11-27) : `npx vitest run bao4- res-pers bao5- sav-anon ia-anon-etape1
+    recovery-fields-inventory tests/unit/access.test.ts migrations-frozen onglets-projet-garde` : « Test Files 63 passed (63) ; Tests 828
+    passed | 1 expected fail | 1 skipped (830) » (l'échec attendu et l'essai passé sont d'avant, non modifiés) ; `npm run typecheck` : code
+    0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `node scripts/build.mjs` : code 0 ;
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-fusion.spec.ts` : « 1 passed (16.2s) ».
+  - **Limites** : suite complète non jouée ; aucun essai sous Windows ; e2e en espace individuel seulement (les cas d'équipe sont en
+    intégration) ; projet donné non traité (D4-D1) ; l'essai 7 ne lit pas l'historique de l'espace sous le compte du Responsable d'un seul
+    projet (ses droits le refusent : le demander aurait inscrit un refus) ; les essais 3, 5, 6 et 10 posent les visas directement en base
+    (qui vise n'est pas l'objet de D4) ; le cas 8 (c) et le cas 8 (f) posent le lien au compte en base (état d'un compte renommé ou d'un
+    ancien lien, sans geste d'écran qui le produise aujourd'hui).
+  - **Demandes** : D4-D1. **Questions au propriétaire** : aucune.
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 
