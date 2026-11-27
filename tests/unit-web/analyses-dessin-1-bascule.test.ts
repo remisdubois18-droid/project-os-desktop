@@ -30,7 +30,8 @@ const mod = await import('../../src/renderer/features/analyses/AnalysisViewToggl
 const { AnalysisViewToggle, saveAnalysesView, rememberChoice, viewFor, resetAnalysisViewSession, VIEW_SESSION_ONLY, VIEW_SAVE_FAILED } = mod;
 const source = (await import('../../src/renderer/features/analyses/AnalysisViewToggle.tsx?raw')).default;
 
-const state = (view: Partial<{ ishikawa: 'table' | 'drawing'; decision_matrix: 'table' | 'drawing'; matrixDrawing: 'bars' | 'grid' }>, notice: string | null = null) => ({
+const state = (view: Partial<{ ishikawa: 'table' | 'drawing'; decision_matrix: 'table' | 'drawing'; matrixDrawing: 'bars' | 'grid' }>, notice: string | null = null, ready = true) => ({
+  ready,
   view: { ishikawa: 'table' as const, decision_matrix: 'table' as const, matrixDrawing: 'bars' as const, ...view },
   notice,
   setView: async () => undefined,
@@ -63,6 +64,10 @@ describe('AD-1 : bascule à l’écran', () => {
     expect(html).toMatch(/aria-pressed="false" data-vue="table"[^>]*>Tableau/);
   });
 
+  it('avant la lecture de la préférence : aucune bascule (jamais un faux état pressé)', () => {
+    expect(render('ishikawa', state({}, null, false))).toBe('');
+  });
+
   it('avis dit à l’écran (session seulement, échec)', () => {
     expect(render('ishikawa', state({}, VIEW_SESSION_ONLY))).toContain(`role="status" data-analyses-vue-avis="">${VIEW_SESSION_ONLY.replace(/’/g, '’')}`);
     expect(render('ishikawa', state({}, VIEW_SAVE_FAILED))).toContain(VIEW_SAVE_FAILED);
@@ -70,7 +75,7 @@ describe('AD-1 : bascule à l’écran', () => {
   });
 
   it('aucun `innerHTML` ni `dangerouslySetInnerHTML`', () => {
-    expect(source).not.toMatch(/innerHTML/);
+    expect(source).not.toMatch(/\.innerHTML|dangerouslySetInnerHTML/);
   });
 });
 

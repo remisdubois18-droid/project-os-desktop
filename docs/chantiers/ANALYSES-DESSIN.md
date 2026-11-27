@@ -153,6 +153,13 @@ Celles des chantiers de D-259 (fiche BAO-22). En plus :
 - **AD-D1** : inscrire le chantier et l'attribution double (CH-257). **AD-D2** : accorder le passage sur le contrat `ui.*`
   (CH-258), avec sa ligne au journal § 8. *(Orchestrateur, moment A, D-274.)*
 
+- **AD-D3** *(session du chantier, 2026-11-27)* : `tests/unit-web/bao22-pareto-ecran.test.ts` (« Ishikawa en lecture : … aucun
+  bouton ni champ ») et `tests/unit-web/bao22-matrice-ecran.test.ts` l. 44 (`not.toMatch(/<button|<input|<select/)`) restent
+  verts parce que la bascule n'est montrée qu'**une fois la préférence lue** (rendu statique : pas encore lue). Dans le produit
+  assemblé, la lecture seule porte désormais deux boutons d'**affichage** (« Tableau », « Dessin »), aucun d'édition.
+  Proposition : que BAO-22 précise ces assertions en « aucun bouton d'édition » (par exemple en excluant `[data-vue]` et
+  `[data-dessin]`). Fichiers de BAO-22 : non touchés ici.
+
 ## Questions au propriétaire
 
 Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on laisse le choix a l'utilisateur »).
@@ -193,3 +200,31 @@ Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on lais
   - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
   - Limites : l'interaction réelle au clavier est vérifiée par l'e2e d'AD-3 (pas de DOM simulé dans le dépôt) ; la ligne du
     § 8 de `docs/CONTRACTS.md` est à écrire par la coordination.
+- 2026-11-27 — **AD-2 fait** (Ishikawa dessinée) :
+  - noyau : `src/core/analyses/drawing-label.ts` (`drawingLabel`, `drawingLabelShortened` : règle de `cleanLabel`, « … » si
+    raccourci, au plus 300 unités, coupe entre deux signes) ; `src/core/analyses/ishikawa-drawing.ts` (`ishikawaModel` : effet
+    racine à droite, familles en alternance au-dessus et au-dessous, causes enfants de leur famille ; `ishikawaDrawing` :
+    `checkDiagram` → `if (checked.kind !== 'mindmap') throw` → `diagramSvg(checked)` et `diagramOutline(checked)`). Aucun
+    fichier de `src/core/diagrams/**` touché ; aucune sorte nouvelle.
+  - écran : `src/renderer/features/analyses/IshikawaDrawing.tsx` (`<img>` en `data:image/svg+xml` depuis le SVG du noyau, texte
+    de remplacement, plan textuel sous l'image, avis « texte complet dans le tableau », limite dite) ; passage borné dans
+    `IshikawaContent.tsx` (import, appel de `useAnalysisView`, de la bascule et du dessin).
+  - **Proposition (cas non écrit, choix prudent)** : en **saisie**, « Dessin » garde le formulaire et ajoute le dessin dessous ;
+    le dessin lit la saisie **nettoyée comme à l'enregistrement** (`cleanIshikawa`) puis **validée par le schéma strict de
+    BAO-22** (`ishikawaSchema`) ; un contenu refusé n'est pas dessiné (phrase dite). En lecture, le dessin remplace le tableau,
+    que la bascule rend à tout moment.
+  - **Proposition** : la bascule n'apparaît qu'une fois la préférence lue (jamais un faux état « pressé ») ; avant, la vue
+    choisie dans la session ou le tableau s'affiche. Effet sur deux essais de BAO-22 : voir AD-D3.
+  - Essais : rouges d'abord — `tests/unit/analyses-dessin-2-ishikawa.test.ts` (« Cannot find module …/ishikawa-drawing ») et
+    `tests/unit-web/analyses-dessin-2-parite.test.ts` (« Cannot find module …/drawing-label »). `tests/unit-web/
+    analyses-dessin-2-ecran.test.ts` écrit avant le branchement : rouge sur deux points (« innerHTML » trouvé dans un commentaire
+    — motif d'essai corrigé en `.innerHTML|dangerouslySetInnerHTML` ; et `bao22-pareto-ecran` cassé par la bascule en lecture,
+    corrigé par la proposition ci-dessus). Verts : AD-1 et AD-2 avec tous les essais `bao22-*` (unité et unit-web) :
+    14 fichiers, **141/141** ; voisins (`ui-petite-fenetre-css`, `ui-charte-contrastes`, `schemas-*`, `bao-6-graphiques`,
+    `changements-config`, `bao3-garde-licence`) : 20 fichiers, **271/271**.
+  - Mutations, chacune tuée : M5 contrôle non remplacé → 3 échecs sur 9 ; M6 « … » absent → 4 sur 9 ; M7 famille sur la mauvaise
+    branche → 1 sur 9 ; M8 cause rattachée à l'effet → 2 sur 9 ; M9 saisie dessinée sans nettoyage ni schéma → 2 sur 7.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « conformes ».
+  - Limites : pas d'arête centrale au trait près (dit sous le dessin) ; l'écrivain du noyau coupe aussi un libellé long sur deux
+    lignes dans sa boîte (« … » de `wrapLabel`) : le plan textuel et le tableau gardent le texte (raccourci seulement au-delà de
+    300 signes dans le plan).
