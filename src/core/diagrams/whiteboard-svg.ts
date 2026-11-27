@@ -1,10 +1,11 @@
 /**
  * Écrivain SVG pur d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-2) : formes, notes, textes, flèches entre deux
- * éléments, tracés à main levée en `<polyline>`, et cadre du dessin. **Non branché** : `index.ts` ne l'exporte pas ;
- * `diagramSvg` ne le connaît pas encore (renvoi : étape TB-3).
+ * éléments, tracés à main levée en `<polyline>`, et cadre du dessin. **Branché** (étape TB-3) : `index.ts` l'exporte et
+ * `diagramSvg` (`svg-writer.ts`) y renvoie pour un tableau blanc ; aucune valeur n'est importée de `svg-writer.ts` ni de
+ * `geometry.ts` en retour (types seuls).
  *
- * Sûreté — les règles de `svg-writer.ts`, dont les aides sont réemployées sans recopie (`attrs`, `el`, `num`, `textBlock`,
- * `PALETTE`, `wrapLabel`, `escapeXml`) :
+ * Sûreté — les règles de `svg-writer.ts`, dont les pièces communes (`svg-parts.ts`) sont réemployées sans recopie (`attrs`,
+ * `el`, `num`, `textBlock`, `PALETTE`, `wrapLabel`, mesures du texte, `borderPoint`) avec `escapeXml` :
  * - tout texte passe par `escapeXml` ; tout attribut est écrit par `attrs` (nom fixe du code, valeur échappée, guillemets
  *   doubles) ;
  * - aucun `<script>`, aucun `foreignObject`, aucun `href`, aucune feuille de style, aucun `url(…)` ; les pointes de flèche
@@ -22,8 +23,9 @@
  */
 import { escapeXml } from '../documents/xml';
 import { plural } from '../domain/text';
-import { borderPoint, type Box } from './geometry';
-import { attrs, el, num, PALETTE, textBlock, wrapLabel, type DiagramSvg, type DiagramSvgOptions } from './svg-writer';
+import type { Box } from './geometry';
+import { attrs, borderPoint, CHAR_W, el, LINE_HEIGHT, MARGIN, num, PALETTE, textBlock, wrapLabel } from './svg-parts';
+import type { DiagramSvg, DiagramSvgOptions } from './svg-writer';
 import type { WhiteboardEdge, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
 
 /** Taille par défaut d'un élément selon sa forme (points du dessin). */
@@ -48,14 +50,6 @@ export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number
  */
 export const WHITEBOARD_SVG_MAX_BYTES = 34 * 1024 * 1024;
 
-/**
- * Mesures du texte : les valeurs de `svg-writer.ts` (`LINE_HEIGHT`, `CHAR_W`, `MARGIN`, non exportées ; le passage de TB-2
- * ne porte que sur cinq aides — demande TB-D9). L'essai `tableau-blanc-r1-parite` garde l'égalité de chacune avec celle de
- * `svg-writer.ts`, par un dessin rendu des deux côtés.
- */
-const LINE_HEIGHT = 16;
-const CHAR_W = 7;
-const MARGIN = 24;
 const LINK = PALETTE.neutral.stroke;
 const NOTE_PADDING = 10;
 
@@ -174,7 +168,7 @@ function arrowHead(from: Point, to: Point, color: string, size: number): string 
 
 /**
  * Découpe tout mot de plus de `width` signes en tronçons de `width` signes séparés par une espace ; le dernier tronçon garde
- * le reste (jamais vide). « Signe » au sens de `Array.from`, comme `splitSigns` de `svg-writer.ts` : un caractère hors du
+ * le reste (jamais vide). « Signe » au sens de `Array.from`, comme `splitSigns` de `svg-parts.ts` : un caractère hors du
  * plan de base n'est jamais coupé en deux. Une ligne sans mot long est rendue telle quelle.
  */
 function chunkLongWords(line: string, width: number): string {

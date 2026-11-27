@@ -50,7 +50,7 @@ describe('SCHEMAS T0 — figure : modèle revalidé, SVG écrit par le noyau', (
     const base = sampleMindmap();
     expect(() => printHtml(withFigure({ ...base, extra: 1 }))).toThrowError(/champ inconnu « extra »/);
     expect(() => printHtml(withFigure({ ...base, edges: [], nodes: [{ id: 'a', label: 'A', x: 0, y: 0, parent: 'b' }, { id: 'b', label: 'B', x: 0, y: 0, parent: 'a' }] }))).toThrowError(/Cycle/);
-    expect(() => printHtml(withFigure({ ...base, kind: 'whiteboard' }))).toThrowError(/Sorte de schéma inconnue/);
+    expect(() => printHtml(withFigure({ ...base, kind: 'bpmn' }))).toThrowError(/Sorte de schéma inconnue/);
     expect(() => printHtml(withFigure('<svg onload="alert(1)"></svg>'))).toThrowError(/Schéma refusé/);
     expect(() => printHtml({ ...PLAIN, figures: [{ model: base, svg: '<svg/>' } as never] })).toThrowError(/Figure : champ inconnu/);
   });
