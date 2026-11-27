@@ -391,6 +391,38 @@ compte ; jamais une date.
 Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches sont traités comme deux ressources. Changer des jours de travail (une fermeture, une
 absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la charge et la capacité de cette période passée.
 
+### Lisser la charge
+
+*Section du chantier BAO-26, étape 4 (UC-18) : fonction livrée sur la branche du chantier, à intégrer et vérifier sur le produit assemblé.*
+
+Onglet **Lissage** (présent quand la méthode configure la charge, comme l’onglet « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
+surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité du projet. Il ne fait que **proposer** :
+chaque proposition dit l’élément, ses dates avant et après, la raison (« Surcharge de Claire — Semaine du 01/03/2027 : 8 j pour une capacité de 5 j ») et la marge
+employée. Cochez ce que vous acceptez, puis **Appliquer les propositions cochées** : les dates sont écrites en une seule action, qu’un seul **Annuler** défait
+(il reste offert si vous allez voir l’onglet « Charge » puis revenez). Après l’application, la charge est recalculée dans l’onglet « Charge ».
+
+Les règles, écrites aussi à l’écran :
+
+- Le lissage propose seulement de repousser des éléments ; il n’avance jamais une date et n’applique rien de lui-même.
+- Il ne propose jamais un élément terminé ou annulé, un jalon, un élément d’un autre projet, un élément sans début ou sans fin, un élément déjà commencé, ni un
+  élément qui a des sous-éléments.
+- Il cherche d’abord dans la marge libre de l’élément (aucune autre tâche ne bouge), puis dans sa marge totale (les tâches qui suivent sont repoussées juste
+  assez, la fin du projet ne bouge pas).
+- Au-delà, la proposition repousse la fin du projet : elle est montrée à part et décochée ; vous choisissez.
+- La durée d’un élément repoussé est gardée en jours de travail de sa personne responsable, sinon de l’équipe ; la charge et la capacité sont comptées comme dans
+  l’onglet « Charge ».
+
+Parmi les éléments d’une période en surcharge, le moins critique (la plus grande marge totale du Gantt) est essayé d’abord, et repoussé du plus petit nombre de
+jours de travail qui fait tenir la période ; un repoussement n’est retenu que s’il ne crée ni n’aggrave une autre surcharge. Une surcharge qu’aucun repoussement ne
+résout est dite sous « Surcharges qui restent », avec, pour chaque élément de la période qui ne peut pas bouger, sa raison (« jalon », « déjà commencé »…). Un
+lissage déplace au plus 50 éléments (suivantes comprises) ; au-delà, appliquez puis proposez de nouveau. Les liens de dépendance doivent être lus par votre compte :
+sinon, aucun lissage n’est proposé. Sur une copie partielle, un projet clos ou sans le droit de modifier les éléments, le lissage se lit et ne s’applique pas.
+
+Limites : le lissage porte sur un projet ; la capacité partagée du portefeuille n’est pas lissée. Il n’existe pas d’écriture groupée de plusieurs éléments : si
+une écriture échoue en cours, la phrase dit ce qui est écrit et « Annuler » remet cette partie. Un élément suivi par une tâche d’un autre projet, ou par une tâche sans
+dates, n’est jamais repoussé (le lien ne pourrait pas être vérifié). Les jours de travail sont ceux que lit votre compte : si vous ne lisez pas les jours d’une
+personne, ceux de l’équipe servent au calcul, et l’onglet « Charge » (compté par le logiciel avec tous les jours) peut alors différer légèrement après application.
+
 ## Ressources : taux, affectations et coût
 
 *Paragraphe du chantier BAO-5 (UC-18) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé

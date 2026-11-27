@@ -1,0 +1,67 @@
+/**
+ * BAO-26, étape 4 — écritures d'un lissage (`levelingWrites`) : seules les propositions cochées, l'élément puis ses suivantes, clés réelles des
+ * rôles (`debut`, `echeance` de la Méthode simple), jours de travail de son calendrier ; un élément changé depuis la proposition : rien d'écrit.
+ * Et les phrases du message et de la lecture seule. Dates écrites à la main (mars 2027, lundi à vendredi).
+ */
+import { describe, expect, it } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
+import { calendarFor } from '../../src/core/domain/workcal-resolve';
+import type { LevelProposal } from '../../src/core/leveling/leveling';
+import { simpleMethod_1_3_0 as def } from '../../src/core/methods/builtin';
+import { applied, readOnlySentence } from '../../src/renderer/features/complements/leveling-messages';
+import { levelingWrites } from '../../src/renderer/features/complements/leveling-writes';
+
+const team = calendarFor(null, { team: null, people: [], project: null }).calendar;
+const item = (ref: string, debut: string, echeance: string): Item =>
+  ({ id: `id-${ref}`, ref, typeKey: 'action', title: ref, state: 'a_faire', fields: { debut, echeance }, rev: 3, deletedAt: null }) as unknown as Item;
+const proposal = (ref: string, days: number, before: [string, string], after: [string, string], followers: LevelProposal['followers'] = []): LevelProposal => ({
+  id: `id-${ref}`,
+  ref,
+  title: ref,
+  days,
+  before: { start: before[0], end: before[1] },
+  after: { start: after[0], end: after[1] },
+  margin: followers.length ? 'total' : 'free',
+  resource: 'Claire',
+  period: '2027-03-01',
+  reason: '',
+  followers,
+});
+
+describe('écritures d’un lissage', () => {
+  const items = new Map([item('A-1', '2027-03-01', '2027-03-03'), item('A-2', '2027-03-04', '2027-03-04'), item('A-3', '2027-03-01', '2027-03-05')].map((i) => [i.id, i]));
+  const current = (id: string) => items.get(id);
+  const p1 = proposal('A-1', 5, ['2027-03-01', '2027-03-03'], ['2027-03-08', '2027-03-10'], [
+    { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' } },
+  ]);
+  const p3 = proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10']);
+
+  it('cochées seulement : l’élément puis ses suivantes, avec les clés réelles et les valeurs d’avant', () => {
+    const w = levelingWrites(def, [p1, p3], new Set(['id-A-1']), current, () => team);
+    expect(w.ok).toBe(true);
+    if (!w.ok) return;
+    expect(w.writes.map((x) => [x.ref, x.item.rev, x.fields, x.before])).toEqual([
+      ['A-1', 3, { debut: '2027-03-08', echeance: '2027-03-10' }, { debut: '2027-03-01', echeance: '2027-03-03' }],
+      ['A-2', 3, { debut: '2027-03-11', echeance: '2027-03-11' }, { debut: '2027-03-04', echeance: '2027-03-04' }],
+    ]);
+  });
+  it('deux propositions cochées : dans l’ordre des propositions', () => {
+    const w = levelingWrites(def, [p1, p3], new Set(['id-A-1', 'id-A-3']), current, () => team);
+    expect(w.ok && w.writes.map((x) => x.ref)).toEqual(['A-1', 'A-2', 'A-3']);
+  });
+  it('un élément changé depuis la proposition : rien n’est écrit, la phrase le dit', () => {
+    const moved = (id: string) => (id === 'id-A-2' ? item('A-2', '2027-03-05', '2027-03-05') : items.get(id));
+    expect(levelingWrites(def, [p1], new Set(['id-A-1']), moved, () => team)).toEqual({ ok: false, why: 'A-2 a changé depuis la proposition : rien n’est écrit. Proposez un nouveau lissage.' });
+  });
+  it('un calendrier qui ne donne plus la date proposée : rien n’est écrit', () => {
+    // Le samedi et le dimanche comptés : A-3 + 3 jours irait au jeudi 4 → lundi 8, pas au 4 → 10 montré.
+    const allDays = calendarFor(null, { team: { rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null }, rhythms: [], closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] }, people: [], project: null }).calendar;
+    expect(levelingWrites(def, [p3], new Set(['id-A-3']), current, () => allDays)).toEqual({ ok: false, why: 'La charge ou les éléments ont changé depuis la proposition : proposez un nouveau lissage.' });
+  });
+  it('phrases : message d’application et lecture seule', () => {
+    expect(applied(['A-2'])).toBe('1 élément repoussé : A-2. La charge est recalculée dans l’onglet « Charge ».');
+    expect(applied(['A-2', 'A-4'])).toBe('2 éléments repoussés : A-2, A-4. La charge est recalculée dans l’onglet « Charge ».');
+    expect(readOnlySentence(true, true)).toBe('Copie partielle : le lissage se lit, il ne s’applique pas.');
+    expect(readOnlySentence(false, false)).toBe('Ce projet n’est pas modifiable : le lissage se lit, il ne s’applique pas.');
+  });
+});
