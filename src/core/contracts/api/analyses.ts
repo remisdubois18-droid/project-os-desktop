@@ -48,7 +48,20 @@ export const analysisParams = {
   'analysis.update': z.strictObject({ projectId: idSchema, id: idSchema, rev: revSchema, title, data }),
   'analysis.archive': z.strictObject({ projectId: idSchema, id: idSchema, rev: revSchema.optional() }),
   'analysis.restore': z.strictObject({ projectId: idSchema, id: idSchema, rev: revSchema.optional() }),
+  /**
+   * Étape 3 : un dossier d'opportunité en PDF (A4 portrait) à l'emplacement choisi (jamais dans l'espace ; remplacement
+   * seulement avec `overwrite`). Lecture : aucun événement, rien d'écrit dans l'espace. Autre sorte : refus expliqué.
+   */
+  'analysis.exportPdf': z.strictObject({ projectId: idSchema, id: idSchema, targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
 } as const;
+
+/** Résultat d'un export PDF : fichier écrit, nombre de tables imprimées, empreinte, remplacement fait. */
+export interface AnalysisExportResult {
+  path: string;
+  tables: number;
+  sha256: string;
+  replaced: boolean;
+}
 
 export interface AnalysesResults {
   'analysis.list': AnalysisRecord[];
@@ -57,6 +70,7 @@ export interface AnalysesResults {
   'analysis.update': AnalysisRecord;
   'analysis.archive': AnalysisRecord;
   'analysis.restore': AnalysisRecord;
+  'analysis.exportPdf': AnalysisExportResult;
 }
 
 export type AnalysesApi = ModuleApi<typeof analysisParams, AnalysesResults>;
