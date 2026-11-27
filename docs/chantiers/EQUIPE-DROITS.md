@@ -257,7 +257,30 @@ une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
 
 ## Demandes au coordinateur
 
-(aucune)
+- **1a-D1 — deux attentes d'essais hors de mes fichiers attribués, rouges exprès (annoncées par la fiche)** : je ne les ai pas
+  modifiées (fichiers de COORD-FUITES-D268 et d'UC08). À changer par leur titulaire ou par un passage :
+  - `tests/integration/acces-historique-lecture.test.ts` l. 229-244 (N-H1). Ancienne attente : Vp lit dans l'historique de
+    « Travaux » le refus de Xs (motif neutre) et le sien ; « Tout » y lit au moins deux refus, tous au motif neutre. Nouvelle attente :
+    Vp ne reçoit **que son propre refus** (motif neutre) — `denials.find(accountId === Xs)` est `undefined` ; « Tout » ne reçoit
+    **aucun** refus d'un autre compte (`motifs.length >= 2` ne tient plus : seulement les siens s'il en a).
+  - `tests/integration/coord-d268-relance5-historique.test.ts` l. 137. Ancienne attente : `'Sans connecteurs': ['item:created',
+    'access_assignment:access.assigned']` (dernière activité de Bêta = l'attribution du rôle de « Bêta seul »). Nouvelle attente :
+    `['item:created', 'project:created']` (sortie réelle du rejeu). Les lignes de « Marc Petit » (administrateur) et de « Bêta seul »
+    (sa propre ligne) ne changent pas.
+  - Mutation 3 de `coord-d268-historique-module` (fiche COORD l. 989, « retrait étendu aux autres événements du cas `default`
+    (attribution du compte) ») : son témoin était l'attribution rendue à un lecteur ; le nouveau témoin est écrit dans
+    `equipe-droits-1a-historique.test.ts` (la ligne du compte lui-même reste : « Tom », « Lib », « Marc » après le transfert ;
+    mutation a2 tuée).
+- **1a-D2 — guide** : la fiche demande d'écrire « au guide » la limite de `phases.ts`, `baselines.ts`, `project-migration.ts`
+  (voir limites du journal) ; aucun fichier de guide ne m'est attribué.
+- **1a-D3 — autres lecteurs de la table `events`** (non vérifiés, hors passage) : `extensions/service.ts`, `projectfile/*`,
+  `backup/export.ts`, `backup/anonymize.ts`, `portfolio/service.ts` (hors port), `core/project-migration.ts`, les avis de
+  changement et la réplication vers un poste lecteur. Je n'ai pas cherché s'ils rendent une ligne d'accès à un lecteur.
+- **1a-D4 — ordre « validation avant décision » sur un projet qui existe sans être lu** : pendant une opération de service, un type
+  inconnu de la méthode, un élément source introuvable ou un projet archivé répondent avant la décision de service
+  (`VALIDATION` ou « Élément introuvable. »), alors qu'un projet inexistant rend maintenant le refus du projet fantôme. Demander la
+  décision de service en premier sur un projet présent refuserait à tort un droit limité à un type ou à une règle (cible sans type
+  ni valeurs) : non fait (règle « on ne fait que retirer, aucun droit ne change »). [P] à traiter avec la grille (n° 12). *(Session EQUIPE-DROITS 1a.)*
 
 ## Questions au propriétaire
 
@@ -267,3 +290,70 @@ gardée). *(Orchestrateur, moment A, D-274.)*
 ## Journal
 
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274), depuis le brouillon relu au niveau 3 ; étape 0 faite. *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **étape 1a, restitution de la session** (branche `claude/equipe-droits-1a`, depuis `15fd9b9be`). *(Session EQUIPE-DROITS 1a.)*
+  - **Machine** [V] : `node_modules` (320 entrées), Electron (`node_modules/electron/dist`), `build/one`, `build/access`,
+    `/usr/bin/bwrap` présents. Clone superficiel : `git fetch --deepen=2000 origin claude/orch-sauvegarde` fait, `990da057` lisible.
+    `check-overlaps --statique --chantier EQUIPE-DROITS` au début : « aucun chevauchement trouvé » (sortie 0).
+  - **UC** : UC-08, UC-36 (aucun dit « vérifié » : voir limites).
+  - **N° 13, fait** [V] :
+    - `src/core/access/history-module-rule.ts` (CH-262) : `ACCESS_LINE_ACTIONS`, `isAccessLine` (reconnu par l'action seule),
+      `accessLineReaderFor` ajouté au port existant (facultatif dans le type : une règle inscrite sans lui tombe sur le repli),
+      `CLOSED_ACCESS_LINE_READER` et `accessLineReaderOf` (repli fermé : aucune ligne d'accès rendue).
+    - `src/backend/modules/access/service.ts` (CH-262) : `managesAccessList` (propriétaire actif du projet, ou `access.assign` sur
+      l'espace ; sans trace) factorisé avec `assertSharingCaller`, dont le comportement ne change pas ; `accessLineReader`, seule
+      implémentation ; garde dans `filterHistoryEvents` à côté de celle des refus neutres, avant toutes les voies ; port inscrit
+      au constructeur. `history.list`, `lastKeptEvents` et `filterHistoryForAccount` en héritent.
+    - `src/backend/modules/backup/audit.ts` (CH-263) : `AccountJournal.shown` relit la règle par le port avant le `switch`.
+    - « Parle de lui » : `data.accountId` (attribution, retrait, refus) ; `data.from` ou `data.to` (changement de propriétaire).
+      La garde ne fait que retirer : la ligne gardée passe ensuite par les règles d'avant (motif neutre d'un refus compris).
+  - **N° 11, fait** [V] : `ProjectService.getForWrite` (`core/projects.ts`, fonction interne du noyau, pas une méthode d'API),
+    appelée par `items.create` (`items.ts`, `context(…, true)`), `links.create` (`links.ts`) et `proposals.create`
+    (`proposals.ts`) (CH-264). Projet introuvable pendant une opération de service : si le compte de l'opération ne lit pas tous
+    les projets (`projects.get` décidée à blanc sur l'espace), la décision de service de l'écriture est demandée sur la cible
+    « projet » — elle rend le refus du projet fantôme, déjà écrit par `authorizeServiceWrite` (non modifié) ; sinon « Projet
+    introuvable. ». Projet présent, mode individuel, appel hors opération de service : rien ne change.
+  - **Point 3** [V] : aucun rôle, aucun droit, aucune ligne du catalogue, aucune méthode d'API, aucune table, aucune dépendance.
+  - **Essais** (`tests/integration/equipe-droits-1a-historique.test.ts`, 4 ; `equipe-droits-1a-projet-fantome.test.ts`, 3) :
+    - **Rouge d'abord** (avant correction, `npx vitest run` des deux fichiers) : « 5 failed | 2 passed (7) » — Tom recevait
+      `access.assigned:Marc` et `access.assigned:Lib` ; Marc, après le transfert, recevait les 11 lignes ; Lib les 11 ; port
+      sans lecteur des lignes d'accès ; projet fantôme : `NOT_FOUND` « Projet introuvable. » au lieu du `FORBIDDEN` du projet non lu.
+      Les deux verts d'alors sont les témoins (mode individuel, compte qui liste tout).
+    - **Vert** : « Test Files 2 passed (2) ; Tests 7 passed (7) ».
+    - Couvert : Tom (Lecture) ne reçoit que `access.assigned:Tom` et `access.denied:Tom` (motif neutre), par `history.list`, par
+      `backup.auditQuery` et par le port de la dernière activité, et sa réponse est **exactement égale** avant et après l'accès
+      donné puis retiré à Ana, le refus d'Ana et le transfert « arrêt maladie » ; Marc reçoit les 7 lignes avant le transfert ;
+      après, Paul et l'administrateur les 11, Marc les 4 siennes (dont le changement de propriétaire, motif compris) ; le rôle
+      libre avec `access.projectShares` ne reçoit que la sienne ; le lecteur de tout l'espace aucune ; port retiré de la case :
+      plus aucune ligne d'accès au Journal, même au propriétaire.
+  - **Mutations**, une à la fois sur le commit `c87844f40`, remises par `git checkout`, **toutes tuées** [V] : a1 (garde retirée) 3
+    échecs ; a2 (sa propre ligne retirée) 3 ; a3 (`access.owner_changed` hors des actions visées : le motif reste) 3 ; a4 (Journal
+    non filtré) 3 ; a5 (décision de service non demandée) 1 ; a6 (raccourci « lit tout » non filtré) 1 ; a7 (prédicat réduit à
+    `access.projectShares`) 1 ; a8 (repli du port rendu ouvert) 1. [H] a3 est lue comme « le changement de propriétaire échappe à
+    la garde » : la ligne étant retirée entière à un lecteur, le motif ne peut rester qu'ainsi.
+  - **Rejeu de tous les essais vitest qui citent `access.denied`, `access.assigned`, `access.unassigned`, `access.owner_changed`**
+    (ou leurs genres `access_denial`, `access_assignment` ; 96 fichiers hors e2e, sans les deux miens) : « Test Files 2 failed | 94 passed
+    (96) ; Tests 2 failed | 1086 passed | 1 expected fail (1089) ». Les deux rouges sont ceux annoncés par la fiche, laissés
+    rouges (demande 1a-D1) :
+    1. `acces-historique-lecture.test.ts` (N-H1, l. 231) : Vp ne reçoit plus le refus de Xs (`xs` indéfini) — raison : refus
+       d'un autre compte retiré à qui ne lit pas la liste des accès ;
+    2. `coord-d268-relance5-historique.test.ts` (l. 135-137) : dernière activité de Bêta pour « Sans connecteurs » :
+       `project:created` au lieu de `access_assignment:access.assigned` — raison : l'attribution d'un autre compte n'est plus gardée.
+  - **Commandes** [V] : `npm run typecheck` sortie 0 ; `npm run lint:boundaries` « Frontières d'architecture : conformes. » ;
+    e2e et contrôle des chevauchements de fin : **en cours**, résultats à inscrire ici (rien n'est dit vérifié avant).
+  - **Limites** :
+    - **Un lecteur ne voit plus par aucun écran qui est propriétaire du projet** (à dire au propriétaire). L'auteur des
+      événements de création (« Marc » a créé Alpha) reste lisible : c'est le créateur, pas le propriétaire du moment.
+    - L'ancien propriétaire, en Lecture après le transfert, garde la ligne du changement de propriétaire **avec son motif** (elle
+      parle de lui) ; s'il n'a plus aucun accès, la règle d'avant ne la lui rendait pas.
+    - Un compte qui a `access.assign` sur l'espace sans `access.projectShares` au catalogue reçoit les lignes : c'est le contrôle
+      d'`assertSharingCaller`, repris tel quel.
+    - Voie « copie détenue » (`copyProjectHeld`, `copyItemHeld`) : la garde est placée avant elle, mais aucun essai ne monte un
+      poste en copie partielle — **non vérifié par un essai**.
+    - Le rôle libre refusé par `projectShares()` : son refus n'apparaît pas dans l'historique du projet (constaté, non changé).
+    - N° 11 : `phases.ts`, `baselines.ts`, `project-migration.ts` et les autres écritures de service par projet ne sont pas
+      corrigés (hors passage) ; un projet présent mais non lu peut encore se distinguer par une validation (demande 1a-D4) ; un
+      compte qui écrit sur tout l'espace sans lire les projets reçoit « Projet introuvable. » (n° 12, grille).
+    - Pour un lien, « le même refus » est celui de la décision de service sur la cible « projet » de Bêta (`checkServiceWrite`),
+      car `links.create` sur un projet non lu avec des éléments inconnus répond « Élément introuvable. » (1a-D4).
+    - Aucun essai sur le produit assemblé ni sur deux vrais postes : rien n'est « terminé » ; intégration et moment C à la coordination.
+  - **Décisions ouvertes** : aucune nouvelle règle métier ; demandes 1a-D1 à 1a-D4.
