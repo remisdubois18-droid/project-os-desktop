@@ -369,6 +369,42 @@ export interface BudgetOutlookInput {
 }
 
 const NONE = '__none__';
+/** Rangées « Par année » nées de la sous-étape 4c (D-269 à D-271) ; clés jamais égales à une année. */
+const UNALLOCATED = '__unallocated__';
+const UNKNOWN_YEAR = '__unknown_year__';
+
+/**
+ * Rangée « Par année » qui porte une ligne entière (B1.1, choix de la coordination, D-273) : son compte, son coût final estimé,
+ * ses restes, son écart, son commandé et son payé non datés et le reste de son prévu. Son année si elle n'en a qu'une ;
+ * « Année non connue » si elle en a plusieurs, ou si elle est sans date avec une répartition lisible ; « Sans année » sinon.
+ */
+export function budgetLineYearRow(l: Pick<BudgetLine, 'year' | 'endYear' | 'plannedByYear'>): { key: string; label: string; kind?: 'year' | 'unknown_year' } {
+  const year = l.year ?? null;
+  if (year !== null) return l.endYear != null && l.endYear > year ? { key: UNKNOWN_YEAR, label: 'Année non connue', kind: 'unknown_year' } : { key: String(year), label: String(year), kind: 'year' };
+  return (l.plannedByYear?.length ?? 0) > 0 ? { key: UNKNOWN_YEAR, label: 'Année non connue', kind: 'unknown_year' } : { key: NONE, label: 'Sans année' };
+}
+
+/** Écart d'une répartition supérieure au prévu (somme de la répartition − prévu, vide = 0) ; 0 sinon. */
+export function plannedSplitExcessOf(l: Pick<BudgetLine, 'planned' | 'plannedByYear' | 'plannedSplitIssue'>): number {
+  if (l.plannedSplitIssue !== 'over_planned') return 0;
+  let t = 0;
+  for (const e of l.plannedByYear ?? []) t = roundAmount(t + e.amount);
+  return roundAmount(t - (l.planned ?? 0));
+}
+
+/** Signal de la répartition d'une ligne, mêmes mots à l'écran et à l'export (CH-12) ; `null` sans signal. */
+export function plannedSplitSignal(l: Pick<BudgetLine, 'planned' | 'plannedByYear' | 'plannedSplitIssue'>, money: (n: number) => string): string | null {
+  if (l.plannedSplitIssue === 'unreadable') return 'Répartition illisible';
+  if (l.plannedSplitIssue === 'over_planned') return `Répartition supérieure au prévu de ${money(plannedSplitExcessOf(l))}`;
+  return null;
+}
+
+/** Années d'une ligne, telles qu'écrites à l'écran : « 2026 », « 2026–2027 », ou `null` sans date. */
+export function budgetLineYearsText(l: Pick<BudgetLine, 'year' | 'endYear'>): string | null {
+  const year = l.year ?? null;
+  if (year === null) return null;
+  return l.endYear != null && l.endYear > year ? `${year}–${l.endYear}` : String(year);
+}
 
 function sumOf(lines: BudgetLine[], key: 'forecast' | 'toCommit' | 'toPay' | 'forecastVariance', measurable: boolean): number | null {
   if (!measurable) return null;
@@ -400,11 +436,59 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     return { key, label, count: ls.length, totals: t, ...amounts(ls) };
   };
 
-  /* Par année : croissantes, puis « Sans année ». */
-  const years = [...new Set(counted.map((l) => l.year ?? null).filter((y): y is number => y !== null))].sort((a, b) => a - b);
-  const byYear = years.map((y) => group(String(y), String(y), counted.filter((l) => l.year === y)));
-  const undated = counted.filter((l) => (l.year ?? null) === null);
-  if (undated.length) byYear.push(group(NONE, 'Sans année', undated));
+  /*
+   * Par année (4c) : années croissantes, puis « Non réparti », « Année non connue », « Sans année ». Une ligne entière (compte,
+   * coût final estimé, restes, écart) est dans la rangée qui la porte (`budgetLineYearRow`) ; son prévu va aux années de sa
+   * répartition, en « Non réparti » pour le reste, et ce qui en reste (prévu sans répartition, prévu négatif, écart d'une
+   * répartition dépassée) dans la rangée qui la porte ; son commandé et son payé à leurs années (`committedByYear`,
+   * `actualByYear`), la part non datée dans la rangée qui la porte. Pour chaque colonne, la somme des rangées égale les totaux.
+   */
+  type YearRow = { key: string; label: string; kind?: BudgetOutlookGroup['kind']; lines: BudgetLine[]; t: BudgetAmounts };
+  const rows = new Map<string, YearRow>();
+  const rowOf = (r: { key: string; label: string; kind?: BudgetOutlookGroup['kind'] }): YearRow => {
+    let x = rows.get(r.key);
+    if (!x) rows.set(r.key, (x = { ...r, lines: [], t: { planned: 0, committed: 0, actual: 0 } }));
+    return x;
+  };
+  const yearRow = (y: number) => rowOf({ key: String(y), label: String(y), kind: 'year' });
+  for (const l of counted) {
+    const carrier = budgetLineYearRow(l);
+    const home = rowOf(carrier);
+    home.lines.push(l);
+    const own: BudgetAmounts = { planned: 0, committed: 0, actual: 0 };
+    p.addAmounts(own, l);
+    let placed = 0;
+    for (const e of l.plannedByYear ?? []) {
+      const r = yearRow(e.year);
+      r.t.planned = roundAmount(r.t.planned + e.amount);
+      placed = roundAmount(placed + e.amount);
+    }
+    if (l.plannedUnallocated != null) {
+      const r = rowOf({ key: UNALLOCATED, label: 'Non réparti', kind: 'unallocated' });
+      r.t.planned = roundAmount(r.t.planned + l.plannedUnallocated);
+      placed = roundAmount(placed + l.plannedUnallocated);
+    }
+    home.t.planned = roundAmount(home.t.planned + roundAmount(own.planned - placed));
+    for (const m of ['committed', 'actual'] as const) {
+      const parts = m === 'committed' ? l.committedByYear : l.actualByYear;
+      if (!parts) {
+        home.t[m] = roundAmount(home.t[m] + own[m]);
+        continue;
+      }
+      for (const e of parts) {
+        const r = e.year === null ? home : yearRow(e.year);
+        r.t[m] = roundAmount(r.t[m] + e.amount);
+      }
+      /* Pièces datées supérieures à la ligne (`datedOverLine`) : montrées à leurs années, l'écart retiré de la rangée qui la porte. */
+      let shown = 0;
+      for (const e of parts) shown = roundAmount(shown + e.amount);
+      if (shown !== own[m]) home.t[m] = roundAmount(home.t[m] + roundAmount(own[m] - shown));
+    }
+  }
+  const rank = (r: YearRow) => (r.kind === 'year' ? 0 : r.kind === 'unallocated' ? 1 : r.kind === 'unknown_year' ? 2 : 3);
+  const byYear: BudgetOutlookGroup[] = [...rows.values()]
+    .sort((a, b) => rank(a) - rank(b) || Number(a.key) - Number(b.key))
+    .map((r) => ({ key: r.key, label: r.label, count: r.lines.length, totals: r.t, ...amounts(r.lines), ...(r.kind ? { kind: r.kind } : {}) }));
 
   /* Par nature : options des champs de nature, puis clés inconnues, puis « Sans nature ». */
   const natureLabels = new Map<string, string>();
@@ -483,11 +567,20 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
         : [`Pour chaque ligne, prévu (vide = 0) − coût final estimé ; somme de ${base}`, ...(noPlanned ? [noPlannedText] : []), ...excl].join(' ; ') +
           ` = ${money(totals.variance)}${totals.variance < 0 ? ' (négatif : dépassement attendu)' : noPlanned ? '' : ' (marge attendue)'}.`,
   });
+  const splitUnreadable = counted.filter((l) => l.plannedSplitIssue === 'unreadable').length;
+  const splitOver = counted.filter((l) => l.plannedSplitIssue === 'over_planned').length;
   explanations.push({
     key: 'by_year',
     label: 'Ventilation par année',
     value: null,
-    text: 'Chaque ligne compte pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une dépense sur deux ans se saisit en deux lignes ; sans date : « Sans année ». La somme des années égale les totaux.',
+    text: [
+      'Chaque ligne compte pour l’année civile de sa date (champ désigné par la méthode, sinon date ou échéance du type) ; une ligne qui a une « Fin de la ligne » couvre les années de sa date à sa fin',
+      'son prévu va aux années de sa « Répartition prévue » (liste « année : montant »), le reste en « Non réparti », jamais partagé à parts égales ; sans répartition, le prévu d’une ligne d’une seule année reste dans son année et celui d’une ligne sur plusieurs années va en « Non réparti »',
+      'son commandé et son payé restent dans son année si elle n’en a qu’une, sinon en « Année non connue » ; le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures',
+      'sans date : « Sans année », ou les années de sa répartition si elle est lisible (commandé et payé en « Année non connue »)',
+      ...(splitUnreadable ? [`${plural(splitUnreadable, 'ligne à répartition illisible, non devinée', 'lignes à répartition illisible, non devinées')}`] : []),
+      ...(splitOver ? [`${plural(splitOver, 'ligne dont la répartition dépasse le prévu (écart dit sur la ligne)', 'lignes dont la répartition dépasse le prévu (écart dit sur chaque ligne)')}`] : []),
+    ].join(' ; ') + '. Pour chaque colonne, la somme des rangées égale les totaux.',
   });
   const natureConfigured = p.cfgs.some((c) => !!c.natureField);
   explanations.push({

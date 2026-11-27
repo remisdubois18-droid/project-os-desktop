@@ -21,6 +21,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatAmount, roundAmount } from './format';
 import { computeBudgetOutlook, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
+import { lineYearsOutlook } from './budget-years';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
 const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
@@ -119,6 +120,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         excluded: st?.category === 'cancelled',
         overruns,
         ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
+        // Sous-étape 4c-2 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` rangées à leurs années (aucune n'arrive encore, 4c-3).
+        ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
         ...(linked ? { linked: { committed: finite(linked.committed), actual: finite(linked.actual), sources: (linked.sources ?? []).map((x) => ({ itemId: x.itemId })) } } : {}),
       };
     })

@@ -29,7 +29,7 @@ import { formatDateFr } from '../domain/dates';
 import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
-import { paidOverrunAlertKind } from './budget-outlook';
+import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { formatAmount, roundAmount } from './format';
 
@@ -288,6 +288,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     blocks.push(group('Par état', 'État', s.byState));
 
     const showDate = hasLineDates(s);
+    // Sous-étape 4c-2 : « Fin de la ligne » seulement si une ligne en porte une ; signal de la répartition dans « Alerte » (mêmes mots qu'à l'écran).
+    const showEnd = showDate && s.lines.some((l) => l.endDate != null);
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
     const plain = (n: number) => `${formatAmount(n)} ${currency}`;
@@ -299,7 +301,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     };
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte'],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte'],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
@@ -307,11 +309,16 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(l.stateLabel),
         text(l.budgetCategoryLabel),
         ...(showDate ? [day(l.date), numeric(l.year)] : []),
+        ...(showEnd ? [day(l.endDate ?? null)] : []),
         ...(natures ? [text(l.natureLabel)] : []),
         ...lineCols.map((m) => money(l[m.key])),
         ...cols.map((c) => money(l[c.lineKey])),
         ...(o ? [text(estimateSourceLabel(l)), ...overrunCells(l)] : []),
-        text(l.excluded ? 'Exclue des totaux (annulée)' : l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null),
+        text(
+          l.excluded
+            ? 'Exclue des totaux (annulée)'
+            : [plannedSplitSignal(l, plain), l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null].filter((x) => x !== null).join(' ; ') || null,
+        ),
       ]),
     });
 
