@@ -1166,3 +1166,102 @@ fin), un seul vitest à la fois. Toutes tuées :
 
 **Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5 (deux relevés faits), TB-D8, TB-D9,
 TB-D10, TB-D11.
+
+### 2026-11-27 — relance 2 de TB-1 et TB-2 (D-273) : TB-D10, m-2, m-3
+
+**UC** : aucun UC clos (rien n'est branché, rien n'est exporté par `index.ts`). Pas de TB-3.
+
+**Base et machine** [résultat vérifié] — `git rev-parse HEAD origin/claude/orch-sauvegarde` au départ : `2d750b532` deux fois,
+branche `claude/tableau-blanc`, arbre propre ; la tête distante de la branche (`116cb98`) en est un ancêtre (`git merge-base
+--is-ancestor` : code 0), le push est une avance rapide. Script de l'environnement : `node_modules` présent (320 entrées, Node
+22.23.5) ; `node scripts/ensure-electron.mjs` → « Binaire d'Electron déjà prêt » ; `build/one` (`linux-x64`, `win32-x64`) et
+`build/access` (deux `.jar`) présents ; `bwrap --version` → « bubblewrap 0.9.0 ».
+
+**Fichiers** (tous attribués par la relance) — modifiés : `src/core/diagrams/whiteboard-svg.ts`,
+`tests/unit/tableau-blanc-r1-notes.test.ts`, cette fiche (journal) ; nouveau : `tests/unit/tableau-blanc-r2-notes.test.ts`.
+`git diff 2d750b5 --stat -- model.ts svg-writer.ts index.ts` : rien. Poussé en deux fois (code et essais : `bf3c1a8` ; ce journal).
+
+**Point 1 — TB-D10, dessin d'une note linéaire** [résultat vérifié]
+- Fait dans `whiteboard-svg.ts` : aide privée `chunkLongWords(line, L)`, appelée par `noteLines` avant `wrapLabel` — tout mot de
+  plus de `L` signes (`Array.from`, R4.2) devient des tronçons de `L` signes séparés par une espace, le dernier gardant le reste
+  (jamais de tronçon vide pour un mot de `kL` signes) ; une ligne sans mot long est rendue telle quelle. `L = max(4, ⌊maxChars⌋)`,
+  la largeur déjà calculée pour la borne de la relance 1. Aucune ligne de `svg-writer.ts` touchée.
+- **Choix de la session** [proposition appliquée, réversible] : le découpage est fait **avant** la troncature de la relance 1
+  (réduction des espaces, découpage, troncature à `(L + 1) × (maxLines + 1)` signes). Raison : la borne de la relance 1 reste
+  vraie telle qu'écrite (sa sonde exige toujours 620 signes exactement pour le cas `w: 20`) ; dans l'autre ordre, les espaces
+  ajoutées feraient dépasser la borne (774 signes). Le raisonnement de la relance 1 vaut pour tout texte passé à `wrapLabel`, donc
+  aussi pour le texte découpé ; le différentiel le garde.
+- Rouge d'abord, `npx vitest run tests/unit/tableau-blanc-r1-notes tests/unit/tableau-blanc-r2-notes` avant la correction :
+  « Test Files 1 failed | 1 passed (2) · Tests 10 failed | 43 passed (53) » ; les dix rouges sont ceux de la sonde, par exemple
+  « AssertionError: expected 1984 to be 15 » (cas de la relecture réduit à 20 notes), « expected 620 to be less than or equal to
+  4 », « expected 16 to be less than or equal to 15 », « expected [ 'abcdefghi' ] to deeply equal [ 'abcd efgh i' ] ». Les 43
+  verts d'avant sont le différentiel (l'ancien code est égal à lui-même) et les dessins écrits à la main (le dessin ne change
+  pas). Après : « Test Files 2 passed (2) · Tests 53 passed (53) ».
+- **Sonde** (`tableau-blanc-r2-notes`, `vi.mock` de `svg-writer` qui garde `wrapLabel` et relève texte et largeur de chaque
+  appel) : cas de la relecture réduit (20 notes de 2 000 « x », `w: 125`, `h: 2000`) : 20 appels, mot le plus long de 15 signes
+  exactement ; huit autres notes (cas `w: 20` de la relance 1, note basse, taille par défaut, plusieurs lignes, mots longs entre
+  mots courts, 2 000 signes hors du plan de base, mot de `L + 1`, `maxChars` non entier) : aucun mot au-delà de `L` ; texte reçu
+  écrit à la main (`abcdefghi` en `L = 4` → `abcd efgh i` ; mot de `2L` sans tronçon vide ; neuf « 😀 ») ; un mot de `L` signes
+  exactement n'est pas touché. La sonde ne vaut que pour un dessin fait de notes (R4.1, dit en tête de l'essai).
+- **Différentiel étendu** (`tableau-blanc-r1-notes`, même copie de l'ancienne `noteLines`) : dix cas nommés (cas `L = 15` de la
+  relecture, haute et basse ; mots de `L + 1`, `2L`, `2L + 1` ; deux cas hors du plan de base en `L = 15`, un en `L = 4` ;
+  `maxChars` non entier ; mots longs sur plusieurs lignes du texte) et un balayage sans hasard de **11 040 dessins** : chaque
+  largeur effective de 4 à 60 (vérifié par l'essai : les 57 valeurs sont atteintes), deux largeurs de note par `L` (trois pour
+  `L = 4`, dont 20), six hauteurs, seize textes bâtis sur `L` (mots de `L`, `L + 1`, `2L − 1`, `2L`, `2L + 1`, `3L`, `3L + 1`,
+  `5L + 3`, `40L + 7`, signes hors du plan de base) ; plus de 10 000 passent par le découpage (compté par l'essai). **Aucune
+  sortie ne diffère** : pas d'arrêt.
+- Dessins **écrits à la main** (R4.4, `tableau-blanc-r2-notes`) : mot de `2L + 1` signes en `L = 4` (`abcd`, `efgh`, `i`), en
+  `L = 15` (15, 15 et 1 signes), hors du plan de base, avec mot suivant ou précédent, et note trop basse (`abcd`, `efg…`).
+- Contrôle hors essai (script jetable dans le dossier de travail de la session, non rangé) : `whiteboardSvg` de la tête
+  `2d750b5` comparé à celui d'aujourd'hui sur 60 000 notes engendrées (dont 59 702 avec un mot de plus de `L` signes ; largeurs
+  et hauteurs de 20 à 2 000 ; `&`, `<`, signes hors du plan de base) : « différences 0 ». Et empreinte SHA-256 du SVG entier
+  identique avant et après pour les trois cas mesurés ci-dessous.
+- **Durées** (même script jetable, une passe, `whiteboardSvg` seul, sur cette machine) :
+
+  | cas | fichier | avant | après | SVG (inchangé) |
+  |---|---|---|---|---|
+  | relance 1 : 1 900 notes de 2 000 « x », `w: 20`, `h: 2000` | 3 937 290 octets | 2 776 ms | 539 ms | 9 201 825 octets |
+  | `L = 15` : 1 900 notes de 2 000 « x », `w: 125`, `h: 2000` | 3 939 190 octets | 6 438 ms | 535 ms | 11 778 225 octets |
+  | pire cas de taille (`worstCaseSvgWhiteboard`) | 4 194 292 octets | 5 545 ms | 725 ms | 34 795 616 octets |
+
+**Point 2 — m-2, durée de l'essai de taille** [résultat vérifié] — `npx vitest run tests/unit/tableau-blanc-r1-taille` :
+« Duration 5.91s » avec le `whiteboard-svg.ts` de `2d750b5` (remis par `git show`, puis `git checkout --`), **« Duration 1.50s »
+après le point 1** (« Tests 3 passed (3) » les deux fois). Sous 10 s : l'essai n'est ni réduit ni touché ; aucune demande (R4.3).
+
+**Point 3 — m-3** : commentaire de `WHITEBOARD_SVG_MAX_BYTES` (`whiteboard-svg.ts` l. 44-45), « 33,19 Mio » → « 33,18 Mio »
+(34 795 616 / 1 048 576 = 33,184).
+
+**Point 4 — TB-D11** : rien fait ici (reste ouverte, moments A de TB-3 et TB-6).
+
+**Mutations** [résultat vérifié] — une à la fois, par script, source rétablie après chacune (`git status --short` vide à la
+fin), commande `npx vitest run tests/unit/tableau-blanc-r1-notes tests/unit/tableau-blanc-r2-notes`. Toutes tuées :
+- R8 découpage retiré → « Test Files 1 failed | 1 passed (2) · Tests 10 failed | 43 passed (53) » : les dix essais de la sonde,
+  « expected 1984 to be 15 » ; le différentiel reste vert (voulu : le dessin est le même).
+- R9 tronçons de `L + 1` signes → « Test Files 2 failed (2) · Tests 29 failed | 24 passed (53) » : différentiel (« expected
+  [ 'xxxxxxxxxxxxxxx', 'x', …(121) ] to deeply equal [ 'xxxxxxxxxxxxxxx', …(122) ] », balayages des relances 1 et 2) et les
+  quatre dessins écrits à la main (mot de `2L + 1` signes).
+- R10 dernier tronçon perdu → « Test Files 2 failed (2) · Tests 15 failed | 38 passed (53) » : différentiel (« expected
+  [ '🧩🧩🧩🧩', '🧩🧩🧩🧩' ] to deeply equal [ '🧩🧩🧩🧩', '🧩🧩🧩🧩', '🧩' ] », « expected [ 'ab', 'ccccccccccccccc', 'de' ]
+  to deeply equal [ 'ab', 'ccccccccccccccc', 'c de' ] ») et les quatre dessins écrits à la main.
+
+**Vérifications finales** [résultat vérifié]
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. ».
+- `npx vitest run tests/unit/tableau-blanc-` : « Test Files 8 passed (8) · Tests 255 passed (255) » (3,2 s).
+- `npx vitest run tests/unit/schemas- tests/unit-web/schemas- tests/integration/schemas- tests/unit/tableau-blanc-
+  tests/unit/onglets-projet-garde` : « Test Files 30 passed (30) · Tests 522 passed (522) ».
+- `grep -n "Date.now\|performance.now" tests/unit/tableau-blanc-*.test.ts` : aucune ligne.
+- Non lancés : `npm test` en entier, `node scripts/build.mjs`, tout e2e, `npm run licenses` (aucune dépendance ajoutée, rien de
+  branché). **Aucune preuve sur le produit assemblé** : rien n'est branché.
+
+**Limites.**
+- « Sortie identique pour toute note admise » est **éprouvé, non démontré** : 11 040 dessins du balayage, les cas nommés, 60 000
+  notes hors essai et les 244 000 cas de la relecture, sans différence ; aucune preuve formelle n'est écrite.
+- Le temps est linéaire pour les notes seulement ; les autres formes passent leur libellé entier à `wrapLabel` (300 caractères
+  au plus). Les durées ci-dessus sont une passe sur une machine, sans répétition.
+- La sonde passe par `vi.mock` du module `svg-writer` : si TB-3 déplace `wrapLabel`, elle devient rouge (20 appels attendus), ce
+  qui est voulu.
+- Les essais comparent à une **copie** de l'ancienne `noteLines` (celle de TB-2) : elle ne suit pas `wrapLabel`, qu'elle appelle
+  tel quel.
+
+**Demandes** : aucune nouvelle. **Points ouverts** (aucune question nouvelle au propriétaire) : TB-D2, TB-D3, TB-D4, TB-D5,
+TB-D8, TB-D9, TB-D11 ; TB-D10 : remplie par cette relance, à constater par la coordination.
