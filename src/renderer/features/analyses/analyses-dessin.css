@@ -1,0 +1,5 @@
+/* ANALYSES-DESSIN — bascule et vues dessinées des analyses ; classes préfixées « analyses-dessin- ». */
+.analyses-dessin-toggles { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.analyses-dessin-toggle { display: inline-flex; gap: 4px; }
+.analyses-dessin-toggle .btn[aria-pressed="true"] { border-color: var(--accent, currentColor); font-weight: 650; }
+.analyses-dessin-toggles p { margin: 0; flex-basis: 100%; }
