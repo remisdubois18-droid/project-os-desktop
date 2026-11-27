@@ -50,7 +50,7 @@ const TABLES_FIGEES = [
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
-  'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
@@ -336,6 +336,32 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     created_at: DATE,
     updated_at: DATE,
   },
+  // BAO-21 étape 3 (D8, CH-242, D-274) : circuit de visa d'un document. Les colonnes `…_actor_id` et `reviewer_account_id` sont
+  // traitées comme identifiants de compte (`PERSON_ID_COLUMN`) ; `reviewer_name` comme nom de personne (`PERSON_NAME_TABLE_COLUMNS`).
+  doc_review_circuits: {
+    id: ID,
+    project_id: ID,
+    document_id: ID,
+    version_id: ID,
+    version: NOMBRE,
+    due_on: DATE,
+    state: ETAT,
+    created_at: DATE,
+    ended_at: DATE,
+    rev: REV,
+  },
+  doc_review_reviewers: {
+    id: ID,
+    circuit_id: ID,
+    project_id: ID,
+    position: NOMBRE,
+    verdict: ETAT,
+    reason: limite('motif d’un visa, texte libre : noms connus et adresses remplacés ; un nom inconnu de l’espace écrit dans le motif reste'),
+    change_cause: limite('cause d’un changement de visa, texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
+    source: limite('source d’un visa reçu (« courriel du 3 mars »), texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
+    inscribed: ETAT,
+    given_at: DATE,
+  },
   survey_responses: {
     id: ID,
     survey_id: ID,
@@ -520,6 +546,9 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
 
   it('classement attendu des colonnes des vagues D-258 et D-259 (lu dans l’aide)', () => {
     expect(treated('survey_responses', 'respondent_name')).toEqual(['nom de personne']);
+    expect(treated('doc_review_reviewers', 'reviewer_name')).toEqual(['nom de personne']);
+    expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
+    expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
     expect(treated('activity_seen', 'account_key')).toEqual(['identifiant de compte']);
     expect(treated('resources_rates', 'amount')).toEqual(['retirée de l’export anonymisé']);
