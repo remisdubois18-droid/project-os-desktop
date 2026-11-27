@@ -90,7 +90,8 @@ conditionnel, caractères de largeur nulle, étiquettes, non-caractères. Une ex
 refus qui nomme le caractère (par exemple « caractère interdit (U+00AD) ») et rien n’est affiché. Un panneau déjà publié
 pendant la séance est revérifié à chaque affichage : s’il ne respecte plus ces règles, il n’est plus montré. Les emoji
 composés (une famille, un drapeau, une touche) sont admis et affichés entiers, dans le panneau comme dans le nom de
-l’extension et le message de fin d’une exécution ; dans ce nom et ce message, un caractère invisible est remplacé par « ? ».
+l’extension et le message de fin d’une exécution ; dans ce nom et ce message, un caractère invisible est remplacé par « ? ». La même règle vaut pour ce que vous tapez ou collez dans
+un champ texte d’un panneau : une valeur qui porte un tel caractère est refusée avec le même motif.
 
 Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé dans l’« Activité de l’extension ».
 
