@@ -447,10 +447,9 @@ describe('4d, relance 1 — relectures bornées de l’historique (m4) et histor
     expect(x.asked).toBe(1);
     /* Rien de relu n'est entré dans l'historique gardé : les mêmes événements, lus sous Marie. */
     const after = x.store.state().past as Map<string, HistoryEvent[] | null> | undefined;
-    if (after) {
-      expect([...after.keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
-      expect(after.get('id-LB-3')).toBe(keptLb3);
-    }
+    expect(after).toBeDefined();
+    expect([...after!.keys()]).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-2']);
+    expect(after!.get('id-LB-3')).toBe(keptLb3);
     /* Puis l'avis de compte : tout est vidé, puis relu sous Paul (trois appels), sans erreur à la fin. */
     const switching = x.store.notices([notice('access_account', 'paul', 'access.account_selected')]);
     expect(x.store.state().past).toBeUndefined();
