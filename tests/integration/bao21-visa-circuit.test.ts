@@ -112,15 +112,16 @@ describe('circuit de visa : gestes, historique, gardes (équipe, un poste)', () 
     expect(events[0]!.data).toEqual({
       ref: w.doc.item.ref,
       title: 'Cahier des charges',
+      summary: 'Circuit de visa ouvert sur la version 1 : 3 relecteurs, visas souhaités pour le 12/03/2027',
       circuitId: circuit.id,
       version: 1,
       dueOn: '2027-03-12',
       reviewers: [{ accountId: w.lucie.id, name: 'Lucie' }, { accountId: w.marc.id, name: 'Marc' }, { accountId: null, name: 'Maître Durand' }],
     });
-    expect(events[1]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', circuitId: circuit.id, version: 1, reviewer: { accountId: w.lucie.id, name: 'Lucie' }, verdict: 'favorable_with_reserves', reason: 'Le chapitre 3 est à préciser', inscribed: false });
-    expect(events[2]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', circuitId: circuit.id, version: 1, reviewer: { accountId: w.marc.id, name: 'Marc' }, verdict: 'favorable', inscribed: false });
-    expect(events[3]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', circuitId: circuit.id, version: 1, reviewer: { accountId: null, name: 'Maître Durand' }, verdict: 'unfavorable', reason: 'Clause 4 refusée', inscribed: true, source: 'courriel du 3 mars' });
-    expect(events[4]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', circuitId: circuit.id, version: 1 });
+    expect(events[1]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', summary: 'Visa posé (version 1) : Favorable avec réserves — motif : Le chapitre 3 est à préciser', circuitId: circuit.id, version: 1, reviewer: { accountId: w.lucie.id, name: 'Lucie' }, verdict: 'favorable_with_reserves', reason: 'Le chapitre 3 est à préciser', inscribed: false });
+    expect(events[2]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', summary: 'Visa posé (version 1) : Favorable', circuitId: circuit.id, version: 1, reviewer: { accountId: w.marc.id, name: 'Marc' }, verdict: 'favorable', inscribed: false });
+    expect(events[3]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', summary: 'Visa reçu de Maître Durand inscrit (version 1) : Défavorable — motif : Clause 4 refusée — source : courriel du 3 mars', circuitId: circuit.id, version: 1, reviewer: { accountId: null, name: 'Maître Durand' }, verdict: 'unfavorable', reason: 'Clause 4 refusée', inscribed: true, source: 'courriel du 3 mars' });
+    expect(events[4]!.data).toEqual({ ref: w.doc.item.ref, title: 'Cahier des charges', summary: 'Circuit de visa clos (version 1)', circuitId: circuit.id, version: 1 });
     // Aucun identifiant d'un autre élément du projet dans les données d'un événement de visa.
     const others = q<{ id: string }>(w.app, 'SELECT id FROM items WHERE id <> ?', w.doc.item.id).map((r) => r.id);
     expect(others.length).toBeGreaterThanOrEqual(2);
@@ -228,6 +229,7 @@ describe('changer son visa (D-274) : tant que le circuit est ouvert, avec la cau
     expect(events[0]!.data).toEqual({
       ref: w.doc.item.ref,
       title: 'Cahier des charges',
+      summary: 'Visa changé (version 1) : Défavorable → Favorable — cause : Le budget a été ajouté en annexe',
       circuitId: circuit.id,
       version: 1,
       reviewer: { accountId: w.lucie.id, name: 'Lucie' },
