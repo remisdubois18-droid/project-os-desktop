@@ -1541,3 +1541,7 @@ Règles communes (vague D-268, 2026-11-23) :
 ### 2026-11-24 — coordination : chantier clos (D-268, second envoi)
 
 - Relances 1 à 5 relues au niveau 3, intégrées et vérifiées (vérification complète, D-268) ; fuites relevées closes pour la vague ; D23, Q2, D3, m3 et m4 renvoyés à « équipe et droits » (D-259) ; D25 (copie de `readsEachItem`) à reprendre. **Chantier clos** au registre et au README des chantiers. Ses essais (`tests/integration/coord-d268-*.test.ts`) passent en zone COORD : la relance 1 de l'étape 4a de BAO-8 aligne sous son passage CH-214 ceux qui rougissent pour la raison voulue (mots « commandé » et « payé », D-271). *(Orchestrateur, D-268.)*
+
+### 2026-11-27 — annonce de la coordination (P-6, D-274)
+
+- EQUIPE-DROITS, étape 1a, corrige la fuite des lignes d'accès de l'historique (CH-262) et la limite L2 (projet fantôme sur le chemin du noyau, CH-264). L'attente de la mutation 3 de `coord-d268-historique-module` change volontairement. *(Orchestrateur, moment A, D-274.)*

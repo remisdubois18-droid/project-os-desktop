@@ -1,0 +1,207 @@
+# EQUIPE-DROITS — Équipe et droits (fiche de chantier)
+
+> **Décisions du propriétaire (mot pour mot, `docs/DECISIONS.md`, D-274)**
+> - 2026-11-27, choix des chantiers : « Équipe et droits » fait partie des seize chantiers choisis (« lance tout ceux qui peut l'être en
+>   parallèle »).
+> - 2026-11-27, question 1 (les droits restent-ils simples ?) : « **Construire la grille fine** » — Aucun / Voir / Modifier / Valider, sujet
+>   par sujet.
+> - 2026-11-27, question 2 (qui vise les temps du chef de projet lui-même ?) : « **Un autre, par ex. Paul (Recommandé)** » — personne ne
+>   vise ses propres temps ; seul sur le projet, ses heures restent comptées et marquées « non visées ».
+> - D-267 (confirmée le 2026-11-23) : une fuite se corrige tout de suite, par le choix prudent (ne rien révéler), sans question et sans
+>   changer aucun rôle ni aucun droit.
+> *(Orchestrateur, moment A, D-274.)*
+
+Légende : **[D]** décision citée ; **[V]** vérifié dans l'arbre ; **[C]** choix de la coordination ; **[H]** hypothèse ; **[P]**
+proposition ; **[O]** point ouvert.
+
+- **Origine** : brouillon de la coordination (`b379be875`), relu au niveau 3 (« prêt avec corrections » : trop de questions, trois
+  chevauchements de registre, étapes 7 et 8 non lançables) ; toutes les corrections sont appliquées ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **UC** : UC-36 (comptes, rôles, droits), UC-08 (visibilité selon les droits), UC-42 (même espace depuis plusieurs postes), UC-18 (temps),
+  UC-03 (sauvegardes). Aucun UC n'est dit « vérifié » sans l'essai sur deux vrais postes (REV-EQ-5, `docs/STATUS.md`) ; UC-42 reste
+  « non vérifié ».
+- **État** : actif à partir de l'envoi des étapes 1a, 3a et G-0 (2026-11-27).
+- **Branche** : une branche par étape, nommée à l'étape (`claude/equipe-droits-1a`, `claude/equipe-droits-3a`, `claude/equipe-droits-g0`),
+  depuis la tête de `claude/orch-sauvegarde`.
+
+## Ce qui est déjà tranché (ne pas redemander)
+
+| Décision | Contenu utile ici |
+|---|---|
+| RC-2, RC-16 [D] | partage simple en place : Lecture, Modification, Propriétaire ; tout compte crée ses projets et gère qui y accède |
+| RC-17 [D] | seul le propriétaire (et l'administrateur) gère la liste des accès ; changement de propriétaire prévu, l'historique garde qui l'était |
+| RC-4, RC-21, RC-23 [D] | PMO ou DSI lisent tout ; N+1 en lecture seule sur les projets de son équipe |
+| D-31 [D] | tout compte actif crée un projet et en devient propriétaire |
+| UC08-SIMPLIFIER, REV-DR-8 [D] | « je bouche toutes les fuites », partout |
+| D-255 [D] | la liste des personnes est tenue aussi par les chefs de projet, y compris lier une personne à un compte |
+| D-260, D-261 [D] | Observateur : lecture seule ; Valideur : saisit ses propres temps |
+| D-264, D-265 [D] | duplication partielle refusée ; motif d'un refus de temps lu par la personne et le responsable seulement |
+| D-274 (1) [D] | **grille fine à construire** : la conception de la fiche UC08 (`docs/conception/propositions-2026-10-17/uc08-visibilite.md`, § 2.2 et § 3.8, v19.3) est la base, à recaler sur le code d'aujourd'hui (étape G-0) |
+| D-274 (2) [D] | personne ne vise ses propres temps (règle déjà appliquée par BAO-4) |
+
+**Appliqué sans question (choix prudents, à dire au propriétaire dans le compte rendu)** [C] *(Orchestrateur, moment A, D-274.)*
+- Absences : validées par l'administrateur ou le N+1, jamais par soi-même (RC-21, D-136) ; la question 3 du brouillon est retirée.
+- Sondages : un compte en Lecture ne répond pas lui-même dans le projet ; fichier de réponse ou recopie (`survey.answer` est une écriture du
+  projet) ; la question 5 du brouillon est retirée.
+- Migration annulée après un partage (question 4 du brouillon) : **non posée** ; la règle actuelle, la plus stricte (tout geste compte,
+  partage compris), est gardée ; elle reste au rang (b) des décisions ouvertes.
+- Historique : les lignes d'accès et le motif d'un changement de propriétaire ne sont plus montrés qu'à qui lit la liste des accès
+  (propriétaire, administrateur), et au compte dont la ligne parle (étape 1a).
+
+## Inventaire (33 points, nature et suite)
+
+L'inventaire du brouillon (`b379be875`) est repris tel quel, avec les reclassements de la relecture. Nature : **F** fuite (D-267) ; **R**
+règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique ; **=** déjà tranché. *(Orchestrateur, moment A, D-274.)*
+
+| N° | Point | Nature | Suite |
+|---|---|---|---|
+| 1 | qui lie une personne à un compte (trace) | = D-255 + T | étape 5 |
+| 2 | rôles « Valideur » existants non mis à jour | sans objet [H : aucun espace réel diffusé, D-59] | — |
+| 3 | qui est le chef de projet qui vise | = RC-16 (Modification vise) | — |
+| 4 | viseur qui lit tout ; périodes ; notes à une fusion | (a) grille ; (b)(c) T | grille ; BAO-4 |
+| 5 | visa de ses propres temps | = D-274 (2) | étape 5 |
+| 6 | compte lié à aucune personne : avertissement au viseur | T | étape 5 |
+| 7 | qui lit « dont N non visées » | = choix prudent appliqué | — |
+| 8 | report par un compte sans `links.delete` | grille | G2 |
+| 9 | `items.list` plus large que « Lire » (D23) | F | étape 1b (LST) |
+| 10 | migration annulable après un partage | règle gardée (stricte) | — |
+| 11 | écriture de service sur un projet inexistant : « introuvable » du noyau (COORD D3, L2) | F | **étape 1a** |
+| 12 | compte qui écrit partout sans rien lire (L3, L4) | grille (rôle « écrit sans lire » impossible) | G1a |
+| 13 | attributions et refus des autres comptes visibles dans l'historique, motif du changement de propriétaire compris | F | **étape 1a** |
+| 14 | cinq copies de la recette « lit chaque élément » | T (extension de `readsWholeProject`, pas un port de plus) | étape 2 |
+| 15 | refus inscrit par ligne lue sans historique (BAO-8) | T | étape 2 |
+| 16 | cartes des sauvegardes montrées sans le droit (SAV-8) | T | **étape 3a** |
+| 17 | sondage depuis un autre poste | retiré (B4) | — |
+| 18 | sécurité fine par domaine (SEC-3r) | grille | G1a |
+| 19 | grille Aucun / Voir / Modifier / Valider | D-274 (1) | **G-0**, puis G1a à G4b |
+| 20 | tranches UC08 FF, PW, G4a, RJ, REGEN-P, FIP-a/b, T1*, T2a/T2b | T et grille | après G-0 |
+| 21 | notes définitives de PIL-B (D-PIL-1) | grille | après G2 |
+| 22, 23 | assistants (publication, modules) | hors chantier (après la v1) | — |
+| 24 | marque de dépassement d'un lecteur partiel au portefeuille | T | étape 2 |
+| 25 | BAO-21 Q6 (« Pour vous » d'un lecteur partiel) | grille (lecteur par élément) | après G1b |
+| 26 | congés entre postes | conception d'abord (B3) ; hors des étapes de cette semaine | [O] |
+| 27 | mots des refus et des droits ; « + Action » proposé à un lecteur | T (« + Action » : 3a ; mots : 3b, après G-0) | 3a, 3b |
+| 28 | course des droits sur les onglets de « Membres » | T | **étape 3a** |
+| 29, 30, 31 | disque monté ; trace d'un courriel ; influence et intérêt, qui crée un sondage | déjà posés ou = RC-16 | — |
+| 32 | équipe complète (documents en équipe) | hors chantier | — |
+| 33 | deux vrais postes jamais essayés | vérification humaine du propriétaire | étape 9 |
+
+## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
+
+- Chantier inscrit au registre ; fonctions et passages nommés (CH-262 à CH-265). *(Orchestrateur, moment A, D-274.)*
+- **UC08** (chantier « actif » depuis le 2026-10-20, sans session) : passé à **« clos, repris par EQUIPE-DROITS »** ; sa fiche
+  reste la référence de conception. Les tranches LST, FIP-a, FIP-b, T1*, T2a, T2b, G0 à G4b, G1r-b passent à EQUIPE-DROITS, chacune à
+  son lancement, par son propre moment A. *(Orchestrateur, moment A, D-274.)*
+- **`UC03.boutons-absents`** (SAV, « prévu », « après le contrat de la grille ») : **transférée** à EQUIPE-DROITS, étape 3a. Choix de la
+  coordination : la carte suit la décision actuelle (`decisionFor`), qui suivra la grille quand G1b la branchera ; aucune attente
+  du contrat. Annonce P-6 au journal de SAV. *(Orchestrateur, moment A, D-274.)*
+- **`UC20.voir-tout-pilotage`** (PIL, intégré, « une seule fonction ») : reste à PIL ; l'étape 2 l'**étend** par un passage nommé à son
+  lancement, au lieu d'un port de plus (relecture, B2). *(Orchestrateur, moment A, D-274.)*
+- Zone `src/backend/modules/access/**` et `src/core/access/**` (IDENTITE, clos) : tenue par la coordination ; chaque étape reçoit un
+  passage borné. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 1a — deux fuites (n° 13 et n° 11), lancement (moment A, ORCH)
+
+- **Niveau 3, Fable 5.2** (droits et donnée personnelle : le motif d'un changement de propriétaire peut être une raison de santé,
+  RC-17). Branche `claude/equipe-droits-1a`. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **N° 13** : dans l'historique d'un projet (`filterHistoryEvents`, `src/backend/modules/access/service.ts`, l. 2809 à la tête de
+   lancement) et dans le Journal, les événements d'accès (attribution, retrait, changement de propriétaire **avec son motif**, refus non
+   neutres d'un autre compte) ne sont rendus qu'à un compte qui lit la liste des accès du projet (`access.projectShares`, sans trace :
+   décision à blanc) ; un autre lecteur ne les reçoit pas, **sauf la ligne qui parle de lui** (son propre accès, son propre refus).
+   Ni compte, ni « N lignes masquées » qui trahirait leur nombre.
+   - **CH-12** : une seule règle. Le Journal (`src/backend/modules/backup/audit.ts`, passage CH-263) appelle la même fonction du module
+     d'accès ; si les frontières l'interdisent, demande au coordinateur et arrêt de cette partie, jamais une copie.
+   - Le raccourci de `filterHistoryEvents` pour un compte qui lit tout l'espace (COORD D4 (a)) applique la même règle.
+2. **N° 11** (COORD D3, limite L2) : une écriture de service (connecteur, import, assistant) sur un projet inexistant rend **le même
+   refus, mot pour mot et de même code**, que sur un projet que le compte ne lit pas. Passage borné CH-264 sur le seul fichier de
+   `src/backend/modules/core/**` qui vérifie l'existence avant la décision (à nommer au journal avec sa ligne, au début de la session).
+3. Aucun rôle, aucun droit, aucune ligne du catalogue ne change ; aucune méthode, aucune table.
+
+**Fichiers** : `src/backend/modules/access/service.ts` (`filterHistoryEvents` et la règle nouvelle, passage CH-262),
+`src/backend/modules/backup/audit.ts` (appel de la règle, CH-263), un fichier de `src/backend/modules/core/**` (CH-264), essais
+`tests/integration/equipe-droits-1a-*.test.ts`, cette fiche. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : Marc propriétaire d'Alpha, Tom en Lecture, Ana à qui l'accès est donné puis retiré, puis changement de
+propriétaire de Marc à Paul avec le motif « arrêt maladie » : Tom ne reçoit aucune de ces lignes, ni dans `history.list` ni dans le
+Journal, et reçoit la sienne ; Marc et l'administrateur les reçoivent toutes ; réponse identique pour Tom avec ou sans ces événements
+(comparaison exacte). Projet fantôme : même code et même message que pour un projet non lu, sur les trois chemins de service.
+**Attente changée volontairement** : mutation 3 de `coord-d268-historique-module` (fiche COORD l. 989) — dite au journal avec l'ancienne et
+la nouvelle attente ; annonce P-6 au journal de COORD-FUITES-D268. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (a1) ligne d'accès rendue à un lecteur ; (a2) sa propre ligne retirée ; (a3) motif gardé ; (a4) Journal non filtré ;
+(a5) projet fantôme distinct ; (a6) raccourci « lit tout » non filtré. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+**Limite à dire au propriétaire** : après la correction, un lecteur ne voit plus par aucun écran qui est propriétaire du projet. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 3a — droits annoncés à l'écran, lancement (moment A, ORCH)
+
+- **Niveau 1, Opus 5.5, effort moyen** [C] : écran seulement, le serveur refuse déjà ; aucune méthode, aucun droit changé ; relecture de
+  niveau 3 au moment C. Branche `claude/equipe-droits-3a`. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Cartes des sauvegardes (SAV-8, n° 16)** : dans `src/renderer/features/backup/BackupPage.tsx` (cartes « Sauvegarder », « Restaurer »,
+   « Exporter », l. 487-527 à `b379be875`), une carte n'est montrée que si la décision de son droit est « oui » (`decisionFor`, sans trace,
+   comme la programmée, `common.tsx` l. 21-25) ; « Vérifier » reste toujours présente ; une phrase dit pourquoi une carte manque.
+2. **Course des onglets « Membres » (n° 28 ; décisions ouvertes (b) 16)** : un écran monté derrière un droit lu par son parent n'appelle
+   rien tant que le compte change ; aucun refus inscrit pour un compte qui n'a rien tenté.
+3. **« + Action » proposé à un compte en lecture (n° 27, première moitié)** : les boutons de création d'un élément ne sont pas montrés quand
+   `decisionFor('items.create', …)` n'est pas « oui » ; à « partiel », le bouton reste et le refus éventuel est dit sans nom de méthode.
+   Les fichiers exacts sont nommés au journal au début de la session ; un fichier d'un chantier actif = demande au coordinateur.
+4. Les mots des droits (« (items.create) », « accordée(s) », « dérogation tracée ») ne sont **pas** touchés : étape 3b, après G-0.
+
+**Fichiers** : `src/renderer/features/backup/BackupPage.tsx`, `common.tsx` (CH-265, zone SAV), `src/renderer/features/access/**` (onglets
+de « Membres » seulement), les boutons « + Action » nommés au journal, essais `tests/unit-web/equipe-droits-3a-*`,
+`tests/e2e/equipe-droits-3a-*.spec.ts`, cette fiche. Jamais `src/backend/**`, `src/core/access/**`, les contrats. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (b1) carte montrée sans le droit ; (b2) « Vérifier » cachée ; (b3) bouton montré à un lecteur ; (b4) refus inscrit pendant
+la course. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+## Étape G-0 — conception recalée de la grille fine (moment A de la grille)
+
+- **Niveau 3, Fable 5.2** (droits). **Aucun code** : un document de conception et un texte de contrat prêt à écrire. Branche
+  `claude/equipe-droits-g0`. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. Relire la conception de la grille de la fiche UC08 (§ 2.2, § 2.4, § 3.8, § 3.11, § 3.12 ; v19.3, octobre) et la **recaler sur la tête
+   de lancement** : ce qui existe déjà (LIRE, HIST, BLANC, PIL-V, partage simple RC-16, rôles et préréglages de `presets.ts`, modules
+   ajoutés depuis : temps, budget, achats, changements, analyses, sondages, visa d'un document…), ce qui a changé de place, ce qui
+   n'a plus d'objet. Chaque constat avec fichier et ligne.
+2. Écrire le **texte exact du contrat G0** (`src/core/contracts/api/access.ts`, `src/backend/modules/types.ts`) : types de la grille,
+   règle « le concerne », méthodes déclarées qui répondent `UNSUPPORTED` ; vérifié par `tsc` sur une copie jetable hors dépôt.
+3. La **liste des lignes de la grille** (sujets) recalée sur les modules d'aujourd'hui, avec, pour chacune, les méthodes du catalogue
+   qu'elle couvre ; les cas que la grille ne fait pas en v1 (§ 2.2.7) ; ce que deviennent les rôles et préréglages existants (G3).
+4. Le **découpage** G1a à G4b, T1*, T2a/T2b, LST, FIP-a/b recalé, avec leurs fichiers, leurs files sur `access/service.ts` et
+   `catalog.ts`, leurs essais et leurs préalables ; un **chiffrage refait** (heures d'agent, « au moins »).
+5. Les **questions au propriétaire** que la grille soulève vraiment (règles métier nouvelles seulement), chacune avec un exemple simple et
+   une recommandation ; les cas rares tranchés au plus prudent et dits.
+
+**Fichiers** : `docs/conception/grille-droits-2026-11-27.md` (nouveau), cette fiche (journal). Lecture de tout le reste. Jamais un fichier
+de `src/`. *(Orchestrateur, moment A, D-274.)*
+
+**Suite** : relecture indépendante de niveau 3 ; commit du contrat G0 par la coordination (un seul titulaire) ; questions posées en
+une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
+
+## Étapes suivantes (non lancées)
+
+| Étape | Contenu | Préalables |
+|---|---|---|
+| 1b | LST reconstruite sur la tête (n° 9 ; 14 fichiers, environ 1 600 lignes à refaire) | 1a intégrée (même fichier) ; G-0 relue (LST suit le découpage recalé) |
+| 2 | extension de `readsWholeProject` (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
+| 3b | mots des droits | G-0 relue |
+| 5 | avertissement au viseur sans personne liée (n° 6), trace du lien personne-compte (n° 1) | BAO-4 étape 3 intégrée ; titulaire BAO-4 |
+| G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
+| 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |
+
+## Demandes au coordinateur
+
+(aucune)
+
+## Questions au propriétaire
+
+Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
+gardée). *(Orchestrateur, moment A, D-274.)*
+
+## Journal
+
+- 2026-11-27 — fiche créée par la coordination (moment A, D-274), depuis le brouillon relu au niveau 3 ; étape 0 faite. *(Orchestrateur, moment A, D-274.)*
