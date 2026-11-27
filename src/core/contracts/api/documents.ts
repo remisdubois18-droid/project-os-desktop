@@ -31,8 +31,12 @@ import { documentsExportsParams, type DocumentsExportsResults } from './document
  * Source d'une valeur simple, sous forme de chemin :
  * - `project.name`, `project.code`, `project.description`, `project.method`, `project.fields.<clé>` ;
  * - `doc.ref`, `doc.title`, `doc.state`, `doc.fields.<clé>` (l'objet document lui-même) ;
- * - `generation.date`, `generation.author`, `generation.version`.
- * Colonne d'une liste : `ref`, `title`, `state`, `fields.<clé>` (champ du type listé).
+ * - `generation.date`, `generation.author`, `generation.version` ;
+ * - données dérivées (BAO-13 étape 2, D-274) : `phases.current`, `phases.milestone` (étape en cours et son jalon de sortie),
+ *   `stats.overdue`, `stats.done`, `stats.open` (nombres d'éléments vivants), `budget.totals` (totaux du budget, repris
+ *   seulement pour un compte qui lit tout le budget du projet ; sinon rien).
+ * Colonne d'une liste : `ref`, `title`, `state`, `fields.<clé>` (champ du type listé) ; liste des étapes (`@etapes`) :
+ * `label`, `status`, `milestone`, `plannedEnd`, `exitedAt`.
  */
 export type SourcePath = string;
 
@@ -57,7 +61,10 @@ export interface ListColumnBinding {
 export interface ListBinding {
   slot: string;
   kind: 'list';
-  /** Type d'objet listé (clé dans la méthode). */
+  /**
+   * Type d'objet listé (clé dans la méthode), ou liste réservée `@etapes` (« Étapes du projet », BAO-13 étape 2 : une ligne
+   * par étape de la méthode ; `@` est impossible dans une clé de type).
+   */
   typeKey: string;
   /** Libellé du type au moment de la correspondance. */
   label: string;

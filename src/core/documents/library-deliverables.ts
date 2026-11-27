@@ -8,6 +8,13 @@
  *
  * Emplacements du procès-verbal (contrat avec la recette) : `decision`, `reserves`, `signataires`, `date_decision` sont
  * saisis par une personne ; sans correspondance, la génération les signale comme valeurs absentes, jamais préremplis.
+ * Version 2 (BAO-13 étape 2, demande de BAO-14) : liste `reserves_campagne` (colonnes `ref`, `titre`, `statut`) ; les autres
+ * emplacements gardent leur nom et leur sens.
+ *
+ * Bilan, version 2 (BAO-13 étape 2, D-274) : liste `etapes` (étapes du projet : `etape`, `statut`, `jalon`, `fin_prevue`,
+ * `validee_le`), étape en cours (`etape_actuelle`) et son jalon (`jalon_a_franchir`), nombres d'éléments (`en_retard`,
+ * `termines`, `ouverts`) et totaux du budget (`totaux_du_budget`, un paragraphe seul : vide quand le compte qui génère ne lit
+ * pas tout le budget, sans intitulé de section). Les copies déjà ajoutées gardent la version 1.
  */
 import type { LibraryTemplate } from './library';
 
@@ -17,6 +24,13 @@ const ELEMENT_COLUMNS = [
   { header: 'Responsable', column: 'responsable' },
   { header: 'Échéance', column: 'echeance' },
   { header: 'Statut', column: 'statut' },
+];
+const PHASE_COLUMNS = [
+  { header: 'Étape', column: 'etape' },
+  { header: 'Statut', column: 'statut' },
+  { header: 'Jalon de sortie', column: 'jalon' },
+  { header: 'Fin prévue', column: 'fin_prevue' },
+  { header: 'Validée le', column: 'validee_le' },
 ];
 const SHORT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
@@ -90,7 +104,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
   },
   {
     key: 'generique.pv_recette',
-    version: 1,
+    version: 2,
     name: 'Procès-verbal de recette (modèle générique)',
     description: 'Procès-verbal : objet et version recettée, période, participants, vérifications, réserves, décision à compléter par une personne, visas.',
     blocks: [
@@ -103,6 +117,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       { kind: 'table', list: 'verifications', columns: SHORT_COLUMNS },
       { kind: 'heading', text: 'Réserves' },
       { kind: 'text', text: '{{reserves}}' },
+      { kind: 'table', list: 'reserves_campagne', columns: SHORT_COLUMNS },
       { kind: 'heading', text: 'Décision' },
       { kind: 'text', text: 'À compléter par une personne habilitée. Formulations possibles : « prononcée », « prononcée avec réserves », « refusée ».' },
       { kind: 'field', label: 'Décision', text: '{{decision}}' },
@@ -116,9 +131,9 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
   },
   {
     key: 'generique.bilan_projet',
-    version: 1,
+    version: 2,
     name: 'Bilan de projet (modèle générique)',
-    description: 'Bilan : objectifs, livrables, écarts, décisions, risques rencontrés, enseignements, suites. Préremplissable avec la fiche projet et les listes d’éléments.',
+    description: 'Bilan : objectifs, étapes et jalons, livrables, nombres d’éléments, écarts, totaux du budget, décisions, risques rencontrés, enseignements, suites. Préremplissable avec la fiche projet, les étapes et les listes d’éléments.',
     blocks: [
       { kind: 'title', text: 'Bilan de projet — {{nom}}' },
       { kind: 'field', label: 'Code', text: '{{code}}' },
@@ -126,14 +141,22 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       { kind: 'field', label: 'Date', text: '{{date}}' },
       { kind: 'heading', text: 'Rappel des objectifs' },
       { kind: 'text', text: '{{objectifs}}' },
+      { kind: 'heading', text: 'Étapes et jalons' },
+      { kind: 'table', list: 'etapes', columns: PHASE_COLUMNS },
+      { kind: 'field', label: 'Étape actuelle', text: '{{etape_actuelle}}' },
+      { kind: 'field', label: 'Jalon à franchir', text: '{{jalon_a_franchir}}' },
       { kind: 'heading', text: 'Ce qui a été livré' },
       { kind: 'text', text: '{{livre}}' },
       { kind: 'table', list: 'elements_termines', columns: ELEMENT_COLUMNS },
       { kind: 'heading', text: 'Ce qui reste ouvert' },
       { kind: 'table', list: 'elements_ouverts', columns: ELEMENT_COLUMNS },
+      { kind: 'field', label: 'Éléments en retard', text: '{{en_retard}}' },
+      { kind: 'field', label: 'Éléments terminés', text: '{{termines}}' },
+      { kind: 'field', label: 'Éléments ouverts', text: '{{ouverts}}' },
       { kind: 'heading', text: 'Écarts' },
       { kind: 'field', label: 'Délais', text: '{{ecarts_delais}}' },
       { kind: 'field', label: 'Coûts', text: '{{ecarts_couts}}' },
+      { kind: 'text', text: '{{totaux_du_budget}}' },
       { kind: 'field', label: 'Périmètre', text: '{{ecarts_perimetre}}' },
       { kind: 'heading', text: 'Décisions' },
       { kind: 'table', list: 'decisions', columns: SHORT_COLUMNS },
