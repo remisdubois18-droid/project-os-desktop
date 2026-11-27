@@ -66,55 +66,160 @@ export function isBlankText(value: string): boolean {
  * U+1F3FF) entre le premier pictogramme et lui ; U+FE0E et U+FE0F ne sont admis que juste après un pictogramme.
  * Suites d'emoji bien formées (UTS #51 ; D-267, réponse 5 : « touches et tous les drapeaux ou autres emoji », lecture 5
  * d'ORCH) : touche `[0-9#*]` U+FE0F U+20E3 (U+FE0F n'y est admis que suivi de U+20E3) ; drapeau de subdivision U+1F3F4,
- * 3 à 6 étiquettes (U+E0061 à U+E007A, U+E0030 à U+E0039), U+E007F ; paires d'indicateurs régionaux et modificateurs de
- * teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, moins de 3 ou plus de 6, sans U+E007F)
- * reste refusée. U+200C et les autres sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16,
- * relance D-267, D12.
+ * 3 à 6 étiquettes, U+E007F : une région de deux lettres (deux premières étiquettes, U+E0061 à U+E007A), puis une à quatre
+ * étiquettes de lettres ou de chiffres (U+E0030 à U+E0039) (réserve m2, D-274) ; paires d'indicateurs régionaux et
+ * modificateurs de teinte, visibles, admis d'office. Toute autre étiquette (seule, après un autre caractère, moins de 3 ou
+ * plus de 6, région qui n'est pas de deux lettres, sans U+E007F) reste refusée comme ignorable. U+200C et les autres
+ * sélecteurs de variante restent refusés partout. Copies encore locales, à migrer une par une : fiche BAO-16, section
+ * « Migration des copies de la liste des caractères invisibles » (D-274).
  */
-export function hasInvisibleChar(value: string, options: { tab?: boolean; lineBreaks?: boolean } = {}): boolean {
-  const chars = Array.from(value);
-  const at = (k: number): string => chars[k] ?? '';
-  for (let i = 0; i < chars.length; i++) {
-    const c = at(i);
-    if (c === '\t') {
-      if (options.tab === true) continue;
-      return true;
-    }
-    if (c === '\n' || c === '\r') {
-      if (options.lineBreaks === true) continue;
-      return true;
-    }
-    if (c === '\u200d') {
-      let before = i - 1;
-      if (EMOJI_MARK.test(at(before))) before--;
-      if (PICTOGRAPH.test(at(before)) && PICTOGRAPH.test(at(i + 1))) continue;
-      return true;
-    }
-    if (c === '\ufe0e' || c === '\ufe0f') {
-      if (PICTOGRAPH.test(at(i - 1))) continue;
-      if (c === '\ufe0f' && KEYCAP_BASE.test(at(i - 1)) && at(i + 1) === '\u20e3') continue;
-      return true;
-    }
-    if (c === '\u{1f3f4}') {
-      let end = i + 1;
-      while (FLAG_TAG.test(at(end))) end++;
-      const tags = end - i - 1;
-      if (tags >= 3 && tags <= MAX_FLAG_TAGS && at(end) === '\u{e007f}') i = end;
-      continue;
-    }
-    if (INVISIBLE_CHAR.test(c)) return true;
-  }
-  return false;
+export function hasInvisibleChar(value: string, options: InvisibleCharOptions = {}): boolean {
+  let found = false;
+  scanInvisibleChars(value, options, () => {
+    found = true;
+    return true;
+  });
+  return found;
 }
 
-/** Familles refusées de `hasInvisibleChar`, testées sur un seul point de code (une moitié isolée en est un pour `Array.from`). */
+/** Options communes des aides des caractères invisibles : tabulation, sauts de ligne U+000A et U+000D permis. */
+export interface InvisibleCharOptions {
+  tab?: boolean;
+  lineBreaks?: boolean;
+}
+
+/**
+ * Premier point de code que `hasInvisibleChar` refuse (jugé dans son contexte), ou `null` s'il n'y en a aucun. Pour un
+ * message qui nomme le caractère (`U+XXXX`) : une étiquette ou un emoji hors du plan de base est rendu entier.
+ */
+export function firstInvisibleChar(value: string, options: InvisibleCharOptions = {}): string | null {
+  let first: string | null = null;
+  scanInvisibleChars(value, options, (start, end) => {
+    first = value.slice(start, end);
+    return true;
+  });
+  return first;
+}
+
+/**
+ * Texte sans les caractères que `hasInvisibleChar` refuse : chaque point de code refusé, **jugé dans le texte d'origine**,
+ * est remplacé par `replacement` (vide par défaut ; `'?'` pour montrer la place d'un signe retiré). Les suites d'emoji
+ * bien formées sont gardées entières. Rend `value` tel quel s'il n'y a rien à retirer. Avec un `replacement` visible :
+ * `hasInvisibleChar(stripInvisibleChars(x)) === false` et l'aide est idempotente. Le nom `withoutInvisibleChars` est déjà
+ * pris par la règle des noms de fichiers (`src/core/contracts/capture.ts`), qui n'est pas celle-ci.
+ */
+export function stripInvisibleChars(value: string, options: InvisibleCharOptions & { replacement?: string } = {}): string {
+  const replacement = options.replacement ?? '';
+  const parts: string[] = [];
+  let kept = 0;
+  scanInvisibleChars(value, options, (start, end) => {
+    parts.push(value.slice(kept, start), replacement);
+    kept = end;
+    return false;
+  });
+  if (parts.length === 0) return value;
+  parts.push(value.slice(kept));
+  return parts.join('');
+}
+
+/**
+ * Contrôles C0, DEL, C1, U+2028 et U+2029 (sauts de ligne compris), sans drapeau : la famille « contrôles » de
+ * `hasInvisibleChar`, seule. Reprise telle quelle de `board-print.ts` (même `source`, mêmes drapeaux), qui la réexporte.
+ */
+export const CONTROL_CHARS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]');
+
+/**
+ * Parcours unique des trois aides (CH-12) : appelle `reject(start, end)` pour chaque point de code refusé (indices UTF-16
+ * dans `value`), dans l'ordre ; s'arrête si `reject` rend vrai. Seuls les points de code « suspects » (`SUSPECT`) sont
+ * jugés, d'un saut d'expression à l'autre : un texte sans suspect est parcouru une fois, sans `Array.from` (coût linéaire).
+ * Un suspect est jugé d'après ses voisins **dans `value`**, jamais dans un texte déjà nettoyé.
+ */
+function scanInvisibleChars(value: string, options: InvisibleCharOptions, reject: (start: number, end: number) => boolean): void {
+  const suspect = new RegExp(SUSPECT.source, 'gu');
+  let m: RegExpExecArray | null;
+  while ((m = suspect.exec(value)) !== null) {
+    const c = m[0];
+    const start = m.index;
+    const end = start + c.length;
+    if (c === '\u{1f3f4}') {
+      const flagEnd = subdivisionFlagEnd(value, end);
+      if (flagEnd !== null) suspect.lastIndex = flagEnd;
+      continue;
+    }
+    if (!isRejectedAt(value, c, start, end, options)) continue;
+    if (reject(start, end)) return;
+  }
+}
+
+/** Jugement d'un point de code suspect `c`, placé en `[start, end)` dans `value`. */
+function isRejectedAt(value: string, c: string, start: number, end: number, options: InvisibleCharOptions): boolean {
+  if (c === '\t') return options.tab !== true;
+  if (c === '\n' || c === '\r') return options.lineBreaks !== true;
+  if (c === '\u200d') {
+    let before = codePointBefore(value, start);
+    if (EMOJI_MARK.test(before)) before = codePointBefore(value, start - before.length);
+    return !(PICTOGRAPH.test(before) && PICTOGRAPH.test(codePointAt(value, end)));
+  }
+  if (c === '\ufe0e' || c === '\ufe0f') {
+    const before = codePointBefore(value, start);
+    if (PICTOGRAPH.test(before)) return false;
+    return !(c === '\ufe0f' && KEYCAP_BASE.test(before) && codePointAt(value, end) === '\u20e3');
+  }
+  return INVISIBLE_CHAR.test(c);
+}
+
+/**
+ * Fin (indice UTF-16 après U+E007F) du drapeau de subdivision dont U+1F3F4 finit en `from`, ou `null` si les étiquettes qui
+ * suivent n'en font pas un : 3 à 6 étiquettes, les deux premières des lettres (`FLAG_REGION`), les autres des lettres ou
+ * des chiffres (`FLAG_TAG`), puis U+E007F. Un faux drapeau n'est pas sauté : ses étiquettes sont jugées une à une (refusées).
+ */
+function subdivisionFlagEnd(value: string, from: number): number | null {
+  let i = from;
+  let tags = 0;
+  for (let tag = codePointAt(value, i); FLAG_TAG.test(tag); tag = codePointAt(value, i)) {
+    if (tags < 2 && !FLAG_REGION.test(tag)) return null;
+    tags++;
+    i += tag.length;
+  }
+  if (tags < 3 || tags > MAX_FLAG_TAGS || codePointAt(value, i) !== '\u{e007f}') return null;
+  return i + 2;
+}
+
+/** Point de code qui commence en `i` dans `value` (`''` hors du texte) ; une moitié isolée en est un. */
+function codePointAt(value: string, i: number): string {
+  const cp = value.codePointAt(i);
+  return cp === undefined ? '' : String.fromCodePoint(cp);
+}
+
+/** Point de code qui finit juste avant `i` dans `value` (`''` au début) ; une moitié isolée en est un. */
+function codePointBefore(value: string, i: number): string {
+  if (i <= 0) return '';
+  const low = value.charCodeAt(i - 1);
+  if (low >= 0xdc00 && low <= 0xdfff && i >= 2) {
+    const high = value.charCodeAt(i - 2);
+    if (high >= 0xd800 && high <= 0xdbff) return value.slice(i - 2, i);
+  }
+  return value.slice(i - 1, i);
+}
+
+/** Familles refusées de `hasInvisibleChar`, testées sur un seul point de code (une moitié isolée en est un). */
 const INVISIBLE_CHAR = /^(?:[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}]|[\ud800-\udfff])$/u;
+/**
+ * Sortie rapide (R4) : une seule expression réunit tout ce qui peut être refusé (familles d'`INVISIBLE_CHAR`, dont U+200D,
+ * U+FE0E, U+FE0F et les étiquettes, ignorables) et ce qui ouvre une suite d'emoji à juger (U+20E3, U+1F3F4).
+ */
+const SUSPECT = /[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\u200d\ufe0e\ufe0f\u20e3\u{1f3f4}\u{e0000}-\u{e007f}]|[\ud800-\udfff]/u;
 const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
 /** Ce qui peut séparer un pictogramme du ZWJ qui le suit : sélecteur de variante U+FE0E, U+FE0F, modificateur de teinte. */
 const EMOJI_MARK = /^[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]$/u;
-/** Base d'une touche (`1️⃣`) : U+FE0F n'y est admis que suivi de U+20E3. */
+/** Base d'une touche (`1` U+FE0F U+20E3) : U+FE0F n'y est admis que suivi de U+20E3. */
 const KEYCAP_BASE = /^[0-9#*]$/;
 /** Étiquettes d'un drapeau de subdivision (UTS #51) : lettres minuscules U+E0061 à U+E007A, chiffres U+E0030 à U+E0039. */
 const FLAG_TAG = /^[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]$/u;
+/**
+ * Région d'un drapeau de subdivision (deux premières étiquettes) : lettres seulement (réserve m2, D-274). Hypothèse : aucune
+ * subdivision valide du CLDR n'a une région chiffrée ; à revoir si le CLDR en publie une.
+ */
+const FLAG_REGION = /^[\u{e0061}-\u{e007a}]$/u;
 /** Borne des étiquettes d'un drapeau (`gbsct` en a 5) : limite le texte qu'on peut y cacher. */
 const MAX_FLAG_TAGS = 6;

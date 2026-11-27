@@ -1377,3 +1377,7 @@ après chaque passage (`git status --short` vide). Sortie réelle :
 ### 2026-11-27 — annonce P-6 de la coordination (D-274, BAO-16 lot 0 du nettoyage des textes)
 
 `src/core/domain/text.ts` reçoit des aides nouvelles (`stripInvisibleChars`, `firstInvisibleChar`, `CONTROL_CHARS`) et la correction du faux drapeau ; `isBlankText`, importée par `minutes-text.ts`, n'est pas touchée. *(Orchestrateur, moment A, D-274.)*
+
+- 2026-11-27 — **session BAO-16, lot 0 (D-274, CH-243), commit `9bd27045b` sur `claude/bao-16-exports`** : confirmation de
+  l'annonce ci-dessus. Les lignes 1 à 53 de `src/core/domain/text.ts` (dont `isBlankText`) sont identiques à celles d'avant le
+  lot (`diff` vide) ; `tests/unit/sondages-compte-rendu.test.ts` rejoué : « Tests 121 passed (121) ». *(Session BAO-16, lot 0.)*
