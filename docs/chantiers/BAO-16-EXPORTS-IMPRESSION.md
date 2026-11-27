@@ -2253,6 +2253,19 @@ valeur reçue est gardée telle quelle. *(Orchestrateur, moment A, D-274.)*
 - **Essais** : `f3-noyau-offre` l. 121 reste vert ; rouges d'abord, `'Pour la­recette'` et `'ab cd'` refusés, famille
   admise. **Mutation** : `lineBreaks: true` (`ab\ncd`, rouge). Rejeu : `f3*`, `sm14-*`, `sm20-*`. *(Orchestrateur, moment A, D-274.)*
 
+### Lots A, B puis E — lancement (moment A, ORCH)
+
+- **Une session, dans l'ordre A, puis B, puis E**, un commit par lot (consignes ci-dessus, relues au moment A de D-274) ; le lot G,
+  fini, est en relecture : fichiers disjoints, aucun ordre à attendre. **Niveau 1 : Opus 5.5, effort moyen** (R16 : niveau 1 au moins).
+  Raison : règles de texte déjà décidées (D-267 réponse 1, Q2) ; aucun droit. Branche `claude/bao-16-nettoyage-abe`, partie de `3147df9d7`.
+  CH-247 (A), CH-248 (B), CH-249 (E). *(Orchestrateur, moment A, D-274.)*
+- **Au début** : `check-overlaps --statique --chantier BAO-16` ; relever chaque numéro de ligne des consignes sur la tête (les fichiers ont
+  pu bouger depuis le moment A) et écrire au journal ceux qui ont changé ; vérifier d'abord l'hypothèse du lot E (`relay.ts` l. 436,
+  `take.ts` l. 61 rejoués ou non). *(Orchestrateur, moment A, D-274.)*
+- **Réemploi** : les aides du lot 0 (`stripInvisibleChars`, `hasInvisibleChar`, `CONTROL_CHARS`), jamais une liste locale (CH-12). *(Orchestrateur, moment A, D-274.)*
+- **Fin** : rejeu de tous les essais nommés par les trois lots, e2e nommés par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`
+  après `node scripts/build.mjs` ; journal par lot (rouge puis vert, mutations). *(Orchestrateur, moment A, D-274.)*
+
 ### Copies écartées ou renvoyées [Proposition, à acter au registre sous CH-12]
 
 - **Écartées** (autres règles) : `xml.ts` (bonne forme XML 1.0 ; TABLEAU-BLANC importe `escapeXml`) ; `layout.ts` (équivalence pour

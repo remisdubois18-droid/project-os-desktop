@@ -1036,6 +1036,32 @@ Titulaires : SCHEMAS (actif, sans session) pour `src/core/diagrams/**`, `feature
 *(Orchestrateur, moment A, D-274.)*
 ```
 
+## TB-4, lancement (moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : écran ; aucun droit, aucune donnée personnelle, aucune méthode nouvelle ; consomme le
+  modèle (TB-1) et l'écrivain (TB-2) déjà durcis et branchés (TB-3). Branche `claude/tableau-blanc-4`, partie de `3147df9d7` (branche
+  `claude/orch-sauvegarde`). *(Orchestrateur, moment A, D-274.)*
+- **UC (TB-D3 tranchée par la coordination, simple traçabilité)** : le tableau blanc sert UC-27 (versions, recherche, archivage par le
+  rangement des schémas) et UC-16 (note reliée à une tâche). TB-4 n'en clôt aucun. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** : le texte de « **TB-4 — canevas du tableau blanc (niveau 1)** » (section « Résultats attendus » de cette fiche), tel quel :
+fichiers nouveaux, outils, opérations pures revalidées par le noyau, essais, mémoire de l'annulation. En plus : *(Orchestrateur, moment A, D-274.)*
+1. **Rien n'est branché à l'écran** : la garde de lecture seule de TB-3 dans `src/renderer/features/diagrams/DiagramEditor.tsx`
+   (l. 111-113 et 365-367) reste ; l'éditeur et la création viennent avec TB-5. Le canevas est essayé seul (unit-web).
+2. **Réemploi (CH-12)** : la brique et ses aides de `src/renderer/components/diagram/` (`DiagramCanvas.tsx`, `flow.ts`, `layout.ts`),
+   les jetons `--diagram-…` ; la validation du noyau (`src/core/diagrams/whiteboard-model.ts`, bornes et structure) appelée par chaque
+   opération, jamais recopiée. **Aucun paquet nouveau** ; s'il en manque un : demande à la coordination, pas d'ajout.
+3. Les bornes des tracés sont celles du modèle (TB-1) ; un tracé coupé le dit (texte sous le canevas, pas de console).
+
+**Fichiers** : ceux de « Fichiers attribués » de cette fiche qui sont nommés par TB-4 (`src/renderer/components/diagram/whiteboard-*`,
+`whiteboard.css`, `src/renderer/features/diagrams/whiteboard-ops.ts`), essais `tests/unit-web/tableau-blanc-4-*.test.ts(x)`, cette fiche
+(journal). Ni `src/core/diagrams/**` (demande s'il faut), ni `DiagramEditor.tsx`, ni e2e (TB-5). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : ceux de TB-4 (`tableau-blanc-4-operations`, `tableau-blanc-4-trace`, `tableau-blanc-4-annulation`) ;
+`npm run typecheck`, `npm run lint:boundaries` (dont `scripts/dependency-scopes.mjs` : `@xyflow/react` seulement sous
+`src/renderer/components/diagram/`). **Mutations** : opération qui ne revalide pas par le noyau ; tracé non borné ; annulation qui copie
+les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-blanc-*`, `schemas-*` (unit-web). *(Orchestrateur, moment A, D-274.)*
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
