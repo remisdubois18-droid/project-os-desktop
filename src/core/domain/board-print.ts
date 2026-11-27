@@ -36,13 +36,20 @@ export interface PrintColumn {
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** Caractères de contrôle (sauts de ligne compris) : jamais dans un nom de colonne imprimé. Règle commune (`text.ts`, CH-12), réexportée. */
-import { CONTROL_CHARS } from './text';
+import { CONTROL_CHARS, stripInvisibleChars } from './text';
 export { CONTROL_CHARS } from './text';
 
-/** Nom de colonne imprimé : sans caractère de contrôle, 60 signes au plus (`cutColumnName`), jamais vide. Idempotent. */
+/** Invisibles retirés (`stripInvisibleChars`, CH-12), espaces réduites, blancs rognés. */
+const tidyLabel = (text: string): string => stripInvisibleChars(text).replace(/ {2,}/g, ' ').trim();
+
+/**
+ * Nom de colonne imprimé : contrôles changés en espace, invisibles retirés (emoji composés gardés), 60 signes au plus
+ * (`cutColumnName`), jamais vide. Nettoyé encore après la coupe (B5, D-274) : une coupe qui laisse un ZWJ final ou un sélecteur
+ * orphelin ne l'imprime pas. Idempotent.
+ */
 export function printColumnLabel(label: string): string {
-  const cleaned = label.replace(new RegExp(CONTROL_CHARS.source, 'g'), ' ').replace(/ {2,}/g, ' ');
-  return cutColumnName(cleaned) || 'Sans nom';
+  const cleaned = tidyLabel(label.replace(new RegExp(CONTROL_CHARS.source, 'g'), ' '));
+  return tidyLabel(cutColumnName(cleaned)) || 'Sans nom';
 }
 
 /** « 12 novembre 2026 » ; `null` si la valeur n'est pas une date AAAA-MM-JJ valide. */

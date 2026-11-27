@@ -6,6 +6,7 @@
  * Rien n'est coupé en silence : un dépassement (texte, nombre de lignes, longueur d'une ligne) refuse **tout**. Aucune interprétation
  * (ni HTML, ni Markdown, ni formule) : un titre `=2+2` est un texte. Idempotent : `normalizePaste(lignes.join('\n'))` rend les mêmes lignes.
  */
+import { stripInvisibleChars } from './text';
 
 /** Texte collé au plus (au-delà : refus sans parcours). */
 export const PASTE_TEXT_MAX = 20_000;
@@ -16,19 +17,17 @@ export const PASTE_LINE_MAX = 500;
 
 /** Séparateurs de ligne : `\r\n`, `\r`, `\n`, U+2028, U+2029, U+0085. */
 const LINE_BREAKS = /\r\n|[\r\n\u2028\u2029\u0085]/;
-/** Caractères supprimés : contrôle (hors tabulation, traitée à part), séparateurs de ligne et de paragraphe. */
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
-/** Bidirectionnalité et largeur nulle : un titre ne s'affiche pas à l'envers. */
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 /** Une seule puce de début de ligne (`-`, `*`, `•`, `–`) suivie d'un espace. */
 const BULLET = /^[-*•–] /u;
 
 /**
- * Nettoie une ligne : tabulation → espace, caractères de contrôle, bidirectionnels et de largeur nulle supprimés, blancs rognés aux
- * deux bouts. Ne retire **pas** la puce (propre au collage) et ne coupe jamais. Idempotent.
+ * Nettoie une ligne : tabulation → espace, puis chaque caractère invisible ou trompeur retiré par l'aide commune
+ * (`stripInvisibleChars`, `text.ts`, CH-12 : contrôles, sauts de ligne, direction, ignorables, non-caractères ; les emoji
+ * composés bien formés sont gardés, D-267, réponse 1), puis blancs rognés aux deux bouts. Ne retire **pas** la puce (propre au
+ * collage) et ne coupe jamais. Idempotent (lot A de D-274).
  */
 export function cleanLine(text: string): string {
-  return text.replace(/\t/g, ' ').replace(CONTROL, '').replace(INVISIBLE, '').trim();
+  return stripInvisibleChars(text.replace(/\t/g, ' ')).trim();
 }
 
 export type PasteRefusal =
