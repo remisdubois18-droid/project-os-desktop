@@ -51,14 +51,17 @@ describe('bloc modules.changes', () => {
     expect(resolveChangesConfig(withBlock({ types: [{ typeKey: 'inconnu' }] }, base))).toMatchObject({ config: null, source: 'method', issues: [{ path: 'modules.changes.types.0.typeKey' }] });
   });
 
-  it('étape 4 non commencée : aucune ligne budgétaire dans le bloc (propriété inconnue refusée)', () => {
+  it('aucune ligne budgétaire dans le bloc (propriété inconnue refusée) : le type de ligne vient de la configuration du budget', () => {
     expect(validateChangesConfig({ ...BLOCK, budgetTypeKey: 'ligne' }).issues).toEqual([{ path: 'modules.changes', message: expect.stringContaining('budgetTypeKey') }]);
   });
 
-  it('étape 4 non commencée : ni le noyau ni l’écran du chantier ne lisent la configuration du budget (zone BAO-8)', () => {
+  it('étape 4 (D-274, R8) : seule l’aide du report au budget lit la configuration du budget (zone BAO-8) ; `budgetTypeKey` nulle part', () => {
+    // Ancienne attente (étapes 1 à 3) : aucun fichier des deux dossiers ne contient `finance/config` ni `resolveFinanceConfig`.
+    // Nouvelle attente : seul `src/renderer/features/changes/report-budget.ts` (aperçu du report au budget et devise de l'onglet) les contient.
+    const READER = join('src/renderer/features/changes', 'report-budget.ts');
     const files = [...readdirSync('src/core/changes').map((f) => join('src/core/changes', f)), ...readdirSync('src/renderer/features/changes').map((f) => join('src/renderer/features/changes', f))];
-    const offenders = files.filter((f) => /finance\/config|budgetTypeKey|resolveFinanceConfig/.test(readFileSync(f, 'utf8')));
-    expect(offenders).toEqual([]);
+    expect(files.filter((f) => /budgetTypeKey/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect(files.filter((f) => /finance\/config|resolveFinanceConfig/.test(readFileSync(f, 'utf8')))).toEqual([READER]);
   });
 
   it('variante du module : définition illisible refusée', () => {

@@ -24,8 +24,8 @@ export interface ChangeTypeConfig {
 
 export interface ChangesConfig {
   types: ChangeTypeConfig[];
-  // Le type de ligne budgétaire du report au budget (étape 4) n'est pas encore dans le bloc : il viendra après
-  // l'intégration de BAO-8, avec la lecture de la configuration du budget telle que BAO-8 la laisse.
+  // Le type de ligne du report au budget (étape 4) n'est pas dans ce bloc : il vient de la configuration du budget
+  // (`modules.finance.budget.types`, types qui désignent un prévu), lue à l'écran par `features/changes/report-budget.ts`.
 }
 
 export interface ChangesConfigState {

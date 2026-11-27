@@ -14,16 +14,17 @@ import type { Item, Link } from '../../../core/contracts/entities';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
-import { formatAmount } from '../../../core/finance/format';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
+import { BudgetReportSection } from './BudgetReportSection';
 import { ReportSection } from './ReportSection';
 import { days, signed } from './format';
 import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
+import { budgetReportSetup, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
 export const DELAY_UNIT_NOTE = 'Les impacts sur le délai sont comptés en jours de travail.';
@@ -160,9 +161,9 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = resolveChangesConfig(def);
   const impacts = computeChangeImpacts(def, state.config, ctx.items);
-  // Montant sans devise : la devise du budget se lit dans la configuration du budget (zone BAO-8), lecture permise
-  // seulement à l'étape 4 ; demande 4 au coordinateur.
-  const money = (n: number) => formatAmount(n);
+  // Devise du budget de la méthode (étape 4, demande 4 réglée) : lue par la seule aide du report au budget.
+  const currency = budgetReportSetup(def).currency;
+  const money = (n: number) => moneyIn(n, currency);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
   const rights = useQuery(() => loadChangeRights(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.entityKind.startsWith('access')));
@@ -243,6 +244,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
+      {state.config && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
       <ActualEndsSection ctx={ctx} />
     </div>
   );
