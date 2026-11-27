@@ -186,16 +186,24 @@ describe('revue R2 K — historique filtré pour des comptes légitimes', () => 
       await probe('Rex', [cap('items.get', WS, mine), cap('history.list', WS, mine)]),
       await probe('Lou', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }], { kind: 'project', projectId: alpha.id }),
     ];
-    const ownerProject = (await app.call('history.list', { projectId: alpha.id, limit: 300 })).length;
+    const ownerList = await app.call('history.list', { projectId: alpha.id, limit: 300 });
+    const ownerProject = ownerList.length;
+    // EQUIPE-DROITS 1a (fuite n° 13, D-274) : Lou ne gère pas la liste des accès d'Alpha ; les lignes d'accès des autres comptes
+    // (attributions, refus, changement de propriétaire) ne lui sont plus rendues — seule la sienne reste.
+    const louId = (await app.call('access.status')).selectableAccounts.find((a) => a.name === 'Lou')!.id;
+    const othersAccessLines = ownerList.filter(
+      (e) => (e.entityKind === 'access_assignment' || e.entityKind === 'access_denial' || e.action === 'access.owner_changed') && (e.data as { accountId?: unknown } | null)?.accountId !== louId,
+    ).length;
     console.log(`REVUE2-S6 propriétaire: history{entityId}=${ownerCount} history{projectId}=${ownerProject}\n` + rows.map((r) => `REVUE2-S6 ${r}`).join('\n'));
     // R2-K-2 : l'historique de l'objet est lisible pour chaque lecture qui couvre l'objet ; celui du projet seulement pour Lou.
+    expect(othersAccessLines).toBe(4);
     expect(rows).toEqual([
       `Tia: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
       `Oli: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
       `Rex: items.get=OK history{entityId}=${ownerCount} history{projectId}=FORBIDDEN`,
-      // COORD-FUITES-D268, fuites 2 et 4 (R1) : le refus de Rex sur ce projet (absent de sa liste) lui a été rendu neutre ; sa trace,
-      // marquée, n'est rendue qu'à l'administrateur — Lou, lecteur du projet, en voit une de moins que le propriétaire.
-      `Lou: items.get=OK history{entityId}=${ownerCount} history{projectId}=${ownerProject - 1}`,
+      // COORD-FUITES-D268, fuites 2 et 4 (R1), puis EQUIPE-DROITS 1a (fuite n° 13) : Lou, lecteur du projet, voit tout l'historique du
+      // projet sauf les lignes d'accès des autres comptes (dont la trace marquée du refus de Rex) ; avant 1a : une de moins seulement.
+      `Lou: items.get=OK history{entityId}=${ownerCount} history{projectId}=${ownerProject - othersAccessLines}`,
     ]);
   });
 });

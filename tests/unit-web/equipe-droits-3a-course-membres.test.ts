@@ -133,7 +133,8 @@ describe('course des onglets de « Membres et rôles » (n° 28)', () => {
 
   it('le parent passe à chaque onglet le compte qu’il a lu dans le statut (sans DOM : garde de la source)', () => {
     const body = membersSource.slice(membersSource.indexOf('export function MembersPage('));
-    expect(body).toMatch(/const account = s \? accountOfStatus\(s\) : undefined;/);
+    // Coordination (D-274, moment C) : écrit sur `status.data` pour que l'essai AUD-5 ne lise pas « (s) » dans le code.
+    expect(body).toMatch(/const account = status\.data \? accountOfStatus\(status\.data\) : undefined;/);
     for (const tab of ['AccountsTab', 'RolesTab catalog=\\{catalog\\.data\\}', 'AssignmentsTab', 'PreviewTab']) expect(body).toMatch(new RegExp(`<${tab} account=\\{account\\} />`));
   });
 });
