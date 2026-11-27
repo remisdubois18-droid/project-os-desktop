@@ -780,7 +780,7 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D4** — **devenue l'étape E5** de la relance D-264/D-265 (figure « graphique » dans `PrintDocument`, graphique du budget
   dans le PDF du tableau de bord). *(Orchestrateur, moment A, D-265, contre-relecture.)*
 
-- **BAO-16-D7 (session, lot D, 2026-11-27)** — nom d'une sauvegarde programmée : les **contrôles C1** (U+0080 à U+009F) et les
+- **BAO-16-D13 (session, lot D, 2026-11-27)** — nom d'une sauvegarde programmée : les **contrôles C1** (U+0080 à U+009F) et les
   **non-caractères** (U+FFFE…) du nom de l'espace restent dans le nom du fichier, comme avant le lot D. `withoutInvisibleChars`
   (`capture.ts`, figée, D12) ne les retire pas, `portableFileName` (`archive-paths.ts`, COORD) non plus, et la règle D-274
   interdit une liste locale nouvelle. [Proposition] La coordination tranche : les ajouter à la règle des noms de fichiers (un
@@ -1861,7 +1861,7 @@ superficielle (`git rev-parse --is-shallow-repository` : `true`).
 - Une **moitié isolée** de paire UTF-16 est maintenant **retirée** (avant : `_`, par `portableFileName`) : conséquence de
   `withoutInvisibleChars`, non écrite dans la fiche.
 - **Contrôles C1** (U+0080 à U+009F) et **non-caractères** (U+FFFE…) : **gardés**, comme avant. Ni `withoutInvisibleChars`
-  (figée, D12) ni `portableFileName` ne les retirent. L'essai fige ce comportement comme témoin ; voir la demande BAO-16-D7.
+  (figée, D12) ni `portableFileName` ne les retirent. L'essai fige ce comportement comme témoin ; voir la demande BAO-16-D13.
 
 **Rouge d'abord** (essai contre `schedule.ts` de `01b5dab13`) : « Tests 20 failed | 12 passed (32) » : 6 cas de blancs
 (`'Mon_Espace…'` au lieu de `'Mon Espace…'`, `'MonEspace…'` pour U+FEFF), 10 cas d'invisibles (U+00AD, U+061C, sélecteurs,
@@ -1887,7 +1887,7 @@ par script en échappements, et son dernier bloc (B1) contrôle l'essai lui-mêm
 
 **Limites** : aucun parcours sur le produit assemblé ni e2e (aucun écran touché) ; suite vitest complète non rejouée ; Windows
 non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps --chantier` complet non rejoué. Le lot n'est pas
-« terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D7 (C1 et non-caractères).
+« terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D13 (C1 et non-caractères).
 
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
