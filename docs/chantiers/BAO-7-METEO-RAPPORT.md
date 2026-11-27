@@ -1157,7 +1157,7 @@ comme demandé.
 
 ## Relance 1 des étapes 2 b et 3, lancement (moment A, ORCH)
 
-D'après le moment C (relecture de niveau 3, « conforme avec réserves », aucun bloquant ; réserves R1 à R3). Base : la tête de
+D'après le moment C (relecture de niveau 3, « conforme avec réserves », aucun bloquant ; réserves R1 à R3) ; consigne relue au niveau 2 (« prête »). Base : la tête de
 `claude/orch-sauvegarde`, qui contient les étapes 2 b et 3 intégrées (`integ-d274a`). *(Orchestrateur, moment A, D-274.)*
 
 - **Niveau 1, Opus 5.5, effort moyen** : écran seulement ; aucun droit, aucune méthode, aucun contrat ; relecture de niveau 3 au moment C
@@ -1170,7 +1170,8 @@ D'après le moment C (relecture de niveau 3, « conforme avec réserves », aucu
 2. **R2 (CH-12)** : `WeatherTag` (`features/reports/Weather.tsx` l. 8-17) passe dans `src/renderer/components/weather-tag.tsx` (nouveau,
    passage CH-268), **déplacé, pas copié** ; `features/reports/Weather.tsx` le réexporte (les appelants `ReportsTab.tsx` et
    `ReportsCockpitCard.tsx` ne changent pas) ; `PortfolioWeather.tsx` l. 71-76 l'emploie au lieu de son balisage recopié. Les classes
-   CSS et `data-weather` restent identiques ; les essais existants de la pastille restent verts sans modification.
+   CSS et `data-weather` restent identiques ; les essais existants de la pastille restent verts sans modification. Le CSS `.weather-tag*` reste dans
+   `features/reports/reports.css` (hors périmètre). L'essai d'identité du rendu (mutation r2) est **à créer** dans `bao-7-*`.
 3. **Guide 07** : « 2 000 » écrit à partir de `REPORT_PROJECTS_MAX` (le nombre reste le même ; le guide dit d'où il vient).
 
 **Fichiers** : `PortfolioWeather.tsx`, `features/reports/Weather.tsx`, `src/renderer/components/weather-tag.tsx` (CH-268), guide 07
