@@ -3652,7 +3652,14 @@ changé, contrôle d'accès non modifié (`access/service.ts` touché seulement 
     `bao8-ressources` → 6 passed.
   - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `node scripts/controle/check-overlaps.mjs --statique
     --chantier BAO-8` : « aucun chevauchement trouvé ».
-  - balayage vitest large (353 fichiers qui lisent la finance, le budget, le guide, les fiches ou la méthode d’exemple) : en cours au moment de ce commit, résultat ajouté au commit suivant.
+  - balayage vitest large (`tests/unit`, `tests/integration`, `tests/unit-web` : fichiers qui citent finance, budget, le guide, les
+    fiches, la méthode d'exemple ou `classValuesOf`) : « Test Files 1 failed | 349 passed | 1 skipped (351) », « Tests 1 failed |
+    5517 passed | 2 expected fail | 8 skipped (5528) ». Seul échec : `tests/integration/acces-fuites-balayage-complet.test.ts`,
+    « aucune réponse ne nomme un objet illisible… » — la valeur relevée est **la date du jour** (« 2026-11-27 », 38 réponses du
+    compte Tia) ; **même échec, même décompte, sur le code de départ `2d750b5`** (les cinq fichiers de 4c remis à cette version le
+    temps du passage, puis rétablis) : préexistant, dépendant de la date, sans lien avec 4c ; essai non attribué à BAO-8, non
+    modifié : demande **BAO-8-D27** ci-dessous.
+  - `tests/unit-web/ui-sombre-clair-identique.test.ts` (base `990da057` lisible) : 88 réussis.
 - **Propositions (cas rares non écrits, choix prudent appliqué)** : *(Session BAO-8, 4c-2.)*
   - répartition supérieure au prévu : pour garder l'égalité des colonnes (B1.1, R1.4 « prévu = somme des années − écart »), l'écart
     est **retiré de la rangée qui porte la ligne** (ex. ligne 2026-2027 de 8 500 € répartie 8 000 + 1 000 : « Année non connue »
@@ -3663,7 +3670,9 @@ changé, contrôle d'accès non modifié (`access/service.ts` touché seulement 
 - **Limites** : aucune pièce datée n'arrive au budget (4c-3, CH-179 : le filtre des sources que le compte ne lit pas reste à faire
   avant tout branchement d'`extra` daté) ; « fin avant le début » n'est pas signalé à l'écran (le contrat n'a pas de champ pour
   cela) ; une rangée née de la seule répartition affiche 0 ligne ; Windows non vérifié ; suite vitest complète non lancée.
-  **Demandes** : aucune. **Questions au propriétaire** : aucune. *(Session BAO-8, 4c-2.)*
+  **Demandes** : **BAO-8-D27** — `tests/integration/acces-fuites-balayage-complet.test.ts` échoue le 2026-11-27 sur `2d750b5` comme
+  sur cette branche : une valeur d'objet égale à la date du jour est prise pour une fuite dans les réponses de `projects.list`,
+  `items.get`, etc. (essai dépendant de la date) ; à confier à son titulaire. **Questions au propriétaire** : aucune. *(Session BAO-8, 4c-2.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
