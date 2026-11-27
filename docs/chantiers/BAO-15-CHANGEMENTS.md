@@ -341,7 +341,10 @@ demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur,
 > **Décision du propriétaire (D-274, réponse 14, mot pour mot)** : à « Budget. Une demande de changement de +1 000 € est approuvée sur le
 > projet Alpha, dont l'enveloppe est de 10 000 €. On la reporte au budget : une ligne nouvelle de 1 000 € est créée. L'enveloppe doit-elle
 > aussi passer à 11 000 € ? » : « Oui, l'enveloppe monte aussi » (option décrite : « Le report ajoute la ligne et relève l'enveloppe du même
-> montant, en une seule action, annulable. »). La question 2 (n° 87) est close. *(Orchestrateur, moment A, D-274.)*
+> montant, en une seule action, annulable. »). La question 2 (n° 87) est close. **Remplace** la règle du point 4 de l'étape 4 (« L'enveloppe
+> et les autres lignes ne changent jamais », l. 307) et la proposition prudente de la question 2 (l. 425) ; les autres lignes ne changent
+> toujours pas ; impact négatif ou nul : rien n'est reporté, enveloppe comprise. Consigne relue au niveau 2 (« prête avec corrections »,
+> corrections faites). *(Orchestrateur, moment A, D-274.)*
 
 - **Niveau 1, Opus 5.5, effort moyen** : écritures déjà contrôlées (`items.create`, `links.create`, `projects.update`) ; aucun droit, aucune
   méthode, aucun contrat nouveau ; relecture de niveau 3 au moment C (lecture d'un champ du projet et règle des fuites). Branche
@@ -350,18 +353,22 @@ demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur,
 **Attendu** *(Orchestrateur, moment A, D-274.)*
 1. **Report** (demande approuvée, impact positif) : en plus de la ligne nouvelle (étape 4 inchangée), l'**enveloppe** du projet
    (`modules.finance.budget.envelopeField`, champ `number` de la fiche du projet, `src/core/finance/config.ts` l. 48 et 111-116) est relevée
-   du même montant par `projects.update` (champ seul, avec `rev`) : 10 000 € → 11 000 €. L'aperçu le dit avant : « Enveloppe : 10 000 € →
+   du même montant par `projects.update` (champ seul ; `rev` du projet lu dans `ctx.project.rev` ; un `rev` périmé est refusé et l'écran
+   dit « La fiche du projet a changé : rouvrez l'aperçu. ») : 10 000 € → 11 000 €. `loadBudgetReportRights` (`report-budget.ts` l. 71-74)
+   lit aussi `projects.update`, **hors** du droit qui montre le bouton (cas prudent du point 2). L'aperçu le dit avant : « Enveloppe : 10 000 € →
    11 000 € ». Le message après : « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € ».
 2. **Cas prudents (choix de la coordination)** : budget sans `envelopeField` : la ligne seule, et l'aperçu dit « Pas d'enveloppe dans la
    méthode : seule la ligne est créée. » ; champ vide : la ligne seule, « Enveloppe non saisie : rien à relever. » (jamais 0 + impact) ;
    compte sans `projects.update` sur le projet (décision à blanc, sans trace) : la ligne seule, « L'enveloppe n'est pas relevée : votre compte
    ne peut pas modifier la fiche du projet. » ; projet clos ou copie : comme aujourd'hui (rien).
 3. **« Annuler »** (une seule action, comme le report) : retire la ligne (corbeille) et le lien comme à l'étape 4, **et** remet l'enveloppe
-   à sa valeur d'avant **seulement si** elle vaut encore la valeur relevée (même `rev`, ou même valeur relue) ; sinon elle n'est pas touchée
-   et le message le dit (« L'enveloppe a changé depuis le report : elle n'est pas remise. »). Si une écriture échoue en cours, ce qui a été
+   à sa valeur d'avant **seulement si** la valeur relue par `projects.get` égale encore la valeur relevée (la valeur seule fait foi : le `rev`
+   du projet bouge pour d'autres champs) ; sinon elle n'est pas touchée et le message le dit (« L'enveloppe a changé depuis le report : elle
+   n'est pas remise. ») ; sans `projects.update` : « Enveloppe gardée : votre compte ne peut pas modifier le projet. ». `BudgetReportUndo`
+   (l. 98-101) s'étend de `envelope: { field, before, after } | null` ; `BudgetUndoResult` et `budgetUndoSentence` disent l'issue. Si une écriture échoue en cours, ce qui a été
    fait est dit et « Annuler » reste offert pour la partie écrite (même règle que l'étape 3 du lissage, BAO-26).
-4. **Règle des fuites (D-267)** : l'aperçu lit la demande, la méthode et la **seule valeur du champ d'enveloppe** par `projects.get` (que le
-   compte lit déjà) ; il ne lit toujours pas le budget (lignes, totaux) ; aucun refus inscrit.
+4. **Règle des fuites (D-267)** : l'aperçu lit la demande, la méthode et la **seule valeur du champ d'enveloppe** dans `ctx.project.fields`
+   (aucun appel ; `budgetPreviewOf` la reçoit en paramètre) ; `projects.get` seulement à l'annulation ; il ne lit toujours pas le budget (lignes, totaux) ; aucun refus inscrit.
 5. **Guide 05** (ajouts à la fin de votre sous-section « ### Impacts, report et dates réelles ») : l'enveloppe monte avec le report ;
    les trois cas du point 2 ; l'annulation.
 
@@ -373,7 +380,10 @@ importer `resolveFinanceConfig` hors des fichiers déjà nommés, l'attente est 
 **Essais, rouges d'abord** : intégration `changements-report-budget.test.ts` prolongé : enveloppe 10 000, impact 1 000 → 11 000 et la
 ligne ; « Annuler » → ligne en corbeille, lien retiré, enveloppe 10 000 ; enveloppe changée entre-temps à 12 000 → « Annuler » ne la touche
 pas, message dit ; sans `envelopeField`, champ vide, compte sans `projects.update` : ligne seule, phrase dite, aucun refus inscrit ; e2e
-`changements-report-budget.spec.ts` prolongé. **Mutations** : (e1) enveloppe relevée sans le droit ; (e2) champ vide pris pour 0 ; (e3)
+`changements-report-budget.spec.ts` prolongé. **Attentes changées volontairement** (ancienne et nouvelle au journal) :
+`tests/integration/changements-report-budget.test.ts` l. 95 et 114-115 (enveloppe 10 000 → 11 000), appel de `applyBudgetReport` revu ;
+`tests/e2e/changements-report-budget.spec.ts` l. 5, 93 et 106 (11 000 après le report, 10 000 après « Annuler ») ;
+`tests/unit/changements-report-budget.test.ts` si `budgetPreviewOf` change de signature. **Mutations** : (e1) enveloppe relevée sans le droit ; (e2) champ vide pris pour 0 ; (e3)
 « Annuler » qui écrase une enveloppe changée ; (e4) enveloppe relevée pour un impact négatif ; (e5) aperçu qui lit le budget. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
 ## Demandes au coordinateur
