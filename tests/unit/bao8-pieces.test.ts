@@ -97,3 +97,90 @@ describe('BAO-8 4c-3 — branchement des pièces dans `projectBudget`', () => {
     expect(line.linked!.sources.map((x) => x.itemId)).not.toContain(supprimee.id);
   });
 });
+
+describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée, explication, écart', () => {
+  it('exemple R3 : payé selon les pièces 2 000 ; écart `{ committed: null, paid: 1000 }` ; sources datées ; explication du module des achats telle quelle', () => {
+    const { l, commande, payee, ouverte, summary } = r3();
+    const linked = summary.lines.find((x) => x.id === l.id)!.linked!;
+    // Espaces des milliers ramenées à l'espace ordinaire pour l'écriture à la main de la phrase.
+    expect({ ...linked, explanation: linked.explanation!.replace(/[\u00a0\u202f]/g, ' ') }).toEqual({
+      committed: 6000,
+      actual: 3000,
+      paid: 2000,
+      paidUnknownCount: 0,
+      explanation:
+        'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+      gap: { committed: null, paid: 1000 },
+      sources: [
+        { itemId: commande.id, kind: 'order', amount: 6000, date: '2026-03-10', paidDate: null },
+        { itemId: payee.id, kind: 'invoice', amount: 2000, date: '2026-11-05', paidDate: '2027-01-10' },
+        { itemId: ouverte.id, kind: 'invoice', amount: 1000, date: '2026-12-01', paidDate: null },
+      ],
+    });
+  });
+
+  it('écart du commandé : commandé saisi 6 000, commandes liées 5 000 → 1 000 ; pièces supérieures au saisi → écart négatif', () => {
+    const l = ligne();
+    const c1 = item('commande', { ligne_budgetaire: l.id, montant: 5000, date_piece: '2026-03-10' });
+    const f1 = item('facture', { ligne_budgetaire: l.id, montant: 3500, date_paiement: '2026-06-01' });
+    const linked = projectBudget(def, [l, c1, f1], {}).lines[0]!.linked!;
+    expect(linked.gap).toEqual({ committed: 1000, paid: -500 });
+  });
+
+  it('montant saisi vide : compté 0 ; égalité : `null` des deux côtés', () => {
+    const vide = ligne({ montant_engage: null, montant_realise: null });
+    const c1 = item('commande', { ligne_budgetaire: vide.id, montant: 400, date_piece: '2026-03-10' });
+    expect(projectBudget(def, [vide, c1], {}).lines[0]!.linked!.gap).toEqual({ committed: -400, paid: null });
+    const egale = ligne({ montant_engage: 400.1, montant_realise: 0.3 });
+    const c2 = item('commande', { ligne_budgetaire: egale.id, montant: 400.1 });
+    const f2 = item('facture', { ligne_budgetaire: egale.id, montant: 0.1, date_paiement: '2026-06-01' });
+    const f3 = item('facture', { ligne_budgetaire: egale.id, montant: 0.2, date_paiement: '2026-06-02' });
+    expect(projectBudget(def, [egale, c2, f2, f3], {}).lines[0]!.linked!.gap).toEqual({ committed: null, paid: null });
+  });
+
+  it('facture d’un type sans date de paiement : payé non connu, `gap.paid` nul ; elle n’entre dans aucun payé par année', () => {
+    const noPaymentDate = structuredClone(def);
+    const pieces = (noPaymentDate.modules!.procurement as { pieces: { typeKey: string; paymentDateField?: string }[] }).pieces;
+    delete pieces.find((p) => p.typeKey === 'facture')!.paymentDateField;
+    const { l, summary } = r3(noPaymentDate);
+    const line = summary.lines.find((x) => x.id === l.id)!;
+    expect(line.linked).toMatchObject({ committed: 6000, actual: 3000, paid: 0, paidUnknownCount: 2, gap: { committed: null, paid: null } });
+    expect(line.linked!.explanation).toContain('dont payé : non connu');
+    // Facturé ne vaut jamais payé : le payé saisi (3 000) reste entier en « Année non connue », aucune rangée 2026 ni 2027 de payé.
+    expect(line.actualByYear).toEqual([{ year: null, amount: 3000 }]);
+    expect(line.linked!.sources.filter((x) => x.kind === 'invoice').every((x) => x.paidDate === null)).toBe(true);
+  });
+
+  it('facture datée mais non payée : rien au payé de l’année de sa date, rien au commandé par année', () => {
+    const l = ligne();
+    const f = item('facture', { ligne_budgetaire: l.id, montant: 1000, date_piece: '2026-12-01' });
+    const line = projectBudget(def, [l, f], {}).lines[0]!;
+    expect(line.actualByYear).toEqual([{ year: null, amount: 3000 }]);
+    expect(line.committedByYear).toEqual([{ year: null, amount: 6000 }]);
+  });
+
+  it('l’écart n’entre dans aucun total, aucune alerte, aucun dépassement : tout sauf `linked` et les montants par année égale le calcul sans pièce', () => {
+    const l = ligne();
+    const c1 = item('commande', { ligne_budgetaire: l.id, montant: 50000, date_piece: '2026-03-10' });
+    const f1 = item('facture', { ligne_budgetaire: l.id, montant: 70000, date_paiement: '2026-06-01' });
+    const items = [l, c1, f1];
+    const withPieces = projectBudget(def, items, {});
+    const base = without(def, [l]);
+    expect(withPieces.lines[0]!.linked!.gap).toEqual({ committed: -44000, paid: -67000 });
+    const strip = (x: ReturnType<typeof projectBudget>) => ({
+      ...x,
+      lines: x.lines.map(({ linked: _l, committedByYear: _c, actualByYear: _a, datedOverLine: _d, ...rest }) => rest),
+      outlook: { ...x.outlook!, byYear: [] },
+    });
+    expect(strip(withPieces)).toEqual(strip(base));
+    expect(withPieces.alerts).toEqual(base.alerts);
+    expect(withPieces.alerts.some((a) => /pièce|Écart avec/i.test(a.message))).toBe(false);
+    expect(new Set(withPieces.alerts.map((a) => a.kind))).toEqual(new Set(base.alerts.map((a) => a.kind)));
+  });
+
+  it('`extra` écrit à la main sans part payée (avant 4c-3) : ni `paid`, ni écart ; sources rendues telles que reçues', () => {
+    const l = ligne();
+    const s = computeBudget(def, resolveFinanceConfig(def), [l], {}, { lines: { [l.id]: { committed: 900, sources: [{ itemId: 'x' }] } } });
+    expect(s.lines[0]!.linked).toEqual({ committed: 900, actual: null, sources: [{ itemId: 'x' }] });
+  });
+});

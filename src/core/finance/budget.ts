@@ -74,6 +74,42 @@ function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefine
   };
 }
 
+const finite = (x: number | undefined): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+/**
+ * Montants des pièces liées d'une ligne (sous-étape 4c-3, D-274) : sources gardées entières (sorte, montant, date, date de
+ * paiement), part payée, décompte des factures d'un type sans date de paiement et explication du module des achats, **tels
+ * que reçus** ; rien n'est recalculé ni deviné ici. Quand `extra` porte la part payée (pièces d'achat), l'écart avec les
+ * montants saisis est calculé : `committed` = commandé saisi − commandes liées ; `paid` = payé saisi − payé selon les pièces
+ * (un montant saisi vide compte 0) ; chaque part vaut `null` en cas d'égalité, si le type ne suit pas la mesure, si le
+ * montant des pièces manque, ou, pour `paid`, dès qu'une facture liée est d'un type sans date de paiement (payé non connu).
+ * L'écart est dit sur la ligne seulement : il n'entre dans aucun total et ne produit aucune alerte.
+ */
+function linkedAmounts(x: NonNullable<BudgetExtra['lines']>[string], cfg: BudgetTypeConfig, committed: number | null, actual: number | null): NonNullable<BudgetLine['linked']> {
+  const pieces = { committed: finite(x.committed), actual: finite(x.actual) };
+  const paid = finite(x.paid);
+  const unknown = typeof x.paidUnknownCount === 'number' && Number.isFinite(x.paidUnknownCount) ? x.paidUnknownCount : 0;
+  const part = (tracked: boolean, entered: number | null, linked: number | null): number | null => {
+    if (!tracked || linked === null) return null;
+    const diff = roundAmount((entered ?? 0) - linked);
+    return diff === 0 ? null : diff;
+  };
+  return {
+    ...pieces,
+    ...(paid !== null ? { paid } : {}),
+    ...(x.paidUnknownCount !== undefined ? { paidUnknownCount: unknown } : {}),
+    ...(typeof x.explanation === 'string' ? { explanation: x.explanation } : {}),
+    ...(paid !== null ? { gap: { committed: part(!!cfg.committedField, committed, pieces.committed), paid: unknown > 0 ? null : part(!!cfg.actualField, actual, paid) } } : {}),
+    sources: (x.sources ?? []).map((src) => ({
+      itemId: src.itemId,
+      ...(src.kind !== undefined ? { kind: src.kind } : {}),
+      ...(src.amount !== undefined ? { amount: src.amount } : {}),
+      ...(src.date !== undefined ? { date: src.date } : {}),
+      ...(src.paidDate !== undefined ? { paidDate: src.paidDate } : {}),
+    })),
+  };
+}
+
 /**
  * `extra` (BAO-8, demande BAO-10-1) : montants venus d'ailleurs, par identifiant de ligne ; montrés à côté de la ligne
  * (`linked`), jamais à la place d'une valeur saisie ni dans un total. Absent : résultat identique.
@@ -102,7 +138,6 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
       const linked = extra?.lines?.[i.id];
-      const finite = (x: number | undefined) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
       return {
         id: i.id,
         ref: i.ref,
@@ -120,9 +155,9 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         excluded: st?.category === 'cancelled',
         overruns,
         ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
-        // Sous-étape 4c-2 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` rangées à leurs années (aucune n'arrive encore, 4c-3).
+        // Sous-étapes 4c-2 et 4c-3 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` (pièces d'achat liées) rangées à leurs années.
         ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
-        ...(linked ? { linked: { committed: finite(linked.committed), actual: finite(linked.actual), sources: (linked.sources ?? []).map((x) => ({ itemId: x.itemId })) } } : {}),
+        ...(linked ? { linked: linkedAmounts(linked, cfg, committed, actual) } : {}),
       };
     })
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));

@@ -159,8 +159,8 @@ describe('rangées « Par année » (4c-2)', () => {
       ['Non réparti', 'unallocated', 0, 1000, 0, 0],
       ['Année non connue', 'unknown_year', 1, 0, 0, 1000],
     ]);
-    // Seul l'identifiant des pièces est rendu sur la ligne (comme avant 4c) : ni montant, ni date.
-    expect(s.lines[0]!.linked!.sources).toEqual([{ itemId: 'c1' }, { itemId: 'f1' }, { itemId: 'f2' }]);
+    // Sous-étape 4c-3 (D-274) : les sources sont rendues entières sur la ligne (avant : leur seul identifiant) ; le filtre d'accès n'y laisse que les pièces lues.
+    expect(s.lines[0]!.linked!.sources).toEqual(extra.lines!['id-B-1']!.sources);
   });
 
   it('ordre : années croissantes (même hors de la ligne), puis « Non réparti », « Année non connue », « Sans année » ; lignes annulées exclues', () => {

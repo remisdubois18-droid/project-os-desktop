@@ -250,7 +250,8 @@ describe('BAO-8 4c-3 — `finance.budget` et son export : pièces lues seulement
       ['Année non connue', 1, 0, 0, 1000],
     ]);
     expect(s.totals).toEqual({ planned: 10000, committed: 6000, actual: 3000 });
-    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000 });
+    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000, paid: 2000, paidUnknownCount: 0, gap: { committed: null, paid: 1000 } });
+    expect(line(s, 'Licences').linked!.explanation).toContain('2 factures non annulées liées');
     expect(sourceIds(s)).toEqual(sorted([w.ids.commande, w.ids.secrete, w.ids.ouverte]));
     const [sheet] = await exported(w);
     expect(sheet).toMatch(/"2027"[^\]]*2000/);
@@ -266,7 +267,10 @@ describe('BAO-8 4c-3 — `finance.budget` et son export : pièces lues seulement
     const b = await budget(without);
     // La réponse n'est pas vide de pièces : la commande et la facture ouverte y sont.
     expect(sourceIds(a)).toEqual(sorted([withSecret.ids.commande, withSecret.ids.ouverte, withSecret.commandeMateriel]));
-    expect(line(a, 'Licences').linked).toMatchObject({ committed: 6000, actual: 1000 });
+    // Décompte, part payée et écart recalculés sans la facture non lue : 1 facture, payé 0, écart du payé 3 000 (et non 1 000).
+    expect(line(a, 'Licences').linked).toMatchObject({ committed: 6000, actual: 1000, paid: 0, gap: { committed: null, paid: 3000 } });
+    expect(line(a, 'Licences').linked!.explanation).toContain('1 facture non annulée liée');
+    expect(line(a, 'Licences').linked!.explanation).not.toContain('2 factures');
     expect(line(a, 'Licences').actualByYear).toEqual([{ year: null, amount: 3000 }]);
     expect(withSecret.stable(a)).toBe(without.stable(b));
     expectNothingOf(withSecret.stable(a), SECRET);
@@ -288,7 +292,8 @@ describe('BAO-8 4c-3 — `finance.budget` et son export : pièces lues seulement
     const b = await budget(alone);
     expect(a.lines.map((l) => l.title)).toEqual(['Licences']);
     expect(sourceIds(a)).toEqual([full.ids.ouverte]);
-    expect(line(a, 'Licences').linked).toMatchObject({ committed: 0, actual: 1000 });
+    expect(line(a, 'Licences').linked).toMatchObject({ committed: 0, actual: 1000, paid: 0, gap: { committed: 6000, paid: 3000 } });
+    expect(line(a, 'Licences').linked!.explanation).toContain('0 commande non annulée liée');
     expect(full.stable(a)).toBe(alone.stable(b));
     expectNothingOf(full.stable(a), [...SECRET, ...MATERIEL]);
     const [fa, fb] = [await exported(full), await exported(alone)];
