@@ -43,7 +43,8 @@ import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
-import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
+import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource, type StoredRate } from '../../../core/resources';
+import { rateContextOf } from '../../../core/resources/cost';
 import {
   cleanNote,
   cleanReason,
@@ -70,6 +71,10 @@ import {
   weekDays,
   type RemainingEstimate,
   type TimeEntry,
+  type ValuedByItem,
+  type ValuedInput,
+  type ValuedItemActual,
+  valueActuals,
   type WorkloadRemaining,
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -160,6 +165,19 @@ const unknownProject = (): PosError => new PosError('NOT_FOUND', UNKNOWN_PROJECT
 const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit.';
 const NO_PERSON =
   'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes) avant de saisir des temps. Aucune personne n’est créée automatiquement.';
+/**
+ * Source S1 (D-274) — **proposition de la session, à confirmer** (demande S1-D1 au coordinateur, titulaire BAO-5) : lecteur des **taux
+ * enregistrés**, personnes déjà résolues par BAO-5 (fusion : la personne gardée ; retirée : aucun taux), retrouvé par sa clé à
+ * l'ouverture de l'espace, comme les autres lecteurs entre modules. Aucun module ne l'inscrit aujourd'hui : les taux sont dans les tables
+ * de BAO-5, que ce module ne lit pas (et ne recopie pas : CH-12). Sans lui, la source du réalisé valorisé rend `null`, jamais un montant.
+ * La clé et la forme sont à remplacer par la constante que BAO-5 écrira dans `src/core/resources`.
+ */
+const VALUED_RATES_SERVICE = 'resources.rates';
+interface ValuedRatesSource {
+  stored(): readonly StoredRate[] | null;
+}
+const NO_VALUED_RATES: ValuedRatesSource = { stored: () => null };
+
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
 const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
@@ -278,6 +296,59 @@ export class TimesheetsService {
       // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
       return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * D-274 — source S1 du **réalisé valorisé par élément** (clé `TIMESHEETS_VALUED_SERVICE`), pour la valeur acquise (BAO-24 étape 2a) :
+   * par élément et par jour jusqu'à `until` inclus, le coût des temps qui ont un taux appliqué. Le calcul est **celui de `valueActuals`**
+   * (taux choisi par `chooseRate`, unité de la méthode, devise du budget, arrondi), appelé par élément au pas du jour, jamais recopié
+   * (CH-12) ; la quantité sans taux et les temps d'une autre unité sont ceux de `valueActuals` sur l'ensemble des temps comptés.
+   * Personnes : un temps suit la personne gardée depuis la fusion (port D4) ; une personne qui n'est plus dans la liste n'a aucun taux.
+   * Éléments : seuls les éléments vivants du projet (élément à la corbeille écarté) pour lesquels `reads` rend vrai ; rien d'un autre
+   * élément n'entre, même dans `unratedQuantity`. Un jour n'apparaît que s'il porte un temps qui a un taux appliqué ; un élément sans
+   * aucun tel temps est absent. **Aucun contrôle de droit ici** : seul son consommateur le fait ; jamais appelé par une méthode de
+   * l'API. Jamais d'erreur : projet inconnu ou à la corbeille, charge non configurée, aucun lecteur des taux, `reads` qui lève : `null`.
+   */
+  valuedForEarnedValue(projectId: string, options: { until: string; reads?: (itemId: string) => boolean }): ValuedByItem | null {
+    try {
+      const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
+      if (!row || row.deleted_at) return null;
+      const context = rateContextOf(resolveFinanceConfig(this.s.projects.methodOf(this.s.projects.get(projectId))));
+      if (!context) return null;
+      const rates = this.s.service<ValuedRatesSource>(VALUED_RATES_SERVICE, () => NO_VALUED_RATES).stored();
+      if (!rates) return null;
+      const listed = new Set(this.directory().people.map((p) => p.id));
+      const input: ValuedInput = { rates, context, resolvePerson: (personId) => (listed.has(personId) ? personId : null) };
+      const counted = new Set(
+        this.s.db
+          .all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId)
+          .map((r) => r.id)
+          .filter((id) => options.reads === undefined || options.reads(id)),
+      );
+      const entries = this.s.db
+        .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? ORDER BY item_id, day, person_id', projectId)
+        .filter((e) => counted.has(e.item_id))
+        .map(toEntry);
+      const daily = { period: 'day', until: options.until } as const;
+      const all = valueActuals(entries, input, daily);
+      const perItem = new Map<string, TimeEntry[]>();
+      for (const e of entries) {
+        const list = perItem.get(e.itemId);
+        if (list) list.push(e);
+        else perItem.set(e.itemId, [e]);
+      }
+      const byItem = new Map<string, readonly ValuedItemActual[]>();
+      for (const [itemId, list] of perItem) {
+        // Jour porté par un temps qui a un taux : sa quantité comptée dépasse sa quantité sans taux.
+        const days = valueActuals(list, input, daily)
+          .periods.filter((p) => p.quantity > p.unratedQuantity)
+          .map((p): ValuedItemActual => ({ date: p.key, amount: p.cost }));
+        if (days.length > 0) byItem.set(itemId, days);
+      }
+      return { currency: context.currency, unit: context.unit, byItem, unratedQuantity: all.total.unratedQuantity, otherUnitEntries: all.otherUnitEntries };
     } catch {
       return null;
     }

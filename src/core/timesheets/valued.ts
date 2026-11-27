@@ -157,3 +157,35 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
   }
   return out;
 }
+
+/**
+ * D-274 — source **interne au serveur** du réalisé valorisé par élément, pour la valeur acquise (BAO-24 étape 2a). Le module
+ * `timesheets` l'inscrit à l'ouverture de l'espace sous cette clé (`session.service`, comme `TIMESHEETS_REMAINING_SERVICE`) ; un
+ * consommateur la retrouve par la même clé, sans importer le module ni appeler l'API (donc sans refus inscrit). Le calcul est celui de
+ * `valueActuals` (une seule règle, CH-12 : mêmes taux, mêmes personnes résolues, même unité). **Aucun contrôle de droit ici** : le
+ * consommateur ne l'appelle que pour un compte qui lit tout le projet, `resources.project` et le droit des taux (décision à blanc), et
+ * ne rend que des agrégats. Sans module : `null`.
+ */
+export const TIMESHEETS_VALUED_SERVICE = 'timesheets.valued';
+
+/** Réalisé valorisé d'un élément un jour donné (temps × taux), dans la devise du budget ; temps sans taux appliqué exclus et comptés à part. */
+export interface ValuedItemActual {
+  readonly date: string;
+  readonly amount: number;
+}
+
+export interface ValuedByItem {
+  readonly currency: string;
+  readonly unit: string;
+  /** Par élément, jours croissants ; seuls les jours jusqu'à `until` inclus ; éléments sans temps compté absents. */
+  readonly byItem: ReadonlyMap<string, readonly ValuedItemActual[]>;
+  /** Quantité saisie sans taux appliqué (aucun montant inventé), et temps d'une autre unité : ni comptés ni convertis. */
+  readonly unratedQuantity: number;
+  readonly otherUnitEntries: number;
+}
+
+export interface TimesheetsValuedSource {
+  /** `reads` : seuls les éléments pour lesquels il rend vrai sont lus et comptés. Jamais d'erreur : illisible, `null`. */
+  forProject(projectId: string, options: { until: string; reads?: (itemId: string) => boolean }): ValuedByItem | null;
+}
+export const NO_VALUED_SOURCE: TimesheetsValuedSource = { forProject: () => null };
