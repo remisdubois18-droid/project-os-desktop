@@ -823,12 +823,14 @@ export class AccessService {
     if (!this.state) {
       const accounts = this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount);
       const assignments = this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment);
+      const roles = this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole);
       this.state = {
         accounts,
-        roles: this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole),
+        roles,
         assignments,
-        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b).
-        derivedReads: derivedReads(accounts, assignments),
+        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b) ; seulement
+        // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274), d'où les rôles et le catalogue.
+        derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES),
       };
     }
     return this.state;
