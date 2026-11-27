@@ -11,6 +11,7 @@ import { readDeclared } from '../../../core/domain/method-reader';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { ServiceWriteAction } from '../types';
 import { notFound, requireRev } from './errors';
 import { emptyDefinition } from './methods';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -163,6 +164,26 @@ export class ProjectService {
     const row = this.s.db.get<ProjectRow>('SELECT * FROM projects WHERE id = ?', id);
     if (!row) throw notFound('Projet', id);
     return toProject(row);
+  }
+
+  /**
+   * Projet d'une écriture du noyau faite par projet (`items.create`, `links.create`, `proposals.create` ; EQUIPE-DROITS, étape 1a,
+   * fuite n° 11, CH-264 ; COORD D3, limite L2). Pendant une opération de service (connecteur, import, assistant), un identifiant
+   * de projet **introuvable** passe d'abord par la décision de service de l'écriture, sur la cible « projet » : pour un compte qui
+   * ne liste pas tous les projets, elle rend le refus d'un projet qu'il ne lit pas, mot pour mot et de même code (projet fantôme,
+   * `authorizeServiceWrite` du module `access`) — « Projet introuvable. » dirait que l'identifiant n'existe pas. Un compte qui
+   * liste tous les projets (« Lire un projet » décidée à blanc sur l'espace), le mode individuel et un appel hors opération de
+   * service gardent « Projet introuvable. ». Projet présent : rien ne change (la décision est demandée plus loin, sur la cible
+   * complète). Aucune trace, aucune écriture.
+   */
+  getForWrite(id: string, action: ServiceWriteAction, method: string): Project {
+    const row = this.s.db.get<ProjectRow>('SELECT * FROM projects WHERE id = ?', id);
+    if (row) return toProject(row);
+    const operation = this.s.callInfo().service;
+    if (operation && !this.s.checkServiceWrite({ operation, action, method: 'projects.get', target: { projectId: null } }).allowed) {
+      this.s.authorizeServiceWrite(action, method, { projectId: id });
+    }
+    throw notFound('Projet', id);
   }
 
   detail(id: string): ProjectDetail {
