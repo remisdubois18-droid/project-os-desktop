@@ -2085,6 +2085,48 @@ Une première tentative de la mutation « avant `trim()` » sur `checklist-cases
 **Limites** : e2e (`sm22-regles`, `uc08-copie-regle`, listes à cocher, règles) rejoués en fin de session (journal du lot E) ; suite
 vitest complète non rejouée ; Windows non vérifié. **Demande** : BAO-16-D14. *(Session BAO-16, lot B.)*
 
+### 2026-11-27 — session BAO-16, lot E du nettoyage des textes (D-274, CH-249) et fin de session — sur `claude/bao-16-nettoyage-abe`
+
+Départ : commit du lot B (`a038ae3`). **UC** : UC-42 (motif d'un don ou d'une reprise) ; aucun UC clos.
+
+**Hypothèse du lot E vérifiée d'abord sur la tête** [Constat vérifié] : `judgeMotive` n'a que deux appelants, `relay.ts` l. 436
+(`reclaimRelay`, méthode `projectfile.reclaim`) et `take.ts` l. 61 (`projectfile.take`) ; tous deux sont « station » dans
+`src/backend/modules/sync/recovery-fields.ts` (l. 542 et 540) : jamais rejoués, B3 sans objet (correction 6 confirmée). Lignes des
+consignes relues : `project-relay.ts` l. 23 et 134, imports l. 15-19 : **inchangées**.
+
+**Fichiers modifiés** : `src/core/domain/project-relay.ts` (`CONTROL_OR_DIRECTION` retirée, caractères bruts compris ; un import ;
+l. 134 : `hasInvisibleChar(value)` à la place ; `motive_invalid` inchangé ; `DIRECTION_AND_C1` et `displayText` **non touchées**) ;
+`tests/unit/bao-16-nettoyage-e.test.ts` (nouveau, 22 essais). Le commentaire de `judgeMotive` (« sans caractère de contrôle »),
+hors des lignes permises, est laissé tel quel : il dit moins que la règle ; à reprendre par son titulaire.
+
+**Rouge d'abord** : « Tests 9 failed | 13 passed (22) » (U+00AD, U+2028, U+2029, U+200B, U+FEFF, étiquette, non-caractère,
+sélecteur mal placé admis ; liste locale présente). **Vert** : « Tests 22 passed (22) » (famille, drapeau d'Écosse, touche, cœur
+admis ; `ab\ncd`, U+061C, U+202E, C1 et contrôles toujours refusés).
+
+**Mutation** : `lineBreaks: true` : 4 rouges (`ab\ncd`, `ab\rcd`, le contrôle de la source et `f3-noyau-offre` l. 121) ; fichier
+remis, `cmp` identique.
+
+**Rejeu** : `tests/unit/f3`, `tests/integration/f3` (f3, f3b, f3c, f3d), `sm14-*` et `sm20-*` (unité et intégration),
+`g35-revue-sm20`, essai du lot : « Test Files 50 passed (50) », « Tests 402 passed (402) ». `npm run typecheck` : sortie 0 ;
+`lint:boundaries` : « conformes » ; `lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Fin de session (lots A, B, E)**
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `t5-collage`, `t5-modeles`, `t9-modeles-tableau`,
+  `t9-imprimer-colonnes` (lot A), `sm22-regles`, `uc08-copie-regle`, `t12-regles`, `checklist`, `t7-listes`, `t7-cases` (lot B),
+  `f3-relais-projet` (lot E), `--trace off` : « **24 passed (1.7m)** ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` : « Bloquants nouveaux (0) », « Bloquants déjà connus
+  (0) », mêmes note et information qu'au départ, « **Verdict : aucun chevauchement trouvé** ».
+- B1 : aucun caractère invisible brut dans les fichiers touchés (essais B1 des trois lots ; relecture par script des sources).
+  **Note d'outillage** (comme aux lots 0 et D) : l'outil d'écriture changeait `\u` suivi de quatre chiffres hexadécimaux en
+  caractère brut ; chaque fichier écrit a été réécrit par script en échappements puis contrôlé (catégories Cc, Cf, Zl, Zp…).
+- Rien de touché hors des consignes : ni `.github/`, ni registre, ni STATUS, ni DECISIONS, ni `docs/CONTRACTS.md` ; aucune
+  exécution GitHub, aucune recette Windows.
+
+**Limites** : suite vitest complète non rejouée (seulement les suites nommées et les importeurs relevés) ; e2e « deux postes »
+non joués (aucun n'est nommé) ; Windows non vérifié ; intégration et vérification sur le produit assemblé : à l'orchestrateur.
+**Demandes ouvertes** : BAO-16-D14 (lot B). *(Session BAO-16, lot E et fin de session.)*
+
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
 La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
