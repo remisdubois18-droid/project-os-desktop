@@ -24,6 +24,7 @@ import type { FinanceConfigState } from '../../../core/contracts/api/finance';
 import type { AssignmentPart, PersonAssignment, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
@@ -128,13 +129,27 @@ export class ResourcesService {
     };
   }
 
-  /** Parts enregistrées des éléments d'un projet, personnes résolues : identifiant d'élément → parts. */
+  /**
+   * Le projet se modifie-t-il encore ? Non s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
+   * d'`assertWritable` ; comme le port de la fusion des temps, D4 point 3). Lecture seule, sans erreur.
+   */
+  private modifiable(projectId: string): boolean {
+    const row = this.s.db.get<{ status: Project['status']; deleted_at: string | null }>('SELECT status, deleted_at FROM projects WHERE id = ?', projectId);
+    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null;
+  }
+
+  /**
+   * Parts enregistrées des éléments d'un projet, personnes résolues : identifiant d'élément → parts. Dans un projet qui ne se modifie
+   * plus, une part restée sous une personne absorbée n'y suit pas la personne gardée (`reconcile` ne l'y réécrit pas) : elle est
+   * comptée « personne retirée de la liste », comme les temps (D4 point 3) ; seule une personne de la liste y garde son nom.
+   */
   private partsOf(projectId: string, resolve: (id: string) => string | null): Map<string, { personId: string | null; percent: number }[]> {
+    const own = this.modifiable(projectId) ? resolve : (id: string) => (resolve(id) === id ? id : null);
     const byItem = new Map<string, StoredPart[]>();
     for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE project_id = ? ORDER BY item_id, percent DESC, person_id', projectId)) {
       byItem.set(r.item_id, [...(byItem.get(r.item_id) ?? []), { personId: r.person_id, percent: r.percent }]);
     }
-    return new Map([...byItem].map(([itemId, parts]) => [itemId, resolveParts(parts, resolve)]));
+    return new Map([...byItem].map(([itemId, parts]) => [itemId, resolveParts(parts, own)]));
   }
 
   /**
@@ -294,7 +309,9 @@ export class ResourcesService {
 
   /**
    * Fait suivre une fusion et un retrait de la liste des personnes (dans la transaction d'une écriture du module) :
-   *   - affectation d'une personne absorbée : elle passe à la personne gardée (parts réunies sur un même élément) ;
+   *   - affectation d'une personne absorbée : elle passe à la personne gardée (parts réunies sur un même élément), **sauf** dans un
+   *     projet qui ne se modifie plus (clôturé, archivé, à la corbeille : même garde que les écritures du module) — elle y reste sous
+   *     l'identifiant absorbé, comptée « personne retirée de la liste », comme les temps (D4 point 3) ;
    *   - taux d'une personne absorbée : il passe à la personne gardée si elle n'en a pas ; sinon les deux lignes restent
    *     (aucun n'est appliqué tant qu'un seul n'est pas choisi — jamais d'addition ni de choix silencieux) ;
    *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
@@ -304,8 +321,11 @@ export class ResourcesService {
     const db = this.s.db;
     const resolve = this.resolver(dir);
     const listed = new Set(dir.people.map((p) => p.id));
+    const modifiable = new Map<string, boolean>();
     for (const row of db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments')) {
       if (listed.has(row.person_id)) continue;
+      if (!modifiable.has(row.project_id)) modifiable.set(row.project_id, this.modifiable(row.project_id));
+      if (!modifiable.get(row.project_id)) continue;
       const kept = resolve(row.person_id);
       if (kept === null) continue;
       const own = db.get<{ percent: number }>('SELECT percent FROM resources_assignments WHERE item_id = ? AND person_id = ?', row.item_id, kept);

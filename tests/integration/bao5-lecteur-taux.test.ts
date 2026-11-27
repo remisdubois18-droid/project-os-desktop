@@ -113,3 +113,47 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     expect(w.reader().stored()).toBeNull();
   }, 120_000);
 });
+
+describe('BAO-5 S1-D1, partie 2 : la fusion ne réécrit pas les affectations d’un projet qui ne se modifie plus', () => {
+  it('projet clôturé, archivé ou à la corbeille : l’affectation de Claire absorbée reste sous son identifiant, comptée « personne retirée », avant et après une écriture de BAO-5 ; projet actif : elle suit Paul', async () => {
+    const w = await solo();
+    const create = async (name: string) => (await w.a.call('projects.create', { name, methodKey: METHOD.key })).id;
+    const [beta, gamma, delta] = [await create('Beta'), await create('Gamma'), await create('Delta')];
+    const claire = w.person('Claire');
+    const paul = w.person('Paul');
+    const items = new Map<string, string>();
+    for (const projectId of [w.alpha, beta, gamma, delta]) {
+      const it = await w.a.call('items.create', { projectId, typeKey: 'action', title: 'Migration', fields: { responsable: 'Paul', charge: 10 } });
+      items.set(projectId, it.id);
+      await w.a.call('resources.assign', { projectId, itemId: it.id, parts: [{ personId: claire, percent: 40 }, { personId: paul, percent: 30 }] });
+    }
+    const rev = async (id: string) => (await w.a.call('projects.get', { id })).project.rev;
+    const close = async (id: string) => w.a.call('projects.close', { id, rev: await rev(id), kind: 'approved', comment: 'Clôture de l’essai.' });
+    await close(beta);
+    await close(gamma);
+    await w.a.call('projects.archive', { id: gamma, rev: await rev(gamma) });
+    await w.a.call('projects.delete', { id: delta, rev: await rev(delta) });
+    await w.a.call('people.merge', { keep: 'Paul', absorb: 'Claire', confirmed: true });
+
+    const rows = (projectId: string) =>
+      w.db().all<{ person_id: string; percent: number }>('SELECT person_id, percent FROM resources_assignments WHERE project_id = ? ORDER BY person_id', projectId).map((r) => [r.person_id, r.percent]);
+    const frozen = (projectId: string) => expect(rows(projectId)).toEqual([[claire, 40], [paul, 30]].sort((x, y) => (x[0]! < y[0]! ? -1 : 1)));
+    /** Projet clôturé : la part de Claire est « personne retirée » (ni nom ni identifiant), jamais sous Paul. */
+    const readBeta = async () => {
+      const r = await w.a.call('resources.project', { projectId: beta });
+      expect(r.items.map((i) => i.parts.map((p) => [p.personId, p.name, p.percent]))).toEqual([[[paul, 'Paul', 30], [null, null, 40]]]);
+      // Charge : Paul 30 % + le reste (30 %) par le champ « responsable » = 6 j ; la part retirée : 4 j sans personne.
+      expect(r.loads).toEqual([{ personId: paul, name: 'Paul', load: 6 }, { personId: null, name: null, load: 4 }]);
+    };
+    await readBeta();
+    // Écriture de BAO-5 qui suit la fusion : `reconcile` passe.
+    await w.setRate('Hugo', 300);
+    expect(rows(w.alpha)).toEqual([[paul, 70]]);
+    for (const p of [beta, gamma, delta]) frozen(p);
+    await readBeta();
+    // Une seconde écriture ne change rien de plus.
+    await w.a.call('resources.assign', { projectId: w.alpha, itemId: items.get(w.alpha)!, parts: [{ personId: paul, percent: 80 }] });
+    for (const p of [beta, gamma, delta]) frozen(p);
+    await readBeta();
+  }, 120_000);
+});
