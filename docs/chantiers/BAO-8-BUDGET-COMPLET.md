@@ -5627,3 +5627,74 @@ des taux) ; seconde moitié du portefeuille « conforme avec réserves » (aucun
 ### 2026-11-27 — annonces P-6 de la coordination (D-274)
 
 (1) BAO-4 (D4 puis étape 3) ajoute au guide 06 dans « Personnes » et « Temps passés » seulement ; BAO-22 étape 3 dans « Analyses du projet » seulement ; BAO-26 dans « Lisser la charge » : aucune phrase de « Budget » n'est touchée ; la coordination fusionne à la main si les lignes se décalent. (2) BAO-7 étape 3 (colonne « Météo » du portefeuille) ajoute une cellule dans un fichier nouveau `PortfolioWeather.tsx` et un appel dans `IndicatorsPanel.tsx` (CH-259), à côté des passages CH-169 et CH-223 de BAO-8, après l'intégration des réserves du portefeuille. *(Orchestrateur, moment A, D-274.)*
+
+## Sous-étape 4c-3 — réel daté des pièces, lancement (moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 ; **en attente** de ses préalables. Arbre lu :
+`claude/orch-sauvegarde`, tête `b379be875` ; numéros de ligne **à recaler au lancement** sur la tête qui contient 4c-2, les réserves du
+portefeuille et l'étape 4 de BAO-10. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3, Fable 5.2** (filtre d'accès, règle des fuites D-267 sur les pièces d'achat). **UC** : UC-18, UC-08. Branche
+  `claude/bao-8-annees`. **CH-179 recalé et attribué à BAO-8** (« accepté » au lancement). *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié** *(Orchestrateur, moment A, D-274.)*
+- Recette unique `projectBudget` (`src/core/finance/project-budget.ts` l. 13-15), appelée par `finance/service.ts` l. 51-55 et par
+  `budgetOfReadLines` (`access/service.ts` l. 2177-2198, l. 2190) ; les lignes de CH-179 (service l. 50-53, accès l. 1769-1773) sont
+  périmées. *(Orchestrateur, moment A, D-274.)*
+- `budgetOfReadLines` garde la réponse telle quelle si toutes les lignes sont lues (l. 2181) et recalcule sur les seules lignes lues
+  sinon (l. 2180) : brancher sans le changer ferait fuir une facture non lue liée à une ligne lue. *(Orchestrateur, moment A, D-274.)*
+- `computeBudget` réduit les sources à `itemId` (`budget.ts` l. 122) ; rien ne montre `linked`. *(Orchestrateur, moment A, D-274.)*
+
+**Contrat** : `paid`, `paidUnknownCount`, `explanation` (commit C1) ; `gap: { committed, paid }` (commit C2, écrit par la coordination
+avant le lancement ; `null` = égalité ou non connu). Vous ne modifiez pas `finance.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (D-269 réponse 11 ; D-270 réponses 1, 3, 4, 6, 13, 14 ; D-271 réponses 9 et 10 ; question 75) *(Orchestrateur, moment A, D-274.)*
+1. **Filtre d'abord (CH-179 b)**, dans `budgetOfReadLines` : lecture des lignes **et** des pièces de `linked.sources` (`itemReader` sur
+   leur réunion) ; réponse gardée seulement si toutes sont lues **et** si `procurement.summary` est permis au compte pour le projet
+   (décision à blanc `decideFor`, sans trace, comme `resources.project` l. 2238) ; sinon recalcul par `projectBudget` sur les lignes lues
+   et les pièces lues (aucune pièce sans `procurement.summary`) ; aucun refus inscrit ; aucun droit ni rôle changé. Un compte qui ne lit
+   pas une pièce n'en apprend rien : montant, date, identifiant, décompte, écart. *(Orchestrateur, moment A, D-274.)*
+2. **Branchement (CH-179 a)** : `projectBudget` passe `toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), items))`
+   à `computeBudget`, sur la même liste `items` ; signature inchangée ; sans bloc ou sans pièce liée : réponse égale (`toEqual`) à celle
+   d'aujourd'hui. *(Orchestrateur, moment A, D-274.)*
+3. **`computeBudget`** garde les sources entières, `paid`, `paidUnknownCount`, `explanation`, et calcule `gap` ; aucun total, aucune
+   alerte du projet, aucun dépassement ne change ; les rangées « Par année » reçoivent les pièces datées (commande à l'année de sa date,
+   facture au payé de l'année de sa date de paiement, facture sans date de paiement dans aucun payé par année et rien au commandé par
+   année ; reste du montant saisi selon B1.1 de 4c-2). *(Orchestrateur, moment A, D-274.)*
+4. **Écran et export** : sous une ligne qui a des pièces, l'explication du module des achats telle quelle ; s'il y a un écart, « Écart
+   avec les pièces : commandé saisi 6 000 €, commandes liées 5 000 € » (et la même forme pour le payé) ; mêmes mots à l'export.
+   **Question 75, réponse du propriétaire** (D-274, réponse 5, mot pour mot) : « Écart sur la ligne seulement (Recommandé) » : signal
+   d'écart **sur la ligne seulement**, sans alerte du projet, rien au tableau de bord ; aucune sorte d'alerte nouvelle (C2 n'en ajoute
+   aucune). La phrase « Le réel par année des pièces d'achat viendra… » est retirée. *(Orchestrateur, moment A, D-274.)*
+5. **Guide 06 (R12)** : ajouts seuls dans « Par année et par nature » (limite retirée, règle de l'avoir R1.5 de 4c-2) et une phrase dans
+   « Marchés et achats ». *(Orchestrateur, moment A, D-274.)*
+
+**Ordre des commits (R4)** — chacun vert, poussé seul : (1) essais rouges de non-fuite (un extra écrit à la main passé au filtre) ;
+(2) **filtre** (`budgetOfReadLines`) ; (3) **branchement** (`project-budget.ts`) ; (4) `budget.ts` (sources, `paid`, `gap`) ; (5) écran,
+export, guide. Jamais un commit où les pièces arrivent au budget sans le filtre. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers et passages** : vos fichiers `budget.ts`, `BudgetTab.tsx` (et `BudgetOutlook*.tsx` si besoin), `budget-export.ts`, guide 06,
+`tests/**/bao8-pieces*`, `tests/e2e/bao8-pieces*.spec.ts`, cette fiche ; **CH-179 (a)** `project-budget.ts` : corps de `projectBudget`
+et ses imports, une phrase d'en-tête ; **CH-179 (b)** `access/service.ts` : `budgetOfReadLines` seule (zones UC08 et SEC ; annonces
+P-6 par la coordination) ; jamais `src/core/procurement/**`, les contrats, `finance/service.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord (R5)** *(Orchestrateur, moment A, D-274.)*
+- Unitaires : sans bloc, `projectBudget` égal à l'appel sans `extra` ; exemple R3 (commande 6 000 € du 2026-03-10 ; facture 2 000 €
+  payée le 2027-01-10 ; facture 1 000 € non payée ; ligne 2026-2027, commandé 6 000 et payé 3 000 saisis) → 2026 : commandé 6 000 € ;
+  2027 : payé 2 000 € ; année non connue : payé 1 000 € ; totaux inchangés ; `paid` 2 000 ; `gap` `{ committed: null, paid: 1000 }` ;
+  avec une facture d'un type sans date de paiement : `gap.paid` `null`. *(Orchestrateur, moment A, D-274.)*
+- **Intégration en équipe** `tests/integration/bao8-pieces-droits.test.ts`, écrite au commit (1) : compte qui lit toutes les lignes mais
+  pas la facture de 2 000 € → réponse et classeur égaux à ceux du même projet sans cette facture ; lecteur partiel qui lit la ligne et une
+  facture → elle seule ; lignes et pièces lues sans `procurement.summary` → aucune pièce ; lecteur complet → toutes ; aucun refus inscrit ;
+  `finance.exportBudget` sous chaque compte, classeur relu ; motif des valeurs interdites 2000, 2 000, 2027-01-10. *(Orchestrateur, moment A, D-274.)*
+- Unit-web (phrase, écart, aucune alerte nouvelle) ; e2e (facture payée saisie dans « Marchés et achats », relue dans l'onglet Budget,
+  rangée 2027). Rejoués sans modification : `coord-d268-relance2-budget.test.ts` (COORD ; rougi : demande), `bao10-raccord-budget.test.ts`,
+  `bao8-annees*`, `bao8-export*`, `bao8-portefeuille-*`, `bao8-mots-outil.test.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations (lettre c, suite)** : (c16) retour anticipé l. 2181 sans contrôle des pièces ; (c17) pièces lues retirées d'un lecteur
+partiel ; (c18) `procurement.summary` ignoré ; (c19) facture sans date de paiement au payé de son année ; (c20) `gap` dans un total ;
+(c21) explication non recalculée (décompte de la facture non lue). Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+**Règles** : celles de l'étape 4, sauf l'interdiction de `access/service.ts`, levée pour `budgetOfReadLines` seule ; règle des fuites
+stricte. **Dépendances** : 4c-2, étape 4 de BAO-10 et réserves du portefeuille intégrées ; réponse à la question 75 reçue (D-274, réponse 5) ; commit C2 (écrit, `12422bad1`) ;
+pas en même temps que BAO-24 2b. *(Orchestrateur, moment A, D-274.)*
