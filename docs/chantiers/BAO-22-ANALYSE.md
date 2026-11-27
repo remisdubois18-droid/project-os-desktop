@@ -883,6 +883,12 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
   - Demandes nouvelles : aucune. Questions nouvelles au propriétaire : aucune.
   - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, README.
 
+### 2026-11-27 — annonce de la coordination (P-6, D-274)
+
+- **ANALYSES-DESSIN** (chantier inscrit, « prévu ») ajoutera, **après l'intégration de votre étape 3**, des fichiers nouveaux dans
+  `src/core/analyses/` et `src/renderer/features/analyses/`, et un appel (plus l'import) dans `IshikawaContent.tsx` et
+  `DecisionMatrixContent.tsx` (CH-257). Jamais en même temps que vous. *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 3, lancement (moment A, ORCH)
 
 **Constat vérifié** (tête `b379be875`, lecture seule)
