@@ -14,8 +14,9 @@
 Légende : **[D]** décision citée ; **[V]** vérifié dans l'arbre ; **[C]** choix de la coordination ; **[H]** hypothèse ; **[P]**
 proposition ; **[O]** point ouvert.
 
-- **Origine** : brouillon de la coordination (`b379be875`), relu au niveau 3 (« prêt avec corrections » : trop de questions, trois
-  chevauchements de registre, étapes 7 et 8 non lançables) ; toutes les corrections sont appliquées ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Origine** : brouillon de la coordination écrit sur l'arbre de `b379be875`, relu au niveau 3 (« prêt avec corrections » : trop de questions, trois
+  chevauchements de registre, étapes 7 et 8 non lançables) ; toutes les corrections sont appliquées ci-dessous ; consignes des étapes 1a, 3a et G-0 relues au niveau 3 (« prêtes avec corrections », seize
+  corrections faites). *(Orchestrateur, moment A, D-274.)*
 - **UC** : UC-36 (comptes, rôles, droits), UC-08 (visibilité selon les droits), UC-42 (même espace depuis plusieurs postes), UC-18 (temps),
   UC-03 (sauvegardes). Aucun UC n'est dit « vérifié » sans l'essai sur deux vrais postes (REV-EQ-5, `docs/STATUS.md`) ; UC-42 reste
   « non vérifié ».
@@ -37,6 +38,7 @@ proposition ; **[O]** point ouvert.
 | D-264, D-265 [D] | duplication partielle refusée ; motif d'un refus de temps lu par la personne et le responsable seulement |
 | D-274 (1) [D] | **grille fine à construire** : la conception de la fiche UC08 (`docs/conception/propositions-2026-10-17/uc08-visibilite.md`, § 2.2 et § 3.8, v19.3) est la base, à recaler sur le code d'aujourd'hui (étape G-0) |
 | D-274 (2) [D] | personne ne vise ses propres temps (règle déjà appliquée par BAO-4) |
+| D-274 (1) et UC08-SIMPLIFIER [D] | D-274 (1) remplace UC08-SIMPLIFIER (`DECISIONS.md` l. 470) pour la grille ; Q-UC08-COUT (l. 610) reste la base du chiffrage |
 
 **Appliqué sans question (choix prudents, à dire au propriétaire dans le compte rendu)** [C] *(Orchestrateur, moment A, D-274.)*
 - Absences : validées par l'administrateur ou le N+1, jamais par soi-même (RC-21, D-136) ; la question 3 du brouillon est retirée.
@@ -85,6 +87,26 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 | 32 | équipe complète (documents en équipe) | hors chantier | — |
 | 33 | deux vrais postes jamais essayés | vérification humaine du propriétaire | étape 9 |
 
+## Fichiers attribués (seuls modifiables)
+
+- `tests/integration/equipe-droits-*.test.ts`
+- `tests/unit/equipe-droits-*.test.ts`
+- `tests/unit-web/equipe-droits-*.test.ts`
+- `tests/e2e/equipe-droits-*.spec.ts`
+- `docs/conception/grille-droits-2026-11-27.md`
+- `docs/chantiers/EQUIPE-DROITS.md`
+
+## Passages bornés
+
+- CH-262 : `src/backend/modules/access/service.ts` (`filterHistoryEvents`, la garde nouvelle et son prédicat factorisé avec
+  `assertSharingCaller`) et `src/core/access/history-module-rule.ts` (port étendu) — étape 1a.
+- CH-263 : `src/backend/modules/backup/audit.ts` (relecture du port avant le `switch` de `AccountJournal.shown`) — étape 1a.
+- CH-264 : `src/backend/modules/core/projects.ts`, `items.ts`, `links.ts`, `proposals.ts` (ordre décision de service puis `get`) — étape 1a.
+- CH-265 : `src/renderer/features/backup/BackupPage.tsx`, `common.tsx` — étape 3a.
+- CH-266 : `src/renderer/features/access/MembersPage.tsx` (course des onglets) — étape 3a.
+- CH-267 : `src/renderer/features/projects/ProjectPage.tsx` (l. 288-296, bouton et menu de création) — étape 3a.
+*(Orchestrateur, moment A, D-274.)*
+
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
 
 - Chantier inscrit au registre ; fonctions et passages nommés (CH-262 à CH-265). *(Orchestrateur, moment A, D-274.)*
@@ -107,30 +129,53 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 **Attendu** *(Orchestrateur, moment A, D-274.)*
 1. **N° 13** : dans l'historique d'un projet (`filterHistoryEvents`, `src/backend/modules/access/service.ts`, l. 2809 à la tête de
    lancement) et dans le Journal, les événements d'accès (attribution, retrait, changement de propriétaire **avec son motif**, refus non
-   neutres d'un autre compte) ne sont rendus qu'à un compte qui lit la liste des accès du projet (`access.projectShares`, sans trace :
-   décision à blanc) ; un autre lecteur ne les reçoit pas, **sauf la ligne qui parle de lui** (son propre accès, son propre refus).
-   Ni compte, ni « N lignes masquées » qui trahirait leur nombre.
-   - **CH-12** : une seule règle. Le Journal (`src/backend/modules/backup/audit.ts`, passage CH-263) appelle la même fonction du module
-     d'accès ; si les frontières l'interdisent, demande au coordinateur et arrêt de cette partie, jamais une copie.
-   - Le raccourci de `filterHistoryEvents` pour un compte qui lit tout l'espace (COORD D4 (a)) applique la même règle.
+   neutres d'un autre compte) ne sont rendus qu'à un compte qui lit la liste des accès du projet : **même contrôle que
+   `assertSharingCaller`** (`service.ts` l. 5195 : propriétaire actif du projet, ou `access.assign` accordée sur l'espace) ; prédicat sans
+   trace ni refus inscrit, factorisé avec `assertSharingCaller`, **jamais la seule décision du catalogue** (`access.projectShares` seule
+   rendrait les lignes à un rôle libre que `projectShares()` refuse). Un autre lecteur ne les reçoit pas, **sauf la ligne qui parle de
+   lui**. Ni compte, ni « N lignes masquées » qui trahirait leur nombre.
+   - **Événements visés**, reconnus par l'action : `access.assigned`, `access.unassigned` (genre `access_assignment`),
+     `access.owner_changed` (genre `project`, `entityId` = le projet ; motif dans `data.motif` et répété dans `data.summary`),
+     `access.denied` non neutre (genre `access_denial`).
+   - **La règle ne fait que retirer** : la ligne qui parle du compte n'est gardée que si la règle d'aujourd'hui la rendait déjà.
+     « Parle de lui » : `data.accountId` (attribution, retrait, refus) ; `data.from` ou `data.to` (changement de propriétaire). Un refus
+     gardé conserve son motif neutre pour qui n'administre pas l'espace (`neutralForReader`, l. 2954). Garde placée **avant toutes les
+     voies** (à côté de celle des refus neutres, l. 2832), raccourci « lit tout » (l. 2816-2822) et copie détenue (l. 2839) compris ;
+     `history.list`, `lastKeptEvents` et `filterHistoryForAccount` en héritent.
+   - **CH-12** : une seule règle. Un module n'importe pas `access` (`scripts/check-boundaries.mjs` l. 135-136) : le Journal
+     (`src/backend/modules/backup/audit.ts`, CH-263) la reçoit **par un port de `src/core/access/history-module-rule.ts`** (type
+     d'événement étendu de `action`, ou second port dans ce fichier ; CH-262), inscrit par `access/service.ts` (l. 661) et relu par
+     `audit.ts` (l. 850) avant le `switch` de `AccountJournal.shown` ; **repli fermé** (sans port : ligne d'accès non montrée). Jamais
+     une copie.
 2. **N° 11** (COORD D3, limite L2) : une écriture de service (connecteur, import, assistant) sur un projet inexistant rend **le même
-   refus, mot pour mot et de même code**, que sur un projet que le compte ne lit pas. Passage borné CH-264 sur le seul fichier de
-   `src/backend/modules/core/**` qui vérifie l'existence avant la décision (à nommer au journal avec sa ligne, au début de la session).
+   refus, mot pour mot et de même code**, que sur un projet que le compte ne lit pas. Constat de la relecture : le contrôle est
+   `ProjectService.get` (`src/backend/modules/core/projects.ts` l. 162-166), appelé avant `authorizeServiceWrite` par chaque écriture ;
+   `get(id)` ne connaît ni la méthode ni l'action, que porte le refus fantôme (`access/service.ts` l. 906-909). Correction : sur les trois
+   chemins de service, **la décision de service est demandée avant `projects.get`** quand un appel de service est en cours :
+   `items.ts` (l. 139), `links.ts` (l. 162), `proposals.ts` (l. 344) ; un compte qui liste tous les projets garde « Projet introuvable. »
+   (`listsEveryProject`) ; `phases.ts`, `baselines.ts`, `project-migration.ts` : limite écrite au journal et au guide. Passage CH-264.
 3. Aucun rôle, aucun droit, aucune ligne du catalogue ne change ; aucune méthode, aucune table.
 
-**Fichiers** : `src/backend/modules/access/service.ts` (`filterHistoryEvents` et la règle nouvelle, passage CH-262),
-`src/backend/modules/backup/audit.ts` (appel de la règle, CH-263), un fichier de `src/backend/modules/core/**` (CH-264), essais
-`tests/integration/equipe-droits-1a-*.test.ts`, cette fiche. *(Orchestrateur, moment A, D-274.)*
+**Fichiers** : `src/backend/modules/access/service.ts` et `src/core/access/history-module-rule.ts` (CH-262),
+`src/backend/modules/backup/audit.ts` (CH-263 ; la coordination y a ajouté le libellé `document_review` pour BAO-21 : ajouts disjoints),
+`src/backend/modules/core/{projects,items,links,proposals}.ts` (CH-264), essais `tests/integration/equipe-droits-1a-*.test.ts`, cette
+fiche. `access/service.ts` porte aussi CH-237 (commentaires l. 2173-2174 et 2193, intégrés) et CH-179 (4c-3, `budgetOfReadLines`, plus
+tard) : autres lignes. *(Orchestrateur, moment A, D-274.)*
 
 **Essais, rouges d'abord** : Marc propriétaire d'Alpha, Tom en Lecture, Ana à qui l'accès est donné puis retiré, puis changement de
 propriétaire de Marc à Paul avec le motif « arrêt maladie » : Tom ne reçoit aucune de ces lignes, ni dans `history.list` ni dans le
-Journal, et reçoit la sienne ; Marc et l'administrateur les reçoivent toutes ; réponse identique pour Tom avec ou sans ces événements
-(comparaison exacte). Projet fantôme : même code et même message que pour un projet non lu, sur les trois chemins de service.
-**Attente changée volontairement** : mutation 3 de `coord-d268-historique-module` (fiche COORD l. 989) — dite au journal avec l'ancienne et
-la nouvelle attente ; annonce P-6 au journal de COORD-FUITES-D268. *(Orchestrateur, moment A, D-274.)*
+Journal, et reçoit la sienne si la règle d'aujourd'hui la lui rendait ; **avant le transfert, Marc les reçoit toutes ; après, Paul et
+l'administrateur les reçoivent toutes, et Marc ne reçoit plus que les siennes (dont le changement de propriétaire)** ; un rôle libre qui a
+`access.projectShares` sans être propriétaire ne les reçoit pas ; réponse identique pour Tom avec ou sans ces événements (comparaison
+exacte). Projet fantôme : même code et même message que pour un projet non lu, sur les trois chemins de service.
+**Attentes changées volontairement** (dites au journal avec l'ancienne et la nouvelle attente) : `acces-historique-lecture.test.ts`
+l. 229-244 (refus de Xs lu par Vp et par « Tout ») ; `coord-d268-relance5-historique.test.ts` l. 137 (dernière activité de Bêta) ;
+mutation 3 de `coord-d268-historique-module` (fiche COORD l. 989) : nouveau témoin à écrire. D'autres essais citent `access.denied` :
+la session les rejoue tous et liste chaque rouge. Annonce P-6 au journal de COORD-FUITES-D268 (faite). *(Orchestrateur, moment A, D-274.)*
 
 **Mutations** : (a1) ligne d'accès rendue à un lecteur ; (a2) sa propre ligne retirée ; (a3) motif gardé ; (a4) Journal non filtré ;
-(a5) projet fantôme distinct ; (a6) raccourci « lit tout » non filtré. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+(a5) projet fantôme distinct ; (a6) raccourci « lit tout » non filtré ; (a7) prédicat réduit à `access.projectShares` ; (a8) port
+absent rendu ouvert dans le Journal. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
 **Limite à dire au propriétaire** : après la correction, un lecteur ne voit plus par aucun écran qui est propriétaire du projet. *(Orchestrateur, moment A, D-274.)*
 
@@ -141,20 +186,31 @@ la nouvelle attente ; annonce P-6 au journal de COORD-FUITES-D268. *(Orchestrate
 
 **Attendu** *(Orchestrateur, moment A, D-274.)*
 1. **Cartes des sauvegardes (SAV-8, n° 16)** : dans `src/renderer/features/backup/BackupPage.tsx` (cartes « Sauvegarder », « Restaurer »,
-   « Exporter », l. 487-527 à `b379be875`), une carte n'est montrée que si la décision de son droit est « oui » (`decisionFor`, sans trace,
-   comme la programmée, `common.tsx` l. 21-25) ; « Vérifier » reste toujours présente ; une phrase dit pourquoi une carte manque.
-2. **Course des onglets « Membres » (n° 28 ; décisions ouvertes (b) 16)** : un écran monté derrière un droit lu par son parent n'appelle
-   rien tant que le compte change ; aucun refus inscrit pour un compte qui n'a rien tenté.
+   « Exporter », l. 487-527), une carte n'est montrée que si la décision de son droit est « oui » (`decisionFor`, sans trace, comme la
+   programmée, `common.tsx` l. 21-25). Droits : `backup.create` (Sauvegarder), `backup.restore` (Restaurer, **y compris** « Restaurer cette
+   sauvegarde… » l. 427 et « Restaurer… » des sauvegardes automatiques l. 624), `backup.exportData` (Exporter). « Vérifier »
+   (`backup.inspect`, une lecture) reste montrée même sans le droit : le refus éventuel est dit, limite écrite. Une phrase dit pourquoi
+   une carte manque.
+2. **Course des onglets « Membres » (n° 28 ; décisions ouvertes (b) 16 ; reste ouvert de D235-COURSE-DROITS)** :
+   `src/renderer/features/access/MembersPage.tsx` (requêtes l. 439, 526-529, 722-724, 806-809, 896-897) : un écran monté derrière un droit
+   lu par son parent n'appelle rien tant que le compte change ; aucun refus inscrit pour un compte qui n'a rien tenté. Modèle d'essai :
+   `tests/unit-web/d235-course-droits.test.ts`.
 3. **« + Action » proposé à un compte en lecture (n° 27, première moitié)** : les boutons de création d'un élément ne sont pas montrés quand
    `decisionFor('items.create', …)` n'est pas « oui » ; à « partiel », le bouton reste et le refus éventuel est dit sans nom de méthode.
-   Les fichiers exacts sont nommés au journal au début de la session ; un fichier d'un chantier actif = demande au coordinateur.
+   Fichier : `src/renderer/features/projects/ProjectPage.tsx` l. 288-296 (`+ {primaryType.label}` et le menu des autres types,
+   aujourd'hui sous la seule condition `projectWritable`) ; le droit est lu par `decisionFor` de `components/permissions.ts`, **sans aide
+   nouvelle copiée** (six lectures du droit de créer existent déjà : `stakeholders/creation-right.tsx` l. 12-14, `RecetteTab.tsx` l. 348,
+   `WbsSection.tsx` l. 150, `ProcurementTab.tsx` l. 187, `RaidTab.tsx` l. 122, `TaskFromBranch.tsx` l. 40 : réemploi de la plus générale,
+   ou demande au coordinateur si aucune ne convient).
 4. Les mots des droits (« (items.create) », « accordée(s) », « dérogation tracée ») ne sont **pas** touchés : étape 3b, après G-0.
 
-**Fichiers** : `src/renderer/features/backup/BackupPage.tsx`, `common.tsx` (CH-265, zone SAV), `src/renderer/features/access/**` (onglets
-de « Membres » seulement), les boutons « + Action » nommés au journal, essais `tests/unit-web/equipe-droits-3a-*`,
+**Fichiers** : `src/renderer/features/backup/BackupPage.tsx`, `common.tsx` (CH-265, zone SAV), `src/renderer/features/access/MembersPage.tsx`
+(CH-266, onglets seulement), `src/renderer/features/projects/ProjectPage.tsx` l. 288-296 (CH-267, zone COORD), essais `tests/unit-web/equipe-droits-3a-*`,
 `tests/e2e/equipe-droits-3a-*.spec.ts`, cette fiche. Jamais `src/backend/**`, `src/core/access/**`, les contrats. *(Orchestrateur, moment A, D-274.)*
 
-**Mutations** : (b1) carte montrée sans le droit ; (b2) « Vérifier » cachée ; (b3) bouton montré à un lecteur ; (b4) refus inscrit pendant
+**Rappel du moment C** : la course (point 2) a été traitée au niveau 3 pour D235 : relecture de niveau 3. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (b1) carte montrée sans le droit (dont l. 427 et l. 624) ; (b2) « Vérifier » cachée ; (b3) bouton montré à un lecteur ; (b4) refus inscrit pendant
 la course. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
 ## Étape G-0 — conception recalée de la grille fine (moment A de la grille)
@@ -167,10 +223,16 @@ la course. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
    de lancement** : ce qui existe déjà (LIRE, HIST, BLANC, PIL-V, partage simple RC-16, rôles et préréglages de `presets.ts`, modules
    ajoutés depuis : temps, budget, achats, changements, analyses, sondages, visa d'un document…), ce qui a changé de place, ce qui
    n'a plus d'objet. Chaque constat avec fichier et ligne.
-2. Écrire le **texte exact du contrat G0** (`src/core/contracts/api/access.ts`, `src/backend/modules/types.ts`) : types de la grille,
-   règle « le concerne », méthodes déclarées qui répondent `UNSUPPORTED` ; vérifié par `tsc` sur une copie jetable hors dépôt.
+2. Écrire le **texte exact du contrat G0** : `src/core/contracts/api/access.ts`, `src/core/access/domains.ts`, `src/core/access/catalog.ts`
+   (entrées des méthodes nouvelles), `src/backend/modules/access/index.ts` (gestionnaires `UNSUPPORTED`), `src/backend/modules/types.ts`,
+   et les essais qui figent le catalogue ; vérifié par `tsc` **et** `tests/unit/access.test.ts` (« plafond ») sur une copie jetable hors
+   dépôt. **Dire lequel fait foi** entre les quatre niveaux de D-274 (1) (« Aucun / Voir / Modifier / Valider ») et le contrat v19.3
+   (`none` / `view` / `edit` + `validate` + `concerns`, l. 339-341), et pourquoi ; si « le concerne » ou les neuf modèles restent, le
+   poser en question au propriétaire.
 3. La **liste des lignes de la grille** (sujets) recalée sur les modules d'aujourd'hui, avec, pour chacune, les méthodes du catalogue
-   qu'elle couvre ; les cas que la grille ne fait pas en v1 (§ 2.2.7) ; ce que deviennent les rôles et préréglages existants (G3).
+   qu'elle couvre ; les cas que la grille ne fait pas en v1 (§ 2.2.7) ; ce que deviennent les rôles et préréglages existants (G3) ;
+   la **cohabitation avec le partage simple** (RC-16, RC-17, `src/core/access/sharing.ts`, contrôle « propriétaire ou administrateur »
+   de `assertSharingCaller`, `service.ts` l. 5195-5210) et avec les cinq préréglages actuels (`presets.ts`).
 4. Le **découpage** G1a à G4b, T1*, T2a/T2b, LST, FIP-a/b recalé, avec leurs fichiers, leurs files sur `access/service.ts` et
    `catalog.ts`, leurs essais et leurs préalables ; un **chiffrage refait** (heures d'agent, « au moins »).
 5. Les **questions au propriétaire** que la grille soulève vraiment (règles métier nouvelles seulement), chacune avec un exemple simple et
