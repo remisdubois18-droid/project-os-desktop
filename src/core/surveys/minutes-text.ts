@@ -15,9 +15,14 @@
  * - **Un texte ou un nom ne fabrique jamais une ligne** (relance 1, B1 ; réponse du propriétaire : « Lignes en retrait ») : dans
  *   tout ce qui vient d'une saisie (texte, nom du répondant, titre, libellé), une suite de sauts de ligne devient un seul retour
  *   à la ligne suivi de quatre espaces ; aucun mot n'est retiré. Une ligne écrite sans retrait vient donc toujours du code.
+ * - **Très longs blancs** (relance 2 ; réponse du propriétaire : « Les réduire à un espace ») : dans ces mêmes saisies, une suite
+ *   d'au moins dix caractères blancs ou invisibles sur une même ligne devient une seule espace, avant la mise en retrait (dans
+ *   Word, une telle suite fait passer la fin du texte à la ligne, comme une ligne d'un autre auteur). Une suite plus courte
+ *   reste telle quelle ; aucun mot n'est retiré ; le texte rangé dans le sondage n'est pas touché.
  */
 import type { FieldValue } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
+import { isBlankText } from '../domain/text';
 import { commentsTable, responsesTable, summaryTable } from './export';
 import { SURVEY_MODE_LABELS, type SurveyQuestion } from './model';
 import type { QuestionSummary, SurveySummary } from './results';
@@ -46,8 +51,39 @@ const identity = <T,>(list: readonly T[]): T[] => [...list];
 export const MINUTES_CONTINUATION_INDENT = '    ';
 /** Une suite de sauts de ligne, avec les espaces seuls entre eux (CR LF, LF, CR, U+000B, U+000C, U+0085, U+2028, U+2029). */
 const LINE_BREAK_RUN = /[\n\r\u000B\u000C\u0085\u2028\u2029](?:[\s\u0085]*[\n\r\u000B\u000C\u0085\u2028\u2029])?/g;
-/** Texte saisi, prêt pour une ligne du compte rendu : ses lignes de suite passent en retrait, aucun mot n'est retiré. */
-const indented = (typed: string): string => typed.replace(LINE_BREAK_RUN, `\n${MINUTES_CONTINUATION_INDENT}`);
+/** Un saut de ligne : jamais compté dans une suite de blancs (une suite se lit sur une seule ligne). */
+const LINE_BREAK = /[\n\r\u000B\u000C\u0085\u2028\u2029]/;
+/** Longueur à partir de laquelle une suite de blancs est « très longue » (choix de la coordination, D-273 : dix caractères). */
+const LONG_BLANK_RUN = 10;
+/** Blanc ou invisible, hors saut de ligne : la règle de `isBlankText` (seule aide du noyau pour « rien de visible »), plus U+1680 et U+180E. */
+const countsAsBlank = (char: string): boolean => !LINE_BREAK.test(char) && (isBlankText(char) || char === '\u1680' || char === '\u180E');
+
+/** Texte saisi où toute suite d'au moins dix blancs ou invisibles, sur une même ligne, devient une seule espace ; rien d'autre ne change. */
+function longBlanksReduced(typed: string): string {
+  let out = '';
+  let run = '';
+  let length = 0;
+  const close = (): void => {
+    out += length >= LONG_BLANK_RUN ? ' ' : run;
+    run = '';
+    length = 0;
+  };
+  // Par caractère entier (un invisible hors du plan de base compte pour un).
+  for (const char of typed) {
+    if (countsAsBlank(char)) {
+      run += char;
+      length += 1;
+    } else {
+      close();
+      out += char;
+    }
+  }
+  close();
+  return out;
+}
+
+/** Texte saisi, prêt pour une ligne du compte rendu : très longs blancs réduits, puis lignes de suite en retrait ; aucun mot n'est retiré. */
+const indented = (typed: string): string => longBlanksReduced(typed).replace(LINE_BREAK_RUN, `\n${MINUTES_CONTINUATION_INDENT}`);
 
 /** Lignes d'une table de synthèse (hors colonne « Question ») : « Indicateur : valeur (part) » ; une phrase seule reste seule. */
 function figureLines(rows: readonly string[][]): string[] {
