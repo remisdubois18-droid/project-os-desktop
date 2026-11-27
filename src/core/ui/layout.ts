@@ -16,7 +16,7 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -81,7 +81,24 @@ export const ProjectsMarksSchema = z.strictObject({
 });
 export type ProjectsMarks = z.infer<typeof ProjectsMarksSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema]);
+/** Vue d'une analyse : tableau (par défaut) ou dessin calculé des mêmes données (ANALYSES-DESSIN, AD-1 ; CH-258). */
+export const ANALYSIS_VIEWS = ['table', 'drawing'] as const;
+/** Dessin d'une matrice de décision : barres des scores (par défaut) ou grille colorée (décision du 2026-11-27). */
+export const MATRIX_DRAWINGS = ['bars', 'grid'] as const;
+
+/**
+ * Affichage des analyses d'un projet (portée `analyses`, ANALYSES-DESSIN AD-1) : choix de la personne, par sorte d'analyse.
+ * Présentation seulement : jamais dans le contenu d'une analyse ni dans sa réplication. Document strict : clé inconnue refusée.
+ */
+export const AnalysesViewSchema = z.strictObject({
+  format: z.literal('project-os/ui-analyses'),
+  version: z.literal(1),
+  views: z.strictObject({ ishikawa: z.enum(ANALYSIS_VIEWS).optional(), decision_matrix: z.enum(ANALYSIS_VIEWS).optional() }),
+  matrixDrawing: z.enum(MATRIX_DRAWINGS).optional(),
+});
+export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -92,6 +109,7 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'menu') return doc.format === 'project-os/ui-menu';
   if (scope === 'home') return doc.format === 'project-os/ui-home';
   if (scope === 'projects') return doc.format === 'project-os/ui-projects';
+  if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }
