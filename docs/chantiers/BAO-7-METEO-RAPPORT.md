@@ -9,7 +9,7 @@
 - **UC** : UC-15 (tableau de bord : encart « Météo » et points d'avancement datés, valeurs réelles du projet), UC-21
   (étape 3 : météo de chaque projet au portefeuille, qui remonte au projet source), UC-29 en partie (dossier de comité qui
   reprend des éléments réels du projet). Aucun UC n'est clos par ce chantier.
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1, 2 (texte et Word), 3 (partie serveur) et 4 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 2 b (PDF du rapport, après la brique d'export de BAO-16) et étape 3, colonne « Météo » du portefeuille (accord de la coordination sur `IndicatorsPanel.tsx`)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1, 2 (texte et Word), 3 (partie serveur) et 4 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étapes 2 b (PDF du rapport) et 3 (colonne « Météo » du portefeuille) livrées sur la branche le 2026-11-27 (D-274), à intégrer et relire
 - **Niveau du modèle** : proposé **niveau 1, Opus 5.5, effort moyen**. Raison : module nouveau avec table répliquée,
   contrat, droits, inventaires de réplication et de récupération, plus des passages sur les communications ; rien ne
   touche la sécurité, les comptes ni des données personnelles nouvelles (aucun nom hors des colonnes `*_by` connues).
@@ -518,6 +518,17 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   (BAO-17 n'y touche pas).
 - **BAO-7-D6** — paramètre facultatif de `showTab` (`src/renderer/features/types.ts` l. 34, zone COORD) pour ouvrir
   « Communications » sur le texte « Rapport d'avancement ou de comité ».
+
+- **BAO-7-D15 (étape 3, D-274)** — emplacement de `PortfolioWeather.tsx` : la fiche le place dans `src/renderer/features/reports/`, mais
+  `npm run lint:boundaries` refuse « le module d’interface « portfolio » ne peut pas importer « reports » »
+  (`scripts/check-boundaries.mjs` l. 122-126 ; aucun point d'extension du portefeuille dans `src/renderer/features/types.ts`, zone
+  COORD). **Choix prudent appliqué, à confirmer** : fichier nouveau de BAO-7 `src/renderer/features/portfolio/PortfolioWeather.tsx`,
+  qui n'importe que le noyau, `api`, `components` et `shell` (la pastille de météo y est écrite depuis `WEATHER_DISPLAY` du noyau,
+  mêmes classes que `WeatherTag`). À inscrire au registre (titulaire BAO-7) ou à remplacer par un point d'extension
+  « colonnes du portefeuille » si la coordination le préfère.
+- **BAO-7-D16 (étape 3, D-274, plus tard, choix de la coordination)** — à BAO-16 : colonne « Météo » dans l'export du portefeuille
+  (`portfolio-print.ts`), mêmes mots qu'à l'écran (`weatherText` du noyau, « — » sans point ou non lu), lecture par
+  `report.latestByProject` sous les droits du compte.
 
 ## Demandes reçues
 
@@ -1077,3 +1088,59 @@ comme demandé.
   comme le compte rendu) ; le texte réel du PDF n'est relu qu'en e2e (pdf.js), les essais d'intégration relisent le HTML envoyé au
   port. Suite complète non relancée (seulement les essais touchés et les gardes ci-dessus).
 - **Demandes / questions** : aucune nouvelle. BAO-7-D3 faite (PDF du rapport, méthode du module `reports`, CH-238).
+
+### Étape 3 — météo au portefeuille (2026-11-27)
+
+- **Départ** : même tête que l'étape 2 b (`791f7ec09`, qui contient déjà les réserves du portefeuille de BAO-8) ; aucune fusion de
+  `claude/orch-sauvegarde` nécessaire. Numéros recalés sur cette tête : `onShownChange` et `shown` l. 289-306, en-têtes l. 380-393,
+  `DetailRow` l. 151, cellule « Budget » non touchée. Contrôle des chevauchements au début et à la fin : « aucun chevauchement trouvé ».
+- **UC servis** : UC-21 (météo de chaque projet au portefeuille, qui remonte au projet source). Aucun UC clos.
+- **Fait, point par point** :
+  1. Fichier nouveau `src/renderer/features/portfolio/PortfolioWeather.tsx` (emplacement : Demande **BAO-7-D15**, frontières) :
+     `loadPortfolioWeather(projectIds)` — un seul appel, `callIfAllowed('report.latestByProject', { projectIds })`, liste coupée à
+     `REPORT_PROJECTS_MAX` (2 000), aucun appel sans projet ; `usePortfolioWeather` — relue quand la liste des projets affichés change
+     (clé des identifiants) ou qu'un point ou un projet change ; `PortfolioWeatherCell` — symbole et mot du noyau
+     (`WEATHER_DISPLAY`, `weatherText`) puis la date du point, bouton vers l'onglet « Points d’avancement » du projet source
+     (`tab:reports`) ; sans point, non lu ou en chargement : « — » ; au-delà des 2 000 premiers : « — » et la phrase
+     `PORTFOLIO_WEATHER_TOO_MANY`. Aucun niveau n'est jamais inventé.
+  2. Passage CH-259 sur `IndicatorsPanel.tsx` (8 lignes ajoutées, 2 changées) : import du fichier ci-dessus ; en-tête « Météo »
+     juste après « Projet » (« Détails par projet » seulement, pas la synthèse) ; la cellule juste après la cellule « Projet » de
+     `DetailRow` ; la lecture `usePortfolioWeather(shown…)` après le rappel `onShownChange`. **Écart à signaler** : pour donner la
+     météo lue à la rangée, `DetailRow` reçoit une propriété `weather` (signature l. 151 et appel `<DetailRow … weather={weather} />`
+     changés) ; rien d'autre, ni la cellule du budget (CH-169, CH-223), ni l'export.
+  3. Guide 07, paragraphe « Météo » à la fin de la section « Indicateurs » (Demande BAO-7-D13 faite) : dit que l'export ne reprend
+     pas encore la colonne. Export du portefeuille non changé (demande **BAO-7-D16** à BAO-16, plus tard).
+- **Fichiers** : `src/renderer/features/portfolio/PortfolioWeather.tsx` (nouveau), `src/renderer/features/portfolio/IndicatorsPanel.tsx`
+  (passage CH-259), `docs/guide/07-portefeuille.md`, `tests/unit-web/bao-7-portefeuille.test.ts` (nouveau, 9 essais ; nommé `.ts`
+  et non `.tsx` : le vitest du dépôt ne prend que `tests/unit-web/**/*.test.ts`, motif attribué `bao-7-*.test.ts`),
+  `tests/integration/bao-7-portefeuille.test.ts` (un essai ajouté, en-tête mis à jour), `tests/e2e/bao-7-portefeuille.spec.ts`
+  (nouveau), cette fiche. Aucun fichier de l'étape 2 b retouché ; aucun contrat changé ; `recovery-fields.ts` : aucune ligne.
+- **Rouge d'abord** : `npx vitest run tests/unit-web/bao-7-portefeuille.test.ts` : « Error: Cannot find module
+  '/src/renderer/features/reports/PortfolioWeather' », `Tests no tests` (module absent). e2e sur l'ancien panneau (fichier remis à
+  `HEAD`, reconstruit) : `1 failed`, « Expected: "Météo" Received: "Méthode" ».
+- **Vert** : `npx vitest run tests/unit-web/bao-7-portefeuille.test.ts tests/unit-web/bao8-portefeuille-marque.test.ts
+  tests/unit-web/ux-portefeuille-priorites.test.ts tests/integration/bao-7-portefeuille.test.ts` : `Test Files 4 passed (4)`,
+  `Tests 32 passed (32)` (avant le déplacement du fichier) ; après le déplacement : `bao-7-portefeuille`, `bao8-portefeuille-marque`,
+  `ux-portefeuille-priorites`, `ui-sombre-couleurs`, `ui-sombre-clair-identique` : `Test Files 5 passed (5)`, `Tests 410 passed
+  (410)`. Autres essais qui lisent le panneau (`tests/integration/bao8-portefeuille-marque`, `aud-3-filtres-accents`,
+  `bao-6-graphiques`, `g46-filtres-ligatures`, `tests/unit/bao8-mots-outil`, `onglets-projet-garde`, plus les deux gardes du thème
+  sombre) : `Test Files 8 passed (8)`, `Tests 474 passed (474)`. `npm run typecheck` : sans erreur. `npm run lint:boundaries` :
+  « Frontières d’architecture : conformes. » (rouge avant le déplacement, voir D15). `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-7-portefeuille.spec.ts tests/e2e/bao8-portefeuille-marque.spec.ts
+  tests/e2e/bao-16-portefeuille.spec.ts tests/e2e/bao-7-meteo.spec.ts tests/e2e/bao-7-rapport.spec.ts` : `5 passed (18.5s)`.
+- **Ce que vérifient les essais** : écran — un seul appel par `callIfAllowed` sur les projets affichés ; sans droit aucun appel
+  direct ; liste coupée à 2 000 ; aucun appel sans projet ; en-tête « Projet », « Météo », « Méthode » ; pas de colonne dans la
+  synthèse ; cellule « ⛅ À surveiller 19/11/2026 », `data-weather`, lien et libellé lu ; « — » sans point, non lu ou en
+  chargement, sans pastille ni bouton ; « — » et la phrase au-delà de la borne. Intégration — projet dont le compte ne lit que les
+  actions (pas la lecture du projet) absent, sans refus inscrit ; aperçu des droits lu par `callIfAllowed` « accordé » pour un
+  lecteur d'un projet, « non » pour un compte sans rôle (l'écran n'appelle pas) ; 2 001 identifiants refusés (`VALIDATION`). e2e —
+  colonne lue dans l'application construite, « — » pour le projet sans point, la colonne suit la recherche, le lien ouvre les points
+  d'avancement du projet source (dernier point en tête), aucune erreur de page.
+- **Mutations tuées (3)** : (w1) niveau inventé (`good`) pour un projet sans point : 2 rouges ; (w2) appel fait par `call` au lieu de
+  `callIfAllowed` : 2 rouges ; (w3) liste non coupée à `REPORT_PROJECTS_MAX` : 1 rouge. Rejouées après le déplacement du fichier :
+  mêmes résultats ; fichier restauré (`diff` vide).
+- **Limites** : la colonne n'est pas dans l'export du portefeuille (D16) ; un compte qui ne lit pas la météo voit « — » comme pour un
+  projet sans point (aucune distinction, voulu : rien n'en est dit) ; pendant le chargement, « — » aussi. Windows non vérifié. Suite
+  complète non relancée.
+- **Demandes / questions** : BAO-7-D15 (emplacement du fichier), BAO-7-D16 (export, à BAO-16). Aucune question au propriétaire.
+

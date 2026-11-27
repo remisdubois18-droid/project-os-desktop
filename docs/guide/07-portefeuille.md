@@ -69,6 +69,14 @@ dossier de l’espace.
 d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
 menu, la barre du portefeuille et les boutons ne sortent pas. Essayé sous Linux ; non vérifié sous Windows.
 
+**Météo.** Dans « Détails par projet », la colonne **Météo**, juste après « Projet », montre la météo du dernier point
+d’avancement de chaque projet affiché (symbole et mot : « ☀ Bon », « ⛅ À surveiller » ou « ⛈ En difficulté », puis la date
+du point) ; un clic ouvre les points d’avancement du projet (voir le [chapitre 4](04-projets-vues.md)). La météo est
+posée par une personne lors d’un point, jamais calculée par le logiciel : un projet sans point montre « — », comme un
+projet dont votre compte ne lit pas la météo (rien n’en est dit de plus). La colonne suit la recherche et les filtres ;
+au-delà des 2 000 premiers projets affichés, la météo n’est pas lue et une phrase le dit. **Exporter…** ne reprend pas
+encore cette colonne (ni dans le PDF ni dans le classeur).
+
 ## Dépendances entre projets
 
 Dans un projet, onglet **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
