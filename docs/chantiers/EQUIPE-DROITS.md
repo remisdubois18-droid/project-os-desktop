@@ -308,13 +308,95 @@ ouvert. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
 ## Demandes au coordinateur
 
-(aucune)
+- **C-5a-1 (contrat, texte seulement)** — `src/core/contracts/api/people.ts` (commentaire de `people.setAccount`) ne dit pas encore le refus du lien
+  à soi : proposer au responsable du contrat une ligne « En équipe, relier une personne au compte de l'appelant est refusé (`FORBIDDEN`, D-274
+  réponse 10) ; délier reste permis. » Aucun schéma ne change. *(EQUIPE-DROITS, étape 5a.)*
+- **C-5a-2 (essai d'un autre chantier)** — `tests/e2e/bao4-visa-equipe.spec.ts` (fichier de BAO-4, hors de la liste de la section) reliait Paul
+  à son propre compte (l. 108) : sans changement il aurait échoué ; changé comme `bao4-visa.test.ts` (l'administrateur relie, main rendue à
+  Paul). À faire connaître au titulaire BAO-4. Même cas, hors des lignes listées : `tests/integration/res-pers-relance1.test.ts` l. 151 (voir
+  le journal). *(EQUIPE-DROITS, étape 5a.)*
+- **C-5a-3 (registre)** — le contrôle statique signale `FICHIER_HORS_ATTRIBUTION` pour UC36.lien-personne-pas-soi
+  (`src/backend/modules/people/**` absent des fichiers attribués à EQUIPE-DROITS ; passage CH-269) : à inscrire si le passage doit y figurer.
+  *(EQUIPE-DROITS, étape 5a.)*
 
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
 gardée). *(Orchestrateur, moment A, D-274.)*
 
+- **Q-5a-1 (ouverte) — fusionner un nom dans sa propre personne.** Constat vérifié (sonde jetable, retirée après usage) : Marc, Contributeur de
+  Beta, dont la personne « Marc » est liée à son compte, fusionne « Claire » dans « Marc ». Ses temps et ses notes ne suivent pas (garde
+  `ownPerson` de BAO-4 D4, essayée ici). Mais l'alias « Claire » fait de Marc la personne **en charge** des éléments dont le champ de ressource
+  dit « Claire » : dans Beta, il reçoit « réestimer » (`canReestimate` passe de faux à vrai) et « son prévu » (`minePlanned` : 10) sur un élément
+  de Claire. BAO-4 D4 (essais 8 a et 8 b de `bao4-fusion.test.ts`) a permis cette fusion sans viser ce cas. **Proposition** : appliquer la même
+  règle que la réponse 10 — en équipe, une fusion dont la personne gardée est (ou devient) celle du compte qui fusionne est refusée ; un autre
+  chef de projet ou l'administrateur la confirme. Rien n'est changé en attendant (cela changerait deux essais de BAO-4 hors de cette étape).
+  *(EQUIPE-DROITS, étape 5a.)*
+
 ## Journal
 
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274), depuis le brouillon relu au niveau 3 ; étape 0 faite. *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **étape 5a** (UC-36, UC-18 ; D-274, réponse 10) faite sur `claude/equipe-droits-5a`, partie de `a2e3841fa`.
+  *(EQUIPE-DROITS, étape 5a.)*
+  - **Machine** : `node_modules` (34 commandes dans `.bin`), Electron (`node_modules/electron/dist/electron`, « déjà prêt » au lancement
+    des e2e), `build/one`, `build/access`, Bubblewrap (`/usr/bin/bwrap`) présents. Clone superficiel : `git fetch --deepen=2000 origin
+    claude/orch-sauvegarde`, puis `990da057` lisible (`git cat-file -t` : `commit`).
+  - **Contrôle des chevauchements** (`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`), au début et à la fin :
+    « aucun chevauchement trouvé », 0 bloquant ; à la fin, 15 points « à examiner » déjà au registre (UC partagés, fichiers hors
+    attribution, dont `src/backend/modules/people/**` : C-5a-3) et l'information CH-126 sur `src/backend/modules/people/**`.
+  - **Point 1 — fait** : `people.setAccount` refuse, en équipe, de relier une personne au compte courant (`this.s.actor.id`), quel que soit
+    le droit (Administrateur compris). Code retenu : **`FORBIDDEN`** (c'est une règle de droit ; un seul texte, celui de la consigne, quelle
+    que soit la personne — neuve, chargée, déjà liée à un autre compte — et que le compte courant soit déjà lié ou non : il ne dit rien de
+    la personne ni des autres comptes). Garde après `UNKNOWN_ACCOUNT` et avant « déjà lié », la règle des noms et la confirmation ;
+    `NOT_TEAM` et `restoreName` restent avant (hors équipe : rien ne change). Rien n'est écrit (transaction), aucun refus de droit inscrit
+    au Journal (essayé). Délier (`accountId: null`, avec ou sans `restoreName`) reste permis. Relier à nouveau sa propre personne déjà liée
+    est refusé aussi (rien n'est écrit) — cas non écrit, choix prudent, **proposition**.
+  - **Point 2 — constats, chemin par chemin** (code relu, essais dans `equipe-droits-5a-pas-soi.test.ts`) :
+    - `add` : le lien automatique par le nom d'un compte ne vise qu'une personne **neuve** (identifiant neuf : aucun temps, aucune note,
+      aucun alias) — permis, essai ;
+    - `rename` : ne lie jamais (le nom d'un compte est refusé à une personne qui ne lui est pas liée) — essai : Hugo, chargé des temps de
+      Claire, ne prend pas le nom de Marc et reste sans compte ;
+    - `merge` vers la personne de l'acteur (déjà liée, ou créée liée sous le nom de son compte) : l'alias est posé, mais les temps **ne
+      suivent pas** (`ownPerson`) ; **les notes** sont sur les temps (`timesheets_entries.note`) : elles restent sous l'identifiant de la
+      personne absorbée (comptées sans nom, comme une personne retirée), ne sont **pas jointes** à celles de l'acteur (même élément, même
+      jour : sa note reste seule) et ne sont pas lues par lui — deux essais ; reste « en charge » par l'alias : Q-5a-1 ;
+    - le détour (se délier, fusionner Claire dans sa personne déliée — les temps la suivent —, se relier) : fermé par le point 1, essai ;
+    - `unmerge`, `remove`, `markDistinct` et la reprise d'un ancien nom au délier ne touchent pas `account_id` d'une autre personne — essai.
+  - **Point 3 — fait** : aucun rôle, aucune ligne du catalogue, aucun préréglage, aucun contrat touché ; hors équipe, refus d'avant
+    inchangé (essai « poste seul », même vers l'identifiant de l'acteur du poste).
+  - **Point 4 — fait** : `PeopleList.tsx` (le choix « Compte lié à … » est dans ce fichier, pas dans une fenêtre à part) — la ligne reçoit
+    `currentAccount` (`access.status`, déjà lu) ; le compte courant n'est pas proposé pour une autre personne ; la personne déjà liée au
+    compte courant garde son option (délier reste possible) ; une phrase (le texte du refus, `SELF_LINK_NOTE` dans `people-messages.ts`,
+    égal mot pour mot à celui du serveur, essayé) sous le titre « Personnes », en équipe, avec le droit d'écrire et un compte courant.
+    Guide 06 (liste des personnes, avant « Temps passés ») : une phrase — on ne se relie pas soi-même, se délier reste permis.
+  - **Fichiers** : `src/backend/modules/people/service.ts`, `src/renderer/features/people/PeopleList.tsx`,
+    `src/renderer/features/people/people-messages.ts`, `docs/guide/06-risques-budget.md`, `tests/integration/equipe-droits-5a-pas-soi.test.ts`
+    (12 essais), `tests/unit-web/equipe-droits-5a-ecran.test.ts` (5 essais, rendu réel), cette fiche ; attentes changées ci-dessous.
+  - **Attentes changées volontairement** (ancienne → nouvelle ; chaque ancienne version rejouée contre la garde échoue : res-pers-personnes
+    1 échec, res-pers-relance1 2, res-pers2-suite 1, bao4-visa 5) :
+    - `res-pers2-suite.test.ts` l. 105 : Zoé relie sa propre personne, permis → refusé (`FORBIDDEN`) ; l'Administrateur la relie ;
+    - `bao4-visa.test.ts` l. 342 et 437 (`probe`) : Paul se relie lui-même → refusé ; Marc (Administrateur) relie, main rendue à Paul
+      (aide `relinkByMarc`) ; le reste des attentes (visa sans effet, aucun événement, aucun refus) inchangé et vert ;
+    - `res-pers-personnes.test.ts` l. 234 et 239 : Marc Petit (Administrateur) se relie à « M. Petit » → refusé ; une autre responsable,
+      Paule, fait le lien (puis « déjà lié » et compte inconnu, inchangés) ;
+    - `res-pers-relance1.test.ts` l. 105 et 111 : même changement (le lien est signé « Paule Adjointe » au lieu de « Marc Petit ») ; **en
+      plus, l. 151** (« deux comptes ne se fusionnent pas », essayé par l'Administrateur vers son propre compte) : le refus est d'abord
+      celui du lien à soi, la règle des deux comptes est essayée par Paule ;
+    - `tests/e2e/bao4-visa-equipe.spec.ts` l. 108 : Paul se relie → l'administrateur relie, main rendue à Paul (C-5a-2).
+    Les autres `setAccount` des essais (e2e `bao4-note-visa`, `bao4-semaine-tous`, `bao4-temps`, `bao4-visa-equipe` l. 57 ;
+    `res-pers-relance1` l. 127 et 129 ; `res-pers-personnes` l. 110 et 240-241) relient le compte d'un autre, délient, ou sont refusés
+    avant la garde : inchangés.
+  - **Essais rouges d'abord** (sorties gardées dans le brouillon de la session) : intégration 5 échecs sur 12 (« Un refus était attendu »
+    ou `VALIDATION` au lieu de `FORBIDDEN`) ; écran 4 sur 5 (compte courant proposé, `SELF_LINK_NOTE` absent). Puis verts : 12/12 et 5/5.
+  - **Mutations**, chacune tuée : (s1) comparaison au compte courant retirée → 5 échecs ; (s2) refus aussi au délier → 4 ; (s3)
+    administrateur exempté (exemption du compte « Admin ») → 1 ; (s4) chemin `merge` laissé ouvert (garde `ownPerson` retirée : les temps
+    et notes de Claire suivent la personne de l'acteur) → 2 ; en plus, à l'écran, filtre du compte courant retiré → 3 échecs. Fichier rendu
+    intact après chaque mutation (`diff`).
+  - **Rejoués** (un vitest à la fois) : tous les `res-pers*`, `bao4-*`, `cal-personnes*`, `equipe-droits-5a-*` et ceux qui citent
+    `people.setAccount` — 43 fichiers, **455 essais verts** ; guide (`bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement`) 46 verts ;
+    `ui-sombre-clair-identique` 90 verts. `npm run typecheck` et `npm run lint:boundaries` : sortie 0 (« Frontières d'architecture :
+    conformes »). `node scripts/build.mjs` : sortie 0. `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `res-pers-personnes`,
+    `res-pers2-suite`, `bao4-visa-equipe`, `bao4-note-visa`, `bao4-semaine-tous`, `bao4-temps` : **13 passés**, sortie 0.
+  - **Limites** : aucun e2e ne parcourt le choix « Compte lié à … » à l'écran (le rendu est prouvé par `react-dom/server`, la règle par le
+    serveur) ; reste de la fusion vers sa propre personne (Q-5a-1) ; le commentaire du contrat ne dit pas encore le refus (C-5a-1) ; rien
+    n'est intégré au produit assemblé. *(EQUIPE-DROITS, étape 5a.)*
