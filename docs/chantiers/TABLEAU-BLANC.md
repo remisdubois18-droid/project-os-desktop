@@ -756,6 +756,265 @@ TB-D10 accordée comme condition d'entrée de TB-3. Cette relance la remplit ; *
   la session **ne réduit pas** l'essai et écrit une demande. (R4.4) au moins un cas écrit à la main pour R9 et R10 (mot de `2L + 1`
   signes). m-3 : commentaire l. 44-45. *(Orchestrateur, moment A, D-273.)*
 
+## TB-3, lancement (moment A, ORCH)
+
+> **Recalage à faire au lancement (coordination)** : section écrite sur `b379be875` avec la relance 2 lue par `git show` ; la relance 2 est intégrée depuis (vague D-273) et `src/core/diagrams/whiteboard-svg.ts` a reçu 30 lignes : les numéros de ce fichier sont à recaler au lancement, après l'intégration de BAO-14 étape 4 (rang de TB-3 au contrat des documents). *(Orchestrateur, moment A, D-274.)*
+
+Préparée par la coordination (CTRL-5, moment A), relue de façon indépendante au niveau 3 (« prête avec corrections »,
+corrigée). Arbre lu : `b379be875`, et `9f394e6b7` pour la relance 2 ; numéros de ligne **à relire sur la base de la session**.
+La voie a été essayée sur une copie jetable hors dépôt (deux `tsc`, frontières, vitest) : elle est faisable ; la session la
+refait sur sa base et garde ses preuves. *(Orchestrateur, moment A, D-274.)*
+
+- **Lancement** : la relance 2 est intégrée (`9f394e6b7`, relue « conforme ») et c'est le tour de TABLEAU-BLANC sur le
+  contrat des documents. **Rang décidé par la coordination** : après BAO-14 étape 4, **avant** BAO-13 étape 2. Branche
+  `claude/tableau-blanc`, depuis la tête de `claude/orch-sauvegarde` qui contient cette section. *(Orchestrateur, moment A, D-274.)*
+- **Niveau 3, Fable 5.2** : lecture d'un fichier hostile branchée sur le contrat, le service, l'impression et le PNG
+  (sécurité, cas d). **UC** : prépare UC-27 et UC-16 (TB-D3 ouverte) ; aucun UC clos avant le parcours de TB-5 sur le
+  produit assemblé. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié** *(Orchestrateur, moment A, D-274.)*
+
+- **Import circulaire.** `model.ts` qui importe `whiteboard-model.ts` donne au chargement `TypeError: Cannot convert
+  undefined or null to object` (`whiteboard-model.ts` l. 114). De même, `svg-writer.ts` qui importe `whiteboard-svg.ts`
+  plante à `whiteboard-svg.ts` l. 59. `tsc` ne le voit pas. TB-D8 et TB-D9 sont la condition du branchement.
+  *(Orchestrateur, moment A, D-274.)*
+- **Contrat changé dans ses types** : `documents.ts` l. 1199 et `print-html.ts` l. 52. Les lignes 452-453 et 469-470 de cette
+  fiche (« aucune ligne de code ») sont remplacées par la liste ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Messages du contrat** : `diagramModelSchema` en `z.union` les dégrade (5 rouges dans `schemas-t0-contrat`) ; un
+  aiguillage par `kind` les garde. *(Orchestrateur, moment A, D-274.)*
+- **Libellés** : la carte et le tableau blanc comptent en unités UTF-16 (`model.ts` l. 73-77 ; `whiteboard-model.ts`
+  l. 81-85), la note et l'écrivain en signes. *(Orchestrateur, moment A, D-274.)*
+
+**Réponses de la coordination** *(Orchestrateur, moment A, D-274.)*
+
+- **TB-D2 — confirmée, avec correction.** TB-3 part au tour de TABLEAU-BLANC (rang ci-dessus) et écrit sa ligne au journal § 8
+  de `docs/CONTRACTS.md`. Cette ligne nomme le contenu admis élargi, le type de résultat de `documents.readDiagram` (l. 1199),
+  le type de figure de `print-html.ts` (l. 52) et le comptage des libellés en signes (R9). Ni méthode, ni droit, ni ligne de
+  `recovery-fields.ts`. *(Orchestrateur, moment A, D-274.)*
+- **TB-D4 — `schemaVersion: 2` validé pour le seul tableau blanc ; mécanique remplacée.**
+  - `DIAGRAM_SCHEMA_VERSION` **reste 1** ; aucune constante `DIAGRAM_V1` ; `WHITEBOARD_SCHEMA_VERSION = 2`.
+  - « Plus récent » se juge **par sorte** : carte, procédure ou sorte inconnue au-delà de 1, tableau blanc au-delà de 2.
+  - Raison : la règle d'origine rougissait `schemas-t1-modele` l. 59 (vérifié), `schemas-r2-ouverture` l. 26 et 32 et l'e2e
+    `schemas-t2-carte-reliee` l. 330 et 340 (relevés par lecture), absents des passages.
+  - Effets : une carte en v2 reste « plus récente » (comme aujourd'hui) ; un tableau blanc en v1 est refusé « un tableau blanc
+    s'écrit en version 2 » ; un tableau blanc en v3 est refusé « plus récent » avec `newerFormat: 3`.
+  - `newerDiagramFormat` est inchangé, et `schemas-r2-format-png` n'est pas touché.
+  *(Orchestrateur, moment A, D-274.)*
+- **TB-D5 — union à part ; liste amendée d'après un relevé réel.**
+  - `DiagramModel` reste étroit. Types ajoutés : `AnyDiagramModel = DiagramModel | WhiteboardModel` et `AnyDiagramKind`.
+  - Rendent ou acceptent l'union : `checkDiagram`, `parseDiagramBytes`, `encodeDiagram`, `diagramModelSchema`, `diagramSvg`,
+    `outlineEntries` et `diagramOutline`.
+  - Restent étroits, protégés par le compilateur : `diagramBounds`, `nodeBox`, `shapeOf`, `laneBands`,
+    `diagramToVsdxGraph`, `emptyDiagram`, `layout.ts`, `flow.ts` et `model-ops.ts`.
+  - `DIAGRAM_KINDS` et `DiagramKind` sont inchangés.
+  - Relevé sur copie, voie appliquée : `tsc` node 2 erreurs, toutes deux dans des essais (`schemas-t1-ecrivains` l. 104 et
+    229) ; `tsc` web **1 erreur** (phrase d'esquisse de la garde, à écrire par TB-3) ; 435 et 59 essais verts.
+  *(Orchestrateur, moment A, D-274.)*
+- **TB-D8 — `src/core/diagrams/model-rules.ts`, interne, non réexporté par `index.ts`.**
+  - Il porte `strict`, `id`, `coord`, `size`, `refusal`, `tooBig`, `newerFormatIn(value, latest)`, `ITEM_ID_PATTERN` et
+    `CONTROL`.
+  - Il porte aussi, déplacées pour briser le cycle, `DIAGRAM_LIMITS`, `DIAGRAM_COLORS` (et `DiagramColor`) et
+    `DIAGRAM_ID_PATTERN`, réexportées par `model.ts` **sous les mêmes noms**.
+  - Il porte **une seule règle de libellé, `labelProblem`**, comptée **en signes** (`Array.from`, comme `splitSigns`). La
+    carte, la procédure et le tableau blanc s'en servent : `label` de `model.ts` et `labelProblem` de `whiteboard-model.ts`
+    disparaissent. Les messages actuels sont gardés, au mot près (« libellé de plus de 300 caractères »).
+  - Effet nommé : un libellé de 300 signes hors du plan de base (600 unités), refusé aujourd'hui, devient admis. C'est un
+    élargissement du contenu admis, écrit au journal § 8. `cleanLabel` (écran, 300 unités) reste plus strict, donc sans
+    risque (R9).
+  *(Orchestrateur, moment A, D-274.)*
+- **TB-D9 — `src/core/diagrams/svg-parts.ts`, interne, non réexporté par `index.ts`.**
+  - Il porte `PALETTE`, `INK`, `LINE`, `FONT`, `FONT_SIZE`, `LINE_HEIGHT`, `CHAR_W`, `MARGIN`, `num`, `attrs`, `el`,
+    `signs`, `splitSigns`, `displayLabel`, `wrapLabel` et `textBlock`.
+  - `svg-writer.ts` ne réexporte que `displayLabel` et `wrapLabel` (importés par `chart-svg.ts` l. 28 et par des essais).
+    Les cinq `export` de TB-2 sortent de l'index.
+  *(Orchestrateur, moment A, D-274.)*
+- **Imports des fichiers du tableau blanc (B1).** Tous les `whiteboard-*.ts` importent leurs **valeurs** du noyau des schémas
+  de `model-rules.ts` et `svg-parts.ts` **seulement** ; les autres `whiteboard-*.ts` restent admis entre eux. Aucune valeur
+  n'est importée de `./model`, `./svg-writer`, `./outline` ni `./geometry`.
+  - `borderPoint` (`whiteboard-svg.ts` l. 25) et `displayLabel` (`whiteboard-outline.ts` l. 11) passent par `svg-parts.ts`
+    (`borderPoint` y est déplacé et `geometry.ts` le réexporte par son nom), ou sinon par un passage nommé dans la liste.
+  - `whiteboard-simplify.ts` importe `DIAGRAM_LIMITS` de `model-rules.ts`.
+  - Les imports **de types seuls** (`import type`) restent admis partout.
+  *(Orchestrateur, moment A, D-274.)*
+- **TB-D10 — remplie** par la relance 2 (`bf3c1a83a`, journal `9f394e6b7`, relue « conforme »), intégrée avant ce lancement.
+  Sa sonde `tableau-blanc-r2-notes` (l. 19) et celle de `tableau-blanc-r1-notes` visent `svg-parts` après le déplacement de
+  `wrapLabel` (R3). *(Orchestrateur, moment A, D-274.)*
+- **TB-D11 — réemploi, aucun mécanisme nouveau.**
+  - Impression : la borne de 20 Mio de `printHtml` refuse en le disant ; prouvé sur le pire cas de taille, dit au guide en
+    TB-5.
+  - PNG : `pngScaleFor` et `DIAGRAM_PNG_LIMITS` ; un essai du noyau prouve que `pngScaleFor` n'est jamais `null` sur le pire
+    cas de côté.
+  - La lisibilité et la mémoire de la fenêtre relèvent de TB-6.
+  *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+
+1. Premier geste, sans changement de comportement hors R9 : `model-rules.ts`, `svg-parts.ts` et les imports de B1. Les dessins
+   des schémas restent identiques à l'octet (empreinte TB-2 `c7e2f05f…1b74b8`), les octets de la carte et de la procédure
+   écrits par `encodeDiagram` aussi. *(Orchestrateur, moment A, D-274.)*
+2. Aiguillage sur `kind === 'whiteboard'`, jamais par défaut, dans `checkDiagram`, `diagramModelSchema`
+   (`z.unknown().transform` qui reporte les messages de la sorte, **pas** `z.union`), `diagramSvg`, `outlineEntries` et
+   `diagramOutline`. « Sorte de schéma inconnue » cite les trois sortes. *(Orchestrateur, moment A, D-274.)*
+3. Service : libellé « Tableau blanc » ; `.vsdx` refusé avant toute écriture, en renvoyant au SVG, au PNG ou au PDF ; SVG et
+   PDF depuis la version rangée ; plan rangé comme texte de recherche. *(Orchestrateur, moment A, D-274.)*
+4. État intermédiaire : un tableau blanc s'ouvre en lecture seule, avec la phrase « ce poste ne modifie pas encore les tableaux
+   blancs » et son plan (`outline` de `documents.readDiagram`). La garde est posée au chargement, avant `setModel`
+   (`DiagramEditor.tsx` l. 107-109). Elle remplit un état propre de lecture seule (titre et plan), pas `loadError`. *(Orchestrateur, moment A, D-274.)*
+5. Index : `export * from` `./whiteboard-model`, `./whiteboard-simplify`, `./whiteboard-svg` et `./whiteboard-outline` ;
+   ni `model-rules` ni `svg-parts`. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers et passages bornés** (remplacent la liste provisoire de « Passages bornés »)
+
+Titulaires : SCHEMAS (actif, sans session) pour `src/core/diagrams/**`, `features/diagrams/**` et `diagram-*.ts` ; COORD
+(CH-131) pour `documents.ts` et `print-html.ts`.
+
+**Annonces P-6** : la session écrit chaque passage au journal de cette fiche. La coordination recopie l'annonce au journal de
+`SCHEMAS-CONSTRUCTION.md` et à celui de **BAO-16** (`BAO-16-EXPORTS-IMPRESSION.md`), titulaire de la figure « graphique » de
+`print-html.ts` et des exports par `documents-exports.ts` (R13). *(Orchestrateur, moment A, D-274.)*
+
+- **Nouveaux** : `src/core/diagrams/model-rules.ts` et `src/core/diagrams/svg-parts.ts` sont des **fichiers de SCHEMAS,
+  créés par passage**. Ils n'entrent pas dans les fichiers attribués de TABLEAU-BLANC (entrée CH-256). *(Orchestrateur, moment A, D-274.)*
+- **Action de la coordination avant le lancement (R7).**
+  - Constat : le contrôle du moment C compare les fichiers changés aux « Fichiers attribués » de la fiche
+    (`scripts/controle/overlaps-lib.mjs` l. 688-690). Chaque passage ci-dessous sortirait donc en `HORS_ATTRIBUTION`.
+  - Or CH-141 ne couvre ni `diagram-store.ts`, ni `diagram-export.ts`, ni `documents.ts`, ni `print-html.ts`, ni les essais
+    `schemas-*`, et CH-131 ne nomme pas TABLEAU-BLANC.
+  - Il faut donc élargir CH-141 à tous les chemins de cette liste, `model-rules.ts` et `svg-parts.ts` compris, et inscrire à
+    CH-131 le rang de TABLEAU-BLANC (après BAO-14 étape 4, avant BAO-13 étape 2).
+  *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/model.ts` : rien d'autre que les lignes ci-dessous ; `DIAGRAM_SCHEMA_VERSION`, `DIAGRAM_KINDS` et
+  `DIAGRAM_SHAPES` sont inchangés.
+  - l. 4 (commentaire) ;
+  - l. 16-17 (imports de `model-rules` et de `whiteboard-model`) ;
+  - l. 28-39, 54-55, 58, 60, 62, 64-85 (déplacés, réexport par nom ; `label` remplacée par `labelProblem`, R9) ;
+  - l. 87-116 (libellés par la règle commune) ;
+  - l. 121 (message : « Sorte de schéma inconnue », trois sortes citées) ;
+  - l. 198-208 (aiguillage) ;
+  - l. 210-213 (types) ;
+  - l. 215, 223-227 et 247 (aides internes) ;
+  - l. 236-245 (aiguillage de `checkDiagram`) ;
+  - l. 253 et 269 (types rendus) ;
+  - l. 283 (contrôle étroit dans `emptyDiagram`).
+  *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/svg-writer.ts` : l. 14-16 (imports) ; l. 18-98 (déplacés vers `svg-parts.ts`, réexport de `displayLabel`
+  et `wrapLabel`) ; l. 167 (type et renvoi). *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/geometry.ts` (titulaire : SCHEMAS) : **seulement** le déplacement de `borderPoint` vers `svg-parts.ts`
+  (B1), puis sa **réexportation par son nom** (`export { borderPoint } from './svg-parts'`). Ses appelants (`svg-writer.ts`,
+  essais) ne changent pas. Rien d'autre. Annonce P-6 au journal de cette fiche et à celui de `SCHEMAS-CONSTRUCTION.md`. *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/outline.ts` : l. 9-11 (imports) ; l. 110 et l. 115 (type et renvoi). *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/index.ts` : quatre lignes `export * from './whiteboard-…'`. *(Orchestrateur, moment A, D-274.)*
+- `src/core/diagrams/whiteboard-*.ts` (attribués) : imports selon B1, copies retirées, `labelProblem` commun.
+  *(Orchestrateur, moment A, D-274.)*
+- **Non touchés** (vérifié inutile) : `vsdx.ts`, `kinds.ts`, `components/diagram/layout.ts` et `flow.ts`.
+  *(Orchestrateur, moment A, D-274.)*
+- `src/core/contracts/api/documents.ts` (COORD, CH-131) : l. 25, où `type AnyDiagramModel` **remplace** `type DiagramModel`
+  (plus aucun autre usage dans le fichier) ; l. 1199 (`content: AnyDiagramModel`) ;
+  l. 832-836 (commentaire). Ligne au journal § 8. *(Orchestrateur, moment A, D-274.)*
+- `src/core/documents/print-html.ts` (COORD, CH-131) : l. 16 (import), l. 36 (commentaire), l. 52 (type). Aucune ligne de
+  rendu ; `PRINT_CSP` inchangée. *(Orchestrateur, moment A, D-274.)*
+- `src/backend/modules/documents/diagram-store.ts` : l. 16 et l. 28 (types). `diagram-export.ts` : l. 39 (libellé) et l. 84
+  (refus `.vsdx`). *(Orchestrateur, moment A, D-274.)*
+- Écran :
+  - `DiagramEditor.tsx` : un état de lecture seule (près des l. 71-76 : titre et plan ; `setLoadError` n'accepte qu'un
+    `ApiError`), la garde l. 107-109, son rendu près de la l. 340. Rien d'autre ;
+  - `model-ops.ts` l. 36 : refus « Opération réservée à la carte et à la procédure » ;
+  - `png-export.ts` l. 7 et l. 32 : type du paramètre.
+  *(Orchestrateur, moment A, D-274.)*
+- Essais d'autres responsables :
+  - `schemas-t1-modele` l. 62 et `schemas-t0-print-figures` l. 53 : `'whiteboard'` devient `'bpmn'` ;
+  - `schemas-t1-ecrivains` l. 104 et l. 229 : rétrécir le modèle relu ;
+  - `schemas-r2-format-png` : non touché.
+  *(Orchestrateur, moment A, D-274.)*
+- Essais du chantier :
+  - réécrire les deux essais « non branché », `tableau-blanc-1-modele` l. 63 et `tableau-blanc-2-ecrivains` l. 272-274
+    (R2), en « branché par l'index ; formes et sortes des schémas inchangées » ;
+  - `tableau-blanc-2-ecrivains` l. 9 importe de `svg-parts` ;
+  - les sondes de `r1-notes` et `r2-notes` visent `svg-parts` ;
+  - `tableau-blanc-r1-parite` reste en place, et ses messages ne changent pas.
+  *(Orchestrateur, moment A, D-274.)*
+- Partagé : `docs/CONTRACTS.md`, une ligne au journal § 8. *(Orchestrateur, moment A, D-274.)*
+- **Non touchés** (vérifié) : `service.ts`, `recovery-fields.ts`, `catalog.ts`, `index.html`, `ExportActions.tsx`,
+  `NewDiagramDialog.tsx`, `chart-svg.ts`, `documents-exports.ts`, `package.json` et `schemas-t2-garde-paquets`.
+  *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** (sortie réelle de vitest au journal) *(Orchestrateur, moment A, D-274.)*
+
+- `tests/unit/tableau-blanc-3-chargement.test.ts` :
+  - chaque module de `src/core/diagrams` (dont `index`) est importé en premier après `vi.resetModules()` ;
+  - garde statique : aucune valeur importée par un `whiteboard-*.ts` hors de `model-rules`, `svg-parts`, des autres
+    `whiteboard-*` et des modules hors du dossier (B1) ;
+  - garde calculée sur les clés des modules (`Object.keys` de `model-rules`, de `svg-parts` et de l'index) : aucun nom exporté
+    par `model-rules` ou `svg-parts` n'est exporté par l'index, sauf `DIAGRAM_LIMITS`, `DIAGRAM_COLORS`, `DIAGRAM_ID_PATTERN`,
+    `displayLabel`, `wrapLabel` et `borderPoint` (réexporté par `geometry.ts`, B1). Sont ainsi couverts, sans liste écrite à
+    la main, `INK`, `LINE`, `FONT`, `FONT_SIZE`, `LINE_HEIGHT`, `CHAR_W`, `MARGIN`, `signs`, `splitSigns`, `num`, `el`,
+    `attrs`, `PALETTE`, `textBlock` et les aides du modèle (R10).
+  *(Orchestrateur, moment A, D-274.)*
+- `tests/unit/tableau-blanc-3-format.test.ts` :
+  - carte et procédure à l'octet ; SVG des schémas à l'octet ;
+  - tableau blanc relu, écrit, dessiné et mis en plan par les portes communes ;
+  - v1 refusé ; v3 refusé avec `newerFormat: 3` ; carte v2 « plus récente » ;
+  - lecteur v1 figé (`git show 961c5dc1:src/core/diagrams/model.ts`) refusant un tableau blanc avec `newerFormat: 2` ;
+  - messages du contrat identiques par l'aiguillage ;
+  - `pngScaleFor` jamais `null` sur le pire cas de côté.
+  *(Orchestrateur, moment A, D-274.)*
+- `tests/unit/tableau-blanc-3-libelles.test.ts` (R9) : une seule règle pour la carte, la procédure et les formes du tableau
+  blanc.
+  - 300 signes hors du plan de base (`'😀'.repeat(300)`) admis partout ; 301 refusés avec « libellé de plus de 300
+    caractères » ;
+  - un caractère hors du plan de base en 300e position est compté pour un ;
+  - contrôle et saut de ligne refusés comme avant.
+  *(Orchestrateur, moment A, D-274.)*
+- `tests/integration/tableau-blanc-3-rangement.test.ts` :
+  - créer, version avec `baseVersion`, relire ; refus nommés sans écriture ; projet non modifiable refusé ;
+  - SVG et PDF par le service (`%PDF-`) ; `.vsdx` refusé en français, aucun fichier ;
+  - PDF au SVG de plus de 20 Mio refusé « Impression impossible : le document dépasse 20 Mio », aucun fichier.
+  *(Orchestrateur, moment A, D-274.)*
+- `tableau-blanc-3-deux-postes`, `-3-anonymise` et `-3-reprise` (intégration), comme dans « Résultats attendus » de TB-3 ;
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.tsx` : phrase et plan montrés, `documents.saveDiagramVersion` jamais
+  appelé. *(Orchestrateur, moment A, D-274.)*
+- Gardés verts : les 21 fichiers `schemas-*` et tous les `tableau-blanc-*`. e2e sur le produit assemblé :
+  `schemas-t2-carte-reliee`, `schemas-t3-procedure` et `schemas-t4-exports`. Ils prouvent la non-régression des schémas, pas
+  le tableau blanc. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (lettre T, chacune tuée, sortie au journal) *(Orchestrateur, moment A, D-274.)*
+
+- (T1) renvoi de `diagramSvg` retiré : `-3-format`.
+- (T2) `z.union` : `schemas-t0-contrat`.
+- (T3) seuil commun 2 : `schemas-t1-modele` l. 59.
+- (T4) refus `.vsdx` retiré : `-3-rangement`.
+- (T5) `whiteboard-model.ts` importe de nouveau `./model` : `-3-chargement`.
+- (T6) `num` réexporté par l'index : `-3-chargement`.
+- (T7) garde de lecture seule retirée : `-3-lecture-seule`.
+- (T8) renvoi de `outlineEntries` retiré : `-3-format` et `-3-anonymise`.
+- (T9) `labelProblem` compté en unités UTF-16 : `-3-libelles`, cas hors du plan de base.
+- (T10) sonde de `r2-notes` laissée sur `svg-writer` : `r2-notes`, aucun appel relevé.
+- (T11) `whiteboard-outline.ts` importe `displayLabel` de `./svg-writer` : garde statique de `-3-chargement`.
+
+**Règles et dépendances** *(Orchestrateur, moment A, D-274.)*
+
+- Règles : celles de « Règles de la session » ; un seul vitest à la fois ; aucune mesure de durée dans un essai ; aucune
+  dépendance nouvelle ; ni `DECISIONS.md`, ni `STATUS.md`, ni le registre. Tout changement hors des chemins de CH-141 élargi
+  (R7) passe par une demande. *(Orchestrateur, moment A, D-274.)*
+- Dépendances : relance 2 intégrée ; BAO-14 étape 4 intégrée ; aucune session ouverte en même temps sur `documents.ts`,
+  `print-html.ts`, `src/core/diagrams/**` ou `features/diagrams/**` ; BAO-13 étape 2 attend l'intégration de TB-3.
+  ANALYSES-DESSIN n'en touche aucun et peut tourner en même temps. *(Orchestrateur, moment A, D-274.)*
+
+**Limites** (au journal et au guide en TB-5) (R14) *(Orchestrateur, moment A, D-274.)*
+
+- Impression : un tableau blanc dont le SVG dépasse 20 Mio ne s'imprime pas (refus nommé) ; le SVG et le PNG restent possibles.
+- PNG : réduit jusqu'à 1/25 pour un dessin aux bornes ; lisibilité non prouvée avant TB-6.
+- `.vsdx` : jamais pour un tableau blanc.
+- En équipe : tous les postes doivent être à jour. Un poste ancien lit un tableau blanc comme « plus récent » (lecture
+  seule) et refuse un appel repris qui en porte un.
+- Libellés : 300 signes ; l'écran en coupe à 300 unités, ce qui est plus strict.
+- Rien n'est modifiable avant TB-5 : lecture seule.
+
+**TB-4 à TB-6** : niveau 1, après l'intégration de TB-3, chacun avec son moment A, hors du contrat des documents. TB-5 élargit
+`kinds.ts` (`AnyDiagramKind`) et `NewDiagramDialog.tsx` (`emptyWhiteboard`) et remplace la garde par le renvoi vers
+`WhiteboardEditor`. TB-6 tranche TB-D11 côté fenêtre (PNG réduit, SVG de 34 Mio en `data:`), par e2e.
+*(Orchestrateur, moment A, D-274.)*
+```
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route

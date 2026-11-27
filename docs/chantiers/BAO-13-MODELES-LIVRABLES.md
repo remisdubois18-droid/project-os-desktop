@@ -400,8 +400,8 @@ signalée, jamais inventée). Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
   calculés par `computeCockpit` à la date de génération). Seuls les commentaires de `SourcePath` (l. 30-37) et de
   `ListBinding.typeKey` (l. 59-60) changent dans `documents.ts`. Entrées ajoutées **à la fin** du catalogue, liste d'étapes seulement
   si la méthode a des étapes : catalogue d'avant inchangé (`autoBind`, modèle d'exemple `example-model.ts`). *(Orchestrateur, moment A, D-274.)*
-- **Totaux du budget dans le bilan : question posée au propriétaire** (ci-dessous) ; sans réponse au lancement, cette étape ne les
-  reprend pas (BAO-8 change en ce moment le calcul des années, `src/core/finance/**`, et la règle du lecteur partiel du budget est
+- **Totaux du budget dans le bilan : réponse du propriétaire reçue** (D-274, réponse 6 ; voir à la fin de cette section). Avant la
+  réponse, cette étape ne les reprenait pas (BAO-8 change en ce moment le calcul des années, `src/core/finance/**`, et la règle du lecteur partiel du budget est
   délicate, CH-189, CH-206). *(Orchestrateur, moment A, D-274.)*
 - **Demande reçue de BAO-14** (recopiée, P-9) : publier `generique.pv_recette` à la **version 2** avec une liste `reserves_campagne`
   (colonnes `ref`, `titre`, `statut`) ; les autres emplacements gardent leur nom et leur sens. *(Orchestrateur, moment A, D-274.)*
@@ -455,10 +455,22 @@ relue au niveau 3. Branche proposée : `claude/bao-13-bilan-etapes`, depuis la t
 BAO-26, sondages, tableau blanc : aucun fichier commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` au
 début et à la fin. *(Orchestrateur, moment A, D-274.)*
 
-**Question au propriétaire (posée)** : le bilan de projet doit-il aussi reprendre les **totaux du budget** ? Exemple : « Budget :
+**Question au propriétaire (posée, répondue le 2026-11-27)** : le bilan de projet doit-il aussi reprendre les **totaux du budget** ? Exemple : « Budget :
 prévu 120 000 €, commandé 104 000 €, payé 98 500 € ». Tant qu'il n'a pas répondu : non ; étapes, jalons et nombres d'éléments
 seulement. *(Orchestrateur, moment A, D-274.)*
-```
+
+**Réponse du propriétaire (D-274, réponse 6, mot pour mot)** : « Oui, si on lit le budget (Recommandé) ». Effet (lecture de la
+coordination, prudente) : *(Orchestrateur, moment A, D-274.)*
+- le bilan reprend les **totaux du budget** (prévu, commandé, payé, dans la devise du budget, comme dans l'exemple de la question) **seulement
+  si le compte qui génère lit tout le budget du projet** : décision « oui » sur `finance.budget` (à blanc, sans trace) **et** aucune ligne
+  retirée par la lecture filtrée (`budgetOfReadLines`) ; les chiffres sont ceux que le serveur rend à ce compte, à la date de génération ;
+  aucune seconde règle de calcul (CH-12 : rien n'est recalculé, `src/core/finance/**` est lu, jamais modifié) ; *(Orchestrateur, moment A, D-274.)*
+- sinon, **aucune section du budget** dans le document, et la fenêtre de génération le dit au seul compte qui génère : « Totaux du budget non
+  repris : votre compte ne lit pas tout le budget du projet. » ; aucun refus inscrit au Journal ; *(Orchestrateur, moment A, D-274.)*
+- limite au guide : le bilan garde les chiffres du jour de sa génération ; qui lit le bilan les lit (comme tout document généré). *(Orchestrateur, moment A, D-274.)*
+- essais : compte qui lit tout le budget → les trois totaux, égaux à `finance.budget` ; lecteur partiel → aucune section, phrase dite,
+  réponse identique avec ou sans lignes cachées ; compte sans `finance.budget` → idem, aucun refus inscrit ; mutations : (t1) totaux d'un
+  lecteur partiel ; (t2) refus inscrit ; (t3) total recalculé à part. Partie relue au niveau 3 avec `assertReadsEveryUsedItem`. *(Orchestrateur, moment A, D-274.)*
 
 ---
 
