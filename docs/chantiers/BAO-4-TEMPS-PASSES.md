@@ -956,6 +956,12 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   par le titulaire (par exemple sur `WorkspaceSession`, à côté de `handedBack(projectId)`, l. 239), que `mergeableProjects`
   (`timesheets/service.ts`) lirait. *Proposition* : y joindre la copie **rendue** (`session.handedBack(projectId) !== null`, lecture qui
   existe déjà et ne lève rien) ; non branchée ici faute de montage d'essai d'un prêt dans les fichiers du chantier (rien d'ajouté sans essai).
+- **E3-D1 — `docs/CONTRACTS.md` § 8 et contrat (étape 3, 2026-11-27, D-274)**. La fiche dit l'ajout `TimesheetWeekRow.inCharge` « déjà écrit par
+  la coordination » : vérifié à `791f7ec09` et à `797d051ea` (`git show origin/claude/orch-sauvegarde:src/core/contracts/api/timesheets.ts`),
+  il **n'y était pas**. La session l'a écrit **mot pour mot** d'après la fiche (fichier attribué au chantier, seul titulaire BAO-4), sans
+  rien d'autre dans le contrat. Reste à la coordination : la ligne § 8 de `docs/CONTRACTS.md` (texte de la fiche : « 2026-11-27 |
+  `src/core/contracts/api/timesheets.ts` (étape 3) : `TimesheetWeekRow.inCharge` facultatif (la personne affichée est en charge de
+  l'élément) | BAO-4 | ajout compatible »), et la fusion à la main si elle l'avait écrit ailleurs entre-temps.
 
 ## Questions au propriétaire
 
@@ -2037,6 +2043,35 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     (qui vise n'est pas l'objet de D4) ; le cas 8 (c) et le cas 8 (f) posent le lien au compte en base (état d'un compte renommé ou d'un
     ancien lien, sans geste d'écran qui le produise aujourd'hui).
   - **Demandes** : D4-D1. **Questions au propriétaire** : aucune.
+- 2026-11-27 — **D4 poussée** (`7af9be0a6`). Le premier `git push` a été refusé (« tip of your current branch is behind ») et
+  `git merge FETCH_HEAD` a répondu « refusing to merge unrelated histories » : la copie de travail était **superficielle** (127 commits).
+  `git fetch --unshallow origin claude/orch-sauvegarde claude/bao-4-temps-passes` a complété l'historique : l'ancienne tête distante
+  (`d3c555810`) est un ancêtre de la branche, le push est alors passé en avance rapide (`d3c555810..7af9be0a6`). Aucune fusion, aucun
+  historique réécrit.
+- 2026-11-27 — **Étape 3, partie 1 (serveur) : `TimesheetWeekRow.inCharge`** (UC-18 ; UC-15 non touché).
+  - **Fait** : champ facultatif `inCharge?: true` dans le contrat (texte de la fiche, mot pour mot ; voir E3-D1 : il n'était pas écrit) ;
+    `week` le remplit par `inCharge(def, workload, item, person, dir)` pour la **personne affichée**. Aucune méthode nouvelle, aucun
+    droit, aucun inventaire touché.
+  - **Fichiers** : `src/core/contracts/api/timesheets.ts`, `src/backend/modules/timesheets/service.ts` (`week` seulement),
+    `tests/integration/bao4-semaine-tous.test.ts` (nouveau, 6 essais), `tests/integration/bao4-temps.test.ts` (une attente, ci-dessous).
+  - **Rouge d'abord** (sortie gardée) : `npx vitest run tests/integration/bao4-semaine-tous.test.ts` avant le code : « Tests 2 failed |
+    4 passed (6) » — l'essai `inCharge` (« expected [ 'Migration', undefined ] … to deeply equal [ 'Migration', true ] ») et un défaut de
+    l'essai lui-même (Léo lit les actions de tout l'espace, Beta compris : attente corrigée). Les trois essais de non-fuite et l'essai du
+    Journal étaient verts dès l'écriture : ils éprouvent des règles **déjà livrées** (lecture par projet et par élément, refus unique),
+    que l'étape 3 ne change pas ; ils fixent la suite d'appels du panneau. Une première sortie rouge (« Cette méthode contient des
+    erreurs ») venait de la variante de méthode de l'essai (décisions avec charge : il lui manquait une date de fin).
+  - **Vert** : « Tests 6 passed (6) ». **Essai `bao4-*` mis à jour (R3-4)**, un seul : `tests/integration/bao4-temps.test.ts`, « saisie,
+    correction, retrait » — la ligne comparée en entier gagne `inCharge: true` (Claire est la responsable de « Migration »).
+    `npx vitest run bao4-` : « Test Files 25 passed (25) ; Tests 233 passed (233) ».
+  - **Prouvé (non vérifié au moment A)** : un `NOT_FOUND` levé par `timesheets.week` pour un projet non lu n'inscrit aucun
+    `access_denial` (essai « projet non lu », compte des refus égal avant et après), et son message est celui d'un identifiant inexistant.
+  - **Mutation M9 tuée** (`inCharge` posé pour la personne du compte) : « Tests 1 failed | 5 passed (6) », essai « `inCharge` : vrai pour
+    l'élément dont la personne affichée est la ressource » ; fichier rétabli d'une copie.
+  - **Mesure à 20 projets actifs** (10 éléments chacun, espace individuel, serveur seul, sans écran) : `projects.list` + 20
+    `timesheets.week` + 1 `workcal.get` : 33 ms, puis 26 ms à la seconde passe. Aucune gêne : pas de demande.
+  - **Commandes** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « conformes ».
+  - **Limite** : la variante de méthode de l'essai (décisions qui portent une charge) n'existe que dans l'essai ; la méthode d'exemple
+    n'a qu'un type à charge. **Demande** : E3-D1.
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 

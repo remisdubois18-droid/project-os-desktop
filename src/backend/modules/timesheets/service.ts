@@ -335,7 +335,10 @@ export class TimesheetsService {
         const status = category === 'cancelled' ? ('cancelled' as const) : category === 'done' ? ('done' as const) : ('open' as const);
         // R-a (D-264, question 9 : « Autorisé ») : un élément terminé ou annulé est rendu même sans temps de la semaine — un temps s'y saisit
         // (saisie tardive) ; l'écran le range dans un groupe replié.
-        return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells }];
+        // Étape 3 (D-274) : la personne **affichée** (pas celle du compte) est-elle en charge de cet élément lu ? Sert au dépliage de la
+        // feuille tous projets ; le champ de ressource d'un élément lu est déjà lisible par ce compte.
+        const charge = this.inCharge(sc.def, sc.workload!, i, person, dir) ? { inCharge: true as const } : {};
+        return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells, ...charge }];
       });
     const out: TimesheetWeek = { ...base, configured: true, unit, rows, otherUnitEntries };
     // R-c : verrou des jours de la personne affichée et, à elle-même ou au viseur seulement, ses périodes refusées avec leur motif.
