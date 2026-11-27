@@ -1062,6 +1062,34 @@ fichiers nouveaux, outils, opérations pures revalidées par le noyau, essais, m
 `src/renderer/components/diagram/`). **Mutations** : opération qui ne revalide pas par le noyau ; tracé non borné ; annulation qui copie
 les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-blanc-*`, `schemas-*` (unit-web). *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, « prête avec corrections ») — elles priment sur le texte ci-dessus** *(Orchestrateur, moment A, D-274.)*
+1. **Essais en `.ts` seulement** : `tests/helpers/config-essais.mts` l. 10 ne prend aucun `*.test.tsx`, et il n'y a ni jsdom ni happy-dom
+   (TB-D13). La logique pure (`whiteboard-ops.ts`, `whiteboard-flow.ts`, et la logique du crayon dans un fichier `.ts`, par exemple
+   `src/renderer/components/diagram/whiteboard-ink-points.ts`) est essayée par `.test.ts` ; le composant, au mieux par
+   `renderToStaticMarkup` (modèle : `tableau-blanc-3-lecture-seule.test.ts`). Le geste réel à la souris reste à l'e2e de TB-5 (dit au journal).
+2. **Partage des tracés** : `checkWhiteboard` rend une copie neuve (`whiteboard-model.ts` l. 238-246). Chaque opération l'appelle **pour
+   valider seulement**, convertit le refus (message du noyau sans le préfixe « Schéma refusé : », comme `finish` de `model-ops.ts`) et
+   **rend `next`** (copie superficielle, tracés non touchés gardés par référence) ; jamais `parsed.data` dans la pile d'annulation. Preuve
+   principale de `tableau-blanc-4-annulation` : identité (`===`) des tracés non touchés sur les 50 états ; la mesure de mémoire n'est
+   qu'une borne large.
+3. **Annulation** : fonction pure dans `whiteboard-ops.ts` (`WHITEBOARD_UNDO_MAX = 50`, `pushUndo(stack, base)`), commentaire qui renvoie
+   à `UNDO_MAX` de `DiagramEditor.tsx` l. 32 (même valeur voulue) ; TB-5 l'appellera. `DiagramEditor.tsx` n'est pas touché.
+4. **Réemploi nommé (CH-12)** : `whiteboardNodeBox`, `WHITEBOARD_DEFAULT_SIZE`, `WHITEBOARD_STROKE_PX` (`whiteboard-svg.ts`),
+   `WHITEBOARD_LIMITS`, `noteTextProblem`, `roundCoord`, `simplifyPoints`, `WHITEBOARD_SIMPLIFY_TOLERANCE`, `cleanLabel` (`model-ops.ts`
+   l. 20) : aucune taille, épaisseur ni règle de note recopiée. **Identifiants** : `freeId` (`model-ops.ts` l. 47) est privé ; s'il faut un
+   identifiant libre commun aux éléments et aux tracés, **ne pas le recopier** : demander le mot `export` devant `freeId` (passage d'un
+   mot, comme TB-2) et attendre la réponse. Type de résultat propre au `WhiteboardModel`, de même forme qu'`OpResult` (`ok`, `model`,
+   `selected`, `message`). **`whiteboard.css`** (essai `tests/unit/schemas-t2-garde-paquets.test.ts`) : ni `#rrggbb`, ni `rgb(`, ni `url(`,
+   ni `@import` ; seulement des `var(--diagram-…)` existants ; aucun jeton nouveau dans `styles.css` (18 jetons exigés) ; importations
+   externes limitées à `@dagrejs/dagre`, `@xyflow/react`, `@xyflow/react/dist/style.css` ; ni `innerHTML`, ni `fetch(`, ni adresse, ni
+   appel de méthode dans ce dossier.
+5. **Bornes** (`WHITEBOARD_LIMITS`) : points bruts ≤ `rawPoints` (couper **avant** de simplifier) ; après simplification ≤
+   `pointsPerStroke` (couper aussi **après**) ; ≤ `strokes` tracés ; ≤ `totalPoints` en tout. Un tracé qui ferait dépasser le total est
+   coupé ou refusé par le message du noyau, jamais rangé ; la phrase est rendue à l'appelant (texte sous le canevas, rien en console).
+   Mutation « tracé non borné » : un essai par borne ; essai : suite de pointeurs → tracé arrondi au dixième.
+6. Essai de plus : `tableau-blanc-4-flux.test.ts` (un élément donne un nœud de la bonne taille ; une flèche relie deux éléments ; aucun
+   format de la brique n'est rangé). Garde de TB-3 : `DiagramEditor.tsx` l. 111-116 et à partir de l. 365.
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
