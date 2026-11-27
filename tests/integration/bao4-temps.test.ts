@@ -75,7 +75,8 @@ describe('BAO-4 : saisie des temps', () => {
     const w = await week(claire);
     expect(w).toMatchObject({ configured: true, unit: 'j', team: false, canManage: true, person: { id: claire, name: 'Claire' } });
     expect(w.days).toEqual(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']);
-    expect(w.rows).toEqual([{ itemId: a.id, ref: a.ref, title: 'Migration', typeKey: 'action', status: 'open', cells: [{ day: MON, quantity: 1 }] }]);
+    // Étape 3 (D-274) : Claire est la responsable de l'élément — `inCharge` le dit pour la personne affichée.
+    expect(w.rows).toEqual([{ itemId: a.id, ref: a.ref, title: 'Migration', typeKey: 'action', status: 'open', cells: [{ day: MON, quantity: 1 }], inCharge: true }]);
     // Une autre semaine, une autre personne : rien.
     expect((await week(claire, '2026-11-23')).rows[0]!.cells).toEqual([]);
     expect((await week(paul)).rows[0]!.cells).toEqual([]);
