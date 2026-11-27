@@ -870,3 +870,136 @@ lancées.
   de BAO-8 sur `src/renderer/features/portfolio/IndicatorsPanel.tsx`, cellule du budget seulement (l. 245-259 sur `77a8e639d`) : une
   marque « Dépassement à expliquer » ou « Dépassement du commandé » (classe `portfolio-flag-warning`) d'après `PortfolioBudget.paidOverrunKind`,
   et la même mention dans le libellé lu (l. 249) ; rien d'autre, aucune ligne de votre colonne « Météo ». *(Orchestrateur, moment A, D-271.)*
+
+## Étapes 2 b et 3, lancement (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. Demande du propriétaire du 2026-11-27,
+écrite mot pour mot en D-274. **Une seule session** : étape 2 b (PDF du rapport), puis étape 3 (colonne « Météo » du portefeuille),
+sur `claude/bao-7-meteo-rapport`, depuis la tête de `claude/orch-sauvegarde` qui contient cette section. Corrigée après la relecture
+indépendante de niveau 3 (B1, R9). *(Orchestrateur, moment A, D-274.)*
+
+**UC** : étape 2 b — UC-15 (rapport d'un point d'avancement), UC-29 en partie (dossier de comité en PDF) ; étape 3 — UC-21. Aucun
+UC clos. *(Orchestrateur, moment A, D-274.)*
+
+**Ce que la coordination fait avant le lancement**
+
+- **B1 — port d'impression** : fait par la coordination avant le lancement (un seul commit : `analyses` et `reports` admis à
+  `PRINT_MODULES`, `src/backend/app/print-gate.ts` l. 42, avec l'en-tête l. 5, le message l. 65, `tests/unit/print-gate.test.ts` et
+  le commentaire de `src/backend/app/backend-app.ts` l. 69 ; CH-238, relu au niveau 3). **La session ne touche ni `print-gate.ts`, ni
+  son essai, ni `backend-app.ts`.** BAO-7-D3 (l. 512-513, « méthode dans le module `documents`, seul autorisé à imprimer ») est
+  réécrite : le PDF est une méthode du module `reports`. *(Orchestrateur, moment A, D-274.)*
+- **Étape 3** : la coordination intègre la session BAO-8 « Réserves de 4b et du portefeuille » (`IndicatorsPanel.tsx`, guide 07)
+  **avant** que la session passe à l'étape 3 ; l'étape 3 part de cette tête (fusion de `claude/orch-sauvegarde` dans la branche,
+  dite au journal). **Demande BAO-7-D5 accordée** (accord sur `IndicatorsPanel.tsx`) ; BAO-7-D13 (paragraphe du guide 07) faite avec
+  la colonne. *(Orchestrateur, moment A, D-274.)*
+- **Colonne « Météo » à l'export du portefeuille — choix de la coordination** : même règle que la réponse 25 du propriétaire (mêmes
+  mots à l'écran et à l'export) ; la colonne à l'export sera une **demande à BAO-16, plus tard** (titulaire de `portfolio-print.ts`) ;
+  **écran seul** dans cette étape. *(Orchestrateur, moment A, D-274.)*
+
+### Étape 2 b — PDF du rapport
+
+**Constat vérifié (tête `b379be875`)**
+
+- Résultat 11 (l. 120-122) : « PDF du rapport par la brique de BAO-16 (Demande BAO-7-D3) ». « La brique » est le document
+  imprimable commun `printHtml` (`src/core/documents/print-html.ts` l. 90) et le contrôle `%PDF-`
+  (`src/backend/modules/documents/bao16-common.ts` l. 41) ; un texte s'y imprime en tableaux d'une colonne, comme le compte rendu
+  (`src/core/meetings/minutes-print.ts` l. 22-31) : **aucune ligne de `print-html.ts` à changer**. Modèle d'un module qui imprime :
+  `src/backend/modules/finance/budget-export.ts` l. 26 et l. 88-89 (CH-159). *(Orchestrateur, moment A, D-274.)*
+- Module `reports` : `exportWord` (`src/backend/modules/reports/service.ts` l. 401-412) et `exportDeck` (l. 418-431) partagent
+  `reportContext` et `renderedBlocks` (`src/core/reports/word.ts`) ; le service reçoit `(s, ctx.app)` sans le port d'impression
+  (`src/backend/modules/reports/index.ts` l. 13) ; contrat l. 188-205 et résultats l. 216-218 de `src/core/contracts/api/reports.ts` ;
+  droits l. 1225-1226 de `src/core/access/catalog.ts` (bloc BAO-7 l. 1214-1230) ; boutons de `ReportsTab.tsx` l. 138-150 et
+  l. 219-224. Les règles des fuites (`readsStoredBudget`, mention « lignes que lisait l'auteur du point », CH-189, CH-201, CH-206)
+  sont intégrées et passent par `reportContext`. *(Orchestrateur, moment A, D-274.)*
+
+**Ce qui est demandé**
+
+1. Noyau pur `src/core/reports/print.ts` : `reportPrintDocument(subject, blocks, footer)` → `PrintDocument` (A4 portrait), depuis
+   **les mêmes blocs** que le Word (`renderedBlocks`) : un tableau par partie (titre = intertitre, colonne « Contenu »), une ligne par
+   paragraphe, puce préfixée « • ». Aucun second moteur de texte (CH-12). *(Orchestrateur, moment A, D-274.)*
+2. `report.exportPdf({ projectId, reportId, targetPath, overwrite, sections })` : destination R-41 avant toute lecture
+   (`prepareExportTarget`, extension `.pdf`), `reportContext`, `printHtml`, `ctx.print.htmlToPdf` (portrait, A4 ; le port passé au
+   service par `index.ts` l. 13), contrôle `%PDF-`, écriture par `written`. Sans imprimeur : `UNSUPPORTED`, dit à l'écran. Droit :
+   `r('Exporter le rapport d’un point d’avancement (PDF)', 'projects', project())` dans le bloc BAO-7 de `catalog.ts`, avant la
+   l. 1230. *(Orchestrateur, moment A, D-274.)*
+3. Écran : « Exporter en PDF » à côté de « Exporter en Word » (`ReportsTab.tsx` l. 219-224), même fenêtre d'enregistrement (filtre
+   PDF). Guide 15, section « ## Rapport d'avancement ou de comité » (l. 282) : une phrase. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : rouge — `report.exportPdf` inconnu. Verts — `tests/unit/bao-7-pdf.test.ts` (texte du document imprimable
+= texte du Word, intertitres et puces ; `<`, `&` échappés par `printHtml`) ; `tests/integration/bao-7-pdf.test.ts` avec un imprimeur
+d'essai (HTML reçu : titres et retards présents, élément illisible absent — résultat 2 bis ; ligne du budget absente pour un lecteur
+partiel ; R-41 : dans l'espace refusé, fichier existant sans `overwrite` refusé ; sans imprimeur `UNSUPPORTED` ; sortie sans `%PDF-`
+refusée) ; e2e `tests/e2e/bao-7-rapport.spec.ts` (fichier écrit, commence par `%PDF-`). Rejouer `bao-7-*`,
+`coord-d268-relance2-budget`, `coord-d268-relance4-budget`, `coord-d268-relance5-budget`, `tests/unit/print-gate.test.ts` (sans le
+modifier). *(Orchestrateur, moment A, D-274.)*
+
+**Mutations (au moins trois)** : (1) PDF rendu depuis un autre texte que celui du Word ; (2) élément illisible gardé ; (3) contrôle
+`%PDF-` retiré ; (4) destination contrôlée après la lecture ; (5) `reports` retiré de `PRINT_MODULES` (mutation faite sur la copie de
+travail puis annulée ; le fichier reste celui de la coordination). *(Orchestrateur, moment A, D-274.)*
+
+### Étape 3 — météo au portefeuille
+
+Reprise de `file-budget.md` § 4.5 ; numéros vérifiés sur `b379be875`, **à recaler** sur la tête où les réserves du portefeuille de
+BAO-8 sont intégrées. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié**
+
+- `report.latestByProject` (`src/backend/modules/reports/service.ts` l. 282-291) rend la dernière météo des seuls projets dont
+  `report.latest` est permis (décision à blanc, sans trace), sans dire les autres ; catalogue `catalog.ts` l. 1229 ; contrat
+  `reports.ts` l. 113 (`REPORT_PROJECTS_MAX`) et l. 182. *(Orchestrateur, moment A, D-274.)*
+- Le rappel `onShownChange` de BAO-16 est intégré (`src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 289-306 ; monté par
+  `PortfolioPage.tsx` l. 87) ; projets affichés : `shown` (l. 301). Table « Détails par projet » : en-têtes l. 380-393, rangée
+  `DetailRow` l. 151-283 (cellule « Budget » l. 243-263, à BAO-8 : CH-169, CH-223). *(Orchestrateur, moment A, D-274.)*
+
+**Contrat** : aucun changé (`reports.ts` tel quel pour l'étape 3). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (résultat 12, l. 124-128 ; question 1 = n° 66, proposition appliquée : trois niveaux, symbole et mot, posés par une
+personne, jamais calculés)
+
+- Une colonne « Météo » dans « Détails par projet », **juste après « Projet »** (choix de la coordination) : niveau par le texte du
+  noyau (règle de BAO-16-R2, `src/core/reports/weather.ts`, une seule règle, CH-12), date du point ; lien vers les points
+  d'avancement du projet source ; projet sans point ou non lu : « — », jamais un niveau inventé. *(Orchestrateur, moment A, D-274.)*
+- Lecture par `callIfAllowed('report.latestByProject', { projectIds })` sur les identifiants de `shown`, coupés à
+  `REPORT_PROJECTS_MAX` (au-delà : « — » et une phrase), relue quand `shown` change ; **aucun refus inscrit** au Journal.
+  *(Orchestrateur, moment A, D-274.)*
+- Export du portefeuille (`portfolio-print.ts`, BAO-16) **non changé** (choix de la coordination ci-dessus). Guide 07 : un paragraphe
+  « Météo » à la fin de la section « Indicateurs » (l. 14-68), qui dit que l'export ne la reprend pas encore.
+  *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : unit-web (« — » sans point ; niveau et date ; aucun appel sans droit) ; intégration
+`tests/integration/bao-7-portefeuille.test.ts` prolongé (compte qui ne lit pas un projet : absent, aucun refus) ; e2e
+`tests/e2e/bao-7-portefeuille.spec.ts` (colonne lue, lien vers le projet source). Rejoués sans modification :
+`bao8-portefeuille-marque.spec.ts`, `bao-16-portefeuille.spec.ts`, `tests/unit-web/bao8-portefeuille-marque.test.ts`,
+`ux-portefeuille-priorites.test.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (w1) niveau inventé pour un projet sans point ; (w2) appel fait sans `callIfAllowed` ; (w3) liste non coupée à
+`REPORT_PROJECTS_MAX`. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+### Fichiers des deux étapes — listes disjointes (R9)
+
+- **Étape 2 b seulement** : `src/core/reports/print.ts` (nouveau), `src/core/contracts/api/reports.ts` (`report.exportPdf` après
+  `report.exportDeck`, l. 199-205, et son résultat après l. 218), `src/backend/modules/reports/service.ts` (`exportPdf` seule, à côté
+  de l. 401-431 ; ni `readsStoredBudget` ni `contextOf`), `src/backend/modules/reports/index.ts` (handler et port, l. 13-25),
+  `src/renderer/features/reports/ReportsTab.tsx`, `src/core/access/catalog.ts` (une ligne du bloc BAO-7, avant l. 1230),
+  `docs/guide/15-communications.md` (section l. 282), essais `tests/unit/bao-7-pdf.test.ts`, `tests/integration/bao-7-pdf.test.ts`,
+  `tests/e2e/bao-7-rapport.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+- **Étape 3 seulement** : un fichier nouveau `src/renderer/features/reports/PortfolioWeather.tsx` (lecture et rendu de la cellule),
+  passage borné sur `IndicatorsPanel.tsx` (en-tête l. 380-393, une cellule de `DetailRow` l. 151-283 **hors** de la cellule « Budget »
+  l. 243-263, la lecture `callIfAllowed` l. 285-306 ; rien d'autre ; entrée CH de `file-budget.md`), `docs/guide/07-portefeuille.md`
+  (paragraphe « Météo »), essais `tests/unit-web/bao-7-portefeuille*.test.tsx`, `tests/integration/bao-7-portefeuille.test.ts`,
+  `tests/e2e/bao-7-portefeuille.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+- **Aucun fichier dans les deux listes** ; un commit (au moins) par étape, dans cet ordre ; l'étape 3 ne retouche aucun fichier de 2 b.
+  Communs aux deux : cette fiche (journal, une entrée par étape). Aucun fichier du contrat des documents, ni `print-gate.ts`, ni
+  `portfolio-print.ts`. `recovery-fields.ts` : aucune ligne. *(Orchestrateur, moment A, D-274.)*
+- Annonces P-6 (écrites par la coordination) : journal de BAO-8 (CH-169, CH-223 voisins sur `IndicatorsPanel.tsx`) ; BAO-16 (rien de
+  nouveau : aucune colonne « Météo » à l'export, demande à venir). *(Orchestrateur, moment A, D-274.)*
+
+**Niveau** : niveau 1, Opus 5.5, effort moyen (écrit l. 13-16, confirmé) pour les deux étapes ; le passage `print-gate.ts`, fait
+par la coordination, est relu au niveau 3. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances et chevauchements** : en même temps que BAO-14 étape 4 (aucun fichier commun) ; hors de la file du contrat des
+documents ; étape 3 après l'intégration des réserves du portefeuille de BAO-8 ; BAO-8 : `budget-export.ts` lu comme modèle, jamais
+modifié, aucun fichier de `src/core/finance/**` ni `src/core/portfolio/**` touché ; BAO-26, sondages, tableau blanc : aucun fichier
+commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-7` au début de chaque étape et à la fin.
+*(Orchestrateur, moment A, D-274.)*
+```

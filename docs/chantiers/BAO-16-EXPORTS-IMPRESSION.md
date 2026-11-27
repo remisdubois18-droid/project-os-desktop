@@ -1728,3 +1728,345 @@ colonne « Dépassement du payé » juste après « Dépassement » dans la tabl
 `paidOverrunAlertLabel`, mêmes mots que l'écran ; « — » sans sorte ; endroits : `detailRow` l. 58, colonnes l. 80, une ligne d'import ;
 recalé le 2026-11-27 après la relecture du moment A), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
 prolongée d'autant ; rien d'autre. Réponse du propriétaire : « Oui, une colonne de plus (Recommandé) ». *(Orchestrateur, moment A, D-273.)*
+
+## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
+
+La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
+construit ici. Cette section a été **récrite après la relecture indépendante de niveau 3**. Verdicts de la relecture : lot 0, C et D
+« prêts avec corrections » ; A, B, E et G « non prêts » ; F « non prêt ». Chaque puce est marquée **[Constat vérifié]**,
+**[Hypothèse]**, **[Proposition]** ou **[Décision de la coordination]**. *(Orchestrateur, moment A, D-274.)*
+
+**UC** : UC-15 et UC-18 (libellés), UC-16 (collage, modèles de carte, impression des colonnes, règles, listes à cocher), UC-42
+(motif d'un don ou d'une reprise), UC-32 (texte d'un assistant), UC-03 (nom d'une sauvegarde programmée), UC-38 (panneau d'une
+extension). Aucun UC n'est clos par cette section. *(Orchestrateur, moment A, D-274.)*
+
+### Décisions de la coordination après la relecture (sans question au propriétaire)
+
+- **[Décision de la coordination] (Q1) Textes longs** (description d'une carte, réponse d'un assistant) : ils **gardent leur
+  comportement d'aujourd'hui**. Le lot F (texte riche) est **retiré**. Le lot C ne retire aucun signe d'écriture de plus (trait
+  d'union conditionnel, liants, marques de direction) d'une réponse gardée ; il ne touche que la famille des contrôles.
+  *(Orchestrateur, moment A, D-274.)*
+- **[Décision de la coordination] (Q2)** Le lot B suit la règle déjà écrite de D-267 (réponse 1, lecture 1 d'ORCH) ; aucune règle
+  nouvelle. *(Orchestrateur, moment A, D-274.)*
+- **[Décision de la coordination] (B2, B3) Au rejeu, aucun refus nouveau.** Un refus ou un retrait nouveau ne vaut qu'à l'origine
+  (`!this.s.callInfo().replayed`). Au rejeu d'une opération, seule la famille `CONTROL_CHARS` est refusée. Deux postes qui n'ont pas
+  la même version ne divergent donc jamais. Chaque lot qui juge une opération rejouée porte l'essai « opération créée avec U+00AD,
+  rejouée sans refus ». *(Orchestrateur, moment A, D-274.)*
+- **[Décision de la coordination] (B1)** Aucun caractère invisible **en caractère brut** dans le code ni dans les essais : toujours
+  `\uXXXX` ou `\u{XXXXX}`. *(Orchestrateur, moment A, D-274.)*
+- **Ordre** : lot 0 seul ; puis C et D ; puis G ; puis A et B, sous un seul responsable ou l'un après l'autre ; puis E. Passages
+  CH-243 à CH-249. *(Orchestrateur, moment A, D-274.)*
+
+### Constat vérifié : les copies une par une
+
+Liste unique de référence : `hasInvisibleChar` (`src/core/domain/text.ts` l. 74-108 ; familles l. 111). Elle refuse les contrôles
+`\p{Cc}` (tabulation et sauts de ligne seulement par option), U+2028 et U+2029, les marques de direction (U+061C, U+200E, U+200F,
+U+202A à U+202E, U+2066 à U+2069), `\p{Default_Ignorable_Code_Point}`, `\p{Noncharacter_Code_Point}` et les moitiés isolées. Elle
+admet les suites d'emoji bien formées. Les lignes ci-dessous ont été relues dans le code. Les titulaires ont été recoupés dans le
+registre par `parseRegistry` et `globToRegExp` (`scripts/controle/overlaps-lib.mjs`). *(Orchestrateur, moment A, D-274.)*
+
+| # | Fichier, lignes | Liste exacte | Refus ou retrait | Écart avec la liste unique | Appelants | Titulaire (registre) | Essais | Sort |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `src/core/domain/board-print.ts` l. 39 (`CONTROL_CHARS`, exportée), l. 42-44 | `new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]')` | remplacement par une espace (`printColumnLabel` l. 43) ; refus (contrat `documents.ts` l. 779 et 817, `chart-svg.ts` l. 114) | c'est la famille « contrôles » de la liste unique, à l'identique | `timeline-print.ts` l. 16 et 95, `board-print.ts` l. 83, `contracts/api/documents.ts` l. 22, `chart-svg.ts` l. 29 | T9 (clos), donc COORD | `t9-impression-domaine` l. 62-71, `bao-16-graphique`, e2e `t9-imprimer-colonnes` | constante : lot 0 ; `printColumnLabel` : lot A |
+| 2 | `src/core/domain/project-relay.ts` l. 23 (`CONTROL_OR_DIRECTION`) | `\u0000-\u001f\u007f-\u009f` + U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069 (**bruts**) | refus (`judgeMotive` l. 134) | U+2028, U+2029, ignorables et non-caractères admis | `projectfile/relay.ts` l. 436, `take.ts` l. 61 (saisie) | CAL (clos), F3 (clos), donc COORD | `f3-noyau-offre` l. 121 | lot E |
+| 3 | `src/core/domain/project-relay.ts` l. 24 (`DIRECTION_AND_C1`) | `\u007f-\u009f` + marques de direction | retrait (`relayFileName` l. 239) | ignorables gardés dans le nom de fichier | `projectfile/shared.ts` l. 338-340 | comme 2 | `f3-noyau-offre` | renvoyé (point ouvert) |
+| 4 | `src/core/domain/board-paste.ts` l. 20, 22, `cleanLine` l. 30-32 | `[\p{Cc}\p{Zl}\p{Zp}]` puis `[​-‏‪-‮⁦-⁩﻿]` | retrait ; **et refus** par `board-templates.ts` (`clean` l. 45, `fieldsProblem` l. 54, `validateTemplateDraft` l. 61-72 : « décision pure, identique à l'origine et au rejeu », l. 8-9) | ZWJ retiré partout ; U+061C, U+00AD, U+2060-U+2064, sélecteurs mal placés, étiquettes et non-caractères gardés | `board-templates.ts` l. 45, 54, 89, 105, 111 ; `backend/modules/boards/templates.ts` l. 84, 86 (sauvegarde l. 105, jugée **aussi au rejeu**) ; `CardReuse.tsx` l. 75-76, 217 ; `KanbanFromTemplateDialog.tsx` l. 47, 56, 64 ; `normalizePaste` → `KanbanQuickAdd.tsx` | T5 (clos), donc COORD | `t5-collage` (unité, intégration, `unit-web`), essais des modèles `t5-*` | lot A |
+| 5 | `src/core/documents/xml.ts` l. 150 | production `Char` de XML 1.0 | retrait et test | autre règle (bonne forme XML) | 23 importeurs, dont `escapeXml` pour TABLEAU-BLANC | FORMATS (clos), donc COORD | essais des formats | écartée |
+| 6 | `src/backend/modules/backup/schedule.ts` l. 186, 197 | `[\u007f​-‏‪-‮⁠-⁤⁦-⁩﻿]` | retrait (nom de l'espace, `scheduledFileName`) | U+061C, U+00AD, sélecteurs, étiquettes et C1 gardés | `scheduledFileName` | P8b (clos), donc COORD ; SAV actif (zone `backup/**` proposée, fiche l. 31) | `backup-schedule-echeances` l. 248 | lot D |
+| 7 | `src/backend/modules/backup/schedule.ts` l. 278, 280-281 | `[\u0000-\u001f\u007f*?"<>|\\/:]` | refus (`safeName`) | autre règle : garde des noms **déjà inscrits** (l. 396, 460, 576) | rotation, reprise | comme 6 | idem | écartée |
+| 8 | `src/core/domain/automation-rules.ts` l. 21 | `\u0000-\u001f\u007f-\u009f` + U+200B-U+200F, U+202A-U+202E, U+2060-U+2064, U+2066-U+2069, U+FEFF (**bruts**) | refus (`cleanRuleName` l. 122) | ZWJ refusé partout ; U+061C, U+2028, U+2029, U+00AD, sélecteurs, étiquettes, non-caractères admis | `rules/service.ts` l. 193 (création, **avant** le bloc `!this.replayed` l. 198 : jugé au rejeu) et l. 225 (modification ; l'éditeur renvoie le nom avec la règle, `KanbanRuleEditor.tsx` l. 22) | CAL (clos), T11 (clos), donc COORD | `t12-regles-domaine` l. 168-184 | lot B |
+| 9 | `src/core/domain/checklist-cases.ts` l. 12 | `\u0000-\u001f\u007f-\u009f` + U+200E, U+200F, U+202A-U+202E, U+2066-U+2069 (**bruts**) | refus (`normalizeAssignee` l. 22) | U+061C, U+2028, U+2029, ignorables, non-caractères admis | `checklists/service.ts` l. 408 (`setDetails`, valeurs absolues ; `ChecklistPanel.tsx` l. 98-102 renvoie responsable **et** échéance) | T7 (clos), donc COORD | `t7-cases-domaine` l. 10-16 | lot B |
+| 10 | `src/core/domain/checklist-lists.ts` l. 16 | même liste que 9 | refus (`normalizeListTitle` l. 24) | même écart | `checklists/service.ts` l. 187 | T7 (clos), donc COORD | `t7-listes-domaine` l. 26-33 | lot B |
+| 11 | `src/core/domain/rich-text.ts` l. 23 | `\u0000-\u0008\u000b-\u001f\u007f-\u009f` + U+202A-U+202E, U+2066-U+2069 (**bruts**) | retrait | U+200E, U+200F, ignorables gardés | `parseRichText` l. 146, `marks-lexical.ts` l. 156, `guards.ts` l. 233 | T7 (clos) ; EDITEUR actif (CH-129) | `t7-texte-riche` l. 84, `editeur-*` | **gardée telle quelle (Q1)** |
+| 12 | `src/core/domain/rich-text-links.ts` l. 30 | `\\`, `\s`, `\u0000-\u001f\u007f-\u009f`, U+202A-U+202E, U+2066-U+2069 (**bruts**) | refus (`safeRichLink` l. 37, 53) | U+200E, U+200F, U+061C, ignorables admis | éditeur, `src/main/shell-handlers.ts` | EDITEUR (actif) | `editeur-liens-surs` (le fichier « n'importe rien », l. 72-76) | renvoyée (point ouvert) |
+| 13 | `src/core/domain/project-file.ts` l. 205, 213-218 (`displayText`) | `\u0000-\u0008\u000e-\u001f\u007f-\u009f` + U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069 ; moitiés isolées (l. 206) | retrait | ignorables et non-caractères gardés | 47 appels, dont des emplois **décisionnels** (voir lot E) | F1A/F1B (clos), donc COORD | `f2-noyau-liste` l. 46, `f3*` | renvoyée (B4) |
+| 14 | `src/core/domain/project-file.ts` l. 221, 230-231 (`isListableName`) | même liste + `\\/:*?"<>|` | refus | ignorables admis | liste du dossier partagé ; garde d'écriture `shared.ts` l. 343 | comme 13 | `f2-noyau-liste` l. 123-128 | renvoyée (point ouvert) |
+| 15 | `src/backend/util/ancestry.ts` l. 17 | `[\p{Cc}\p{Default_Ignorable_Code_Point}؜  ‪-‮⁦-⁩]` | échappement dans un message | autre usage (montrer chaque point de code) | `shownPath` l. 27-29 | K (clos), donc COORD | `files-ancetres` | écartée |
+| 16 | `src/core/extensions/panel.ts` l. 21-27 (par unité UTF-16) | C0 (sauf U+000A si permis), DEL, C1, U+061C, U+200B-U+200F, U+2028, U+2029, U+202A-U+202E, U+2066-U+2069, U+FEFF | refus avec le point de code (l. 34) | ZWJ refusé partout ; U+00AD, U+2060-U+2064, sélecteurs, étiquettes, non-caractères, moitiés isolées admis | `panelTextProblem` : schéma (courtier, backend `panelView` l. 1887 à chaque lecture, écran), **et deux appelants caractère par caractère** : `safeName` de `src/renderer/features/extensions/ExtensionPanels.tsx` l. 21-26 et `safeRunMessage` de `src/backend/modules/extensions/service.ts` l. 2389-2394 (signe refusé remplacé par « ? ») | N (clos), donc COORD | `extensions-panel` l. 11 | lot G |
+| 17 | `src/backend/modules/providers/answer.ts` l. 49-52 (`plain`) | `\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F` + U+202A-U+202E, U+2066-U+2069 (**bruts**) | retrait | C1, U+2028, U+2029 gardés ; U+200E, U+200F, ignorables gardés | `ask-service.ts` l. 295 (après `masked.restore`) | C1-COMPTE-RENDU-CHOIX (clos), donc COORD ; AP actif | `providers-answer`, `c1-resume-ia` l. 46-53 | lot C (contrôles seulement) |
+| 18 | `src/backend/workspace/layout.ts` l. 38 | `\p{Default_Ignorable_Code_Point}` | retrait pour refuser un nom réservé | autre règle (équivalence pour le système de fichiers) | `resolvedFilesSegment` | COORD (actif) | `contrat-c5` | écartée |
+
+Notes au tableau *(Orchestrateur, moment A, D-274.)* :
+
+- **[Constat vérifié]** `src/core/contracts/capture.ts` reste figé (D12) : `UNSAFE_FILE_NAME` l. 155, `INVISIBLE_IN_NAME` l. 164,
+  `withoutInvisibleChars` l. 180. Cette dernière est déjà la « seule source » de la règle des **noms de fichiers** (commentaire
+  l. 176) : elle retire tous les ignorables, ZWJ compris, et les contrôles C0, y compris la tabulation et les sauts de ligne.
+  *(Orchestrateur, moment A, D-274.)*
+- **[Constat vérifié]** Hors inventaire : 37 fichiers portent une liste de **contrôles seulement**, dont `whiteboard-model.ts` l. 58
+  (TABLEAU-BLANC, actif) et `automation-steps.ts` l. 27 (sa fonction locale `cleanLine` l. 77 n'est pas celle de `board-paste.ts`).
+  `backup/anonymize.ts` l. 380 (`CASE_UNSAFE`, export anonymisé) n'est pas une copie. Rien de tout cela n'est touché.
+  *(Orchestrateur, moment A, D-274.)*
+- **[Constat vérifié]** Caractères bruts dans l'essai existant `tests/unit/texte-invisibles.test.ts` : l. 20 (U+00AD, U+034F,
+  U+2060, U+3164, U+FE00), l. 21 (U+FDD0, U+FDEF, U+FFFE, U+FFFF), l. 87 (U+FE01, U+FFFE), l. 98 et 103 (U+FE0F), l. 106-107
+  (étiquettes). Ils sont réécrits au lot 0 (B1). *(Orchestrateur, moment A, D-274.)*
+- **[Constat vérifié]** Branches : aucune branche datée du 2026-11-20 ou plus tard n'a de commit non intégré sur ces chemins.
+  `origin/claude/chantier-sav-sauvegarde-export` (SAV, « PAUSE (non livré) », dernier commit `f0c6c1ee3` du 2026-10-25) porte
+  **19 commits non intégrés**, dont une version ancienne de `schedule.ts` (635 lignes ajoutées depuis sa base commune). Le fichier
+  intégré vient de P8b (R11). **[Hypothèse]** Contrôle fait sans `git fetch`, arbre en lecture seule ; `claude/bao-26-lissage`
+  n'est pas encore visible. P-8 et `check-overlaps.mjs` sont à exécuter avant le lancement. *(Orchestrateur, moment A, D-274.)*
+
+### Réserve m2 (relance 8) : constat et correction
+
+- **[Constat vérifié par exécution]** Une copie de `text.ts` à `b379be875`, exécutée hors de l'arbre, admet comme drapeaux de
+  subdivision les codes `123`, `999999`, `12a`, `1ab` et `f1a`. Cause : l. 100-102, toute étiquette de `FLAG_TAG` (l. 118, lettres
+  ou chiffres) est comptée, quel que soit son rang. La région n'est jamais contrôlée. *(Orchestrateur, moment A, D-274.)*
+- **[Proposition]** Règle déjà écrite dans cette fiche (relance 8) : « une région de deux lettres et au moins un caractère de
+  subdivision ». Les **deux premières** étiquettes doivent être des lettres (U+E0061 à U+E007A), les une à quatre suivantes des
+  lettres ou des chiffres ; 3 à 6 étiquettes en tout (`MAX_FLAG_TAGS` inchangé). Une constante `FLAG_REGION` s'ajoute près de
+  l. 117-118 ; la condition l. 102 et le commentaire l. 68-71 changent. Un faux drapeau n'est pas sauté : ses étiquettes sont
+  refusées comme ignorables. *(Orchestrateur, moment A, D-274.)*
+- **[Hypothèse, écrite dans le code (R3)]** Le CLDR admet aussi une région de trois chiffres (`unicode_region_subtag`), mais aucune
+  subdivision valide n'en porte. Le commentaire de `FLAG_REGION` le dit : « hypothèse : aucune subdivision valide du CLDR n'a une
+  région chiffrée ; à revoir si le CLDR en publie une ». *(Orchestrateur, moment A, D-274.)*
+- Essais, rouges d'abord, par `it.each` (R2) : refusés `123`, `999999`, `12a`, `1ab`, `f1a`, `9z9` ; témoins admis `fr7`, `fr75`,
+  `usca`, `gbsct9`, `gbeng`. Mutations, chacune tuée : (1) `FLAG_REGION` remplacée par `FLAG_TAG` ; (2) première étiquette non
+  contrôlée ; (3) seconde non contrôlée ; (4) `tags >= 2`. m2 est faite dans le lot 0. *(Orchestrateur, moment A, D-274.)*
+
+### Lot 0 — aides communes et m2 (seul, en premier ; niveau 1, Opus ; CH-243)
+
+- **Attendu** : `src/core/domain/text.ts`, ajouts en fin de fichier et réécriture interne de `hasInvisibleChar` (même sens). Rien
+  ne change au-dessus de la l. 55 : `stripAccents`, `foldText`, `slugify`, `normalizeLabel`, `plural` et **`isBlankText`**
+  (SONDAGES-REUNIONS l'importe). *(Orchestrateur, moment A, D-274.)*
+  - `CONTROL_CHARS`, écrite **exactement** `new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]')`, sans drapeau. Sa
+    `source` est identique à celle de `board-print.ts` l. 39 (B1). Un essai compare les deux `source` et `flags`.
+  - `stripInvisibleChars(value, { tab?, lineBreaks?, replacement? = '' })` : chaque point de code que `hasInvisibleChar` refuse,
+    jugé dans son contexte d'origine, est remplacé par `replacement` (B7 : `'?'` pour le lot G). Les suites d'emoji bien formées
+    sont gardées. Le nom `withoutInvisibleChars` n'est pas repris (déjà exporté par `capture.ts`).
+  - `firstInvisibleChar(value, options): string | null` : premier point de code refusé (lot G).
+  - **Une seule implémentation (CH-12)** : un seul parcours interne sert les trois aides. **Sortie rapide (R4)** : une seule
+    expression « suspecte », qui réunit toutes les familles plus U+200D, U+FE0E, U+FE0F, U+20E3, U+1F3F4 et les étiquettes. Si elle
+    ne trouve rien, le texte est rendu tel quel sans `Array.from`. Le coût reste linéaire.
+- **R1** : `src/core/domain/board-print.ts` l. 38-39 devient `export { CONTROL_CHARS } from './text';`, dans le même commit.
+  Aucun symbole n'est exporté deux fois (`exportedNames` ne compte pas les réexports). `contracts/api/documents.ts`, `chart-svg.ts`
+  et `printColumnLabel` gardent leur import ; aucun contrat n'est touché. *(Orchestrateur, moment A, D-274.)*
+- **B1** : `tests/unit/texte-invisibles.test.ts` l. 20, 21, 87, 98, 103, 106 et 107 sont réécrites en `\uXXXX` et `\u{XXXXX}`, mêmes
+  valeurs. Un essai lit la source de `text.ts` et de l'essai, et y refuse tout point de code dont `hasInvisibleChar` dit vrai
+  (hors des échappements). *(Orchestrateur, moment A, D-274.)*
+- **Essais, rouges d'abord** (ajouts, sous `it.each`, R2 ; les 32 cas existants restent verts) :
+  - équivalence `hasInvisibleChar(x) === (stripInvisibleChars(x) !== x)` sur un corpus d'au moins 200 textes ;
+  - `hasInvisibleChar(stripInvisibleChars(x)) === false` ;
+  - idempotence, dont « ❤ » U+FE0F U+FE0F, « 👨 » U+200B U+200D « 👩 », « 1 » U+200B U+FE0F U+20E3, et U+1F3F4 U+200B suivi
+    d'étiquettes ;
+  - `replacement: '?'` : « a » U+202E « b » donne « a?b », et la famille 👨‍👩‍👧 n'a aucun « ? » ;
+  - `firstInvisibleChar` ;
+  - `CONTROL_CHARS` identique à l'ancienne constante ;
+  - m2 ;
+  - **coût (R4)** : 100 000 signes ordinaires, puis 100 000 signes mêlés d'invisibles, chacun en moins de 200 ms (même borne que
+    `editeur-liens-surs`). *(Orchestrateur, moment A, D-274.)*
+- **Mutations** (chacune tuée) : moitiés isolées non retirées ; ZWJ d'un emoji retiré ; jugement sur le texte déjà nettoyé (l'essai
+  d'idempotence rougit) ; `replacement` ignoré ; sortie rapide qui oublie U+1F3F4 (un faux drapeau passe) ; `firstInvisibleChar` qui
+  rend le dernier point ; `CONTROL_CHARS` avec le drapeau `u` ; plus les quatre mutations de m2. *(Orchestrateur, moment A, D-274.)*
+- **Fichiers et passages** : `src/core/domain/text.ts` l. 55-120 et la fin du fichier (`TECH.normalisation-texte`, COORD) ;
+  `src/core/domain/board-print.ts` l. 38-39 seulement ; `tests/unit/texte-invisibles.test.ts` ; cette fiche. Annonce P-6 au journal
+  de SONDAGES-REUNIONS (`isBlankText` non touchée). Rejeu : les treize voisins de la relance 7, `t9-impression-domaine`,
+  `bao-16-graphique` (unité et `unit-web`), typecheck, `lint:boundaries`, `lint:overlaps`. *(Orchestrateur, moment A, D-274.)*
+
+### Lot C — réponse d'un assistant : famille des contrôles seulement (après le lot 0 ; niveau 2 ; CH-244)
+
+- **Fichier** : `src/backend/modules/providers/answer.ts` l. 49-52 seulement. Annonce P-6 au journal de la fiche AP (actif,
+  `providers/**` « seulement les fichiers des tranches »). *(Orchestrateur, moment A, D-274.)*
+- **Attendu (Q1)** : la partie « contrôles » de `plain` est lue dans `CONTROL_CHARS`. Les sauts `\r\n?` deviennent `\n` (comme
+  aujourd'hui). Chaque contrôle autre que `\t` et `\n` est retiré, mais U+2028 et U+2029 deviennent `\n`, pour garder le sens d'une
+  fin de ligne. **Aucun signe d'écriture de plus n'est retiré** : U+00AD, liants, U+200E et U+200F restent comme aujourd'hui.
+  *(Orchestrateur, moment A, D-274.)*
+- **[Point à trancher par la coordination (R8)]** Aujourd'hui, `plain` retire aussi U+202A à U+202E et U+2066 à U+2069. Q1 dit à la
+  fois « comportement d'aujourd'hui » et « ne retire plus les marques de direction ». **Lecture d'ORCH par défaut** : le retrait
+  d'aujourd'hui est gardé, réécrit en `\uXXXX` (B1), et nommé dans un commentaire comme exception admise à CH-12 pour un texte long.
+  Si la coordination veut cesser ce retrait, c'est un changement visible, qu'il faut alors écrire ici. *(Orchestrateur, moment A, D-274.)*
+- **Ce qui change pour la personne** : un contrôle C1 (U+0080 à U+009F) glissé par un assistant est retiré ; U+2028 et U+2029
+  deviennent un saut de ligne. Rien d'autre. Le masquage (`masked.restore`) est inchangé. *(Orchestrateur, moment A, D-274.)*
+- **Essais** (rouges d'abord, `it.each`) : « A » U+0085 « B » donne « AB » ; « A » U+2028 « B » donne « A\nB » ; « a » U+00AD « b »
+  et la famille 👨‍👩‍👧 sont gardés tels quels (témoins Q1) ; `c1-resume-ia` l. 53 reste vert. **Mutations** : `stripInvisibleChars`
+  à la place des contrôles seuls (le témoin U+00AD rougit) ; U+2028 retiré au lieu de devenir `\n`. Rejeu : `providers-*`, `c1-*`,
+  `ap-*` (unité), `providers-secret-confinement`. *(Orchestrateur, moment A, D-274.)*
+
+### Lot D — nom d'une sauvegarde programmée (après le lot 0, en parallèle de C ; niveau 3 ; CH-245)
+
+- **Motif du niveau 3 (R10)** : sauvegarde, et sécurité. Ce nom de fichier est le rempart contre un nom trompeur : l'exemple du
+  commentaire l. 182-185 est U+202E, qui fait afficher « …exe.png » pour un fichier qui finit par « gnp.exe ». Grille D-234 :
+  « la sécurité ». À signaler au propriétaire. *(Orchestrateur, moment A, D-274.)*
+- **Fichier** : `src/backend/modules/backup/schedule.ts` l. 182-197 seulement. **Annonce P-6 au journal de la fiche SAV (R11)** :
+  la branche `claude/chantier-sav-sauvegarde-export` est en pause depuis le 2026-10-25 et porte une version ancienne de
+  `schedule.ts`. Toute reprise de SAV part de l'assemblage, jamais de cette branche. *(Orchestrateur, moment A, D-274.)*
+- **Attendu (R9)** : `workspaceName.normalize('NFC')`, puis **regroupement des blancs** (`\s+` → une espace), puis
+  `withoutInvisibleChars` de `capture.ts` (règle des noms de fichiers, importée sans y toucher) à la place d'`INVISIBLE`, puis
+  `portableFileName`. Sans ce regroupement, la tabulation et les sauts de ligne seraient retirés par `withoutInvisibleChars`, et
+  deux mots seraient collés. `CONTROL_OR_RESERVED` (l. 278) **ne change pas** : il garde des noms déjà inscrits.
+  *(Orchestrateur, moment A, D-274.)*
+- **Ce qui change pour la personne**, dans le nom des **nouvelles** sauvegardes seulement : U+061C, U+00AD, un sélecteur après une
+  lettre et les étiquettes disparaissent ; un saut de ligne, une tabulation, U+2028, U+2029 ou U+FEFF deviennent une espace
+  (aujourd'hui `_` pour les contrôles C0) ; un autre contrôle C0 est retiré (aujourd'hui `_`). Les anciennes sauvegardes restent
+  tournées, car la rotation suit l'état (l. 192-193). *(Orchestrateur, moment A, D-274.)*
+- **Essais** : `backup-schedule-echeances` l. 248 reste vert ; cas de la sonde (R9), rouges d'abord : `'Mon\tEspace'` et
+  `'Mon\nEspace'` donnent « Mon Espace … », `'Projet­X'` donne « ProjetX ». En intégration, une sauvegarde inscrite avant sous un
+  nom qui porte U+00AD est encore tournée. **Mutations** : pas de regroupement des blancs (« MonEspace », rouge) ;
+  `CONTROL_OR_RESERVED` remplacé par `hasInvisibleChar` (rotation, rouge) ; `stripInvisibleChars` à la place de
+  `withoutInvisibleChars` (une famille dans le nom de l'espace doit donner trois emoji, rouge). Rejeu : `backup-*`, `sav-*` (unité
+  et intégration). *(Orchestrateur, moment A, D-274.)*
+
+### Lot G — texte d'un panneau d'extension (après C et D ; niveau 3 ; CH-246)
+
+- **Fichiers** : `src/core/extensions/panel.ts` l. 20-38 ; **B7** : `src/renderer/features/extensions/ExtensionPanels.tsx` l. 21-26
+  (`safeName`) et `src/backend/modules/extensions/service.ts` l. 2389-2394 (`safeRunMessage`). N est clos, donc COORD.
+  *(Orchestrateur, moment A, D-274.)*
+- **Attendu** :
+  - `panelTextProblem` emploie `firstInvisibleChar(text, { lineBreaks: allowNewline })`, après un refus explicite de U+000D. Le saut
+    de ligne permis reste `\n` seul, et ce refus n'est pas une liste d'invisibles.
+  - Le motif garde sa forme `caractère interdit (U+XXXX)`. **(R13)** Il nomme désormais le **point de code** entier (U+E0067 pour une
+    étiquette) et non plus une unité UTF-16 ; un essai le fige.
+  - `safeName` devient `stripInvisibleChars(name.slice(0, 120), { replacement: '?' }) || '?'`.
+  - `safeRunMessage` devient `stripInvisibleChars(text.replace(/\n/g, ' '), { replacement: '?' })`.
+  - Ces deux aides jugeaient chaque caractère seul : un emoji composé y donnait « 👨?👩 ». Il est désormais gardé entier.
+- **Effet à dire (R14)** :
+  - Au rendu (`ui.render`), l'extension reçoit un refus avec le motif.
+  - À la lecture, `panelView` revérifie le panneau (`panelDescriptionSchema.safeParse`, l. 1887). Un panneau qui porte U+00AD, un
+    liant U+2060 à U+2064, une étiquette, un non-caractère ou une moitié isolée **n'est plus montré, sans message**, comme un panneau
+    dont l'objet a été supprimé.
+  - **[Constat vérifié]** `panelStore` est en mémoire : seul un panneau produit pendant la séance est concerné.
+  - Une extension peut désormais montrer des emoji composés. Ces effets s'écrivent au guide des extensions.
+  *(Orchestrateur, moment A, D-274.)*
+- **Motif du niveau 3** : frontière de sécurité des extensions (ADR-N8) ; grille D-234, « la sécurité ». À signaler au propriétaire.
+  *(Orchestrateur, moment A, D-274.)*
+- **Essais** : `extensions-panel` l. 11 reste vert. Rouges d'abord : la famille est admise ; U+00AD refusé avec « (U+00AD) » ;
+  U+E0067 refusé avec « (U+E0067) » ; U+000D refusé avec `allowNewline` ; `safeName('a‮b')` donne « a?b » ; la famille sort
+  sans « ? » de `safeName` et de `safeRunMessage`. En intégration, un panneau qui porte U+00AD n'est pas montré.
+  **Mutations** : U+000D admis avec `allowNewline` ; motif du dernier point de code ; `safeRunMessage` qui juge caractère par
+  caractère (la famille rougit). Rejeu : `extensions-*` (unité, intégration, `unit-web`), e2e des extensions.
+  *(Orchestrateur, moment A, D-274.)*
+
+### Lots A et B — Kanban, noms et titres (après G ; un seul responsable, ou A puis B ; niveau 1 au moins, R16)
+
+**Règle commune (B2, B3)** : chaque aide qui juge une opération rejouée reçoit `{ replayed }` du service
+(`this.s.callInfo().replayed`). À l'origine, la règle nouvelle s'applique ; au rejeu, seule `CONTROL_CHARS` est refusée, et la
+valeur reçue est gardée telle quelle. *(Orchestrateur, moment A, D-274.)*
+
+#### Lot A — collage, modèles de carte, noms de colonnes imprimés (CH-247)
+
+- **Fichiers** : `src/core/domain/board-paste.ts` l. 18-32 ; `src/core/domain/board-templates.ts` l. 8-11 (commentaire), l. 45,
+  54, 61-72, 87-115 ; `src/backend/modules/boards/templates.ts` l. 100-107 (passer `replayed`) ; `src/core/domain/board-print.ts`
+  l. 40-44. T5 et T9 sont clos, donc COORD. *(Orchestrateur, moment A, D-274.)*
+- **Attendu** :
+  - `cleanLine` = tabulation → espace, puis `stripInvisibleChars(text)`, puis `trim()`. `LINE_BREAKS` reste.
+  - `validateTemplateDraft(d, { replayed })` : à l'origine, `clean` (v === cleanLine(v)) comme aujourd'hui avec la règle nouvelle ;
+    au rejeu, `v !== '' && v === v.trim() && !CONTROL_CHARS.test(v)`. Un modèle enregistré sur un poste ancien avec U+00AD est donc
+    rejoué sans refus.
+  - **Lecture** (`readTemplate`, `fieldsProblem` à la lecture) : un texte gardé est nettoyé pour l'affichage. Une **clé de champ**
+    gardée n'est jugée que sur `CONTROL_CHARS` et les blancs aux bouts. Un modèle ancien ne devient jamais « inutilisable » à cause de
+    la règle nouvelle.
+  - `printColumnLabel` (**B5**) : contrôles → espace, `stripInvisibleChars`, réduction des espaces, `cutColumnName` (60 signes),
+    puis `stripInvisibleChars` encore, réduction et `trim()`. Une coupe qui laisse un ZWJ final ou un sélecteur orphelin est ainsi
+    nettoyée. L'idempotence est gardée.
+  *(Orchestrateur, moment A, D-274.)*
+- **Ce qui change pour la personne** :
+  - Une carte collée ou un modèle nouveau **garde ses emoji composés**, effet voulu par D-267, réponse 1 (aujourd'hui, 👨‍👩‍👧 devient
+    👨👩👧).
+  - Le trait d'union conditionnel, U+061C, les liants, les étiquettes et les sélecteurs mal placés sont retirés d'un titre collé.
+  - L'écran (`CardReuse.tsx`, `KanbanFromTemplateDialog.tsx`) nettoie avec la même aide, donc l'aperçu reste égal à ce qui est
+    enregistré.
+  - Un nom de colonne imprimé perd ses invisibles ; le contrat d'impression ne refuse toujours que les contrôles.
+  *(Orchestrateur, moment A, D-274.)*
+- **Essais** (rouges d'abord, `it.each`) :
+  - famille collée gardée ; « a » U+00AD « b » collé donne « ab » ;
+  - modèle « créé avec U+00AD, rejoué sans refus » (intégration, rejeu reçu) ;
+  - modèle ancien dont une clé porte U+00AD encore « utilisable » ;
+  - **ZWJ à cheval sur la coupe** : un nom de 59 signes suivi de « 👨 » U+200D « 👩 » ; idempotence de `printColumnLabel` ;
+  - `t5-collage` l. 29-76 et `t9-impression-domaine` l. 62-71 restent verts.
+  - **Mutations** : `replayed` ignoré (l'essai de rejeu rougit) ; second nettoyage après la coupe retiré (ZWJ à cheval, rouge) ;
+    clé de champ jugée par `cleanLine` à la lecture (modèle ancien, rouge).
+  - Rejeu : `t5-*`, `t9-*`, `bao-16-graphique`, e2e du collage, des modèles et `t9-imprimer-colonnes`.
+  *(Orchestrateur, moment A, D-274.)*
+
+#### Lot B — noms de règles, responsables, titres de listes (CH-248)
+
+- **Fichiers** : `src/core/domain/automation-rules.ts` l. 21, 115-125 ; `src/core/domain/checklist-cases.ts` l. 12-25 ;
+  `src/core/domain/checklist-lists.ts` l. 16-27 ; `src/backend/modules/rules/service.ts` l. 188-195 et 216-227 ;
+  `src/backend/modules/checklists/service.ts` l. 186-190 et 404-409. T7, T11 et CAL sont clos, donc COORD.
+  *(Orchestrateur, moment A, D-274.)*
+- **Attendu (Q2)** : chaque aide reçoit `{ replayed, kept }`.
+  - À l'origine, `hasInvisibleChar(value)` sans option, sauf si la valeur, après `trim()`, est égale à la valeur déjà gardée (`kept` :
+    `row.assignee`, `row.name`). L'écran renvoie la valeur gardée avec un autre changement (`ChecklistPanel.tsx` l. 98-102,
+    `KanbanRuleEditor.tsx` l. 22) : sans cette exception, un changement d'échéance serait refusé à cause d'un responsable ancien.
+  - Au rejeu, `CONTROL_CHARS` seule.
+  - Les trois phrases de refus restent mot pour mot. Les listes locales disparaissent, avec leurs caractères bruts (B1).
+  *(Orchestrateur, moment A, D-274.)*
+- **Ce qui change pour la personne** : le nom d'une règle admet les emoji composés (D-267, réponse 1). Une **saisie nouvelle** qui
+  porte U+061C, U+2028, U+2029, U+00AD, U+200B (responsable et liste ; la règle le refusait déjà), U+FEFF, une étiquette, un sélecteur
+  mal placé ou un non-caractère est refusée, avec la phrase d'aujourd'hui. Rien n'est refusé qui soit déjà gardé ou reçu d'un autre
+  poste. *(Orchestrateur, moment A, D-274.)*
+- **Essais** (rouges d'abord, `it.each`) :
+  - famille admise dans un nom de règle ;
+  - « a » U+00AD « b », « a » U+2028 « b » et « a » U+061C « b » refusés par les trois aides à l'origine ;
+  - responsable gardé avec U+00AD (écrit en base dans l'essai) : l'échéance change sans refus ;
+  - règle gardée au nom avec U+00AD : la règle change sans refus ;
+  - opérations « créées avec U+00AD, rejouées sans refus », pour une règle, une liste et un responsable ;
+  - `t12-regles-domaine` l. 182 et `t7-*` l. 15-16 et 30-31 restent verts.
+  - **Mutations** : exception `kept` retirée ; `kept` comparé avant `trim()` ; `replayed` ignoré ; `lineBreaks: true` passé par erreur.
+  - Rejeu : `t7-*`, `t11-*`, `t12-*` (unité, intégration, deux postes), e2e des listes à cocher et des règles.
+  *(Orchestrateur, moment A, D-274.)*
+
+### Lot E — motif d'un don ou d'une reprise seulement (en dernier ; niveau 1 ; CH-249)
+
+- **[Constat vérifié] (B4) Emplois décisionnels de `displayText`**, qui interdisent de la migrer maintenant :
+  - `projectfile/signers.ts` l. 59 refuse un nom si `displayText(value) !== value`. Un profil signataire accepté aujourd'hui deviendrait
+    nul.
+  - `project-relay.ts` l. 105 (`foldName`) et l. 143 : `judgeRecipient` garde `displayText(input)`, comparé ensuite au nom d'un autre
+    poste. Deux postes de versions différentes ne se reconnaîtraient plus.
+  - `relay-end.ts` l. 65-69 (comparaison de l'interlocuteur) et `relay-guard.ts` l. 32 et 67.
+  - `projectfile/list.ts` l. 192 passe un **identifiant** par `displayText`.
+  `displayText` reste donc **telle quelle**. Sa migration future suivra B5 : nettoyer, couper à 120 signes, nettoyer encore, avec un
+  essai de ZWJ à cheval sur la coupe. Point ouvert. *(Orchestrateur, moment A, D-274.)*
+- **Fichier** : `src/core/domain/project-relay.ts` l. 23 et 134 seulement. *(Orchestrateur, moment A, D-274.)*
+- **Attendu** : `judgeMotive` refuse par `hasInvisibleChar(value)` à la place de `CONTROL_OR_DIRECTION` ; `motive_invalid` est
+  inchangé. **[Hypothèse]** Les appels de `relay.ts` l. 436 et `take.ts` l. 61 jugent une saisie au poste et ne sont pas rejoués.
+  Le lot le vérifie d'abord ; s'ils le sont, il applique B3. *(Orchestrateur, moment A, D-274.)*
+- **Ce qui change pour la personne** : un motif **nouveau** qui porte U+2028, U+00AD, U+200B, une étiquette ou un non-caractère est
+  refusé ; les emoji composés restent admis. *(Orchestrateur, moment A, D-274.)*
+- **Essais** : `f3-noyau-offre` l. 121 reste vert ; rouges d'abord, `'Pour la­recette'` et `'ab cd'` refusés, famille
+  admise. **Mutation** : `lineBreaks: true` (`ab\ncd`, rouge). Rejeu : `f3*`, `sm14-*`, `sm20-*`. *(Orchestrateur, moment A, D-274.)*
+
+### Copies écartées ou renvoyées [Proposition, à acter au registre sous CH-12]
+
+- **Écartées** (autres règles) : `xml.ts` (bonne forme XML 1.0 ; TABLEAU-BLANC importe `escapeXml`) ; `layout.ts` (équivalence pour
+  le système de fichiers) ; `ancestry.ts` (échappement) ; `schedule.ts` `CONTROL_OR_RESERVED` (noms déjà inscrits) ; `capture.ts`
+  (figé). *(Orchestrateur, moment A, D-274.)*
+- **Gardée telle quelle (Q1)** : `rich-text.ts` `CONTROLS`. Le lot F est retiré. *(Orchestrateur, moment A, D-274.)*
+- **Renvoyées (points ouverts)** :
+  - `displayText` (B4, B5) ;
+  - les noms du dossier partagé `projectFileStem`, `relayFileName` et `isListableName`. Les durcir cacherait des fichiers déjà
+    déposés et refuserait l'enregistrement (`shared.ts` l. 343). Ils changent ensemble, avec un plan de transition ; niveau 3 ;
+  - `rich-text-links.ts` : EDITEUR actif, garantie « n'importe rien », ouverture des liens par `src/main` ; niveau 3.
+  *(Orchestrateur, moment A, D-274.)*
+
+### Chevauchements avec les sessions en cours
+
+- **BAO-8** (`src/core/finance/**`, `src/core/portfolio/**`, `portfolio-print.ts`, commentaires de `access/service.ts`) : aucune
+  copie dans ces chemins. **Aucun chevauchement.** *(Orchestrateur, moment A, D-274.)*
+- **SONDAGES-REUNIONS** (`minutes-text.ts` importe `isBlankText`) : `isBlankText` est hors du passage du lot 0, avec une annonce P-6.
+  `displayText` n'est plus migrée, donc `FileResponses.tsx` ne voit aucun changement. *(Orchestrateur, moment A, D-274.)*
+- **TABLEAU-BLANC** (`whiteboard-*`) : `xml.ts` est écarté ; `whiteboard-model.ts` est hors inventaire. **Aucun chevauchement.**
+  *(Orchestrateur, moment A, D-274.)*
+- **BAO-26** (`src/core/leveling/**`) : aucune copie. **Aucun chevauchement.** *(Orchestrateur, moment A, D-274.)*
+- **Annonces P-6** : SONDAGES-REUNIONS (lot 0), AP (lot C), SAV (lot D, branche ancienne). EDITEUR n'est plus touché (Q1).
+  *(Orchestrateur, moment A, D-274.)*
+- `node scripts/controle/check-overlaps.mjs --chantier BAO-16` et P-8 (`git fetch --all --prune`) sont à exécuter avant chaque
+  lancement ; ils ne l'ont pas été (arbre en lecture seule). Les lots sont à inscrire au registre (CH-243 à CH-249, branches
+  `claude/bao-16-textes-<lot>`, le lot 0 sur `claude/bao-16-exports`). *(Orchestrateur, moment A, D-274.)*
+
+**Règles de la session (D-274)** *(Orchestrateur, moment A, D-274.)*
+
+- Aucune dépendance nouvelle.
+- Pas de seconde implémentation d'une aide partagée (CH-12) ; aucune liste locale nouvelle. Un lot qui en aurait besoin s'arrête et
+  écrit une demande.
+- Aucun caractère invisible brut dans le code ni dans les essais (B1).
+- Au rejeu, aucun refus nouveau (B2, B3).
+- Une phrase de refus existante n'est jamais changée.
+- Ni tolérance ni retentative dans les essais.
+- `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md` et le registre ne sont jamais touchés.
+- Pas de `git stash`.
+- Un seul vitest à la fois.
+- e2e seulement par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`.
+- Aucun lot n'est « terminé » sans intégration vérifiée sur l'assemblage.
+
+**Question au propriétaire** : aucune. Les choix visibles découlent de D-267 et des décisions Q1 et Q2 de la coordination ci-dessus.
+Les autres sont techniques et pris dans le sens prudent : rien n'est refusé de ce qui est déjà gardé ou reçu, rien n'est caché de ce
+qui est déjà déposé. *(Orchestrateur, moment A, D-274.)*

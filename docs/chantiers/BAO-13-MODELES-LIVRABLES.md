@@ -360,3 +360,108 @@ vérifie sur le produit assemblé. Étape 2 non permise, non codée. Non traité
 - **Limites** : l'écran de liaison automatique est parcouru, mais les emplacements restants et la publication passent par l'API ; l'ouverture du DOCX dans un
   traitement de texte n'est pas vérifiée ; rien n'est vérifié sur le produit assemblé.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+
+## Étape 2, lancement (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. **À lancer après le moment C de TB-3**
+(règle unique de CH-131 : BAO-14 étape 4, puis TB-3, puis BAO-13 étape 2) : relire chaque numéro de ligne ci-dessous sur la tête de
+départ. Q1 (l. 241-244, question n° 83 de `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`) est **répondue** par le propriétaire le
+2026-11-27 : l'étape 2 est demandée (écrite mot pour mot en D-274). Corrigée après la relecture indépendante de niveau 3 (R6).
+*(Orchestrateur, moment A, D-274.)*
+
+**UC** : UC-22 (bilan de clôture qui reprend étapes, jalons et chiffres), UC-24 (sources reliables), UC-25 (valeur absente
+signalée, jamais inventée). Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié (tête `b379be875`)**
+
+- Sources : `sourceCatalog` (`src/core/documents/sources.ts` l. 58-68) ne propose que le projet, le document, la génération et une
+  liste par type d'élément ; `parseSource` l. 72-88, `parseColumn` l. 90-97 ; aucune étape, aucun nombre. *(Orchestrateur, moment A, D-274.)*
+- Étapes : `PhaseOverview` et `PhaseState` (`src/core/contracts/entities.ts` l. 511-533 et l. 453-470 : `label`, `status`,
+  `plannedEnd`, `exitedAt`) ; jalon de sortie = `exit.label` de l'étape (`src/backend/modules/core/phases.ts` l. 349) ; lecture
+  synchrone par `this.s.phases` (`src/backend/workspace/session.ts` l. 500-501) ; droit « Lire les étapes et jalons »
+  (`phases.overview`, `src/core/access/catalog.ts` l. 251, groupe `milestones`). Retards : `computeCockpit`
+  (`src/core/domain/cockpit.ts` l. 101, `overdue` l. 128). *(Orchestrateur, moment A, D-274.)*
+- `generate` est synchrone (`service.ts` l. 2993) : pas de `ctx.app.call` possible ; `assertReadsEveryUsedItem` (l. 2363-2485) saute
+  une liste dont le type n'existe pas (`continue`, l. 2405) : une liste d'étapes y échapperait sans contrôle — **piège**.
+  *(Orchestrateur, moment A, D-274.)*
+- `bindingSchema` (`documents.ts` l. 593-603) sert aussi aux opérations de rejeu (l. 644, l. 671) : une sorte nouvelle de
+  correspondance changerait leur forme. L'éditeur des correspondances (`TemplateView.tsx` l. 123-146) traite toute entrée de
+  `catalog.lists` par son `typeKey`, filtre compris : aucune ligne d'écran à changer [à vérifier à l'écran].
+  *(Orchestrateur, moment A, D-274.)*
+
+**Ce que la coordination fait avant le lancement — choix de la coordination**
+
+- Rang : BAO-13 est titulaire du contrat des documents **après** TB-3 ; la session tient le jeton pendant sa tranche et écrit elle-même
+  ses changements de `documents.ts`, bornés ci-dessous. Les l. 4-9 et l. 126-129 de cette fiche sont recalées. *(Orchestrateur, moment A, D-274.)*
+- Forme, **sans changer aucun schéma** : liste réservée `typeKey: '@etapes'` (« Étapes du projet » ; `@` est impossible dans une clé
+  de type, `KEY_PATTERN`, `src/core/contracts/method.ts` l. 28), colonnes `label`, `status`, `milestone`, `plannedEnd`, `exitedAt` ;
+  filtre `all` / `open` (à venir, en cours) / `closed` (passées) ; valeurs simples `phases.current` (étape en cours),
+  `phases.milestone` (jalon de sortie de l'étape en cours), `stats.overdue`, `stats.done`, `stats.open` (nombres d'éléments vivants,
+  calculés par `computeCockpit` à la date de génération). Seuls les commentaires de `SourcePath` (l. 30-37) et de
+  `ListBinding.typeKey` (l. 59-60) changent dans `documents.ts`. Entrées ajoutées **à la fin** du catalogue, liste d'étapes seulement
+  si la méthode a des étapes : catalogue d'avant inchangé (`autoBind`, modèle d'exemple `example-model.ts`). *(Orchestrateur, moment A, D-274.)*
+- **Totaux du budget dans le bilan : question posée au propriétaire** (ci-dessous) ; sans réponse au lancement, cette étape ne les
+  reprend pas (BAO-8 change en ce moment le calcul des années, `src/core/finance/**`, et la règle du lecteur partiel du budget est
+  délicate, CH-189, CH-206). *(Orchestrateur, moment A, D-274.)*
+- **Demande reçue de BAO-14** (recopiée, P-9) : publier `generique.pv_recette` à la **version 2** avec une liste `reserves_campagne`
+  (colonnes `ref`, `titre`, `statut`) ; les autres emplacements gardent leur nom et leur sens. *(Orchestrateur, moment A, D-274.)*
+
+**Ce qui est demandé**
+
+1. Sources (pur, `sources.ts`) : catalogue, analyse, contrôle (`checkList` : colonne inconnue d'`@etapes` = erreur), résolution
+   (`resolveScalar`, `resolveColumn`) ; `DataContext` reçoit les étapes et les nombres déjà calculés ; `buildRenderModel` rend une
+   ligne par étape (clé de ligne = clé de l'étape, `itemId` nul). Méthode sans étape : `@etapes` absente du catalogue ; une
+   correspondance d'avant vers `@etapes` est signalée « type absent », jamais remplie. *(Orchestrateur, moment A, D-274.)*
+2. Service (`service.ts`) : `dataContext` lit `this.s.phases` et `computeCockpit` ; `assertReadsEveryUsedItem` exige
+   `phases.overview` (décision à blanc) pour `@etapes` et `phases.*`, et la lecture de **tous** les éléments vivants pour `stats.*`
+   (comme le cas « tout », l. 2417-2420) ; sinon le refus existant (l. 2478-2484). `divergenceReport` (l. 4775) : pour un lecteur sans
+   `phases.overview`, aucune valeur actuelle des étapes n'est rendue (« indisponible »). *(Orchestrateur, moment A, D-274.)*
+3. Modèles (`library-deliverables.ts`) : `generique.bilan_projet` **version 2** (liste `etapes` ; emplacements simples des nombres et de
+   l'étape en cours, noms neutres `^[a-z_]+$`, aucun ambigu sur `hybride_1_0_0`) ; `generique.pv_recette` version 2 (demande de
+   BAO-14). Les copies déjà ajoutées gardent la v1 (`library.ts` l. 8-9). Guide 08, section « ## Bibliothèque générique »
+   (l. 171-199) seulement. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers attribués et passages bornés**
+
+- Fichiers du chantier : ceux de cette fiche (l. 97-106) ; guide 08 (l. 171-199). *(Orchestrateur, moment A, D-274.)*
+- Passages bornés (CH-260), **la session tient le jeton du contrat des documents pendant la tranche** :
+  `src/core/contracts/api/documents.ts` — commentaires l. 30-37 et l. 59-60 seulement ; `src/core/documents/sources.ts` (zone COORD) —
+  fonctions nommées au point 1 ; `src/backend/modules/documents/service.ts` (zone SD) — `dataContext`, `assertReadsEveryUsedItem`,
+  `divergenceReport` ; rien d'autre ; `tests/unit/documents.test.ts` et `tests/integration/documents.test.ts` — seulement les attentes
+  qui figent le catalogue ou les versions de la bibliothèque, liste écrite au journal avant de les changer. Aucun passage sur
+  `access/service.ts` : si `filterDivergences` (l. 2735-2775) doit aussi traiter les étapes, **demande**. *(Orchestrateur, moment A, D-274.)*
+- Annonces P-6 : fiche SD et journal de BAO-14 (version 2 du procès-verbal). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord (sortie gardée)**
+
+- Rouges : catalogue sans `@etapes` ; génération du bilan v2 dont la liste `etapes` reste vide ; compte sans `phases.overview` qui
+  lirait les étapes (essai écrit avant le contrôle). *(Orchestrateur, moment A, D-274.)*
+- Verts : `tests/unit/bao13-sources-etapes.test.ts` (catalogue d'avant égal en tête ; analyse ; résolution ; filtre) ;
+  `tests/integration/bao13-bilan-etapes.test.ts` (méthode fournie avec étapes, une étape passée par une décision : lignes, dates et
+  jalon attendus écrits à la main ; nombres égaux à `computeCockpit` ; lecteur sans `phases.overview` refusé ; lecteur qui ne lit pas
+  tous les éléments refusé pour `stats.*` ; méthode sans étape : liste absente) ; `bao13-liaison` (R8) et `bao13-bibliotheque`
+  rejoués ; e2e `tests/e2e/bao13-modeles-livrables.spec.ts` (bilan v2 généré ; demande 3 sur `hybride_1_1_0` si possible). Rejouer
+  `documents*`, `a2-*`, `b2-*`, `b3-*`, `bao14-proces-verbal`. *(Orchestrateur, moment A, D-274.)*
+- **Mutations (au moins trois)** : (1) contrôle `phases.overview` retiré ; (2) nombres comptés par un second calcul au lieu de
+  `computeCockpit` ; (3) `@etapes` proposée pour une méthode sans étape ; (4) ordre du catalogue d'avant changé ; (5) étape passée
+  rendue « en cours » ; (6) `stats.*` accepté pour un lecteur partiel. *(Orchestrateur, moment A, D-274.)*
+
+**Niveau (R6)** : niveau 1, Opus 5.5, effort moyen (écrit l. 17) pour les sources, les modèles et le guide ; **niveau 3 pour la partie
+`assertReadsEveryUsedItem`** (contrôle de lecture des étapes et des nombres, et valeurs des étapes retirées des écarts), écrite et
+relue au niveau 3. Branche proposée : `claude/bao-13-bilan-etapes`, depuis la tête intégrée après TB-3. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances et chevauchements** : après BAO-14 étape 4 et TB-3 (même contrat) ; BAO-7 : aucun fichier commun ; `phases.ts`,
+`cockpit.ts` lus, jamais modifiés ; BAO-8 (`src/core/finance/**`, `src/core/portfolio/**`, `portfolio-print.ts`) : rien importé ;
+BAO-26, sondages, tableau blanc : aucun fichier commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` au
+début et à la fin. *(Orchestrateur, moment A, D-274.)*
+
+**Question au propriétaire (posée)** : le bilan de projet doit-il aussi reprendre les **totaux du budget** ? Exemple : « Budget :
+prévu 120 000 €, commandé 104 000 €, payé 98 500 € ». Tant qu'il n'a pas répondu : non ; étapes, jalons et nombres d'éléments
+seulement. *(Orchestrateur, moment A, D-274.)*
+```
+
+---
+
+### 2026-11-27 — annonce de la coordination (D-274)
+
+BAO-14 étape 4 relie l'emplacement « signataires » du procès-verbal à un champ de type `person` du type Document de la méthode (modèle v1 inchangé) ; une version 2 du procès-verbal avec une liste `reserves_campagne` est demandée pour l'étape 2 de BAO-13, qui suivra TB-3 dans la file du contrat des documents. *(Orchestrateur, moment A, D-274.)*

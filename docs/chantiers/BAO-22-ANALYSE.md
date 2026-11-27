@@ -882,3 +882,130 @@ seule sur `claude/bao-22-analyse`. Étape 3 non commencée (attend `PRINT_MODULE
     Le bloc présent mais invalide compte encore comme « présent » pour l'affichage d'un brouillon importé (inchangé depuis R-1).
   - Demandes nouvelles : aucune. Questions nouvelles au propriétaire : aucune.
   - Non fait ici (orchestrateur) : intégration, registre, STATUS, DECISIONS, README.
+
+## Étape 3, lancement (moment A, ORCH)
+
+**Constat vérifié** (tête `b379be875`, lecture seule)
+
+- Port d'impression : `src/backend/app/print-gate.ts` l. 42 `const PRINT_MODULES = new Set(['documents', 'finance']);` (en-tête l. 5, refus
+  l. 63-66, message l. 65) ; vue du port donnée par l'identifiant du module (`backend-app.ts` l. 188 ; commentaire l. 66-70) ; module
+  `analyses` (`analyses/index.ts` l. 33) refusé (`FORBIDDEN`) tant que D1 n'est pas faite. Les l. 194-199 de cette fiche sont périmées
+  (`finance` admis depuis D-267 ; `documents.exportBoardPdf` au `catalog.ts` l. 377). *(Orchestrateur, moment A, D-274.)*
+- Modèle à suivre : `src/backend/modules/finance/budget-export.ts` (module autre que `documents` qui imprime) — `prepareExportTarget` l. 52,
+  `printHtml`/`printedBy` importés l. 26, `ctx.print.htmlToPdf(printHtml(doc), …)` l. 89, contrôle `%PDF-` l. 90, `writeExportFile` l. 102 ;
+  essais `tests/integration/bao8-export.test.ts`, `tests/e2e/bao8-export-budget.spec.ts`. Écran PDF seul : `KanbanPrintDialog.tsx` l. 39-41
+  (`shell.chooseSaveTarget`). *(Orchestrateur, moment A, D-274.)*
+- Document imprimable : `src/core/documents/print-html.ts` — `PrintTable` l. 21-25, `PrintDocument` l. 28-41, `PRINT_HTML_LIMITS` l. 68,
+  `printHtml` l. 90, `printedBy` l. 225 ; texte échappé par `printHtml` ; cellules `pre-wrap` (l. 83). Aucun bloc « paragraphe » : une
+  section de texte s'imprime dans une table d'une colonne. **Ce fichier, `documents.ts` et `documents-exports.ts` sont lus, jamais
+  modifiés** (jeton du contrat des documents : BAO-16, puis BAO-13 étape 2, BAO-14 étape 4, TABLEAU-BLANC) : l'étape 3 tourne en même temps
+  que cette file, sans y prendre de rang. *(Orchestrateur, moment A, D-274.)*
+- Module : `src/core/analyses/model.ts` l. 13 (`opportunity` déjà dans `ANALYSIS_KINDS`), l. 21 (`DELIVERED_KINDS` sans elle), l. 47 (64 Kio) ;
+  migration déjà prête (`migrations.ts` l. 15, `CHECK` avec `opportunity`) : **aucune migration**. Matrice citée : `scoreDecisionMatrix`
+  (`decision-matrix.ts` l. 47). *(Orchestrateur, moment A, D-274.)*
+- D7 (archivage refusé au point, zone SD, `sync/service.ts`) : **pas un préalable** de l'étape 3, qui n'ajoute aucune méthode d'écriture ;
+  elle reste une demande à SD. Question n° 105 (Q4) : **non bloquante**, rien n'est changé à l'historique dans cette étape (choix prudent :
+  le dossier de récupération garde le contenu d'une écriture refusée). *(Orchestrateur, moment A, D-274.)*
+
+**Avant les lancements, par la coordination : D1 accordée et faite, en un seul commit** (pour BAO-22 et pour `reports`)
+
+- `src/backend/app/print-gate.ts` l. 42 : `const PRINT_MODULES = new Set(['documents', 'finance', 'analyses', 'reports']);` ; en-tête l. 5 et
+  message du refus l. 65 alignés sur les quatre modules ; `tests/unit/print-gate.test.ts` (titres, message attendu, cas « imprime » des
+  modules admis, nombre d'appels de l'imprimeur) ; commentaire de `src/backend/app/backend-app.ts` l. 69. Aucun numéro de passage dans le
+  code ; le passage est inscrit au registre par la coordination. *(Orchestrateur, moment A, D-274.)*
+- La session BAO-22 **ne touche ni `print-gate.ts`, ni `print-gate.test.ts`, ni `backend-app.ts`** ; elle part d'une base qui contient ce
+  commit. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu (comportement vérifiable)**
+
+- Sorte « Dossier d'opportunité » créée, modifiée, archivée, restaurée dans l'onglet « Analyses » : sections de texte courtes (contexte et
+  enjeux, options étudiées, risques principaux, recommandation), matrice de décision du projet citée (facultative), calcul du retour sur
+  investissement (investissement, gains et coûts par année, durée) : gain net, retour en pour cent, délai de retour au mois près, valeur
+  actuelle nette **seulement si un taux est saisi** (aucun taux par défaut). Le dossier n'est pas l'ancienne « Expression_Besoin » : aucun
+  besoin détaillé. *(Orchestrateur, moment A, D-274.)*
+- **Aucune reprise du budget dans cette étape** (choix de la coordination, D-267, le plus prudent) : un montant repris serait rangé dans le
+  dossier et lu par tout lecteur des analyses sans le droit « Lire le budget ». La personne **tape** l'investissement, les gains, les coûts et
+  la devise (une seule devise, jamais de conversion). Ni l'écran ni le serveur du dossier n'appellent `finance.*`. La l. 73 de la fiche
+  (« Reprise facultative du prévu du budget ») est retirée de l'étape. *(Orchestrateur, moment A, D-274.)*
+- Définitions écrites **à l'écran et au guide** (choix de la coordination, signalé) : gain net = gains − coûts − investissement ; retour en pour
+  cent = gain net ÷ (investissement + coûts), « sans objet » si ce total est nul ; délai de retour = premier mois où le cumul atteint ou
+  dépasse zéro, gains et coûts d'une année répartis par douzièmes, avec l'exemple « dépense 12 000 €, gain 6 000 € par an → remboursé au
+  24ᵉ mois » ; « non remboursé sur la durée » sinon. Bornes, dites à l'écran et au guide : section de 4 000 signes, durée de 1 à 30 ans, taux
+  de 0 à 100 % (0 admis : valeur actuelle nette = gain net), le tout sous 64 Kio ; refus en français au-delà. *(Orchestrateur, moment A, D-274.)*
+- `analysis.exportPdf` (lecture, `r('Exporter un dossier d’opportunité en PDF', 'projects', project())`) : paramètres `projectId`, `id`,
+  `targetPath`, `overwrite?` ; résultat `{ path, tables, sha256, replaced }` ; destination contrôlée avant toute lecture ; **PDF seul**, A4
+  portrait, bouton propre « Exporter en PDF… » (choix retenu) montré si `permissionFor('analysis.exportPdf')` rend `'yes'` ; sorte autre que
+  `opportunity` refusée avec une phrase ; matrice archivée ou absente : une phrase dans le PDF ; analyse archivée : exportée, sous-titre
+  « archivée ». Montants par `formatAmount` (`core/finance/format.ts`, lu), devise toujours écrite. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers attribués**
+
+- `src/core/analyses/**` : `opportunity.ts` (schéma strict et bornes), `roi.ts` (calcul pur), `opportunity-print.ts` (`PrintDocument` du
+  dossier, pur) ; `model.ts` l. 21 (`opportunity` dans `DELIVERED_KINDS`) et le choix du schéma par sorte. *(Orchestrateur, moment A, D-274.)*
+- `src/core/contracts/api/analyses.ts` (`analysis.exportPdf` et son résultat ; `api/index.ts` inchangé) ; `src/backend/modules/analyses/**`
+  (`export-pdf.ts` nouveau, une ligne de branchement dans `index.ts`) ; `src/renderer/features/analyses/**` (éditeur du dossier, bouton
+  PDF) ; `tests/**/bao22-*` ; cette fiche. *(Orchestrateur, moment A, D-274.)*
+- Fichiers partagés (ajouts seuls, annoncés au journal) : `src/core/access/catalog.ts` — une ligne `'analysis.exportPdf'` dans le bloc BAO-22,
+  après `'analysis.restore'` (l. 991), avant la fin du bloc (l. 992) ; `docs/guide/06-risques-budget.md` — **seulement** la section « Analyses
+  du projet » (l. 778 et suivantes), aucune phrase d'une autre section. *(Orchestrateur, moment A, D-274.)*
+- Lus, jamais modifiés : `print-gate.ts`, `print-gate.test.ts`, `backend-app.ts`, `print-html.ts`, `documents.ts`, `documents-exports.ts`,
+  `src/renderer/components/print/**`, `src/renderer/components/chart/**`, `src/core/finance/**`, `src/core/domain/weighted-score.ts`,
+  `export-target.ts`, `history-text.ts` (aucun passage : le résumé du module suffit). `recovery-fields.ts` : **rien** (aucune méthode
+  d'écriture nouvelle). *(Orchestrateur, moment A, D-274.)*
+- Passages bornés : **aucun** sur un fichier d'un autre ; aucune annonce P-6 pour cette étape. Si un essai d'un autre responsable rougit
+  (liste de méthodes, catalogue), demande avec la ligne exacte. *(Orchestrateur, moment A, D-274.)*
+
+**Essais rouges d'abord** (sortie gardée au journal)
+
+- `tests/unit/bao22-roi.test.ts` (valeurs écrites à la main) : gain net ; pour cent ; exemple de l'écran (12 000 €, 6 000 € par an → 24ᵉ mois) ;
+  cumul nul exactement à un mois donné (remboursé ce mois-là) ; jamais remboursé : « non remboursé sur la durée » ; investissement et coûts
+  nuls : « sans objet », jamais une division par zéro ; taux absent : aucune valeur actuelle nette ; taux saisi (ex. 5 %) : valeur écrite à
+  la main ; taux 0 : égale au gain net ; bornes (durée, taux, texte, 64 Kio) refusées avec une phrase. *(Orchestrateur, moment A, D-274.)*
+- `tests/integration/bao22-dossier-pdf.test.ts` (imprimeur `fakePrinter`, `env.makeApp({ printer })`, modèle `bao8-export.test.ts`) : `%PDF-`
+  écrit ; HTML passé à l'imprimeur avec un texte `<script>` et `&` **échappés** ; destination dans l'espace refusée avant toute lecture ;
+  fichier existant sans `overwrite` : `CONFLICT` ; autre sorte refusée ; compte sans lecture du projet refusé ; **aucun appel `finance.*`**
+  pendant la création, la modification et l'export (espion sur les appels) ; un compte qui lit les analyses **sans** « Lire le budget » lit
+  le dossier et son PDF, qui ne contiennent que les montants tapés ; sans imprimeur : `UNSUPPORTED`. Puis `bao22-analyses.test.ts` l. 143
+  retourné (le dossier se crée). *(Orchestrateur, moment A, D-274.)*
+- `tests/unit-web/bao22-*.test.tsx` : l'éditeur du dossier n'appelle aucune méthode `finance.*` (aucun bouton « reprendre du budget ») ;
+  définition du délai et exemple affichés ; bouton PDF absent sans le droit ; lecture seule sur projet clos ou copie ;
+  `bao22-matrice-ecran.test.ts` l. 112 et `bao22-droits.test.ts` l. 124 retournés (le dossier est offert). *(Orchestrateur, moment A, D-274.)*
+- E2E `tests/e2e/bao22-dossier.spec.ts` sur le produit construit (`node scripts/build.mjs`, puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-dossier.spec.ts`) : dossier saisi, relu après relance, PDF enregistré
+  (fichier commençant par `%PDF-`), modèle `bao8-export-budget.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (au moins trois tuées, chacune seule, sortie au journal)
+
+- (m1) délai de retour compté à l'année au lieu du mois ; (m2) taux par défaut à 0 quand aucun taux n'est saisi (une valeur actuelle nette
+  apparaît) ; (m3) `>` au lieu de `>=` dans le cumul ; (m4) contrôle de la sorte retiré de `analysis.exportPdf` ; (m5) destination contrôlée
+  après la lecture ; (m6) retour en pour cent calculé quand investissement + coûts = 0 (au lieu de « sans objet »). *(Orchestrateur, moment A, D-274.)*
+
+**Niveau** : **N1, Opus 5.5, effort moyen** (calcul pur, une sorte de plus, une lecture qui écrit un fichier par l'aide R-41 ; ni droit
+nouveau ni donnée personnelle nouvelle, aucune lecture du budget). Relecture indépendante au niveau 1, avec deux points nommés :
+échappement, et absence de tout appel `finance.*` ; le commit D1 de la coordination est relu au niveau 3. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances et chevauchements avec les sessions en cours**
+
+- Préalable unique : le commit D1 de la coordination (ci-dessus). Base : tête de `claude/orch-sauvegarde` qui contient D1 et cette section ;
+  branche `claude/bao-22-dossier`. *(Orchestrateur, moment A, D-274.)*
+- **`catalog.ts`** : trois ajouts en même temps, dans trois blocs éloignés (BAO-22, BAO-7, BAO-24) ; chacun n'écrit que dans son bloc, aucune
+  ligne voisine touchée ; l'orchestrateur fusionne. *(Orchestrateur, moment A, D-274.)*
+- **Guide 06** : fichier partagé, écrit en même temps par BAO-8 (années), BAO-26 (lissage) et BAO-4 : seule la section « Analyses du projet ».
+  *(Orchestrateur, moment A, D-274.)*
+- **BAO-8** (`src/core/finance/**`, `src/core/portfolio/**`, `portfolio-print.ts`) : aucun fichier commun ; `format.ts` lu seulement ; aucun appel
+  `finance.*`. **BAO-26** étape 4 (`src/core/leveling/**`) : aucun fichier commun. **SONDAGES-REUNIONS** et **TABLEAU-BLANC** : aucun fichier
+  commun. File du contrat des documents : `print-html.ts` lu seulement ; si un bloc nouveau de `PrintDocument` devenait nécessaire, la session
+  s'arrête et écrit une demande (rang après TABLEAU-BLANC). *(Orchestrateur, moment A, D-274.)*
+- Fin : `npm run typecheck`, `npm run lint:boundaries`, essais touchés, inventaires rejoués (`presets-sans-assistant`, `connectors-portees`,
+  `f1a-classement-tables`, export anonymisé d'un espace qui a un dossier citant un autre compte), `bao22-deux-postes.test.ts` rejoué,
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22`. *(Orchestrateur, moment A, D-274.)*
+
+**Limites à écrire** : D7 vaut aussi pour un dossier (archivage refusé au point resté sur le poste) ; textes du dossier gardés dans
+l'historique du projet (question n° 105 ouverte) ; aucune reprise du budget (montants tapés) ; aucun graphique dans le PDF (tableau du
+cumul seulement). *(Orchestrateur, moment A, D-274.)*
+
+**UC** : rattachement inchangé (UC-17, UC-18, UC-19 ; aucun UC clos). **Questions nouvelles au propriétaire** : aucune.
+*(Orchestrateur, moment A, D-274.)*
+```
+
+---
