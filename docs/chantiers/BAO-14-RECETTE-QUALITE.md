@@ -248,6 +248,41 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 (empreintes des méthodes fournies), les essais de génération des documents (`tests/unit/documents.test.ts` et e2e
 `documents.*`) pour l'étape 4.
 
+
+## Relance 1 de l'étape 4 : bouton « Procès-verbal », lancement (moment A, ORCH)
+
+Préalables tenus : EQUIPE-DROITS 3a et TB-3 intégrés et poussés (`d919109d0`). Contrat d'interface écrit par la coordination :
+`ProjectContext.generateDocument?(p: GenerateDocumentRequest)`, `FeatureModule.documentGenerator?` et `documentGenerator()` du registre
+(`src/renderer/features/types.ts`, `registry.ts`). *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** : écran et branchement ; la restriction des listes est déjà faite et relue au niveau 3 côté serveur ;
+  aucun droit, aucune méthode, aucun contrat nouveau ; relecture de niveau 3 au moment C. Branche `claude/bao-14-recette`. **UC** : UC-25. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Fournisseur** : le module des documents (`src/renderer/features/documents/index.tsx`) déclare `documentGenerator`, qui rend
+   `GenerateDialog` avec `templateId`, `restrictLists` et `restrictNotes` de la demande (props déjà prévues par l'étape 4, CH-251).
+2. **Page projet** (`src/renderer/features/projects/ProjectPage.tsx`, passage CH-270, **hors** des l. 288-296 de 3a) : quand
+   `documentGenerator()` existe, le contexte reçoit `generateDocument` (garde une demande en état, rend `render(ctx, demande, fermer)`) ;
+   sinon `generateDocument` reste absent. Aucun import de `features/documents`.
+3. **Bouton « Procès-verbal »** par campagne dans `RecetteTab.tsx` : montré seulement si `ctx.generateDocument` existe, si
+   `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit ; il appelle `generateDocument(pvDialogProps(...))`
+   (`src/core/quality/proces-verbal.ts` l. 84) ; modèles lus par `callIfAllowed` (`documents.listTemplates`, `documents.getTemplate`).
+4. **M1 (CH-12)** : `campaigns.ts` exporte la règle d'appartenance à une campagne (exécutions, cibles des anomalies selon `AnomalyScope`,
+   réserves) ; `campaignRestriction` (`proces-verbal.ts` l. 38-55) et `qualityOverview` l'appellent ; aucune seconde copie.
+5. **Guide 05** : le texte de la demande 6 (juste après la l. 226, point « Procès-verbal »), plus M2 : « après la version 2 du modèle,
+   générez un nouveau procès-verbal ».
+6. **Hors relance** : M5 (`ListRestriction` dérivé du schéma du contrat) attend la fin de BAO-13 étape 2, titulaire du contrat des documents.
+
+**Fichiers** : `src/renderer/features/quality/**`, `src/core/quality/**`, `src/renderer/features/documents/index.tsx` (déclaration du
+fournisseur seulement), `src/renderer/features/projects/ProjectPage.tsx` (CH-270), guide 05 (point « Procès-verbal »), essais `bao14-*`,
+`tests/e2e/bao14-*.spec.ts`, cette fiche. Jamais les contrats, `documents/service.ts`, `GenerateDialog.tsx` (sauf une demande). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : unit-web du bouton (absent sans `generateDocument`, sans le droit, projet clos) ; branchement de la page (un
+fournisseur → `generateDocument` présent ; aucun → absent) ; essai d'égalité de la règle de campagne (M1) ; **e2e du troisième parcours** :
+campagne avec une exécution, une anomalie et une réserve → « Procès-verbal » → document généré, listes limitées à la campagne. Mutations : (p1)
+bouton sans le droit ; (p2) liste non restreinte ; (p3) règle de campagne recopiée ; (p4) `generateDocument` présent sans fournisseur.
+Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 1. **Étape 4 (procès-verbal) non commencée** : l'ordre écrit des préalables manque (BAO-13 étape 1 intégré avec sa liste
