@@ -1947,6 +1947,79 @@ non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps 
       l. 53 (`'whiteboard'` → `'bpmn'`) ; `schemas-t1-ecrivains.test.ts` l. 104 et 229 (modèle relu rétréci par une garde de
       sorte, deux lignes et un commentaire chacune).
 
+### 2026-11-27 — session BAO-16, lot A du nettoyage des textes (D-274, CH-247) — sur `claude/bao-16-nettoyage-abe`
+
+Départ : `f32f49f3f` (tête de `claude/orch-sauvegarde`, vérifiée par `git fetch`). **UC** : UC-16 (collage, modèles de carte, noms
+de colonnes imprimés), UC-42 (modèle reçu d'un autre poste) ; aucun UC clos. Lots B et E : commits suivants de la même branche.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), `build/one` et `build/access` présents ; copie superficielle.
+
+**Contrôles avant travail** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` : « Bloquants nouveaux (0) »,
+« Bloquants déjà connus (0) », une note de revue (UC-21 partagé) et une information (CH-134), « **Verdict : aucun chevauchement
+trouvé** ». Numéros de ligne des consignes relus sur la tête : `board-paste.ts` l. 18-32, `board-templates.ts` l. 8-11, 45, 54,
+61-72, 87-116, `boards/templates.ts` l. 105, `board-print.ts` l. 38-46 : **inchangés**.
+
+**Fichiers modifiés**
+- `src/core/domain/text.ts` (correction 1, constante seule) : `DIRECTION_CHARS` exportée à côté de `CONTROL_CHARS`
+  (`new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]')`, sans drapeau) ; `INVISIBLE_CHAR` et `SUSPECT` sont construites
+  avec sa `source` (aucune seconde liste ; U+061C reste dans la famille de l'origine). Même sens : `texte-invisibles` reste vert.
+- `src/core/domain/board-paste.ts` : `CONTROL` et `INVISIBLE` retirées ; `cleanLine` = tabulation → espace,
+  `stripInvisibleChars`, `trim()` ; `LINE_BREAKS` reste ; un import.
+- `src/core/domain/board-templates.ts` : commentaire de tête (l. 8-13) ; `kept` (non vide, sans blanc aux bouts, ni
+  `CONTROL_CHARS` ni `DIRECTION_CHARS`) ; `fieldsProblem(fields, { fresh = false })` (correction 2 : `fresh` → `cleanLine`, sinon
+  `kept`) ; `validateTemplateDraft(d, { replayed = false })` : `clean` à l'origine, `kept` au rejeu, `fresh: !replayed` pour les
+  clés. Phrases de refus inchangées. `readTemplate` : aucune ligne changée (la lecture suit `cleanLine` et la valeur par défaut de
+  `fieldsProblem`). `board-model.ts` non touché (valeur par défaut).
+- `src/backend/modules/boards/templates.ts` l. 105 : `validateTemplateDraft(p, { replayed: this.replayed })`.
+- `src/core/domain/board-print.ts` l. 38-53 : `printColumnLabel` suit B5 (contrôles → espace, `tidyLabel` = `stripInvisibleChars`,
+  réduction des espaces, `trim()` ; `cutColumnName` ; `tidyLabel` encore). Aide privée `tidyLabel`, aucune liste.
+- Essais nouveaux : `tests/unit/bao-16-nettoyage-a.test.ts` (66) et `tests/integration/bao-16-nettoyage-a.test.ts` (2).
+
+**Rouge d'abord**
+- Unité, contre le code de départ : « Tests 33 failed | 33 passed (66) » (`DIRECTION_CHARS` absente, famille réduite à 👨👩👧,
+  U+00AD, U+061C, U+2060, étiquette et sélecteur gardés, `fresh` ignoré, ZWJ à cheval, B5).
+- Intégration, contre les cinq fichiers sources de `HEAD` remis le temps de l'essai (copies gardées, sans `git stash`) :
+  « Tests 2 failed (2) » (« promise resolved … instead of rejecting » : U+00AD admis à l'origine ; lecture non nettoyée). La partie
+  « rejouée sans refus » passait déjà avant (l'ancienne règle admettait U+00AD) : c'est la mutation 1 qui la garde.
+- Deux attentes de l'essai corrigées avant le vert (erreurs de l'essai, non du code) : le compte de la liste dans la source de
+  `text.ts` (double barre oblique) ; un sélecteur U+FE0F à l'indice 60 fait reculer `cutColumnName` (marque `\p{M}`), le
+  pictogramme sort avec lui : attendu « 59 × x ».
+
+**Verts**
+- `npx vitest run tests/unit/bao-16-nettoyage-a.test.ts` : « Tests 66 passed (66) » ; intégration : « Tests 2 passed (2) ».
+- Rejeu (un seul vitest) `tests/unit/t5-`, `tests/unit/t9-`, `tests/integration/t5-`, `tests/integration/t9-`, `bao-16-graphique`
+  (unité et `unit-web`), `tests/unit-web/t5-`, `tests/unit-web/t9-`, `texte-invisibles`, `plan-pdf-timeline-print` (appelle
+  `printColumnLabel`), les deux essais du lot : « Test Files 51 passed (51) », « Tests 635 passed (635) ».
+- Importeurs de `text.ts` et des fichiers du tableau (`core-domain`, `text-*`, `tableau-blanc-*`, `bao-16-*`, `bao8-*`,
+  `unit-web/bao-16-*`, `connectors-policy`, `t10-recherche-domaine`, `bao-16-nettoyage-d`, `e-methode-assistant`,
+  `extensions-panel`) : « Test Files 43 passed (43) », « Tests 1126 passed (1126) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run
+  lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Mutations (une à la fois, fichier remis après chacune, `cmp` identique ; chacune tuée)**
+1. `replayed` ignoré (`validateTemplateDraft(p)`) : 1 rouge (intégration, opération ancienne refusée au point).
+2. Second nettoyage après la coupe retiré : 3 rouges (ZWJ à cheval, deux idempotences).
+3. Clé de champ jugée par `cleanLine` à la lecture (`fresh = true` par défaut) : 3 rouges (lecture, copie de tableau, modèle ancien).
+4. (en plus) `DIRECTION_CHARS` oubliée au rejeu : 6 rouges (unité et intégration). **Constat** : `t5-modeles-deux-postes` l. 111
+   reste vert sous cette mutation, car ses opérations forgées recopient les identifiants créés de l'opération modèle et sont
+   refusées pour cette autre raison. Le garde réel est le nouvel essai d'intégration (poste ancien simulé : opération réelle de N
+   dont les paramètres et les lignes portent U+00AD, puis U+202E).
+
+**Ce qui change pour la personne** : conforme à la consigne (famille gardée au collage et dans un modèle nouveau ; U+00AD, U+061C,
+liants, étiquettes, sélecteurs mal placés retirés d'un titre collé ou refusés dans un modèle nouveau ; nom de colonne imprimé sans
+invisibles ; rien de refusé au rejeu hors contrôles et direction).
+
+**Cas rares tranchés au plus prudent (à relire)**
+- Clé de champ gardée (lecture, copie, rejeu) : jugée sur `CONTROL_CHARS`, **`DIRECTION_CHARS`** et les blancs aux bouts (la
+  correction 2 ne nomme que les contrôles ; l'ancienne règle refusait déjà la direction, la garder évite tout relâchement sur ce
+  point). Effet : une clé gardée qui porte U+200B, U+200C, U+200D ou U+FEFF au milieu, refusée à la lecture avant, est désormais
+  lisible.
+- Un nom d'étiquette ou une case gardés faits **seulement** d'invisibles nouveaux (par exemple U+00AD seul) deviennent vides à la
+  lecture : le modèle est alors « inutilisable » (rien de visible à montrer). Aucune donnée n'est touchée.
+
+**Limites** : e2e (`t5-collage`, `t5-modeles`, `t9-modeles-tableau`, `t9-imprimer-colonnes`) rejoués en fin de session (journal du
+lot E) ; suite vitest complète non rejouée ; Windows non vérifié. **Demandes** : aucune. *(Session BAO-16, lot A.)*
+
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
 La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
