@@ -2171,8 +2171,8 @@ export class AccessService {
    * seules lignes lues (décision `items.get`, `itemReader`) : la réponse est celle que le module rendrait si les lignes
    * illisibles n'existaient pas. L'enveloppe (champ de la fiche du projet) est gardée. Coût des ressources (BAO-8, déjà
    * calculé sur les éléments lus) : gardé ; seul le budget complet est refait par la fonction du noyau
-   * (`withResourcesOutlook`) avec le prévu des lignes lues. Compte qui lit toutes les lignes, budget non configuré ou sans
-   * ligne : réponse du module, inchangée. Projet introuvable (refus prudent) : aucun montant.
+   * (`withResourcesOutlook`) avec la somme des coûts finaux estimés des lignes lues et le coût prévu des ressources. Compte
+   * qui lit toutes les lignes, budget non configuré ou sans ligne : réponse du module, inchangée. Projet introuvable (refus prudent) : aucun montant.
    */
   private budgetOfReadLines(budget: BudgetSummary, account: AccessAccount | null): BudgetSummary {
     if (!budget.configured || budget.lines.length === 0) return budget;
@@ -2190,7 +2190,7 @@ export class AccessService {
     const recomputed = projectBudget(def, this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
     const resources = budget.outlook?.resources;
     if (!resources || !recomputed.outlook) return recomputed;
-    // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec le prévu des lignes lues ; tout autre état ne porte aucun montant.
+    // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec la somme des coûts finaux estimés des lignes lues et le coût prévu des ressources ; tout autre état ne porte aucun montant.
     if (resources.status === 'shown' && resources.total && resources.remaining && resources.unit !== null) {
       return withResourcesOutlook(recomputed, { configured: true, unit: resources.unit, total: resources.total, remaining: resources.remaining });
     }
