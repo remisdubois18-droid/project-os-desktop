@@ -268,6 +268,18 @@
   demande : l'orchestrateur l'adapte.
 - Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26`.
 
+
+**Lancement de l'étape 4 (D-273, 2026-11-27, ORCH)**
+
+- Préalables remplis : BAO-5 étapes 1 et 2, BAO-4 étape 2 et ses relances, GANTT-LIENS et BAO-2 intégrés et vérifiés (D-260, D-262,
+  D-267) ; étape 3 de ce chantier intégrée (D-262). Seconde session, **niveau 1, Opus 5.5, effort moyen** ; branche
+  `claude/bao-26-lissage` (nommée par la coordination), depuis la tête de `claude/orch-sauvegarde`. *(Orchestrateur, D-273.)*
+- La consigne ci-dessus date du 2026-11-19 : la session relit chaque numéro de ligne cité sur sa base ; s'il a bougé, elle garde le
+  même contenu borné et le dit au journal. `src/core/finance/workload.ts` et `critical-path.ts` sont **lus, jamais modifiés**.
+  *(Orchestrateur, D-273.)*
+- Guide 06 : fichier partagé avec la session BAO-8 des années (section « Par année et par nature »), en même temps : n'écrire que la
+  section du lissage, aucune phrase d'une autre section. Questions 106 à 108 appliquées en attendant (non bloquantes). *(Orchestrateur, D-273.)*
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
