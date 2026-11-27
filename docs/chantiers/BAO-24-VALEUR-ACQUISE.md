@@ -368,6 +368,84 @@ la bibliothèque ne règle `dateField` sur ses lignes de budget (`src/core/finan
 **Questions 4 et 5 : répondues (D-264)**, voir plus haut ; la proposition de la question 5 (« il sort de tous les chiffres »)
 est remplacée par la règle de la relance.
 
+## Étape 2a, lancement (moment A, ORCH)
+
+Préparée par la coordination (CTRL-5, moment A), relue au niveau 3 (« non prête » dans sa première forme, réécrite) ; **en attente** de
+son préalable. Arbre lu : `claude/orch-sauvegarde`, tête `b379be875`. Demande du propriétaire du 2026-11-27 : la valeur acquise dans
+l'onglet Budget. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3, Fable 5.2** (coût des personnes : taux × charge, réalisé valorisé ; un total révèle le taux d'une personne seule). **UC** :
+  UC-18. Branche `claude/bao-24-valeur-acquise`. **Partie serveur seulement** ; l'écran (2b) suit. *(Orchestrateur, moment A, D-274.)*
+- **Préalable (B2)** : la source interne au serveur du réalisé valorisé par élément, `TIMESHEETS_VALUED_SERVICE`
+  (`src/core/timesheets/valued.ts`), inscrite par BAO-4 dans la troisième partie de sa session « D4 + étape 3 », après accord de la
+  coordination, **intégrée**. Aujourd'hui, seule la source des restes existe (`src/core/timesheets/workload.ts` l. 21-35 ; inscrite
+  `src/backend/modules/timesheets/index.ts` l. 66-68) et `valueActuals` (`valued.ts` l. 101) n'a pas de détail par élément. **Aucun
+  repli** : ni appel aux méthodes des temps passés (refus inscrits), ni « coût des personnes non compté » faute de source. *(Orchestrateur, moment A, D-274.)*
+- **Préalable « BAO-8 intégré et clos » (l. 25-27), recalé (décision de la coordination)** : contrat écrit par la coordination (types
+  du commit C1) ; `finance/index.ts` et le catalogue libres ; `BudgetTab.tsx` et le guide 06 seulement à 2b, après 4c-2. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié** : calcul du noyau `computeEarnedValue` (`src/core/finance/earned-value.ts`, entrées l. 40-82, sorties l. 86-145) ;
+mots de CH-230 intégrés ; coût par élément, terminés compris (`src/core/resources/cost.ts` l. 86, 109) ; aucune méthode
+`finance.earnedValue` (gestionnaires `src/backend/modules/finance/index.ts` l. 14-57 ; catalogue l. 470-482). *(Orchestrateur, moment A, D-274.)*
+
+**Contrat** : types `EarnedValueStatus`, `EarnedValuePeopleReason`, `EarnedValuePeriodSummary`, `EarnedValueExcludedSummary`,
+`EarnedValueSummary` écrits par la coordination (commit C1). **Passage borné sur `src/core/contracts/api/finance.ts` (B1)**, posé avec
+le gestionnaire, rien d'autre : *(Orchestrateur, moment A, D-274.)*
+- dans `financeParams`, juste après `'finance.setCapacity': z.strictObject({ … }),` :
+  ```ts
+    /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
+    'finance.earnedValue': z.strictObject({ projectId: idSchema, asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional() }),
+  ```
+- dans `FinanceResults`, après `'finance.setCapacity': ResourceCapacity[];` : `'finance.earnedValue': EarnedValueSummary;`
+- ligne au § 8 de `docs/CONTRACTS.md` écrite par la coordination à votre moment C. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (fiche, résultats de l'étape 2, l. 46-55 ; D-264, D-265 ; D-271 réponse 11) *(Orchestrateur, moment A, D-274.)*
+- `finance.earnedValue` lit **d'abord** `access.myPermissions` (aucune trace). États (R3) : `partial_read` si le compte ne lit pas tout le
+  projet (« valeur acquise non calculée : lecture partielle du projet »), **aucun autre appel** ; `shown` avec `peopleReason: 'no_right'`
+  si `resources.project` ou le droit des taux manque (« valeur acquise non calculée : votre compte ne lit pas le coût des personnes »),
+  **aucun chiffre**, aucun appel aux lectures de taux ni à la source ; `not_configured` ; `unavailable` (lecture interne en échec) ;
+  sinon `counted`, `no_rate` ou `no_load` avec les chiffres. `linesCounted` dit si les lignes du budget entrent. *(Orchestrateur, moment A, D-274.)*
+- Lectures : `items.list` et `finance.budget` par `ctx.app.call` (sous les droits) ; coût budgété par élément (BAO-5) ; réalisé valorisé
+  par **la source S1** (`ctx.requireSession().service(TIMESHEETS_VALUED_SERVICE, () => NO_VALUED_SOURCE)`, `until` = date d'état) ; jours
+  de travail par `readCalendars` (passage `scripts/check-boundaries.mjs`, une entrée sur le modèle de la l. 46). Date d'état par défaut :
+  `ctx.requireSession().now().slice(0, 10)`. Source absente (`null`) : `unavailable`, jamais un chiffre partiel. *(Orchestrateur, moment A, D-274.)*
+- Mots (lecture de la coordination de la réponse 11) : coût réel = « réalisé valorisé » des tâches + « payé » des lignes du budget ;
+  « projection par la valeur acquise », jamais à la place du « coût final estimé ». Une seule date par ligne (limite gardée) ; le payé
+  daté des factures (4c-3) n'entre pas dans cette étape (point ouvert). *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers et passages** : `src/backend/modules/finance/earned-value.ts` (nouveau) ; `src/core/finance/earned-value.ts` (conversion vers
+le contrat si besoin) ; passage contrat ci-dessus ; passage `src/backend/modules/finance/index.ts` (module E, clos) : une ligne
+`'finance.earnedValue': (p) => earnedValue(ctx, p)` après `'finance.setCapacity'` (l. 55) et son import ; `src/core/access/catalog.ts` :
+un bloc `// --- BAO-24` … `// --- fin BAO-24` entre la l. 478 (`// --- fin BAO-8`) et la l. 479 (bloc BAO-10), une ligne
+`'finance.earnedValue': r('Lire la valeur acquise', 'finance', project())` ; `scripts/check-boundaries.mjs` (une entrée) ;
+`tests/{unit,integration}/bao24-*`, `tests/fixtures/bao24/**`. Jamais `access/service.ts`, ni les fichiers de BAO-4. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : cas chiffré de la fiche par la méthode (VP 5 000, VA 3 500, CR 4 300, CPI 0,81, SPI 0,70, projection
+7 371,43) ; cas T3 annulée (CR 4 800, CPI 0,73) ; en équipe : compte limité à un type → `partial_read`, aucun chiffre, **aucun
+`access.denied`** ; compte sans le droit des taux → `no_right`, aucun chiffre, aucun `access.denied`, réponse égale quel que soit le taux
+(deux taux, même réponse) ; source absente → `unavailable` ; rejoués : `presets-sans-assistant`, `access`, `capture-declarations`,
+`acces-fuites-balayage-complet` (une sonde nouvelle : demande), `bao8-*`, `bao4-*`, `bao5-*`. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (e1) `items.list` avant la lecture des droits ; (e2) chiffres rendus à `no_right` ; (e3) réalisé valorisé dit « payé » ;
+(e4) date d'état ignorée ; (e5) source absente rendue comme coût 0. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances** : source S1 de BAO-4 intégrée ; commit C1 ; aucun fichier commun avec 4c-2, 4c-3, BAO-10 ni BAO-15. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 2b, lancement (moment A, ORCH)
+
+- **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
+- Section « Valeur acquise » de l'onglet Budget, montrée seulement si `permissionFor('finance.earnedValue', projectId)` rend `'yes'`,
+  lue par `callIfAllowed` : quatre chiffres, CPI et SPI avec une phrase simple (« moins de 1 : plus cher que prévu »), règle de calcul,
+  tableau par période, barres cumulées du modèle commun ; phrase de chaque état (`partial_read`, `no_right`, `unavailable`). Styles dans
+  une feuille nouvelle `src/renderer/features/finance/earned-value.css` (classes `finance-ev-`), **pas** dans `finance.css` (leçon de 4d).
+  *(Orchestrateur, moment A, D-274.)*
+- Fichiers : `src/renderer/features/finance/EarnedValue*.tsx`, `earned-value.css` ; passage sur `BudgetTab.tsx` (BAO-8) : un import et une
+  ligne `<EarnedValueSection … />` juste après `<BudgetOutlookResources summary={s} />` (l. 176 sur `b379be875`, à recaler après 4c-2),
+  annonce P-6 à BAO-8 ; guide 06, sous-section « Valeur acquise », ajouts seuls (R12) ; `tests/unit-web/bao24-*`,
+  `tests/e2e/bao24-valeur-acquise.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+- Essais : section absente sans le droit ; chaque état ; « 0,81 » ; e2e sur le produit construit ; essai d'affichage sombre et clair
+  rejoué. Mutation : section rendue sans `permissionFor`. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
