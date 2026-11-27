@@ -428,6 +428,44 @@ non inscrit ; résolution remplacée par l'identité ; personne retirée gardée
 
 **Limite à écrire** (relecture S1, m3) : la source arrondit jour par jour ; BAO-24 devra sommer les jours ou accepter un écart au centime. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture indépendante du moment A (niveau 1, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Point 4 de l'« Attendu », texte à remplacer :**
+   « Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos, archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne retirée n'a toujours aucun taux. »
+   **Texte proposé** (choix prudent et stable, conforme à D4 point 3 et à D-274) :
+   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`) et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
+   Variante, si la coordination garde son ajustement de D-274 : modifier `syncKnown` pour garder l'empreinte d'une personne absorbée tant qu'elle se résout. Il faut alors écrire en limite que Claire sans taux ni affectation chez BAO-5 reste sans taux. Je la déconseille : la règle dépendrait de l'historique de BAO-5.
+2. **Contrat, commentaire.**
+   Remplacer : « `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps. »
+   Par : « `resolvePerson` : personne de la liste d'aujourd'hui → elle-même ; sinon `null` (règle D4 : les temps d'une personne absorbée suivent par le port `personMerged`, jamais par l'empreinte). »
+   Corriger aussi le point 3 : « qui réemploie `resolver(this.directory())` » devient « qui réemploie `resolver(this.directory())` pour les taux seulement ».
+3. **Bornes du consommateur.**
+   Remplacer : « l. 168-179 (constante privée, interface et repli retirés, remplacés par l'import de `src/core/resources`) et l. 321-323 »
+   Par : « l. 46 (import : `RESOURCE_RATES_SERVICE`, `NO_RATES_SOURCE`, `type ResourceRatesSource` ; `type StoredRate` retiré s'il ne sert plus), l. 168-179 (constante privée, interface et repli retirés) et l. 321-324 (`.stored()` rend la vue ; `rates` et `resolvePerson` pris dans la vue ; `listed` retiré) ».
+   La coordination recopie les mêmes bornes dans la ligne CH-271 du registre (l. 1574).
+4. **Fichiers.**
+   Remplacer : « `tests/integration/bao4-realise-valorise.test.ts` (ajouts) »
+   Par : « `tests/integration/bao4-realise-valorise.test.ts` (ajouts ; et, attentes changées volontairement, ancienne et nouvelle au journal : l. 24 et 36-38, faux lecteur et `RATES_KEY` retirés au profit de `RESOURCE_RATES_SERVICE` ; l. 211-216, l'essai « aucun lecteur des taux inscrit » devient « application sans module `resources` : `null` », avec `BACKEND_MODULES.filter((m) => m.id !== 'resources')`) ».
+   La même mention va dans CH-271.
+5. **Essais.**
+   Remplacer : « projet clos avec un temps de Claire absorbée → au taux de Paul »
+   Par : « projet clos avec un temps de Claire absorbée (Claire et Paul avec un taux, fusion, projet clôturé avant la fusion) → ce temps est sans taux (`unratedQuantity`), avant **et après** une écriture de BAO-5 qui suit la fusion (taux d'Hugo) ; les temps de Paul restent à son taux ».
+   Ajouter : « "Claire absorbée : ses taux visent Paul" est lu **avant** toute écriture de BAO-5 qui suit la fusion, sinon `reconcile` a déjà déplacé la ligne et la mutation "identité" survit ».
+6. **Mutations.**
+   Remplacer : « S1 qui garde sa liste des personnes »
+   Par : « `resolvePerson` de la vue qui rend la personne gardée par l'empreinte (tuée par l'essai du projet clos) ; S1 qui ignore `resolvePerson` (identité : tuée par "personne retirée : aucun taux" sur un temps) ».
+   Avec la correction 1, la mutation « S1 qui garde sa liste » ne se distingue plus du comportement voulu : elle ne prouve donc rien.
+7. **Limite à écrire, ajout** : « Le lecteur rend les taux d'aujourd'hui (question 1 de cette fiche) : le réalisé valorisé d'un projet clos change si un taux change. »
+
+**Décisions de la coordination sur les points ouverts** *(Orchestrateur, moment A, D-274.)*
+- Correction 1 **retenue** (au plus prudent, stable, conforme à D4 point 3) : aucun changement de règle ; un temps resté sous l'identifiant
+  d'une personne absorbée (projet clos ou archivé, autre unité) reste sans taux. `resolvePerson` de la vue : personne de la liste
+  d'aujourd'hui → elle-même ; sinon `null`.
+- **Partie 2 de la même session (cas rare, au plus prudent)** : `reconcile` (`src/backend/modules/resources/service.ts` l. 283-298) ne
+  réécrit plus les affectations d'une personne absorbée dans un projet **non modifiable** (clos, archivé, à la corbeille : même garde que
+  les écritures du module) ; elles y restent sous l'identifiant absorbé, comptées « personne retirée de la liste », comme les temps (D4
+  point 3). Essai rouge d'abord ; mutation : garde retirée. Commit à part.
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
