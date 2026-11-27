@@ -244,6 +244,45 @@ de `src/`. *(Orchestrateur, moment A, D-274.)*
 **Suite** : relecture indépendante de niveau 3 ; commit du contrat G0 par la coordination (un seul titulaire) ; questions posées en
 une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
 
+
+## Étape 5a — on ne se relie pas soi-même à une personne, lancement (moment A, ORCH)
+
+> **Décision du propriétaire (D-274, réponse 10, mot pour mot)** : à « Marc, chef de projet, fusionne la personne « Claire » dans la
+> personne « Hugo » (Hugo n'a pas de compte). Puis Marc relie son propre compte à « Hugo » : il voit alors les heures et les notes de
+> Claire comme si c'étaient les siennes. Qui peut relier une personne à un compte ? » : « Pas soi-même (Recommandé) » — « Un chef de
+> projet ou l'administrateur relie une personne au compte d'un autre, jamais au sien. Pour se relier soi-même, il faut quelqu'un
+> d'autre. » *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3, tenu par Opus 5.5 à effort élevé** (réponse 8 : Fable indisponible jusqu'au 2026-11-28 à 16 h UTC) : règle de droits et
+  données personnelles. Branche `claude/equipe-droits-5a`. **UC** : UC-36, UC-18. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. `people.setAccount` refuse de relier une personne **au compte de l'acteur** (`accountId` égal au compte courant), en équipe, quel que
+   soit son droit (administrateur compris) ; refus `FORBIDDEN` ou `VALIDATION` (à choisir au plus prudent, sans fuite : il ne dit rien de
+   plus que le droit d'aujourd'hui), texte : « Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre
+   chef de projet ou à l'administrateur. » ; rien n'est écrit ; délier (`accountId: null`) reste permis.
+2. **Chercher tous les autres chemins** qui aboutissent au même effet (une personne qui porte déjà des temps, des notes ou des alias se
+   retrouve reliée au compte de l'acteur, par lui) : `people.add` et `people.rename` (lien automatique par le nom d'un compte),
+   `people.merge` vers une personne reliée à l'acteur (garde `ownPerson` de BAO-4 D4, `service.ts` l. 231 : la vérifier), `unmerge`,
+   restauration d'un ancien nom. Pour chacun : constat au journal ; si le chemin donne l'effet interdit, même refus ; sinon, essai qui le
+   prouve. Un lien automatique sur une personne **neuve** (aucun temps, aucune note, aucun alias) reste permis (rien n'est révélé).
+3. Aucun rôle, aucune ligne du catalogue, aucun préréglage ne change ; hors équipe (poste seul), rien ne change.
+4. Écran : la fenêtre du lien ne propose pas son propre compte (ou le montre désactivé avec la phrase du point 1) ; guide du chapitre 6
+   (« Temps passés », liste des personnes) : une phrase.
+
+**Fichiers** : `src/backend/modules/people/**` (passage CH-269, zone RES-PERS2 close, tenue par la coordination),
+`src/renderer/features/people/**` (fenêtre du lien seulement, s'il existe ; sinon le fichier qui la porte, nommé au journal), guide 06
+(une phrase), essais `tests/integration/equipe-droits-5a-*.test.ts`, `tests/unit-web/equipe-droits-5a-*.test.ts`, cette fiche.
+**Attente changée volontairement** : `tests/integration/res-pers2-suite.test.ts` l. 105 (Zoé relie la personne « Zoé Chef » à son propre
+compte) : réécrite pour que l'administrateur fasse le lien, l'ancienne et la nouvelle attente dites au journal. Jamais `access/**`,
+`catalog.ts`, `presets.ts`, les contrats. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : Marc (Responsable d'Alpha) fusionne « Claire » dans « Hugo », puis tente de relier Hugo à son propre compte :
+refusé, rien d'écrit, Marc ne lit pas les temps de Claire ; l'administrateur relie Hugo au compte de Marc : permis ; Paul relie Hugo au
+compte de Marc : permis ; Marc délie sa propre personne : permis ; poste seul : inchangé ; chaque autre chemin du point 2. **Mutations** :
+(s1) comparaison au compte courant retirée ; (s2) refus aussi au délier ; (s3) administrateur exempté ; (s4) un chemin du point 2 laissé
+ouvert. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
