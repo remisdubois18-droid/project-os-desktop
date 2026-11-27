@@ -119,6 +119,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
   document_template: 'Modèle de document',
+  document_review: 'Visa d’un document',
   portfolio_capacity: 'Capacité partagée',
   // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
   portfolio_criterion: 'Critère de priorité',
