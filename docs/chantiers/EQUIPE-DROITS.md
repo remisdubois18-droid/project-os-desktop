@@ -257,13 +257,65 @@ une fois ; puis G1a. *(Orchestrateur, moment A, D-274.)*
 
 ## Demandes au coordinateur
 
-(aucune)
+Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-droits-2026-11-27.md`. *(Session G-0.)*
+
+1. **Commit du contrat G0** par la coordination : texte exact au § 2.3 du document (deux différences `git apply`, trois fichiers
+   nouveaux), empreintes au § 2.5 ; une ligne au journal de `docs/CONTRACTS.md`. Fichiers : `src/core/contracts/api/access.ts`,
+   `src/core/access/domains.ts` (nouveau), `src/backend/modules/access/index.ts`, `tests/unit/equipe-droits-g0-contrat.test.ts`,
+   `tests/integration/equipe-droits-g0-indisponible.test.ts`. **`catalog.ts`, `modules/types.ts` et `tests/unit/access.test.ts` ne
+   changent pas** (§ 2.4) : aucune méthode nouvelle, plafond 95 intact.
+2. **Registre** : inscrire les fonctions de la grille (une par tranche G1a, G1b, G2, T2a, T2b) et la file recalée du § 4.2 ; les
+   rangs `uc08-G1c` (retirée, D-31), `uc08-G3` (réduite à un texte), `uc08-G1r-b` (reportée), `uc08-T1a` et `uc08-T1b` (selon la
+   question 4) sont à retirer ou à marquer.
+3. **Possible fuite à classer (D-267)**, hors de ma consigne, non corrigée : la lecture dérivée du N+1 naît de **toute**
+   attribution limitée à un projet, quel que soit le rôle (`src/core/access/sharing.ts` l. 127), alors que le commentaire de la
+   fonction dit « propriétaire ou accès partagé » (l. 79-82). Avec un rôle fait main limité à un type (« Carla ne voit que les
+   actions d'Alpha »), son responsable lit aujourd'hui **tout** Alpha, donc plus qu'elle. Constaté par une sonde hors dépôt : `derivedReads`,
+   avec Carla (responsable Sophie) et une attribution d'un rôle quelconque sur Alpha, rend la lecture d'Alpha à Sophie. Pour un accès personnalisé, le document
+   tranche au plus prudent (aucune lecture dérivée, § 3.5 C8).
+4. **Essai déjà rouge à la tête `15fd9b9be`**, sans rapport avec la grille : `tests/integration/w4-1-journal-genres-ecran.test.ts`
+   (le libellé `document_review` est dans `src/backend/modules/backup/audit.ts`, pas dans
+   `src/renderer/features/history/JournalPage.tsx`). Vu aussi rouge ici : `tests/unit-web/ui-sombre-clair-identique.test.ts`,
+   cas « historique git présent » (dépôt de la session à historique partiel).
+5. **Relecture de la synchronisation** à prévoir pour G1b : `src/backend/modules/access/reach.ts` change (§ 3.6) ; passage sur
+   `src/core/access/index.ts` pour G1a (export de `domains.ts` et de `grid.ts`).
+6. **Maquette de l'écran G2** à montrer au propriétaire avant G2 ; les quatre questions du § 5.1 à poser en une fois.
 
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
 gardée). *(Orchestrateur, moment A, D-274.)*
 
+**Proposées par l'étape G-0, à poser par la coordination en une fois** (texte complet, exemples et recommandations :
+`docs/conception/grille-droits-2026-11-27.md` § 5.1 ; cas tranchés au plus prudent : § 5.2). *(Session G-0.)*
+- G-Q1 : « Valider » comprend-il « Modifier » ? Recommandé : oui.
+- G-Q2 : faut-il « seulement ce qui le concerne » ? Recommandé : non dans cette version.
+- G-Q3 : faut-il des profils tout faits (anciens « neuf modèles ») ? Recommandé : non, deux raccourcis et « copier les droits de ».
+- G-Q4 : la fiche du projet est-elle toujours visible d'un accès personnalisé ? Recommandé : oui.
+
 ## Journal
 
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274), depuis le brouillon relu au niveau 3 ; étape 0 faite. *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **étape G-0, session de conception** (branche `claude/equipe-droits-g0`, tête de départ `15fd9b9be`). *(Session G-0.)*
+  - **Fait** : `docs/conception/grille-droits-2026-11-27.md` (nouveau) : recalage de la v19.3 sur la tête (§ 1) ; choix motivé
+    « D-274 (1) fait foi » et texte exact du contrat G0 (§ 2) ; seize sujets et classement des 666 capacités (§ 3) ; découpage,
+    files et chiffrage refait (§ 4) ; quatre questions au propriétaire et dix cas tranchés au plus prudent (§ 5). Aucun fichier
+    de `src/` ni de `tests/` touché dans le dépôt.
+  - **Proposition centrale** : la grille est un troisième choix du partage d'un projet (« Personnalisé »), réglé par
+    `access.shareProject` étendue (`level: 'custom'`, `grid`), sous le contrôle existant « propriétaire ou administrateur » ;
+    quatre niveaux dans une seule valeur par sujet ; aucune méthode nouvelle, aucune entrée au catalogue, aucun port.
+  - **Commandes et résultats réels** (copie jetable hors dépôt, `git archive HEAD | tar -x`) : `npx tsc -p tsconfig.node.json` :
+    exit 0 (témoin sans contrat : exit 0) ; `npx tsc -p tsconfig.web.json` : exit 0 ; `node scripts/check-boundaries.mjs` :
+    conformes ; `npx vitest run` de 13 fichiers dont `tests/unit/access.test.ts` (non modifié) et les deux essais nouveaux :
+    13 fichiers, 168 essais, tous verts ; huit mutations (m1 à m8), huit tuées ; `git apply --check` du patch sur la tête : exit 0 ;
+    aller-retour du texte du document vers les fichiers : mêmes empreintes SHA-256.
+  - **Suite complète sur la copie** (`npx vitest run`, 28 min 48 s) : 1 997 fichiers verts, **9 rouges** (21 essais), 5 sautés ;
+    les mêmes 9 fichiers et 21 essais sont rouges sur une copie témoin **sans** le contrat. Rejoués dans le dépôt réel : 7 verts
+    (leur échec tenait à la copie : `build/one` ignoré par git, copie sans historique) ; 2 rouges à la tête elle-même
+    (demande 4). La suite complète n'a donc pas été vue verte en entier ; aucun fichier rouge ne touche aux droits.
+  - **Limites** : conception et contrat non intégrés ; classement des capacités calculé par une sonde, non relu une à une (G1a) ;
+    chiffrage estimé ; réception sur les postes lue dans le code, sans essai sur deux vrais postes ; e2e non lancés (aucun écran
+    changé) ; branches non intégrées cherchées par leur nom seulement (seule `claude/chantier-uc08-visibilite` porte un travail
+    de grille : patch G0 d'octobre, relu).
+  - **Suite attendue** : relecture indépendante de niveau 3 ; commit du contrat par la coordination ; questions G-Q1 à G-Q4 ;
+    puis G1a.
