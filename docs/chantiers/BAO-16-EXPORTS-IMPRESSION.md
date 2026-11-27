@@ -2266,6 +2266,37 @@ valeur reçue est gardée telle quelle. *(Orchestrateur, moment A, D-274.)*
 - **Fin** : rejeu de tous les essais nommés par les trois lots, e2e nommés par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`
   après `node scripts/build.mjs` ; journal par lot (rouge puis vert, mutations). *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, « prête avec corrections ») — elles priment sur les consignes des lots** *(Orchestrateur, moment A, D-274.)*
+1. **Rejeu (décision de la coordination, au plus prudent)** : au rejeu, sont refusés `CONTROL_CHARS` **et les marques et isolats de
+   direction refusés par toutes les anciennes règles** (U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069) : aucune opération légitime
+   d'un poste ancien ne les porte, et la garde contre un nom déguisé reçu d'un autre poste reste. Une seule source : constante exportée
+   `DIRECTION_CHARS` dans `src/core/domain/text.ts`, à côté de `CONTROL_CHARS`, **réemployée par `scanInvisibleChars`** pour sa famille
+   « direction » (aucune seconde liste ; passage de ce fichier pour cette constante seule, U+061C restant dans la famille de l'origine).
+   Ainsi `t5-modeles-deux-postes.test.ts` l. 111 et `t12-regles-forge.test.ts` l. 91 restent verts sans changement ; ajouter un essai
+   « U+00AD rejoué gardé tel quel ». **Limite à écrire** : U+2028 et U+2029, admis autrefois dans un nom de règle, sont refusés au rejeu
+   par `CONTROL_CHARS` (cas rare, gardé).
+2. **Lot A, clés de champ** : `fieldsProblem(fields, { fresh })`, `fresh` faux par défaut (clé jugée sur `CONTROL_CHARS` et les blancs aux
+   bouts) ; `validateTemplateDraft` passe `fresh: !replayed` ; `board-model.ts` l. 112 et 119 gardent la valeur par défaut, sans
+   modification. Essai : une copie de tableau dont une clé porte U+00AD reste lisible.
+3. **Lot A, essai du ZWJ à cheval** : « 57 signes ordinaires suivis de 👨 U+200D 👩 » (le ZWJ tombe à l'indice 59, dernier signe gardé par
+   la coupe à 60) ; l'essai affirme d'abord que, sans le second nettoyage, le résultat finirait par U+200D.
+4. **Lot B, `cleanRuleName`** suit B5 : validation, `cutColumnName`, puis `stripInvisibleChars` et `trim()` ; essai 57 signes + 👨 U+200D
+   👩 et idempotence (`cleanRuleName(cleanRuleName(x).value)`) ; mutation : second nettoyage retiré.
+5. **Bornes des fichiers** : `checklists/service.ts` aussi l. 345 et 365 (`addList`, `renameList` ; `renameList` passe `kept = list.title`) ;
+   imports hors des lignes bornées permis (`board-paste.ts`, `board-templates.ts`, `board-print.ts`, `automation-rules.ts`,
+   `checklist-cases.ts`, `checklist-lists.ts`, `project-relay.ts` l. 15-19) ; listes locales retirées nommément (`CONTROL` et `INVISIBLE` de
+   `board-paste.ts`, `FORBIDDEN_IN_NAME` d'`automation-rules.ts`, `CONTROL_OR_DIRECTION` de `project-relay.ts`). Bornes réelles :
+   `board-print.ts` l. 38-46 ; `readTemplate` jusqu'à l. 116 ; `automation-rules.ts` l. 114-125 ; écrans
+   `src/renderer/features/projects/ChecklistPanel.tsx` l. 98-103 et `src/renderer/features/projects/views/KanbanRuleEditor.tsx` l. 39 ;
+   `relay-end.ts` et `relay-guard.ts` sont sous `src/core/domain/`.
+6. **Lot E** : hypothèse **confirmée** par la relecture (`projectfile.reclaim` et `projectfile.take` sont « station » dans
+   `src/backend/modules/sync/recovery-fields.ts` l. 540 et 542 : jamais rejoués ; B3 ne s'applique pas). Essais écrits avec des
+   échappements (`'Pour la\u00adrecette'`, `'ab\u2028cd'`), jamais de caractère invisible brut.
+7. **Idempotence de `cleanLine`** : essai `it.each` de `cleanLine(cleanLine(x)) === cleanLine(x)` sur des suites mélangées (👨 U+00AD
+   U+200D 👩, ZWJ doublé, sélecteur orphelin) ; un échec est une demande sur `text.ts`, jamais une liste locale.
+8. Rejeu en plus : essai de `timeline-print.ts` (appelle `printColumnLabel`), e2e `sm22-regles` et `uc08-copie-regle`. Branche unique
+   `claude/bao-16-nettoyage-abe` (la mention `claude/bao-16-textes-<lot>` de la fiche est caduque).
+
 ### Copies écartées ou renvoyées [Proposition, à acter au registre sous CH-12]
 
 - **Écartées** (autres règles) : `xml.ts` (bonne forme XML 1.0 ; TABLEAU-BLANC importe `escapeXml`) ; `layout.ts` (équivalence pour
