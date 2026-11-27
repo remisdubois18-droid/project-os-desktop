@@ -116,12 +116,12 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(html).not.toContain('<button');
   });
 
-  it('avec droit : « Nouvelle analyse » offre les sortes livrées seulement (SWOT, Pareto, Ishikawa, matrice de décision)', () => {
+  it('avec droit : « Nouvelle analyse » offre les sortes livrées (SWOT, Pareto, Ishikawa, matrice de décision, dossier d’opportunité)', () => {
     screen.view = { records: [], canWrite: true };
     const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
     expect(html).toContain('Nouvelle analyse');
-    for (const k of ['swot', 'pareto', 'ishikawa', 'decision_matrix']) expect(html).toContain(`<option value="${k}"`);
-    expect(html).not.toContain('value="opportunity"');
+    // Étape 3 : le dossier d'opportunité est offert.
+    for (const k of ['swot', 'pareto', 'ishikawa', 'decision_matrix', 'opportunity']) expect(html).toContain(`<option value="${k}"`);
   });
 
   it('éditeur SWOT en lecture : contenu lisible, aucun bouton ni champ', () => {

@@ -9,13 +9,16 @@
  */
 import { useId, useState, type ReactNode } from 'react';
 import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type DecisionMatrixData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
+import type { OpportunityData } from '../../../core/analyses/opportunity';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { BLANK_LINES_NOTE, cleanIshikawa, cleanMatrix, cleanPareto, cleanSwot, localDayText } from './analyses-text';
+import { BLANK_LINES_NOTE, cleanIshikawa, cleanMatrix, cleanOpportunity, cleanPareto, cleanSwot, localDayText } from './analyses-text';
 import { DecisionMatrixContent } from './DecisionMatrixContent';
 import { IshikawaContent } from './IshikawaContent';
+import { OpportunityContent } from './OpportunityContent';
+import { OpportunityExport } from './OpportunityExport';
 import { ParetoContent } from './ParetoContent';
 
 interface EditorProps {
@@ -35,6 +38,7 @@ const KIND_EDITORS: Partial<Record<AnalysisRecord['kind'], KindEditor<any>>> = {
   pareto: { render: (p) => <ParetoContent {...p} />, clean: cleanPareto } satisfies KindEditor<ParetoData>,
   ishikawa: { render: (p) => <IshikawaContent {...p} />, clean: cleanIshikawa } satisfies KindEditor<IshikawaData>,
   decision_matrix: { render: (p) => <DecisionMatrixContent {...p} />, clean: cleanMatrix } satisfies KindEditor<DecisionMatrixData>,
+  opportunity: { render: (p) => <OpportunityContent {...p} />, clean: cleanOpportunity } satisfies KindEditor<OpportunityData>,
 };
 
 export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
@@ -93,6 +97,7 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
         </p>
       </header>
       {editor ? editor.render({ data, editable, onChange: setData, ctx }) : <p className="muted">Cette sorte d’analyse n’est pas encore affichée dans cette version.</p>}
+      {current.kind === 'opportunity' && <OpportunityExport record={current} dirty={dirty} />}
       <ErrorBanner error={error} />
       {newerElsewhere && dirty && (
         <div className="analyses-row" role="status" data-analyses="version-recente">
