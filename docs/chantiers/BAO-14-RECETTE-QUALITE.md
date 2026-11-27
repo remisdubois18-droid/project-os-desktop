@@ -455,6 +455,18 @@ journal** : pas de bouton « Procès-verbal », pas d'e2e, pas de guide (UC-25 n
   type). *(Orchestrateur, moment C, D-274.)*
 - **Annonces P-6** (M7) : écrites par la coordination aux journaux de BAO-13 et de BAO-15 et à la fiche SD au moment de la relance. *(Orchestrateur, moment C, D-274.)*
 
+### 2026-11-27 — réponses de la coordination aux demandes 5, 6 et 7 (moment A, D-274)
+
+- **Demande 7** : **acceptée** (choix le plus prudent) : une liste d'identifiants vide par type est admise et rend une liste vide, dite par
+  `restricted` et une phrase. Inscrite au journal des contrats (§ 8). *(Orchestrateur, moment A, D-274.)*
+- **Demande 5** : **option (a)** : un point du contrat d'interface `ProjectContext` (`src/renderer/features/types.ts`),
+  `generateDocument?(p: { templateId?: string | null; restrictLists: { typeKey: string; itemIds: string[] }[]; restrictNotes: string[] }): void`,
+  rendu par `ProjectPage` avec `GenerateDialog` ; aucune exception de frontière. Le point de contrat est écrit par la coordination ; le
+  rendu dans `ProjectPage` attend l'intégration de EQUIPE-DROITS étape 3a (CH-267, même fichier). *(Orchestrateur, moment A, D-274.)*
+- **Demande 6** : le texte proposé est accepté ; il entre au guide 05 avec le bouton. *(Orchestrateur, moment A, D-274.)*
+- **Relance 1 de l'étape 4** (bouton par campagne, e2e du troisième parcours, guide 05, et les mineurs M1, M2, M5 du moment C) : lancée
+  après l'intégration de EQUIPE-DROITS 3a et de TB-3 (M5 touche `documents/service.ts`, tenu par TB-3). *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 4, lancement (moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. Demande du propriétaire du 2026-11-27

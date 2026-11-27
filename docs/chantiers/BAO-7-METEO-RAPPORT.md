@@ -1154,3 +1154,28 @@ comme demandé.
   complète non relancée.
 - **Demandes / questions** : BAO-7-D15 (emplacement du fichier), BAO-7-D16 (export, à BAO-16). Aucune question au propriétaire.
 
+
+## Relance 1 des étapes 2 b et 3, lancement (moment A, ORCH)
+
+D'après le moment C (relecture de niveau 3, « conforme avec réserves », aucun bloquant ; réserves R1 à R3). Base : la tête de
+`claude/orch-sauvegarde`, qui contient les étapes 2 b et 3 intégrées (`integ-d274a`). *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** : écran seulement ; aucun droit, aucune méthode, aucun contrat ; relecture de niveau 3 au moment C
+  (R1 touche la fraîcheur d'un affichage après un changement de droit). Branche `claude/bao-7-meteo-rapport`. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **R1** : `src/renderer/features/portfolio/PortfolioWeather.tsx` (l. 40, `concernsWeather`) relit aussi la météo sur les avis
+   `access_*` et `workspace` (même règle que `features/reports/data.ts` l. 32). Essai unit-web : un avis `access_assignment` qui laisse
+   les mêmes rangées relance la lecture ; une météo retirée par le serveur disparaît (« — »).
+2. **R2 (CH-12)** : `WeatherTag` (`features/reports/Weather.tsx` l. 8-17) passe dans `src/renderer/components/weather-tag.tsx` (nouveau,
+   passage CH-268), **déplacé, pas copié** ; `features/reports/Weather.tsx` le réexporte (les appelants `ReportsTab.tsx` et
+   `ReportsCockpitCard.tsx` ne changent pas) ; `PortfolioWeather.tsx` l. 71-76 l'emploie au lieu de son balisage recopié. Les classes
+   CSS et `data-weather` restent identiques ; les essais existants de la pastille restent verts sans modification.
+3. **Guide 07** : « 2 000 » écrit à partir de `REPORT_PROJECTS_MAX` (le nombre reste le même ; le guide dit d'où il vient).
+
+**Fichiers** : `PortfolioWeather.tsx`, `features/reports/Weather.tsx`, `src/renderer/components/weather-tag.tsx` (CH-268), guide 07
+(section de la colonne « Météo »), essais `bao-7-*`, cette fiche. Jamais `IndicatorsPanel.tsx` (CH-259 clos pour cette relance),
+`src/backend/**`, les contrats. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** : (r1) avis `access_*` ignoré ; (r2) balisage recopié gardé dans `PortfolioWeather.tsx` (un essai d'identité du rendu
+avec `WeatherTag` le voit) ; (r3) `workspace` ignoré. Chacune tuée. *(Orchestrateur, moment A, D-274.)*

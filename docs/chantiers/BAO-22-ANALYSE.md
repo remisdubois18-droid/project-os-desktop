@@ -987,6 +987,11 @@ reconstitue d'après les commits et la relecture indépendante de niveau 3 (« c
 - **Mineurs pour une relance** : `OPPORTUNITY_MATRIX_AID` (`opportunity-print.ts` l. 37) recopie la phrase de l'écran de la matrice
   au lieu de l'importer (CH-12) ; contrôle « le chemin est un dossier » avant `prepareExportTarget` à comparer à `budget-export.ts`. *(Orchestrateur, moment C, D-274.)*
 
+- 2026-11-27 — **suite de la coordination** : la phrase « Ce score aide à comparer ; il ne décide pas. » a déjà deux exemplaires (écran de
+  la matrice, `OPPORTUNITY_MATRIX_AID`) et ANALYSES-DESSIN l'affiche aussi sous les barres. Une seule source (une constante de
+  `src/core/analyses/`, lue par les trois) est faite **après l'intégration d'ANALYSES-DESSIN** (passage sur `DecisionMatrixContent.tsx`
+  tenu par lui d'ici là). *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 3, lancement (moment A, ORCH)
 
 **Constat vérifié** (tête `b379be875`, lecture seule)
