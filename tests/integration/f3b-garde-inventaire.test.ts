@@ -163,6 +163,11 @@ MODULE_DIR.mailsend = 'src/backend/modules/mailsend';
 BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
 EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
 
+// BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
+// (`docreviews/service.ts`, `writable`, balayage statique).
+MODULE_DIR.docReview = 'src/backend/modules/docreviews';
+BY_SERVICE.docReview = ['docReview.open', 'docReview.giveVisa', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+
 const RULES = buildRules(API_MODULE_PARAMS);
 function writeMethods(): string[] {
   const out: string[] = [];

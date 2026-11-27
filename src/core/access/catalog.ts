@@ -951,6 +951,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // --- Chantier BAO-21 (D-259) : marque « vu » de « Pour vous » (module `activity`), propre au poste et au compte, comme `profile.get`.
   'activity.seen': always('Lire la marque « vu » de « Pour vous »', 'workspace', POSTE),
   'activity.markSeen': always('Marquer « Pour vous » comme vu', 'workspace', POSTE, 'write'),
+  // Étape 3 (D-274) : circuit de visa d'un document (module `docreviews`). Lecture et écritures du groupe `documents`, sur
+  // l'élément document ; un visa ou un circuit (`reviewerId`, `circuitId`) vise son document (cible rendue par le module). Aucun
+  // groupe nouveau, aucune méthode toujours permise ; le service ajoute la garde « seul le relecteur nommé ».
+  'docReview.list': r('Lire les visas d’un document', 'documents', item('documentId')),
+  'docReview.open': w('Ouvrir un circuit de visa sur un document', 'documents', item('documentId')),
+  'docReview.giveVisa': w('Poser son visa sur un document', 'documents', entity('reviewerId')),
+  'docReview.changeVisa': w('Changer son visa sur un document', 'documents', entity('reviewerId')),
+  'docReview.inscribeVisa': w('Inscrire un visa reçu sur un document', 'documents', entity('reviewerId')),
+  'docReview.close': w('Clore un circuit de visa', 'documents', entity('circuitId')),
+  'docReview.withdraw': w('Retirer un circuit de visa', 'documents', entity('circuitId')),
   // --- Fin du bloc BAO-21. ---
 
   // --- Chantier SONDAGES (D-258) : sondages d'un projet (module `surveys`). Groupe « Projets » : qui modifie le projet crée, ouvre,

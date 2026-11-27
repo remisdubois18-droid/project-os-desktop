@@ -45,6 +45,7 @@ export const KIND_LABELS: Record<string, string> = {
   report: 'Point d’avancement',
   mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
+  document_review: 'Visa d’un document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
   // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
