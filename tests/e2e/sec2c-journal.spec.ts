@@ -73,17 +73,15 @@ test('Journal SEC-2c : motif d’un refus neutre, invité de réunion sans rien 
   expect(await tryInvoke(page, 'items.update', { id: action.id, rev: action.rev, title: 'Refusé' })).toContain('FORBIDDEN');
   await invoke(page, 'access.selectAccount', { accountId: camille.id });
 
-  // Léa : le refus ordinaire est listé (elle lit tout Alpha), motif neutre ; le refus rendu neutre à Bob n'y est pas ; rien du
-  // projet caché, aucun oracle de texte.
+  // Léa : elle lit tout Alpha mais ne gère pas sa liste des accès. Attente changée par EQUIPE-DROITS 1a (fuite n° 13, D-274) : le refus
+  // ordinaire de Rémi, ligne d'accès d'un autre compte, ne lui est plus rendu (avant : listé, motif neutre) ; le refus rendu neutre à
+  // Bob n'y est pas non plus ; rien du projet caché, aucun oracle de texte.
   await useAccount(page, 'Léa');
   await nav(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   await expect(page.locator('tr[data-seq]').first()).toBeVisible();
   await expect(page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Lire un objet » (items.get) pour le compte « Bob »' })).toHaveCount(0);
-  const row = page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Modifier un objet » (items.update) pour le compte « Rémi »' });
-  await expect(row).toHaveCount(1);
-  await row.getByRole('button', { name: /Détail/ }).click();
-  await expect(page.locator('.history-audit-detail')).toContainText('Motif du refus non présenté');
+  await expect(page.locator('tr[data-seq]').filter({ hasText: 'Refus : « Modifier un objet » (items.update) pour le compte « Rémi »' })).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('Projet caché');
   await page.getByLabel('Texte', { exact: true }).fill('caché');
   await expect(page.locator('tr[data-seq]')).toHaveCount(0);

@@ -1013,7 +1013,7 @@ export function MembersPage() {
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'mine';
   // Compte lu par le parent : les onglets d'administration y épinglent leurs lectures (course des onglets, voir `adminTabRefresh`).
-  const account = s ? accountOfStatus(s) : undefined;
+  const account = status.data ? accountOfStatus(status.data) : undefined;
   return (
     <div className="page access">
       <header className="page-header">
