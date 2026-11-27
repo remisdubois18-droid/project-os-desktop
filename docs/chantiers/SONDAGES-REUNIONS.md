@@ -466,7 +466,7 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
     sont pas touchés ; à la coordination de dire s'ils doivent refuser un saut de ligne.
     **Acceptée (2026-11-26, moment C)** : l'extension tient l'attendu, couverte par essai et sonde. Refuser un saut de ligne dans
     le titre et les libellés au schéma (zone SONDAGES) reste une proposition hors tranche, notée pour SONDAGES. *(Orchestrateur, moment C, D-272.)*
-12. **SR-D13 — ligne du journal des contrats** (session, relance 2 ; **en attente**) : texte à verser au § 8 de
+12. **SR-D13 — ligne du journal des contrats** (session, relance 2 ; **versée par la coordination le 2026-11-27, D-273, moment C**) : texte à verser au § 8 de
     `docs/CONTRACTS.md`, écrit au journal de la relance 2. Aucun schéma, aucune méthode, aucun export du noyau changé.
 13. **SR-D14 — cas « très longs blancs » dans le parcours e2e** (session, relance 2 ; **pour information**) : le fichier
     `tests/e2e/sondages-reunion.spec.ts` n'est pas attribué à la relance 2 ; la règle est prouvée par l'essai d'intégration sur
