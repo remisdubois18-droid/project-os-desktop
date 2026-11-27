@@ -100,13 +100,38 @@ describe('répartition prévue : lecture « année : montant »', () => {
   });
 
   it('illisible : année non numérique, montant négatif, année hors de la ligne, année répétée, entrée sans montant', () => {
-    for (const text of ['deux mille vingt-six : 8000', '2026 : -8000', '2026 : 8000 ; 2028 : 1000', '2026 : 8000 ; 2026 : 1000', '2026', '2026 : ', '2026 : 8000 €', '26 : 8000', '2026 : 8 00']) {
+    for (const text of ['deux mille vingt-six : 8000', '2026 : -8000', '2026 : 8000 ; 2028 : 1000', '2026 : 8000 ; 2026 : 1000', '2026', '2026 : ', '26 : 8000', '2026 : 8 00']) {
       expect(readPlannedSplit(text, Y2026_2027), text).toEqual({ unreadable: true });
     }
   });
 
-  it('ligne sans année connue : toute répartition est illisible (aucune année à vérifier)', () => {
-    expect(readPlannedSplit('2026 : 8000', lineSpan(null, null))).toEqual({ unreadable: true });
+  it('ligne sans date (réponse 23) : la répartition est lue, ses années viennent d’elle-même (1900 à 2199)', () => {
+    const noDate = lineSpan(null, null);
+    expect(readPlannedSplit('2026 : 6 000 ; 2027 : 4 000', noDate)).toEqual({ entries: [{ year: 2026, amount: 6000 }, { year: 2027, amount: 4000 }] });
+    expect(readPlannedSplit('1900 : 1 ; 2199 : 2', noDate)).toEqual({ entries: [{ year: 1900, amount: 1 }, { year: 2199, amount: 2 }] });
+    expect(readPlannedSplit('2026 : 1 ; 2026 : 2', noDate), 'année répétée').toEqual({ unreadable: true });
+    for (const text of ['1899 : 100', '2200 : 100', '0026 : 100']) expect(readPlannedSplit(text, noDate), text).toEqual({ unreadable: true });
+    // Fin sans date de début : toujours sans date ; la fin n'est pas retenue et ne borne pas les années.
+    expect(readPlannedSplit('2030 : 100', lineSpan(null, '2027-01-01'))).toEqual({ entries: [{ year: 2030, amount: 100 }] });
+  });
+
+  it('réponse 22 : le signe « € » en fin de montant est ignoré, avec ou sans espace (ordinaire, insécable, fine)', () => {
+    for (const text of ['2026 : 8 000 €', '2026 : 8000€', '2026 : 8000\u00a0€', '2026 : 8\u202f000\u202f€', '2026 : 8000\u2009€']) {
+      expect(readPlannedSplit(text, Y2026_2027), text).toEqual({ entries: [{ year: 2026, amount: 8000 }] });
+    }
+    expect(readPlannedSplit('2026 : 8 000,50 € ; 2027 : 1000', Y2026_2027)).toEqual({ entries: [{ year: 2026, amount: 8000.5 }, { year: 2027, amount: 1000 }] });
+  });
+
+  it('signe mal placé ou autre devise, et partie décimale de plus de deux chiffres : illisible', () => {
+    for (const text of ['2026 : € 8 000', '2026 : 8 000 €€', '2026 : €', '2026 : 8 000 EUR', '2026 : \u22128 000 €', '2026 : -8 000 €', '2026 : 8 000,505', '2026 : 0.125', '2026 : 8 €000', '2026 : 8000 € ; 2027 : € 1']) {
+      expect(readPlannedSplit(text, Y2026_2027), text).toEqual({ unreadable: true });
+    }
+  });
+
+  it('« 8.000 » et « 8,000 » : illisibles, jamais lus 8 € en silence (choix de la coordination) ; une ou deux décimales lues', () => {
+    expect(readPlannedSplit('2026 : 8.000', Y2026_2027)).toEqual({ unreadable: true });
+    expect(readPlannedSplit('2026 : 8,000', Y2026_2027)).toEqual({ unreadable: true });
+    expect(readPlannedSplit('2026 : 8,5 ; 2027 : 8.05', Y2026_2027)).toEqual({ entries: [{ year: 2026, amount: 8.5 }, { year: 2027, amount: 8.05 }] });
   });
 
   it('ligne d’une seule année : seule son année est lisible', () => {
@@ -155,9 +180,56 @@ describe('prévu par année et « Non réparti »', () => {
     expect(plannedByYear({ planned: 10000, tracked: true, split: undefined, span })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 });
   });
 
-  it('ligne d’une seule année : « Non réparti » sans objet (null)', () => {
-    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 10000', span: Y2026 })).toEqual({ plannedByYear: [{ year: 2026, amount: 10000 }], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 });
+  it('ligne d’une seule année entièrement répartie : « Non réparti » 0 (réponse 24)', () => {
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 10000', span: Y2026 })).toEqual({ plannedByYear: [{ year: 2026, amount: 10000 }], plannedUnallocated: 0, plannedSplitIssue: null, plannedSplitExcess: 0 });
   });
+
+  it('réponse 24 : ligne d’une seule année partiellement répartie — 2026 : 4 000 € et Non réparti : 6 000 €', () => {
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 4 000 €', span: Y2026 })).toEqual({ plannedByYear: [{ year: 2026, amount: 4000 }], plannedUnallocated: 6000, plannedSplitIssue: null, plannedSplitExcess: 0 });
+  });
+
+  it('ligne d’une seule année sans répartition, ou illisible : « Non réparti » sans objet (null), prévu dans son année', () => {
+    expect(plannedByYear({ planned: 10000, tracked: true, split: undefined, span: Y2026 })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2027 : 1', span: Y2026 })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: 'unreadable', plannedSplitExcess: 0 });
+  });
+
+  it('réponse 23 : ligne sans date de début, « 2026 : 6 000 ; 2027 : 4 000 » sur 10 000 € — lue ; reste en « Non réparti »', () => {
+    const noDate = lineSpan(null, null);
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 6 000 ; 2027 : 4 000', span: noDate })).toEqual({ plannedByYear: [{ year: 2026, amount: 6000 }, { year: 2027, amount: 4000 }], plannedUnallocated: 0, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 6 000', span: noDate })).toMatchObject({ plannedUnallocated: 4000, plannedSplitIssue: null });
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 6 000 ; 2027 : 5 000', span: noDate })).toMatchObject({ plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 1000 });
+  });
+
+  it('ligne sans date sans répartition, ou illisible : inchangée (« Sans année »), « Non réparti » null', () => {
+    const noDate = lineSpan(null, null);
+    expect(plannedByYear({ planned: 10000, tracked: true, split: undefined, span: noDate })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plannedByYear({ planned: 10000, tracked: true, split: '2026 : 8.000', span: noDate })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: 'unreadable', plannedSplitExcess: 0 });
+  });
+
+  it('prévu négatif sans répartition (plusieurs années) : « Non réparti » borné à 0 (m2 c)', () => {
+    expect(plannedByYear({ planned: -500, tracked: true, split: undefined, span: Y2026_2027 })).toEqual({ plannedByYear: [], plannedUnallocated: 0, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plannedByYear({ planned: -500, tracked: true, split: '2026 : 8.000', span: Y2026_2027 })).toEqual({ plannedByYear: [], plannedUnallocated: 0, plannedSplitIssue: 'unreadable', plannedSplitExcess: 0 });
+  });
+
+  it('égalité du prévu sur les neuf cas (R1.1, R1.4) : prévu = années + « Non réparti » (− écart si dépassée) ; sans « Non réparti », prévu dans son année ou « Sans année »', () => {
+    const noDate = lineSpan(null, null);
+    const cases: { span: typeof Y2026; split: string | undefined }[] = [];
+    for (const span of [Y2026_2027, Y2026, noDate]) for (const split of [undefined, '2026 : 8.000', '2026 : 3 000 €', '2026 : 9 000 ; 2027 : 2 000']) cases.push({ span, split: span === Y2026 && split?.includes('2027') ? '2026 : 12 000' : split });
+    for (const c of cases) {
+      const r = plannedByYear({ planned: 10000, tracked: true, split: c.split, span: c.span });
+      const years = r.plannedByYear.reduce((s, x) => s + x.amount, 0);
+      const rest = r.plannedUnallocated ?? 0;
+      const label = `${JSON.stringify(c.span)} ${c.split}`;
+      if (r.plannedUnallocated === null) {
+        // Sans « Non réparti » : rien n'est réparti, tout le prévu reste dans la rangée de la ligne (son année ou « Sans année »).
+        expect(years, label).toBe(0);
+      } else {
+        expect(years + rest - r.plannedSplitExcess, label).toBe(10000);
+        if (r.plannedSplitIssue === 'over_planned') expect(rest, label).toBe(0);
+      }
+    }
+  });
+
 
   it('type qui ne suit pas le prévu : rien', () => {
     expect(plannedByYear({ planned: null, tracked: false, split: '2026 : 8000', span: Y2026_2027 })).toEqual({ plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 });
@@ -233,6 +305,22 @@ describe('payé et commandé par année', () => {
 
   it('type qui ne suit pas une mesure : rien pour elle ; vide compté 0', () => {
     expect(realByYear({ span: Y2026, committed: null, actual: null, tracked: { committed: false, actual: true } })).toEqual({ committedByYear: [], actualByYear: [], datedOverLine: false });
+  });
+
+  it('payé et commandé saisis négatifs sans pièce (R1.5) : rangée de leur année (ou « année non connue ») au montant négatif, jamais `datedOverLine`', () => {
+    expect(realByYear({ span: Y2026, committed: -300, actual: -100, tracked: both })).toEqual({
+      committedByYear: [{ year: 2026, amount: -300 }],
+      actualByYear: [{ year: 2026, amount: -100 }],
+      datedOverLine: false,
+    });
+    expect(realByYear({ span: Y2026_2027, committed: -300, actual: null, tracked: both })).toEqual({ committedByYear: [{ year: null, amount: -300 }], actualByYear: [], datedOverLine: false });
+  });
+
+  it('avoir (facture de montant négatif, payée) : garde son signe dans le payé de son année (comportement gardé, R1.5)', () => {
+    expect(realByYear({ span: Y2026_2027, committed: null, actual: 800, tracked: both, sources: [invoice(1000, null, '2026-05-01'), invoice(-200, null, '2027-02-01')] }).actualByYear).toEqual([
+      { year: 2026, amount: 1000 },
+      { year: 2027, amount: -200 },
+    ]);
   });
 
   it('ligne sans année connue : réel non daté en « année non connue »', () => {
