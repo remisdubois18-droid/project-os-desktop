@@ -31,6 +31,8 @@ Une relecture adversariale de ton document avant de pousser est obligatoire (fui
 2026-10-27 — Lectures faites (fiche des assistants v14.2 en entier, contrats, moteur, registre des envois, écrans, serveur simulé, registre, procédure). Constats : la fiche est la v14.2 non approuvée (pas la v8) ; `ap-T3` est construite sur `claude/chantier-ap-assistants` (non livrée, non relue) ; le serveur simulé n'a pas de mode « recopie ».
 2026-10-27 — `docs/conception/AP_PLAN_TRANCHES_2026-10-27.md` écrit : lots Projet puis Administration, contrats, dépendance à CORR-UC34-ALERTES, relecture adversariale (par l'auteur), cinq questions au propriétaire.
 
+2026-11-27 — Annonce P-6 (BAO-16, lot C du nettoyage des textes, D-274, CH-244, branche `claude/bao-16-nettoyage-c`) : passage borné sur `src/backend/modules/providers/answer.ts`, fonction `plain` (l. 50-65) et un import seulement. Les contrôles sont lus dans `CONTROL_CHARS` (`src/core/domain/text.ts`) : C1 retirés, U+2028 et U+2029 deviennent `\n` ; marques de direction d'aujourd'hui gardées ; aucun autre signe retiré. Essai : `tests/unit/bao-16-reponse-controles.test.ts`. Rejeu `providers-*`, `c1-*`, `ap-*` et `providers-secret-confinement` verts.
+
 ## Demandes au coordinateur
 
 (aucune pour l'instant)
