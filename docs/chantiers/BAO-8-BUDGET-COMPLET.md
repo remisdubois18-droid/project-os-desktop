@@ -1818,6 +1818,15 @@ de paramètre de méthode nouveau. *(Orchestrateur, moment A, D-269.)*
   à décider par la coordination s'il faut le demander à BAO-16 ; (d) le guide 07 dit « Pas encore intégré ni vérifié sur le produit
   assemblé » : phrase à recaler au moment C, avec `docs/STATUS.md`. *(Session BAO-8, seconde moitié du portefeuille.)*
 
+- **BAO-8-PF2** (2026-11-27, réserves de 4b et du portefeuille, non bloquante) : (a) `tests/integration/acces-fuites-balayage-complet.test.ts`
+  (hors de mes fichiers, non touché) est **rouge le 2026-11-27** : il pose des réunions cachées datées `2026-11-2n` (l. 377) et
+  cherche ces dates dans toutes les réponses ; le jour même, la date du jour (horodatages de création) est prise pour une valeur
+  cachée (38 signalements, tous « 2026-11-27 », dès `projects.list`) — sans rapport avec cette partie ; à corriger par son titulaire
+  (dates hors du calendrier courant) ; (b) `IndicatorsPanel.tsx` : la fonction `render` de la cellule du budget va maintenant des
+  l. 246 à 267 (constante locale, quatre lignes de plus) ; (c) guide 07 : la phrase nouvelle dit « pas encore intégré ni vérifié
+  sur le produit assemblé » — à recaler au moment C, avec `docs/STATUS.md` ; (d) la colonne nouvelle n'est relue dans aucun PDF
+  (voir limites du journal) : à demander à BAO-16 si la coordination le veut. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+
 ## Questions au propriétaire
 
 1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
@@ -3549,6 +3558,113 @@ coordination : tout ce qui suit est vérifié **sur cette branche**, sous Linux.
     lecteur partiel est prouvé par l'API réelle, pas à l'écran) ; *(Session BAO-8, seconde moitié du portefeuille.)*
   - `docs/CONTRACTS.md`, `docs/STATUS.md` et le registre ne sont pas touchés : à la coordination (demande BAO-8-PF1). *(Session BAO-8, seconde moitié du portefeuille.)*
 - **Questions au propriétaire** : aucune question nouvelle. *(Session BAO-8, seconde moitié du portefeuille.)*
+
+### 2026-11-27 — session BAO-8, réserves de 4b et de la seconde moitié du portefeuille, colonne « Dépassement du payé » à l'export (D-271, réponse 25) : livrées sur `claude/bao-8-portefeuille`, pas intégrées
+
+**Départ** : tête de `claude/orch-sauvegarde` `2d750b532` (déjà dans la copie ; la branche distante était à `de97162d6`, pousses en
+avance rapide). Commits : `571989b40` (réserves de 4b), `d4c42c3e1` (portefeuille et export), puis ce journal et le guide. Rien n'est
+intégré ni vérifié sur le produit assemblé par la coordination : tout ce qui suit est vérifié **sur cette branche**, sous Linux. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+
+- **UC** : UC-18 (budget, non-fuite du droit des taux), UC-21 (portefeuille et son export) ; aucun UC clos. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Machine** : `node_modules` (320 entrées), Electron (`node_modules/electron/dist`), `build/one`, `build/access` et Bubblewrap
+  (`/usr/bin/bwrap`) présents au départ, préparés par le script de l'environnement. Clone superficiel, base `990da057` illisible
+  au départ ; lue après `git fetch --deepen=2000 origin claude/orch-sauvegarde` (`git cat-file -t 990da057` → `commit`). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Décision appliquée (confirmée)** : D-271, réponse 25, « Oui, une colonne de plus ». **Choix de la coordination appliqués tels
+  quels** (recalage de la consigne) : « — » quand la sorte est `null` ou absente, pour tous les comptes ; « Sans objet (…) » quand
+  l'indicateur du budget n'est pas disponible ; CH-171 inchangé (lecteur partiel : sorte `null`). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Fait, point par point** : *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - **1 (4b, m1, recalé R2.1)** — `tests/integration/bao8-ressources.test.ts`, essai voisin nouveau sur `world4b(8000)` (la liste
+    `WITHOUT` de l'essai à 18 000 € n'est pas touchée) : quatre comptes — Pia (lit « Matériel » et « Serveurs », avec
+    `resources.project`, sans le droit des taux), Noé (les mêmes lectures, ni l'un ni l'autre droit), Tom (les mêmes lectures,
+    `resources.setRate` sans `resources.project`) et Zoé (les deux droits, « Serveurs » seul, aucune ligne du budget). Les droits
+    de chacun sont d'abord relus par `access.myPermissions` (`resourcesReadable`, `ratesReadable`). Trois lectures (aucun taux ;
+    210 €/j → 7 680 € ; 355 €/j → 8 840 €) : pour Pia, Noé et Tom, trois réponses de `finance.budget` égales, trois classeurs
+    égaux, aucun refus inscrit, état `hidden`, et aucun de 19 060, 17 100, 15 000, 4 060, 2 100, 2 840, 1 680, 1 220, 1 060,
+    7 680, 8 840, 840, ni « Licences » ni « Recette » ; même `outlook.resources` pour les trois. Zoé : non calculé, puis 1 680 €
+    (budget complet 1 680 €), puis 2 840 € (budget complet 2 840 € = 0 € + 2 840 €), aucune alerte, jamais 8 840 ni 19 060 ; sa
+    troisième réponse et son classeur sont **égaux** à ceux de l'administrateur sur le projet vidé de ses lignes et de l'action
+    cachée. Vert sur le code d'aujourd'hui (aucun code du produit changé pour ce point). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - **2 (4b, m2, recalé R2.2 ; m3)** — `tests/unit-web/bao8-espace-depassements-ecran.test.ts` : l'assertion sous `if` devient
+    `expect(after).toBeDefined()` puis les deux attentes (état affirmé : l'historique gardé existe, mêmes clés, même objet pour
+    LB-3) ; `tests/unit-web/bao8-ressources-ecran.test.ts` : « , avec son rôle d’alerte » retiré du titre. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - **3 (4b, m4, D27 (a) ; CH-237)** — `src/backend/modules/access/service.ts` : deux commentaires de `budgetOfReadLines` réécrits
+    sur « la somme des coûts finaux estimés des lignes lues et le coût prévu des ressources » ; **commentaires seuls**, aucune
+    ligne de code, aucun droit, nombre de lignes du fichier inchangé (`git diff` : 3 lignes de commentaire retirées, 3 ajoutées). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - **4 (portefeuille, m1)** — `src/core/portfolio/indicators.ts` (CH-180) : la sorte facultative est testée par son nom
+    (`l.paidOverrun?.kind === 'paid_overrun_optional'`). **m2** (CH-169, R2.4) — `IndicatorsPanel.tsx`, fonction `render` de la
+    cellule du budget : une constante locale `mark` au lieu de quatre appels ; rendu inchangé (essai d'écran vert, non modifié).
+    **m4** — `tests/integration/bao8-portefeuille-marque.test.ts`, trois essais nouveaux, verts sur le code d'avant : ligne annulée
+    en dépassement non vu (deux sortes : sorte `null`, aucune alerte, totaux sans la ligne ; rouverte : la sorte revient) ;
+    lecteur de tout le projet par portée « projet » (lecture des éléments attribuée sur le projet : sorte et deux alertes, aucun
+    refus) ; lecteur partiel qui lit une ligne à cause obligatoire (budget de la ligne du portefeuille égal, sorte `null`, alertes vides). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - **5 (réponse 25 ; CH-224 élargi, recalé B2.1)** — `src/core/documents/portfolio-print.ts`, trois endroits et eux seuls : ligne
+    d'import de `paidOverrunAlertLabel` (`../finance/budget-export`, CH-12 : mêmes mots que l'écran, aucune recopie), une cellule
+    de plus dans `detailRow` après « Dépassement » (`cell(r.budget, …)` : libellé de la sorte, sinon « — »), « Dépassement du
+    payé » dans la liste des colonnes de « Détails par projet ». `tests/unit/bao-16-portefeuille-document.test.ts` : attente
+    **prolongée** (colonnes, « — » sans sorte, largeur de la rangée) et un essai nouveau (deux sortes, `null`, absente, « Sans
+    objet (…) »). Quatre essais d'export nouveaux dans `bao8-portefeuille-marque.test.ts`, par `documents.exportPortfolio`
+    (`.xlsx` relu) : place de la colonne ; facultative, obligatoire, vue ; titre piégé ; « Oui » et « — » ; lecteur partiel.
+    Guide 07 : une phrase dans « Exporter ou imprimer les indicateurs ». *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Rouge d'abord** (avant le code du point 5) : `bao8-portefeuille-marque.test.ts` : `Tests 4 failed | 16 passed (20)` — les
+  quatre essais d'export (« expected [ 'Budget payé', 'Dépassement', …(1) ] to deeply equal [ 'Dépassement', …(2) ] », « expected
+  undefined to be 'Dépassement à expliquer' », « expected [ 'Oui', undefined ] to deeply equal [ 'Oui', '—' ] », « expected
+  undefined to be 'Dépassement du commandé' ») ; `bao-16-portefeuille-document.test.ts` : `Tests 2 failed | 2 passed (4)`
+  (« expected [ 'Dépassement', 'Dernière activité' ] to deeply equal [ 'Dépassement', …(2) ] », « expected [ 'Non', '—' ] to
+  deeply equal [ 'Non', 'Dépassement à expliquer' ] »). Les essais des points 1, 2 et 4 (m4) portent sur un comportement déjà
+  en place : verts d'emblée, prouvés par les mutations. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Vert ensuite** : les six fichiers du portefeuille (`bao-16-portefeuille-document`, `bao8-portefeuille-marque` intégration et
+  écran, `portfolio-bench`, `coord-d268-relance3-portefeuille`, `bao-16-portefeuille`) : `Test Files 6 passed (6)`, `Tests 49
+  passed | 3 skipped (52)` ; les trois fichiers de 4b : `Test Files 3 passed (3)`, `Tests 57 passed (57)`. **Rejoués sans
+  modification, verts** : `tests/integration/bao-16-portefeuille.test.ts`, `tests/integration/coord-d268-relance3-portefeuille.test.ts`
+  (aucune attente à prolonger). Rejeu large (163 fichiers de `tests/unit`, `tests/unit-web`, `tests/integration` qui nomment le
+  portefeuille, plus `ui-sombre-clair-identique` et les fichiers de 4b) : `Test Files 1 failed | 164 passed | 1 skipped (166)`,
+  `Tests 1 failed | 1963 passed | 1 expected fail | 8 skipped (1973)`. **Le rouge** : `acces-fuites-balayage-complet.test.ts`,
+  38 signalements, tous la valeur « 2026-11-27 » (date du jour prise pour la date d'une réunion cachée, dès `projects.list`) :
+  essai lié à la date du jour, hors de mes fichiers, **non touché**, sans rapport apparent avec cette partie (**non rejoué sur
+  la base** : constat tiré du message et de la l. 377 de l'essai) — demande BAO-8-PF2 (a). La suite entière n'a **pas** été rejouée. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Mutations** (chacune posée seule, puis retirée ; `git status` propre après chacune) : *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - (p7) lecteur partiel sans le droit des taux qui reçoit l'alerte — `rateAccess()` de `resources/service.ts` rendu toujours
+    vrai : **tuée**, 1 rouge (« pia: expected … to deeply equal … », le coût de 1 680 € apparaît à la deuxième lecture) ;
+    variante, le module du budget n'écoute plus `resourcesReadable` : **tuée**, 1 rouge (« noe : aucun refus inscrit: expected 1
+    to be +0 ») ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - (p8) troisième sorte rendue comme facultative (m1 défait) : **équivalente**, comme le dit R2.3 — `Tests 40 passed | 3 skipped
+    (43)` ; aucune entrée publique ne fabrique une troisième sorte, aucun essai artificiel écrit ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - (p9) colonne avec le texte de la sorte (`paid_overrun…`) au lieu du libellé : **tuée**, 4 rouges (1 unitaire, 3 d'export) ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - (p10) sorte non remise à `null` par le filtre (ligne de CH-171 retirée) : **tuée**, 3 rouges, dont l'export sous le compte
+    du lecteur partiel par `documents.exportPortfolio`, classeur relu ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - (p11) ligne annulée comptée (`category !== 'cancelled'` retiré de `computeProjectRow`) : **tuée**, 1 rouge (« ligne annulée… »). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **E2e** (`node scripts/build.mjs` : « Build terminé », puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/bao-16-portefeuille.spec.ts tests/e2e/bao8-portefeuille-marque.spec.ts --trace off`) : `2 passed (18.3s)`, les deux
+  fichiers **non modifiés** (PDF réel et Excel de l'export produits avec la colonne de plus). *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Contrôles de fin** : `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « Verdict : aucun chevauchement trouvé ». *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Règle des fuites (D-267), ce qui est prouvé** : un lecteur partiel sans le droit des taux, sans `resources.project`, ou avec
+  le droit des taux sans `resources.project`, ne distingue pas « aucun taux », « sous l'enveloppe » et « au-delà » (réponses et
+  classeurs égaux, aucun refus) ; un compte aux deux droits qui ne lit aucune ligne lit le budget complet d'un projet sans ligne.
+  À l'export du portefeuille, le classeur d'un lecteur partiel est **égal** que la ligne qu'il ne lit pas dépasse sans être vue,
+  soit expliquée, dépasse davantage ou ne dépasse plus (deux sortes) ; il écrit « — » même pour sa ligne lue en dépassement, et
+  ne porte ni mot de la marque, ni « Licences », ni la cause, ni 6 500, ni 9 000 ; aucun `access.denied` inscrit en plus. Aucun
+  rôle, aucun droit, aucune entrée du catalogue changés. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Fichiers** : `tests/integration/bao8-ressources.test.ts`, `tests/unit-web/bao8-espace-depassements-ecran.test.ts`,
+  `tests/unit-web/bao8-ressources-ecran.test.ts`, `src/backend/modules/access/service.ts` (commentaires),
+  `src/core/portfolio/indicators.ts`, `src/renderer/features/portfolio/IndicatorsPanel.tsx`, `src/core/documents/portfolio-print.ts`,
+  `tests/unit/bao-16-portefeuille-document.test.ts`, `tests/integration/bao8-portefeuille-marque.test.ts`,
+  `docs/guide/07-portefeuille.md`, cette fiche (journal, demande BAO-8-PF2). Aucun fichier de la section des années (autre
+  session), ni contrat, ni registre, ni `docs/DECISIONS.md`, `docs/STATUS.md`, `docs/CONTRACTS.md`, `.github/`. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Propositions (cas non écrits, choix le plus prudent, dans les essais seulement)** : (a) l'essai du lecteur partiel retire
+  les noms de colonnes avant de chercher les mots de la marque (« Dépassement du payé » et « Budget commandé » sont des
+  en-têtes, les mêmes pour tous les comptes) ; (b) dans le motif des nombres interdits, « 840 » n'est pas cherché après un
+  point (millisecondes d'une heure), pour ne pas rendre l'essai dépendant de l'horloge. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Limites** : *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - la colonne nouvelle est relue dans le `.xlsx` (API réelle) et dans le document (essai unitaire : même `PrintDocument` pour le
+    PDF et le classeur) ; **aucun essai ne relit le texte d'un PDF** pour y trouver la colonne — l'e2e de BAO-16 produit un PDF
+    réel sans chercher ce mot ; largeur de la table à onze colonnes en A4 paysage non regardée à l'œil ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - le lecteur de tout le projet « par portée projet » passe l'essai, mais l'essai ne distingue pas la branche `entire` (l. 2376)
+    de `readsAllLiveItems` : les deux rendent la ligne inchangée ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - le tableau de bord ne montre toujours pas la marque (hors de cette partie) ; Windows non vérifié ; aucun e2e en équipe ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - `IndicatorsPanel.tsx` : le passage de m2 compte quatre lignes de plus (l. 246-267) — demande BAO-8-PF2 (b) ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
+  - prettier signale les six fichiers de code et d'essai vérifiés (non imposé par les contrôles demandés) : aucun reformatage fait. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+- **Demandes au coordinateur** : BAO-8-PF2 (plus haut). **Questions au propriétaire** : aucune question nouvelle. *(Session BAO-8, réserves de 4b et du portefeuille.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
