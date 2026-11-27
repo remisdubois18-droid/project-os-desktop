@@ -348,7 +348,7 @@ ouvert. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
 Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-droits-2026-11-27.md`. *(Session G-0.)*
 
-1. **Commit du contrat G0** par la coordination : texte exact au § 2.3 du document (deux différences `git apply`, trois fichiers
+1. **[Fait par la coordination le 2026-11-27 : contrat G0 appliqué tel quel, empreintes identiques, 168 essais verts]** **Commit du contrat G0** par la coordination : texte exact au § 2.3 du document (deux différences `git apply`, trois fichiers
    nouveaux), empreintes au § 2.5 ; une ligne au journal de `docs/CONTRACTS.md`. Fichiers : `src/core/contracts/api/access.ts`,
    `src/core/access/domains.ts` (nouveau), `src/backend/modules/access/index.ts`, `tests/unit/equipe-droits-g0-contrat.test.ts`,
    `tests/integration/equipe-droits-g0-indisponible.test.ts`. **`catalog.ts`, `modules/types.ts` et `tests/unit/access.test.ts` ne
