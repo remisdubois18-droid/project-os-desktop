@@ -449,6 +449,9 @@ signalée, jamais inventée). Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
 **Niveau (R6)** : niveau 1, Opus 5.5, effort moyen (écrit l. 17) pour les sources, les modèles et le guide ; **niveau 3 pour la partie
 `assertReadsEveryUsedItem`** (contrôle de lecture des étapes et des nombres, et valeurs des étapes retirées des écarts), écrite et
 relue au niveau 3. Branche proposée : `claude/bao-13-bilan-etapes`, depuis la tête intégrée après TB-3. *(Orchestrateur, moment A, D-274.)*
+**Lancement (2026-11-27)** : TB-3 intégré et poussé (`d919109d0`) ; la session recale au début chaque numéro de ligne cité ; partie
+`assertReadsEveryUsedItem` et totaux du budget (réponse 6) au niveau 3, tenus par **Opus 5.5 à effort élevé** (D-274, réponse 8).
+*(Orchestrateur, moment A, D-274.)*
 
 **Dépendances et chevauchements** : après BAO-14 étape 4 et TB-3 (même contrat) ; BAO-7 : aucun fichier commun ; `phases.ts`,
 `cockpit.ts` lus, jamais modifiés ; BAO-8 (`src/core/finance/**`, `src/core/portfolio/**`, `portfolio-print.ts`) : rien importé ;

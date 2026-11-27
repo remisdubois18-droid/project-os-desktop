@@ -2132,6 +2132,9 @@ Notes au tableau *(Orchestrateur, moment A, D-274.)* :
 
 ### Lot G — texte d'un panneau d'extension (après C et D ; niveau 3 ; CH-246)
 
+- **Lancement (2026-11-27)** : lots C et D intégrés et poussés (`d919109d0`) ; branche `claude/bao-16-nettoyage-g` ; niveau 3 tenu par
+  **Opus 5.5 à effort élevé** (D-274, réponse 8). *(Orchestrateur, moment A, D-274.)*
+
 - **Fichiers** : `src/core/extensions/panel.ts` l. 20-38 ; **B7** : `src/renderer/features/extensions/ExtensionPanels.tsx` l. 21-26
   (`safeName`) et `src/backend/modules/extensions/service.ts` l. 2389-2394 (`safeRunMessage`). N est clos, donc COORD.
   *(Orchestrateur, moment A, D-274.)*
