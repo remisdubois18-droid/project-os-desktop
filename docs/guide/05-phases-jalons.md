@@ -269,6 +269,21 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   supprimer un lien ; sinon les dates sont remises, la trace est gardée et la page le dit). Deux postes
   peuvent toutefois reporter la même demande avant de se synchroniser. Le bouton n’apparaît que si vous pouvez modifier
   les éléments et créer des liens dans le projet.
+- **Report au budget** : section **Report au budget** de la même page. Pour une demande **approuvée** dont l’impact sur
+  le coût est positif, **Aperçu du report au budget** montre, sans rien écrire ni lire le budget, une **ligne budgétaire
+  nouvelle** : titre « Changement <référence> : <titre de la demande> », **montant prévu = impact**, aucun autre montant
+  (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
+  Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
+  budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par l’onglet **Budget**
+  comme toute autre ligne. L’enveloppe et les autres lignes ne changent jamais. Une économie (impact négatif) ou un
+  impact nul est montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
+  et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
+  demande est refusé tant que la trace existe ; sans le droit de retirer un lien, **Annuler** met la ligne à la
+  corbeille, garde la trace et le dit. Le bouton n’apparaît que si vous pouvez créer des éléments et des liens dans le
+  projet ; si le budget de la méthode ne suit pas le prévu, la page dit « Le budget de la méthode ne suit pas le prévu :
+  rien à reporter. ».
+- **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
+  (« € » si le budget n’en règle pas) ; la phrase « sans devise pour l’instant » ci-dessus ne vaut plus.
 
 ## Clôturer, archiver, rouvrir
 
