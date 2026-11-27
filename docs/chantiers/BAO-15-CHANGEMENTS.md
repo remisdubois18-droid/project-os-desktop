@@ -335,6 +335,47 @@ l'aperçu (choix du type, devise) ; e2e `changements-report-budget.spec.ts`. Rej
 **Dépendances** : aucune ; maintenant, en même temps que 4c-2, les réserves du portefeuille et BAO-10 étape 4. Questions 1, 2, 6, 7 et
 demande 5 restent ouvertes avec leurs propositions appliquées. *(Orchestrateur, moment A, D-274.)*
 
+
+## Relance 1 de l'étape 4 : l'enveloppe monte aussi, lancement (moment A, ORCH)
+
+> **Décision du propriétaire (D-274, réponse 14, mot pour mot)** : à « Budget. Une demande de changement de +1 000 € est approuvée sur le
+> projet Alpha, dont l'enveloppe est de 10 000 €. On la reporte au budget : une ligne nouvelle de 1 000 € est créée. L'enveloppe doit-elle
+> aussi passer à 11 000 € ? » : « Oui, l'enveloppe monte aussi » (option décrite : « Le report ajoute la ligne et relève l'enveloppe du même
+> montant, en une seule action, annulable. »). La question 2 (n° 87) est close. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** : écritures déjà contrôlées (`items.create`, `links.create`, `projects.update`) ; aucun droit, aucune
+  méthode, aucun contrat nouveau ; relecture de niveau 3 au moment C (lecture d'un champ du projet et règle des fuites). Branche
+  `claude/bao-15-changements`. **UC** : UC-19, UC-18. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Report** (demande approuvée, impact positif) : en plus de la ligne nouvelle (étape 4 inchangée), l'**enveloppe** du projet
+   (`modules.finance.budget.envelopeField`, champ `number` de la fiche du projet, `src/core/finance/config.ts` l. 48 et 111-116) est relevée
+   du même montant par `projects.update` (champ seul, avec `rev`) : 10 000 € → 11 000 €. L'aperçu le dit avant : « Enveloppe : 10 000 € →
+   11 000 € ». Le message après : « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € ».
+2. **Cas prudents (choix de la coordination)** : budget sans `envelopeField` : la ligne seule, et l'aperçu dit « Pas d'enveloppe dans la
+   méthode : seule la ligne est créée. » ; champ vide : la ligne seule, « Enveloppe non saisie : rien à relever. » (jamais 0 + impact) ;
+   compte sans `projects.update` sur le projet (décision à blanc, sans trace) : la ligne seule, « L'enveloppe n'est pas relevée : votre compte
+   ne peut pas modifier la fiche du projet. » ; projet clos ou copie : comme aujourd'hui (rien).
+3. **« Annuler »** (une seule action, comme le report) : retire la ligne (corbeille) et le lien comme à l'étape 4, **et** remet l'enveloppe
+   à sa valeur d'avant **seulement si** elle vaut encore la valeur relevée (même `rev`, ou même valeur relue) ; sinon elle n'est pas touchée
+   et le message le dit (« L'enveloppe a changé depuis le report : elle n'est pas remise. »). Si une écriture échoue en cours, ce qui a été
+   fait est dit et « Annuler » reste offert pour la partie écrite (même règle que l'étape 3 du lissage, BAO-26).
+4. **Règle des fuites (D-267)** : l'aperçu lit la demande, la méthode et la **seule valeur du champ d'enveloppe** par `projects.get` (que le
+   compte lit déjà) ; il ne lit toujours pas le budget (lignes, totaux) ; aucun refus inscrit.
+5. **Guide 05** (ajouts à la fin de votre sous-section « ### Impacts, report et dates réelles ») : l'enveloppe monte avec le report ;
+   les trois cas du point 2 ; l'annulation.
+
+**Fichiers** : ceux de l'étape 4 (`src/core/changes/**`, `src/renderer/features/changes/**`, essais `changements-*`, guide 05 dans votre
+sous-section), cette fiche ; imports en lecture : `resolveFinanceConfig`, `budgetCurrencyOf`, `formatAmount`, `decisionFor`. Jamais
+`src/core/finance/**`, `src/backend/**`, les contrats. **Essai `changements-config.test.ts`** : si l'aide qui lit `envelopeField` doit
+importer `resolveFinanceConfig` hors des fichiers déjà nommés, l'attente est resserrée (pas retirée), comme à l'étape 4. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : intégration `changements-report-budget.test.ts` prolongé : enveloppe 10 000, impact 1 000 → 11 000 et la
+ligne ; « Annuler » → ligne en corbeille, lien retiré, enveloppe 10 000 ; enveloppe changée entre-temps à 12 000 → « Annuler » ne la touche
+pas, message dit ; sans `envelopeField`, champ vide, compte sans `projects.update` : ligne seule, phrase dite, aucun refus inscrit ; e2e
+`changements-report-budget.spec.ts` prolongé. **Mutations** : (e1) enveloppe relevée sans le droit ; (e2) champ vide pris pour 0 ; (e3)
+« Annuler » qui écrase une enveloppe changée ; (e4) enveloppe relevée pour un impact négatif ; (e5) aperçu qui lit le budget. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 1. **CH-12, règle « approuvée » (zone COORD)** : la copie privée `approvedChanges` de
