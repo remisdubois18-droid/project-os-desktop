@@ -13,7 +13,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { buildRenderModel, listItems, type DataContext } from '../../src/core/documents/sources';
 import { resolveQualityConfig } from '../../src/core/quality';
-import { campaignRestriction, PV_LIBRARY_KEY, pvTemplateChoice, signatairesWarning } from '../../src/core/quality/proces-verbal';
+import { campaignRestriction, PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice, signatairesWarning } from '../../src/core/quality/proces-verbal';
 import { BLOC_RECETTE, methodeRecette } from '../fixtures/bao14/methode';
 import { item } from '../fixtures/bao14/items';
 
@@ -138,5 +138,19 @@ describe('modèle proposé et avertissement « signataires »', () => {
     expect(signatairesWarning(d, 'document', b('doc.fields.sign_texte'))).toMatch(/personne/);
     expect(signatairesWarning(d, 'document', b('generation.author'))).toMatch(/personne/);
     expect(signatairesWarning(d, 'document', [])).toBeNull();
+  });
+});
+
+describe('pvDialogProps : de quoi ouvrir la fenêtre depuis une campagne', () => {
+  it('modèle proposé, restriction de la campagne, phrase, avertissement du modèle proposé ; aucune valeur de formulaire', () => {
+    const templates = [{ id: 'pv', originRef: `${PV_LIBRARY_KEY} v1`, typeKey: 'document', publishedVersion: 1 }];
+    const bindings: Binding[] = [{ slot: 'signataires', kind: 'scalar', source: 'generation.author', label: 'x' }];
+    const props = pvDialogProps({ def, config, items: ITEMS, campaign: C1, templates, docTypes: ['document'], bindings });
+    expect(props.templateId).toBe('pv');
+    expect(props.restrictLists).toEqual(campaignRestriction(def, config, ITEMS, 'c1'));
+    expect(props.restrictNotes[0]).toBe('Listes limitées à la campagne « CP-1 — Titre c1 ».');
+    expect(props.restrictNotes[1]).toMatch(/personne/);
+    expect(Object.keys(props).sort()).toEqual(['restrictLists', 'restrictNotes', 'templateId']);
+    expect(pvDialogProps({ def, config, items: ITEMS, campaign: C1, templates: [], docTypes: ['document'], bindings: null })).toMatchObject({ templateId: null, restrictNotes: ['Listes limitées à la campagne « CP-1 — Titre c1 ».'] });
   });
 });
