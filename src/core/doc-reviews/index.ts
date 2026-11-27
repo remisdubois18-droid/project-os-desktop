@@ -252,10 +252,10 @@ export function visaLine(v: VisaLineInput): string {
 
 /** Fait d'un événement du circuit, pour son résumé. */
 export type ReviewEventFacts =
-  | { action: 'opened'; version: number; reviewers: number; dueOn: string | null }
-  | { action: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null }
-  | { action: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null }
-  | { action: 'closed' | 'withdrawn'; version: number };
+  | { kind: 'opened'; version: number; reviewers: number; dueOn: string | null }
+  | { kind: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null }
+  | { kind: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null }
+  | { kind: 'closed' | 'withdrawn'; version: number };
 
 /**
  * Résumé en français d'un événement du circuit (`data.summary`) : la ligne que montre l'historique de la fiche de l'élément, sans
@@ -264,7 +264,7 @@ export type ReviewEventFacts =
  */
 export function reviewEventSummary(e: ReviewEventFacts): string {
   const on = `(version ${e.version})`;
-  switch (e.action) {
+  switch (e.kind) {
     case 'opened':
       return `Circuit de visa ouvert sur la version ${e.version} : ${plural(e.reviewers, 'relecteur', 'relecteurs')}${e.dueOn ? `, visas souhaités pour le ${e.dueOn.split('-').reverse().join('/')}` : ''}`;
     case 'visaGiven':
