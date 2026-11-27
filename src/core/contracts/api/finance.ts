@@ -248,6 +248,13 @@ export interface BudgetLinkedAmounts {
   paidUnknownCount?: number;
   /** D-274 : explication du raccord écrite par le module des achats (nombres et libellés de champs seulement, jamais un titre ni une référence). */
   explanation?: string;
+  /**
+   * D-274, 4c-3 : écart entre le montant saisi de la ligne et les pièces liées, saisi − pièces : `committed` = commandé saisi − commandé
+   * selon les pièces ; `paid` = payé saisi − payé selon les pièces. Chaque part vaut `null` en cas d'égalité ou si elle n'est pas connue
+   * (mesure non suivie par le type ; pour `paid`, au moins une facture liée d'un type sans date de paiement). Montré à côté de la ligne ;
+   * n'entre dans aucun total ; **jamais d'alerte du projet** (réponse 5 du propriétaire, D-274 : « Écart sur la ligne seulement »).
+   */
+  gap?: { committed: number | null; paid: number | null };
   sources: BudgetLinkedSource[];
 }
 
