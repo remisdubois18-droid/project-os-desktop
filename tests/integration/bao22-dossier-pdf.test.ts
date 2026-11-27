@@ -293,3 +293,23 @@ describe('droits', () => {
     expect(printer.calls).toHaveLength(0);
   });
 });
+
+describe('export anonymisé', () => {
+  it('un dossier qui cite un autre compte : son nom et ses colonnes de nom reçoivent un pseudonyme', async () => {
+    const status = await app.call('access.enableTeam', { confirm: true });
+    const other = await app.call('access.createAccount', { name: 'Bernadette' });
+    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
+    await app.call('access.assign', { accountId: other.id, roleId: admin.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: other.id });
+    await create({ ...DOSSIER, recommendation: 'Bernadette porte la recommandation.' }, 'Dossier de Bernadette');
+    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
+    const dest = join(env.root, 'anonyme.json');
+    await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
+    const raw = readFileSync(dest, 'utf8');
+    const table = (JSON.parse(raw).tables as { name: string; rows: Record<string, string>[] }[]).find((t) => t.name === 'analyses')!;
+    expect(table.rows).toHaveLength(1);
+    for (const col of ['created_by', 'updated_by']) expect(table.rows[0]![col]).toMatch(/^Personne \d+$/);
+    expect(String(table.rows[0]!.data)).toContain('porte la recommandation.');
+    expect(raw).not.toContain('Bernadette');
+  });
+});
