@@ -31,6 +31,8 @@ export type TeamAccounts = readonly { id: string; name: string }[] | null;
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste : rouvrez la liste et recommencez.';
 const NOT_TEAM = 'Lier une personne à un compte demande un espace en équipe.';
 const UNKNOWN_ACCOUNT = 'Ce compte n’est pas un compte actif de l’équipe.';
+/** EQUIPE-DROITS 5a (D-274, réponse 10) : texte du refus du lien à soi, repris mot pour mot par l'écran (`SELF_LINK_NOTE`). */
+const SELF_LINK = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
 const twoAccounts = (a: string, b: string) => `« ${a} » et « ${b} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`;
 
 export class PeopleService {
@@ -128,6 +130,12 @@ export class PeopleService {
    *   signé) : `confirmed` exigé, sinon rien n'est écrit ; refusé si l'ancien nom est lui-même celui d'un autre compte.
    * - Délier : le lien seul ; avec `restoreName` (une autre écriture de la personne), la personne reprend ce nom, cette écriture cesse
    *   d'être un alias et le nom quitté n'en devient pas un — ce qu'un lien avait fait est défait.
+   * - **Pas soi-même** (EQUIPE-DROITS 5a ; D-274, réponse 10 du propriétaire) : en équipe, relier une personne **au compte de l'acteur**
+   *   est refusé, quel que soit son droit (Administrateur compris) — un autre chef de projet ou l'Administrateur le fait. Refus `FORBIDDEN`,
+   *   un seul texte, rien d'écrit, posé après la vérification du compte et avant toute autre règle (« déjà lié », noms, confirmation) :
+   *   il ne dit rien de la personne ni des autres comptes (règle des fuites, D-267). Délier (`accountId: null`) reste permis. Les autres
+   *   chemins vers un lien au compte de l'acteur n'atteignent qu'une personne neuve (`add`, et `merge` qui crée la personne gardée : les
+   *   temps de la personne absorbée ne la suivent pas, garde `ownPerson`) ; `rename`, `unmerge`, `remove` et les refus mémorisés ne lient jamais.
    */
   setAccount(id: string, accountId: string | null, accounts: TeamAccounts, opts: { confirmed?: boolean; restoreName?: string | null } = {}): PeopleState {
     return this.s.tx(() => {
@@ -152,6 +160,7 @@ export class PeopleService {
       if (accounts === null) throw new PosError('VALIDATION', NOT_TEAM);
       const account = accounts.find((a) => a.id === accountId);
       if (!account) throw new PosError('VALIDATION', UNKNOWN_ACCOUNT);
+      if (accountId === this.s.actor.id) throw new PosError('FORBIDDEN', SELF_LINK);
       const other = state.people.find((p) => p.accountId === accountId && p.id !== id);
       if (other) throw new PosError('VALIDATION', `Ce compte est déjà lié à « ${other.name} ».`);
       const accountName = normalizeName(account.name);
