@@ -74,7 +74,8 @@ d’avancement de chaque projet affiché (symbole et mot : « ☀ Bon », « ⛅
 du point) ; un clic ouvre les points d’avancement du projet (voir le [chapitre 4](04-projets-vues.md)). La météo est
 posée par une personne lors d’un point, jamais calculée par le logiciel : un projet sans point montre « — », comme un
 projet dont votre compte ne lit pas la météo (rien n’en est dit de plus). La colonne suit la recherche et les filtres ;
-au-delà des 2 000 premiers projets affichés, la météo n’est pas lue et une phrase le dit. **Exporter…** ne reprend pas
+au-delà des 2 000 premiers projets affichés (la borne d’une lecture de la météo, `REPORT_PROJECTS_MAX` dans le logiciel),
+la météo n’est pas lue et une phrase le dit. **Exporter…** ne reprend pas
 encore cette colonne (ni dans le PDF ni dans le classeur).
 
 ## Dépendances entre projets
