@@ -161,3 +161,5 @@ Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on lais
 ## Journal
 
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274) depuis le brouillon relu au niveau 3 (version 3). *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **lancement** : BAO-22 étape 3 intégrée dans `integ-d274a` (`49a000aa5`, relue « conforme avec réserves », vérification
+  complète à suivre) ; aucune session BAO-22 ouverte ; CH-257 et CH-258 tenus ; branche `claude/analyses-dessin` depuis `claude/orch-sauvegarde`. *(Orchestrateur, moment A, D-274.)*

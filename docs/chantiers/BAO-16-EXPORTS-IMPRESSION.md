@@ -1952,6 +1952,9 @@ Notes au tableau *(Orchestrateur, moment A, D-274.)* :
 
 ### Lot C — réponse d'un assistant : famille des contrôles seulement (après le lot 0 ; niveau 2 ; CH-244)
 
+- **Lancement (2026-11-27)** : lot 0 intégré (`integ-d274a`, `49a000aa5`) ; branche `claude/bao-16-nettoyage-c` (lots C et D en parallèle,
+  chacun sur sa branche). *(Orchestrateur, moment A, D-274.)*
+
 - **Fichier** : `src/backend/modules/providers/answer.ts` l. 49-52 seulement. Annonce P-6 au journal de la fiche AP (actif,
   `providers/**` « seulement les fichiers des tranches »). *(Orchestrateur, moment A, D-274.)*
 - **Attendu (Q1)** : la partie « contrôles » de `plain` est lue dans `CONTROL_CHARS`. Les sauts `\r\n?` deviennent `\n` (comme
@@ -1962,6 +1965,8 @@ Notes au tableau *(Orchestrateur, moment A, D-274.)* :
   fois « comportement d'aujourd'hui » et « ne retire plus les marques de direction ». **Lecture d'ORCH par défaut** : le retrait
   d'aujourd'hui est gardé, réécrit en `\uXXXX` (B1), et nommé dans un commentaire comme exception admise à CH-12 pour un texte long.
   Si la coordination veut cesser ce retrait, c'est un changement visible, qu'il faut alors écrire ici. *(Orchestrateur, moment A, D-274.)*
+- **Tranché par la coordination (2026-11-27, au lancement)** : la lecture par défaut est appliquée ; le retrait des marques de direction
+  d'aujourd'hui est gardé (aucun changement visible). *(Orchestrateur, moment A, D-274.)*
 - **Ce qui change pour la personne** : un contrôle C1 (U+0080 à U+009F) glissé par un assistant est retiré ; U+2028 et U+2029
   deviennent un saut de ligne. Rien d'autre. Le masquage (`masked.restore`) est inchangé. *(Orchestrateur, moment A, D-274.)*
 - **Essais** (rouges d'abord, `it.each`) : « A » U+0085 « B » donne « AB » ; « A » U+2028 « B » donne « A\nB » ; « a » U+00AD « b »
@@ -1970,6 +1975,9 @@ Notes au tableau *(Orchestrateur, moment A, D-274.)* :
   `ap-*` (unité), `providers-secret-confinement`. *(Orchestrateur, moment A, D-274.)*
 
 ### Lot D — nom d'une sauvegarde programmée (après le lot 0, en parallèle de C ; niveau 3 ; CH-245)
+
+- **Lancement (2026-11-27)** : branche `claude/bao-16-nettoyage-d` ; niveau 3 signalé au propriétaire. Aucune session en cours ne touche
+  `backup/schedule.ts` (EQUIPE-DROITS 1a touche `backup/audit.ts`, 3a l'écran des sauvegardes : autres fichiers). *(Orchestrateur, moment A, D-274.)*
 
 - **Motif du niveau 3 (R10)** : sauvegarde, et sécurité. Ce nom de fichier est le rempart contre un nom trompeur : l'exemple du
   commentaire l. 182-185 est U+202E, qui fait afficher « …exe.png » pour un fichier qui finit par « gnp.exe ». Grille D-234 :

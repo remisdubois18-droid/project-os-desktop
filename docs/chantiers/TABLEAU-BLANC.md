@@ -758,7 +758,7 @@ TB-D10 accordée comme condition d'entrée de TB-3. Cette relance la remplit ; *
 
 ## TB-3, lancement (moment A, ORCH)
 
-> **Recalage à faire au lancement (coordination)** : section écrite sur `b379be875` avec la relance 2 lue par `git show` ; la relance 2 est intégrée depuis (vague D-273) et `src/core/diagrams/whiteboard-svg.ts` a reçu 30 lignes : les numéros de ce fichier sont à recaler au lancement, après l'intégration de BAO-14 étape 4 (rang de TB-3 au contrat des documents). *(Orchestrateur, moment A, D-274.)*
+> **Recalage à faire au lancement (coordination)** : section écrite sur `b379be875` avec la relance 2 lue par `git show` ; la relance 2 est intégrée depuis (vague D-273) et `src/core/diagrams/whiteboard-svg.ts` a reçu 30 lignes : les numéros de ce fichier sont à recaler au lancement, après l'intégration de BAO-14 étape 4 (rang de TB-3 au contrat des documents). **Au lancement (2026-11-27)** : BAO-14 étape 4 est intégrée dans `integ-d274a` (`49a000aa5`) ; la session recale elle-même, au début, chaque numéro de ligne cité sur sa tête de départ et écrit au journal ceux qui ont bougé ; TB-3 tient le contrat des documents jusqu'à son moment C (BAO-14 garde ses fichiers de `src/core/quality/**`, sans toucher au contrat). *(Orchestrateur, moment A, D-274.)*
 
 Préparée par la coordination (CTRL-5, moment A), relue de façon indépendante au niveau 3 (« prête avec corrections »,
 corrigée). Arbre lu : `b379be875`, et `9f394e6b7` pour la relance 2 ; numéros de ligne **à relire sur la base de la session**.
