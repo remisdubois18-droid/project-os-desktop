@@ -46,6 +46,7 @@ import { changesModule } from './changes';
 import { agileModule } from './agile';
 import { activityModule } from './activity';
 import { analysesModule } from './analyses';
+import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
 import { resourcesModule } from './resources';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée par l'espace et par le projet.
@@ -96,6 +97,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   agileModule,
   activityModule,
   analysesModule,
+  docReviewsModule,
   techLogModule,
   timesheetsModule,
   resourcesModule,
