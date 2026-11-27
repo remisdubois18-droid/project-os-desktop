@@ -39,7 +39,22 @@ export interface ProjectContext {
    * (procès-verbal d'une campagne de recette). Absent tant que la page projet ne le rend pas : l'appelant cache alors son bouton.
    * Aucun droit n'est décidé ici : la fenêtre et le serveur gardent leurs contrôles (`documents.generate`).
    */
-  generateDocument?(p: { templateId?: string | null; restrictLists: { typeKey: string; itemIds: string[] }[]; restrictNotes: string[] }): void;
+  generateDocument?(p: GenerateDocumentRequest): void;
+}
+
+/** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
+export interface GenerateDocumentRequest {
+  templateId?: string | null;
+  restrictLists: { typeKey: string; itemIds: string[] }[];
+  restrictNotes: string[];
+}
+
+/**
+ * D-274 (demande 5 de BAO-14) : fenêtre de génération fournie par un module (celui des documents) et rendue par la page projet quand un
+ * onglet appelle `ProjectContext.generateDocument`. Un seul fournisseur ; sans lui, `generateDocument` est absent. Aucun droit décidé ici.
+ */
+export interface DocumentGenerator {
+  render(ctx: ProjectContext, request: GenerateDocumentRequest, close: () => void): ReactNode;
 }
 
 /**
@@ -228,6 +243,8 @@ export interface FeatureModule {
   moduleBanners?: ModuleBanner[];
   /** Actions sur l'accueil sans espace ouvert (« Rejoindre une équipe », chantier P ; pré-câblage P-2, NOUVEAU-V7-04). */
   welcomeActions?: WelcomeAction[];
+  /** D-274 : fenêtre de génération d'un document ouverte par `ProjectContext.generateDocument` (un seul module la fournit). */
+  documentGenerator?: DocumentGenerator;
 }
 
 /**
