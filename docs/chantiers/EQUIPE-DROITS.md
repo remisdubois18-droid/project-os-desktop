@@ -338,6 +338,77 @@ permis ; personne gardée créée sous le nom du compte de Marc : refusé ; post
 laissé ouvert ; (f4) refus placé après une écriture ; (f5) filtre de l'écran retiré. Chacune tuée. Rejouer `res-pers*`, `bao4-*`,
 `cal-personnes*`, `equipe-droits-5a-*`. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture indépendante du moment A (niveau 3 tenu par Opus 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. Remplacer « `merge`, l. 206-250) » par « `merge`, l. 206-246) ».
+
+2. Remplacer « (`kept.accountId === this.s.actor.id`) **ou le serait** (personne gardée créée sous le nom du compte de l'acteur et liée à lui, l. 226-231). Le refus vient **après** les refus d'aujourd'hui (`planMerge`, deux comptes) et **avant toute écriture** »
+   par « **ou le serait** (créée sous le nom du compte de l'acteur et liée à lui : `linked`, l. 230, bloc `if (plan.create)` l. 227-233). Le prédicat est celui de `ownPerson` (l. 240) : le lien réel `keptLink`, jamais `keptAccountId` (l. 213), qui compte aussi un compte du même nom lié à une autre personne (essai 8 (c)). Le lien à venir est calculé une seule fois, avant l'`INSERT` (l. 231) et le `DELETE` (l. 234), puis réemployé par le bloc de création. Le refus vient juste après le refus des deux comptes (l. 216-223), donc après `planMerge` (l. 209-210), et avant toute écriture ».
+   - Raison : `kept` vaut `null` quand la personne gardée est créée (l. 211), et `keptAccountId` refuserait à tort les cas 8 (c) et « détour ».
+
+3. Point 2, remplacer tout le texte par :
+   « **Tous les chemins** vers une fusion :
+   - À l'écran, une seule fenêtre appelle `people.merge` (`merge-dialog.tsx` l. 48). Elle s'ouvre depuis trois endroits : les propositions de la liste (`PeopleList.tsx` l. 380-392), la fusion libre (l. 394-410) et les propositions au-dessus de la charge (`merge.tsx`, `MergeProposalsBlock`, l. 60-72).
+   - Aucune acceptation de proposition côté serveur : les propositions sont calculées à l'écran (`mergeProposals`, `src/core/people`).
+   - Aucun rejeu : `people.merge` est propre au poste (`sync/recovery-fields.ts` l. 579 ; `people/index.ts` l. 5-8 et 45, `uncapturedMethods: ['people.*']` ; essai existant `bao4-deux-postes.test.ts` l. 148-176).
+   - Constat au journal pour chaque chemin, avec ces références ; essai pour l'écran.
+   - Limite à écrire : quand la liste sera partagée entre postes, la garde sera à revoir à la réception. »
+   - Raison : « comme en 5a » est faux, 5a ne traite pas le rejeu (fiche l. 263-291) ; et aucune fusion n'est « reçue d'un autre poste ».
+
+4. Remplacer « La garde `ownPerson` (l. 240) reste (fusions déjà faites) ; son commentaire est mis à jour. »
+   par « La garde `ownPerson` (l. 240-243) reste, en défense pour le cas où la règle 5b, réversible, serait levée. En équipe, elle n'est plus atteinte, puisque la fusion est refusée avant : son commentaire le dit. Elle ne change rien aux fusions faites avant 5b (alias déjà posé, limite écrite ; « Défaire la fusion » reste possible). La mutation s4 de 5a devient équivalente en équipe : le dire au journal. »
+   - Raison : la garde ne s'exécute qu'au moment de la fusion, elle n'agit donc pas sur les « fusions déjà faites ».
+
+5. Point 4, remplacer tout le texte par :
+   « Écran, **dans `MergeDialog` seulement** (les trois entrées l'ouvrent) :
+   - En équipe, si l'une des deux écritures est la personne du compte courant, ou le deviendrait, « Fusionner » est désactivé et la phrase du point 1 est dite. L'autre sens est déjà refusé par le serveur : une personne liée ne s'absorbe pas (`planMerge` l. 273), le nom d'un compte non plus (`service.ts` l. 216).
+   - « Ce sont deux personnes différentes » et « Ne rien fusionner » restent.
+   - La phrase est une constante de `people-messages.ts`, égale mot pour mot au texte du serveur (essai, comme `SELF_LINK_NOTE`).
+   - `PeopleList` passe le compte courant et les comptes, déjà lus l. 273-274, sans lecture nouvelle ; `MergeProposalsBlock` lit `access.status` une fois.
+   - Guide `docs/guide/06-risques-budget.md`, section « Personnes : liste, choix et fusion confirmée » (l. 527) : réécrire la puce l. 590-594 (« rien ne suit quand la personne gardée est celle de votre propre compte », devenue fausse) et ajouter une phrase après celle de 5a (l. 605-607). »
+   - Raison : la section « Temps passés » n'est pas la bonne. Masquer seulement un choix présélectionnerait un sens que le serveur refuse avec un autre texte.
+
+6. CH-12, ajouter au point 1 :
+   « Le prédicat « la personne gardée est ou deviendrait celle de ce compte » est **une seule fonction pure** dans `src/core/people/index.ts`, à côté de `planMerge`. `merge` et `MergeDialog` l'appellent tous les deux ; l'écran ne recopie pas la règle de la l. 230. »
+   - Ajouter « `src/core/people/index.ts` (cette fonction seulement) » aux Fichiers et à CH-272 (zone RES-PERS2 close, CH-126).
+   - À défaut : l'écran ne traite que `accountId === currentAccount`, et le cas « le devient » est laissé au message du serveur (limite écrite).
+
+7. Remplacer « guide 06 (une phrase) » par « `docs/guide/06-risques-budget.md`, section « Personnes : liste, choix et fusion confirmée » seulement (l. 590-594 et 605-607 ; fichier commun à BAO-8 et BAO-4, à inscrire à CH-272) ».
+
+8. Après « essais 8 (a) et 8 (b) seulement (fichier de BAO-4, passage CH-272) », ajouter :
+   « ; `tests/integration/equipe-droits-5a-pas-soi.test.ts`, essais l. 227 et l. 253 : la fusion vers la personne de Marc, liée ou créée liée, réussissait ; elle est désormais refusée. « Le détour » (l. 266) et les autres essais de ce fichier ne changent pas.
+   Gardes à laisser vertes sans les modifier (fichiers RES-PERS2) :
+   - `tests/unit-web/res-pers2-ecran.test.ts` l. 140-145 : texte exact `<MergeDialog names={open.names} listed={known} known={known} refusable onDone={done}`, donc un prop nouveau va après `onDone={done}`.
+   - Faux de `useQuery` qui alternent liste puis `access.status` (`res-pers2-ecran.test.ts` l. 28-33, `equipe-droits-5a-ecran.test.ts` l. 17-24) : aucun `useQuery` nouveau dans `PeopleList`.
+   - `tests/unit-web/res-pers-relance1.test.ts` l. 20-23 et 67-68.
+   S'il faut en changer une : demande à la coordination. »
+
+9. Remplacer « Marc (Contributeur de Beta, personne « Marc » liée à son compte) »
+   par « Marc (Responsable d'Alpha, ce qui lui donne `people.merge`, et Contributeur de Beta ; personne « Marc » liée à son compte ; sans 5b, la même fusion est permise et `canReestimate` passe à vrai, ce qui rend l'essai rouge d'abord) ».
+   - Raison : le Contributeur n'a pas `people.merge` (`catalog.ts` l. 1272, « Pas le Contributeur », et l. 1282). Le refus viendrait du droit, avec un `access.denied` : l'essai passerait sans le code et ne tuerait pas f1.
+
+10. Dans les essais, après « Paul la fait : permis ; », ajouter :
+    « l'administrateur, dont la personne « Admin » est liée à son compte, fusionne « Claire » dans « Admin » : refusé (tue f2) ; personne gardée créée sous le nom du compte de Marc alors que ce compte est déjà lié à une autre personne : permis (8 (c)) ; Marc fusionne « Claire » dans sa personne « Marc » déliée : permis (détour de 5a) ; Marc fusionne « Paul » (nom d'un compte) dans « Marc » : refus des deux comptes (`VALIDATION`), pas celui de 5b ; ».
+    - Raison : aucun essai listé ne tue f2, et aucun ne protège contre un refus trop large.
+
+11. Remplacer « (f4) refus placé après une écriture »
+    par « (f4) garde placée avant le refus des deux comptes ; (f6) `keptAccountId` à la place du lien réel ».
+    - Raison : f4 telle qu'écrite est équivalente. La fusion tourne dans `this.s.tx` (l. 207) : un refus après une écriture annule tout, et « rien d'écrit » reste vrai. L'ordre se vérifie par lecture du code.
+
+12. Remplacer « Rejouer `res-pers*`, `bao4-*`, `cal-personnes*`, `equipe-droits-5a-*`. »
+    par « Rejouer `res-pers*` (intégration et `unit-web`), `bao4-*`, `cal-personnes*`, `equipe-droits-5a-*` (dont `equipe-droits-5a-ecran`), et les essais du guide `bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement` (comme en 5a). »
+
+13. Hors de la section, deux ajouts de la coordination :
+    - Dans « Appliqué sans question… à dire au propriétaire » (fiche l. 42-49), ajouter « Fusion dans sa propre personne (Q-5a-1, par analogie avec la réponse 10) : refusée en équipe, même pour l'administrateur ; un autre la fait (étape 5b). »
+    - D-274 dans `DECISIONS.md` dit « est celle du compte qui fusionne », sans « ou le devient » : à compléter à l'intégration.
+
+**Décisions de la coordination sur les points ouverts** *(Orchestrateur, moment A, D-274.)*
+- Les cas rares sont tranchés comme la relecture le propose : l'administrateur seul ne fusionne pas dans sa propre personne (il donne
+  d'abord le droit à un autre compte ; le guide le dit) ; les fusions faites avant 5b ne sont pas défaites d'office (limite écrite,
+  « Défaire la fusion » reste permis) ; « Ce sont deux personnes différentes » reste permis ; le détour (personne déliée au nom de son
+  compte) reste permis ; partage futur de la liste : garde à revoir à la réception (limite).
+- La règle est dite au propriétaire par la coordination (réversible) ; aucune question n'est posée par la session.
+
 ## Étape 1c — le N+1 ne lit jamais plus que son subordonné, lancement (moment A, ORCH)
 
 > **Décision de la coordination (D-274 ; demande 3 de G-0, règle des fuites D-267, au plus prudent ; réversible)** : la lecture dérivée du
@@ -370,6 +441,66 @@ qui contient Lecture et plus : lit ; rôle « @moi » : ne lit pas ; chaîne N+2
 deux postes (`partage-projet-deux-postes`) : même résultat. Rejouer `partage-projet*`, `tests/unit/access.test.ts`, `bao27-*`,
 `acces-fuites-*`, `coord-d268-*`. **Mutations** : (n1) filtre retiré ; (n2) un seul droit de lecture suffit ; (n3) chaîne indirecte
 ignorée. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
+**Corrections de la relecture indépendante du moment A (niveau 3 tenu par Opus 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Mauvaises lignes.** `derivedReads` est aux l. 124-137 (la conception l. 65 le dit aussi).
+   - Remplacer : `1. `derivedReads` (`src/core/access/sharing.ts` l. 121-134) : une attribution`
+   - Par : `1. `derivedReads` (`src/core/access/sharing.ts` l. 124-137) : une attribution`
+
+2. **Aide commune.** La consigne nomme une aide qui ne convient pas et ouvre la porte à une seconde implémentation (CH-12).
+   - Remplacer : `réemploie les aides de `src/core/access/decision.ts` (`selectorCovers`, `scopeCovers`) si l'une convient ; sinon une seule aide, dans` + `` `sharing.ts` (CH-12). ``
+   - Par : `réemploie l'aide commune « détient au moins » de `src/core/access/delegation.ts` : pour chaque permission de `SHARING_ROLE_PERMISSIONS[SHARING_ROLE_IDS.read]`, `asGranted` (l. 113) sur la portée de l'attribution, puis `canDelegate` (l. 79-110) avec les seules permissions du rôle de cette attribution (passées par `asGranted`). Aucune boucle « capacité par capacité » réécrite (CH-12) ; `scopeCovers` (portée contre une cible d'appel) ne convient pas. Le catalogue est un paramètre (`ACCESS_RULES` fourni par l'appelant), jamais importé dans `sharing.ts`. L'import `sharing.ts` → `delegation.ts` ferme un cycle déjà présent dans l'autre sens : toléré (usage dans les fonctions seulement), dit dans le commentaire ; un essai importe `sharing.ts` seul, en premier.`
+
+3. **Préréglages, cas rares et piège avec G1a.**
+   - Remplacer : `Un rôle limité à un type, à des objets ou à une règle (« @moi ») n'en donne aucune.`
+   - Par : `Un rôle limité à un type, à des objets ou à une règle (« @moi ») n'en donne aucune. Conséquence assumée (au plus prudent, réversible, signalée au propriétaire) : les préréglages Contributeur, Valideur et Observateur (`presets.ts` l. 12-24, sans les quatre lectures de l'assistant, `catalog.ts` l. 711-716) n'en donnent pas ; Responsable de projet et Administrateur en donnent. Chaque attribution est jugée seule (deux rôles qui ensemble couvriraient Lecture : aucune). Rôle introuvable, accès personnalisé (`systeme-personnalise`, conception § 3.5 C8) : aucune. Les rôles ne sont jamais reconnus par leur identifiant (`isSharingRole`, `Object.values(SHARING_ROLE_IDS)` : G1a y ajoute `custom`) : seule la comparaison des permissions décide. Une attribution d'espace ne donne toujours rien (inchangé). Subordonné désactivé : règle de P1b inchangée (essai l. 229-232).`
+
+4. **Appelant trop étroit.** Les rôles sont lus l. 828, à l'intérieur de l'objet littéral : la ligne 831 seule ne peut pas les passer.
+   - Remplacer : `2. Appelant : `src/backend/modules/access/service.ts` l. 831 (passage CH-273, cette ligne seule) donne les rôles.`
+   - Par : `2. Appelant : `src/backend/modules/access/service.ts` `load()` l. 822-833 (passage CH-273, cette fonction seule : les rôles lus dans une constante, puis `derivedReads(accounts, assignments, roles, ACCESS_RULES)`).`
+   - La coordination élargit dans le même sens les lignes du registre `UC08.n1-pas-plus` (l. 709) et `CH-273` (l. 1576), qui disent « l. 831 ».
+
+5. **Dépendance nouvelle aux rôles.** La lecture dérivée dépend désormais aussi des rôles.
+   - Remplacer : `3. Réception sur les postes : la lecture dérivée est calculée sur chaque poste à partir des attributions et des rôles reçus ;`
+   - Par : `3. Réception sur les postes : la lecture dérivée est calculée sur chaque poste à partir des attributions et des rôles reçus ; elle dépend désormais des rôles : vérifier que `updateRole` (l. 5070) et `deleteRole` (l. 5125), locaux ou rejoués, vident l'état (`invalidate`, l. 755) ; le point décide la réception par le même `load()` (`sync-server/authority.ts` l. 1921, 2119) ;`
+
+6. **Fichiers manquants.**
+   - Remplacer : `**Fichiers** : `src/core/access/sharing.ts` (`derivedReads` et son commentaire), passage CH-273, guide 13 (une phrase), essais`
+   - Par : `**Fichiers** : `src/core/access/sharing.ts` (`derivedReads`, son commentaire et la ligne d'import, l. 7-8, à signaler à G1a), passage CH-273, `docs/guide/13-comptes-equipe.md` (la puce « un **projet de l'équipe** … », l. 215, réécrite : pas une phrase de plus qui la contredirait), `tests/unit/partage-projet.test.ts` (les trois appels de `derivedReads`, l. 167, 187, 191 : rôles et catalogue ajoutés, attentes inchangées), essais`
+
+7. **Essais qui prouvent vraiment la règle.** Plusieurs essais listés passent déjà sans le code ; le cas N+2 doit être négatif.
+   - Remplacer : `chaîne N+2 : même règle ; retrait de l'accès de Carla : lecture retirée ;`
+   - Par : `chaîne N+2 : le N+2 ne lit pas non plus par le rôle limité de Carla ; rôle avec « Lire un projet » seul (`projects.get`) sur Alpha : Sophie ne lit pas ; préréglage Contributeur copié, sur Alpha : ne lit pas, Responsable de projet : lit ; rôle à lecture de nature mais de portée « Beta », attribué sur Alpha : ne lit pas ; deux attributions qui ensemble couvriraient Lecture : ne lit pas ; attribution `systeme-personnalise` avec grille (état unitaire) : ne lit pas ; rôle libre de Carla modifié (`updateRole`) pour perdre une lecture : lecture de Sophie retirée aussitôt, et sur l'autre poste après synchronisation ; onglet Partage du propriétaire (`managerReaders`) sans Sophie, `accountReach` de Sophie = `none`, aperçu sans « Responsable (N+1) » ; retrait de l'accès de Carla : lecture retirée ;`
+
+8. **Mutations.** (n3) ne touche pas le code nouveau, car `subordinatesOf` ne change pas.
+   - Remplacer : `**Mutations** : (n1) filtre retiré ; (n2) un seul droit de lecture suffit ; (n3) chaîne indirecte ignorée. Chacune tuée.`
+   - Par : `**Mutations** : (n1) filtre retiré ; (n2) une seule permission de lecture suffit ; (n3) règle de la permission ignorée (« @moi » accepté) ; (n4) portée ignorée (type ou objet accepté) ; (n5) « Lire un projet » seul suffit (patron `entire` de `reach.ts`) ; (n6) rôles reconnus par identifiant (`levelOfRole`/`isSharingRole`) au lieu des permissions ; (n7) intersection avec la portée de l'attribution ignorée ; (n8) union des attributions au lieu d'une à une. Chacune tuée.`
+
+9. **Essais à rejouer.**
+   - Remplacer : `` `acces-fuites-*`, `coord-d268-*`. **Mutations** ``
+   - Par : `` `acces-fuites-*`, `coord-d268-*`, `equipe-droits-g0-*` (et `equipe-droits-g1a-*` si G1a est intégrée d'abord : son `it` nommé du N+1 change, il est recalé par l'intégration, pas par 1c). **Mutations** ``
+
+**Décisions de la coordination (elles remplacent les corrections 3 et 7 là où elles diffèrent)** *(Orchestrateur, moment A, D-274.)*
+- **Règle retenue (au plus prudent, réversible, sans question au propriétaire)** : la lecture dérivée du N+1 garde ce qui marche
+  aujourd'hui pour les préréglages (« Sophie lit les projets de son équipe », D-274 (1)) et ne donne jamais plus que le subordonné :
+  1. `MANAGER_READ_PERMISSIONS` devient **la lecture de chaque groupe du catalogue sauf `providers`** (sélecteurs `group`, nature
+     `read`) : le N+1 ne lit plus, par sa lecture dérivée, l'historique des demandes à l'assistant (`providers.preview`, `providers.runs`,
+     `providers.askPreview`, `providers.askRuns`), que Contributeur, Valideur et Observateur ne lisent pas non plus. Si la liste des groupes
+     (`ACCESS_GROUPS`, `catalog.ts` l. 68) ne peut pas être lue sans cycle, elle est passée en paramètre comme le catalogue ; le dire.
+  2. Une attribution limitée au projet ne fait naître la lecture dérivée que si les permissions de **son** rôle couvrent ces
+     permissions-là (aide `canDelegate`, correction 2). Ainsi : Propriétaire, Lecture, Modification, Responsable de projet,
+     Contributeur, Valideur, Observateur → Sophie lit Alpha (sans l'assistant) ; rôle libre limité à un type, à des objets, à une règle
+     « @moi », « Lire un projet » seul, deux attributions qui ensemble couvriraient → aucune lecture dérivée.
+  3. Essais (remplacent ceux de la correction 7 qui diffèrent) : préréglage Contributeur sur Alpha → Sophie lit Alpha mais **pas**
+     `providers.runs` d'Alpha ; Lecture sur Alpha → Sophie lit Alpha mais pas `providers.runs` ; rôle « Actions d'Alpha » → ne lit pas ;
+     les autres cas de la correction 7 inchangés. `tests/unit/partage-projet.test.ts` l. 217 (« même étendue que le rôle Lecture ») :
+     attente changée volontairement en « Lecture sans le groupe `providers` » (ancienne et nouvelle au journal). Mutation de plus :
+     (n9) groupe `providers` gardé dans `MANAGER_READ_PERMISSIONS`.
+  4. Guide 13 : la puce l. 215 le dit (le responsable lit les projets de son équipe quand son collaborateur les lit en entier, sans
+     l'historique des demandes à l'assistant).
+- **Subordonné désactivé** (le N+1 continue de lire) : hors de 1c, inscrit comme demande pour l'étape 2. **Versions mélangées** : noté au
+  journal, rien à construire.
 
 ## Tranche G1a — la grille compilée, noyau pur, lancement (moment A, ORCH)
 
@@ -404,6 +535,90 @@ règle « @moi »), instantané. **Le cas « N+1 d'un compte à rôle limité »
 dans un `it` à part, nommé, que l'intégration recalera. **Mutations** : niveau qui ne compile pas le précédent ; K sans condition ; capacité
 « hors grille » compilée ; une capacité classée deux fois. Chacune tuée. Rejouer `tests/unit/access.test.ts`, `equipe-droits-g0-*`,
 `partage-projet*`. *(Orchestrateur, moment A, D-274.)*
+
+**Corrections de la relecture indépendante du moment A (niveau 3 tenu par Opus 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. Remplacer :
+   « 3. `src/core/access/sharing.ts` : identifiant et libellé du rôle système de l'accès personnalisé (`SHARING_ROLE_IDS.custom`), niveau `custom` hors de `HeldLevel` tant que G1b n'est pas là. **Seulement ces constantes** : 1c change `derivedReads` en parallèle. »
+
+   par :
+   « 3. `src/core/access/sharing.ts` : deux constantes nouvelles **hors de `SHARING_ROLE_IDS`** : `CUSTOM_SHARING_ROLE_ID = 'systeme-personnalise'` et `CUSTOM_SHARING_ROLE_NAME = 'Partage : Personnalisé'` (conception § 3.5 C5 ; `api/access.ts` l. 115 ; essai G0 l. 154). Ne changent pas : `SHARING_ROLE_IDS`, `SharingRoleId`, `isSharingRole`, `levelOfRole`, `SHARING_ROLE_PERMISSIONS`, `SHARING_ROLE_NAMES`, `HeldLevel`, `ShareLevel` et l'import de la l. 7. Les y mettre ferait rougir `tests/unit/partage-projet.test.ts` l. 50 et 86, verrouillerait le rôle par `isSharingRole` (`service.ts` l. 5074 et 5129) et ferait compter l'accès personnalisé comme un partage par 1c (contraire à C8). G1b décidera de les y ranger. Ajout après `isSharingRole` (l. 49-51), loin des l. 77-137 de 1c. **Seulement ces constantes.** »
+
+2. Remplacer :
+   « 2. `src/core/access/grid.ts` : `compileGrid(grille, types de la méthode)` pure → `AccessPermission[]` d'aujourd'hui, jamais enregistrée ; »
+
+   par :
+   « 2. `src/core/access/grid.ts` : `compileGrid(grille: AccessGrid | null, projectId: string, types: readonly Pick<ObjectTypeDef, 'key' | 'traits'>[])`, fonction pure → `AccessPermission[]` d'aujourd'hui, jamais enregistrée.
+   - Seulement des sélecteurs `{ kind: 'capability', method }` : jamais `group`, `nature` ni `all`, pour qu'une méthode non classée ne soit accordée par aucune case (règle 1).
+   - Aucune `rule`.
+   - Portée `{ kind: 'project', projectId }` ou `{ kind: 'type', typeKey, projectId }` : jamais l'espace, jamais un type sans projet.
+   - La grille est relue par `accessGridSchema` (contrat l. 307) ; un refus rend une liste vide.
+   - Aides réemployées (CH-12) : `accessGridLevel`, `accessLevelAtLeast`, `gridLineOfTraits`. »
+
+3. Après « grille `null` ou incomprise → liste vide. », ajouter :
+   « Choix prudents :
+   - « Toutes les lignes d'éléments » (pour K et pour le resserrement) désigne les dix lignes `phases`, `actions`, `decisions`, `risques`, `changements`, `livrables`, `budget`, `reunions`, `documents`, `autres`, que la méthode leur donne un type ou non (une case absente vaut Aucun).
+   - Une capacité de la famille E dont la cible ne porte pas de type (`board.get`, `board.moveCards`, `label.get`, `checklist.counts`…) n'est compilée sur le projet qu'avec le resserrement. Sinon elle n'est pas accordée, et le journal la nomme.
+   - L n'est compilée que si au moins un type de la méthode est sur une ligne au moins sur Voir.
+   - Une méthode à `equivalentTo` (rejeu) a la place de sa source. »
+
+4. Après « `connectors.m365Accounts`) », ajouter :
+   « Critère du socle : une lecture `anyScope` vaut pour tout l'espace, et un accès personnalisé lit toujours `projects.get`. Ne reste donc au socle qu'une lecture qui ne rend aucune donnée d'un sujet (projets, méthodes, modèles, convertisseurs). `resources.person` (`resources/service.ts` l. 222-250 : affectations et charge des projets lus) est « hors grille » pour un accès personnalisé et nommée pour G1b. Dans le doute, hors du socle. Une lecture de `projet` qui rend les données d'un autre sujet n'y reste que si son module redemande la capacité de ce sujet (exemple : `reports/service.ts` l. 177-178, `readsStoredBudget`) ; sinon elle va sur la ligne de ce sujet, ou hors grille. Le visa d'un document est à la tête (`docReview.*`, `catalog.ts` l. 954-963) : à classer (voir les points ouverts). »
+
+5. Remplacer :
+   « instantané des places (0 orpheline, 0 double ; une méthode ajoutée ailleurs fait échouer l'essai tant que sa place n'est pas relue) »
+
+   par :
+   « instantané des places, écrit en clair dans le fichier d'essai (aucun `toMatchSnapshot` : le dépôt n'en a aucun, `__snapshots__` serait hors des fichiers attribués, et `-u` le réécrirait sans relecture).
+   - La table est rangée par place (ligne × niveau, socle, hors grille), pour qu'une méthode classée deux fois reste possible et soit vue.
+   - Chaque méthode de `buildRules(API_MODULE_PARAMS)` a une seule place, et chaque méthode de la table existe au catalogue (0 orpheline, 0 double, 0 périmée).
+   - Sont « hors grille » par règle, sans liste : les méthodes d'administration, les toujours permises, et les méthodes à cible espace sans `anyScope`.
+   - Seule une lecture ou une écriture nouvelle à cible projet, élément ou entité fait échouer l'essai, avec un message qui nomme la méthode et la procédure.
+
+   **Procédure pour les autres chantiers** (demande G1a-D1, à inscrire au registre et à `docs/CONTRACTS.md` par la coordination) : une session qui ajoute une méthode lui donne sa place dans `domains.ts` (une ligne ; « hors grille » si elle ne sait pas), par un passage nommé comme pour `catalog.ts`, ou bien la coordination le fait au moment C. EQUIPE-DROITS relit ces places avant G1b. »
+
+6. Remplacer :
+   « tout sur Voir ⊆ Lecture et tout au plus haut ⊆ Modification, capacité par capacité (jamais plus que le partage simple) »
+
+   par :
+   « tout sur Voir ⊆ Lecture et tout au plus haut ⊆ Modification, capacité par capacité. La comparaison se fait par `decide` (`decision.ts`) sur un même état pur : d'un côté un rôle libre portant `compileGrid(…)`, attribué sur Alpha ; de l'autre, comme témoins, les rôles système Lecture et Modification sur Alpha. Elle porte sur chaque capacité du catalogue et sur les cibles Alpha (projet, chaque type, un élément), Bêta et l'espace (jamais plus que le partage simple).
+   - Aucune aide de comparaison nouvelle dans `src/` (CH-12).
+   - « Chaque niveau compile le précédent » se compare de la même façon.
+   - Dans `compileGrid` d'une grille tout au plus haut, aucune méthode hors grille : `projects.delete`, `archive`, `migrate`… sont des écritures, que « ⊆ Modification » ne voit pas. »
+
+7. Remplacer :
+   « ne pas le figer dans l'instantané, ou le mettre dans un `it` à part, nommé, que l'intégration recalera. »
+
+   par :
+   « ne pas le figer (aucune attente posée sur une fuite connue, D-267).
+   - Dans le jeu, le compte au rôle libre par type et celui au rôle « @moi » n'ont pas de responsable.
+   - Sophie n'est N+1 que de comptes en Lecture, en Modification ou propriétaires : 1c ne change pas ces cas.
+   - `sens-inchange` est un **témoin** : vert dès le départ, il fige l'existant pour G1b. Sa force est prouvée par la mutation m9. »
+
+8. Remplacer :
+   « une capacité classée deux fois. Chacune tuée. »
+
+   par :
+   « une capacité classée deux fois ; (m5) resserrement appliqué alors qu'une ligne d'éléments diffère ; (m6) sélecteur `group` ou `nature` au lieu de `capability` (une méthode fictive non classée devient accordée) ; (m7) portée sans projet (type sans `projectId`, ou espace), donc une décision accordée sur Bêta ; (m8) grille refusée par `accessGridSchema` compilée quand même (`enregistrements` au-dessus de `reunions`) ; (m9) une décision d'aujourd'hui changée dans `decision.ts` (`intersectScope` ignore le projet d'un type), donc `sens-inchange` rouge. Chacune tuée. »
+
+9. Remplacer :
+   « Rejouer `tests/unit/access.test.ts`, `equipe-droits-g0-*`, `partage-projet*`. »
+
+   par :
+   « Rejouer `tests/unit/access.test.ts`, `equipe-droits-g0-*` (vert sans retouche : le texte G0 de `domains.ts` reste tel quel, seulement des ajouts), `tests/unit/partage-projet.test.ts` et `tests/integration/partage-projet*.test.ts` (pas l'e2e : rien n'est branché). Lancer aussi `npm run typecheck`, `npm run lint:boundaries`, et `check-overlaps --statique --chantier EQUIPE-DROITS` au début et à la fin. »
+
+10. Après la phrase « **Fichiers** : … cette fiche. », ajouter :
+    « Passage borné à inscrire par la coordination avant l'envoi (CH-274) : `src/core/access/{domains,grid,index}.ts`. `sharing.ts` est couvert par CH-273. Le contrôle signale aujourd'hui `FICHIER_HORS_ATTRIBUTION` pour UC08.grille-g1a (registre l. 711). »
+
+**Décisions de la coordination sur les points ouverts** *(Orchestrateur, moment A, D-274.)*
+- **Visa d'un document dans la grille** (au plus prudent, réversible ; la question pourra être montrée au propriétaire avec la maquette
+  de G2) : les lectures `docReview.*` sur `documents`, Voir ; **toutes les écritures `docReview.*` sur `documents`, Valider** (le service
+  garde « seul le relecteur nommé »).
+- Cas rares des corrections 3 et 4 : tranchés comme la relecture le propose.
+- **Témoin `sens-inchange` et 1c** : 1c change la lecture dérivée du N+1 (sans le groupe `providers`, et rien depuis un rôle limité) ; le
+  témoin ne fige **aucune décision d'un N+1** (Sophie n'y est pas responsable), pour ne pas dépendre de l'ordre d'intégration.
+- Passage CH-274 inscrit par la coordination (`src/core/access/{domains,grid,index}.ts`) ; la procédure G1a-D1 sera inscrite au registre et
+  à `docs/CONTRACTS.md` à l'intégration de G1a.
 
 ## Étapes suivantes (non lancées)
 
