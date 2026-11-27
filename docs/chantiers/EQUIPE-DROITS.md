@@ -333,6 +333,19 @@ ouvert. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
   décision de service en premier sur un projet présent refuserait à tort un droit limité à un type ou à une règle (cible sans type
   ni valeurs) : non fait (règle « on ne fait que retirer, aucun droit ne change »). [P] à traiter avec la grille (n° 12). *(Session EQUIPE-DROITS 1a.)*
 
+- **3a-D1 (lecture partagée du droit de créer)** : `useCreationRight` (`features/stakeholders/creation-right.tsx`, la plus générale des
+  six lectures) ne peut pas être importée par `features/projects` (règle de `scripts/check-boundaries.mjs` : un module d'interface
+  n'importe pas un autre, sauf `projects`). La page du projet lit donc `decisionFor('items.create', projectId)` directement dans
+  `CreateItemGroup`, sans aide nouvelle. **Proposition** : déplacer `useCreationRight` dans `src/renderer/components/` (titulaire de
+  `components/permissions.ts`) pour une seule lecture partagée. *(Session EQUIPE-DROITS 3a.)*
+- **3a-D2 (liste des sauvegardes automatiques)** : `backup.listAutomatic` est appelée par `BackupPage` sans lecture préalable du droit
+  (hors du périmètre de 3a, non touché). Pour un rôle sans ce droit, un refus serait inscrit à l'ouverture de l'écran. Non observé
+  dans le parcours (Observateur : aucun refus inscrit). **Proposition** : même garde que les cartes (`useBackupAccess`), au titulaire
+  SAV ou dans une étape suivante. *(Session EQUIPE-DROITS 3a.)*
+- **3a-D3 (pour l'étape 3b)** : le `test.fixme` « Demande W3-5-A » (`tests/e2e/w3-5-equipe-deux-postes.spec.ts` l. 528) clique
+  « + Action » sous un compte en lecture : depuis 3a, ce bouton n'est plus montré à ce compte. Le parcours sera à revoir quand 3b le
+  réactivera (refus d'une création « selon l'élément », par exemple). *(Session EQUIPE-DROITS 3a.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -411,3 +424,60 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       car `links.create` sur un projet non lu avec des éléments inconnus répond « Élément introuvable. » (1a-D4).
     - Aucun essai sur le produit assemblé ni sur deux vrais postes : rien n'est « terminé » ; intégration et moment C à la coordination.
   - **Décisions ouvertes** : aucune nouvelle règle métier ; demandes 1a-D1 à 1a-D4.
+
+- 2026-11-27 — **étape 3a faite** (branche `claude/equipe-droits-3a`, depuis `15fd9b9be`). *(Session EQUIPE-DROITS 3a.)*
+  - **Machine** [V] : `node_modules`, Electron (`node_modules/electron/dist`), `build/one`, `build/access` présents ; `bwrap`
+    (`/usr/bin/bwrap`) présent. Clone superficiel : `git fetch --deepen=2000 origin claude/orch-sauvegarde`, puis `990da057` lisible.
+  - **Contrôle des chevauchements** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à
+    la fin : « aucun chevauchement trouvé » (0 bloquant ; 4 avertissements `UC_PARTAGE` déjà connus, UC-08/18/36/42).
+  - **Point 1, cartes des sauvegardes (CH-265, n° 16, SAV-8)** [V] : `common.tsx` : `useBackupAccess` (même lecture sans trace que
+    `useScheduleAccess`, qui l'appelle désormais ; méthodes `backup.create`, `backup.restore`, `backup.exportData` ajoutées au type) et
+    `missingBackupActionsText`. `BackupPage.tsx` : « Sauvegarder », « Restaurer » et « Exporter » montrées seulement à « oui » ;
+    « Restaurer cette sauvegarde… » (résultat de la vérification, extrait dans `BackupResult`) et « Restaurer… » des sauvegardes
+    automatiques suivent `backup.restore` ; « Vérifier » (carte et bouton des sauvegardes automatiques) reste ; une phrase
+    (`data-testid="backup-actions-reserved"`) nomme les gestes manquants, sans nom de méthode. Droit pas encore lu : ni carte ni phrase.
+  - **Point 2, course des onglets de « Membres » (CH-266, n° 28)** [V] : `MembersPage.tsx` : les onglets « Comptes » (et ses projets
+    sans propriétaire), « Rôles », « Attributions », « Aperçu des permissions » reçoivent le compte lu par le parent
+    (`accountOfStatus`), épinglent leurs lectures (`callFor`, D-116 ; la garde du noyau refuse alors sans inscription) et ne relisent
+    pas sur la notification d'un changement de compte (`adminTabRefresh` ; les autres écritures relancent toujours). Lectures
+    seulement : les gestes (créer, attribuer…) ne changent pas. `MineTab` (lectures toujours permises) non touché.
+  - **Point 3, bouton de création (CH-267, n° 27, première moitié)** [V] : `ProjectPage.tsx` : le bloc des l. 288-296 devient
+    `<CreateItemGroup …/>`, composant ajouté en fin de fichier qui lit `decisionFor('items.create', projectId)` (pas d'aide nouvelle ;
+    voir 3a-D1). « Non » : ni bouton ni menu, note « Votre compte ne peut pas créer d’élément dans ce projet. » ; « selon l'élément » :
+    bouton et menu, note « Vos droits de création dépendent du type d’élément : l’enregistrement peut être refusé. » ; droit pas
+    encore lu : rien. **Choix prudent écrit comme proposition** [P] : hors des l. 288-296, seuls l'import de `decisionFor` et le
+    composant en fin de fichier sont ajoutés ; un composant séparé garde l'ordre des `useQuery` de la page (essai
+    `ux-lecture-limitee.test.ts`, qui suit cet ordre) ; les deux notes sont un ajout de la session (signal lisible et vérifiable
+    que le droit est lu, comme les notes de PIL-B).
+  - **Point 4** [V] : mots des droits non touchés (aucune modification de `src/backend/**`, `src/core/**`, des contrats).
+  - **Essais rouges d'abord** [V] : `tests/unit-web/equipe-droits-3a-sauvegardes.test.ts` : 4 échecs sur 5 avant le code (cartes
+    montrées sans droit ; `BackupResult` absent) ; `tests/unit-web/equipe-droits-3a-course-membres.test.ts` : 4 échecs sur 4 après le
+    seul export des onglets (dont « expected [ …(12) ] to deeply equal [] » : **12 refus inscrits** pendant la course simulée) ;
+    `tests/e2e/equipe-droits-3a-droits-ecran.spec.ts` : échec sur le produit assemblé avant le code de la page projet (instantané :
+    `button "+ Action"` et `button "Créer un autre type d’élément"` montrés à Olga, Observatrice). Puis verts.
+  - **Mutations** [V] (chacune appliquée, essai relancé, fichier restauré) : b1 (carte « Sauvegarder », « Restaurer », « Exporter »,
+    l. 427 « Restaurer cette sauvegarde… », l. 624 « Restaurer… », « selon l'élément » compté « oui ») : 6 tuées ; b2 (carte
+    « Vérifier » cachée par `hidden`, titre retiré, bouton « Vérifier » d'une sauvegarde automatique retiré) : 3 tuées (la première a
+    d'abord survécu : essai renforcé sur la balise de la carte) ; b3 (note « non » ignorée, garde `projectWritable` retirée) : 2 tuées
+    en unitaire, et la première aussi par l'e2e sur un produit reconstruit ; b4 (relecture sur changement de compte, lecture non
+    épinglée de « Comptes », des projets sans propriétaire, de l'aperçu, compte non passé par le parent, onglet sans compte) : 6
+    tuées (« compte non passé par le parent » a d'abord survécu : garde de source ajoutée).
+  - **Commandes et résultats** [V] : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture :
+    conformes. » ; `npx vitest run tests/unit-web` : 413 fichiers, 4 223 essais passés ; 20 fichiers touchés (dont
+    `tests/integration/d235-course-droits-chargements.test.ts`, `sec2b-ecran-import-parcours`, `ui-sombre-clair-identique`,
+    `tests/unit/onglets-projet-garde`, `sav-anon-ecran-sauvegarde`, `ui-plural-unique`) : 294 passés ; après `node scripts/build.mjs`,
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : l'e2e de 3a (aucun refus inscrit au Journal pendant le parcours) ;
+    sauvegardes (`a1-menu-simple`, `export-au-choix`, `opening-progress`, `resilience`, `sauvegarde-programmee`, `sav4-bandeau`,
+    `team-setup`, `w3-1-parcours-sans-ia`, `w3-4-a`, `w3-4-a2`, `w3-4-c`) : 23 passés ; « Membres » (`access-code`,
+    `access-consequences-reach`, `access-consequences`, `access`, `code-defaut-rattrapage`, `code-invitation`, `coord-d268-onglets`,
+    `copie-partielle`, `fin-b2-comptes`, `partage-projet`, `pil-boutons-droits`) : 13 passés ; page projet (`a4-corbeille`,
+    `fin-b1-archivage`, `pil-champ-personne`, `w3-5-equipe-deux-postes`, `project-form`, `meetings-invite`, `stu-bibliotheque`,
+    `d2a-kanban-etiquettes-filtres`, `a5b-fiche-supprimee`, `cal-planning-comptes`) : 36 passés, 1 ignoré (`test.fixme` W3-5-A,
+    préexistant, voir 3a-D3). Ni tolérance ni retentative.
+  - **Limites** [H] : la course des onglets est rejouée contre un pont simulé (garde du compte attendu imitée), pas contre le noyau
+    réel ni en e2e (la garde réelle est couverte par `tests/integration/d235-course-droits.test.ts`) ; les deux gestes « Restaurer »
+    de la vérification et des sauvegardes automatiques ne sont prouvés qu'en unitaire (aucune sauvegarde automatique ni fenêtre de
+    choix de fichier dans l'e2e) ; « Vérifier » reste montrée sans le droit : un refus éventuel est dit par le bandeau d'erreur et
+    inscrit au Journal (limite voulue par la fiche) ; un écran n'est pas une protection, le noyau contrôle chaque appel ; deux vrais
+    postes non essayés (REV-EQ-5). Aucun UC dit « vérifié ».
+
