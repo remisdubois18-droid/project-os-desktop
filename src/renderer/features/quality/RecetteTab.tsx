@@ -8,14 +8,22 @@
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) par `callIfAllowed` ; droit d'écrire lu sans trace
  * par `decisionFor` (`items.create` pour préparer, `items.delete` pour annuler). Jamais un appel « pour voir ». AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
  * la personne, selon le workflow de la méthode ; le logiciel n'écrit ni verdict, ni levée, ni signature.
+ *
+ * Étape 4, relance 1 (UC-25, D-274) : bouton « Procès-verbal » par campagne, montré seulement si la page fournit
+ * `ctx.generateDocument`, si `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit. Au clic, les modèles sont lus
+ * par `callIfAllowed` (`documents.listTemplates`, puis `documents.getTemplate` du modèle proposé) et la fenêtre de génération
+ * s'ouvre avec `pvDialogProps` : listes limitées à la campagne, calculées sur `ctx.items` (ce que le compte lit). Aucune valeur de
+ * formulaire n'est préremplie ; aucun droit ni rôle changé.
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
+import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, decisionFor, type Decision } from '../../components/permissions';
@@ -23,7 +31,7 @@ import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
-import type { ProjectContext } from '../types';
+import type { GenerateDocumentRequest, ProjectContext } from '../types';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
@@ -34,6 +42,28 @@ export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne,
 export const ANOMALIES_ALL_CAMPAIGNS = 'Anomalies ouvertes sur ses cas de test (toutes campagnes)';
 export const ANOMALIES_SCOPE_HINT =
   'La méthode relie une anomalie au cas de test, pas à une exécution : on ne sait pas dans quelle campagne elle a été ouverte. Une anomalie ouverte compte donc dans chaque campagne qui exécute son cas de test ; le total des anomalies ouvertes du projet, plus bas, la compte une seule fois.';
+
+export const PV_BUTTON = 'Procès-verbal';
+export const PV_READ_ERROR = 'Les modèles de documents n’ont pas pu être lus : la fenêtre de génération ne s’ouvre pas.';
+
+/** Lecteur des modèles (à l'écran : `callIfAllowed`, qui rend `null` sans rien demander si le droit n'est pas acquis). */
+export type PvRead = <M extends 'documents.listTemplates' | 'documents.getTemplate'>(method: M, params: ApiParams<M>, projectId: string) => Promise<ApiResult<M> | null>;
+
+/**
+ * Ouvre la fenêtre de génération du procès-verbal d'une campagne : modèles lus par `read`, modèle proposé (celui issu du
+ * procès-verbal générique, s'il y en a un seul) et ses correspondances publiées (avertissement « signataires »), puis
+ * `generate(pvDialogProps(…))`. Les listes viennent de `ctx.items` : jamais un élément que le compte ne lit pas.
+ */
+export async function openProcesVerbal(p: { ctx: Pick<ProjectContext, 'project' | 'method' | 'items'>; config: QualityConfig; campaign: Item; read: PvRead; generate: (request: GenerateDocumentRequest) => void }): Promise<void> {
+  const def = p.ctx.method.definition;
+  const projectId = p.ctx.project.id;
+  const templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
+  const docTypes = typesWithTrait(def, 'document').map((t) => t.key);
+  const proposed = pvTemplateChoice(templates, docTypes);
+  const detail = proposed ? await p.read('documents.getTemplate', { templateId: proposed }, projectId) : null;
+  const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
+  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null }));
+}
 
 /** La méthode du projet a-t-elle un bloc `modules.quality` valide ? */
 export function qualityAvailable(def: MethodDefinition): boolean {
@@ -60,7 +90,13 @@ function Severity({ counts }: { counts: AnomalyCounts }) {
   );
 }
 
-function CampaignsTable({ ctx, overview, byId }: { ctx: Pick<ProjectContext, 'openItem'>; overview: QualityOverview; byId: Map<string, Item> }) {
+/** Bouton « Procès-verbal » d'une campagne (`null` : non offert). */
+export interface PvAction {
+  busy: boolean;
+  open: (campaign: Item) => void;
+}
+
+function CampaignsTable({ ctx, overview, byId, pv }: { ctx: Pick<ProjectContext, 'openItem'>; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -77,6 +113,7 @@ function CampaignsTable({ ctx, overview, byId }: { ctx: Pick<ProjectContext, 'op
             <th scope="col">Abandonnés</th>
             <th scope="col">{overview.anomalyScope === 'tests' ? ANOMALIES_ALL_CAMPAIGNS : 'Anomalies ouvertes'}</th>
             <th scope="col">Réserves ouvertes</th>
+            {pv && <th scope="col">Procès-verbal</th>}
           </tr>
         </thead>
         <tbody>
@@ -95,6 +132,15 @@ function CampaignsTable({ ctx, overview, byId }: { ctx: Pick<ProjectContext, 'op
                 <Severity counts={c.anomalies} />
               </td>
               <td data-count="reserves">{c.reserves.open + c.reserves.blocked}</td>
+              {pv && (
+                <td>
+                  {byId.has(c.id) && (
+                    <Button disabled={pv.busy} onClick={() => pv.open(byId.get(c.id)!)} aria-label={`${PV_BUTTON} de la campagne ${c.ref} — ${c.title}`} data-quality="proces-verbal">
+                      {PV_BUTTON}
+                    </Button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -277,6 +323,9 @@ export function RecetteView(p: {
   decisions: MilestoneDecision[];
   links?: readonly Link[];
   prepare: ReactNode;
+  /** Bouton « Procès-verbal » par campagne ; absent ou `null` : non offert. */
+  pv?: PvAction | null;
+  pvError?: string | null;
 }) {
   const { ctx, def, config, overview } = p;
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
@@ -289,7 +338,12 @@ export function RecetteView(p: {
       {config.campaigns && (
         <section className="quality-block" aria-labelledby="quality-campaigns-title">
           <h2 id="quality-campaigns-title">Campagnes</h2>
-          <CampaignsTable ctx={ctx} overview={overview} byId={byId} />
+          <CampaignsTable ctx={ctx} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          {p.pvError && (
+            <p className="quality-error" role="alert">
+              {p.pvError}
+            </p>
+          )}
         </section>
       )}
       {config.anomalies && (
@@ -347,6 +401,11 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const execType = config?.executions?.typeKey ?? null;
   const decision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.create', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
   const deleteDecision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.delete', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
+  // Procès-verbal (UC-25) : droit lu sans trace, seulement si la page fournit la fenêtre et si le projet s'écrit.
+  const canOffer = !!ctx.generateDocument && writable;
+  const pvRight = useQuery<Decision>(() => (canOffer ? decisionFor('documents.generate', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, canOffer]);
+  const [pvBusy, setPvBusy] = useState(false);
+  const [pvError, setPvError] = useState<string | null>(null);
   const overview = useMemo(() => (config ? qualityOverview(def, config, ctx.items, links.data ?? []) : null), [def, config, ctx.items, links.data]);
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const d = decision.data;
@@ -356,5 +415,19 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const prepare = d ? (
     <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
   ) : null;
-  return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} links={links.data ?? []} prepare={prepare} />;
+  const generate = ctx.generateDocument;
+  const pv: PvAction | null =
+    generate && writable && pvRight.data?.permission === 'yes'
+      ? {
+          busy: pvBusy,
+          open: (campaign) => {
+            setPvBusy(true);
+            setPvError(null);
+            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate })
+              .catch(() => setPvError(PV_READ_ERROR))
+              .finally(() => setPvBusy(false));
+          },
+        }
+      : null;
+  return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} links={links.data ?? []} prepare={prepare} pv={pv} pvError={pvError} />;
 }
