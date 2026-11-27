@@ -2547,3 +2547,70 @@ personne. Temps **propres au poste** (D-259) : la semaine tous projets ne montre
 - **Aucune.** Semaine du lundi au dimanche : déjà la règle du contrat (`days`, l. 73) et du visa (R-c, point 1). Jours non travaillés :
   saisie permise et signalée (étape 1). Unités différentes entre projets, projets clos, enregistrement par projet, notes non saisies ici,
   panneau replié : **choix de la coordination**, prudents et réversibles, dits à l'écran et au guide. *(Orchestrateur, moment A, D-274.)*
+
+## Source S1 du réalisé valorisé, troisième partie (moment A, ORCH)
+
+Demande du propriétaire du 2026-11-27 : la valeur acquise au budget (BAO-24 étape 2a) a besoin du réalisé valorisé par élément. Texte
+préparé par la coordination (CTRL-5, moment A), relu au niveau 3 (« prêt avec corrections », corrections faites), vérifié sur une copie
+(`tsc` à 0). *(Orchestrateur, moment A, D-274.)*
+
+- **Quand** (**choix de la coordination**) : la session en cours « D4 + étape 3 » touche déjà `src/core/timesheets/**` ; S1 est donc une
+  **session à part**, lancée après l'intégration de « D4 + étape 3 », depuis la tête de `claude/orch-sauvegarde` qui la contient.
+  Branche `claude/bao-4-temps-passes`. *(Orchestrateur, moment A, D-274.)*
+- **Niveau 3, Fable 5.2** : temps × taux d'une personne nommée (donnée personnelle et taux), et une source sans contrôle de droit dont
+  le filtre est porté par son seul consommateur (BAO-24 2a). **UC** : UC-15, UC-18. *(Orchestrateur, moment A, D-274.)*
+- **Fichiers** : `src/core/timesheets/valued.ts` (ajout à la fin), `src/backend/modules/timesheets/index.ts` (une inscription dans
+  `onSessionOpen`), `src/backend/modules/timesheets/service.ts` (méthode nouvelle `valuedForEarnedValue`), essais `bao4-*`, cette fiche.
+  Aucun contrat, aucun fichier de `access/**`, de `finance/**` ni de BAO-24. *(Orchestrateur, moment A, D-274.)*
+- **Ligne du registre** : `BAO4.realise-valorise` (« prévu » ; « actif » à l'envoi). *(Orchestrateur, moment A, D-274.)*
+
+**Titulaire : BAO-4** (fichiers `src/core/timesheets/**` et `src/backend/modules/timesheets/**`). La source s'ajoute en
+troisième partie de sa session « D4 + étape 3 », après l'accord de la coordination. Texte vérifié sur la copie (`tsc` à 0).
+
+**Ajout à la fin de `src/core/timesheets/valued.ts`** (exporté par `src/core/timesheets/index.ts` l. 13, déjà là) :
+```ts
+/**
+ * D-274 — source **interne au serveur** du réalisé valorisé par élément, pour la valeur acquise (BAO-24 étape 2a). Le module
+ * `timesheets` l'inscrit à l'ouverture de l'espace sous cette clé (`session.service`, comme `TIMESHEETS_REMAINING_SERVICE`) ; un
+ * consommateur la retrouve par la même clé, sans importer le module ni appeler l'API (donc sans refus inscrit). Le calcul est celui de
+ * `valueActuals` (une seule règle, CH-12 : mêmes taux, mêmes personnes résolues, même unité). **Aucun contrôle de droit ici** : le
+ * consommateur ne l'appelle que pour un compte qui lit tout le projet, `resources.project` et le droit des taux (décision à blanc), et
+ * ne rend que des agrégats. Sans module : `null`.
+ */
+export const TIMESHEETS_VALUED_SERVICE = 'timesheets.valued';
+
+/** Réalisé valorisé d'un élément un jour donné (temps × taux), dans la devise du budget ; temps sans taux appliqué exclus et comptés à part. */
+export interface ValuedItemActual {
+  readonly date: string;
+  readonly amount: number;
+}
+
+export interface ValuedByItem {
+  readonly currency: string;
+  readonly unit: string;
+  /** Par élément, jours croissants ; seuls les jours jusqu'à `until` inclus ; éléments sans temps compté absents. */
+  readonly byItem: ReadonlyMap<string, readonly ValuedItemActual[]>;
+  /** Quantité saisie sans taux appliqué (aucun montant inventé), et temps d'une autre unité : ni comptés ni convertis. */
+  readonly unratedQuantity: number;
+  readonly otherUnitEntries: number;
+}
+
+export interface TimesheetsValuedSource {
+  /** `reads` : seuls les éléments pour lesquels il rend vrai sont lus et comptés. Jamais d'erreur : illisible, `null`. */
+  forProject(projectId: string, options: { until: string; reads?: (itemId: string) => boolean }): ValuedByItem | null;
+}
+export const NO_VALUED_SOURCE: TimesheetsValuedSource = { forProject: () => null };
+```
+
+**Inscription** (`src/backend/modules/timesheets/index.ts`, `onSessionOpen`, après l. 68) : une entrée
+`session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, (s) => ({ forProject: (projectId, options) => s.service(SERVICE, (x) => new TimesheetsService(x)).valuedForEarnedValue(projectId, options) }))`.
+La méthode du service est nouvelle chez BAO-4. Elle réutilise `valueActuals` et sa lecture des taux, et ne les recopie pas.
+
+**Essais de BAO-4** (rouges d'abord) :
+- deux éléments, deux personnes à taux différents : montants par élément et par jour, écrits à la main ;
+- temps sans taux : exclu et compté dans `unratedQuantity` ;
+- `until` inclus ;
+- `reads` faux : élément absent ;
+- personne fusionnée : temps rattachés à la personne gardée ;
+- sans module : `NO_VALUED_SOURCE`.
+- La somme des `byItem` est égale à `valueActuals(...).total.cost` sur le même jeu (essai d'égalité).

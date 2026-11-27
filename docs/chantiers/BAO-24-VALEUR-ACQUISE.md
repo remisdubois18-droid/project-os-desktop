@@ -511,3 +511,9 @@ est remplacée par la règle de la relance.
   coordination de la réponse 11, dite au propriétaire (D-271), pas une règle confirmée. Rien d'autre ne change. *(Orchestrateur, moment A, D-271.)*
 
 2026-11-25 — **Annonce d'ORCH (P-6) : attentes d'un essai de ce chantier alignées par la coordination à l'intégration** (D-271, réponses 9 à 11 ; demande BAO-8-D21) : `tests/unit/bao24-valeur-acquise.test.ts` (l. 309, 316, 321, 329, 400, 402, 410, 419) ; « réalisé valorisé » pour une tâche et « réalisé valorisé ou payé » pour les sommes mêlées (passage CH-230 de BAO-8, lecture de la coordination de la réponse 11). Seules ces attentes changent (mots), aucun calcul ni aucun autre essai. *(Orchestrateur, D-271.)*
+
+### 2026-11-27 — annonce de la coordination (P-6, D-274, budget)
+
+- **Commit C1** : les types de la réponse de `finance.earnedValue` (`EarnedValueSummary` et voisins) sont posés au contrat de BAO-8 ; la
+  méthode elle-même vient avec CH-252 au lancement de votre étape 2a. *(Orchestrateur, moment A, D-274.)*
+- **Ordre** : 2a après la source S1 de BAO-4 (fiche BAO-4, « Source S1 du réalisé valorisé ») ; 2b après 4c-2 et 2a (CH-253). *(Orchestrateur, moment A, D-274.)*

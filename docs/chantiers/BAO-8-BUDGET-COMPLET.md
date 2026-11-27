@@ -3790,6 +3790,19 @@ changé, contrôle d'accès non modifié (`access/service.ts` touché seulement 
   sur cette branche : une valeur d'objet égale à la date du jour est prise pour une fuite dans les réponses de `projects.list`,
   `items.get`, etc. (essai dépendant de la date) ; à confier à son titulaire. **Questions au propriétaire** : aucune. *(Session BAO-8, 4c-2.)*
 
+### 2026-11-27 — annonce de la coordination (P-6, D-274, budget)
+
+- **Commit C1 sur votre contrat** (`src/core/contracts/api/finance.ts`, types et commentaires seuls) : `BudgetLinkedAmounts.paid?`,
+  `paidUnknownCount?`, `explanation?` (et par ligne de `BudgetExtra.lines`) ; types de la valeur acquise (`EarnedValueSummary` et voisins,
+  agrégats seuls). Le commit C2 (`gap?` de la ligne) viendra avant 4c-3. *(Orchestrateur, moment A, D-274.)*
+- **Réponse 75 du propriétaire** (D-274, réponse 5) : « Écart sur la ligne seulement » — l'écart avec les pièces se montre sous la ligne,
+  sans alerte du projet. *(Orchestrateur, moment A, D-274.)*
+- **CH-179 recalé** (4c-3) : `project-budget.ts` (corps de `projectBudget`) et `access/service.ts` (`budgetOfReadLines` seule) ; « accepté »
+  au lancement de 4c-3. Annoncé aussi à UC08 et SEC par la ligne du registre. *(Orchestrateur, moment A, D-274.)*
+- **CH-253** : BAO-24 étape 2b ajoutera deux lignes à `BudgetTab.tsx`, après 4c-2 et 2a, jamais en même temps que 4c-3. *(Orchestrateur, moment A, D-274.)*
+- **CH-254** : votre essai `tests/unit/bao8-mots-outil.test.ts` l. 157-163 rougira peut-être par BAO-10 étape 4 (« dont payé ») ; la
+  coordination l'aligne au moment C de BAO-10. *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
