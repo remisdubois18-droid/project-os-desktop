@@ -4,15 +4,26 @@
  * projet, montre dans l'aperçu la météo et « fait depuis le dernier point » calculés par le serveur ; « Exporter en Word »
  * écrit le fichier au chemin choisi (fenêtre d'enregistrement du système remplacée par un chemin, comme
  * `documents-export-vues.spec.ts`), relu ici par le lecteur Word du produit.
+ * Étape 2 b : « Exporter en PDF » écrit le même rapport en PDF, imprimé par l'imprimeur réel de l'application ; le fichier
+ * commence par `%PDF-`, est en A4 portrait et son texte (relu par pdf.js, comme `bao8-export-budget.spec.ts`) est celui du rapport.
  * Limite (Demande BAO-7-D6) : l'onglet s'ouvre, la personne choisit le texte ; l'ouverture directe sur ce texte attend un
  * paramètre de `showTab` (zone COORD).
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { launch, sandbox } from './app';
+
+async function pdfText(file: string): Promise<{ text: string; width: number; height: number }> {
+  const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(file)), useSystemFonts: true, isEvalSupported: false }).promise;
+  let text = '';
+  for (let n = 1; n <= doc.numPages; n++) text += `${(await (await doc.getPage(n)).getTextContent()).items.map((i: any) => i.str).join(' ')}\n`;
+  const [, , width, height] = (await doc.getPage(1)).view as number[];
+  return { text: text.replace(/[ \t]+/g, ' '), width: width!, height: height! };
+}
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -20,7 +31,7 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
-test('rapport d’un point : préparé dans « Communications », exporté en Word', async () => {
+test('rapport d’un point : préparé dans « Communications », exporté en Word et en PDF', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -59,6 +70,17 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   expect(existsSync(out)).toBe(true);
   const text = docxAdapter.read(out).text;
   for (const t of ['Projet comité — Rapport d’avancement du', '⛅ À surveiller', 'Comité jeudi', 'Premier point : rien à comparer.', 'Relancer le fournisseur']) expect(text, t).toContain(t);
+
+  // Exporter en PDF (étape 2 b) : même rapport, imprimé par l'application ; A4 portrait, texte du rapport (pdf.js rend mal « — » et
+  // « ’ » des polices du système : seuls des textes sans ces signes sont comparés).
+  const pdf = join(mkdtempSync(join(tmpdir(), 'bao7-e2e-pdf-')), 'rapport-comite.pdf');
+  await stubSaveDialog(app, pdf);
+  await tab.getByRole('button', { name: /Exporter en PDF le rapport du point/ }).click();
+  await expect(page.getByText(`Rapport enregistré : ${pdf}`)).toBeVisible();
+  expect(readFileSync(pdf).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const printed = await pdfText(pdf);
+  expect(printed.height).toBeGreaterThan(printed.width);
+  for (const t of ['Projet comité', 'avancement du projet Projet comité', 'À surveiller', 'Comité jeudi', 'Premier point : rien à comparer.', 'Relancer le fournisseur', 'Fait depuis le dernier point']) expect(printed.text, t).toContain(t);
 
   // Préparer le rapport : l'onglet « Communications » s'ouvre ; le texte fourni y montre la météo du serveur.
   await tab.getByRole('button', { name: /Préparer le rapport du point/ }).click();

@@ -10,7 +10,7 @@ import { reportsMigrations } from './migrations';
 import { ReportService } from './service';
 
 function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & string> {
-  const r = () => ctx.requireSession().service('reports', (s) => new ReportService(s, ctx.app));
+  const r = () => ctx.requireSession().service('reports', (s) => new ReportService(s, ctx.app, ctx.print));
   return {
     'report.list': (p) => r().list(p.projectId),
     'report.get': (p) => r().get(p.id),
@@ -18,6 +18,7 @@ function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & s
     'report.exportWord': (p) => r().exportWord(p),
     'report.latestByProject': (p) => r().latestByProject(p.projectIds),
     'report.exportDeck': (p) => r().exportDeck(p),
+    'report.exportPdf': (p) => r().exportPdf(p),
     'report.create': (p) => r().create(p),
     'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev),
     'report.remove': (p) => r().remove(p.id),

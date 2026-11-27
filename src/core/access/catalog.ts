@@ -1225,6 +1225,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Fichier écrit hors de l'espace au chemin choisi (R-41) : rien n'est écrit dans l'espace, même droit que la lecture du projet.
   'report.exportWord': r('Exporter le rapport d’un point d’avancement (Word)', 'projects', project()),
   'report.exportDeck': r('Exporter le diaporama de comité d’un point d’avancement', 'projects', project()),
+  'report.exportPdf': r('Exporter le rapport d’un point d’avancement (PDF)', 'projects', project()),
   // Portefeuille (étape 3) : liste utile à qui lit au moins un projet ; le résultat est réduit par le service aux projets que le
   // compte lit (décision à blanc par projet, sans trace).
   'report.latestByProject': r('Lire la météo des projets (portefeuille)', 'projects', WS, { anyScope: true }),

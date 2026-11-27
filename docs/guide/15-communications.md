@@ -296,7 +296,9 @@ référence ou le budget.
 Depuis le point le plus récent (le rapport reprend toujours le dernier point), **Préparer le rapport** ouvre cet onglet : choisissez le modèle (ou votre copie) dans la liste.
 **Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
 l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
+**Exporter en PDF** écrit le même rapport, mot pour mot, dans un fichier `.pdf` (A4 portrait), au même genre d’endroit ; il
+demande l’application de bureau (ailleurs, un message dit que l’impression est indisponible).
 
-Limites : l’onglet ne s’ouvre pas encore directement sur ce modèle ; le PDF du rapport viendra avec l’impression commune ;
-dans le fichier Word, les jours de retard sont comptés du lundi au vendredi (le calendrier de l’équipe n’y est pas lu) ;
+Limites : l’onglet ne s’ouvre pas encore directement sur ce modèle ;
+dans les fichiers Word et PDF, les jours de retard sont comptés du lundi au vendredi (le calendrier de l’équipe n’y est pas lu) ;
 les écarts de dates comparent la référence à l’état actuel du projet, pas à l’état du jour du point.
