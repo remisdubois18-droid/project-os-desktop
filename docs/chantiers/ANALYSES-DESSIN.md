@@ -163,3 +163,33 @@ Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on lais
 - 2026-11-27 — fiche créée par la coordination (moment A, D-274) depuis le brouillon relu au niveau 3 (version 3). *(Orchestrateur, moment A, D-274.)*
 - 2026-11-27 — **lancement** : BAO-22 étape 3 intégrée dans `integ-d274a` (`49a000aa5`, relue « conforme avec réserves », vérification
   complète à suivre) ; aucune session BAO-22 ouverte ; CH-257 et CH-258 tenus ; branche `claude/analyses-dessin` depuis `claude/orch-sauvegarde`. *(Orchestrateur, moment A, D-274.)*
+- 2026-11-27 — **session du chantier, démarrage** : machine vérifiée (`node_modules` présent, Electron dans
+  `node_modules/electron/dist`, `build/one` et `build/access` présents, `/usr/bin/bwrap` présent) ; clone superficiel approfondi
+  (`git fetch --deepen=2000 origin claude/orch-sauvegarde`), base `990da057` lisible (`git cat-file -t` → `commit`).
+  `node scripts/controle/check-overlaps.mjs --statique --chantier ANALYSES-DESSIN` (début) → « **Verdict : aucun chevauchement
+  trouvé** » (signes CH-257 et CH-258 seulement, connus).
+- 2026-11-27 — **AD-1 fait** (préférence d'affichage, sans dessin) :
+  - contrat `ui.*` (CH-258, ajouts seuls) : `src/core/ui/layout.ts` (`ANALYSIS_VIEWS`, `MATRIX_DRAWINGS`, schéma strict
+    `AnalysesViewSchema` et type `AnalysesView`, membre de `UiDocumentSchema`, portée `analyses` dans `uiScopeSchema`, un cas
+    dans `documentFitsScope`) ; `src/core/contracts/api/ui.ts` (import du type, membre `scope: 'analyses'` de
+    `UiPreferenceEntry`). La ligne du § 8 de `docs/CONTRACTS.md` reste à la coordination (non touché ici).
+  - aide pure `src/core/analyses/view-preference.ts` : valeurs par défaut (`table`, puis `bars`), lecture de l'entrée
+    `analyses`, changements sans modification en place, cible d'écriture (`preferenceTarget` : `writesTo`, `null` sans compte).
+  - écran `src/renderer/features/analyses/AnalysisViewToggle.tsx` (+ `analyses-dessin.css`) : hook `useAnalysisView` (lecture
+    et écriture par `callIfAllowed`, file unique, relecture avant écriture, `ui.setStationPreferences` pour un poste
+    « station »), choix de la session gardé **par compte**, avis « vaut pour cette session seulement » sans compte, avis
+    d'échec ; boutons natifs à bascule (`aria-pressed`). Branché aux contenus à AD-2 et AD-3.
+  - `src/backend/modules/ui/**` : **aucun passage** — hypothèse prouvée par l'essai d'intégration (le service est générique).
+  - Essais : rouges d'abord — `tests/unit/analyses-dessin-1-preference.test.ts` et
+    `tests/integration/analyses-dessin-1-preference.test.ts` → « Cannot find module …/view-preference » (1 suite en échec
+    chacun). L'essai unit-web `tests/unit-web/analyses-dessin-1-bascule.test.ts` a été écrit **après** le composant : son
+    pouvoir est montré par les mutations M1 et M3 ci-dessous (écart à la règle « rouge d'abord », dit ici).
+    Verts : unité 7/7, intégration 5/5, unit-web 9/9 ; avec les essais voisins du contrat `ui.*` (`ui-documents`, `bao-16-*`,
+    `aud-8-trous`, `v2-6-personnaliser-*`, `ui-preferences`, `t9-marques-api`, `bao-16-tableau-de-bord`,
+    `access-ui-precisions`) : 16 fichiers, **249/249** ; puis `corr-ui-portee`, `t9-sans-effet`, `access` : **37/37**.
+  - Mutations, chacune tuée : M1 préférence de session d'un autre compte lue (clé `''` partout) → 1 échec sur 9 ; M2 clé
+    inconnue admise (`views: z.object`) → 2 échecs sur 7 ; M3 cible « station » ignorée → 1 échec sur 9 ; M4 compte absent
+    ignoré dans `preferenceTarget` → 1 échec sur 7.
+  - `npm run typecheck` → sans erreur ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+  - Limites : l'interaction réelle au clavier est vérifiée par l'e2e d'AD-3 (pas de DOM simulé dans le dépôt) ; la ligne du
+    § 8 de `docs/CONTRACTS.md` est à écrire par la coordination.
