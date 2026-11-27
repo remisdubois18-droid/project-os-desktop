@@ -1729,6 +1729,89 @@ colonne « Dépassement du payé » juste après « Dépassement » dans la tabl
 recalé le 2026-11-27 après la relecture du moment A), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
 prolongée d'autant ; rien d'autre. Réponse du propriétaire : « Oui, une colonne de plus (Recommandé) ». *(Orchestrateur, moment A, D-273.)*
 
+### 2026-11-27 — session BAO-16, lot 0 du nettoyage des textes (D-274, CH-243 ; réserve m2) — sur `claude/bao-16-exports`
+
+Départ : `791f7ec09` (tête de `claude/orch-sauvegarde`). **UC** : UC-15, UC-18 (libellés) ; aucun UC clos. Lots C, D, G, A, B et
+E : **non faits** (hors de cette session). Commit du code : `9bd27045b`.
+
+**Machine (vérifiée)** : `node_modules` présent, `node_modules/electron/dist` présent, `build/one` (`linux-x64`, `win32-x64`),
+`build/access` (`project-os-access.jar`…), `/usr/bin/bwrap` présent. Copie de travail **superficielle** au départ
+(`git rev-parse --is-shallow-repository` : `true`).
+
+**Contrôles avant travail (P-8, CTRL-5)** : `git fetch --all --prune` fait. `node scripts/controle/check-overlaps.mjs --chantier
+BAO-16` **n'a pas abouti** : deux essais, arrêt « JavaScript heap out of memory » (sortie 134), avant et après `git fetch
+--unshallow` ; **limite**, à rejouer par la coordination. `npm run lint:overlaps` (statique) : « **Verdict : aucun chevauchement
+trouvé** ».
+
+**Fait, point par point**
+- `src/core/domain/text.ts` (l. 1-53 identiques, `diff` vide ; `isBlankText` non touchée) :
+  - `CONTROL_CHARS`, écrite `new RegExp('[\\u0000-…\\u2029]')`, sans drapeau, même `source` que l'ancienne de `board-print.ts`.
+  - `stripInvisibleChars(value, { tab?, lineBreaks?, replacement? = '' })`, `firstInvisibleChar(value, options)` et le type
+    `InvisibleCharOptions` ; `hasInvisibleChar` réécrite dessus, même sens (les 32 cas d'avant restent verts).
+  - **Un seul parcours** (`scanInvisibleChars`) : une expression « suspecte » unique (`SUSPECT` : familles d'`INVISIBLE_CHAR`
+    plus U+200D, U+FE0E, U+FE0F, U+20E3, U+1F3F4 et les étiquettes) saute d'un suspect à l'autre ; chaque suspect est jugé
+    d'après ses voisins **dans le texte d'origine** ; jamais d'`Array.from`. Texte sans rien à retirer : rendu tel quel.
+  - **m2** : `subdivisionFlagEnd` ; `FLAG_REGION` (deux premières étiquettes, lettres seules), avec le commentaire d'hypothèse
+    R3 (« aucune subdivision valide du CLDR n'a une région chiffrée ; à revoir si le CLDR en publie une ») ; 3 à 6 étiquettes,
+    `MAX_FLAG_TAGS` inchangé ; un faux drapeau n'est pas sauté, ses étiquettes sont refusées.
+  - Commentaire de tête mis à jour ; **un U+FE0F brut** trouvé dans l'ancien commentaire (l. 115, « touche ») est retiré
+    (B1 ; non cité par le constat de la section, trouvé par l'essai B1).
+- `src/core/domain/board-print.ts` l. 38-39 : `export { CONTROL_CHARS } from './text';` **plus** `import { CONTROL_CHARS } from
+  './text';` (une réexportation seule ne crée pas de nom local, et `printColumnLabel` l'emploie : sans l'import, le typecheck
+  échoue). Trois lignes à la place de deux (commentaire gardé) ; rien d'autre. `exportedNames` ne compte ni l'une ni l'autre.
+- `tests/unit/texte-invisibles.test.ts` : l. 20, 21, 87, 98, 103, 106, 107 réécrites en échappements, mêmes valeurs (drapeaux
+  d'Angleterre, d'Écosse et du pays de Galles écrits point par point) ; ajouts sous `it.each` : m2 (6 refusés, 5 témoins),
+  corpus de 400 textes (dont 200 au moins refusés) sous quatre jeux d'options (équivalence, rien de refusé ne reste,
+  idempotence, `replacement: '?'`, `firstInvisibleChar` nul exactement quand rien n'est refusé), 11 cas nommés de nettoyage dans
+  le contexte d'origine (dont les quatre de la fiche), `replacement '?'`, `firstInvisibleChar` (9 cas et les options),
+  `CONTROL_CHARS` (source, drapeaux, même objet que celui de `board-print.ts`), coût, B1 (source de `text.ts` et de l'essai).
+- Annonce P-6 de SONDAGES-REUNIONS : déjà écrite par la coordination ; confirmation de la session ajoutée à son journal.
+
+**Rouge d'abord** (nouvel essai contre `text.ts` et `board-print.ts` de `791f7ec09`) : « Tests 54 failed | 53 passed (107) » :
+toutes les aides absentes (« strip is not a function »), m2 (6 régions), `CONTROL_CHARS` (absente de `text.ts`), B1 sur
+`text.ts` (« expected [ 'U+FE0F' ] to deeply equal [] »). Ancien essai lu par la même règle : l. 20 (U+00AD U+034F U+2060
+U+3164 U+FE00), 21 (U+FDD0 U+FDEF U+FFFE U+FFFF), 87 (U+FE01 U+FFFE), 98 et 103 (U+FE0F), 106-107 (étiquettes) : conforme au
+constat de la section.
+
+**Verts**
+- `vitest tests/unit/texte-invisibles.test.ts` : « Tests 107 passed (107) ».
+- Treize voisins de la relance 7 + `t9-impression-domaine` (un seul vitest) : « Test Files 14 passed (14) », « Tests 313 passed
+  (313) » (`bao-16-graphique` unité et `unit-web` compris).
+- Autres importeurs de `board-print.ts`, `timeline-print.ts` et du contrat d'impression (`bao-16-meteo-marches`,
+  `bao8-cout-final`, `plan-pdf-textes`, `bao8-mots-outil`, `bao-16-disposition` unité et `unit-web`, `plan-pdf-timeline-print`,
+  `bao8-depassement-outil`, `bao8-classeur-egalite`, intégration `t9-impression-forge`, `t9-impression-api`, `plan-pdf-api`,
+  `t9-sans-effet`, `unit-web/t9-impression-ecrans`) : « Test Files 14 passed (14) », « Tests 295 passed (295) ».
+- `sondages-compte-rendu` (importe `isBlankText` par `minutes-text.ts`) : « Tests 121 passed (121) ».
+- `npm run typecheck` : sans erreur (sortie 0) ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+  `npm run lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Mutations (une à la fois, `text.ts` remis après chacune, `cmp` vide à la fin ; chacune tuée)**
+1. Moitiés isolées non retirées par `stripInvisibleChars` : 6 rouges.
+2. ZWJ retiré du texte nettoyé : 7 rouges.
+3. Jugement sur le texte déjà nettoyé (chaque signe jugé après le préfixe nettoyé ; mutation bornée aux textes de moins de 1 000
+   signes : la première version, quadratique, bloquait l'essai de coût) : 8 rouges.
+4. `replacement` ignoré : 1 rouge (« a?b »).
+5. U+1F3F4 oublié par la sortie rapide : 10 rouges. **Écart avec la fiche** : le symptôme n'est pas « un faux drapeau passe »
+   mais « un vrai drapeau est refusé » (ses étiquettes, jugées seules, sont des ignorables).
+6. `firstInvisibleChar` qui rend le dernier point : 5 rouges.
+7. `CONTROL_CHARS` avec le drapeau `u` : 1 rouge.
+8. m2 (1) `FLAG_REGION` remplacée par `FLAG_TAG` : 8 rouges. 9. m2 (2) première étiquette non contrôlée : 2 rouges (`1ab`…).
+10. m2 (3) seconde non contrôlée : 2 rouges (`f1a`…). 11. m2 (4) `tags >= 2` : 1 rouge (`fr`).
+
+**Note d'outillage (constat, à signaler)** : dans cette session, l'outil d'écriture convertissait le texte `\u` suivi de quatre
+chiffres hexadécimaux en caractère brut. Les fichiers ont donc été écrits avec un marqueur remplacé ensuite par script, puis
+relus octet par octet (`od -c`). Les caractères bruts de l'ancien essai viennent peut-être de la même cause ; l'essai B1 garde
+désormais `text.ts` et l'essai.
+
+**Push** : premier push refusé (copie superficielle : Git ne voyait pas que `942864b87`, tête distante, est un ancêtre). Après
+`git fetch --unshallow origin claude/bao-16-exports`, `git merge-base --is-ancestor` l'a confirmé : push en avance rapide, sans
+fusion ni réécriture.
+
+**Limites** : `check-overlaps --chantier BAO-16` non abouti (mémoire) ; suite vitest complète non rejouée ; e2e non rejoués (aucun
+écran touché ; `t9-imprimer-colonnes` non rejoué) ; Windows non vérifié ; borne de coût de 200 ms mesurée sur cette machine
+seulement. **Points ouverts** : aucun appelant ne passe encore par `stripInvisibleChars` ni `firstInvisibleChar` (lots C, D, G,
+A, B, E à venir) ; lots C à E et inscription au registre (CH-243 à CH-249) : coordination.
+
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
 La coordination a préparé cette section (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`, en lecture seule. Rien n'est
