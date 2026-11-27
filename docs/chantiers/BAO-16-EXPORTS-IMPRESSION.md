@@ -786,6 +786,13 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   interdit une liste locale nouvelle. [Proposition] La coordination tranche : les ajouter à la règle des noms de fichiers (un
   seul endroit), ou acter l'écart. Le témoin de `tests/integration/bao-16-nettoyage-d.test.ts` (« hors les contrôles C1 ») est
   alors à inverser. Aucun changement fait par la session.
+- **BAO-16-D14 (session, lot B, 2026-11-27)** — **aide commune du jugement d'un texte « origine, gardé, rejeu »**. Les lots A et B
+  composent la même décision à partir des aides de `text.ts` : à l'origine `hasInvisibleChar(v)`, sauf la valeur déjà gardée
+  (`kept`, comparée après `trim()`) ; au rejeu `CONTROL_CHARS.test(v) || DIRECTION_CHARS.test(v)`. Elle est écrite en une ligne
+  dans `cleanRuleName`, `normalizeAssignee` et `normalizeListTitle` (et, sans `kept`, dans `kept` de `board-templates.ts`), faute
+  de passage sur `text.ts` au-delà de `DIRECTION_CHARS`. Aucune liste locale ; seulement une composition répétée. [Proposition] Une
+  aide `rejectsText(value, { replayed, kept, tab?, lineBreaks? })` dans `text.ts` (passage COORD), puis les quatre appelants la
+  réemploient, dans une tranche courte avec les mêmes essais. La coordination tranche ; aucun changement fait par la session.
 
 ## Questions au propriétaire
 
@@ -2019,6 +2026,64 @@ invisibles ; rien de refusé au rejeu hors contrôles et direction).
 
 **Limites** : e2e (`t5-collage`, `t5-modeles`, `t9-modeles-tableau`, `t9-imprimer-colonnes`) rejoués en fin de session (journal du
 lot E) ; suite vitest complète non rejouée ; Windows non vérifié. **Demandes** : aucune. *(Session BAO-16, lot A.)*
+
+### 2026-11-27 — session BAO-16, lot B du nettoyage des textes (D-274, CH-248) — sur `claude/bao-16-nettoyage-abe`
+
+Départ : commit du lot A (`cb2c6ac`). **UC** : UC-16 (règles, listes à cocher, responsables), UC-42 (opération reçue) ; aucun UC clos.
+
+**Numéros de ligne relus sur la tête** : `automation-rules.ts` l. 21 et 114-125, `checklist-cases.ts` l. 12-25, `checklist-lists.ts`
+l. 16-27, `rules/service.ts` l. 193 et 225, `checklists/service.ts` l. 186-190, 345, 365 et 408 : **inchangés**.
+
+**Fichiers modifiés**
+- `src/core/domain/automation-rules.ts` : `FORBIDDEN_IN_NAME` retirée (caractères bruts compris, B1) ; un import ;
+  `cleanRuleName(raw, { replayed, kept })` : refus si `raw.trim() !== kept` et (`replayed` ? `CONTROL_CHARS` ou `DIRECTION_CHARS` :
+  `hasInvisibleChar(raw)`) ; blancs réduits, `cutColumnName`, puis (correction 4, B5) `stripInvisibleChars` et `trim()` **si le nom
+  réduit n'a aucun invisible** (sinon gardé tel quel, voir les cas rares). Phrase de refus inchangée.
+- `src/core/domain/checklist-cases.ts` : `CONTROL` retirée ; `normalizeAssignee(raw, { replayed, kept })`, même règle ; phrase inchangée.
+- `src/core/domain/checklist-lists.ts` : `CONTROL` retirée ; `normalizeListTitle(raw, { replayed, kept })`, même règle ; phrases inchangées.
+- `src/backend/modules/rules/service.ts` l. 193 (`replayed`) et 225 (`replayed`, `kept: row.name`).
+- `src/backend/modules/checklists/service.ts` : `checkedTitle(raw, kept = null)` (l. 186-190) ; `addList` sans `kept` ; `renameList`
+  `kept = list.title` (l. 365) ; `setDetails` `kept = row.assignee` (l. 409).
+- Écrans `ChecklistPanel.tsx` et `KanbanRuleEditor.tsx` : **non touchés** (permis par la correction 5, inutiles : ils renvoient déjà
+  la valeur gardée, l'exception se tient au service).
+- Essais nouveaux : `tests/unit/bao-16-nettoyage-b.test.ts` (91) et `tests/integration/bao-16-nettoyage-b.test.ts` (3).
+- Demande BAO-16-D14 ajoutée (aide commune du jugement « origine, gardé, rejeu »).
+
+**Rouge d'abord**
+- Unité, contre le code de départ : « Tests 41 failed | 50 passed (91) » (U+00AD, U+2028, U+2029, U+061C, étiquette, sélecteur,
+  non-caractère admis à l'origine ; famille refusée dans un nom de règle ; `kept` ignoré ; B5 ; listes locales présentes).
+- Intégration, contre les cinq fichiers sources du commit du lot A (copies gardées) : « Tests 2 failed | 1 passed (3) »
+  (« promise resolved … instead of rejecting »). Le rejeu passait déjà (l'ancienne règle admettait U+00AD) : gardé par les mutations.
+
+**Verts**
+- Unité : « Tests 91 passed (91) » ; intégration : « Tests 3 passed (3) ».
+- Rejeu (un seul vitest) `tests/unit/t7-`, `t11-`, `t12-`, `tests/integration/t7-`, `t11-`, `t12-` (dont les deux postes),
+  `tests/unit-web/t7-`, `t12-`, `corr-t12`, et les essais des lots A et B : « Test Files 88 passed (88) », « Tests 790 passed (790) ».
+  `t12-regles-domaine` l. 182, `t7-*` l. 15-16 et 30-31 compris.
+- Autres importeurs (`cal-d-integration`, `t4-sans-effet`, `cal-echeances-jours`) : « Test Files 3 passed (3) », « Tests 26 passed (26) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` : « Verdict : aucun
+  chevauchement trouvé ».
+
+**Mutations (une à la fois, fichier remis après chacune, `cmp` identique ; toutes tuées)** — sur chacune des trois aides :
+exception `kept` retirée (2, 1, 1 rouges) ; `kept` comparé avant `trim()` (1, 1, 1) ; `replayed` ignoré (5, 4, 4) ;
+`lineBreaks: true` passé par erreur (2, 2, 2). `cleanRuleName` : second nettoyage retiré (3 rouges). En plus, au service :
+`replayed` non passé à `rule.create` (1 rouge, intégration, rejeu) ; `kept` non passé à `setDetails` (1 rouge, intégration).
+Une première tentative de la mutation « avant `trim()` » sur `checklist-cases.ts` n'a pas été appliquée (ancre en double avec
+`normalizeDueOn`) ; rejouée avec une ancre unique : 1 rouge.
+
+**Cas rares tranchés au plus prudent (à relire)**
+- Second nettoyage de `cleanRuleName` **seulement si le nom n'a aucun invisible avant la coupe** : il ne retire alors que ce que
+  la coupe a laissé (ZWJ final, sélecteur orphelin). Un nom gardé ou reçu qui porte U+00AD n'est jamais modifié en silence, et
+  la règle donne le même nom à l'origine et au rejeu sur deux postes de la nouvelle version.
+- Au rejeu, un nom de règle qui porte U+200B à U+200D, U+2060 à U+2064 ou U+FEFF, refusé par l'ancienne liste **aussi au rejeu**,
+  est désormais admis (seuls contrôles et direction au rejeu, consigne). Relâchement, pas de refus nouveau.
+- **Limite écrite (correction 1)** : U+2028 et U+2029, admis autrefois dans le nom saisi d'une règle (puis changés en espace par la
+  réduction des blancs), sont refusés au rejeu par `CONTROL_CHARS`.
+- Un poste ancien refuse toujours, à son rejeu, un nom de règle avec un emoji composé (son ancienne liste refuse U+200D) : effet de
+  D-267 sur les postes non mis à jour, pas un refus nouveau.
+
+**Limites** : e2e (`sm22-regles`, `uc08-copie-regle`, listes à cocher, règles) rejoués en fin de session (journal du lot E) ; suite
+vitest complète non rejouée ; Windows non vérifié. **Demande** : BAO-16-D14. *(Session BAO-16, lot B.)*
 
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
