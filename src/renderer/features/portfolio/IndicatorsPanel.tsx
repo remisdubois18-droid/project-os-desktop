@@ -17,6 +17,8 @@ import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { ProgressChart } from './ProgressChart';
+// BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
+import { PortfolioWeatherCell, usePortfolioWeather, type PortfolioWeatherData } from './PortfolioWeather';
 
 const refsTitle = (items: PortfolioItemRef[]) => items.map((i) => `${i.ref} ${i.title}${i.date ? ` (${formatDateFr(i.date)})` : ''}`).join('\n');
 
@@ -148,7 +150,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
 
 /* ------------------------------------------------------------------ Détails par projet (second niveau) */
 
-function DetailRow({ row }: { row: PortfolioProjectRow }) {
+function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: PortfolioWeatherData | undefined }) {
   const open = useOpenProject();
   const money = (n: number | null, c: string) => (n === null ? '—' : `${formatAmount(n)} ${c}`);
   return (
@@ -160,6 +162,7 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
         </button>
         {row.status !== 'active' && <span className="portfolio-flag">{row.status === 'closed' ? 'Clôturé' : 'Archivé'}</span>}
       </th>
+      <PortfolioWeatherCell projectId={row.projectId} projectName={row.name} data={weather} />
       <td className="small">
         {row.methodName} <span className="muted">v{row.methodVersion}</span>
       </td>
@@ -307,6 +310,8 @@ export function IndicatorsPanel({
   useEffect(() => {
     onShownChange?.(shownKey ? shownKey.split(',') : []);
   }, [shownKey, onShownChange]);
+  // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `callIfAllowed` (aucun refus inscrit).
+  const weather = usePortfolioWeather(shown.map((r) => r.projectId));
   const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
   const toggle = (key: PriorityFilter) =>
@@ -383,6 +388,7 @@ export function IndicatorsPanel({
               <thead>
                 <tr>
                   <th scope="col">Projet</th>
+                  <th scope="col">Météo</th>
                   <th scope="col">Méthode</th>
                   <th scope="col">Étape</th>
                   <th scope="col">Prochain jalon</th>
@@ -398,7 +404,7 @@ export function IndicatorsPanel({
               </thead>
               <tbody>
                 {shown.map((r) => (
-                  <DetailRow key={r.projectId} row={r} />
+                  <DetailRow key={r.projectId} row={r} weather={weather} />
                 ))}
               </tbody>
             </table>

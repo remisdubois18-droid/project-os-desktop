@@ -203,6 +203,18 @@ export const reportParams = {
     overwrite: z.boolean().optional(),
     sections,
   }),
+  /**
+   * Rapport d'un point en PDF (étape 2 b) : même texte que le fichier Word, imprimé par la brique commune (`printHtml`) et le
+   * port d'impression du module (A4 portrait). Écrit hors de l'espace, au chemin choisi (R-41) ; jamais capté (chemin local).
+   * Sans imprimeur (hors de l'application de bureau) : `UNSUPPORTED`.
+   */
+  'report.exportPdf': z.strictObject({
+    projectId: idSchema,
+    reportId: idSchema,
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+    sections,
+  }),
 } as const;
 
 export interface ReportResults {
@@ -216,6 +228,7 @@ export interface ReportResults {
   'report.exportWord': ReportExport;
   'report.latestByProject': ProjectWeather[];
   'report.exportDeck': ReportExport;
+  'report.exportPdf': ReportExport;
 }
 
 export type ReportsApi = ModuleApi<typeof reportParams, ReportResults>;
