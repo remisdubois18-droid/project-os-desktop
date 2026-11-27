@@ -683,12 +683,52 @@ les autres postes comme tout élément) ; le bouton n’est offert qu’à un co
 rien garder : l’élément revient dans la liste tant que sa fin reste passée. **Limite** : un compte qui ne lit qu’une partie des éléments du projet
 ne voit pas cette section.
 
+### Dans Mon travail : la semaine de tous vos projets
+
+L’écran **Mon travail** montre, après ses encarts, le bloc **Mes temps de la semaine, tous projets** : vos propres temps de la semaine en cours,
+sur tous les projets actifs que vous lisez et dont la méthode configure la charge. Seuls vos temps saisis sur ce poste, dans les projets que vous
+pouvez lire, sont montrés.
+
+Le bloc est **replié** : il donne le total de la semaine et le bouton **Saisir mes temps de la semaine**. Déplié, il montre une seule grille :
+
+- un **groupe de lignes par projet** (rangés par nom), avec son unité ; dans chaque projet, les éléments **dont vous avez la charge** et ceux qui
+  **portent déjà un temps** de la semaine ; les autres éléments que vous lisez sont dans **Autres éléments**, et les terminés ou annulés sans temps
+  dans **Terminés et annulés** : dépliez ces groupes pour y saisir ;
+- une colonne par jour, du lundi au dimanche ; « Semaine précédente », « Semaine suivante » et « Aller à la semaine du » changent de semaine ;
+- un total par élément, par projet et par jour. Les **unités ne sont ni converties ni additionnées** : avec un projet en heures et un autre en
+  jours, le total du jour se lit « 7 h · 0,5 j ».
+
+**Enregistrer la semaine** enregistre **projet par projet**, vos temps seulement. Si un projet ne peut pas être enregistré (clôturé entre-temps,
+droit retiré), les autres le sont quand même : le bloc dit lesquels sont enregistrés, lesquels ne le sont pas et pourquoi, et garde à l’écran la
+saisie du projet non enregistré tant qu’il reste affiché.
+
+Ce que le bloc ne fait pas, et ses limites :
+
+- il ne montre rien d’un projet ou d’un élément que vous ne lisez pas : ni son nom, ni ses temps dans un total ;
+- la saisie n’est offerte dans un projet que s’il se modifie encore et si l’un de vos rôles porte, sans condition, le droit « Saisir ses propres
+  temps passés » dans ce projet ; sinon ses lignes se lisent, avec la raison ;
+- vous ne saisissez que **vos** temps : pour une autre personne, un responsable passe par l’onglet « Temps » du projet ;
+- **rien ne se vise ici** : personne n’approuve ses propres heures. Un jour couvert par un visa est verrouillé et le bloc le dit ; une période
+  refusée affiche son motif ; viser, refuser ou retirer un visa se fait dans l’onglet « Temps » du projet, par un autre compte ;
+- les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
+  avant l’envoi ; pour écrire une note, passez par l’onglet « Temps » du projet ;
+- un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
+- un compte **rattaché à aucune personne** de la liste des personnes ne peut pas saisir : le bloc le dit une fois, et ne crée aucune personne ;
+- les cases **non enregistrées** ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail », changez de
+  compte ou fermez l’application ;
+- le bloc est placé **après les encarts** de « Mon travail » ; « Personnaliser » ne le déplace pas et ne le masque pas ; il se replie à chaque
+  ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif lu qui suive les temps, ou aucun droit de saisir nulle
+  part et aucun temps de la semaine) ;
+- les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont
+  seulement comptés (« N projets ne suivent pas les temps ») ;
+- comme tous les temps, ceux du bloc sont **propres à ce poste**.
+
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
 (un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
 « Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
 le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
-(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; il n’y a pas de feuille de temps commune à tous les projets, pas
+(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
 d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
 jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
 sauf dans un projet clôturé, archivé ou supprimé — rien n’y est réécrit, aucun visa n’y bouge, et rouvrir le projet ensuite ne rattrape rien — et, en
