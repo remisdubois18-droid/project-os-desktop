@@ -11,7 +11,7 @@
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, roleDate } from '../domain/method-model';
-import { compareCampaigns, isOpen, outcomeOf, type Outcome } from './campaigns';
+import { byRef, compareCampaigns, isOpen, outcomeOf, refField as refOf, type Outcome } from './campaigns';
 import type { QualityConfig } from './config';
 
 export interface LastResult {
@@ -57,11 +57,6 @@ export interface TraceMatrix {
 
 export const TRACE_LINK_KINDS: readonly string[] = ['relates', 'produced_by'];
 
-const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const refOf = (item: Item, field: string | undefined): string | null => {
-  const v = field ? item.fields[field] : undefined;
-  return typeof v === 'string' && v !== '' ? v : null;
-};
 
 export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig, items: readonly Item[], links: readonly Link[] = []): TraceMatrix {
   const live = items.filter((i) => i.deletedAt === null).sort(byRef);
