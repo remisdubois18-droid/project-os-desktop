@@ -2759,6 +2759,9 @@ préparé par la coordination (CTRL-5, moment A), relu au niveau 3 (« prêt ave
 - **Quand** (**choix de la coordination**) : la session en cours « D4 + étape 3 » touche déjà `src/core/timesheets/**` ; S1 est donc une
   **session à part**, lancée après l'intégration de « D4 + étape 3 », depuis la tête de `claude/orch-sauvegarde` qui la contient.
   Branche `claude/bao-4-temps-passes`. *(Orchestrateur, moment A, D-274.)*
+- **Lancement (2026-11-27)** : « D4 + étape 3 » intégrée dans `integ-d274b` ; niveau 3 tenu par **Opus 5.5 à effort élevé** (D-274,
+  réponse 8 : Fable indisponible jusqu'au 2026-11-28 à 16 h UTC). Numéros de ligne de la section relus sur `b379be875` : la session les
+  recale au début. *(Orchestrateur, moment A, D-274.)*
 - **Niveau 3, Fable 5.2** : temps × taux d'une personne nommée (donnée personnelle et taux), et une source sans contrôle de droit dont
   le filtre est porté par son seul consommateur (BAO-24 2a). **UC** : UC-15, UC-18. *(Orchestrateur, moment A, D-274.)*
 - **Fichiers** : `src/core/timesheets/valued.ts` (ajout à la fin), `src/backend/modules/timesheets/index.ts` (une inscription dans
