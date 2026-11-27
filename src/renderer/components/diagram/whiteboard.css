@@ -1,0 +1,161 @@
+/* Canevas du tableau blanc (chantier TABLEAU-BLANC, TB-4). Complète la feuille des schémas (`diagram.css`, classe
+   `diagram-canvas` portée aussi par ce canevas). Couleurs : jetons `--diagram-…` existants de `styles.css` (blocs clair et
+   sombre) et jetons communs du produit ; aucune couleur écrite en dur, aucun jeton nouveau, aucune police, aucune adresse. */
+.whiteboard-canvas .react-flow__node-whiteboard {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.whiteboard-canvas--pen .react-flow__pane,
+.whiteboard-canvas--rect .react-flow__pane,
+.whiteboard-canvas--ellipse .react-flow__pane,
+.whiteboard-canvas--diamond .react-flow__pane,
+.whiteboard-canvas--note .react-flow__pane,
+.whiteboard-canvas--text .react-flow__pane {
+  cursor: crosshair;
+}
+
+.whiteboard-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  color: var(--diagram-ink);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+}
+.whiteboard-node__shape {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--diagram-bg);
+  border: 1.5px solid var(--diagram-border);
+  border-radius: 6px;
+}
+.whiteboard-node--ellipse .whiteboard-node__shape {
+  border-radius: 50%;
+}
+.whiteboard-node--diamond .whiteboard-node__shape {
+  border: 0;
+  border-radius: 0;
+  background: var(--diagram-border);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.whiteboard-node--diamond .whiteboard-node__shape::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: var(--diagram-bg);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.whiteboard-node--diamond .whiteboard-node__text {
+  max-width: 60%;
+}
+/* Note : coin replié marqué par un trait plus épais en haut (l'information n'est jamais portée par la seule couleur). */
+.whiteboard-node--note .whiteboard-node__shape {
+  border-radius: 2px;
+  border-top-width: 4px;
+}
+.whiteboard-node--note {
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+}
+.whiteboard-node--note .whiteboard-node__text {
+  padding: 8px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* Texte : sans cadre ni fond. */
+.whiteboard-node--text .whiteboard-node__shape {
+  background: none;
+  border-color: transparent;
+}
+.whiteboard-node__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 6px);
+  overflow: hidden;
+}
+.whiteboard-node__line {
+  min-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.whiteboard-node.is-selected .whiteboard-node__shape,
+.whiteboard-node--diamond.is-selected {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.whiteboard-canvas .whiteboard-resize {
+  width: 9px;
+  height: 9px;
+  background: var(--surface);
+  border: 1.5px solid var(--focus);
+}
+.whiteboard-canvas .whiteboard-resize-line {
+  border-color: var(--focus);
+}
+
+/* Calque des tracés : dans la vue de la brique (coordonnées du dessin), sous la couche du crayon. */
+.whiteboard-ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.whiteboard-stroke {
+  fill: none;
+  stroke: var(--diagram-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.whiteboard-stroke.is-erasable {
+  pointer-events: visibleStroke;
+  cursor: pointer;
+}
+.whiteboard-stroke.is-erasable:hover {
+  stroke-dasharray: 4 3;
+}
+.whiteboard-stroke__tip {
+  stroke: none;
+}
+.whiteboard-stroke--neutral { stroke: var(--diagram-neutral-border); fill: var(--diagram-neutral-border); }
+.whiteboard-stroke--blue { stroke: var(--diagram-blue-border); fill: var(--diagram-blue-border); }
+.whiteboard-stroke--green { stroke: var(--diagram-green-border); fill: var(--diagram-green-border); }
+.whiteboard-stroke--yellow { stroke: var(--diagram-yellow-border); fill: var(--diagram-yellow-border); }
+.whiteboard-stroke--orange { stroke: var(--diagram-orange-border); fill: var(--diagram-orange-border); }
+.whiteboard-stroke--red { stroke: var(--diagram-red-border); fill: var(--diagram-red-border); }
+.whiteboard-stroke--purple { stroke: var(--diagram-purple-border); fill: var(--diagram-purple-border); }
+polyline.whiteboard-stroke {
+  fill: none;
+}
+.whiteboard-ink__capture {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.whiteboard-canvas__notice {
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}

@@ -2,7 +2,7 @@
 
 > **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**. Étapes TB-1 et TB-2 faites et poussées
 > le 2026-11-26 (journal) ; relances 1 et 2 faites. **TB-3 faite et poussée le 2026-11-27 (journal)** : le tableau blanc est branché
-> dans le modèle des schémas (rangé, relu, exporté par le service ; lecture seule à l'écran) ; TB-4 à TB-6 restent à lancer.
+> dans le modèle des schémas (rangé, relu, exporté par le service ; lecture seule à l'écran) ; **TB-4 (canevas, non branché) livrée sur `claude/tableau-blanc-4` le 2026-11-27 (journal)** ; TB-5 et TB-6 restent à lancer.
 
 > **Décision du propriétaire (2026-11-19, D-256, réponse par bouton, mot pour mot)** — à la question « Tableau blanc
 > (Excalidraw : licences et failles) » : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne
@@ -591,6 +591,21 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   `outlineEntries` retiré » seul : le texte rangé vient de `diagramOutline`, qui a son propre renvoi (exigé par le point 2
   de l'attendu). `-3-format` et `-3-rangement` la tuent ; `-3-anonymise` tue le retrait des deux renvois. Si la
   coordination préfère un seul renvoi (dans `outlineEntries`, `diagramOutline` passant par lui), c'est une ligne à retirer.
+
+- **TB-D17** (session TB-4, 2026-11-27) — **identifiant libre d'un élément ou d'un tracé.** `freeId` (`model-ops.ts` l. 45 sur cette base ; l. 47 dans la consigne) est
+  privé ; la correction 4 du moment A interdit de le recopier. Demandé : le mot `export` devant `freeId` (passage d'un mot,
+  zone SCHEMAS, comme TB-2), pour une aide `newWhiteboardId(model)` de `whiteboard-ops.ts` qui lui passe les identifiants des
+  éléments **et** des tracés (le noyau refuse un tracé qui porte l'identifiant d'un élément). En attendant, sans recopie :
+  `addElement` et `addStroke` reçoivent l'identifiant de l'appelant, et le noyau refuse un identifiant en double ou déjà porté
+  (essai `tableau-blanc-4-operations`). À trancher avant TB-5 (l'éditeur doit produire ces identifiants).
+- **TB-D18** (session TB-4, 2026-11-27) — **libellés et thème de la brique.** `ARIA_FR`, `ATTRIBUTION_LABEL` et `useColorMode`
+  (`components/diagram/DiagramCanvas.tsx` l. 21, 34 et 37) sont privés. Sans recopie, le canevas du tableau blanc : (1) n'affiche
+  **pas** les boutons de zoom de la brique (`Controls`), dont les libellés français sont dans `ARIA_FR` (zoom à la molette,
+  vue déplacée en glissant le fond) ; (2) écrit ses propres descriptions de nœud et de flèche (textes propres au tableau blanc)
+  et son propre nom de la mention (« Tableau blanc dessiné avec la bibliothèque React Flow ») ; (3) ne passe pas `colorMode` :
+  ses couleurs suivent le thème par les jetons (classe `diagram-canvas`, `diagram.css`), seuls les réglages par défaut de la
+  brique non repris par `diagram.css` restent clairs. Demandé : le mot `export` devant ces trois noms (zone SCHEMAS), pour que
+  TB-5 ajoute `Controls` et `colorMode` par réemploi.
 
 ## Questions au propriétaire
 
@@ -1880,3 +1895,106 @@ ligne (en-tête « État de la fiche » allongé).
 en lecture seule), TB-D16 (mutation T8). **Questions au propriétaire** : aucune nouvelle (aucune règle métier nouvelle).
 **Points ouverts** : TB-D3 (rattachement aux UC) ; TB-D11 côté fenêtre (PNG réduit, SVG de 34 Mio : TB-6) ; TB-D2, TB-D4,
 TB-D5, TB-D8, TB-D9 : appliquées par cette étape, à constater par la coordination au moment C.
+
+### 2026-11-27 — TB-4 (D-274) : canevas du tableau blanc, non branché
+
+**Base et branche.** `claude/tableau-blanc-4`, partie de `f32f49f3f` (tête de `claude/orch-sauvegarde`, corrections du moment A
+comprises). Consigne suivie : « TB-4, lancement » **et ses corrections du moment A** (elles priment), paragraphe « TB-4 » des
+« Résultats attendus ».
+
+**Contrôle, au début et à la fin.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : code 0,
+« Bloquants nouveaux (0) », « Bloquants déjà connus (registre) (0) », quatre `UC_PARTAGE` à examiner (UC-16, UC-21, UC-23,
+UC-27, déjà connus des fiches) et quatre informations `ATTRIBUTION_DOUBLE · CH-141` (les attributions `whiteboard-*` dans les
+dossiers de SCHEMAS, accordées) ; « Verdict : aucun chevauchement trouvé ». Même résultat à la fin.
+
+**UC.** Aucun clos par cette étape (TB-D3 tranchée : UC-27 et UC-16, simple traçabilité). Le canevas n'est **pas branché** :
+la garde de lecture seule de TB-3 dans `DiagramEditor.tsx` reste (fichier non touché) ; l'éditeur et la création viennent avec TB-5.
+
+**Fichiers (tous nouveaux ; aucun fichier existant modifié hors de cette fiche).**
+- `src/renderer/features/diagrams/whiteboard-ops.ts` — opérations pures : `addElement`, `renameElement`, `removeElement`,
+  `placeElement`, `moveElement`, `resizeElement`, `setElementColor`, `setNoteItem`, `linkElements`, `unlinkElements`,
+  `setArrowLabel`, `addStroke`, `eraseStroke` ; `cleanNoteText` (lignes vides des deux bouts retirées par l'écran, rien
+  d'autre) ; annulation `pushUndo` et `WHITEBOARD_UNDO_MAX = 50` (commentaire qui renvoie à `UNDO_MAX` de `DiagramEditor.tsx`).
+  Type `WhiteboardOpResult` de même forme qu'`OpResult`. Chaque opération appelle `checkWhiteboard` **pour valider seulement**,
+  rend le message du noyau sans « Schéma refusé : » et rend `next` (copie superficielle ; jamais la copie neuve du noyau).
+- `src/renderer/components/diagram/whiteboard-ink-points.ts` — logique pure du crayon : `startInk`, `addInkPoint` (valeurs non
+  finies et positions répétées ignorées ; au-delà de `rawPoints`, la suite est coupée **avant** la simplification),
+  `finishInk` (`simplifyPoints` du noyau, puis coupe **après** à `pointsPerStroke` ; un simple clic laisse un point posé ;
+  phrase « Tracé coupé : … » rendue à l'appelant ; refus du noyau rendu en texte).
+- `src/renderer/components/diagram/whiteboard-flow.ts` — modèle → brique, sens unique : `toWhiteboardFlowNodes` (position et
+  taille par `whiteboardNodeBox`, nom accessible tiré de `whiteboardOutlineEntries`, libellé de tâche par le `taskLabelOf` de
+  l'appelant), `toWhiteboardFlowEdges` (flèche entre deux éléments, pointe et libellé), `strokePointsAttr` (nombres seulement),
+  outils `WHITEBOARD_TOOLS` et `toolShape`.
+- `src/renderer/components/diagram/whiteboard-ink.tsx` — calque des tracés dans la vue (`ViewportPortal`), capture du pointeur
+  (`screenToFlowPosition`, `setPointerCapture`), gomme au clic sur un tracé, pointe d'une flèche libre par un repère SVG défini
+  dans le calque (`markerEnd="url(#…)"` : référence interne au document, aucune adresse ; à regarder par la relecture).
+- `src/renderer/components/diagram/whiteboard-canvas.tsx` — canevas : outils sélection, rectangle, ellipse, losange, note,
+  texte (clic dans le dessin), flèche (clic sur un élément puis sur un autre, ou poignées), crayon, gomme ; `NodeResizer`
+  borné par `DIAGRAM_LIMITS.minSize` et `maxSize` ; déplacer ; vue et zoom par la brique ; phrase (refus, tracé coupé) en
+  `<p role="status">` **sous** le canevas.
+- `src/renderer/components/diagram/whiteboard.css` — seulement des `var(--diagram-…)` existants et des jetons communs du produit
+  (`--border`, `--surface`, `--text`, `--focus`, `--radius`) ; ni couleur en dur, ni `url(`, ni `@import` ; **aucun jeton
+  ajouté à `styles.css`** (18 jetons, garde verte).
+- Essais : `tests/unit-web/tableau-blanc-4-operations.test.ts` (15), `-4-trace.test.ts` (8), `-4-annulation.test.ts` (2),
+  `-4-flux.test.ts` (10 ; dont trois rendus du composant par `renderToStaticMarkup`). Tous en `.ts` (correction 1).
+
+**Réemploi (CH-12), sans recopie.** Noyau : `checkWhiteboard`, `simplifyPoints`, `WHITEBOARD_LIMITS`, `whiteboardNodeBox`,
+`WHITEBOARD_DEFAULT_SIZE` (par `whiteboardNodeBox`), `WHITEBOARD_STROKE_PX`, `whiteboardOutlineEntries`, `displayLabel`,
+`DIAGRAM_LIMITS`, `DIAGRAM_COLORS` ; écran : `cleanLabel` (`model-ops.ts`), la feuille `diagram.css` (classe `diagram-canvas`,
+`diagram-color--…`, `diagram-edge`, `diagram-node__task`). `noteTextProblem` et `roundCoord` ne sont pas appelés directement :
+la règle des notes est jugée par `checkWhiteboard` (qui l'appelle), l'arrondi est fait par `simplifyPoints`. **Écrits ici,
+faute d'aide exportée** (petits, propres au tableau blanc) : la phrase « « X » … » d'une opération (première ligne du texte),
+`without` (retrait d'une clé, une ligne, comme dans `model-ops.ts`, privé) — à réunir si la coordination le veut. **Non
+recopiés, demandés** : `freeId` (TB-D17), `ARIA_FR`, `ATTRIBUTION_LABEL`, `useColorMode` (TB-D18). Aucun paquet nouveau.
+
+**Essais rouges d'abord** (avant tout code, `npx vitest run tests/unit-web/tableau-blanc-4-*.test.ts`) :
+« FAIL tests/unit-web/tableau-blanc-4-operations.test.ts · Error: Cannot find module
+'../../src/renderer/features/diagrams/whiteboard-ops' » ; « FAIL tests/unit-web/tableau-blanc-4-trace.test.ts · Error: Cannot
+find module '../../src/renderer/components/diagram/whiteboard-ink-points' » ; « Test Files 4 failed (4) · Tests no tests ».
+
+**Puis verts.** Même commande : « Test Files 4 passed (4) · Tests 35 passed (35) ». Deux corrections d'essai en route, dites :
+dans `-4-flux`, la recherche de balises hostiles prenait le lien de la mention « React Flow » (écrit par la brique, voulu :
+il est maintenant compté, un seul, puis écarté) et des textes **échappés** (`&quot; onload=&quot;`) pour des attributs ; elle
+cherche maintenant les vrais attributs (`\s(on…|href|src)="`). Dans `-4-annulation`, les modules `node:v8` et `node:vm` sont
+chargés par leur nom (la configuration de types de l'écran ne connaît pas Node), comme `bao8-export-ecran`.
+
+**Mutations** (une à la fois, fichier remis après chacune ; même commande) — toutes tuées :
+- M1 « opération qui ne revalide pas par le noyau » (`checkWhiteboard(next)` retiré de `finish`) : 9 essais rouges sur 35
+  (dont « chaque opération revalide : un modèle reçu déjà invalide reste refusé »).
+- M2a « tracé non borné, points bruts » (borne `rawPoints` de `addInkPoint` retirée) : 1 rouge (« points bruts : au-delà de
+  rawPoints… »).
+- M2b « tracé non borné, points rangés » (coupe après simplification retirée) : 2 rouges (dont « un zigzag … est coupé à
+  pointsPerStroke après la simplification »). Les bornes du nombre de tracés et du total des points sont celles du noyau :
+  couvertes par M1 (essai « un tracé … au-delà d'une borne est refusé avec la phrase du noyau »).
+- M3a « annulation qui copie l'état » (`structuredClone(base)` dans `pushUndo`) : 2 rouges.
+- M3b « opération qui rend la copie neuve du noyau » (`next = checkWhiteboard(next)`) : 4 rouges (identité des tracés).
+- **Mesure de la mémoire** (`-4-annulation`, 50 gestes sur 20 tracés de 5 000 points, ramasse-miettes appelé avant chaque
+  mesure) : vert **362 040 octets** retenus ; mutant « copie des seules listes de points » dans `pushUndo` : **80 480 536
+  octets** ; borne de l'essai : 16 Mio (l'identité `===` échoue d'abord, la mesure n'est qu'une borne large).
+
+**Autres vérifications.**
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. » (`@xyflow/react` importé
+  seulement sous `src/renderer/components/diagram/`).
+- `npx vitest run tests/unit-web/tableau-blanc- tests/unit-web/schemas- tests/unit/tableau-blanc- tests/unit/schemas-
+  tests/integration/tableau-blanc- tests/integration/schemas-` : « Test Files 41 passed (41) · Tests 770 passed (770) » — dont
+  la garde `schemas-t2-garde-paquets` (importations du dossier : `@dagrejs/dagre`, `@xyflow/react`, sa feuille ; ni HTML
+  injecté, ni requête, ni adresse ; liste fermée des méthodes inchangée : le canevas n'en appelle aucune).
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) », code 0 (le canevas n'est importé par aucun écran :
+  il n'entre pas encore dans le paquet). `npm run licenses` : code 0 (aucune dépendance ajoutée).
+- Non lancés : la suite entière (`npm test`, environ 40 minutes à TB-3) et les e2e (aucun e2e à TB-4 ; rien n'est branché).
+- Un seul vitest à la fois ; aucune exécution GitHub ; `.github/` non touché.
+
+**Limites.**
+- Le **geste réel** (souris, pointeur, `NodeResizer`, clic dans le dessin, outil flèche, gomme) n'est éprouvé par aucun essai :
+  la suite n'a pas de navigateur ; il reste à l'e2e de TB-5. Le rendu par `renderToStaticMarkup` ne montre ni le calque des
+  tracés (`ViewportPortal` ne rend rien sans la vue montée) ni les libellés français de la brique (posés par un effet).
+- À l'écran, une flèche part de la poignée droite et arrive à la poignée gauche (comme les schémas) ; le SVG exporté la trace de
+  bord à bord (`whiteboard-svg.ts`) : même lien, dessin différent.
+- Sans TB-D18 : pas de boutons de zoom ; thème par les jetons seulement (voir la demande).
+- Sans TB-D17 : l'appelant (TB-5) fournit les identifiants.
+- Le geste en cours est redessiné en entier à chaque position gardée (au plus 10 000 positions par geste : coût borné, non
+  mesuré à l'écran).
+
+**Demandes** : TB-D17 (export de `freeId`), TB-D18 (export de `ARIA_FR`, `ATTRIBUTION_LABEL`, `useColorMode`). **Questions au
+propriétaire** : aucune (aucune règle métier nouvelle ; cas rares tranchés au plus prudent : point hors des bornes refusé et
+dit, jamais ramené en silence ; tracé qui ferait dépasser le total refusé par le noyau, jamais coupé en silence).
