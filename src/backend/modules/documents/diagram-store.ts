@@ -13,7 +13,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type AnyDiagramModel } from '../../../core/diagrams';
 import type { ModuleContext } from '../types';
 import type { DocumentService } from './service';
 
@@ -25,7 +25,7 @@ export interface StoredDiagram {
   title: string;
   ref: string;
   projectId: string;
-  model: DiagramModel;
+  model: AnyDiagramModel;
 }
 
 const NOT_A_DIAGRAM = 'Ce document n’est pas un schéma.';

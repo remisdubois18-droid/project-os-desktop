@@ -36,7 +36,7 @@ import type { DocumentService } from './service';
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
 const FIRST_PART = '[Content_Types].xml';
 
-const KIND_LABEL = { mindmap: 'Carte d’idées', procedure: 'Procédure' } as const;
+const KIND_LABEL = { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' } as const;
 
 const WHAT: Readonly<Record<DiagramExportFormat | 'png', { extension: string; subject: string; example: string }>> = {
   svg: { extension: '.svg', subject: 'Le schéma exporté en SVG', example: 'C:\\Users\\vous\\Documents\\schema.svg' },
@@ -82,6 +82,8 @@ export async function exportDiagram(ctx: ModuleContext, documents: DocumentServi
   let content: Uint8Array | string;
   if (p.format === 'svg') content = diagramSvg(stored.model, { title: stored.title }).svg;
   else if (p.format === 'vsdx') {
+    // TABLEAU-BLANC (TB-3) : jamais de `.vsdx` pour un tableau blanc (tracés et notes sans équivalent) ; refus avant toute écriture.
+    if (stored.model.kind === 'whiteboard') throw new PosError('VALIDATION', 'Un tableau blanc ne s’exporte pas en .vsdx : exportez-le en SVG, en PNG ou en PDF. Rien n’a été écrit.');
     const parts = vsdxParts(diagramToVsdxGraph(stored.model, stored.title));
     content = packageBytes(parts.map((part) => ({ name: part.name, data: Buffer.from(part.data, 'utf8') })), [FIRST_PART]);
   } else {

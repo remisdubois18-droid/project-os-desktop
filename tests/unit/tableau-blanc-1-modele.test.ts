@@ -1,5 +1,5 @@
 /**
- * TABLEAU-BLANC TB-1 — modèle pur du tableau blanc, non branché : forme stricte, bornes (tracés et points comptés avant
+ * TABLEAU-BLANC TB-1 — modèle pur du tableau blanc (branché par l'index depuis TB-3) : forme stricte, bornes (tracés et points comptés avant
  * l'analyse des éléments), structure, lecture bornée des octets. Un fichier de tableau blanc est une entrée non fiable ;
  * un refus est en français et rien n'est corrigé en silence.
  */
@@ -60,11 +60,15 @@ describe('TB-1 — modèles valides', () => {
     }
   });
 
-  it('non branché : les formes des schémas ne changent pas et l’index du noyau n’exporte rien du tableau blanc', () => {
+  it('branché par l’index (TB-3) ; formes et sortes des schémas inchangées', () => {
     expect([...DIAGRAM_SHAPES]).toEqual(['topic', 'start', 'step', 'decision', 'end']);
     expect([...diagrams.DIAGRAM_KINDS]).toEqual(['mindmap', 'procedure']);
-    expect(Object.keys(diagrams).filter((k) => /whiteboard/i.test(k))).toEqual([]);
-    expect(() => diagrams.checkDiagram(sampleWhiteboard())).toThrowError(/version plus récente/);
+    expect(diagrams.DIAGRAM_SCHEMA_VERSION).toBe(1);
+    expect(diagrams.checkWhiteboard).toBe(checkWhiteboard);
+    expect(diagrams.whiteboardModelSchema).toBe(whiteboardModelSchema);
+    expect(diagrams.WHITEBOARD_LIMITS).toBe(WHITEBOARD_LIMITS);
+    // La porte commune reconnaît le tableau blanc et rend le même modèle que la sienne.
+    expect(diagrams.checkDiagram(sampleWhiteboard())).toEqual(checkWhiteboard(sampleWhiteboard()));
   });
 
   it('aux bornes exactes : 2 000 éléments, 2 000 tracés, position ±100 000, libellé de 300 caractères', () => {

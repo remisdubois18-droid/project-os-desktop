@@ -101,6 +101,8 @@ describe('SCHEMAS T1 — écrivain SVG', () => {
 
   it('dimensions : le cadre couvre tous les nœuds, à coordonnées négatives aussi', () => {
     const model = checkDiagram({ schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'a', label: 'A', x: -500, y: -300 }, { id: 'b', label: 'B', x: 400, y: 200, w: 100, h: 40 }], edges: [] });
+    // TABLEAU-BLANC TB-3 : `checkDiagram` rend toute sorte de schéma ; le cadre des schémas ne vaut que pour la carte et la procédure.
+    if (model.kind === 'whiteboard') throw new Error('Carte d’idées attendue.');
     const b = diagramBounds(model);
     expect(b).toEqual({ x: -500, y: -300, w: 1000, h: 540 });
     const { svg, width, height } = diagramSvg(model);
@@ -226,6 +228,8 @@ describe('SCHEMAS T1 — conversion vers l’écrivain .vsdx (inchangé)', () =>
     expect(xml).not.toMatch(/<script/i);
     expect(xml).toContain('&lt;script&gt;');
     const big = checkDiagram({ schemaVersion: 1, kind: 'procedure', nodes: Array.from({ length: 2000 }, (_, k) => ({ id: `n${k}`, label: 'x'.repeat(300), x: 0, y: 0 })), edges: [] });
+    // TABLEAU-BLANC TB-3 : `checkDiagram` rend toute sorte de schéma ; le `.vsdx` ne vaut que pour la carte et la procédure.
+    if (big.kind === 'whiteboard') throw new Error('Procédure attendue.');
     expect(vsdxParts(diagramToVsdxGraph(big, 'Grand')).length).toBeGreaterThan(3);
   });
 });

@@ -84,16 +84,5 @@ export function diagramBounds(model: DiagramModel, bands: readonly LaneBand[] = 
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-/** Point du bord du rectangle `box` sur la demi-droite qui part de son centre vers `(tx, ty)`. */
-export function borderPoint(box: Box, tx: number, ty: number, diamond = false): { x: number; y: number } {
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
-  const dx = tx - cx;
-  const dy = ty - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  const hw = box.w / 2;
-  const hh = box.h / 2;
-  // Losange : |dx|/hw + |dy|/hh = 1 ; rectangle : max(|dx|/hw, |dy|/hh) = 1.
-  const k = diamond ? 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh) : 1 / Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh);
-  return { x: cx + dx * k, y: cy + dy * k };
-}
+/** Point du bord d'un rectangle ou d'un losange : défini dans `svg-parts.ts` (commun à l'écrivain du tableau blanc), réexporté ici par son nom. */
+export { borderPoint } from './svg-parts';
