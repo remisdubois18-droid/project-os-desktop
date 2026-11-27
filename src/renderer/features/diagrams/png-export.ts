@@ -4,7 +4,7 @@
  * (`img-src 'self' data:`) le permet telle qu'elle est. Le SVG du noyau n'a ni script, ni lien, ni ressource : le canevas n'est
  * jamais « souillé ». Le service contrôle ensuite l'image (PNG et rien d'autre, dimensions du dessin) avant de l'écrire.
  */
-import { DIAGRAM_PNG_LIMITS, diagramSvg, PNG_MAX_PIXELS, pngScaleFor, pngSize, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_PNG_LIMITS, diagramSvg, PNG_MAX_PIXELS, pngScaleFor, pngSize, type AnyDiagramModel } from '../../../core/diagrams';
 
 export interface DrawnPng {
   base64: string;
@@ -29,7 +29,7 @@ export function pngRefusalSentence(error: { message: string; details?: unknown }
   return reason === 'png_too_large' && error.message !== PNG_TOO_LARGE ? `${error.message} ${PNG_TOO_LARGE}` : error.message;
 }
 
-export async function drawDiagramPng(model: DiagramModel, title: string): Promise<DrawnPng> {
+export async function drawDiagramPng(model: AnyDiagramModel, title: string): Promise<DrawnPng> {
   const drawing = diagramSvg(model, { title });
   const scale = pngScaleFor(drawing);
   if (scale === null) throw new Error(PNG_TOO_LARGE);

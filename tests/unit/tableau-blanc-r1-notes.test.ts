@@ -15,8 +15,8 @@ import { whiteboardSvg } from '../../src/core/diagrams/whiteboard-svg';
 
 /** Sonde : nombre de signes du texte reçu par `wrapLabel`, à chaque appel. `wrapLabel` lui-même n'est pas remplacé. */
 const probe = vi.hoisted(() => ({ signs: [] as number[] }));
-vi.mock('../../src/core/diagrams/svg-writer', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/diagrams/svg-writer')>();
+vi.mock('../../src/core/diagrams/svg-parts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/diagrams/svg-parts')>();
   return {
     ...actual,
     wrapLabel: (text: string, maxChars: number, maxLines: number) => {
@@ -25,7 +25,7 @@ vi.mock('../../src/core/diagrams/svg-writer', async (importOriginal) => {
     },
   };
 });
-const { wrapLabel } = await vi.importActual<typeof import('../../src/core/diagrams/svg-writer')>('../../src/core/diagrams/svg-writer');
+const { wrapLabel } = await vi.importActual<typeof import('../../src/core/diagrams/svg-parts')>('../../src/core/diagrams/svg-parts');
 
 const board = (nodes: unknown[]): WhiteboardModel => checkWhiteboard({ schemaVersion: 2, kind: 'whiteboard', nodes, edges: [], strokes: [] });
 const note = (label: string, w: number, h: number, id = 'n1') => ({ id, label, shape: 'note', x: 0, y: 0, w, h });
