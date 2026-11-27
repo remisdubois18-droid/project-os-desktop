@@ -110,6 +110,12 @@ export interface AccessAssignment {
   scope: AssignmentScope;
   createdAt: string;
   createdBy: string;
+  /**
+   * Grille d'un **accès personnalisé** à un projet (G0, D-274 (1)) : présente seulement sur l'attribution du rôle système
+   * « Partage : Personnalisé », de portée projet ; absente ou `null` partout ailleurs. Elle n'est jamais développée en
+   * permissions enregistrées : la décision la compile à chaque lecture de l'état (tranche G1b).
+   */
+  grid?: AccessGrid | null | undefined;
 }
 
 /** Préréglage : aide seulement, copié dans un rôle modifiable ; jamais appliqué tel quel. */
@@ -210,6 +216,139 @@ export interface ProjectSharesView {
   candidates: { accountId: string; name: string }[];
   /** Responsables (N+1) qui lisent ce projet en lecture seule parce qu'un membre de leur équipe y a accès (rien à gérer ici). */
   managerReaders: { accountId: string; name: string; viaName: string }[];
+  /**
+   * Accès personnalisés du projet (G0, D-274 (1)) : un compte y figure **au lieu** de figurer dans `shares` ; jamais le
+   * propriétaire. Absent tant que la tranche G1b n'est pas livrée (aucun accès personnalisé ne peut alors exister).
+   */
+  gridShares?: ProjectGridShareEntry[] | undefined;
+}
+
+/* ------------------------------------------------- Grille fine des droits d'un projet (G0 ; D-274 (1)) */
+/*
+ * Décision du propriétaire du 2026-11-27 (D-274 (1)) : « Construire la grille fine » — Aucun / Voir / Modifier / Valider,
+ * sujet par sujet. Ce contrat ne porte que cela : quatre niveaux ordonnés, une case par sujet, pour **un compte sur un
+ * projet**. La grille s'ajoute au partage simple (RC-16) comme un troisième choix, « Personnalisé », à côté de Lecture et
+ * de Modification ; elle se règle par la même méthode (`access.shareProject`) et sous le même contrôle (propriétaire du
+ * projet ou administrateur, RC-17).
+ *
+ * Hors de ce contrat, volontairement (questions posées au propriétaire ; ajouts possibles sans rien casser) : la case
+ * « seulement ce qui le concerne », les modèles tout faits, une grille sur tout l'espace, des lignes réglables.
+ */
+
+/** Niveaux d'une case, du plus étroit au plus large : Aucun, Voir, Modifier, Valider. Chacun comprend les précédents. */
+export const ACCESS_LEVELS = ['none', 'view', 'edit', 'validate'] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+/** Vrai si `level` vaut au moins `wanted` dans l'ordre Aucun < Voir < Modifier < Valider. */
+export function accessLevelAtLeast(level: AccessLevel, wanted: AccessLevel): boolean {
+  return ACCESS_LEVELS.indexOf(level) >= ACCESS_LEVELS.indexOf(wanted);
+}
+
+/** Ligne (sujet) de la grille : sa clé, le niveau d'une case absente (`min`) et le niveau le plus haut qu'elle admet (`max`). */
+export interface AccessGridLineSpec {
+  key: string;
+  min: AccessLevel;
+  max: AccessLevel;
+}
+
+/**
+ * Les seize sujets d'un projet, dans l'ordre d'affichage. Libellés, types d'éléments rattachés et méthodes couvertes :
+ * `src/core/access/domains.ts`. `projet` ne descend pas sous Voir : un accès personnalisé ouvre toujours la fiche du projet.
+ * `historique` s'arrête à Voir ; `enregistrements`, `import` et `ia` à Modifier (rien à valider).
+ */
+export const ACCESS_GRID_LINES = [
+  { key: 'projet', min: 'view', max: 'edit' },
+  { key: 'phases', min: 'none', max: 'validate' },
+  { key: 'actions', min: 'none', max: 'validate' },
+  { key: 'decisions', min: 'none', max: 'validate' },
+  { key: 'risques', min: 'none', max: 'validate' },
+  { key: 'changements', min: 'none', max: 'validate' },
+  { key: 'livrables', min: 'none', max: 'validate' },
+  { key: 'budget', min: 'none', max: 'validate' },
+  { key: 'temps', min: 'none', max: 'validate' },
+  { key: 'reunions', min: 'none', max: 'validate' },
+  { key: 'enregistrements', min: 'none', max: 'edit' },
+  { key: 'documents', min: 'none', max: 'validate' },
+  { key: 'autres', min: 'none', max: 'validate' },
+  { key: 'historique', min: 'none', max: 'view' },
+  { key: 'import', min: 'none', max: 'edit' },
+  { key: 'ia', min: 'none', max: 'edit' },
+] as const satisfies readonly AccessGridLineSpec[];
+export type AccessGridLineKey = (typeof ACCESS_GRID_LINES)[number]['key'];
+
+export const ACCESS_GRID_FORMAT = 'project-os/access-grid';
+export const ACCESS_GRID_VERSION = 1;
+
+/** Grille d'un accès personnalisé : un niveau par sujet. Une case absente vaut le `min` de sa ligne (Aucun, sauf `projet`). */
+export interface AccessGrid {
+  format: typeof ACCESS_GRID_FORMAT;
+  version: typeof ACCESS_GRID_VERSION;
+  cells: Partial<Record<AccessGridLineKey, AccessLevel>>;
+}
+
+/** Niveau d'un sujet dans une grille : la case, sinon le `min` de la ligne. */
+export function accessGridLevel(grid: AccessGrid, line: AccessGridLineKey): AccessLevel {
+  return grid.cells[line] ?? ACCESS_GRID_LINES.find((l) => l.key === line)!.min;
+}
+
+/** Accès personnalisé d'un compte à un projet, tel que la liste des accès le montre. */
+export interface ProjectGridShareEntry {
+  accountId: string;
+  name: string;
+  /** Faux : compte désactivé (son accès est conservé mais il ne peut plus agir). */
+  active: boolean;
+  grid: AccessGrid;
+}
+
+/**
+ * Schéma d'écriture d'une grille, strict : autre format, `version` différente de 1, propriété ou ligne inconnue, niveau
+ * hors liste, niveau sous le `min` ou au-dessus du `max` de sa ligne, `enregistrements` plus haut que `reunions` — refusés.
+ */
+export const accessGridSchema: z.ZodType<AccessGrid> = z
+  .unknown()
+  .superRefine((raw, ctx) => {
+    const cells = raw !== null && typeof raw === 'object' ? (raw as { cells?: unknown }).cells : undefined;
+    if (cells === null || typeof cells !== 'object' || Array.isArray(cells)) return;
+    for (const lineKey of Object.keys(cells)) {
+      if (!ACCESS_GRID_LINES.some((l) => l.key === lineKey)) ctx.addIssue({ code: 'custom', path: ['cells', lineKey], message: `Sujet inconnu de la grille : « ${lineKey} ».` });
+    }
+  })
+  .pipe(
+    z
+      .strictObject({
+        format: z.literal(ACCESS_GRID_FORMAT),
+        version: z.literal(ACCESS_GRID_VERSION),
+        cells: z.partialRecord(z.enum(ACCESS_GRID_LINES.map((l) => l.key)), z.enum(ACCESS_LEVELS)),
+      })
+      .superRefine((grid, ctx) => {
+        for (const line of ACCESS_GRID_LINES) {
+          const level = grid.cells[line.key];
+          if (level === undefined) continue;
+          if (!accessLevelAtLeast(level, line.min)) ctx.addIssue({ code: 'custom', path: ['cells', line.key], message: `Le sujet « ${line.key} » ne descend pas sous « ${line.min} ».` });
+          if (!accessLevelAtLeast(line.max, level)) ctx.addIssue({ code: 'custom', path: ['cells', line.key], message: `Le sujet « ${line.key} » ne dépasse pas « ${line.max} ».` });
+        }
+        const recordings = grid.cells.enregistrements ?? 'none';
+        if (!accessLevelAtLeast(grid.cells.reunions ?? 'none', recordings)) {
+          ctx.addIssue({ code: 'custom', path: ['cells', 'enregistrements'], message: 'Les enregistrements suivent les réunions : leur niveau ne dépasse pas celui des réunions.' });
+        }
+      }),
+  );
+
+/**
+ * Règle de lecture d'une grille enregistrée (colonne `access_assignments.grid`, texte JSON ; tranche G1b) : tout ce que
+ * `accessGridSchema` refuse — texte illisible, autre version, sujet inconnu écrit par une version plus récente — rend
+ * `null`. Une grille `null` n'accorde **rien** : jamais plus de droits pour un poste ou un point qui ne la comprend pas.
+ */
+export function parseStoredAccessGrid(value: string | null | undefined): AccessGrid | null {
+  if (typeof value !== 'string') return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  const parsed = accessGridSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Projet dont le propriétaire n'est plus actif (compte désactivé ou disparu), ou qui n'en a aucun : à transférer par l'administrateur. */
@@ -519,8 +658,15 @@ export const accessParams = {
   'access.projectShares': z.strictObject({ projectId: idSchema }),
   /** Projets sans propriétaire actif (administrateur) : de quoi appeler `access.transferProjectOwner`. */
   'access.ownerlessProjects': noParams,
-  /** Donne, change ou retire (`none`) l'accès Lecture ou Modification d'un compte à un projet ; jamais le propriétaire. */
-  'access.shareProject': z.strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none']) }),
+  /**
+   * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
+   * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
+   * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas
+   * livrée, `custom` répond `UNSUPPORTED`.
+   */
+  'access.shareProject': z
+    .strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none', 'custom']), grid: accessGridSchema.optional() })
+    .refine((p) => (p.level === 'custom') === (p.grid !== undefined), 'Un accès personnalisé demande sa grille ; Lecture, Modification et le retrait n’en portent pas.'),
   /**
    * Change le propriétaire d'un projet (propriétaire du projet ou administrateur) : le motif est obligatoire,
    * l'ancien propriétaire garde Lecture, Modification ou rien (`formerAccess`). Un projet a toujours un propriétaire.
