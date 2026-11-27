@@ -95,7 +95,11 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.projectReaderCount': (p) => svc().projectReaderCount(p.projectId),
     'access.projectShares': (p) => svc().projectShares(p.projectId),
     'access.ownerlessProjects': () => svc().ownerlessProjects(),
-    'access.shareProject': (p) => svc().shareProject(p),
+    'access.shareProject': (p) => {
+      // G0 (D-274 (1)) : l'accès personnalisé est déclaré au contrat ; la tranche G1b le construit. D'ici là, refus net, rien d'écrit.
+      if (p.level === 'custom') throw new PosError('UNSUPPORTED', 'L’accès personnalisé (grille des droits) n’est pas encore disponible dans cette version.');
+      return svc().shareProject({ projectId: p.projectId, accountId: p.accountId, level: p.level });
+    },
     'access.transferProjectOwner': (p) => svc().transferProjectOwner(p),
   };
 }
