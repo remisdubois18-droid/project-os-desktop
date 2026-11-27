@@ -43,7 +43,7 @@ import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
-import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource, type StoredRate } from '../../../core/resources';
+import { NO_ASSIGNMENTS_SOURCE, NO_RATES_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceRatesSource } from '../../../core/resources';
 import { rateContextOf } from '../../../core/resources/cost';
 import {
   cleanNote,
@@ -165,18 +165,6 @@ const unknownProject = (): PosError => new PosError('NOT_FOUND', UNKNOWN_PROJECT
 const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit.';
 const NO_PERSON =
   'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes) avant de saisir des temps. Aucune personne n’est créée automatiquement.';
-/**
- * Source S1 (D-274) — **proposition de la session, à confirmer** (demande S1-D1 au coordinateur, titulaire BAO-5) : lecteur des **taux
- * enregistrés**, personnes déjà résolues par BAO-5 (fusion : la personne gardée ; retirée : aucun taux), retrouvé par sa clé à
- * l'ouverture de l'espace, comme les autres lecteurs entre modules. Aucun module ne l'inscrit aujourd'hui : les taux sont dans les tables
- * de BAO-5, que ce module ne lit pas (et ne recopie pas : CH-12). Sans lui, la source du réalisé valorisé rend `null`, jamais un montant.
- * La clé et la forme sont à remplacer par la constante que BAO-5 écrira dans `src/core/resources`.
- */
-const VALUED_RATES_SERVICE = 'resources.rates';
-interface ValuedRatesSource {
-  stored(): readonly StoredRate[] | null;
-}
-const NO_VALUED_RATES: ValuedRatesSource = { stored: () => null };
 
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
@@ -318,10 +306,9 @@ export class TimesheetsService {
       if (!row || row.deleted_at) return null;
       const context = rateContextOf(resolveFinanceConfig(this.s.projects.methodOf(this.s.projects.get(projectId))));
       if (!context) return null;
-      const rates = this.s.service<ValuedRatesSource>(VALUED_RATES_SERVICE, () => NO_VALUED_RATES).stored();
-      if (!rates) return null;
-      const listed = new Set(this.directory().people.map((p) => p.id));
-      const input: ValuedInput = { rates, context, resolvePerson: (personId) => (listed.has(personId) ? personId : null) };
+      const view = this.s.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, () => NO_RATES_SOURCE).stored();
+      if (!view) return null;
+      const input: ValuedInput = { rates: view.rates, context, resolvePerson: view.resolvePerson };
       const counted = new Set(
         this.s.db
           .all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId)

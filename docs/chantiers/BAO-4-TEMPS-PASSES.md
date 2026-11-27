@@ -2256,6 +2256,11 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
   - **Demandes** : S1-D1 (lecteur des taux, à BAO-5 ; bloquante), S1-D2 (ligne du registre), S1-D3 (numéros de ligne pour BAO-24).
     **Questions au propriétaire** : aucune. **Décisions encore ouvertes** : propositions (a) à (e) ci-dessus, et la forme de la clé
     des taux (S1-D1), à trancher par la coordination avec BAO-5.
+- 2026-11-27 — **S1-D1 (session BAO-5, branche `claude/bao-5-lecteur-taux`)** : le lecteur des taux est inscrit par `resources`
+  (`RESOURCE_RATES_SERVICE`, `src/core/resources`) ; `service.ts` de BAO-4 le lit par le passage CH-271 (l. 46, 168-179 retirées,
+  l. 309-311) ; `bao4-realise-valorise.test.ts` joue le vrai lecteur (faux lecteur et `RATES_KEY` retirés, essai « sans module
+  `resources` », 4 ajouts). Aucune règle des temps changée : temps d'une personne absorbée resté dans un projet clos : sans taux.
+  Détail : fiche BAO-5, journal du 2026-11-27. *(Session BAO-5.)*
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 
