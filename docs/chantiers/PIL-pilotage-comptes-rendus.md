@@ -831,3 +831,8 @@ Verdict « approuvée sous réserves ». Traitement en §4.6 v2.1 :
 ### 2026-11-27 — annonce de la coordination (D-274)
 
 Information : l'écran « Mon travail » recevra un bloc de plus, le panneau « Feuille de la semaine » du module des temps (BAO-4 étape 3), par l'emplacement `workspace` existant ; aucun fichier de `my-work/**` n'est touché. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-27 — annonce de la coordination (P-6, D-274)
+
+- BAO-4 étape 3 ajoute dans « Mon travail » le panneau de module « Mes temps de la semaine, tous projets » (champ `modulePanels` de
+  `features/timesheets/index.tsx`) ; aucun fichier de PIL n'est touché. *(Orchestrateur, moment C, D-274.)*

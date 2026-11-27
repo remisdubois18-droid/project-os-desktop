@@ -1032,7 +1032,7 @@ Données : l’historique d’une modification garde le nouveau contenu, pas l�
 noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
-graphique de Pareto montre la part cumulée en barres, sans courbe ; l’Ishikawa et la matrice de décision se lisent en tableaux, sans dessin ; le
+graphique de Pareto montre la part cumulée en barres, sans courbe ; le dessin de l’Ishikawa relie chaque famille directement à l’effet (pas d’arête centrale au trait près) ; le
 dossier d’opportunité ne reprend aucun montant du budget (tout est tapé) ; ses textes, comme ceux des autres analyses, sont gardés dans
 l’historique du projet à chaque modification ; la limite de l’archivage refusé (ci-dessus) vaut aussi pour un dossier ; le PDF du dossier n’a pas
 de graphique.
