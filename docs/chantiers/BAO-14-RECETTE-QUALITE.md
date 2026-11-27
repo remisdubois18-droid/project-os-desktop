@@ -251,6 +251,8 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 
 ## Relance 1 de l'étape 4 : bouton « Procès-verbal », lancement (moment A, ORCH)
 
+Consigne relue au niveau 2 (« prête avec corrections », corrections faites). *(Orchestrateur, moment A, D-274.)*
+
 Préalables tenus : EQUIPE-DROITS 3a et TB-3 intégrés et poussés (`d919109d0`). Contrat d'interface écrit par la coordination :
 `ProjectContext.generateDocument?(p: GenerateDocumentRequest)`, `FeatureModule.documentGenerator?` et `documentGenerator()` du registre
 (`src/renderer/features/types.ts`, `registry.ts`). *(Orchestrateur, moment A, D-274.)*
@@ -261,14 +263,17 @@ Préalables tenus : EQUIPE-DROITS 3a et TB-3 intégrés et poussés (`d919109d0`
 **Attendu** *(Orchestrateur, moment A, D-274.)*
 1. **Fournisseur** : le module des documents (`src/renderer/features/documents/index.tsx`) déclare `documentGenerator`, qui rend
    `GenerateDialog` avec `templateId`, `restrictLists` et `restrictNotes` de la demande (props déjà prévues par l'étape 4, CH-251).
-2. **Page projet** (`src/renderer/features/projects/ProjectPage.tsx`, passage CH-270, **hors** des l. 288-296 de 3a) : quand
-   `documentGenerator()` existe, le contexte reçoit `generateDocument` (garde une demande en état, rend `render(ctx, demande, fermer)`) ;
-   sinon `generateDocument` reste absent. Aucun import de `features/documents`.
+2. **Page projet** (`src/renderer/features/projects/ProjectPage.tsx`, passage CH-270, **hors** des l. 288-296 de 3a, déjà intégrée) :
+   quand `documentGenerator()` existe, le contexte reçoit `generateDocument` ; l'état de la demande vit **hors** du `useMemo` qui construit
+   `ctx` (l. 128-157 ; un `setState` est stable) et la page rend `render(ctx, demande, fermer)` ; sinon `generateDocument` reste absent.
+   Aucun import de `features/documents`.
 3. **Bouton « Procès-verbal »** par campagne dans `RecetteTab.tsx` : montré seulement si `ctx.generateDocument` existe, si
    `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit ; il appelle `generateDocument(pvDialogProps(...))`
    (`src/core/quality/proces-verbal.ts` l. 84) ; modèles lus par `callIfAllowed` (`documents.listTemplates`, `documents.getTemplate`).
 4. **M1 (CH-12)** : `campaigns.ts` exporte la règle d'appartenance à une campagne (exécutions, cibles des anomalies selon `AnomalyScope`,
-   réserves) ; `campaignRestriction` (`proces-verbal.ts` l. 38-55) et `qualityOverview` l'appellent ; aucune seconde copie.
+   réserves) ; `campaignRestriction` (`proces-verbal.ts` l. 38-55) et `qualityOverview` l'appellent ; aucune seconde copie. Les tris
+   diffèrent aujourd'hui (`localeCompare` numérique contre `byRef`) : l'essai d'égalité couvre aussi l'ordre des identifiants ; `ref` n'est
+   écrit qu'une fois.
 5. **Guide 05** : le texte de la demande 6 (juste après la l. 226, point « Procès-verbal »), plus M2 : « après la version 2 du modèle,
    générez un nouveau procès-verbal ».
 6. **Hors relance** : M5 (`ListRestriction` dérivé du schéma du contrat) attend la fin de BAO-13 étape 2, titulaire du contrat des documents.
@@ -297,7 +302,7 @@ Chacune tuée. *(Orchestrateur, moment A, D-274.)*
    (2 lignes : import de `qualityModule`, `qualityModule,`) et `src/renderer/features/registry.ts` (2 lignes : import de
    `qualityFeature`, `qualityFeature,`), toutes après celles de `people`.
 
-5. **Étape 4, point d'entrée de la fenêtre de génération (bloquant pour le bouton « Procès-verbal »)** : la règle de frontières
+5. **[Tranchée le 2026-11-27 par la coordination : option (a), contrat `DocumentGenerator` écrit ; relance 1, CH-270]** **Étape 4, point d'entrée de la fenêtre de génération (bloquant pour le bouton « Procès-verbal »)** : la règle de frontières
    (`scripts/check-boundaries.mjs` l. 122-127) interdit à `features/quality` d'importer `features/documents/GenerateDialog.tsx`,
    et la fiche dit « s'il faut l'ouvrir avec des valeurs, demande un point d'entrée ». Le bouton n'est donc **pas** dans l'onglet.
    Proposition (au choix de la coordination) : (a) un point du contrat d'interface `ProjectContext` (`src/renderer/features/types.ts`),
