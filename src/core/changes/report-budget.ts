@@ -6,11 +6,14 @@
  * - ligne nouvelle : titre « Changement <réf.> : <titre de la demande> », **prévu = impact**, aucun autre montant (ni commandé, ni payé, ni devis,
  *   ni répartition, ni fin de la ligne), aucune date inventée (D-265) ; seuls les champs obligatoires du type sont demandés à la personne.
  *
- * L'enveloppe et les autres lignes ne sont jamais changées : le report crée une ligne ordinaire, comptée par `finance.budget` comme toute autre.
- * Ce fichier ne lit jamais le budget (D-267) : seulement la demande (lue par le compte) et la méthode.
+ * - enveloppe (relance 1, D-274 réponse 14 : « Oui, l'enveloppe monte aussi ») : relevée du même montant que la ligne, en une seule action
+ *   annulable ; cas prudents : méthode sans champ d'enveloppe, champ vide (jamais 0 + impact), compte sans `projects.update` : la ligne seule.
+ *
+ * Les autres lignes ne sont jamais changées : le report crée une ligne ordinaire, comptée par `finance.budget` comme toute autre.
+ * Ce fichier ne lit jamais le budget (D-267) : seulement la demande (lue par le compte), la méthode et la valeur du champ d'enveloppe reçue.
  */
 import type { FinanceConfigState } from '../contracts/api/finance';
-import type { FieldValues } from '../contracts/entities';
+import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { isEmpty } from '../domain/fields';
 import type { ImpactValue } from './impacts';
@@ -76,4 +79,24 @@ export function budgetLineParams(
     if (v !== undefined && !isEmpty(v)) fields[f.key] = v;
   }
   return { projectId, typeKey: type.typeKey, title: budgetLineTitle(change), fields };
+}
+
+/**
+ * Enveloppe relevée par le report (relance 1, D-274 réponse 14) : `raise` (avant, après = avant + montant, arrondi au centime), sinon le cas prudent :
+ * `no_field` (budget sans `envelopeField`), `empty` (champ vide ou non numérique : jamais 0 + impact), `no_right` (compte sans `projects.update`),
+ * `nothing` (montant nul ou négatif : rien n'est reporté, enveloppe comprise). Pur : la valeur du champ est reçue, jamais lue.
+ */
+export type EnvelopeRaise =
+  | { kind: 'raise'; field: string; before: number; after: number }
+  | { kind: 'no_field' }
+  | { kind: 'empty' }
+  | { kind: 'no_right' }
+  | { kind: 'nothing' };
+
+export function envelopeRaiseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number, canUpdate: boolean): EnvelopeRaise {
+  if (!(Number.isFinite(amount) && amount > 0)) return { kind: 'nothing' };
+  if (!field) return { kind: 'no_field' };
+  if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'empty' };
+  if (!canUpdate) return { kind: 'no_right' };
+  return { kind: 'raise', field, before: value, after: Math.round((value + amount) * 100) / 100 };
 }
