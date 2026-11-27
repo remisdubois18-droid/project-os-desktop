@@ -190,7 +190,7 @@ export class RuleService {
     // CAL-d, D-160 ; même mécanisme que les modèles de tableaux et les documents).
     return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       const project = this.project(p.projectId, true);
-      const name = cleanRuleName(p.name);
+      const name = cleanRuleName(p.name, { replayed: this.replayed });
       if (!name.ok) throw new PosError('VALIDATION', name.message, [{ path: 'name', message: name.message }]);
       const spec = validateRuleSpec(p.spec);
       if (!spec.ok) throw new PosError('VALIDATION', spec.message, [{ path: 'spec', message: spec.message }]);
@@ -222,7 +222,7 @@ export class RuleService {
       let name = row.name;
       let text = row.spec;
       if (p.name !== undefined) {
-        const n = cleanRuleName(p.name);
+        const n = cleanRuleName(p.name, { replayed: this.replayed, kept: row.name });
         if (!n.ok) throw new PosError('VALIDATION', n.message, [{ path: 'name', message: n.message }]);
         name = n.value;
       }
