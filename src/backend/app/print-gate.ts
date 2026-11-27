@@ -2,7 +2,7 @@
  * Impression en PDF d'un document HTML autonome (demande L-17 du chantier L ; réponse `REP-20261006-1630-L-17.md`,
  * décision Q-23 : `webContents.printToPDF` d'Electron, aucune bibliothèque ni convertisseur). Le module donne un HTML
  * qu'il a produit lui-même, jamais un chemin ni une adresse ; le processus principal l'imprime dans une fenêtre cachée
- * et isolée (`src/main/print-host.ts`). Réservé aux modules `documents` et `finance` (PDF du budget, BAO-8-D1, CH-159) : tout autre module reçoit `FORBIDDEN`. Hors
+ * et isolée (`src/main/print-host.ts`). Réservé aux modules `documents`, `finance` (PDF du budget, BAO-8-D1, CH-159), `analyses` (dossier d'opportunité, BAO-22-D1) et `reports` (rapport d'un point d'avancement, BAO-7 étape 2 b) : tout autre module reçoit `FORBIDDEN`. Hors
  * d'Electron (essais, assistant hors ligne), aucun imprimeur : `UNSUPPORTED`.
  */
 import { PosError } from '../../core/contracts/errors';
@@ -39,7 +39,7 @@ export interface PrintPort {
 }
 
 /** Modules autorisés à imprimer. */
-const PRINT_MODULES = new Set(['documents', 'finance']);
+const PRINT_MODULES = new Set(['documents', 'finance', 'analyses', 'reports']);
 
 /** Contrôle des entrées, à l'exécution (les appelants sont typés, mais rien d'autre n'est transmis au processus principal). */
 export function checkPrintRequest(html: unknown, options: unknown): { html: string; options: PrintOptions } {
@@ -62,7 +62,7 @@ export function checkPrintRequest(html: unknown, options: unknown): { html: stri
 export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string): PrintPort {
   if (!PRINT_MODULES.has(moduleId)) {
     return {
-      htmlToPdf: () => Promise.reject(new PosError('FORBIDDEN', 'Seuls les modules des documents et du budget peuvent imprimer en PDF.')),
+      htmlToPdf: () => Promise.reject(new PosError('FORBIDDEN', 'Seuls les modules des documents, du budget, des analyses et des points d’avancement peuvent imprimer en PDF.')),
     };
   }
   return {
